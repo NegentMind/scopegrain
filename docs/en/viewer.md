@@ -7,7 +7,8 @@
 Read-only (by default) local viewer for Scopegrain stores. Two pieces:
 
 - `src/api/` - a localhost-only JSON API over the configured stores
-  (`node:http`, zero dependencies, GET-only).
+  (`node:http`, zero dependencies, read-only by default; the single
+  write is a bounded opt-in PUT, see below).
 - `viewer/` - a self-contained Vite + React + TypeScript + Tailwind +
   shadcn/ui package that renders the API data.
 
@@ -184,7 +185,7 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, GET-only, no authentication). The single opt-in exception is catalog document editing, available only when the API was started with `--allow-write`. It supports instant **English / Español** language switching from the top bar with 100% key parity.
+The viewer is **read-only by design** (loopback-only, no authentication). The single opt-in exception is catalog document editing — a bounded, CAS-checked PUT — available only when the API was started with `--allow-write`; without that opt-in the API accepts no method other than GET. It supports instant **English / Español** language switching from the top bar with 100% key parity.
 
 ### What users CAN do across the 15 views
 
@@ -231,8 +232,8 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 
 ```text
 viewer/
-  src/lib/api.ts       typed client mirroring the 30 GET endpoints
-                       + the opt-in catalog-edit PUT
+  src/lib/api.ts       typed client for the API surface used by the viewer,
+                       including the opt-in catalog-edit PUT
   src/lib/i18n.ts      EN/ES dictionaries with 100% key parity
   src/lib/useApi.ts    loading/error/reload fetch hook
   src/components/ui/   shadcn/ui components

@@ -7,8 +7,10 @@ global opcional de onboarding en `~/.config/scopegrain/config.json` mediante
 `config set --apply`, que nunca sobreescribe un workspace). El servidor MCP es
 opcional y carga sus dependencias (`@modelcontextprotocol/sdk`, `zod`) de
 forma perezosa al arrancar. La API HTTP local del visor es opt-in:
-`node:http` puro, bind exclusivo a loopback y solo GET; `viewer/` es un
-paquete separado con toolchain propio.
+`node:http` puro, bind exclusivo a loopback y solo lectura por defecto
+(toda ruta se sirve por GET; la unica escritura es un PUT opt-in acotado
+sobre un documento de catalogo, disponible solo con `--allow-write`);
+`viewer/` es un paquete separado con toolchain propio.
 
 ## Modulos
 
@@ -86,7 +88,7 @@ src/core/identifiers.mjs  Validador unificado de ids (slugs + reservados Windows
 src/core/locks.mjs        Locks verificados por token (acquire/release con {dev,ino})
 src/core/helpers.mjs      Instalacion de helper scripts: JSON-stdio, copia acotada, tamper check
 src/mcp/server.mjs        Servidor MCP stdio: lectura + mutaciones journaled acotadas
-src/api/server.mjs        API JSON local read-only: loopback unico, solo GET
+src/api/server.mjs        API JSON local read-only por defecto: loopback unico; una ruta admite PUT opt-in (--allow-write)
 src/api/queries.mjs       Fachada de consulta con cotas duras para la API local
 viewer/                   Visor local read-only (Vite/React/TS/Tailwind/shadcn), paquete aparte
 assets/                   Recursos graficos SVG del proyecto

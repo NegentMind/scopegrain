@@ -211,7 +211,7 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — 38 rutas GET
+## 4. API local — 38 rutas GET (una admite PUT opt-in)
 
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
@@ -223,8 +223,15 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 `approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` ·
 `workflow` · `graph/files` · `rules`
 
-Seguridad: loopback únicamente, solo GET, anti-DNS-rebinding (Host/Origin),
-`Cache-Control: no-store`, `nosniff`, `no-referrer`.
+Seguridad: loopback únicamente, anti-DNS-rebinding (Host/Origin),
+`Cache-Control: no-store`, `nosniff`, `no-referrer`. Solo lectura por
+defecto: todo método no-GET recibe 405. La única excepción es opt-in —
+`PUT /api/catalog/:kind/:id` (edición acotada de documento de catálogo con
+verificación CAS y cuerpo JSON acotado) existe solo cuando la API se arranca
+con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
+`WRITE_DISABLED` en vez de 405, para distinguir capacidad deshabilitada de
+método inexistente. La superficie estática del visor sigue siendo GET-only
+en todos los modos.
 
 ## 5. Visor — 15 vistas
 

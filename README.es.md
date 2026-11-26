@@ -27,7 +27,7 @@ los hechos y riesgos declarados.
 - **Autoridad explicita e integridad fail-closed:** nada escribe sin
   `--apply`, los comandos descubiertos nunca se autoejecutan, locks/CAS y el
   journal local evitan corrupcion silenciosa y toda mutacion deja traza.
-- **Visibilidad inmediata:** un visor web local de solo lectura
+- **Visibilidad inmediata:** un visor web local de solo lectura por defecto
   (`scopegrain view`, 15 vistas, ES/EN) y un servidor MCP de 40 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 
@@ -49,18 +49,18 @@ superficie de comandos — solo los verbos siguientes.
 | Chequeo de salud | `doctor` | Diagnostica configuracion, archivos generados, journal, stores, hooks, deps MCP, artefactos de usuario e integraciones — solo lectura, nunca repara en silencio |
 | Reinvestigacion | `investigate --diff` | Compara la evidencia actual del proyecto con las decisiones de descubrimiento registradas y reporta que cambio |
 | Estructura del codigo | `structure status` / `refresh` | Comprueba frescura stat-only o reconstruye el indice estructural solo si esta obsoleto (`context` sigue siendo solo lectura) |
-| Panel | `view` | Lanza el dashboard web local de solo lectura (15 vistas, ES/EN); nunca muta estado |
+| Panel | `view` | Lanza el dashboard web local (15 vistas, ES/EN); es de solo lectura por defecto y nunca muta estado salvo que la edicion de catalogo se habilite explicitamente con `--allow-write` |
 | Verificacion | `verify approve` + `verify run` | Pone un comando de verificacion en lista blanca y luego ejecuta solo comandos aprobados con salida acotada |
 | Decisiones | `approval answer` | Resuelve aprobaciones humanas pendientes |
 | Intake de solicitudes | `intake.mode` en `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — clasifica cada solicitud y persiste un registro; edita la clave `"intake"` directamente (no es pregunta del asistente ni llega por `--answers`) |
 
-## Visor web de solo lectura
+## Visor web de solo lectura por defecto
 
 Ejecuta `scopegrain view --project .` para inspeccionar tareas, planes DAG,
 olas de ejecucion persistidas, metas, sesiones, aprobaciones, artefactos,
 diario y salud del sistema en espanol o ingles. Consulta
-[Visor y API de solo lectura](docs/viewer.md) para la matriz completa de que
-puede/no puede hacer el usuario y los 30 endpoints.
+[Visor y API](docs/viewer.md) para la matriz completa de que
+puede/no puede hacer el usuario y los endpoints.
 
 - Video recorrido completo (EN + ES): [`docs/assets/viewer-walkthrough.webm`](docs/assets/viewer-walkthrough.webm)
 
@@ -80,8 +80,10 @@ Todo lo demas es maquinaria del agente. Limites que conviene conocer:
   `context.md`
   ahi es el archivo de notas persistentes del owner — los agentes lo
   leen, no lo editan.
-- El visor es de solo lectura por diseno; las mutaciones pasan por la
-  CLI o las tools MCP bajo los gates del workflow.
+- El visor es de solo lectura por defecto; las mutaciones de catalogo solo
+  estan disponibles mediante su modo `--allow-write` habilitado
+  explicitamente, y el resto de mutaciones pasan por la CLI o las tools MCP
+  bajo los gates del workflow.
 
 ## Flujo de trabajo
 
@@ -345,7 +347,7 @@ fresca real (self-run) el 2026-11-23 contra `opencode v2.3.2`: 15/15 subagentes
 `.opencode/skills` ganando precedencia sobre `.agents/skills`,
 `/scopegrain-status` expandiendo en el composer TUI, el MCP `scopegrain`
 exponiendo las 34 tools registradas en ese momento (28 read-only,
-6 local-write; la superficie actual es de 38 en cuatro clases de
+6 local-write; la superficie actual es de 40 en cuatro clases de
 anotacion) con
 `scopegrain_status`/`catalog_list`/`list_tasks` invocados en vivo, el rol
 read-only bloqueando `edit`/`shell` por ausencia de tool, la
@@ -391,5 +393,5 @@ distribucion a la espera de una revision de licencias por pieza.
 - [Referencia de la superficie CLI](docs/cli-reference.md)
 - [Distribucion declarativa: bundles, extensiones y presets](docs/distribution.md)
 - [Investigacion semantica acotada](docs/semantic-discovery.md)
-- [Visor y API de solo lectura](docs/viewer.md)
+- [Visor y API](docs/viewer.md)
 - [Procedencia y atestacion del catalogo](docs/provenance.md)

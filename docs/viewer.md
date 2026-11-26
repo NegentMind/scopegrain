@@ -4,7 +4,8 @@ Visor local de solo lectura (por defecto) para los stores de Scopegrain.
 Dos piezas:
 
 - `src/api/` - una API JSON solo-localhost sobre los stores configurados
-  (`node:http`, cero dependencias, solo GET).
+  (`node:http`, cero dependencias, solo lectura por defecto; la unica
+  escritura es un PUT opt-in acotado, ver mas abajo).
 - `viewer/` - un paquete autocontenido Vite + React + TypeScript +
   Tailwind + shadcn/ui que renderiza los datos de la API.
 
@@ -192,7 +193,7 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por diseno** (loopback-only, solo GET, sin autenticacion). La unica excepcion opt-in es la edicion de documentos del catalogo, disponible solo cuando la API se inicio con `--allow-write`. Soporta cambio inmediato de idioma **Español / English** en la barra superior (337+ claves con paridad 100%).
+El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). La unica excepcion opt-in es la edicion de documentos del catalogo — un PUT acotado con verificacion CAS — disponible solo cuando la API se inicio con `--allow-write`; sin ese opt-in la API no acepta ningun metodo distinto de GET. Soporta cambio inmediato de idioma **Español / English** en la barra superior (337+ claves con paridad 100%).
 
 ### Que SI puede hacer el usuario en las 15 vistas
 
@@ -239,8 +240,8 @@ Capturas verificadas en navegador real (Chromium 1440×900, 0 errores de consola
 
 ```text
 viewer/
-  src/lib/api.ts       cliente tipado sincronizado con los 30 endpoints GET
-                       + el PUT opt-in de edicion del catalogo
+  src/lib/api.ts       cliente tipado de la superficie API usada por el visor,
+                       incluido el PUT opt-in de edicion del catalogo
   src/lib/i18n.ts      diccionarios EN/ES con paridad 100%
   src/lib/useApi.ts    hook de carga/error/refresco
   src/components/ui/   componentes shadcn/ui

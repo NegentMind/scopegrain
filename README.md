@@ -25,8 +25,8 @@ risks.
   `--apply`, discovered manifest commands never auto-run, locks/CAS and a
   local journal prevent silent corruption, and every mutation leaves an
   auditable trail.
-- **Instant visibility:** a local, read-only web dashboard (`scopegrain view`,
-  15 views, EN/ES) and a 35-tool MCP server keep human operators and agents
+- **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
+  15 views, EN/ES) and a 40-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 
 The product is called Scopegrain. `scopegrain` is the CLI entry point
@@ -47,18 +47,18 @@ only the verbs below.
 | Health check | `doctor` | Diagnoses configuration, generated files, journal, stores, hooks, MCP deps, user artifacts and optional integrations — read-only, never repairs silently |
 | Re-investigation | `investigate --diff` | Compares the current project evidence with the recorded discovery decisions and reports what changed |
 | Code structure | `structure status` / `refresh` | Checks freshness stat-only or rebuilds the persisted structural index when stale (`context` stays strictly read-only) |
-| Dashboard | `view` | Starts the local, read-only web dashboard (15 views, EN/ES); it never mutates state |
+| Dashboard | `view` | Starts the local web dashboard (15 views, EN/ES); it is read-only by default and never mutates state unless catalog editing is explicitly enabled with `--allow-write` |
 | Verification | `verify approve` + `verify run` | Whitelists a verification command, then runs only approved commands with bounded output |
 | Decisions | `approval answer` | Resolves pending human-in-the-loop approvals |
 | Request intake | `intake.mode` in `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — classifies each request and persists a record; edit the `"intake"` key directly (not a wizard question, not carried by `--answers`) |
 
-## Read-only web viewer
+## Read-only-by-default web viewer
 
 Run `scopegrain view --project .` to inspect tasks, DAG plans, persisted
 execution waves, goals, sessions, approvals, artifacts, journal operations
 and system health in English or Spanish. See
-[Read-only viewer and API](docs/en/viewer.md) for the full what-you-can /
-cannot-do matrix and all 30 endpoints.
+[Viewer and API](docs/en/viewer.md) for the full what-you-can /
+cannot-do matrix and all endpoints.
 
 - Walkthrough recording (EN + ES): [`docs/assets/viewer-walkthrough.webm`](docs/assets/viewer-walkthrough.webm)
 
@@ -76,8 +76,9 @@ Everything else is agent machinery. Boundaries worth knowing:
 - Operational state lives under `.scopegrain/` by default;
   `context.md` there is
   the owner's persistent notes file — agents read it, they do not edit it.
-- The viewer is read-only by design; mutations go through the CLI or the
-  MCP tools under the workflow gates.
+- The viewer is read-only by default; catalog mutations are only available
+  through its explicitly enabled `--allow-write` mode, and other mutations go
+  through the CLI or the MCP tools under the workflow gates.
 
 ## Workflow
 
@@ -339,7 +340,7 @@ validated in a fresh real session (self-run) on 2026-11-23 against `opencode v2.
 skill IDs with `.opencode/skills` winning precedence over `.agents/skills`,
 `/scopegrain-status` expanding in the TUI composer, the `scopegrain` MCP
 exposing the 34 tools registered at that time (28 read-only,
-6 local-write; the surface is now 35 in four annotation classes) with
+6 local-write; the surface is now 40 in four annotation classes) with
 `scopegrain_status`/`catalog_list`/`list_tasks` invoked live, the read-only
 role blocking `edit`/`shell` by tool absence, interruption/resumption
 repeating no effects, and cleanup leaving no traces in the global OpenCode

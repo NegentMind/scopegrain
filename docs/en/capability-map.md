@@ -214,7 +214,7 @@ untranslated.
 
 ---
 
-## 4. Local API — 38 GET routes
+## 4. Local API — 38 GET routes (one admits opt-in PUT)
 
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
@@ -226,8 +226,15 @@ untranslated.
 `approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` ·
 `workflow` · `graph/files` · `rules`
 
-Security: loopback only, GET only, anti-DNS-rebinding (Host/Origin),
-`Cache-Control: no-store`, `nosniff`, `no-referrer`.
+Security: loopback only, anti-DNS-rebinding (Host/Origin),
+`Cache-Control: no-store`, `nosniff`, `no-referrer`. Read-only by
+default: every non-GET method receives 405. The single exception is
+opt-in — `PUT /api/catalog/:kind/:id` (a bounded catalog document edit
+with CAS verification and bounded JSON body) exists only when the API is
+started with `--allow-write` (`view --allow-write`); without that opt-in
+PUT receives 403 `WRITE_DISABLED` instead of 405, so callers can tell a
+disabled capability apart from a nonexistent method. The viewer static
+surface stays GET-only in every mode.
 
 ## 5. Viewer — 15 views
 
