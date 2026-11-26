@@ -31,7 +31,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyPlan, buildInitPlan } from '../../src/core/bootstrap.mjs';
+import {
+  applyPlan, BOOTSTRAP_POLICY_FILES, buildInitPlan,
+} from '../../src/core/bootstrap.mjs';
 import { createConfig } from '../../src/core/config.mjs';
 import { resolveContext } from '../../src/core/context.mjs';
 import { inspectProject } from '../../src/discovery/inspect.mjs';
@@ -97,8 +99,7 @@ export function lifecycleInstallRoot() {
   // Projected verbatim into <configDir>/policy by buildInitPlan; copied
   // from the real installation so projected bytes match the real ones.
   const realPolicy = path.join(REPO_ROOT, 'policy');
-  for (const p of ['workflow.json', 'operation-limits.json',
-    'methodology.json', 'native-variants.json']) {
+  for (const p of [...BOOTSTRAP_POLICY_FILES, 'native-variants.json']) {
     const dest = writeFile(dir, `policy/${p}`, '');
     fs.copyFileSync(path.join(realPolicy, p), dest);
   }

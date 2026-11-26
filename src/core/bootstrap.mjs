@@ -24,6 +24,11 @@ import { buildVersioningFiles } from './versioning.mjs';
 import { renderNativeAdapters } from '../hosts/native.mjs';
 import { wrapManaged } from './managed-section.mjs';
 
+export const BOOTSTRAP_POLICY_FILES = Object.freeze([
+  'workflow.json', 'operation-limits.json', 'methodology.json',
+  'agent-routing.json',
+]);
+
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const INSTALL_ROOT = path.resolve(MODULE_DIR, '..', '..');
 const TEMPLATES_DIR = path.join(INSTALL_ROOT, 'templates');
@@ -126,8 +131,7 @@ export function buildInitPlan({
 
   // Canonical workflow/limits policy copied verbatim so copied references
   // can resolve ../policy/*.json inside the projected workspace.
-  for (const p of ['workflow.json', 'operation-limits.json',
-    'methodology.json', 'agent-routing.json']) {
+  for (const p of BOOTSTRAP_POLICY_FILES) {
     files.push(planFile(projectRoot, `${prefix}policy/${p}`,
       readTemplate(path.join('..', 'policy', p), templatesDir)));
   }
