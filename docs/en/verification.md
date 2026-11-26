@@ -711,7 +711,15 @@ are stored as literal argv (no quoting, no shell metacharacters, no
 absolute paths or `..` segments); execution uses `spawn` with an args
 array — never a shell string nor `shell:true` — with a timeout (120 s
 default, 600 s cap), bounded captured output and a `cwd` contained in
-the project. The declared `executesProjectCommands:false` capability
-still holds: the harness never runs commands on its own initiative;
-`verify run` is an explicit operator order. Verified with
-`node --test tests/verify-commands.test.mjs` (22 pass, 0 fail).
+the project. The declared `executesProjectCommands:false` capability still holds:
+the harness never runs commands on its own initiative; `verify run` is
+an explicit operator order.
+
+Windows: `.cmd`/`.bat` wrappers remain forbidden. When the `npm`/`npx`
+pin is Node's extensionless shim, the runner applies a closed rewrite to
+the real `node_modules/npm/bin/*-cli.js` entrypoint through the current
+Node runtime, without a shell. Evidence includes `pinnedExe`,
+`resolvedExe`, `resolvedArgv` and `shimRewrite`; an absent, linked or
+non-regular structure fails with `VERIFY_EXEC_REJECTED`. Verified with
+`node --test tests/verify-commands.test.mjs tests/verify-path-pin.test.mjs`
+(31 pass, 0 fail).

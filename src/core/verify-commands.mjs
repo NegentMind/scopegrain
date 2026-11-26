@@ -768,6 +768,38 @@ function wrapSpawnError(e, exe) {
     `cannot start '${exe}': ${e && e.message ? e.message : e}`);
 }
 
+// Windows npm/npx are usually extensionless shell scripts beside a .cmd
+// wrapper. The batch wrapper is correctly forbidden, but the extensionless
+// shim is not executable either. The approved executable remains the pinned
+// shim; the only permitted rewrite is the fixed npm-cli/npx-cli entrypoint
+// in the same installation prefix, launched by the current Node runtime.
+function rewriteWindowsNpmShim(exe, argv0) {
+  if (process.platform !== 'win32') return null;
+  const tool = argv0.toLowerCase();
+  if ((tool !== 'npm' && tool !== 'npx')
+      || path.basename(exe).toLowerCase() !== tool) return null;
+  const entry = path.join(
+    path.dirname(exe), 'node_modules', 'npm', 'bin', `${tool}-cli.js`);
+  let st = null;
+  try { st = fs.lstatSync(entry); } catch { st = null; }
+  if (!st || !st.isFile() || st.isSymbolicLink()) {
+    throw err('VERIFY_EXEC_REJECTED',
+      `cannot map approved ${tool} shim safely to its npm CLI entrypoint: `
+      + `${exe}; expected a regular file at ${entry}`);
+  }
+  let entrypoint = null;
+  try {
+    entrypoint = fs.realpathSync(entry);
+  } catch {
+    entrypoint = null;
+  }
+  if (entrypoint === null) {
+    throw err('VERIFY_EXEC_REJECTED',
+      `cannot resolve approved ${tool} CLI entrypoint safely: ${entry}`);
+  }
+  return { shim: exe, entrypoint, exe: process.execPath, args: [entrypoint] };
+}
+
 const MAX_ASSERT_CHARS = 512;
 const ASSERT_KEYS = ['expectExit', 'expectStdout', 'expectStderr'];
 
@@ -874,12 +906,17 @@ export async function runVerifyCommand(ctx, id, options = {}) {
     }
     exe = rec.exeRealpath;
   }
+  const pinnedExe = hasPin(rec) ? rec.exeRealpath : null;
+  const rewrite = hasPin(rec) ? rewriteWindowsNpmShim(exe, rec.argv[0]) : null;
+  const spawnExe = rewrite ? rewrite.exe : exe;
+  const spawnArgs = rewrite
+    ? [...rewrite.args, ...rec.argv.slice(1)] : rec.argv.slice(1);
   const cwdAbs = resolveCwd(ctx, rec.cwd);
   const started = Date.now();
   return new Promise((resolve, reject) => {
     let child;
     try {
-      child = spawn(exe, rec.argv.slice(1), {
+      child = spawn(spawnExe, spawnArgs, {
         cwd: cwdAbs,
         // Allowlisted env only: approved argv may exfiltrate whatever it
         // can read, so credential-bearing parent vars never reach it.
@@ -938,7 +975,12 @@ export async function runVerifyCommand(ctx, id, options = {}) {
         id: rec.id,
         command: rec.command,
         argv: [...rec.argv],
-        resolvedExe: exe,
+        resolvedExe: spawnExe,
+        resolvedArgv: [...spawnArgs],
+        pinnedExe,
+        shimRewrite: rewrite
+          ? { shim: rewrite.shim, entrypoint: rewrite.entrypoint }
+          : null,
         cwd: rec.cwd,
         status: timedOut ? 'timeout' : (signal ? 'signal' : 'exit'),
         code,

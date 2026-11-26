@@ -865,12 +865,14 @@ mutating verb, and `run` only executes an explicitly approved record as
 literal argv (bounded, never a shell). `--fail-on-error` propagates the
 child exit code (or 1 on timeout/signal) for CI.
 
-Windows note: a declared executable that resolves to a `.cmd`/`.bat`
-PATH shim (typically `npm`, `yarn`, `pnpm`) fails `run` with
-`VERIFY_EXEC_REJECTED` — Node >= 18.20.2 refuses to spawn batch files
-without a shell (CVE-2024-27980). Re-declare the command with a real
-executable: `node <script>` (e.g.
-`node node_modules/npm/bin/npm-cli.js test`) or the tool's `.exe`.
+Windows note: `.cmd`/`.bat` remain forbidden. As a bounded exception,
+when `npm` or `npx` is pinned to Node's extensionless shim, `run` uses
+neither a shell nor the batch wrapper: it internally rewrites execution
+to the real `node_modules/npm/bin/npm-cli.js` or `npx-cli.js` entrypoint
+through the current Node runtime. The result records `pinnedExe`,
+`resolvedExe`, `resolvedArgv` and `shimRewrite`; when that mapping is not
+a safe regular file it fails closed with `VERIFY_EXEC_REJECTED`. Other
+package managers or shims receive no such exception.
 
 ### eval replay — deterministic regression floor
 

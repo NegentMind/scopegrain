@@ -867,12 +867,14 @@ verbos mutantes, y `run` solo ejecuta un registro explicitamente
 aprobado como argv literal (acotado, nunca un shell). `--fail-on-error`
 propaga el codigo de salida del hijo (o 1 en timeout/senal) para CI.
 
-Nota Windows: un ejecutable declarado que resuelve a un shim
-`.cmd`/`.bat` en PATH (típicamente `npm`, `yarn`, `pnpm`) falla en `run`
-con `VERIFY_EXEC_REJECTED` — Node >= 18.20.2 rechaza spawn de ficheros
-batch sin shell (CVE-2024-27980). Vuelve a declarar el comando con un
-ejecutable real: `node <script>` (p.ej. `node node_modules/npm/bin/npm-cli.js test`)
-o el `.exe` de la herramienta.
+Nota Windows: `.cmd`/`.bat` siguen prohibidos. Como caso acotado,
+cuando `npm` o `npx` se pinea al shim extensionless de Node, `run` no usa
+shell ni el wrapper batch: reescribe internamente la ejecución al
+entrypoint real `node_modules/npm/bin/npm-cli.js` o `npx-cli.js` mediante
+el runtime Node actual. El resultado registra `pinnedExe`, `resolvedExe`,
+`resolvedArgv` y `shimRewrite`; si ese mapeo no es un archivo regular
+seguro, falla cerrado con `VERIFY_EXEC_REJECTED`. Otros gestores o shims
+no reciben esta excepción.
 
 ### eval replay — suelo de regresion determinista
 

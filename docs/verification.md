@@ -724,5 +724,13 @@ nunca una cadena de shell ni `shell:true` — con timeout (120 s por
 defecto, tope 600 s), salida acotada y `cwd` contenido en el proyecto.
 La capacidad declarada `executesProjectCommands:false` se mantiene: el
 arnes no ejecuta comandos por iniciativa propia; `verify run` es una
-orden explicita del operador. Verificado con
-`node --test tests/verify-commands.test.mjs` (22 pass, 0 fail).
+orden explicita del operador.
+
+Windows: los wrappers `.cmd`/`.bat` siguen prohibidos. Si el pin de
+`npm`/`npx` es el shim extensionless instalado por Node, el runner aplica
+una reescritura cerrada al entrypoint real `node_modules/npm/bin/*-cli.js`
+usando el runtime Node actual, sin shell. La evidencia incluye `pinnedExe`,
+`resolvedExe`, `resolvedArgv` y `shimRewrite`; una estructura ausente,
+enlazada o no regular produce `VERIFY_EXEC_REJECTED`. Verificado con
+`node --test tests/verify-commands.test.mjs tests/verify-path-pin.test.mjs`
+(31 pass, 0 fail).

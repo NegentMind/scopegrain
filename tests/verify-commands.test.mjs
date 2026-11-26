@@ -5,6 +5,8 @@
 // is the only executor and it refuses every unapproved record.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { run } from '../src/cli.mjs';
 import {
   applyAddCommand, applyApproveCommand, applyApproveDiscoveredCommands,
@@ -568,6 +570,61 @@ test('verify run asserts are literal-substring evidence, never silent', async ()
     assert.equal(out.code, 0);
     assert.equal(out.asserts.passed, false);
   } finally { cleanup(dir); }
+});
+
+
+test('Windows npm shim resolves through node.exe without shell or .cmd', async (t) => {
+  if (process.platform !== 'win32') {
+    t.skip('Windows-only shim layout');
+    return;
+  }
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const oldPath = process.env.PATH;
+  try {
+    const shim = writeFile(dir, 'shimbin/npm', '#!/bin/sh\n# fake npm shim\n');
+    const entry = writeFile(dir,
+      'shimbin/node_modules/npm/bin/npm-cli.js',
+      "console.log('npm-shim-ok:'+process.argv.slice(2).join(' '));\n");
+    process.env.PATH = `${path.dirname(shim)}${path.delimiter}${oldPath}`;
+    const { record } = applyAddCommand(ctx, { command: 'npm run test' });
+    applyApproveCommand(ctx, record.id);
+
+    const result = await runVerifyCommand(ctx, record.id);
+    assert.equal(result.status, 'exit');
+    assert.equal(result.code, 0);
+    assert.ok(result.stdout.includes('npm-shim-ok:run test'));
+    assert.equal(result.resolvedExe, process.execPath);
+    assert.equal(result.pinnedExe, fs.realpathSync(shim));
+    assert.equal(result.shimRewrite.shim, fs.realpathSync(shim));
+    assert.equal(result.shimRewrite.entrypoint, fs.realpathSync(entry));
+    assert.deepEqual(result.resolvedArgv,
+      [fs.realpathSync(entry), 'run', 'test']);
+  } finally {
+    process.env.PATH = oldPath;
+    cleanup(dir);
+  }
+});
+
+test('Windows npm shim fails closed when the CLI entrypoint is absent', async (t) => {
+  if (process.platform !== 'win32') {
+    t.skip('Windows-only shim layout');
+    return;
+  }
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const oldPath = process.env.PATH;
+  try {
+    const shim = writeFile(dir, 'shimbin/npm', '#!/bin/sh\n# fake npm shim\n');
+    process.env.PATH = `${path.dirname(shim)}${path.delimiter}${oldPath}`;
+    const { record } = applyAddCommand(ctx, { command: 'npm run test' });
+    applyApproveCommand(ctx, record.id);
+    await assert.rejects(
+      runVerifyCommand(ctx, record.id),
+      (e) => e.code === 'VERIFY_EXEC_REJECTED'
+        && e.message.includes('cannot map approved npm shim safely'));
+  } finally {
+    process.env.PATH = oldPath;
+    cleanup(dir);
+  }
 });
 
 // --- CLI plumbing ----------------------------------------------------------
