@@ -979,6 +979,47 @@ de verificacion y rutas de proyecto. Precedencia estricta:
 `workspace > --answers > repo-signals > user-global > policy-defaults`.
 Un workspace ya inicializado nunca hereda ni mezcla cambios globales en runtime.
 
+### plan create: brief de planificación por miembro
+
+Las entradas V3 de `tasks[]` aceptan, además de los campos forward de tarea,
+`premortem` (string), `stopConditions` (array de strings no vacíos),
+`cynefin`, `riskRegister` (`risk` con `likelihood`/`impact` opcionales,
+`mitigation` y `trigger`), `gateJustification`, `verifiedEvidence` e
+`isItNow` (strings no vacíos). Son metadatos del miembro del plan: se
+validan y persisten en el registro JSON del plan, pero no se copian al
+registro de la tarea generada. Cuando el miembro declara `effort` y
+`estimate.appetite`, `plan create` exige `appetite >= effort` usando el
+orden `hours < day < days < weeks`.
+
+### plan doc (proyección markdown derivada)
+
+```text
+scopegrain plan doc --project PATH KEY
+```
+
+Regenera `<plansDir>/<KEY>.plan.md` desde el registro JSON del plan y los
+registros vivos de sus miembros. El nombre `.plan.md` evita sobrescribir un
+documento manual `<KEY>.md`. La proyección incluye resumen de triage
+`do/defer/skip/blocked`, agregados `uphill/downhill` y una sección por
+miembro con contrato, evidencia verificada, riesgos e iteraciones (`steps`).
+Es idempotente (`changed:false` si no cambia) y el JSON sigue siendo la
+fuente autoritativa. `planDocs` marca estas entradas con `generated:true` y
+`planKey`.
+
+### routing declarativo de agentes
+
+El archivo de proyecto `.scopegrain/policy/agent-routing.json` tiene la
+forma `{schemaVersion:1, rules:[{id?, match:{keyPrefix?, backlog?},
+agentRole?, requiredCapabilities?}]}`. Cada regla exige al menos una
+condición y un destino; todas las condiciones declaradas deben coincidir y
+la primera regla coincidente gana. `keyPrefix` se compara con el slug completo, el slug sin el
+prefijo numérico `NNN-`, `planKey` e id; `backlog` es igualdad exacta. El paquete de workflow
+expone la resolución en `taskRouting.agentRouting`: un match aporta
+`effectiveAgentRole` y capacidades base aditivas; sin match conserva el rol
+declarado o el default del orquestador (`fallback`) y nunca inventa uno.
+Es declarativo: no ejecuta agentes ni implica que el host tenga esa
+capacidad.
+
 ### plan run (persistencia de olas)
 
 ```text

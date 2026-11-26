@@ -54,6 +54,14 @@ recorded root-cause investigation first (see "Debugging evidence" below).
 New or complex logic adds `test-driven-development`; security-sensitive work
 adds `doubt-driven-development` or `security-and-hardening`.
 
+On dispatch, read `taskRouting.agentRouting` from the workflow packet. The
+project policy `.scopegrain/policy/agent-routing.json` maps task/plan key
+prefixes or backlog domains to `agentRole` and baseline
+`requiredCapabilities`. A matching rule supplies the role; capability lists
+are additive with the task declaration. Without a match preserve the task's
+declared role or the orchestrator default (`fallback` says which); never
+invent a persona or silently execute one agent from another.
+
 ### Feature-add detection (spec gate)
 
 The detected task type does NOT decide whether the task is a feature-add.

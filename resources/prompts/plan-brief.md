@@ -156,6 +156,23 @@ triage risk cannot be absent from it.
 - **Dependencies** (plan task keys — the DAG); initial state PLAN; task
   record under `.scopegrain/tasks` created on demand
 
+In the JSON plan record those per-member planning answers live on the
+member entry itself, not on the generated task record: `premortem` (string),
+`stopConditions` (non-empty string array), `cynefin`, `riskRegister`
+(`risk` plus optional `likelihood`, `impact`, `mitigation`, `trigger`),
+`gateJustification`, `verifiedEvidence` and `isItNow` (free-form strings —
+the harness preserves the answer to the three NOW questions without
+inventing a boolean structure). `estimate.appetite` must be greater than or
+equal to the member `effort` bucket when both are declared.
+
+The derived markdown projection (`scopegrain plan doc`, stored as
+`<key>.plan.md` so handwritten `<key>.md` files are not overwritten) uses
+the same planning shape: frontmatter identity, a summary with member count,
+triage counts (`do/defer/skip/blocked`) and aggregated uphill/downhill
+uncertainty, then one member section with contract, verified evidence,
+risk register and iterations (`steps`). JSON remains authoritative; the
+markdown is a regenerated view, never a second plan format.
+
 ## Definition of Done — per level (gate, not afterthought)
 
 | Level | Minimum |

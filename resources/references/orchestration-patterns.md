@@ -158,6 +158,7 @@ This catalog is harness-agnostic, but hosts differ in what they enforce:
 | Per-persona frontmatter | Fields like `tools`, `model`, `disallowedTools`, `maxTurns` may be honored only in subagent mode — check the host. If a persona depends on a skill or tool being loaded, configure it at session level so it works in both modes. |
 | Built-in read-only agents | Many hosts ship explore/plan/general-purpose agents. Don't redefine them; layer specialist personas on top. |
 | Cost knobs | If the host allows per-persona model selection, cheap models for coverage scans and strong models for security review is a legitimate optimization. |
+| Declarative routing | A project routing table (`.scopegrain/policy/agent-routing.json`) may map task/plan key prefixes or backlog domains to `agentRole` and baseline `requiredCapabilities`. This is data consumed when the orchestrator builds a brief, not a router persona and not an execution mechanism. First matching rule wins; absent matches preserve the declared role/default. |
 
 ### Worked example: teammate mode for competing-hypothesis debugging
 

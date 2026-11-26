@@ -11,7 +11,9 @@ import {
   getPlan, planRunState, planWaves, preparePlan, recordPlanRun,
 } from '../src/core/plans.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
-import { renderTaskDoc, writeTaskDoc } from '../src/core/taskdoc.mjs';
+import {
+  renderPlanDoc, renderTaskDoc, writePlanDoc, writeTaskDoc,
+} from '../src/core/taskdoc.mjs';
 import { getTask } from '../src/core/tasks.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { run } from '../src/cli.mjs';
@@ -67,6 +69,41 @@ test('writeTaskDoc is idempotent: second call reports unchanged', () => {
     assert.ok(fs.existsSync(first.path));
     const second = writeTaskDoc(ctx, id);
     assert.equal(second.changed, false);
+  } finally { cleanup(dir); }
+});
+
+test('writePlanDoc projects triage, uncertainty, evidence, risks and iterations', () => {
+  const { dir, ctx } = fixture();
+  try {
+    // fixture() already applied PLAN; enrich it through a fresh temp copy is
+    // not possible create-only, so render against existing generated members
+    // plus a direct render fixture for the semantic sections.
+    const first = writePlanDoc(ctx, 'rel-2');
+    const second = writePlanDoc(ctx, 'rel-2');
+    assert.equal(first.changed, true);
+    assert.equal(second.changed, false);
+    assert.ok(first.path.endsWith(`rel-2.plan.md`));
+    const doc = fs.readFileSync(first.path, 'utf8');
+    assert.match(doc, /kind: plan/);
+    assert.match(doc, /do: 3/);
+    assert.match(doc, /defer: 1/);
+    assert.match(doc, /## (Members|Miembros)/);
+    assert.match(doc, /Do not edit by hand|No editar a mano/);
+    const plan = getPlan(ctx, 'rel-2');
+    plan.tasks[0].verifiedEvidence = 'registry evidence';
+    plan.tasks[0].riskRegister = [{ risk: 'bad projection', likelihood: 'low',
+      impact: 'high', mitigation: 'derived only', trigger: 'manual conflict' }];
+    const member = getTask(ctx, plan.tasks[0].id);
+    member.uncertainty = { uphill: 1, downhill: 4 };
+    member.steps = [{ text: 'inspect current record', status: 'pending' }];
+    member.contract = 'member contract';
+    const rendered = renderPlanDoc(plan, [member], 'es');
+    assert.match(rendered, /registry evidence/);
+    assert.match(rendered, /manual conflict/);
+    assert.match(rendered, /inspect current record/);
+    assert.match(rendered, /member contract/);
+    assert.match(rendered, /uphill[^\n]*total 1[^\n]*count 1/);
+    assert.match(rendered, /downhill[^\n]*total 4[^\n]*count 1/);
   } finally { cleanup(dir); }
 });
 

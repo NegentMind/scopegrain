@@ -117,6 +117,18 @@ annotations (optional on input, emitted as null defaults on V3 writes):
 | `rationale` | non-empty string or null | Why the planner picked this member — distinct from `triageReason`, which justifies the triage decision. |
 | `parameterOverrides` | `{key: string|number|boolean}` or null | Scalar values overriding the member's defaults for this instance (e.g. timeout, input payload). Declarative; hosts resolve them. |
 | `instructionPatches` | `[non-empty string]` or null | Extra instructions appended only to this instance of the member. |
+| `premortem` | non-empty string or null | Member-level pre-mortem analysis. |
+| `stopConditions` | `[non-empty string]` or null | Member-specific cancellation triggers. |
+| `cynefin` | `clear\|complicated\|complex\|chaotic\|confused` or null | Member complexity classification. |
+| `riskRegister` | `[{risk, likelihood?, impact?, mitigation?, trigger?}]` or null | Member risk register; likelihood/impact use `low\|medium\|high`, `trigger` names the condition that activates mitigation. The same optional `trigger` key is accepted in plan-level risk entries. |
+| `gateJustification` | non-empty string or null | Why the reality-check evidence supports the gate decision. |
+| `verifiedEvidence` | non-empty string or null | Step-0 evidence against current code/docs, preserved as text. |
+| `isItNow` | non-empty string or null | Free-form answer to the three NOW questions (right problem, appetite/scope, urgency). The harness validates shape only and does not invent a boolean checklist. |
+
+When a member declares both `effort` and `estimate.appetite`, `plan create`
+rejects the input unless the appetite bucket is greater than or equal to the
+effort bucket (`hours < day < days < weeks`). These brief fields remain on
+the plan member entry; they are not copied into the generated task record.
 
 Declarative data-flow wiring also lives on the V3 plan record:
 

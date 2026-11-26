@@ -525,11 +525,14 @@ export function createApiQueries(ctx, options = {}) {
       const fst = lstatOrNull(file);
       if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
       const fm = frontmatterSummary(file);
+      const generated = name.endsWith('.plan.md') && fm.kind === 'plan';
       out.docs.push({
         name,
         title: fm.title ?? name.replace(/\.md$/, ''),
         status: fm.status ?? null,
         kind: fm.kind ?? null,
+        generated: generated || null,
+        planKey: generated ? name.slice(0, -'.plan.md'.length) : null,
         date: fm.date ?? (/^(\d{4}-\d{2}-\d{2})/.exec(name)?.[1] ?? null),
         bytes: fst.size,
         updatedAt: fst.mtime.toISOString(),

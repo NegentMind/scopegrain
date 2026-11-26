@@ -20,9 +20,9 @@ recorded in [verification](verification.md) (it changes with every run).
 
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 162 registered subcommands, lazy per-command imports | Human and agent |
+| CLI `bin/scopegrain.mjs` | 163 registered subcommands, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 40 `scopegrain_*` tools: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 8 writers (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
-| Local API `src/api/server.mjs` | 38 GET routes `/api/*` | Loopback-only, GET-only |
+| Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — one route admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 15 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 144 entries + 32 aliases | Projectable into the project |
 

@@ -66,6 +66,12 @@ below.
   raw evidence + open questions) and the rework bound before escalation.
   Settle ambiguous contracts before dispatch; an unresolved product or
   permission decision blocks it.
+- Resolve the delegate role declaratively from the workflow packet's
+  `taskRouting.agentRouting`: when `.scopegrain/policy/agent-routing.json`
+  matches the task/plan key prefix or backlog, use its mapped `agentRole`
+  and additive `requiredCapabilities`; when it does not match, preserve the
+  task declaration or the orchestrator default. The table never executes or
+  invents a role by itself.
 - Keep decisions, critical policies and final approval with the lead;
   read-only roles return findings for the lead to persist
   (`references/orchestration-patterns`).

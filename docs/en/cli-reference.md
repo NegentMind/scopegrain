@@ -976,6 +976,47 @@ verification commands and project paths. Strict precedence:
 `workspace > --answers > repo-signals > user-global > policy-defaults`.
 An already-initialized workspace never inherits or merges global changes at runtime.
 
+### plan create: per-member planning brief
+
+V3 `tasks[]` entries accept, in addition to forwarded task fields,
+`premortem` (string), `stopConditions` (array of non-empty strings),
+`cynefin`, `riskRegister` (`risk` with optional `likelihood`/`impact`,
+`mitigation` and `trigger`), `gateJustification`, `verifiedEvidence` and
+`isItNow` (non-empty strings). They are plan-member metadata: validated and
+persisted in the plan JSON record, but not copied into the generated task
+record. When a member declares both `effort` and `estimate.appetite`,
+`plan create` requires `appetite >= effort` using
+`hours < day < days < weeks`.
+
+### plan doc (derived markdown projection)
+
+```text
+scopegrain plan doc --project PATH KEY
+```
+
+Regenerates `<plansDir>/<KEY>.plan.md` from the plan JSON record and the
+live member task records. The `.plan.md` name avoids overwriting a manual
+`<KEY>.md` document. The projection includes the `do/defer/skip/blocked`
+triage summary, aggregated `uphill/downhill` axes and one section per member
+with contract, verified evidence, risks and iterations (`steps`). It is
+idempotent (`changed:false` when unchanged) and JSON remains authoritative.
+`planDocs` marks these entries with `generated:true` and `planKey`.
+
+### declarative agent routing
+
+The project file `.scopegrain/policy/agent-routing.json` has the shape
+`{schemaVersion:1, rules:[{id?, match:{keyPrefix?, backlog?}, agentRole?,
+requiredCapabilities?}]}`. Each rule needs at least one condition and one
+target; all declared conditions must match and the first matching rule wins.
+`keyPrefix` is compared with the full task slug, the slug without its
+numeric `NNN-` prefix, `planKey` and id; `backlog` is
+an exact match. The workflow packet exposes the resolution at
+`taskRouting.agentRouting`: a match supplies `effectiveAgentRole` and
+additive baseline capabilities; without a match it preserves the declared
+role or the orchestrator default (`fallback`) and never invents one. This
+is declarative data: it neither executes agents nor proves the host has
+that capability.
+
 ### plan run (wave progress persistence)
 
 ```text

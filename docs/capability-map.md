@@ -15,9 +15,9 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 162 subcomandos registrados, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 163 subcomandos registrados, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 40 tools `scopegrain_*`: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 8 de escritura (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 38 rutas GET `/api/*` | Loopback-only, GET-only |
+| API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — una ruta admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 15 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 144 entradas + 32 aliases | Proyectable al proyecto |
 

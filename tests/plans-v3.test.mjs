@@ -133,6 +133,91 @@ test('input validation: enums, triage keys, budget, risk grades', () => {
   } finally { cleanup(dir); }
 });
 
+test('V3 member plan-brief fields persist on plan entries, not task records', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const p = JSON.parse(JSON.stringify(V3_PLAN));
+    p.tasks[0].effort = 'day';
+    p.tasks[0].estimate = { turns: 3, appetite: 'days' };
+    p.tasks[0].uncertainty = { uphill: 2, downhill: 5 };
+    p.tasks[0].premortem = 'the planner mistook a docs-only change for core work';
+    p.tasks[0].stopConditions = ['appetite exceeded', 'premise invalidated'];
+    p.tasks[0].cynefin = 'complicated';
+    p.tasks[0].riskRegister = [
+      { risk: 'scope creep', likelihood: 'medium', impact: 'high',
+        mitigation: 'bounded member contract', trigger: 'new files appear' },
+    ];
+    p.tasks[0].gateJustification = 'real gap confirmed in current plan schema';
+    p.tasks[0].verifiedEvidence = 'preparePlan stores only triage annotations today';
+    p.tasks[0].isItNow = 'right problem; appetite fits; recover before dispatch';
+    const prepared = preparePlan(ctx, p);
+    const entry = prepared.plan.tasks[0];
+    assert.equal(entry.premortem, p.tasks[0].premortem);
+    assert.deepEqual(entry.stopConditions, p.tasks[0].stopConditions);
+    assert.equal(entry.cynefin, 'complicated');
+    assert.deepEqual(entry.riskRegister, [
+      { risk: 'scope creep', likelihood: 'medium', impact: 'high',
+        mitigation: 'bounded member contract', trigger: 'new files appear' },
+    ]);
+    assert.equal(entry.gateJustification, p.tasks[0].gateJustification);
+    assert.equal(entry.verifiedEvidence, p.tasks[0].verifiedEvidence);
+    assert.equal(entry.isItNow, p.tasks[0].isItNow);
+    // V3 member entries emit null defaults for the brief keys when unset.
+    for (const k of ['premortem', 'stopConditions', 'cynefin', 'riskRegister',
+      'gateJustification', 'verifiedEvidence', 'isItNow']) {
+      assert.equal(prepared.plan.tasks[1][k], null);
+    }
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    assert.equal(getPlan(ctx, 'rel-3').tasks[0].isItNow, p.tasks[0].isItNow);
+    const generated = getTask(ctx, entry.id);
+    assert.equal(generated.effort, 'day');
+    assert.deepEqual(generated.estimate, { turns: 3, appetite: 'days' });
+    assert.deepEqual(generated.uncertainty, { uphill: 2, downhill: 5 });
+    // The brief is plan-member metadata; task records do not invent copies.
+    assert.equal(generated.premortem, undefined);
+    assert.equal(generated.gateJustification, undefined);
+  } finally { cleanup(dir); }
+});
+
+test('member appetite must be greater than or equal to member effort', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const p = JSON.parse(JSON.stringify(V3_PLAN));
+    p.tasks[0].effort = 'weeks';
+    p.tasks[0].estimate = { turns: 10, appetite: 'days' };
+    assert.throws(() => preparePlan(ctx, p), (e) => e.code === 'INVALID_PLAN'
+      && /appetite.*effort/.test(e.message));
+    p.tasks[0].estimate.appetite = 'weeks';
+    assert.equal(preparePlan(ctx, p).plan.tasks[0].key, 'base');
+    delete p.tasks[0].estimate.appetite;
+    assert.equal(preparePlan(ctx, p).plan.tasks[0].key, 'base');
+  } finally { cleanup(dir); }
+});
+
+test('member plan-brief input validation rejects malformed shapes', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const bad = (mut, code) => {
+      const p = JSON.parse(JSON.stringify(V3_PLAN));
+      mut(p);
+      assert.throws(() => preparePlan(ctx, p), (e) => e.code === code);
+    };
+    bad((p) => { p.tasks[0].premortem = ''; }, 'INVALID_PLAN');
+    bad((p) => { p.tasks[0].stopConditions = 'stop'; }, 'INVALID_PLAN');
+    bad((p) => { p.tasks[0].stopConditions = ['']; }, 'INVALID_PLAN');
+    bad((p) => { p.tasks[0].cynefin = 'vortex'; }, 'INVALID_PLAN');
+    bad((p) => {
+      p.tasks[0].riskRegister = [{ risk: 'x', trigger: 3 }];
+    }, 'INVALID_PLAN');
+    bad((p) => {
+      p.tasks[0].riskRegister = [{ risk: 'x', extra: true }];
+    }, 'UNKNOWN_KEY');
+    bad((p) => { p.tasks[0].gateJustification = ''; }, 'INVALID_PLAN');
+    bad((p) => { p.tasks[0].verifiedEvidence = 42; }, 'INVALID_PLAN');
+    bad((p) => { p.tasks[0].isItNow = false; }, 'INVALID_PLAN');
+  } finally { cleanup(dir); }
+});
+
 test('budget limit overrides normalize and persist through apply', () => {
   const { dir, ctx } = ctxFixture();
   try {

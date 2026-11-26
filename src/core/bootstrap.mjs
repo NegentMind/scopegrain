@@ -127,7 +127,7 @@ export function buildInitPlan({
   // Canonical workflow/limits policy copied verbatim so copied references
   // can resolve ../policy/*.json inside the projected workspace.
   for (const p of ['workflow.json', 'operation-limits.json',
-    'methodology.json']) {
+    'methodology.json', 'agent-routing.json']) {
     files.push(planFile(projectRoot, `${prefix}policy/${p}`,
       readTemplate(path.join('..', 'policy', p), templatesDir)));
   }

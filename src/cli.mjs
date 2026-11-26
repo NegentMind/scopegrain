@@ -331,6 +331,10 @@ const COMMANDS = {
     flags: ['--project', '--config'], pos: 1,
     usage: 'plan stories --project PATH KEY',
   },
+  'plan doc': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'plan doc --project PATH KEY',
+  },
   'specification clarify': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,
     usage: 'specification clarify --project PATH --input FILE [--apply]',
@@ -2061,6 +2065,10 @@ async function cmdPlan(sub, positional, flags) {
   if (sub === 'stories') {
     const { renderStoryTaskList } = await import('./core/story-tasks.mjs');
     return renderStoryTaskList(ctx, positional[0]);
+  }
+  if (sub === 'doc') {
+    const { writePlanDoc } = await import('./core/taskdoc.mjs');
+    return writePlanDoc(ctx, positional[0]);
   }
   throw err('INVALID_ARGS', `unknown plan subcommand '${sub}'`);
 }

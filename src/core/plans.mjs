@@ -77,6 +77,18 @@ const PLAN_V3_EXT_DEFAULTS = { version: 1 };
 // input and stored members, emitted with null defaults on V3 writes.
 const PLAN_MEMBER_EXT_KEYS = new Set(
   ['rationale', 'parameterOverrides', 'instructionPatches']);
+// Per-member plan-brief metadata restored from the legacy planning
+// contract. These fields describe why/how the planner admitted the member;
+// they stay on the plan entry and are not copied into the task record.
+const PLAN_MEMBER_BRIEF_KEYS = new Set([
+  'premortem', 'stopConditions', 'cynefin', 'riskRegister',
+  'gateJustification', 'verifiedEvidence', 'isItNow',
+]);
+const PLAN_MEMBER_ALL_EXT_KEYS = new Set([
+  ...PLAN_MEMBER_EXT_KEYS, ...PLAN_MEMBER_BRIEF_KEYS,
+]);
+const EFFORT_ORDER = new Map(
+  ['hours', 'day', 'days', 'weeks'].map((v, i) => [v, i]));
 const PLAN_TYPES = new Set(['static', 'dynamic', 'hybrid']);
 const TRIGGER_KINDS = new Set(['manual', 'scheduled', 'event', 'derived']);
 const SYNTHESIS_STRATEGIES = new Set(
@@ -93,7 +105,7 @@ const PLAN_INPUT_KEYS = new Set(
 const PLAN_TASK_KEYS = new Set(
   ['key', 'title', 'contract', 'scope', 'dependsOn', 'scenarioRefs',
     'triage', 'triageReason', 'methodology', ...TASK_V3_FORWARD,
-    ...PLAN_MEMBER_EXT_KEYS]);
+    ...PLAN_MEMBER_ALL_EXT_KEYS]);
 const PLAN_KEYS = new Set([
   'schemaVersion', 'key', 'title', 'authorContext', 'inputDigest',
   'tasks', 'createdAt', 'specId', 'designId', ...PLAN_V3_KEYS,
@@ -120,35 +132,39 @@ function validateTriageEntry(value, label) {
   return { decision: value.decision, reason: value.reason ?? null };
 }
 
-function validateRiskRegister(value, label) {
+function validateRiskRegister(value, label, code = 'INVALID_PLAN') {
   if (!Array.isArray(value)) {
-    throw err('INVALID_PLAN', `${label} must be an array`);
+    throw err(code, `${label} must be an array`);
   }
   return value.map((r, i) => {
     const rl = `${label}[${i}]`;
     if (r === null || typeof r !== 'object' || Array.isArray(r)) {
-      throw err('INVALID_PLAN', `${rl} must be an object`);
+      throw err(code, `${rl} must be an object`);
     }
     for (const k of Object.keys(r)) {
-      if (!['risk', 'likelihood', 'impact', 'mitigation'].includes(k)) {
+      if (!['risk', 'likelihood', 'impact', 'mitigation', 'trigger']
+        .includes(k)) {
         throw err('UNKNOWN_KEY', `${rl} received unknown key '${k}'`);
       }
     }
     if (typeof r.risk !== 'string' || r.risk.trim() === '') {
-      throw err('INVALID_PLAN', `${rl}.risk must be a non-empty string`);
+      throw err(code, `${rl}.risk must be a non-empty string`);
     }
     for (const g of ['likelihood', 'impact']) {
       if (r[g] !== undefined && r[g] !== null && !RISK_GRADES.has(r[g])) {
-        throw err('INVALID_PLAN', `${rl}.${g} must be low|medium|high`);
+        throw err(code, `${rl}.${g} must be low|medium|high`);
       }
     }
-    if (r.mitigation !== undefined && r.mitigation !== null
-        && typeof r.mitigation !== 'string') {
-      throw err('INVALID_PLAN', `${rl}.mitigation must be a string`);
+    for (const g of ['mitigation', 'trigger']) {
+      if (r[g] !== undefined && r[g] !== null
+          && typeof r[g] !== 'string') {
+        throw err(code, `${rl}.${g} must be a string`);
+      }
     }
     return {
       risk: r.risk, likelihood: r.likelihood ?? null,
       impact: r.impact ?? null, mitigation: r.mitigation ?? null,
+      trigger: r.trigger ?? null,
     };
   });
 }
@@ -404,6 +420,45 @@ function validatePlanMemberExt(t, label, code) {
   return out;
 }
 
+// Per-member plan-brief metadata. These are deliberately free-form strings
+// where the planning prompt asks for a reasoned answer; the harness validates
+// shape and preserves evidence, but does not infer truth or booleans from it.
+function validatePlanMemberBrief(t, label, code) {
+  const out = {};
+  const nonEmptyText = (k) => {
+    if (t[k] === undefined) return;
+    if (t[k] !== null
+        && (typeof t[k] !== 'string' || t[k].trim() === '')) {
+      throw err(code, `${label}.${k} must be a non-empty string or null`);
+    }
+    out[k] = t[k];
+  };
+  for (const k of ['premortem', 'gateJustification', 'verifiedEvidence',
+    'isItNow']) nonEmptyText(k);
+  if (t.stopConditions !== undefined) {
+    if (t.stopConditions !== null
+        && (!Array.isArray(t.stopConditions)
+          || !t.stopConditions.every(
+            (s) => typeof s === 'string' && s.trim() !== ''))) {
+      throw err(code,
+        `${label}.stopConditions must be an array of non-empty strings or null`);
+    }
+    out.stopConditions = t.stopConditions;
+  }
+  if (t.cynefin !== undefined) {
+    if (t.cynefin !== null && !CYNEFIN_DOMAINS.has(t.cynefin)) {
+      throw err(code,
+        `${label}.cynefin must be clear|complicated|complex|chaotic|confused or null`);
+    }
+    out.cynefin = t.cynefin;
+  }
+  if (t.riskRegister !== undefined) {
+    out.riskRegister = t.riskRegister === null ? null
+      : validateRiskRegister(t.riskRegister, `${label}.riskRegister`, code);
+  }
+  return out;
+}
+
 // Declarative output->input wiring between members: each binding names
 // the producer member (from.output) feeding a consumer member input
 // (to.input). The harness validates references and shape only — hosts
@@ -594,8 +649,10 @@ export function validatePlanInput(ctx, input) {
         && typeof t.triageReason !== 'string') {
       throw err('INVALID_PLAN', `tasks[${i}].triageReason must be a string`);
     }
-    const memberExt = validatePlanMemberExt(t, `tasks[${i}]`,
-      'INVALID_PLAN');
+    const memberExt = {
+      ...validatePlanMemberExt(t, `tasks[${i}]`, 'INVALID_PLAN'),
+      ...validatePlanMemberBrief(t, `tasks[${i}]`, 'INVALID_PLAN'),
+    };
     const v3Forward = {};
     for (const k of TASK_V3_FORWARD) {
       if (t[k] !== undefined) v3Forward[k] = t[k];
@@ -632,6 +689,13 @@ export function validatePlanInput(ctx, input) {
         planKey: key, scenarioRefs: t.scenarioRefs,
       } : {}),
     });
+    const effortRank = EFFORT_ORDER.get(clean.v3?.effort);
+    const appetiteRank = EFFORT_ORDER.get(clean.v3?.estimate?.appetite);
+    if (effortRank !== undefined && appetiteRank !== undefined
+        && appetiteRank < effortRank) {
+      throw err('INVALID_PLAN',
+        `tasks[${i}].estimate.appetite must be greater than or equal to effort`);
+    }
     const dependsOn = t.dependsOn === undefined ? [] : t.dependsOn;
     if (!Array.isArray(dependsOn)) {
       throw err('INVALID_PLAN', `tasks[${i}].dependsOn must be an array`);
@@ -766,7 +830,14 @@ export function preparePlan(ctx, input) {
           triageReason: p.t.triageReason ?? null,
           rationale: p.t.rationale ?? null,
           parameterOverrides: p.t.parameterOverrides ?? null,
-          instructionPatches: p.t.instructionPatches ?? null }
+          instructionPatches: p.t.instructionPatches ?? null,
+          premortem: p.t.premortem ?? null,
+          stopConditions: p.t.stopConditions ?? null,
+          cynefin: p.t.cynefin ?? null,
+          riskRegister: p.t.riskRegister ?? null,
+          gateJustification: p.t.gateJustification ?? null,
+          verifiedEvidence: p.t.verifiedEvidence ?? null,
+          isItNow: p.t.isItNow ?? null }
         : {}),
     });
     const rel = `${ctx.config.paths.tasks}/${p.id}.json`;
@@ -844,7 +915,7 @@ export function validatePlanShape(plan, label = 'plan') {
   const taskEntryRequired = ['key', 'id', 'dependsOn', 'triage',
     'triageReason'];
   const taskEntryKeys = plan.schemaVersion === 3
-    ? [...taskEntryRequired, ...PLAN_MEMBER_EXT_KEYS]
+    ? [...taskEntryRequired, ...PLAN_MEMBER_ALL_EXT_KEYS]
     : ['key', 'id', 'dependsOn'];
   for (const [i, t] of plan.tasks.entries()) {
     if (t === null || typeof t !== 'object' || Array.isArray(t)) {
@@ -870,6 +941,7 @@ export function validatePlanShape(plan, label = 'plan') {
           `${label}.tasks[${i}].triageReason must be a string or null`);
       }
       validatePlanMemberExt(t, `${label}.tasks[${i}]`, 'PLAN_MALFORMED');
+      validatePlanMemberBrief(t, `${label}.tasks[${i}]`, 'PLAN_MALFORMED');
     }
     requireKey(t.key, `${label}.tasks[${i}].key`);
     if (keys.has(t.key)) {
@@ -1258,7 +1330,18 @@ export function createOwnedPlanStore(ctx, options) {
       tasks: doc.tasks.map((t) => ({ key: t.key, id: t.id,
         dependsOn: [...t.dependsOn],
         ...(doc.schemaVersion === 3
-          ? { triage: t.triage, triageReason: t.triageReason } : {}) })),
+          ? { triage: t.triage, triageReason: t.triageReason,
+            rationale: t.rationale ?? null,
+            parameterOverrides: t.parameterOverrides ?? null,
+            instructionPatches: t.instructionPatches ?? null,
+            premortem: t.premortem ?? null,
+            stopConditions: t.stopConditions ?? null,
+            cynefin: t.cynefin ?? null,
+            riskRegister: t.riskRegister ?? null,
+            gateJustification: t.gateJustification ?? null,
+            verifiedEvidence: t.verifiedEvidence ?? null,
+            isItNow: t.isItNow ?? null }
+          : {}) })),
       createdAt: doc.createdAt,
       ...(doc.schemaVersion >= 2
         ? { specId: doc.specId, designId: doc.designId } : {}),

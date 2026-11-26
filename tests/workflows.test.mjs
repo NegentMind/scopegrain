@@ -255,6 +255,53 @@ test('lazy packet carries the binding index, not bodies', () => {
   } finally { cleanup(dir); }
 });
 
+test('agent routing policy resolves prefix/backlog declaratively without inventing fallback roles', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    writeJson(dir, '.scopegrain/policy/agent-routing.json', {
+      schemaVersion: 1,
+      rules: [
+        { id: 'security-prefix', match: { keyPrefix: 'sec-' },
+          agentRole: 'security-auditor',
+          requiredCapabilities: ['security-review'] },
+        { id: 'harness-backlog', match: { backlog: 'harness' },
+          agentRole: 'implementer', requiredCapabilities: ['harness-work'] },
+      ],
+    });
+    const task = createTask(ctx, {
+      title: 'SEC-100 audit authentication boundary', contract: 'c',
+      authorContext: 'test', scope: [], backlog: 'harness',
+      agentRole: 'implementer', requiredCapabilities: ['declared-cap'],
+    });
+    const p = buildWorkflowPacket(ctx, {
+      command: 'pipeline', mode: 'task', taskId: task.id,
+    });
+    const route = p.taskRouting.agentRouting;
+    assert.equal(route.matched, true);
+    assert.equal(route.ruleId, 'security-prefix');
+    // A match supplies the mapped role; explicit capabilities remain additive.
+    assert.equal(route.effectiveAgentRole, 'security-auditor');
+    assert.deepEqual(route.effectiveRequiredCapabilities,
+      ['security-review', 'declared-cap']);
+    const other = createTask(ctx, {
+      title: 'ordinary refactor', contract: 'c', authorContext: 'test',
+      scope: [], agentRole: 'reviewer', requiredCapabilities: ['review'],
+    });
+    const none = buildWorkflowPacket(ctx, {
+      command: 'pipeline', mode: 'task', taskId: other.id,
+    }).taskRouting.agentRouting;
+    assert.equal(none.matched, false);
+    assert.equal(none.effectiveAgentRole, 'reviewer');
+    assert.deepEqual(none.effectiveRequiredCapabilities, ['review']);
+    writeJson(dir, '.scopegrain/policy/agent-routing.json', {
+      schemaVersion: 1, rules: [{ match: {}, agentRole: 'x' }],
+    });
+    assert.throws(() => buildWorkflowPacket(ctx, {
+      command: 'pipeline', mode: 'task', taskId: task.id,
+    }), (e) => e.code === 'POLICY_MALFORMED');
+  } finally { cleanup(dir); }
+});
+
 test('task-declared skills auto-include; unresolvable ids degrade to skipped', () => {
   const { dir, ctx } = ctxFixture();
   try {

@@ -12,6 +12,7 @@ import {
 import { loadLimits, loadPolicy } from './policy.mjs';
 import { getTask } from './tasks.mjs';
 import { suggestCapabilities } from './task-suggest.mjs';
+import { resolveAgentRouting } from './agent-routing.mjs';
 import { KNOWN_HOSTS, validateMethodologyMode } from './config.mjs';
 import { evaluateTaskActions } from './methodology.mjs';
 import { findPlaceholders, renderPlaceholders } from './placeholders.mjs';
@@ -147,8 +148,9 @@ export function buildWorkflowPacket(ctx, opts = {}) {
   // still fail closed through resolveResources.
   const taskRouting = opts.taskId === undefined ? null
     : { taskId: task.id, skills: [], included: [], skipped: [],
-      suggested: [] };
+      suggested: [], agentRouting: null };
   if (taskRouting) {
+    taskRouting.agentRouting = resolveAgentRouting(ctx, task);
     const declared = Array.isArray(task.skills) ? task.skills : [];
     for (const sid of declared) {
       if (typeof sid !== 'string' || sid.trim() === '') continue;
