@@ -625,6 +625,71 @@ node --test tests/final-review.test.mjs # temporales, reloj y catalogo
 Las pruebas de symlink se omiten con mensaje si Windows no permite crear
 enlaces sin privilegio.
 
+## Higiene de tests/.tmp (control de acumulacion)
+
+`tests/.tmp` (y `tests/eval/.tmp` para la tanda eval opt-in) es espacio de
+trabajo efimero e ignorado por git: cada test borra solo lo que crea. Los
+residuos aparecen cuando un proceso muere antes de su limpieza (interrupcion
+manual, crash, hijos matados en pruebas de recuperacion, bloqueos
+transitorios de archivos en Windows). Para acotar esa acumulacion existe un
+conserje best-effort en `tests/tmp-sweep.mjs` con este contrato:
+
+- Procedencia por forma: solo son candidatos los directorios hijos directos
+  cuyo nombre termina en guion mas exactamente seis caracteres
+  `[0-9A-Za-z]` — la firma que `fs.mkdtemp` agrega a todo fixture creado
+  via `makeTempDir` o `runScenario`. Nunca se tocan nombres no conformes
+  (fixtures manuales como `humo-proyecto`), archivos sueltos, enlaces ni
+  junctions.
+- Puerta de edad de 24 horas sobre `max(mtime, birthtime)`: ningun fixture
+  activo vive 24 horas, ni siquiera con suites paralelas solapadas, asi que
+  un directorio envejecido es por construccion un residuo y nunca un
+  directorio activo. La limpieza por test sigue siendo el contrato
+  principal; el conserje solo acota residuos.
+- Integracion automatica al cargar `tests/helpers.mjs` y
+  `tests/eval/lib/driver.mjs`, regulada a una pasada por hora y host
+  mediante el archivo testigo `.sweep-stamp`, silenciosa y jamas fatal
+  (un fallo del conserje no puede romper una ejecucion de tests).
+  Interruptor de apagado: variable de entorno `SCOPEGRAIN_TEST_TMP_SWEEP`
+  con valor `off`.
+- Uso manual, con vista previa por defecto (sin borrar) y aplicacion
+  explicita; la puerta de edad es configurable:
+
+```powershell
+node scripts/sweep-tests-tmp.mjs
+node scripts/sweep-tests-tmp.mjs --apply
+node scripts/sweep-tests-tmp.mjs --apply --max-age-hours 1
+```
+
+Cota resultante: la acumulacion estacionaria queda limitada aproximadamente
+a una ventana de edad de residuos en lugar de crecer sin limite. Verificado
+con `node --test tests/tmp-sweep.test.mjs` (14 pass, 0 fail) y tandas
+representativas de consumidores de helpers (16 pass, 0 fail).
+
+### ENOSPC del 2026-11-26: estado de la investigacion
+
+Hechos registrados (sin inferencia causal): la primera ejecucion integral
+de la suite en la sesion del 2026-11-26 fallo con escrituras ENOSPC en
+fixtures de bootstrap; la repeticion posterior paso 1894/1894 con el mismo
+arbol y sin limpieza previa, y una tanda focalizada sobre las areas del
+fallo (bootstrap/doctor/evidence, 33/33) tampoco reprodujo
+(`.scopegrain/reports/enospc-repro-subset.log`). Al final de esa sesion
+`tests/.tmp` acumulaba 1542666714 bytes en 11606 archivos y 10387
+directorios, y el propietario lo borro por completo (evidencia:
+`.scopegrain/reports/2026-11-26-tests-tmp-deletion.log`). Tras el borrado,
+el disco del host reportaba unos 11,1 GB libres de 510,9 GB (~98% ocupado),
+es decir presion de disco cronica del host independientemente de la suite.
+
+Estado causal honesto: la causa raiz del ENOSPC NO esta establecida. La
+suite verde posterior solo demuestra no-reproducibilidad en esa repeticion,
+no confirmacion de ninguna hipotesis. Hipotesis abiertas, ninguna probada:
+presion transitoria del host (disco casi lleno mas picos de escritura de la
+propia suite o de otros procesos), acumulacion historica de residuos como
+factor agravante, o agotamiento de otro recurso reportado como ENOSPC. El
+control de acumulacion documentado arriba reduce un factor agravante
+plausible; no pretende ser la correccion causal del ENOSPC. Reproducir el
+fallo a demanda requeriria llenar el disco del host a proposito, accion
+destructiva fuera de alcance.
+
 ## Humo de solo lectura (no escribe nada)
 
 Desde la raiz de Scopegrain:

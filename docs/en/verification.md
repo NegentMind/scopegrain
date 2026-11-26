@@ -615,6 +615,69 @@ node --test tests/final-review.test.mjs # temps, clock and catalog
 Symlink tests are skipped with a message if Windows cannot create links
 without privilege.
 
+## tests/.tmp hygiene (accumulation control)
+
+`tests/.tmp` (and `tests/eval/.tmp` for the opt-in eval lane) is ephemeral,
+git-ignored scratch space: every test removes only what it creates. Residue
+appears when a process dies before its cleanup (manual interruption, crash,
+children killed in recovery tests, transient file locking on Windows). To
+bound that accumulation there is a best-effort janitor in
+`tests/tmp-sweep.mjs` with this contract:
+
+- Provenance by shape: the only candidates are direct-child directories
+  whose name ends in a dash plus exactly six `[0-9A-Za-z]` characters — the
+  signature `fs.mkdtemp` appends to every fixture created through
+  `makeTempDir` or `runScenario`. Non-conforming names (manual fixtures
+  like `humo-proyecto`), stray files, symlinks and junctions are never
+  touched.
+- A 24-hour age gate over `max(mtime, birthtime)`: no active fixture lives
+  24 hours, not even with overlapping parallel suites, so an aged directory
+  is by construction a leak and never an active directory. Per-test cleanup
+  remains the primary contract; the janitor only bounds leaks.
+- Automatic integration when `tests/helpers.mjs` and
+  `tests/eval/lib/driver.mjs` load, throttled to one pass per hour per host
+  through the `.sweep-stamp` witness file, silent and never fatal (a
+  janitor failure cannot break a test run). Kill switch: the
+  `SCOPEGRAIN_TEST_TMP_SWEEP` environment variable set to `off`.
+- Manual use, preview by default (no deletion) and explicit apply; the age
+  gate is configurable:
+
+```powershell
+node scripts/sweep-tests-tmp.mjs
+node scripts/sweep-tests-tmp.mjs --apply
+node scripts/sweep-tests-tmp.mjs --apply --max-age-hours 1
+```
+
+Resulting bound: steady-state accumulation is limited to roughly one age
+window of leaks instead of unlimited growth. Verified with
+`node --test tests/tmp-sweep.test.mjs` (14 pass, 0 fail) and representative
+lanes of helpers consumers (16 pass, 0 fail).
+
+### ENOSPC of 2026-11-26: investigation status
+
+Recorded facts (no causal inference): the first full suite run of the
+2026-11-26 session failed with ENOSPC writes in bootstrap fixtures; the
+later re-run passed 1894/1894 on the same tree with no prior cleanup, and
+a focused lane over the failing areas (bootstrap/doctor/evidence, 33/33)
+did not reproduce it either
+(`.scopegrain/reports/enospc-repro-subset.log`). By the end of that
+session `tests/.tmp` had accumulated 1542666714 bytes in 11606 files and
+10387 directories, and the owner deleted it entirely (evidence:
+`.scopegrain/reports/2026-11-26-tests-tmp-deletion.log`). After the
+deletion the host disk reported about 11.1 GB free of 510.9 GB (~98%
+used), i.e. chronic host disk pressure regardless of the suite.
+
+Honest causal status: the ENOSPC root cause is NOT established. The later
+green suite only demonstrates non-reproducibility on that re-run, not
+confirmation of any hypothesis. Open hypotheses, none proven: transient
+host pressure (a nearly full disk plus write bursts from the suite itself
+or other processes), historical leak accumulation as an aggravating
+factor, or exhaustion of another resource surfaced as ENOSPC. The
+accumulation control documented above reduces one plausible aggravating
+factor; it is not claimed to be the causal fix for the ENOSPC. Reproducing
+the failure on demand would require deliberately filling the host disk, a
+destructive action out of scope.
+
 ## Read-only smoke (writes nothing)
 
 From the Scopegrain root:

@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Shared test fixtures. Temporary projects live under tests/.tmp and every
-// test removes only the directories it created.
+// test removes only the directories it created. Accumulation beyond a 24h
+// leak window is bounded by the throttled janitor in ./tmp-sweep.mjs (see
+// docs/verification.md, "Higiene de tests/.tmp").
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
+import { autoSweepTmpRoot } from './tmp-sweep.mjs';
 
 const TMP_ROOT = fileURLToPath(new URL('./.tmp/', import.meta.url));
+
+// Best-effort, throttled (1h) and age-gated (24h): never deletes anything a
+// running test could own, never throws. SCOPEGRAIN_TEST_TMP_SWEEP=off disables.
+try { autoSweepTmpRoot(TMP_ROOT); } catch { /* janitor must never break tests */ }
 
 export function makeTempDir(name) {
   fs.mkdirSync(TMP_ROOT, { recursive: true });
@@ -16,7 +23,10 @@ export function makeTempDir(name) {
 }
 
 export function cleanup(dir) {
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows transient locking (antivirus, indexing, dying child processes)
+  // makes a zero-retry recursive rm flaky and leaks the fixture when the
+  // error surfaces inside a finally block; bounded retries absorb it.
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
 }
 
 export function writeFile(root, rel, content) {
@@ -122,8 +132,11 @@ export function makeCatalogFixture(root, { entries = null, files = {} } = {}) {
 const bootTemplates = new Map();
 process.on('exit', () => {
   for (const entry of bootTemplates.values()) {
-    try { fs.rmSync(entry.dir, { recursive: true, force: true }); }
-    catch { /* best effort */ }
+    try {
+      fs.rmSync(entry.dir, {
+        recursive: true, force: true, maxRetries: 3, retryDelay: 100,
+      });
+    } catch { /* best effort */ }
   }
 });
 

@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import {
   hashStateTree, normalizeString, rootForms, stepEnvelope,
 } from './normalize.mjs';
+import { autoSweepTmpRoot } from '../../tmp-sweep.mjs';
 
 export const EVAL_ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const REPO_ROOT = path.resolve(EVAL_ROOT, '..', '..');
@@ -31,6 +32,10 @@ export const BIN = path.join(REPO_ROOT, 'bin', 'scopegrain.mjs');
 export const SCENARIOS_DIR = path.join(EVAL_ROOT, 'scenarios');
 export const FIXTURES_DIR = path.join(EVAL_ROOT, 'fixtures');
 const TMP_ROOT = path.join(EVAL_ROOT, '.tmp');
+
+// Same bounded-accumulation janitor as tests/.tmp (see ../../tmp-sweep.mjs):
+// throttled, age-gated at 24h, mkdtemp-shaped directories only, never throws.
+try { autoSweepTmpRoot(TMP_ROOT); } catch { /* janitor must never break tests */ }
 
 const DEFAULT_TIMEOUT_MS = 120_000; // doctor validates the full catalog (~25s)
 
@@ -332,7 +337,14 @@ export async function runScenario(source, {
   }
   return {
     name: source.name, projectRoot, base, steps, failures, vars,
-    cleanup() { fs.rmSync(base, { recursive: true, force: true }); },
+    cleanup() {
+      // Retry-hardened like helpers.mjs cleanup(): eval scenarios spawn real
+      // CLI child processes whose dying handles transiently lock files on
+      // Windows, and a thrown rm here would leak the whole scenario tree.
+      fs.rmSync(base, {
+        recursive: true, force: true, maxRetries: 3, retryDelay: 100,
+      });
+    },
   };
 }
 
