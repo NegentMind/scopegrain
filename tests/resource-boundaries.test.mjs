@@ -77,7 +77,9 @@ test('aggregate packet overflow -> CONTEXT_TOO_LARGE', () => {
       e.sha256 = sha(Buffer.from(body));
     }
     fs.writeFileSync(catPath, JSON.stringify(snap, null, 2));
-    assert.throws(() => buildWorkflowPacket(ctx, { command: 'pipeline' }),
+    // Aggregate overflow is an inline-mode boundary: lazy packets carry
+    // the index only and stay far under the document cap by design.
+    assert.throws(() => buildWorkflowPacket(ctx, { command: 'pipeline', full: true }),
       (e) => e.code === 'CONTEXT_TOO_LARGE');
   } finally { cleanup(dir); }
 });

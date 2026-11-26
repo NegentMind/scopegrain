@@ -89,7 +89,8 @@ const VALUE_FLAGS = new Set([
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
-  '--record', '--keep-files', '--no-resume', '--lazy', '--no-structure',
+  '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure',
+  '--repin',
   '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload',
 ]);
@@ -99,9 +100,9 @@ const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const COMMANDS = {
   inspect: { flags: ['--project'], pos: 0, usage: 'inspect --project PATH' },
   init: {
-    flags: ['--project', '--config', '--answers', '--defaults', '--apply'],
+    flags: ['--project', '--config', '--answers', '--defaults', '--apply', '--repin'],
     pos: 0,
-    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults] [--apply]',
+    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults] [--repin] [--apply]',
   },
   doctor: {
     flags: ['--project', '--config'],
@@ -611,11 +612,11 @@ const COMMANDS = {
   workflow: {
     flags: ['--project', '--config', '--mode', '--task', '--host',
       '--profile', '--interaction', '--arguments', '--script', '--lazy',
-      '--fields', '--compact'],
+      '--full', '--fields', '--compact'],
     pos: 1,
     usage: 'workflow COMMAND [--mode M] [--task UUID] [--host H] '
       + '[--profile ID] [--interaction direct|guided] '
-      + '[--arguments TEXT] [--script PATH] [--lazy] '
+      + '[--arguments TEXT] [--script PATH] [--full] '
       + '[--fields CSV] [--compact]',
   },
   'plan create': {
@@ -793,7 +794,7 @@ const COMMANDS = {
 // the flag set is fixed by the settled interface.
 const WORKFLOW_ALIAS_FLAGS = [
   '--project', '--config', '--mode', '--task', '--host', '--profile',
-  '--interaction', '--arguments', '--script', '--lazy',
+  '--interaction', '--arguments', '--script', '--lazy', '--full',
   '--fields', '--compact',
 ];
 
@@ -1214,6 +1215,18 @@ async function cmdInit(flags, io) {
   if (flags['--answers'] && flags['--defaults']) {
     throw err('INVALID_ARGS',
       '--answers and --defaults are mutually exclusive');
+  }
+  if (flags['--repin'] === true) {
+    if (flags['--answers'] || flags['--defaults']) {
+      throw err('INVALID_ARGS',
+        '--repin re-derives nothing: it conflicts with --answers/--defaults');
+    }
+    const { repinDiscovery } = await import('./core/bootstrap.mjs');
+    return repinDiscovery({
+      projectRoot,
+      configRel: flags['--config'],
+      apply: flags['--apply'] === true,
+    });
   }
   let answers;
   let configRel = resolveConfigPath(projectRoot, flags['--config']);
@@ -2019,7 +2032,8 @@ async function cmdWorkflow(command, flags) {
     ...(flags['--arguments'] !== undefined
       ? { arguments: flags['--arguments'] } : {}),
     ...(flags['--script'] !== undefined ? { script: flags['--script'] } : {}),
-    lazy: flags['--lazy'] === true,
+    ...(flags['--lazy'] === true ? { lazy: true } : {}),
+    ...(flags['--full'] === true ? { full: true } : {}),
   });
 }
 
@@ -3458,7 +3472,7 @@ export async function run(argv, io) {
         aliasCommand = positional[0];
         cmdKey = positional[0];
         spec = { flags: WORKFLOW_ALIAS_FLAGS, pos: 0,
-          usage: `${positional[0]} --project PATH [--mode M] [--task UUID] [--host H] [--profile ID] [--arguments TEXT] [--script PATH] [--lazy]` };
+          usage: `${positional[0]} --project PATH [--mode M] [--task UUID] [--host H] [--profile ID] [--arguments TEXT] [--script PATH] [--full]` };
       }
     }
     if (!spec) {

@@ -242,19 +242,23 @@ Cada alias despacha por la misma via que `workflow COMMAND`: construye
 un paquete de solo lectura (comando canonico + recursos resueltos +
 perfil) que un host interpreta; el harness nunca ejecuta el contenido.
 Flags comunes de todo alias:
-`--project PATH [--config REL] [--mode M] [--task UUID] [--host H] [--profile ID] [--interaction direct|guided] [--arguments TEXT] [--script PATH] [--lazy]`.
+`--project PATH [--config REL] [--mode M] [--task UUID] [--host H] [--profile ID] [--interaction direct|guided] [--arguments TEXT] [--script PATH] [--full]`.
 
 `--arguments`/`--script` alimentan la sustitucion de placeholders del
 comando (`{ARGUMENTS}`/`{SCRIPT}`): si el cuerpo declara un token y no
 se suministra valor, la resolucion falla cerrada
 (`UNRESOLVED_PLACEHOLDER`) en vez de recortar en silencio.
 
-Con `--lazy` el packet no inlinea los cuerpos de los recursos: cada entrada
-de `resources`/`contributedResources` lleva `{kind,id,description,path,
-sha256}` (sin `content`, sin capas de preset compuestas — los hits se
-declaran en `presets.deferred`) y el packet expone `hydrate` con los
-canales de hidratacion (`catalog show KIND ID` / `scopegrain_catalog_get`).
-El comando y el perfil siguen completos.
+La postura por defecto es lazy: el packet no inlinea los cuerpos de los
+recursos — cada entrada de `resources`/`contributedResources` lleva
+`{kind,id,description,path,sha256}` (sin `content`, sin capas de preset
+compuestas — los hits se declaran en `presets.deferred`) y el packet expone
+`hydrate` con los canales de hidratacion (`catalog show KIND ID` /
+`scopegrain_catalog_get`). El comando y el perfil siguen completos.
+`--full` es el opt-in que inlinea los cuerpos para hosts sin acceso al
+catalogo; `--lazy` se conserva aceptado por compatibilidad (es el default)
+y contradecirlo con `--full` falla cerrado (`INVALID_ARGS`). Un `lazy:false`
+explicito en la API programmatica mantiene el contrato legacy de inlinear.
 
 `packet.posture` declara `{current: 'lazy'|'full', recommended: 'lazy'}` —
 lazy es la postura recomendada para hosts que pueden hidratar via
@@ -316,6 +320,25 @@ host, decisiones obsoletas y notas explicativas. `doctor` incluye este
 diff en su advertencia de fingerprint cuando la evidencia cambio, y
 `update --diff` lo adjunta como `discoveryDiff` en el resultado antes de
 re-proyectar archivos generados.
+
+### init --repin
+
+`init --project PATH [--config REL] --repin [--apply]`
+
+Re-pin quirurgico de la evidencia de descubrimiento tras evolucion
+legitima del repositorio (manifiestos o lockfiles nuevos/cambiados).
+`init --apply` no puede servir este caso: su plan create-only choca con
+cualquier destino personalizado — AGENTS.md/CLAUDE.md con contenido del
+propietario fuera de la region administrada es la forma normal de un
+adoptante real. `--repin` reescribe unicamente los bytes bookkeeping
+propiedad del harness — el bloque `discovery` embebido en
+`config.json` y el propio `discovery.json` — preservando exactamente
+todo lo demas de la configuracion (`verification.commands`, hosts,
+paths, versioning). Dry-run por defecto: sin `--apply` reporta
+`repin: "preview"` con los fingerprints before/after y no escribe
+nada; cuando la huella ya es actual reporta `repin: "noop"`.
+Es incompatible con `--answers`/`--defaults` (no re-deriva nada) y
+exige un proyecto ya inicializado (`CONFIG_NOT_FOUND` en caso contrario).
 
 ### assess
 

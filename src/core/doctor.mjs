@@ -1324,7 +1324,7 @@ export function runDoctor(ctx, opts = {}) {
   let discoveryDiff = null;
   if (changedDiscovery) {
     warnings.push('manifest fingerprint changed since init; repair: '
-      + '`scopegrain init --project . --apply` re-pins discovery');
+      + '`scopegrain init --project . --repin --apply` re-pins discovery');
     try {
       discoveryDiff = diffInvestigation(
         config, investigateProject(projectRoot, { config }));

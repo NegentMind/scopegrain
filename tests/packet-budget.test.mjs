@@ -121,16 +121,29 @@ test('workflow packet emits rendered only when it differs from content', () => {
 test('workflow packet declares posture and advisory token budget', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
-    const full = buildWorkflowPacket(ctx, { command: 'intake' });
+    // Lazy is the default posture: an unadorned call must not inline
+    // bodies and must not trip the advisory budget.
+    const lazy = buildWorkflowPacket(ctx, { command: 'intake' });
+    assert.deepEqual(lazy.posture,
+      { current: 'lazy', recommended: 'lazy' });
+    assert.ok(!lazy.warnings.some((w) => w.includes('packetBudgetTokens')));
+
+    // Full inlining is an explicit opt-in and still trips the budget.
+    const full = buildWorkflowPacket(ctx, { command: 'intake', full: true });
     assert.deepEqual(full.posture,
       { current: 'full', recommended: 'lazy' });
     assert.ok(full.warnings.some((w) => w.includes('packetBudgetTokens')),
       'full intake packet (~40k estTok) must trip the advisory budget');
 
-    const lazy = buildWorkflowPacket(ctx, { command: 'intake', lazy: true });
-    assert.deepEqual(lazy.posture,
-      { current: 'lazy', recommended: 'lazy' });
-    assert.ok(!lazy.warnings.some((w) => w.includes('packetBudgetTokens')));
+    // Legacy explicit lazy:false keeps forcing full for old callers.
+    const legacy = buildWorkflowPacket(ctx,
+      { command: 'intake', lazy: false });
+    assert.equal(legacy.posture.current, 'full');
+
+    // full and lazy contradict each other and fail closed.
+    assert.throws(
+      () => buildWorkflowPacket(ctx, { command: 'intake', full: true, lazy: true }),
+      (e) => e.code === 'INVALID_ARGS');
 
     // Packet warnings must not leak into the shared catalog object.
     const catalog = loadWorkspaceCatalog(ctx);

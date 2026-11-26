@@ -29,7 +29,7 @@ const CONTEXT_OPT_TYPES = { tail: 'number', explain: 'boolean' };
 const WORKFLOW_OPT_TYPES = {
   command: 'string', mode: 'string', taskId: 'string', host: 'string',
   profile: 'string', interaction: 'string', arguments: 'string',
-  script: 'string', lazy: 'boolean',
+  script: 'string', lazy: 'boolean', full: 'boolean',
 };
 
 function label_(i) { return `eval fixture.cases[${i}]`; }

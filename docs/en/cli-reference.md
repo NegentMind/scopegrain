@@ -243,19 +243,24 @@ alias dispatches through the same path as `workflow COMMAND`: it
 builds a read-only packet (canonical command + resolved resources +
 profile) for a host to interpret; the harness never executes the
 content. Common flags for every alias:
-`--project PATH [--config REL] [--mode M] [--task UUID] [--host H] [--profile ID] [--interaction direct|guided] [--arguments TEXT] [--script PATH] [--lazy]`.
+`--project PATH [--config REL] [--mode M] [--task UUID] [--host H] [--profile ID] [--interaction direct|guided] [--arguments TEXT] [--script PATH] [--full]`.
 
 `--arguments`/`--script` feed the command's placeholder substitution
 (`{ARGUMENTS}`/`{SCRIPT}`): when the body declares a token and no value
 is supplied, resolution fails closed (`UNRESOLVED_PLACEHOLDER`) instead
 of silently stripping it.
 
-With `--lazy` the packet does not inline resource bodies: every
-`resources`/`contributedResources` entry carries `{kind,id,description,
-path,sha256}` (no `content`, no composed preset layers — hits are
-declared under `presets.deferred`) and the packet exposes `hydrate` with
-the hydration channels (`catalog show KIND ID` /
+Lazy is the default posture: the packet does not inline resource
+bodies — every `resources`/`contributedResources` entry carries
+`{kind,id,description,path,sha256}` (no `content`, no composed preset
+layers — hits are declared under `presets.deferred`) and the packet
+exposes `hydrate` with the hydration channels (`catalog show KIND ID` /
 `scopegrain_catalog_get`). The command and profile bodies stay full.
+`--full` is the opt-in that inlines bodies for hosts without catalog
+access; `--lazy` remains accepted for compatibility (it is the default)
+and contradicting it with `--full` fails closed (`INVALID_ARGS`). An
+explicit `lazy:false` in the programmatic API keeps the legacy inlining
+contract.
 
 `packet.posture` declares `{current: 'lazy'|'full', recommended: 'lazy'}`
 — lazy is the recommended posture for hosts that can hydrate via
@@ -316,6 +321,25 @@ dropped stacks and commands, new host signals, stale decisions and
 explanatory notes. `doctor` embeds this diff in its fingerprint warning
 when the evidence changed, and `update --diff` attaches it as
 `discoveryDiff` in the result before re-projecting generated files.
+
+### init --repin
+
+`init --project PATH [--config REL] --repin [--apply]`
+
+Surgical re-pin of discovery evidence after legitimate repository
+evolution (added/changed manifests or lockfiles). `init --apply` cannot
+serve this case: its create-only plan conflicts on any customized
+destination — AGENTS.md/CLAUDE.md carrying owner content outside the
+managed region is the normal shape of a real adopter. `--repin`
+rewrites only the harness-owned bookkeeping bytes — the `discovery`
+block embedded in `config.json` and `discovery.json` itself —
+preserving everything else exactly (`verification.commands`, hosts,
+paths, versioning). Dry-run by default: without `--apply` it reports
+`repin: "preview"` with before/after fingerprints and writes
+nothing; when the fingerprint is already current it reports
+`repin: "noop"`. Incompatible with `--answers`/`--defaults`
+(it re-derives nothing) and requires an initialized project
+(`CONFIG_NOT_FOUND` otherwise).
 
 ### assess
 

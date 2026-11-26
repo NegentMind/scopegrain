@@ -445,8 +445,10 @@ export function createMCPTools(ctx, z) {
           profile: z.string().max(MAX_ARG_CHARS).optional(),
           interaction: z.enum(['direct', 'guided']).optional(),
           lazy: z.boolean().optional()
-            .describe('return the binding index without bodies; hydrate '
+            .describe('binding index without bodies (the default); hydrate '
               + 'via scopegrain_catalog_get'),
+          full: z.boolean().optional()
+            .describe('opt-in: inline resource bodies into the packet'),
         },
         annotations: READ_ONLY,
       },

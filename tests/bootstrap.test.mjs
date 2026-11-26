@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { applyPlan, prepareInit as prepareLegacyInit } from '../src/core/bootstrap.mjs';
+import { applyPlan, prepareInit as prepareLegacyInit, repinDiscovery } from '../src/core/bootstrap.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, readJson, trySymlink,
   writeFile, writeJson,
@@ -397,3 +397,46 @@ for (const [host, dest] of [
     } finally { cleanup(dir); }
   });
 }
+
+test('repinDiscovery: preview writes nothing, apply re-pins preserving owner config', () => {
+  const dir = makeTempDir('repin');
+  try {
+    const prepared = prepareInit({ projectRoot: dir, answers: VALID_ANSWERS });
+    applyPlan(dir, prepared.files);
+    // Owner customization that createConfig would wipe on a full re-init:
+    // verification.commands must survive a repin byte-exactly.
+    const cfgPath = path.join(dir, '.scopegrain', 'config.json');
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    cfg.verification.commands = [{ id: 't', cmd: ['node', '-v'], approved: true }];
+    fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n');
+    // Legitimate repository evolution: a new manifest changes the fingerprint.
+    writeJson(dir, 'package.json', { name: 'x', version: '1.0.0' });
+    const before = repinDiscovery({ projectRoot: dir,
+      configRel: '.scopegrain/config.json' });
+    assert.equal(before.repin, 'preview');
+    assert.notEqual(before.fingerprint.before, before.fingerprint.after);
+    // Preview is a dry-run: stored fingerprint unchanged.
+    const stillStale = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    assert.equal(stillStale.discovery.fingerprint, before.fingerprint.before);
+    const applied = repinDiscovery({ projectRoot: dir,
+      configRel: '.scopegrain/config.json', apply: true });
+    assert.equal(applied.repin, 'applied');
+    const after = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    assert.equal(after.discovery.fingerprint, before.fingerprint.after);
+    assert.deepEqual(after.verification.commands,
+      [{ id: 't', cmd: ['node', '-v'], approved: true }]);
+    // Second run is a noop — idempotent repair.
+    const noop = repinDiscovery({ projectRoot: dir,
+      configRel: '.scopegrain/config.json', apply: true });
+    assert.equal(noop.repin, 'noop');
+  } finally { cleanup(dir); }
+});
+
+test('repinDiscovery on an uninitialized project fails closed', () => {
+  const dir = makeTempDir('repin-uninit');
+  try {
+    assert.throws(() => repinDiscovery({ projectRoot: dir,
+      configRel: '.scopegrain/config.json' }),
+      (e) => e.code === 'CONFIG_NOT_FOUND');
+  } finally { cleanup(dir); }
+});

@@ -1039,7 +1039,9 @@ test('workflow packet rejects non-roundtrippable dependency bytes (CATALOG_MALFO
   try {
     writeFile(dir, '.scopegrain/skills/s1/SKILL.md',
       Buffer.concat([Buffer.from('body '), Buffer.from([0xff])]));
-    assert.throws(() => buildWorkflowPacket(ctx, { command: 'c1' }),
+    // Dependency bodies decode at inline time — a full-mode behavior;
+    // lazy packets carry the index only and reject at hydration instead.
+    assert.throws(() => buildWorkflowPacket(ctx, { command: 'c1', full: true }),
       (e) => e.code === 'CATALOG_MALFORMED');
   } finally { cleanup(dir); }
 });

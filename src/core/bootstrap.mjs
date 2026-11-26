@@ -383,3 +383,67 @@ export function prepareInit({ projectRoot, configRel, answers }) {
   const planned = preflightPlan(projectRoot, plan.files);
   return { ...plan, discovery, files: planned };
 }
+
+// Crash-atomic overwrite for harness-owned files: exclusive fsync'd temp
+// published by rename. Unlike the create-only plan writer this CAN replace
+// the destination — acceptable exactly here because repin only ever targets
+// the two harness-owned bookkeeping files and the owner asked explicitly.
+function overwriteAtomic(abs, buf) {
+  const tmp = `${abs}.scopegrain-tmp-${process.pid}-${crypto.randomUUID()}.tmp`;
+  try {
+    writeFileExclusive(tmp, buf); // removes its own partial write
+    fs.renameSync(tmp, abs);
+  } finally {
+    removeIfExists(tmp);
+  }
+}
+
+// Re-pins discovery evidence after legitimate repository evolution
+// (manifests added/changed since init). `init --apply` cannot serve this
+// case: its create-only plan conflicts on every customized destination —
+// AGENTS.md/CLAUDE.md carrying owner content outside the managed region
+// is the normal adopter shape, so the documented repair never worked for
+// the case it was needed. repin is the surgical alternative: only the
+// harness-owned bookkeeping bytes are rewritten — the discovery block
+// embedded in config.json and discovery.json itself — preserving every
+// other byte of the owner configuration (verification.commands, hosts,
+// paths, versioning, custom settings) exactly as stored. Dry-run by
+// default; --apply writes.
+export function repinDiscovery({ projectRoot, configRel, apply = false }) {
+  const cfgRel = resolveConfigPath(projectRoot, configRel);
+  const { config } = loadConfig(projectRoot, cfgRel);
+  const cfgDir = configDirOf(cfgRel);
+  const discovery = inspectProject(projectRoot);
+  const before = config.discovery?.fingerprint ?? null;
+  const after = typeof discovery.fingerprint === 'string'
+    ? discovery.fingerprint : null;
+  const discoveryRel = cfgDir === '.' ? 'discovery.json'
+    : `${cfgDir}/discovery.json`;
+  const repinned = {
+    ...config,
+    discovery: {
+      fingerprint: after ?? '',
+      stacks: Array.isArray(discovery.stacks) ? discovery.stacks : [],
+      evidence: Array.isArray(discovery.evidence) ? discovery.evidence : [],
+    },
+  };
+  const configBytes = Buffer.from(
+    JSON.stringify(repinned, null, 2) + '\n', 'utf8');
+  const discoveryBytes = Buffer.from(
+    JSON.stringify(discovery, null, 2) + '\n', 'utf8');
+  const noop = before !== null && before === after;
+  const out = {
+    repin: noop ? 'noop' : (apply ? 'applied' : 'preview'),
+    fingerprint: { before, after },
+    files: [
+      { path: cfgRel, bytes: configBytes.length },
+      { path: discoveryRel, bytes: discoveryBytes.length },
+    ],
+  };
+  if (noop || !apply) return out;
+  overwriteAtomic(
+    resolveInside(projectRoot, cfgRel, 'config'), configBytes);
+  overwriteAtomic(
+    resolveInside(projectRoot, discoveryRel, 'discovery'), discoveryBytes);
+  return out;
+}

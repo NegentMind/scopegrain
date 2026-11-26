@@ -28,7 +28,8 @@ function ctxFixture() {
 test('command packet resolves declared resources and modes', () => {
   const { dir, ctx } = ctxFixture();
   try {
-    const p = buildWorkflowPacket(ctx, { command: 'pipeline' });
+    // Inlining under test: full is the explicit opt-in posture.
+    const p = buildWorkflowPacket(ctx, { command: 'pipeline', full: true });
     assert.equal(p.command.id, 'pipeline');
     assert.equal(p.command.mode, 'plan'); // first declared mode
     for (const group of ['agents', 'skills', 'rules', 'references']) {
@@ -239,8 +240,9 @@ test('task context supplies state and allowed actions', () => {
 test('lazy packet carries the binding index, not bodies', () => {
   const { dir, ctx } = ctxFixture();
   try {
-    const eager = buildWorkflowPacket(ctx, { command: 'pipeline' });
-    const p = buildWorkflowPacket(ctx, { command: 'pipeline', lazy: true });
+    // Lazy is the default: an unadorned call already carries the index.
+    const p = buildWorkflowPacket(ctx, { command: 'pipeline' });
+    const eager = buildWorkflowPacket(ctx, { command: 'pipeline', full: true });
     assert.equal(p.lazy, true);
     assert.ok(p.hydrate.mcp === 'scopegrain_catalog_get');
     assert.equal(typeof p.command.content, 'string');
@@ -327,7 +329,7 @@ test('profile-declared mcps gate into the packet bucket', () => {
   try {
     // core declares mcp/scopegrain — it must supplement any profile.
     const web = buildWorkflowPacket(ctx, {
-      command: 'status', profile: 'web',
+      command: 'status', profile: 'web', full: true,
     });
     const m = web.resources.mcps.find((r) => r.id === 'scopegrain');
     assert.ok(m, 'core-profile mcp must supplement the selected profile');

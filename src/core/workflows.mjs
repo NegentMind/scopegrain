@@ -27,7 +27,7 @@ import { listVerifyCommands } from './verify-commands.mjs';
 
 const ALLOWED = new Set([
   'command', 'mode', 'taskId', 'host', 'profile', 'interaction',
-  'arguments', 'script', 'lazy',
+  'arguments', 'script', 'lazy', 'full',
 ]);
 const INTERACTIONS = new Set(['direct', 'guided']);
 
@@ -71,7 +71,7 @@ function resolveResources(kind, ids, catalog, presets, hits, lazy) {
 }
 
 // buildWorkflowPacket(ctx, {command, mode, taskId, host, profile='core',
-//   interaction='direct'}).
+//   interaction='direct', lazy=default true, full=opt-in}).
 export function buildWorkflowPacket(ctx, opts = {}) {
   if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) {
     throw err('INVALID_ARGS', 'workflow options must be an object');
@@ -123,7 +123,16 @@ export function buildWorkflowPacket(ctx, opts = {}) {
   if (opts.host !== undefined && !ctx.config.hosts.includes(opts.host)) {
     throw err('INVALID_HOST', `host '${opts.host}' is not selected`);
   }
-  const lazy = opts.lazy === true;
+  // Posture resolution: lazy is the default — packets carry the binding
+  // index and hosts hydrate bodies on demand. Full inlining is an
+  // explicit opt-in (`full:true` / `--full`) for hosts without catalog
+  // access; a legacy explicit `lazy:false` still forces full so existing
+  // programmatic callers keep their contract. `full` and `lazy`
+  // contradict each other and fail closed.
+  if (opts.full === true && opts.lazy === true) {
+    throw err('INVALID_ARGS', 'full and lazy contradict each other');
+  }
+  const lazy = opts.full === true ? false : opts.lazy !== false;
   let task = null;
   let allowedActions = null;
   const methodology = {
@@ -401,11 +410,10 @@ export function buildWorkflowPacket(ctx, opts = {}) {
     presets: { applied: presetApplied,
       ...(presetDeferred.length ? { deferred: presetDeferred } : {}) },
     lazy: lazy || undefined,
-    // Posture declaration: full remains an explicit request (hosts
-    // without catalog access still need inlined bodies); `recommended`
-    // is the documented default posture for hosts that can hydrate via
-    // `catalog show` / scopegrain_catalog_get — the MCP server always
-    // exposes that tool.
+    // Posture declaration: lazy is the default — hosts hydrate bodies
+    // via `catalog show` / scopegrain_catalog_get (the MCP server always
+    // exposes that tool). Full inlining remains available as an explicit
+    // opt-in for hosts without catalog access.
     posture: { current: lazy ? 'lazy' : 'full', recommended: 'lazy' },
     hydrate: lazy ? {
       cli: 'scopegrain catalog show KIND ID --project PATH',
@@ -534,7 +542,7 @@ export function buildWorkflowPacket(ctx, opts = {}) {
       packet.warnings.push(
         `workflow packet is ~${est} estTok (estimator ${TOKEN_ESTIMATOR}),`
           + ` over advisory packetBudgetTokens=${budgetTokens};`
-          + ' prefer lazy:true and hydrate on demand');
+          + ' full posture is opt-in; hydrate bodies on demand instead');
     }
   }
   const bytes = Buffer.byteLength(JSON.stringify(packet), 'utf8');
