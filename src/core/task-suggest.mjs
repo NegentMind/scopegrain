@@ -5,7 +5,7 @@
 // and NEVER injects into packet skill buckets — declaration stays
 // explicit through task.skills, exactly like command-declared deps.
 import { err } from './errors.mjs';
-import { loadWorkspaceCatalog } from './catalog.mjs';
+import { CATALOG_TIERS, loadWorkspaceCatalog } from './catalog.mjs';
 
 const STOP = new Set([
   'the', 'a', 'an', 'of', 'for', 'and', 'to', 'in', 'on', 'with', 'is',
@@ -44,14 +44,37 @@ const SCOPE_SIGNALS = {
   '.github': ['ci', 'automation'],
 };
 
+const DEFAULT_SUGGESTION_TIERS = Object.freeze(['core']);
+
+function resolveSuggestionTiers(tiers) {
+  const input = tiers ?? DEFAULT_SUGGESTION_TIERS;
+  if (!Array.isArray(input) || input.length === 0
+      || new Set(input).size !== input.length
+      || !input.every((t) => CATALOG_TIERS.includes(t))) {
+    throw err('INVALID_ARGS',
+      `tiers must be a non-empty unique subset of: ${CATALOG_TIERS.join(', ')}`);
+  }
+  // Canonical ordering keeps the output envelope deterministic even when
+  // the caller supplied the same set in a different order.
+  return CATALOG_TIERS.filter((t) => input.includes(t));
+}
+
 // Deterministic ranking over catalog skill metadata. Every point is
 // declared in `reasons` so a suggestion stays auditable — never an
 // opaque model guess. Already-declared task.skills are excluded from
 // candidates and echoed under `declared` for the caller's trace.
-export function suggestCapabilities(ctx, task, { limit = 5 } = {}) {
+// Default exposure is deliberately conservative: only core-tier skills
+// are proposed. Advanced/experimental entries remain available through an
+// explicit `tiers` opt-in; entries without tier metadata are pre-tier
+// snapshots and count as core for backwards compatibility.
+export function suggestCapabilities(ctx, task, {
+  limit = 5, tiers,
+} = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
     throw err('INVALID_ARGS', 'limit must be an integer in [1,50]');
   }
+  const enabledTiers = resolveSuggestionTiers(tiers);
+  const tierSet = new Set(enabledTiers);
   const catalog = loadWorkspaceCatalog(ctx, { verifyResources: false });
   const declared = Array.isArray(task.skills) ? [...task.skills] : [];
   const declaredSet = new Set(declared.map((s) => s.toLowerCase()));
@@ -74,6 +97,8 @@ export function suggestCapabilities(ctx, task, { limit = 5 } = {}) {
   const out = [];
   for (const e of catalog.entries) {
     if (e.kind !== 'skill') continue;
+    const tier = e.tier ?? 'core';
+    if (!tierSet.has(tier)) continue;
     if (declaredSet.has(e.id.toLowerCase())) continue;
     let score = 0;
     const reasons = [];
@@ -94,12 +119,13 @@ export function suggestCapabilities(ctx, task, { limit = 5 } = {}) {
     if (sa.length) { score += sa.length; reasons.push(`context:${sa.join(',')}`); }
     const ss = [...scopeSignals].filter((t) => body.has(t));
     if (ss.length) { score += ss.length * 2; reasons.push(`scope:${ss.join(',')}`); }
-    if (score > 0) out.push({ kind: e.kind, id: e.id, score, reasons });
+    if (score > 0) out.push({ kind: e.kind, id: e.id, tier, score, reasons });
   }
   out.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   return {
     taskId: task.id,
     type: task.type ?? null,
+    tiers: enabledTiers,
     declared,
     suggestions: out.slice(0, limit),
     note: 'suggestive only — nothing was injected; declare via task.skills'
@@ -149,7 +175,7 @@ export function planSkillRecord(ctx, task, { skillIds, phase } = {}) {
       `unknown skill id(s) not in the catalog: ${unknown.join(', ')}`);
   }
   const { declared, suggestions } = suggestCapabilities(ctx, task,
-    { limit: 50 });
+    { limit: 50, tiers: [...CATALOG_TIERS] });
   const ranked = new Map(suggestions.map((s) => [s.id, s.reasons]));
   const justifications = deduped.map((id) => {
     if (ranked.has(id)) {

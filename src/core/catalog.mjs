@@ -24,6 +24,14 @@ const KINDS = new Set([
   'command', 'agent', 'skill', 'rule', 'reference', 'profile',
   'prompt', 'mcp',
 ]);
+// Catalog tier metadata classifies selective-loading exposure without
+// moving content: core is the backwards-compatible default, advanced is
+// explicit opt-in depth, and experimental is reserved for explicitly
+// marked provisional entries.
+export const CATALOG_TIERS = Object.freeze([
+  'core', 'advanced', 'experimental',
+]);
+const TIER_SET = new Set(CATALOG_TIERS);
 const DEP_KEYS = ['agents', 'skills', 'rules', 'references', 'prompts', 'mcps'];
 const DEP_KIND = {
   agents: 'agent', skills: 'skill', rules: 'rule', references: 'reference',
@@ -42,7 +50,7 @@ const KIND_PREFIX = {
   mcp: ['resources/mcps/', 'mcps/'],
 };
 const ENTRY_KEYS = new Set([
-  'kind', 'id', 'path', 'description', 'modes', 'sha256', ...DEP_KEYS,
+  'kind', 'id', 'path', 'description', 'modes', 'sha256', 'tier', ...DEP_KEYS,
 ]);
 const SHA_RE = /^[0-9a-f]{64}$/i;
 const ALIAS_KEYS = new Set([
@@ -142,6 +150,20 @@ export function validateProfile(id, content) {
       `profile ${id}.externalServices must be a string array`);
   }
   return p;
+}
+
+// Missing tier means core for backwards compatibility with pre-tier
+// install manifests and project snapshots. Mounted bundle entries are
+// optional extensions, not canonical core content, so their compatibility
+// default is advanced unless the mounted catalog entry itself declares a
+// tier. A present but unknown value is malformed input and fails closed
+// rather than being silently widened.
+function catalogTier(value, label, defaultTier = 'core') {
+  if (value === undefined) return defaultTier;
+  if (typeof value !== 'string' || !TIER_SET.has(value)) {
+    throw err('CATALOG_MALFORMED', `${label} has invalid tier`);
+  }
+  return value;
 }
 
 // Strict load+validate. Throws on the first structural problem.
@@ -258,11 +280,12 @@ export function loadCatalog({
       throw err('CATALOG_MALFORMED',
         `snapshot entry ${e.kind}/${e.id} requires sha256`);
     }
+    const tier = catalogTier(e.tier, `${e.kind}/${e.id}`);
     const key = `${e.kind}/${e.id}`.toLowerCase();
     if (byKey.has(key)) {
       throw err('CATALOG_DUPLICATE', `duplicate ${key} (case-insensitive)`);
     }
-    const canon = { ...e, path: rel };
+    const canon = { ...e, path: rel, tier };
     byKey.set(key, canon);
     const dest = portableKey(rel);
     if (byDest.has(dest)) {
@@ -576,7 +599,7 @@ export function catalogFiles(
 // Workspace-bound catalog: configDir/catalog.json, manifestRel explicit.
 // Missing -> WORKSPACE_CATALOG_MISSING; never falls back to installation.
 const MOUNTED_KEYS = new Set([
-  'kind', 'id', 'path', 'description', 'modes', 'sha256', 'bundle',
+  'kind', 'id', 'path', 'description', 'modes', 'sha256', 'bundle', 'tier',
   ...DEP_KEYS,
 ]);
 
@@ -621,6 +644,7 @@ function mergeMounted(cat, configDir, containmentRoot, verify) {
       throw err('CATALOG_MALFORMED',
         `mounted ${e.kind}/${e.id} requires sha256`);
     }
+    const tier = catalogTier(e.tier, `mounted ${e.kind}/${e.id}`, 'advanced');
     // The owning bundle must be a safe id AND the path must live under
     // bundles/<bundle>/ — else a forged entry mounts another bundle's
     // files and escapes unmount-by-bundle.
@@ -673,7 +697,7 @@ function mergeMounted(cat, configDir, containmentRoot, verify) {
           `mounted ${e.kind}/${e.id} content diverges from hash`);
       }
     }
-    const canon = { ...e, path: rel,
+    const canon = { ...e, path: rel, tier,
       description: e.description ?? `mounted:${e.bundle}` };
     cat.entries.push(canon);
     cat.byKey.set(key, canon);
@@ -750,7 +774,7 @@ function mergeLocalOverlay(cat, configDir, containmentRoot) {
     const canon = { kind: 'rule', id, path: rel,
       description: localRuleDescription(bytes, id),
       sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
-      overlay: 'local' };
+      overlay: 'local', tier: 'core' };
     cat.entries.push(canon);
     cat.byKey.set(key, canon);
     cat.localRules += 1;

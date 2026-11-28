@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "entries": [
     {
       "kind": "command",
       "id": "plan-work",
       "path": "resources/commands/plan-work.md",
       "description": "Prepare a dependency graph for approved work without executing it.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -64,6 +65,7 @@
       "id": "implement-task",
       "path": "resources/commands/implement-task.md",
       "description": "Implement one approved dependency-ready task and verify its scope.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -122,6 +124,7 @@
       "id": "intake",
       "path": "resources/commands/intake.md",
       "description": "Classify each user request into no-record, capture, task or plan per the project's intake.mode.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -153,6 +156,7 @@
       "id": "coordinate-plan",
       "path": "resources/commands/coordinate-plan.md",
       "description": "Coordinate ready tasks within an approved plan and explicit limits.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -206,6 +210,7 @@
       "id": "specify-change",
       "path": "resources/commands/specify-change.md",
       "description": "Define an observable outcome and falsifiable change requirements.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -242,6 +247,7 @@
       "id": "triage-work",
       "path": "resources/commands/triage-work.md",
       "description": "Recommend backlog priorities from current evidence without applying them.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -269,6 +275,7 @@
       "id": "report-status",
       "path": "resources/commands/report-status.md",
       "description": "Report actual progress, verification gaps and the next decision.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -298,6 +305,7 @@
       "id": "verify-work",
       "path": "resources/commands/verify-work.md",
       "description": "Execute or prescribe scoped verification and preserve raw evidence.",
+      "tier": "core",
       "modes": [
         "quick",
         "certify"
@@ -329,6 +337,7 @@
       "id": "review-change",
       "path": "resources/commands/review-change.md",
       "description": "Review a change for behavioral risks and missing verification.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -366,6 +375,7 @@
       "id": "audit-project",
       "path": "resources/commands/audit-project.md",
       "description": "Assess an agreed project surface and report evidence-based risks.",
+      "tier": "advanced",
       "modes": [
         "default"
       ],
@@ -404,6 +414,7 @@
       "id": "audit-harness",
       "path": "resources/commands/audit-harness.md",
       "description": "Inspect harness contracts, resources and capability claims.",
+      "tier": "advanced",
       "modes": [
         "default"
       ],
@@ -455,6 +466,7 @@
       "id": "investigate",
       "path": "resources/commands/investigate.md",
       "description": "Answer a bounded research question using inspectable evidence.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -504,6 +516,7 @@
       "id": "compare-options",
       "path": "resources/commands/compare-options.md",
       "description": "Compare existing evidence and recommend an explicit owner decision.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -556,6 +569,7 @@
       "id": "assess-release",
       "path": "resources/commands/assess-release.md",
       "description": "Assess release readiness without publishing or deploying.",
+      "tier": "advanced",
       "modes": [
         "default"
       ],
@@ -588,6 +602,7 @@
       "id": "plan-recovery",
       "path": "resources/commands/plan-recovery.md",
       "description": "Prepare a recovery plan from observed state without applying it.",
+      "tier": "advanced",
       "modes": [
         "default"
       ],
@@ -639,6 +654,7 @@
       "id": "simplify-code",
       "path": "resources/commands/simplify-code.md",
       "description": "Simplify demonstrated complexity while preserving observable behavior.",
+      "tier": "core",
       "modes": [
         "default"
       ],
@@ -676,6 +692,7 @@
       "id": "analyze-structure",
       "path": "resources/commands/analyze-structure.md",
       "description": "Analyze structural impact with available graph and source evidence.",
+      "tier": "advanced",
       "modes": [
         "default"
       ],
@@ -704,6 +721,7 @@
       "id": "audit-web-performance",
       "path": "resources/commands/audit-web-performance.md",
       "description": "Assess an authorized web workload with reproducible performance evidence.",
+      "tier": "advanced",
       "modes": [
         "quick",
         "deep"
@@ -733,758 +751,884 @@
       "kind": "agent",
       "id": "requirements-analyst",
       "path": "resources/agents/requirements-analyst.md",
-      "description": "Clarify outcomes and falsifiable requirements without deciding product intent."
+      "description": "Clarify outcomes and falsifiable requirements without deciding product intent.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "verification-engineer",
       "path": "resources/agents/verification-engineer.md",
-      "description": "Produce scoped verification evidence without changing the acceptance floor."
+      "description": "Produce scoped verification evidence without changing the acceptance floor.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "integration-engineer",
       "path": "resources/agents/integration-engineer.md",
-      "description": "Implement approved host adapters with explicit version and permission boundaries."
+      "description": "Implement approved host adapters with explicit version and permission boundaries.",
+      "tier": "advanced"
     },
     {
       "kind": "agent",
       "id": "release-engineer",
       "path": "resources/agents/release-engineer.md",
-      "description": "Prepare release readiness and recovery evidence without publishing."
+      "description": "Prepare release readiness and recovery evidence without publishing.",
+      "tier": "advanced"
     },
     {
       "kind": "prompt",
       "id": "task-brief",
       "path": "resources/prompts/task-brief.md",
-      "description": "Structure a bounded implementation brief from settled inputs and define the complete task record through gated phases."
+      "description": "Structure a bounded implementation brief from settled inputs and define the complete task record through gated phases.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "decision-request",
       "path": "resources/prompts/decision-request.md",
-      "description": "Ask a consequential question with explicit alternatives and authority; canonical contract for gates P, D, V, C and H."
+      "description": "Ask a consequential question with explicit alternatives and authority; canonical contract for gates P, D, V, C and H.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "review-request",
       "path": "resources/prompts/review-request.md",
-      "description": "Supply an independent reviewer with the contract and actual evidence; also orchestrates the phased audit pipeline."
+      "description": "Supply an independent reviewer with the contract and actual evidence; also orchestrates the phased audit pipeline.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "recovery-brief",
       "path": "resources/prompts/recovery-brief.md",
-      "description": "Resume from preserved evidence without replaying uncertain effects; includes the RESUME-RETRY-STRATEGY-ESCALATE delegate ladder."
+      "description": "Resume from preserved evidence without replaying uncertain effects; includes the RESUME-RETRY-STRATEGY-ESCALATE delegate ladder.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "plan-brief",
       "path": "resources/prompts/plan-brief.md",
-      "description": "Build a verified execution plan from a backlog with triage gates, risks and stop conditions."
+      "description": "Build a verified execution plan from a backlog with triage gates, risks and stop conditions.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "plan-execution",
       "path": "resources/prompts/plan-execution.md",
-      "description": "Execute an approved plan end to end with delegated tasks, gates, recovery and close-out."
+      "description": "Execute an approved plan end to end with delegated tasks, gates, recovery and close-out.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "iteration-loop",
       "path": "resources/prompts/iteration-loop.md",
-      "description": "Run one lifecycle iteration per invocation for step-by-step debugging."
+      "description": "Run one lifecycle iteration per invocation for step-by-step debugging.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "finding-record",
       "path": "resources/prompts/finding-record.md",
-      "description": "Route discovered defects into backlog records at discovery time."
+      "description": "Route discovered defects into backlog records at discovery time.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "session-recitation",
       "path": "resources/prompts/session-recitation.md",
-      "description": "Canonical continuation block, runtime field mapping and parseable RESULT contract."
+      "description": "Canonical continuation block, runtime field mapping and parseable RESULT contract.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "spec-brief",
       "path": "resources/prompts/spec-brief.md",
-      "description": "Guided mini-specification for feature-adds with owner-resolved open decisions."
+      "description": "Guided mini-specification for feature-adds with owner-resolved open decisions.",
+      "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "research-brief",
       "path": "resources/prompts/research-brief.md",
-      "description": "Read-only digest delegate, module/product investigation and decision synthesis."
+      "description": "Read-only digest delegate, module/product investigation and decision synthesis.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "human-decisions",
       "path": "resources/rules/human-decisions.md",
-      "description": "Consequential decisions require scoped consent tied to reviewed inputs."
+      "description": "Consequential decisions require scoped consent tied to reviewed inputs.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "resource-integrity",
       "path": "resources/rules/resource-integrity.md",
-      "description": "Use the project snapshot and diagnose drift without silent fallback."
+      "description": "Use the project snapshot and diagnose drift without silent fallback.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "research-escalation",
       "path": "resources/rules/research-escalation.md",
-      "description": "Stop repeated blind attempts and investigate with permission and sources."
+      "description": "Stop repeated blind attempts and investigate with permission and sources.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "methodology",
       "path": "resources/rules/methodology.md",
-      "description": "Connect observable outcomes, approved specifications, tasks and evidence."
+      "description": "Connect observable outcomes, approved specifications, tasks and evidence.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "outcome-driven-development",
       "path": "resources/skills/outcome-driven-development/SKILL.md",
-      "description": "Use when defining or accepting a change to agree observable outcomes and evidence."
+      "description": "Use when defining or accepting a change to agree observable outcomes and evidence.",
+      "tier": "core"
     },
     {
       "kind": "mcp",
       "id": "scopegrain",
       "path": "resources/mcps/scopegrain.json",
-      "description": "Read the harness MCP connection descriptor without starting or reconnecting it."
+      "description": "Read the harness MCP connection descriptor without starting or reconnecting it.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "lead",
       "path": "resources/agents/lead.md",
-      "description": "Coordinate work, human decisions, scoped delegation and delivery."
+      "description": "Coordinate work, human decisions, scoped delegation and delivery.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "architect",
       "path": "resources/agents/architect.md",
-      "description": "Design interfaces and boundaries with explicit tradeoffs."
+      "description": "Design interfaces and boundaries with explicit tradeoffs.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "implementer",
       "path": "resources/agents/implementer.md",
-      "description": "Implement the approved scope in small verified slices."
+      "description": "Implement the approved scope in small verified slices.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "algorithm-specialist",
       "path": "resources/agents/algorithm-specialist.md",
-      "description": "Design domain algorithms with stated invariants and complexity."
+      "description": "Design domain algorithms with stated invariants and complexity.",
+      "tier": "advanced"
     },
     {
       "kind": "agent",
       "id": "security-auditor",
       "path": "resources/agents/security-auditor.md",
-      "description": "Inspect trust boundaries and report evidenced security risks."
+      "description": "Inspect trust boundaries and report evidenced security risks.",
+      "tier": "advanced"
     },
     {
       "kind": "agent",
       "id": "resilience-tester",
       "path": "resources/agents/resilience-tester.md",
-      "description": "Test failure handling in explicitly disposable environments."
+      "description": "Test failure handling in explicitly disposable environments.",
+      "tier": "advanced"
     },
     {
       "kind": "agent",
       "id": "performance-engineer",
       "path": "resources/agents/performance-engineer.md",
-      "description": "Measure and explain performance without confusing estimates with results."
+      "description": "Measure and explain performance without confusing estimates with results.",
+      "tier": "advanced"
     },
     {
       "kind": "agent",
       "id": "documentation",
       "path": "resources/agents/documentation.md",
-      "description": "Document actual behavior, public contracts and limitations."
+      "description": "Document actual behavior, public contracts and limitations.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "researcher",
       "path": "resources/agents/researcher.md",
-      "description": "Answer scoped questions with inspectable sources and uncertainty."
+      "description": "Answer scoped questions with inspectable sources and uncertainty.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "reviewer",
       "path": "resources/agents/reviewer.md",
-      "description": "Independently assess scope, behavior and verification claims."
+      "description": "Independently assess scope, behavior and verification claims.",
+      "tier": "core"
     },
     {
       "kind": "agent",
       "id": "harness-maintainer",
       "path": "resources/agents/harness-maintainer.md",
-      "description": "Inspect harness consistency, capability claims and drift."
+      "description": "Inspect harness consistency, capability claims and drift.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "project-onboarding",
       "path": "resources/skills/project-onboarding/SKILL.md",
-      "description": "Read-only onboarding and consent-based configuration."
+      "description": "Read-only onboarding and consent-based configuration.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "contract-execution",
       "path": "resources/skills/contract-execution/SKILL.md",
-      "description": "Use when executing a scoped engineering task through the recorded lifecycle."
+      "description": "Use when executing a scoped engineering task through the recorded lifecycle.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "independent-review",
       "path": "resources/skills/independent-review/SKILL.md",
-      "description": "Review another context's changes or record an explicit owner waiver."
+      "description": "Review another context's changes or record an explicit owner waiver.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "planning-and-task-breakdown",
       "path": "resources/skills/planning-and-task-breakdown/SKILL.md",
-      "description": "Decompose a verified gap into dependent, accepted tasks."
+      "description": "Decompose a verified gap into dependent, accepted tasks.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "spec-driven-development",
       "path": "resources/skills/spec-driven-development/SKILL.md",
-      "description": "Use for explicitly requested formal specifications or sensitive and substantial changes that require a falsifiable change contract."
+      "description": "Use for explicitly requested formal specifications or sensitive and substantial changes that require a falsifiable change contract.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "plan-coordination",
       "path": "resources/skills/plan-coordination/SKILL.md",
-      "description": "Select dependency-ready work and preserve progress without blind retries."
+      "description": "Select dependency-ready work and preserve progress without blind retries.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "incremental-implementation",
       "path": "resources/skills/incremental-implementation/SKILL.md",
-      "description": "Deliver narrow vertical slices with scoped verification."
+      "description": "Deliver narrow vertical slices with scoped verification.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "systematic-debugging",
       "path": "resources/skills/systematic-debugging/SKILL.md",
-      "description": "Trace a reproducible failure to its causal boundary before changing code."
+      "description": "Trace a reproducible failure to its causal boundary before changing code.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "debugging-and-error-recovery",
       "path": "resources/skills/debugging-and-error-recovery/SKILL.md",
-      "description": "Resume, retry, change strategy or escalate using preserved evidence."
+      "description": "Resume, retry, change strategy or escalate using preserved evidence.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "test-driven-development",
       "path": "resources/skills/test-driven-development/SKILL.md",
-      "description": "Prove a behavior gap with a failing test and the smallest fix."
+      "description": "Prove a behavior gap with a failing test and the smallest fix.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "code-review-and-quality",
       "path": "resources/skills/code-review-and-quality/SKILL.md",
-      "description": "Review changes for regressions, boundary failures and missing tests."
+      "description": "Review changes for regressions, boundary failures and missing tests.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "unified-review",
       "path": "resources/skills/unified-review/SKILL.md",
-      "description": "Use to choose quick verification, certification, focused review or wider inspection proportional to evidenced risk"
+      "description": "Use to choose quick verification, certification, focused review or wider inspection proportional to evidenced risk",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "source-driven-development",
       "path": "resources/skills/source-driven-development/SKILL.md",
-      "description": "Ground decisions in code and applicable authoritative documentation."
+      "description": "Ground decisions in code and applicable authoritative documentation.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "context-engineering",
       "path": "resources/skills/context-engineering/SKILL.md",
-      "description": "Build a minimal task context and recover after interruptions."
+      "description": "Build a minimal task context and recover after interruptions.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "security-and-hardening",
       "path": "resources/skills/security-and-hardening/SKILL.md",
-      "description": "Inspect inputs, authority, dependencies and secret exposure."
+      "description": "Inspect inputs, authority, dependencies and secret exposure.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "documentation-and-adrs",
       "path": "resources/skills/documentation-and-adrs/SKILL.md",
-      "description": "Document real interfaces and explicit architecture tradeoffs."
+      "description": "Document real interfaces and explicit architecture tradeoffs.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "git-workflow-and-versioning",
       "path": "resources/skills/git-workflow-and-versioning/SKILL.md",
-      "description": "Use when preparing a local commit, applying versioning or ignore policy, or deciding what generated artifacts may be shared."
+      "description": "Use when preparing a local commit, applying versioning or ignore policy, or deciding what generated artifacts may be shared.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "shipping-and-launch",
       "path": "resources/skills/shipping-and-launch/SKILL.md",
-      "description": "Assess delivery and recovery without implicit remote side effects."
+      "description": "Assess delivery and recovery without implicit remote side effects.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "performance-optimization",
       "path": "resources/skills/performance-optimization/SKILL.md",
-      "description": "Measure comparable workloads before selecting an optimization."
+      "description": "Measure comparable workloads before selecting an optimization.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "code-simplification",
       "path": "resources/skills/code-simplification/SKILL.md",
-      "description": "Remove demonstrated complexity while preserving observable behavior."
+      "description": "Remove demonstrated complexity while preserving observable behavior.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "session-handoff",
       "path": "resources/skills/session-handoff/SKILL.md",
-      "description": "Report completed, active, blocked and next work from actual state."
+      "description": "Report completed, active, blocked and next work from actual state.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "select-capabilities",
       "path": "resources/skills/select-capabilities/SKILL.md",
-      "description": "Select relevant capabilities without importing an entire catalog."
+      "description": "Select relevant capabilities without importing an entire catalog.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "web-research",
       "path": "resources/skills/web-research/SKILL.md",
-      "description": "Research an explicit question with permission and verified citations."
+      "description": "Research an explicit question with permission and verified citations.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "resolve-ambiguity",
       "path": "resources/skills/resolve-ambiguity/SKILL.md",
-      "description": "Resolve consequential unknowns after inspecting existing evidence."
+      "description": "Resolve consequential unknowns after inspecting existing evidence.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "api-and-interface-design",
       "path": "resources/skills/api-and-interface-design/SKILL.md",
-      "description": "Design explicit public interfaces before implementation."
+      "description": "Design explicit public interfaces before implementation.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "api-design-principles",
       "path": "resources/skills/api-design-principles/SKILL.md",
-      "description": "Use to review an existing HTTP or GraphQL API for consistency, authority boundaries and evolution."
+      "description": "Use to review an existing HTTP or GraphQL API for consistency, authority boundaries and evolution.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "brainstorming",
       "path": "resources/skills/brainstorming/SKILL.md",
-      "description": "Explore requirements and settle a bounded design."
+      "description": "Explore requirements and settle a bounded design.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "ci-cd-and-automation",
       "path": "resources/skills/ci-cd-and-automation/SKILL.md",
-      "description": "Inspect verification and delivery automation boundaries."
+      "description": "Inspect verification and delivery automation boundaries.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "constraint-driven-development",
       "path": "resources/skills/constraint-driven-development/SKILL.md",
-      "description": "Map approved constraints to implementation and evidence."
+      "description": "Map approved constraints to implementation and evidence.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "deprecation-and-migration",
       "path": "resources/skills/deprecation-and-migration/SKILL.md",
-      "description": "Plan reversible compatibility and stored-data migrations."
+      "description": "Plan reversible compatibility and stored-data migrations.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "discernment-nudge",
       "path": "resources/skills/discernment-nudge/SKILL.md",
-      "description": "Challenge weak premises with concrete evidence and consequences."
+      "description": "Challenge weak premises with concrete evidence and consequences.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "doubt-driven-development",
       "path": "resources/skills/doubt-driven-development/SKILL.md",
-      "description": "Resolve consequential uncertainty without inventing certainty."
+      "description": "Resolve consequential uncertainty without inventing certainty.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "artifact-completeness",
       "path": "resources/skills/artifact-completeness/SKILL.md",
-      "description": "Preserve complete deliverables and inspect truncated evidence."
+      "description": "Preserve complete deliverables and inspect truncated evidence.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "clarify-intent",
       "path": "resources/skills/clarify-intent/SKILL.md",
-      "description": "Turn initial product intent into a bounded request."
+      "description": "Turn initial product intent into a bounded request.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "observability-and-instrumentation",
       "path": "resources/skills/observability-and-instrumentation/SKILL.md",
-      "description": "Verify real telemetry collection before exposing metrics."
+      "description": "Verify real telemetry collection before exposing metrics.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "plan-design-review",
       "path": "resources/skills/plan-design-review/SKILL.md",
-      "description": "Review a proposed design or task plan for acceptance and execution gaps before implementation."
+      "description": "Review a proposed design or task plan for acceptance and execution gaps before implementation.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "review-feedback",
       "path": "resources/skills/review-feedback/SKILL.md",
-      "description": "Evaluate review feedback and batch verified corrections."
+      "description": "Evaluate review feedback and batch verified corrections.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "release-notes-one-pager",
       "path": "resources/skills/release-notes-one-pager/SKILL.md",
-      "description": "Use when preparing release communication to describe actual delivered changes and upgrade risks."
+      "description": "Use when preparing release communication to describe actual delivered changes and upgrade risks.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "review-deep",
       "path": "resources/skills/review-deep/SKILL.md",
-      "description": "Inspect high-risk changes causally across their boundaries."
+      "description": "Inspect high-risk changes causally across their boundaries.",
+      "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "writing-plans",
       "path": "resources/skills/writing-plans/SKILL.md",
-      "description": "Write settled tasks with exact contracts and verification cases."
+      "description": "Write settled tasks with exact contracts and verification cases.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "safety",
       "path": "resources/rules/safety.md",
-      "description": "Authority, scope, no implicit execution and explicit side-effect consent."
+      "description": "Authority, scope, no implicit execution and explicit side-effect consent.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "workflow",
       "path": "resources/rules/workflow.md",
-      "description": "Recorded state, revisions, dependency readiness and interruption recovery."
+      "description": "Recorded state, revisions, dependency readiness and interruption recovery.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "evidence",
       "path": "resources/rules/evidence.md",
-      "description": "Claims must distinguish observation, inference and unexecuted checks."
+      "description": "Claims must distinguish observation, inference and unexecuted checks.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "review",
       "path": "resources/rules/review.md",
-      "description": "Independent review or a complete explicit owner waiver."
+      "description": "Independent review or a complete explicit owner waiver.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "api-contract",
       "path": "resources/rules/api-contract.md",
-      "description": "Document and test actual public behavior and compatibility."
+      "description": "Document and test actual public behavior and compatibility.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "clean-code",
       "path": "resources/rules/clean-code.md",
-      "description": "Always-on clean-code and clean-architecture directives for every code change."
+      "description": "Always-on clean-code and clean-architecture directives for every code change.",
+      "tier": "core"
     },
     {
       "kind": "rule",
       "id": "concurrency-async",
       "path": "resources/rules/concurrency-async.md",
-      "description": "Bound concurrency and avoid blocking asynchronous runtimes."
+      "description": "Bound concurrency and avoid blocking asynchronous runtimes.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "core-engine",
       "path": "resources/rules/core-engine.md",
-      "description": "Protect invariants and avoid implicit production activation."
+      "description": "Protect invariants and avoid implicit production activation.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "durability",
       "path": "resources/rules/durability.md",
-      "description": "Make persistence and crash guarantees explicit and testable."
+      "description": "Make persistence and crash guarantees explicit and testable.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "frontend-web",
       "path": "resources/rules/frontend-web.md",
-      "description": "Web-specific accessibility, input handling and performance evidence."
+      "description": "Web-specific accessibility, input handling and performance evidence.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "indexes",
       "path": "resources/rules/indexes.md",
-      "description": "Preserve search/index semantics and exercise update paths."
+      "description": "Preserve search/index semantics and exercise update paths.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "js-ecosystem",
       "path": "resources/rules/js-ecosystem.md",
-      "description": "Follow detected JavaScript package and module conventions."
+      "description": "Follow detected JavaScript package and module conventions.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "mcp-integration",
       "path": "resources/rules/mcp-integration.md",
-      "description": "Do not confuse tool annotations with consent or isolation."
+      "description": "Do not confuse tool annotations with consent or isolation.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "memory-budget",
       "path": "resources/rules/memory-budget.md",
-      "description": "Bound stored context and distinguish registered operations from native calls."
+      "description": "Bound stored context and distinguish registered operations from native calls.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "licensing-and-provenance",
       "path": "resources/rules/licensing-and-provenance.md",
-      "description": "Preserve provenance and ask for licensing decisions; do not infer them."
+      "description": "Preserve provenance and ask for licensing decisions; do not infer them.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "python-bindings",
       "path": "resources/rules/python-bindings.md",
-      "description": "State ownership, runtime, error and compatibility boundaries."
+      "description": "State ownership, runtime, error and compatibility boundaries.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "query-dsl",
       "path": "resources/rules/query-dsl.md",
-      "description": "Treat query syntax and matching semantics as public contracts."
+      "description": "Treat query syntax and matching semantics as public contracts.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "release-ci",
       "path": "resources/rules/release-ci.md",
-      "description": "Follow the project's actual release process with explicit remote consent."
+      "description": "Follow the project's actual release process with explicit remote consent.",
+      "tier": "advanced"
     },
     {
       "kind": "rule",
       "id": "server-mcp",
       "path": "resources/rules/server-mcp.md",
-      "description": "Validate server inputs, outputs and protocol metadata."
+      "description": "Validate server inputs, outputs and protocol metadata.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "architecture",
       "path": "resources/references/architecture.md",
-      "description": "Evidence needed to describe a project's actual architecture."
+      "description": "Evidence needed to describe a project's actual architecture.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "backlog-format",
       "path": "resources/references/backlog-format.md",
-      "description": "A portable backlog record, the task semantic layer, operational memory logs and derived metrics."
+      "description": "A portable backlog record, the task semantic layer, operational memory logs and derived metrics.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "build-system",
       "path": "resources/references/build-system.md",
-      "description": "Read manifests without inventing build or verification commands."
+      "description": "Read manifests without inventing build or verification commands.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "clean-code-clean-architecture",
       "path": "resources/references/clean-code-clean-architecture.md",
-      "description": "Review clarity and boundaries without arbitrary style scores."
+      "description": "Review clarity and boundaries without arbitrary style scores.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "definition-of-done",
       "path": "resources/references/definition-of-done.md",
-      "description": "Separate task acceptance, commit readiness and release readiness."
+      "description": "Separate task acceptance, commit readiness and release readiness.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "dev-tools",
       "path": "resources/references/dev-tools.md",
-      "description": "Optional tools are discovered capabilities, not prerequisites by assumption."
+      "description": "Optional tools are discovered capabilities, not prerequisites by assumption.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "quality-floor",
       "path": "resources/references/quality-floor.md",
-      "description": "Preserve approved quality requirements without weakening them to pass."
+      "description": "Preserve approved quality requirements without weakening them to pass.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "frontend-web",
       "path": "resources/references/frontend-web.md",
-      "description": "Web project evidence and inspection boundaries."
+      "description": "Web project evidence and inspection boundaries.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "mcp-tools",
       "path": "resources/references/mcp-tools.md",
-      "description": "Read-only harness tools and explicit transport boundaries."
+      "description": "Read-only harness tools and explicit transport boundaries.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "observability-checklist",
       "path": "resources/references/observability-checklist.md",
-      "description": "Evidence and correlation required for operational claims."
+      "description": "Evidence and correlation required for operational claims.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "ocr-review",
       "path": "resources/references/ocr-review.md",
-      "description": "Separate observed visual/text defects from inaccessible evidence."
+      "description": "Separate observed visual/text defects from inaccessible evidence.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "orchestration-patterns",
       "path": "resources/references/orchestration-patterns.md",
-      "description": "Dependency-aware delegation and failure-aware fan-in."
+      "description": "Dependency-aware delegation and failure-aware fan-in.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "performance-checklist",
       "path": "resources/references/performance-checklist.md",
-      "description": "Record workload, environment, baseline and actual result."
+      "description": "Record workload, environment, baseline and actual result.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "python-sdk",
       "path": "resources/references/python-sdk.md",
-      "description": "Python SDK contract and boundary review topics."
+      "description": "Python SDK contract and boundary review topics.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "research-modules",
       "path": "resources/references/research-modules.md",
-      "description": "Derive research areas from the selected repository."
+      "description": "Derive research areas from the selected repository.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "security-checklist",
       "path": "resources/references/security-checklist.md",
-      "description": "Inputs, identity, permissions, sensitive data and dependencies."
+      "description": "Inputs, identity, permissions, sensitive data and dependencies.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "ship-runbook",
       "path": "resources/references/ship-runbook.md",
-      "description": "Delivery preflight and action-specific recovery authorization."
+      "description": "Delivery preflight and action-specific recovery authorization.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "skills-engineering",
       "path": "resources/references/skills-engineering.md",
-      "description": "One catalog, selective loading and explicit provenance."
+      "description": "One catalog, selective loading and explicit provenance.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "test-suite",
       "path": "resources/references/test-suite.md",
-      "description": "Select verification from real scripts and declared acceptance."
+      "description": "Select verification from real scripts and declared acceptance.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "testing-patterns",
       "path": "resources/references/testing-patterns.md",
-      "description": "Regression, boundary, fault injection and no-write assertions."
+      "description": "Regression, boundary, fault injection and no-write assertions.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "graph-investigation",
       "path": "resources/references/graph-investigation.md",
-      "description": "Graph-assisted investigation with explicit capability fallback."
+      "description": "Graph-assisted investigation with explicit capability fallback.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "accessibility-checklist",
       "path": "resources/references/accessibility-checklist.md",
-      "description": "Accessible names, semantics, operation and verified evidence."
+      "description": "Accessible names, semantics, operation and verified evidence.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "reference-maintenance",
       "path": "resources/references/reference-maintenance.md",
-      "description": "How to maintain evidence-backed reference material."
+      "description": "How to maintain evidence-backed reference material.",
+      "tier": "core"
     },
     {
       "kind": "reference",
       "id": "rules-format",
       "path": "resources/references/rules-format.md",
-      "description": "Rule file contract: bounded frontmatter, activation, lifecycle and no-inline-commands."
+      "description": "Rule file contract: bounded frontmatter, activation, lifecycle and no-inline-commands.",
+      "tier": "core"
     },
     {
       "kind": "profile",
       "id": "core",
       "path": "resources/profiles/core.json",
       "description": "General engineering; no assumed stack or external tool.",
+      "tier": "core",
       "sha256": "332c9bd38405d12ade01acd9e62c29e17efeb1449ff25a1a794a11680e69ad2a"
     },
     {
       "kind": "profile",
       "id": "web",
       "path": "resources/profiles/web.json",
-      "description": "Opt-in web interface inspection and performance."
+      "description": "Opt-in web interface inspection and performance.",
+      "tier": "advanced"
     },
     {
       "kind": "profile",
       "id": "rust",
       "path": "resources/profiles/rust.json",
-      "description": "Opt-in Rust ownership and asynchronous-runtime concerns."
+      "description": "Opt-in Rust ownership and asynchronous-runtime concerns.",
+      "tier": "advanced"
     },
     {
       "kind": "profile",
       "id": "python",
       "path": "resources/profiles/python.json",
-      "description": "Opt-in Python SDK and binding concerns."
+      "description": "Opt-in Python SDK and binding concerns.",
+      "tier": "advanced"
     },
     {
       "kind": "profile",
       "id": "database",
       "path": "resources/profiles/database.json",
-      "description": "Opt-in persistence, indexing and query semantics."
+      "description": "Opt-in persistence, indexing and query semantics.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "task-domain",
       "path": "resources/references/task-domain.md",
-      "description": "Task lifecycle, plans and preserved continuation state."
+      "description": "Task lifecycle, plans and preserved continuation state.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "organic-driven-development",
       "path": "resources/skills/organic-driven-development/SKILL.md",
-      "description": "Select proportionate authorized engineering work with Organic and SDD."
+      "description": "Select proportionate authorized engineering work with Organic and SDD.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "work-unit-commits",
       "path": "resources/skills/work-unit-commits/SKILL.md",
-      "description": "Use when splitting authorized implementation into reviewable commits with tests and docs per unit."
+      "description": "Use when splitting authorized implementation into reviewable commits with tests and docs per unit.",
+      "tier": "core"
     },
     {
       "kind": "skill",
       "id": "chained-pr",
       "path": "resources/skills/chained-pr/SKILL.md",
-      "description": "Use when a change forecasts beyond the reviewable-slice budget to select a bounded delivery-slice strategy."
+      "description": "Use when a change forecasts beyond the reviewable-slice budget to select a bounded delivery-slice strategy.",
+      "tier": "advanced"
     },
     {
       "kind": "reference",
       "id": "external-runner-contract",
       "path": "resources/references/external-runner-contract.md",
-      "description": "Scheduler-agnostic protocol for resumable external plan runners: plan next -> CAS claim -> brief -> RESULT -> plan-runs checkpoint; advisory gates caveat."
+      "description": "Scheduler-agnostic protocol for resumable external plan runners: plan next -> CAS claim -> brief -> RESULT -> plan-runs checkpoint; advisory gates caveat.",
+      "tier": "experimental"
     },
     {
       "kind": "reference",
       "id": "workflow-profiles",
       "path": "resources/references/workflow-profiles.md",
-      "description": "Per-type phase guides (bug/feature/refactor/research) consumed by iteration-loop; advisory only — enforcement stays with policy/workflow.json."
+      "description": "Per-type phase guides (bug/feature/refactor/research) consumed by iteration-loop; advisory only — enforcement stays with policy/workflow.json.",
+      "tier": "core"
     }
   ],
   "aliases": [

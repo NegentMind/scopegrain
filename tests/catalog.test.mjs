@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   catalogDestRel, catalogFiles, checkCatalog, getResource, loadCatalog,
+  INSTALL_ROOT,
 } from '../src/core/catalog.mjs';
 import {
   cleanup, makeCatalogFixture, makeTempDir, writeFile,
@@ -52,6 +53,43 @@ test('real installation catalog validates and resolves', () => {
   const r = getResource('command', 'pipeline', { catalog });
   assert.ok(r.content.toString('utf8').length > 0);
   assert.equal(checkCatalog({}).ok, true);
+});
+
+test('real installation manifest declares a valid tier on every entry', () => {
+  const raw = JSON.parse(fs.readFileSync(
+    path.join(INSTALL_ROOT, 'resources', 'manifest.json'), 'utf8'));
+  const valid = new Set(['core', 'advanced', 'experimental']);
+  assert.ok(raw.entries.length > 0);
+  for (const e of raw.entries) {
+    assert.ok(valid.has(e.tier),
+      `${e.kind}/${e.id} must declare core, advanced or experimental`);
+  }
+});
+
+test('tier metadata defaults to core, validates values and projects', () => {
+  const tiered = ENTRIES.map((e) => e.id === 's1'
+    ? { ...e, tier: 'advanced' } : e);
+  const dir = fixture(tiered);
+  try {
+    const catalog = loadCatalog({ installRoot: dir });
+    assert.equal(catalog.byKey.get('skill/s1').tier, 'advanced');
+    assert.equal(catalog.byKey.get('command/pipeline').tier, 'core',
+      'legacy untiered entries keep the backwards-compatible core default');
+    const files = catalogFiles({ installRoot: dir });
+    const projected = JSON.parse(files.find((f) => f.rel === 'catalog.json')
+      .content.toString('utf8'));
+    assert.equal(projected.entries.find((e) => e.id === 's1').tier,
+      'advanced');
+  } finally { cleanup(dir); }
+
+  const bad = fixture([
+    { kind: 'command', id: 'x', path: 'commands/pipeline.md',
+      description: 'd', modes: ['m'], tier: 'beta' },
+  ]);
+  try {
+    assert.throws(() => loadCatalog({ installRoot: bad }),
+      (e) => e.code === 'CATALOG_MALFORMED');
+  } finally { cleanup(bad); }
 });
 
 test('fixture catalog loads; unknown kinds/ids rejected', () => {

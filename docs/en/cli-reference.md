@@ -636,10 +636,12 @@ scopegrain task suggest --project PATH ID|SLUG --record --skills a,b [--phase ST
 Suggestive task-type -> capability heuristic (`scopegrain_task_suggest`
 in MCP): scores catalog skills against the record's `type`/`title`/
 `contract`/`scope` and returns ranked candidates with declared `reasons`
-(`type:bug~debug`, `title:…`, `scope:…`). Skills already declared on
-`task.skills` are excluded and echoed under `declared`. By default it is
-read-only: it never writes `task.skills` or injects into packets —
-declaration stays explicit.
+(`type:bug~debug`, `title:…`, `scope:…`). Catalog skills carry a
+`core`/`advanced`/`experimental` tier; the default proposal is core-only
+and the response envelope declares the active `tiers` plus each
+candidate's `tier`. Skills already declared on `task.skills` are excluded
+and echoed under `declared`. By default it is read-only: it never writes
+`task.skills` or injects into packets — declaration stays explicit.
 
 The `--record` persistence route requires `--skills` with an explicit
 selection (the heuristic never self-records) and writes through

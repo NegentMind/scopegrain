@@ -3,7 +3,10 @@
 // declared reasons, declared skills excluded, nothing ever injected.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { planSkillRecord, suggestCapabilities } from '../src/core/task-suggest.mjs';
+import { suggestCapabilities as suggestCapabilitiesFacade } from '../src/core/suggest.mjs';
 import { buildWorkflowPacket } from '../src/core/workflows.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import { bootstrappedCtx, cleanup, fakeIO, readJson } from './helpers.mjs';
@@ -11,6 +14,10 @@ import { run } from '../src/cli.mjs';
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
 const lastErr = (io) => JSON.parse(io.out.stderr[io.out.stderr.length - 1]).error;
+
+test('core suggest facade exposes the canonical implementation', () => {
+  assert.equal(suggestCapabilitiesFacade, suggestCapabilities);
+});
 
 test('type:bug surfaces debugging/recovery skills with type reasons', () => {
   const { dir, ctx } = bootstrappedCtx();
@@ -40,6 +47,86 @@ test('declared task.skills are excluded and echoed under declared', () => {
     const r = suggestCapabilities(ctx, task);
     assert.deepEqual(r.declared, ['systematic-debugging']);
     assert.ok(!r.suggestions.some((s) => s.id === 'systematic-debugging'));
+  } finally { cleanup(dir); }
+});
+
+test('default suggestions are limited to core-tier skills', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const task = createTask(ctx, {
+      title: 'measure performance', contract: 'optimization contract',
+      authorContext: 'a', scope: [], type: 'feature',
+    });
+    const r = suggestCapabilities(ctx, task, { limit: 50 });
+    assert.deepEqual(r.tiers, ['core']);
+    assert.ok(r.suggestions.length > 0);
+    assert.ok(r.suggestions.every((s) => s.tier === 'core'));
+    assert.ok(!r.suggestions.some((s) => s.id === 'performance-optimization'),
+      'advanced-tier skills stay out of the default proposal');
+  } finally { cleanup(dir); }
+});
+
+test('explicit tiers opt in to advanced skills and validate values', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const task = createTask(ctx, {
+      title: 'measure performance', contract: 'optimization contract',
+      authorContext: 'a', scope: [],
+    });
+    const widened = suggestCapabilities(ctx, task,
+      { limit: 50, tiers: ['core', 'advanced'] });
+    assert.deepEqual(widened.tiers, ['core', 'advanced']);
+    assert.ok(widened.suggestions.some((s) => s.id === 'performance-optimization'
+      && s.tier === 'advanced'));
+    assert.ok(widened.suggestions.every(
+      (s) => s.tier === 'core' || s.tier === 'advanced'));
+    for (const bad of [[], ['beta'], ['core', 'core'], 'advanced']) {
+      assert.throws(() => suggestCapabilities(ctx, task, { tiers: bad }),
+        (e) => e.code === 'INVALID_ARGS');
+    }
+  } finally { cleanup(dir); }
+});
+
+test('experimental skills require an explicit experimental opt-in', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const catalogPath = path.join(dir, ctx.configDir, 'catalog.json');
+    const snapshot = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+    snapshot.entries.find((e) => e.kind === 'skill'
+      && e.id === 'brainstorming').tier = 'experimental';
+    fs.writeFileSync(catalogPath, JSON.stringify(snapshot, null, 2) + '\n');
+    const task = createTask(ctx, {
+      title: 'brainstorming variants', contract: 'design exploration',
+      authorContext: 'a', scope: [],
+    });
+    const core = suggestCapabilities(ctx, task, { limit: 50 });
+    assert.ok(!core.suggestions.some((s) => s.id === 'brainstorming'));
+    const widened = suggestCapabilities(ctx, task,
+      { limit: 50, tiers: ['core', 'advanced'] });
+    assert.ok(!widened.suggestions.some((s) => s.id === 'brainstorming'));
+    const experimental = suggestCapabilities(ctx, task,
+      { limit: 50, tiers: ['experimental'] });
+    assert.ok(experimental.suggestions.some((s) => s.id === 'brainstorming'
+      && s.tier === 'experimental'));
+  } finally { cleanup(dir); }
+});
+
+test('legacy untiered snapshot skills remain core-compatible', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const catalogPath = path.join(dir, ctx.configDir, 'catalog.json');
+    const snapshot = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+    const skill = snapshot.entries.find((e) => e.kind === 'skill'
+      && e.id === 'systematic-debugging');
+    delete skill.tier;
+    fs.writeFileSync(catalogPath, JSON.stringify(snapshot, null, 2) + '\n');
+    const task = createTask(ctx, {
+      title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
+      type: 'bug',
+    });
+    const r = suggestCapabilities(ctx, task, { limit: 50 });
+    assert.ok(r.suggestions.some((s) => s.id === 'systematic-debugging'
+      && s.tier === 'core'));
   } finally { cleanup(dir); }
 });
 

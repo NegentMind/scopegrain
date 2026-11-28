@@ -636,10 +636,13 @@ scopegrain task suggest --project PATH ID|SLUG --record --skills a,b [--phase ST
 Heuristico sugerente tipo-tarea → capacidades (`scopegrain_task_suggest`
 en MCP): puntua skills del catalogo contra `type`/`title`/`contract`/
 `scope` del registro y devuelve candidatas rankeadas con `reasons`
-declaradas (`type:bug~debug`, `title:…`, `scope:…`). Las skills ya
-declaradas en `task.skills` se excluyen y se repiten en `declared`.
-Por defecto es solo lectura: nunca escribe `task.skills` ni inyecta al
-packet — la declaracion sigue siendo explicita.
+declaradas (`type:bug~debug`, `title:…`, `scope:…`). Las skills del
+catalogo llevan tier `core`/`advanced`/`experimental`; la propuesta por
+defecto es solo-core y el envelope declara los `tiers` activos mas el
+`tier` de cada candidata. Las skills ya declaradas en `task.skills` se
+excluyen y se repiten en `declared`. Por defecto es solo lectura: nunca
+escribe `task.skills` ni inyecta al packet — la declaracion sigue siendo
+explicita.
 
 La ruta de persistencia `--record` requiere `--skills` con una seleccion
 explicita (el heuristico nunca se auto-registra) y escribe via

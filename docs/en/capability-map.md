@@ -3,7 +3,7 @@
 
 Detailed catalog of surfaces, subsystems, commands and guarantees of the
 harness. Reference state: `develop` branch, `scopegrain@0.1.1`, catalog
-`144` entries (`manifest.json` v`0.1.4`); the current test-suite figure is
+`144` entries (`manifest.json` v`0.1.5`); the current test-suite figure is
 recorded in [verification](verification.md) (it changes with every run).
 
 > English translation of the canonical Spanish document

@@ -2,7 +2,7 @@
 
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness.
 Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entradas
-(`manifest.json` v`0.1.4`); la cifra vigente de la suite de tests se registra en
+(`manifest.json` v`0.1.5`); la cifra vigente de la suite de tests se registra en
 [verification](verification.md) (cambia con cada ejecución).
 
 > Convenciones: *(write)* = muta estado; *(preview/apply)* = dry-run por defecto,

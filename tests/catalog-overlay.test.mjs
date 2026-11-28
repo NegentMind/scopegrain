@@ -145,6 +145,40 @@ test('local id colliding with a mounted entry fails loudly too', () => {
   } finally { cleanup(dir); }
 });
 
+test('mounted tiers default to advanced and invalid values fail closed', () => {
+  const xBody = '# mounted x\n';
+  const yBody = '# mounted y\n';
+  const { dir, ctx } = fixture();
+  try {
+    const conf = path.join(dir, '.scopegrain');
+    writeFile(conf, 'bundles/b/rules/x.md', xBody);
+    writeFile(conf, 'bundles/b/rules/y.md', yBody);
+    writeJson(conf, 'mounted-catalog.json', {
+      entries: [
+        { kind: 'rule', id: 'x', path: 'bundles/b/rules/x.md',
+          sha256: sha(xBody), bundle: 'b' },
+        { kind: 'rule', id: 'y', path: 'bundles/b/rules/y.md',
+          sha256: sha(yBody), bundle: 'b', tier: 'experimental' },
+      ],
+    });
+    const cat = loadWorkspaceCatalog(ctx);
+    assert.equal(cat.byKey.get('rule/x').tier, 'advanced');
+    assert.equal(cat.byKey.get('rule/y').tier, 'experimental');
+  } finally { cleanup(dir); }
+
+  const bad = fixture();
+  try {
+    const conf = path.join(bad.dir, '.scopegrain');
+    writeFile(conf, 'bundles/b/rules/x.md', xBody);
+    writeJson(conf, 'mounted-catalog.json', {
+      entries: [{ kind: 'rule', id: 'x', path: 'bundles/b/rules/x.md',
+        sha256: sha(xBody), bundle: 'b', tier: 'beta' }],
+    });
+    assert.throws(() => loadWorkspaceCatalog(bad.ctx),
+      (e) => e.code === 'CATALOG_MALFORMED');
+  } finally { cleanup(bad.dir); }
+});
+
 test('doctor reports overlay count; local rules are no upgrade signal', () => {
   const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
   try {
