@@ -25,7 +25,7 @@ import {
 import { KNOWN_HOSTS, configDirOf } from '../core/config.mjs';
 import { loadCatalog, loadWorkspaceCatalog } from '../core/catalog.mjs';
 import { applyPlan } from '../core/bootstrap.mjs';
-import { renderNativeAdapters } from './native.mjs';
+import { renderNativeAdapters, effectiveSupportTier } from './native.mjs';
 
 // Entry kinds that merge into a SHARED host configuration file (possibly
 // user-owned). They are review fragments, never whole new files, so
@@ -220,7 +220,12 @@ export function buildActivation(ctx, { host, surface, installRoot } = {}) {
   }
   const format = entries.some((e) => e.format === 'provisional')
     ? 'provisional' : 'documented-only';
-  return { projectRoot, applyable, skipped, warnings, format };
+  // Effective support tier for the SELECTED host+surface: metadata for the
+  // operator (supported = validated native pilot, experimental = no
+  // validated pilot). It never gates activation — the same explicit
+  // --apply contract applies to both tiers.
+  const supportTier = effectiveSupportTier(host, surface);
+  return { projectRoot, applyable, skipped, warnings, format, supportTier };
 }
 
 const shape = (planned) => planned.map(
@@ -239,6 +244,7 @@ export function prepareActivation(ctx, { host, surface, installRoot } = {}) {
     host,
     surface: surface ?? null,
     format: plan.format,
+    supportTier: plan.supportTier,
     files: shape(planned),
     skipped: plan.skipped,
     warnings: plan.warnings,
@@ -260,6 +266,7 @@ export function applyActivation(ctx, { host, surface, installRoot } = {}) {
     host,
     surface: surface ?? null,
     format: plan.format,
+    supportTier: plan.supportTier,
     applied: result.created,
     files: shape(planned),
     skipped: plan.skipped,

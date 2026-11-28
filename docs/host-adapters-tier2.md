@@ -10,8 +10,11 @@ plan de implementacion: ningun formato aqui esta certificado; cada uno exigiria
 el mismo ciclo de fuentes verificadas, policy declarativa y piloto nativo que
 los adaptadores existentes. La existencia de scaffolding de adaptador no
 declara soporte de producto: la matriz de README clasifica `copilot` y
-`cursor` como `absent` mientras no se declare una integracion `supported` o
-`experimental`.
+`cursor` como `experimental` — proyecciones de adaptador expuestas para
+evaluacion del owner, sin piloto nativo validado en una sesion real — y la
+misma clasificacion es machine-readable como `supportTier` en el plan de
+activacion, las respuestas de `host activate` y el check `host-fragments`
+de doctor (ver [proyecciones de hosts nativos](native-hosts.md)).
 
 ## Estado de la tier actual
 

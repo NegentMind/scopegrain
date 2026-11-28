@@ -62,6 +62,52 @@ const PROVISIONAL_HOSTS = {
   },
 };
 
+// Host support tiers: machine-readable classification of native pilot
+// validation. `supported` means the host integration was validated by a
+// real-session native pilot (devin 2026-11-17, antigravity app-cli
+// 2026-11-19, opencode v2 2026-11-23 — see docs/native-hosts.md);
+// `experimental` means documented-only projection with no validated
+// pilot. The tier is metadata for operators and consumers — it never
+// changes activation behavior, permission scope or write authority.
+// Every KNOWN_HOSTS entry is classified explicitly; the fallback for an
+// unmapped host is conservative (`experimental`).
+export const HOST_SUPPORT_TIERS = Object.freeze({
+  devin: 'supported',
+  opencode: 'supported',
+  antigravity: 'supported',
+  claude: 'experimental',
+  codex: 'experimental',
+  copilot: 'experimental',
+  cursor: 'experimental',
+  hermes: 'experimental',
+  generic: 'experimental',
+  cline: 'experimental',
+  roo: 'experimental',
+  kilo: 'experimental',
+  'gemini-cli': 'experimental',
+  windsurf: 'experimental',
+});
+
+// Surface-level overrides, keyed by host then by surface/variant selector.
+// A host-level tier is the DEFAULT for every surface; an override replaces
+// it for the named selector only. Antigravity's validated pilot covers the
+// App/CLI surface; the IDE surface stays experimental because no native
+// pilot has validated it in a real session.
+export const HOST_SURFACE_SUPPORT_TIERS = Object.freeze({
+  antigravity: Object.freeze({ ide: 'experimental' }),
+});
+
+// Effective tier for a host and an optional surface/variant selector:
+// the override when one is declared for that exact selector, the
+// host-level tier otherwise. Unknown hosts resolve to `experimental`.
+export function effectiveSupportTier(host, surface) {
+  if (typeof surface === 'string' && surface !== '') {
+    const override = HOST_SURFACE_SUPPORT_TIERS[host]?.[surface];
+    if (override !== undefined) return override;
+  }
+  return HOST_SUPPORT_TIERS[host] ?? 'experimental';
+}
+
 function provisionalInstructions(host, cfgPrefix) {
   const spec = PROVISIONAL_HOSTS[host];
   const srcs = spec.sources.map((s) => `- ${s}`).join('\n');
@@ -1119,9 +1165,18 @@ export function renderNativeAdapters(config, {
     });
   }
 
+  // Support-tier normalization: every entry carries the effective tier for
+  // its host+variant. Entries without a variant carry the host-level tier;
+  // entries shared across surfaces (e.g. the antigravity mcp-config) keep
+  // the host-level default — the effective tier for a SELECTED surface is
+  // resolved at activation time (prepareActivation/applyActivation).
+  for (const e of entries) {
+    e.supportTier = effectiveSupportTier(e.host, e.variant);
+  }
+
   const perHost = {};
   for (const host of config.hosts) {
-    perHost[host] = host in PROVISIONAL_HOSTS ? {
+    const base = host in PROVISIONAL_HOSTS ? {
       sources: [...PROVISIONAL_HOSTS[host].sources],
       permissionScope: PROVISIONAL_HOSTS[host].permissionScope,
       compatibility: 'provisional', modelSelection: 'host-policy',
@@ -1131,6 +1186,13 @@ export function renderNativeAdapters(config, {
       permissionScope: policy.hosts[host].permissionScope,
       compatibility: 'documented-only', modelSelection: 'host-policy',
     };
+    // Host-level tier is the default for every surface; surface overrides
+    // are exposed only when the host declares one (antigravity ide).
+    perHost[host] = { supportTier: effectiveSupportTier(host), ...base };
+    const overrides = HOST_SURFACE_SUPPORT_TIERS[host];
+    if (overrides !== undefined) {
+      perHost[host].surfaceSupportTiers = { ...overrides };
+    }
   }
   return {
     files,

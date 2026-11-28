@@ -262,10 +262,14 @@ means only the named surface/version was validated in a real session
 guarantee of permission/behavior equivalence. `self-run` means the project
 team ran the pilot itself, not an independent reviewer or host vendor.
 `experimental` means projections are exposed for owner evaluation without a
-native real-session pilot. `absent` means no supported or experimental
-integration is declared, even if adapter scaffolding exists in the
-repository; do not treat scaffolding or draft projections as available
-support.
+native real-session pilot; do not treat draft projections as validated
+support. Every admitted host surface is classified as exactly one of these
+two tiers — there is no third `absent` state: adapter scaffolding that
+exists in the repository is declared `experimental`, never implied
+support. The same classification is machine-readable as `supportTier` in
+the native activation plan (`activationPlan.hosts`, per-entry), in the
+`host activate` prepare/apply responses and in the doctor `host-fragments`
+check; see [native formats](docs/en/native-hosts.md).
 
 | Host/surface | Status | Evidence and limit |
 |---|---|---|
@@ -282,8 +286,8 @@ support.
 | Kilo Code | `experimental` | Adapter projections only; no native real-session pilot |
 | Gemini CLI | `experimental` | Adapter projections only; no native real-session pilot |
 | Windsurf (legacy Cascade) | `experimental` | Adapter projections only; no native real-session pilot |
-| GitHub Copilot | `absent` | No supported integration is declared; adapter scaffolding in the repository is not validated product support |
-| Cursor | `absent` | No supported integration is declared; adapter scaffolding in the repository is not validated product support |
+| GitHub Copilot | `experimental` | Adapter projections only; no native real-session pilot — scaffolding is not validated product support |
+| Cursor | `experimental` | Adapter projections only; no native real-session pilot — scaffolding is not validated product support |
 
 Native bridges and MCP fragments remain proposals for review and manual
 activation, not a guarantee of permission or behavior equivalence. Devin
@@ -344,7 +348,7 @@ exposing the 34 tools registered at that time (28 read-only,
 `scopegrain_status`/`catalog_list`/`list_tasks` invoked live, the read-only
 role blocking `edit`/`shell` by tool absence, interruption/resumption
 repeating no effects, and cleanup leaving no traces in the global OpenCode
-config. All other host integrations remain `experimental` or `absent` as
+config. All other host integrations remain `experimental` as
 shown in the support matrix. The tests do not validate every host or a real
 execution of the declared work.
 The [GitHub Actions workflow](.github/workflows/verify.yml) is triggered

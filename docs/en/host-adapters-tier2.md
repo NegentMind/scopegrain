@@ -13,8 +13,12 @@ after `copilot` and `cursor` landed. This is an evaluation document, not an
 implementation plan: nothing here is certified; each candidate would require
 the same verified-sources, declarative-policy and native-pilot cycle as the
 existing adapters. Adapter scaffolding does not declare product support: the
-README matrix classifies `copilot` and `cursor` as `absent` unless a
-`supported` or `experimental` integration is declared.
+README matrix classifies `copilot` and `cursor` as `experimental` — adapter
+projections exposed for owner evaluation, with no native pilot validated in
+a real session — and the same classification is machine-readable as
+`supportTier` in the activation plan, the `host activate` responses and the
+doctor `host-fragments` check (see
+[native host projections](native-hosts.md)).
 
 ## Current tier status
 

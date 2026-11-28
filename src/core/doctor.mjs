@@ -952,10 +952,16 @@ export function runDoctor(ctx, opts = {}) {
   {
     const hosts = Array.isArray(config.hosts) ? config.hosts : [];
     if (hosts.length === 0) {
-      push('host-fragments', true, 'no hosts configured');
+      push('host-fragments', true, 'no hosts configured',
+        { supportTiers: {} });
     } else {
       const details = [];
       const bad = [];
+      // Machine-readable support tier per evaluated host/surface label
+      // (supported = validated native pilot, experimental = no validated
+      // pilot). Mirrors the prepareActivation response contract so
+      // consumers never parse the detail text.
+      const supportTiers = {};
       // Multi-variant hosts (antigravity app-cli/ide) declare their
       // installable surfaces in policy/native-variants.json — evaluate
       // each surface separately; the unsurfaced plan intentionally errors
@@ -975,6 +981,7 @@ export function runDoctor(ctx, opts = {}) {
             try {
               const plan = prepareActivation(
                 ctx, { host, surface: surface ?? undefined, installRoot });
+              supportTiers[label] = plan.supportTier;
               for (const s of plan.skipped) {
                 if (s.reason !== 'requires manual merge into shared '
                     + 'host configuration'
@@ -1003,10 +1010,11 @@ export function runDoctor(ctx, opts = {}) {
         bad.push(`cannot evaluate: ${e.code ?? e.message}`);
       }
       if (bad.length === 0) {
-        push('host-fragments', true, details.join(' | '));
+        push('host-fragments', true, details.join(' | '), { supportTiers });
       } else {
         push('host-fragments', false,
-          `${details.join(' | ')} — divergent: ${bad.join(' | ')}`);
+          `${details.join(' | ')} — divergent: ${bad.join(' | ')}`,
+          { supportTiers });
       }
     }
   }

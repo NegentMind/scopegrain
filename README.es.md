@@ -267,9 +267,14 @@ aval del proveedor ni garantia de equivalencia de permisos o comportamiento.
 `self-run` significa que el equipo del proyecto ejecuto el piloto, no un
 revisor independiente ni el proveedor del anfitrion. `experimental` significa
 que las proyecciones se exponen para evaluacion del owner sin piloto nativo
-en sesion real. `absent` significa que no se declara integracion `supported`
-ni `experimental`, aunque exista scaffolding de adaptador en el repositorio;
-ningun scaffold o proyeccion borrador debe tratarse como soporte disponible.
+en sesion real; ninguna proyeccion borrador debe tratarse como soporte
+validado. Toda superficie de anfitrion admitida se clasifica exactamente en
+uno de estos dos tiers — no existe un tercer estado `absent`: el scaffolding
+de adaptador presente en el repositorio se declara `experimental`, nunca
+soporte implicito. La misma clasificacion es machine-readable como
+`supportTier` en el plan de activacion nativo (`activationPlan.hosts`, por
+entrada), en las respuestas prepare/apply de `host activate` y en el check
+`host-fragments` de doctor; ver [formatos nativos](docs/native-hosts.md).
 
 | Anfitrion/superficie | Estado | Evidencia y limite |
 |---|---|---|
@@ -286,8 +291,8 @@ ningun scaffold o proyeccion borrador debe tratarse como soporte disponible.
 | Kilo Code | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real |
 | Gemini CLI | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real |
 | Windsurf (Cascade legacy) | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real |
-| GitHub Copilot | `absent` | No se declara integracion soportada; el scaffolding de adaptador en el repositorio no es soporte de producto validado |
-| Cursor | `absent` | No se declara integracion soportada; el scaffolding de adaptador en el repositorio no es soporte de producto validado |
+| GitHub Copilot | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real — el scaffolding no es soporte de producto validado |
+| Cursor | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real — el scaffolding no es soporte de producto validado |
 
 Los puentes nativos y fragmentos MCP siguen siendo propuestas para revision y
 activacion manual, no una garantia de equivalencia de permisos o
@@ -353,7 +358,7 @@ anotacion) con
 read-only bloqueando `edit`/`shell` por ausencia de tool, la
 interrupcion/reanudacion sin repetir efectos y la limpieza sin rastros en
 la configuracion global de OpenCode. Todas las demas integraciones de
-anfitrion permanecen `experimental` o `absent` segun la matriz de soporte.
+anfitrion permanecen `experimental` segun la matriz de soporte.
 Las pruebas no validan todos los anfitriones ni una ejecucion real del
 trabajo declarado.
 El [workflow de GitHub Actions](.github/workflows/verify.yml) se activa

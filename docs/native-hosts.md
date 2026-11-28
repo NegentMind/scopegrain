@@ -336,11 +336,41 @@ materializa las propuestas nativas generadas en destinos de host locales
 del proyecto:
 
 - `prepareActivation(ctx, {host, surface?})` devuelve
-  `{mode: 'dry-run', files: [{rel, action}], skipped, warnings, format}`
+  `{mode: 'dry-run', host, surface, format, supportTier, files: [{rel, action}], skipped, warnings}`
   donde `action` es `create`, `conflict` o `noop` bajo las mismas
   comprobaciones que `preflightPlan` (colisiones planeadas, contencion,
   links/no-archivos, comparacion acotada de bytes identicos). No escribe
-  nada.
+  nada. `applyActivation` devuelve la misma forma con `mode: 'applied'`
+  y el contador `applied`.
+- **Tiers de soporte machine-readable (`supportTier`).** Cada host tiene
+  exactamente uno de dos tiers: `supported` (piloto nativo validado en
+  una sesion real — Devin Local/CLI, Antigravity App/CLI, OpenCode V2) o
+  `experimental` (proyeccion documental sin piloto nativo validado —
+  incluidos GitHub Copilot y Cursor). No existe un tercer tier `absent`:
+  el scaffolding de adaptador presente en el repositorio se declara
+  `experimental`, nunca soporte implicito. El tier es metadato para el
+  operador y consumidores; nunca cambia el comportamiento de activacion,
+  el alcance de permisos ni la autoridad de escritura. Se expone en:
+  - `activationPlan.hosts.<host>.supportTier` — tier de nivel host
+    (default para todas sus superficies); cuando un host declara un
+    override de superficie, `activationPlan.hosts.<host>.surfaceSupportTiers`
+    lo lista por selector (hoy solo `antigravity`: `{ide: 'experimental'}`,
+    porque el piloto validado cubre App/CLI y la superficie IDE sigue sin
+    piloto).
+  - `activationPlan.entries[].supportTier` — tier efectivo de cada
+    entrada; las entradas derivadas de variante resuelven por su variante
+    (`app-cli` → `supported`, `ide` → `experimental`) y las entradas sin
+    variante llevan el tier de nivel host.
+  - `supportTier` en las respuestas de `prepareActivation` y
+    `applyActivation` — tier efectivo para el host/superficie
+    seleccionado (p. ej. `--surface ide` resuelve `experimental` aunque
+    el nivel host de antigravity sea `supported`).
+  - El check `host-fragments` de `doctor` — campo estructurado
+    `supportTiers` por etiqueta `host` o `host:superficie` evaluada.
+  - `effectiveSupportTier(host, surface?)` y los mapas
+    `HOST_SUPPORT_TIERS`/`HOST_SURFACE_SUPPORT_TIERS` exportados de
+    `src/hosts/native.mjs` son la fuente canonica; un host sin mapear
+    resuelve conservadoramente a `experimental`.
 - Cada propuesta del manifiesto declara `activationMode`:
   `apply` (archivo completo que `host activate --apply` puede crear),
   `merge` (fragmento que se fusiona a mano en configuracion compartida —
