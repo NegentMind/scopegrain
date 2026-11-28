@@ -11,6 +11,11 @@
     "maxConsecutiveFails": 5,
     "maxDurationMinutes": 120
   },
+  "packetBudgetByRoute": {
+    "trivial": 2000,
+    "light": 8000,
+    "sdd": 16000
+  },
   "packetBudgetTokens": 16000,
   "budgetMeasures": "explicitly-recorded-operations-only",
   "tokenMeasures": "self-reported-unverified",

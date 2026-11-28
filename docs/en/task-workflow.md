@@ -227,6 +227,14 @@ point. When `wire` exceeds the advisory `packetBudgetTokens` budget
 `warnings[]`. Advisory and degradable: on failure it is `null` instead
 of aborting the packet.
 
+Workflow packets use a distinct route-aware surface: `packetBudgetByRoute`
+(`trivial` 2000, `light` 8000, `sdd` 16000) selects the advisory ceiling
+from `methodology.taskCheck.route`; everything other than `light`/`sdd`
+shares the conservative `trivial` ceiling. When the key is absent in a
+legacy policy, `packetBudgetTokens` is the fallback; when present it must
+be exact and valid or policy loading fails closed. The warning names the
+applied field and, for route-aware policies, the budget route.
+
 ## Operational memory, goals and metrics
 
 Bounded append-only JSONL logs under `paths.memory`

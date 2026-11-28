@@ -31,6 +31,39 @@ const ALLOWED = new Set([
 ]);
 const INTERACTIONS = new Set(['direct', 'guided']);
 
+// Packet-budget routes are coarser than methodology routes: only light and
+// SDD work justify their own ceilings. No-task packets and manual/read-only/
+// blocked evaluations share the conservative trivial ceiling.
+function packetBudgetRoute(methodology) {
+  const route = methodology?.taskCheck?.route;
+  return route === 'light' || route === 'sdd' ? route : 'trivial';
+}
+
+// Route-specific budgets are authoritative for workflow packets. The legacy
+// scalar remains only as a fallback for old policy snapshots/consumers (the
+// session context packet still reads packetBudgetTokens directly).
+export function packetBudgetForRoute(limits, route) {
+  const byRoute = limits.packetBudgetByRoute;
+  if (byRoute !== undefined) {
+    if (byRoute === null || typeof byRoute !== 'object'
+        || Array.isArray(byRoute)) {
+      throw err('POLICY_MALFORMED',
+        'operation-limits.packetBudgetByRoute must be an object');
+    }
+    const tokens = byRoute[route];
+    if (!Number.isSafeInteger(tokens) || tokens <= 0) {
+      throw err('POLICY_MALFORMED',
+        `operation-limits.packetBudgetByRoute.${route} must be a positive integer`);
+    }
+    return { tokens, field: `packetBudgetByRoute.${route}` };
+  }
+  const legacy = limits.packetBudgetTokens;
+  if (Number.isInteger(legacy) && legacy > 0) {
+    return { tokens: legacy, field: 'packetBudgetTokens' };
+  }
+  return null;
+}
+
 function resolveResources(kind, ids, catalog, presets, hits, lazy) {
   const out = [];
   const seen = new Set();
@@ -531,18 +564,29 @@ export function buildWorkflowPacket(ctx, opts = {}) {
     estimator: TOKEN_ESTIMATOR, total: costTotal, byBucket,
   };
   // Advisory token budget (policy/operation-limits.json
-  // packetBudgetTokens): a warning on the packet itself, never an
+  // packetBudgetByRoute): a warning on the packet itself, never an
   // error — the 1 MiB document cap below stays the hard bound. The
   // warning is pushed BEFORE the cap check so an over-budget packet
   // still fails closed if the warning itself tips it over.
-  const budgetTokens = limits.packetBudgetTokens;
-  if (Number.isInteger(budgetTokens) && budgetTokens > 0) {
+  const budgetRoute = packetBudgetRoute(methodology);
+  const budget = packetBudgetForRoute(limits, budgetRoute);
+  if (budget !== null) {
     const est = estimateJson(packet).estimatedTokens;
-    if (est > budgetTokens) {
+    if (est > budget.tokens) {
+      // Legacy-scalar fallback keeps the historical warning shape; only the
+      // route-aware policy reports which packet-budget route was applied.
+      const routeNote = budget.field.startsWith('packetBudgetByRoute.')
+        ? ` (budget route ${budgetRoute})` : '';
+      const remediation = lazy
+        ? ' lazy posture is already active; reduce the task/resource payload'
+          + ' or split the work instead'
+        : ' full posture is opt-in; use lazy posture and hydrate bodies on'
+          + ' demand instead';
       packet.warnings.push(
         `workflow packet is ~${est} estTok (estimator ${TOKEN_ESTIMATOR}),`
-          + ` over advisory packetBudgetTokens=${budgetTokens};`
-          + ' full posture is opt-in; hydrate bodies on demand instead');
+          + ` over advisory ${budget.field}=${budget.tokens}`
+          + `${routeNote};`
+          + remediation);
     }
   }
   const bytes = Buffer.byteLength(JSON.stringify(packet), 'utf8');

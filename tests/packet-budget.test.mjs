@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Packet token accounting: tokenEstimate wire honesty (self-inclusive
-// fixed point), command.rendered deduplication, advisory
-// packetBudgetTokens warnings and the declared lazy posture.
+// fixed point), command.rendered deduplication, advisory route-aware
+// workflow budgets, the legacy context-packet budget and lazy posture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { applyPlan } from '../src/core/bootstrap.mjs';
-import { buildWorkflowPacket } from '../src/core/workflows.mjs';
+import {
+  buildWorkflowPacket, packetBudgetForRoute,
+} from '../src/core/workflows.mjs';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
 import { loadWorkspaceCatalog } from '../src/core/catalog.mjs';
 import { createTask } from '../src/core/tasks.mjs';
@@ -16,6 +18,9 @@ import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
 import { appendWorklog, readWorklog } from '../src/core/worklog.mjs';
 import { bootstrappedCtx, cleanup, writeFile } from './helpers.mjs';
+import {
+  formalFixture, lightFixture, saveTask,
+} from './methodology-fixtures.mjs';
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
@@ -25,6 +30,48 @@ function ctxWithWorkspace() {
   applyPlan(dir, [ws.file]);
   return { dir, ctx };
 }
+
+// Grows a task contract until the surrounding workflow packet lands near
+// target estTok. estimateJson is bytes/4 over serialized JSON, so ASCII
+// padding gives a deterministic packet-size control without mutating the
+// canonical policy fixture.
+function scaleTaskContract(f, task, packetOpts, targetTokens) {
+  const probe = buildWorkflowPacket(f.ctx, packetOpts);
+  const missing = Math.max(0,
+    targetTokens - estimateJson(probe).estimatedTokens);
+  const currentBytes = Buffer.byteLength(task.contract, 'utf8');
+  return saveTask(f, {
+    ...task, contract: 'x'.repeat(currentBytes + missing * 4 + 512),
+  });
+}
+
+test('operation-limits declares packet budgets for trivial/light/sdd routes', () => {
+  const doc = JSON.parse(fs.readFileSync(
+    new URL('../policy/operation-limits.json', import.meta.url), 'utf8'));
+  assert.deepEqual(doc.packetBudgetByRoute, {
+    trivial: 2000,
+    light: 8000,
+    sdd: 16000,
+  });
+});
+
+test('packetBudgetForRoute proves legacy fallback and malformed maps fail closed', () => {
+  assert.deepEqual(packetBudgetForRoute(
+    { packetBudgetTokens: 16000 }, 'trivial'),
+    { tokens: 16000, field: 'packetBudgetTokens' });
+  assert.equal(packetBudgetForRoute({}, 'light'), null);
+  for (const bad of [
+    'not-an-object',
+    [2000, 8000, 16000],
+    { trivial: 2000, light: 8000 },
+    { trivial: 2000, light: 8000, sdd: 0 },
+    { trivial: 2000, light: 8000, sdd: -1 },
+  ]) {
+    assert.throws(() => packetBudgetForRoute(
+      { packetBudgetByRoute: bad, packetBudgetTokens: 16000 }, 'sdd'),
+      (e) => e.code === 'POLICY_MALFORMED');
+  }
+});
 
 test('context tokenEstimate: total excludes the block, wire is honest', async () => {
   const { dir, ctx } = ctxWithWorkspace();
@@ -122,18 +169,20 @@ test('workflow packet declares posture and advisory token budget', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
     // Lazy is the default posture: an unadorned call must not inline
-    // bodies and must not trip the advisory budget.
+    // bodies. Budget outcomes are catalog-size dependent and covered by
+    // controlled route fixtures below rather than hard-coded here.
     const lazy = buildWorkflowPacket(ctx, { command: 'intake' });
     assert.deepEqual(lazy.posture,
       { current: 'lazy', recommended: 'lazy' });
-    assert.ok(!lazy.warnings.some((w) => w.includes('packetBudgetTokens')));
 
     // Full inlining is an explicit opt-in and still trips the budget.
     const full = buildWorkflowPacket(ctx, { command: 'intake', full: true });
     assert.deepEqual(full.posture,
       { current: 'full', recommended: 'lazy' });
-    assert.ok(full.warnings.some((w) => w.includes('packetBudgetTokens')),
-      'full intake packet (~40k estTok) must trip the advisory budget');
+    assert.ok(full.warnings.some((w) =>
+      w.includes('packetBudgetByRoute.trivial=2000')
+      && w.includes('(budget route trivial)')),
+      'full intake packet (~40k estTok) must trip the trivial-route budget');
 
     // Legacy explicit lazy:false keeps forcing full for old callers.
     const legacy = buildWorkflowPacket(ctx,
@@ -148,8 +197,50 @@ test('workflow packet declares posture and advisory token budget', () => {
     // Packet warnings must not leak into the shared catalog object.
     const catalog = loadWorkspaceCatalog(ctx);
     assert.ok(!(catalog.warnings ?? [])
-      .some((w) => String(w).includes('packetBudgetTokens')));
+      .some((w) => String(w).includes('packetBudget')));
   } finally { cleanup(dir); }
+});
+
+test('workflow budget warning follows light and sdd methodology routes', () => {
+  const targetTokens = 12000; // between the light (8000) and sdd (16000) budgets
+  const light = lightFixture({ full: true });
+  try {
+    const opts = { command: 'pipeline', mode: 'task',
+      taskId: light.task.id };
+    light.task = scaleTaskContract(light, light.task, opts, targetTokens);
+    const p = buildWorkflowPacket(light.ctx, opts);
+    const est = estimateJson(p).estimatedTokens;
+    assert.equal(p.methodology.taskCheck.route, 'light');
+    assert.ok(est > 8000 && est < 16000,
+      `fixture packet must sit between light/sdd budgets, got ${est}`);
+    assert.ok(p.warnings.some((w) =>
+      w.includes('packetBudgetByRoute.light=8000')
+      && w.includes('(budget route light)')));
+  } finally { cleanup(light.dir); }
+
+  const formal = formalFixture({ full: true });
+  try {
+    const opts = { command: 'pipeline', mode: 'task',
+      taskId: formal.task.id };
+    formal.task = scaleTaskContract(formal, formal.task, opts, targetTokens);
+    const p = buildWorkflowPacket(formal.ctx, opts);
+    const est = estimateJson(p).estimatedTokens;
+    assert.equal(p.methodology.taskCheck.route, 'sdd');
+    assert.ok(est > 8000 && est < 16000,
+      `fixture packet must sit between light/sdd budgets, got ${est}`);
+    assert.ok(!p.warnings.some((w) => w.includes('packetBudget')),
+      'the same packet size remains under the larger sdd-route budget');
+
+    formal.task = scaleTaskContract(formal, formal.task, opts, 17000);
+    const over = buildWorkflowPacket(formal.ctx, opts);
+    const overEst = estimateJson(over).estimatedTokens;
+    assert.ok(overEst > 16000,
+      `scaled sdd packet must exceed its exact budget, got ${overEst}`);
+    assert.ok(over.warnings.some((w) =>
+      w.includes('packetBudgetByRoute.sdd=16000')
+      && w.includes('(budget route sdd)')),
+      'sdd packet over 16000 must name the exact sdd budget');
+  } finally { cleanup(formal.dir); }
 });
 
 test('readWorklog serves a bounded tail window instead of the whole file', () => {

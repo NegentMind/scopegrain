@@ -422,6 +422,35 @@ test('operation-limits budgetDefaults: closed keys, positive ints or null', () =
   } finally { cleanup(dir); }
 });
 
+test('operation-limits packetBudgetByRoute is exact or absent', () => {
+  const { dir, policyDir, doc } = limitsFixture();
+  const write = (mut) => {
+    const d = JSON.parse(JSON.stringify(doc));
+    mut(d);
+    fs.writeFileSync(path.join(policyDir, 'operation-limits.json'),
+      JSON.stringify(d));
+    resetPolicyCaches();
+  };
+  try {
+    write((d) => { delete d.packetBudgetByRoute; });
+    assert.equal(loadLimits({ policyDir }).packetBudgetByRoute, undefined,
+      'absent map stays a supported legacy fallback shape');
+    for (const mut of [
+      (d) => { delete d.packetBudgetByRoute.sdd; },
+      (d) => { d.packetBudgetByRoute.extra = 1; },
+      (d) => { d.packetBudgetByRoute.sdd = 0; },
+      (d) => { d.packetBudgetByRoute.light = -1; },
+      (d) => { d.packetBudgetByRoute.trivial = 1.5; },
+      (d) => { d.packetBudgetByRoute = [2000, 8000, 16000]; },
+      (d) => { d.packetBudgetByRoute = null; },
+    ]) {
+      write(mut);
+      assert.throws(() => loadLimits({ policyDir }),
+        (e) => e.code === 'POLICY_MALFORMED');
+    }
+  } finally { cleanup(dir); }
+});
+
 // --- doctor.mjs: stored-record readers (MALFORMED_JSON / JOURNAL_MALFORMED) ---
 
 function doctorFixture() {

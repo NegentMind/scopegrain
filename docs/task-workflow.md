@@ -221,6 +221,14 @@ punto fijo. Cuando `wire` supera el presupuesto consultivo
 lo declara en `warnings[]`. Es metadato consultivo y degradable: si falla
 sale `null` sin abortar el paquete.
 
+Los packets de workflow usan una superficie distinta y consciente de ruta:
+`packetBudgetByRoute` (`trivial` 2000, `light` 8000, `sdd` 16000) selecciona
+el techo consultivo segun `methodology.taskCheck.route`; todo lo que no sea
+`light`/`sdd` comparte el techo conservador `trivial`. Si la clave esta
+ausente en una politica legacy, se usa `packetBudgetTokens` como fallback;
+si esta presente debe ser exacta y valida o la politica falla cerrado. El
+warning nombra el campo aplicado y la ruta de presupuesto cuando existe.
+
 ## Memoria operativa, metas y metricas
 
 Logs JSONL acotados y append-only bajo `paths.memory`

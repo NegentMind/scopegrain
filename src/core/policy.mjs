@@ -207,6 +207,30 @@ export function loadLimits(opts = {}) {
       throw err('POLICY_MALFORMED', `operation-limits.${key} must be boolean`);
     }
   }
+  // Route-aware workflow packet budgets are either absent (legacy scalar
+  // fallback) or exact: all three declared routes, no unknown keys, each a
+  // positive safe integer. A partial or malformed map must fail closed —
+  // otherwise one route silently loses its advisory ceiling.
+  if (d.packetBudgetByRoute !== undefined) {
+    const routes = d.packetBudgetByRoute;
+    const expected = ['trivial', 'light', 'sdd'];
+    if (routes === null || typeof routes !== 'object' || Array.isArray(routes)) {
+      throw err('POLICY_MALFORMED',
+        'operation-limits.packetBudgetByRoute must be an object');
+    }
+    for (const k of Object.keys(routes)) {
+      if (!expected.includes(k)) {
+        throw err('POLICY_MALFORMED',
+          `operation-limits.packetBudgetByRoute received unknown key '${k}'`);
+      }
+    }
+    for (const k of expected) {
+      if (!Number.isSafeInteger(routes[k]) || routes[k] <= 0) {
+        throw err('POLICY_MALFORMED',
+          `operation-limits.packetBudgetByRoute.${k} must be a positive integer`);
+      }
+    }
+  }
   if (d.budgetDefaults !== undefined) {
     const b = d.budgetDefaults;
     if (b === null || typeof b !== 'object' || Array.isArray(b)) {
