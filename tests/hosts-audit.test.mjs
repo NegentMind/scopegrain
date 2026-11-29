@@ -41,9 +41,10 @@ test('claude gate command remaps every non-zero gate exit to 2', (t) => {
       t.skip('sh unavailable; functional remap check skipped');
       return;
     }
+    const remap = command.slice(command.indexOf('; s=$?;') + 2);
+    assert.match(remap, /^s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/);
     for (const code of [0, 1, 2, 3]) {
-      const r = spawnSync('sh', ['-c',
-        `scopegrain() { return ${code}; }; ${command}`]);
+      const r = spawnSync('sh', ['-c', `(exit ${code}); ${remap}`]);
       const want = code === 0 ? 0 : 2;
       assert.equal(r.status, want,
         `task gate exit ${code} must map to hook exit ${want}`);

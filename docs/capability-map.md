@@ -47,7 +47,7 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 | `workflow COMMAND` | Packet de un comando instalado: resources + modes + host + profile + interaction |
 | `task check-action` | Gate: ¿puedo ejecutar ACTION sobre la tarea ahora? (acciones abstractas read/edit/propose/…; `interceptsNativeTools:false`) |
 | `task gate` | Endpoint de decisión para hooks de host: mismo chequeo + contrato de salida 0/2/3/1 (fail-closed) |
-| `host gate` | Propuesta de merge read-only que cablea la superficie documentada del host al gate; `documented-only` si no hay superficie verificada |
+| `host gate` | Propuesta read-only del canal de gate; Devin/OpenCode/Antigravity proyectan artifacts instalables por `host activate --apply` para clase edición, el resto queda manual o `documented-only` |
 | `task suggest` | Heurístico sugerente tipo-tarea → capacidades: candidatas rankeadas con `reasons` declaradas; nunca inyecta en el packet. `--record --skills` persiste una selección explícita en `task.skills` + nota auditable `SKILLS_CARGADAS[fase]` |
 | `methodology check` | Readiness de tarea hacia `ACT`/`ACCEPT` según modo metodológico; `--outcome-evidence` simula el report |
 

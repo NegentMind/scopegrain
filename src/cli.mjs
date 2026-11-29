@@ -92,7 +92,7 @@ const BOOL_FLAGS = new Set([
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure',
   '--repin',
   '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
-  '--gate', '--partial', '--report', '--no-reload',
+  '--gate', '--partial', '--report', '--no-reload', '--gate-only',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 
@@ -698,8 +698,8 @@ const COMMANDS = {
       + '— evidence-only risk classification of a unified diff',
   },
   'host activate': {
-    flags: ['--project', '--config', '--host', '--surface', '--apply'], pos: 0,
-    usage: 'host activate --project PATH --host NAME [--surface X] [--apply]',
+    flags: ['--project', '--config', '--host', '--surface', '--gate-only', '--apply'], pos: 0,
+    usage: 'host activate --project PATH --host NAME [--surface X] [--gate-only] [--apply]',
   },
   'host manifest': {
     flags: ['--project', '--config', '--host', '--surface'], pos: 0,
@@ -1120,6 +1120,7 @@ function planJson(prepared) {
       fingerprint: prepared.discovery.fingerprint,
     },
     methodology: prepared.config.methodology,
+    nativeGateOffers: prepared.nativeGateOffers ?? [],
     warnings: [
       ...(prepared.warnings ?? []),
       ...(prepared.discovery.warnings ?? []),
@@ -1306,7 +1307,10 @@ async function cmdInit(flags, io) {
     const result = applyPlan(projectRoot, prepared.files);
     if (session !== null) discardInitSession(session);
     const structureIndex = await initStructureIndex(projectRoot);
-    return appliedInitResult(result, { structureIndex });
+    return appliedInitResult(result, {
+      structureIndex,
+      nativeGateOffers: prepared.nativeGateOffers ?? [],
+    });
   }
   // --defaults echoes the machine-chosen answers so the operator can audit
   // exactly what consent produced; --answers stays quiet (user-supplied).
@@ -1314,7 +1318,11 @@ async function cmdInit(flags, io) {
   if (flags['--apply']) {
     const result = applyPlan(projectRoot, prepared.files);
     const structureIndex = await initStructureIndex(projectRoot);
-    return appliedInitResult(result, { ...extra, structureIndex });
+    return appliedInitResult(result, {
+      ...extra,
+      structureIndex,
+      nativeGateOffers: prepared.nativeGateOffers ?? [],
+    });
   }
   return { mode: 'dry-run', applied: false, ...extra, ...planJson(prepared) };
 }
@@ -3212,6 +3220,7 @@ async function cmdHost(sub, flags) {
   const { applyActivation, prepareActivation } = await import('./hosts/activation.mjs');
   const options = { host: requireFlag(flags, '--host') };
   if (Object.hasOwn(flags, '--surface')) options.surface = flags['--surface'];
+  if (flags['--gate-only']) options.gateOnly = true;
   const ctx = lifecycleCtx(flags);
   return flags['--apply']
     ? applyActivation(ctx, options) : prepareActivation(ctx, options);

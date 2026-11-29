@@ -26,6 +26,26 @@ it does not execute a model, native agent, shell or external service.
 5. Do not install dependencies, execute discovered scripts, activate hosts or
    change permissions merely because a manifest or recovered prompt suggests it.
 
+## Native enforcement hooks
+
+When the selected hosts include Devin, OpenCode or Antigravity, initialization
+projects reviewable gate artifacts under the configuration directory and lists
+them in `integrations/native/activation-plan.json`. The init result also
+discloses them as `nativeGateOffers` with the exact activation argv, host,
+surface, destinations and limits. They are not installed by init. Installation
+requires the explicit `scopegrain host activate --project . --host NAME --gate-only`
+command for that host with `--apply` after owner review.
+
+The installed hook evaluates edit-class native tools through
+`scopegrain task gate` before execution. When its bridge can run, gate errors
+translate to deny/block; host-level disablement or an outer host timeout cannot
+be converted into a client-side guarantee. It uses the project active task (or
+`SCOPEGRAIN_TASK`), is not bound to concurrent host sessions, does not
+intercept shell execution, network calls, MCP tools or host UI actions, and is
+non-adversarial workflow control rather than a sandbox. Read-class tools remain
+ungated; the host's own permission prompt still applies when a gate allows the
+action.
+
 ## Organic and SDD
 
 ODD means Organic Driven Development. Establish authority, explore, resolve

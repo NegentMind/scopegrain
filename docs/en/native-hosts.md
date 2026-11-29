@@ -362,7 +362,9 @@ generated native proposals into project-local host destinations:
   Kilo `kilo.jsonc` and Gemini CLI `.gemini/settings.json` — listed under
   `skipped` by activation) or `manual` (disclosure/review only). The
   legacy `manualMerge` key is retained only for consumers of the older
-  schema and is deprecated in favor of `activationMode`.
+  schema and is deprecated in favor of `activationMode`. The generated
+  plan uses `schemaVersion: 2`: v2 introduces the `hook-gate`/
+  `hook-gate-bridge` kinds and the optional `sharedConfig` marker.
 - `applyActivation(ctx, {host, surface?})` re-runs the throwing preflight
   immediately before writing (`PLAN_CONFLICT` aborts everything), then
   creates files with exclusive `wx` descriptors and rolls back only the
@@ -418,8 +420,62 @@ Applying activation creates host roots inside the project only
 (`.claude/`, `.codex/`, `.opencode/`, `.devin/`, `.agents/`, `.cursor/`,
 `.github/`, `.cline/`, `.roo/`, `.kilo/`, `.kilocode/`, `.gemini/` and
 `.windsurf/`, plus the root `GEMINI.md` for Gemini CLI). It never
-writes global host configuration, never installs hooks or plugins, and
-grants no auto-approval.
+writes global host configuration and grants no auto-approval. Gate
+hooks/plugins are project-local whole files and are materialized only
+when the owner explicitly runs `host activate --gate-only --apply`; `init` projects
+them as reviewable proposals and never installs them. The JSON output of
+`init` (dry-run and apply) discloses them under `nativeGateOffers`: host,
+surface, destinations, the `sharedConfig` subset, limits and the exact
+consented activation `argv` with `--gate-only` (gate artifacts only, not the
+host MCP/skills bridges). That offer neither runs activation nor folds
+it into the general file-creation consent.
+
+Bounded shared-config case: `.devin/hooks.v1.json` and
+`.agents/hooks.json` are whole files only when absent; existing user hooks
+make activation report a conflict rather than merge or overwrite. They
+carry `sharedConfig: true` in the plan and `host manifest` labels them
+`shared`: `update --reconcile` never rewrites a divergent copy wholesale.
+The dedicated `scopegrain-gate-*` bridges/plugins remain generated,
+reconcilable files.
+
+## Native Enforcement Hooks
+
+For the three hosts with a documented hook surface and a validated adapter
+pilot, consented activation can install a bounded pre-edit gate. End-to-end
+verification of the hook itself currently exists for OpenCode; Devin and
+Antigravity still need a live enforcement pilot:
+
+| Host | Installed file | Mechanism |
+| --- | --- | --- |
+| Devin | `.devin/hooks.v1.json` + `.devin/scopegrain-gate-bridge.mjs` | `PreToolUse` command hook |
+| OpenCode | `.opencode/plugins/scopegrain-gate.js` + `.opencode/scopegrain-gate-bridge.mjs` | v2 plugin `permission.evaluate`; `execute.before` only as a fallback |
+| Antigravity App/CLI | `.agents/hooks.json` + `.agents/scopegrain-gate-bridge.mjs` | `PreToolUse` command hook |
+
+The bridge invokes `scopegrain task gate` with the abstract `edit`
+action. Only edit-class tools (`edit`/`write`/`patch` and documented
+equivalents) enter the gate. Shell execution, network use, MCP tools and
+host UI actions are out of scope; this is not a sandbox. When the bridge can run, its decision is
+fail-closed: any gate error becomes a native `block`/`deny`. In OpenCode
+a gate `allow` does not weaken a pre-existing host `ask`; the host's
+human approval still applies. Antigravity IDE does not install this hook
+because that surface remains experimental.
+
+All of these files contain machine-local absolute paths. Keep them out
+of version control. After moving the project or the installation, review
+the destination: diverged dedicated bridges/plugins can be reconciled with
+`update --reconcile --apply`; `.devin/hooks.v1.json` and
+`.agents/hooks.json` are shared configuration and require a manual merge or
+explicit owner replacement before rerunning `host activate --apply`.
+
+Explicit model limits: the gate uses the project active task (or
+`SCOPEGRAIN_TASK`) and is not bound to concurrent host sessions. It is
+non-adversarial workflow control, not a security boundary: shell execution,
+tools outside the edit class and self-modification of gate files remain
+outside its authority. The bridge fails closed when it can run and the
+command includes a deny fallback for launch failures; an outer host kill
+timeout, disabled hooks or a host that does not load the configuration
+remain host-dependent and cannot be turned into an absolute client-side
+guarantee.
 
 ## Activation And Recovery
 
@@ -433,7 +489,7 @@ grant auto-approval, register external servers or start MCP.
 per-host install manifest (spec-kit parity): every file activation would
 generate, with sha256 and an ownership label — `whole` (harness-owned
 file), `partial` (user file carrying a managed `SCOPEGRAIN` section) or
-`shared` (manual-merge proposal into host configuration). It is a
+`shared` (host configuration: manual merge or a non-reconcilable create-only hook config). It is a
 read-only preview artifact; writing or applying remains a separate
 explicit step.
 

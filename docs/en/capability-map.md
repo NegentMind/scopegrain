@@ -52,7 +52,7 @@ recorded in [verification](verification.md) (it changes with every run).
 | `workflow COMMAND` | Packet for an installed command: resources + modes + host + profile + interaction |
 | `task check-action` | Gate: may ACTION run against the task now? (abstract actions read/edit/propose/…; `interceptsNativeTools:false`) |
 | `task gate` | Decision endpoint for host hooks: same check plus exit contract 0/2/3/1 (fail-closed) |
-| `host gate` | Read-only merge proposal wiring the host's documented surface to the gate; `documented-only` when no verified surface exists |
+| `host gate` | Read-only gate-channel proposal; Devin/OpenCode/Antigravity project artifacts installable through `host activate --apply` for edit-class tools, while the rest stays manual or `documented-only` |
 | `task suggest` | Suggestive task-type → capability heuristic: ranked candidates with declared `reasons`; never injects into the packet. `--record --skills` persists an explicit selection to `task.skills` + an auditable `SKILLS_CARGADAS[phase]` note |
 | `methodology check` | Task readiness toward `ACT`/`ACCEPT` per methodological mode; `--outcome-evidence` simulates the report |
 

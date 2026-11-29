@@ -425,8 +425,9 @@ function reconcilable(f, roots, configPath) {
 // declared variant surface, and judge each destination against disk with
 // the same safety model. Only a diverged REGULAR file whose new bytes are
 // provably generated is eligible for the unlink+wx rewrite — merge
-// targets (kind in MERGE_KINDS), global and reserved destinations never
-// reach the applyable set, and 'pending' (absent) destinations are
+// targets (kind in MERGE_KINDS), shared host configuration, global and
+// reserved destinations never reconcile wholesale, and 'pending' (absent)
+// destinations are
 // reported but never created: first activation stays an explicit
 // `host activate` decision.
 //
@@ -470,8 +471,9 @@ function hostBridgePlan(ctx, options) {
         const buf = Buffer.isBuffer(f.content)
           ? f.content : Buffer.from(f.content);
         const list = rels.get(f.rel);
-        if (list === undefined) rels.set(f.rel, [{ plan: key, buf }]);
-        else list.push({ plan: key, buf });
+        const candidate = { plan: key, buf, sharedConfig: f.sharedConfig === true };
+        if (list === undefined) rels.set(f.rel, [candidate]);
+        else list.push(candidate);
       }
     }
   }
@@ -540,6 +542,16 @@ function hostBridgePlan(ctx, options) {
     }
     if (info.action === 'noop') {
       files.push({ rel, action: 'noop' });
+      continue;
+    }
+    // diverged shared host configuration is user-owned after first
+    // activation. Unlike harness-dedicated bridge files, reconcile must
+    // never rewrite a user-edited hooks.json/hooks.v1.json wholesale.
+    if (info.candidates.some((c) => c.sharedConfig === true)) {
+      files.push({ rel, action: 'conflict',
+        reason: 'diverged shared host configuration; merge the generated '
+          + 'proposal manually or replace it through an explicit review',
+        reconcile: false, disk: info.disk });
       continue;
     }
     // diverged: keep only byte-distinct candidates (identical proposals

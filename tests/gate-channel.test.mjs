@@ -4,11 +4,19 @@
 // stay owner-merge documents and documented-only hosts emit no fragment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { run } from '../src/cli.mjs';
 import { gateProposal } from '../src/hosts/gate-proposal.mjs';
+import { applyActivation, prepareActivation } from '../src/hosts/activation.mjs';
 import { createTask } from '../src/core/tasks.mjs';
-import { setActiveTask } from '../src/core/active.mjs';
-import { bootstrappedCtx, cleanup, fakeIO } from './helpers.mjs';
+import { transitionTask } from '../src/core/transition.mjs';
+import { clearActiveTask, setActiveTask } from '../src/core/active.mjs';
+import {
+  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, fakeIO, makeTempDir, writeJson,
+} from './helpers.mjs';
 
 function lastJson(io) {
   return JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
@@ -101,22 +109,45 @@ test('host gate emits a claude PreToolUse command-hook proposal', () => {
   } finally { cleanup(dir); }
 });
 
-test('host gate opencode/codex proposals are declarative, never wired', () => {
+test('host gate exposes real proposals for the three validated hook hosts', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
+    const devin = gateProposal(ctx, { host: 'devin' });
+    assert.equal(devin.status, 'proposal');
+    assert.equal(devin.mergeTarget, '.devin/hooks.v1.json');
+    assert.equal(devin.fragment.PreToolUse[0].matcher,
+      '^(edit|write|multi_edit|notebook_edit)$');
+    assert.match(devin.fragment.PreToolUse[0].hooks[0].command,
+      /scopegrain-gate-bridge\.mjs.* devin/);
+    assert.match(devin.fragment.PreToolUse[0].hooks[0].command,
+      /decision.*block/);
+
+    const anti = gateProposal(ctx, { host: 'antigravity' });
+    assert.equal(anti.status, 'proposal');
+    assert.equal(anti.mergeTarget, '.agents/hooks.json');
+    const group = anti.fragment['scopegrain-gate'].PreToolUse[0];
+    assert.equal(group.matcher,
+      '^(write_file|edit_file|replace_file_content|write_to_file)$');
+    assert.match(group.hooks[0].command,
+      /scopegrain-gate-bridge\.mjs.* antigravity/);
+    assert.match(group.hooks[0].command, /decision.*deny/);
+
     const oc = gateProposal(ctx, { host: 'opencode' });
     assert.equal(oc.status, 'proposal');
-    assert.equal(oc.fragment.permission.edit, 'ask');
-    assert.match(oc.note, /does not call `task gate`/);
+    assert.equal(oc.mergeTarget, '.opencode/plugins/scopegrain-gate.js');
+    assert.match(oc.fragment.plugin, /permission\?\.hook/);
+    assert.match(oc.fragment.plugin, /execute\.before/);
+
     const cx = gateProposal(ctx, { host: 'codex' });
     assert.match(cx.fragment, /approval_policy = "on-request"/);
+    assert.match(cx.note, /does not call `task gate`/);
   } finally { cleanup(dir); }
 });
 
 test('host gate without a verified surface reports documented-only', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
-    for (const host of ['devin', 'antigravity', 'hermes', 'generic']) {
+    for (const host of ['hermes', 'generic']) {
       const p = gateProposal(ctx, { host });
       assert.equal(p.status, 'documented-only', host);
       assert.equal(p.fragment, undefined);
@@ -124,5 +155,228 @@ test('host gate without a verified surface reports documented-only', () => {
     }
     assert.throws(() => gateProposal(ctx, { host: 'bogus' }),
       (e) => e.code === 'UNKNOWN_HOST');
+  } finally { cleanup(dir); }
+});
+
+test('init exposes native gate offers but never installs them', async () => {
+  const dir = makeTempDir('gate-init-offer');
+  try {
+    const answers = {
+      ...DEFAULT_ANSWERS,
+      hosts: ['devin', 'opencode', 'antigravity'],
+    };
+    const answersFile = writeJson(dir, 'gate-init-answers.json', answers);
+
+    const io = fakeIO();
+    assert.equal(await run(
+      ['init', '--project', dir, '--answers', answersFile], io), 0);
+    const dry = lastJson(io);
+    assert.equal(dry.mode, 'dry-run');
+    assert.equal(dry.nativeGateOffers.length, 3);
+    const devin = dry.nativeGateOffers.find((o) => o.host === 'devin');
+    assert.ok(devin);
+    assert.deepEqual(devin.destinations, [
+      '.devin/scopegrain-gate-bridge.mjs',
+      '.devin/hooks.v1.json',
+    ]);
+    assert.deepEqual(devin.sharedConfigDestinations, ['.devin/hooks.v1.json']);
+    assert.deepEqual(devin.activation.argv.slice(0, 3),
+      ['scopegrain', 'host', 'activate']);
+    assert.ok(devin.activation.argv.includes('--gate-only'));
+    assert.ok(devin.activation.argv.includes('--apply'));
+    assert.ok(devin.activation.argv.includes('--project'));
+    assert.equal(devin.consent,
+      'not installed by init; requires separate explicit owner approval');
+    const antigravity = dry.nativeGateOffers.find(
+      (o) => o.host === 'antigravity');
+    assert.equal(antigravity.surface, 'app-cli');
+    assert.ok(antigravity.activation.argv.includes('--surface'));
+    assert.ok(antigravity.activation.argv.includes('app-cli'));
+    assert.ok(!fs.existsSync(path.join(dir, '.devin', 'hooks.v1.json')));
+    assert.ok(!fs.existsSync(
+      path.join(dir, '.opencode', 'plugins', 'scopegrain-gate.js')));
+
+    const ioApply = fakeIO();
+    assert.equal(await run(
+      ['init', '--project', dir, '--answers', answersFile, '--apply'], ioApply), 0);
+    const applied = lastJson(ioApply);
+    assert.equal(applied.mode, 'applied');
+    assert.equal(applied.nativeGateOffers.length, 3);
+    assert.ok(!fs.existsSync(path.join(dir, '.devin', 'hooks.v1.json')));
+    assert.ok(!fs.existsSync(
+      path.join(dir, '.opencode', 'plugins', 'scopegrain-gate.js')));
+  } finally { cleanup(dir); }
+});
+
+test('gate-only activation writes only native gate artifacts', () => {
+  const cases = [
+    ['devin', {}, [
+      '.devin/hooks.v1.json',
+      '.devin/scopegrain-gate-bridge.mjs',
+    ], ['.devin/mcp_config.json']],
+    ['opencode', {}, [
+      '.opencode/plugins/scopegrain-gate.js',
+      '.opencode/scopegrain-gate-bridge.mjs',
+    ], ['opencode.jsonc']],
+    ['antigravity', { surface: 'app-cli' }, [
+      '.agents/hooks.json',
+      '.agents/scopegrain-gate-bridge.mjs',
+    ], ['.agents/mcp_config.json']],
+  ];
+  for (const [host, extra, expected, absent] of cases) {
+    const answers = { ...DEFAULT_ANSWERS, hosts: [host] };
+    const { dir, ctx } = bootstrappedCtx(answers);
+    try {
+      const preview = prepareActivation(ctx, { host, ...extra, gateOnly: true });
+      assert.equal(preview.gateOnly, true);
+      assert.deepEqual(preview.files.map((f) => f.rel).sort(), expected.sort());
+      const applied = applyActivation(ctx, { host, ...extra, gateOnly: true });
+      assert.equal(applied.gateOnly, true);
+      for (const rel of expected) {
+        assert.ok(fs.existsSync(path.join(dir, ...rel.split('/'))), rel);
+      }
+      for (const rel of absent) {
+        assert.ok(!fs.existsSync(path.join(dir, ...rel.split('/'))), rel);
+      }
+    } finally { cleanup(dir); }
+  }
+});
+
+test('generated runtime bridge translates allow, deny and errors fail-closed', () => {
+  const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
+  const { dir, ctx } = bootstrappedCtx(answers);
+  try {
+    const task = createTask(ctx, {
+      title: 'gate bridge', contract: 'C', authorContext: 'a', scope: [],
+    });
+    setActiveTask(ctx, task.id);
+    applyActivation(ctx, { host: 'devin' });
+    const bridge = path.join(dir, '.devin', 'scopegrain-gate-bridge.mjs');
+    const env = { ...process.env, SCOPEGRAIN_TASK: '' };
+    const call = (host, action) => spawnSync(
+      process.execPath, [bridge, host, action], { encoding: 'utf8', env });
+
+    // PLAN permits read/research/propose but not edit. Every protocol keeps
+    // process exit 0 and carries its machine decision in stdout.
+    const denied = call('devin', 'edit');
+    assert.equal(denied.status, 0, denied.stderr);
+    assert.equal(JSON.parse(denied.stdout).decision, 'block');
+    const antiDenied = call('antigravity', 'edit');
+    assert.equal(antiDenied.status, 0, antiDenied.stderr);
+    assert.equal(JSON.parse(antiDenied.stdout).decision, 'deny');
+    const ocDenied = call('opencode', 'edit');
+    assert.equal(ocDenied.status, 0, ocDenied.stderr);
+    assert.equal(JSON.parse(ocDenied.stdout).decision, 'deny');
+
+    const allowed = call('devin', 'read');
+    assert.equal(allowed.status, 0, allowed.stderr);
+    assert.equal(JSON.parse(allowed.stdout).decision, 'approve');
+    assert.equal(JSON.parse(call('antigravity', 'read').stdout).decision, 'allow');
+    assert.equal(JSON.parse(call('opencode', 'read').stdout).decision, 'allow');
+
+    clearActiveTask(ctx);
+    const unresolved = call('devin', 'edit');
+    assert.equal(unresolved.status, 0, unresolved.stderr);
+    assert.equal(JSON.parse(unresolved.stdout).decision, 'block');
+  } finally { cleanup(dir); }
+});
+
+test('opencode plugin gates permission.evaluate without weakening host ask', async () => {
+  const answers = { ...DEFAULT_ANSWERS, hosts: ['opencode'] };
+  const { dir, ctx } = bootstrappedCtx(answers);
+  try {
+    const task = createTask(ctx, {
+      title: 'opencode gate', contract: 'C', authorContext: 'a', scope: [],
+    });
+    transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
+    setActiveTask(ctx, task.id);
+    applyActivation(ctx, { host: 'opencode' });
+    const pluginPath = path.join(
+      dir, '.opencode', 'plugins', 'scopegrain-gate.js');
+    const plugin = (await import(pathToFileURL(pluginPath).href)).default;
+    let evaluate;
+    await plugin.setup({
+      permission: {
+        hook: async (name, fn) => {
+          assert.equal(name, 'evaluate');
+          evaluate = fn;
+        },
+      },
+    });
+    assert.equal(typeof evaluate, 'function');
+
+    // ACT permits edit. The plugin leaves the host's existing ask posture
+    // intact instead of converting it into an unconditional allow.
+    const allowed = { action: 'edit', effect: 'ask', resources: ['x'] };
+    await evaluate(allowed);
+    assert.equal(allowed.effect, 'ask');
+
+    const deniedTask = createTask(ctx, {
+      title: 'opencode gate denied', contract: 'C', authorContext: 'a', scope: [],
+    });
+    setActiveTask(ctx, deniedTask.id); // still PLAN: edit is denied
+    const denied = { action: 'edit', effect: 'ask', resources: ['x'] };
+    await evaluate(denied);
+    assert.equal(denied.effect, 'deny');
+    assert.match(denied.message, /scopegrain gate/i);
+
+    const readEvent = { action: 'read', effect: 'ask', resources: ['x'] };
+    await evaluate(readEvent);
+    assert.equal(readEvent.effect, 'ask');
+    assert.equal(readEvent.message, undefined);
+
+    // A controlled require-gate/ask fixture: it tightens allow to ask but
+    // must never weaken an already stricter host deny.
+    const bridgePath = path.join(dir, '.opencode', 'scopegrain-gate-bridge.mjs');
+    fs.writeFileSync(bridgePath,
+      'console.log(JSON.stringify({decision:"ask",reason:"review required"}));\n');
+    const askAllowed = { action: 'edit', effect: 'allow', resources: ['x'] };
+    await evaluate(askAllowed);
+    assert.equal(askAllowed.effect, 'ask');
+    const hostDenied = { action: 'edit', effect: 'deny', resources: ['x'] };
+    await evaluate(hostDenied);
+    assert.equal(hostDenied.effect, 'deny');
+
+    // A corrupt/non-zero bridge is fail-closed even if stdout says allow.
+    fs.writeFileSync(bridgePath,
+      'console.log(JSON.stringify({decision:"allow"})); process.exit(1);\n');
+    const corrupt = { action: 'edit', effect: 'allow', resources: ['x'] };
+    await evaluate(corrupt);
+    assert.equal(corrupt.effect, 'deny');
+    assert.match(corrupt.message, /bridge exited 1/);
+
+    // Valid JSON that is not an object must fail closed inside the callback;
+    // it must never escape as a TypeError and depend on host hook semantics.
+    fs.writeFileSync(bridgePath, 'console.log("null");\n');
+    const nullResponse = { action: 'edit', effect: 'allow', resources: ['x'] };
+    await evaluate(nullResponse);
+    assert.equal(nullResponse.effect, 'deny');
+    assert.match(nullResponse.message, /invalid bridge response/);
+
+    // If permission.evaluate exists but rejects registration, the documented
+    // compatibility path is still used instead of leaving the gate unloaded.
+    let before;
+    await plugin.setup({
+      permission: {
+        hook: async () => { throw new Error('evaluate unavailable'); },
+      },
+      tool: {
+        hook: async (name, fn) => {
+          assert.equal(name, 'execute.before');
+          before = fn;
+        },
+      },
+    });
+    assert.equal(typeof before, 'function');
+    fs.writeFileSync(bridgePath,
+      'console.log(JSON.stringify({decision:"deny",reason:"fallback deny"}));\n');
+    assert.throws(() => before({ tool: 'write', input: {} }), /fallback deny/);
+
+    await assert.rejects(() => plugin.setup({}), /hook surface unavailable/);
+    await assert.rejects(() => plugin.setup({
+      permission: {
+        hook: async () => { throw new Error('evaluate unavailable'); },
+      },
+    }), /execute\.before is unavailable/);
   } finally { cleanup(dir); }
 });

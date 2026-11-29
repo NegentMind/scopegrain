@@ -66,6 +66,58 @@ function planFile(projectRoot, rel, content) {
   return { rel, abs, content };
 }
 
+function shellDisplayArg(value) {
+  const text = String(value);
+  return /^[A-Za-z0-9_./\\:-]+$/.test(text) ? text : JSON.stringify(text);
+}
+
+// Init does not install native enforcement hooks: it discloses every
+// installable gate as an explicit offer whose activation remains a separate
+// owner decision. `argv` is the machine-exact command; `command` is only a
+// display rendering of that argv for the operator.
+function buildNativeGateOffers(activationPlan, projectRoot, configRel) {
+  const grouped = new Map();
+  for (const entry of activationPlan.entries) {
+    if (entry.kind !== 'hook-gate' && entry.kind !== 'hook-gate-bridge') continue;
+    const surface = entry.variant ?? null;
+    const key = `${entry.host}\0${surface ?? ''}`;
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        host: entry.host,
+        surface,
+        destinations: [],
+        sharedConfigDestinations: [],
+      });
+    }
+    const offer = grouped.get(key);
+    if (!offer.destinations.includes(entry.destination)) {
+      offer.destinations.push(entry.destination);
+    }
+    if (entry.sharedConfig === true
+        && !offer.sharedConfigDestinations.includes(entry.destination)) {
+      offer.sharedConfigDestinations.push(entry.destination);
+    }
+  }
+  return [...grouped.values()].map((offer) => {
+    const argv = ['scopegrain', 'host', 'activate',
+      '--project', projectRoot, '--config', configRel,
+      '--host', offer.host,
+      ...(offer.surface === null ? [] : ['--surface', offer.surface]),
+      '--gate-only', '--apply'];
+    return {
+      ...offer,
+      consent: 'not installed by init; requires separate explicit owner approval',
+      activationScope: 'native-gate-artifacts-only',
+      activation: {
+        argv,
+        command: argv.map(shellDisplayArg).join(' '),
+      },
+      limits: 'edit-class native tools only; shell, network, MCP tools and '
+        + 'host UI actions are out of scope; machine-local paths require review after relocation',
+    };
+  });
+}
+
 // Builds the complete init plan from an already-validated config object.
 // Pure computation + reads; performs no writes. configContent and
 // discoveryContent may supply preserved bytes for re-init no-ops.
@@ -200,7 +252,11 @@ export function buildInitPlan({
     warnings.push('configDir is project root: snapshot Git transport '
       + '(line-ending conversion) requires manual review');
   }
-  return { config, files, configDir, configRel: cfgRel, warnings };
+  return {
+    config, files, configDir, configRel: cfgRel, warnings,
+    nativeGateOffers: buildNativeGateOffers(
+      native.activationPlan, projectRoot, cfgRel),
+  };
 }
 
 // Every planned file is checked before anything is written:

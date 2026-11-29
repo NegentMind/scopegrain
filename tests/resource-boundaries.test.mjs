@@ -299,7 +299,8 @@ test('native variants: missing surfaces and empty hosts rejected', () => {
   writeJson(dir, 'resources/manifest.json', manifest);
   const cfg = createConfig(dir,
     { ...DEFAULT_ANSWERS, hosts: ['opencode'] }, {});
-  const options = { configRel: '.scopegrain/config.json', installRoot: dir };
+  const options = { configRel: '.scopegrain/config.json', installRoot: dir,
+    projectRoot: dir };
   assert.ok(renderNativeAdapters(cfg, options).files.length > 0,
     'fixture must reach variant validation before introducing malformed data');
   const variant = { id: 'v9', selectionRequired: true, emitAgents: true,

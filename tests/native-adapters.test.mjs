@@ -211,7 +211,7 @@ test('devin emits the v3000.3 mcp_config file plus the legacy merge fragment', (
   cleanup(projectRoot);
 });
 
-test('activation plan is metadata only: manual merge, no hooks/apply', () => {
+test('activation plan is metadata only until explicit host activation', () => {
   const { files, activationPlan } = renderNativeAdapters(
     cfg(), { configRel: CFG_REL, projectRoot: makeTempDir('x') });
   assert.equal(activationPlan.activation, 'manual-review-only');
@@ -230,6 +230,16 @@ test('activation plan is metadata only: manual merge, no hooks/apply', () => {
     assert.ok(e, `projected file ${f.rel} needs an activation entry`);
     assert.equal(e.manualMerge, true);
   }
+  const hookEntries = activationPlan.entries.filter(
+    (e) => e.kind === 'hook-gate');
+  assert.deepEqual(hookEntries.map((e) => `${e.host}:${e.destination}`).sort(), [
+    'devin:.devin/hooks.v1.json',
+    'opencode:.opencode/plugins/scopegrain-gate.js',
+  ]);
+  assert.equal(activationPlan.entries.filter(
+    (e) => e.kind === 'hook-gate-bridge').length, 2);
+  assert.ok(hookEntries.every((e) => e.activationMode === 'apply'
+    && e.machineLocal === true && e.manualMerge === true));
   for (const h of ['claude', 'codex', 'opencode', 'devin']) {
     assert.ok(Array.isArray(activationPlan.hosts[h].sources));
     assert.equal(typeof activationPlan.hosts[h].permissionScope, 'string');

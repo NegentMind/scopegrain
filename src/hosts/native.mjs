@@ -16,6 +16,7 @@ import { KNOWN_HOSTS } from '../core/config.mjs';
 import { loadLimits } from '../core/policy.mjs';
 import { renderTemplate } from '../core/bootstrap.mjs';
 import { wrapManaged } from '../core/managed-section.mjs';
+import { renderGateArtifacts } from './gate-proposal.mjs';
 
 const POLICY_REL = 'policy/native-adapters.json';
 const TPL_RESOURCE = 'templates/hosts/native-resource.md';
@@ -520,10 +521,10 @@ export function renderNativeAdapters(config, {
 } = {}) {
   const policy = loadNativePolicy({ installRoot });
   const catalog = givenCatalog ?? loadCatalog({ installRoot });
-  // Devin and Antigravity MCP descriptors embed real paths — never
-  // placeholders.
+  // Devin/Antigravity MCP descriptors and all supported native gate hooks
+  // embed real machine-local paths — never placeholders.
   const pathHost = config.hosts.find(
-    (h) => h === 'devin' || h === 'antigravity');
+    (h) => h === 'devin' || h === 'antigravity' || h === 'opencode');
   if (pathHost !== undefined) {
     if (typeof projectRoot !== 'string' || !path.isAbsolute(projectRoot)) {
       throw err('INVALID_ADAPTER_INPUT',
@@ -1165,6 +1166,17 @@ export function renderNativeAdapters(config, {
     });
   }
 
+  // Native pre-edit gate hooks for the validated pilot hosts. These are
+  // still proposals inside the harness-owned integrations tree; only the
+  // explicit host activation opt-in can materialize their project-local
+  // destinations. The bridge and hook/plugin files embed machine-local
+  // absolute paths, so their entries are machineLocal like the MCP files.
+  const gateArtifacts = renderGateArtifacts({
+    configRel, projectRoot, installRoot, hosts: config.hosts,
+  });
+  files.push(...gateArtifacts.files);
+  entries.push(...gateArtifacts.entries);
+
   // Support-tier normalization: every entry carries the effective tier for
   // its host+variant. Entries without a variant carry the host-level tier;
   // entries shared across surfaces (e.g. the antigravity mcp-config) keep
@@ -1197,7 +1209,9 @@ export function renderNativeAdapters(config, {
   return {
     files,
     activationPlan: {
-      schemaVersion: 1,
+      // v2 adds hook-gate/hook-gate-bridge entries and the optional
+      // sharedConfig marker that bars wholesale host-config reconcile.
+      schemaVersion: 2,
       activation: policy.activation,
       hooksInstalled: false,
       nativeHostTested: false,

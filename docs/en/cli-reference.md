@@ -858,21 +858,40 @@ contract `0` allow, `2` deny, `3` require-gate and `1` error —
 fail-closed: any non-zero code must block the hook. `-` as the task
 resolves `SCOPEGRAIN_TASK` then the active-task pointer.
 
-`host gate` emits the read-only merge proposal wiring each host's
-documented surface to the gate — nothing is installed and the harness
-never writes shared host configuration:
+`host gate` emits the read-only proposal wiring each host's documented
+surface to the gate — the command itself installs nothing and the harness
+never writes shared host configuration. For the three hosts with documented hook surfaces,
+`init` also projects installable artifacts under `integrations/native/`;
+the only installation path is the consented `host activate --gate-only --apply`. The
+`init` output exposes them as `nativeGateOffers` with destinations, limits
+and the exact activation `argv`; the offer itself installs nothing:
 
-- `claude`: `hooks.PreToolUse` fragment (matcher `Edit|Write|MultiEdit|
-  NotebookEdit` → `edit`) for `.claude/settings.json`.
-- `opencode`: declarative `permission` map (`edit`/`bash` → `ask`) for
-  `opencode.jsonc` — it does not call `task gate`.
+- `devin`: `.devin/hooks.v1.json` (`PreToolUse`, matcher
+  `edit|write|multi_edit|notebook_edit` → `edit`) plus
+  `.devin/scopegrain-gate-bridge.mjs`. The bridge emits `approve`/`block`;
+  errors block because Devin does not block non-zero exits other than 2.
+- `opencode`: project-local plugin `.opencode/plugins/scopegrain-gate.js`
+  plus `.opencode/scopegrain-gate-bridge.mjs`. The `permission.evaluate`
+  hook calls the gate for the `edit` action; an `allow` does not weaken
+  a pre-existing host `ask`, and gate `ask` never weakens host `deny`.
+- `antigravity` App/CLI: `.agents/hooks.json` (`PreToolUse`, matcher
+  `write_file|edit_file|replace_file_content|write_to_file` → `edit`)
+  plus `.agents/scopegrain-gate-bridge.mjs`. The bridge always exits 0
+  with `allow`/`deny`/`force_ask` because Antigravity ignores non-zero
+  exits. The IDE surface is out of scope.
+- `claude`: manual `hooks.PreToolUse` fragment (matcher `Edit|Write|
+  MultiEdit|NotebookEdit` → `edit`) for `.claude/settings.json`.
 - `codex`: `approval_policy = "on-request"` for `.codex/config.toml` —
-  declarative, no gate call either.
-- `devin`/`antigravity`/`hermes`/`generic`: `documented-only`, no
-  fragment — a native pilot remains required before any claim.
+  declarative, no gate call.
+- `hermes`/`generic` and the rest: `documented-only`, no fragment — a
+  native pilot remains required before any claim.
 
-`interceptsNativeTools` stays `false`: interception only exists once the
-owner merges a proposal and a pilot proves it.
+The scope is edit-class only; shell, network, MCP and native UI actions
+are out of scope. The mechanism uses the project active task (or
+`SCOPEGRAIN_TASK`), is not session-isolated for concurrent host sessions,
+and is non-adversarial workflow control rather than a security boundary.
+`interceptsNativeTools` stays `false` in the proposal: interception exists
+only after consented activation and real host verification.
 
 ### verify * — supervised verification commands
 

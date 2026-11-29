@@ -860,21 +860,43 @@ contrato de salida `0` allow, `2` deny, `3` require-gate y `1` error —
 fail-closed: cualquier codigo no-cero debe bloquear el hook. `-` como
 tarea resuelve `SCOPEGRAIN_TASK` y luego el puntero activo.
 
-`host gate` emite la propuesta de merge de solo lectura para conectar la
-superficie documentada de cada host al gate — nada se instala y el
-harness nunca escribe configuracion compartida del host:
+`host gate` emite la propuesta de solo lectura para conectar la
+superficie documentada de cada host al gate — el comando en si nada
+instala y el harness nunca escribe configuracion compartida del host.
+Para los tres hosts con superficie de hooks documentada, `init` tambien proyecta artefactos
+instalables en `integrations/native/` y la unica via de instalacion es la
+consentida `host activate --gate-only --apply`. La salida de `init` los expone en
+`nativeGateOffers` con destinos, limites y el `argv` exacto de activacion;
+esa oferta no instala nada:
 
-- `claude`: fragmento `hooks.PreToolUse` (matcher `Edit|Write|MultiEdit|
-  NotebookEdit` → `edit`) para `.claude/settings.json`.
-- `opencode`: mapa `permission` declarativo (`edit`/`bash` → `ask`)
-  para `opencode.jsonc` — no llama a `task gate`.
+- `devin`: `.devin/hooks.v1.json` (`PreToolUse`, matcher
+  `edit|write|multi_edit|notebook_edit` → `edit`) mas
+  `.devin/scopegrain-gate-bridge.mjs`. El bridge emite `approve`/`block`;
+  bloquea tambien errores porque Devin no bloquea exits no-cero distintos
+  de 2.
+- `opencode`: plugin project-local `.opencode/plugins/scopegrain-gate.js`
+  mas `.opencode/scopegrain-gate-bridge.mjs`. El hook
+  `permission.evaluate` llama al gate para la accion `edit`; un `allow`
+  no degrada un `ask` preexistente del host, y un `ask` del gate nunca
+  degrada un `deny` del host.
+- `antigravity` App/CLI: `.agents/hooks.json` (`PreToolUse`, matcher
+  `write_file|edit_file|replace_file_content|write_to_file` → `edit`) mas
+  `.agents/scopegrain-gate-bridge.mjs`. El bridge siempre sale 0 con
+  `allow`/`deny`/`force_ask` porque Antigravity ignora exits no-cero.
+  La superficie IDE queda fuera.
+- `claude`: fragmento manual `hooks.PreToolUse` (matcher `Edit|Write|
+  MultiEdit|NotebookEdit` → `edit`) para `.claude/settings.json`.
 - `codex`: `approval_policy = "on-request"` para `.codex/config.toml` —
-  declarativo, tampoco llama al gate.
-- `devin`/`antigravity`/`hermes`/`generic`: `documented-only`, sin
-  fragmento — se requiere un piloto nativo antes de cualquier claim.
+  declarativo, no llama al gate.
+- `hermes`/`generic` y el resto: `documented-only`, sin fragmento — se
+  requiere un piloto nativo antes de cualquier claim.
 
-`interceptsNativeTools` sigue `false`: la intercepcion solo existe una
-vez que el propietario fusiona la propuesta y un piloto la prueba.
+El alcance es solo clase edicion; shell, red, MCP y UI nativa quedan
+fuera. El mecanismo usa la tarea activa del proyecto (o `SCOPEGRAIN_TASK`),
+no esta aislado por sesiones concurrentes del host y es control de workflow
+no adversarial, no una frontera de seguridad. `interceptsNativeTools` sigue
+`false` en la propuesta: la intercepcion existe solo despues de la
+activacion consentida y de una verificacion real del host.
 
 ### verify * — comandos de verificacion supervisados
 

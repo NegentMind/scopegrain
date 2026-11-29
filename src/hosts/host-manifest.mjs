@@ -3,7 +3,8 @@
 // activation would produce, hashed and labeled by ownership mode —
 //   whole:  harness-generated file it owns outright
 //   partial: user file with a SCOPEGRAIN managed marker section
-//   shared:  manual-merge proposal into host-owned configuration
+//   shared:  host-owned configuration (manual merge, or a create-only
+//            whole-file hook config that must never reconcile wholesale)
 // The manifest is a render artifact; writing it is a separate explicit
 // step so previews stay read-only.
 
@@ -24,7 +25,8 @@ export function hostManifest(ctx, { host, surface, installRoot } = {}) {
       rel: f.rel,
       kind: f.kind,
       sha256: sha256(buf),
-      ownership: hasManagedSection(text) ? 'partial' : 'whole',
+      ownership: f.sharedConfig === true ? 'shared'
+        : hasManagedSection(text) ? 'partial' : 'whole',
       source: f.source,
     });
   }

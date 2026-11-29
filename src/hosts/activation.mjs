@@ -93,7 +93,9 @@ function previewActions(projectRoot, files) {
 // Shared pipeline for prepare/apply: validates context and selectors,
 // re-renders proposals and classifies every activation-plan entry into
 // applyable (project-local whole file) or skipped (manual-only).
-export function buildActivation(ctx, { host, surface, installRoot } = {}) {
+export function buildActivation(ctx, {
+  host, surface, installRoot, gateOnly = false,
+} = {}) {
   const { projectRoot, configRel, config } = assertCtx(ctx);
   if (typeof host !== 'string' || !KNOWN_HOSTS.includes(host)) {
     throw err('UNKNOWN_HOST', `unknown host '${host}'`);
@@ -104,6 +106,9 @@ export function buildActivation(ctx, { host, surface, installRoot } = {}) {
   if (surface !== undefined
       && (typeof surface !== 'string' || surface === '')) {
     throw err('INVALID_ARGS', 'surface must be a non-empty string');
+  }
+  if (typeof gateOnly !== 'boolean') {
+    throw err('INVALID_ARGS', 'gateOnly must be a boolean');
   }
   // Workspace catalog (not install catalog): mounted bundle resources
   // materialize as native bridges too — catalogDestRel of a mounted
@@ -128,6 +133,10 @@ export function buildActivation(ctx, { host, surface, installRoot } = {}) {
   const warnings = [];
 
   let entries = activationPlan.entries.filter((e) => e.host === host);
+  if (gateOnly) {
+    entries = entries.filter((e) => e.kind === 'hook-gate'
+      || e.kind === 'hook-gate-bridge');
+  }
   if (surface !== undefined) {
     if (!entries.some((e) => e.variant !== undefined)) {
       warnings.push(`surface '${surface}' ignored: ${host} emits `
@@ -193,7 +202,8 @@ export function buildActivation(ctx, { host, surface, installRoot } = {}) {
       continue;
     }
     applyable.push({ rel, content,
-      source: e.source, kind: e.kind, format: e.format });
+      source: e.source, kind: e.kind, format: e.format,
+      ...(e.sharedConfig === true ? { sharedConfig: true } : {}) });
   }
   // Identical proposals claiming one destination are not a conflict —
   // dedupe same rel+content pairs before the collision check. Same rel
@@ -225,7 +235,9 @@ export function buildActivation(ctx, { host, surface, installRoot } = {}) {
   // validated pilot). It never gates activation — the same explicit
   // --apply contract applies to both tiers.
   const supportTier = effectiveSupportTier(host, surface);
-  return { projectRoot, applyable, skipped, warnings, format, supportTier };
+  return {
+    projectRoot, applyable, skipped, warnings, format, supportTier, gateOnly,
+  };
 }
 
 const shape = (planned) => planned.map(
@@ -236,8 +248,10 @@ const shape = (planned) => planned.map(
 // ctx is a resolveContext result (or the equivalent {projectRoot,
 // configPath, config}); surface optionally selects a variant id or one of
 // its declared surfaces. Writes nothing.
-export function prepareActivation(ctx, { host, surface, installRoot } = {}) {
-  const plan = buildActivation(ctx, { host, surface, installRoot });
+export function prepareActivation(ctx, {
+  host, surface, installRoot, gateOnly = false,
+} = {}) {
+  const plan = buildActivation(ctx, { host, surface, installRoot, gateOnly });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   return {
     mode: 'dry-run',
@@ -245,6 +259,7 @@ export function prepareActivation(ctx, { host, surface, installRoot } = {}) {
     surface: surface ?? null,
     format: plan.format,
     supportTier: plan.supportTier,
+    gateOnly: plan.gateOnly,
     files: shape(planned),
     skipped: plan.skipped,
     warnings: plan.warnings,
@@ -256,8 +271,10 @@ export function prepareActivation(ctx, { host, surface, installRoot } = {}) {
 // writing; any conflict aborts the whole apply (PLAN_CONFLICT) and
 // created files roll back. Never overwrites, never writes outside the
 // project root, never touches global host configuration.
-export function applyActivation(ctx, { host, surface, installRoot } = {}) {
-  const plan = buildActivation(ctx, { host, surface, installRoot });
+export function applyActivation(ctx, {
+  host, surface, installRoot, gateOnly = false,
+} = {}) {
+  const plan = buildActivation(ctx, { host, surface, installRoot, gateOnly });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   const result = applyPlan(plan.projectRoot,
     plan.applyable.map((f) => ({ rel: f.rel, content: f.content })));
@@ -267,6 +284,7 @@ export function applyActivation(ctx, { host, surface, installRoot } = {}) {
     surface: surface ?? null,
     format: plan.format,
     supportTier: plan.supportTier,
+    gateOnly: plan.gateOnly,
     applied: result.created,
     files: shape(planned),
     skipped: plan.skipped,

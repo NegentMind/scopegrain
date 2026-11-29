@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
   prepareActivation, applyActivation,
 } from '../src/hosts/activation.mjs';
@@ -150,10 +151,17 @@ test('surface filters variant entries; bogus surface is an error', () => {
       f.rel === '.agents/mcp_config.json'
       && f.kind === 'mcp-config'
       && f.action === 'create'));
+    assert.ok(appPaths.includes('.agents/hooks.json'));
+    assert.ok(appPaths.includes('.agents/scopegrain-gate-bridge.mjs'));
+    const cli = prepareActivation(ctx, { host: 'antigravity', surface: 'cli' });
+    assert.ok(cli.files.some((f) => f.rel === '.agents/hooks.json'));
+    assert.ok(cli.files.some((f) => f.rel === '.agents/scopegrain-gate-bridge.mjs'));
     const ide = prepareActivation(ctx, { host: 'antigravity', surface: 'ide' });
     const idePaths = ide.files.map((f) => f.rel);
     assert.ok(!idePaths.some((r) => r.includes('/agents/scopegrain-')),
       'ide surface must not emit custom agents');
+    assert.ok(!idePaths.includes('.agents/hooks.json'));
+    assert.ok(!idePaths.includes('.agents/scopegrain-gate-bridge.mjs'));
     assert.ok(idePaths.some((r) => r.startsWith('.agents/skills/')));
     assert.ok(ide.files.some((f) =>
       f.rel === '.agents/mcp_config.json'
@@ -271,6 +279,12 @@ test('devin applies the dedicated mcp_config file and skips the legacy merge', (
     assert.equal(srv.command, 'node');
     assert.deepEqual(srv.args.slice(1),
       ['--project', dir, '--config', CFG]);
+    const manifest = hostManifest(ctx, { host: 'devin' });
+    assert.equal(manifest.generated.find(
+      (g) => g.rel === '.devin/hooks.v1.json').ownership, 'shared');
+    assert.equal(manifest.generated.find(
+      (g) => g.rel === '.devin/scopegrain-gate-bridge.mjs').ownership,
+      'whole');
     // Re-apply is noop; a divergent file conflicts and never rewrites.
     const second = applyActivation(ctx, { host: 'devin' });
     assert.equal(second.applied, 0);
@@ -372,6 +386,19 @@ test('applied destinations parse per host format (all admitted hosts)', () => {
           path.join(dir, ...f.rel.split('/')), 'utf8');
         if (f.rel.endsWith('.json')) JSON.parse(text);
         else if (f.rel.endsWith('.toml')) assertToml(text, f.rel);
+        else if (f.rel.endsWith('.mjs') || f.rel.endsWith('.js')) {
+          // node --check infers module goal from the nearest package.json;
+          // check ESM bytes through an .mjs copy so the assertion does not
+          // depend on the fixture project's own package type.
+          const abs = path.join(dir, ...f.rel.split('/'));
+          const checkAbs = f.rel.endsWith('.mjs') ? abs : `${abs}.check.mjs`;
+          if (checkAbs !== abs) fs.copyFileSync(abs, checkAbs);
+          const checked = spawnSync(
+            process.execPath, ['--check', checkAbs], { encoding: 'utf8' });
+          if (checkAbs !== abs) fs.rmSync(checkAbs, { force: true });
+          assert.equal(checked.status, 0,
+            `${f.rel} must parse as ESM: ${checked.stderr}`);
+        }
         else if (f.rel.endsWith('.md') || f.rel.endsWith('.mdc')) {
           if (text.startsWith('---\n')) assertMd(text, f.rel);
           else assert.ok(text.includes('SCOPEGRAIN:BEGIN'),

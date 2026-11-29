@@ -118,6 +118,12 @@ test('init applies versioning files; root .gitignore untouched', () => {
     const gi = fs.readFileSync(`${dir}/.scopegrain/.gitignore`, 'utf8');
     assert.ok(gi.includes('/plans/'));
     assert.ok(!gi.includes('/tasks/'));
+    const proposal = fs.readFileSync(
+      `${dir}/.scopegrain/integrations/gitignore-proposal.txt`, 'utf8');
+    assert.ok(proposal.includes('/.devin/hooks.v1.json'));
+    assert.ok(proposal.includes('/.devin/scopegrain-gate-bridge.mjs'));
+    assert.ok(proposal.includes('/.opencode/plugins/scopegrain-gate.js'));
+    assert.ok(proposal.includes('/.opencode/scopegrain-gate-bridge.mjs'));
     assert.ok(!exists(dir, '.gitignore'));
   } finally { cleanup(dir); }
 });

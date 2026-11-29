@@ -47,16 +47,23 @@ test('activationMode classifies every plan entry honestly', () => {
   const { dir } = bootstrappedCtx();
   try {
     const config = readJson(dir, CFG);
-    const { activationPlan } = renderNativeAdapters(config,
+    const { activationPlan } = renderNativeAdapters(
+      { ...config, hosts: [...config.hosts, 'devin', 'opencode', 'antigravity'] },
       { configRel: CFG, projectRoot: dir });
+    assert.equal(activationPlan.schemaVersion, 2);
+    assert.equal(activationPlan.entries.find((e) =>
+      e.kind === 'hook-gate' && e.host === 'devin').sharedConfig, true);
+    assert.equal(activationPlan.entries.find((e) =>
+      e.kind === 'hook-gate-bridge' && e.host === 'devin').sharedConfig,
+      undefined);
     const modes = new Set(['apply', 'merge', 'manual']);
     for (const e of activationPlan.entries) {
       assert.ok(modes.has(e.activationMode),
         `${e.host}/${e.kind} lacks a valid activationMode`);
     }
     const applyable = activationPlan.entries.filter(
-      (e) => ['skill', 'command', 'command-alias', 'agent', 'mcp-config']
-        .includes(e.kind));
+      (e) => ['skill', 'command', 'command-alias', 'agent', 'mcp-config',
+        'hook-gate', 'hook-gate-bridge'].includes(e.kind));
     assert.ok(applyable.length > 0);
     for (const e of applyable) {
       assert.equal(e.activationMode, 'apply');
@@ -91,6 +98,37 @@ test('update --reconcile previews and rewrites a diverged applied bridge', () =>
     const after = prepareUpdate(ctx, { reconcile: true });
     assert.equal(after.hostBridges.files.find(
       (f) => f.rel === target).action, 'noop');
+  } finally { cleanup(dir); }
+});
+
+test('update --reconcile never rewrites a diverged shared hook config', () => {
+  const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
+  const { dir, ctx } = bootstrappedCtx(answers);
+  try {
+    applyActivation(ctx, { host: 'devin' });
+    const shared = '.devin/hooks.v1.json';
+    const bridge = '.devin/scopegrain-gate-bridge.mjs';
+    const expectedBridge = fs.readFileSync(path.join(dir, bridge));
+    writeFile(dir, shared, '{"userOwned":true}\n');
+    writeFile(dir, bridge, 'user edited dedicated bridge');
+
+    const preview = prepareUpdate(ctx, { reconcile: true });
+    const sharedEntry = preview.hostBridges.files.find((f) => f.rel === shared);
+    assert.equal(sharedEntry.action, 'conflict');
+    assert.equal(sharedEntry.reconcile, false);
+    assert.match(sharedEntry.reason, /shared host configuration/);
+    const bridgeEntry = preview.hostBridges.files.find((f) => f.rel === bridge);
+    assert.equal(bridgeEntry.action, 'conflict');
+    assert.equal(bridgeEntry.reconcile, true);
+
+    const res = applyUpdate(ctx, { reconcile: true });
+    assert.equal(fs.readFileSync(path.join(dir, shared), 'utf8'),
+      '{"userOwned":true}\n');
+    assert.ok(!res.hostBridges.reconciled.some((r) => r.path === shared));
+    assert.ok(res.hostBridges.conflicts.some((c) => c.path === shared));
+    // Dedicated generated bridge files remain reconcilable; only the shared
+    // configuration file is protected from wholesale rewrite.
+    assert.ok(fs.readFileSync(path.join(dir, bridge)).equals(expectedBridge));
   } finally { cleanup(dir); }
 });
 

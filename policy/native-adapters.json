@@ -75,7 +75,9 @@
       "permissionScope": "Custom subagent tool allowlist only; inline skill allowed-tools means auto-approval, not restriction.",
       "sources": [
         "https://docs.devin.ai/cli/extensibility/skills/creating-skills.md",
-        "https://docs.devin.ai/cli/subagents.md"
+        "https://docs.devin.ai/cli/subagents.md",
+        "https://docs.devin.ai/cli/extensibility/hooks/overview",
+        "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks"
       ]
     },
     "antigravity": {
@@ -91,7 +93,8 @@
       "sources": [
         "https://antigravity.google/docs/skills",
         "https://antigravity.google/docs/subagents",
-        "https://antigravity.google/docs/mcp"
+        "https://antigravity.google/docs/mcp",
+        "https://antigravity.google/docs/hooks/"
       ]
     },
     "copilot": {

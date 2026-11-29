@@ -78,7 +78,7 @@ test('help lists the new wave-2 commands with exact usages', async () => {
     'restore --project PATH --from REL [--apply]',
     'uninstall --project PATH [--config REL] [--apply]',
     'investigate --project PATH [--config REL] [--save] [--diff]',
-    'host activate --project PATH --host NAME [--surface X] [--apply]',
+    'host activate --project PATH --host NAME [--surface X] [--gate-only] [--apply]',
     'capture proposals --project PATH [--config REL] [--since-sequence N]',
     'capture review --project PATH --input FILE [--apply]',
     'view --project PATH [--config REL] [--port N] [--host ADDR] [--allow-write] [--no-reload]',

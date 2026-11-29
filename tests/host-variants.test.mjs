@@ -17,8 +17,10 @@ function cfg(hosts) {
 }
 
 test('opencode emits only the documented V2 variant', () => {
+  const dir = makeTempDir('h');
   const { files, activationPlan } = renderNativeAdapters(
-    cfg(['opencode']), { configRel: CFG });
+    createConfig(dir, { ...DEFAULT_ANSWERS, hosts: ['opencode'] }, {}),
+    { configRel: CFG, projectRoot: dir });
   const v2 = files.find((f) => f.rel.includes('/opencode/v2/'));
   assert.ok(v2);
   assert.ok(!files.some((f) => f.rel.includes('/opencode/v1/')));
@@ -29,6 +31,7 @@ test('opencode emits only the documented V2 variant', () => {
   assert.ok(ve.length > 0);
   assert.ok(ve.every((e) => e.selectionRequired === false && e.variant === 'v2'));
   assert.ok(ve.every((e) => e.compatibility === 'documented-only'));
+  cleanup(dir);
 });
 
 test('antigravity: app-cli emits agents, ide skills-only, mcp proposal', () => {
