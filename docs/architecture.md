@@ -16,7 +16,10 @@ sobre un documento de catalogo, disponible solo con `--allow-write`);
 
 ```text
 bin/scopegrain.mjs        Entrada del binario; delega en src/cli.mjs
-src/cli.mjs               Parser de comandos (incl. ciclo de vida, investigate, host activate, capture proposals/review, view) y flujos interactivos; IO inyectable
+src/cli.mjs               Dispatcher fino: version/help, parsing y validacion de flags, routing exacto, IO inyectable, salida JSON y exit codes; conserva el shim literal COMMANDS para docs-cli-drift
+src/cli/surface.mjs       Tabla canonica de specs CLI (verbos, flags, posicionales, usage y descripciones) consumida por el dispatcher
+src/cli/args.mjs          helpers compartidos de flags requeridos, --project autodetectado, inputs JSON acotados y enteros decimales
+src/cli/*.mjs             handlers cmd* por familia/cohesion (init, task, lifecycle, artifact, capture, hosts, view, etc.); los modulos no importan cli.mjs
 src/core/errors.mjs       Errores {code, message} (TaskError)
 src/core/fsx.mjs          Helpers sincronicos de filesystem
 src/core/paths.mjs        Rutas relativas seguras, contencion, anti-symlink

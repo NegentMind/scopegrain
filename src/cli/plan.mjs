@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err } from '../core/errors.mjs';
+import { resolveContext } from '../core/context.mjs';
+import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+
+export async function cmdPlan(sub, positional, flags) {
+  const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
+  const {
+    concludePlan, getPlan, listPlans, nextPlanTasks, planStatus,
+    previewPlan,
+    preparePlan, recordPlanRun,
+  } = await import('../core/plans.mjs');
+  const ctx = resolveContext({
+    project: projectFlag(flags),
+    config: flags['--config'],
+  });
+  if (sub === 'create') {
+    const input = readInputFile(requireFlag(flags, '--input'), 'plan input');
+    const prepared = preparePlan(ctx, input);
+    const planned = preflightPlan(ctx.projectRoot, prepared.files);
+    if (!flags['--apply']) {
+      return {
+        mode: 'dry-run', applied: false, plan: prepared.plan,
+        files: planned.map((f) => ({ path: f.rel, action: f.action })),
+      };
+    }
+    const result = applyPlan(ctx.projectRoot, planned);
+    return { mode: 'applied', applied: true, plan: prepared.plan, ...result };
+  }
+  if (sub === 'list') return listPlans(ctx);
+  if (sub === 'show') return getPlan(ctx, positional[0]);
+  if (sub === 'next') return { tasks: nextPlanTasks(ctx, positional[0]) };
+  if (sub === 'status') return planStatus(ctx, positional[0]);
+  if (sub === 'preview') return previewPlan(ctx, positional[0]);
+  if (sub === 'conclude') {
+    return concludePlan(ctx, positional[0], {
+      apply: !!flags['--apply'],
+      partial: !!flags['--partial'],
+      report: !!flags['--report'],
+    });
+  }
+  if (sub === 'run') {
+    return recordPlanRun(ctx, positional[0], { apply: !!flags['--apply'] });
+  }
+  if (sub === 'stories') {
+    const { renderStoryTaskList } = await import('../core/story-tasks.mjs');
+    return renderStoryTaskList(ctx, positional[0]);
+  }
+  if (sub === 'doc') {
+    const { writePlanDoc } = await import('../core/taskdoc.mjs');
+    return writePlanDoc(ctx, positional[0]);
+  }
+  throw err('INVALID_ARGS', `unknown plan subcommand '${sub}'`);
+}

@@ -9,7 +9,7 @@ undocumented. The full command table comes from `scopegrain --help`;
 this document covers lifecycle, owned records, catalog resource
 recovery and the catalog aliases resolved at dispatch.
 
-Common conventions (source: `src/cli.mjs`):
+Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cli/surface.mjs`):
 
 - All output is JSON on stdout; errors are JSON on stderr. The exit
   code is 2 for `INVALID_ARGS` (usage errors: unknown flag, extra

@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err } from '../core/errors.mjs';
+import { resolveContext } from '../core/context.mjs';
+import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { finishCreation } from './creation.mjs';
+
+export async function cmdArtifact(sub, positional, flags) {
+  const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
+  const { getArtifact, listArtifacts, prepareArtifact } = await import('../core/artifacts.mjs');
+  const ctx = resolveContext({
+    project: projectFlag(flags),
+    config: flags['--config'],
+  });
+  if (sub === 'add') {
+    const input = readInputFile(requireFlag(flags, '--input'), 'artifact input');
+    const prepared = prepareArtifact(ctx, positional[0], input);
+    const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
+    if (!flags['--apply']) {
+      return {
+        mode: 'dry-run', applied: false, artifact: prepared.artifact,
+        files: planned.map((f) => ({ path: f.rel, action: f.action })),
+      };
+    }
+    const result = applyPlan(ctx.projectRoot, planned);
+    return {
+      mode: 'applied', applied: true, artifact: prepared.artifact, ...result,
+    };
+  }
+  if (sub === 'list') return listArtifacts(ctx, positional[0]);
+  if (sub === 'show') return getArtifact(ctx, positional[0], positional[1]);
+  throw err('INVALID_ARGS', `unknown artifact subcommand '${sub}'`);
+}
+
+export async function cmdOwnedSpecification(sub, positional, flags) {
+  const { createOwnedSpecificationStore } = await import('../core/owned-specifications.mjs');
+  const { getWorkspace } = await import('../core/workspaces.mjs');
+  const project = projectFlag(flags);
+  const input = sub === 'create'
+    ? readInputFile(requireFlag(flags, '--input'), 'owned specification input')
+    : null;
+  const ctx = resolveContext({ project, config: flags['--config'] });
+  const workspace = getWorkspace(ctx);
+  const store = createOwnedSpecificationStore(ctx, {
+    areaIds: workspace.areas.map((area) => area.id),
+  });
+  if (sub === 'show') return store.get(positional[0]);
+  return flags['--apply'] ? store.create(input) : store.prepare(input);
+}
+
+export async function cmdOwnedFormalArtifact(family, sub, positional, flags) {
+  const { createOwnedDesignStore } = await import('../core/owned-designs.mjs');
+  const { createOwnedOutcomeStore } = await import('../core/owned-outcomes.mjs');
+  const { getWorkspace } = await import('../core/workspaces.mjs');
+  if (!flags['--owned']) {
+    throw err('INVALID_ARGS',
+      `${family} show requires --owned; use artifact show for structural reads`);
+  }
+  const project = projectFlag(flags);
+  const input = sub === 'create'
+    ? readInputFile(requireFlag(flags, '--input'), `owned ${family} input`)
+    : null;
+  const ctx = resolveContext({ project, config: flags['--config'] });
+  const workspace = getWorkspace(ctx);
+  const factory = family === 'design'
+    ? createOwnedDesignStore : createOwnedOutcomeStore;
+  const store = factory(ctx, {
+    areaIds: workspace.areas.map((area) => area.id),
+  });
+  if (sub === 'show') return store.get(positional[0]);
+  return flags['--apply'] ? store.create(input) : store.prepare(input);
+}
+
+export async function cmdTypedArtifact(family, sub, positional, flags) {
+  const { getSpecification, prepareDesign, prepareSpecification } = await import('../core/specifications.mjs');
+  const { prepareOutcomeEvidence } = await import('../core/outcomes.mjs');
+  const ctx = resolveContext({
+    project: projectFlag(flags), config: flags['--config'],
+  });
+  if (family === 'specification' && sub === 'show') {
+    return getSpecification(ctx, positional[0]);
+  }
+  if (family === 'specification' && sub === 'clarify') {
+    const { prepareClarification } = await import('../core/clarify.mjs');
+    const input = readInputFile(
+      requireFlag(flags, '--input'), 'clarification input');
+    const prepared = prepareClarification(ctx, input);
+    return await finishCreation(
+      ctx, 'clarification', prepared.record, prepared.file, flags);
+  }
+  const input = readInputFile(requireFlag(flags, '--input'), `${family} input`);
+  const prepare = {
+    specification: prepareSpecification,
+    design: prepareDesign,
+    outcome: prepareOutcomeEvidence,
+  }[family];
+  const prepared = prepare(ctx, input);
+  return await finishCreation(ctx, 'artifact', prepared.artifact, prepared.file, flags);
+}
+
+export async function cmdConstitution(sub, flags) {
+  const { getConstitution, setConstitution } =
+    await import('../core/constitution.mjs');
+  const ctx = resolveContext({
+    project: projectFlag(flags), config: flags['--config'],
+  });
+  if (sub === 'show') {
+    const c = getConstitution(ctx);
+    return c ?? { constitution: null,
+      note: 'no constitution; create with constitution set --input FILE' };
+  }
+  if (sub === 'set') {
+    const input = readInputFile(
+      requireFlag(flags, '--input'), 'constitution input');
+    if (!flags['--apply']) {
+      return {
+        mode: 'dry-run', applied: false,
+        plan: { verb: 'constitution set', input },
+      };
+    }
+    return setConstitution(ctx, input);
+  }
+  throw err('INVALID_ARGS', `unknown constitution subcommand '${sub}'`);
+}
+
+export async function cmdApproval(sub, positional, flags) {
+  const { answerApproval, answerApprovalBatch, describeApprovalTarget, getApproval, prepareApproval, prepareApprovalAnswer, prepareApprovalBatch } = await import('../core/approvals.mjs');
+  const ctx = resolveContext({
+    project: projectFlag(flags), config: flags['--config'],
+  });
+  if (sub === 'show') return getApproval(ctx, positional[0]);
+  const input = readInputFile(requireFlag(flags, '--input'), 'approval input');
+  if (sub === 'target') return describeApprovalTarget(ctx, input);
+  if (sub === 'create') {
+    const prepared = prepareApproval(ctx, input);
+    return await finishCreation(ctx, 'approval', prepared.approval, prepared.file, flags);
+  }
+  if (sub === 'answer') {
+    // Batch mode: input carries {match|ids, answer, actor, comment}.
+    // Bounded by policy/auto-approve.json — only targets covered by an
+    // explicitly enumerated rule are answered; everything else is
+    // reported `skipped` with its reason (fail-closed).
+    // Non-objects must reach the single-answer validator: on a string,
+    // `.match` resolves to String.prototype.match and would misroute;
+    // on null it throws a TypeError that surfaces as INTERNAL.
+    const isBatch = input !== null && typeof input === 'object'
+      && !Array.isArray(input)
+      && (input.match !== undefined || input.ids !== undefined);
+    if (isBatch) {
+      if (flags['--apply']) {
+        const result = answerApprovalBatch(ctx, input);
+        return { mode: 'applied', applied: true, batch: result };
+      }
+      const preview = prepareApprovalBatch(ctx, input);
+      return {
+        mode: 'dry-run', applied: false, batch: preview,
+        files: preview.items
+          .filter((i) => i.disposition === 'answer')
+          .map((i) => ({ path: i.file, action: 'update' })),
+      };
+    }
+    if (flags['--apply']) {
+      // Core revalidates CAS against current content under its own lock.
+      const approval = answerApproval(ctx, input);
+      return { mode: 'applied', applied: true, approval };
+    }
+    const { previous, next, file } = prepareApprovalAnswer(ctx, input);
+    return {
+      mode: 'dry-run', applied: false, approval: next,
+      previousRevision: previous.revision,
+      files: [{ path: file.rel, action: 'update' }],
+    };
+  }
+  throw err('INVALID_ARGS', `unknown approval subcommand '${sub}'`);
+}

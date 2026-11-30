@@ -1,0 +1,792 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Per-command flag whitelist and exact positional count (after 'task <sub>').
+export const COMMAND_SPECS = {
+  inspect: { flags: ['--project'], pos: 0, usage: 'inspect --project PATH' },
+  init: {
+    flags: ['--project', '--config', '--answers', '--defaults', '--apply', '--repin'],
+    pos: 0,
+    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults] [--repin] [--apply]',
+  },
+  doctor: {
+    flags: ['--project', '--config'],
+    pos: 0,
+    usage: 'doctor --project PATH [--config REL]',
+  },
+  mcp: {
+    flags: ['--project', '--config'],
+    pos: 0,
+    usage: 'mcp --project PATH [--config REL]',
+  },
+  'workspace show': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'workspace show --project PATH [--config REL]',
+  },
+  'workspace init': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'workspace init --project PATH [--config REL] [--input FILE] [--apply]',
+  },
+  'journal list': {
+    flags: ['--project', '--config', '--since-sequence', '--limit'], pos: 0,
+    usage: 'journal list --project PATH [--config REL] [--since-sequence N] [--limit N]',
+  },
+  'journal show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'journal show OPERATION --project PATH [--config REL]',
+  },
+  'journal recover': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 1,
+    usage: 'journal recover OPERATION --project PATH [--config REL] --input FILE [--apply]',
+  },
+  'journal checkpoint': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'journal checkpoint --project PATH [--config REL]',
+  },
+  'journal verify': {
+    flags: ['--project', '--config', '--expect-digest', '--skip-chain-scan',
+      '--fail-on-error'], pos: 0,
+    usage: 'journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]',
+  },
+  'journal compact': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'journal compact --project PATH [--config REL] [--apply]',
+  },
+  'structure scan': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'structure scan --project PATH [--config REL] [--apply]',
+  },
+  'structure status': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'structure status --project PATH [--config REL]',
+  },
+  'structure show': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'structure show --project PATH [--config REL]',
+  },
+  'structure refresh': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'structure refresh --project PATH [--config REL] [--apply]',
+  },
+  'vantadb setup': {
+    flags: ['--project', '--config', '--version', '--storage', '--binary',
+      '--install-dir', '--apply'], pos: 0,
+    usage: 'vantadb setup --project PATH [--version X] [--storage PATH] [--binary PATH] [--install-dir DIR] [--apply]',
+  },
+  'vantadb status': {
+    flags: ['--project', '--config', '--probe', '--timeout'], pos: 0,
+    usage: 'vantadb status --project PATH [--probe] [--timeout MS]',
+  },
+  'vantadb sync': {
+    flags: ['--project', '--config', '--limit', '--timeout', '--apply'],
+    pos: 0,
+    usage: 'vantadb sync --project PATH [--limit N] [--timeout MS] [--apply]',
+  },
+  'vantadb get': {
+    flags: ['--project', '--config', '--namespace', '--key', '--timeout'], pos: 0,
+    usage: 'vantadb get --project PATH --namespace NS --key K [--timeout MS]',
+  },
+  'vantadb search': {
+    flags: ['--project', '--config', '--namespace', '--query', '--top-k',
+      '--mode', '--timeout'], pos: 0,
+    usage: 'vantadb search --project PATH --namespace NS --query TEXT [--top-k N] [--mode keyword|vector|hybrid] [--timeout MS]',
+  },
+  'vantadb list': {
+    flags: ['--project', '--config', '--namespace', '--cursor', '--timeout'],
+    pos: 0,
+    usage: 'vantadb list --project PATH --namespace NS [--cursor N] [--timeout MS]',
+  },
+  'vantadb reinforce': {
+    flags: ['--project', '--config', '--namespace', '--key', '--outcome',
+      '--timeout', '--apply'], pos: 0,
+    usage: 'vantadb reinforce --project PATH --namespace NS --key K --outcome used|corrected|unused [--timeout MS] [--apply]',
+  },
+  'vantadb recall': {
+    flags: ['--project', '--config', '--query', '--scope', '--top-k',
+      '--timeout'], pos: 0,
+    usage: 'vantadb recall --project PATH --query TEXT [--scope session|agent|team] [--top-k N] [--timeout MS]  (default: project namespace; --scope opts into the engine pool)',
+  },
+  'vantadb context': {
+    flags: ['--project', '--config', '--record-id', '--top-k', '--limit',
+      '--timeout'], pos: 0,
+    usage: 'vantadb context --project PATH --record-id ID [--top-k N] [--limit N] [--timeout MS]',
+  },
+  'vantadb distill': {
+    flags: ['--project', '--config', '--limit', '--timeout', '--apply'],
+    pos: 0,
+    usage: 'vantadb distill --project PATH [--limit N] [--timeout MS] [--apply]',
+  },
+  'vantadb sync-memory': {
+    flags: ['--project', '--config', '--limit', '--timeout', '--apply'],
+    pos: 0,
+    usage: 'vantadb sync-memory --project PATH [--limit N] [--timeout MS] [--apply]',
+  },
+  'vantadb sync-persona': {
+    flags: ['--project', '--config', '--limit', '--timeout', '--apply'], pos: 0,
+    usage: 'vantadb sync-persona --project PATH [--limit N] [--timeout MS] [--apply]',
+  },
+  'capture create': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'capture create --project PATH [--config REL] --input FILE [--apply]',
+  },
+  'capture show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'capture show UUID --project PATH [--config REL]',
+  },
+  'task create': {
+    flags: ['--project', '--config', '--title', '--contract', '--author', '--scope',
+      '--spec', '--design', '--plan', '--input', '--apply'],
+    pos: 0,
+    usage: 'task create --project PATH --input FILE [--apply]',
+  },
+  'task list': {
+    flags: ['--project', '--config', '--backlog'], pos: 0,
+    usage: 'task list --project PATH [--backlog NAME]',
+  },
+  'task meta': {
+    flags: ['--project', '--config', '--revision', '--input', '--apply'],
+    pos: 1,
+    usage: 'task meta --project PATH ID --revision N --input FILE [--apply]',
+  },
+  'task authorize': {
+    flags: ['--project', '--config', '--revision', '--actor', '--reference',
+      '--apply'], pos: 1,
+    usage: 'task authorize --project PATH ID --revision N --actor NAME --reference REF [--apply]',
+  },
+  'task reassess': {
+    flags: ['--project', '--config', '--revision', '--input', '--apply'],
+    pos: 1,
+    usage: 'task reassess --project PATH ID --revision N --input FILE [--apply]',
+  },
+  'task link-suggest': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'task link-suggest --project PATH',
+  },
+  'task link': {
+    flags: ['--project', '--config', '--revision', '--kind', '--apply'],
+    pos: 2,
+    usage: 'task link --project PATH ID TARGET --revision N [--kind REL] [--apply]',
+  },
+  'task unlink': {
+    flags: ['--project', '--config', '--revision', '--kind', '--apply'],
+    pos: 2,
+    usage: 'task unlink --project PATH ID TARGET --revision N [--kind REL] [--apply]',
+  },
+  'task disposition': {
+    flags: ['--project', '--config', '--revision', '--reason', '--by',
+      '--apply'], pos: 2,
+    usage: 'task disposition --project PATH ID KIND --revision N [--reason TEXT] [--by X] [--apply]',
+  },
+  'task note': {
+    flags: ['--project', '--config', '--revision', '--text', '--apply'],
+    pos: 1,
+    usage: 'task note --project PATH ID --revision N --text TEXT [--apply]',
+  },
+  'task step': {
+    flags: ['--project', '--config', '--revision', '--index', '--status',
+      '--apply'], pos: 1,
+    usage: 'task step --project PATH ID --revision N --index N --status pending|done|skipped [--apply]',
+  },
+  'task show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'task show --project PATH ID|SLUG',
+  },
+  'task activate': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'task activate --project PATH ID|SLUG',
+  },
+  'task active': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'task active --project PATH',
+  },
+  'task deactivate': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'task deactivate --project PATH',
+  },
+  'task transition': {
+    flags: ['--project', '--config', '--revision', '--evidence', '--apply'],
+    pos: 2,
+    usage: 'task transition --project PATH ID STATE --revision N [--evidence FILE] [--apply]',
+  },
+  'task doc': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'task doc --project PATH ID',
+  },
+  'task converge': {
+    flags: ['--project', '--config', '--record'], pos: 1,
+    usage: 'task converge --project PATH ID|SLUG [--record]',
+  },
+  'task analyze': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'task analyze --project PATH ID|SLUG',
+  },
+  'task checklist': {
+    flags: ['--project', '--config', '--input', '--revision',
+      '--status', '--text', '--key', '--apply'],
+    pos: -1,
+    usage: 'task checklist --project PATH [ID] '
+      + '(--input FILE to create | no ID to list | ID to show | '
+      + 'ID --key CHK### --status S --revision N [--text NOTE] to mark; '
+      + '--apply writes for create and mark)',
+  },
+  'plan run': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'plan run --project PATH KEY [--apply]',
+  },
+  'plan stories': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'plan stories --project PATH KEY',
+  },
+  'plan doc': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'plan doc --project PATH KEY',
+  },
+  'specification clarify': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'specification clarify --project PATH --input FILE [--apply]',
+  },
+  'constitution show': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'constitution show --project PATH',
+  },
+  'constitution set': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'constitution set --project PATH --input FILE [--apply]',
+  },
+  'config path': {
+    flags: [], pos: 0,
+    usage: 'config path',
+  },
+  'config show': {
+    flags: [], pos: 0,
+    usage: 'config show',
+  },
+  'config set': {
+    flags: ['--input', '--apply'], pos: 0,
+    usage: 'config set --input FILE [--apply]',
+  },
+  'context': {
+    flags: ['--project', '--config', '--tail', '--no-vantadb', '--timeout',
+      '--no-structure', '--structure-debounce', '--fields', '--compact',
+      '--explain'],
+    pos: 0,
+    usage: 'context --project PATH [--tail N] '
+      + '[--no-vantadb] [--no-structure] [--structure-debounce MS] '
+      + '[--timeout MS] [--fields CSV] [--compact] [--explain]',
+  },
+  'task check-action': {
+    flags: ['--project', '--config'], pos: 2,
+    usage: 'task check-action --project PATH ID ACTION',
+  },
+  'task suggest': {
+    flags: ['--project', '--config', '--limit', '--record', '--skills',
+      '--phase', '--apply'], pos: 1,
+    usage: 'task suggest --project PATH ID|SLUG [--limit N] [--record --skills a,b [--phase STATE] [--apply]]  (suggestive by default — --record requires an explicit --skills selection)',
+  },
+  'task gate': {
+    flags: ['--project', '--config'], pos: 2,
+    usage: 'task gate --project PATH ID|SLUG|- ACTION  (exit contract: 0 allow, 2 deny, 3 require-gate; any non-zero must block a host hook)',
+  },
+  'memory add': {
+    flags: ['--project', '--config', '--log', '--input', '--apply'], pos: 0,
+    usage: 'memory add --project PATH --log lessons|outcomes|progress --input FILE [--apply]',
+  },
+  'memory list': {
+    flags: ['--project', '--config', '--log', '--tail'], pos: 0,
+    usage: 'memory list --project PATH --log lessons|outcomes|progress|goals|activity [--tail N]',
+  },
+  'memory proposals': {
+    flags: ['--project', '--config', '--min', '--tail'], pos: 0,
+    usage: 'memory proposals --project PATH [--min N] [--tail N]  (suggestive only — never writes rules or memory)',
+  },
+  'goal create': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'goal create --project PATH --input FILE [--apply]',
+  },
+  'goal list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'goal list --project PATH',
+  },
+  'goal show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'goal show --project PATH ID',
+  },
+  'goal transition': {
+    flags: ['--project', '--config', '--to', '--apply'], pos: 1,
+    usage: 'goal transition --project PATH ID --to STATUS [--apply]',
+  },
+  metrics: {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'metrics --project PATH',
+  },
+  'report save': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'report save --project PATH',
+  },
+  'report list': {
+    flags: ['--project', '--config', '--tail'], pos: 0,
+    usage: 'report list --project PATH [--tail N]',
+  },
+  'activity record': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'activity record --project PATH --input FILE [--apply]',
+  },
+  'hooks install': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'hooks install --project PATH [--apply]',
+  },
+  'hooks uninstall': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'hooks uninstall --project PATH [--apply]',
+  },
+  'hooks halt': {
+    flags: ['--project', '--config', '--gate', '--reason', '--apply'],
+    pos: 0,
+    usage: 'hooks halt --project PATH [--gate] [--reason TEXT] [--apply]',
+  },
+  'hooks resume': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'hooks resume --project PATH [--apply]',
+  },
+  'specification create': {
+    flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
+    usage: 'specification create --project PATH --input FILE [--owned] [--apply]',
+  },
+  'specification show': {
+    flags: ['--project', '--config', '--owned'], pos: 1,
+    usage: 'specification show --project PATH UUID [--owned]',
+  },
+  'design create': {
+    flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
+    usage: 'design create --project PATH --input FILE [--owned] [--apply]',
+  },
+  'design show': {
+    flags: ['--project', '--config', '--owned'], pos: 1,
+    usage: 'design show --project PATH UUID --owned',
+  },
+  'outcome create': {
+    flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
+    usage: 'outcome create --project PATH --input FILE [--owned] [--apply]',
+  },
+  'outcome show': {
+    flags: ['--project', '--config', '--owned'], pos: 1,
+    usage: 'outcome show --project PATH UUID --owned',
+  },
+  'approval target': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'approval target --project PATH --input FILE',
+  },
+  'approval create': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'approval create --project PATH --input FILE [--apply]',
+  },
+  'approval show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'approval show --project PATH DIGEST',
+  },
+  'approval answer': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'approval answer --project PATH --input FILE [--apply]'
+      + '   # single {id,...} or batch {match|ids,...}',
+  },
+  'methodology check': {
+    flags: ['--project', '--config', '--to', '--outcome-evidence'], pos: 1,
+    usage: 'methodology check --project PATH UUID [--to ACT|ACCEPT] [--outcome-evidence UUID]',
+  },
+  'catalog list': {
+    flags: ['--project', '--config'], pos: -1,
+    usage: 'catalog list [KIND] [--project PATH]',
+  },
+  'catalog show': {
+    flags: ['--project', '--config'], pos: 2,
+    usage: 'catalog show KIND ID [--project PATH]',
+  },
+  'catalog check': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'catalog check [--project PATH]',
+  },
+  'resource search': {
+    flags: ['--project', '--config', '--query'], pos: -1,
+    usage: 'resource search [KIND] --project PATH [--query Q]',
+  },
+  'resource diagnose': {
+    flags: ['--project', '--config'], pos: 2,
+    usage: 'resource diagnose KIND ID --project PATH',
+  },
+  'resource restore-plan': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'resource restore-plan --project PATH --input FILE',
+  },
+  'resource restore': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'resource restore --project PATH --input FILE [--apply]',
+  },
+  'catalog legacy': {
+    flags: [], pos: -1,
+    usage: 'catalog legacy [KIND]  (frozen provenance metadata only)',
+  },
+  'catalog legacy-show': {
+    flags: [], pos: 2,
+    usage: 'catalog legacy-show KIND ID',
+  },
+  'dist run': {
+    flags: ['--project', '--config', '--input', '--no-resume'], pos: 0,
+    usage: 'dist run --project PATH --input FILE [--no-resume]',
+  },
+  'dist stack': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'dist stack --project PATH --input FILE  ({sources:[{uri,priority}]})',
+  },
+  'dist compose': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'dist compose --project PATH --input FILE  ({base, layers})',
+  },
+  'dist validate': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'dist validate --project PATH --input FILE  (catalog submission)',
+  },
+  'dist bundle-validate': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'dist bundle-validate --project PATH --input FILE',
+  },
+  'dist extension-register': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'dist extension-register --project PATH --input FILE',
+  },
+  'dist extension-list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'dist extension-list --project PATH',
+  },
+  'dist extension-activate': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'dist extension-activate --project PATH ID',
+  },
+  'dist extension-deactivate': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'dist extension-deactivate --project PATH ID',
+  },
+  'dist bundle-install': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'dist bundle-install --project PATH --input FILE [--apply]',
+  },
+  'dist bundle-mount': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'dist bundle-mount --project PATH ID',
+  },
+  'dist bundle-unmount': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'dist bundle-unmount --project PATH ID',
+  },
+  'dist bundle-uninstall': {
+    flags: ['--project', '--config', '--keep-files', '--apply'], pos: 1,
+    usage: 'dist bundle-uninstall --project PATH ID [--keep-files] [--apply]',
+  },
+  'dist mounted-list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'dist mounted-list --project PATH',
+  },
+  'dist selftest': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'dist selftest --project PATH',
+  },
+  'dist journal': {
+    flags: ['--project', '--config', '--tail', '--registry', '--op', '--id'],
+    pos: 0,
+    usage: 'dist journal --project PATH [--tail N] [--registry R] [--op O] [--id I]',
+  },
+  'dist pack': {
+    flags: ['--project', '--config', '--source', '--out'], pos: 0,
+    usage: 'dist pack --project PATH --source DIR --out FILE',
+  },
+  'dist extension-remove': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'dist extension-remove --project PATH ID [--apply]',
+  },
+  'dist preset-remove': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'dist preset-remove --project PATH ID [--apply]',
+  },
+  'dist preset-register': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'dist preset-register --project PATH --input FILE',
+  },
+  'dist preset-list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'dist preset-list --project PATH',
+  },
+  workflow: {
+    flags: ['--project', '--config', '--mode', '--task', '--host',
+      '--profile', '--interaction', '--arguments', '--script', '--lazy',
+      '--full', '--fields', '--compact'],
+    pos: 1,
+    usage: 'workflow COMMAND [--mode M] [--task UUID] [--host H] '
+      + '[--profile ID] [--interaction direct|guided] '
+      + '[--arguments TEXT] [--script PATH] [--full] '
+      + '[--fields CSV] [--compact]',
+  },
+  'plan create': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'plan create --project PATH --input FILE [--apply]',
+  },
+  'plan list': { flags: ['--project', '--config'], pos: 0, usage: 'plan list' },
+  'plan show': {
+    flags: ['--project', '--config'], pos: 1, usage: 'plan show KEY',
+  },
+  'plan next': {
+    flags: ['--project', '--config'], pos: 1, usage: 'plan next KEY',
+  },
+  'plan status': {
+    flags: ['--project', '--config'], pos: 1, usage: 'plan status KEY',
+  },
+  'plan preview': {
+    flags: ['--project', '--config'], pos: 1, usage: 'plan preview KEY',
+  },
+  'plan conclude': {
+    flags: ['--project', '--config', '--partial', '--report', '--apply'],
+    pos: 1,
+    usage: 'plan conclude KEY [--partial] [--report] [--apply]',
+  },
+  'artifact add': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 1,
+    usage: 'artifact add KIND --input FILE [--apply]',
+  },
+  'artifact list': {
+    flags: ['--project', '--config'], pos: 1, usage: 'artifact list KIND',
+  },
+  'artifact show': {
+    flags: ['--project', '--config'], pos: 2, usage: 'artifact show KIND UUID',
+  },
+  'session create': {
+    flags: ['--project', '--config', '--task', '--limit', '--token-limit',
+      '--apply'], pos: 0,
+    usage: 'session create --task UUID --limit N [--token-limit N] [--apply]',
+  },
+  'session show': {
+    flags: ['--project', '--config'], pos: 1, usage: 'session show UUID',
+  },
+  'session record': {
+    flags: ['--project', '--config', '--revision', '--input', '--apply'], pos: 1,
+    usage: 'session record UUID --revision N --input FILE [--apply]',
+  },
+  'session resume': {
+    flags: ['--project', '--config', '--no-vantadb', '--timeout'], pos: 1,
+    usage: 'session resume UUID [--no-vantadb] [--timeout MS]',
+  },
+  adopt: {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'adopt --project PATH [--config REL] [--apply]',
+  },
+  update: {
+    flags: ['--project', '--config', '--reconcile', '--apply', '--diff'],
+    pos: 0,
+    usage: 'update --project PATH [--config REL] [--reconcile] [--diff] [--apply]',
+  },
+  backup: {
+    flags: ['--project', '--config', '--to', '--apply'], pos: 0,
+    usage: 'backup --project PATH --to REL [--config REL] [--apply]',
+  },
+  restore: {
+    flags: ['--project', '--from', '--apply'], pos: 0,
+    usage: 'restore --project PATH --from REL [--apply]',
+  },
+  uninstall: {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'uninstall --project PATH [--config REL] [--apply]',
+  },
+  investigate: {
+    flags: ['--project', '--config', '--save', '--diff'], pos: 0,
+    usage: 'investigate --project PATH [--config REL] [--save] [--diff]',
+  },
+  assess: {
+    flags: ['--input', '--assessment'], pos: 0,
+    usage: 'assess --input DIFF_FILE [--assessment FILE] '
+      + '— evidence-only risk classification of a unified diff',
+  },
+  'host activate': {
+    flags: ['--project', '--config', '--host', '--surface', '--gate-only', '--apply'], pos: 0,
+    usage: 'host activate --project PATH --host NAME [--surface X] [--gate-only] [--apply]',
+  },
+  'host manifest': {
+    flags: ['--project', '--config', '--host', '--surface'], pos: 0,
+    usage: 'host manifest --project PATH --host NAME [--surface X]',
+  },
+  'host parity': {
+    flags: ['--project', '--config', '--hosts'], pos: 0,
+    usage: 'host parity --project PATH [--hosts CSV]',
+  },
+  'host gate': {
+    flags: ['--project', '--config', '--host'], pos: 0,
+    usage: 'host gate --project PATH --host NAME  (read-only merge proposal for the native gate channel)',
+  },
+  'helper install': {
+    flags: ['--project', '--config', '--input'], pos: 0,
+    usage: 'helper install --project PATH --input FILE',
+  },
+  'helper list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'helper list --project PATH',
+  },
+  'capture proposals': {
+    flags: ['--project', '--config', '--since-sequence'], pos: 0,
+    usage: 'capture proposals --project PATH [--config REL] [--since-sequence N]',
+  },
+  'capture review': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'capture review --project PATH --input FILE [--apply]',
+  },
+  'verify list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'verify list --project PATH [--config REL]',
+  },
+  'verify add': {
+    flags: ['--project', '--config', '--command', '--apply'], pos: 0,
+    usage: 'verify add --project PATH --command CMD [--apply]',
+  },
+  'verify approve': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'verify approve ID --project PATH [--apply]',
+  },
+  'verify discover': {
+    flags: ['--project', '--config', '--apply', '--approve'], pos: 0,
+    usage: 'verify discover --project PATH [--apply] [--approve]',
+  },
+  'verify approve-discovered': {
+    flags: ['--project', '--config', '--apply', '--all'], pos: 0,
+    usage: 'verify approve-discovered --project PATH [--all] [--apply]',
+  },
+  'verify run': {
+    flags: ['--project', '--config', '--timeout', '--fail-on-error',
+      '--expect-exit', '--expect-stdout', '--expect-stderr'], pos: 1,
+    usage: 'verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--fail-on-error]',
+  },
+  'eval replay': {
+    flags: ['--project', '--config', '--input', '--baseline'], pos: 0,
+    usage: 'eval replay --project PATH --input FILE [--baseline FILE]',
+  },
+  'rule list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'rule list --project PATH [--config REL]',
+  },
+  'rule show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'rule show ID --project PATH [--config REL]',
+  },
+  'rule propose': {
+    flags: ['--project', '--config', '--input', '--id', '--apply'], pos: 0,
+    usage: 'rule propose --project PATH --input FILE [--id ID] [--apply]',
+  },
+  'rule approve': {
+    flags: ['--project', '--config', '--revision', '--apply'], pos: 1,
+    usage: 'rule approve ID --project PATH --revision N [--apply]',
+  },
+  'rule archive': {
+    flags: ['--project', '--config', '--revision', '--apply'], pos: 1,
+    usage: 'rule archive ID --project PATH --revision N [--apply]',
+  },
+  'rule import': {
+    flags: ['--project', '--config', '--from', '--apply'], pos: 0,
+    usage: 'rule import --project PATH --from FILE [--apply]',
+  },
+  view: {
+    flags: ['--project', '--config', '--port', '--host', '--allow-write',
+      '--no-reload'],
+    pos: 0,
+    usage: 'view --project PATH [--config REL] [--port N] [--host ADDR] [--allow-write] [--no-reload]',
+  },
+};
+
+// Aliases are derived from canonical catalog command ids at dispatch time;
+// the flag set is fixed by the settled interface.
+export const WORKFLOW_ALIAS_FLAGS = [
+  '--project', '--config', '--mode', '--task', '--host', '--profile',
+  '--interaction', '--arguments', '--script', '--lazy', '--full',
+  '--fields', '--compact',
+];
+
+// Family-level descriptions: every command resolves its description by
+// exact key first, then by its first token (the family). Commands are
+// never documented as their own name.
+const FAMILY_DESCRIPTIONS = {
+  inspect: 'read-only manifest scan of a directory (pre-init snapshot)',
+  init: 'bootstrap a directory into a Scopegrain project',
+  doctor: 'health report for a configured project',
+  mcp: 'start the stdio MCP server bound to a project',
+  workflow: 'build a read-only workflow packet for a catalog command',
+  context: 'session-start packet (instructions, tasks, goals, journal)',
+  metrics: 'task metrics derived from the operational worklog',
+  adopt: 'report what adopting an initialized project would bind',
+  update: 're-project harness-owned files after an upgrade',
+  backup: 'export the config and declared paths into a bundle',
+  restore: 'restore a bundle produced by backup (create-only)',
+  uninstall: 'remove only files provably owned by the harness',
+  investigate: 'semantic project investigation and init suggestions',
+  assess: 'evidence-only risk classification of a unified diff',
+  view: 'serve the loopback project API/viewer',
+  workspace: 'workspace enrollment records',
+  journal: 'pending journal operations and recovery',
+  structure: 'structural code index (scan/status/show/refresh)',
+  vantadb: 'optional VantaDB memory backend integration',
+  capture: 'bounded external-input capture store and review',
+  task: 'task lifecycle records (create, meta, transition, gate...)',
+  plan: 'versioned implementation plans and story rendering',
+  specification: 'specification artifacts and clarification sessions',
+  design: 'design artifacts (owned records with --owned)',
+  outcome: 'outcome-evidence artifacts (owned records with --owned)',
+  constitution: 'versioned project constitution',
+  config: 'user-global onboarding defaults (~/.config/scopegrain)',
+  memory: 'append-only operational memory logs',
+  goal: 'goal/objective records linked from tasks',
+  report: 'persisted doctor reports',
+  activity: 'retroactive activity records (commits outside tasks)',
+  hooks: 'git post-commit hook management',
+  approval: 'digest-bound approval records (CAS)',
+  methodology: 'methodology gate checks for records',
+  catalog: 'resource catalog listing, lookup and integrity',
+  resource: 'catalog resource diagnosis and pinned restore',
+  dist: 'declarative distribution (bundles, presets, extensions)',
+  session: 'bounded session records with token budgets',
+  host: 'host activation, manifests, parity and gate proposals',
+  helper: 'project-local helper script installation',
+  verify: 'supervised verification commands (approve, run)',
+  rule: 'local overlay rule lifecycle (propose, approve, archive, import)',
+  eval: 'deterministic eval replay floor (fixture-driven packet regression)',
+};
+
+export function describeCommand(name) {
+  return FAMILY_DESCRIPTIONS[name] ?? FAMILY_DESCRIPTIONS[name.split(' ')[0]] ?? name;
+}
+
+export function helpResult() {
+  return {
+    usage: 'scopegrain <command> [options]  |  scopegrain --help  |  scopegrain <command> --help',
+    commands: Object.entries(COMMAND_SPECS).map(([name, c]) => ({
+      command: c.usage,
+      description: describeCommand(name),
+    })),
+    notes: [
+      '--yes and --force are not supported; confirmation is always explicit',
+      'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code',
+      'GNU forms: --flag=value equals --flag value; a bare -- ends flag parsing and everything after it is positional; -h is --help',
+      'scopegrain <command> --help prints {command, usage, flags, description} for that verb',
+      '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize',
+      'JSON creation previews do not reserve IDs; use IDs returned by --apply',
+      'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
+      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition, checklist mark, goal create/transition, memory add, journal compact, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
+      'intake.mode (off|capture|suggest|auto) lives in .scopegrain/config.json under "intake"; edit the key directly — it is not an interactive wizard question and init --answers does not carry it',
+      'Methodology checks and stored approvals are not native tool permissions',
+      '--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it',
+      '--owned opts design/outcome create/show into journal ownership; new show commands require it',
+      'adopt/update/backup/restore/uninstall preview first; --apply is create-only and never overwrites, merges or reinitializes',
+      'update --reconcile rewrites ONLY diverged generated files under harness-owned roots (the config dir and generated subdirs) and applyable host destinations (.claude/.devin/.agents/.opencode/.codex/.cursor/.vscode/.github); root-level files (AGENTS.md, CLAUDE.md), the config and manual merge targets always stay conflict',
+      'init --defaults skips the prompt loop: answers come from the existing config (noop re-init) or from the investigation suggestions plus the wizard defaults; --apply still gates writes; mutually exclusive with --answers',
+      'inspect is the bounded manifest-scan snapshot init stores as discovery.json; investigate is the deeper semantic analysis that adds init-answer suggestions',
+      'investigate is read-only; --save writes one research record under paths.research when a config resolves',
+      'host activate writes project-local destinations only; global host paths and shared merges are never written',
+      'capture proposals lists review proposals; capture review --apply creates an owned capture only from an approved decision',
+      'verify add/approve/discover preview first; discover --approve bulk-approves the literal candidates just shown; approve-discovered without candidates approves all stored inferred and needs --all; verify run executes only an explicitly approved command as literal argv (bounded, never a shell)',
+      'verify run prints the result JSON and exits 0 by default; --fail-on-error propagates the command exit code (or 1 on timeout/signal/assert failure)',
+      'verify run accepts literal-substring asserts: --expect-exit N, --expect-stdout PAT, --expect-stderr PAT — evaluated checks are recorded as structured evidence in the result JSON',
+      'view serves a loopback API and keeps running; press Ctrl+C to stop; the server auto-reloads (Worker thread respawn) when the install src tree changes — --no-reload disables; an occupied default port walks to the next free one (an explicit --port fails fast); --allow-write opts in to the bounded catalog-doc edit endpoint (CAS-checked PUT) — the API stays read-only without it',
+      'an --input/--baseline file resolving outside --project emits an INPUT_OUTSIDE_PROJECT warning on stderr — advisory defense-in-depth, never a block',
+    ],
+  };
+}

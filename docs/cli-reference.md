@@ -7,7 +7,7 @@ no documentados. La tabla completa de comandos sale de
 owned, recuperacion de recursos del catalogo y los alias de catalogo
 resueltos en dispatch.
 
-Convenciones comunes (fuente: `src/cli.mjs`):
+Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli/surface.mjs`):
 
 - Toda salida es JSON en stdout; los errores son JSON en stderr. El
   codigo de salida es 2 para `INVALID_ARGS` (errores de uso: flag

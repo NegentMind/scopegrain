@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err } from '../core/errors.mjs';
+import { validateMethodologyMode } from '../core/config.mjs';
+import { resolveContext } from '../core/context.mjs';
+import { decimalInt, projectFlag, readInputFile, requireFlag, validateEvidenceArg } from './args.mjs';
+import { finishCreation } from './creation.mjs';
+
+export async function cmdTask(sub, positional, flags, io) {
+  const { getTask, listTasks, prepareTask, RELATION_KINDS } =
+    await import('../core/tasks.mjs');
+  const {
+    transitionTask, updateTaskMeta, checkAction, evaluateTaskMeta,
+    evaluateTaskTransition, validateMetaUpdateInput,
+    validateTransitionInput, authorizeTask, evaluateTaskAuthorization,
+    validateAuthorizeInput, reassessTask, evaluateTaskReassessment,
+    validateReassessInput,
+  } = await import('../core/transition.mjs');
+  const { appendWorklog } = await import('../core/worklog.mjs');
+  const { writeTaskDoc } = await import('../core/taskdoc.mjs');
+  const ctx = resolveContext({
+    project: projectFlag(flags),
+    config: flags['--config'],
+  });
+  if (sub === 'create') {
+    const legacyFlags = ['--title', '--contract', '--author', '--scope',
+      '--spec', '--design', '--plan'];
+    if (Object.hasOwn(flags, '--input')) {
+      if (legacyFlags.some((name) => Object.hasOwn(flags, name))) {
+        throw err('INVALID_ARGS',
+          '--input is mutually exclusive with legacy task create flags');
+      }
+      const input = readInputFile(requireFlag(flags, '--input'), 'task input');
+      const prepared = prepareTask(ctx, input);
+      return await finishCreation(ctx, 'task', prepared.task, prepared.file, flags);
+    }
+    // Methodology-gated modes cannot be satisfied by the flag form: flags
+    // cannot express an assessment, and --input is the only way to supply
+    // one. Fail before flag-level validation so the error names the
+    // supported path instead of bubbling an unexplained gate failure.
+    // The formal --spec/--design pair still flows through the same
+    // normalization as --input, so it stays legal under every mode.
+    const mode = validateMethodologyMode(
+      ctx.config.methodology, 'config.methodology');
+    if (mode !== 'manual'
+        && !Object.hasOwn(flags, '--spec') && !Object.hasOwn(flags, '--design')) {
+      throw err('METHODOLOGY_REQUIRED',
+        `task create under methodology '${mode}' requires --input FILE ` +
+        'carrying a methodology assessment or the specId+designId pair; ' +
+        'the flag form cannot express an assessment — see ' +
+        'docs/methodology.md and schemas/organic-assessment.schema.json');
+    }
+    const scope = flags['--scope']
+      ? flags['--scope'].split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
+    // The legacy flag form follows the same preview/--apply gate as
+    // --input (FIND-028): prepare shows the exact record it would write
+    // and only --apply persists it.
+    const prepared = prepareTask(ctx, {
+      title: requireFlag(flags, '--title'),
+      contract: requireFlag(flags, '--contract'),
+      authorContext: requireFlag(flags, '--author'),
+      scope,
+      ...(Object.hasOwn(flags, '--spec') ? { specId: flags['--spec'] } : {}),
+      ...(Object.hasOwn(flags, '--design') ? { designId: flags['--design'] } : {}),
+      ...(Object.hasOwn(flags, '--plan') ? { planKey: flags['--plan'] } : {}),
+    });
+    return await finishCreation(ctx, 'task', prepared.task, prepared.file, flags);
+  }
+  if (sub === 'list') {
+    const result = listTasks(ctx);
+    if (flags['--backlog']) {
+      const name = flags['--backlog'];
+      result.tasks = result.tasks.filter(
+        (t) => (t.backlog ?? 'default') === name);
+    }
+    return result;
+  }
+  // Meta mutations share updateTaskMeta; without --apply the same pure
+  // evaluation (CAS revision check included) previews the record the
+  // write would produce — the dry-run validates exactly like apply.
+  const previewMeta = (input) => {
+    validateMetaUpdateInput(input);
+    const evaluated = evaluateTaskMeta(ctx, getTask(ctx, input.id), input);
+    return { mode: 'dry-run', applied: false, task: evaluated.next };
+  };
+  if (sub === 'meta') {
+    const input = readInputFile(requireFlag(flags, '--input'), 'task meta input');
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const metaInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      ...input,
+    };
+    return flags['--apply']
+      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+  }
+  if (sub === 'authorize') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const authInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      actor: requireFlag(flags, '--actor'),
+      reference: requireFlag(flags, '--reference'),
+    };
+    if (!flags['--apply']) {
+      validateAuthorizeInput(authInput);
+      const evaluated = evaluateTaskAuthorization(
+        ctx, getTask(ctx, authInput.id), authInput);
+      return { mode: 'dry-run', applied: false, task: evaluated.next };
+    }
+    return authorizeTask(ctx, authInput);
+  }
+  if (sub === 'reassess') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const reassessInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      methodology: readInputFile(requireFlag(flags, '--input'),
+        'task reassessment'),
+    };
+    if (!flags['--apply']) {
+      validateReassessInput(reassessInput);
+      const evaluated = evaluateTaskReassessment(
+        ctx, getTask(ctx, reassessInput.id), reassessInput);
+      return { mode: 'dry-run', applied: false, task: evaluated.next };
+    }
+    return reassessTask(ctx, reassessInput);
+  }
+  if (sub === 'link-suggest') {
+    // Read-only: suggestions are hints for `task link --apply`, never
+    // writes. `--apply` is deliberately unsupported — there is nothing
+    // idempotent or reviewable in bulk-inferring relations.
+    const { suggestTaskLinks } = await import('../core/link-suggest.mjs');
+    const { listPlans } = await import('../core/plans.mjs');
+    const suggestions = suggestTaskLinks({
+      tasks: listTasks(ctx).tasks,
+      plans: listPlans(ctx).plans,
+    });
+    return { suggestions, count: suggestions.length };
+  }
+  if (sub === 'link' || sub === 'unlink') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const kind = flags['--kind'];
+    if (kind !== undefined && !RELATION_KINDS.has(kind)) {
+      throw err('INVALID_VALUE',
+        `--kind must be one of ${[...RELATION_KINDS].join('|')}`);
+    }
+    const [id, target] = positional;
+    if (target === id) {
+      throw err('INVALID_VALUE', 'a task cannot depend on or relate to itself');
+    }
+    const task = getTask(ctx, id);
+    const remove = sub === 'unlink';
+    let set;
+    if (kind === undefined) {
+      // dependsOn names task records, not external refs — resolve the
+      // target on link so typos do not write dead edges. unlink skips it:
+      // removing a dead reference must stay possible.
+      if (!remove) getTask(ctx, target);
+      const cur = task.dependsOn ?? [];
+      const next = remove
+        ? cur.filter((x) => x !== target) : [...new Set([...cur, target])];
+      set = { dependsOn: next };
+    } else {
+      const rel = { ...(task.relations ?? {}) };
+      const cur = rel[kind] ?? [];
+      const next = remove
+        ? cur.filter((x) => x !== target) : [...new Set([...cur, target])];
+      if (next.length === 0) delete rel[kind];
+      else rel[kind] = next;
+      set = { relations: rel };
+    }
+    const metaInput = {
+      id,
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      set,
+    };
+    return flags['--apply']
+      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+  }
+  if (sub === 'disposition') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const kind = positional[1];
+    const metaInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      disposition: kind === 'active' ? null : {
+        kind,
+        ...(flags['--reason'] ? { reason: flags['--reason'] } : {}),
+        ...(flags['--by'] ? { by: flags['--by'] } : {}),
+      },
+    };
+    return flags['--apply']
+      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+  }
+  if (sub === 'note') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const metaInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      addNote: requireFlag(flags, '--text'),
+    };
+    return flags['--apply']
+      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+  }
+  if (sub === 'step') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    if (flags['--index'] === undefined || flags['--status'] === undefined) {
+      throw err('INVALID_ARGS', '--index N and --status S are required');
+    }
+    const metaInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      stepStatus: {
+        index: decimalInt(flags['--index'], '--index'),
+        status: flags['--status'],
+      },
+    };
+    return flags['--apply']
+      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+  }
+  if (sub === 'show') {
+    if (positional.length !== 1) {
+      throw err('INVALID_ARGS', 'task show requires exactly one ID');
+    }
+    const { resolveTaskRef } = await import('../core/active.mjs');
+    return resolveTaskRef(ctx, positional[0]);
+  }
+  if (sub === 'activate') {
+    if (positional.length !== 1) {
+      throw err('INVALID_ARGS', 'task activate requires exactly one ID|SLUG');
+    }
+    const { setActiveTask } = await import('../core/active.mjs');
+    return setActiveTask(ctx, positional[0]);
+  }
+  if (sub === 'active') {
+    const { getActiveTask } = await import('../core/active.mjs');
+    const { task, source } = getActiveTask(ctx);
+    return task
+      ? { task, source }
+      : { task: null, source: null,
+        note: 'no active task; set via SCOPEGRAIN_TASK or task activate' };
+  }
+  if (sub === 'deactivate') {
+    const { clearActiveTask } = await import('../core/active.mjs');
+    return clearActiveTask(ctx);
+  }
+  if (sub === 'converge') {
+    if (positional.length !== 1) {
+      throw err('INVALID_ARGS', 'task converge requires exactly one ID|SLUG');
+    }
+    const { evaluateConvergence, recordConvergence } =
+      await import('../core/converge.mjs');
+    const { resolveTaskRef } = await import('../core/active.mjs');
+    const task = resolveTaskRef(ctx, positional[0]);
+    return flags['--record']
+      ? recordConvergence(ctx, task.id)
+      : evaluateConvergence(ctx, task);
+  }
+  if (sub === 'analyze') {
+    if (positional.length !== 1) {
+      throw err('INVALID_ARGS', 'task analyze requires exactly one ID|SLUG');
+    }
+    const { analyzeTask } = await import('../core/analyze.mjs');
+    const { resolveTaskRef } = await import('../core/active.mjs');
+    return analyzeTask(ctx, resolveTaskRef(ctx, positional[0]).id);
+  }
+  if (sub === 'checklist') {
+    const cl = await import('../core/checklists.mjs');
+    if (Object.hasOwn(flags, '--input')) {
+      if (positional.length !== 0) {
+        throw err('INVALID_ARGS', 'checklist create takes no positional ID');
+      }
+      const input = readInputFile(flags['--input'], 'checklist input');
+      const prepared = cl.prepareChecklist(ctx, input);
+      return await finishCreation(
+        ctx, 'checklist', prepared.record, prepared.file, flags);
+    }
+    if (positional.length === 0) {
+      return { checklists: cl.listChecklists(ctx) };
+    }
+    if (Object.hasOwn(flags, '--key') || Object.hasOwn(flags, '--status')) {
+      if (!flags['--key'] || !flags['--status'] || !flags['--revision']) {
+        throw err('INVALID_ARGS',
+          'checklist mark requires --key CHK### --status S --revision N');
+      }
+      const markInput = {
+        status: flags['--status'], note: flags['--text'],
+        expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      };
+      if (!flags['--apply']) {
+        return {
+          mode: 'dry-run', applied: false,
+          plan: {
+            verb: 'task checklist mark', id: positional[0],
+            key: flags['--key'], status: markInput.status,
+            revision: markInput.expectedRevision,
+          },
+        };
+      }
+      return cl.markChecklistItem(
+        ctx, positional[0], flags['--key'], markInput);
+    }
+    return cl.getChecklist(ctx, positional[0]);
+  }
+  if (sub === 'doc') {
+    if (positional.length !== 1) {
+      throw err('INVALID_ARGS', 'task doc requires exactly one ID');
+    }
+    return writeTaskDoc(ctx, positional[0]);
+  }
+  if (sub === 'transition') {
+    if (positional.length !== 2) {
+      throw err('INVALID_ARGS', 'task transition requires ID and STATE');
+    }
+    if (!flags['--revision']) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const expectedRevision = decimalInt(flags['--revision'], '--revision');
+    const evidence = flags['--evidence']
+      ? validateEvidenceArg(readInputFile(flags['--evidence'], 'evidence file'))
+      : {};
+    const transitionInput = {
+      id: positional[0],
+      to: positional[1],
+      expectedRevision,
+      ...evidence,
+    };
+    if (!flags['--apply']) {
+      // Same input gate and policy evaluation as the write path (pure
+      // evaluateTaskTransition): the preview is the exact record --apply
+      // would store, methodology gates included.
+      validateTransitionInput(transitionInput);
+      const evaluated = evaluateTaskTransition(
+        ctx, getTask(ctx, transitionInput.id), transitionInput);
+      return { mode: 'dry-run', applied: false, task: evaluated.next };
+    }
+    const next = transitionTask(ctx, transitionInput);
+    // Closing a task archives its outcome in the progress log: the
+    // avance/backlog-history loop is append-only and derives from the
+    // final stored record, not from the transition input.
+    if (next.state === 'CLOSE') {
+      try {
+        appendWorklog(ctx, 'progress', {
+          taskId: next.id,
+          title: next.title,
+          result: next.review?.verdict ?? 'closed',
+          summary: next.contract,
+          domain: next.backlog,
+        });
+      } catch { /* progress archive is best-effort; the CLOSE already committed */ }
+    }
+    return next;
+  }
+  if (sub === 'check-action') {
+    if (positional.length !== 2) {
+      throw err('INVALID_ARGS', 'task check-action requires ID and ACTION');
+    }
+    return checkAction(ctx, positional[0], positional[1]);
+  }
+  if (sub === 'suggest') {
+    const { resolveTaskRef } = await import('../core/active.mjs');
+    const { suggestCapabilities, planSkillRecord } =
+      await import('../core/task-suggest.mjs');
+    const task = resolveTaskRef(ctx, positional[0]);
+    const result = suggestCapabilities(ctx, task, {
+      limit: flags['--limit'] === undefined ? 5
+        : decimalInt(flags['--limit'], '--limit'),
+    });
+    if (flags['--record'] !== true) {
+      if (flags['--apply']) {
+        throw err('INVALID_ARGS',
+          '--apply only applies to task suggest --record');
+      }
+      return result;
+    }
+    // Persistence route: an explicit --skills selection is mandatory —
+    // a heuristic ranking never self-records. Preview by default, CAS
+    // write through updateTaskMeta on --apply.
+    if (flags['--skills'] === undefined) {
+      throw err('INVALID_ARGS',
+        'task suggest --record requires --skills a,b — an explicit '
+        + 'selection; the heuristic never self-records');
+    }
+    const skillIds = flags['--skills'].split(',')
+      .map((s) => s.trim()).filter((s) => s !== '');
+    const planned = planSkillRecord(ctx, task, {
+      skillIds,
+      phase: flags['--phase'],
+    });
+    const metaInput = {
+      id: task.id,
+      expectedRevision: task.revision,
+      set: planned.set,
+      addNote: planned.addNote,
+    };
+    if (!flags['--apply']) {
+      return { ...result, record: { mode: 'dry-run', applied: false,
+        ...planned, preview: previewMeta(metaInput) } };
+    }
+    return { ...result, record: { mode: 'applied', applied: true,
+      ...planned,
+      result: updateTaskMeta(ctx, metaInput) } };
+  }
+  if (sub === 'gate') {
+    if (positional.length !== 2) {
+      throw err('INVALID_ARGS',
+        'task gate requires TASK(ID|SLUG|-) and ACTION');
+    }
+    const { resolveTaskRef, getActiveTask }
+      = await import('../core/active.mjs');
+    const task = positional[0] === '-'
+      ? (() => {
+        const a = getActiveTask(ctx);
+        if (!a.task) {
+          throw err('INVALID_ARGS',
+            'no active task (set SCOPEGRAIN_TASK or activate one)');
+        }
+        return a.task;
+      })()
+      : resolveTaskRef(ctx, positional[0]);
+    const check = checkAction(ctx, task.id, positional[1]);
+    const decision = !check.allowed ? 'deny'
+      : check.gate ? 'gate' : 'allow';
+    io.exitCode = decision === 'deny' ? 2 : decision === 'gate' ? 3 : 0;
+    return {
+      decision, exitCode: io.exitCode, check,
+      exitContract: {
+        0: 'allow', 2: 'deny', 3: 'require-gate',
+        1: 'error — fail-closed: host hooks must block on any non-zero',
+      },
+    };
+  }
+  throw err('INVALID_ARGS', `unknown task subcommand '${sub}'`);
+}

@@ -21,7 +21,10 @@ toolchain.
 
 ```text
 bin/scopegrain.mjs        Binary entry point; delegates to src/cli.mjs
-src/cli.mjs               Command parser (incl. lifecycle, investigate, host activate, capture proposals/review, view) and interactive flows; injectable IO
+src/cli.mjs               Thin dispatcher: version/help, flag parsing/validation, exact routing, injectable IO, JSON output and exit codes; keeps the literal COMMANDS shim for docs-cli-drift
+src/cli/surface.mjs       Canonical CLI spec table (verbs, flags, positional counts, usage and descriptions) consumed by the dispatcher
+src/cli/args.mjs          Shared helpers for required flags, autodetected --project, bounded JSON inputs and decimal integers
+src/cli/*.mjs             cohesive cmd* handler modules (init, task, lifecycle, artifact, capture, hosts, view, etc.); modules never import cli.mjs
 src/core/errors.mjs       Errors {code, message} (TaskError)
 src/core/fsx.mjs          Synchronous filesystem helpers
 src/core/paths.mjs        Safe relative paths, containment, anti-symlink
