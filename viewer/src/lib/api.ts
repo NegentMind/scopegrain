@@ -632,7 +632,39 @@ export interface ActiveTaskResponse {
   error?: { code: string; message: string };
 }
 
+// Mirrors src/telemetry/devin.mjs SessionConsumption. Optional on Metrics:
+// the API only attaches it when the telemetry adapter ran.
+export interface SessionConsumption {
+  posture: 'real' | 'estimated' | 'unavailable' | 'declared';
+  provider: string;
+  sessionId: string | null;
+  acu: { used: number; limit: number | null } | null;
+  tokens: { prompt: number; completion: number; total: number } | null;
+  source: 'api' | 'estimator' | 'none';
+  estimator: 'utf8-bytes/4' | null;
+  declaredEvents?: number;
+  sessions?: number;
+  sessionsTruncated?: boolean;
+  fetchedAt: string | null;
+  reason: string | null;
+}
+
+export interface OutcomeMetrics {
+  count: number;
+  byTerminalState: Record<string, number>;
+  coverage: { full: number; partial: number; unavailable: number };
+  transiciones: { total: number; media: number | null };
+  reworks: { total: number; tasa: number | null };
+  duracionMs: { p50: number | null; p95: number | null; p99: number | null };
+  estTok: { total: number | null; p50: number | null };
+  intervenciones: { total: number; media: number | null };
+  tokens: { realTotal: number | null; realCoverage: number | null };
+}
+
 export interface Metrics {
+  outcomes?: OutcomeMetrics;
+  sessionConsumption?: SessionConsumption;
+  sessionTokens?: { prompt: number; completion: number; total: number };
   schemaVersion: number;
   tasks: {
     total: number;

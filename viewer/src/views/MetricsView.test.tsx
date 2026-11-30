@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { api, type Metrics, type SessionConsumption } from '@/lib/api';
+import { setLocale } from '@/lib/i18n';
+import { MetricsView } from './MetricsView';
+
+const BASE: Metrics = {
+  schemaVersion: 1,
+  tasks: {
+    total: 0,
+    byState: {},
+    byBacklog: {},
+    byType: {},
+    byPriority: {},
+    byDisposition: {},
+  },
+  verification: {
+    checks: 0,
+    passed: 0,
+    passRate: null,
+    firstTryTotal: 0,
+    firstTryPass: 0,
+    firstTryRate: null,
+  },
+  durationMs: { p50: null, p95: null, p99: null },
+  skillOutcomes: {},
+  malformed: [],
+};
+
+function sc(overrides: Partial<SessionConsumption>): SessionConsumption {
+  return {
+    posture: 'real',
+    provider: 'devin',
+    sessionId: 's1',
+    acu: { used: 3, limit: 20 },
+    tokens: { prompt: 4, completion: 6, total: 10 },
+    source: 'api',
+    estimator: null,
+    fetchedAt: '2026-01-01T00:00:00.000Z',
+    reason: null,
+    ...overrides,
+  };
+}
+
+function mockMetrics(m: Metrics) {
+  vi.spyOn(api, 'metrics').mockResolvedValue(m);
+}
+
+describe('MetricsView session consumption', () => {
+  beforeEach(() => {
+    setLocale('en', { persist: false });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('hides the section when sessionConsumption is absent', async () => {
+    mockMetrics(BASE);
+    render(<MetricsView />);
+    await screen.findByText('Durations');
+    expect(screen.queryByText('Session consumption')).toBeNull();
+  });
+
+  it('renders real posture with ACU and tokens', async () => {
+    mockMetrics({ ...BASE, sessionConsumption: sc({}) });
+    render(<MetricsView />);
+    await screen.findByText('Session consumption');
+    expect(screen.getByTestId('posture-badge')).toHaveTextContent('real');
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('4/6/10')).toBeInTheDocument();
+  });
+
+  it('renders estimated posture with estimator id', async () => {
+    mockMetrics({
+      ...BASE,
+      sessionConsumption: sc({
+        posture: 'estimated',
+        acu: null,
+        tokens: { prompt: 10, completion: 0, total: 10 },
+        source: 'estimator',
+        estimator: 'utf8-bytes/4',
+      }),
+    });
+    render(<MetricsView />);
+    await screen.findByText('Session consumption');
+    expect(screen.getByTestId('posture-badge')).toHaveTextContent('estimated');
+    expect(screen.getByText('utf8-bytes/4')).toBeInTheDocument();
+  });
+
+  it('renders declared posture badge', async () => {
+    mockMetrics({
+      ...BASE,
+      sessionConsumption: sc({ posture: 'declared', acu: null, source: 'none' }),
+    });
+    render(<MetricsView />);
+    await screen.findByText('Session consumption');
+    expect(screen.getByTestId('posture-badge')).toHaveTextContent('declared');
+  });
+
+  it('renders unavailable with dashes and reason posture', async () => {
+    mockMetrics({
+      ...BASE,
+      sessionConsumption: sc({
+        posture: 'unavailable',
+        acu: null,
+        tokens: null,
+        reason: 'no_credentials',
+      }),
+    });
+    render(<MetricsView />);
+    await screen.findByText('Session consumption');
+    expect(screen.getByTestId('posture-badge')).toHaveTextContent('unavailable');
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('localizes posture badges in Spanish', async () => {
+    setLocale('es', { persist: false });
+    mockMetrics({
+      ...BASE,
+      sessionConsumption: sc({ posture: 'estimated', acu: null,
+        source: 'estimator', estimator: 'utf8-bytes/4' }),
+    });
+    render(<MetricsView />);
+    await screen.findByText('Consumo de sesión');
+    expect(screen.getByTestId('posture-badge')).toHaveTextContent('estimado');
+  });
+});

@@ -12,7 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { api } from '@/lib/api';
+import { api, type SessionConsumption } from '@/lib/api';
+import { Badge } from '@/components/ui/badge';
 import { useApi } from '@/lib/useApi';
 import { pct } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -50,6 +51,79 @@ function CountTable({
               <TableCell className="w-20 text-right font-mono tabular-nums">{v}</TableCell>
             </TableRow>
           ))}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}
+
+const POSTURE_VARIANT: Record<
+  SessionConsumption['posture'],
+  'default' | 'secondary' | 'destructive' | 'outline'
+> = {
+  real: 'default',
+  declared: 'secondary',
+  estimated: 'outline',
+  unavailable: 'destructive',
+};
+
+function num(v: number | null | undefined): string {
+  return v === null || v === undefined ? '—' : String(v);
+}
+
+function SessionConsumptionSection({
+  t,
+  sc,
+}: {
+  t: (key: string) => string;
+  sc: SessionConsumption;
+}) {
+  const unavailable = sc.posture === 'unavailable';
+  const dash = '—';
+  return (
+    <section aria-label={t('metrics.sessionConsumption')} className="space-y-2">
+      <h3 className="text-sm font-medium">
+        {t('metrics.sessionConsumption')}{' '}
+        <Badge
+          variant={POSTURE_VARIANT[sc.posture] ?? 'outline'}
+          data-testid="posture-badge"
+        >
+          {t(`metrics.posture.${sc.posture}`)}
+        </Badge>
+      </h3>
+      <Table>
+        <TableBody>
+          <TableRow>
+            <TableCell>{t('metrics.acuUsed')}</TableCell>
+            <TableCell className="text-right font-mono tabular-nums">
+              {unavailable ? dash : num(sc.acu?.used)}
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell>{t('metrics.acuLimit')}</TableCell>
+            <TableCell className="text-right font-mono tabular-nums">
+              {unavailable ? dash : num(sc.acu?.limit)}
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell>
+              {t('metrics.tokens')} ({t('metrics.tokensPrompt')}/
+              {t('metrics.tokensCompletion')}/{t('metrics.tokensTotal')})
+            </TableCell>
+            <TableCell className="text-right font-mono tabular-nums">
+              {unavailable || !sc.tokens
+                ? dash
+                : `${sc.tokens.prompt}/${sc.tokens.completion}/${sc.tokens.total}`}
+            </TableCell>
+          </TableRow>
+          {sc.estimator ? (
+            <TableRow>
+              <TableCell>{t('metrics.estimator')}</TableCell>
+              <TableCell className="text-right font-mono text-xs">
+                {sc.estimator}
+              </TableCell>
+            </TableRow>
+          ) : null}
         </TableBody>
       </Table>
     </section>
@@ -189,6 +263,11 @@ export function MetricsView() {
               </Table>
             )}
           </section>
+          {/* Renders only when the API attaches a sessionConsumption record;
+              the field is optional on Metrics (telemetry adapter opt-in). */}
+          {m?.sessionConsumption ? (
+            <SessionConsumptionSection t={t} sc={m.sessionConsumption} />
+          ) : null}
         </CardContent>
       </Card>
     </div>
