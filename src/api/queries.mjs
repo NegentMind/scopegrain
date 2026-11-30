@@ -38,6 +38,8 @@ import { getResource, loadWorkspaceCatalog } from '../core/catalog.mjs';
 import { listVerifyCommands } from '../core/verify-commands.mjs';
 import { loadPolicy } from '../core/policy.mjs';
 import { vantaDBStatus } from '../integrations/vantadb-runtime.mjs';
+import { outcomeMetrics } from '../core/metrics.mjs';
+import { aggregateSessionUsage } from '../telemetry/devin.mjs';
 
 export const ARTIFACT_KINDS = Object.freeze(
   ['spec', 'design', 'report', 'research', 'decision', 'lesson',
@@ -929,7 +931,19 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function metrics() {
-    return taskMetrics(ctx);
+    const listed = sessions({ limit: LIMITS.maxListLimit, offset: 0 });
+    const records = [];
+    for (const item of listed.sessions) {
+      try { records.push(getSession(ctx, item.id)); } catch { /* surfaced as malformed by sessions() */ }
+    }
+    return {
+      ...taskMetrics(ctx),
+      outcomes: outcomeMetrics(ctx),
+      sessionConsumption: {
+        ...aggregateSessionUsage(records),
+        sessionsTruncated: listed.truncated,
+      },
+    };
   }
 
   function checklistSummary(c) {

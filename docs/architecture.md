@@ -52,7 +52,8 @@ src/core/approvals.mjs    Aprobaciones por contenido, pregunta/respuesta CAS y s
 src/core/digests.mjs      JSON canonico y proyecciones estaticas
 src/core/methodology-data.mjs Clasificacion pura y referencias de escenarios
 src/core/formal-bindings.mjs Lecturas independientes y digests de relaciones
-src/core/outcomes.mjs     Preparacion de informe vinculado al REVIEW actual
+src/core/outcomes.mjs     Outcome evidence + telemetria derivada de tareas terminales (journal/history)
+src/core/metrics.mjs      Agregado puro de outcomes terminales (cobertura, reworks, duracion, tokens)
 src/core/methodology.mjs  Gates ACT/ACCEPT y acciones efectivas compartidas
 src/core/sessions.mjs     Operaciones registradas, CAS, presupuesto, resume y store owned mutable
 src/core/versioning.mjs   Ignore propio y propuestas externas por categoria
@@ -76,6 +77,7 @@ src/core/operations.mjs   Descriptors de operacion compartidos (CLI/MCP parity)
 src/core/active.mjs       Puntero de tarea activa: env SCOPEGRAIN_TASK sobre state
 src/core/activity.mjs     Registro retroactivo de actividad: worklog, nunca tasks imposibles de cerrar
 src/core/worklog.mjs      Logs JSONL acotados (lessons/outcomes/progress/goals/activity) con rotacion
+src/telemetry/devin.mjs   Adaptador Devin ACU/tokens con posturas real/estimated/unavailable
 src/core/converge.mjs     Findings tipados spec/plan/tasks vs codigo + veredicto
 src/core/checklists.mjs   Checklists CHK### reviewer-owned con CAS
 src/core/analyze.mjs      Analisis cross-artifact de cobertura y drift

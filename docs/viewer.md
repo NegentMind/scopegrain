@@ -127,7 +127,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/captures?limit=&offset=` | `status` por captura + `ownershipConfirmed` + registro acotado o error |
 | `GET /api/memory` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance |
-| `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y tasas de verificacion |
+| `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
 | `GET /api/reports` / `GET /api/reports/:name` | reportes guardados por `report save` |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudacion) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | cola HITL de aprobaciones y detalle con respuestas/scope/digest |

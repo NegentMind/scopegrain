@@ -125,7 +125,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/captures?limit=&offset=` | per-capture `status` + `ownershipConfirmed` + scoped record or error |
 | `GET /api/memory` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`) |
 | `GET /api/goals` | project goals + linked tasks and completion progress |
-| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification rates |
+| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
 | `GET /api/reports` / `GET /api/reports/:name` | saved status reports from `report save` |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | HITL approval queue and answer/revocation detail |
