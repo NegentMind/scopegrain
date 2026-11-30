@@ -19,7 +19,7 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 | MCP `src/mcp/server.mjs` | 40 tools `scopegrain_*`: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 8 de escritura (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — una ruta admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 15 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
-| Catálogo `resources/manifest.json` | 144 entradas + 32 aliases | Proyectable al proyecto |
+| Catálogo `resources/manifest.json` | 144 entradas + 36 aliases | Proyectable al proyecto |
 
 ---
 
@@ -293,7 +293,7 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 ## 9. Recursos canónicos (proyectables)
 
 `resources/` — 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
-11 prompts · 5 profiles · 1 mcp = **144 entradas** + 32 aliases. `manifest.json`
+11 prompts · 5 profiles · 1 mcp = **144 entradas** + 36 aliases. `manifest.json`
 es el catálogo con snapshots SHA (`catalog check` verifica drift; byte-determinista,
 sin `generatedAt`); instalación via `init`/`update`, versionado
 opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "entries": [
     {
       "kind": "command",
@@ -1681,6 +1681,38 @@
       "mode": "default",
       "default": true,
       "target": "triage-work",
+      "targetMode": "default"
+    },
+    {
+      "kind": "command",
+      "id": "start",
+      "mode": "default",
+      "default": true,
+      "target": "plan-work",
+      "targetMode": "default"
+    },
+    {
+      "kind": "command",
+      "id": "work",
+      "mode": "default",
+      "default": true,
+      "target": "implement-task",
+      "targetMode": "default"
+    },
+    {
+      "kind": "command",
+      "id": "finish",
+      "mode": "default",
+      "default": true,
+      "target": "verify-work",
+      "targetMode": "quick"
+    },
+    {
+      "kind": "command",
+      "id": "handoff",
+      "mode": "default",
+      "default": true,
+      "target": "coordinate-plan",
       "targetMode": "default"
     },
     {

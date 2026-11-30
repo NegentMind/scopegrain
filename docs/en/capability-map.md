@@ -24,7 +24,7 @@ recorded in [verification](verification.md) (it changes with every run).
 | MCP `src/mcp/server.mjs` | 40 `scopegrain_*` tools: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 8 writers (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — one route admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 15 views, React 19 + TS + Vite + Tailwind | Read-only, human |
-| Catalog `resources/manifest.json` | 144 entries + 32 aliases | Projectable into the project |
+| Catalog `resources/manifest.json` | 144 entries + 36 aliases | Projectable into the project |
 
 ---
 
@@ -298,7 +298,7 @@ plus `RESEARCH`, `STALL`, `ABANDON` (terminal). Rules:
 ## 9. Canonical resources (projectable)
 
 `resources/` — 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
-11 prompts · 5 profiles · 1 mcp = **144 entries** + 32 aliases. `manifest.json`
+11 prompts · 5 profiles · 1 mcp = **144 entries** + 36 aliases. `manifest.json`
 is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via
 `init`/`update`, opt-in versioning per category. Required profile keys

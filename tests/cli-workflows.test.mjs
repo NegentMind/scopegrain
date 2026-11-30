@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// CLI surface for catalog/workflow/plan/artifact/session groups, the 13
+// CLI surface for catalog/workflow/plan/artifact/session groups, the 17
 // workflow aliases, session record validation and versioning prompts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,11 +55,12 @@ test('catalog list/show/check/legacy resolve through grouped dispatch', async ()
   assert.equal(errCode(l2), 'CATALOG_UNKNOWN_ID');
 });
 
-test('all 13 catalog command ids dispatch as workflow aliases', async () => {
+test('all 17 catalog command ids dispatch as workflow aliases', async () => {
   const dir = bootstrapped();
   try {
     for (const name of [
-      'pipeline', 'spec', 'backlog', 'status', 'audit', 'harness',
+      'pipeline', 'spec', 'backlog', 'status', 'start', 'work', 'finish',
+      'handoff', 'audit', 'harness',
       'research', 'ship', 'rollback', 'code-simplify', 'codeGraph',
       'cleanCA', 'webperf',
     ]) {

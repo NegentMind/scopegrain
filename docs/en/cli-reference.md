@@ -294,6 +294,16 @@ declares the heuristic's candidates derived from task metadata (see
 | `webperf` | `audit-web-performance` | `quick` (default), `deep` |
 | `pipeline` | `plan-work` / `implement-task` / `coordinate-plan` / `report-status` | `plan` (default), `task`, `run`, `interactive` (guided) |
 
+
+Level-0 intent shortcuts (pure aliases, no composition):
+
+| Alias | Canonical command | Modes |
+|---|---|---|
+| `start` | `plan-work` | `default` (default) |
+| `work` | `implement-task` | `default` (default) |
+| `finish` | `verify-work` | `quick` (default) |
+| `status` | `report-status` | `default` (default) |
+| `handoff` | `coordinate-plan` | `default` (default) |
 Examples:
 
 ```text
@@ -303,7 +313,7 @@ scopegrain pipeline --project . --mode run
 ```
 
 Other aliases declared in the catalog (`spec` -> `specify-change`,
-`status` -> `report-status`, `audit` -> `verify-work`/`review-change`/
+`audit` -> `verify-work`/`review-change`/
 `audit-project` by mode, `research` -> `investigate`/
 `compare-options`) follow exactly the same mechanism.
 

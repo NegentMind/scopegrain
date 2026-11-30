@@ -292,6 +292,17 @@ candidatas del heuristico por metadatos de tarea (ver `task suggest`)
 | `webperf` | `audit-web-performance` | `quick` (default), `deep` |
 | `pipeline` | `plan-work` / `implement-task` / `coordinate-plan` / `report-status` | `plan` (default), `task`, `run`, `interactive` (guiado) |
 
+
+Atajos de intencion nivel-0 (aliases puros, sin composicion):
+
+| Alias | Comando canonico | Modos |
+|---|---|---|
+| `start` | `plan-work` | `default` (default) |
+| `work` | `implement-task` | `default` (default) |
+| `finish` | `verify-work` | `quick` (default) |
+| `status` | `report-status` | `default` (default) |
+| `handoff` | `coordinate-plan` | `default` (default) |
+
 Ejemplos:
 
 ```text
@@ -301,7 +312,7 @@ scopegrain pipeline --project . --mode run
 ```
 
 Otros alias declarados en el catalogo (`spec` -> `specify-change`,
-`status` -> `report-status`, `audit` -> `verify-work`/`review-change`/
+`audit` -> `verify-work`/`review-change`/
 `audit-project` segun modo, `research` -> `investigate`/
 `compare-options`) siguen exactamente el mismo mecanismo.
 
