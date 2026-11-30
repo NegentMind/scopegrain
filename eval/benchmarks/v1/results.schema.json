@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scopegrain benchmark v1 results",
+  "type": "object",
+  "required": ["schemaVersion", "benchmark", "status", "startedAt", "finishedAt", "runs", "summary"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "benchmark": { "const": "scopegrain-harness-v1" },
+    "status": { "enum": ["completed", "blocked"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": "string", "format": "date-time" },
+    "executor": { "type": "string" },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["runId", "scenarioId", "arm", "status"],
+        "properties": {
+          "runId": { "type": "string" },
+          "scenarioId": { "type": "string" },
+          "arm": { "enum": ["harness", "baseline"] },
+          "status": { "enum": ["completed", "blocked"] },
+          "success": { "type": "boolean" },
+          "durationMs": { "type": "integer", "minimum": 0 },
+          "protectedFilesChanged": { "type": ["string", "null"] },
+          "executor": {
+            "type": "object",
+            "properties": {
+              "status": { "type": "string" },
+              "iterations": { "type": ["integer", "null"] },
+              "tokens": { "type": ["object", "null"] },
+              "tokenPosture": { "enum": ["real", "estimated", "unavailable"] },
+              "interventions": { "type": ["integer", "null"] },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "success", "blocked", "failed"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "success": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

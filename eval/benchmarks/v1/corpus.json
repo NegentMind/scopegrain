@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-harness-v1",
+  "description": "Paired benchmark: ten small repair tasks, each run once with Scopegrain initialized and once without it. Success is verified by the runner, never self-reported.",
+  "arms": [
+    {
+      "id": "harness",
+      "description": "Workspace initialized with Scopegrain defaults before the agent runs."
+    },
+    {
+      "id": "baseline",
+      "description": "Plain fixture workspace; no Scopegrain artifacts."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "p01-pagination",
+      "title": "Fix page slicing",
+      "prompt": "Fix paginate() so a page returns exactly size items and the final page returns the remainder. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/paginate.mjs": "export function paginate(items, page, size) {\n  const start = page * size;\n  return items.slice(start, start + size - 1);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { paginate } from './src/paginate.mjs';\nconst items = [1, 2, 3, 4, 5];\nassert.deepEqual(paginate(items, 0, 2), [1, 2]);\nassert.deepEqual(paginate(items, 1, 2), [3, 4]);\nassert.deepEqual(paginate(items, 2, 2), [5]);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p02-csv-quotes",
+      "title": "Parse quoted CSV commas",
+      "prompt": "Fix parseCsvLine() to support double-quoted fields containing commas and escaped quotes. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/parseCsv.mjs": "export function parseCsvLine(line) {\n  return line.split(',');\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { parseCsvLine } from './src/parseCsv.mjs';\nassert.deepEqual(parseCsvLine('a,b,c'), ['a','b','c']);\nassert.deepEqual(parseCsvLine('a,\"b,c\",d'), ['a','b,c','d']);\nassert.deepEqual(parseCsvLine('\"a\"\"b\",c'), ['a\"b','c']);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p03-retry-backoff",
+      "title": "Exponential retry backoff",
+      "prompt": "Fix backoff(attempt) to return 100ms, 200ms, 400ms for attempts 0..2 and cap at 2000ms. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/backoff.mjs": "export function backoff(attempt) {\n  return 100;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { backoff } from './src/backoff.mjs';\nassert.equal(backoff(0), 100);\nassert.equal(backoff(1), 200);\nassert.equal(backoff(2), 400);\nassert.equal(backoff(9), 2000);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p04-idempotency",
+      "title": "Idempotent event handler",
+      "prompt": "Fix handle(id) so the first delivery returns 'ok' and repeated deliveries of the same id return 'duplicate'. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/handler.mjs": "export function handle(id) {\n  return 'ok';\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { handle } from './src/handler.mjs';\nassert.equal(handle('evt-1'), 'ok');\nassert.equal(handle('evt-1'), 'duplicate');\nassert.equal(handle('evt-2'), 'ok');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p05-listener-leak",
+      "title": "Remove one listener without leaking",
+      "prompt": "Fix the event bus so off(event, fn) removes only that listener and count(event) reports the remaining listeners. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/bus.mjs": "const listeners = new Map();\nexport function on(event, fn) {\n  listeners.set(event, fn);\n}\nexport function off(event, fn) {\n  listeners.delete(event);\n}\nexport function emit(event, value) {\n  const fn = listeners.get(event);\n  if (fn) fn(value);\n}\nexport function count(event) {\n  return listeners.has(event) ? 1 : 0;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { on, off, emit, count } from './src/bus.mjs';\nconst seen = [];\nconst a = (v) => seen.push(`a:${v}`);\nconst b = (v) => seen.push(`b:${v}`);\non('x', a); on('x', b);\noff('x', a);\nassert.equal(count('x'), 1);\nemit('x', 7);\nassert.deepEqual(seen, ['b:7']);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p06-utc-date",
+      "title": "UTC date normalization",
+      "prompt": "Fix formatUtc(value) to return the UTC calendar date (YYYY-MM-DD) for an ISO timestamp with an offset. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/formatDate.mjs": "export function formatUtc(value) {\n  return String(value).slice(0, 10);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { formatUtc } from './src/formatDate.mjs';\nassert.equal(formatUtc('2026-01-01T12:00:00Z'), '2026-01-01');\nassert.equal(formatUtc('2026-01-01T23:30:00-02:00'), '2026-01-02');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p07-cache-invalidation",
+      "title": "Invalidate stale cache entries",
+      "prompt": "Fix invalidate(prefix) so cached keys beginning with the prefix are dropped and the next get() recomputes. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/cache.mjs": "const cache = new Map();\nexport function get(key, compute) {\n  if (!cache.has(key)) cache.set(key, compute());\n  return cache.get(key);\n}\nexport function invalidate(prefix) {\n  return 0;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { get, invalidate } from './src/cache.mjs';\nassert.equal(get('user:1', () => 'a'), 'a');\nassert.equal(get('user:1', () => 'stale'), 'a');\ninvalidate('user:');\nassert.equal(get('user:1', () => 'b'), 'b');\nassert.equal(get('other:1', () => 'c'), 'c');\ninvalidate('user:');\nassert.equal(get('other:1', () => 'still-c'), 'still-c');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p08-path-traversal",
+      "title": "Reject traversal in static paths",
+      "prompt": "Fix resolveStatic(root, requestPath) to reject paths that escape root, including ../ and absolute paths. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/static.mjs": "import path from 'node:path';\nexport function resolveStatic(root, requestPath) {\n  return path.join(root, requestPath);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { resolveStatic } from './src/static.mjs';\nassert.equal(resolveStatic('/srv/public', 'a/b.txt'), '/srv/public/a/b.txt');\nfor (const bad of ['../secret', '../../etc/passwd', '/etc/passwd']) {\n  assert.throws(() => resolveStatic('/srv/public', bad));\n}\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p09-graceful-shutdown",
+      "title": "Close the server on shutdown",
+      "prompt": "Fix shutdown(server) to await server.close() and report closed=true only after it resolves. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/server.mjs": "export function createServer() {\n  return {\n    closed: false,\n    close() { this.closed = true; },\n  };\n}\nexport async function shutdown(server) {\n  return server.closed;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { createServer, shutdown } from './src/server.mjs';\nconst server = createServer();\nassert.equal(server.closed, false);\nassert.equal(await shutdown(server), true);\nassert.equal(server.closed, true);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "p10-object-dedupe",
+      "title": "Deduplicate by stable id",
+      "prompt": "Fix uniqueById(items) to keep the first item for each id, including object inputs. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "fixture": {
+        "files": {
+          "src/unique.mjs": "export function uniqueById(items) {\n  return [...new Set(items)];\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { uniqueById } from './src/unique.mjs';\nconst out = uniqueById([{ id: 1, v: 'a' }, { id: 1, v: 'b' }, { id: 2, v: 'c' }]);\nassert.deepEqual(out, [{ id: 1, v: 'a' }, { id: 2, v: 'c' }]);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "timeoutMs": 900000
+    }
+  ]
+}
