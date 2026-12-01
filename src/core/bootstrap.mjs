@@ -71,9 +71,10 @@ function shellDisplayArg(value) {
   return /^[A-Za-z0-9_./\\:-]+$/.test(text) ? text : JSON.stringify(text);
 }
 
-// Init does not install native enforcement hooks: it discloses every
-// installable gate as an explicit offer whose activation remains a separate
-// owner decision. `argv` is the machine-exact command; `command` is only a
+// Init does not install native enforcement hooks by default: it discloses
+// every installable gate as an explicit offer whose activation remains an
+// owner decision, whether through init --install-hooks or later activation.
+// `argv` is the machine-exact command; `command` is only a
 // display rendering of that argv for the operator.
 function buildNativeGateOffers(activationPlan, projectRoot, configRel) {
   const grouped = new Map();
@@ -106,7 +107,8 @@ function buildNativeGateOffers(activationPlan, projectRoot, configRel) {
       '--gate-only', '--apply'];
     return {
       ...offer,
-      consent: 'not installed by init; requires separate explicit owner approval',
+      consent: 'not installed by default; requires explicit init '
+        + '--install-hooks consent or later host activate --gate-only approval',
       activationScope: 'native-gate-artifacts-only',
       activation: {
         argv,

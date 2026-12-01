@@ -186,7 +186,7 @@ test('init exposes native gate offers but never installs them', async () => {
     assert.ok(devin.activation.argv.includes('--apply'));
     assert.ok(devin.activation.argv.includes('--project'));
     assert.equal(devin.consent,
-      'not installed by init; requires separate explicit owner approval');
+      'not installed by default; requires explicit init --install-hooks consent or later host activate --gate-only approval');
     const antigravity = dry.nativeGateOffers.find(
       (o) => o.host === 'antigravity');
     assert.equal(antigravity.surface, 'app-cli');

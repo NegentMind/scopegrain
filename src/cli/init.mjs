@@ -291,13 +291,20 @@ async function nativeGateInstallation(projectRoot, configRel, config, apply) {
       const result = apply
         ? applyActivation(ctx, { host, gateOnly: true })
         : prepareActivation(ctx, { host, gateOnly: true });
+      const files = result.files ?? [];
+      const skipped = result.skipped ?? [];
+      const unsupported = files.length === 0 && skipped.length === 0;
       hosts.push({
         host,
         mode: result.mode,
         applied: result.applied ?? [],
-        files: result.files ?? [],
-        skipped: result.skipped ?? [],
+        files,
+        skipped,
         warnings: result.warnings ?? [],
+        ...(unsupported ? {
+          status: 'unsupported',
+          reason: 'host has no installable hook-gate artifacts',
+        } : {}),
       });
     } catch (e) {
       hosts.push({

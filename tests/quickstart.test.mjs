@@ -36,6 +36,24 @@ test('init --install-hooks previews gate artifacts without --apply', async () =>
   } finally { cleanup(dir); }
 });
 
+test('init --install-hooks reports hosts without installable gate artifacts', async () => {
+  const dir = fixture(['devin', 'claude']);
+  try {
+    const io = fakeIO();
+    const code = await run(['init', '--project', dir, '--answers',
+      path.join(dir, 'answers.json'), '--install-hooks'], io);
+    assert.equal(code, 0, JSON.stringify(io.out.stderr));
+    const out = JSON.parse(io.out.stdout.at(-1));
+    const devin = out.nativeGateInstall.hosts.find((h) => h.host === 'devin');
+    const claude = out.nativeGateInstall.hosts.find((h) => h.host === 'claude');
+    assert.ok(devin.files.length > 0);
+    assert.equal(claude.status, 'unsupported');
+    assert.equal(claude.reason, 'host has no installable hook-gate artifacts');
+    assert.equal(claude.files.length, 0);
+    assert.equal(claude.skipped.length, 0);
+  } finally { cleanup(dir); }
+});
+
 test('init --install-hooks applies gate-only artifacts with consent', async () => {
   const dir = fixture(['devin']);
   try {
