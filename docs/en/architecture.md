@@ -32,7 +32,7 @@ src/core/config.mjs       config.json contract, answers and collisions
 src/core/user-config.mjs  Optional global onboarding defaults (~/.config/scopegrain/config.json); strict workspace precedence
 src/core/context.mjs      Binds explicit project root + loaded config
 src/core/workspaces.mjs   Per-project identity, areas, internal scope authorization and mutable owned descriptor
-src/core/journal.mjs      Internal create/update journal with CAS under lock and bounded outbox
+src/core/journal/index.mjs Internal create/update journal with CAS under lock and bounded outbox (shim: journal.mjs)
 src/core/record-history.mjs Pure validators for update changes and create/update chain coherence
 src/core/capture-data.mjs Pure capture note/ownership contracts
 src/core/captures.mjs     Typed capture store with journal proof
@@ -48,7 +48,7 @@ src/core/tasks.mjs        Task documents, createTask, getTask, listTasks
 src/core/catalog.mjs      Validated active catalog and resource projection
 src/core/resource-recovery.mjs Search, diagnosis and hash-based restoration
 src/core/workflows.mjs    Procedure/context packages, no LLM execution
-src/core/plans.mjs        DAG plans, readiness from current tasks and mutable owned store
+src/core/plans/index.mjs  DAG plans, readiness from current tasks and mutable owned store (shim: plans.mjs)
 src/core/artifacts.mjs    Immutable operational artifacts by UUID
 src/core/specification-data.mjs Specification/design shape and types
 src/core/outcome-data.mjs  Linked outcome report shape
@@ -99,7 +99,7 @@ src/core/helpers.mjs      Helper script install: JSON-stdio, bounded copy, tampe
 src/adapters/             Compatible entries towards src/hosts
 src/mcp/server.mjs        Stdio MCP server: reads + bounded journaled mutations
 src/api/server.mjs        Read-only-by-default local JSON API: single loopback; one route admits opt-in PUT (--allow-write)
-src/api/queries.mjs       Query facade with hard caps for the local API
+src/api/queries/index.mjs Query facade with hard caps for the local API (shim: queries.mjs)
 viewer/                   Read-only local viewer (Vite/React/TS/Tailwind/shadcn), separate package
 assets/                   Project SVG graphic resources
 ```

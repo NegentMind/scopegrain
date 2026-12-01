@@ -2,6 +2,7 @@
 // Read-only health check: validates config, paths, generated file CONTENTS,
 // installed templates, discovery freshness and warnings. Executes nothing
 // and never asserts that a host or service is installed.
+import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -41,6 +42,7 @@ const WORKLOG_NAMES = ['lessons', 'outcomes', 'progress', 'goals',
 // command or action an agent can propose to the owner. Doctor stays
 // read-only — it names repairs, it never runs them.
 const CHECK_FIX = {
+  'domain-packages': 'keep domain logic inside the package index and leave the legacy .mjs file as a pure re-export shim',
   'catalog': 'install-level corruption: reinstall the harness '
     + '(`npm install -g <installRoot>`) or restore the named resource '
     + 'from a clean source checkout',
@@ -164,6 +166,73 @@ function bytesEqualOnDisk(abs, content, { allowCRLF = false } = {}) {
   const lf = (b) => Buffer.from(
     b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
   return lf(limited.content).equals(lf(incoming));
+}
+
+
+const DOMAIN_PACKAGES = [
+  { pkg: 'core/plans', shim: 'core/plans.mjs' },
+  { pkg: 'core/journal', shim: 'core/journal.mjs' },
+  { pkg: 'api/queries', shim: 'api/queries.mjs' },
+];
+
+function walkSourceFiles(root, rel = '') {
+  const out = [];
+  const dir = path.join(root, rel);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const next = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walkSourceFiles(root, next));
+    else if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(next);
+  }
+  return out;
+}
+
+function checkDomainPackages(installRoot) {
+  const srcRoot = path.join(installRoot, 'src');
+  if (!fs.existsSync(srcRoot)) {
+    return { ok: true, detail: 'src tree not present; boundary check skipped',
+      violations: [] };
+  }
+  const files = walkSourceFiles(srcRoot);
+  const violations = [];
+  const importRe = /(?:from\s+|import\(\s*)['"]([^'"]+)['"]/g;
+  for (const rel of files) {
+    const source = fs.readFileSync(path.join(srcRoot, rel), 'utf8');
+    const pkg = DOMAIN_PACKAGES.find((p) => rel === p.shim);
+    if (pkg) {
+      const code = source.split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '' && !line.startsWith('//'))
+        .join('\n').trim();
+      const expected = `export * from './${pkg.pkg.split('/').pop()}/index.mjs';`;
+      if (code !== expected) {
+        violations.push(`${rel}: legacy shim must only re-export (${expected})`);
+      }
+      continue;
+    }
+    const own = DOMAIN_PACKAGES.find((p) => rel.startsWith(`${p.pkg}/`));
+    const clean = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    for (const m of clean.matchAll(importRe)) {
+      const spec = m[1];
+      for (const p of DOMAIN_PACKAGES) {
+        if (own && own.pkg === p.pkg) continue;
+        const name = p.pkg.split('/').pop();
+        const owns = spec.includes(`/${name}/`)
+          || spec.startsWith(`./${name}/`) || spec.startsWith(`../${name}/`);
+        if (owns && !spec.endsWith(`/${name}/index.mjs`)) {
+          violations.push(`${rel}: import '${spec}' bypasses ${p.pkg}/index.mjs`);
+        }
+      }
+    }
+  }
+  return {
+    ok: violations.length === 0,
+    detail: violations.length === 0
+      ? 'plans, journal and queries expose public index.mjs packages; legacy shims are re-export only'
+      : `${violations.length} domain-boundary violation(s): ${violations.slice(0, 3).join(' | ')}`,
+    violations,
+  };
 }
 
 // ctx: {projectRoot, configPath, configDir, config} from resolveContext.
@@ -1119,6 +1188,12 @@ export function runDoctor(ctx, opts = {}) {
             + missing.join(', '),
         { hosts: detected, missing });
     }
+  }
+
+  {
+    const domain = checkDomainPackages(installRoot);
+    push('domain-packages', domain.ok, domain.detail,
+      domain.ok ? {} : { violations: domain.violations });
   }
 
   // Docs <-> CLI surface drift is a warning-level check: stale or

@@ -27,7 +27,7 @@ src/core/config.mjs       Contrato de config.json, answers y colisiones
 src/core/user-config.mjs  Defaults globales opcionales de onboarding (~/.config/scopegrain/config.json); precedencia estricta del workspace
 src/core/context.mjs      Vincula project root explicito + config cargada
 src/core/workspaces.mjs   Identidad por proyecto, areas, autorizacion interna de scope y descriptor owned mutable
-src/core/journal.mjs      Journal interno create/update con CAS bajo lock y outbox acotado
+src/core/journal/index.mjs Journal interno create/update con CAS bajo lock y outbox acotado (shim: journal.mjs)
 src/core/record-history.mjs Validadores puros de update changes y coherencia de cadena create/update
 src/core/capture-data.mjs Contratos puros de notas/ownership de captura
 src/core/captures.mjs     Store tipado de capturas con prueba journal
@@ -43,7 +43,7 @@ src/core/tasks.mjs        Documentos de tarea, createTask, getTask, listTasks
 src/core/catalog.mjs      Catalogo activo validado y proyeccion de recursos
 src/core/resource-recovery.mjs Busqueda, diagnostico y restauracion por hash
 src/core/workflows.mjs    Paquetes de procedimiento/contexto, sin ejecucion LLM
-src/core/plans.mjs        Planes DAG, readiness desde tareas actuales y store owned mutable
+src/core/plans/index.mjs  Planes DAG, readiness desde tareas actuales y store owned mutable (shim: plans.mjs)
 src/core/artifacts.mjs    Artefactos operativos inmutables por UUID
 src/core/specification-data.mjs Forma y tipos de especificacion/design
 src/core/outcome-data.mjs  Forma del informe vinculado de resultado
@@ -94,7 +94,7 @@ src/core/locks.mjs        Locks verificados por token (acquire/release con {dev,
 src/core/helpers.mjs      Instalacion de helper scripts: JSON-stdio, copia acotada, tamper check
 src/mcp/server.mjs        Servidor MCP stdio: lectura + mutaciones journaled acotadas
 src/api/server.mjs        API JSON local read-only por defecto: loopback unico; una ruta admite PUT opt-in (--allow-write)
-src/api/queries.mjs       Fachada de consulta con cotas duras para la API local
+src/api/queries/index.mjs Fachada de consulta con cotas duras para la API local (shim: queries.mjs)
 viewer/                   Visor local read-only (Vite/React/TS/Tailwind/shadcn), paquete aparte
 assets/                   Recursos graficos SVG del proyecto
 ```

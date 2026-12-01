@@ -1,0 +1,2215 @@
+// SPDX-License-Identifier: Apache-2.0
+// Plan records: atomic creation of a dependency DAG plus its task files.
+// preparePlan is read-only; applyPlan (bootstrap) performs exclusive writes.
+// Stored plans and tasks are validated on every read; dependency readiness
+// is computed from actual task state, never cached.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { err } from '../errors.mjs';
+import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
+  removeIfExists } from '../fsx.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
+import {
+  assertDestination, resolveInside,
+} from '../paths.mjs';
+import { loadPolicy, loadLimits } from '../policy.mjs';
+import {
+  buildTaskRecord, DATA_CLASSIFICATIONS, getTask, listTasks,
+  nextTaskSlug, normalizeTaskInput, validateBudgetShape,
+  validateSharedContext, validateTaskShape,
+} from '../tasks.mjs';
+import { canonicalDigest, canonicalJSON } from '../digests.mjs';
+import { estimateJson, TOKEN_ESTIMATOR } from '../tokens.mjs';
+import { getArtifact, prepareArtifact } from '../artifacts.mjs';
+import { appendWorklog, listGoals } from '../worklog.mjs';
+import { getSpecification } from '../specifications.mjs';
+import { allScenarioRefs, planCarriesFormalPair }
+  from '../methodology-data.mjs';
+import {
+  applyPlan as applyExclusiveFiles, preflightPlan,
+} from '../bootstrap.mjs';
+import {
+  applyJournaledRecordCreation, applyJournaledRecordUpdate,
+} from '../journal.mjs';
+import {
+  assertRecordObject, authorizeScope, bindOwnedStore, cloneRecordJSON,
+  normalizeOwnedInput, ownedDocumentBytes, ownedScope, parseOwnedJson,
+  readOwnedCurrent, resolveWorkspaceState, sha256Hex,
+  validateChainOwnership, walkOwnedIndex,
+} from '../owned-chain.mjs';
+
+const KEY_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const TRIAGE_DECISIONS = new Set(['do', 'defer', 'skip', 'blocked']);
+const CYNEFIN_DOMAINS = new Set(
+  ['clear', 'complicated', 'complex', 'chaotic', 'confused']);
+const RISK_GRADES = new Set(['low', 'medium', 'high']);
+const APPETITES = new Set(['hours', 'day', 'days', 'weeks']);
+// Task V3 fields a plan task entry may forward to its task record.
+// 'dependsOn' is intentionally excluded: inside a plan it names plan
+// keys (the DAG), not task-record UUIDs.
+const TASK_V3_FORWARD = [
+  'backlog', 'priority', 'severity', 'type', 'effort', 'estimate',
+  'source', 'relations', 'goalIds', 'analysis', 'steps', 'notes',
+  'skills', 'uncertainty', 'allowedTools', 'requiredCapabilities',
+  'agentRole', 'expectedOutputs', 'sideEffects', 'executionType',
+  'outputContract', 'reviewRubric', 'fallback', 'contextInheritance',
+  'modelTier', 'directives', 'sharedContext', 'dataClassification',
+];
+const PLAN_V3_KEYS = new Set([
+  'triage', 'appetite', 'cynefin', 'riskRegister', 'premortem',
+  'stopConditions', 'budget',
+]);
+// Additive V3 extension keys: tolerated on stored V3 records that predate
+// them, validated when present, emitted with defaults whenever a plan is
+// written as V3. Never required by the stored shape — the required set is
+// PLAN_V3_KEYS and stays frozen.
+const PLAN_V3_EXT_KEYS = new Set([
+  'request', 'planType', 'trigger', 'acceptanceCriteria', 'deliverables',
+  'synthesisStrategy', 'replanPolicy', 'executiveSummary',
+  'autonomyPolicy', 'concurrencyPolicy', 'ttlSeconds', 'supersedes',
+  'version', 'createKey', 'ioBindings', 'directives', 'sharedContext',
+  'dataClassification',
+]);
+// Non-null defaults emitted on write; every other ext key defaults to null.
+const PLAN_V3_EXT_DEFAULTS = { version: 1 };
+// Optional per-member annotations (V3 layer): validated when present on
+// input and stored members, emitted with null defaults on V3 writes.
+const PLAN_MEMBER_EXT_KEYS = new Set(
+  ['rationale', 'parameterOverrides', 'instructionPatches']);
+// Per-member plan-brief metadata restored from the legacy planning
+// contract. These fields describe why/how the planner admitted the member;
+// they stay on the plan entry and are not copied into the task record.
+const PLAN_MEMBER_BRIEF_KEYS = new Set([
+  'premortem', 'stopConditions', 'cynefin', 'riskRegister',
+  'gateJustification', 'verifiedEvidence', 'isItNow',
+]);
+const PLAN_MEMBER_ALL_EXT_KEYS = new Set([
+  ...PLAN_MEMBER_EXT_KEYS, ...PLAN_MEMBER_BRIEF_KEYS,
+]);
+const EFFORT_ORDER = new Map(
+  ['hours', 'day', 'days', 'weeks'].map((v, i) => [v, i]));
+const PLAN_TYPES = new Set(['static', 'dynamic', 'hybrid']);
+const TRIGGER_KINDS = new Set(['manual', 'scheduled', 'event', 'derived']);
+const SYNTHESIS_STRATEGIES = new Set(
+  ['last-task', 'aggregate', 'summarizer', 'manual']);
+const REPLAN_POLICIES = new Set(
+  ['strict-abort', 'insert-remediation', 'prune-branch', 'manual']);
+const AUTONOMY_POLICIES = new Set(
+  ['full-auto', 'approve-first', 'gate-on-critical']);
+const CONCURRENCY_POLICIES = new Set(
+  ['allow-parallel', 'queue', 'cancel-replace']);
+const PLAN_INPUT_KEYS = new Set(
+  ['key', 'title', 'authorContext', 'tasks', 'specId', 'designId',
+    ...PLAN_V3_KEYS, ...PLAN_V3_EXT_KEYS]);
+const PLAN_TASK_KEYS = new Set(
+  ['key', 'title', 'contract', 'scope', 'dependsOn', 'scenarioRefs',
+    'triage', 'triageReason', 'methodology', ...TASK_V3_FORWARD,
+    ...PLAN_MEMBER_ALL_EXT_KEYS]);
+const PLAN_KEYS = new Set([
+  'schemaVersion', 'key', 'title', 'authorContext', 'inputDigest',
+  'tasks', 'createdAt', 'specId', 'designId', ...PLAN_V3_KEYS,
+  ...PLAN_V3_EXT_KEYS,
+]);
+
+function validateTriageEntry(value, label) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err('INVALID_PLAN', `${label} must be an object`);
+  }
+  for (const k of Object.keys(value)) {
+    if (!['decision', 'reason'].includes(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  if (!TRIAGE_DECISIONS.has(value.decision)) {
+    throw err('INVALID_PLAN',
+      `${label}.decision must be do|defer|skip|blocked`);
+  }
+  if (value.reason !== undefined && value.reason !== null
+      && typeof value.reason !== 'string') {
+    throw err('INVALID_PLAN', `${label}.reason must be a string`);
+  }
+  return { decision: value.decision, reason: value.reason ?? null };
+}
+
+function validateRiskRegister(value, label, code = 'INVALID_PLAN') {
+  if (!Array.isArray(value)) {
+    throw err(code, `${label} must be an array`);
+  }
+  return value.map((r, i) => {
+    const rl = `${label}[${i}]`;
+    if (r === null || typeof r !== 'object' || Array.isArray(r)) {
+      throw err(code, `${rl} must be an object`);
+    }
+    for (const k of Object.keys(r)) {
+      if (!['risk', 'likelihood', 'impact', 'mitigation', 'trigger']
+        .includes(k)) {
+        throw err('UNKNOWN_KEY', `${rl} received unknown key '${k}'`);
+      }
+    }
+    if (typeof r.risk !== 'string' || r.risk.trim() === '') {
+      throw err(code, `${rl}.risk must be a non-empty string`);
+    }
+    for (const g of ['likelihood', 'impact']) {
+      if (r[g] !== undefined && r[g] !== null && !RISK_GRADES.has(r[g])) {
+        throw err(code, `${rl}.${g} must be low|medium|high`);
+      }
+    }
+    for (const g of ['mitigation', 'trigger']) {
+      if (r[g] !== undefined && r[g] !== null
+          && typeof r[g] !== 'string') {
+        throw err(code, `${rl}.${g} must be a string`);
+      }
+    }
+    return {
+      risk: r.risk, likelihood: r.likelihood ?? null,
+      impact: r.impact ?? null, mitigation: r.mitigation ?? null,
+      trigger: r.trigger ?? null,
+    };
+  });
+}
+
+// Plan-level semantic layer (schemaVersion 3): the legacy plan file's
+// triage gate, appetite, Cynefin classification, risk register, pre-mortem,
+// stop conditions and budget — normalized identically at input and at
+// stored-shape validation.
+function normalizePlanV3(input, taskKeys, errorFn) {
+  const has = (k) => input[k] !== undefined;
+  const v3 = {};
+  if (has('triage')) {
+    if (input.triage !== null
+        && (typeof input.triage !== 'object' || Array.isArray(input.triage))) {
+      throw errorFn('triage must be an object map taskKey->{decision,reason}');
+    }
+    if (input.triage !== null) {
+      const clean = {};
+      for (const k of Object.keys(input.triage)) {
+        if (!taskKeys.has(k)) {
+          throw errorFn(`triage references unknown task key '${k}'`);
+        }
+        clean[k] = validateTriageEntry(input.triage[k], `triage['${k}']`);
+      }
+      v3.triage = clean;
+    } else v3.triage = null;
+  }
+  if (has('appetite')) {
+    if (input.appetite !== null && !APPETITES.has(input.appetite)) {
+      throw errorFn('appetite must be hours|day|days|weeks or null');
+    }
+    v3.appetite = input.appetite;
+  }
+  if (has('cynefin')) {
+    if (input.cynefin !== null && !CYNEFIN_DOMAINS.has(input.cynefin)) {
+      throw errorFn(
+        'cynefin must be clear|complicated|complex|chaotic|confused or null');
+    }
+    v3.cynefin = input.cynefin;
+  }
+  if (has('riskRegister')) {
+    v3.riskRegister = input.riskRegister === null ? null
+      : validateRiskRegister(input.riskRegister, 'riskRegister');
+  }
+  if (has('premortem')) {
+    if (input.premortem !== null && typeof input.premortem !== 'string') {
+      throw errorFn('premortem must be a string or null');
+    }
+    v3.premortem = input.premortem;
+  }
+  if (has('stopConditions')) {
+    if (input.stopConditions !== null
+        && (!Array.isArray(input.stopConditions)
+          || !input.stopConditions.every((s) => typeof s === 'string'))) {
+      throw errorFn('stopConditions must be an array of strings or null');
+    }
+    v3.stopConditions = input.stopConditions;
+  }
+  if (has('budget')) {
+    v3.budget = input.budget === null ? null
+      : validateBudgetShape(input.budget, 'budget', 'INVALID_PLAN');
+  }
+  if (has('request')) {
+    if (input.request !== null
+        && (typeof input.request !== 'string'
+          || input.request.trim() === '')) {
+      throw errorFn('request must be a non-empty string or null');
+    }
+    v3.request = input.request;
+  }
+  if (has('planType')) {
+    if (input.planType !== null && !PLAN_TYPES.has(input.planType)) {
+      throw errorFn('planType must be static|dynamic|hybrid or null');
+    }
+    v3.planType = input.planType;
+  }
+  if (has('trigger')) {
+    v3.trigger = input.trigger === null ? null
+      : validatePlanTrigger(input.trigger, 'trigger');
+  }
+  if (has('acceptanceCriteria')) {
+    if (input.acceptanceCriteria !== null
+        && (!Array.isArray(input.acceptanceCriteria)
+          || !input.acceptanceCriteria.every(
+            (s) => typeof s === 'string' && s.trim() !== ''))) {
+      throw errorFn(
+        'acceptanceCriteria must be an array of non-empty strings or null');
+    }
+    v3.acceptanceCriteria = input.acceptanceCriteria;
+  }
+  if (has('deliverables')) {
+    v3.deliverables = input.deliverables === null ? null
+      : validatePlanDeliverables(input.deliverables, 'deliverables');
+  }
+  if (has('synthesisStrategy')) {
+    if (input.synthesisStrategy !== null
+        && !SYNTHESIS_STRATEGIES.has(input.synthesisStrategy)) {
+      throw errorFn(
+        'synthesisStrategy must be last-task|aggregate|summarizer|manual or null');
+    }
+    v3.synthesisStrategy = input.synthesisStrategy;
+  }
+  if (has('replanPolicy')) {
+    if (input.replanPolicy !== null
+        && !REPLAN_POLICIES.has(input.replanPolicy)) {
+      throw errorFn(
+        'replanPolicy must be strict-abort|insert-remediation|prune-branch|manual or null');
+    }
+    v3.replanPolicy = input.replanPolicy;
+  }
+  if (has('executiveSummary')) {
+    if (input.executiveSummary !== null
+        && (typeof input.executiveSummary !== 'string'
+          || input.executiveSummary.trim() === '')) {
+      throw errorFn('executiveSummary must be a non-empty string or null');
+    }
+    v3.executiveSummary = input.executiveSummary;
+  }
+  if (has('autonomyPolicy')) {
+    if (input.autonomyPolicy !== null
+        && !AUTONOMY_POLICIES.has(input.autonomyPolicy)) {
+      throw errorFn(
+        'autonomyPolicy must be full-auto|approve-first|gate-on-critical or null');
+    }
+    v3.autonomyPolicy = input.autonomyPolicy;
+  }
+  if (has('concurrencyPolicy')) {
+    if (input.concurrencyPolicy !== null
+        && !CONCURRENCY_POLICIES.has(input.concurrencyPolicy)) {
+      throw errorFn(
+        'concurrencyPolicy must be allow-parallel|queue|cancel-replace or null');
+    }
+    v3.concurrencyPolicy = input.concurrencyPolicy;
+  }
+  if (has('ttlSeconds')) {
+    if (input.ttlSeconds !== null
+        && (!Number.isSafeInteger(input.ttlSeconds)
+          || input.ttlSeconds < 0)) {
+      throw errorFn('ttlSeconds must be an integer >= 0 or null');
+    }
+    v3.ttlSeconds = input.ttlSeconds;
+  }
+  if (has('supersedes')) {
+    if (input.supersedes !== null
+        && (typeof input.supersedes !== 'string'
+          || !KEY_RE.test(input.supersedes))) {
+      throw errorFn('supersedes must be a plan key or null');
+    }
+    v3.supersedes = input.supersedes;
+  }
+  if (has('version')) {
+    if (input.version !== null
+        && (!Number.isSafeInteger(input.version) || input.version < 1)) {
+      throw errorFn('version must be an integer >= 1 or null');
+    }
+    v3.version = input.version ?? null;
+  }
+  if (has('createKey')) {
+    if (input.createKey !== null
+        && (typeof input.createKey !== 'string'
+          || input.createKey.trim() === '')) {
+      throw errorFn('createKey must be a non-empty string or null');
+    }
+    v3.createKey = input.createKey;
+  }
+  if (has('ioBindings')) {
+    v3.ioBindings = input.ioBindings === null ? null
+      : validateIoBindings(input.ioBindings, 'ioBindings', taskKeys);
+  }
+  if (has('directives')) {
+    if (input.directives !== null && (!Array.isArray(input.directives)
+        || !input.directives.every(
+          (s) => typeof s === 'string' && s.trim() !== ''))) {
+      throw errorFn(
+        'directives must be an array of non-empty strings or null');
+    }
+    v3.directives = input.directives;
+  }
+  if (has('sharedContext')) {
+    v3.sharedContext = input.sharedContext === null ? null
+      : validateSharedContext(input.sharedContext, 'sharedContext',
+        'INVALID_PLAN');
+  }
+  if (has('dataClassification')) {
+    if (input.dataClassification !== null
+        && !DATA_CLASSIFICATIONS.has(input.dataClassification)) {
+      throw errorFn(
+        'dataClassification must be public|internal|confidential|pii or null');
+    }
+    v3.dataClassification = input.dataClassification;
+  }
+  if (Object.keys(v3).length) {
+    for (const k of PLAN_V3_EXT_KEYS) {
+      if (v3[k] === undefined) v3[k] = PLAN_V3_EXT_DEFAULTS[k] ?? null;
+    }
+  }
+  return Object.keys(v3).length ? v3 : null;
+}
+
+function validatePlanTrigger(value, label) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err('INVALID_PLAN', `${label} must be an object or null`);
+  }
+  for (const k of Object.keys(value)) {
+    if (!['kind', 'ref'].includes(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  if (!TRIGGER_KINDS.has(value.kind)) {
+    throw err('INVALID_PLAN',
+      `${label}.kind must be manual|scheduled|event|derived`);
+  }
+  if (value.ref !== undefined && value.ref !== null
+      && typeof value.ref !== 'string') {
+    throw err('INVALID_PLAN', `${label}.ref must be a string or null`);
+  }
+  return { kind: value.kind, ref: value.ref ?? null };
+}
+
+// Per-member annotation validators shared by input and stored-shape
+// validation. code is INVALID_PLAN at input and PLAN_MALFORMED on disk.
+function validatePlanMemberExt(t, label, code) {
+  const out = {};
+  if (t.rationale !== undefined) {
+    if (t.rationale !== null
+        && (typeof t.rationale !== 'string' || t.rationale.trim() === '')) {
+      throw err(code,
+        `${label}.rationale must be a non-empty string or null`);
+    }
+    out.rationale = t.rationale;
+  }
+  if (t.parameterOverrides !== undefined) {
+    if (t.parameterOverrides !== null
+        && (typeof t.parameterOverrides !== 'object'
+          || Array.isArray(t.parameterOverrides)
+          || !Object.values(t.parameterOverrides).every(
+            (v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
+      throw err(code,
+        `${label}.parameterOverrides must be an object of scalar values or null`);
+    }
+    out.parameterOverrides = t.parameterOverrides;
+  }
+  if (t.instructionPatches !== undefined) {
+    if (t.instructionPatches !== null
+        && (!Array.isArray(t.instructionPatches)
+          || !t.instructionPatches.every(
+            (s) => typeof s === 'string' && s.trim() !== ''))) {
+      throw err(code,
+        `${label}.instructionPatches must be an array of non-empty strings or null`);
+    }
+    out.instructionPatches = t.instructionPatches;
+  }
+  return out;
+}
+
+// Per-member plan-brief metadata. These are deliberately free-form strings
+// where the planning prompt asks for a reasoned answer; the harness validates
+// shape and preserves evidence, but does not infer truth or booleans from it.
+function validatePlanMemberBrief(t, label, code) {
+  const out = {};
+  const nonEmptyText = (k) => {
+    if (t[k] === undefined) return;
+    if (t[k] !== null
+        && (typeof t[k] !== 'string' || t[k].trim() === '')) {
+      throw err(code, `${label}.${k} must be a non-empty string or null`);
+    }
+    out[k] = t[k];
+  };
+  for (const k of ['premortem', 'gateJustification', 'verifiedEvidence',
+    'isItNow']) nonEmptyText(k);
+  if (t.stopConditions !== undefined) {
+    if (t.stopConditions !== null
+        && (!Array.isArray(t.stopConditions)
+          || !t.stopConditions.every(
+            (s) => typeof s === 'string' && s.trim() !== ''))) {
+      throw err(code,
+        `${label}.stopConditions must be an array of non-empty strings or null`);
+    }
+    out.stopConditions = t.stopConditions;
+  }
+  if (t.cynefin !== undefined) {
+    if (t.cynefin !== null && !CYNEFIN_DOMAINS.has(t.cynefin)) {
+      throw err(code,
+        `${label}.cynefin must be clear|complicated|complex|chaotic|confused or null`);
+    }
+    out.cynefin = t.cynefin;
+  }
+  if (t.riskRegister !== undefined) {
+    out.riskRegister = t.riskRegister === null ? null
+      : validateRiskRegister(t.riskRegister, `${label}.riskRegister`, code);
+  }
+  return out;
+}
+
+// Declarative output->input wiring between members: each binding names
+// the producer member (from.output) feeding a consumer member input
+// (to.input). The harness validates references and shape only — hosts
+// resolve and evaluate the bindings at run time.
+function validateIoBindings(value, label, memberKeys) {
+  if (!Array.isArray(value)) {
+    throw err('INVALID_PLAN', `${label} must be an array or null`);
+  }
+  const seen = new Set();
+  return value.map((b, i) => {
+    const bl = `${label}[${i}]`;
+    if (b === null || typeof b !== 'object' || Array.isArray(b)) {
+      throw err('INVALID_PLAN', `${bl} must be an object`);
+    }
+    for (const k of Object.keys(b)) {
+      if (!['to', 'input', 'from', 'output'].includes(k)) {
+        throw err('UNKNOWN_KEY', `${bl} received unknown key '${k}'`);
+      }
+    }
+    for (const k of ['to', 'input', 'from', 'output']) {
+      if (typeof b[k] !== 'string' || b[k].trim() === '') {
+        throw err('INVALID_PLAN', `${bl}.${k} must be a non-empty string`);
+      }
+    }
+    for (const k of ['to', 'from']) {
+      if (!memberKeys.has(b[k])) {
+        throw err('INVALID_PLAN',
+          `${bl}.${k} references unknown task key '${b[k]}'`);
+      }
+    }
+    if (b.to === b.from) {
+      throw err('INVALID_PLAN',
+        `${bl} binds member '${b.to}' to itself`);
+    }
+    const pair = `${b.to}|${b.input}`;
+    if (seen.has(pair)) {
+      throw err('INVALID_PLAN',
+        `${bl} duplicates binding to '${b.to}.${b.input}'`);
+    }
+    seen.add(pair);
+    return { to: b.to, input: b.input, from: b.from, output: b.output };
+  });
+}
+
+// Same entry shape as task expectedOutputs: a canonical path the plan
+// promises to leave behind, plus optional existence hints for the host.
+function validatePlanDeliverables(value, label) {
+  if (!Array.isArray(value)) {
+    throw err('INVALID_PLAN',
+      `${label} must be an array of deliverable entries or null`);
+  }
+  return value.map((o, i) => {
+    const ol = `${label}[${i}]`;
+    if (o === null || typeof o !== 'object' || Array.isArray(o)) {
+      throw err('INVALID_PLAN', `${ol} must be an object`);
+    }
+    for (const k of Object.keys(o)) {
+      if (!['path', 'mustExist', 'mustBeNonEmpty'].includes(k)) {
+        throw err('UNKNOWN_KEY', `${ol} received unknown key '${k}'`);
+      }
+    }
+    if (typeof o.path !== 'string' || o.path.trim() === '') {
+      throw err('INVALID_PLAN', `${ol}.path must be a non-empty string`);
+    }
+    for (const k of ['mustExist', 'mustBeNonEmpty']) {
+      if (o[k] !== undefined && typeof o[k] !== 'boolean') {
+        throw err('INVALID_PLAN', `${ol}.${k} must be a boolean`);
+      }
+    }
+    const item = {
+      path: assertDestination(o.path, `${ol}.path`),
+    };
+    if (o.mustExist !== undefined) item.mustExist = o.mustExist;
+    if (o.mustBeNonEmpty !== undefined) {
+      item.mustBeNonEmpty = o.mustBeNonEmpty;
+    }
+    return item;
+  });
+}
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUUID = (v) => typeof v === 'string' && UUID_RE.test(v);
+
+export function plansDirAbs(ctx) {
+  return resolveInside(ctx.projectRoot, ctx.config.paths.plans, 'paths.plans');
+}
+
+export function planFileAbs(ctx, key) {
+  return path.join(plansDirAbs(ctx), `${key}.json`);
+}
+
+function requireKey(value, label) {
+  if (typeof value !== 'string' || !KEY_RE.test(value)) {
+    throw err('INVALID_VALUE',
+      `${label} must match ${KEY_RE}`);
+  }
+  return value;
+}
+
+// Strict input validation + DAG check. Pure: no file access beyond scope
+// resolution inside the project root.
+export function validatePlanInput(ctx, input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw err('INVALID_PLAN', 'plan input must be an object');
+  }
+  for (const k of Object.keys(input)) {
+    if (!PLAN_INPUT_KEYS.has(k)) {
+      throw err('UNKNOWN_KEY', `plan input has unknown key '${k}'`);
+    }
+  }
+  const key = requireKey(input.key, 'plan.key');
+  const title = typeof input.title === 'string' && input.title.trim() !== ''
+    ? input.title
+    : (() => { throw err('INVALID_VALUE', 'plan.title must be non-empty'); })();
+  const authorContext =
+    typeof input.authorContext === 'string' && input.authorContext.trim() !== ''
+      ? input.authorContext
+      : (() => { throw err('INVALID_VALUE', 'plan.authorContext must be non-empty'); })();
+  // Fail fast on plan-level shared fields: the member loop below forwards
+  // them into task records before normalizePlanV3 runs, so invalid input
+  // must surface here as INVALID_PLAN, not as a task-level error.
+  if (input.directives !== undefined && input.directives !== null
+      && (!Array.isArray(input.directives)
+        || !input.directives.every(
+          (s) => typeof s === 'string' && s.trim() !== ''))) {
+    throw err('INVALID_PLAN',
+      'plan input directives must be an array of non-empty strings or null');
+  }
+  if (input.sharedContext !== undefined && input.sharedContext !== null) {
+    validateSharedContext(input.sharedContext,
+      'plan input sharedContext', 'INVALID_PLAN');
+  }
+  if (input.dataClassification !== undefined
+      && input.dataClassification !== null
+      && !DATA_CLASSIFICATIONS.has(input.dataClassification)) {
+    throw err('INVALID_PLAN',
+      'plan input dataClassification must be public|internal|confidential|pii or null');
+  }
+  // Optional formal pair: both UUIDs together, design bound to the spec at
+  // its current digest — resolved at prepare, stored at V2.
+  const hasPair = input.specId !== undefined || input.designId !== undefined;
+  let spec = null;
+  let design = null;
+  if (hasPair) {
+    if (!isUUID(input.specId) || !isUUID(input.designId)) {
+      throw err('INVALID_ID', 'plan specId and designId must both be UUIDs');
+    }
+    spec = getSpecification(ctx, input.specId);
+    design = getArtifact(ctx, 'design', input.designId);
+    if (design.schemaVersion !== 2 || design.data === undefined
+        || design.data.specId.toLowerCase() !== spec.id.toLowerCase()
+        || design.data.specDigest !== canonicalDigest(spec)) {
+      throw err('INVALID_PLAN',
+        'design must belong to the referenced spec at its current digest');
+    }
+  }
+  const maxTasks = loadLimits().maxPlanTasks;
+  if (!Array.isArray(input.tasks)
+      || input.tasks.length === 0 || input.tasks.length > maxTasks) {
+    throw err('INVALID_PLAN', `plan.tasks must contain 1..${maxTasks} tasks`);
+  }
+
+  const seen = new Set();
+  const tasks = input.tasks.map((t, i) => {
+    if (t === null || typeof t !== 'object' || Array.isArray(t)) {
+      throw err('INVALID_PLAN', `tasks[${i}] is not an object`);
+    }
+    for (const k of Object.keys(t)) {
+      if (!PLAN_TASK_KEYS.has(k)) {
+        throw err('UNKNOWN_KEY', `tasks[${i}] has unknown key '${k}'`);
+      }
+    }
+    const tkey = requireKey(t.key, `tasks[${i}].key`);
+    if (seen.has(tkey)) {
+      throw err('INVALID_PLAN', `duplicate task key '${tkey}'`);
+    }
+    seen.add(tkey);
+    // scenarioRefs requires the plan pair — reject before normalization.
+    if (!hasPair && t.scenarioRefs !== undefined) {
+      throw err('METHODOLOGY_REQUIRED',
+        `tasks[${i}].scenarioRefs requires plan specId+designId`);
+    }
+    if (t.triage !== undefined && !TRIAGE_DECISIONS.has(t.triage)) {
+      throw err('INVALID_PLAN',
+        `tasks[${i}].triage must be do|defer|skip|blocked`);
+    }
+    if (t.triageReason !== undefined
+        && typeof t.triageReason !== 'string') {
+      throw err('INVALID_PLAN', `tasks[${i}].triageReason must be a string`);
+    }
+    const memberExt = {
+      ...validatePlanMemberExt(t, `tasks[${i}]`, 'INVALID_PLAN'),
+      ...validatePlanMemberBrief(t, `tasks[${i}]`, 'INVALID_PLAN'),
+    };
+    const v3Forward = {};
+    for (const k of TASK_V3_FORWARD) {
+      if (t[k] !== undefined) v3Forward[k] = t[k];
+    }
+    // Plan-level shared fields flow to members: directives inherit
+    // whole-field when the member doesn't declare its own; sharedContext
+    // merges plan keys under member keys (member wins per key), and an
+    // explicit member null clears the plan map for that member. Member
+    // records still validate the forwarded value through
+    // normalizeTaskInput, so invalid plan-level input cannot slip through.
+    if (v3Forward.directives === undefined
+        && input.directives !== undefined) {
+      v3Forward.directives = input.directives;
+    }
+    if (t.sharedContext === null) {
+      v3Forward.sharedContext = null;
+    } else if (input.sharedContext !== undefined
+        || t.sharedContext !== undefined) {
+      v3Forward.sharedContext = {
+        ...(input.sharedContext ?? {}), ...(t.sharedContext ?? {}),
+      };
+    }
+    if (v3Forward.dataClassification === undefined
+        && input.dataClassification !== undefined) {
+      v3Forward.dataClassification = input.dataClassification;
+    }
+    const clean = normalizeTaskInput(ctx, {
+      title: t.title, contract: t.contract,
+      authorContext, scope: t.scope === undefined ? [] : t.scope,
+      methodology: t.methodology,
+      ...v3Forward,
+      ...(hasPair ? {
+        specId: input.specId, designId: input.designId,
+        planKey: key, scenarioRefs: t.scenarioRefs,
+      } : {}),
+    });
+    const effortRank = EFFORT_ORDER.get(clean.v3?.effort);
+    const appetiteRank = EFFORT_ORDER.get(clean.v3?.estimate?.appetite);
+    if (effortRank !== undefined && appetiteRank !== undefined
+        && appetiteRank < effortRank) {
+      throw err('INVALID_PLAN',
+        `tasks[${i}].estimate.appetite must be greater than or equal to effort`);
+    }
+    const dependsOn = t.dependsOn === undefined ? [] : t.dependsOn;
+    if (!Array.isArray(dependsOn)) {
+      throw err('INVALID_PLAN', `tasks[${i}].dependsOn must be an array`);
+    }
+    const deps = dependsOn.map((d) => requireKey(d, `tasks[${i}].dependsOn`));
+    return {
+      key: tkey, ...clean, dependsOn: deps, ...memberExt,
+      ...(t.triage !== undefined || t.triageReason !== undefined
+        ? { triage: t.triage ?? null, triageReason: t.triageReason ?? null }
+        : {}),
+    };
+  });
+
+  const v3 = normalizePlanV3(input, seen,
+    (msg) => err('INVALID_PLAN', `plan input: ${msg}`));
+  if (v3?.supersedes != null
+      && !lstatOrNull(planFileAbs(ctx, v3.supersedes))) {
+    throw err('PLAN_NOT_FOUND',
+      `supersedes references unknown plan '${v3.supersedes}'`);
+  }
+  // Idempotent creation: plans have no terminal state, so a createKey is
+  // held for as long as the plan exists — always a hard conflict, never a
+  // silent return of the original (same contract as task createKey).
+  if (v3?.createKey != null) {
+    const dup = listPlans(ctx).plans.find(
+      (p) => p.createKey === v3.createKey);
+    if (dup) {
+      throw err('PLAN_CONFLICT',
+        `createKey '${v3.createKey}' already held by plan '${dup.key}'`);
+    }
+  }
+  validateDag(tasks.map((t) => ({ key: t.key, dependsOn: t.dependsOn })),
+    'plan input', seen);
+  // Formal coverage: union of task assignments must cover the whole spec —
+  // overlaps allowed, no holes. (Membership/live-union re-check is a gate.)
+  if (hasPair) {
+    const all = allScenarioRefs(spec);
+    const union = new Set();
+    for (const t of tasks) {
+      for (const r of t.scenarioRefs) {
+        union.add(`${r.requirementId}/${r.scenarioId}`);
+      }
+    }
+    for (const { requirementId, scenarioId } of all) {
+      if (!union.has(`${requirementId}/${scenarioId}`)) {
+        throw err('INVALID_PLAN',
+          `plan leaves scenario ${requirementId}/${scenarioId} uncovered`);
+      }
+    }
+  }
+  return { key, title, authorContext, tasks, v3,
+    specId: spec?.id, designId: design?.id };
+}
+
+// Shared DAG check used by input validation AND stored-record validation:
+// unknown refs, self-deps and cycles are all rejected.
+export function validateDag(entries, label, seenSet = null) {
+  const known = seenSet || new Set(entries.map((t) => t.key));
+  const depsOf = new Map(entries.map((t) => [t.key, t.dependsOn]));
+  for (const [tkey, deps] of depsOf) {
+    for (const d of deps) {
+      if (d === tkey) {
+        throw err('INVALID_PLAN', `${label}: task '${tkey}' depends on itself`);
+      }
+      if (!known.has(d)) {
+        throw err('INVALID_PLAN',
+          `${label}: task '${tkey}' depends on unknown key '${d}'`);
+      }
+    }
+  }
+  const state = new Map(); // 0=visiting 1=done
+  const visit = (k, chain) => {
+    if (state.get(k) === 1) return;
+    if (state.get(k) === 0) {
+      throw err('INVALID_PLAN',
+        `${label}: dependency cycle through '${[...chain, k].join('->')}'`);
+    }
+    state.set(k, 0);
+    for (const d of depsOf.get(k)) visit(d, [...chain, k]);
+    state.set(k, 1);
+  };
+  for (const k of depsOf.keys()) visit(k, []);
+}
+
+function planDigest(input) {
+  return crypto.createHash('sha256')
+    .update(JSON.stringify(input)).digest('hex');
+}
+
+// Read-only plan build: returns {plan, files} where files covers the plan
+// document plus every task document, each preflighted by the caller.
+export function preparePlan(ctx, input) {
+  const clean = validatePlanInput(ctx, input);
+  const policy = loadPolicy();
+  const at = new Date().toISOString();
+  const tasks = [];
+  const files = [];
+  const maxBytes = loadLimits().maxDocumentBytes;
+  const assertDoc = (content, label) => {
+    if (Buffer.byteLength(content, 'utf8') > maxBytes) {
+      throw err('DOCUMENT_TOO_LARGE',
+        `${label} would exceed ${maxBytes} bytes`);
+    }
+    return content;
+  };
+  const plannedSlugs = [];
+  const prepared = [];
+  for (const t of clean.tasks) {
+    const id = crypto.randomUUID();
+    const slug = nextTaskSlug(ctx, t.title, plannedSlugs);
+    const record = buildTaskRecord(t, {
+      id, at, initial: policy.initial, slug });
+    // nextTaskSlug scans stored tasks only; in-plan records reserve their
+    // slug so two plan tasks with equal titles never share one.
+    plannedSlugs.push(slug);
+    prepared.push({ key: t.key, id, record, deps: t.dependsOn, t });
+  }
+  // Propagate the plan DAG into the record layer: plan dependsOn names
+  // plan keys, but once every member id is known the record can store the
+  // resolved UUIDs. Records without V3 fields (V1/V2 plan tasks) cannot
+  // hold dependsOn and are left untouched.
+  const idByKey = new Map(prepared.map((p) => [p.key, p.id]));
+  for (const p of prepared) {
+    if (p.record.dependsOn !== undefined && p.deps.length > 0) {
+      p.record.dependsOn = p.deps.map((k) => idByKey.get(k));
+    }
+    validateTaskShape(p.record, `plan task '${p.key}'`);
+    tasks.push({
+      key: p.key, id: p.id, dependsOn: p.deps,
+      ...(clean.v3
+        ? { triage: p.t.triage ?? null,
+          triageReason: p.t.triageReason ?? null,
+          rationale: p.t.rationale ?? null,
+          parameterOverrides: p.t.parameterOverrides ?? null,
+          instructionPatches: p.t.instructionPatches ?? null,
+          premortem: p.t.premortem ?? null,
+          stopConditions: p.t.stopConditions ?? null,
+          cynefin: p.t.cynefin ?? null,
+          riskRegister: p.t.riskRegister ?? null,
+          gateJustification: p.t.gateJustification ?? null,
+          verifiedEvidence: p.t.verifiedEvidence ?? null,
+          isItNow: p.t.isItNow ?? null }
+        : {}),
+    });
+    const rel = `${ctx.config.paths.tasks}/${p.id}.json`;
+    files.push({
+      rel,
+      abs: resolveInside(ctx.projectRoot, rel, 'task file'),
+      content: assertDoc(JSON.stringify(p.record, null, 2) + '\n', 'task'),
+    });
+  }
+  const plan = {
+    schemaVersion: clean.v3 ? 3 : (clean.specId !== undefined ? 2 : 1),
+    key: clean.key,
+    title: clean.title,
+    authorContext: clean.authorContext,
+    inputDigest: planDigest(input),
+    tasks,
+    createdAt: at,
+    ...(clean.v3
+      ? {
+        specId: clean.specId ?? null, designId: clean.designId ?? null,
+        ...clean.v3,
+      }
+      : clean.specId !== undefined
+        ? { specId: clean.specId, designId: clean.designId } : {}),
+  };
+  validatePlanShape(plan, 'prepared plan');
+  const planRel = `${ctx.config.paths.plans}/${clean.key}.json`;
+  files.push({
+    rel: planRel,
+    abs: planFileAbs(ctx, clean.key),
+    content: assertDoc(JSON.stringify(plan, null, 2) + '\n', 'plan'),
+  });
+  return { plan, files };
+}
+
+export function validatePlanShape(plan, label = 'plan') {
+  if (plan === null || typeof plan !== 'object' || Array.isArray(plan)) {
+    throw err('PLAN_MALFORMED', `${label} is not an object`);
+  }
+  for (const k of Object.keys(plan)) {
+    if (!PLAN_KEYS.has(k)) {
+      throw err('PLAN_MALFORMED', `${label} has unknown key '${k}'`);
+    }
+  }
+  const maxTasks = loadLimits().maxPlanTasks;
+  const iso = (v) => typeof v === 'string' && v !== ''
+    && !Number.isNaN(Date.parse(v))
+    && new Date(Date.parse(v)).toISOString() === v;
+  if ((plan.schemaVersion !== 1 && plan.schemaVersion !== 2
+        && plan.schemaVersion !== 3)
+      || (plan.schemaVersion === 2
+        && (!isUUID(plan.specId) || !isUUID(plan.designId)))
+      || (plan.schemaVersion === 1
+        && (plan.specId !== undefined || plan.designId !== undefined))
+      || (plan.schemaVersion === 3
+        && (plan.specId === undefined || plan.designId === undefined
+          || (plan.specId !== null && !isUUID(plan.specId))
+          || (plan.designId !== null && !isUUID(plan.designId))
+          || (plan.specId === null) !== (plan.designId === null)))
+      || typeof plan.title !== 'string' || plan.title.trim() === ''
+      || typeof plan.authorContext !== 'string'
+      || plan.authorContext.trim() === ''
+      || typeof plan.inputDigest !== 'string'
+      || !/^[0-9a-f]{64}$/i.test(plan.inputDigest)
+      || !iso(plan.createdAt)) {
+    throw err('PLAN_MALFORMED', `${label} has invalid required fields`);
+  }
+  requireKey(plan.key, `${label}.key`);
+  if (!Array.isArray(plan.tasks) || plan.tasks.length === 0
+      || plan.tasks.length > maxTasks) {
+    throw err('PLAN_MALFORMED', `${label}.tasks must contain 1..${maxTasks}`);
+  }
+  const keys = new Set();
+  const ids = new Set();
+  const taskEntryRequired = ['key', 'id', 'dependsOn', 'triage',
+    'triageReason'];
+  const taskEntryKeys = plan.schemaVersion === 3
+    ? [...taskEntryRequired, ...PLAN_MEMBER_ALL_EXT_KEYS]
+    : ['key', 'id', 'dependsOn'];
+  for (const [i, t] of plan.tasks.entries()) {
+    if (t === null || typeof t !== 'object' || Array.isArray(t)) {
+      throw err('PLAN_MALFORMED', `${label}.tasks[${i}] is not an object`);
+    }
+    for (const k of taskEntryRequired) {
+      if (plan.schemaVersion === 3 && t[k] === undefined) {
+        throw err('PLAN_MALFORMED', `${label}.tasks[${i}] requires '${k}'`);
+      }
+    }
+    for (const k of Object.keys(t)) {
+      if (!taskEntryKeys.includes(k)) {
+        throw err('PLAN_MALFORMED', `${label}.tasks[${i}] has unknown key '${k}'`);
+      }
+    }
+    if (plan.schemaVersion === 3) {
+      if (t.triage !== null && !TRIAGE_DECISIONS.has(t.triage)) {
+        throw err('PLAN_MALFORMED',
+          `${label}.tasks[${i}].triage must be do|defer|skip|blocked or null`);
+      }
+      if (t.triageReason !== null && typeof t.triageReason !== 'string') {
+        throw err('PLAN_MALFORMED',
+          `${label}.tasks[${i}].triageReason must be a string or null`);
+      }
+      validatePlanMemberExt(t, `${label}.tasks[${i}]`, 'PLAN_MALFORMED');
+      validatePlanMemberBrief(t, `${label}.tasks[${i}]`, 'PLAN_MALFORMED');
+    }
+    requireKey(t.key, `${label}.tasks[${i}].key`);
+    if (keys.has(t.key)) {
+      throw err('PLAN_MALFORMED', `${label} duplicates task key '${t.key}'`);
+    }
+    keys.add(t.key);
+    if (!isUUID(t.id)) {
+      throw err('PLAN_MALFORMED', `${label}.tasks[${i}].id is not a UUID`);
+    }
+    const lid = t.id.toLowerCase();
+    if (ids.has(lid)) {
+      throw err('PLAN_MALFORMED', `${label} duplicates task id ${t.id}`);
+    }
+    ids.add(lid);
+    if (!Array.isArray(t.dependsOn)
+        || !t.dependsOn.every((d) => KEY_RE.test(d))) {
+      throw err('PLAN_MALFORMED', `${label}.tasks[${i}].dependsOn invalid`);
+    }
+  }
+  if (plan.schemaVersion === 3) {
+    for (const k of PLAN_V3_KEYS) {
+      if (plan[k] === undefined) {
+        throw err('PLAN_MALFORMED', `${label} V3 requires '${k}'`);
+      }
+    }
+    // Same validators as input: triage map keys must be plan task keys.
+    try {
+      normalizePlanV3(plan, keys, (m) => { throw new Error(m); });
+    } catch (e) {
+      throw err('PLAN_MALFORMED', `${label}: ${e.message}`);
+    }
+  } else {
+    for (const k of [...PLAN_V3_KEYS, ...PLAN_V3_EXT_KEYS]) {
+      if (plan[k] !== undefined) {
+        throw err('PLAN_MALFORMED',
+          `${label} V${plan.schemaVersion} may not carry '${k}'`);
+      }
+    }
+  }
+  // Stored records get the same DAG check as inputs: self, missing, cycles.
+  try {
+    validateDag(plan.tasks.map((t) => ({
+      key: t.key, dependsOn: t.dependsOn,
+    })), label, keys);
+  } catch (e) {
+    if (e && e.code === 'INVALID_PLAN') {
+      throw err('PLAN_MALFORMED', e.message);
+    }
+    throw e;
+  }
+  return plan;
+}
+
+export function getPlan(ctx, key) {
+  requireKey(key, 'plan key');
+  const file = planFileAbs(ctx, key);
+  const st = lstatOrNull(file);
+  if (!st) throw err('PLAN_NOT_FOUND', `plan not found: ${key}`);
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('SYMLINK_REJECTED', `plan file may not be a link: ${key}`);
+  }
+  const limited = readFileLimited(file, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('PLAN_MALFORMED', `plan ${key} exceeds document limit`);
+  }
+  const text = decodeUtf8Strict(
+    limited.content, 'PLAN_MALFORMED', `plan ${key}`);
+  let plan;
+  try {
+    plan = JSON.parse(text);
+  } catch {
+    throw err('PLAN_MALFORMED', `plan ${key} contains malformed JSON`);
+  }
+  try {
+    plan = validatePlanShape(plan, `plan ${key}`);
+  } catch (e) {
+    if (e && e.code === 'PLAN_MALFORMED') throw e;
+    throw err('PLAN_MALFORMED', `plan ${key} failed validation: ${e.message}`);
+  }
+  if (plan.key !== key) {
+    throw err('PLAN_MALFORMED', `plan key ${plan.key} does not match filename`);
+  }
+  return plan;
+}
+
+export function listPlans(ctx) {
+  const dir = plansDirAbs(ctx);
+  const out = { plans: [], malformed: [] };
+  const st = lstatOrNull(dir);
+  if (!st) return out;
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw err('INVALID_PATH', 'plans path is not a real directory');
+  }
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.json')) continue;
+    const file = path.join(dir, name);
+    const fst = lstatOrNull(file);
+    if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
+    const key = name.slice(0, -'.json'.length);
+    try {
+      out.plans.push(getPlan(ctx, key));
+    } catch (e) {
+      out.malformed.push({
+        file: name,
+        error: { code: e.code || 'INTERNAL', message: e.message },
+      });
+    }
+  }
+  return out;
+}
+
+// Dependency readiness from ACTUAL stored task state: ready = PLAN with
+// every dependency CLOSE; closed = CLOSE; blocked = PLAN with unfinished
+// deps; anything else = active. Missing/malformed tasks are errors.
+// The ancestor walk mirrors the ACT gate (checkDependencies in
+// methodology.mjs): transitive, so a closed direct dependency cannot hide
+// an unfinished ancestor and 'ready' is exactly 'would pass the gate now'.
+// getPlan re-validates the stored DAG, so `seen` only bounds each walk to
+// the plan's own task count (maxPlanTasks) as a defensive measure.
+export function nextPlanTasks(ctx, key) {
+  const plan = getPlan(ctx, key);
+  const states = new Map();
+  for (const t of plan.tasks) {
+    const task = getTask(ctx, t.id);
+    states.set(t.key, task);
+  }
+  const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn]));
+  return plan.tasks.map((t) => {
+    const task = states.get(t.key);
+    const unfinished = [];
+    const seen = new Set();
+    const pending = [...t.dependsOn];
+    while (pending.length > 0) {
+      const d = pending.pop();
+      if (seen.has(d)) continue;
+      seen.add(d);
+      if (states.get(d).state !== 'CLOSE') unfinished.push(d);
+      const deps = depsOf.get(d); // keys/DAG re-validated by getPlan
+      if (deps) pending.push(...deps);
+    }
+    let status;
+    if (task.state === 'CLOSE') status = 'closed';
+    else if (t.triage && t.triage !== 'do') status = 'triaged';
+    else if (task.state === 'PLAN' && unfinished.length === 0) status = 'ready';
+    else if (task.state === 'PLAN') status = 'blocked';
+    else status = 'active';
+    return {
+      key: t.key, id: task.id, state: task.state, status,
+      blockedBy: unfinished,
+      ...(t.triage !== undefined
+        ? { triage: t.triage, triageReason: t.triageReason } : {}),
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Owned plans: opt-in journal-backed mutable plan documents.
+//
+// The owned record is the plan DOCUMENT plus a mutable 'plan-ownership'
+// sidecar. Creation commits a two-event create op (plan + sidecar rev0);
+// membership/state evolution commits two-event update ops (CAS on both
+// files) through applyJournaledRecordUpdate. The sidecar carries the
+// append-only operations list the kernel does not index, so reads can
+// rebuild and verify the whole chain. Member task files stay in the task
+// domain: they are created by the legacy all-or-nothing writer and are
+// never adopted, deleted or rewritten by this store. Readiness
+// (nextPlanTasks) is a derived read over live task files and is
+// deliberately NOT part of the proof. The legacy writers above are
+// byte-identical and unchanged.
+// ---------------------------------------------------------------------------
+
+const OWNED_PLAN_INPUT = 'INVALID_OWNED_PLAN_INPUT';
+const OWNED_PLAN_UPDATE_KEYS = ['key', 'expectedRevision', 'plan'];
+const OWNED_PLAN_KIND = 'plan-ownership';
+
+function ownedPlanMalformed(message) {
+  throw err('OWNED_PLAN_MALFORMED', message);
+}
+
+const ownedPlanBytes = ownedDocumentBytes;
+const ownedPlanSha = sha256Hex;
+
+// Closed 11-field mutable ownership sidecar. sourceRevision tracks the
+// plan document revision (0 at create, +1 per committed update op) and
+// operations lists every op that produced a revision, in order.
+function validatePlanOwnership(value, label = 'plan ownership') {
+  return validateChainOwnership(value, {
+    sourceKind: OWNED_PLAN_KIND,
+    recordIdOk: (id) => typeof id === 'string' && KEY_RE.test(id),
+    indexKey: 'operations', updatedAt: true, indexUnique: false,
+    code: 'OWNED_PLAN_MALFORMED', label });
+}
+
+// Single serializer for the sidecar: fixed key order so the proof can
+// byte-rebuild the expected document for any chain prefix.
+function buildPlanOwnership(fields) {
+  const scope = fields.scope;
+  return {
+    schemaVersion: 1, sourceKind: OWNED_PLAN_KIND,
+    recordId: fields.recordId, sourceRevision: fields.sourceRevision,
+    sourceRel: fields.sourceRel, sourceHash: fields.sourceHash,
+    operationId: fields.operationId, operations: [...fields.operations],
+    scope: {
+      workspaceId: scope.workspaceId, projectId: scope.projectId,
+      repositoryId: scope.repositoryId, areaIds: [...scope.areaIds],
+    },
+    createdAt: fields.createdAt, updatedAt: fields.updatedAt,
+  };
+}
+
+export function createOwnedPlanStore(ctx, options) {
+  const { privateCtx, bound } = bindOwnedStore(ctx, options,
+    OWNED_PLAN_INPUT, 'owned plan store');
+  const plansRel = assertDestination(privateCtx.config.paths.plans,
+    'paths.plans');
+  const stateRel = assertDestination(privateCtx.config.paths.state,
+    'paths.state');
+  const planRelFor = (key) => `${plansRel}/${key}.json`;
+  const ownershipRelFor = (key) =>
+    `${stateRel}/plan-ownership/${key}.json`;
+
+  function scope(areaIds) {
+    return ownedScope(bound, areaIds);
+  }
+
+  function requirePlanKey(value, label) {
+    if (typeof value !== 'string' || !KEY_RE.test(value)) {
+      throw err(OWNED_PLAN_INPUT,
+        `${label} must match ${KEY_RE}`);
+    }
+    return value;
+  }
+
+  function parseStoredPlan(bytes, key) {
+    const parsed = parseOwnedJson(bytes, 'OWNED_PLAN_MALFORMED',
+      'plan source');
+    let record;
+    try {
+      record = validatePlanShape(parsed, `owned plan ${key}`);
+    } catch (e) {
+      ownedPlanMalformed(
+        `stored plan failed validation: ${e.message}`);
+    }
+    if (record.key !== key) {
+      ownedPlanMalformed('plan document key does not match its proof');
+    }
+    return record;
+  }
+
+  // Full chain proof shared by get and update: sidecar first, scope
+  // authorization before any content, then every claimed operation must
+  // be committed, shaped and chained, with each op's sidecar snapshot
+  // byte-equal to the expected document for its prefix. Tip post-images
+  // must equal the current bytes. No listing, adoption or fallback.
+  function proveOwnership(key) {
+    const planRel = planRelFor(key);
+    const ownershipRel = ownershipRelFor(key);
+    const sidecarBytes = readOwnedCurrent(bound, ownershipRel, {
+      missingCode: 'OWNED_PLAN_NOT_FOUND',
+      nonRegularCode: 'OWNED_PLAN_MALFORMED', label: 'plan ownership' });
+    const owned = validatePlanOwnership(
+      parseOwnedJson(sidecarBytes, 'OWNED_PLAN_MALFORMED',
+        'plan ownership'));
+    if (owned.recordId !== key || owned.sourceRel !== planRel) {
+      ownedPlanMalformed('plan ownership does not name this record');
+    }
+    authorizeScope(bound, owned.scope);
+    const scopeJson = canonicalJSON(owned.scope);
+    let genesisAt = null;
+    let tipPlanEvent = null;
+    let tipPlanSnapshot = null;
+    let tipSidecarSnapshot = null;
+    for (const hop of walkOwnedIndex(bound, owned.operations, {
+      sourceKind: 'plan', sidecarKind: OWNED_PLAN_KIND,
+      recordId: key, sourceRel: planRel, sidecarRel: ownershipRel,
+      scopeJson, code: 'OWNED_PLAN_MALFORMED',
+      notCommittedCode: 'OWNED_PLAN_NOT_COMMITTED',
+      label: 'plan' })) {
+      if (hop.index === 0) genesisAt = hop.loaded.intent.createdAt;
+      const expected = ownedPlanBytes(validatePlanOwnership(
+        buildPlanOwnership({
+          recordId: key, sourceRevision: hop.index, sourceRel: planRel,
+          sourceHash: hop.source.sourceHash,
+          operationId: hop.operationId,
+          operations: owned.operations.slice(0, hop.index + 1),
+          scope: owned.scope, createdAt: genesisAt,
+          updatedAt: hop.loaded.intent.createdAt }),
+        'plan ownership'), 'plan ownership');
+      if (!hop.sidecarSnapshot.equals(expected)) {
+        ownedPlanMalformed(
+          'plan ownership chain does not match its operations');
+      }
+      tipPlanEvent = hop.source;
+      tipPlanSnapshot = hop.sourceSnapshot;
+      tipSidecarSnapshot = hop.sidecarSnapshot;
+    }
+    if (!tipSidecarSnapshot.equals(sidecarBytes)) {
+      throw err('OWNED_PLAN_SOURCE_CHANGED',
+        'current plan ownership differs from its snapshot');
+    }
+    const currentPlan = readOwnedCurrent(bound, planRel, {
+      missingCode: 'OWNED_PLAN_NOT_FOUND',
+      nonRegularCode: 'OWNED_PLAN_SOURCE_CHANGED', label: 'owned plan' });
+    if (!currentPlan.equals(tipPlanSnapshot)) {
+      throw err('OWNED_PLAN_SOURCE_CHANGED',
+        'current plan source differs from its snapshot');
+    }
+    return {
+      record: parseStoredPlan(Buffer.from(tipPlanSnapshot), key),
+      ownership: owned, tipPlanEvent, tipPlanSnapshot,
+      currentPlanBytes: currentPlan, currentSidecarBytes: sidecarBytes,
+    };
+  }
+
+  function normalizeCreateInput(input) {
+    return normalizeOwnedInput(input, 'plan', OWNED_PLAN_INPUT,
+      'owned plan input');
+  }
+
+  // Update-time domain rules on the caller's next document: stored shape
+  // + DAG (validatePlanShape), immutable provenance fields, stable member
+  // ids for surviving keys, existing files for new member ids and, for
+  // V2 plans, formal member refs plus full scenario coverage.
+  function validateNextPlanDoc(key, doc, current) {
+    validatePlanShape(doc, 'owned plan update');
+    if (doc.key !== key) {
+      throw err(OWNED_PLAN_INPUT,
+        'plan update key does not match the record');
+    }
+    if (doc.schemaVersion !== current.schemaVersion
+        || doc.authorContext !== current.authorContext
+        || doc.inputDigest !== current.inputDigest
+        || doc.createdAt !== current.createdAt
+        || (doc.specId ?? null) !== (current.specId ?? null)
+        || (doc.designId ?? null) !== (current.designId ?? null)) {
+      throw err(OWNED_PLAN_INPUT,
+        'plan update cannot change immutable provenance fields');
+    }
+    const oldByKey = new Map(current.tasks.map((t) => [t.key, t]));
+    for (const t of doc.tasks) {
+      const prev = oldByKey.get(t.key);
+      if (prev && prev.id.toLowerCase() !== t.id.toLowerCase()) {
+        throw err(OWNED_PLAN_INPUT,
+          `member '${t.key}' cannot be rebound to another task id`);
+      }
+    }
+    const oldIds = new Set(current.tasks.map((t) => t.id.toLowerCase()));
+    for (const t of doc.tasks) {
+      if (!oldIds.has(t.id.toLowerCase())) {
+        getTask(privateCtx, t.id); // TASK_NOT_FOUND/TASK_MALFORMED propagate
+      }
+    }
+    if (planCarriesFormalPair(current)) {
+      const spec = getSpecification(privateCtx, current.specId);
+      const union = new Set();
+      for (const t of doc.tasks) {
+        const member = getTask(privateCtx, t.id);
+        if ((member.schemaVersion !== 2 && member.schemaVersion !== 3)
+            || typeof member.specId !== 'string'
+            || typeof member.designId !== 'string'
+            || member.specId.toLowerCase() !== current.specId.toLowerCase()
+            || member.designId.toLowerCase() !== current.designId.toLowerCase()
+            || member.planKey !== key) {
+          throw err('PLAN_MEMBERSHIP_INVALID',
+            `member '${t.key}' lacks matching V2/V3 formal refs`);
+        }
+        for (const r of member.scenarioRefs) {
+          union.add(`${r.requirementId}/${r.scenarioId}`);
+        }
+      }
+      for (const { requirementId, scenarioId } of allScenarioRefs(spec)) {
+        if (!union.has(`${requirementId}/${scenarioId}`)) {
+          throw err('INVALID_PLAN',
+            `plan leaves scenario ${requirementId}/${scenarioId} uncovered`);
+        }
+      }
+    }
+    // Re-emit in the canonical stored field order (same shape the create
+    // serializer produces) so byte identity is stable across updates.
+    // V3 documents keep their plan-level keys AND per-member triage keys —
+    // dropping either would emit a document every subsequent reader
+    // rejects as malformed.
+    const next = {
+      schemaVersion: doc.schemaVersion, key: doc.key, title: doc.title,
+      authorContext: doc.authorContext, inputDigest: doc.inputDigest,
+      tasks: doc.tasks.map((t) => ({ key: t.key, id: t.id,
+        dependsOn: [...t.dependsOn],
+        ...(doc.schemaVersion === 3
+          ? { triage: t.triage, triageReason: t.triageReason,
+            rationale: t.rationale ?? null,
+            parameterOverrides: t.parameterOverrides ?? null,
+            instructionPatches: t.instructionPatches ?? null,
+            premortem: t.premortem ?? null,
+            stopConditions: t.stopConditions ?? null,
+            cynefin: t.cynefin ?? null,
+            riskRegister: t.riskRegister ?? null,
+            gateJustification: t.gateJustification ?? null,
+            verifiedEvidence: t.verifiedEvidence ?? null,
+            isItNow: t.isItNow ?? null }
+          : {}) })),
+      createdAt: doc.createdAt,
+      ...(doc.schemaVersion >= 2
+        ? { specId: doc.specId, designId: doc.designId } : {}),
+      ...(doc.schemaVersion === 3
+        ? Object.fromEntries([...PLAN_V3_KEYS].map((k) => [k, doc[k]]))
+        : {}),
+    };
+    // Revalidate the emitted shape before the CAS write: a malformed
+    // re-emission must fail the update, never persist an unreadable tip.
+    validatePlanShape(next, `update ${doc.key}`);
+    return next;
+  }
+
+  function prepare(input) {
+    const normalized = normalizeCreateInput(input);
+    authorizeScope(bound, scope(normalized.areaIds));
+    const prepared = preparePlan(privateCtx, normalized.plan);
+    const record = prepared.plan;
+    const planRel = planRelFor(record.key);
+    const ownershipRel = ownershipRelFor(record.key);
+    const { projectRoot } = resolveWorkspaceState(bound);
+    resolveInside(projectRoot, planRel, 'plan source');
+    resolveInside(projectRoot, ownershipRel, 'plan ownership');
+    const planFile = prepared.files.at(-1);
+    if (planFile.rel !== planRel) {
+      throw err('INTERNAL', 'prepared plan file does not match its path');
+    }
+    const planBytes = Buffer.from(planFile.content, 'utf8');
+    ownedPlanBytes(record, 'plan source');
+    const probeOwnership = ownedPlanBytes(validatePlanOwnership(
+      buildPlanOwnership({
+        recordId: record.key, sourceRevision: 0, sourceRel: planRel,
+        sourceHash: ownedPlanSha(planBytes),
+        operationId: '00000000-0000-0000-0000-000000000000',
+        operations: ['00000000-0000-0000-0000-000000000000'],
+        scope: scope(normalized.areaIds),
+        createdAt: record.createdAt, updatedAt: record.createdAt }),
+      'plan ownership'), 'plan ownership');
+    const planned = preflightPlan(projectRoot, [
+      ...prepared.files.map((f) => ({ rel: f.rel, content: f.content })),
+      { rel: ownershipRel, content: probeOwnership },
+    ]);
+    return { mode: 'dry-run', record, sourceRel: planRel, ownershipRel,
+      files: planned.map((f) => ({ path: f.rel, action: f.action })),
+      reservesIds: false };
+  }
+
+  function create(input) {
+    const normalized = normalizeCreateInput(input);
+    authorizeScope(bound, scope(normalized.areaIds));
+    const { projectRoot } = resolveWorkspaceState(bound);
+    const prepared = preparePlan(privateCtx, normalized.plan);
+    const record = prepared.plan;
+    const planRel = planRelFor(record.key);
+    const ownershipRel = ownershipRelFor(record.key);
+    // Fail before the task leg when either owned destination exists.
+    for (const rel of [planRel, ownershipRel]) {
+      const abs = resolveInside(projectRoot, rel,
+        'owned plan destination');
+      if (lstatOrNull(abs)) {
+        throw err('OWNED_PLAN_CONFLICT',
+          `owned plan destination exists: ${rel}`);
+      }
+    }
+    // Member task files stay in the task domain: legacy all-or-nothing
+    // writer, byte-identical. A failed journal op afterwards can leave
+    // inert unreferenced task files - never a committed plan missing
+    // them (the reverse ordering is strictly worse).
+    const taskFiles = prepared.files.filter((f) => f.rel !== planRel);
+    const appliedTasks = applyExclusiveFiles(projectRoot, taskFiles);
+    let built = null;
+    const journal = applyJournaledRecordCreation(bound, (identity) => {
+      const planFile = prepared.files.at(-1);
+      const sourceBytes = Buffer.from(planFile.content, 'utf8');
+      const owned = validatePlanOwnership(buildPlanOwnership({
+        recordId: record.key, sourceRevision: 0, sourceRel: planRel,
+        sourceHash: ownedPlanSha(sourceBytes),
+        operationId: identity.operationId,
+        operations: [identity.operationId],
+        scope: scope(normalized.areaIds),
+        createdAt: identity.createdAt, updatedAt: identity.createdAt }),
+        'plan ownership');
+      const sidecarBytes = ownedPlanBytes(owned, 'plan ownership');
+      built = { record, sourceRel: planRel, ownershipRel };
+      return [
+        { sourceKind: 'plan', recordId: record.key, sourceRevision: 0,
+          areaIds: [...normalized.areaIds],
+          file: { rel: planRel, content: sourceBytes } },
+        { sourceKind: OWNED_PLAN_KIND, recordId: record.key,
+          sourceRevision: 0, areaIds: [...normalized.areaIds],
+          file: { rel: ownershipRel, content: sidecarBytes } },
+      ];
+    });
+    return { mode: 'applied', record: built.record,
+      sourceRel: built.sourceRel, ownershipRel: built.ownershipRel,
+      taskFiles: appliedTasks.files,
+      ownershipConfirmed: journal.status === 'committed'
+        && journal.journalState === 'confirmed',
+      journal };
+  }
+
+  function update(input) {
+    assertRecordObject(input, OWNED_PLAN_UPDATE_KEYS,
+      OWNED_PLAN_UPDATE_KEYS, OWNED_PLAN_INPUT, 'owned plan update input');
+    const key = requirePlanKey(input.key, 'owned plan update key');
+    if (!Number.isSafeInteger(input.expectedRevision)
+        || input.expectedRevision < 0) {
+      throw err(OWNED_PLAN_INPUT,
+        'owned plan update expectedRevision must be an integer >= 0');
+    }
+    const next = cloneRecordJSON(input.plan);
+    // Prove the current chain first: a forged or lagging sidecar is
+    // rejected before any new op, never adopted into the history.
+    const proven = proveOwnership(key);
+    if (input.expectedRevision !== proven.ownership.sourceRevision) {
+      throw err('REVISION_MISMATCH',
+        `expected revision ${input.expectedRevision} but stored `
+        + proven.ownership.sourceRevision);
+    }
+    const planRel = planRelFor(key);
+    const ownershipRel = ownershipRelFor(key);
+    const doc = validateNextPlanDoc(key, next, proven.record);
+    const nextBytes = ownedPlanBytes(doc, 'plan source');
+    const currentBytes = proven.currentPlanBytes;
+    if (nextBytes.equals(currentBytes)) {
+      return { mode: 'unchanged', record: proven.record,
+        sourceRel: planRel, ownershipRel,
+        sourceRevision: proven.ownership.sourceRevision };
+    }
+    const areaIds = [...proven.ownership.scope.areaIds];
+    const previousRevision = proven.ownership.sourceRevision;
+    let built = null;
+    const journal = applyJournaledRecordUpdate(bound, (identity) => {
+      const owned = validatePlanOwnership(buildPlanOwnership({
+        recordId: key, sourceRevision: previousRevision + 1,
+        sourceRel: planRel, sourceHash: ownedPlanSha(nextBytes),
+        operationId: identity.operationId,
+        operations: [...proven.ownership.operations,
+          identity.operationId],
+        scope: proven.ownership.scope,
+        createdAt: proven.ownership.createdAt,
+        updatedAt: identity.createdAt }), 'plan ownership');
+      const sidecarBytes = ownedPlanBytes(owned, 'plan ownership');
+      built = { record: doc };
+      return [
+        { sourceKind: 'plan', recordId: key,
+          sourceRevision: previousRevision,
+          previousHash: ownedPlanSha(currentBytes), areaIds: [...areaIds],
+          file: { rel: planRel, content: nextBytes } },
+        { sourceKind: OWNED_PLAN_KIND, recordId: key,
+          sourceRevision: previousRevision,
+          previousHash: ownedPlanSha(proven.currentSidecarBytes),
+          areaIds: [...areaIds],
+          file: { rel: ownershipRel, content: sidecarBytes } },
+      ];
+    });
+    return { mode: 'applied', record: built.record,
+      sourceRel: planRel, ownershipRel,
+      sourceRevision: previousRevision + 1,
+      updateConfirmed: journal.status === 'committed'
+        && journal.journalState === 'confirmed',
+      journal };
+  }
+
+  function get(key) {
+    requirePlanKey(key, 'owned plan key');
+    const proven = proveOwnership(key);
+    return { record: proven.record, ownership: proven.ownership,
+      locator: { operationId: proven.ownership.operationId,
+        eventId: proven.tipPlanEvent.eventId },
+      sourceRevision: proven.ownership.sourceRevision,
+      isCurrentSource: true, memoryConsulted: false };
+  }
+
+  return Object.freeze({ prepare, create, get, update });
+}
+
+// Execution schedule: groups a plan's open, non-triaged tasks into waves
+// by dependency depth. A task enters wave W once every unfinished
+// dependency sits in an earlier wave; closed deps are already satisfied.
+// Tasks in the same wave are dependency-free among themselves and safe
+// to run in parallel — the host executes; the harness only schedules.
+export function planWaves(ctx, key) {
+  const plan = getPlan(ctx, key);
+  const statuses = new Map(nextPlanTasks(ctx, key).map((t) => [t.key, t]));
+  const depth = new Map();
+  const waves = [];
+  const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn ?? []]));
+  const pending = new Set([...statuses.entries()]
+    .filter(([, t]) => t.status === 'ready' || t.status === 'blocked'
+      || t.status === 'active')
+    .map(([k]) => k));
+  let safety = pending.size + 1;
+  while (pending.size > 0 && safety-- > 0) {
+    const wave = [];
+    for (const k of pending) {
+      const unsatisfied = (depsOf.get(k) ?? [])
+        .filter((d) => pending.has(d));
+      if (unsatisfied.length === 0) wave.push(k);
+    }
+    if (wave.length === 0) break; // cyclic/unsatisfiable remainder
+    for (const k of wave) {
+      pending.delete(k);
+      depth.set(k, waves.length);
+    }
+    waves.push(wave.map((k) => {
+      const t = statuses.get(k);
+      return { key: k, id: t.id, state: t.state, status: t.status,
+        ...(t.triage !== undefined ? { triage: t.triage } : {}) };
+    }));
+  }
+  return {
+    plan: { key: plan.key, title: plan.title },
+    waves: waves.map((tasks, i) => ({ wave: i, parallel: tasks.length > 1,
+      tasks })),
+    unscheduled: [...pending].map((k) => ({ key: k,
+      ...(statuses.get(k) ?? {}) })),
+    closed: [...statuses.values()].filter((t) => t.status === 'closed')
+      .map((t) => t.key),
+    triaged: [...statuses.values()].filter((t) => t.status === 'triaged')
+      .map((t) => ({ key: t.key, triage: t.triage, reason: t.triageReason })),
+  };
+}
+
+// Derived plan status — computed from member task states, never
+// persisted. A member counts as done on CLOSE or on a terminal
+// disposition (dropped work the plan intentionally gave up).
+const PLAN_STATUS_ACTIVE = new Set(
+  ['RESEARCH', 'ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW',
+    'ACCEPT']);
+const PLAN_STATUS_DROPPED = new Set(
+  ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
+
+export function derivePlanStatus(members) {
+  if (members.length === 0) return 'empty';
+  const isDone = (m) => m.state === 'CLOSE'
+    || PLAN_STATUS_DROPPED.has(m.disposition?.kind);
+  // An ABANDONed member is a terminal failure of the plan as declared:
+  // nothing models a replacement member, so it fails loudly regardless
+  // of remaining work.
+  if (members.some((m) => m.state === 'ABANDON')) return 'failed';
+  if (members.every(isDone)) return 'completed';
+  if (members.some((m) => m.state === 'STALL')) return 'blocked';
+  if (members.some((m) => PLAN_STATUS_ACTIVE.has(m.state))) return 'active';
+  if (members.some(isDone)) return 'partial';
+  return 'draft';
+}
+
+// `plan status KEY`: the derived view — status plus a per-state count
+// histogram, the in-flight members and a percent over done work.
+// Disposition-dropped members fold into `dropped`; unreadable members
+// fold into `unreadable` (they count as neither done nor active).
+export function planStatus(ctx, key) {
+  const plan = getPlan(ctx, key);
+  const counts = {};
+  const activeTasks = [];
+  let done = 0;
+  const members = plan.tasks.map((t) => {
+    let state = null;
+    let disposition = null;
+    let error = null;
+    try {
+      const rec = getTask(ctx, t.id);
+      state = rec.state;
+      disposition = rec.disposition ?? null;
+    } catch (e) { error = e.code ?? 'ERROR'; }
+    const dropped = PLAN_STATUS_DROPPED.has(disposition?.kind);
+    const bucket = error !== null ? 'unreadable'
+      : dropped ? 'dropped' : state;
+    counts[bucket] = (counts[bucket] ?? 0) + 1;
+    if (state === 'CLOSE' || dropped) done += 1;
+    if (PLAN_STATUS_ACTIVE.has(state)) {
+      activeTasks.push({ key: t.key, id: t.id, state });
+    }
+    return { key: t.key, id: t.id, state, disposition, error };
+  });
+  const total = members.length;
+  return {
+    plan: key,
+    status: derivePlanStatus(members),
+    percent: total === 0 ? null : Math.round((done / total) * 100),
+    done, total, counts, activeTasks, members,
+  };
+}
+
+// `goal show ID` rollup: derives task linkage (task.goalIds), plan
+// linkage (member planKey ∪ goal.linkedPlanKeys), per-state counts,
+// percent, evaluated successMetrics and a coarse deadline health.
+// Read-only — nothing persists. Lives here rather than worklog.mjs
+// because it joins plans (planStatus) — worklog cannot import this
+// module without a cycle.
+// `plan preview KEY`: the pre-execution x-ray — members, wave schedule,
+// initial readiness, ordering risks and an aggregate token estimate of
+// what a host reads to run the plan. Strictly read-only: nothing is
+// persisted, mirroring the recordPlanRun preview contract.
+export function previewPlan(ctx, key) {
+  const plan = getPlan(ctx, key);
+  // planStatus tolerates unreadable member files (per-member try/catch);
+  // nextPlanTasks and planWaves throw on them — so member records are
+  // read first and readiness/waves degrade when any read fails.
+  const status = planStatus(ctx, key);
+  const records = new Map();
+  const risks = [];
+  for (const t of plan.tasks) {
+    try {
+      records.set(t.key, getTask(ctx, t.id));
+    } catch (e) {
+      risks.push({ kind: 'unreadable', member: t.key,
+        error: e.code ?? 'ERROR' });
+    }
+  }
+  const schedulable = !risks.some((r) => r.kind === 'unreadable');
+  const next = schedulable ? nextPlanTasks(ctx, key) : [];
+  const schedule = schedulable
+    ? planWaves(ctx, key) : { waves: null, unscheduled: null };
+
+  if (schedule.unscheduled?.length > 0) {
+    risks.push({ kind: 'unschedulable',
+      members: schedule.unscheduled.map((u) => u.key),
+      note: 'wave solver left members unscheduled — inspect dependsOn '
+        + 'for cycles or unsatisfiable chains' });
+  }
+  const triaged = new Map(plan.tasks
+    // V3 descriptors carry explicit `triage: null` — truthy check, same
+    // as nextPlanTasks; `!== undefined` would count nulls as triaged.
+    .filter((t) => t.triage && t.triage !== 'do')
+    .map((t) => [t.key, t.triage]));
+  for (const n of next) {
+    if (n.status !== 'blocked') continue;
+    const hit = n.blockedBy.filter((d) => triaged.has(d));
+    if (hit.length > 0) {
+      risks.push({ kind: 'triage-block', member: n.key, blockers: hit,
+        note: 'blocked by triaged member(s)' });
+    }
+  }
+  // nextPlanTasks/planWaves ignore terminal dispositions — a dropped
+  // member in a non-terminal state is still scheduled. Flag it instead
+  // of changing upstream semantics (out of scope for a read-only
+  // surface; same gap exists in `plan next`/`plan run`).
+  for (const n of next) {
+    const rec = records.get(n.key);
+    if (rec && PLAN_STATUS_DROPPED.has(rec.disposition?.kind)
+        && n.status !== 'closed' && n.status !== 'triaged') {
+      risks.push({ kind: 'dropped-scheduled', member: n.key,
+        disposition: rec.disposition.kind,
+        note: 'terminally disposed member is still scheduled — '
+          + 'plan next/waves do not filter dispositions (upstream gap)' });
+    }
+  }
+  // Parallel wave members declaring overlapping write regions can
+  // collide — same equal-or-containment rule as preAction hooks; an
+  // empty scope declares no region and never overlaps.
+  for (const w of schedule.waves ?? []) {
+    if (!w.parallel) continue;
+    const scoped = w.tasks
+      .map((t) => [t.key, records.get(t.key)?.scope ?? []])
+      .filter(([, s]) => s.length > 0);
+    for (let i = 0; i < scoped.length; i++) {
+      for (let j = i + 1; j < scoped.length; j++) {
+        const [ka, sa] = scoped[i];
+        const [kb, sb] = scoped[j];
+        const overlaps = sa.some((a) => sb.some((b) => a === b
+          || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)));
+        if (overlaps) {
+          risks.push({ kind: 'scope-overlap', wave: w.wave,
+            members: [ka, kb],
+            note: 'parallel members declare overlapping write regions' });
+        }
+      }
+    }
+  }
+
+  const members = plan.tasks.map((t) => ({
+    key: t.key, id: t.id,
+    estimatedTokens: records.has(t.key)
+      ? estimateJson(records.get(t.key)).estimatedTokens : null,
+  }));
+  const membersTokens = members
+    .reduce((acc, m) => acc + (m.estimatedTokens ?? 0), 0);
+  // estimateJson measures the re-serialized doc — file whitespace is
+  // lost; heuristic only, not a byte count.
+  const planTokens = estimateJson(plan).estimatedTokens;
+  const byStatus = (s) => next.filter((n) => n.status === s);
+  return {
+    schemaVersion: 1,
+    mode: 'preview',
+    plan: { key: plan.key, title: plan.title },
+    derivedStatus: status.status,
+    percent: status.percent,
+    readiness: schedulable ? {
+      counts: status.counts,
+      ready: byStatus('ready').map((n) => n.key),
+      blocked: byStatus('blocked')
+        .map((n) => ({ key: n.key, blockedBy: n.blockedBy })),
+      active: byStatus('active').map((n) => n.key),
+      closed: byStatus('closed').map((n) => n.key),
+      triaged: byStatus('triaged')
+        .map((n) => ({ key: n.key, triage: n.triage,
+          reason: n.triageReason ?? null })),
+    } : { degraded: true, counts: status.counts,
+      note: 'member read failures — see orderingRisks' },
+    waves: schedule.waves,
+    unscheduled: schedule.unscheduled,
+    orderingRisks: risks,
+    tokenEstimate: {
+      estimator: TOKEN_ESTIMATOR,
+      plan: planTokens,
+      members,
+      total: planTokens + membersTokens,
+    },
+  };
+}
+
+function evaluateGoalMetric(m) {
+  const out = { ...m, met: null };
+  if (m.current === null || m.current === undefined) return out;
+  const num = typeof m.target === 'number' && typeof m.current === 'number';
+  const cmp = num ? (a, b) => a - b
+    : typeof m.target === 'string' && typeof m.current === 'string'
+      ? (a, b) => (a < b ? -1 : a > b ? 1 : 0) : null;
+  if (cmp === null) return out; // mixed types: unevaluable, not failed
+  const d = cmp(m.current, m.target);
+  out.met = m.operator === 'eq' ? d === 0
+    : m.operator === 'lt' ? d < 0
+    : m.operator === 'lte' ? d <= 0
+    : m.operator === 'gte' ? d >= 0
+    : d > 0;
+  return out;
+}
+
+export function goalRollup(ctx, goalId) {
+  if (!isUUID(goalId)) {
+    throw err('INVALID_ID', 'goal id must be a UUID');
+  }
+  const goal = listGoals(ctx).goals.find(
+    (g) => g.id.toLowerCase() === goalId.toLowerCase());
+  if (!goal) {
+    throw err('INVALID_ID', `goal ${goalId} not found`);
+  }
+  const gid = goal.id.toLowerCase();
+  const linked = listTasks(ctx).tasks.filter(
+    (t) => (t.goalIds ?? []).some((id) =>
+      typeof id === 'string' && id.toLowerCase() === gid));
+  const counts = {};
+  let done = 0;
+  for (const t of linked) {
+    const dropped = PLAN_STATUS_DROPPED.has(t.disposition?.kind);
+    counts[dropped ? 'dropped' : t.state] =
+      (counts[dropped ? 'dropped' : t.state] ?? 0) + 1;
+    if (t.state === 'CLOSE' || dropped) done += 1;
+  }
+  const percent = linked.length === 0 ? null
+    : Math.round((done / linked.length) * 100);
+  const planKeys = new Set(
+    linked.map((t) => t.planKey).filter((k) => typeof k === 'string'));
+  for (const k of goal.linkedPlanKeys ?? []) planKeys.add(k);
+  const plans = [...planKeys].sort().map((k) => {
+    try {
+      const st = planStatus(ctx, k);
+      return { key: k, status: st.status, percent: st.percent };
+    } catch (e) {
+      return { key: k, status: null, error: e.code ?? 'ERROR' };
+    }
+  });
+  const deadline = typeof goal.deadline === 'string'
+    ? Date.parse(goal.deadline) : NaN;
+  const health = !Number.isFinite(deadline) ? null
+    : percent === 100 ? 'on-track'
+    : Date.now() > deadline ? 'at-risk' : 'on-track';
+  return {
+    goal,
+    tasks: linked.map((t) => ({
+      id: t.id, title: t.title ?? null, state: t.state,
+      disposition: t.disposition ?? null, planKey: t.planKey ?? null,
+    })),
+    taskCount: linked.length,
+    counts,
+    percent,
+    plans,
+    successMetrics: (goal.successMetrics ?? []).map(evaluateGoalMetric),
+    health,
+  };
+}
+
+const MAX_PLAN_RUN_CHECKPOINTS = 50;
+const MAX_PLAN_CONCLUSIONS = 50;
+
+export function planConclusionRel(ctx, key) {
+  if (typeof key !== 'string' || !KEY_RE.test(key)) {
+    throw err('INVALID_VALUE', 'plan key must be a lowercase slug');
+  }
+  return `${ctx.config.paths.state}/plan-conclusions/${key}.json`;
+}
+
+function readPlanConclusionRecord(ctx, key) {
+  const rel = planConclusionRel(ctx, key);
+  const abs = resolveInside(ctx.projectRoot, rel, 'plan conclusion');
+  const st = lstatOrNull(abs);
+  if (!st) return { abs, rel, record: null };
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('PLAN_RUN_MALFORMED',
+      `plan conclusion path is not a regular file: ${rel}`);
+  }
+  const limits = loadLimits();
+  let parsed;
+  try {
+    const limited = readFileLimited(abs, limits.maxDocumentBytes);
+    if (limited.exceeded) {
+      throw err('DOCUMENT_TOO_LARGE',
+        `plan conclusion '${key}' exceeds ${limits.maxDocumentBytes} bytes`);
+    }
+    const text = decodeUtf8Strict(limited.content, 'PLAN_RUN_MALFORMED', rel);
+    parsed = JSON.parse(text);
+  } catch (e) {
+    if (e && e.code) throw e;
+    throw err('PLAN_RUN_MALFORMED',
+      `plan conclusion '${key}' is not valid JSON`);
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)
+      || parsed.schemaVersion !== 1 || parsed.planKey !== key
+      || !Number.isSafeInteger(parsed.revision) || parsed.revision < 0
+      || !Array.isArray(parsed.conclusions)
+      || parsed.conclusions.length > MAX_PLAN_CONCLUSIONS) {
+    throw err('PLAN_RUN_MALFORMED',
+      `plan conclusion record for '${key}' has invalid shape`);
+  }
+  return { abs, rel, record: parsed };
+}
+
+// Terminal member outcomes for the retrospective: CLOSE -> 'ok',
+// ABANDON -> 'fail', terminal disposition -> 'dropped' (descoped, not
+// failed — the outcomes log has no third value, so dropped members get
+// no outcome entry, only a place in the summary/report).
+function memberOutcome(state, disposition) {
+  if (state === 'CLOSE') return 'ok';
+  if (state === 'ABANDON') return 'fail';
+  if (PLAN_STATUS_DROPPED.has(disposition?.kind)) return 'dropped';
+  return null;
+}
+
+// `plan conclude KEY`: retrospective over member outcomes. Read-only
+// without apply; with apply it appends per-member outcomes to the
+// worklog (once per member — earlier conclusions are remembered), a
+// plan-level activity line, an optional report artifact and a bounded
+// conclusion record that makes repeat calls idempotent.
+export function concludePlan(ctx, key,
+    { apply = false, partial = false, report = false, now } = {}) {
+  const plan = getPlan(ctx, key);
+  const members = plan.tasks.map((t) => {
+    let rec = null;
+    let error = null;
+    try { rec = getTask(ctx, t.id); } catch (e) {
+      error = e.code ?? 'ERROR';
+    }
+    const state = rec?.state ?? null;
+    const disposition = rec?.disposition ?? null;
+    const outcome = error !== null ? null
+      : memberOutcome(state, disposition);
+    const created = rec?.createdAt ? Date.parse(rec.createdAt) : null;
+    const updated = rec?.updatedAt ? Date.parse(rec.updatedAt) : null;
+    return {
+      key: t.key, id: t.id, state, disposition, outcome, error,
+      skills: Array.isArray(rec?.skills) ? rec.skills : [],
+      durationMs: created !== null && updated !== null
+        ? Math.max(0, updated - created) : null,
+    };
+  });
+  const pending = members.filter((m) => m.outcome === null);
+  if (pending.length > 0 && !partial) {
+    throw err('PLAN_NOT_TERMINAL',
+      `plan '${key}' has ${pending.length} non-terminal member(s): `
+        + pending.map((m) => m.key).join(', ')
+        + ' — pass --partial to conclude anyway');
+  }
+  const counts = {};
+  for (const m of members) {
+    const bucket = m.error !== null ? 'unreadable' : (m.outcome ?? m.state);
+    counts[bucket] = (counts[bucket] ?? 0) + 1;
+  }
+  const summary = {
+    plan: key,
+    status: derivePlanStatus(members),
+    partial,
+    counts,
+    members: members.map((m) => ({
+      key: m.key, id: m.id, state: m.state, outcome: m.outcome,
+      durationMs: m.durationMs, skills: m.skills,
+      ...(m.disposition ? { disposition: m.disposition } : {}),
+      ...(m.error ? { error: m.error } : {}),
+    })),
+  };
+  // Idempotency digest over the member outcome set.
+  const digest = canonicalDigest({
+    members: members.map((m) => [m.id, m.state, m.disposition?.kind ?? null]),
+    partial,
+  });
+  const { rel, record } = readPlanConclusionRecord(ctx, key);
+  const latest = record?.conclusions[record.conclusions.length - 1] ?? null;
+  const ts = typeof now === 'string' && now ? now : new Date().toISOString();
+
+  const recorded = new Set(
+    (record?.conclusions ?? []).flatMap((c) => c.wroteMembers ?? []));
+  const toWrite = members.filter(
+    (m) => (m.outcome === 'ok' || m.outcome === 'fail')
+      && !recorded.has(m.id));
+
+  if (!apply) {
+    return {
+      mode: 'preview', plan: key, summary, digest,
+      alreadyConcluded: latest !== null && latest.digest === digest,
+      wouldWrite: {
+        outcomes: toWrite.map((m) => m.id),
+        activity: true, report,
+      },
+      path: rel,
+    };
+  }
+  if (latest !== null && latest.digest === digest) {
+    return {
+      mode: 'noop', plan: key, summary: latest.summary, digest,
+      wrote: { outcomes: 0, activity: false, report: false },
+      path: rel,
+    };
+  }
+
+  const abs = resolveInside(ctx.projectRoot, rel, 'plan conclusion');
+  mkdirpSync(path.dirname(abs));
+  const lock = acquireVerifiedLock(
+    `${abs}.lock`, 'PLAN_RUN_LOCKED',
+    `plan conclusion for '${key}' is locked by another writer`);
+  const tmpAbs = `${abs}.tmp.${crypto.randomBytes(8).toString('hex')}`;
+  try {
+    // Worklog side effects happen first; the record only marks them as
+    // written after they actually land, so a crash mid-write leaves no
+    // phantom marks and the next call simply retries.
+    for (const m of toWrite) {
+      appendWorklog(ctx, 'outcomes', {
+        taskId: m.id, outcome: m.outcome, skills: m.skills });
+    }
+    appendWorklog(ctx, 'activity', {
+      taskId: null,
+      title: `plan conclude '${key}'`,
+      summary: `status ${summary.status}; ok ${counts.ok ?? 0}, fail `
+        + `${counts.fail ?? 0}, dropped ${counts.dropped ?? 0}`
+        + (partial ? `, ${pending.length} pending (partial)` : ''),
+      kind: 'plan-conclusion',
+      linked: `plan:${key}`,
+    });
+    let reportRel = null;
+    if (report) {
+      const prepared = prepareArtifact(ctx, 'report', {
+        title: `plan conclusion '${key}'`,
+        body: JSON.stringify(summary, null, 2),
+        references: [],
+      });
+      mkdirpSync(path.dirname(prepared.file.abs));
+      const rtmp = `${prepared.file.abs}.tmp.`
+        + crypto.randomBytes(8).toString('hex');
+      fs.writeFileSync(rtmp, prepared.file.content, { flag: 'wx' });
+      fs.renameSync(rtmp, prepared.file.abs);
+      reportRel = prepared.file.rel;
+    }
+    const conclusion = {
+      at: ts, digest, partial,
+      summary,
+      wroteMembers: toWrite.map((m) => m.id),
+      ...(reportRel !== null ? { report: reportRel } : {}),
+    };
+    const next = {
+      schemaVersion: 1,
+      planKey: key,
+      revision: (record?.revision ?? -1) + 1,
+      createdAt: record?.createdAt ?? ts,
+      updatedAt: ts,
+      conclusions: [...(record?.conclusions ?? []), conclusion]
+        .slice(-MAX_PLAN_CONCLUSIONS),
+    };
+    const payload = JSON.stringify(next, null, 2) + '\n';
+    const limits = loadLimits();
+    if (Buffer.byteLength(payload, 'utf8') > limits.maxDocumentBytes) {
+      throw err('DOCUMENT_TOO_LARGE',
+        `plan conclusion record for '${key}' exceeds ${limits.maxDocumentBytes} bytes`);
+    }
+    fs.writeFileSync(tmpAbs, payload, { flag: 'wx' });
+    fs.renameSync(tmpAbs, abs);
+    return {
+      mode: 'applied', plan: key, summary, digest,
+      wrote: {
+        outcomes: toWrite.length, activity: true,
+        report: reportRel !== null,
+        ...(reportRel !== null ? { reportPath: reportRel } : {}),
+      },
+      path: rel,
+    };
+  } catch (e) {
+    removeIfExists(tmpAbs);
+    throw e;
+  } finally {
+    releaseVerifiedLock(lock);
+  }
+}
+
+
+export function planRunRel(ctx, key) {
+  if (typeof key !== 'string' || !KEY_RE.test(key)) {
+    throw err('INVALID_VALUE', 'plan key must be a lowercase slug');
+  }
+  return `${ctx.config.paths.state}/plan-runs/${key}.json`;
+}
+
+function validatePlanRunRecord(raw, key) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw err('PLAN_RUN_MALFORMED', `plan run record for '${key}' must be an object`);
+  }
+  if (raw.schemaVersion !== 1 || raw.planKey !== key
+      || !Number.isSafeInteger(raw.revision) || raw.revision < 0
+      || !Array.isArray(raw.checkpoints)
+      || raw.checkpoints.length > MAX_PLAN_RUN_CHECKPOINTS) {
+    throw err('PLAN_RUN_MALFORMED', `plan run record for '${key}' has invalid shape`);
+  }
+  return raw;
+}
+
+function readPlanRunRecord(ctx, key) {
+  const rel = planRunRel(ctx, key);
+  const abs = resolveInside(ctx.projectRoot, rel, 'plan run');
+  const st = lstatOrNull(abs);
+  if (!st) return { abs, rel, record: null };
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('PLAN_RUN_MALFORMED', `plan run path is not a regular file: ${rel}`);
+  }
+  const limits = loadLimits();
+  let parsed;
+  try {
+    const limited = readFileLimited(abs, limits.maxDocumentBytes);
+    if (limited.exceeded) {
+      throw err('DOCUMENT_TOO_LARGE',
+        `plan run '${key}' exceeds ${limits.maxDocumentBytes} bytes`);
+    }
+    const text = decodeUtf8Strict(limited.content, 'PLAN_RUN_MALFORMED', rel);
+    parsed = JSON.parse(text);
+  } catch (e) {
+    if (e && e.code) throw e;
+    throw err('PLAN_RUN_MALFORMED', `plan run '${key}' is not valid JSON`);
+  }
+  return { abs, rel, record: validatePlanRunRecord(parsed, key) };
+}
+
+function summarizeResume(schedule, record) {
+  const remainingTasks = schedule.waves.flatMap((w) => w.tasks.map((t) => t.key));
+  const totalTasks = remainingTasks.length + schedule.closed.length
+    + schedule.triaged.length + schedule.unscheduled.length;
+  const completedTasks = schedule.closed.length;
+  const percent = totalTasks === 0 ? 100
+    : Math.round((completedTasks / totalTasks) * 100);
+  const prevClosed = new Set(record?.latest?.closed ?? []);
+  const completedSinceLastCheckpoint = schedule.closed.filter(
+    (k) => !prevClosed.has(k));
+  return {
+    totalTasks,
+    completedTasks,
+    remainingTasks,
+    remainingWaves: schedule.waves.length,
+    percent,
+    nextWave: schedule.waves[0] ?? null,
+    completedSinceLastCheckpoint,
+    complete: remainingTasks.length === 0 && schedule.unscheduled.length === 0,
+  };
+}
+
+// Read-only view of persisted plan-run progress combined with live wave
+// readiness so interrupted multi-task runs can resume accurately.
+export function planRunState(ctx, key) {
+  const schedule = planWaves(ctx, key);
+  const { rel, record } = readPlanRunRecord(ctx, key);
+  const resume = summarizeResume(schedule, record);
+  return {
+    persisted: record !== null,
+    path: rel,
+    run: record,
+    resume,
+  };
+}
+
+// Computes the wave schedule and builds a bounded execution checkpoint.
+// Without apply=true it is strictly read-only (preview); with apply=true
+// it persists atomically under a verified lock at <state>/plan-runs/<key>.json.
+export function recordPlanRun(ctx, key, { apply = false, now } = {}) {
+  const schedule = planWaves(ctx, key);
+  const ts = typeof now === 'string' && now ? now : new Date().toISOString();
+  const buildNext = (existing) => {
+    const resume = summarizeResume(schedule, existing);
+    const checkpoint = {
+      at: ts,
+      waveCount: schedule.waves.length,
+      closed: [...schedule.closed],
+      remaining: [...resume.remainingTasks],
+      completedTasks: resume.completedTasks,
+      totalTasks: resume.totalTasks,
+      percent: resume.percent,
+      waves: schedule.waves.map((w) => ({
+        wave: w.wave,
+        parallel: w.parallel,
+        tasks: w.tasks.map((t) => ({
+          key: t.key, id: t.id, state: t.state, status: t.status,
+        })),
+      })),
+    };
+    const prevCheckpoints = existing ? existing.checkpoints : [];
+    const checkpoints = [...prevCheckpoints, checkpoint]
+      .slice(-MAX_PLAN_RUN_CHECKPOINTS);
+    return {
+      resume,
+      record: {
+        schemaVersion: 1,
+        planKey: schedule.plan.key,
+        planTitle: schedule.plan.title,
+        revision: existing ? existing.revision + 1 : 0,
+        createdAt: existing ? existing.createdAt : ts,
+        updatedAt: ts,
+        checkpoints,
+        latest: checkpoint,
+      },
+    };
+  };
+
+  if (!apply) {
+    const { rel, record: existing } = readPlanRunRecord(ctx, key);
+    const { resume, record } = buildNext(existing);
+    return {
+      ...schedule,
+      mode: 'preview',
+      persisted: existing !== null,
+      path: rel,
+      run: existing,
+      proposedCheckpoint: record.latest,
+      resume,
+    };
+  }
+
+  const rel = planRunRel(ctx, key);
+  const abs = resolveInside(ctx.projectRoot, rel, 'plan run');
+  mkdirpSync(path.dirname(abs));
+  const lock = acquireVerifiedLock(
+    `${abs}.lock`, 'PLAN_RUN_LOCKED',
+    `plan run for '${key}' is locked by another writer`);
+  const tmpAbs = `${abs}.tmp.${crypto.randomBytes(8).toString('hex')}`;
+  try {
+    const { record: existing } = readPlanRunRecord(ctx, key);
+    const { resume, record } = buildNext(existing);
+    const payload = JSON.stringify(record, null, 2) + '\n';
+    const limits = loadLimits();
+    if (Buffer.byteLength(payload, 'utf8') > limits.maxDocumentBytes) {
+      throw err('DOCUMENT_TOO_LARGE',
+        `plan run record for '${key}' exceeds ${limits.maxDocumentBytes} bytes`);
+    }
+    fs.writeFileSync(tmpAbs, payload, { flag: 'wx' });
+    fs.renameSync(tmpAbs, abs);
+    return {
+      ...schedule,
+      mode: 'applied',
+      persisted: true,
+      path: rel,
+      run: record,
+      resume,
+    };
+  } finally {
+    try { if (lstatOrNull(tmpAbs)) fs.unlinkSync(tmpAbs); } catch { /* noop */ }
+    releaseVerifiedLock(lock);
+  }
+}
