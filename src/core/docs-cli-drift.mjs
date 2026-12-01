@@ -584,6 +584,12 @@ function flagNameOf(token) {
   return m ? m[0] : null;
 }
 
+// `--flag` is documentation metasyntax (`--flag=value`, `--flag value`),
+// not a claim that a literal CLI flag named `--flag` exists. The exclusion
+// is exact: similarly prefixed unknown flags such as `--flag-other` still
+// surface as drift.
+const DOCUMENTED_FLAG_PLACEHOLDER = '--flag';
+
 const DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/;
 
 export function scanDocSurface(text, { capabilityMap = false } = {}) {
@@ -598,7 +604,7 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
     counts.push({ n, unit, line, dated });
   };
   const noteFlag = (flag, via) => {
-    if (flag === null) return;
+    if (flag === null || flag === DOCUMENTED_FLAG_PLACEHOLDER) return;
     if (!flags.has(flag)) flags.set(flag, new Set());
     flags.get(flag).add(via);
   };

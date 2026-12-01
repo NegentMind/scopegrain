@@ -84,6 +84,8 @@ test('scanDocSurface collects flags from spans and invocation examples', () => {
   const s = scanDocSurface([
     '`scopegrain init --project PATH --bogus` runs setup.',
     'The `--phantom` flag is documented prose.',
+    'The `--flag=value` placeholder is documentation metasyntax.',
+    'The `--flag value` placeholder is documentation metasyntax.',
     'npm installs need `--no-audit` on this line.',
     '```text',
     'scopegrain verify run ID --timeout MS --gone',
@@ -93,6 +95,7 @@ test('scanDocSurface collects flags from spans and invocation examples', () => {
   assert.ok(s.flags.get('--phantom')?.has('span'));
   assert.ok(s.flags.get('--gone')?.has('invoke'));
   assert.ok(!s.flags.has('--no-audit'), 'foreign-tool lines are skipped');
+  assert.ok(!s.flags.has('--flag'), 'exact --flag is a doc placeholder');
   assert.ok(s.flags.get('--project')?.has('invoke'));
 });
 
@@ -137,6 +140,35 @@ test('drift flags documented flags with no CLI literal (span + example)', () => 
     assert.deepEqual(r.stale, []);
     assert.deepEqual(r.undocumented, []);
     assert.match(r.detail, /--ghost/);
+  } finally {
+    cleanup(inst);
+    cleanup(proj);
+  }
+});
+
+test('drift ignores exact --flag placeholder without hiding unknown flags', () => {
+  const inst = install();
+  const proj = project({
+    'README.md': [
+      '# fixture',
+      '`scopegrain init --project PATH --flag=value` documents values.',
+      '`scopegrain doctor --project PATH --flag valor` documents values.',
+      '`scopegrain verify run ID --project PATH --timeout MS` verifies.',
+      'Use `--flag-other` for an unknown but real-looking flag.',
+      'Use `--ghost` for nothing.',
+      '```text',
+      'scopegrain verify run ID --project PATH --timeout MS --spectral',
+      '```',
+    ].join('\n'),
+  });
+  try {
+    const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
+    assert.deepEqual(r.flags, [
+      '--flag-other(span)',
+      '--ghost(span)',
+      '--spectral(invoke)',
+    ]);
+    assert.ok(!r.flags.some((flag) => flag.startsWith('--flag(')));
   } finally {
     cleanup(inst);
     cleanup(proj);
