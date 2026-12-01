@@ -351,6 +351,17 @@ nada; cuando la huella ya es actual reporta `repin: "noop"`.
 Es incompatible con `--answers`/`--defaults` (no re-deriva nada) y
 exige un proyecto ya inicializado (`CONFIG_NOT_FOUND` en caso contrario).
 
+### init --install-hooks
+
+`init --project PATH --defaults --install-hooks [--apply]`
+
+Consentimiento explicito para proyectar los artefactos de hook-gate de
+los hosts configurados. Sin `--apply` solo previsualiza; con `--apply`
+instala unicamente archivos `hook-gate`/`hook-gate-bridge` project-local,
+nunca MCP, skills ni configuracion global del host. El resultado declara
+`nativeGateInstall.hosts` con archivos aplicados, omitidos, warnings o
+error por host; no se simula una instalacion.
+
 ### assess
 
 `assess --input DIFF_FILE [--assessment FILE]`

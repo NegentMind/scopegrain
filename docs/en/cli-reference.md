@@ -351,6 +351,17 @@ nothing; when the fingerprint is already current it reports
 (it re-derives nothing) and requires an initialized project
 (`CONFIG_NOT_FOUND` otherwise).
 
+### init --install-hooks
+
+`init --project PATH --defaults --install-hooks [--apply]`
+
+Explicit consent to project the configured hosts' hook-gate artifacts.
+Without `--apply` it only previews; with `--apply` it installs only
+project-local `hook-gate`/`hook-gate-bridge` files, never MCP, skills or
+global host configuration. The result declares
+`nativeGateInstall.hosts` with applied files, skips, warnings or a
+per-host error; no installation is simulated.
+
 ### assess
 
 `assess --input DIFF_FILE [--assessment FILE]`

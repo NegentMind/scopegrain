@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
-import { DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, PATH_KEYS, VERSIONING_KEYS, loadConfig, resolveConfigPath, validateMethodologyMode } from '../core/config.mjs';
+import { DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, PATH_KEYS, VERSIONING_KEYS, configDirOf, loadConfig, resolveConfigPath, validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { resolveProjectRoot } from '../core/paths.mjs';
 import { loadMethodologyPolicy } from '../core/policy.mjs';
@@ -268,6 +268,47 @@ async function defaultAnswers(projectRoot, configRel) {
   };
 }
 
+
+// --install-hooks is the owner's explicit consent to project the native
+// gate artifacts after init. Without --apply it previews only; with
+// --apply it installs gate-only files per configured host. Failures are
+// reported per host and never silently converted into success.
+async function nativeGateInstallation(projectRoot, configRel, config, apply) {
+  const { prepareActivation, applyActivation } =
+    await import('../hosts/activation.mjs');
+  const ctx = apply
+    ? resolveContext({ project: projectRoot, config: configRel })
+    : {
+      projectRoot,
+      configRel,
+      configPath: configRel,
+      config,
+      configDir: configDirOf(configRel),
+    };
+  const hosts = [];
+  for (const host of config.hosts ?? []) {
+    try {
+      const result = apply
+        ? applyActivation(ctx, { host, gateOnly: true })
+        : prepareActivation(ctx, { host, gateOnly: true });
+      hosts.push({
+        host,
+        mode: result.mode,
+        applied: result.applied ?? [],
+        files: result.files ?? [],
+        skipped: result.skipped ?? [],
+        warnings: result.warnings ?? [],
+      });
+    } catch (e) {
+      hosts.push({
+        host,
+        error: { code: e.code ?? 'INTERNAL', message: e.message },
+      });
+    }
+  }
+  return { mode: apply ? 'applied' : 'dry-run', hosts };
+}
+
 export async function cmdInit(flags, io) {
   const { prepareInit, applyPlan } = await import('../core/bootstrap.mjs');
   const { openInitSession, status: sessionStatus, discard: discardInitSession } = await import('../core/init-session.mjs');
@@ -367,9 +408,14 @@ export async function cmdInit(flags, io) {
     const result = applyPlan(projectRoot, prepared.files);
     if (session !== null) discardInitSession(session);
     const structureIndex = await initStructureIndex(projectRoot);
+    const nativeGateInstall = flags['--install-hooks']
+      ? await nativeGateInstallation(projectRoot, configRel,
+        prepared.config, true)
+      : undefined;
     return appliedInitResult(result, {
       structureIndex,
       nativeGateOffers: prepared.nativeGateOffers ?? [],
+      ...(nativeGateInstall ? { nativeGateInstall } : {}),
     });
   }
   // --defaults echoes the machine-chosen answers so the operator can audit
@@ -378,11 +424,23 @@ export async function cmdInit(flags, io) {
   if (flags['--apply']) {
     const result = applyPlan(projectRoot, prepared.files);
     const structureIndex = await initStructureIndex(projectRoot);
+    const nativeGateInstall = flags['--install-hooks']
+      ? await nativeGateInstallation(projectRoot, configRel,
+        prepared.config, true)
+      : undefined;
     return appliedInitResult(result, {
       ...extra,
       structureIndex,
       nativeGateOffers: prepared.nativeGateOffers ?? [],
+      ...(nativeGateInstall ? { nativeGateInstall } : {}),
     });
   }
-  return { mode: 'dry-run', applied: false, ...extra, ...planJson(prepared) };
+  const nativeGateInstall = flags['--install-hooks']
+    ? await nativeGateInstallation(projectRoot, configRel,
+      prepared.config, false)
+    : undefined;
+  return {
+    mode: 'dry-run', applied: false, ...extra, ...planJson(prepared),
+    ...(nativeGateInstall ? { nativeGateInstall } : {}),
+  };
 }

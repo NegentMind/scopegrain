@@ -4,9 +4,9 @@
 export const COMMAND_SPECS = {
   inspect: { flags: ['--project'], pos: 0, usage: 'inspect --project PATH' },
   init: {
-    flags: ['--project', '--config', '--answers', '--defaults', '--apply', '--repin'],
+    flags: ['--project', '--config', '--answers', '--defaults', '--apply', '--repin', '--install-hooks'],
     pos: 0,
-    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults] [--repin] [--apply]',
+    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults] [--repin] [--install-hooks] [--apply]',
   },
   doctor: {
     flags: ['--project', '--config'],
@@ -779,6 +779,7 @@ export function helpResult() {
       'update --reconcile rewrites ONLY diverged generated files under harness-owned roots (the config dir and generated subdirs) and applyable host destinations (.claude/.devin/.agents/.opencode/.codex/.cursor/.vscode/.github); root-level files (AGENTS.md, CLAUDE.md), the config and manual merge targets always stay conflict',
       'init --defaults skips the prompt loop: answers come from the existing config (noop re-init) or from the investigation suggestions plus the wizard defaults; --apply still gates writes; mutually exclusive with --answers',
       'inspect is the bounded manifest-scan snapshot init stores as discovery.json; investigate is the deeper semantic analysis that adds init-answer suggestions',
+      'init --install-hooks is explicit consent to project gate-only hook artifacts for the configured hosts; without --apply it previews, with --apply it installs only hook-gate files',
       'investigate is read-only; --save writes one research record under paths.research when a config resolves',
       'host activate writes project-local destinations only; global host paths and shared merges are never written',
       'capture proposals lists review proposals; capture review --apply creates an owned capture only from an approved decision',

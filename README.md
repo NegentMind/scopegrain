@@ -123,10 +123,15 @@ scopegrain --version
 ### Quickstart on any project (3 commands)
 
 ```powershell
-scopegrain inspect --project "C:\path\my-project"
-scopegrain init --project "C:\path\my-project"
+scopegrain init --project "C:\path\my-project" --defaults --install-hooks --apply
 scopegrain doctor --project "C:\path\my-project"
+scopegrain view --project "C:\path\my-project"
 ```
+
+`--install-hooks` is explicit consent for gate-only host hook artifacts;
+it never installs MCP, skills or global host configuration. See
+[Quickstart](docs/en/quickstart.md) for the first closed task and the
+under-10-minute success metric.
 
 Without a global link, invoke `node ./bin/scopegrain.mjs ...` from the
 repository root. Optional user-level onboarding defaults can be saved at
