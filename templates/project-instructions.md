@@ -32,8 +32,9 @@ When the selected hosts include Devin, OpenCode or Antigravity, initialization
 projects reviewable gate artifacts under the configuration directory and lists
 them in `integrations/native/activation-plan.json`. The init result also
 discloses them as `nativeGateOffers` with the exact activation argv, host,
-surface, destinations and limits. They are not installed by init. Installation
-requires the explicit `scopegrain host activate --project . --host NAME --gate-only`
+surface, destinations and limits. They are not installed by default. Installation
+requires either the explicit init-time consent `scopegrain init --project . --install-hooks --apply`
+or the later explicit `scopegrain host activate --project . --host NAME --gate-only`
 command for that host with `--apply` after owner review.
 
 The installed hook evaluates edit-class native tools through
