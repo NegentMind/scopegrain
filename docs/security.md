@@ -93,6 +93,17 @@ alcance probado y las limitaciones se registran en
 
 - Revisar `integrations/*.json|toml` antes de fusionarlos en el anfitrion.
 - No commitear fragmentos machine-local sin revisar las rutas absolutas.
+- Los artefactos runtime de hooks nativos son machine-local: incrustan
+  rutas absolutas del proyecto, del runtime y del bridge, ademas de
+  decisiones de quoting de la shell de la maquina. No deben compartirse ni
+  versionarse: `.agents/hooks.json`, `.agents/scopegrain-gate-bridge.mjs`,
+  `.devin/hooks.v1.json`, `.devin/scopegrain-gate-bridge.mjs`,
+  `.opencode/scopegrain-gate-bridge.mjs` y
+  `.opencode/plugins/scopegrain-gate.js`. Regenerarlos por maquina con
+  `scopegrain host activate --project . --host NAME --gate-only --apply`
+  tras revisar la propuesta. Las plantillas
+  fuente en `templates/hosts/` si son versionables; la exclusion se limita a
+  los destinos runtime project-local.
 - Mantener fixtures, sesiones, trazas y el archivo privado fuera de Git.
   En proyectos incorporados, preguntar que categorias compartir y revisar
   los ignores del padre antes de asumir que la seleccion esta aplicada.

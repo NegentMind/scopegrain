@@ -1,4 +1,4 @@
-<!-- translated-from: docs/security.md @ 2026-11-23 -->
+<!-- translated-from: docs/security.md @ 2026-12-01 -->
 # Security and trust model
 
 > English translation of the canonical Spanish document
@@ -100,6 +100,16 @@ not amount to a security certification.
 - Review `integrations/*.json|toml` before merging them into the host.
 - Do not commit machine-local fragments without reviewing the absolute
   paths.
+- Native hook runtime artifacts are machine-local: they embed absolute
+  project, runtime and bridge paths plus quoting decisions for the machine's
+  shell. They must not be shared or versioned: `.agents/hooks.json`,
+  `.agents/scopegrain-gate-bridge.mjs`, `.devin/hooks.v1.json`,
+  `.devin/scopegrain-gate-bridge.mjs`, `.opencode/scopegrain-gate-bridge.mjs`
+  and `.opencode/plugins/scopegrain-gate.js`. Regenerate them per machine
+  with `scopegrain host activate --project . --host NAME --gate-only --apply`
+  after reviewing the proposal. The source
+  templates under `templates/hosts/` are versionable; the exclusion is
+  limited to project-local runtime destinations.
 - Keep fixtures, sessions, traces and the private archive out of Git.
   In onboarded projects, ask which categories to share and review the
   parent's ignores before assuming the selection is applied. This

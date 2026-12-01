@@ -105,6 +105,7 @@ test('init applies versioning files; root .gitignore untouched', () => {
     const prepared = prepareInit({
       projectRoot: dir, configRel: '.scopegrain/config.json', answers: {
         ...DEFAULT_ANSWERS,
+        hosts: [...DEFAULT_ANSWERS.hosts, 'antigravity'],
         versioning: { ...ALL_VERSIONING_FALSE, tasks: true },
       },
     });
@@ -122,6 +123,8 @@ test('init applies versioning files; root .gitignore untouched', () => {
       `${dir}/.scopegrain/integrations/gitignore-proposal.txt`, 'utf8');
     assert.ok(proposal.includes('/.devin/hooks.v1.json'));
     assert.ok(proposal.includes('/.devin/scopegrain-gate-bridge.mjs'));
+    assert.ok(proposal.includes('/.agents/hooks.json'));
+    assert.ok(proposal.includes('/.agents/scopegrain-gate-bridge.mjs'));
     assert.ok(proposal.includes('/.opencode/plugins/scopegrain-gate.js'));
     assert.ok(proposal.includes('/.opencode/scopegrain-gate-bridge.mjs'));
     assert.ok(!exists(dir, '.gitignore'));

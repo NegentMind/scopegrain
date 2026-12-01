@@ -19,3 +19,12 @@ tests/.tmp/
 # Claude/Codex MCP merge targets: same machine-local absolute-path contract.
 /.mcp.json
 /.codex/config.toml
+
+# machine-local native gate hook artifacts (absolute project/runtime/bridge
+# paths embedded; regenerate per machine with scopegrain host activate)
+/.agents/hooks.json
+/.agents/scopegrain-gate-bridge.mjs
+/.devin/hooks.v1.json
+/.devin/scopegrain-gate-bridge.mjs
+/.opencode/scopegrain-gate-bridge.mjs
+/.opencode/plugins/scopegrain-gate.js
