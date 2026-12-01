@@ -55,7 +55,7 @@
       "oneOf":[
         {
           "type":"object","additionalProperties":false,"required":["kind","artifactKind","id","digest"],
-          "properties":{"kind":{"const":"artifact"},"artifactKind":{"enum":["spec","design","research","report","review","decision","lesson","handoff"]},"id":{"$ref":"#/$defs/uuid"},"digest":{"$ref":"#/$defs/digest"}}
+          "properties":{"kind":{"const":"artifact"},"artifactKind":{"enum":["spec","design","migration","research","report","review","decision","lesson","handoff"]},"id":{"$ref":"#/$defs/uuid"},"digest":{"$ref":"#/$defs/digest"}}
         },
         {
           "type":"object","additionalProperties":false,"required":["kind","id","digest"],

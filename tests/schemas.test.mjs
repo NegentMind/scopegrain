@@ -23,6 +23,8 @@ import {
   answerApproval, describeApprovalTarget, prepareApproval,
 } from '../src/core/approvals.mjs';
 import { validateMethodologyData } from '../src/core/methodology-data.mjs';
+import { buildMigrationData } from '../src/core/migration-data.mjs';
+import { prepareMigrationArtifact } from '../src/core/migrations.mjs';
 import { assessment } from './methodology-fixtures.mjs';
 import { VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, readJson,
   writeJson } from './helpers.mjs';
@@ -377,6 +379,83 @@ test('normalized organic assessments conform to assessment schema', () => {
     const stored = readJson(dir, `${ctx.config.paths.tasks}/${task.id.toLowerCase()}.json`);
     conform('organic-assessment', stored.methodology,
       'task.methodology persisted record');
+  } finally { cleanup(dir); }
+});
+
+test('migration typed data conforms to migration data schema', () => {
+  const before = assessment({
+    uncertainty: 'unresolved', preferredRoute: 'sdd' });
+  const after = assessment({
+    uncertainty: 'resolved', preferredRoute: 'sdd' });
+  const data = buildMigrationData({
+    operation: 'bind-formal-task',
+    task: {
+      id: '11111111-1111-4111-8111-111111111111',
+      title: 'Legacy unbound formal task',
+      contract: 'Bind the reviewed formal pair once.',
+      authorContext: 'schema fixture',
+      scope: ['src/core'],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      observedRevision: 0,
+    },
+    binding: {
+      specId: '22222222-2222-4222-8222-222222222222',
+      specDigest: sha256Hex('spec'),
+      designId: '33333333-3333-4333-8333-333333333333',
+      designDigest: sha256Hex('design'),
+      planKey: null,
+      scenarioRefs: [{ requirementId: 'R1', scenarioId: 'S1' }],
+    },
+    methodology: { change: 'replace', before, after },
+    areaIds: ['44444444-4444-4444-8444-444444444444'],
+    reason: 'schema fixture migration reason',
+  }, 'schema fixture migration');
+  conform('migration-data', data, 'migration artifact typed data');
+  const doc = schema('migration-data');
+  assert.notEqual(errorsFor(doc, { ...data, extra: true },
+    doc.$defs ?? {}).length, 0, 'schema must remain closed');
+});
+
+test('migration artifact approval conforms to approval schema', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const before = assessment({
+      uncertainty: 'unresolved', preferredRoute: 'sdd' });
+    const after = assessment({
+      uncertainty: 'resolved', preferredRoute: 'sdd' });
+    const prepared = prepareMigrationArtifact(ctx, {
+      title: 'Schema migration approval',
+      references: ['src/core'],
+      operation: 'bind-formal-task',
+      task: {
+        id: '11111111-1111-4111-8111-111111111111',
+        title: 'Legacy unbound formal task',
+        contract: 'Bind the reviewed formal pair once.',
+        authorContext: 'schema fixture',
+        scope: ['src/core'],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        observedRevision: 0,
+      },
+      binding: {
+        specId: '22222222-2222-4222-8222-222222222222',
+        specDigest: sha256Hex('spec'),
+        designId: '33333333-3333-4333-8333-333333333333',
+        designDigest: sha256Hex('design'),
+        planKey: null,
+        scenarioRefs: [{ requirementId: 'R1', scenarioId: 'S1' }],
+      },
+      methodology: { change: 'replace', before, after },
+      areaIds: ['44444444-4444-4444-8444-444444444444'],
+      reason: 'schema fixture migration reason',
+    });
+    applyPlan(dir, [prepared.file]);
+    const { target } = describeApprovalTarget(ctx, {
+      kind: 'artifact', artifactKind: 'migration', id: prepared.artifact.id,
+    });
+    const approval = prepareApproval(ctx, { target });
+    applyPlan(dir, [approval.file]);
+    conform('approval', readJson(dir, approval.file.rel),
+      'pending migration artifact approval');
   } finally { cleanup(dir); }
 });
 

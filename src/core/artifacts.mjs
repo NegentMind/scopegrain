@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Immutable artifacts: create-only documents (spec, report, research,
-// decision, lesson, handoff, review) stored under configured paths.
+// Immutable artifacts: create-only documents (spec, design, migration,
+// report, research, decision, lesson, handoff, review) stored under
+// configured paths.
 // prepareArtifact is read-only; applyPlan performs the exclusive write.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,9 @@ import {
   validateDesignData, validateSpecificationData,
 } from './specification-data.mjs';
 import { validateOutcomeData } from './outcome-data.mjs';
+import {
+  renderMigration, validateMigrationData,
+} from './migration-data.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,8 +26,9 @@ const ARTIFACT_KEYS = new Set([
   'schemaVersion', 'id', 'kind', 'title', 'body', 'references', 'createdAt',
   'data',
 ]);
-// Kinds that may carry typed V2 data. design is V2-only (no legacy mode).
-const V2_KINDS = new Set(['spec', 'design', 'report']);
+// Kinds that may carry typed V2 data. design and migration are V2-only
+// (neither has a legacy free-body mode).
+const V2_KINDS = new Set(['spec', 'design', 'report', 'migration']);
 
 // Graceful template load: a missing/malformed authored renderer degrades
 // to a TaskError at use time, never an import-time crash.
@@ -55,6 +60,7 @@ export function artifactDirRel(ctx, kind) {
   const dirs = new Map([
     ['spec', `${p.plans}/specs`],
     ['design', `${p.plans}/designs`],
+    ['migration', `${p.plans}/migrations`],
     ['report', p.reports],
     ['research', p.research],
     ['decision', p.decisions],
@@ -91,12 +97,13 @@ function validateReferences(ctx, references) {
 
 // Read-only artifact plan: returns {artifact, file} for exclusive apply.
 // The fourth {data} argument is internal to typed factories (specification
-// /design/report V2); the generic public input stays closed at three keys.
+// /design/report/migration V2); the generic public input stays closed at
+// three keys.
 export function prepareArtifact(ctx, kind, input, { data } = {}) {
   const dirRel = artifactDirRel(ctx, kind);
-  if (kind === 'design' && data === undefined) {
+  if ((kind === 'design' || kind === 'migration') && data === undefined) {
     throw err('INVALID_ARTIFACT',
-      'design artifacts require structured V2 data; no legacy form exists');
+      `${kind} artifacts require structured V2 data; no legacy form exists`);
   }
   if (data !== undefined && !V2_KINDS.has(kind)) {
     throw err('INVALID_ARTIFACT',
@@ -160,15 +167,15 @@ export function validateArtifactShape(a, kind, label = 'artifact') {
     throw err('ARTIFACT_MALFORMED', `${label} has invalid fields`);
   }
   // Version/data coherence is structural, not a warning: V1 forbids data,
-  // V2 requires typed data on spec/design/report only.
+  // V2 requires typed data on the registered typed-data kinds.
   if (a.schemaVersion === 1) {
     if (a.data !== undefined) {
       throw err('ARTIFACT_MALFORMED',
         `${label}: schemaVersion 1 may not carry typed data`);
     }
-    if (kind === 'design') {
+    if (kind === 'design' || kind === 'migration') {
       throw err('ARTIFACT_MALFORMED',
-        `${label}: design has no legacy V1 form`);
+        `${label}: ${kind} has no legacy V1 form`);
     }
   } else if (a.schemaVersion === 2) {
     if (!V2_KINDS.has(kind)) {
@@ -187,8 +194,8 @@ export function validateArtifactShape(a, kind, label = 'artifact') {
   return a;
 }
 
-// Typed payload per kind, plus renderer coherence for specifications: the
-// stored body must equal the deterministic materialization of data.
+// Typed payload per kind, plus renderer coherence for specifications and
+// migrations: the stored body must equal the deterministic materialization.
 function validateArtifactData(a, label) {
   if (a.kind === 'spec') {
     const data = validateSpecificationData(a.data, `${label}.data`,
@@ -202,10 +209,15 @@ function validateArtifactData(a, label) {
     a.data = validateDesignData(a.data, `${label}.data`);
   } else if (a.kind === 'report') {
     a.data = validateOutcomeData(a.data, `${label}.data`);
+  } else if (a.kind === 'migration') {
+    const data = validateMigrationData(a.data, `${label}.data`);
+    if (a.body !== renderMigration(a.title, data)) {
+      throw err('ARTIFACT_MALFORMED',
+        `${label}.body does not match the rendered migration data`);
+    }
+    a.data = data;
   }
 }
-
-
 
 // Canonical timestamp: parses AND round-trips through toISOString.
 export function isCanonicalTime(v) {
@@ -229,6 +241,17 @@ function validateStoredReferences(ctx, a, label) {
     for (const s of a.data.scope) {
       resolveInside(ctx.projectRoot, s, `${label}.data.scope`);
     }
+  }
+  // Migration artifacts remain readable after application: this check is
+  // only path containment/link safety for the static snapshot, never a
+  // current-state or foreign-artifact revalidation.
+  if (a.kind === 'migration' && a.data !== undefined) {
+    for (const s of a.data.task.scope) {
+      resolveInside(ctx.projectRoot, s, `${label}.data.task.scope`);
+    }
+    const taskRel = `${ctx.config.paths.tasks}/`
+      + `${a.data.task.id.toLowerCase()}.json`;
+    resolveInside(ctx.projectRoot, taskRel, `${label}.data.task record`);
   }
 }
 

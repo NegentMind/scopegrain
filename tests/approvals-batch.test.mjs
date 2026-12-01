@@ -176,6 +176,8 @@ test('batch input boundary: closed keys, one selector, bounded answers', () => {
     bad({ match: { kind: 'task', artifactKind: 'lesson' },
       answer: 'approve', actor: 't' },
       'artifactKind requires kind artifact');
+    bad({ match: { artifactKind: 'migration' }, answer: 'approve', actor: 't' },
+      'migration approvals stay individual and are never batch targets');
   } finally { cleanup(dir); }
 });
 
@@ -189,6 +191,8 @@ test('malformed policy fails closed, rule target shapes are enforced', () => {
         'task target must be {kind} only'],
       [[{ id: 'a', target: { kind: 'artifact', artifactKind: 'bogus' } }],
         'artifactKind must be a known kind'],
+      [[{ id: 'a', target: { kind: 'artifact', artifactKind: 'migration' } }],
+        'migration is outside the batchable artifact enum'],
       [[{ id: 'a', target: { kind: 'task' } },
         { id: 'a', target: { kind: 'plan' } }], 'rule ids unique'],
     ]) {

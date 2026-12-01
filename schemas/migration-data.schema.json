@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scopegrain:migration-data:v1",
+  "title": "Governed migration artifact data",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "operation", "migrationKey", "task", "binding",
+    "methodology", "areaIds", "afterStaticDigest", "reason"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "operation": {"const": "bind-formal-task"},
+    "migrationKey": {"$ref": "#/$defs/digest"},
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "title", "contract", "authorContext", "scope", "createdAt",
+        "observedRevision", "beforeStaticDigest"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/uuid"},
+        "title": {"$ref": "#/$defs/text"},
+        "contract": {"$ref": "#/$defs/text"},
+        "authorContext": {"$ref": "#/$defs/text"},
+        "scope": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/path"}
+        },
+        "createdAt": {"type": "string", "format": "date-time"},
+        "observedRevision": {
+          "type": "integer", "minimum": 0, "maximum": 9007199254740991
+        },
+        "beforeStaticDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "specId", "specDigest", "designId", "designDigest", "planKey",
+        "scenarioRefs"
+      ],
+      "properties": {
+        "specId": {"$ref": "#/$defs/uuid"},
+        "specDigest": {"$ref": "#/$defs/digest"},
+        "designId": {"$ref": "#/$defs/uuid"},
+        "designDigest": {"$ref": "#/$defs/digest"},
+        "planKey": {"const": null},
+        "scenarioRefs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/scenarioRef"}
+        }
+      }
+    },
+    "methodology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["change", "before", "after"],
+      "properties": {
+        "change": {"enum": ["preserve", "replace"]},
+        "before": {"$ref": "#/$defs/assessment"},
+        "after": {"$ref": "#/$defs/assessment"}
+      }
+    },
+    "areaIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/uuid"}
+    },
+    "afterStaticDigest": {"$ref": "#/$defs/digest"},
+    "reason": {"$ref": "#/$defs/text"}
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Runtime rejects whitespace-only strings without rewriting the reviewed text."
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Runtime requires canonical project-relative safe paths and containment."
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "itemId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$"
+    },
+    "scenarioRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requirementId", "scenarioId"],
+      "properties": {
+        "requirementId": {"$ref": "#/$defs/itemId"},
+        "scenarioId": {"$ref": "#/$defs/itemId"}
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion", "request", "intent", "authorization",
+        "understanding", "uncertainty", "risk", "riskCategories",
+        "continuity", "evidence", "preferredRoute"
+      ],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "request": {"$ref": "#/$defs/text"},
+        "intent": {"enum": ["change", "read-only"]},
+        "authorization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "actor", "reference"],
+          "properties": {
+            "status": {"enum": ["authorized", "missing", "declined"]},
+            "actor": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+            "reference": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]}
+          },
+          "allOf": [{
+            "if": {"properties": {"status": {"const": "missing"}}},
+            "then": {
+              "properties": {
+                "actor": {"type": "null"},
+                "reference": {"type": "null"}
+              }
+            },
+            "else": {
+              "properties": {
+                "actor": {"$ref": "#/$defs/text"},
+                "reference": {"$ref": "#/$defs/text"}
+              }
+            }
+          }]
+        },
+        "understanding": {"enum": ["sufficient", "insufficient"]},
+        "uncertainty": {"enum": ["resolved", "unresolved"]},
+        "risk": {"enum": ["contained", "named", "unknown"]},
+        "riskCategories": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": [
+            "security", "data-integrity", "public-contract", "concurrency",
+            "delivery", "external-effects", "verification-gap", "other"
+          ]}
+        },
+        "continuity": {"enum": ["diff-sufficient", "record-required"]},
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/text"}
+        },
+        "preferredRoute": {"enum": ["auto", "sdd"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"risk": {"const": "contained"}}},
+          "then": {"properties": {"riskCategories": {"maxItems": 0}}}
+        },
+        {
+          "if": {"properties": {"risk": {"const": "named"}}},
+          "then": {"properties": {"riskCategories": {"minItems": 1}}}
+        }
+      ]
+    }
+  },
+  "description": "Typed data inside a schemaVersion-2 migration artifact. Runtime additionally derives and verifies migrationKey, before/after static digests, case-insensitive uniqueness, canonical path spelling, methodology preservation and exact SDD classification. The schema describes reviewed data only; it does not authorize mutation or prove current task/spec state."
+}

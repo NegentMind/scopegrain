@@ -51,9 +51,14 @@ const ANSWER_STATUS = new Map([
 ]);
 const ANSWERS = new Set(ANSWER_STATUS.keys());
 const ARTIFACT_KINDS = new Set([
-  'spec', 'design', 'research', 'report', 'review', 'decision', 'lesson',
-  'handoff',
+  'spec', 'design', 'migration', 'research', 'report', 'review', 'decision',
+  'lesson', 'handoff',
 ]);
+// Migration repair artifacts require an explicit individual content-bound
+// approval. They are approvable artifacts, but are never a valid batch or
+// auto-approve policy target, even if a local policy tries to name them.
+const BATCH_ARTIFACT_KINDS = new Set(
+  [...ARTIFACT_KINDS].filter((kind) => kind !== 'migration'));
 const EFFECTS = ['permit-next-harness-gate-for-bound-content'];
 const DESCRIBE_KEYS = new Set(['kind', 'artifactKind', 'id']);
 const PREPARE_KEYS = new Set(['target']);
@@ -164,8 +169,9 @@ function validatePrompts(p) {
 }
 
 // Scope derivation per contract: spec data.scope; design -> its spec scope;
-// report V2 -> its task scope; task -> task scope; plan -> union; other
-// artifacts -> references.
+// report V2 -> its task scope; migration -> static task scope plus the task
+// record path; task -> task scope; plan -> union; other artifacts ->
+// references.
 function artifactScope(ctx, a) {
   if (a.kind === 'spec' && a.data !== undefined) return a.data.scope;
   if (a.kind === 'design' && a.data !== undefined) {
@@ -175,6 +181,16 @@ function artifactScope(ctx, a) {
   if (a.kind === 'report' && a.data !== undefined) {
     const t = getTask(ctx, a.data.taskId);
     return dedupeScope(t.scope);
+  }
+  if (a.kind === 'migration' && a.data !== undefined) {
+    // Static consent surface: the migrated task's declared scope plus the
+    // exact task record path. This intentionally does not read current task
+    // state — stored migration artifacts remain reviewable after apply.
+    const tasksRel = assertDestination(ctx.config.paths.tasks, 'paths.tasks');
+    return dedupeScope([
+      ...a.data.task.scope,
+      `${tasksRel}/${a.data.task.id.toLowerCase()}.json`,
+    ]);
   }
   return a.references;
 }
@@ -995,7 +1011,7 @@ export function loadAutoApprovePolicy(
     }
     if (t.kind === 'artifact') {
       if (Object.keys(t).length !== 2
-          || !ARTIFACT_KINDS.has(t.artifactKind)) {
+          || !BATCH_ARTIFACT_KINDS.has(t.artifactKind)) {
         throw err('POLICY_MALFORMED',
           `${label}.target requires {kind:'artifact',artifactKind}`);
       }
@@ -1097,7 +1113,7 @@ function validateBatchInput(input) {
       throw err('APPROVAL_INVALID', `batch.match.kind invalid`);
     }
     if (m.artifactKind !== undefined
-        && (!ARTIFACT_KINDS.has(m.artifactKind)
+        && (!BATCH_ARTIFACT_KINDS.has(m.artifactKind)
           || (m.kind !== undefined && m.kind !== 'artifact'))) {
       throw err('APPROVAL_INVALID',
         `batch.match.artifactKind requires kind 'artifact'`);
