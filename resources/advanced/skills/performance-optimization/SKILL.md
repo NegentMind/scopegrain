@@ -217,7 +217,7 @@ An optimization produces evidence, not adjectives:
 
 ## See also
 
-- `resources/references/performance-checklist.md` — detailed checklists,
+- `references/performance-checklist.md` — detailed checklists,
   commands and anti-pattern reference.
 - `observability-and-instrumentation` — the telemetry that proves the fix
   held in production.

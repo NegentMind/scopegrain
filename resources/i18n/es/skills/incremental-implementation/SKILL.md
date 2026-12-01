@@ -262,5 +262,5 @@ Tras todos los incrementos de una unidad:
 - `deprecation-and-migration` — porciones expand/contract para datos
   almacenados.
 - `systematic-debugging` — cuando la verificación de una porción falla.
-- `resources/references/definition-of-done.md` — la puerta permanente que
+- `references/definition-of-done.md` — la puerta permanente que
   todo incremento supera antes de declarar una tarea terminada.

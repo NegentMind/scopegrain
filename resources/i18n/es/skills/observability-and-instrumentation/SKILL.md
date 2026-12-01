@@ -218,7 +218,7 @@ La instrumentación se entrega con prueba de que funciona:
 
 ## Véase también
 
-- `resources/references/observability-checklist.md`: lista de verificación
+- `references/observability-checklist.md`: lista de verificación
   rápida y puerta de instrumentación previa al lanzamiento.
 - `security-and-hardening`: mantén credenciales y PII fuera de la telemetría.
 - `performance-optimization`: qué hacer una vez que la telemetría demuestra lentitud.

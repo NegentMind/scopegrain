@@ -125,5 +125,5 @@ Emit one page. One sentence before the artifact; nothing after it.
   supplies the change range.
 - `shipping-and-launch` — the launch decision and rollout these notes
   communicate.
-- `resources/references/ship-runbook.md` — the project's release procedure
+- `references/ship-runbook.md` — the project's release procedure
   when one exists.

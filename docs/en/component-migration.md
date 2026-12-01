@@ -1,4 +1,4 @@
-<!-- translated-from: docs/component-migration.md @ 2026-11-19 -->
+<!-- translated-from: docs/component-migration.md @ 2026-12-01 -->
 # Legacy components and migration destination
 
 > English translation of the canonical Spanish document
@@ -51,13 +51,9 @@ src/core/             Contracts, state, configuration and validations
 src/discovery/        Project evidence and proposals
 src/hosts/            Versioned proposals per host capabilities
 src/adapters/         Compatibility entries towards src/hosts
-resources/commands/   One intention per procedure, not shell scripts
-resources/agents/     Neutral roles, not automatically executed agents
-resources/skills/     Reusable procedures loaded on demand
-resources/rules/      Obligations and application criteria
-resources/references/ Consultation, not implicit security authority
-resources/profiles/   Opt-in specializations, complemented with core
-resources/prompts/    Briefs and context, not storage logic
+resources/core/         Base catalog tier, organized by component type
+resources/advanced/     Opt-in catalog tier, same per-type structure
+resources/experimental/ Provisional catalog tier, explicitly marked
 templates/hosts/      Native formats generated from canonical sources
 policy/               Policies the code actually validates
 provenance/                          Historical provenance/triage inventories
@@ -65,6 +61,15 @@ docs/                 Product documentation, not task artifacts
 .scopegrain/          Plans, task files, reports, reviews, memory and state
 legacy/               Local provenance copy, never an implicit active source
 ```
+
+Within each tier, the component type remains the folder: `commands/`,
+`agents/`, `skills/`, `rules/`, `references/`, `profiles/`, `prompts/` and
+`mcps/`. `resources/manifest.json` records the full physical path
+(`resources/<tier>/<component>/...`) and the tier as selection metadata. When
+the catalog is projected into the project configuration, that entry is
+served under a flat logical path (`<component>/...`, for example
+`references/...`). Model-facing bodies cite the logical path; they do not
+embed the tier or the physical installation location.
 
 The conceptual separation is kept: command = when and what for;
 agent = responsibility; skill = procedure; rule = obligation;

@@ -24,10 +24,12 @@ const KINDS = new Set([
   'command', 'agent', 'skill', 'rule', 'reference', 'profile',
   'prompt', 'mcp',
 ]);
-// Catalog tier metadata classifies selective-loading exposure without
-// moving content: core is the backwards-compatible default, advanced is
-// explicit opt-in depth, and experimental is reserved for explicitly
-// marked provisional entries.
+// Catalog tier metadata classifies selective-loading exposure. Canonical
+// installation content is physically grouped under resources/<tier>/, while
+// workspace projections flatten each entry to its logical component path:
+// core is the backwards-compatible default, advanced is explicit opt-in
+// depth, and experimental is reserved for explicitly marked provisional
+// entries.
 export const CATALOG_TIERS = Object.freeze([
   'core', 'advanced', 'experimental',
 ]);

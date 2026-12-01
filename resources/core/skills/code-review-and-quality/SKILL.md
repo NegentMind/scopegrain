@@ -86,7 +86,7 @@ without the author?
   and validated before use in logic or rendering?
 
 For a dedicated security posture, defer to `security-and-hardening` and
-`resources/references/security-checklist.md` — this axis gates the
+`references/security-checklist.md` — this axis gates the
 change; that skill owns the full threat model.
 
 ### 5. Performance — does the change introduce performance problems?
@@ -100,7 +100,7 @@ change; that skill owns the full threat model.
 
 For a dedicated performance posture, defer to
 `performance-optimization` and
-`resources/references/performance-checklist.md`.
+`references/performance-checklist.md`.
 
 When you flag a structural problem, **propose the move — not just the
 problem.** A review that only says "this is complex" leaves the author

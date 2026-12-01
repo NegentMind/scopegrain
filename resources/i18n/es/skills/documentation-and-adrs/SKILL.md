@@ -356,5 +356,5 @@ de índice, lint de prosa — luego confirma leyendo:
   consumidor.
 - `project-onboarding` — configura el espacio de trabajo del harness y la
   disposición de referencia donde viven las notas operativas.
-- `resources/references/definition-of-done.md` — la puerta permanente que
+- `references/definition-of-done.md` — la puerta permanente que
   los cambios de docs también superan.

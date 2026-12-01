@@ -1,4 +1,4 @@
-<!-- translated-from: docs/distribution.md @ 2026-11-24 -->
+<!-- translated-from: docs/distribution.md @ 2026-12-01 -->
 # Declarative distribution (`dist`)
 
 > English translation of the canonical Spanish document
@@ -15,6 +15,19 @@ URIs. An `http(s)` URI validates its shape but is refused at load with
 `REMOTE_CATALOG_UNSUPPORTED`; no inert "future remote" flags exist.
 Mutations are recorded in a dedicated CAS journal and serialized under
 the subsystem lock.
+
+## Physical and logical catalog layout
+
+The canonical catalog is physically grouped by tier:
+`resources/core/<component>/...`, `resources/advanced/<component>/...` and
+`resources/experimental/<component>/...`. The tier is selection metadata in
+`resources/manifest.json`, not part of the identifier a model should read.
+
+When resources are projected into a workspace, the served path is the flat
+logical form `<component>/...` (`references/...`, `prompts/...`,
+`agents/...`). Model-facing bodies and cross-references therefore use that
+form; physical `resources/` paths belong to the manifest, the canonical
+installation and distribution tooling.
 
 ## Verb inventory (21)
 
@@ -141,6 +154,6 @@ directory; mutations go through the `dist` CAS journal, queryable with
   process (distinct from the `dist` subsystem, which moves catalogs
   between projects).
 - [skills-distribution-eval.md](skills-distribution-eval.md) —
-  evaluation of distributing `resources/skills/` through the Agent
-  Skills ecosystem (`npx skills add`), an alternative channel to
-  per-host projection.
+  evaluation of distributing the `resources/<tier>/skills/` directories
+  through the Agent Skills ecosystem (`npx skills add`), an alternative
+  channel to per-host projection.

@@ -12,6 +12,20 @@ con `REMOTE_CATALOG_UNSUPPORTED`; no existen flags "futuros" inertes.
 Las mutaciones quedan registradas en un journal CAS propio y se
 serializan bajo un lock del subsistema.
 
+## Layout fisico y logico del catalogo
+
+El catalogo canonico esta agrupado fisicamente por tier:
+`resources/core/<componente>/...`, `resources/advanced/<componente>/...` y
+`resources/experimental/<componente>/...`. El tier es metadata de seleccion
+en `resources/manifest.json`, no parte del identificador que debe leer un
+modelo.
+
+Al proyectar recursos hacia un workspace, la ruta servida es la forma
+logica plana `<componente>/...` (`references/...`, `prompts/...`,
+`agents/...`). Por eso los cuerpos model-facing y las referencias cruzadas
+usan esa forma; las rutas fisicas con `resources/` pertenecen al
+manifiesto, a la instalacion canonica y a herramientas de distribucion.
+
 ## Inventario de verbos (21)
 
 ### Runner de workflows declarativos
@@ -137,5 +151,5 @@ consultable con `dist journal`.
   paquete npm (distinto del subsistema `dist`, que mueve catálogos
   entre proyectos).
 - [skills-distribution-eval.md](skills-distribution-eval.md) — evaluación
-  de distribuir `resources/skills/` por el ecosistema Agent Skills
-  (`npx skills add`), canal alternativo a la proyección por host.
+  de distribuir los directorios `resources/<tier>/skills/` por el ecosistema
+  Agent Skills (`npx skills add`), canal alternativo a la proyección por host.

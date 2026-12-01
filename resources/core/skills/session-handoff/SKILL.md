@@ -77,7 +77,7 @@ When a plan's tasks are all done or aborted:
 
 Run the project's doc-coverage / registry checks if they exist; report
 the result rather than asserting it. The standing bar a completed task
-must still satisfy is `resources/references/definition-of-done.md`.
+must still satisfy is `references/definition-of-done.md`.
 
 ### F. Report
 

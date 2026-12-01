@@ -292,5 +292,5 @@ Para cada entrega (cualquier cosa con consumidores):
   desaprobación.
 - `shipping-and-launch` / `release-notes-one-pager` — a qué alimenta el
   contrato de versionado en el momento de la entrega.
-- `resources/references/definition-of-done.md` — la puerta permanente que
+- `references/definition-of-done.md` — la puerta permanente que
   todo cambio supera antes del commit.

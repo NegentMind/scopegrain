@@ -236,5 +236,5 @@ After all increments of a unit:
 - `chained-pr` — when the total forecast exceeds the reviewable-slice budget.
 - `deprecation-and-migration` — expand/contract slices for stored data.
 - `systematic-debugging` — when slice verification fails.
-- `resources/references/definition-of-done.md` — the standing gate every
+- `references/definition-of-done.md` — the standing gate every
   increment clears before a task is declared done.

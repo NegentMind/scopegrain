@@ -45,13 +45,9 @@ src/core/             Contratos, estado, configuracion y validaciones
 src/discovery/        Evidencia del proyecto y propuestas
 src/hosts/            Propuestas versionadas segun capacidades del anfitrion
 src/adapters/         Entradas de compatibilidad hacia src/hosts
-resources/commands/   Una intencion por procedimiento, no shell scripts
-resources/agents/     Roles neutrales, no agentes ejecutados automaticamente
-resources/skills/     Procedimientos reutilizables cargados bajo demanda
-resources/rules/      Obligaciones y criterios de aplicacion
-resources/references/ Consulta, no autoridad de seguridad implicita
-resources/profiles/   Especializaciones optativas, complementadas con core
-resources/prompts/    Briefs y contexto, no logica de almacenamiento
+resources/core/         Nivel base del catalogo, por tipo de componente
+resources/advanced/     Nivel opt-in del catalogo, misma estructura por tipo
+resources/experimental/ Nivel provisional del catalogo, explicitamente marcado
 templates/hosts/      Formatos nativos generados desde fuentes canonicas
 policy/               Politicas que el codigo realmente valida
 provenance/                          Inventarios historicos de procedencia/triage
@@ -59,6 +55,15 @@ docs/                 Documentacion del producto, no artefactos de tareas
 .scopegrain/          Planes, task files, informes, reviews, memoria y estado
 legacy/               Copia local de procedencia, nunca fuente activa implicita
 ```
+
+Dentro de cada nivel, el tipo de componente sigue siendo la carpeta:
+`commands/`, `agents/`, `skills/`, `rules/`, `references/`, `profiles/`,
+`prompts/` y `mcps/`. `resources/manifest.json` registra la ruta fisica
+completa (`resources/<tier>/<componente>/...`) y el tier como metadata de
+seleccion. Al proyectar el catalogo en la configuracion del proyecto, esa
+entrada se sirve bajo una ruta logica plana (`<componente>/...`, por ejemplo
+`references/...`). Los cuerpos servidos al modelo citan la ruta logica; no
+incrustan el tier ni la ubicacion fisica de instalacion.
 
 La separacion conceptual se mantiene: comando = cuando y para que; agente =
 responsabilidad; skill = procedimiento; regla = obligacion; referencia =

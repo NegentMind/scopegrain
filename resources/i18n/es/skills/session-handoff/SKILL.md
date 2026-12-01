@@ -83,7 +83,7 @@ Cuando las tareas de un plan están todas hechas o abortadas:
 Ejecuta las comprobaciones de cobertura de docs / registro del proyecto si
 existen; reporta el resultado en lugar de afirmarlo. El listón permanente
 que una tarea completada aún debe satisfacer es
-`resources/references/definition-of-done.md`.
+`references/definition-of-done.md`.
 
 ### F. Reportar
 

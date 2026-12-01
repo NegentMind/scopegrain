@@ -261,11 +261,11 @@ Después de desplegar:
 - `git-workflow-and-versioning`: tags, SemVer y el contrato de changelog que
   un release consume.
 - `release-notes-one-pager`: la comunicación de release orientada al consumidor.
-- `resources/references/ship-runbook.md`: runbook de publicación por
+- `references/ship-runbook.md`: runbook de publicación por
   registro cuando el proyecto tiene uno.
-- `resources/references/definition-of-done.md`,
-  `resources/references/security-checklist.md`,
-  `resources/references/performance-checklist.md`,
-  `resources/references/accessibility-checklist.md`,
-  `resources/references/observability-checklist.md`: las puertas permanentes
+- `references/definition-of-done.md`,
+  `references/security-checklist.md`,
+  `references/performance-checklist.md`,
+  `references/accessibility-checklist.md`,
+  `references/observability-checklist.md`: las puertas permanentes
   tras las secciones de la checklist de pre-lanzamiento.

@@ -279,5 +279,5 @@ For every release (anything with consumers):
 - `deprecation-and-migration` — retiring surface with a deprecation window.
 - `shipping-and-launch` / `release-notes-one-pager` — what the versioning
   contract feeds at release time.
-- `resources/references/definition-of-done.md` — the standing gate every
+- `references/definition-of-done.md` — the standing gate every
   change clears before commit.

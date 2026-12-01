@@ -211,7 +211,7 @@ Instrumentation ships with proof it works:
 
 ## See also
 
-- `resources/references/observability-checklist.md` — at-a-glance checklist
+- `references/observability-checklist.md` — at-a-glance checklist
   and pre-launch instrumentation gate.
 - `security-and-hardening` — keep credentials and PII out of telemetry.
 - `performance-optimization` — what to do once telemetry proves slowness.

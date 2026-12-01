@@ -85,6 +85,28 @@ test('manifest carries a semver content version', () => {
     'resources/manifest.json needs a semver "version" (G5b guard)');
 });
 
+test('model-facing resources use logical projected resource paths', () => {
+  const stalePattern =
+    /resources\/(?:core\/|advanced\/|experimental\/)?(?:agents|prompts|references)\//;
+  const offenders = [];
+  const scanRoots = [
+    ...TIERS.map((tier) => path.join(RESOURCES, tier)),
+    path.join(RESOURCES, 'i18n', 'es'),
+  ];
+  for (const root of scanRoots) {
+    if (!fs.existsSync(root)) continue;
+    for (const rel of walkFiles(root)) {
+      if (!rel.endsWith('.md')) continue;
+      const abs = path.join(root, rel);
+      const text = fs.readFileSync(abs, 'utf8');
+      if (stalePattern.test(text)) {
+        offenders.push(path.relative(ROOT, abs).split(path.sep).join('/'));
+      }
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 test('version-bump guard: pure decision logic is fail-closed', async () => {
   const { semverCompare, resourcesChanged, evaluateBump } =
     await import('../scripts/check-manifest-version.mjs');

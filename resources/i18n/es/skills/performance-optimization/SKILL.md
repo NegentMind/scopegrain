@@ -223,7 +223,7 @@ Una optimización produce evidencia, no adjetivos:
 
 ## Véase también
 
-- `resources/references/performance-checklist.md`: listas de verificación
+- `references/performance-checklist.md`: listas de verificación
   detalladas, comandos y referencia de antipatrones.
 - `observability-and-instrumentation`: la telemetría que prueba que el arreglo
   se mantuvo en producción.

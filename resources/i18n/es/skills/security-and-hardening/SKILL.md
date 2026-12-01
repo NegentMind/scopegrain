@@ -354,7 +354,7 @@ Un pase de endurecimiento reporta hallazgos, no certificación:
 
 ## Véase también
 
-- `resources/references/security-checklist.md`: la checklist detallada y los
+- `references/security-checklist.md`: la checklist detallada y los
   pasos de verificación pre-commit.
 - `source-driven-development`: seguridad de recuperación para contenido obtenido.
 - `observability-and-instrumentation`: audit logging de eventos de seguridad

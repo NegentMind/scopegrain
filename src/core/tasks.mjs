@@ -64,7 +64,7 @@ const TASK_DISPOSITIONS = new Set([
 ]);
 const TASK_SIDE_EFFECTS = new Set(['none', 'reversible', 'irreversible']);
 // 'consensus' (multi-agent debate) is deliberately absent: personas do
-// not invoke personas per resources/references/orchestration-patterns.md.
+// not invoke personas per references/orchestration-patterns.md.
 const TASK_EXECUTION_TYPES = new Set(['atomic', 'delegated', 'hitl']);
 const TASK_FALLBACK_ON_FAIL = new Set(['stall', 'abandon', 'needs-human']);
 const TASK_CONTEXT_INHERITANCE = new Set(['isolated', 'summary', 'full']);

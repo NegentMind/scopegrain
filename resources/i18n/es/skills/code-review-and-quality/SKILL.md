@@ -96,7 +96,7 @@ autor?
   no confiables y validados antes de usarse en lógica o renderizado?
 
 Para una postura de seguridad dedicada, remite a `security-and-hardening` y
-`resources/references/security-checklist.md` — este eje controla el cambio;
+`references/security-checklist.md` — este eje controla el cambio;
 esa skill posee el modelo de amenazas completo.
 
 ### 5. Rendimiento — ¿introduce el cambio problemas de rendimiento?
@@ -110,7 +110,7 @@ esa skill posee el modelo de amenazas completo.
 
 Para una postura de rendimiento dedicada, remite a
 `performance-optimization` y
-`resources/references/performance-checklist.md`.
+`references/performance-checklist.md`.
 
 Cuando señales un problema estructural, **propón el movimiento — no solo el
 problema.** Una revisión que solo dice "esto es complejo" deja al autor

@@ -265,7 +265,7 @@ más robusto, menos sesgo de confirmación.
   `debugging-and-error-recovery`; no reinicies ni omitas el test a medio
   escribir.
 - Para modismos de test específicos del ecosistema más allá de estos
-  principios, consulta `resources/references/testing-patterns.md` cuando el
+  principios, consulta `references/testing-patterns.md` cuando el
   proyecto lo incluya.
 
 ## Contrato de salida

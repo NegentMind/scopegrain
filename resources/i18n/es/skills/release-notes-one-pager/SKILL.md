@@ -126,5 +126,5 @@ Emite una página. Una frase antes del artefacto; nada después.
   suministra el rango de cambios.
 - `shipping-and-launch`: la decisión de lanzamiento y el rollout que estas
   notas comunican.
-- `resources/references/ship-runbook.md`: el procedimiento de release del
+- `references/ship-runbook.md`: el procedimiento de release del
   proyecto cuando existe.

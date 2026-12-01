@@ -261,7 +261,7 @@ more robust, less confirmation bias.
   `debugging-and-error-recovery`; do not restart and do not skip the
   half-written test.
 - For ecosystem-specific test idioms beyond these principles, consult
-  `resources/references/testing-patterns.md` when the project ships it.
+  `references/testing-patterns.md` when the project ships it.
 
 ## Output contract
 

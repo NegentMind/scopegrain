@@ -342,7 +342,7 @@ A hardening pass reports findings, not certification:
 
 ## See also
 
-- `resources/references/security-checklist.md` — the detailed checklist and
+- `references/security-checklist.md` — the detailed checklist and
   pre-commit verification steps.
 - `source-driven-development` — retrieval safety for fetched content.
 - `observability-and-instrumentation` — audit logging of security events

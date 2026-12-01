@@ -332,5 +332,5 @@ reading:
 - `release-notes-one-pager` — the per-release consumer-facing page.
 - `project-onboarding` — configures the harness workspace and reference
   layout where operational notes live.
-- `resources/references/definition-of-done.md` — the standing gate docs
+- `references/definition-of-done.md` — the standing gate docs
   changes also clear.

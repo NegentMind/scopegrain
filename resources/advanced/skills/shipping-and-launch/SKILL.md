@@ -260,11 +260,11 @@ After deploying:
 - `git-workflow-and-versioning` — tags, SemVer and the changelog contract
   a release consumes.
 - `release-notes-one-pager` — the consumer-facing release communication.
-- `resources/references/ship-runbook.md` — per-registry publish runbook
+- `references/ship-runbook.md` — per-registry publish runbook
   when the project has one.
-- `resources/references/definition-of-done.md`,
-  `resources/references/security-checklist.md`,
-  `resources/references/performance-checklist.md`,
-  `resources/references/accessibility-checklist.md`,
-  `resources/references/observability-checklist.md` — the standing gates
+- `references/definition-of-done.md`,
+  `references/security-checklist.md`,
+  `references/performance-checklist.md`,
+  `references/accessibility-checklist.md`,
+  `references/observability-checklist.md` — the standing gates
   behind the pre-launch checklist sections.

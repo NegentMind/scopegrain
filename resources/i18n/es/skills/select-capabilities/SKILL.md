@@ -156,7 +156,7 @@ Una tarea no está completa hasta que la verificación pasa. "Parece correcto"
 nunca es suficiente: exige evidencia: tests pasando, salida de build, datos
 de ejecución. La verificación por skill es la comprobación local; la
 Definition of Done de todo el proyecto
-(`resources/references/definition-of-done.md`) aplica a cada cambio sin
+(`references/definition-of-done.md`) aplica a cada cambio sin
 importar qué skills estén activas.
 
 ## Modos de fallo a evitar

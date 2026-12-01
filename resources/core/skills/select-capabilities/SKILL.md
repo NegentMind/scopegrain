@@ -156,7 +156,7 @@ Surgical precision, not unsolicited renovation.
 A task is not complete until verification passes. "Seems right" is never
 sufficient — require evidence: passing tests, build output, runtime data.
 Per-skill verification is the local check; the project-wide Definition of
-Done (`resources/references/definition-of-done.md`) applies to every
+Done (`references/definition-of-done.md`) applies to every
 change regardless of which skills are active.
 
 ## Failure Modes to Avoid

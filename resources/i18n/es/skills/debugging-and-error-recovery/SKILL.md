@@ -284,7 +284,7 @@ El entregable del bucle de recuperación:
 4. Evidencia de verificación: los comandos ejecutados y sus resultados.
 5. El traspaso guardado — qué pasó, qué queda, la siguiente acción segura
    exacta — para que el siguiente contexto reanude sin repetir efectos
-   inciertos (ver `resources/prompts/recovery-brief.md` para el contrato
+   inciertos (ver `prompts/recovery-brief.md` para el contrato
    de reanudación de sesión/delegado).
 
 ## Verificación tras la recuperación

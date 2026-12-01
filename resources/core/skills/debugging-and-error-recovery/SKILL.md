@@ -276,7 +276,7 @@ The deliverable of the recovery loop:
 4. Verification evidence: the executed commands and their results.
 5. The saved handoff — what happened, what remains, the exact next
    safe action — so the next context resumes without replaying
-   uncertain effects (see `resources/prompts/recovery-brief.md` for the
+   uncertain effects (see `prompts/recovery-brief.md` for the
    session/delegate-resumption contract).
 
 ## Verification after recovery
