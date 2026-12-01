@@ -1,4 +1,4 @@
-<!-- translated-from: docs/provenance.md @ 2026-11-23 -->
+<!-- translated-from: docs/provenance.md @ 2026-12-01 -->
 # Resource provenance and attestation
 
 > English translation of the canonical Spanish document
@@ -278,14 +278,17 @@ support.
 Post-verdict update to section 7. After the owner confirmed the
 `legacy/opencode/` material is their own authorship, a second pass ran:
 an adapted, neutralized port of the legacy procedural content into the
-active resources (`resources/agents/`, `commands/`, `rules/`,
-`references/`, `prompts/`, `skills/`).
+active resources. At that time the catalog used flat physical paths
+(`resources/agents/`, `commands/`, `rules/`, `references/`, `prompts/`,
+`skills/`); since the tiered restructure those same families live under
+`resources/core/`, `resources/advanced/` or `resources/experimental/`.
 
-**Scope:** ~120 active resources enriched or created from their legacy
-counterparts, plus 7 new prompts (`plan-brief`, `plan-execution`,
+**Historical scope:** ~120 active resources enriched or created from their
+legacy counterparts, plus 7 new prompts (`plan-brief`, `plan-execution`,
 `iteration-loop`, `finding-record`, `session-recitation`, `spec-brief`,
 `research-brief`) added to the catalog (`manifest.json`, 139 entries at
-the time; 140 today).
+the time). The current state is different: 144 entries and manifest
+`0.1.8`.
 
 **Nature of the port (classification b):** the content was adapted, not
 copied verbatim — every reference to VantaDB, OpenCode, concrete MCP
@@ -296,7 +299,7 @@ verdicts of section 7 now apply de facto: most active resources are
 change the exclusion policy: `legacy/` stays gitignored and out of the
 package.
 
-**Third-party exception:** `resources/skills/discernment-nudge/SKILL.md`
+**Third-party exception:** `resources/core/skills/discernment-nudge/SKILL.md`
 derives from an external skill licensed **Apache-2.0**; the file carries
 an HTML provenance notice in the footer and ships its `LICENSE.txt`
 (mirrored under `provenance/licenses/discernment-nudge/`). Keep that

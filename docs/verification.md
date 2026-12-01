@@ -2,27 +2,24 @@
 
 ## Estado Actual
 
-La suite cuenta actualmente **1703 pruebas** (conteo verificado en la
-auditoria integral del 2026-11-24; los commits posteriores a la ultima
-integral registrada ampliaron la suite sin una nueva ejecucion
-completa). La ultima ejecucion integral registrada (`npm test`, serial
-por archivo, 2026-11-23, rama de conteo de tokens) reporto **1440
-pruebas: 1435 aprobadas y 5 fallidas**. De los 5 fallos, 4 son
-inestables de la tanda
-larga (cli-lifecycle `update previews`, config-methodology `legacy
-no-op` y dos de docs-cli-drift): aislados en el mismo arbol pasan 40/40.
-El restante, `host-variants` "opencode emits only the documented V2
-variant", falla identicamente en un worktree limpio de `HEAD` sin los
-cambios: es una regresion pre-existente (posterior al resync de
-bridges/enriquecimiento de referencias) y no atribuible a esta tanda.
-Los 29 tests nuevos de tokens (estimador, paquete de contexto,
-resourceCost, sesiones v2) pasan 36/36 en su gate focalizado y el visor
-(`tsc --noEmit` + `vite build`) queda en verde. La integral previa
-(`npm test`, commit `ca27e26`, 2026-11-22) termino con 1411/1411 en
-831.6 s y el visor completo (`eslint`, `tsc --noEmit`, `vitest run`,
-`vite build`, auditoria Chromium 1440×900/390×844, 30 pantallas EN/ES)
-con 0 errores; ambos se conservan como referencias. No sumar tandas
-acotadas ni resultados historicos.
+La evidencia operativa local posterior al roadmap procede de archivos
+generados bajo `.scopegrain/reports/` con fecha 2026-11-30.
+`.scopegrain/` esta ignorada por Git: esos archivos no acompanan un clon
+y no son evidencia reproducible del repositorio. La tabla siguiente copia
+solo el resumen verificado, sin rutas personales ni conversion de esa
+evidencia local en un gate remoto.
+
+| Comprobacion local | Resultado copiado | Limite honesto |
+| --- | --- | --- |
+| Suite Node local | `npm run test:fast` termino con exit 0: **1995 tests, 1995 pass, 0 fail, 0 cancelled, 0 skipped** | El log usa `--test-concurrency=2` sobre `tests/*.test.mjs`, la misma glob de la suite Node completa pero no una ejecucion serial de `npm test`; tampoco incluye el carril completo del viewer |
+| `doctor` local | resumen **38 ok / 2 warnings / 0 failures** | Estado local tras `update --reconcile`; los dos warnings residuales son truncamiento/profundidad parcial del scan de discovery. El falso positivo `docs-cli-drift` de `--flag(span)` ya esta corregido. Es salud de una maquina concreta, no certificacion portable |
+| Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
+| Benchmark pareado v1 | **bloqueado, sin resultado empirico** | Corpus y runner existen y sus gates internos pasaron; la ejecucion API quedo bloqueada por credencial ausente y la CLI por falta de confirmacion explicita de gasto |
+| Piloto externo | **inconcluso** | El paquete documental existe, pero no hay participantes externos, metricas de campo ni informe de validacion/refutacion |
+
+No sumar tandas acotadas ni resultados historicos. Las cifras anteriores
+son salidas fechadas de una maquina del mantenedor; una release exige una
+ejecucion fresca de los gates declarados en el runbook.
 
 No existe una evaluacion de producto que demuestre que Scopegrain mejora los
 outputs de agentes. La evidencia registrada cubre mecanismos internos del
@@ -108,7 +105,7 @@ deriva `0.1.0 -> 0.1.1` de `.devin`/`.agents`; `opencode:v2` queda en
 | Integral previa | `npm test` serial, 2026-11-18 | Exit 0: 1152 pass, 0 fail, 0 skipped, 0 cancelled |
 | Integral actual (release v0.1.0 prep) | `npm test` serial (`ca27e26`), 2026-11-22 | Exit 0: 1411 pass, 0 fail, 0 skipped, 0 cancelled (831.6 s); `npm run test:smoke` 215/215 pass (43.2 s) |
 | Integral tokens (estimacion + sesiones v2) | `npm test` serial, 2026-11-23 | Exit 1: 1440 tests, 1435 pass, 5 fail (4 inestables que pasan aislados; 1 pre-existente en `host-variants`, reproducible en `HEAD` limpio); gate focalizado 36/36; `cd viewer && npm run build` en verde |
-| Conteo vigente de la suite | Auditoria integral read-only, 2026-11-24 | 1703 tests; ejecucion integral registrada el 2026-11-24 tras las olas de remediacion de la auditoria (0 fallos) |
+| Conteo de suite tras auditoria | Auditoria integral read-only, 2026-11-24 | 1703 tests; ejecucion integral registrada el 2026-11-24 tras las olas de remediacion de la auditoria (0 fallos), superada por la evidencia posterior del roadmap |
 | Visor (lint + typecheck + vitest + build + Chromium EN/ES) | `viewer/` + Playwright, 2026-11-22 | Exit 0: eslint 0, tsc 0, vitest 17/17 (5 archivos), build 816 ms; 30 vistas EN/ES sin errores ni overflow |
 | E2E proyecto limpio + `npm pack --dry-run` | CLI global `scopegrain@0.1.0`, 2026-11-22 | Exit 0: inspect/investigate/init/workspace/doctor/structure/context/dist selftest/light CLOSE/formal SDD plan+waves/backup; tarball 978.9 kB (341 archivos) |
 | Piloto MCP nativo aislado | Windows, servidor anunciado 0.9.0, 2026-11-16 | Exit 0: `passed-storage-only`; sin certificar embeddings ni anfitriones |
@@ -573,7 +570,7 @@ node --version   # se espera >= 22
 ```
 
 El CLI no requiere dependencias. La suite completa necesita las dependencias
-MCP declaradas: `@modelcontextprotocol/sdk` 1.27.1 y `zod` 4.5.4.
+MCP declaradas: `@modelcontextprotocol/sdk` 1.32.2 y `zod` 4.6.7.
 Sin ellas, `mcp.test.mjs` puede omitir sus casos opcionales con razon
 documentada, pero `mcp-methodology.test.mjs` requiere esas dependencias;
 no se promete una ejecucion completa de `npm test` sin ellas.
@@ -584,9 +581,15 @@ Desde la raiz de Scopegrain:
 
 ```powershell
 npm test
-# equivalente:
+# equivalente serial:
 node --test --test-concurrency=1 tests/*.test.mjs
+# variante de desarrollo mas rapida (misma glob, concurrencia 2):
+npm run test:fast
 ```
+
+`npm test` serial sigue siendo el gate de release porque `prepack` lo ejecuta;
+`test:fast` es una variante de desarrollo y no debe presentarse como el mismo
+gate aunque cubra la misma glob de archivos.
 
 ## Verificacion por area (mas acotada)
 
@@ -617,7 +620,7 @@ node --test tests/artifacts.test.mjs  # destinos y registros tipados
 node --test tests/sessions.test.mjs   # CAS, politica y continuidad
 node --test tests/versioning.test.mjs # defaults e ignores por categoria
 node --test tests/native-adapters.test.mjs # puentes nativos propuestos
-node --test tests/cli-workflows.test.mjs # grupos y trece aliases
+node --test tests/cli-workflows.test.mjs # grupos y aliases del catalogo
 node --test tests/review-corrections.test.mjs # registros y limites
 node --test tests/final-review.test.mjs # temporales, reloj y catalogo
 ```

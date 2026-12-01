@@ -277,14 +277,18 @@ cuerpos nuevos sostienen.
 Actualización posterior al veredicto de la sección 7. Tras la confirmación
 del propietario de que el material de `legacy/opencode/` es de su autoría,
 se ejecutó una segunda pasada: port adaptado y neutralizado del contenido
-procedimental legacy a los recursos activos (`resources/agents/`,
-`commands/`, `rules/`, `references/`, `prompts/`, `skills/`).
+procedimental legacy a los recursos activos. En aquel momento el catálogo
+usaba rutas físicas planas (`resources/agents/`, `commands/`, `rules/`,
+`references/`, `prompts/`, `skills/`); desde la reestructuración por tiers
+esas mismas familias viven bajo `resources/core/`, `resources/advanced/` o
+`resources/experimental/`.
 
-**Alcance:** ~120 recursos activos enriquecidos o creados a partir de sus
-contrapartes legacy, más 7 prompts nuevos (`plan-brief`, `plan-execution`,
-`iteration-loop`, `finding-record`, `session-recitation`, `spec-brief`,
-`research-brief`) añadidos al catálogo (`manifest.json`, 139 entradas en
-ese momento; 140 hoy).
+**Alcance histórico:** ~120 recursos activos enriquecidos o creados a partir
+de sus contrapartes legacy, más 7 prompts nuevos (`plan-brief`,
+`plan-execution`, `iteration-loop`, `finding-record`, `session-recitation`,
+`spec-brief`, `research-brief`) añadidos al catálogo (`manifest.json`, 139
+entradas en ese momento). El estado actual es distinto: 144 entradas y
+manifest `0.1.8`.
 
 **Naturaleza del port (clasificación b):** el contenido fue adaptado, no
 copiado literalmente — se eliminaron o generalizaron todas las referencias
@@ -295,7 +299,7 @@ los recursos activos son **adaptaciones derivadas (b)** del material
 propio del propietario. Esto no altera la política de exclusiones:
 `legacy/` permanece gitignored y fuera del paquete.
 
-**Excepción de terceros:** `resources/skills/discernment-nudge/SKILL.md`
+**Excepción de terceros:** `resources/core/skills/discernment-nudge/SKILL.md`
 deriva de una skill externa licenciada **Apache-2.0**; el archivo lleva un
 aviso de procedencia HTML en el pie y distribuye su `LICENSE.txt`
 (espejada en `provenance/licenses/discernment-nudge/`). Mantener ese

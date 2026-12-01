@@ -1,4 +1,4 @@
-<!-- translated-from: docs/verification.md @ 2026-11-24 -->
+<!-- translated-from: docs/verification.md @ 2026-12-01 -->
 # Verification
 
 > English translation of the canonical Spanish document
@@ -6,25 +6,24 @@
 
 ## Current Status
 
-The suite currently numbers **1703 tests** (count verified in the
-full-repo audit of 2026-11-24; commits after the last recorded full run
-grew the suite without a new complete execution). The latest recorded
-full run (`npm test`, serial per file, 2026-11-23, token
-counting branch) reported **1440 tests: 1435 passing and 5 failing**. Of
-the 5 failures, 4 are long-run flakes (cli-lifecycle `update previews`,
-config-methodology `legacy no-op` and two docs-cli-drift cases): run
-standalone on the same tree they pass 40/40. The remaining one,
-`host-variants` "opencode emits only the documented V2 variant", fails
-identically on a clean `HEAD` worktree without the changes: it is a
-pre-existing regression (after the bridge resync/reference enrichment)
-not attributable to this batch. The 29 new token tests (estimator,
-context packet, resourceCost, sessions v2) pass 36/36 in their focused
-gate and the viewer (`tsc --noEmit` + `vite build`) is green. The
-previous full run (`npm test`, commit `ca27e26`, 2026-11-22) finished
-1411/1411 in 831.6 s with the complete viewer lane (`eslint`,
-`tsc --noEmit`, `vitest run`, `vite build`, Chromium audit 1440×900/
-390×844, 30 EN/ES screens) at 0 errors; both are kept as references. Do
-not sum scoped runs or historic results.
+The post-roadmap local operational evidence comes from files generated
+under `.scopegrain/reports/` dated 2026-11-30.
+`.scopegrain/` is Git-ignored: those files do not travel with a clone
+and are not reproducible repository evidence. The table below copies
+only the verified summary, without personal paths and without turning
+that local evidence into a remote gate.
+
+| Local check | Copied result | Honest limit |
+| --- | --- | --- |
+| Local Node suite | `npm run test:fast` finished with exit 0: **1995 tests, 1995 pass, 0 fail, 0 cancelled, 0 skipped** | The log uses `--test-concurrency=2` over `tests/*.test.mjs`, the same glob as the complete Node suite but not a serial `npm test` execution; it also excludes the complete viewer lane |
+| Local `doctor` | summary **38 ok / 2 warnings / 0 failures** | Local state after `update --reconcile`; the two residual warnings are discovery-scan truncation/partial depth. The former `docs-cli-drift` false positive for `--flag(span)` is fixed. This is one machine's health, not portable certification |
+| Scripted quickstart E2E | `elapsedMs` **8170** (**8.17 s**), init applied, Devin/OpenCode hook-gates installed (2 files per host) and final task in `CLOSE` revision 6 | Scripted measurement in a disposable fixture; neither human onboarding time nor external validation |
+| Paired benchmark v1 | **blocked, no empirical result** | Corpus and runner exist and their internal gates passed; API execution stayed blocked by an absent credential and CLI execution by the missing explicit spend confirmation |
+| External pilot | **inconclusive** | The documentation package exists, but there are no external participants, field metrics or validation/refutation report |
+
+Do not sum scoped runs or historic results. The figures above are dated
+outputs from one maintainer machine; a release requires fresh execution
+of the gates declared in the runbook.
 
 No product evaluation establishes that Scopegrain improves agent outputs.
 The recorded evidence covers internal harness mechanics and scoped
@@ -109,7 +108,7 @@ test:smoke` → 215 pass, 0 fail. `doctor` keeps 438 failures: 436
 | Prior full run | `npm test` serial, 2026-11-18 | Exit 0: 1152 pass, 0 fail, 0 skipped, 0 cancelled |
 | Current full run (v0.1.0 prep) | `npm test` serial (`ca27e26`), 2026-11-22 | Exit 0: 1411 pass, 0 fail, 0 skipped, 0 cancelled (831.6 s); `npm run test:smoke` 215/215 pass (43.2 s) |
 | Token full run (estimation + sessions v2) | `npm test` serial, 2026-11-23 | Exit 1: 1440 tests, 1435 pass, 5 fail (4 flakes that pass standalone; 1 pre-existing `host-variants` failure, reproducible on clean `HEAD`); focused gate 36/36; `cd viewer && npm run build` green |
-| Current suite count | Read-only full-repo audit, 2026-11-24 | 1703 tests; full run recorded 2026-11-24 after the audit-remediation waves (0 failures) |
+| Suite count after audit | Read-only full-repo audit, 2026-11-24 | 1703 tests; full run recorded 2026-11-24 after the audit-remediation waves (0 failures), superseded by later post-roadmap evidence |
 | Viewer (lint + typecheck + vitest + build + Chromium EN/ES) | `viewer/` + Playwright, 2026-11-22 | Exit 0: eslint 0, tsc 0, vitest 17/17 (5 files), build 816 ms; 30 EN/ES views with 0 errors and 0 overflow |
 | Clean-project E2E + `npm pack --dry-run` | Global CLI `scopegrain@0.1.0`, 2026-11-22 | Exit 0: inspect/investigate/init/workspace/doctor/structure/context/dist selftest/light CLOSE/formal SDD plan+waves/backup; tarball 978.9 kB (341 files) |
 | Isolated native MCP pilot | Windows, advertised server 0.9.0, 2026-11-16 | Exit 0: `passed-storage-only`; embeddings and hosts not certified |
@@ -563,7 +562,7 @@ node --version   # expected >= 22
 ```
 
 The CLI requires no dependencies. The complete suite needs the declared
-MCP dependencies: `@modelcontextprotocol/sdk` 1.27.1 and `zod` 4.5.4.
+MCP dependencies: `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7.
 Without them, `mcp.test.mjs` may skip its optional cases with a
 documented reason, but `mcp-methodology.test.mjs` requires those
 dependencies; a complete `npm test` run without them is not promised.
@@ -574,9 +573,15 @@ From the Scopegrain root:
 
 ```powershell
 npm test
-# equivalent:
+# serial equivalent:
 node --test --test-concurrency=1 tests/*.test.mjs
+# faster development variant (same glob, concurrency 2):
+npm run test:fast
 ```
+
+Serial `npm test` remains the release gate because `prepack` runs it;
+`test:fast` is a development variant and must not be presented as the same
+gate even though it covers the same file glob.
 
 ## Per-area verification (more scoped)
 
@@ -607,7 +612,7 @@ node --test tests/artifacts.test.mjs  # destinations and typed records
 node --test tests/sessions.test.mjs   # CAS, policy and continuity
 node --test tests/versioning.test.mjs # defaults and per-category ignores
 node --test tests/native-adapters.test.mjs # proposed native bridges
-node --test tests/cli-workflows.test.mjs # groups and thirteen aliases
+node --test tests/cli-workflows.test.mjs # groups and catalog aliases
 node --test tests/review-corrections.test.mjs # records and limits
 node --test tests/final-review.test.mjs # temps, clock and catalog
 ```

@@ -1,9 +1,10 @@
-<!-- translated-from: docs/capability-map.md @ 2026-11-24 -->
+<!-- translated-from: docs/capability-map.md @ 2026-12-01 -->
 # Scopegrain — Complete capability map
 
 Detailed catalog of surfaces, subsystems, commands and guarantees of the
 harness. Reference state: `develop` branch, `scopegrain@0.1.1`, catalog
-`144` entries (`manifest.json` v`0.1.5`); the current test-suite figure is
+`144` entries (`manifest.json` v`0.1.8`, physically organized into the
+`core`, `advanced` and `experimental` tiers); the current test-suite figure is
 recorded in [verification](verification.md) (it changes with every run).
 
 > English translation of the canonical Spanish document
@@ -23,7 +24,7 @@ recorded in [verification](verification.md) (it changes with every run).
 | CLI `bin/scopegrain.mjs` | 163 registered subcommands, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 40 `scopegrain_*` tools: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 8 writers (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — one route admits PUT only with the `--allow-write` opt-in |
-| Viewer `viewer/` (`scopegrain view`) | 15 views, React 19 + TS + Vite + Tailwind | Read-only, human |
+| Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 144 entries + 36 aliases | Projectable into the project |
 
 ---
@@ -39,7 +40,7 @@ recorded in [verification](verification.md) (it changes with every run).
 | `assess --input DIFF` | Evidence-only risk classification over a unified diff (paths, modes, added content): `passive|medium|high` tier, reasons, `review_due`. Fail-closed, read-only, no git/child_process; `--assessment` reports discrepancy vs declared risk |
 | `init` | Onboarding: investigates, asks name/locale/hosts/methodology, **7 paths** (`plans tasks reports research decisions memory state`), **8 versioning flags**, proposes a bounded `.gitignore` and seeds the structural index. `--defaults`/`--answers` for non-interactive |
 | `adopt` | Deterministic: reports config, enrollment and journal of a project with prior remains; `--apply` only creates the enrollment when `adoptable` |
-| `doctor` | ~35 checks: 26 named families + 7 `paths.*` always on, plus the conditional `journal-internals` (with journal) and `upgrade` (on snapshot divergence); installation + operational health |
+| `doctor` | In a healthy enrolled project, ~38 check rows: 30 named families + 7 `paths.*` + conditional `journal-internals`; `upgrade` adds one row on snapshot divergence. Discovery truncation warnings are global warnings, not checks; installation + operational health |
 | `structure scan/status/show` | Bounded structural index of the project tree: inventory, LOC/bytes per language, imports, internal/external edges, fan-in/fan-out, heuristic complexity, deterministic fingerprint. `scan --apply` persists at `<state>/cache/structure-index.json`; `status` reports freshness without rescanning; `context` exposes it to the agent |
 | `update [--reconcile]` | Re-projects generated files from the current installation; `--reconcile` rewrites only divergent files under harness roots and provably-generated applyable host destinations (merge targets and hand-maintained files stay `conflict`); the `managed` action refreshes only `SCOPEGRAIN:BEGIN..END` regions in place; reports `hostBridges` |
 | `uninstall` | Deletes only what the harness provably created; divergent files stay `leftBehind` |
@@ -50,7 +51,7 @@ recorded in [verification](verification.md) (it changes with every run).
 |---|---|
 | `context [--tail N] [--no-vantadb] [--no-structure]` | Session-start packet: instructions, user's `context.md`, `locale`, workspace, ready tasks, goals, pending journal, recent worklog (degradable, never aborts). `--no-structure` serves the persisted index without rescanning (`structureDebounceMs` exists at API level); `tokenEstimate` declares `excludesSelf:true` plus the self-inclusive `wire` figure; `warnings[]` flags the wire exceeding the advisory `packetBudgetTokens` budget (16000, `policy/operation-limits.json`) |
 | `workflow COMMAND` | Packet for an installed command: resources + modes + host + profile + interaction |
-| `task check-action` | Gate: may ACTION run against the task now? (abstract actions read/edit/propose/…; `interceptsNativeTools:false`) |
+| `task check-action` | Gate: may ACTION run against the task now? (abstract actions read/edit/propose/…; `interceptsNativeTools:false` in core/policy — installed edit-class hook-gates are a separate explicit channel) |
 | `task gate` | Decision endpoint for host hooks: same check plus exit contract 0/2/3/1 (fail-closed) |
 | `host gate` | Read-only gate-channel proposal; Devin/OpenCode/Antigravity project artifacts installable through `host activate --apply` for edit-class tools, while the rest stays manual or `documented-only` |
 | `task suggest` | Suggestive task-type → capability heuristic: ranked candidates with declared `reasons`; never injects into the packet. `--record --skills` persists an explicit selection to `task.skills` + an auditable `SKILLS_CARGADAS[phase]` note |
@@ -112,7 +113,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 | `catalog legacy/legacy-show` | Frozen provenance of legacy resources (metadata only) |
 | `resource search/diagnose` | Installed resources vs snapshot; tamper-evidence |
 | `resource restore-plan/restore` | CAS restore with TOCTOU re-verification |
-| `host activate` | Native fragments per host+surface; hosts: claude, codex, opencode, devin, antigravity, hermes, generic (provisional). Every destination declares `activationMode: apply\|merge\|manual` (the legacy `manualMerge` field is retained, deprecated); merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) are machine-local, gitignored and audited by `doctor`'s `host-merge-targets` check. Proposing ≠ activating; project-local destinations only |
+| `host activate` | Native fragments per host+surface; known hosts: claude, codex, opencode, devin, antigravity, copilot, cursor, hermes, generic, cline, roo, kilo, gemini-cli and windsurf. Every destination declares `activationMode: apply\|merge\|manual` (the legacy `manualMerge` field is retained, deprecated); merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) are machine-local, gitignored and audited by `doctor`'s `host-merge-targets` check. Proposing ≠ activating; project-local destinations only. Support tiers: `devin`, `opencode` and `antigravity` are `supported`; the rest are `experimental` (including the `antigravity:ide` override). Devin/OpenCode/Antigravity can also install explicit hook-gate artifacts limited to edit-class tools |
 | `hooks install/uninstall` | Managed block in `post-commit`, idempotent, never touches user hooks |
 | `helper install/list` | Project-local helper scripts with a declarative manifest (the harness never runs them) |
 | `specification clarify` | Dated clarification sessions, create-only, over the spec |
@@ -236,11 +237,11 @@ PUT receives 403 `WRITE_DISABLED` instead of 405, so callers can tell a
 disabled capability apart from a nonexistent method. The viewer static
 surface stays GET-only in every mode.
 
-## 5. Viewer — 15 views
+## 5. Viewer — 16 views
 
-Tasks · Plans · Goals · Sessions · Journal · Captures · Artifacts · Catalog ·
-Memory · Reports · Approvals · Metrics · Workspace · System · Graph
-(dependency DAG + lifecycle funnel).
+Workspace · Tasks · Plans · Goals · State · Sessions · Approvals · Journal ·
+Artifacts · Captures · Memory · Reports · Graph · Metrics · Catalog · System
+(Graph = dependency DAG + lifecycle funnel).
 
 Product: rendered Markdown (react-markdown+GFM), EN/ES i18n, per-tab
 `ErrorBoundary` with retry and collapsible details, a11y (keyboard rows,
@@ -293,13 +294,17 @@ plus `RESEARCH`, `STALL`, `ABANDON` (terminal). Rules:
 - **Determinism**: same input → same bytes; caller-provided timestamps.
 - **Bounded**: size/depth budgets on every untrusted-state read.
 - **No implicit effects**: MCP import does not start a server; lazy CLI; execution `manual`, network `ask`, push `ask`.
+- **Bounded native hooks**: when explicitly installed, the Devin/OpenCode/Antigravity hook-gates consult `task gate` only before edit-class tools. They are non-adversarial workflow control, not a sandbox: read-class tools are ungated by design and shell, network, MCP or host UI actions are not intercepted.
 - **Privacy**: secret-adjacent material is never read or listed in discovery; `.env`-style files are excluded from the structural index entirely.
 
 ## 9. Canonical resources (projectable)
 
-`resources/` — 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
+The manifest's canonical entries are physically organized by tier:
+`core/` = 89, `advanced/` = 54 and `experimental/` = 1 catalog resources;
+`resources/i18n/` holds translations outside that count. Inventory by
+kind: 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
 11 prompts · 5 profiles · 1 mcp = **144 entries** + 36 aliases. `manifest.json`
-is the catalog with SHA snapshots (`catalog check` verifies drift;
+v`0.1.8` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via
 `init`/`update`, opt-in versioning per category. Required profile keys
 are `skills`/`rules`/`references`; `mcps` is optional (per-profile MCP
@@ -319,14 +324,15 @@ every packet).
 | `memory` | `.scopegrain/memory/` | JSONL worklogs, `archive/`, `captures/`, goals |
 | config dir | `.scopegrain/` | config.json, instructions.md, discovery.json, catalog.json, installed resources, policy, context.md |
 
-## 11. Known debt and gaps (audit 2026-11-20, updated 2026-11-22)
+## 11. Known debt and gaps (audit 2026-11-20, updated 2026-12-01)
 
 1. **Discovery / Structural index**: actionable items resolved — `structure scan|status|show|refresh` implemented (2026-11-21..22); `context` stays strictly read-only reporting `refreshPolicy: "explicit"`. Out of core by design: real AST/symbols (delegated to host), Deno/Makefile/Docker/devcontainer and CI workflow contents.
 2. ~~**Agentic research legacy**~~: resolved (2026-11-22) — `resources/core/commands/investigate.md` formalizes the 6-phase structured research workflow, all 5 legacy workflows in `provenance/legacy-inventory.json` map to portable canonical commands (`manifest.json` v`0.1.1`), and `examples/preset-yagni.json` provides the host-agnostic equivalent of legacy `ponytail` mode.
 3. ~~**`diffInvestigation`**~~: resolved — exposed as `investigate --diff` (2026-11-21) and embedded in `doctor`'s fingerprint warning.
-4. ~~**Doctor**~~: resolved (2026-11-22) — ~35 checks: 27 named families + 7 `paths.*` always on, including `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (machine-local merge targets: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli` and `docs-cli-drift`; plus the conditional `journal-internals` and `upgrade`.
+4. ~~**Doctor**~~: resolved (2026-11-22; inventory updated 2026-12-01) — in a healthy enrolled project, ~38 rows: 30 named families + 7 `paths.*` + conditional `journal-internals`, including `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (machine-local merge targets: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli`, `domain-packages` and `docs-cli-drift`; `upgrade` also appears on snapshot divergence. The final local evidence reported 38 `ok` checks, 2 summarized warnings and 0 failures; it is not a reproducible guarantee outside that machine.
 5. **Quantitative legacy guards**: partially resolved — `researchEscalation` enforced 2026-11-21 (3 `VERIFY→ACT` reworks without a `RESEARCH` visit block `→ACT`). Still open: iteration/duration budgets, WIP, and the "similar failures" half of escalation (requires hypotheses as a record field).
 6. ~~**Tests**~~: resolved (2026-11-22) — added `bootstrappedMiniCtx`, `test:smoke` and `test:fast` (node `--test-concurrency=2`), migrated unit suites and `methodology-fixtures.mjs`, and added parameterized `assertOwnedStoreContract` with zero adversarial coverage removed.
 7. **Init and global config**: resolved (2026-11-22) — global user config (`~/.config/scopegrain/config.json`, `config path|show|set`) for onboarding defaults only with strict workspace precedence; internal store layouts remain fixed by design.
 8. ~~**Context rehydration & VantaDB L3**~~: resolved (2026-11-21..22) — `context` injects a bounded `memory_search` over the per-project `l1/sg-<projectHash>` namespace, `session resume` + MCP inject per-record `memory_context`, and `vantadb sync-persona` projects proved `preference`/`decision` captures into `l3/sg-persona-<projectHash>`.
 9. ~~**Plan wave persistence & viewer**~~: resolved (2026-11-22) — `plan run --apply` persists atomic checkpoints under `<state>/plan-runs/<key>.json`, surfaced in `/api/plans/:key` and `PlansView`; `/api/sessions/:id` and `SessionsView` surface `resumeContext`.
+10. **External product validation**: still open — the paired benchmark v1 has corpus and runner, but its real execution stayed blocked with no results (missing API credential and unconfirmed CLI spend); the external pilot package exists under `docs/pilots/`, but there are no external participants or field metrics. There is no evidence that Scopegrain improves outputs, productivity or outcomes.

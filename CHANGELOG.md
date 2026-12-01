@@ -10,60 +10,68 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Suggestive task heuristic (`task suggest`, MCP `scopegrain_task_suggest`)** —
   deterministic scoring of catalog skills against task metadata
   (type/title/contract/scope) with declared `reasons`. Suggestive only:
-  it never writes `task.skills` and never enters the skills bucket; the
-  same suggestion is exposed as `packet.taskRouting.suggested` in
-  workflow packets. MCP tool surface grows 34 → 35.
-- **Native gate channel (`task gate`, `host gate`)** — `task gate` runs
-  the full state+methodology+preAction check and returns a decision with
-  the exit contract `0` allow / `2` deny / `3` require-gate / `1` error
-  (fail-closed for hooks); `-` resolves `SCOPEGRAIN_TASK` then the active
-  pointer. `host gate` emits read-only merge proposals for the native
-  interception channel (PreToolUse hook for claude, declarative
-  permission surfaces for opencode/codex, documented-only for
-  devin/antigravity/hermes/generic); `interceptsNativeTools` stays
-  `false` until owner merge plus a pilot.
-- **`task check-action` (CLI + MCP `scopegrain_check_action`)** —
-  shipped in v0.1.1, documented now: reports whether an action
-  (`edit`, `verify`, `review`, …) is permitted for a task in its
-  current state under the workflow policy and methodology gates,
-  without performing it.
-- **`dist` distribution family (21 verbs)** — shipped in v0.1.1,
-  documented now: declarative catalog/bundle/extension/preset
-  machinery constrained to `file://` sources (remote URIs validate
-  their shape but refuse at load). Verbs: `run`, `stack`, `compose`,
-  `validate`, `bundle-validate`, `bundle-install` (dry-run +
-  `--apply`), `bundle-mount`, `bundle-unmount`, `bundle-uninstall`,
-  `mounted-list`, `extension-register`, `extension-list`,
-  `extension-activate`, `extension-deactivate`, `extension-remove`,
-  `preset-register`, `preset-list`, `preset-remove`, `selftest`,
-  `journal` (CAS mutation trail) and `pack`. See
-  `docs/distribution.md`.
-- **Capture review proposals (`capture proposals`, `capture review`)** —
-  shipped in v0.1.1, documented now: `capture proposals` lists pending
-  review proposals and `capture review --apply` creates an owned
-  capture only from an approved decision.
-- **Helper installation (`helper install`, `helper list`)** — shipped
-  in v0.1.1, documented now: installs and lists host helper resources.
+  it never writes `task.skills` by itself and never enters the skills bucket;
+  the explicit `--record --skills` path persists an auditable selection.
+- **Native edit-class gate channel (`task gate`, `host gate`)** —
+  `task gate` evaluates state, methodology and preAction policy and returns
+  the exit contract `0` allow / `2` deny / `3` require-gate / `1` error.
+  Devin, OpenCode and Antigravity can materialize project-local hook-gate
+  artifacts only through explicit consent (`host activate --gate-only --apply` or
+  `init --install-hooks --apply`). This is non-adversarial workflow control
+  limited to edit-class tools, not a sandbox: read-class tools are ungated;
+  shell, network, MCP and host UI actions remain outside the hook contract.
+- **Workflow/catalog selectivity** — lazy-by-default workflow packets with
+  estimated resource cost, token-budget routing, support-tier metadata,
+  intent-oriented catalog command aliases and profile/resource tier
+  classification.
+- **Operator and evidence surfaces** — graph/file-impact API, rules index,
+  task-link suggestions, approval batch answers under declarative policy,
+  memory-rule proposals through capture review, verification output asserts,
+  eval replay and viewer cache/reload improvements.
+- **Telemetry and evaluation scaffolding** — Devin consumption adapter with
+  explicit real/estimated/unavailable postures, terminal outcome telemetry,
+  and the paired benchmark v1 corpus/runner. The benchmark has **no empirical
+  result yet**: API execution is blocked without credentials and CLI execution
+  requires explicit spend confirmation.
+- **External pilot package** — `docs/pilots/` contains preparation,
+  validation criteria and opt-in telemetry forms. It contains no external
+  participants, field metrics or validation outcome.
 
 ### Changed
 
-- **Documentation resynchronized with the wave-1 implementation** (docs
-  only, ES/EN pairs kept in sync): current counts (35 MCP tools in four
-  annotation classes — 23 `READ_ONLY`, 6 `READ_BACKEND`, 4 `WRITE_LOCAL`,
-  2 `WRITE_DISCARD` —, 30 API routes, 140 catalog entries, 7 discovery
-  stacks, ~35 doctor checks incl. `host-merge-targets`); corrected
-  `policy/hooks.json` example shape; `managed` lifecycle action and
-  `update --reconcile`/`hostBridges` host-bridge handling; `activationMode`
-  contract and deprecated `manualMerge`; context-packet `locale`,
-  `warnings`, self-excluding `tokenEstimate` plus `wire`, `--no-structure`;
-  workflow-packet `sameAsContent`/`posture`; `policy/workflow.json`
-  `constraints`; closed `dist run` per-op args and `evidence` alias;
-  VantaDB `binarySha256`, env allowlist and `secretEgressCheck`; bilingual
-  wizard, locale-aware `task doc` and the dry-run/`--apply` matrix;
-  `intake.mode` for operators; `scopegrain` as the single command name
-  and bin entrypoint (the `tasksystem` compatibility alias and the
-  `.tasksystem` legacy config fallback were retired); viewer/native-hosts
-  docs re-marked Spanish-canonical with English translations.
+- **Canonical catalog layout restructured by tier** — canonical manifest
+  entries now live under `resources/core/`, `resources/advanced/` and
+  `resources/experimental/`; `resources/i18n/` holds translations outside
+  that count. `resources/manifest.json` is v0.1.8 with 144 entries and
+  36 aliases (44 skills, 23 rules, 18 commands, 15 agents, 27 references,
+  11 prompts, 5 profiles, 1 MCP descriptor). Tier guides selective loading,
+  not permissions.
+- **Core packaging boundaries** — CLI dispatch split into cohesive modules;
+  plans, journal and API queries expose public `index.mjs` domain packages
+  while legacy modules remain re-export shims.
+- **Documentation catch-up for v0.1.1 surfaces** — `task check-action`, the
+  `dist` catalog/bundle/extension/preset family, `capture proposals`/
+  `capture review` and `helper install`/`helper list` are documented without
+  changing their already shipped behavior.
+- **Quickstart onboarding** — the three-command path can install hook-gate
+  artifacts only after explicit `--install-hooks` consent. Local scripted
+  E2E evidence measured 8.17 s from init to a task in `CLOSE`; this is a
+  disposable-fixture automation result, not human onboarding validation.
+- **Documentation and evidence resynchronized** — current public counts are
+  163 CLI subcommands, 40 MCP tools (26 read-only local, 6 backend-read,
+  6 local-write, 2 discard-write), 38 local API GET routes (one opt-in PUT),
+  16 viewer views and the tiered 144-entry catalog. Separate local operational
+  executions reported post-roadmap `npm run test:fast` at 1995/1995 passing
+  and post-reconciliation `doctor` at 38 ok / 2 warnings / 0 failures; both are
+  maintainer-machine evidence under Git-ignored `.scopegrain/reports/`, not reproducible release
+  gates. The release gate remains a fresh serial `npm test` plus the viewer
+  lane required by `prepack`.
+
+### Fixed
+
+- **Windows verification shims** — `verify run` resolves extensionless Node
+  npm/npx shims to their real entrypoints without invoking a shell, while
+  `.cmd`/`.bat` wrappers stay rejected.
 
 ## [0.1.1] - 2026-11-22
 

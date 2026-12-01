@@ -92,7 +92,7 @@ Without that evidence `ACCEPT` fails closed.
 
 The metric is not “init finished”: it is **the first task in `CLOSE`
 with evidence**. The measured result of this version's E2E is stored in
-`.scopegrain/reports/2026-11-30-quickstart-e2e.json`.
+`.scopegrain/reports/2026-11-30-quickstart-e2e.json`. That path is maintainer-machine local evidence and is Git-ignored; it is not part of the artifact reproducible from a clone.
 
 ## If something fails
 

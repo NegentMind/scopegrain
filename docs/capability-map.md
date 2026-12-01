@@ -2,7 +2,8 @@
 
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness.
 Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entradas
-(`manifest.json` v`0.1.5`); la cifra vigente de la suite de tests se registra en
+(`manifest.json` v`0.1.8`, organizado físicamente por tiers `core`,
+`advanced` y `experimental`); la cifra vigente de la suite de tests se registra en
 [verification](verification.md) (cambia con cada ejecución).
 
 > Convenciones: *(write)* = muta estado; *(preview/apply)* = dry-run por defecto,
@@ -18,7 +19,7 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 | CLI `bin/scopegrain.mjs` | 163 subcomandos registrados, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 40 tools `scopegrain_*`: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 8 de escritura (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — una ruta admite PUT solo con el opt-in `--allow-write` |
-| Visor `viewer/` (`scopegrain view`) | 15 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
+| Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 144 entradas + 36 aliases | Proyectable al proyecto |
 
 ---
@@ -34,7 +35,7 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 | `assess --input DIFF` | Clasificación de riesgo solo-por-evidencia sobre un unified diff (paths, modos, contenido): tier `passive|medium|high`, razones, `review_due`. Fail-closed, solo lectura, sin git/child_process; `--assessment` reporta discrepancia vs riesgo declarado |
 | `init` | Onboarding: investiga, pregunta nombre/locale/hosts/methodology, **7 rutas** (`plans tasks reports research decisions memory state`), **8 flags de versionado**, propone `.gitignore` acotado y siembra el índice estructural. `--defaults`/`--answers` para no interactivo |
 | `adopt` | Determinista: reporta config, enrollment y journal de un proyecto con restos previos; `--apply` solo crea el enrollment si `adoptable` |
-| `doctor` | ~35 checks: 26 familias con nombre + 7 `paths.*` siempre, más las condicionales `journal-internals` (con journal) y `upgrade` (ante divergencia de snapshot); instalación + salud operativa |
+| `doctor` | En un proyecto sano enrolado, ~38 filas de check: 30 familias con nombre + 7 `paths.*` + la condicional `journal-internals`; `upgrade` añade una fila ante divergencia de snapshot. Warnings de discovery por truncamiento son warnings globales, no checks; instalación + salud operativa |
 | `structure scan/status/show` | Índice estructural acotado del árbol: inventario, LOC/bytes por lenguaje, imports, aristas internas/externas, fan-in/fan-out, complejidad heurística, fingerprint determinista. `scan --apply` persiste en `<state>/cache/structure-index.json`; `status` reporta frescura sin re-escanear; `context` lo expone al agente |
 | `update [--reconcile]` | Re-proyecta archivos generados desde la instalación actual; `--reconcile` reescribe solo los divergentes bajo raíces del harness y los destinos host aplicables demostrablemente generados (merge targets y archivos manuales siguen como `conflict`); la acción `managed` refresca in-place solo regiones `SCOPEGRAIN:BEGIN..END`; reporta `hostBridges` |
 | `uninstall` | Borra solo lo demostrablemente creado por el harness; archivos divergentes quedan `leftBehind` |
@@ -45,7 +46,7 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 |---|---|
 | `context [--tail N] [--no-vantadb] [--no-structure]` | Packet de arranque de sesión: instrucciones, `context.md` del usuario, `locale`, workspace, tareas listas, goals, journal pendiente, worklog reciente (degradable, nunca aborta). `--no-structure` sirve el índice persistido sin re-escanear (`structureDebounceMs` existe a nivel API); `tokenEstimate` declara `excludesSelf:true` y la cifra auto-inclusiva `wire`; `warnings[]` avisa cuando el wire supera el presupuesto advisory `packetBudgetTokens` (16000, `policy/operation-limits.json`) |
 | `workflow COMMAND` | Packet de un comando instalado: resources + modes + host + profile + interaction |
-| `task check-action` | Gate: ¿puedo ejecutar ACTION sobre la tarea ahora? (acciones abstractas read/edit/propose/…; `interceptsNativeTools:false`) |
+| `task check-action` | Gate: ¿puedo ejecutar ACTION sobre la tarea ahora? (acciones abstractas read/edit/propose/…; `interceptsNativeTools:false` en core/policy — los hook-gates edit-class instalados son un canal explícito separado) |
 | `task gate` | Endpoint de decisión para hooks de host: mismo chequeo + contrato de salida 0/2/3/1 (fail-closed) |
 | `host gate` | Propuesta read-only del canal de gate; Devin/OpenCode/Antigravity proyectan artifacts instalables por `host activate --apply` para clase edición, el resto queda manual o `documented-only` |
 | `task suggest` | Heurístico sugerente tipo-tarea → capacidades: candidatas rankeadas con `reasons` declaradas; nunca inyecta en el packet. `--record --skills` persiste una selección explícita en `task.skills` + nota auditable `SKILLS_CARGADAS[fase]` |
@@ -111,7 +112,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 | `catalog legacy/legacy-show` | Procedencia congelada de recursos legacy (solo metadata) |
 | `resource search/diagnose` | Recursos instalados vs snapshot; tamper-evidence |
 | `resource restore-plan/restore` | Restore CAS con re-verificación TOCTOU |
-| `host activate` | Fragmentos nativos por host+surface; hosts: claude, codex, opencode, devin, antigravity, hermes, generic (provisional). Cada destino declara `activationMode: apply\|merge\|manual` (el campo legado `manualMerge` se conserva deprecado); los merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) son machine-local, gitignored y auditados por el check `host-merge-targets` de `doctor`. Proponer ≠ activar; solo destinos project-local |
+| `host activate` | Fragmentos nativos por host+surface; hosts conocidos: claude, codex, opencode, devin, antigravity, copilot, cursor, hermes, generic, cline, roo, kilo, gemini-cli y windsurf. Cada destino declara `activationMode: apply\|merge\|manual` (el campo legado `manualMerge` se conserva deprecado); los merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) son machine-local, gitignored y auditados por el check `host-merge-targets` de `doctor`. Proponer ≠ activar; solo destinos project-local. Tiers de soporte: `devin`, `opencode` y `antigravity` son `supported`; el resto es `experimental` (incluido el override `antigravity:ide`). Para Devin/OpenCode/Antigravity también pueden instalarse artefactos hook-gate explícitos limitados a tools de clase edición |
 | `hooks install/uninstall` | Bloque administrado en `post-commit`, idempotente, nunca toca hooks del usuario |
 | `helper install/list` | Helper scripts project-local con manifiesto declarativo (el harness nunca los ejecuta) |
 | `specification clarify` | Sesiones de clarificación fechadas, create-only, sobre la spec |
@@ -233,11 +234,11 @@ con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
 método inexistente. La superficie estática del visor sigue siendo GET-only
 en todos los modos.
 
-## 5. Visor — 15 vistas
+## 5. Visor — 16 vistas
 
-Tasks · Plans · Goals · Sessions · Journal · Captures · Artifacts · Catalog ·
-Memory · Reports · Approvals · Metrics · Workspace · System · Graph
-(DAG de dependencias + funnel de lifecycle).
+Workspace · Tasks · Plans · Goals · State · Sessions · Approvals · Journal ·
+Artifacts · Captures · Memory · Reports · Graph · Metrics · Catalog · System
+(Graph = DAG de dependencias + funnel de lifecycle).
 
 Producto: Markdown renderizado (react-markdown+GFM), i18n EN/ES, `ErrorBoundary`
 por pestaña con retry y detalles colapsables, a11y (teclado en filas, `aria-*`,
@@ -288,14 +289,18 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 - **Determinismo**: misma entrada → mismos bytes; timestamps por caller.
 - **Acotado**: budgets de tamaño/profundidad en toda lectura de estado no confiable.
 - **Sin efectos implícitos**: MCP import no arranca server; CLI lazy; ejecución `manual`, network `ask`, push `ask`.
+- **Hooks nativos acotados**: cuando se instalan explícitamente, los hook-gates de Devin/OpenCode/Antigravity consultan `task gate` solo antes de tools de clase edición. Son control de workflow no adversarial, no sandbox: read-class queda fuera por diseño y shell, red, MCP o UI del host no se interceptan.
 - **Privacidad**: material secreto-adyacente nunca se lee ni lista en discovery.
 
 ## 9. Recursos canónicos (proyectables)
 
-`resources/` — 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
+Las entradas canónicas del manifest se organizan físicamente por tiers:
+`core/` = 89, `advanced/` = 54 y `experimental/` = 1 recursos de catálogo;
+`resources/i18n/` contiene traducciones fuera de ese conteo. Inventario por
+tipo: 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
 11 prompts · 5 profiles · 1 mcp = **144 entradas** + 36 aliases. `manifest.json`
-es el catálogo con snapshots SHA (`catalog check` verifica drift; byte-determinista,
-sin `generatedAt`); instalación via `init`/`update`, versionado
+v`0.1.8` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado
 opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/
 `references`; `mcps` es opcional (gating de descriptores MCP por perfil —
 `core` declara `mcp/scopegrain`, que suplementa todo packet).
@@ -313,14 +318,15 @@ opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/
 | `memory` | `.scopegrain/memory/` | worklogs JSONL, `archive/`, `captures/`, goals |
 | config dir | `.scopegrain/` | config.json, instructions.md, discovery.json, catalog.json, resources instalados, policy, context.md |
 
-## 11. Deuda y gaps conocidos (auditoría 2026-11-20, actualizada 2026-11-22)
+## 11. Deuda y gaps conocidos (auditoría 2026-11-20, actualizada 2026-12-01)
 
 1. **Discovery / Índice estructural**: resuelto en lo accionable — `structure scan|status|show|refresh` implementado (2026-11-21..22); `context` se mantiene estrictamente read-only reportando `refreshPolicy: "explicit"`. Siguen fuera del core por diseño: AST real/símbolos (delegado al host), Deno/Makefile/Docker/devcontainer y contenido de workflows CI.
 2. ~~**Research agentic legacy**~~: resuelto (2026-11-22) — `resources/core/commands/investigate.md` formaliza las 6 fases de investigación estructurada, los 5 workflows legacy en `provenance/legacy-inventory.json` mapean a sus comandos portables canónicos (`manifest.json` v`0.1.1`), y `examples/preset-yagni.json` provee el equivalente agnóstico de host al modo `ponytail`.
 3. ~~**`diffInvestigation`**~~: resuelto — expuesta como `investigate --diff` (2026-11-21) y embebida en el warning de fingerprint de `doctor`.
-4. ~~**Doctor**~~: resuelto (2026-11-22) — ~35 checks: 27 familias con nombre + 7 `paths.*` siempre activos, incluyendo `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (merge targets machine-local: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli` y `docs-cli-drift`; más las condicionales `journal-internals` y `upgrade`.
+4. ~~**Doctor**~~: resuelto (2026-11-22; inventario actualizado 2026-12-01) — en un proyecto sano enrolado, ~38 filas: 30 familias con nombre + 7 `paths.*` + la condicional `journal-internals`, incluyendo `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (merge targets machine-local: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli`, `domain-packages` y `docs-cli-drift`; `upgrade` aparece además ante divergencia de snapshot. La evidencia local final reportó 38 checks `ok`, 2 warnings resumidos y 0 failures; no es una garantía reproducible fuera de esa máquina.
 5. **Guards cuantitativas legacy**: resuelto parcialmente — `researchEscalation` enforceado 2026-11-21 (3 reworks `VERIFY→ACT` sin visita a `RESEARCH` bloquean `→ACT`). Siguen sin: budgets de iteración/duración, WIP, y la mitad "similar failures" de la escalada (requeriría hipótesis como campo de record).
 6. ~~**Tests**~~: resuelto (2026-11-22) — añadido `bootstrappedMiniCtx`, scripts `test:smoke` y `test:fast` (node `--test-concurrency=2`), migración de suites unitarias y `methodology-fixtures.mjs`, y `assertOwnedStoreContract` parametrizado sin eliminar cobertura adversarial.
 7. **Init y config global**: resuelto (2026-11-22) — soporte de configuración global de usuario (`~/.config/scopegrain/config.json`, `config path|show|set`) solo para defaults de onboarding con precedencia absoluta del workspace; las subestructuras internas del store siguen fijas por diseño.
 8. ~~**Rehidratación de contexto y VantaDB L3**~~: resuelto (2026-11-21..22) — `context` inyecta `memory_search` acotado al namespace por-proyecto `l1/sg-<projectHash>`, `session resume` + MCP inyectan `memory_context` por `recordId`, y `vantadb sync-persona` proyecta capturas `preference`/`decision` probadas a `l3/sg-persona-<projectHash>`.
 9. ~~**Persistencia de olas de plan y visor**~~: resuelto (2026-11-22) — `plan run --apply` persiste checkpoints atómicos en `<state>/plan-runs/<key>.json`, expuestos en `/api/plans/:key` y `PlansView`; `/api/sessions/:id` y `SessionsView` exponen `resumeContext`.
+10. **Validación de producto externa**: sigue abierta — el benchmark pareado v1 tiene corpus y runner, pero su ejecución real quedó bloqueada sin resultados (credencial API ausente y gasto CLI sin confirmar); el paquete de piloto externo existe en `docs/pilots/`, pero no hay participantes externos ni métricas de campo. No existe evidencia de que Scopegrain mejore outputs, productividad o outcomes.

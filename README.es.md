@@ -28,7 +28,7 @@ los hechos y riesgos declarados.
   `--apply`, los comandos descubiertos nunca se autoejecutan, locks/CAS y el
   journal local evitan corrupcion silenciosa y toda mutacion deja traza.
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
-  (`scopegrain view`, 15 vistas, ES/EN) y un servidor MCP de 40 tools
+  (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 40 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 
 El producto se llama Scopegrain. `scopegrain` es la entrada CLI y el
@@ -49,7 +49,7 @@ superficie de comandos — solo los verbos siguientes.
 | Chequeo de salud | `doctor` | Diagnostica configuracion, archivos generados, journal, stores, hooks, deps MCP, artefactos de usuario e integraciones — solo lectura, nunca repara en silencio |
 | Reinvestigacion | `investigate --diff` | Compara la evidencia actual del proyecto con las decisiones de descubrimiento registradas y reporta que cambio |
 | Estructura del codigo | `structure status` / `refresh` | Comprueba frescura stat-only o reconstruye el indice estructural solo si esta obsoleto (`context` sigue siendo solo lectura) |
-| Panel | `view` | Lanza el dashboard web local (15 vistas, ES/EN); es de solo lectura por defecto y nunca muta estado salvo que la edicion de catalogo se habilite explicitamente con `--allow-write` |
+| Panel | `view` | Lanza el dashboard web local (16 vistas, ES/EN); es de solo lectura por defecto y nunca muta estado salvo que la edicion de catalogo se habilite explicitamente con `--allow-write` |
 | Verificacion | `verify approve` + `verify run` | Pone un comando de verificacion en lista blanca y luego ejecuta solo comandos aprobados con salida acotada |
 | Decisiones | `approval answer` | Resuelve aprobaciones humanas pendientes |
 | Intake de solicitudes | `intake.mode` en `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — clasifica cada solicitud y persiste un registro; edita la clave `"intake"` directamente (no es pregunta del asistente ni llega por `--answers`) |
@@ -127,10 +127,15 @@ scopegrain --version
 ### Inicio rapido en cualquier proyecto (3 comandos)
 
 ```powershell
-scopegrain inspect --project "C:\ruta\mi-proyecto"
-scopegrain init --project "C:\ruta\mi-proyecto"
+scopegrain init --project "C:\ruta\mi-proyecto" --defaults --install-hooks --apply
 scopegrain doctor --project "C:\ruta\mi-proyecto"
+scopegrain view --project "C:\ruta\mi-proyecto"
 ```
+
+`--install-hooks` es consentimiento explicito para artefactos hook-gate de
+anfitrion; nunca instala MCP, skills ni configuracion global del anfitrion.
+Ver [Quickstart](docs/quickstart.md) para la primera tarea cerrada y la
+metrica de exito de menos de 10 minutos.
 
 Sin enlace global, invoca `node ./bin/scopegrain.mjs ...` desde la raiz del
 repositorio. Puedes guardar defaults globales opcionales de onboarding en
@@ -294,14 +299,18 @@ entrada), en las respuestas prepare/apply de `host activate` y en el check
 | GitHub Copilot | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real — el scaffolding no es soporte de producto validado |
 | Cursor | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesion real — el scaffolding no es soporte de producto validado |
 
-Los puentes nativos y fragmentos MCP siguen siendo propuestas para revision y
-activacion manual, no una garantia de equivalencia de permisos o
+Los puentes nativos y fragmentos MCP siguen siendo propuestas que requieren
+activacion explicita del owner, no una garantia de equivalencia de permisos o
 comportamiento. Devin Cloud no se considera equivalente a Local/CLI. Ver
 [formatos nativos](docs/native-hosts.md).
 
 - No hay ejecutor de modelos ni ejecucion automatica de agentes o SDK de
   anfitriones. Las instrucciones no son un sandbox ni interceptan todas las
   herramientas nativas.
+- Los hook-gates de Devin/OpenCode/Antigravity instalados explicitamente solo
+  evaluan tools de clase edicion mediante `task gate`. Son control de workflow
+  no adversarial, no sandbox: las tools de lectura quedan fuera y shell, red,
+  MCP o UI del anfitrion no se interceptan.
 - El MCP opcional es mayoritariamente de lectura: consultas mas un conjunto
   acotado de mutaciones journaled (escrituras de memoria/metas/disposicion y
   claim de tareas). No ejecuta shell. Los presupuestos cuentan operaciones
@@ -324,19 +333,20 @@ outputs de agentes. La evidencia siguiente cubre mecanismos internos del
 harness y verificaciones acotadas; no mide calidad de outputs, productividad,
 correccion ni resultados para usuarios finales.
 
-La ultima ejecucion integral local (`npm test`, serial por archivo,
-2026-11-23) reporto **1440 pruebas: 1435 aprobadas y 5 fallidas** en
-Windows, Node.js v26.8.1 y npm 11.6.0 — de los 5 fallos, 4 son
-inestables de la tanda larga (pasan aislados) y 1 es un fallo
-pre-existente de `host-variants` reproducible en un worktree limpio de
-`HEAD`. Los commits posteriores ampliaron la suite sin una nueva
-integral registrada — la auditoria del 2026-11-24 cuenta **1540
-pruebas**. La integral registrada previa (commit `ca27e26`, 2026-11-22)
-termino 1411/1411 junto con el carril del visor (**17/17 pruebas
-Vitest**, 0 errores de lint/typecheck, build Vite en verde y auditoria
-visual Playwright de 30 pantallas EN/ES con 0 errores y 0 overflow). Las integrales
-intermedias y las tandas anteriores son ejecuciones separadas; su alcance
-y resultados historicos estan en [verificacion](docs/verification.md).
+La evidencia posterior al roadmap es **evidencia operativa local**, no un
+artefacto reproducible distribuido con el repositorio: los originales viven
+bajo `.scopegrain/reports/`, ignorado por Git. El resumen verificado combina
+ejecuciones locales separadas: `npm run test:fast` termino **1995/1995 en verde** (misma glob
+`tests/*.test.mjs` de la suite Node, pero concurrencia 2 — no es el gate
+serial `npm test` de release ni el carril completo del viewer); `doctor`
+local reporto **38 ok / 2 warnings / 0 failures**; y el quickstart E2E
+scriptado cerro su tarea en **8.17 s**. La cifra de quickstart es una
+ejecucion scriptada en fixture, no evidencia de onboarding humano. El
+benchmark pareado v1 sigue bloqueado sin resultado empirico y el piloto
+externo sigue inconcluso: no hay participantes externos ni metricas de
+campo. Las integrales intermedias y las tandas anteriores son ejecuciones
+separadas; su alcance y resultados historicos estan en
+[verificacion](docs/verification.md).
 El piloto nativo de Devin Local quedo validado en una sesion fresca
 real (self-run) el 2026-11-17 (42 skills `scopegrain-*` y 15 subagentes auto-cargados,
 MCP `scopegrain` activo desde `.devin/mcp_config.json`); Antigravity se

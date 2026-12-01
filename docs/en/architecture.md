@@ -1,12 +1,15 @@
-<!-- translated-from: docs/architecture.md @ 2026-11-24 -->
+<!-- translated-from: docs/architecture.md @ 2026-12-01 -->
 # Architecture
 
 > English translation of the canonical Spanish document
 > (`../architecture.md`). The Spanish version prevails.
 
-Scopegrain is an Apache-2.0 Node.js ESM package (Node >=22). The core is
-synchronous, with no external dependencies, no `child_process`, no
-sockets and no writes outside the explicitly indicated project (other than
+Scopegrain is an Apache-2.0 Node.js ESM package (Node >=22). The storage/control
+core is synchronous, with no external dependencies and no sockets; it does
+not spawn processes on its own initiative. The bounded exceptions are explicit:
+`verify run` executes one previously approved command as a literal argv
+(no shell), and the VantaDB integration spawns the enrolled binary per operation.
+Writes stay limited to the explicitly indicated project (other than
 optional user onboarding defaults at `~/.config/scopegrain/config.json` via
 `config set --apply`, which never override a workspace). The MCP
 server is optional and loads its dependencies
@@ -71,7 +74,8 @@ src/core/lifecycle.mjs    adopt/update/backup/restore/uninstall: create-only pre
 src/discovery/inspect.mjs Bounded manifest scan
 src/discovery/semantic.mjs Bounded read-only semantic investigation
 src/hosts/render.mjs      Per-host integration fragments
-src/hosts/native.mjs      Versioned native proposals for twelve hosts (generic = scaffold)
+src/hosts/native.mjs      Versioned native proposals for fourteen hosts (generic = scaffold)
+src/hosts/gate-proposal.mjs Edit-class hook-gate proposals/artifacts for Devin, OpenCode and Antigravity
 src/hosts/activation.mjs  Opt-in create-only activation of project-local proposals
 src/hosts/host-manifest.mjs Per-host manifest: sha256 + ownership (whole/partial/shared)
 src/core/managed-section.mjs SCOPEGRAIN:BEGIN/END sections in AGENTS.md/CLAUDE.md
@@ -264,9 +268,12 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
 - Discovered commands are proposals (`approved:false`), never executed
   by the harness.
 - `resources/manifest.json` indexes the canonical sources and their
-  aliases. The generated catalog fixes the project snapshot and hashes;
-  packages do not silently substitute their bytes for another
-  installation's.
+  aliases. Canonical manifest resources physically live by tier under
+  `resources/core/`, `resources/advanced/` and `resources/experimental/`;
+  `resources/i18n/` holds translations outside the manifest count. The tier
+  guides selective loading, not permissions. The generated catalog fixes the
+  project snapshot and hashes; packages do not silently substitute their bytes
+  for another installation's.
 - Procedures are interpreted by the host. Scopegrain does not create
   LLM clients or execute subagents because a role definition exists.
 - The onboarding policy proposes all artifacts inside `.scopegrain/`;
@@ -420,12 +427,18 @@ the subset fails loudly.
 - The local API (`src/api/`) is a read-only convenience with no auth
   beyond the loopback bind: it is not a production host and the port
   must not be exposed.
-- The native projection uses permission formats documented per host,
-  without installing them. Its scopes are not equivalent and do not
-  constitute universal harness isolation; no executable hooks are
-  generated.
-- State is controlled only for operations that go through Scopegrain;
-  native tools are not intercepted.
+- The native projection uses permission formats documented per host and does
+  not install them on its own initiative. Devin, OpenCode and Antigravity
+  have installable hook-gate artifacts only through explicit consent
+  (`host activate --gate-only --apply` or `init --install-hooks --apply`). Once installed
+  they evaluate edit-class tools through `task gate` before the edit; they are
+  non-adversarial workflow control, not a sandbox. Read-class tools are
+  ungated by design and shell, network, MCP or host UI actions are not
+  intercepted; host disablement or timeout exhaustion is not a client-side
+  guarantee.
+- Outside that explicit edit-class channel, state is controlled only for
+  operations that go through Scopegrain; other native tools are not
+  intercepted.
 - Containment checks reject links at validation points, but do not
   constitute operating-system isolation against hostile concurrent
   substitution of filesystem ancestors.

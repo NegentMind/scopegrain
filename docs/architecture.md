@@ -1,8 +1,11 @@
 # Arquitectura
 
-Scopegrain es un paquete Node.js ESM bajo licencia Apache-2.0 (Node >=22). El nucleo es
-sincronico, sin dependencias externas y sin `child_process`, sockets ni
-escritura fuera del proyecto explicitamente indicado (salvo la configuracion
+Scopegrain es un paquete Node.js ESM bajo licencia Apache-2.0 (Node >=22). El nucleo de
+almacenamiento/control es sincronico, sin dependencias externas y sin sockets;
+no lanza procesos por iniciativa propia. Las excepciones acotadas son explicitas:
+`verify run` ejecuta un unico comando previamente aprobado como argv literal
+(sin shell) y la integracion VantaDB spawnea el binario enrolado por operacion.
+La escritura queda limitada al proyecto explicitamente indicado (salvo la configuracion
 global opcional de onboarding en `~/.config/scopegrain/config.json` mediante
 `config set --apply`, que nunca sobreescribe un workspace). El servidor MCP es
 opcional y carga sus dependencias (`@modelcontextprotocol/sdk`, `zod`) de
@@ -66,7 +69,8 @@ src/core/lifecycle.mjs    adopt/update/backup/restore/uninstall: previews y appl
 src/discovery/inspect.mjs Escaneo acotado de manifiestos
 src/discovery/semantic.mjs Investigacion semantica acotada de solo lectura
 src/hosts/render.mjs      Fragmentos de integracion por anfitrion
-src/hosts/native.mjs      Propuestas nativas versionadas para doce hosts (generic = scaffold)
+src/hosts/native.mjs      Propuestas nativas versionadas para catorce hosts (generic = scaffold)
+src/hosts/gate-proposal.mjs Propuestas/artefactos hook-gate edit-class para Devin, OpenCode y Antigravity
 src/hosts/activation.mjs  Activacion opt-in create-only de propuestas locales al proyecto
 src/hosts/host-manifest.mjs Manifesto por host: sha256 + ownership (whole/partial/shared)
 src/adapters/            Entradas compatibles hacia src/hosts
@@ -251,8 +255,12 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
 - Los comandos descubiertos son propuestas (`approved:false`), jamas
   ejecutados por el harness.
 - `resources/manifest.json` indexa las fuentes canonicas y sus aliases.
-  El catalogo generado fija el snapshot del proyecto y hashes; los paquetes
-  no sustituyen silenciosamente sus bytes por los de otra instalacion.
+  Los recursos canonicos del manifest viven fisicamente por tier en
+  `resources/core/`, `resources/advanced/` y `resources/experimental/`;
+  `resources/i18n/` contiene traducciones fuera del conteo del manifest. El
+  tier guia carga selectiva, no permisos. El catalogo generado fija el
+  snapshot del proyecto y hashes; los paquetes no sustituyen silenciosamente
+  sus bytes por los de otra instalacion.
 - Los procedimientos los interpreta el anfitrion. Scopegrain no crea
   clientes LLM ni ejecuta subagentes por tener una definicion de rol.
 - La politica de onboarding propone todos los artefactos dentro de
@@ -402,11 +410,18 @@ un esquema editado con keywords fuera del subconjunto falla en voz alta.
 - La API local (`src/api/`) es una comodidad read-only sin auth mas alla
   del bind loopback: no es un host de produccion y el puerto no debe
   exponerse.
-- La proyeccion nativa usa formatos de permisos documentados por host,
-  sin instalarlos. Sus alcances no son equivalentes ni constituyen
-  aislamiento universal del harness; no se generan hooks ejecutables.
-- El estado se controla solo para operaciones que pasan por Scopegrain; no
-  se interceptan herramientas nativas.
+- La proyeccion nativa usa formatos de permisos documentados por host y no
+  los instala por iniciativa propia. Para Devin, OpenCode y Antigravity
+  existen artefactos hook-gate instalables solo por consentimiento explicito
+  (`host activate --gate-only --apply` o `init --install-hooks --apply`). Cuando estan
+  instalados evaluan tools de clase edicion mediante `task gate` antes de la
+  edicion; son control de workflow no adversarial, no sandbox. Las tools de
+  lectura quedan fuera por diseno y shell, red, MCP o UI del host no se
+  interceptan; desactivar el host o agotar su timeout no es una garantia
+  cliente.
+- Fuera de ese canal edit-class explicito, el estado se controla solo para
+  operaciones que pasan por Scopegrain; el resto de herramientas nativas no
+  se intercepta.
 - Las comprobaciones de contencion rechazan enlaces en los puntos de
   validacion, pero no constituyen aislamiento del sistema operativo contra
   sustituciones concurrentes hostiles de ancestros del filesystem.

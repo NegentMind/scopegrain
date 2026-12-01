@@ -1,4 +1,4 @@
-<!-- translated-from: docs/release-runbook.md @ 2026-11-24 -->
+<!-- translated-from: docs/release-runbook.md @ 2026-12-01 -->
 # npm release runbook
 
 > English translation of the canonical Spanish document
@@ -6,7 +6,7 @@
 
 > Operational process for publishing the `scopegrain` package to npm
 > (and optionally to the MCP Registry). Based on the real repo state at
-> 2026-11-24 (`package.json` 0.1.1, HEAD past `75b55e0`).
+> 2026-12-01 (`package.json` 0.1.1, `develop` after the roadmap).
 > It is distinct from the `dist` catalog-distribution subsystem
 > documented in [distribution.md](../distribution.md): that moves
 > resources between projects; this publishes the harness itself.
@@ -15,9 +15,11 @@
 
 | Fact | Verified value | Reference |
 |---|---|---|
-| npm name | `scopegrain` (unscoped). `npm view scopegrain` returns **404 as of 2026-11-24** — the name is free today; re-verify at every release | `package.json:name` |
+| npm name | `scopegrain` (unscoped). `npm view scopegrain` returned **404 as of 2026-11-24** — it was free at that check; current availability is not assumed and must be re-verified at every release | `package.json:name` |
 | Version | `0.1.1` (`package.json`, `server.json`, `viewer/package.json`) | — |
-| Catalog version | `resources/manifest.json` carries `version: 0.1.2` — **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
+| Catalog version | `resources/manifest.json` carries `version: 0.1.8` — **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json`. The canonical physical layout is tiered: `core/` (89), `advanced/` (54) and `experimental/` (1); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
+| Local operational evidence | Separate local executions: post-roadmap Node suite `npm run test:fast` 1995/1995 pass; post-reconcile `doctor` 38 ok / 2 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from local operational evidence under `.scopegrain/reports/` (Git-ignored); not reproducible from a clone and not a substitute for fresh release gates |
+| Product validation | Benchmark v1 blocked with no empirical result; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |
 | `prepack` | `npm run build:viewer && npm test` — **runs automatically** on `npm pack` and `npm publish` | `package.json:scripts` |
 | `files[]` | `bin src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` is EXCLUDED** — the audit already flagged that `catalog legacy` is inoperable in the published package; keep the exclusion until the license review resolves (`AGENTS.md`: "initial archive is local-only pending provenance and license review") | `package.json:files` |
 | Lockfile | `package-lock.json` exists at root (commit `75b55e0`) | root |
@@ -50,9 +52,10 @@
       `resources/` (independent versioning, see §0).
 - [ ] `CHANGELOG.md` → move `Unreleased` to the new version with date.
 - [ ] `docs/verification.md` → record the real suite run (date,
-      command, count). The declared count at 2026-11-24 was 1540; the
-      audit context indicates ~1646 — **record the real figure from the
-      output, never copy numbers**.
+      exact command, count). Post-roadmap local operational evidence reported
+      1995/1995 with `npm run test:fast`, but release requires a fresh serial
+      `npm test` execution — **record the real figure from the output, never
+      copy numbers**.
 - [ ] Release commit: `chore(release): vX.Y.Z`.
 
 ### 2.2 Local gates (run on the maintainer machine)
@@ -73,8 +76,8 @@ Notes:
     API still works but the viewer stays 404 — see
     `src/api/server.mjs:36-39`).
   - `bin/scopegrain.mjs` present with shebang.
-  - `server.json` present (the MCP Registry requires it; at root npm
-    always includes it).
+  - `server.json` present (the MCP Registry requires it; it is included
+    explicitly in `files[]`).
   - `provenance/`, `legacy/`, `tests/`, `viewer/src`, `.github`,
     `.scopegrain` **absent**.
   - Reasonable size (`viewer/dist` `.map` files inflate the tarball;
@@ -106,6 +109,7 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix viewer ci --ignore-scripts --no-audit --no-fund
       - run: npm run build:viewer
       - run: npm publish --provenance --access public
 ```
@@ -173,7 +177,13 @@ scopegrain context --project <fixture>   # smoke test on a trial project
 - **Name squatting**: if `npm view scopegrain` stops returning 404, the
   fallback is the `@negentmind/scopegrain` scope — requires updating
   `mcpName`, `server.json`, bin and docs.
-- **Windows tests**: `verify run` with `.cmd` is broken on Windows
-  (audit P1-6); it does not block the publish but does affect the
-  "green `npm test` on Windows" promise for `verify` users — the CI
-  matrix covers windows-latest and must be green before tagging.
+- **Non-reproducible local evidence**: the post-roadmap results cited above
+  live in `.scopegrain/reports/`, which is Git-ignored. They are useful local
+  operational evidence, not artifacts a clone can verify; every tag requires
+  fresh gates on the maintainer machine and green CI.
+- **Missing external validation**: empirical benchmark and external pilot
+  still have no results. Do not claim adoption, productivity or output
+  improvement in release notes.
+- **Bounded native hooks**: installable hook-gates are non-adversarial
+  workflow control limited to edit-class tools; they are not a sandbox and
+  do not cover shell, network, MCP or host UI actions.

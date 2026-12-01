@@ -26,7 +26,7 @@ risks.
   local journal prevent silent corruption, and every mutation leaves an
   auditable trail.
 - **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
-  15 views, EN/ES) and a 40-tool MCP server keep human operators and agents
+  16 views, EN/ES) and a 40-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 
 The product is called Scopegrain. `scopegrain` is the CLI entry point
@@ -47,7 +47,7 @@ only the verbs below.
 | Health check | `doctor` | Diagnoses configuration, generated files, journal, stores, hooks, MCP deps, user artifacts and optional integrations — read-only, never repairs silently |
 | Re-investigation | `investigate --diff` | Compares the current project evidence with the recorded discovery decisions and reports what changed |
 | Code structure | `structure status` / `refresh` | Checks freshness stat-only or rebuilds the persisted structural index when stale (`context` stays strictly read-only) |
-| Dashboard | `view` | Starts the local web dashboard (15 views, EN/ES); it is read-only by default and never mutates state unless catalog editing is explicitly enabled with `--allow-write` |
+| Dashboard | `view` | Starts the local web dashboard (16 views, EN/ES); it is read-only by default and never mutates state unless catalog editing is explicitly enabled with `--allow-write` |
 | Verification | `verify approve` + `verify run` | Whitelists a verification command, then runs only approved commands with bounded output |
 | Decisions | `approval answer` | Resolves pending human-in-the-loop approvals |
 | Request intake | `intake.mode` in `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — classifies each request and persists a record; edit the `"intake"` key directly (not a wizard question, not carried by `--answers`) |
@@ -294,7 +294,7 @@ check; see [native formats](docs/en/native-hosts.md).
 | GitHub Copilot | `experimental` | Adapter projections only; no native real-session pilot — scaffolding is not validated product support |
 | Cursor | `experimental` | Adapter projections only; no native real-session pilot — scaffolding is not validated product support |
 
-Native bridges and MCP fragments remain proposals for review and manual
+Native bridges and MCP fragments remain proposals requiring explicit owner
 activation, not a guarantee of permission or behavior equivalence. Devin
 Cloud is not considered equivalent to Local/CLI. See
 [native formats](docs/en/native-hosts.md).
@@ -302,6 +302,10 @@ Cloud is not considered equivalent to Local/CLI. See
 - There is no model executor and no automatic execution of agents or
   host SDKs. The instructions are not a sandbox and do not intercept
   every native tool.
+- Explicitly installed Devin/OpenCode/Antigravity hook-gates only evaluate
+  edit-class tools through `task gate`. They are non-adversarial workflow
+  control, not a sandbox: read-class tools are ungated and shell, network,
+  MCP or host UI actions are not intercepted.
 - The optional MCP is read-mostly: queries plus a small set of bounded
   journaled mutations (memory/goal/disposition writes and task claiming).
   It does not execute shell. Budgets count registered operations, not
@@ -324,18 +328,18 @@ The evidence below covers internal harness mechanics and verification
 checks; it does not measure output quality, productivity, correctness or
 end-user outcomes.
 
-The most recent local full run (`npm test`, per-file serial,
-2026-11-23) reported **1440 tests: 1435 passing and 5 failing** on
-Windows, Node.js v26.8.1 and npm 11.6.0 — of the 5 failures, 4 are
-long-run flakes that pass standalone and 1 is a pre-existing
-`host-variants` failure reproducible on a clean `HEAD` worktree.
-Later commits grew the suite without a new registered full run — the
-2026-11-24 audit counts **1540 tests**. The
-previously recorded full run (commit `ca27e26`, 2026-11-22) finished
-1411/1411 alongside the viewer lane (**17/17 Vitest tests**, 0
-lint/typecheck errors, Vite build passing, and a 30-screen EN/ES
-Playwright visual audit with 0 errors and 0 overflow). Intermediate full runs and earlier batches are separate
-executions; their scope and historic results are in
+Post-roadmap evidence is **local operational evidence**, not a
+reproducible artifact distributed with the repository: the originals live
+under the Git-ignored `.scopegrain/reports/` tree. The verified summary combines
+separate local executions: `npm run test:fast` finished **1995/1995 passing** (same `tests/*.test.mjs`
+glob as the Node suite, but concurrency 2 — not the serial `npm test`
+release gate and not the complete viewer lane); local `doctor` reported
+**38 ok / 2 warnings / 0 failures**; and the scripted quickstart E2E closed
+its task in **8.17 s**. The quickstart figure is a scripted fixture run, not
+human onboarding evidence. The paired benchmark v1 remains blocked with no
+empirical result, and the external pilot remains inconclusive: there are no
+external participants or field metrics. Earlier full runs and scoped batches
+are separate executions; their scope and historic results are in
 [verification](docs/en/verification.md). The Devin Local native pilot was
 validated in a fresh real session (self-run) on 2026-11-17 (42 `scopegrain-*` skills
 and 15 subagents auto-loaded, `scopegrain` MCP active from

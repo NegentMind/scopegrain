@@ -91,7 +91,7 @@ scopegrain task transition --project . <UUID> CLOSE --revision 5 --apply
 
 La métrica no es “init terminó”: es **la primera tarea en `CLOSE` con
 evidencia**. El resultado medido del E2E de esta versión está en
-`.scopegrain/reports/2026-11-30-quickstart-e2e.json`.
+`.scopegrain/reports/2026-11-30-quickstart-e2e.json`. Esa ruta es evidencia local de la máquina de mantenimiento y está ignorada por Git; no forma parte del artefacto reproducible desde un clon.
 
 ## Si algo falla
 
