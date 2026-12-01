@@ -115,7 +115,7 @@ orthogonal to the lifecycle: it never changes `state` or touches evidence.
 Any semantic field at creation, or any `meta` write, upgrades the record
 to `schemaVersion: 3` (V2 records keep their methodology bundle; V1
 records null it out). Full field table:
-`resources/references/backlog-format.md`.
+`resources/core/references/backlog-format.md`.
 
 `budget` (task and plan records) declares per-record operational
 ceilings — `maxIterations`, `maxRecordedOperations`,

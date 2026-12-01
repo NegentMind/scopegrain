@@ -16,6 +16,18 @@ const KIND_DIRS = {
   prompt: 'prompts', reference: 'references', rule: 'rules',
   skill: 'skills',
 };
+const TIERS = ['core', 'advanced', 'experimental'];
+
+function walkFiles(root, rel = '') {
+  const out = [];
+  const dir = path.join(root, rel);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const next = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walkFiles(root, next));
+    else if (entry.isFile()) out.push(next);
+  }
+  return out;
+}
 
 function manifest() {
   return JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
@@ -31,20 +43,26 @@ test('every manifest entry resolves to an existing file under resources/', () =>
       `${e.kind}/${e.id} path escapes resources/: ${e.path}`);
     assert.ok(fs.existsSync(abs), `missing file for ${e.kind}/${e.id}: ${e.path}`);
     assert.ok(fs.lstatSync(abs).isFile(), `${e.path} is not a regular file`);
+    const [, tier, dir] = e.path.split('/');
+    assert.ok(TIERS.includes(tier), `${e.path} has no tier directory`);
+    assert.equal(tier, e.tier, `${e.kind}/${e.id} tier/path mismatch`);
+    assert.equal(dir, KIND_DIRS[e.kind], `${e.path} kind directory mismatch`);
   }
 });
 
 test('every resource file on disk is declared in the manifest', () => {
   const declared = new Set(manifest().entries.map((e) => e.path));
   const undeclared = [];
-  for (const [kind, dir] of Object.entries(KIND_DIRS)) {
-    const abs = path.join(RESOURCES, dir);
-    if (!fs.existsSync(abs)) continue;
-    for (const f of fs.readdirSync(abs).sort()) {
-      const p = path.join(abs, f);
-      if (!fs.lstatSync(p).isFile()) continue;
-      const rel = `resources/${dir}/${f}`;
-      if (!declared.has(rel)) undeclared.push(`${kind}: ${rel}`);
+  for (const tier of TIERS) {
+    for (const [kind, dir] of Object.entries(KIND_DIRS)) {
+      const abs = path.join(RESOURCES, tier, dir);
+      if (!fs.existsSync(abs)) continue;
+      for (const f of walkFiles(abs).sort()) {
+        if (kind === 'skill' && !f.endsWith('/SKILL.md')) continue;
+        if (kind !== 'skill' && !/\.(md|json)$/.test(f)) continue;
+        const rel = `resources/${tier}/${dir}/${f}`;
+        if (!declared.has(rel)) undeclared.push(`${kind}: ${rel}`);
+      }
     }
   }
   assert.deepEqual(undeclared, []);

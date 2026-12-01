@@ -39,6 +39,11 @@ const DEP_KIND = {
 };
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 // Per-kind required component folder; skills may also live in templates/.
+const KIND_DIR = {
+  command: 'commands', agent: 'agents', skill: 'skills', rule: 'rules',
+  reference: 'references', profile: 'profiles', prompt: 'prompts',
+  mcp: 'mcps',
+};
 const KIND_PREFIX = {
   command: ['resources/commands/', 'commands/'],
   agent: ['resources/agents/', 'agents/'],
@@ -259,16 +264,27 @@ export function loadCatalog({
       throw err('CATALOG_MALFORMED', `${e.kind}/${e.id} needs a description`);
     }
     const rel = toCanonicalRelative(e.path, `${e.kind}/${e.id}.path`);
+    const tier = catalogTier(e.tier, `${e.kind}/${e.id}`);
+    const tiered = /^resources\/(core|advanced|experimental)\/([^/]+)\//.exec(rel);
     // Kind prefixes apply to snapshots too — a snapshot may not smuggle a
-    // config.json in as a command body.
+    // config.json in as a command body. Installation entries may use the
+    // tiered layout resources/<tier>/<kind>/; snapshots stay flat.
+    const tierPrefix = `resources/${tier}/${KIND_DIR[e.kind]}/`;
     const prefixOk = isSnapshot
       ? KIND_PREFIX[e.kind].some((p) =>
         rel.startsWith(p.replace('resources/', ''))
         || rel.startsWith(p))
-      : KIND_PREFIX[e.kind].some((p) => rel.startsWith(p));
+      : KIND_PREFIX[e.kind].some((p) => rel.startsWith(p))
+        || rel.startsWith(tierPrefix);
     if (!prefixOk) {
       throw err('CATALOG_INVALID_FILE',
         `${e.kind}/${e.id} is outside its component folder: ${rel}`);
+    }
+    if (!isSnapshot && tiered) {
+      if (tiered[1] !== tier || tiered[2] !== KIND_DIR[e.kind]) {
+        throw err('CATALOG_INVALID_FILE',
+          `${e.kind}/${e.id} tier/path mismatch: ${rel} (tier ${tier})`);
+      }
     }
     if (e.sha256 !== undefined
         && (typeof e.sha256 !== 'string' || !SHA_RE.test(e.sha256))) {
@@ -280,7 +296,6 @@ export function loadCatalog({
       throw err('CATALOG_MALFORMED',
         `snapshot entry ${e.kind}/${e.id} requires sha256`);
     }
-    const tier = catalogTier(e.tier, `${e.kind}/${e.id}`);
     const key = `${e.kind}/${e.id}`.toLowerCase();
     if (byKey.has(key)) {
       throw err('CATALOG_DUPLICATE', `duplicate ${key} (case-insensitive)`);
@@ -554,6 +569,8 @@ export function catalogDestRel(e) {
   if (e.path.startsWith('templates/skills/')) {
     return `skills/${e.id}/SKILL.md`;
   }
+  const tiered = /^resources\/(core|advanced|experimental)\/(.+)$/.exec(e.path);
+  if (tiered) return tiered[2];
   if (e.path.startsWith('resources/')) {
     return e.path.slice('resources/'.length);
   }

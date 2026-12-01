@@ -77,7 +77,7 @@ reviso, nada mas.
 
 El contrato completo del formato de reglas (frontmatter acotado,
 activation, ciclo de vida, no-comandos-inline) esta en
-`resources/references/rules-format.md`.
+`resources/core/references/rules-format.md`.
 
 Los aliases compatibles usan la misma interfaz `workflow`, no implementaciones
 divergentes. Los modos declarados se validan; nombres o modos desconocidos

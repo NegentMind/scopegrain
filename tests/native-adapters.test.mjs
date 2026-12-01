@@ -95,7 +95,7 @@ test('skill/command bridges prefer the canonical file description', () => {
   // Precondition: the manifest text and the canonical file text actually
   // differ for these entries, otherwise the assertions prove nothing.
   const skillDesc = canonicalOf(
-    'resources/skills/test-driven-development/SKILL.md');
+    'resources/core/skills/test-driven-development/SKILL.md');
   assert.notEqual(skillDesc, catalog.entries.find(
     (e) => e.kind === 'skill' && e.id === 'test-driven-development')
     .description);
@@ -103,7 +103,7 @@ test('skill/command bridges prefer the canonical file description', () => {
     '/devin/.devin/skills/scopegrain-test-driven-development/SKILL.md'));
   assert.ok(skill.content.toString('utf8')
     .includes(`description: ${JSON.stringify(skillDesc)}`));
-  const cmdDesc = canonicalOf('resources/commands/plan-work.md');
+  const cmdDesc = canonicalOf('resources/core/commands/plan-work.md');
   assert.notEqual(cmdDesc, catalog.entries.find(
     (e) => e.kind === 'command' && e.id === 'plan-work').description);
   const cmd = files.find((f) => f.rel.endsWith(

@@ -441,7 +441,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
 ## Memoria operativa, metas y metricas
 
 Logs JSONL acotados y append-only bajo `paths.memory`; contrato de campos
-en `resources/references/backlog-format.md` y verbos de tarea en
+en `resources/core/references/backlog-format.md` y verbos de tarea en
 `docs/task-workflow.md` (`task meta|disposition|note|step`,
 `task list --backlog`).
 
@@ -486,7 +486,7 @@ el umbral o ya promovidos (todas las entradas referencian la regla)
 aparecen en `suppressed` con la razon. La evidencia se limita a 10
 filas por propuesta (`evidenceTruncated` lo marca; el draft conserva
 todos los textos); un `ref` solo cuenta como cubierto con la forma
-exacta `resources/rules/<id>.md`. Si el id sugerido colisiona con una
+exacta `resources/<tier>/rules/<id>.md`. Si el id sugerido colisiona con una
 regla no promovible (p. ej. archivada), la propuesta reporta `conflict`
 y sugiere un id alternativo `lesson-<hash>`. Deterministico:
 `proposalId` deriva del contenido; sin fechas — una propuesta

@@ -209,4 +209,4 @@ without a `RESEARCH` visit block `→ACT`). The causal-similarity half
 investigate) is declared and NOT mechanized: failure hypotheses are not
 a record field and causal similarity is never inferred from counts —
 judging it remains the agent's obligation per
-`resources/rules/research-escalation.md`.
+`resources/core/rules/research-escalation.md`.

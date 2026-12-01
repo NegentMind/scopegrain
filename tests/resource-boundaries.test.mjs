@@ -362,9 +362,10 @@ test('doctor notices added resources and alias-only installation changes', () =>
     const file = `${fake}/resources/manifest.json`;
     const original = JSON.parse(fs.readFileSync(file, 'utf8'));
     const added = structuredClone(original);
-    added.entries.push({ kind: 'reference', id: 'new-probe',
-      path: 'resources/references/new-probe.md', description: 'Probe' });
-    fs.writeFileSync(`${fake}/resources/references/new-probe.md`, '# Probe\n');
+    added.entries.push({ kind: 'reference', id: 'new-probe', tier: 'core',
+      path: 'resources/core/references/new-probe.md', description: 'Probe' });
+    fs.mkdirSync(`${fake}/resources/core/references`, { recursive: true });
+    fs.writeFileSync(`${fake}/resources/core/references/new-probe.md`, '# Probe' + String.fromCharCode(10));
     writeJson(fake, 'resources/manifest.json', added);
     assert.equal(runDoctor(ctx, { installRoot: fake }).upgradeAvailable, true);
     const aliasOnly = structuredClone(original);

@@ -199,4 +199,4 @@ visita a `RESEARCH` bloquean `→ACT`). La mitad de similitud causal
 investigar) esta declarada y NO mecanizada: las hipotesis de fallo no son
 un campo del record y la similitud causal nunca se infiere de conteos —
 juzgarla sigue siendo obligacion del agente segun
-`resources/rules/research-escalation.md`.
+`resources/core/rules/research-escalation.md`.

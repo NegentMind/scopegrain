@@ -109,7 +109,7 @@ dependencias (`dependsOn`), relaciones tipadas, enlaces a metas
 al ciclo de vida: nunca cambia `state` ni toca evidencia. Cualquier campo
 semantico en la creacion, o cualquier escritura `meta`, sube el registro a
 `schemaVersion: 3` (los V2 conservan su bundle de metodologia; los V1 lo
-nulan). Tabla completa de campos: `resources/references/backlog-format.md`.
+nulan). Tabla completa de campos: `resources/core/references/backlog-format.md`.
 
 `budget` (registros de tarea y plan) declara techos operativos por
 registro — `maxIterations`, `maxRecordedOperations`,

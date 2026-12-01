@@ -204,7 +204,7 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_task_disposition` | Fija/limpia la disposición de una tarea | `WRITE_DISCARD` (`destructiveHint`: semántica de descarte) |
 | `scopegrain_goal_transition` | Transición de goal (`open\|achieved\|dropped`) | `WRITE_DISCARD` (`destructiveHint`: `dropped` descarta el goal) |
 
-Ver `resources/references/mcp-tools.md` para la clasificación canónica por tool.
+Ver `resources/advanced/references/mcp-tools.md` para la clasificación canónica por tool.
 
 Reglas: argumentos acotados y schemas estrictos; importar `server.mjs` nunca
 arranca transporte ni exige deps extra; errores core pasan sin traducir.
@@ -316,7 +316,7 @@ opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/
 ## 11. Deuda y gaps conocidos (auditoría 2026-11-20, actualizada 2026-11-22)
 
 1. **Discovery / Índice estructural**: resuelto en lo accionable — `structure scan|status|show|refresh` implementado (2026-11-21..22); `context` se mantiene estrictamente read-only reportando `refreshPolicy: "explicit"`. Siguen fuera del core por diseño: AST real/símbolos (delegado al host), Deno/Makefile/Docker/devcontainer y contenido de workflows CI.
-2. ~~**Research agentic legacy**~~: resuelto (2026-11-22) — `resources/commands/investigate.md` formaliza las 6 fases de investigación estructurada, los 5 workflows legacy en `provenance/legacy-inventory.json` mapean a sus comandos portables canónicos (`manifest.json` v`0.1.1`), y `examples/preset-yagni.json` provee el equivalente agnóstico de host al modo `ponytail`.
+2. ~~**Research agentic legacy**~~: resuelto (2026-11-22) — `resources/core/commands/investigate.md` formaliza las 6 fases de investigación estructurada, los 5 workflows legacy en `provenance/legacy-inventory.json` mapean a sus comandos portables canónicos (`manifest.json` v`0.1.1`), y `examples/preset-yagni.json` provee el equivalente agnóstico de host al modo `ponytail`.
 3. ~~**`diffInvestigation`**~~: resuelto — expuesta como `investigate --diff` (2026-11-21) y embebida en el warning de fingerprint de `doctor`.
 4. ~~**Doctor**~~: resuelto (2026-11-22) — ~35 checks: 27 familias con nombre + 7 `paths.*` siempre activos, incluyendo `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (merge targets machine-local: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli` y `docs-cli-drift`; más las condicionales `journal-internals` y `upgrade`.
 5. **Guards cuantitativas legacy**: resuelto parcialmente — `researchEscalation` enforceado 2026-11-21 (3 reworks `VERIFY→ACT` sin visita a `RESEARCH` bloquean `→ACT`). Siguen sin: budgets de iteración/duración, WIP, y la mitad "similar failures" de la escalada (requeriría hipótesis como campo de record).

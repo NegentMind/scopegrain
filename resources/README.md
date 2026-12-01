@@ -1,14 +1,15 @@
 # Canonical resource bundle
 
 `manifest.json` is the catalog contract: `entries` are the canonical
-resources, `aliases` map deprecated identifiers onto canonical targets,
+resources grouped physically by `tier` (`core`, `advanced`, `experimental`),
+`aliases` map deprecated identifiers onto canonical targets,
 and `version` is a content semver that must be bumped strictly whenever
 anything under `resources/` changes (enforced by
 `scripts/check-manifest-version.mjs`).
 
 ## File format per kind
 
-| Kind | Location | File format |
+| Kind | Location (under `resources/<tier>/`) | File format |
 |---|---|---|
 | `command` | `commands/*.md` | YAML frontmatter (`name`, `description`) + Markdown body |
 | `skill` | `skills/<id>/SKILL.md` | YAML frontmatter (`name`, `description`) + Markdown body |

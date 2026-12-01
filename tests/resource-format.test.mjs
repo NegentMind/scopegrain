@@ -16,23 +16,35 @@ const RESOURCES = path.join(ROOT, 'resources');
 
 const FLAT_DIRS = ['rules', 'references'];
 const FENCED_DIRS = ['commands', 'agents', 'prompts'];
+const TIERS = ['core', 'advanced', 'experimental'];
 const FENCE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
 
+function walkFiles(root, rel = '') {
+  const out = [];
+  const dir = path.join(root, rel);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const next = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walkFiles(root, next));
+    else if (entry.isFile()) out.push(path.join(dir, entry.name));
+  }
+  return out;
+}
+
 function mdFiles(dir) {
-  const abs = path.join(RESOURCES, dir);
-  return fs.readdirSync(abs)
-    .filter((f) => f.endsWith('.md') && fs.lstatSync(path.join(abs, f)).isFile())
-    .map((f) => path.join(abs, f));
+  return TIERS.flatMap((tier) => {
+    const abs = path.join(RESOURCES, tier, dir);
+    if (!fs.existsSync(abs)) return [];
+    return walkFiles(abs).filter((f) => f.endsWith('.md'));
+  });
 }
 
 function skillFiles() {
-  const abs = path.join(RESOURCES, 'skills');
-  const out = [];
-  for (const d of fs.readdirSync(abs)) {
-    const p = path.join(abs, d, 'SKILL.md');
-    if (fs.lstatSync(p, { throwIfNoEntry: false })?.isFile()) out.push(p);
-  }
-  return out;
+  return TIERS.flatMap((tier) => {
+    const abs = path.join(RESOURCES, tier, 'skills');
+    if (!fs.existsSync(abs)) return [];
+    return walkFiles(abs).filter((f) => f.endsWith('/SKILL.md')
+      || f.endsWith('\SKILL.md'));
+  });
 }
 
 test('rules and references stay flat Markdown without frontmatter', () => {

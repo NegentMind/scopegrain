@@ -441,7 +441,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
 ## Operational memory, goals and metrics
 
 Bounded append-only JSONL logs under `paths.memory`; field contract in
-`resources/references/backlog-format.md` and task verbs in
+`resources/core/references/backlog-format.md` and task verbs in
 `docs/en/task-workflow.md` (`task meta|disposition|note|step`,
 `task list --backlog`).
 
@@ -484,7 +484,7 @@ reported under `duplicates`. Groups below the threshold or already
 promoted (every entry refs the rule) appear under `suppressed` with the
 reason. Evidence is capped at 10 rows per proposal
 (`evidenceTruncated` flags it; the draft keeps every text); a `ref`
-only counts as covered in the exact `resources/rules/<id>.md` form. If
+only counts as covered in the exact `resources/<tier>/rules/<id>.md` form. If
 the suggested id collides with a non-promotable rule (e.g. archived),
 the proposal reports `conflict` and suggests an alternative
 `lesson-<hash>` id. Deterministic: `proposalId` derives from content;

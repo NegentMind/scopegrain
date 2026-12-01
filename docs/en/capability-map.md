@@ -205,7 +205,7 @@ binary and sends data to the configured memory backend:
 | `scopegrain_task_disposition` | Sets/clears a task disposition | `WRITE_DISCARD` (`destructiveHint`: discard semantics) |
 | `scopegrain_goal_transition` | Goal transition (`open\|achieved\|dropped`) | `WRITE_DISCARD` (`destructiveHint`: `dropped` discards the goal) |
 
-See `resources/references/mcp-tools.md` for the canonical per-tool
+See `resources/advanced/references/mcp-tools.md` for the canonical per-tool
 classification.
 
 Rules: bounded arguments and strict schemas; importing `server.mjs`
@@ -322,7 +322,7 @@ every packet).
 ## 11. Known debt and gaps (audit 2026-11-20, updated 2026-11-22)
 
 1. **Discovery / Structural index**: actionable items resolved — `structure scan|status|show|refresh` implemented (2026-11-21..22); `context` stays strictly read-only reporting `refreshPolicy: "explicit"`. Out of core by design: real AST/symbols (delegated to host), Deno/Makefile/Docker/devcontainer and CI workflow contents.
-2. ~~**Agentic research legacy**~~: resolved (2026-11-22) — `resources/commands/investigate.md` formalizes the 6-phase structured research workflow, all 5 legacy workflows in `provenance/legacy-inventory.json` map to portable canonical commands (`manifest.json` v`0.1.1`), and `examples/preset-yagni.json` provides the host-agnostic equivalent of legacy `ponytail` mode.
+2. ~~**Agentic research legacy**~~: resolved (2026-11-22) — `resources/core/commands/investigate.md` formalizes the 6-phase structured research workflow, all 5 legacy workflows in `provenance/legacy-inventory.json` map to portable canonical commands (`manifest.json` v`0.1.1`), and `examples/preset-yagni.json` provides the host-agnostic equivalent of legacy `ponytail` mode.
 3. ~~**`diffInvestigation`**~~: resolved — exposed as `investigate --diff` (2026-11-21) and embedded in `doctor`'s fingerprint warning.
 4. ~~**Doctor**~~: resolved (2026-11-22) — ~35 checks: 27 named families + 7 `paths.*` always on, including `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (machine-local merge targets: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli` and `docs-cli-drift`; plus the conditional `journal-internals` and `upgrade`.
 5. **Quantitative legacy guards**: partially resolved — `researchEscalation` enforced 2026-11-21 (3 `VERIFY→ACT` reworks without a `RESEARCH` visit block `→ACT`). Still open: iteration/duration budgets, WIP, and the "similar failures" half of escalation (requires hypotheses as a record field).

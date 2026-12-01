@@ -77,7 +77,7 @@ rewriting the source.
 
 The full rule file contract (bounded frontmatter, activation,
 lifecycle, no-inline-commands) lives in
-`resources/references/rules-format.md`.
+`resources/core/references/rules-format.md`.
 
 Compatible aliases use the same `workflow` interface, not divergent
 implementations. Declared modes are validated; unknown names or modes
