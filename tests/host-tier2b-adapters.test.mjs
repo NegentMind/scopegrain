@@ -3,17 +3,18 @@
 // declarative policy projection, rules/entrypoint bridges, the toml
 // command dialect, optional agentRoot, MCP fragment shapes and merge
 // targets (project-level vs global-only), activation apply semantics.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  prepareActivation, applyActivation,
+  prepareActivation as prepareActivationImpl,
+  applyActivation as applyActivationImpl,
 } from '../src/hosts/activation.mjs';
-import { hostManifest } from '../src/hosts/host-manifest.mjs';
-import { hostParity } from '../src/hosts/parity.mjs';
+import { hostManifest as hostManifestImpl } from '../src/hosts/host-manifest.mjs';
+import { hostParity as hostParityImpl } from '../src/hosts/parity.mjs';
 import {
-  loadNativePolicy, renderNativeAdapters,
+  loadNativePolicy, renderNativeAdapters as renderNativeAdaptersImpl,
 } from '../src/hosts/native.mjs';
 import { renderAdapters } from '../src/hosts/render.mjs';
 import {
@@ -22,10 +23,34 @@ import {
 import { hasManagedSection } from '../src/core/managed-section.mjs';
 import { prepareInit } from '../src/core/bootstrap.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, exists, makeTempDir,
+  DEFAULT_ANSWERS, cleanup, exists, makeTempDir,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
 
 const CFG = '.scopegrain/config.json';
+const withMini = (opts) => ({ installRoot: lifecycleInstallRoot(), ...opts });
+function prepareActivation(ctx, opts) {
+  return prepareActivationImpl(ctx, withMini(opts));
+}
+function applyActivation(ctx, opts) {
+  return applyActivationImpl(ctx, withMini(opts));
+}
+function hostManifest(ctx, opts) {
+  return hostManifestImpl(ctx, withMini(opts));
+}
+function renderNativeAdapters(config, opts) {
+  return renderNativeAdaptersImpl(config, withMini(opts));
+}
+function hostParity(ctx, opts) {
+  return hostParityImpl(ctx, withMini(opts));
+}
+function bootstrappedCtx(answers) {
+  return bootstrappedMiniCtx(answers);
+}
 const T2B = ['cline', 'roo', 'kilo', 'gemini-cli', 'windsurf'];
 const AGENTLESS = ['cline', 'roo', 'gemini-cli', 'windsurf'];
 

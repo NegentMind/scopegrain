@@ -2,7 +2,7 @@
 // Host-destination reconcile coverage (update --reconcile), the declared
 // MCP merge targets for claude/codex, the honest activationMode metadata
 // and doctor's visibility into manually-merged machine-local files.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,18 +13,31 @@ import {
 } from '../src/hosts/activation.mjs';
 import { renderNativeAdapters } from '../src/hosts/native.mjs';
 import {
-  bootstrappedCtx, cleanup, DEFAULT_ANSWERS, exists, readJson, writeFile,
+  cleanup, DEFAULT_ANSWERS, exists, readJson, writeFile,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
 
 const CFG = '.scopegrain/config.json';
+const miniInstall = () => lifecycleInstallRoot();
+
+// Host-reconcile logic is independent of catalog size: the representative
+// command/skills/agent set still exercises every host surface, while the real
+// templates and adapter policies preserve the rendered formats.
+function hostFixture(answers) {
+  return bootstrappedMiniCtx(answers);
+}
 
 test('activation plan declares claude and codex MCP merge targets', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = hostFixture();
   try {
     const config = readJson(dir, CFG);
     const { activationPlan } = renderNativeAdapters(
       { ...config, hosts: ['claude', 'codex'] },
-      { configRel: CFG, projectRoot: dir });
+      { configRel: CFG, projectRoot: dir, installRoot: miniInstall() });
     const claude = activationPlan.entries.find(
       (e) => e.host === 'claude' && e.kind === 'mcp');
     const codex = activationPlan.entries.find(
@@ -38,18 +51,18 @@ test('activation plan declares claude and codex MCP merge targets', () => {
     assert.ok(claude.source.endsWith('claude-mcp.json'));
     assert.ok(codex.source.endsWith('codex-mcp.toml'));
     // `host activate` discloses them as manual-merge skips like opencode.
-    const skipped = prepareActivation(ctx, { host: 'claude' }).skipped;
+    const skipped = prepareActivation(ctx, { host: 'claude', installRoot: miniInstall() }).skipped;
     assert.ok(skipped.some((s) => s.destination === '.mcp.json'));
   } finally { cleanup(dir); }
 });
 
 test('activationMode classifies every plan entry honestly', () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = hostFixture();
   try {
     const config = readJson(dir, CFG);
     const { activationPlan } = renderNativeAdapters(
       { ...config, hosts: [...config.hosts, 'devin', 'opencode', 'antigravity'] },
-      { configRel: CFG, projectRoot: dir });
+      { configRel: CFG, projectRoot: dir, installRoot: miniInstall() });
     assert.equal(activationPlan.schemaVersion, 2);
     assert.equal(activationPlan.entries.find((e) =>
       e.kind === 'hook-gate' && e.host === 'devin').sharedConfig, true);
@@ -76,26 +89,26 @@ test('activationMode classifies every plan entry honestly', () => {
 });
 
 test('update --reconcile previews and rewrites a diverged applied bridge', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = hostFixture();
   try {
-    applyActivation(ctx, { host: 'claude' });
-    const target = prepareActivation(ctx, { host: 'claude' })
+    applyActivation(ctx, { host: 'claude', installRoot: miniInstall() });
+    const target = prepareActivation(ctx, { host: 'claude', installRoot: miniInstall() })
       .files[0].rel;
     const expected = fs.readFileSync(path.join(dir, target));
     writeFile(dir, target, 'user edited bridge');
 
-    const preview = prepareUpdate(ctx, { reconcile: true });
+    const preview = prepareUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     const entry = preview.hostBridges.files.find((f) => f.rel === target);
     assert.equal(entry.action, 'conflict');
     assert.equal(entry.reconcile, true);
     // Nothing else diverges in this fixture: every other bridge is noop.
     assert.ok(preview.hostBridges.counts.noop > 0);
 
-    const res = applyUpdate(ctx, { reconcile: true });
+    const res = applyUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     assert.ok(res.hostBridges.reconciled.some((r) => r.path === target));
     assert.ok(fs.readFileSync(path.join(dir, target)).equals(expected));
     // Second pass: the bridge is a clean noop again.
-    const after = prepareUpdate(ctx, { reconcile: true });
+    const after = prepareUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     assert.equal(after.hostBridges.files.find(
       (f) => f.rel === target).action, 'noop');
   } finally { cleanup(dir); }
@@ -103,16 +116,16 @@ test('update --reconcile previews and rewrites a diverged applied bridge', () =>
 
 test('update --reconcile never rewrites a diverged shared hook config', () => {
   const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
-  const { dir, ctx } = bootstrappedCtx(answers);
+  const { dir, ctx } = hostFixture(answers);
   try {
-    applyActivation(ctx, { host: 'devin' });
+    applyActivation(ctx, { host: 'devin', installRoot: miniInstall() });
     const shared = '.devin/hooks.v1.json';
     const bridge = '.devin/scopegrain-gate-bridge.mjs';
     const expectedBridge = fs.readFileSync(path.join(dir, bridge));
     writeFile(dir, shared, '{"userOwned":true}\n');
     writeFile(dir, bridge, 'user edited dedicated bridge');
 
-    const preview = prepareUpdate(ctx, { reconcile: true });
+    const preview = prepareUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     const sharedEntry = preview.hostBridges.files.find((f) => f.rel === shared);
     assert.equal(sharedEntry.action, 'conflict');
     assert.equal(sharedEntry.reconcile, false);
@@ -121,7 +134,7 @@ test('update --reconcile never rewrites a diverged shared hook config', () => {
     assert.equal(bridgeEntry.action, 'conflict');
     assert.equal(bridgeEntry.reconcile, true);
 
-    const res = applyUpdate(ctx, { reconcile: true });
+    const res = applyUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     assert.equal(fs.readFileSync(path.join(dir, shared), 'utf8'),
       '{"userOwned":true}\n');
     assert.ok(!res.hostBridges.reconciled.some((r) => r.path === shared));
@@ -133,15 +146,15 @@ test('update --reconcile never rewrites a diverged shared hook config', () => {
 });
 
 test('update --reconcile never creates pending host destinations', () => {
-  const { dir, ctx } = bootstrappedCtx({ ...DEFAULT_ANSWERS });
+  const { dir, ctx } = hostFixture({ ...DEFAULT_ANSWERS });
   try {
     // Nothing applied: every declared bridge is 'pending', never written.
-    const preview = prepareUpdate(ctx, { reconcile: true });
+    const preview = prepareUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     const pending = preview.hostBridges.files.filter(
       (f) => f.action === 'pending');
     assert.ok(pending.length > 0);
     assert.ok(pending.every((f) => f.reason.includes('host activate')));
-    const res = applyUpdate(ctx, { reconcile: true });
+    const res = applyUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     assert.equal(res.hostBridges.reconciled.length, 0);
     assert.ok(!exists(dir, '.claude'));
     assert.ok(!exists(dir, '.devin'));
@@ -152,39 +165,39 @@ test('update --reconcile never creates pending host destinations', () => {
 });
 
 test('update --reconcile refuses non-file host destinations', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = hostFixture();
   try {
-    applyActivation(ctx, { host: 'claude' });
-    const target = prepareActivation(ctx, { host: 'claude' })
+    applyActivation(ctx, { host: 'claude', installRoot: miniInstall() });
+    const target = prepareActivation(ctx, { host: 'claude', installRoot: miniInstall() })
       .files[0].rel;
     fs.rmSync(path.join(dir, target));
     fs.mkdirSync(path.join(dir, target));
-    const preview = prepareUpdate(ctx, { reconcile: true });
+    const preview = prepareUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     const entry = preview.hostBridges.files.find((f) => f.rel === target);
     assert.equal(entry.action, 'conflict');
     assert.equal(entry.reconcile, false);
-    const res = applyUpdate(ctx, { reconcile: true });
+    const res = applyUpdate(ctx, { reconcile: true, installRoot: miniInstall() });
     assert.ok(res.hostBridges.conflicts.some((c) => c.path === target));
     assert.ok(fs.statSync(path.join(dir, target)).isDirectory());
   } finally { cleanup(dir); }
 });
 
 test('update without --reconcile exposes no hostBridges section', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = hostFixture();
   try {
-    applyActivation(ctx, { host: 'claude' });
-    writeFile(dir, prepareActivation(ctx, { host: 'claude' }).files[0].rel,
+    applyActivation(ctx, { host: 'claude', installRoot: miniInstall() });
+    writeFile(dir, prepareActivation(ctx, { host: 'claude', installRoot: miniInstall() }).files[0].rel,
       'user edited bridge');
-    const plain = prepareUpdate(ctx, {});
+    const plain = prepareUpdate(ctx, { installRoot: miniInstall() });
     assert.equal(plain.hostBridges, undefined);
   } finally { cleanup(dir); }
 });
 
 test('doctor host-merge-targets: pending, stale and diverged literals', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = hostFixture();
   try {
     // No merge target on disk: declared but pending, still ok.
-    let report = runDoctor(ctx);
+    let report = runDoctor(ctx, { installRoot: miniInstall() });
     let check = report.checks.find((c) => c.name === 'host-merge-targets');
     assert.ok(check.ok);
     assert.ok(check.detail.includes('pending merge'));
@@ -193,7 +206,7 @@ test('doctor host-merge-targets: pending, stale and diverged literals', () => {
     const fragment = fs.readFileSync(
       path.join(dir, '.scopegrain/integrations/claude-mcp.json'), 'utf8');
     writeFile(dir, '.mcp.json', fragment);
-    report = runDoctor(ctx);
+    report = runDoctor(ctx, { installRoot: miniInstall() });
     check = report.checks.find((c) => c.name === 'host-merge-targets');
     assert.ok(check.ok, check.detail);
 
@@ -203,7 +216,7 @@ test('doctor host-merge-targets: pending, stale and diverged literals', () => {
       '"args": [\n        "C:\\\\relocated\\\\install\\\\server.mjs"');
     assert.notEqual(stale, fragment);
     writeFile(dir, '.mcp.json', stale);
-    report = runDoctor(ctx);
+    report = runDoctor(ctx, { installRoot: miniInstall() });
     check = report.checks.find((c) => c.name === 'host-merge-targets');
     assert.equal(check.ok, false);
     assert.notEqual(check.severity, 'warning');
@@ -216,7 +229,7 @@ test('doctor host-merge-targets: pending, stale and diverged literals', () => {
       m[0], `"${dir.replace(/\\/g, '/')}/merged.mjs"`);
     assert.notEqual(inside, fragment);
     writeFile(dir, '.mcp.json', inside);
-    report = runDoctor(ctx);
+    report = runDoctor(ctx, { installRoot: miniInstall() });
     check = report.checks.find((c) => c.name === 'host-merge-targets');
     assert.equal(check.ok, false);
     assert.equal(check.severity, 'warning');

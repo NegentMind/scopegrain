@@ -17,7 +17,7 @@ import { checkMethodology } from '../src/core/methodology.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import { assessment, refs, verification, fresh } from './methodology-fixtures.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, fakeIO, writeFile, writeJson,
+  DEFAULT_ANSWERS, bootstrappedMiniCtx, cleanup, fakeIO, writeFile, writeJson,
 } from './helpers.mjs';
 
 const MISSING = '00000000-0000-4000-8000-000000000000';
@@ -73,7 +73,11 @@ function filesAndBytes(root) {
   return out;
 }
 function fixture(methodology = 'organic-sdd', locale = 'es') {
-  return bootstrappedCtx({
+  // Methodology/task/approval stores need a valid configuration and their
+  // declared state paths, not a 250-file catalog projection. The config-only
+  // fixture keeps every assertion while removing the dominant Windows file
+  // creation cost from this CLI suite.
+  return bootstrappedMiniCtx({
     ...DEFAULT_ANSWERS, hosts: ['claude'], methodology, locale,
   });
 }

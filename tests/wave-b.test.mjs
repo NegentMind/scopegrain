@@ -16,7 +16,7 @@ import {
 import { preparePlan } from '../src/core/plans.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import {
-  bootstrappedCtx, cleanup, VALID_ANSWERS,
+  bootstrappedMiniCtx, cleanup, VALID_ANSWERS,
 } from './helpers.mjs';
 
 const mk = (title) => ({ title, contract: 'c', authorContext: 'a', scope: [] });
@@ -43,7 +43,7 @@ function pair(ctx, dir) {
 }
 
 test('B1 converge: open task is diverged, record persists create-only', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const t = createTask(ctx, mk('conv'));
     const r = evaluateConvergence(ctx, t);
@@ -55,7 +55,7 @@ test('B1 converge: open task is diverged, record persists create-only', () => {
 });
 
 test('B2 checklist: CHK ids, CAS mark, failed item blocks converge', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const t = createTask(ctx, mk('chk'));
     const c = createChecklist(ctx, {
@@ -76,7 +76,7 @@ test('B2 checklist: CHK ids, CAS mark, failed item blocks converge', () => {
 });
 
 test('B3 analyze: coverage counts and uncovered scenario findings', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const { spec, design } = pair(ctx, dir);
     const { plan, files } = preparePlan(ctx, {
@@ -101,7 +101,7 @@ test('B3 analyze: coverage counts and uncovered scenario findings', () => {
 });
 
 test('B4 clarify: dated sessions are create-only and ordered', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const { spec } = pair(ctx, dir);
     const s1 = recordClarification(ctx, {
@@ -124,7 +124,7 @@ test('B4 clarify: dated sessions are create-only and ordered', () => {
 });
 
 test('B5 constitution: semver bumps enforced, history + complexity', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const doc = setConstitution(ctx, {
       version: '1.0.0', bump: 'major',
@@ -148,7 +148,7 @@ test('B5 constitution: semver bumps enforced, history + complexity', () => {
 });
 
 test('B6 story tasks: T###, [P] and US-grouped phases render', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const { spec, design } = pair(ctx, dir);
     const { plan, files } = preparePlan(ctx, {

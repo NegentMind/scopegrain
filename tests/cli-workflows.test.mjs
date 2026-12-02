@@ -24,6 +24,16 @@ function bootstrapped() {
   return dir;
 }
 
+// Plan/artifact/session CLI state does not read the projected workflow
+// catalog. Keep the full projection only for the workflow-alias dispatch
+// test; the record-store cases need just their configured state paths.
+function bootstrappedStores() {
+  const dir = makeTempDir('cliw-store');
+  writeJson(dir, '.scopegrain/config.json',
+    createConfig(dir, VALID_ANSWERS, {}));
+  return dir;
+}
+
 test('catalog list/show/check/legacy resolve through grouped dispatch', async () => {
   let io = fakeIO();
   assert.equal(await run(['catalog', 'list'], io), 0);
@@ -82,7 +92,7 @@ test('all 17 catalog command ids dispatch as workflow aliases', async () => {
 });
 
 test('plan create/list/show/next through CLI with dry-run default', async () => {
-  const dir = bootstrapped();
+  const dir = bootstrappedStores();
   const input = `${dir}-plan.json`;
   try {
     fs.writeFileSync(input, JSON.stringify({
@@ -111,7 +121,7 @@ test('plan create/list/show/next through CLI with dry-run default', async () => 
 });
 
 test('artifact add/list/show through CLI with write opt-in', async () => {
-  const dir = bootstrapped();
+  const dir = bootstrappedStores();
   const input = `${dir}-art.json`;
   try {
     fs.writeFileSync(input, JSON.stringify({
@@ -138,7 +148,7 @@ test('artifact add/list/show through CLI with write opt-in', async () => {
 });
 
 test('session create/record/resume: policy + dry-run validation + decimal', async () => {
-  const dir = bootstrapped();
+  const dir = bootstrappedStores();
   const ev = `${dir}-ev.json`;
   try {
     const ctx = (await import('../src/core/context.mjs'))
@@ -191,7 +201,7 @@ test('session create/record/resume: policy + dry-run validation + decimal', asyn
 });
 
 test('session create --token-limit and record input tokens through CLI', async () => {
-  const dir = bootstrapped();
+  const dir = bootstrappedStores();
   const ev = `${dir}-tok.json`;
   try {
     const ctx = (await import('../src/core/context.mjs'))

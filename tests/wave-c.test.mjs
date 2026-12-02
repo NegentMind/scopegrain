@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +12,13 @@ import { loadHooksPolicy, hooksFor } from '../src/core/hooks-policy.mjs';
 import { hostManifest } from '../src/hosts/host-manifest.mjs';
 import { KNOWN_HOSTS } from '../src/core/config.mjs';
 import {
-  bootstrappedCtx, cleanup, writeFile, VALID_ANSWERS,
+  cleanup, writeFile, VALID_ANSWERS,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
 
 test('C1 placeholders: args, script and handoff tokens render', () => {
   const body = 'Run $ARGUMENTS via {SCRIPT} then __X_COMMAND_NEXT_STEP__.';
@@ -46,7 +51,7 @@ test('C6 jsonc: comments stripped outside strings; deepMerge recurses', () => {
 });
 
 test('C5 helpers: install copies + manifest; tamper detected', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     writeFile(dir, 'tools/helper.sh', '#!/bin/sh\necho hi\n');
     const h = installHelper(ctx, {
@@ -68,7 +73,7 @@ test('C5 helpers: install copies + manifest; tamper detected', () => {
 });
 
 test('C2 hooks policy: empty policy valid; hooksFor merges * then cmd', () => {
-  const { dir } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const p = loadHooksPolicy();
     assert.deepEqual(p, { before: {}, after: {}, preAction: [] });
@@ -90,10 +95,12 @@ test('C2 hooks policy: empty policy valid; hooksFor merges * then cmd', () => {
 
 test('C3/C4 host manifest: generic host registered + ownership labels', () => {
   assert.ok(KNOWN_HOSTS.includes('generic'));
-  const { dir, ctx } = bootstrappedCtx(
+  const { dir, ctx } = bootstrappedMiniCtx(
     { ...VALID_ANSWERS, hosts: ['claude'] });
   try {
-    const m = hostManifest(ctx, { host: 'claude' });
+    const m = hostManifest(ctx, {
+      host: 'claude', installRoot: lifecycleInstallRoot(),
+    });
     assert.equal(m.host, 'claude');
     assert.ok(Array.isArray(m.generated));
     for (const g of m.generated) {

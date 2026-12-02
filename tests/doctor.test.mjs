@@ -1,19 +1,45 @@
 // SPDX-License-Identifier: Apache-2.0
 // Doctor cases: content comparison, templates check, warning propagation.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runDoctor } from '../src/core/doctor.mjs';
+import { runDoctor as runDoctorImpl } from '../src/core/doctor.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
 import { resetPolicyCaches } from '../src/core/policy.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
 
+after(() => destroyLifecycleInstall());
+
+// Most doctor assertions exercise state validation and generated-file
+// comparison logic, not the size of the real resource catalog. The shared
+// minimal installation carries the real templates/policies and every host
+// adapter but only a tiny representative resource set, reducing a doctor
+// pass from several seconds (real catalog scan + regeneration) to a fraction
+// of a second.
 function bootstrapped() {
-  const dir = makeTempDir('doctor');
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  return { dir, ctx };
+}
+
+function doctor(ctx, opts = {}) {
+  return runDoctorImpl(ctx, {
+    installRoot: lifecycleInstallRoot(),
+    ...opts,
+  });
+}
+
+// Full-catalog fixture retained for the few integration assertions whose
+// subject is the real installation itself (fresh ready state, documentation
+// drift, MCP/viewer install detection).
+function bootstrappedReal() {
+  const dir = makeTempDir('doctor-real');
   applyPlan(dir, prepareInit({ projectRoot: dir, configRel: '.scopegrain/config.json',
     answers: VALID_ANSWERS }).files);
   const ctx = resolveContext({ project: dir });
@@ -21,9 +47,9 @@ function bootstrapped() {
 }
 
 test('freshly initialized project reports ready', () => {
-  const { dir, ctx } = bootstrapped();
+  const { dir, ctx } = bootstrappedReal();
   try {
-    const report = runDoctor(ctx);
+    const report = runDoctorImpl(ctx);
     assert.equal(report.status, 'ready');
     assert.equal(report.changedDiscovery, false);
     assert.deepEqual(report.summary, {
@@ -37,7 +63,7 @@ test('corrupt or divergent integration fragment is needs-attention', () => {
   const { dir, ctx } = bootstrapped();
   try {
     writeFile(dir, '.scopegrain/integrations/claude-mcp.json', '{corrupt');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some((w) => w.includes('claude-mcp.json')));
     assert.ok(report.summary.failures >= 1);
@@ -50,7 +76,7 @@ test('changed manifest fingerprint is reported', () => {
   const { dir, ctx } = bootstrapped();
   try {
     writeJson(dir, 'package.json', { name: 'new', scripts: { test: 't' } });
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.changedDiscovery, true);
     assert.ok(report.warnings.some((w) => w.includes('fingerprint')));
     // Advisory-only warnings: status demands attention with zero failures.
@@ -68,9 +94,9 @@ test('adding a lockfile after init changes fingerprint presence', () => {
     applyPlan(dir, prepareInit({ projectRoot: dir, configRel: '.scopegrain/config.json',
       answers: VALID_ANSWERS }).files);
     const ctx = resolveContext({ project: dir });
-    assert.equal(runDoctor(ctx).changedDiscovery, false);
+    assert.equal(runDoctorImpl(ctx).changedDiscovery, false);
     writeFile(dir, 'package-lock.json', '{}');
-    assert.equal(runDoctor(ctx).changedDiscovery, true);
+    assert.equal(runDoctorImpl(ctx).changedDiscovery, true);
   } finally { cleanup(dir); }
 });
 
@@ -78,21 +104,21 @@ test('missing or corrupt discovery.json is needs-attention, never repaired', () 
   const { dir, ctx } = bootstrapped();
   try {
     fs.rmSync(path.join(dir, '.scopegrain', 'discovery.json'));
-    assert.equal(runDoctor(ctx).status, 'needs-attention');
-    assert.ok(runDoctor(ctx).warnings.some((w) => w.startsWith('discovery')));
+    assert.equal(doctor(ctx).status, 'needs-attention');
+    assert.ok(doctor(ctx).warnings.some((w) => w.startsWith('discovery')));
     assert.ok(!exists(dir, '.scopegrain/discovery.json')); // doctor never writes
     writeFile(dir, '.scopegrain/discovery.json', '{corrupt');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some((w) => w.includes('malformed JSON')));
     for (const raw of ['null', '[]', '"record"', 'false', '1']) {
       writeFile(dir, '.scopegrain/discovery.json', raw);
-      assert.equal(runDoctor(ctx).status, 'needs-attention');
+      assert.equal(doctor(ctx).status, 'needs-attention');
     }
     // Fingerprint mismatch also surfaces.
     writeFile(dir, '.scopegrain/discovery.json',
       JSON.stringify({ schemaVersion: 1, fingerprint: 'different' }));
-    const r2 = runDoctor(ctx);
+    const r2 = doctor(ctx);
     assert.ok(r2.warnings.some((w) => w.includes('fingerprint')));
   } finally { cleanup(dir); }
 });
@@ -102,7 +128,7 @@ test('failing checks carry a fix hint naming the repair', () => {
   try {
     fs.rmSync(path.join(dir, '.scopegrain', 'discovery.json'));
     writeFile(dir, '.scopegrain/state/sessions/abc.json', '[]');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     const failing = report.checks.filter((c) => !c.ok);
     assert.ok(failing.length >= 2, 'expected at least two failing checks');
     for (const c of failing) {
@@ -115,7 +141,7 @@ test('failing checks carry a fix hint naming the repair', () => {
     assert.ok(disc.fix.includes('update'));
     writeFile(dir, '.scopegrain/discovery.json',
       JSON.stringify({ schemaVersion: 1, fingerprint: 'different' }));
-    const r2 = runDoctor(ctx);
+    const r2 = doctor(ctx);
     const disc2 = r2.checks.find(
       (c) => c.name === 'discovery' && !c.ok);
     assert.ok(disc2.fix.includes('init'));
@@ -127,7 +153,7 @@ test('operational checks: malformed worklog line fails', () => {
   try {
     writeFile(dir, '.scopegrain/memory/progress.jsonl',
       '{"ok":true}\nnot-json\n');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some(
       (w) => w.startsWith('worklogs') && w.includes('progress.jsonl')));
@@ -138,7 +164,7 @@ test('operational checks: malformed verify store fails', () => {
   const { dir, ctx } = bootstrapped();
   try {
     writeFile(dir, '.scopegrain/state/verify-commands.json', '{corrupt');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some((w) => w.startsWith('verify-store')));
   } finally { cleanup(dir); }
@@ -148,7 +174,7 @@ test('operational checks: malformed session record fails', () => {
   const { dir, ctx } = bootstrapped();
   try {
     writeFile(dir, '.scopegrain/state/sessions/abc.json', '[]');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some((w) => w.startsWith('sessions')));
   } finally { cleanup(dir); }
@@ -158,7 +184,7 @@ test('operational checks: malformed journal outbox entry fails', () => {
   const { dir, ctx } = bootstrapped();
   try {
     writeFile(dir, '.scopegrain/state/journal/outbox/x.json', 'oops');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some(
       (w) => w.startsWith('journal-internals')));
@@ -170,7 +196,7 @@ test('operational checks: malformed vantadb enrollment fails', () => {
   try {
     writeFile(dir, '.scopegrain/vantadb.json',
       JSON.stringify({ backendId: 'vantadb' })); // no schemaVersion
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     assert.ok(report.warnings.some((w) => w.startsWith('vantadb')));
   } finally { cleanup(dir); }
@@ -179,7 +205,7 @@ test('operational checks: malformed vantadb enrollment fails', () => {
 test('operational checks: absent stores stay green on fresh init', () => {
   const { dir, ctx } = bootstrapped();
   try {
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     // journal-internals is conditional: it only reports once the lazily
     // created journal directory exists.
     for (const name of ['runtime', 'policy',
@@ -194,7 +220,7 @@ test('operational checks: absent stores stay green on fresh init', () => {
 test('policy check reports the declared gate coverage and its gaps', () => {
   const { dir, ctx } = bootstrapped();
   try {
-    const check = runDoctor(ctx).checks.find((c) => c.name === 'policy');
+    const check = doctor(ctx).checks.find((c) => c.name === 'policy');
     assert.ok(check && check.ok, 'policy check stays green');
     assert.equal(check.gateCoverage, 'edit-class');
     assert.match(check.detail, /policy files parse/);
@@ -217,7 +243,7 @@ test('policy check defaults absent gateCoverage and fails invalid ones', () => {
     // Absent field: the historical edit-class posture is what doctor states.
     delete lim.gateCoverage;
     fs.writeFileSync(limAbs, JSON.stringify(lim));
-    const legacy = runDoctor(ctx, { installRoot: fakeRoot })
+    const legacy = doctor(ctx, { installRoot: fakeRoot })
       .checks.find((c) => c.name === 'policy');
     assert.ok(legacy && legacy.ok, legacy && legacy.detail);
     assert.equal(legacy.gateCoverage, 'edit-class');
@@ -229,7 +255,7 @@ test('policy check defaults absent gateCoverage and fails invalid ones', () => {
     fs.writeFileSync(limAbs,
       JSON.stringify({ ...lim, gateCoverage: 'edit-class-and-shell' }));
     resetPolicyCaches();
-    const invalid = runDoctor(ctx, { installRoot: fakeRoot })
+    const invalid = doctor(ctx, { installRoot: fakeRoot })
       .checks.find((c) => c.name === 'policy');
     assert.ok(invalid && !invalid.ok);
     assert.match(invalid.detail, /policy schema invalid/);
@@ -246,7 +272,7 @@ test('operational checks: stale lock with dead pid warns', () => {
     // 99999999 exceeds the Windows pid space; provably dead on any OS.
     writeFile(dir, '.scopegrain/state/journal/.lock',
       '{"t":"x","pid":99999999,"at":0}\n');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     const check = report.checks.find((c) => c.name === 'stale-locks');
     assert.ok(check && !check.ok);
     assert.equal(check.severity, 'warning'); // auto-reclaimable, not fatal
@@ -261,11 +287,13 @@ test('operational checks: divergent host fragment fails', async () => {
   try {
     const { prepareActivation }
       = await import('../src/hosts/activation.mjs');
-    const plan = prepareActivation(ctx, { host: 'devin' });
+    const plan = prepareActivation(ctx, {
+      host: 'devin', installRoot: lifecycleInstallRoot(),
+    });
     const target = plan.files.find((f) => f.action === 'create');
     assert.ok(target, 'expected at least one applyable devin proposal');
     writeFile(dir, target.rel, 'tampered fragment\n');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.equal(report.status, 'needs-attention');
     const check = report.checks.find((c) => c.name === 'host-fragments');
     assert.ok(check && !check.ok);
@@ -281,7 +309,7 @@ test('opencode host-fragments: the manual merge target is never a conflict', () 
   const { dir, ctx } = bootstrapped();
   try {
     writeFile(dir, 'opencode.jsonc', '{ "mcp": { "servers": {} } }\n');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     const check = report.checks.find((c) => c.name === 'host-fragments');
     assert.ok(check, 'host-fragments check exists');
     assert.ok(check.ok, check.detail);
@@ -296,7 +324,7 @@ test('missing required template is needs-attention without touching it', () => {
   try {
     const fakeRoot = makeTempDir('doctor-noroot');
     try {
-      const report = runDoctor(ctx, { installRoot: fakeRoot });
+      const report = doctor(ctx, { installRoot: fakeRoot });
       assert.equal(report.status, 'needs-attention');
       assert.ok(report.warnings.some((w) => w.startsWith('templates')));
     } finally { cleanup(fakeRoot); }
@@ -310,7 +338,7 @@ test('user content outside managed markers does not trip the generated check', (
     assert.ok(agents.includes('SCOPEGRAIN:BEGIN'));
     fs.writeFileSync(path.join(dir, 'AGENTS.md'),
       `${agents}\n# Project-owned rules\n\nExtra user content.\n`, 'utf8');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.ok(!report.warnings.some((w) => w.includes('AGENTS.md')),
       'managed-body equality must ignore user bytes outside markers');
     const gen = report.checks.filter((c) => c.name === 'generated');
@@ -324,7 +352,7 @@ test('stale managed body still fails the generated check', () => {
     const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
     fs.writeFileSync(path.join(dir, 'AGENTS.md'),
       agents.replace('Session start', 'Session STALE'), 'utf8');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.ok(report.warnings.some((w) => w.includes('AGENTS.md')),
       'a diverged managed body is still reported');
   } finally { cleanup(dir); }
@@ -335,20 +363,20 @@ test('marker-less diverged AGENTS.md still fails the generated check', () => {
   try {
     fs.writeFileSync(path.join(dir, 'AGENTS.md'),
       '# my own rules\n\nNo managed section here.\n', 'utf8');
-    const report = runDoctor(ctx);
+    const report = doctor(ctx);
     assert.ok(report.warnings.some((w) => w.includes('AGENTS.md')),
       'a marker-less file that differs stays flagged');
   } finally { cleanup(dir); }
 });
 
 test('docs-cli-drift forwards broken internal links structurally', () => {
-  const { dir, ctx } = bootstrapped();
+  const { dir, ctx } = bootstrappedReal();
   try {
-    const clean = runDoctor(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    const clean = runDoctorImpl(ctx).checks.find((c) => c.name === 'docs-cli-drift');
     assert.ok(clean, 'docs-cli-drift check exists');
     assert.deepEqual(clean.links, []);
     writeFile(dir, 'docs/guide.md', '# Guia\n\n[roto](missing.md)\n');
-    const check = runDoctor(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    const check = runDoctorImpl(ctx).checks.find((c) => c.name === 'docs-cli-drift');
     assert.equal(check.ok, false);
     assert.deepEqual(check.links, ["docs/guide.md: broken link 'missing.md'"]);
     assert.ok(check.detail.includes('broken links'));
@@ -359,7 +387,7 @@ test('operational checks: mcp-deps, viewer-build, and user-artifacts', async () 
   const os = await import('node:os');
   const { dir, ctx } = bootstrapped();
   try {
-    const clean = runDoctor(ctx);
+    const clean = runDoctorImpl(ctx);
     const mcpOk = clean.checks.find((c) => c.name === 'mcp-deps');
     assert.ok(mcpOk && mcpOk.ok, 'mcp-deps passes in installed repo');
     const viewerChk = clean.checks.find((c) => c.name === 'viewer-build');
@@ -370,13 +398,13 @@ test('operational checks: mcp-deps, viewer-build, and user-artifacts', async () 
     // Valid context.md + valid JSON user artifact stay green.
     writeFile(dir, '.scopegrain/context.md', '# Notes\n');
     writeJson(dir, 'docs/agent/tasks/valid-task.json', { id: 'ok' });
-    const withValid = runDoctor(ctx);
+    const withValid = doctor(ctx);
     const artValid = withValid.checks.find((c) => c.name === 'user-artifacts');
     assert.ok(artValid && artValid.ok && artValid.checked === 2);
 
     // Corrupt user artifact JSON under tasks fails user-artifacts check.
     writeFile(dir, 'docs/agent/tasks/bad-task.json', '{corrupt');
-    const badArt = runDoctor(ctx);
+    const badArt = doctor(ctx);
     assert.equal(badArt.status, 'needs-attention');
     const artBad = badArt.checks.find((c) => c.name === 'user-artifacts');
     assert.ok(artBad && !artBad.ok);
@@ -385,7 +413,7 @@ test('operational checks: mcp-deps, viewer-build, and user-artifacts', async () 
     // Missing MCP deps in an isolated installRoot outside node_modules warns.
     const isoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-nomcp-'));
     try {
-      const noMcp = runDoctor(ctx, { installRoot: isoRoot });
+      const noMcp = doctor(ctx, { installRoot: isoRoot });
       const mcpInfo = noMcp.checks.find((c) => c.name === 'mcp-deps');
       assert.ok(mcpInfo && mcpInfo.ok && mcpInfo.ready === false);
       assert.ok(mcpInfo.missing.includes('@modelcontextprotocol/sdk'));

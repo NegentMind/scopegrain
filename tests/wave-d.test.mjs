@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,13 +17,18 @@ import { createTask } from '../src/core/tasks.mjs';
 import { assertSafeId } from '../src/core/identifiers.mjs';
 import { loadWorkspaceCatalog } from '../src/core/catalog.mjs';
 import {
-  bootstrappedCtx, cleanup, writeJson, VALID_ANSWERS,
+  cleanup, writeJson, VALID_ANSWERS,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
 
 const mk = (title) => ({ title, contract: 'c', authorContext: 'a', scope: [] });
 
 test('D1 workflow runner: whitelisted ops only, resumable checkpoints', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     assert.throws(() => runWorkflow(ctx, {
       schemaVersion: 1, id: 'w1',
@@ -99,7 +104,7 @@ test('D2 compose: replace-section swaps one section body, keeps heading', () => 
 });
 
 test('D3 catalog stack: file:// only, remote refused hard', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     writeJson(dir, 'cats/extra.json', {
       entries: [{ id: 'x1' }, { id: 'shared', v: 'low' }],
@@ -157,7 +162,7 @@ test('G3 identifiers: Windows reserved names and non-slugs rejected', () => {
 });
 
 test('D5/D6 registries: extension lifecycle + preset priority persist', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const e = registerExtension(ctx, { id: 'ext1', version: '1.0.0',
       lifecycle: { onActivate: 'boot' }, contributes: [] });
@@ -180,7 +185,7 @@ test('D5/D6 registries: extension lifecycle + preset priority persist', () => {
 });
 
 test('presets consume: target matching + packet applies overrides', async () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     // Matching semantics: exact, kind/* and * targets all apply,
     // higher priority last.
@@ -212,7 +217,7 @@ test('presets consume: target matching + packet applies overrides', async () => 
 });
 
 test('extension lifecycle: activate validates contributes vs catalog', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     registerExtension(ctx, { id: 'ok-ext', version: '1.0.0',
       contributes: ['command/plan-work'] });
@@ -230,7 +235,7 @@ test('extension lifecycle: activate validates contributes vs catalog', () => {
 });
 
 test('bundle install: file:// bounded copy, sha256 pin, provenance', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'pack/content.md'), 'hello bundle');
@@ -270,7 +275,7 @@ test('bundle install: file:// bounded copy, sha256 pin, provenance', () => {
 });
 
 test('bundle mount: entries join workspace catalog, sha-verified', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'pack/cmd.md'),
@@ -317,7 +322,7 @@ test('bundle mount: entries join workspace catalog, sha-verified', () => {
 });
 
 test('bundle unmount + uninstall: provenance-confined deletion', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'pack/x.md'), 'x');
@@ -359,7 +364,7 @@ test('bundle unmount + uninstall: provenance-confined deletion', () => {
 });
 
 test('bundle install: depth cap and file bound fail closed', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     // 33-level deep tree exceeds MAX_BUNDLE_DEPTH (32).
     let deep = path.join(dir, 'deep');
@@ -378,7 +383,7 @@ test('bundle install: depth cap and file bound fail closed', () => {
 });
 
 test('dist lock: concurrent registry mutation fails closed', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     // A live-pid lock is never reclaimed: a second mutation must fail.
     fs.writeFileSync(path.join(dir, '.scopegrain/dist.lock'),
@@ -395,7 +400,7 @@ test('dist lock: concurrent registry mutation fails closed', () => {
 });
 
 test('extensions: active contributes resources to workflow packet', async () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const { buildWorkflowPacket } =
       await import('../src/core/workflows.mjs');
@@ -425,7 +430,7 @@ test('extensions: active contributes resources to workflow packet', async () => 
 });
 
 test('preset remove: registry shrinks under lock', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     registerPreset(ctx, { id: 'tmp', overrides: [] });
     assert.equal(listRegistry(ctx, 'presets').length, 1);
@@ -437,7 +442,7 @@ test('preset remove: registry shrinks under lock', () => {
 });
 
 test('R2 dir-source pin binds to the conventional main file', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     // A directory source pins against its kind's conventional main file:
     // a declared sha256 that binds to nothing must fail closed.
@@ -477,7 +482,7 @@ test('R2 dir-source pin binds to the conventional main file', () => {
 });
 
 test('mounted entry shadowing a canonical alias fails closed', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     // 'pipeline' is a canonical command alias, not a command id — a
     // mounted entry with that id would make the alias unreachable.
@@ -511,10 +516,10 @@ test('mounted entry shadowing a canonical alias fails closed', () => {
 });
 
 test('doctor: mounted bundle is an overlay, not an upgrade signal', async () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const { runDoctor } = await import('../src/core/doctor.mjs');
-    const before = runDoctor(ctx);
+    const before = runDoctor(ctx, { installRoot: lifecycleInstallRoot() });
     // Baseline may legitimately differ for unrelated reasons; the
     // invariant is that MOUNTING does not flip it to true.
     fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
@@ -526,7 +531,7 @@ test('doctor: mounted bundle is an overlay, not an upgrade signal', async () => 
       requires: [{ id: 'ref-d' }] },
       [{ uri: 'file://cats/pack-cat.json' }], { apply: true });
     mountBundle(ctx, 'pkgd');
-    const after = runDoctor(ctx);
+    const after = runDoctor(ctx, { installRoot: lifecycleInstallRoot() });
     assert.notEqual(after.upgradeAvailable, true,
       'mounted overlay must not trigger snapshot-upgrade signal');
     assert.equal(after.upgradeAvailable, before.upgradeAvailable);
@@ -534,7 +539,7 @@ test('doctor: mounted bundle is an overlay, not an upgrade signal', async () => 
 });
 
 test('native bridges: mounted resource materializes in activation plan', async () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'pack/cmd.md'),
@@ -548,7 +553,9 @@ test('native bridges: mounted resource materializes in activation plan', async (
     mountBundle(ctx, 'pkgb');
     const { buildActivation } =
       await import('../src/hosts/activation.mjs');
-    const plan = buildActivation(ctx, { host: 'claude' });
+    const plan = buildActivation(ctx, {
+      host: 'claude', installRoot: lifecycleInstallRoot(),
+    });
     // The mounted command projects to a claude command destination —
     // same pipeline as snapshot resources.
     const bridged = plan.applyable.find(
@@ -564,7 +571,7 @@ test('native bridges: mounted resource materializes in activation plan', async (
 });
 
 test('E4 dist journal: registry mutations append CAS-chained entries', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     registerExtension(ctx, { id: 'ext-j', version: '1.0.0',
       source: { uri: 'file://e' }, description: 'd' });
@@ -589,7 +596,7 @@ test('E4 dist journal: registry mutations append CAS-chained entries', () => {
 test('E4 dist journal: bound workspace routes registry writes through the shared journal', async () => {
   const { applyPlan } = await import('../src/core/bootstrap.mjs');
   const { prepareWorkspace } = await import('../src/core/workspaces.mjs');
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const prepared = prepareWorkspace(ctx, {
       areas: [{ key: 'main', name: 'Main' }],
@@ -612,7 +619,7 @@ test('E4 dist journal: bound workspace routes registry writes through the shared
 });
 
 test('E6 dist selftest: full discovery->install->mount->uninstall loop passes and cleans up', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const r = selfTestDist(ctx);
     assert.equal(r.ok, true, JSON.stringify(r.steps, null, 1));
@@ -640,7 +647,7 @@ test('E6 dist selftest: full discovery->install->mount->uninstall loop passes an
 test('E7 deterministic packaging: byte-identical across runs, sorted, fixed metadata', async () => {
   const { packDirectory, writeDeterministicTar } =
     await import('../src/core/packaging.mjs');
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     fs.mkdirSync(path.join(dir, 'pack-src/sub'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'pack-src/b.md'), 'B');
@@ -671,7 +678,7 @@ test('E7 deterministic packaging: byte-identical across runs, sorted, fixed meta
 });
 
 test('dist journal reader: entries, filters, tail, CAS chain, corrupt lines', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     registerExtension(ctx, { id: 'jr1', version: '1.0.0',
       source: { uri: 'file://e' } });

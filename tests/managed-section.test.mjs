@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,8 +11,20 @@ import {
   applyUpdate, prepareUpdate,
 } from '../src/core/lifecycle.mjs';
 import {
-  bootstrappedCtx, cleanup, writeFile, VALID_ANSWERS,
+  cleanup, writeFile, VALID_ANSWERS,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
+
+// The managed-section contract lives in the real templates and update
+// planner, not in the size of the resource catalog. The lifecycle fixture
+// uses those real templates/policies with only a tiny representative catalog.
+function managedFixture() {
+  return bootstrappedMiniCtx(VALID_ANSWERS);
+}
 
 test('wrapManaged produces a BEGIN/body/END block', () => {
   const out = wrapManaged('hello');
@@ -55,7 +67,7 @@ test('managedEquals strips trailing newlines on both sides', () => {
 });
 
 test('bootstrapped AGENTS.md/CLAUDE.md carry managed markers', () => {
-  const { dir } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir } = managedFixture();
   try {
     const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
     const claude = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
@@ -67,17 +79,17 @@ test('bootstrapped AGENTS.md/CLAUDE.md carry managed markers', () => {
 });
 
 test('update refreshes managed region and preserves user bytes', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx, installRoot } = managedFixture();
   try {
     const p = path.join(dir, 'AGENTS.md');
     const original = fs.readFileSync(p, 'utf8');
     // User content outside markers + stale content inside.
     const stale = `USER NOTES\n${original.replace(managedBody(original), 'STALE')}`;
     fs.writeFileSync(p, stale);
-    const dry = prepareUpdate(ctx, {});
+    const dry = prepareUpdate(ctx, { installRoot });
     const entry = dry.files.find((f) => f.rel === 'AGENTS.md');
     assert.equal(entry.action, 'managed');
-    const res = applyUpdate(ctx, {});
+    const res = applyUpdate(ctx, { installRoot });
     assert.ok(res.managed.includes('AGENTS.md'));
     const after = fs.readFileSync(p, 'utf8');
     assert.ok(after.startsWith('USER NOTES\n'));
@@ -89,12 +101,12 @@ test('update refreshes managed region and preserves user bytes', () => {
 });
 
 test('update reports noop when managed region already matches', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx, installRoot } = managedFixture();
   try {
     const p = path.join(dir, 'AGENTS.md');
     const original = fs.readFileSync(p, 'utf8');
     fs.writeFileSync(p, `user intro\n${original}`); // outside bytes differ
-    const dry = prepareUpdate(ctx, {});
+    const dry = prepareUpdate(ctx, { installRoot });
     const entry = dry.files.find((f) => f.rel === 'AGENTS.md');
     assert.equal(entry.action, 'noop');
   } finally {
@@ -103,10 +115,10 @@ test('update reports noop when managed region already matches', () => {
 });
 
 test('diverged root file without markers stays conflict with remediation', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx, installRoot } = managedFixture();
   try {
     writeFile(dir, 'AGENTS.md', 'completely user owned\n');
-    const dry = prepareUpdate(ctx, {});
+    const dry = prepareUpdate(ctx, { installRoot });
     const c = dry.conflicts.find((x) => x.path === 'AGENTS.md');
     assert.ok(c, 'expected conflict entry');
     assert.ok(c.remediation.includes('SCOPEGRAIN'));

@@ -4,24 +4,49 @@
 // global/manual-merge/reserved skips, the provisional hermes proposal and
 // per-host structural parse of applied destinations. Structural checks
 // only - no host binary certification.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  prepareActivation, applyActivation,
+  prepareActivation as prepareActivationImpl,
+  applyActivation as applyActivationImpl,
 } from '../src/hosts/activation.mjs';
 import { KNOWN_HOSTS, createConfig } from '../src/core/config.mjs';
-import { hostManifest } from '../src/hosts/host-manifest.mjs';
-import { renderNativeAdapters } from '../src/hosts/native.mjs';
+import { hostManifest as hostManifestImpl } from '../src/hosts/host-manifest.mjs';
+import { renderNativeAdapters as renderNativeAdaptersImpl } from '../src/hosts/native.mjs';
 import { renderAdapters } from '../src/hosts/render.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import {
   DEFAULT_ANSWERS, cleanup, exists, makeTempDir, readJson, writeFile,
 } from './helpers.mjs';
+import {
+  destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
 
 const CFG = '.scopegrain/config.json';
+
+// Activation shape, policy enforcement and host-format rendering are
+// catalog-size independent. Use the shared three-resource installation
+// (real templates and host policies) instead of re-reading the full
+// 144-entry catalog for every preview/apply assertion.
+const miniInstall = () => lifecycleInstallRoot();
+const withMini = (opts) => ({ installRoot: miniInstall(), ...opts });
+function prepareActivation(ctx, opts) {
+  return prepareActivationImpl(ctx, withMini(opts));
+}
+function applyActivation(ctx, opts) {
+  return applyActivationImpl(ctx, withMini(opts));
+}
+function hostManifest(ctx, opts) {
+  return hostManifestImpl(ctx, withMini(opts));
+}
+function renderNativeAdapters(config, opts) {
+  return renderNativeAdaptersImpl(config, withMini(opts));
+}
 
 // Fixture: a temp project with a validated config. Proposal files only
 // need to exist on disk when nothing is applied (provisional hosts review
@@ -39,13 +64,11 @@ function fixture(hosts) {
   return { dir, ctx: { projectRoot: dir, configPath: CFG, config } };
 }
 
-// Fixture: a full copy of the install root (policy, resources, templates)
-// so a policy edit stays isolated from the real installation.
+// Fixture: a private copy of the minimal install root (policy, resources,
+// templates) so a policy edit stays isolated from the shared immutable root.
 function patchedInstall(patch) {
   const root = makeTempDir('install');
-  for (const d of ['policy', 'resources', 'templates']) {
-    fs.cpSync(d, path.join(root, d), { recursive: true });
-  }
+  fs.cpSync(miniInstall(), root, { recursive: true });
   const file = path.join(root, 'policy', 'native-adapters.json');
   const policy = JSON.parse(fs.readFileSync(file, 'utf8'));
   patch(policy);

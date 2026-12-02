@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  applyPlan, BOOTSTRAP_POLICY_FILES, buildInitPlan,
+  applyPlan, buildInitPlan,
 } from '../../src/core/bootstrap.mjs';
 import { createConfig } from '../../src/core/config.mjs';
 import { resolveContext } from '../../src/core/context.mjs';
@@ -50,19 +50,37 @@ export const MINI_ANSWERS = { ...DEFAULT_ANSWERS, hosts: ['claude'] };
 
 let miniRoot = null;
 
-// Minimal installation: resources/manifest.json with three entries (the
-// command id/path is 'plan-work' so the projected snapshot keeps the exact
-// 'commands/plan-work.md' path the snapshot-pin test looks up), the seven
-// templates doctor requires, verbatim copies of the projected policy
-// files, and a claude-only native-adapters policy whose single
-// readOnlyAgentIds entry exists in the catalog.
+// Minimal installation: resources/manifest.json with a small representative
+// catalog. The command id/path is 'plan-work' so the projected snapshot keeps
+// the exact 'commands/plan-work.md' path the snapshot-pin test looks up;
+// the skills, reviewer agent, core profile and pipeline alias cover the
+// extension, host-adapter and alias-shadowing consumers. Templates and
+// policies are copied verbatim from the real installation.
 export function lifecycleInstallRoot() {
   if (miniRoot) return miniRoot;
   const dir = makeTempDir('lifecycle-install');
 
   writeFile(dir, 'resources/commands/plan-work.md', '# plan-work\n');
   writeFile(dir, 'resources/skills/mini-skill/SKILL.md', '# mini-skill\n');
+  writeFile(dir, 'resources/skills/planning-and-task-breakdown/SKILL.md',
+    '# planning-and-task-breakdown\n');
+  writeFile(dir, 'resources/skills/test-driven-development/SKILL.md',
+    '# test-driven-development\n');
   writeFile(dir, 'resources/agents/reviewer.md', '# reviewer\n');
+  // policy/native-adapters.json declares seven readOnlyAgentIds; native
+  // activation validates them against the workspace catalog, so the mini
+  // catalog must carry all of them or every activation fails closed.
+  for (const id of ['architect', 'security-auditor', 'researcher',
+    'harness-maintainer', 'requirements-analyst', 'release-engineer']) {
+    writeFile(dir, `resources/agents/${id}.md`, `# ${id}\n`);
+  }
+  writeJson(dir, 'resources/profiles/core.json', {
+    schemaVersion: 1,
+    id: 'core',
+    description: 'Core profile (lifecycle fixture)',
+    skills: [], rules: [], references: [],
+    activation: 'explicit', externalServices: [], mcps: [],
+  });
   writeJson(dir, 'resources/manifest.json', {
     schemaVersion: 1,
     entries: [
@@ -72,45 +90,72 @@ export function lifecycleInstallRoot() {
       { kind: 'skill', id: 'mini-skill',
         path: 'resources/skills/mini-skill/SKILL.md',
         description: 'Mini skill (lifecycle fixture)' },
+      { kind: 'skill', id: 'planning-and-task-breakdown',
+        path: 'resources/skills/planning-and-task-breakdown/SKILL.md',
+        description: 'Planning skill (lifecycle fixture)' },
+      { kind: 'skill', id: 'test-driven-development',
+        path: 'resources/skills/test-driven-development/SKILL.md',
+        description: 'TDD skill (lifecycle fixture)' },
       { kind: 'agent', id: 'reviewer',
         path: 'resources/agents/reviewer.md',
         description: 'Reviewer agent (lifecycle fixture)' },
+      ...['architect', 'security-auditor', 'researcher',
+        'harness-maintainer', 'requirements-analyst', 'release-engineer']
+        .map((id) => ({ kind: 'agent', id,
+          path: `resources/agents/${id}.md`,
+          description: `${id} agent (lifecycle fixture)` })),
+      { kind: 'profile', id: 'core',
+        path: 'resources/profiles/core.json',
+        description: 'Core profile (lifecycle fixture)' },
+    ],
+    aliases: [
+      { kind: 'command', id: 'pipeline', mode: 'default',
+        default: true, target: 'plan-work', targetMode: 'default' },
     ],
   });
 
-  // Rendered by buildInitPlan/renderNativeAdapters: every {{var}} used is
-  // one of the documented substitution keys, so rendering never throws
-  // TEMPLATE_UNRESOLVED.
-  writeFile(dir, 'templates/project-instructions.md',
-    'Instructions. config={{configPath}} discovery={{discoveryPath}}\n');
-  writeFile(dir, 'templates/entrypoint.md',
-    'Entrypoint. instructions={{instructionsPath}} config={{configPath}}\n');
-  writeFile(dir, 'templates/task-contract.md',
-    'fixture task contract\n');
-  writeFile(dir, 'templates/hosts/native-resource.md',
-    '# {{kind}}/{{id}}\nresource={{resourcePath}} config={{configPath}}'
-    + ' catalog={{catalogPath}} instructions={{instructionsPath}}\n');
-  writeFile(dir, 'templates/hosts/native-agent.md',
-    '# agent {{id}} config={{configPath}}'
-    + ' instructions={{instructionsPath}}\n');
-  writeFile(dir, 'templates/approval-prompts.json', '{}\n');
-  writeFile(dir, 'templates/render-specification.mjs', '// fixture stub\n');
+  // Templates are copied verbatim from the real installation. The tree is
+  // only nine small files, and using the real bytes preserves the managed
+  // entrypoint contract (markers, headings and native adapter fragments)
+  // without dragging the full resource catalog into the fixture. In
+  // particular, gate-bridge/opencode plugin templates are required when a
+  // test configures hosts beyond claude.
+  const realTemplates = path.join(REPO_ROOT, 'templates');
+  for (const entry of fs.readdirSync(realTemplates, { withFileTypes: true })) {
+    if (entry.isFile()) {
+      const dest = writeFile(dir, `templates/${entry.name}`, '');
+      fs.copyFileSync(path.join(realTemplates, entry.name), dest);
+    } else if (entry.isDirectory()) {
+      const subdir = path.join(realTemplates, entry.name);
+      for (const sub of fs.readdirSync(subdir, { withFileTypes: true })) {
+        if (!sub.isFile()) continue;
+        const dest = writeFile(dir, `templates/${entry.name}/${sub.name}`, '');
+        fs.copyFileSync(path.join(subdir, sub.name), dest);
+      }
+    }
+  }
 
   // Projected verbatim into <configDir>/policy by buildInitPlan; copied
   // from the real installation so projected bytes match the real ones.
+  // Doctor validates every canonical install policy (not only the four
+  // projected bootstrap files), so the minimal installation carries the
+  // complete policy set. Extra files are install-side validation inputs;
+  // buildInitPlan still projects only BOOTSTRAP_POLICY_FILES.
   const realPolicy = path.join(REPO_ROOT, 'policy');
-  for (const p of [...BOOTSTRAP_POLICY_FILES, 'native-variants.json']) {
-    const dest = writeFile(dir, `policy/${p}`, '');
-    fs.copyFileSync(path.join(realPolicy, p), dest);
+  for (const entry of fs.readdirSync(realPolicy, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const dest = writeFile(dir, `policy/${entry.name}`, '');
+    fs.copyFileSync(path.join(realPolicy, entry.name), dest);
   }
-  // Claude-only native policy; 'reviewer' satisfies the non-empty
-  // readOnlyAgentIds requirement and exists in the minimal catalog.
+  // 'reviewer' satisfies the non-empty readOnlyAgentIds requirement and
+  // exists in the minimal catalog. Keep every host adapter policy (not only
+  // claude) so fixtures may opt into the same host sets as the real catalog
+  // while still projecting only the tiny representative resource set.
   const real = JSON.parse(fs.readFileSync(
     path.join(realPolicy, 'native-adapters.json'), 'utf8'));
   writeJson(dir, 'policy/native-adapters.json', {
     ...real,
     readOnlyAgentIds: ['reviewer'],
-    hosts: { claude: real.hosts.claude, generic: real.hosts.generic },
   });
 
   miniRoot = dir;

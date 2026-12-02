@@ -2,7 +2,7 @@
 // Native gate channel: `task gate` exit contract for host hooks and
 // `host gate` read-only merge proposals. Nothing installs: proposals
 // stay owner-merge documents and documented-only hosts emit no fragment.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,15 +14,33 @@ import {
   renderGateArtifacts,
 } from '../src/hosts/gate-proposal.mjs';
 import { INSTALL_ROOT } from '../src/core/catalog.mjs';
-import { applyActivation, prepareActivation } from '../src/hosts/activation.mjs';
+import {
+  applyActivation as applyActivationImpl,
+  prepareActivation as prepareActivationImpl,
+} from '../src/hosts/activation.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { clearActiveTask, setActiveTask } from '../src/core/active.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, fakeIO, makeTempDir, writeJson,
+  DEFAULT_ANSWERS, cleanup, fakeIO, makeTempDir, writeJson,
 } from './helpers.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+} from './helpers/lifecycle-fixture.mjs';
+
+after(() => destroyLifecycleInstall());
 
 const IS_WIN = process.platform === 'win32';
+const withMini = (opts) => ({ installRoot: lifecycleInstallRoot(), ...opts });
+function prepareActivation(ctx, opts) {
+  return prepareActivationImpl(ctx, withMini(opts));
+}
+function applyActivation(ctx, opts) {
+  return applyActivationImpl(ctx, withMini(opts));
+}
+function bootstrappedCtx(answers) {
+  return bootstrappedMiniCtx(answers);
+}
 
 function lastJson(io) {
   return JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
@@ -399,7 +417,10 @@ test('generated runtime bridge translates allow, deny and errors fail-closed', (
       title: 'gate bridge', contract: 'C', authorContext: 'a', scope: [],
     });
     setActiveTask(ctx, task.id);
-    applyActivation(ctx, { host: 'devin' });
+    // This test executes the generated bridge as a subprocess. Keep the
+    // activation pointed at the real installation so its CLI shim exists;
+    // the project fixture itself remains minimal.
+    applyActivationImpl(ctx, { host: 'devin' });
     const bridge = path.join(dir, '.devin', 'scopegrain-gate-bridge.mjs');
     const env = { ...process.env, SCOPEGRAIN_TASK: '' };
     const call = (host, action) => spawnSync(
@@ -439,7 +460,9 @@ test('opencode plugin gates permission.evaluate without weakening host ask', asy
     });
     transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
     setActiveTask(ctx, task.id);
-    applyActivation(ctx, { host: 'opencode' });
+    // The generated plugin/bridge is executed below, so use the real CLI
+    // installation for this activation while retaining the minimal project.
+    applyActivationImpl(ctx, { host: 'opencode' });
     const pluginPath = path.join(
       dir, '.opencode', 'plugins', 'scopegrain-gate.js');
     const plugin = (await import(pathToFileURL(pluginPath).href)).default;
