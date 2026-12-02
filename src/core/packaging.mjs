@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { isInside, resolveInside } from './paths.mjs';
-import { lstatOrNull, readFileLimited } from './fsx.mjs';
+import { lstatOrNull, readFileLimited, renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 
 const BLOCK = 512;
@@ -146,7 +146,7 @@ export function packDirectory(ctx, sourceRel, outRel) {
   fs.mkdirSync(path.dirname(outAbs), { recursive: true });
   const tmp = `${outAbs}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, tar, { flag: 'wx' });
-  try { fs.renameSync(tmp, outAbs); }
+  try { renameSyncWithRetry(tmp, outAbs); }
   catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* best effort */ }
     throw e;

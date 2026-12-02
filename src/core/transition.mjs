@@ -10,13 +10,12 @@
 // lived under record-ownership/ where that convention is established).
 // The journal operations directory is never enumerated: reads are
 // O(record revisions), bounded by maxSessionEvents like siblings.
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import {
   mkdirpSync, removeIfExists, writeFileExclusive,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import {
   isTransitionAllowed, knownActions, knownStates, loadLimits, loadPolicy,
 } from './policy.mjs';
@@ -267,7 +266,7 @@ export function transitionTask(ctx, input) {
     tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     writeFileExclusive(tmpPath, evaluated.serialized); // cleans itself on write failure
     tmpOwned = true;
-    fs.renameSync(tmpPath, file);
+    renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
     next = evaluated.next;
   } catch (e) {
@@ -479,7 +478,7 @@ export function updateTaskMeta(ctx, input) {
     tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     writeFileExclusive(tmpPath, evaluated.serialized);
     tmpOwned = true;
-    fs.renameSync(tmpPath, file);
+    renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
     next = evaluated.next;
   } catch (e) {
@@ -582,7 +581,7 @@ export function authorizeTask(ctx, input) {
     tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     writeFileExclusive(tmpPath, evaluated.serialized);
     tmpOwned = true;
-    fs.renameSync(tmpPath, file);
+    renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
     next = evaluated.next;
   } catch (e) {
@@ -697,7 +696,7 @@ export function reassessTask(ctx, input) {
     tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     writeFileExclusive(tmpPath, evaluated.serialized);
     tmpOwned = true;
-    fs.renameSync(tmpPath, file);
+    renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
     next = evaluated.next;
   } catch (e) {

@@ -25,15 +25,17 @@ describe('catalog ES description overlay', () => {
   });
 });
 
-// The catalog-doc endpoint serves resources/i18n/es/<entry.path> when the
-// viewer asks for locale=es. Every entry must have its variant or the UI
-// degrades to canonical English with a notice.
+// The catalog-doc endpoint serves resources/i18n/es/<flat path> when the
+// viewer asks for locale=es. Canonical entries are tiered
+// (resources/core/commands/x.md) while translations keep the flat layout
+// (resources/i18n/es/commands/x.md), so the tier segment is dropped.
 describe('catalog ES doc variants', () => {
   it('has a Spanish variant for every manifest entry path', () => {
     const missing = manifest.entries
       .map((e) => e.path)
       .filter((p): p is string => typeof p === 'string' && p.endsWith('.md'))
-      .map((p) => p.replace(/^resources\//, ''))
+      .map((p) => p.replace(/^resources\//, '')
+        .replace(/^(?:core|advanced|experimental)\//, ''))
       .filter((p) =>
         !existsSync(resolve(__dirname, '../../../resources/i18n/es', p)));
     expect(missing).toEqual([]);

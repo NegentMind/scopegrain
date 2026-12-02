@@ -92,13 +92,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Windows CRLF checkouts reported every project as diverged** — the managed
+  section comparison normalized the on-disk text but not the freshly rendered
+  template, so with `core.autocrlf=true` (the Windows default) `doctor` marked
+  `AGENTS.md`/`CLAUDE.md` as differing right after `init`. Both sides are now
+  normalized.
+- **Transient Windows rename failures** — every atomic rename in `src/` goes
+  through `renameSyncWithRetry` (EPERM/EBUSY/EACCES while a scanner holds the
+  destination), not only the init-session rewrite. This was the cause of the
+  intermittent CI failures under load.
+- **Platform-specific test paths** — `structure.test.mjs` hardcoded the Windows
+  separator, so the structural-index assertion could never pass on Linux.
 - **Uninstall candidate detection** — `prepareUninstall` called
   `toCanonicalRelative` without importing it; the resulting `ReferenceError`
   was swallowed by a `catch`, so the "provably harness-created copy" check
   never ran and files the harness did create were reported as user-modified.
-- **Windows transient rename failures** — atomic rewrites retry briefly on
-  `EPERM`/`EBUSY`/`EACCES` (scanner or backup agent holding the destination)
-  instead of failing the write; every other error still propagates unchanged.
 - **MCP argument bounds** — `goal_create` array arguments (`successMetrics`,
   `guardrails`, `linkedPlanKeys`) now advertise an item cap, and guardrail
   strings advertise a length cap, so every string argument stays bounded on

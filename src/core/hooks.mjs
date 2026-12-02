@@ -12,7 +12,7 @@ import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   writeFileExclusive,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import { resolveInside } from './paths.mjs';
 
 const OPEN = '### scopegrain-activity >>>';
@@ -134,7 +134,7 @@ export function installHooks(ctx, { binAbs }) {
   // content through a shared fixed-name file.
   const tmp = `${plan.file}.tmp-${crypto.randomBytes(6).toString('hex')}`;
   writeFileExclusive(tmp, plan.nextContent);
-  fs.renameSync(tmp, plan.file); // same-dir atomic replace
+  renameSyncWithRetry(tmp, plan.file); // same-dir atomic replace
   try {
     fs.chmodSync(plan.file, 0o755);
   } catch {
@@ -173,7 +173,7 @@ export function uninstallHooks(ctx) {
     // into the rewrite.
     const tmp = `${file}.tmp-${crypto.randomBytes(6).toString('hex')}`;
     writeFileExclusive(tmp, next);
-    fs.renameSync(tmp, file);
+    renameSyncWithRetry(tmp, file);
   }
   return { file, applied: true };
 }

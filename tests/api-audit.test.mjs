@@ -147,3 +147,42 @@ test('corrupt UTF-8 in stored docs returns 422 MALFORMED, not 500', async () => 
     cleanup(f.dir);
   }
 });
+
+test('catalog locale=es resolves the flat translation for a tiered entry', async () => {
+  const f = baseFixture();
+  const en = 'English canonical body\n';
+  const es = 'Cuerpo canonico en espanol\n';
+  writeFile(f.dir, '.scopegrain/commands/plan-work.md', en);
+  writeFile(f.dir, 'resources/i18n/es/commands/plan-work.md', es);
+  writeJson(f.dir, '.scopegrain/catalog.json', {
+    schemaVersion: 2,
+    entries: [{
+      kind: 'command', id: 'plan-work',
+      path: 'commands/plan-work.md',
+      description: 'Plan work',
+      modes: ['default'],
+      sha256: crypto.createHash('sha256').update(en).digest('hex'),
+    }],
+  });
+  const api = createApiServer({ project: f.dir, config: CONFIG_REL, port: 0 });
+  try {
+    const bound = await api.listen();
+    const base = `http://127.0.0.1:${bound.port}`;
+    const enRes = await fetch(`${base}/api/catalog/command/plan-work`);
+    const enBody = await enRes.json();
+    assert.equal(enRes.status, 200);
+    assert.equal(enBody.doc.locale, 'en');
+    // Canonical paths are tiered; translations stay flat. A verbatim
+    // concatenation would look for i18n/es/resources/core/... and silently
+    // fall back to English for every entry.
+    const esRes = await fetch(
+      `${base}/api/catalog/command/plan-work?locale=es`);
+    const esBody = await esRes.json();
+    assert.equal(esRes.status, 200);
+    assert.equal(esBody.doc.locale, 'es');
+    assert.equal(esBody.doc.body, es);
+  } finally {
+    await api.close();
+    cleanup(f.dir);
+  }
+});

@@ -17,7 +17,7 @@ import { loadLimits } from './policy.mjs';
 import { ID_RE, assertSafeId } from './identifiers.mjs';
 import {
   lstatOrNull, readFileLimited, decodeUtf8Strict, mkdirpSync,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import { bindWorkspace, getWorkspace } from './workspaces.mjs';
 import {
   applyJournaledCreation, applyJournaledRecordUpdate,
@@ -40,7 +40,7 @@ function atomicWriteFile(abs, bytes) {
   mkdirpSync(path.dirname(abs));
   const tmp = `${abs}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, bytes, { flag: 'wx' });
-  try { fs.renameSync(tmp, abs); }
+  try { renameSyncWithRetry(tmp, abs); }
   catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* best effort */ }
     throw e;

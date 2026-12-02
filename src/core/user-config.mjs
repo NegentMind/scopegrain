@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry } from './fsx.mjs';
 import {
   KNOWN_HOSTS, LOCALES, VERSIONING_KEYS, validateMethodologyMode,
 } from './config.mjs';
@@ -183,7 +183,7 @@ export function saveUserConfig(input, { apply = false, env } = {}) {
   try {
     fs.writeFileSync(tmp, JSON.stringify(normalized, null, 2) + '\n',
       { flag: 'wx' });
-    fs.renameSync(tmp, cfgPath);
+    renameSyncWithRetry(tmp, cfgPath);
   } finally {
     try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
   }

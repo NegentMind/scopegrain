@@ -12,7 +12,7 @@ import { err } from './errors.mjs';
 import { configRel, resolveInside, assertDestination } from './paths.mjs';
 import {
   lstatOrNull, readFileLimited, decodeUtf8Strict,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 
 const RUNTIMES = new Set(['node', 'sh', 'pwsh', 'python']);
@@ -42,7 +42,7 @@ function writeManifest(ctx, doc) {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   const tmp = `${abs}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n', { flag: 'wx' });
-  try { fs.renameSync(tmp, abs); }
+  try { renameSyncWithRetry(tmp, abs); }
   catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* best effort */ }
     throw e;

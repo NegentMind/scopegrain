@@ -22,7 +22,7 @@ import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   removeIfExists, writeFileExclusive,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import { resolveInside, toCanonicalRelative } from './paths.mjs';
 import {
   acquireVerifiedLock, releaseVerifiedLock,
@@ -384,7 +384,7 @@ function withStoreLock(ctx, fn) {
       tmpPath = `${abs}.${crypto.randomBytes(6).toString('hex')}.tmp`;
       writeFileExclusive(tmpPath, serialized);
       tmpOwned = true;
-      fs.renameSync(tmpPath, abs);
+      renameSyncWithRetry(tmpPath, abs);
       tmpOwned = false;
     }
     result = out.result;

@@ -114,3 +114,12 @@ test('diverged root file without markers stays conflict with remediation', () =>
     cleanup(dir);
   }
 });
+
+test('managedEquals is EOL-insensitive so a CRLF checkout is not diverged', () => {
+  const body = 'alpha\nbeta\n';
+  const lf = `<!-- SCOPEGRAIN:BEGIN -->\n${body}<!-- SCOPEGRAIN:END -->\n`;
+  const crlf = lf.replace(/\n/g, '\r\n');
+  assert.equal(managedEquals(lf, body), true);
+  assert.equal(managedEquals(crlf, body), true);
+  assert.equal(managedEquals(crlf, body.replace('beta', 'gamma')), false);
+});

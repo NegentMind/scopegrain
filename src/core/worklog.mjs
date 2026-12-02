@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited }
+import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
+  renameSyncWithRetry }
   from './fsx.mjs';
 import { resolveInside } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
@@ -343,7 +344,7 @@ function rotateIfOversized(ctx, file, name) {
     `${name}-${stamp}-${crypto.randomBytes(3).toString('hex')}.jsonl`);
   try {
     mkdirpSync(archiveDir);
-    fs.renameSync(file, dest);
+    renameSyncWithRetry(file, dest);
   } catch { /* deferred — the append below still succeeds */ }
 }
 

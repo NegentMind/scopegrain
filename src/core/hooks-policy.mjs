@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
 import { DATA_CLASSIFICATIONS } from './tasks.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
-  removeIfExists } from './fsx.mjs';
+  removeIfExists, renameSyncWithRetry } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 
 const INSTALL_ROOT = path.resolve(
@@ -312,7 +312,7 @@ function writePolicyDoc(abs, doc) {
       throw err('POLICY_MALFORMED', `${POLICY_REL} exceeds 64KiB`);
     }
     fs.writeFileSync(tmpAbs, payload, { flag: 'wx' });
-    fs.renameSync(tmpAbs, abs);
+    renameSyncWithRetry(tmpAbs, abs);
     cached = null;
   } catch (e) {
     removeIfExists(tmpAbs);

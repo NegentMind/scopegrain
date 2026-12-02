@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
-  removeIfExists } from './fsx.mjs';
+  removeIfExists, renameSyncWithRetry } from './fsx.mjs';
 import {
   assertDestination, isSameOrAncestor, portableKey, resolveInside,
   resolveProjectRoot, toCanonicalRelative,
@@ -722,7 +722,7 @@ function applyManagedRefresh(projectRoot, rel, incoming) {
     fs.closeSync(fd);
   }
   try {
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
   } catch (e) {
     removeIfExists(tmp);
     throw e;

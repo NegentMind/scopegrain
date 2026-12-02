@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {
   readStructureIndex, scanStructure, structureStatus, writeStructureIndex,
 } from '../src/discovery/structure.mjs';
@@ -261,6 +262,6 @@ test('init --apply seeds the structural index', async () => {
     assert.equal(out.applied, true);
     assert.ok(out.structureIndex.written);
     assert.ok(fs.existsSync(
-      `${dir}/${out.structureIndex.written}`.replace(/\//g, '\\') ));
+      path.join(dir, ...out.structureIndex.written.split('/'))));
   } finally { cleanup(dir); }
 });

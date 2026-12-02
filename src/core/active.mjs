@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
-import { lstatOrNull, readFileLimited, decodeUtf8Strict } from './fsx.mjs';
+import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
 import { getTask, listTasks, taskBySlug } from './tasks.mjs';
 
 const POINTER_REL = 'active-task';
@@ -71,7 +71,7 @@ export function setActiveTask(ctx, ref) {
   const tmp = `${abs}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, `${task.id}\n`, { flag: 'wx' });
   try {
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* best effort */ }
     throw e;

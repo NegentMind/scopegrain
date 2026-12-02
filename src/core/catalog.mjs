@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry } from './fsx.mjs';
 import { configRel, isInside, portableKey, resolveInside, toCanonicalRelative } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { parseRuleMeta, stripRuleFrontmatter } from './rule-meta.mjs';
@@ -898,7 +898,7 @@ function persistFingerprint(ctx, doc) {
     const tmp = `${abs}.tmp-${crypto.randomBytes(8).toString('hex')}`;
     try {
       fs.writeFileSync(tmp, JSON.stringify(doc, null, 1) + '\n', { flag: 'wx' });
-      fs.renameSync(tmp, abs);
+      renameSyncWithRetry(tmp, abs);
     } finally {
       try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
     }

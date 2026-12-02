@@ -8,11 +8,10 @@
 // rev0) and each recorded operation is one two-event CAS update op; the
 // sidecar is the mutable chain head, never a fake create. The legacy
 // path above is byte-identical and unchanged.
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive } from './fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { resolveInside, assertDestination, toCanonicalRelative } from './paths.mjs';
 import { canonicalJSON } from './digests.mjs';
@@ -394,7 +393,7 @@ export function recordSession(ctx, input) {
     tmpPath = `${file}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     writeFileExclusive(tmpPath, serialized); // cleans itself on write failure
     tmpOwned = true;
-    fs.renameSync(tmpPath, file);
+    renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
   } catch (e) {
     failure = e;

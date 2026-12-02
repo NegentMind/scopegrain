@@ -10,7 +10,7 @@ import { err, toErrorPayload } from '../../core/errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
   readJsonFile, removeIfExists, writeFileExclusive,
-} from '../../core/fsx.mjs';
+  renameSyncWithRetry } from '../../core/fsx.mjs';
 import { loadLimits } from '../../core/policy.mjs';
 import {
   isUUID, listGoals, readWorklog, taskMetrics,
@@ -1361,7 +1361,7 @@ export function createApiQueries(ctx, options = {}) {
     const tmp = `${file}.tmp-${crypto.randomBytes(8).toString('hex')}`;
     writeFileExclusive(tmp, content);
     try {
-      fs.renameSync(tmp, file);
+      renameSyncWithRetry(tmp, file);
     } catch (e) {
       removeIfExists(tmp);
       throw err('WRITE_FAILED',
@@ -1395,7 +1395,7 @@ export function createApiQueries(ctx, options = {}) {
       writeFileExclusive(mtmp,
         Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8'));
       try {
-        fs.renameSync(mtmp, manifestAbs);
+        renameSyncWithRetry(mtmp, manifestAbs);
       } catch (e) {
         removeIfExists(mtmp);
         throw e;
@@ -1405,7 +1405,7 @@ export function createApiQueries(ctx, options = {}) {
       try {
         const rtmp = `${file}.tmp-${crypto.randomBytes(8).toString('hex')}`;
         writeFileExclusive(rtmp, limited.content);
-        fs.renameSync(rtmp, file);
+        renameSyncWithRetry(rtmp, file);
         rolledBack = true;
       } catch { /* best effort: residual divergence is reported below */ }
       const base = pinErr && typeof pinErr.message === 'string'

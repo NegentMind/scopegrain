@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import {
-  decodeUtf8Strict, lstatOrNull, readFileLimited,
+  decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry,
 } from '../core/fsx.mjs';
 import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
 
@@ -463,7 +463,7 @@ export function writeStructureIndex(ctx, index) {
   const tmp = `${abs}.tmp-${crypto.randomBytes(8).toString('hex')}`;
   try {
     fs.writeFileSync(tmp, JSON.stringify(index, null, 1) + '\n', { flag: 'wx' });
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
   } finally {
     try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
   }
@@ -569,7 +569,7 @@ function writeStatusCache(ctx, doc) {
     const tmp = `${abs}.tmp-${crypto.randomBytes(8).toString('hex')}`;
     try {
       fs.writeFileSync(tmp, JSON.stringify(doc, null, 1) + '\n', { flag: 'wx' });
-      fs.renameSync(tmp, abs);
+      renameSyncWithRetry(tmp, abs);
     } finally {
       try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
     }

@@ -50,10 +50,13 @@ export function managedBody(text) {
 }
 
 // Whether the file's managed region already holds `body`, comparing with
-// trailing newlines stripped on both sides.
+// trailing newlines stripped on both sides. CRLF is normalized on both
+// sides: a Windows checkout (core.autocrlf) renders CRLF templates, and a
+// byte-for-byte comparison there would report every project as diverged.
 export function managedEquals(text, body) {
-  const current = managedBody(text);
-  return current !== null && current === String(body).replace(/\n*$/, '');
+  const norm = (s) => String(s).replace(/\r\n?/g, '\n').replace(/\n*$/, '');
+  const current = managedBody(norm(text));
+  return current !== null && norm(current) === norm(body);
 }
 
 // Upsert `body` into the managed region, preserving every byte outside.

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { err } from '../core/errors.mjs';
-import { displayPath, readJsonFile, mkdirpSync, writeFileExclusive, removeIfExists, lstatOrNull, readDirBounded }
+import { displayPath, readJsonFile, mkdirpSync, writeFileExclusive, removeIfExists, lstatOrNull, readDirBounded, renameSyncWithRetry }
   from '../core/fsx.mjs';
 import { configRel, resolveInside } from '../core/paths.mjs';
 import { listJournalAcked, listJournalPending } from '../core/journal.mjs';
@@ -168,7 +168,7 @@ function writeJsonAtomic(abs, value) {
   const tmp = `${abs}.tmp-${crypto.randomBytes(6).toString('hex')}`;
   writeFileExclusive(tmp, JSON.stringify(value, null, 2) + '\n');
   try {
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
   } catch (e) {
     removeIfExists(tmp);
     throw e;
@@ -391,7 +391,7 @@ export async function ensureVantaDBBinary({
     if (platform !== 'win32') fs.chmodSync(extracted, 0o755);
     mkdirpSync(installRoot);
     if (fs.existsSync(versionDir)) fs.rmSync(versionDir, { recursive: true, force: true });
-    fs.renameSync(tmpDir, versionDir);
+    renameSyncWithRetry(tmpDir, versionDir);
     return { binaryPath: binaryAbs, version, downloaded: true, sha256: actual };
   } catch (e) {
     try {

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
-import { lstatOrNull, readFileLimited, decodeUtf8Strict } from './fsx.mjs';
+import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 import { getTask } from './tasks.mjs';
 
@@ -160,7 +160,7 @@ export function markChecklistItem(ctx, id, chkId,
   const abs = resolveInside(ctx.projectRoot, fileRel(ctx, id), 'checklist');
   const tmp = `${abs}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(c, null, 2) + '\n', { flag: 'wx' });
-  try { fs.renameSync(tmp, abs); }
+  try { renameSyncWithRetry(tmp, abs); }
   catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* best effort */ }
     throw e;

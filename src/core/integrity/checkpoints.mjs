@@ -22,7 +22,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { canonicalJSON, canonicalDigest } from '../digests.mjs';
 import { err } from '../errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
 import { resolveInside } from '../paths.mjs';
 import { loadLimits } from '../policy.mjs';
@@ -386,7 +386,7 @@ function atomicReplace(abs, bytes) {
     }
     fs.fsyncSync(fd);
     fs.closeSync(fd);
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
     syncDir(path.dirname(abs));
   } catch (e) {
     try { fs.closeSync(fd); } catch { /* descriptor may be closed */ }

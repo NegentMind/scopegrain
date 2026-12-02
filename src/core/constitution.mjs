@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
-import { lstatOrNull, readFileLimited, decodeUtf8Strict } from './fsx.mjs';
+import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 
 const SEMVER_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -154,7 +154,7 @@ export function setConstitution(ctx, input) {
     : resolveInside(ctx.projectRoot, ctx.configDir, 'config dir');
   fs.mkdirSync(dirAbs, { recursive: true });
   fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n', { flag: 'wx' });
-  try { fs.renameSync(tmp, abs); }
+  try { renameSyncWithRetry(tmp, abs); }
   catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* best effort */ }
     throw e;

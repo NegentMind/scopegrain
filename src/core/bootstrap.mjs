@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive } from './fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
 import {
   portableKey, resolveInside, toCanonicalRelative,
 } from './paths.mjs';
@@ -454,7 +454,7 @@ function overwriteAtomic(abs, buf) {
   const tmp = `${abs}.scopegrain-tmp-${process.pid}-${crypto.randomUUID()}.tmp`;
   try {
     writeFileExclusive(tmp, buf); // removes its own partial write
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
   } finally {
     removeIfExists(tmp);
   }

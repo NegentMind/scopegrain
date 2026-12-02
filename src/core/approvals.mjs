@@ -2,7 +2,6 @@
 // Content-bound approval ledger: immutable append of answers against a
 // digest-pinned target. Records intent only — actors and comments are
 // declared, never authenticated. Effects are limited to the next gate.
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +9,7 @@ import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readDirBounded,
   readFileLimited, removeIfExists, writeFileExclusive,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
@@ -628,7 +627,7 @@ export function answerApproval(ctx, input) {
     tmpPath = `${abs}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     writeFileExclusive(tmpPath, reprepared.file.content);
     tmpOwned = true;
-    fs.renameSync(tmpPath, abs);
+    renameSyncWithRetry(tmpPath, abs);
     tmpOwned = false;
     next = reprepared.next;
   } catch (e) {

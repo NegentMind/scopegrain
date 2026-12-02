@@ -8,7 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
-  removeIfExists } from '../fsx.mjs';
+  removeIfExists, renameSyncWithRetry } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
 import {
   assertDestination, resolveInside,
@@ -2024,7 +2024,7 @@ export function concludePlan(ctx, key,
       const rtmp = `${prepared.file.abs}.tmp.`
         + crypto.randomBytes(8).toString('hex');
       fs.writeFileSync(rtmp, prepared.file.content, { flag: 'wx' });
-      fs.renameSync(rtmp, prepared.file.abs);
+      renameSyncWithRetry(rtmp, prepared.file.abs);
       reportRel = prepared.file.rel;
     }
     const conclusion = {
@@ -2049,7 +2049,7 @@ export function concludePlan(ctx, key,
         `plan conclusion record for '${key}' exceeds ${limits.maxDocumentBytes} bytes`);
     }
     fs.writeFileSync(tmpAbs, payload, { flag: 'wx' });
-    fs.renameSync(tmpAbs, abs);
+    renameSyncWithRetry(tmpAbs, abs);
     return {
       mode: 'applied', plan: key, summary, digest,
       wrote: {
@@ -2227,7 +2227,7 @@ export function recordPlanRun(ctx, key, { apply = false, now } = {}) {
         `plan run record for '${key}' exceeds ${limits.maxDocumentBytes} bytes`);
     }
     fs.writeFileSync(tmpAbs, payload, { flag: 'wx' });
-    fs.renameSync(tmpAbs, abs);
+    renameSyncWithRetry(tmpAbs, abs);
     return {
       ...schedule,
       mode: 'applied',

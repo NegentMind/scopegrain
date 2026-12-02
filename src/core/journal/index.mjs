@@ -6,7 +6,7 @@ import { preflightPlan, applyPlan } from '../bootstrap.mjs';
 import { canonicalDigest } from '../digests.mjs';
 import { err, toErrorPayload } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
-  removeIfExists } from '../fsx.mjs';
+  removeIfExists, renameSyncWithRetry } from '../fsx.mjs';
 import { journalChainFold, maybeEmitCheckpoint, recomputeChainHead }
   from '../integrity/checkpoints.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
@@ -209,7 +209,7 @@ function atomicHead(loc, head) {
   const targetRel = sub(loc, 'head.json');
   const owner = writeNew(loc, tempRel, jsonBytes(head));
   try {
-    fs.renameSync(absolute(loc, tempRel), absolute(loc, targetRel));
+    renameSyncWithRetry(absolute(loc, tempRel), absolute(loc, targetRel));
   } catch (e) {
     removeOwned(loc, tempRel, owner);
     throw e;
@@ -711,7 +711,7 @@ export function compactJournal(bound) {
         continue;
       }
       ensureDir(loc, sub(loc, 'archive/operations'));
-      fs.renameSync(absolute(loc, sub(loc, `operations/${operationId}`)),
+      renameSyncWithRetry(absolute(loc, sub(loc, `operations/${operationId}`)),
         absolute(loc, sub(loc, `archive/operations/${operationId}`)));
       syncDir(absolute(loc, sub(loc, 'operations')));
       syncDir(absolute(loc, sub(loc, 'archive/operations')));
@@ -1174,7 +1174,7 @@ function applyUpdates(loc, changes) {
     }
     for (const item of staged) readCasSource(loc, item.change);
     for (const item of staged) {
-      fs.renameSync(item.tmp, item.abs);
+      renameSyncWithRetry(item.tmp, item.abs);
       item.tmp = null;
     }
     let updated = 0;

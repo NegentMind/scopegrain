@@ -15,7 +15,7 @@ import path from 'node:path';
 import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
-} from './fsx.mjs';
+  renameSyncWithRetry } from './fsx.mjs';
 import { canonicalDigest } from './digests.mjs';
 import { loadJournalPolicy } from './policy.mjs';
 import { resolveInside } from './paths.mjs';
@@ -571,7 +571,7 @@ function compactDecisionsLog(abs, reserveBytes) {
   const tmp = `${abs}.compacting`;
   try {
     fs.writeFileSync(tmp, body, 'utf8');
-    fs.renameSync(tmp, abs);
+    renameSyncWithRetry(tmp, abs);
   } catch (e) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ }
     throw e;
