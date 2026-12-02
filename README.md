@@ -24,7 +24,9 @@ risks.
 - **Explicit authority, fail-closed integrity:** nothing writes without
   `--apply`, discovered manifest commands never auto-run, locks/CAS and a
   local journal prevent silent corruption, and every mutation leaves an
-  auditable trail.
+  auditable trail. The installed host gates cover edit-class tools only
+  (`gateCoverage` in `policy/operation-limits.json`); shell, network and
+  MCP tools stay outside the gate.
 - **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
   16 views, EN/ES) and a 40-tool MCP server keep human operators and agents
   aligned without leaving the repository.
@@ -352,9 +354,11 @@ validated in a fresh real session (self-run) on 2026-11-23 against `opencode v2.
 15/15 `scopegrain-*` subagents resolved, 74 de-duplicated `scopegrain-*`
 skill IDs with `.opencode/skills` winning precedence over `.agents/skills`,
 `/scopegrain-status` expanding in the TUI composer, the `scopegrain` MCP
-exposing the 34 tools registered at that time (an observed 2026-11-23
-snapshot, not the current surface: 28 read-only, 6 local-write; the
-surface is now 40 in four annotation classes) with
+exposing the tool inventory registered at that time (an observed 2026-11-23
+snapshot, not the current surface: the exact count and its
+read-only/local-write split depend on that date's inventory and are
+recorded in [verification](docs/en/verification.md) instead of being
+restated here) with
 `scopegrain_status`/`catalog_list`/`list_tasks` invoked live, the read-only
 role blocking `edit`/`shell` by tool absence, interruption/resumption
 repeating no effects, and cleanup leaving no traces in the global OpenCode

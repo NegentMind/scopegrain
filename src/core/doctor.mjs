@@ -18,7 +18,7 @@ import {
   getResource, validateProfile, resolveCatalogEntry,
 } from './catalog.mjs';
 import { lintRules } from './rule-meta.mjs';
-import { loadLimits } from './policy.mjs';
+import { GATE_COVERAGE_DEFAULT, loadLimits } from './policy.mjs';
 import { validateWorkspace, workspaceFileRel } from './workspaces.mjs';
 import { checkDocsCliDrift } from './docs-cli-drift.mjs';
 import { failureSignatures } from './error-signature.mjs';
@@ -620,7 +620,24 @@ export function runDoctor(ctx, opts = {}) {
       } catch { bad.push(`${rel}: malformed`); }
     }
     if (bad.length === 0) {
-      push('policy', true, `${POLICY_FILES.length} policy files parse`);
+      // Declared gate scope, read through the validating loader so the
+      // report repeats the enum the runtime enforces instead of a raw file
+      // byte. A policy that parses but violates its own schema fails here
+      // with this check's name rather than inside an unrelated command
+      // that lazily loads the limits. The detail states the uncovered
+      // classes explicitly: a declared coverage must never read as a
+      // sandbox over shell, network or MCP tools.
+      try {
+        const gateCoverage = loadLimits({ policyDir }).gateCoverage
+          ?? GATE_COVERAGE_DEFAULT;
+        push('policy', true,
+          `${POLICY_FILES.length} policy files parse; `
+          + `gateCoverage=${gateCoverage} (shell, network and MCP tools `
+          + 'are not intercepted)', { gateCoverage });
+      } catch (e) {
+        push('policy', false,
+          `policy schema invalid: ${e.code ?? 'ERROR'}: ${e.message}`);
+      }
     } else {
       for (const b of bad) push('policy', false, b);
     }

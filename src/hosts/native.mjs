@@ -4,7 +4,6 @@
 // target path. Everything here is a reviewable proposal — destination
 // metadata never becomes a write outside the project workspace.
 import path from 'node:path';
-import fs from 'node:fs';
 import { err } from '../core/errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited }
   from '../core/fsx.mjs';
@@ -515,6 +514,11 @@ function assertSafeLiteral(value, label) {
 // renderNativeAdapters(config, {configRel, installRoot}) ->
 //   {files: [{rel, content}], activationPlan}
 // configRel is the project-relative config path (e.g. '.scopegrain/config.json').
+/**
+ * @param {any} config
+ * @param {{configRel?: string, installRoot?: string, catalog?: any,
+ *   projectRoot?: string, serverPath?: string}} options
+ */
 export function renderNativeAdapters(config, {
   configRel, installRoot = INSTALL_ROOT, catalog: givenCatalog,
   projectRoot, serverPath,
@@ -568,18 +572,6 @@ export function renderNativeAdapters(config, {
     };
     for (const [k, val] of Object.entries(v)) assertSafeLiteral(val, k);
     return v;
-  };
-
-  const emit = (host, kind, id, hostRel, content) => {
-    const rel = `${cfgPrefix}integrations/native/${host}/${hostRel}`;
-    files.push({ rel, content });
-    entries.push({
-      host, kind, id,
-      source: rel,
-      destination: hostRel,
-      manualMerge: true,
-      activationMode: 'apply',
-    });
   };
 
   const readOnly = new Set(policy.readOnlyAgentIds);

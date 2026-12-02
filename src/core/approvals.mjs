@@ -198,6 +198,15 @@ function artifactScope(ctx, a) {
 // Target description: fully validated current record + content digest.
 // task/plan digests use the STATIC projection so ordinary progress cannot
 // invalidate an answer; contract/scope/dependency edits change them.
+/**
+ * The returned target is a discriminated union on `kind`: only the artifact
+ * member carries `artifactKind`, so callers narrow before reading it.
+ * @param {any} ctx
+ * @param {any} input
+ * @returns {{target: {kind: 'artifact', artifactKind: string, id: string,
+ *   digest: string} | {kind: 'task'|'plan', id: string, digest: string},
+ *   scope: {paths: string[], effects: string[]}}}
+ */
 export function describeApprovalTarget(ctx, input) {
   closed(input, DESCRIBE_KEYS, 'describeApprovalTarget input');
   const { kind, artifactKind, id } = input;
@@ -213,6 +222,8 @@ export function describeApprovalTarget(ctx, input) {
         `artifactKind '${artifactKind}' is not an approvable artifact`);
     }
     const a = getArtifact(ctx, artifactKind, id);
+    /** @type {{kind: 'artifact', artifactKind: string, id: string,
+     *   digest: string}} */
     const target = {
       kind: 'artifact', artifactKind, id: a.id,
       digest: canonicalDigest(a),
@@ -246,6 +257,7 @@ export function describeApprovalTarget(ctx, input) {
         resolveInside(ctx.projectRoot, p, 'plan.task.scope');
       }
     }
+    /** @type {{kind: 'plan', id: string, digest: string}} */
     const target = {
       kind: 'plan', id,
       digest: canonicalDigest({

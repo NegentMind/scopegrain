@@ -26,7 +26,7 @@ import {
   appendWorklog, readWorklog, listGoals, createGoal, transitionGoal,
   taskMetrics,
 } from '../core/worklog.mjs';
-import { catalogDestRel, getResource, loadCatalog, loadWorkspaceCatalog } from '../core/catalog.mjs';
+import { catalogDestRel, getResource, loadWorkspaceCatalog } from '../core/catalog.mjs';
 import { diagnoseResource, findResources } from '../core/resource-recovery.mjs';
 import { err } from '../core/errors.mjs';
 import { buildWorkflowPacket } from '../core/workflows.mjs';

@@ -1,10 +1,24 @@
 # Piloto externo v1
 
-Estado: **paquete listo; ejecución bloqueada por humanos externos**.
+Estado: **paquete listo; ejecución bloqueada por credenciales y humanos
+externos. Sin resultado empírico.**
 
-Este directorio no contiene resultados de piloto. Contiene el material
-para que 1–3 usuarios reales completen un proyecto acotado y para
-registrar métricas de campo opt-in sin fingir datos.
+Este directorio no contiene resultados de piloto. Contiene el material para
+que 1–3 usuarios reales completen un proyecto acotado, y el protocolo que
+decide de antemano qué cuenta como validación, refutación o resultado no
+concluyente.
+
+## Documentos
+
+| Documento | Rol |
+|---|---|
+| [`validation-criteria.md`](validation-criteria.md) | **Protocolo pre-registrado**: hipótesis falsables, métricas primarias y secundarias, umbrales, tamaño de muestra, exclusiones y plan de análisis. Fijado antes de ver resultados. |
+| [`telemetry-form.md`](telemetry-form.md) | **Instrumento de recogida**: cada métrica con tipo, unidad y fuente (`runner` / `ejecutor` / `humano`), más las reglas de integridad. |
+| `eval/benchmarks/v1/README.md` | Benchmark pareado controlado (30 escenarios, 60 ejecuciones) que alimenta la métrica primaria `M14`. |
+
+Orden de lectura para un participante: este README → protocolo → formulario.
+Nadie debe leer el protocolo después de haber visto resultados: se publica
+antes por diseño.
 
 ## Los 3 pasos del piloto
 
@@ -12,37 +26,49 @@ registrar métricas de campo opt-in sin fingir datos.
    - El participante instala Scopegrain desde el clon.
    - Ejecuta el [quickstart](../quickstart.md): `init --defaults
      --install-hooks --apply`, `doctor`, `view`.
-   - Acuerda un proyecto acotado (una tarea pequeña, no un producto
-     completo) y el criterio de éxito verificable.
+   - Se declaran **antes** de la primera sesión: el proyecto acotado, las dos
+     tareas comparables (una por brazo) y el orden del diseño cruzado.
+   - Se registra `M15` (tiempo de puesta en marcha) y `M16` (¿hubo ayuda del
+     owner?). `M16 = true` refuta la hipótesis de autoservicio.
 
-2. **Trabajar (una sesión acotada)**
-   - El participante crea la primera tarea con contrato y scope.
-   - Recorre `PLAN -> ACT -> VERIFY -> EVALUATE -> REVIEW -> ACCEPT ->
-     CLOSE` con evidencia real.
-   - Registra bloqueos, intervenciones humanas y cualquier resultado
-     inesperado.
+2. **Trabajar (dos sesiones acotadas, un brazo cada una)**
+   - Brazo sin Scopegrain y brazo con Scopegrain, mismo host, mismo modelo,
+     misma persona. El orden lo fija el protocolo (§3), no el participante.
+   - En el brazo con harness: primera tarea con contrato y scope, recorriendo
+     `PLAN -> ACT -> VERIFY -> EVALUATE -> REVIEW -> ACCEPT -> CLOSE` con
+     evidencia real.
+   - El observador cuenta intervenciones humanas (`M05`) sin ayudar. Ayudar
+     invalida la métrica, no la sesión: se anota y se reporta.
 
 3. **Cerrar y medir (15 min)**
-   - Exporta el outcome de la tarea y el `doctor` final.
-   - Rellena el [formulario de telemetría opt-in](telemetry-form.md).
-   - Aplica los [criterios de validación o refutación](validation-criteria.md).
-   - Archiva el informe en este directorio solo si hay datos reales; si
-     no, deja el estado bloqueado.
+   - Exporta el outcome de la tarea y el `doctor` final de cada brazo.
+   - Rellena el [formulario de telemetría opt-in](telemetry-form.md), una
+     tabla por brazo, con postura por cada métrica autoinformada.
+   - Aplica los [criterios pre-registrados](validation-criteria.md) §5 y
+     registra la decisión en §8.
+   - Archiva el informe en este directorio **solo** si hay datos reales; si
+     no, el estado sigue bloqueado.
 
 ## Reglas del piloto
 
 - Opt-in explícito: nada se envía ni se comparte sin que el participante
   marque la casilla y firme la referencia.
 - Nada de contenido sensible: no se recogen títulos, contratos, rutas,
-  prompts, código ni credenciales. Solo métricas agregadas.
-- Un piloto no es una demo: si el participante no puede completar la
-  tarea, se registra como refutación, no se “arregla” el resultado.
-- El owner no ejecuta el piloto por el participante. Este paquete no
-  sustituye la decisión humana de participar.
+  prompts, código ni credenciales. Solo métricas agregadas (`M01`–`M16`).
+- Un piloto no es una demo: si el participante no puede completar la tarea,
+  se registra como refutación, no se "arregla" el resultado.
+- El owner no ejecuta el piloto por el participante ni interviene durante la
+  medición de `M05`.
+- No se repite una sesión porque el resultado no gustó. Cualquier repetición
+  se pre-registra como enmienda en `validation-criteria.md` §9.
+- Los datos del runner no se copian a mano: se referencian por ruta al
+  `results.json` crudo.
 
 ## Evidencia esperada
 
-- `quickstart` medido y repetible.
-- Una tarea real cerrada con evidencia verificable.
+- `quickstart` medido y repetible (`M15`, `M16`).
+- Dos tareas reales por participante (un brazo cada una) con evidencia
+  verificable.
 - Formulario opt-in completo o motivo de no participación.
-- Informe final con decisión: validado, refutado o inconcluso.
+- Informe final con decisión: validado, refutado o no concluyente, más el
+  estado del benchmark pareado.

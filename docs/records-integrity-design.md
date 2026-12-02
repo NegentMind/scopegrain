@@ -1,9 +1,12 @@
 # Diseño: checkpoint firmado del journal (records integrity)
 
-> **Estado:** DISEÑO — documento de decisión de la auditoría 2026-11-24.
-> No hay implementación: ningún `.mjs` del repo contiene `ed25519`,
-> `sign(` ni `checkpoint`. Las firmas, comandos y esquemas descritos
-> abajo son propuestas, no código existente.
+> **Estado:** IMPLEMENTADO, OPT-IN — documento de decisión de la auditoría 2026-11-24,
+> actualizado el 2026-12-02. Las firmas de checkpoint Ed25519, el `chainHead` y
+> `journal verify` existen en `src/core/integrity/checkpoints.mjs` y
+> `src/core/journal/index.mjs`. Siguen siendo opt-in: sin clave armada el journal
+> no firma y la verificación reporta `signed:false`. Lo que este documento
+> describe como pendiente es la rotación de clave y el anclaje externo, no la
+> implementación.
 
 ## 1. Estado real verificado (corrección de premisa)
 

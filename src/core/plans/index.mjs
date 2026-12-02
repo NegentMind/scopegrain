@@ -1895,6 +1895,12 @@ function memberOutcome(state, disposition) {
 // worklog (once per member — earlier conclusions are remembered), a
 // plan-level activity line, an optional report artifact and a bounded
 // conclusion record that makes repeat calls idempotent.
+/**
+ * @param {any} ctx
+ * @param {string} key
+ * @param {{apply?: boolean, partial?: boolean, report?: boolean,
+ *   now?: string}} options
+ */
 export function concludePlan(ctx, key,
     { apply = false, partial = false, report = false, now } = {}) {
   const plan = getPlan(ctx, key);
@@ -2146,6 +2152,11 @@ export function planRunState(ctx, key) {
 // Computes the wave schedule and builds a bounded execution checkpoint.
 // Without apply=true it is strictly read-only (preview); with apply=true
 // it persists atomically under a verified lock at <state>/plan-runs/<key>.json.
+/**
+ * @param {any} ctx
+ * @param {string} key
+ * @param {{apply?: boolean, now?: string}} options
+ */
 export function recordPlanRun(ctx, key, { apply = false, now } = {}) {
   const schedule = planWaves(ctx, key);
   const ts = typeof now === 'string' && now ? now : new Date().toISOString();

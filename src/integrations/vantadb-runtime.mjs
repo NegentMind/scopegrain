@@ -456,6 +456,7 @@ const STDERR_POSIX_PATH_RE = /\/[\w.@+-]+(?:\/[\w.@+-]+)+/g;
 export function redactStderrTail(raw) {
   if (typeof raw !== 'string' || raw === '') return '';
   const flat = raw.replace(/\r/g, '')
+    // eslint-disable-next-line no-control-regex -- ESC is the ANSI prefix being stripped
     .replace(/\u001b\[[0-9;]*[A-Za-z]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -640,7 +641,7 @@ async function withMcpClient(cfg, timeoutMs, spawnImpl, fn) {
   }
 }
 
-export async function syncVantaDB({ ctx, bound, cfg, limit, timeoutMs, spawnImpl }) {
+export async function syncVantaDB({ bound, cfg, limit, timeoutMs, spawnImpl }) {
   const policy = loadJournalPolicy();
   const effectiveLimit = limit ?? policy.defaultPageSize;
   return withMcpClient(cfg, timeoutMs, spawnImpl, async (client) => {

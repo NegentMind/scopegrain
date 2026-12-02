@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Benchmark v1 corpus/runner contract: 10 pairs = 20 runs, fixtures fail
-// before edits, and the runner never trusts an executor's success claim.
+// Benchmark v1 corpus/runner contract: 30 pairs = 60 runs across three task
+// classes, every fixture fails for a real assertion before edits, and the
+// runner never trusts an executor's success claim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,19 +12,57 @@ import {
   execute, loadCorpus, plannedRuns, validateCorpus, validateFixtures,
 } from '../eval/benchmarks/v1/runner.mjs';
 
-test('corpus is exactly ten paired scenarios and twenty runs', () => {
+test('corpus is exactly thirty paired scenarios and sixty runs', () => {
   const corpus = loadCorpus();
-  assert.deepEqual(validateCorpus(corpus), { pairs: 10, arms: 2, runs: 20 });
-  assert.equal(plannedRuns(corpus).length, 20);
-  assert.equal(new Set(plannedRuns(corpus).map((r) => r.runId)).size, 20);
+  assert.deepEqual(validateCorpus(corpus), {
+    pairs: 30,
+    arms: 2,
+    runs: 60,
+    classes: { unclassified: 10, bugfix: 7, feature: 7, refactor: 6 },
+  });
+  assert.equal(plannedRuns(corpus).length, 60);
+  assert.equal(new Set(plannedRuns(corpus).map((r) => r.runId)).size, 60);
 });
 
 test('every fixture fails before any agent edits it', () => {
   const corpus = loadCorpus();
   const results = validateFixtures(corpus);
-  assert.equal(results.length, 10);
+  assert.equal(results.length, 30);
   assert.ok(results.every((r) => r.initiallyFails === true),
     JSON.stringify(results.filter((r) => !r.initiallyFails)));
+  // A timeout, an unresolvable module or a syntax error also "fails"; those
+  // are broken fixtures, not tasks with a verifiable pre-edit failure.
+  const fake = results.filter((r) => !['assertion', 'runtime-error']
+    .includes(r.failureKind));
+  assert.deepEqual(fake, []);
+});
+
+test('every classified scenario declares a bounded acceptance timeout', () => {
+  const corpus = loadCorpus();
+  const classified = corpus.scenarios.filter((s) => s.class !== undefined);
+  assert.equal(classified.length, 20);
+  for (const s of classified) {
+    assert.ok(Number.isInteger(s.acceptanceTimeoutMs)
+      && s.acceptanceTimeoutMs > 0 && s.acceptanceTimeoutMs <= 10000,
+    `${s.id} needs acceptanceTimeoutMs <= 10000`);
+    assert.ok(s.protectedFiles.length >= 1, `${s.id} needs a protected file`);
+  }
+});
+
+test('runner rejects a corpus that drifts from the frozen sample size', () => {
+  const corpus = loadCorpus();
+  const shrunk = { ...corpus, scenarios: corpus.scenarios.slice(0, 29) };
+  assert.throws(() => validateCorpus(shrunk), /exactly 30 scenarios/);
+});
+
+test('runner rejects an acceptance timeout above the fast bound', () => {
+  const corpus = loadCorpus();
+  const slow = {
+    ...corpus,
+    scenarios: corpus.scenarios.map((s, i) => (i === 10
+      ? { ...s, acceptanceTimeoutMs: 30000 } : s)),
+  };
+  assert.throws(() => validateCorpus(slow), /acceptanceTimeoutMs/);
 });
 
 test('execution without explicit spend confirmation is blocked', () => {

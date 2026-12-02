@@ -314,7 +314,11 @@ export function preflightPlan(projectRoot, files) {
   if (conflicts.length > 0) {
     const e = err('PLAN_CONFLICT',
       'existing files block init; reconcile manually (no overwrite)');
-    e.conflicts = conflicts;
+    // TaskError is an open envelope: src/cli.mjs copies `conflicts` into the
+    // error payload. Cast the target instead of declaring the field on the
+    // class, which would add an always-present `undefined` property to every
+    // serialised error.
+    /** @type {any} */ (e).conflicts = conflicts;
     throw e;
   }
   return planned;

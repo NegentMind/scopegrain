@@ -228,6 +228,11 @@ function antigravityHooks(bridgeAbs) {
   };
 }
 
+/**
+ * @param {{host: string, source: string, destination: string, note: string,
+ *   variant?: string, surfaces?: string[], kind?: string,
+ *   sharedConfig?: boolean, selectionRequired?: boolean}} entry
+ */
 function gateEntry({
   host, source, destination, note, variant, surfaces, kind = 'hook-gate',
   sharedConfig = false, selectionRequired,

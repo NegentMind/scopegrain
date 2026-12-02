@@ -3,7 +3,6 @@
 // source of truth for states, transitions, actions and acceptance rules.
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import fs from 'node:fs';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, readFileLimited, readJsonFile } from './fsx.mjs';
 
@@ -184,10 +183,21 @@ export const BUDGET_LIMIT_KEYS = Object.freeze([
   'maxConsecutiveFails', 'maxDurationMinutes',
 ]);
 
+// Declared gate coverage (operation-limits.gateCoverage): which native-tool
+// classes the installed host hook-gates actually evaluate. `edit-class` is
+// the shipped scope (Edit/Write/MultiEdit/NotebookEdit through `task gate`);
+// `full` is the reserved declaration for a future intercepting layer.
+// Closed enum, and absence keeps the historical edit-class posture so
+// pinned project copies and fixtures authored before the field stay
+// loadable.
+export const GATE_COVERAGE_VALUES = Object.freeze(['edit-class', 'full']);
+export const GATE_COVERAGE_DEFAULT = 'edit-class';
+
 // Authored operation limits (policy/operation-limits.json): document size
-// bounds, plan/session caps, capability flags and operational budget
-// defaults applied when a plan or task record declares no `budget` of its
-// own. A null inside budgetDefaults means that measure has no cap.
+// bounds, plan/session caps, capability flags (including the declared
+// gateCoverage scope above) and operational budget defaults applied when a
+// plan or task record declares no `budget` of its own. A null inside
+// budgetDefaults means that measure has no cap.
 // Cached per policyDir: production code always reads the canonical dir,
 // while tests injecting fixtures keep isolated caches per temp root.
 const limitsCache = new Map();
@@ -206,6 +216,16 @@ export function loadLimits(opts = {}) {
     if (typeof d[key] !== 'boolean') {
       throw err('POLICY_MALFORMED', `operation-limits.${key} must be boolean`);
     }
+  }
+  // Gate coverage is a closed enum, never free text: a typo would otherwise
+  // read as "some coverage declared" while the runtime gate keeps its real
+  // edit-class scope. Absence is the only tolerated shape (legacy default);
+  // an explicit null or an unknown value fails closed.
+  if (Object.hasOwn(d, 'gateCoverage')
+      && !GATE_COVERAGE_VALUES.includes(d.gateCoverage)) {
+    throw err('POLICY_MALFORMED',
+      'operation-limits.gateCoverage must be one of '
+      + GATE_COVERAGE_VALUES.join('|'));
   }
   // Route-aware workflow packet budgets are either absent (legacy scalar
   // fallback) or exact: all three declared routes, no unknown keys, each a

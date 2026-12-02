@@ -4,7 +4,6 @@
 // reference-integrity findings (dangling refs, unresolved open questions)
 // with severities. Read-only — never mutates records; findings feed review.
 
-import { err } from './errors.mjs';
 import { getTask } from './tasks.mjs';
 import { getArtifact } from './artifacts.mjs';
 import { getSpecification } from './specifications.mjs';

@@ -94,7 +94,7 @@ export function requireUuid(value, label) {
   return value.toLowerCase();
 }
 
-function truncateString(value, max, label) {
+function truncateString(value, max) {
   if (typeof value !== 'string' || value.length <= max) {
     return { value, truncated: false };
   }
@@ -1429,7 +1429,6 @@ export function createApiQueries(ctx, options = {}) {
 
   function vantadb() {
     let boundNow = null;
-    let pendingCommittedEvents = null;
     try {
       boundNow = boundOrThrow();
     } catch { /* unenrolled workspace: status still reports config */ }

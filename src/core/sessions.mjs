@@ -817,7 +817,7 @@ export function createOwnedSessionStore(ctx, options) {
       maxOps: loadLimits().maxSessionEvents + 1,
       parseLink: parseSidecar,
       previousIdOf: (doc) => doc.previousOperationId,
-      checkLink: (next, cursor) => {
+      checkLink: (next) => {
         if (next.recordId !== recordId || next.sourceRel !== sourceRel
             || next.createOperationId !== tip.createOperationId
             || next.createdAt !== tip.createdAt

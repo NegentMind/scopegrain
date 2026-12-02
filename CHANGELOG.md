@@ -36,6 +36,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **External pilot package** — `docs/pilots/` contains preparation,
   validation criteria and opt-in telemetry forms. It contains no external
   participants, field metrics or validation outcome.
+- **Static gate for the core** — `eslint.config.mjs` (correctness rules only,
+  no formatting) and `tsconfig.core.json` (`checkJs` over an incremental
+  allowlist that currently type-checks 47 modules through the import graph)
+  run as blocking CI steps. The first pass found two real defects, both
+  `no-undef`: the `converge` lookup already fixed and a swallowed
+  `toCanonicalRelative` call in `lifecycle.mjs`.
+- **Paired benchmark v1 corpus expanded** — 10 → **30 scenarios** (7 bugfix,
+  7 feature, 6 refactor) and 20 → **60 runs**, with per-scenario class,
+  acceptance timeout and a labelled pre-edit failure kind.
+- **Pre-registered pilot protocol** — `docs/pilots/validation-criteria.md`
+  fixes hypothesis, primary/secondary metrics, success and refutation
+  thresholds, exclusions and analysis plan before any data is seen.
+- **Declared gate coverage** — `policy/operation-limits.json` gains
+  `gateCoverage` (`edit-class` | `full`, closed enum with a legacy default);
+  `doctor` reports it and names the classes it does not intercept.
 
 ### Changed
 
@@ -77,6 +92,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Uninstall candidate detection** — `prepareUninstall` called
+  `toCanonicalRelative` without importing it; the resulting `ReferenceError`
+  was swallowed by a `catch`, so the "provably harness-created copy" check
+  never ran and files the harness did create were reported as user-modified.
 - **Windows transient rename failures** — atomic rewrites retry briefly on
   `EPERM`/`EBUSY`/`EACCES` (scanner or backup agent holding the destination)
   instead of failing the write; every other error still propagates unchanged.

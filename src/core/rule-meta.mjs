@@ -340,6 +340,9 @@ export function globsMayOverlap(a, b) {
 //    to nothing — the packet will ship without it
 //  - 'duplicate': same id on two entries (defensive; merge already
 //    fails closed on true collisions)
+/**
+ * @param {{rules?: Array<any>, commands?: Array<any>}} [options]
+ */
 export function lintRules({ rules, commands } = {}) {
   rules = rules ?? [];
   commands = commands ?? [];

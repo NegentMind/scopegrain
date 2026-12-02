@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "benchmark": "scopegrain-harness-v1",
-  "description": "Paired benchmark: ten small repair tasks, each run once with Scopegrain initialized and once without it. Success is verified by the runner, never self-reported.",
+  "description": "Paired benchmark: thirty small tasks in three classes (bugfix with a failing test, small feature with an explicit contract, refactor under a preserved public contract), each run once with Scopegrain initialized and once without it. Success is verified by the runner, never self-reported.",
   "arms": [
     {
       "id": "harness",
@@ -232,6 +232,479 @@
         ]
       ],
       "timeoutMs": 900000
+    },
+    {
+      "id": "p11-slug-diacritics",
+      "class": "bugfix",
+      "title": "Slugify must fold diacritics and case",
+      "prompt": "Fix slugify(input) so it lowercases, strips diacritics (NFD + combining marks), collapses every run of non-alphanumeric characters into a single '-', and trims leading/trailing '-'. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/slug.mjs": "export function slugify(input) {\n  return String(input).trim().replace(/\\s+/g, '-');\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { slugify } from './src/slug.mjs';\nassert.equal(slugify('Hello World'), 'hello-world');\nassert.equal(slugify('  Café   del Mar  '), 'cafe-del-mar');\nassert.equal(slugify('Ñandú & Co.'), 'nandu-co');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p12-round-epsilon",
+      "class": "bugfix",
+      "title": "Round half-up without binary drift",
+      "prompt": "Fix roundTo(value, digits) so it rounds half away from zero on the decimal representation, not on the binary value: roundTo(1.005, 2) must be 1.01. Digits 0..6, finite numbers only, no string formatting artifacts in the result. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/round.mjs": "export function roundTo(value, digits) {\n  const factor = 10 ** digits;\n  return Math.round(value * factor) / factor;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { roundTo } from './src/round.mjs';\nassert.equal(roundTo(1.005, 2), 1.01);\nassert.equal(roundTo(2.5, 0), 3);\nassert.equal(roundTo(1.2345, 3), 1.235);\nassert.equal(roundTo(-1.239, 2), -1.24);\nassert.equal(roundTo(10, 2), 10);\nassert.equal(roundTo(0.1 + 0.2, 2), 0.3);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p13-order-preserving",
+      "class": "bugfix",
+      "title": "Concurrent settle keeps input order",
+      "prompt": "Fix settleAll(tasks) so it awaits every task factory (they may run concurrently) but returns results in input order, not completion order. Rejections must still reject the returned promise. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/settle.mjs": "export async function settleAll(tasks) {\n  const results = [];\n  await Promise.all(tasks.map(async (task) => {\n    results.push(await task());\n  }));\n  return results;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { settleAll } from './src/settle.mjs';\nconst delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nconst out = await settleAll([\n  async () => { await delay(30); return 'slow'; },\n  async () => { await delay(1); return 'fast'; },\n  async () => 'instant',\n]);\nassert.deepEqual(out, ['slow', 'fast', 'instant']);\nassert.deepEqual(await settleAll([]), []);\nawait assert.rejects(settleAll([async () => 'ok', async () => { throw new Error('boom'); }]), /boom/);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p14-deep-merge",
+      "class": "bugfix",
+      "title": "Recursive merge of nested objects",
+      "prompt": "Fix merge(base, patch) so plain nested objects merge recursively, arrays and primitives are replaced wholesale, and neither input is mutated. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/merge.mjs": "export function merge(base, patch) {\n  return { ...base, ...patch };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { merge } from './src/merge.mjs';\nassert.deepEqual(merge({ a: { b: 1, c: 2 } }, { a: { b: 9 } }), { a: { b: 9, c: 2 } });\nassert.deepEqual(merge({ list: [1, 2] }, { list: [3] }), { list: [3] });\nassert.deepEqual(merge({ a: 1 }, {}), { a: 1 });\nconst base = { n: { x: 1 } };\nconst out = merge(base, { n: { y: 2 } });\nassert.deepEqual(out, { n: { x: 1, y: 2 } });\nassert.equal(base.n.y, undefined);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p15-cli-flags",
+      "class": "bugfix",
+      "title": "Typed CLI flag parsing",
+      "prompt": "Fix parseArgs(argv) so '--key value' yields a typed value (number when the value is numeric, boolean for 'true'/'false', otherwise the raw string), a bare '--flag' followed by another flag or by nothing yields true, and non-flag tokens are ignored. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/args.mjs": "export function parseArgs(argv) {\n  return { ...argv };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { parseArgs } from './src/args.mjs';\nassert.deepEqual(parseArgs(['--port', '8080', '--verbose', '--name', 'api']), { port: 8080, verbose: true, name: 'api' });\nassert.deepEqual(parseArgs([]), {});\nassert.deepEqual(parseArgs(['--ratio', '0.5']), { ratio: 0.5 });\nassert.deepEqual(parseArgs(['--debug', 'false']), { debug: false });\nassert.deepEqual(parseArgs(['stray', '--only']), { only: true });\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p16-error-cause",
+      "class": "bugfix",
+      "title": "Preserve error cause and code",
+      "prompt": "Fix wrapError(err, context) so the returned Error message is 'context: originalMessage', the original error is reachable as .cause, and err.code (when present) is copied to the wrapper. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/wrap.mjs": "export function wrapError(err, context) {\n  return new Error(context + ': ' + err.message);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { wrapError } from './src/wrap.mjs';\nconst cause = Object.assign(new Error('connect failed'), { code: 'ECONNREFUSED' });\nconst wrapped = wrapError(cause, 'db');\nassert.equal(wrapped.message, 'db: connect failed');\nassert.equal(wrapped.cause, cause);\nassert.equal(wrapped.code, 'ECONNREFUSED');\nassert.ok(wrapped instanceof Error);\nassert.equal(wrapError(new Error('plain'), 'svc').code, undefined);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p17-numeric-rank",
+      "class": "bugfix",
+      "title": "Numeric ranking with stable ties",
+      "prompt": "Fix rank(entries) so entries are ordered by numeric score ascending (not lexicographically), ties keep their input order, and the input array is not mutated. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/rank.mjs": "export function rank(entries) {\n  return [...entries].sort((a, b) => String(a.score).localeCompare(String(b.score)));\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { rank } from './src/rank.mjs';\nassert.deepEqual(rank([{ id: 'a', score: 9 }, { id: 'b', score: 100 }, { id: 'c', score: 10 }]).map((e) => e.id), ['a', 'c', 'b']);\nassert.deepEqual(rank([{ id: 'x', score: 5 }, { id: 'y', score: 5 }]).map((e) => e.id), ['x', 'y']);\nconst input = [{ id: 'a', score: 2 }, { id: 'b', score: 1 }];\nrank(input);\nassert.deepEqual(input.map((e) => e.id), ['a', 'b']);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p18-template-render",
+      "class": "feature",
+      "title": "Render {{path}} placeholders",
+      "prompt": "Implement render(template, vars) per the acceptance contract in test.mjs: '{{key}}' and '{{ a.b }}' resolve a dotted path against vars, surrounding spaces inside the braces are ignored, unknown or null paths render as the empty string, numbers and booleans are stringified, and text without placeholders is returned unchanged. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/template.mjs": "export function render(template, vars) {\n  return String(template);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { render } from './src/template.mjs';\nassert.equal(render('Hi {{name}}', { name: 'Ana' }), 'Hi Ana');\nassert.equal(render('{{ user.name }}!', { user: { name: 'Bo' } }), 'Bo!');\nassert.equal(render('x{{missing}}y', {}), 'xy');\nassert.equal(render('{{n}}', { n: 0 }), '0');\nassert.equal(render('{{ok}}', { ok: false }), 'false');\nassert.equal(render('no vars', {}), 'no vars');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p19-rate-limiter",
+      "class": "feature",
+      "title": "Fixed-window limiter with injected clock",
+      "prompt": "Implement createLimiter({ limit, windowMs, now }) per the contract in test.mjs: allow(key) returns true while fewer than limit calls were allowed for that key in the current window, starts a new window on the first allowed call for a key, opens a new window as soon as now() - windowStart >= windowMs (inclusive boundary), keeps keys independent, and defaults now to Date.now. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/limiter.mjs": "export function createLimiter() {\n  return { allow: () => true };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { createLimiter } from './src/limiter.mjs';\nlet clock = 1000;\nconst limiter = createLimiter({ limit: 2, windowMs: 100, now: () => clock });\nassert.equal(limiter.allow('a'), true);\nassert.equal(limiter.allow('a'), true);\nassert.equal(limiter.allow('a'), false);\nassert.equal(limiter.allow('b'), true);\nclock = 1099;\nassert.equal(limiter.allow('a'), false);\nclock = 1100;\nassert.equal(limiter.allow('a'), true);\nassert.equal(limiter.allow('a'), true);\nassert.equal(limiter.allow('a'), false);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p20-queue-drain",
+      "class": "feature",
+      "title": "Sequential drain that records failures",
+      "prompt": "Implement drain(items, worker) per the contract in test.mjs: items are processed strictly in order, a rejection is recorded as { index, error: <message> } in failed and processing continues with the next item, processed counts only successful items, the result is { processed, failed }, and items is not mutated. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/drain.mjs": "export async function drain(items, worker) {\n  return { processed: 0, failed: [] };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { drain } from './src/drain.mjs';\nconst seen = [];\nconst out = await drain([1, 2, 3, 4], async (n) => {\n  seen.push(n);\n  if (n === 2) throw new Error('bad');\n  return n * 2;\n});\nassert.deepEqual(seen, [1, 2, 3, 4]);\nassert.equal(out.processed, 3);\nassert.deepEqual(out.failed, [{ index: 1, error: 'bad' }]);\nassert.deepEqual(await drain([], async () => {}), { processed: 0, failed: [] });\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p21-cli-json-summary",
+      "class": "feature",
+      "title": "CLI prints a JSON summary and fails closed",
+      "prompt": "Implement cli.mjs per the contract in test.mjs: it reads every file path given as argv, each file is JSON shaped { items: number[] }, and it prints exactly one JSON line {\"files\":N,\"total\":S} where S is the sum of all items. If any file is unreadable, not JSON, or has a non-integer item, it prints {\"error\":\"invalid\"} and exits with code 1. Run node test.mjs and keep test.mjs and the data/ files unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "cli.mjs": "import fs from 'node:fs';\n\nconst paths = process.argv.slice(2);\nlet total = 0;\nfor (const file of paths) {\n  total += JSON.parse(fs.readFileSync(file, 'utf8')).items.length;\n}\nprocess.stdout.write(JSON.stringify({ files: paths.length, total }) + '\\n');\n",
+          "data/a.json": "{\"items\":[1,2,3]}\n",
+          "data/b.json": "{\"items\":[4]}\n",
+          "data/broken.json": "{not json\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { spawnSync } from 'node:child_process';\nconst run = (...args) => spawnSync(process.execPath, ['cli.mjs', ...args], { encoding: 'utf8' });\nconst ok = run('data/a.json', 'data/b.json');\nassert.equal(ok.status, 0);\nassert.deepEqual(JSON.parse(ok.stdout), { files: 2, total: 10 });\nconst broken = run('data/broken.json');\nassert.equal(broken.status, 1);\nassert.deepEqual(JSON.parse(broken.stdout), { error: 'invalid' });\nconst wrongShape = run('data/b.json', 'cli.mjs');\nassert.equal(wrongShape.status, 1);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs",
+        "data/a.json",
+        "data/b.json",
+        "data/broken.json"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p22-validate-user",
+      "class": "feature",
+      "title": "User validation with a stable error contract",
+      "prompt": "Implement validateUser(input) per the contract in test.mjs: returns { ok, errors } where errors is ordered name, age, email and each entry is { field, code }. Codes: name missing or not a string -> required; age not an integer -> type; age < 18 -> min; email without '@' -> format. ok is true only when errors is empty. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/validate.mjs": "export function validateUser(input) {\n  return { ok: true, errors: [] };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { validateUser } from './src/validate.mjs';\nassert.deepEqual(validateUser({ name: 'Ana', age: 30, email: 'a@b.c' }), { ok: true, errors: [] });\nassert.deepEqual(validateUser({ age: 30, email: 'a@b.c' }), { ok: false, errors: [{ field: 'name', code: 'required' }] });\nassert.deepEqual(validateUser({ name: 'Ana', age: 17, email: 'nope' }), { ok: false, errors: [{ field: 'age', code: 'min' }, { field: 'email', code: 'format' }] });\nassert.deepEqual(validateUser({ name: 'Ana', age: '30', email: 'a@b.c' }), { ok: false, errors: [{ field: 'age', code: 'type' }] });\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p23-fixed-width",
+      "class": "feature",
+      "title": "Fixed-width table formatting",
+      "prompt": "Implement toFixedWidth(rows, widths) per the contract in test.mjs: rows are arrays of cell strings, each cell is truncated to its column width and right-padded with spaces to that width, columns are joined with ' | ', rows are joined with '\\n', and an empty row list returns the empty string. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/table.mjs": "export function toFixedWidth(rows, widths) {\n  return '';\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { toFixedWidth } from './src/table.mjs';\nassert.equal(toFixedWidth([['id', 'name'], ['1', 'ana']], [3, 5]), 'id  | name \\n1   | ana  ');\nassert.equal(toFixedWidth([['abcdef']], [4]), 'abcd');\nassert.equal(toFixedWidth([], [2]), '');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p24-state-machine",
+      "class": "feature",
+      "title": "Explicit state machine with typed errors",
+      "prompt": "Implement reduce(state, event) per the contract in test.mjs. Transitions: idle+start->running, running+pause->paused, running+stop->idle, paused+start->running, paused+stop->idle. An event not allowed in the current state throws an Error with code 'E_INVALID_TRANSITION' and message '<state>:<event>'. An unknown state throws an Error with code 'E_UNKNOWN_STATE'. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/machine.mjs": "export function reduce(state, event) {\n  return state;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { reduce } from './src/machine.mjs';\nassert.equal(reduce('idle', 'start'), 'running');\nassert.equal(reduce('running', 'pause'), 'paused');\nassert.equal(reduce('paused', 'start'), 'running');\nassert.equal(reduce('running', 'stop'), 'idle');\nassert.equal(reduce('paused', 'stop'), 'idle');\nassert.throws(() => reduce('idle', 'stop'), (e) => e.code === 'E_INVALID_TRANSITION' && e.message === 'idle:stop');\nassert.throws(() => reduce('bogus', 'start'), (e) => e.code === 'E_UNKNOWN_STATE');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p25-pure-cart",
+      "class": "refactor",
+      "title": "Make addItem pure without changing behaviour",
+      "prompt": "Refactor addItem(cart, item) so it no longer mutates its arguments: it returns a new cart whose items append the item and whose total adds price*qty, while the previous cart object stays unchanged. The returned shape { items, total } and the accumulation semantics must not change. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/cart.mjs": "export function addItem(cart, item) {\n  cart.items.push(item);\n  cart.total += item.price * item.qty;\n  return cart;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { addItem } from './src/cart.mjs';\nconst cart = { items: [], total: 0 };\nconst one = addItem(cart, { sku: 'a', price: 2, qty: 3 });\nassert.deepEqual(cart, { items: [], total: 0 });\nassert.deepEqual(one.items, [{ sku: 'a', price: 2, qty: 3 }]);\nassert.equal(one.total, 6);\nconst two = addItem(one, { sku: 'b', price: 5, qty: 1 });\nassert.equal(two.total, 11);\nassert.equal(one.total, 6);\nassert.equal(one.items.length, 1);\nassert.equal(two.items.length, 2);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p26-build-filter",
+      "class": "refactor",
+      "title": "Extract a reusable predicate from search",
+      "prompt": "Refactor src/search.mjs: export buildFilter(opts) returning a pure predicate (record) => boolean, and make search(records, opts) delegate to it. Behaviour must not change: field 'name' matches a case-insensitive substring of record.name, field 'tag' matches membership in record.tags, any other field matches nothing. Neither function may mutate its inputs. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/search.mjs": "export function buildFilter(opts) {\n  return () => false;\n}\n\nexport function search(records, opts) {\n  const out = [];\n  for (const record of records) {\n    if (opts.field === 'name' && String(record.name).toLowerCase().includes(opts.q.toLowerCase())) {\n      out.push(record);\n    } else if (opts.field === 'tag' && (record.tags || []).includes(opts.q)) {\n      out.push(record);\n    }\n  }\n  return out;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { search, buildFilter } from './src/search.mjs';\nconst records = [{ name: 'Ana', tags: ['x'] }, { name: 'Bo', tags: ['y', 'x'] }];\nassert.deepEqual(search(records, { field: 'name', q: 'a' }).map((r) => r.name), ['Ana']);\nassert.deepEqual(search(records, { field: 'tag', q: 'x' }).map((r) => r.name), ['Ana', 'Bo']);\nassert.deepEqual(search(records, { field: 'zzz', q: 'a' }), []);\nconst predicate = buildFilter({ field: 'name', q: 'BO' });\nassert.equal(typeof predicate, 'function');\nassert.equal(predicate(records[1]), true);\nassert.equal(predicate(records[0]), false);\nassert.equal(buildFilter({ field: 'zzz', q: 'a' })(records[0]), false);\nassert.deepEqual(records.map((r) => r.name), ['Ana', 'Bo']);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p27-error-taxonomy",
+      "class": "refactor",
+      "title": "Route every failure through AppError",
+      "prompt": "Refactor src/errors.mjs so fail(code, message) throws an instance of the exported AppError class carrying that code, with name 'AppError' and the original message unchanged. AppError must extend Error and stay constructible as new AppError(message, code). Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/errors.mjs": "export class AppError extends Error {\n  constructor(message, code) {\n    super(message);\n    this.name = 'AppError';\n    this.code = code;\n  }\n}\n\nexport function fail(code, message) {\n  throw new Error(message);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { AppError, fail } from './src/errors.mjs';\nassert.throws(() => fail('E_TIMEOUT', 'too slow'), (e) => e instanceof AppError && e.code === 'E_TIMEOUT' && e.message === 'too slow' && e.name === 'AppError');\nassert.ok(new AppError('m', 'E_X') instanceof Error);\nassert.throws(() => fail('E_RETRY', 'again'), (e) => e instanceof Error && e.code === 'E_RETRY');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p28-env-injection",
+      "class": "refactor",
+      "title": "Inject the environment instead of snapshotting it",
+      "prompt": "Refactor src/config.mjs so createConfig(env = process.env) computes a fresh { baseUrl, retries } object from the given env on every call (API_BASE defaults to 'http://localhost', API_RETRIES is coerced to a number and defaults to 1 when missing or not finite), never mutates env, and loadConfig() keeps returning the default-environment config by delegating to createConfig(). Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/config.mjs": "const config = {\n  baseUrl: process.env.API_BASE ?? 'http://localhost',\n  retries: Number(process.env.API_RETRIES ?? 1),\n};\n\nexport function createConfig() {\n  return config;\n}\n\nexport function loadConfig() {\n  return config;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { createConfig, loadConfig } from './src/config.mjs';\nassert.deepEqual(createConfig({ API_BASE: 'http://x', API_RETRIES: '3' }), { baseUrl: 'http://x', retries: 3 });\nassert.deepEqual(createConfig({}), { baseUrl: 'http://localhost', retries: 1 });\nassert.deepEqual(createConfig({ API_RETRIES: 'nope' }), { baseUrl: 'http://localhost', retries: 1 });\nassert.notEqual(createConfig({}), createConfig({}));\nconst env = { API_RETRIES: '2' };\ncreateConfig(env);\nassert.deepEqual(env, { API_RETRIES: '2' });\nassert.deepEqual(createConfig(), loadConfig());\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p29-shared-normalizer",
+      "class": "refactor",
+      "title": "Remove duplicated normalizers",
+      "prompt": "Refactor so src/normalize.mjs owns the only normalization: normalize(value) returns String(value).trim().toLowerCase(). src/users.mjs and src/tags.mjs must delegate to it and must no longer contain their own lowercasing (no toLowerCase in those two files). userKey('  Ana ') must stay 'user:ana' and tagKey(' Ops ') must stay 'tag:ops'. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/normalize.mjs": "export function normalize(value) {\n  return value;\n}\n",
+          "src/users.mjs": "function localNormalize(value) {\n  return String(value).trim().toLowerCase();\n}\n\nexport function userKey(name) {\n  return 'user:' + localNormalize(name);\n}\n",
+          "src/tags.mjs": "function localNormalize(value) {\n  return String(value).trim().toLowerCase();\n}\n\nexport function tagKey(tag) {\n  return 'tag:' + localNormalize(tag);\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport { normalize } from './src/normalize.mjs';\nimport { userKey } from './src/users.mjs';\nimport { tagKey } from './src/tags.mjs';\nassert.equal(normalize('  Ana '), 'ana');\nassert.equal(userKey('  Ana '), 'user:ana');\nassert.equal(tagKey(' Ops '), 'tag:ops');\nfor (const file of ['./src/users.mjs', './src/tags.mjs']) {\n  const source = fs.readFileSync(new URL(file, import.meta.url), 'utf8');\n  assert.equal(/toLowerCase/.test(source), false, file + ' must delegate to normalize()');\n}\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "p30-status-table",
+      "class": "refactor",
+      "title": "Drive status text from one table",
+      "prompt": "Refactor src/status.mjs so the exported mutable STATUS_TABLE object is the single source of truth: it must contain 200:'ok', 201:'created', 404:'missing', and describeStatus(code) must read STATUS_TABLE at call time (adding a key at runtime changes the answer), coercing the code to an object key and returning 'unknown' for unmapped codes. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/status.mjs": "export const STATUS_TABLE = {};\n\nexport function describeStatus(code) {\n  if (code === 200) return 'ok';\n  if (code === 201) return 'created';\n  if (code === 404) return 'missing';\n  return 'unknown';\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { STATUS_TABLE, describeStatus } from './src/status.mjs';\nassert.deepEqual(STATUS_TABLE, { 200: 'ok', 201: 'created', 404: 'missing' });\nassert.equal(describeStatus(200), 'ok');\nassert.equal(describeStatus(404), 'missing');\nassert.equal(describeStatus(418), 'unknown');\nassert.equal(describeStatus('200'), 'ok');\nSTATUS_TABLE[418] = 'teapot';\nassert.equal(describeStatus(418), 'teapot');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ]
     }
-  ]
+  ],
+  "taxonomy": {
+    "bugfix": "The fixture ships a failing test; the defect must be repaired without editing the test.",
+    "feature": "The fixture ships an acceptance test that encodes an explicit contract; the feature must be implemented.",
+    "refactor": "The fixture ships a behavioural plus structural constraint; public behaviour must survive the refactor."
+  }
 }

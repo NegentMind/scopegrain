@@ -6,10 +6,6 @@ import { decimalInt, projectFlag } from './args.mjs';
 // process alive; the operator stops it with Ctrl+C. The live handle is
 // exposed on io.viewServer so embedders/tests can close it explicitly.
 export async function cmdView(flags, io) {
-  const { runDoctor } = await import('../core/doctor.mjs');
-  const { inspectProject } = await import('../discovery/inspect.mjs');
-  const { taskMetrics } = await import('../core/worklog.mjs');
-  const { loadCatalog, loadWorkspaceCatalog } = await import('../core/catalog.mjs');
   const { createApiServer } = await import('../api/server.mjs');
   const options = {
     project: projectFlag(flags), config: flags['--config'],

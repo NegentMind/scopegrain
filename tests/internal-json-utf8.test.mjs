@@ -451,6 +451,42 @@ test('operation-limits packetBudgetByRoute is exact or absent', () => {
   } finally { cleanup(dir); }
 });
 
+test('operation-limits gateCoverage is a closed enum with a legacy default', () => {
+  const { dir, policyDir, doc } = limitsFixture();
+  const write = (mut) => {
+    const d = JSON.parse(JSON.stringify(doc));
+    mut(d);
+    fs.writeFileSync(path.join(policyDir, 'operation-limits.json'),
+      JSON.stringify(d));
+    resetPolicyCaches();
+  };
+  try {
+    // Absence stays the tolerated legacy shape: fixtures and pinned project
+    // copies authored before the field must keep loading. The declared
+    // default is applied by the consumer, never injected into the document.
+    write((d) => { delete d.gateCoverage; });
+    assert.equal(loadLimits({ policyDir }).gateCoverage, undefined);
+    for (const good of ['edit-class', 'full']) {
+      write((d) => { d.gateCoverage = good; });
+      assert.equal(loadLimits({ policyDir }).gateCoverage, good);
+    }
+    // A typo, a null or a non-string must never read as "coverage declared".
+    for (const bad of ['edit', 'EDIT-CLASS', ' edit-class', '', null,
+      true, 0, [], {}]) {
+      write((d) => { d.gateCoverage = bad; });
+      assert.throws(() => loadLimits({ policyDir }),
+        (e) => e.code === 'POLICY_MALFORMED',
+        `gateCoverage ${JSON.stringify(bad)} must fail closed`);
+    }
+  } finally { cleanup(dir); }
+});
+
+test('canonical operation-limits declares edit-class gate coverage', () => {
+  resetPolicyCaches();
+  assert.equal(loadLimits().gateCoverage, 'edit-class',
+    'the shipped scope is edit-class; docs and doctor state it verbatim');
+});
+
 // --- doctor.mjs: stored-record readers (MALFORMED_JSON / JOURNAL_MALFORMED) ---
 
 function doctorFixture() {

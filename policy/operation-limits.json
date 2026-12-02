@@ -21,5 +21,6 @@
   "tokenMeasures": "self-reported-unverified",
   "executesProjectCommands": false,
   "authenticatesEvidence": false,
-  "interceptsNativeTools": false
+  "interceptsNativeTools": false,
+  "gateCoverage": "edit-class"
 }

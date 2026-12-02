@@ -7,6 +7,7 @@ import path from 'node:path';
 import { runDoctor } from '../src/core/doctor.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
+import { resetPolicyCaches } from '../src/core/policy.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
@@ -188,6 +189,55 @@ test('operational checks: absent stores stay green on fresh init', () => {
         `expected ok check: ${name}`);
     }
   } finally { cleanup(dir); }
+});
+
+test('policy check reports the declared gate coverage and its gaps', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    const check = runDoctor(ctx).checks.find((c) => c.name === 'policy');
+    assert.ok(check && check.ok, 'policy check stays green');
+    assert.equal(check.gateCoverage, 'edit-class');
+    assert.match(check.detail, /policy files parse/);
+    assert.match(check.detail, /gateCoverage=edit-class/);
+    // A declared coverage must never read as a sandbox: the uncovered
+    // classes are named in the same line the count lives in.
+    assert.match(check.detail,
+      /shell, network and MCP tools are not intercepted/);
+  } finally { cleanup(dir); }
+});
+
+test('policy check defaults absent gateCoverage and fails invalid ones', () => {
+  const { dir, ctx } = bootstrapped();
+  const fakeRoot = makeTempDir('doctor-gate');
+  try {
+    fs.cpSync(new URL('../policy/', import.meta.url),
+      path.join(fakeRoot, 'policy'), { recursive: true });
+    const limAbs = path.join(fakeRoot, 'policy', 'operation-limits.json');
+    const lim = JSON.parse(fs.readFileSync(limAbs, 'utf8'));
+    // Absent field: the historical edit-class posture is what doctor states.
+    delete lim.gateCoverage;
+    fs.writeFileSync(limAbs, JSON.stringify(lim));
+    const legacy = runDoctor(ctx, { installRoot: fakeRoot })
+      .checks.find((c) => c.name === 'policy');
+    assert.ok(legacy && legacy.ok, legacy && legacy.detail);
+    assert.equal(legacy.gateCoverage, 'edit-class');
+    assert.match(legacy.detail, /gateCoverage=edit-class/);
+    // An out-of-enum value is a policy failure with the check's own name,
+    // not a green report that silently keeps the edit-class default.
+    // loadLimits caches per policyDir, so the fixture re-authors the file
+    // and drops the cache before the second read.
+    fs.writeFileSync(limAbs,
+      JSON.stringify({ ...lim, gateCoverage: 'edit-class-and-shell' }));
+    resetPolicyCaches();
+    const invalid = runDoctor(ctx, { installRoot: fakeRoot })
+      .checks.find((c) => c.name === 'policy');
+    assert.ok(invalid && !invalid.ok);
+    assert.match(invalid.detail, /policy schema invalid/);
+    assert.match(invalid.detail, /gateCoverage/);
+  } finally {
+    cleanup(fakeRoot);
+    cleanup(dir);
+  }
 });
 
 test('operational checks: stale lock with dead pid warns', () => {

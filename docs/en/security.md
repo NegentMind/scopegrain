@@ -1,4 +1,4 @@
-<!-- translated-from: docs/security.md @ 2026-12-01 -->
+<!-- translated-from: docs/security.md @ 2026-12-02 -->
 # Security and trust model
 
 > English translation of the canonical Spanish document
@@ -60,6 +60,13 @@ not amount to a security certification.
   persisting sensitive requests.
 - **No bypass flags:** `--yes` and `--force` are rejected; there is no
   implicit writing in non-TTY sessions.
+- **Edit-class gate, not a sandbox:** the installed native hook-gates
+  evaluate edit-class tools only (`Edit`, `Write`, `MultiEdit`,
+  `NotebookEdit`) through `task gate`; shell, network and MCP are **not**
+  intercepted. The scope is declared machine-readably in
+  `policy/operation-limits.json` (`gateCoverage`: `edit-class` | `full`, a
+  closed enum validated by `loadLimits`) and `doctor` reports it in the
+  `policy` check together with the uncovered classes.
 
 ## What the code does NOT guarantee
 

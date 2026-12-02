@@ -241,6 +241,11 @@ function preActionMatches(w, task, action, peers, classification) {
 // `peers` feeds the cross-task `when.scopeOverlapIn` condition; callers
 // without a peer view (no ctx) may omit it — those conditions then never
 // match. Matched peer ids land on the applied entry as `with`.
+/**
+ * @param {any} task
+ * @param {Iterable<string>} permitted
+ * @param {{installRoot?: string, peers?: any, classification?: string}} options
+ */
 export function applyPreActionHooks(task, permitted,
     { installRoot, peers, classification } = {}) {
   const hooks = loadHooksPolicy({ installRoot }).preAction;
@@ -320,6 +325,10 @@ function writePolicyDoc(abs, doc) {
 // effect: 'block' prunes every action (hard kill); 'require-gate' keeps
 // them but flags every one (soft halt). Missing file -> canonical doc
 // created. Idempotent: an identical halt rule is a noop.
+/**
+ * @param {{installRoot?: string, effect?: string, reason?: string,
+ *   apply?: boolean}} [options]
+ */
 export function setPolicyHalt({ installRoot = INSTALL_ROOT,
     effect = 'block', reason, apply = false } = {}) {
   if (!PRE_ACTION_EFFECTS.has(effect) || effect === 'record') {

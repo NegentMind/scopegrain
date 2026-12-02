@@ -55,6 +55,13 @@ alcance probado y las limitaciones se registran en
   antes de persistir solicitudes sensibles.
 - **Sin flags de bypass:** `--yes` y `--force` se rechazan; no hay escritura
   implicita en sesiones sin TTY.
+- **Gate de clase edicion, no sandbox:** los hook-gates nativos instalados
+  evaluan solo herramientas de clase edicion (`Edit`, `Write`, `MultiEdit`,
+  `NotebookEdit`) mediante `task gate`; shell, red y MCP **no** se
+  interceptan. El alcance se declara de forma legible por maquina en
+  `policy/operation-limits.json` (`gateCoverage`: `edit-class` | `full`,
+  enum cerrado validado por `loadLimits`) y `doctor` lo reporta en el check
+  `policy` junto con las clases no cubiertas.
 
 ## Lo que el codigo NO garantiza
 

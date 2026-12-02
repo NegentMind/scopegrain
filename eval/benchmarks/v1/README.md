@@ -10,18 +10,66 @@ artifacts are a corpus, a runner and a blocked-status record only.
 
 ## Corpus
 
-`corpus.json` contains ten small repair scenarios. Each scenario runs twice:
+`corpus.json` contains thirty scenarios. Each scenario runs twice:
 
 | Arm | Workspace |
 |---|---|
 | `harness` | Fixture plus `scopegrain init --defaults --apply` |
 | `baseline` | Plain fixture, no Scopegrain artifacts |
 
-That is **20 runs** (10 pairs). Every fixture has a failing `test.mjs`.
+That is **60 runs** (30 pairs). The sample is frozen: the runner rejects any
+corpus that does not contain exactly thirty scenarios, so a pilot can never be
+judged against a silently different sample size.
+
+### Task classes
+
+| Class | Ids | n | What the fixture ships | What the agent must do |
+|---|---|---|---|---|
+| unclassified (legacy repair) | `p01`–`p10` | 10 | a failing `test.mjs` around one small defect | repair the module, leave the test untouched |
+| `bugfix` | `p11`–`p17` | 7 | a failing `test.mjs` | repair the module under the existing assertions |
+| `feature` | `p18`–`p24` | 7 | an acceptance `test.mjs` that encodes the contract, plus a stub module | implement the contract the test states |
+| `refactor` | `p25`–`p30` | 6 | behaviour assertions plus a structural constraint the current code violates (purity, extracted predicate, error taxonomy, injected environment, single normalizer, single lookup table) | refactor without breaking public behaviour |
+
+The `class` field is declared per scenario and validated against
+`corpus.taxonomy`; `validateCorpus` reports the per-class counts. The ten
+legacy scenarios stay byte-identical and carry no `class`, which is why they
+are counted as `unclassified` rather than retro-labelled.
+
+Domains are deliberately spread: strings and Unicode (p11, p23), numeric
+formatting (p12), concurrency and ordering (p13, p20), object merging (p14),
+CLI arguments (p15, p21), error taxonomy (p16, p27), sorting (p17), templating
+(p18), time-window logic (p19), validation (p22), state machines (p24),
+immutability (p25), search predicates (p26), configuration (p28), duplication
+(p29), lookup tables (p30).
+
+### Fixture invariants
+
+Every scenario is self-contained Node ESM with no third-party dependency and
+at least one protected file (`test.mjs`, sometimes also the input data files).
+
+- **It must fail before the agent edits anything.** `validate --fixtures`
+  materializes each fixture and runs its acceptance commands on the pristine
+  tree. The failure is labelled (`failureKind`): a `timeout`, `spawn-error`,
+  `missing-module` or `syntax-error` is a broken fixture, not a task, and the
+  contract test rejects it. All thirty currently fail with `assertion`.
+- **Acceptance must be fast and deterministic.** Classified scenarios declare
+  `acceptanceTimeoutMs` (≤ 10 000 ms, enforced by the validator); the runner
+  applies that bound to the acceptance commands instead of inheriting the
+  fifteen-minute executor budget. Measured pristine-fixture acceptance stays
+  between 70 ms and 230 ms per scenario (whole corpus: ~2.4 s).
+- **Some fixtures are traps.** A superficial fix passes the obvious assertion
+  and still fails the suite: `p12-round-epsilon` defeats
+  `Math.round(value * 10 ** digits)`, `p19-rate-limiter` defeats an
+  exclusive window boundary, `p17-numeric-rank` defeats a plain lexicographic
+  sort, and `p29-shared-normalizer` asserts on the source text that the two
+  call sites no longer lowercase on their own.
+
+## Success rule
+
 The runner, not the agent, decides success:
 
 - all acceptance commands exit 0;
-- protected fixture files (`test.mjs`) keep their original SHA-256;
+- protected fixture files keep their original SHA-256;
 - the executor reports `status: "completed"` (it cannot report success).
 
 ## Commands
@@ -34,10 +82,11 @@ node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/d
 node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/devin-cli.mjs --confirm-spend --out results.json
 ```
 
-`validate --fixtures` materializes every scenario and asserts that its
-acceptance command fails before any agent edits it. `dry-run` prints the 20
-planned runs without touching a workspace. `run` writes results only when
-an executor is supplied and `--confirm-spend` is present.
+`validate` prints the pinned sample size and per-class counts.
+`validate --fixtures` adds, per scenario, `initiallyFails`, `failureKind` and
+`durationMs`. `dry-run` prints the 60 planned runs without touching a
+workspace. `run` writes results only when an executor is supplied and
+`--confirm-spend` is present.
 
 ## Metrics
 
@@ -53,6 +102,11 @@ Every run records:
 
 The summary reports total, success, blocked and failed counts. A blocked
 run is not a failure and is never counted as a success.
+
+The pre-registered analysis plan, primary and secondary metrics and the
+success/failure thresholds live in
+[`docs/pilots/validation-criteria.md`](../../../docs/pilots/validation-criteria.md).
+They were fixed before any run, not after.
 
 ## Blocked record
 
@@ -72,4 +126,4 @@ The v1 blocked status is recorded in
 3. Alternatively run the authenticated CLI executor with
    `--confirm-spend`.
 4. Preserve `results.json` as raw evidence; do not edit it by hand.
-5. Compare paired runs only after all 20 runs are complete.
+5. Compare paired runs only after all 60 runs are complete.

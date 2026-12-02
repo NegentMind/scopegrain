@@ -13,7 +13,7 @@ import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
   removeIfExists } from './fsx.mjs';
 import {
   assertDestination, isSameOrAncestor, portableKey, resolveInside,
-  resolveProjectRoot,
+  resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
   configDirOf, loadConfig, PATH_KEYS, resolveConfigPath,
@@ -199,6 +199,11 @@ function classifyPlan(projectRoot, files) {
 
 // The full generated-file plan with preserved config/discovery bytes, so
 // regeneration drift is detected instead of assumed (mirrors doctor).
+/**
+ * @param {any} ctx
+ * @param {{installRoot?: string}} options
+ * @param {{hosts?: string[]}} [overrides]
+ */
 function generatedPlan(ctx, options, { hosts } = {}) {
   const config = structuredClone(ctx.config);
   // Uninstall must enumerate every destination any host could have left
@@ -1066,6 +1071,13 @@ function loadBundleManifest(root, bundleRel) {
 
 // Classifies one manifest entry: create|skip|conflict with a reason and,
 // for creates, the hash-verified payload bytes. Read-only.
+/**
+ * @param {string} root
+ * @param {string} bundleRel
+ * @param {any} e
+ * @returns {{rel: string, sha256: string, action: string, reason?: string,
+ *   content?: Buffer}}
+ */
 function classifyRestoreEntry(root, bundleRel, e) {
   const base = { rel: e.rel, sha256: e.sha256 };
   if (isSameOrAncestor(bundleRel, e.rel)) {

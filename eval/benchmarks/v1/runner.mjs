@@ -14,6 +14,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
 const CORPUS = path.join(HERE, 'corpus.json');
 
+// v1 is a frozen contract: the scenario count is pinned so an accidental
+// corpus edit cannot silently change the sample size a pilot is judged on.
+const SCENARIO_COUNT = 30;
+// Acceptance commands are fixture-local and must stay fast; a declared bound
+// above this is rejected instead of quietly stretching a 60-run session.
+const MAX_ACCEPTANCE_TIMEOUT_MS = 10000;
+
 function fail(code, message) {
   const e = new Error(message);
   e.code = code;
@@ -39,8 +46,17 @@ export function validateCorpus(corpus) {
     if (arms.has(arm.id)) fail('CORPUS_INVALID', `duplicate arm ${arm.id}`);
     arms.add(arm.id);
   }
-  if (!Array.isArray(corpus.scenarios) || corpus.scenarios.length !== 10) {
-    fail('CORPUS_INVALID', 'v1 corpus must contain exactly ten scenarios');
+  if (!Array.isArray(corpus.scenarios)
+      || corpus.scenarios.length !== SCENARIO_COUNT) {
+    fail('CORPUS_INVALID',
+      `v1 corpus must contain exactly ${SCENARIO_COUNT} scenarios`);
+  }
+  const taxonomy = corpus.taxonomy ?? null;
+  if (taxonomy !== null) {
+    if (typeof taxonomy !== 'object' || Array.isArray(taxonomy)
+        || Object.keys(taxonomy).length === 0) {
+      fail('CORPUS_INVALID', 'corpus.taxonomy must be a non-empty object');
+    }
   }
   const ids = new Set();
   for (const s of corpus.scenarios) {
@@ -51,6 +67,17 @@ export function validateCorpus(corpus) {
     ids.add(s.id);
     if (typeof s.prompt !== 'string' || s.prompt.trim() === '') {
       fail('CORPUS_INVALID', `${s.id} needs a prompt`);
+    }
+    if (s.class !== undefined && (taxonomy === null
+        || !Object.prototype.hasOwnProperty.call(taxonomy, s.class))) {
+      fail('CORPUS_INVALID', `${s.id} declares unknown class ${s.class}`);
+    }
+    if (s.acceptanceTimeoutMs !== undefined
+        && (!Number.isInteger(s.acceptanceTimeoutMs)
+          || s.acceptanceTimeoutMs <= 0
+          || s.acceptanceTimeoutMs > MAX_ACCEPTANCE_TIMEOUT_MS)) {
+      fail('CORPUS_INVALID',
+        `${s.id} acceptanceTimeoutMs must be an integer in 1..${MAX_ACCEPTANCE_TIMEOUT_MS}`);
     }
     if (!s.fixture || typeof s.fixture.files !== 'object'
         || Object.keys(s.fixture.files).length === 0) {
@@ -65,10 +92,16 @@ export function validateCorpus(corpus) {
       fail('CORPUS_INVALID', `${s.id} needs protectedFiles`);
     }
   }
+  const classes = {};
+  for (const s of corpus.scenarios) {
+    const key = s.class ?? 'unclassified';
+    classes[key] = (classes[key] ?? 0) + 1;
+  }
   return {
     pairs: corpus.scenarios.length,
     arms: corpus.arms.length,
     runs: corpus.scenarios.length * corpus.arms.length,
+    classes,
   };
 }
 
@@ -117,21 +150,45 @@ function initHarness(dir) {
   return { ok: true, detail: null };
 }
 
+function acceptanceTimeout(scenario) {
+  return scenario.acceptanceTimeoutMs ?? scenario.timeoutMs ?? 900000;
+}
+
 function runAcceptance(scenario, dir) {
+  const timeout = acceptanceTimeout(scenario);
   const checks = [];
   for (const argv of scenario.acceptance) {
     const p = spawnSync(argv[0], argv.slice(1), {
-      cwd: dir, encoding: 'utf8', timeout: scenario.timeoutMs ?? 900000,
+      cwd: dir, encoding: 'utf8', timeout,
     });
     checks.push({
       command: argv,
       exitCode: p.status,
       signal: p.signal ?? null,
+      errorCode: p.error?.code ?? null,
       stdout: (p.stdout ?? '').slice(-2000),
       stderr: (p.stderr ?? '').slice(-2000),
     });
   }
   return { pass: checks.every((c) => c.exitCode === 0), checks };
+}
+
+// A fixture that "fails" because it times out, cannot resolve a module or
+// contains a syntax error is not a real pre-edit failure: the task would be
+// unsolvable or the test meaningless. validateFixtures labels the failure so
+// the contract test can reject those cases instead of counting them.
+function failureKind(checks) {
+  if (checks.some((c) => c.errorCode === 'ETIMEDOUT')) return 'timeout';
+  if (checks.some((c) => c.errorCode !== null)) return 'spawn-error';
+  if (checks.some((c) => c.signal !== null)) return 'signal';
+  const text = checks.map((c) => `${c.stderr}\n${c.stdout}`).join('\n');
+  if (/ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package/.test(text)) {
+    return 'missing-module';
+  }
+  if (/SyntaxError/.test(text)) return 'syntax-error';
+  if (/AssertionError/.test(text)) return 'assertion';
+  if (checks.some((c) => c.exitCode !== 0)) return 'runtime-error';
+  return 'none';
 }
 
 function runExecutor(executor, job, timeoutMs) {
@@ -176,10 +233,17 @@ export function validateFixtures(corpus) {
   const results = [];
   for (const s of corpus.scenarios) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-bench-fixture-'));
+    const startedAt = Date.now();
     try {
       materialize(s, dir);
       const out = runAcceptance(s, dir);
-      results.push({ scenarioId: s.id, initiallyFails: !out.pass });
+      results.push({
+        scenarioId: s.id,
+        class: s.class ?? 'unclassified',
+        initiallyFails: !out.pass,
+        failureKind: out.pass ? 'none' : failureKind(out.checks),
+        durationMs: Date.now() - startedAt,
+      });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

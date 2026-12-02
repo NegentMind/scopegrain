@@ -1107,7 +1107,8 @@
           {
             "name": "policy",
             "ok": true,
-            "detail": "7 policy files parse"
+            "detail": "7 policy files parse; gateCoverage=edit-class (shell, network and MCP tools are not intercepted)",
+            "gateCoverage": "edit-class"
           },
           {
             "name": "verify-store",
@@ -1230,5 +1231,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "59f36c665fd0b2ce8d1cbb2511283aa71206d86f8380a9ca42b5e692d75f1a73"
+  "storeHash": "0d9ca7ca541bce1ffe1e2778b2c4fd825a541290e08f3c9ea79afb3186726a58"
 }

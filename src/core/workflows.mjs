@@ -13,7 +13,7 @@ import { loadLimits, loadPolicy } from './policy.mjs';
 import { getTask } from './tasks.mjs';
 import { suggestCapabilities } from './task-suggest.mjs';
 import { resolveAgentRouting } from './agent-routing.mjs';
-import { KNOWN_HOSTS, validateMethodologyMode } from './config.mjs';
+import { validateMethodologyMode } from './config.mjs';
 import { evaluateTaskActions } from './methodology.mjs';
 import { findPlaceholders, renderPlaceholders } from './placeholders.mjs';
 import { hooksFor } from './hooks-policy.mjs';

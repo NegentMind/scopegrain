@@ -8,7 +8,7 @@ import { decimalInt, projectFlag, requireFlag } from './args.mjs';
 // store (kernel CAS when a workspace is bound, hash-checked writes
 // otherwise). Only local overlay rules are mutable — canonical and
 // mounted rules are pinned resources.
-export async function cmdRule(sub, positional, flags, io) {
+export async function cmdRule(sub, positional, flags) {
   const { listRules, showRule, prepareProposeRule, applyProposeRule,
     prepareFlipRule, applyFlipRule,
     prepareImportRules, applyImportRules } =

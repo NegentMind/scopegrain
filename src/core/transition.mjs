@@ -236,8 +236,10 @@ export function evaluateTaskTransition(ctx, task, input,
     if (!result.allowed) {
       const e = err('METHODOLOGY_BLOCKED',
         `methodology gate blocked ${to}: ${result.issues[0].code}: ${result.issues[0].message}`);
-      e.issues = result.issues;
-      e.result = result;
+      // Open envelope, same as bootstrap's PLAN_CONFLICT: the CLI and the
+      // MCP layer surface the structured payload from the thrown error.
+      /** @type {any} */ (e).issues = result.issues;
+      /** @type {any} */ (e).result = result;
       throw e;
     }
   }

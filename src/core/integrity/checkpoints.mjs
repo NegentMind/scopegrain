@@ -571,6 +571,10 @@ function loadKeys(p, { generate }) {
 // Append one checkpoint under the already-held journal lock. Fails when
 // the head is mid-operation: a checkpoint seals a quiescent journal so
 // its chainHead is always re-derivable from persisted intents.
+/**
+ * @param {any} p
+ * @param {{generate: boolean, at?: string}} options
+ */
 function appendCheckpointLocked(p, { generate, at }) {
   const { head, bytes } = headForCheckpoint(p);
   if (head.activeOperation !== null) {

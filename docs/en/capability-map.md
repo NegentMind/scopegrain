@@ -171,6 +171,30 @@ committed+acked events.
 | `mcp` | Starts the MCP server (stdio) |
 | `workspace show/init` | Enrollment with opaque binding |
 
+### 2.12 Preview/apply and mutation
+
+The tables above list verbs, not their write contract. How to read them
+(`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
+
+- **Preview by default, writes with `--apply`** (six verbs):
+  `helper install`, `report save`, `task activate`, `task deactivate`,
+  `task doc` and `journal checkpoint`. Without the flag they return
+  `mode: 'dry-run'`, `applied: false` and a `plan` with the exact effect;
+  every other mutating CLI verb follows the same convention.
+- **Documented exception — `dist` local registry**: `extension-register`,
+  `extension-activate`, `extension-deactivate`, `bundle-mount`,
+  `bundle-unmount` and `preset-register` mutate the registry immediately,
+  without preview or `--apply`: bounded, non-destructive appends/flips
+  (duplicates conflict with `CONFLICT`), not file-tree mutations. The
+  family's destructive verbs (`bundle-uninstall`, `extension-remove`,
+  `preset-remove`) do preview. Full contract in
+  [cli-reference](cli-reference.md).
+- **How to tell a mutating verb apart**: the canonical `COMMAND_SPECS`
+  table in `src/cli/surface.mjs` declares `flags` and `usage` per verb; it
+  is mutating if its `usage` includes `--apply` or if it belongs to the
+  `dist` registry exception. That same table's notes summarize the
+  convention for the whole CLI.
+
 ---
 
 ## 3. MCP — 40 `scopegrain_*` tools
@@ -335,4 +359,12 @@ every packet).
 7. **Init and global config**: resolved (2026-11-22) — global user config (`~/.config/scopegrain/config.json`, `config path|show|set`) for onboarding defaults only with strict workspace precedence; internal store layouts remain fixed by design.
 8. ~~**Context rehydration & VantaDB L3**~~: resolved (2026-11-21..22) — `context` injects a bounded `memory_search` over the per-project `l1/sg-<projectHash>` namespace, `session resume` + MCP inject per-record `memory_context`, and `vantadb sync-persona` projects proved `preference`/`decision` captures into `l3/sg-persona-<projectHash>`.
 9. ~~**Plan wave persistence & viewer**~~: resolved (2026-11-22) — `plan run --apply` persists atomic checkpoints under `<state>/plan-runs/<key>.json`, surfaced in `/api/plans/:key` and `PlansView`; `/api/sessions/:id` and `SessionsView` surface `resumeContext`.
-10. **External product validation**: still open — the paired benchmark v1 has corpus and runner, but its real execution stayed blocked with no results (missing API credential and unconfirmed CLI spend); the external pilot package exists under `docs/pilots/`, but there are no external participants or field metrics. There is no evidence that Scopegrain improves outputs, productivity or outcomes.
+10. **External product validation**: still open — the paired benchmark v1 has
+    **30 scenarios (60 runs)** across three classes, with a pre-registered
+    protocol in `docs/pilots/validation-criteria.md` (falsifiable hypothesis,
+    thresholds and analysis plan fixed before seeing data), but its real
+    execution stays blocked with no results (missing API credential and
+    unconfirmed CLI spend); the external pilot package exists under
+    `docs/pilots/`, but there are no external participants or field metrics.
+    There is no evidence that Scopegrain improves outputs, productivity or
+    outcomes.

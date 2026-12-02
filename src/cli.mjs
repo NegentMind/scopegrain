@@ -42,8 +42,9 @@ import { cmdView } from './cli/view.mjs';
 // Documented-surface anchor only: docs-cli-drift parses this literal
 // (extractCliVerbs) and tests/cli-modularization asserts it stays in parity
 // with COMMAND_SPECS. Dispatch below reads COMMAND_SPECS directly, so a new
-// canonical verb is reachable without a hand copy here.
-const COMMANDS = {
+// canonical verb is reachable without a hand copy here. Exported so the
+// anchor is a real module binding instead of dead code.
+export const COMMANDS = {
   inspect: COMMAND_SPECS['inspect'],
   init: COMMAND_SPECS['init'],
   doctor: COMMAND_SPECS['doctor'],

@@ -121,6 +121,11 @@ function previewActions(projectRoot, files) {
 // Shared pipeline for prepare/apply: validates context and selectors,
 // re-renders proposals and classifies every activation-plan entry into
 // applyable (project-local whole file) or skipped (manual-only).
+/**
+ * @param {any} ctx
+ * @param {{host?: string, surface?: string, installRoot?: string,
+ *   gateOnly?: boolean}} options
+ */
 export function buildActivation(ctx, {
   host, surface, installRoot, gateOnly = false,
 } = {}) {
@@ -311,7 +316,7 @@ function conflictError(cause, host, blocked) {
     + (anomalous > 0
       ? '; a shared destination is a link or directory and must be fixed first'
       : ''));
-  e.conflicts = cause.conflicts;
+  /** @type {any} */ (e).conflicts = cause.conflicts;
   return e;
 }
 
@@ -319,6 +324,11 @@ function conflictError(cause, host, blocked) {
 // ctx is a resolveContext result (or the equivalent {projectRoot,
 // configPath, config}); surface optionally selects a variant id or one of
 // its declared surfaces. Writes nothing.
+/**
+ * @param {any} ctx
+ * @param {{host?: string, surface?: string, installRoot?: string,
+ *   gateOnly?: boolean}} options
+ */
 export function prepareActivation(ctx, {
   host, surface, installRoot, gateOnly = false,
 } = {}) {
@@ -344,6 +354,11 @@ export function prepareActivation(ctx, {
 // writing; any conflict aborts the whole apply (PLAN_CONFLICT) and
 // created files roll back. Never overwrites, never writes outside the
 // project root, never touches global host configuration.
+/**
+ * @param {any} ctx
+ * @param {{host?: string, surface?: string, installRoot?: string,
+ *   gateOnly?: boolean}} options
+ */
 export function applyActivation(ctx, {
   host, surface, installRoot, gateOnly = false,
 } = {}) {

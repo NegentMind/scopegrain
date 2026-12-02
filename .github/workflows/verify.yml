@@ -5,7 +5,10 @@ name: Verification
 # (2026-11-18, all matrix cells green). Local suite evidence lives in
 # docs/verification.md. PRs gate on the full suite; the viewer lane
 # typechecks and builds the SPA so frontend breakage cannot merge
-# silently.
+# silently. The core lane runs a static gate (eslint.config.mjs +
+# tsconfig.core.json) so a defect that no test imports — an undefined
+# symbol in a branch, a wrong-arity call, a dead import — fails here
+# instead of shipping.
 #
 # Install gates use `npm ci` instead of `npm install`: the committed
 # package-lock.json files (root and viewer/) are the only dependency
@@ -58,6 +61,21 @@ jobs:
           npm --version
       - name: Install dependencies from the committed lockfile
         run: npm ci --ignore-scripts
+      # Static gate, blocking, before any long-running step. Both steps are
+      # cheap (seconds) and run on every matrix cell on purpose: the
+      # TypeScript 7 compiler ships a per-platform native binary, so the
+      # install and the run are also proof that the lockfile resolves on
+      # Windows and Linux and on both supported Node majors.
+      #
+      # lint:core covers src/** (140 modules) for correctness rules only —
+      # `no-undef` is what catches the class of bug that shipped as an
+      # undefined `artifactExists(...)` call in src/core/converge.mjs.
+      # typecheck:core is an incremental allowlist (tsconfig.core.json) over
+      # the highest-risk core modules plus everything they import.
+      - name: Lint the core
+        run: npm run lint:core
+      - name: Typecheck the core (incremental allowlist)
+        run: npm run typecheck:core
       # End-to-end smoke of the committed CLI entrypoint: a throwaway
       # project outside the checkout is initialised and diagnosed. The
       # temp directory lives under $RUNNER_TEMP (outside the worktree) so
@@ -155,11 +173,10 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install viewer dependencies from the committed lockfile
         run: npm --prefix viewer ci --ignore-scripts
-      # Stand-in, not a lint gate: the core has no ESLint configuration,
-      # and adding one needs a config file plus devDependencies outside
-      # this workflow's ownership. This only proves every module the
-      # tarball ships is parseable — a module no test imports could
-      # otherwise ship syntactically broken.
+      # Complementary parse check, not the lint gate: the test job already
+      # runs `lint:core` and `typecheck:core` over src/. This step proves
+      # every module the tarball actually ships is parseable — a module no
+      # test imports could otherwise ship syntactically broken.
       - name: Syntax-check the shipped modules
         shell: bash
         run: |

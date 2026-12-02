@@ -99,6 +99,12 @@ function validateReferences(ctx, references) {
 // The fourth {data} argument is internal to typed factories (specification
 // /design/report/migration V2); the generic public input stays closed at
 // three keys.
+/**
+ * @param {any} ctx
+ * @param {string} kind
+ * @param {any} input
+ * @param {{data?: any}} options
+ */
 export function prepareArtifact(ctx, kind, input, { data } = {}) {
   const dirRel = artifactDirRel(ctx, kind);
   if ((kind === 'design' || kind === 'migration') && data === undefined) {

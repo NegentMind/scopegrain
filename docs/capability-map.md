@@ -170,6 +170,30 @@ committed+acked.
 | `mcp` | Arranca el servidor MCP (stdio) |
 | `workspace show/init` | Enrollment con binding opaco |
 
+### 2.12 Preview/apply y mutación
+
+Las tablas de arriba enumeran verbos, no su contrato de escritura. Cómo
+leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
+
+- **Preview por defecto, escribe con `--apply`** (seis verbos):
+  `helper install`, `report save`, `task activate`, `task deactivate`,
+  `task doc` y `journal checkpoint`. Sin el flag devuelven
+  `mode: 'dry-run'`, `applied: false` y un `plan` con el efecto exacto;
+  el resto de verbos mutantes del CLI sigue la misma convención.
+- **Excepción normada — registro local de `dist`**: `extension-register`,
+  `extension-activate`, `extension-deactivate`, `bundle-mount`,
+  `bundle-unmount` y `preset-register` mutan el registro al momento, sin
+  preview ni `--apply`: son append/flip acotados y no destructivos (los
+  duplicados chocan con `CONFLICT`), no mutaciones del árbol. Los verbos
+  destructivos de la familia (`bundle-uninstall`, `extension-remove`,
+  `preset-remove`) sí previewan. Contrato completo en
+  [cli-reference](cli-reference.md).
+- **Cómo distinguir un verbo mutante**: la tabla canónica `COMMAND_SPECS`
+  de `src/cli/surface.mjs` declara `flags` y `usage` por verbo; es mutante
+  si su `usage` incluye `--apply` o si pertenece a la excepción de registro
+  de `dist`. Las notas de esa misma tabla resumen la convención para todo
+  el CLI.
+
 ---
 
 ## 3. MCP — 40 tools `scopegrain_*`
@@ -329,4 +353,11 @@ opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/
 7. **Init y config global**: resuelto (2026-11-22) — soporte de configuración global de usuario (`~/.config/scopegrain/config.json`, `config path|show|set`) solo para defaults de onboarding con precedencia absoluta del workspace; las subestructuras internas del store siguen fijas por diseño.
 8. ~~**Rehidratación de contexto y VantaDB L3**~~: resuelto (2026-11-21..22) — `context` inyecta `memory_search` acotado al namespace por-proyecto `l1/sg-<projectHash>`, `session resume` + MCP inyectan `memory_context` por `recordId`, y `vantadb sync-persona` proyecta capturas `preference`/`decision` probadas a `l3/sg-persona-<projectHash>`.
 9. ~~**Persistencia de olas de plan y visor**~~: resuelto (2026-11-22) — `plan run --apply` persiste checkpoints atómicos en `<state>/plan-runs/<key>.json`, expuestos en `/api/plans/:key` y `PlansView`; `/api/sessions/:id` y `SessionsView` exponen `resumeContext`.
-10. **Validación de producto externa**: sigue abierta — el benchmark pareado v1 tiene corpus y runner, pero su ejecución real quedó bloqueada sin resultados (credencial API ausente y gasto CLI sin confirmar); el paquete de piloto externo existe en `docs/pilots/`, pero no hay participantes externos ni métricas de campo. No existe evidencia de que Scopegrain mejore outputs, productividad o outcomes.
+10. **Validación de producto externa**: sigue abierta — el benchmark pareado v1
+    tiene **30 escenarios (60 runs)** en tres clases, con protocolo pre-registrado
+    en `docs/pilots/validation-criteria.md` (hipótesis falsable, umbrales y plan
+    de análisis fijados antes de ver datos), pero su ejecución real sigue
+    bloqueada sin resultados (credencial API ausente y gasto CLI sin confirmar);
+    el paquete de piloto externo existe en `docs/pilots/`, pero no hay
+    participantes externos ni métricas de campo. No existe evidencia de que
+    Scopegrain mejore outputs, productividad o outcomes.

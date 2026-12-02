@@ -26,7 +26,10 @@ los hechos y riesgos declarados.
   diseno, aprobaciones HITL e informe de resultado.
 - **Autoridad explicita e integridad fail-closed:** nada escribe sin
   `--apply`, los comandos descubiertos nunca se autoejecutan, locks/CAS y el
-  journal local evitan corrupcion silenciosa y toda mutacion deja traza.
+  journal local evitan corrupcion silenciosa y toda mutacion deja traza. Los
+  gates instalados en el anfitrion cubren solo tools de clase edicion
+  (`gateCoverage` en `policy/operation-limits.json`); shell, red y MCP quedan
+  fuera del gate.
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
   (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 40 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
@@ -361,9 +364,10 @@ fresca real (self-run) el 2026-11-23 contra `opencode v2.3.2`: 15/15 subagentes
 `scopegrain-*` resueltos, 74 IDs de skill `scopegrain-*` deduplicados con
 `.opencode/skills` ganando precedencia sobre `.agents/skills`,
 `/scopegrain-status` expandiendo en el composer TUI, el MCP `scopegrain`
-exponiendo las 34 tools registradas entonces (snapshot observado 2026-11-23,
-no la superficie actual: 28 read-only, 6 local-write; la superficie es hoy
-de 40 en cuatro clases de anotacion) con
+exponiendo el inventario de tools registrado entonces (snapshot observado 2026-11-23,
+no la superficie actual: la cifra exacta y su reparto read-only/local-write
+dependen del inventario de esa fecha y quedan registrados en
+[verificacion](docs/verification.md) en lugar de repetirse aqui) con
 `scopegrain_status`/`catalog_list`/`list_tasks` invocados en vivo, el rol
 read-only bloqueando `edit`/`shell` por ausencia de tool, la
 interrupcion/reanudacion sin repetir efectos y la limpieza sin rastros en

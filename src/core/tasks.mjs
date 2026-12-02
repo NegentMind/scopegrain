@@ -137,14 +137,6 @@ export const RELATION_KINDS = new Set(
   ['see', 'supersedes', 'duplicateOf', 'blocks']);
 const STEP_STATUSES = new Set(['pending', 'done', 'skipped']);
 const BACKLOG_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const META_KEYS = new Set([
-  'priority', 'severity', 'type', 'effort', 'estimate', 'source',
-  'relations', 'dependsOn', 'goalIds', 'analysis', 'skills', 'backlog',
-  'allowedTools', 'requiredCapabilities', 'agentRole', 'expectedOutputs',
-  'sideEffects', 'executionType', 'outputContract', 'reviewRubric',
-  'fallback', 'contextInheritance', 'modelTier', 'directives',
-  'sharedContext', 'dataClassification', 'budget',
-]);
 const CREATE_KEYS = new Set([
   'title', 'contract', 'authorContext', 'scope', 'methodology',
   'specId', 'designId', 'planKey', 'scenarioRefs', 'createKey',

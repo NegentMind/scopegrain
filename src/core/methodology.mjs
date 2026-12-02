@@ -330,6 +330,11 @@ export function checkMethodology(ctx, input) {
   return evaluateMethodology(ctx, candidate, { to, previousRevision: task.revision });
 }
 
+/**
+ * @param {any} ctx
+ * @param {any} task
+ * @param {{installRoot?: string}} [options]
+ */
 export function evaluateTaskActions(ctx, task, { installRoot } = {}) {
   const methodology = evaluateMethodology(ctx, task);
   const statePermitted = actionsFor(task.state).filter((action) =>

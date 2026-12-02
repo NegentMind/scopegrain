@@ -177,6 +177,11 @@ function catalogTier(value, label, defaultTier = 'core') {
 // manifestRel forces an explicit path (used by loadWorkspaceCatalog with
 // 'catalog.json'); otherwise prefer resources/manifest.json and accept
 // catalog/manifest.json only when the new manifest is absent.
+/**
+ * @param {{installRoot?: string, manifestRel?: string,
+ *   verifyResources?: boolean, snapshot?: boolean,
+ *   containmentRoot?: string}} [options]
+ */
 export function loadCatalog({
   installRoot = INSTALL_ROOT, manifestRel, verifyResources,
   snapshot = false, containmentRoot,
@@ -583,6 +588,9 @@ export function catalogDestRel(e) {
 // directory plus a PROJECTED manifest (catalog.json) whose entry paths are
 // the generated destinations. Destination collisions after mapping are
 // detected as duplicates.
+/**
+ * @param {{installRoot?: string, catalog?: any}} [options]
+ */
 export function catalogFiles(
   { installRoot = INSTALL_ROOT, catalog: given } = {}) {
   const catalog = given ?? loadCatalog({ installRoot });
@@ -957,6 +965,10 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true } = {}) {
 }
 
 // Alias/mode resolution for a requested command invocation.
+/**
+ * @param {any} catalog
+ * @param {{command: string, mode?: string}} options
+ */
 export function resolveInvocation(catalog, { command, mode }) {
   if (typeof command !== 'string' || command === '') {
     throw err('INVALID_ARGS', 'command id must be a non-empty string');
@@ -1025,6 +1037,10 @@ export function loadLegacyInventory({ installRoot = INSTALL_ROOT } = {}) {
   return data;
 }
 
+/**
+ * @param {{kind?: string}} [options]
+ * @param {any} [opts]
+ */
 export function legacyList({ kind } = {}, opts = {}) {
   const data = loadLegacyInventory(opts);
   if (kind !== undefined) {
