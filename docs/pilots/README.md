@@ -14,16 +14,20 @@ concluyente.
 |---|---|
 | [`validation-criteria.md`](validation-criteria.md) | **Protocolo pre-registrado**: hipótesis falsables, métricas primarias y secundarias, umbrales, tamaño de muestra, exclusiones y plan de análisis. Fijado antes de ver resultados. |
 | [`telemetry-form.md`](telemetry-form.md) | **Instrumento de recogida**: cada métrica con tipo, unidad y fuente (`runner` / `ejecutor` / `humano`), más las reglas de integridad. |
-| `eval/benchmarks/v1/README.md` | Benchmark pareado controlado (30 escenarios, 60 ejecuciones) que alimenta la métrica primaria `M14`. |
+| [`recruitment-kit.md`](recruitment-kit.md) | **Kit enviable a candidatos**: qué se mide, compromiso, instalación, privacidad y marco de falsación. |
+| [`participant-log-template.md`](participant-log-template.md) | **Plantilla de registro longitudinal**: sesiones, tareas, reworks, defectos escapados, fricción y citas redactadas. |
+| [`telemetry-export.md`](telemetry-export.md) | **Exportación opt-in manual**: comandos disponibles, límites del tooling, inclusión/exclusión de `.scopegrain/` y checklist. |
+| [`eval/benchmarks/v1/README.md`](../../eval/benchmarks/v1/README.md) | Benchmark pareado controlado (30 escenarios, 60 ejecuciones) que alimenta la métrica primaria `M14`. |
 
-Orden de lectura para un participante: este README → protocolo → formulario.
+Orden de lectura para un candidato: `recruitment-kit.md`. Para un participante:
+este README → protocolo → formulario → plantilla de registro/exportación.
 Nadie debe leer el protocolo después de haber visto resultados: se publica
 antes por diseño.
 
 ## Los 3 pasos del piloto
 
 1. **Preparar (15 min, owner + participante)**
-   - El participante instala Scopegrain desde el clon.
+   - El participante instala Scopegrain desde npm o desde el clon.
    - Ejecuta el [quickstart](../quickstart.md): `init --defaults
      --install-hooks --apply`, `doctor`, `view`.
    - Se declaran **antes** de la primera sesión: el proyecto acotado, las dos
