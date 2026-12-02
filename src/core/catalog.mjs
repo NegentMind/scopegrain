@@ -270,27 +270,27 @@ export function loadCatalog({
     if (typeof e.description !== 'string' || e.description.trim() === '') {
       throw err('CATALOG_MALFORMED', `${e.kind}/${e.id} needs a description`);
     }
-    const rel = toCanonicalRelative(e.path, `${e.kind}/${e.id}.path`);
+    const entryRel = toCanonicalRelative(e.path, `${e.kind}/${e.id}.path`);
     const tier = catalogTier(e.tier, `${e.kind}/${e.id}`);
-    const tiered = /^resources\/(core|advanced|experimental)\/([^/]+)\//.exec(rel);
+    const tiered = /^resources\/(core|advanced|experimental)\/([^/]+)\//.exec(entryRel);
     // Kind prefixes apply to snapshots too — a snapshot may not smuggle a
     // config.json in as a command body. Installation entries may use the
     // tiered layout resources/<tier>/<kind>/; snapshots stay flat.
     const tierPrefix = `resources/${tier}/${KIND_DIR[e.kind]}/`;
     const prefixOk = isSnapshot
       ? KIND_PREFIX[e.kind].some((p) =>
-        rel.startsWith(p.replace('resources/', ''))
-        || rel.startsWith(p))
-      : KIND_PREFIX[e.kind].some((p) => rel.startsWith(p))
-        || rel.startsWith(tierPrefix);
+        entryRel.startsWith(p.replace('resources/', ''))
+        || entryRel.startsWith(p))
+      : KIND_PREFIX[e.kind].some((p) => entryRel.startsWith(p))
+        || entryRel.startsWith(tierPrefix);
     if (!prefixOk) {
       throw err('CATALOG_INVALID_FILE',
-        `${e.kind}/${e.id} is outside its component folder: ${rel}`);
+        `${e.kind}/${e.id} is outside its component folder: ${entryRel}`);
     }
     if (!isSnapshot && tiered) {
       if (tiered[1] !== tier || tiered[2] !== KIND_DIR[e.kind]) {
         throw err('CATALOG_INVALID_FILE',
-          `${e.kind}/${e.id} tier/path mismatch: ${rel} (tier ${tier})`);
+          `${e.kind}/${e.id} tier/path mismatch: ${entryRel} (tier ${tier})`);
       }
     }
     if (e.sha256 !== undefined
@@ -307,11 +307,11 @@ export function loadCatalog({
     if (byKey.has(key)) {
       throw err('CATALOG_DUPLICATE', `duplicate ${key} (case-insensitive)`);
     }
-    const canon = { ...e, path: rel, tier };
+    const canon = { ...e, path: entryRel, tier };
     byKey.set(key, canon);
-    const dest = portableKey(rel);
+    const dest = portableKey(entryRel);
     if (byDest.has(dest)) {
-      throw err('CATALOG_DUPLICATE', `duplicate catalog path ${rel}`);
+      throw err('CATALOG_DUPLICATE', `duplicate catalog path ${entryRel}`);
     }
     byDest.set(dest, canon);
     // Post-mapping destination collisions are also detected at load so
@@ -337,7 +337,7 @@ export function loadCatalog({
       }
     }
     if (verify) {
-      const bytes = readEntryContent(contentRoot, rel, root);
+      const bytes = readEntryContent(contentRoot, entryRel, root);
       if (isSnapshot && manifest.schemaVersion === 2) {
         const digest = crypto.createHash('sha256').update(bytes).digest('hex');
         if (digest !== e.sha256.toLowerCase()) {
@@ -966,8 +966,25 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true } = {}) {
 
 // Alias/mode resolution for a requested command invocation.
 /**
+ * Validated alias parameters. The catalog loader rejects every other key
+ * and value before an invocation can be resolved.
+ * @typedef {object} InvocationParameters
+ * @property {'architecture'} [focus]
+ * @property {'guided'} [interaction]
+ */
+/**
+ * @typedef {object} CommandInvocation
+ * @property {string} requestedId
+ * @property {string} requestedMode
+ * @property {string} canonicalId
+ * @property {string} canonicalMode
+ * @property {boolean} deprecated
+ * @property {InvocationParameters} parameters
+ */
+/**
  * @param {any} catalog
  * @param {{command: string, mode?: string}} options
+ * @returns {CommandInvocation}
  */
 export function resolveInvocation(catalog, { command, mode }) {
   if (typeof command !== 'string' || command === '') {

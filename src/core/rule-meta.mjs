@@ -186,32 +186,32 @@ export function parseRuleMeta(input, label = 'rule', opts = {}) {
     flat[key] = kv[2].trim().replace(/^["']|["']$/g, '');
   }
   const meta = defaultRuleMeta(source);
-  for (const [key, raw] of Object.entries(flat)) {
-    if (raw === '') bad(label, `'${key}' must not be empty`);
+  for (const [key, rawValue] of Object.entries(flat)) {
+    if (rawValue === '') bad(label, `'${key}' must not be empty`);
     switch (key) {
       case 'category':
-        if (!RULE_CATEGORIES.has(raw)) {
+        if (!RULE_CATEGORIES.has(rawValue)) {
           bad(label, `'category' must be one of: `
             + [...RULE_CATEGORIES].join(', '));
         }
-        meta.category = raw;
+        meta.category = rawValue;
         break;
       case 'status':
-        if (!RULE_STATUSES.has(raw)) {
+        if (!RULE_STATUSES.has(rawValue)) {
           bad(label, `'status' must be active|proposed|archived`);
         }
-        meta.status = raw;
+        meta.status = rawValue;
         break;
       case 'origin.source':
-        if (!RULE_ORIGIN_SOURCES.has(raw)) {
+        if (!RULE_ORIGIN_SOURCES.has(rawValue)) {
           bad(label, `'origin.source' must be one of: `
             + [...RULE_ORIGIN_SOURCES].join(', '));
         }
-        meta.origin.source = raw;
+        meta.origin.source = rawValue;
         break;
       case 'origin.evidenceRefs':
         meta.origin.evidenceRefs = list(
-          raw, label, key, null, REF_MAX);
+          rawValue, label, key, null, REF_MAX);
         break;
       case 'activation.globs':
       case 'activation.stacks':
@@ -219,28 +219,28 @@ export function parseRuleMeta(input, label = 'rule', opts = {}) {
         meta.activation ??= { globs: [], stacks: [], languages: [] };
         const field = key.split('.')[1];
         meta.activation[field] = list(
-          raw, label, key, field === 'globs' ? null : STACK_RE);
+          rawValue, label, key, field === 'globs' ? null : STACK_RE);
         break;
       }
       case 'enforcement.level':
-        if (!ENFORCEMENT_LEVELS.has(raw)) {
+        if (!ENFORCEMENT_LEVELS.has(rawValue)) {
           bad(label, `'enforcement.level' must be advisory|strict`);
         }
-        meta.enforcement.level = raw;
+        meta.enforcement.level = rawValue;
         break;
       case 'enforcement.verificationRef':
-        if (!ID_RE.test(raw)) {
+        if (!ID_RE.test(rawValue)) {
           bad(label, `'enforcement.verificationRef' must be an id slug`);
         }
-        meta.enforcement.verificationRef = raw.toLowerCase();
+        meta.enforcement.verificationRef = rawValue.toLowerCase();
         break;
       case 'examples.good':
       case 'examples.bad': {
-        if (raw.length > EXAMPLE_MAX) {
+        if (rawValue.length > EXAMPLE_MAX) {
           bad(label, `'${key}' exceeds ${EXAMPLE_MAX} chars`);
         }
         meta.examples ??= { good: null, bad: null };
-        meta.examples[key.split('.')[1]] = raw;
+        meta.examples[key.split('.')[1]] = rawValue;
         break;
       }
       default:
@@ -250,7 +250,7 @@ export function parseRuleMeta(input, label = 'rule', opts = {}) {
     // item/count bounds, and the block as a whole is bounded by the
     // head cap. Scalar fields and examples keep per-value ceilings.
     if (!LIST_KEYS.has(key) && key !== 'examples.good'
-        && key !== 'examples.bad' && raw.length > SCALAR_MAX) {
+        && key !== 'examples.bad' && rawValue.length > SCALAR_MAX) {
       bad(label, `'${key}' exceeds ${SCALAR_MAX} chars`);
     }
   }
@@ -355,10 +355,10 @@ export function lintRules({ rules, commands } = {}) {
     }
     byId.set(key, r);
   }
-  const list = [...byId.values()];
-  for (let i = 0; i < list.length; i += 1) {
-    for (let j = i + 1; j < list.length; j += 1) {
-      const a = list[i], b = list[j];
+  const ruleEntries = [...byId.values()];
+  for (let i = 0; i < ruleEntries.length; i += 1) {
+    for (let j = i + 1; j < ruleEntries.length; j += 1) {
+      const a = ruleEntries[i], b = ruleEntries[j];
       const sa = a.meta?.status ?? 'active';
       const sb = b.meta?.status ?? 'active';
       if (!globsMayOverlap(

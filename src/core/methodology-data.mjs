@@ -180,25 +180,25 @@ export function normalizeScenarioRefs(spec, refs, { stored = false } = {}) {
         { requirementId: r.id, scenarioId: s.id });
     }
   }
-  const bad = (m) => err('INVALID_SCENARIO_REFS', `scenarioRefs: ${m}`);
+  const badRef = (m) => err('INVALID_SCENARIO_REFS', `scenarioRefs: ${m}`);
   if (refs === undefined) {
-    if (stored) throw bad('required in stored V2 data');
+    if (stored) throw badRef('required in stored V2 data');
     return allScenarioRefs(spec); // omitted -> full assignment
   }
-  if (!Array.isArray(refs)) throw bad('must be an array of pairs');
+  if (!Array.isArray(refs)) throw badRef('must be an array of pairs');
   if (refs.length === 0) {
-    throw bad('explicit [] never authorizes a formal task');
+    throw badRef('explicit [] never authorizes a formal task');
   }
   const seen = new Set();
   const out = [];
   for (const ref of refs) {
     if (ref === null || typeof ref !== 'object' || Array.isArray(ref)) {
-      throw bad('each ref must be an object');
+      throw badRef('each ref must be an object');
     }
     const keys = Object.keys(ref);
     if (keys.length !== 2 || !keys.includes('requirementId')
         || !keys.includes('scenarioId')) {
-      throw bad("each ref requires exactly {requirementId,scenarioId}");
+      throw badRef("each ref requires exactly {requirementId,scenarioId}");
     }
     // Actual string IDs only - no String() coercion of numbers/arrays.
     let rid;
@@ -207,20 +207,20 @@ export function normalizeScenarioRefs(spec, refs, { stored = false } = {}) {
       rid = validateSpecificationItemId(ref.requirementId, 'requirementId');
       sid = validateSpecificationItemId(ref.scenarioId, 'scenarioId');
     } catch (e) {
-      throw bad(e.message.replace('specification item', 'id'));
+      throw badRef(e.message.replace('specification item', 'id'));
     }
     const key = `${rid.toLowerCase()}/${sid.toLowerCase()}`;
     const canonical = pairs.get(key);
     if (!canonical) {
-      throw bad(`unknown pair ${ref.requirementId}/${ref.scenarioId}`);
+      throw badRef(`unknown pair ${ref.requirementId}/${ref.scenarioId}`);
     }
     if (stored && (ref.requirementId !== canonical.requirementId
         || ref.scenarioId !== canonical.scenarioId)) {
-      throw bad(`noncanonical spelling ${ref.requirementId}/`
+      throw badRef(`noncanonical spelling ${ref.requirementId}/`
         + `${ref.scenarioId}`);
     }
     if (seen.has(key)) {
-      throw bad(`duplicate pair ${canonical.requirementId}/`
+      throw badRef(`duplicate pair ${canonical.requirementId}/`
         + `${canonical.scenarioId}`);
     }
     seen.add(key);

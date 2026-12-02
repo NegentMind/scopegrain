@@ -186,8 +186,8 @@ export function diagnoseResource(ctx, input) {
   let limited;
   try {
     limited = readProjectFile(ctx, rel);
-  } catch (e) {
-    return withDiagnosis('unreadable', { error: e.code ?? 'READ_FAILED' });
+  } catch (readErr) {
+    return withDiagnosis('unreadable', { error: readErr.code ?? 'READ_FAILED' });
   }
   if (limited.exceeded) return withDiagnosis('oversized');
   const actual = sha(limited.content);

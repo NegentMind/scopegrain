@@ -4,9 +4,12 @@
 > sistema no garantiza a sabiendas. Naturaleza de cada entrada:
 > `diseño` (invariante o decisión deliberada), `declarado` (límite
 > documentado honestamente en el contrato), `deuda` (inconsistencia
-> conocida pendiente de resolución) o `resuelto` (el residual ya no
+> conocida pendiente de resolución), `resuelto` (el residual ya no
 > aplica al código vigente; la entrada se conserva con la evidencia que
-> lo demuestra y con la condición que lo acota). Los defectos
+> lo demuestra y con la condición que lo acota) o `resuelto-parcial`
+> (la mitigación existe y está verificada, pero el cierre completo
+> sigue pendiente; la entrada declara la condición exacta que lo
+> cerraría). Los defectos
 > corregibles catalogados en la auditoría (P0/P1) no se repiten aquí —
 > esto cubre lo residual, no los bugs.
 
@@ -27,6 +30,7 @@
 | 13 | **El CAS del journal es cooperativo, no aislamiento OS**: escritores que no pasan por el journal pueden intercalarse en la ventana verificación→rename; los locks no detienen a procesos ajenos | `declarado` | `docs/journal-recovery.md:53-74` (sección CAS), `src/core/journal/index.mjs:1164-1177,1258-1263` |
 | 14 | **`memory_recall` con scope explícito sale del aislamiento por proyecto** (`agent`/`team` son pools machine-global): los hits pueden incluir memorias de OTROS proyectos — marcado como `untrusted` en la tool | `declarado` | `src/mcp/server.mjs:676-700` (descripción con WARNING explícito), auditoría P1-17 |
 | 15 | **No existe evaluación de producto sobre mejora de outputs de agentes.** Las verificaciones actuales cubren mecanismos internos del harness; no miden calidad de outputs, productividad, corrección ni resultados de usuario final | `declarado` | `docs/verification.md:25-28`, `README.es.md`/`README.md` §«Verificación»/«Verification», `docs/pilots/` |
+| 16 | **La cobertura ENOSPC es inyección simulada sobre `fs.writeSync`, no reproducción en filesystem real.** `tests/enospc.test.mjs` inyecta el código de error en la syscall que devuelve ENOSPC y fija el comportamiento fail-closed del journal en las cuatro ventanas de escritura (reserva de head, escritura del intent, publicación de la fuente y marcador de commit); la causa raíz del ENOSPC del host del 2026-11-26 sigue sin establecerse. Condición de cierre falsable: una reproducción real exigiría llenar el disco del host (destructivo, fuera de alcance) o, de forma no destructiva, un filesystem acotado en CI Linux — tmpfs o loop device de tamaño fijo, o cuota de proyecto — llenado hasta el agotamiento mientras el journal escribe; ninguna de las dos existe hoy | `resuelto-parcial` | `tests/enospc.test.mjs:1-8` (limitación declarada en cabecera) y `:75,101,144,173` (las cuatro ventanas), `docs/verification.md` §«ENOSPC del 2026-11-26: estado de la investigacion» |
 
 ## Notas de mantenimiento
 

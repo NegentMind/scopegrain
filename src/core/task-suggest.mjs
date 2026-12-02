@@ -46,6 +46,24 @@ const SCOPE_SIGNALS = {
 
 const DEFAULT_SUGGESTION_TIERS = Object.freeze(['core']);
 
+/**
+ * @typedef {object} SuggestCapabilitiesOptions
+ * @property {number} [limit]
+ * @property {string[]} [tiers] non-empty unique subset of the catalog tiers
+ */
+/**
+ * Minimal task shape consumed by the suggestive heuristic.
+ * @typedef {object} CapabilityTask
+ * @property {string} id
+ * @property {string} [title]
+ * @property {string} [contract]
+ * @property {string} [authorContext]
+ * @property {string[]} [scope]
+ * @property {string|null} [type]
+ * @property {string[]|null} [skills]
+ * @property {string} [state]
+ */
+
 function resolveSuggestionTiers(tiers) {
   const input = tiers ?? DEFAULT_SUGGESTION_TIERS;
   if (!Array.isArray(input) || input.length === 0
@@ -67,9 +85,13 @@ function resolveSuggestionTiers(tiers) {
 // are proposed. Advanced/experimental entries remain available through an
 // explicit `tiers` opt-in; entries without tier metadata are pre-tier
 // snapshots and count as core for backwards compatibility.
-export function suggestCapabilities(ctx, task, {
-  limit = 5, tiers,
-} = {}) {
+/**
+ * @param {object} ctx
+ * @param {CapabilityTask} task
+ * @param {SuggestCapabilitiesOptions} [options]
+ */
+export function suggestCapabilities(ctx, task, options = {}) {
+  const { limit = 5, tiers } = options;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
     throw err('INVALID_ARGS', 'limit must be an integer in [1,50]');
   }
@@ -142,6 +164,12 @@ const LIFECYCLE_STATES = new Set([
 
 const MAX_RECORD_SKILLS = 8;
 
+/**
+ * @typedef {object} SkillRecordOptions
+ * @property {string[]} [skillIds]
+ * @property {string} [phase]
+ */
+
 // Persistence route for the suggestive heuristic: plans ONE meta update
 // that declares the explicitly selected skills on task.skills and
 // appends an auditable SKILLS_CARGADAS note carrying the justification
@@ -149,7 +177,13 @@ const MAX_RECORD_SKILLS = 8;
 // otherwise). The caller never self-records a heuristic ranking — the
 // skill ids are an operator/agent selection, the heuristic only
 // supplies justification evidence.
-export function planSkillRecord(ctx, task, { skillIds, phase } = {}) {
+/**
+ * @param {object} ctx
+ * @param {CapabilityTask} task
+ * @param {SkillRecordOptions} [options]
+ */
+export function planSkillRecord(ctx, task, options = {}) {
+  const { skillIds, phase } = options;
   if (!Array.isArray(skillIds) || skillIds.length === 0
       || skillIds.length > MAX_RECORD_SKILLS) {
     throw err('INVALID_ARGS',

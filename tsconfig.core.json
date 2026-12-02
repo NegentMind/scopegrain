@@ -23,6 +23,8 @@
     "src/core/methodology.mjs",
     "src/core/policy.mjs",
     "src/core/transition.mjs",
-    "src/core/lifecycle.mjs"
+    "src/core/lifecycle.mjs",
+    "src/core/workflows.mjs",
+    "src/core/sessions.mjs"
   ]
 }

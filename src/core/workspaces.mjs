@@ -457,13 +457,13 @@ export function createOwnedWorkspaceStore(ctx, options) {
   function normalizeInput(input) {
     object(input, OWNED_UPDATE_KEYS, OWNED_UPDATE_KEYS, OWNED_INPUT,
       'owned workspace update');
-    const areaIds = recordAreaIds(input.areaIds, OWNED_INPUT,
+    const updatedAreaIds = recordAreaIds(input.areaIds, OWNED_INPUT,
       'owned workspace update').sort();
     object(input.workspace, OWNED_WORKSPACE_KEYS, OWNED_WORKSPACE_KEYS,
       OWNED_INPUT, 'owned workspace update.workspace');
     const workspace = cloneRecordJSON(input.workspace);
     ownedUpdateAreas(workspace.areas);
-    return { areaIds, workspace };
+    return { areaIds: updatedAreaIds, workspace };
   }
 
   function readDescriptor(bound) {

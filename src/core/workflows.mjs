@@ -31,6 +31,32 @@ const ALLOWED = new Set([
 ]);
 const INTERACTIONS = new Set(['direct', 'guided']);
 
+/**
+ * Minimal context shape consumed directly by workflow packet assembly.
+ * @typedef {object} WorkflowContext
+ * @property {string} configDir
+ * @property {object} config
+ * @property {string[]} config.hosts
+ * @property {string} config.methodology
+ * @property {string} config.locale
+ * @property {Record<string, string>} config.paths
+ */
+/**
+ * Workflow packet options. `command` is optional only in the type so the
+ * runtime validator can keep returning INVALID_ARGS for omitted input.
+ * @typedef {object} WorkflowOptions
+ * @property {string} [command]
+ * @property {string} [mode]
+ * @property {string} [taskId]
+ * @property {string} [host]
+ * @property {string} [profile]
+ * @property {'direct'|'guided'} [interaction]
+ * @property {string} [arguments]
+ * @property {string} [script]
+ * @property {boolean} [lazy]
+ * @property {boolean} [full]
+ */
+
 // Packet-budget routes are coarser than methodology routes: only light and
 // SDD work justify their own ceilings. No-task packets and manual/read-only/
 // blocked evaluations share the conservative trivial ceiling.
@@ -105,6 +131,10 @@ function resolveResources(kind, ids, catalog, presets, hits, lazy) {
 
 // buildWorkflowPacket(ctx, {command, mode, taskId, host, profile='core',
 //   interaction='direct', lazy=default true, full=opt-in}).
+/**
+ * @param {WorkflowContext} ctx
+ * @param {WorkflowOptions} [opts]
+ */
 export function buildWorkflowPacket(ctx, opts = {}) {
   if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) {
     throw err('INVALID_ARGS', 'workflow options must be an object');

@@ -243,9 +243,9 @@ export function generatedFilePaths(configRel, hosts) {
   // trees are generated destinations for collisions.
   files.push(`${prefix}integrations/native`);
   files.push(`${prefix}policy`);
-  for (const dir of ['commands', 'agents', 'skills', 'rules', 'references',
+  for (const componentDir of ['commands', 'agents', 'skills', 'rules', 'references',
     'profiles']) {
-    files.push(`${prefix}${dir}`);
+    files.push(`${prefix}${componentDir}`);
   }
   return { configDir: dir, files };
 }

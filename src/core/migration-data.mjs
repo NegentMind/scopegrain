@@ -248,7 +248,9 @@ function areaIds(value, label) {
 // Static digests of the unbound snapshot and of the exact post-binding
 // projection. They are derived from typed data, so a stored artifact can be
 // checked for internal consistency without reading or mutating the task.
-export function migrationStaticDigests({ task, binding, methodology }) {
+export function migrationStaticDigests({
+  task, binding: bindingData, methodology: methodologyData,
+}) {
   const base = {
     id: task.id,
     title: task.title,
@@ -262,16 +264,16 @@ export function migrationStaticDigests({ task, binding, methodology }) {
     specId: null,
     designId: null,
     planKey: null,
-    methodology: methodology.before,
+    methodology: methodologyData.before,
     scenarioRefs: [],
   }));
   const afterStaticDigest = canonicalDigest(taskStaticProjection({
     ...base,
-    specId: binding.specId,
-    designId: binding.designId,
+    specId: bindingData.specId,
+    designId: bindingData.designId,
     planKey: null,
-    methodology: methodology.after,
-    scenarioRefs: binding.scenarioRefs,
+    methodology: methodologyData.after,
+    scenarioRefs: bindingData.scenarioRefs,
   }));
   return { beforeStaticDigest, afterStaticDigest };
 }

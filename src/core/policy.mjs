@@ -206,15 +206,15 @@ export function loadLimits(opts = {}) {
   const hit = limitsCache.get(key);
   if (hit) return hit;
   const d = loadPolicyFile('operation-limits.json', 'operation limits', key);
-  for (const key of ['maxDocumentBytes', 'maxPlanTasks', 'maxSessionEvents']) {
-    if (!Number.isInteger(d[key]) || d[key] <= 0) {
-      throw err('POLICY_MALFORMED', `operation-limits.${key} must be a positive integer`);
+  for (const limitKey of ['maxDocumentBytes', 'maxPlanTasks', 'maxSessionEvents']) {
+    if (!Number.isInteger(d[limitKey]) || d[limitKey] <= 0) {
+      throw err('POLICY_MALFORMED', `operation-limits.${limitKey} must be a positive integer`);
     }
   }
-  for (const key of ['executesProjectCommands', 'authenticatesEvidence',
+  for (const flagKey of ['executesProjectCommands', 'authenticatesEvidence',
     'interceptsNativeTools']) {
-    if (typeof d[key] !== 'boolean') {
-      throw err('POLICY_MALFORMED', `operation-limits.${key} must be boolean`);
+    if (typeof d[flagKey] !== 'boolean') {
+      throw err('POLICY_MALFORMED', `operation-limits.${flagKey} must be boolean`);
     }
   }
   // Gate coverage is a closed enum, never free text: a typo would otherwise

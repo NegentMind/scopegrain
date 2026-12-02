@@ -1255,7 +1255,7 @@ export function runDoctor(ctx, opts = {}) {
   // Optional MCP server dependencies declared in package.json.
   // Resolved purely via filesystem walks (no child_process, no import).
   {
-    const expected = ['@modelcontextprotocol/sdk', 'zod'];
+    const expectedDeps = ['@modelcontextprotocol/sdk', 'zod'];
     const hasPkg = (pkgName) => {
       const rootAbs = path.resolve(installRoot);
       const local = path.join(
@@ -1278,8 +1278,8 @@ export function runDoctor(ctx, opts = {}) {
       }
       return false;
     };
-    const installed = expected.filter(hasPkg);
-    const missing = expected.filter((p) => !installed.includes(p));
+    const installed = expectedDeps.filter(hasPkg);
+    const missing = expectedDeps.filter((p) => !installed.includes(p));
     // MCP server is optional (the CLI core runs with zero deps), so missing
     // MCP deps are reported structurally without degrading CLI-only readiness.
     push('mcp-deps', true,

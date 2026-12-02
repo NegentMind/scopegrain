@@ -567,12 +567,12 @@ export function createOwnedSessionStore(ctx, options) {
   function normalizeRecord(input) {
     const normalized = normalizeOwnedInput(input, 'record', OWNED_INPUT,
       'owned session record input');
-    const record = normalized.record;
-    if (!isRecordUUID(record.id)) {
+    const inputRecord = normalized.record;
+    if (!isRecordUUID(inputRecord.id)) {
       throw err(OWNED_INPUT,
         'owned session record id must be a canonical UUID');
     }
-    validateRecordInput(record); // legacy domain codes preserved
+    validateRecordInput(inputRecord); // legacy domain codes preserved
     return normalized;
   }
 
@@ -643,27 +643,27 @@ export function createOwnedSessionStore(ctx, options) {
   // gate (revision CAS, policy, budget, full prospective shape) throws
   // BEFORE any journal state is reserved. Byte-CAS is re-verified by the
   // kernel under the lock.
-  function buildRecordUpdate(proven, record, identity) {
+  function buildRecordUpdate(proven, recordInput, identity) {
     const { session, sidecar, sourceBytes, sidecarBytes,
       sourceRel, ownershipRel } = proven;
-    if (session.revision !== record.expectedRevision) {
+    if (session.revision !== recordInput.expectedRevision) {
       throw err('REVISION_MISMATCH',
-        `expected revision ${record.expectedRevision} but stored ${session.revision}`);
+        `expected revision ${recordInput.expectedRevision} but stored ${session.revision}`);
     }
-    const check = checkAction(privateCtx, session.taskId, record.action);
+    const check = checkAction(privateCtx, session.taskId, recordInput.action);
     if (!check.allowed) {
       throw err('SESSION_ACTION_DENIED',
-        `action '${record.action}' is not allowed in task state ${check.state}`);
+        `action '${recordInput.action}' is not allowed in task state ${check.state}`);
     }
     if (session.used >= session.limit) {
       throw err('SESSION_LIMIT_EXHAUSTED',
         `operation limit ${session.limit} reached`);
     }
-    assertTokenBudgetAvailable(session, record);
-    const next = buildNextSession(session, record, identity.createdAt);
+    assertTokenBudgetAvailable(session, recordInput);
+    const next = buildNextSession(session, recordInput, identity.createdAt);
     const nextBytes = assertSessionFits(next);
     const nextSidecar = sidecarDocument({
-      recordId: record.id, sourceRel,
+      recordId: recordInput.id, sourceRel,
       sourceHash: sha256Hex(nextBytes), sourceRevision: next.revision,
       operationId: identity.operationId,
       previousOperationId: sidecar.operationId,
@@ -676,11 +676,11 @@ export function createOwnedSessionStore(ctx, options) {
     return {
       next, check, sourceRel, ownershipRel,
       changes: [
-        { sourceKind: 'session', recordId: record.id,
+        { sourceKind: 'session', recordId: recordInput.id,
           sourceRevision: session.revision,
           previousHash: sha256Hex(sourceBytes), areaIds: areas,
           file: { rel: sourceRel, content: nextBytes } },
-        { sourceKind: 'session-ownership', recordId: record.id,
+        { sourceKind: 'session-ownership', recordId: recordInput.id,
           sourceRevision: sidecar.sourceRevision,
           previousHash: sha256Hex(sidecarBytes), areaIds: areas,
           file: { rel: ownershipRel, content: nextSidecarBytes } },
@@ -692,22 +692,22 @@ export function createOwnedSessionStore(ctx, options) {
     const normalized = normalizeOpen(input);
     authorizeScope(bound, scopeOf(normalized.areaIds));
     const prepared = prepareSession(privateCtx, normalized.session);
-    const record = prepared.session;
-    const sourceRel = `${stateRel}/sessions/${record.id}.json`;
-    const ownershipRel = ownershipRelFor(record.id);
+    const sessionRecord = prepared.session;
+    const sourceRel = `${stateRel}/sessions/${sessionRecord.id}.json`;
+    const ownershipRel = ownershipRelFor(sessionRecord.id);
     const { projectRoot } = resolveWorkspaceState(bound);
     resolveInside(projectRoot, sourceRel, 'session source');
     resolveInside(projectRoot, ownershipRel, 'session ownership');
     const sourceBytes = boundedOwnedBytes(
       Buffer.from(prepared.file.content, 'utf8'), 'session source');
     ownedDocumentBytes(sidecarDocument({
-      recordId: record.id, sourceRel,
+      recordId: sessionRecord.id, sourceRel,
       sourceHash: sha256Hex(sourceBytes), sourceRevision: 0,
       operationId: ZERO_UUID, previousOperationId: null,
       createOperationId: ZERO_UUID, scope: scopeOf(normalized.areaIds),
-      createdAt: record.createdAt, updatedAt: record.createdAt,
+      createdAt: sessionRecord.createdAt, updatedAt: sessionRecord.createdAt,
     }), 'session ownership');
-    return { mode: 'dry-run', record, sourceRel, ownershipRel,
+    return { mode: 'dry-run', record: sessionRecord, sourceRel, ownershipRel,
       reservesIds: false };
   }
 
@@ -719,14 +719,14 @@ export function createOwnedSessionStore(ctx, options) {
       // prepareSession generates the session ID once inside the strict
       // callback; only createdAt/updatedAt align to the kernel identity.
       const prepared = prepareSession(privateCtx, normalized.session);
-      const record = validateSessionShape({
+      const sessionRecord = validateSessionShape({
         ...prepared.session,
         createdAt: identity.createdAt, updatedAt: identity.createdAt,
       }, 'owned session');
-      const recordId = record.id;
+      const recordId = sessionRecord.id;
       const sourceRel = `${stateRel}/sessions/${recordId}.json`;
       const ownershipRel = ownershipRelFor(recordId);
-      const sourceBytes = ownedDocumentBytes(record, 'session source');
+      const sourceBytes = ownedDocumentBytes(sessionRecord, 'session source');
       const owned = sidecarDocument({
         recordId, sourceRel, sourceHash: sha256Hex(sourceBytes),
         sourceRevision: 0, operationId: identity.operationId,
@@ -735,7 +735,7 @@ export function createOwnedSessionStore(ctx, options) {
         createdAt: identity.createdAt, updatedAt: identity.createdAt,
       });
       const sidecarBytes = ownedDocumentBytes(owned, 'session ownership');
-      built = { record, sourceRel, ownershipRel };
+      built = { record: sessionRecord, sourceRel, ownershipRel };
       return [
         { sourceKind: 'session', recordId, sourceRevision: 0,
           areaIds: [...normalized.areaIds],

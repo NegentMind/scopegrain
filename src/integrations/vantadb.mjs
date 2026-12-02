@@ -90,7 +90,7 @@ function acquireLease(loc) {
     throw e;
   }
   let owner;
-  let closed = false;
+  let fdClosed = false;
   try {
     owner = fs.fstatSync(fd, { bigint: true });
     const bytes = Buffer.from(token);
@@ -102,10 +102,10 @@ function acquireLease(loc) {
     }
     fs.fsyncSync(fd);
     fs.closeSync(fd);
-    closed = true;
+    fdClosed = true;
     return { root, owner, token };
   } catch (e) {
-    if (!closed) {
+    if (!fdClosed) {
       try { fs.closeSync(fd); } catch { /* descriptor may already be closed */ }
     }
     if (owner) {
@@ -479,9 +479,9 @@ export function createVantaDBProjector(bound, options) {
   const { backendId, invoke } = options;
   const journalPolicy = loadJournalPolicy();
 
-  async function drain(options = {}) {
-    closed(options, ['limit'], [], 'BRAIN_INVALID_INPUT', 'drain options');
-    const limit = Object.hasOwn(options, 'limit') ? options.limit : journalPolicy.defaultPageSize;
+  async function drain(drainOptions = {}) {
+    closed(drainOptions, ['limit'], [], 'BRAIN_INVALID_INPUT', 'drain options');
+    const limit = Object.hasOwn(drainOptions, 'limit') ? drainOptions.limit : journalPolicy.defaultPageSize;
     if (!Number.isSafeInteger(limit) || limit <= 0 || limit > journalPolicy.maxPageSize) {
       throw err('BRAIN_INVALID_INPUT', 'invalid drain limit');
     }

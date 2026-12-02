@@ -63,12 +63,7 @@ export default [
       'no-fallthrough': 'error',
       'no-constant-condition': ['error', { checkLoops: false }],
       eqeqeq: ['error', 'smart'],
-      // `no-shadow` is deliberately NOT enabled: a first run reported 33
-      // findings across 25 of 140 modules, almost all of them nested
-      // callbacks reusing an outer local name (`tasks`, `plans`, `record`,
-      // `key`) — style, not defect. Enabling it as-is would either block
-      // every PR on renames or invite blanket disables. Re-enable it after
-      // a dedicated rename pass; the count above is the baseline.
+      'no-shadow': 'error',
       'no-self-assign': 'error',
       'no-self-compare': 'error',
       'no-cond-assign': 'error',

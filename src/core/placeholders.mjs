@@ -40,9 +40,21 @@ export function scriptFromFrontmatter(body) {
 //  - {SCRIPT}          -> script ?? scriptFromFrontmatter(body); unresolved -> error
 //  - __X_COMMAND_X__   -> handoffMap[ID_LOWER-hyphen] ?? `${handoffPrefix}${id}`
 // Handoff IDs normalize FOO_BAR -> foo-bar.
-export function renderPlaceholders(body, {
-  arguments: args = '', script, handoffMap = {}, handoffPrefix = 'workflow ',
-} = {}) {
+/**
+ * @typedef {object} PlaceholderRenderOptions
+ * @property {string} [arguments]
+ * @property {string} [script]
+ * @property {Record<string, string>} [handoffMap]
+ * @property {string} [handoffPrefix]
+ */
+/**
+ * @param {unknown} body
+ * @param {PlaceholderRenderOptions} [options]
+ */
+export function renderPlaceholders(body, options = {}) {
+  const {
+    arguments: args = '', script, handoffMap = {}, handoffPrefix = 'workflow ',
+  } = options;
   let text = String(body);
   const inv = findPlaceholders(text);
   if (inv.arguments) {

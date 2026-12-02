@@ -823,11 +823,11 @@ function unchanged(planned) {
   };
 }
 
-function saveBlob(loc, hash, content) {
-  const rel = sub(loc, `snapshots/${hash}.blob`);
+function saveBlob(loc, digest, content) {
+  const rel = sub(loc, `snapshots/${digest}.blob`);
   if (lstatOrNull(absolute(loc, rel))) {
     const bytes = readBytes(loc, rel, 'JOURNAL_SNAPSHOT_MISSING');
-    if (digestBytes(bytes) !== hash || !bytes.equals(content)) {
+    if (digestBytes(bytes) !== digest || !bytes.equals(content)) {
       throw err('JOURNAL_SNAPSHOT_MISMATCH', 'existing snapshot differs');
     }
     return;

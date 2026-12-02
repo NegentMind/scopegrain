@@ -682,8 +682,6 @@ export function renderNativeAdapters(config, {
       const canon = catalogDestRel(e);
       const v = vars(e.kind, e.id, canon);
       const name = nativeName(policy, e.id);
-      const tplText = (b) =>
-        decodeUtf8Strict(b, 'TEMPLATE_MALFORMED', 'native template');
       if (e.kind === 'skill') {
         const body = renderTemplate(tplText(tplResource), v);
         emitV('skill', e.id,

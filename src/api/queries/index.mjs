@@ -329,18 +329,18 @@ export function createApiQueries(ctx, options = {}) {
   let captureStore = null;
   const boundOrThrow = () => {
     if (!bound) {
-      const workspace = getWorkspace(ctx); // throws WORKSPACE_NOT_FOUND
+      const wsRecord = getWorkspace(ctx); // throws WORKSPACE_NOT_FOUND
       bound = bindWorkspace(ctx, {
-        areaIds: workspace.areas.map((area) => area.id),
+        areaIds: wsRecord.areas.map((area) => area.id),
       });
     }
     return bound;
   };
   const capturesOrThrow = () => {
     if (!captureStore) {
-      const workspace = getWorkspace(ctx);
+      const wsRecord = getWorkspace(ctx);
       captureStore = createCaptureStore(ctx, {
-        areaIds: workspace.areas.map((area) => area.id),
+        areaIds: wsRecord.areas.map((area) => area.id),
         origin: 'api-viewer',
       });
     }
@@ -383,16 +383,16 @@ export function createApiQueries(ctx, options = {}) {
 
   function workspace() {
     const ws = workspaceOrNull();
-    const { tasks, malformed: malformedTasks } = listTasks(ctx);
-    const { plans } = listPlans(ctx);
+    const { tasks: taskList, malformed: malformedTasks } = listTasks(ctx);
+    const { plans: planList } = listPlans(ctx);
     const byState = {};
-    for (const t of tasks) byState[t.state] = (byState[t.state] ?? 0) + 1;
-    const artifacts = {};
+    for (const t of taskList) byState[t.state] = (byState[t.state] ?? 0) + 1;
+    const artifactCounts = {};
     for (const kind of ARTIFACT_KINDS) {
       try {
-        artifacts[kind] = listArtifacts(ctx, kind).artifacts.length;
+        artifactCounts[kind] = listArtifacts(ctx, kind).artifacts.length;
       } catch {
-        artifacts[kind] = null;
+        artifactCounts[kind] = null;
       }
     }
     let captureCount = null;
@@ -435,11 +435,11 @@ export function createApiQueries(ctx, options = {}) {
         areas: ws.areas.map((a) => ({ id: a.id, key: a.key, name: a.name })),
       },
       counts: {
-        tasks: tasks.length,
+        tasks: taskList.length,
         tasksByState: byState,
         malformedTasks: malformedTasks.length,
-        plans: plans.length,
-        artifacts,
+        plans: planList.length,
+        artifacts: artifactCounts,
         captures: captureCount,
         journalOperations: operationCount,
       },
@@ -459,8 +459,8 @@ export function createApiQueries(ctx, options = {}) {
   // src/core/link-suggest.mjs for the heuristic contract).
   function linkSuggestions() {
     const { tasks: all } = listTasks(ctx);
-    const { plans } = listPlans(ctx);
-    const suggestions = suggestTaskLinks({ tasks: all, plans });
+    const { plans: allPlans } = listPlans(ctx);
+    const suggestions = suggestTaskLinks({ tasks: all, plans: allPlans });
     const meta = new Map(
       all.map((t) => [t.id, { title: t.title, revision: t.revision }]));
     return {
@@ -682,7 +682,7 @@ export function createApiQueries(ctx, options = {}) {
     ['ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW', 'ACCEPT']);
 
   function planTaskBreakdown(p) {
-    const tasks = p.tasks.map((t) => {
+    const members = p.tasks.map((t) => {
       let rec = null;
       let error = null;
       try { rec = getTask(ctx, t.id); } catch (e) {
@@ -696,21 +696,21 @@ export function createApiQueries(ctx, options = {}) {
         rationale: t.rationale ?? null, error,
       };
     });
-    const done = tasks.filter((t) => PLAN_DONE.has(t.state)
+    const done = members.filter((t) => PLAN_DONE.has(t.state)
       || PLAN_DROPPED.has(t.disposition?.kind)).length;
-    const active = tasks.filter((t) => PLAN_ACTIVE.has(t.state)).length;
-    const status = tasks.length === 0 ? 'empty'
-      : done === tasks.length ? 'completed'
+    const active = members.filter((t) => PLAN_ACTIVE.has(t.state)).length;
+    const status = members.length === 0 ? 'empty'
+      : done === members.length ? 'completed'
       : active > 0 ? 'in_progress'
       : 'pending';
     return {
-      tasks, done, total: tasks.length, active,
-      progress: tasks.length === 0 ? null
-        : Math.round((done / tasks.length) * 100),
+      tasks: members, done, total: members.length, active,
+      progress: members.length === 0 ? null
+        : Math.round((done / members.length) * 100),
       status,
       // Richer taxonomy (plan status verb): failed/blocked/active/
       // partial/draft on top of the coarse `status` kept for compat.
-      derivedStatus: derivePlanStatus(tasks),
+      derivedStatus: derivePlanStatus(members),
     };
   }
 
@@ -914,17 +914,17 @@ export function createApiQueries(ctx, options = {}) {
     const DROPPED = new Set(
       ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
     base.goals = base.goals.map((g) => {
-      const tasks = linked.get(g.id) ?? [];
-      const done = tasks.filter(
+      const linkedTasks = linked.get(g.id) ?? [];
+      const done = linkedTasks.filter(
         (tk) => DONE.has(tk.state)
           || DROPPED.has(tk.disposition?.kind)).length;
       return {
         ...g,
-        tasks,
-        taskCount: tasks.length,
+        tasks: linkedTasks,
+        taskCount: linkedTasks.length,
         tasksDone: done,
-        progress: tasks.length === 0 ? null
-          : Math.round((done / tasks.length) * 100),
+        progress: linkedTasks.length === 0 ? null
+          : Math.round((done / linkedTasks.length) * 100),
       };
     });
     return base;
@@ -980,8 +980,8 @@ export function createApiQueries(ctx, options = {}) {
 
   function activeTask() {
     try {
-      const { task, source } = getActiveTask(ctx);
-      return { task: task ? taskSummary(task) : null, source };
+      const { task: active, source } = getActiveTask(ctx);
+      return { task: active ? taskSummary(active) : null, source };
     } catch (e) {
       return { task: null, source: null, error: toErrorPayload(e) };
     }
@@ -1048,10 +1048,10 @@ export function createApiQueries(ctx, options = {}) {
 
   function session(id) {
     const s = getSession(ctx, requireUuid(id, 'session id'));
-    let task = null;
+    let taskInfo = null;
     try {
       const t = getTask(ctx, s.taskId);
-      task = {
+      taskInfo = {
         id: t.id,
         title: truncateString(t.title, 256, 'title').value,
         state: t.state,
@@ -1063,7 +1063,7 @@ export function createApiQueries(ctx, options = {}) {
         goalIds: Array.isArray(t.goalIds) ? t.goalIds : [],
       };
     } catch {
-      task = null;
+      taskInfo = null;
     }
     const remaining = Math.max(0, s.limit - s.used);
     const pct = s.limit > 0 ? Math.min(100, Math.round((s.used / s.limit) * 100)) : 0;
@@ -1077,7 +1077,7 @@ export function createApiQueries(ctx, options = {}) {
     return {
       session: s,
       resumeContext: {
-        task,
+        task: taskInfo,
         budget: { used: s.used, limit: s.limit, remaining, percent: pct },
         tokenUsage: {
           reported,
@@ -1509,19 +1509,19 @@ export function createApiQueries(ctx, options = {}) {
 
     const { tasks: all } = listTasks(ctx);
     const page = all.slice(offset, offset + limit);
-    const nodes = page.map((task) => {
+    const nodes = page.map((taskRec) => {
       const via = new Map();
       const addPath = (p, label) => {
         if (typeof p !== 'string' || p === '') return;
         if (!via.has(p)) via.set(p, new Set());
         via.get(p).add(label);
       };
-      for (const s of task.steps ?? []) {
+      for (const s of taskRec.steps ?? []) {
         // tasks.mjs validates step keys, not value types — guard.
         if (!Array.isArray(s.files)) continue;
         for (const f of s.files) addPath(f, 'step');
       }
-      for (const [f, vs] of recorded.get(task.id.toLowerCase()) ?? []) {
+      for (const [f, vs] of recorded.get(taskRec.id.toLowerCase()) ?? []) {
         for (const v of vs) addPath(f, v);
       }
       const files = [...via.entries()].sort(([a], [b]) => a.localeCompare(b))
@@ -1529,7 +1529,7 @@ export function createApiQueries(ctx, options = {}) {
         .map(([p, vs]) => ({
           path: p, via: [...vs].sort(), indexed: indexed(p),
         }));
-      const scope = (task.scope ?? []).map((region) => {
+      const scope = (taskRec.scope ?? []).map((region) => {
         const matched = index === null ? null
           : rels.filter((r) => r === region || r.startsWith(`${region}/`))
             .length;
@@ -1539,14 +1539,14 @@ export function createApiQueries(ctx, options = {}) {
             .sort().slice(0, SCOPE_SAMPLE_CAP) };
       });
       return {
-        id: task.id, title: task.title, state: task.state,
-        planKey: task.planKey ?? null, goalIds: task.goalIds ?? null,
+        id: taskRec.id, title: taskRec.title, state: taskRec.state,
+        planKey: taskRec.planKey ?? null, goalIds: taskRec.goalIds ?? null,
         scope, files, filesTruncated: via.size > FILES_PER_TASK_CAP,
       };
     });
 
-    const { goals } = listGoals(ctx);
-    const { plans } = listPlans(ctx);
+    const { goals: goalList } = listGoals(ctx);
+    const { plans: planList } = listPlans(ctx);
     return {
       schemaVersion: 1,
       index: index === null ? { present: false } : {
@@ -1554,12 +1554,12 @@ export function createApiQueries(ctx, options = {}) {
         statOnly: index.statOnly ?? null,
         filesTruncated: index.filesTruncated ?? false,
       },
-      goals: goals.map((g) => ({
+      goals: goalList.map((g) => ({
         id: g.id, title: g.title, status: g.status,
         linkedPlanKeys: Array.isArray(g.linkedPlanKeys)
           ? g.linkedPlanKeys : null,
       })),
-      plans: plans.map((p) => ({
+      plans: planList.map((p) => ({
         key: p.key, title: p.title,
         members: p.tasks.map((t) => ({ key: t.key, id: t.id })),
       })),
