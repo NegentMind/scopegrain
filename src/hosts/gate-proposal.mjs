@@ -93,12 +93,18 @@ function assertMachineRoot(projectRoot) {
 // are robust; cmd.exe double quotes are the portable Windows form. Rather
 // than pretend one quoting grammar fits both shells, generation rejects
 // characters that are unsafe for the shell of the machine doing the render.
+// Accept either a Node platform id ('win32') or the grammar name ('cmd') so
+// a caller that already speaks in shells never silently gets POSIX output.
+function isWindowsShell(platform) {
+  return platform === 'win32' || platform === 'cmd';
+}
+
 function quoteFor(platform, absPath) {
   if (/[\r\n]/.test(absPath)) {
     throw err('INVALID_ADAPTER_INPUT',
       'hook bridge path must not contain a newline');
   }
-  if (platform === 'win32') {
+  if (isWindowsShell(platform)) {
     if (/["%!]/.test(absPath)) {
       throw err('INVALID_ADAPTER_INPUT',
         'hook bridge path is unsafe for cmd.exe quoting');
@@ -111,7 +117,7 @@ function quoteFor(platform, absPath) {
 // The shell grammar of an emitted command, disclosed so a proposal is never
 // read as shell-agnostic.
 function shellKind(platform = process.platform) {
-  return platform === 'win32' ? 'cmd' : 'posix';
+  return isWindowsShell(platform) ? 'cmd' : 'posix';
 }
 
 export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) {
@@ -124,7 +130,7 @@ export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) 
   // Neither form can cover a host kill: the shell dies with the hook.
   const decision = host === 'devin' ? 'block' : 'deny';
   const json = `{"decision":"${decision}","reason":"scopegrain gate bridge failed"}`;
-  if (platform === 'win32') return `${primary} || echo ${json}`;
+  if (isWindowsShell(platform)) return `${primary} || echo ${json}`;
   return `out=$(${primary}); s=$?; if [ "$s" -ne 0 ] || [ -z "$out" ];`
     + ` then printf '%s\\n' ${posixShellQuote(json)};`
     + ' else printf \'%s\\n\' "$out"; fi';
@@ -362,7 +368,7 @@ export function claudeGateCommand(
   const head = `${quoteFor(platform, process.execPath)} `
     + `${quoteFor(platform, bin)} task gate`
     + ` --project ${quoteFor(platform, projectRoot)} - ${action}`;
-  if (platform === 'win32') return `${head} || exit /b 2`;
+  if (isWindowsShell(platform)) return `${head} || exit /b 2`;
   return `${head}; s=$?; [ "$s" -eq 0 ] || exit 2`;
 }
 

@@ -65,11 +65,11 @@ function validateGoalMetric(m, label) {
     throw err('INVALID_VALUE',
       `${label}.target must be a number or non-empty string`);
   }
-  if (m.current !== undefined && !okScalar(m.current)) {
+  if (m.current !== undefined && m.current !== null && !okScalar(m.current)) {
     throw err('INVALID_VALUE',
       `${label}.current must be a number or non-empty string`);
   }
-  if (m.source !== undefined
+  if (m.source !== undefined && m.source !== null
       && (typeof m.source !== 'string' || m.source.trim() === '')) {
     throw err('INVALID_VALUE', `${label}.source must be a non-empty string`);
   }

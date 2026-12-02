@@ -73,11 +73,16 @@ test('advertised input schemas bound every string argument', async (t) => {
             // serialized-args ceiling in strictify and their contents are
             // validated by the core validators before any write.
             || prop.type === 'object'
-            // Array args are bounded on both axes: item count and the
-            // per-item string length.
+            // Array args are bounded on both axes: item count, and every
+            // item either length-bounded (strings) or a structured object
+            // validated by the core validators.
             || (prop.type === 'array'
               && typeof prop.maxItems === 'number'
-              && typeof prop.items?.maxLength === 'number')
+              && (typeof prop.items?.maxLength === 'number'
+                || prop.items?.type === 'object'
+                || (Array.isArray(prop.items?.anyOf)
+                  && prop.items.anyOf.every((b) => typeof b.maxLength === 'number'
+                    || b.type === 'object'))))
             // Booleans are self-bounded (two values); no ceiling applies.
             || prop.type === 'boolean',
           `${tool.name}.${name} lacks a bound: ${JSON.stringify(prop)}`);

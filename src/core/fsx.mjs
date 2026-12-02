@@ -173,3 +173,22 @@ export function removeIfExists(p) {
     // best-effort cleanup of our own artifacts only
   }
 }
+
+// Windows can transiently refuse to rename over an existing file while a
+// scanner, indexer or backup agent holds the destination open (EPERM/EBUSY/
+// EACCES). The tmp is ours and the destination is replaced atomically, so a
+// short bounded retry is safe; every other error propagates unchanged.
+const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+export function renameSyncWithRetry(tmp, dest, attempts = 20) {
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      fs.renameSync(tmp, dest);
+      return;
+    } catch (e) {
+      if (!TRANSIENT_RENAME.has(e.code) || attempt >= attempts - 1) throw e;
+      Atomics.wait(sleeper, 0, 0, 5 + attempt * 5);
+    }
+  }
+}

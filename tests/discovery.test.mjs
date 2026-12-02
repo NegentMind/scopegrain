@@ -275,7 +275,7 @@ function fileDiff(rel, added = ['x']) {
   return [
     `diff --git a/${rel} b/${rel}`,
     `--- a/${rel}`, `+++ b/${rel}`,
-    `@@ -1,${added.length + 1} +1,${added.length + 1} @@`,
+    `@@ -1,1 +1,${added.length + 1} @@`,
     ' ctx',
     ...added.map((a) => `+${a}`),
   ].join('\n');

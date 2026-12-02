@@ -324,7 +324,8 @@
           "written": ".scopegrain/state/cache/structure-index.json",
           "files": 3
         },
-        "created": 247,
+        "nativeGateOffers": [],
+        "created": 254,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -336,6 +337,7 @@
           ".scopegrain/policy/workflow.json",
           ".scopegrain/policy/operation-limits.json",
           ".scopegrain/policy/methodology.json",
+          ".scopegrain/policy/agent-routing.json",
           ".scopegrain/commands/plan-work.md",
           ".scopegrain/commands/implement-task.md",
           ".scopegrain/commands/intake.md",
@@ -478,6 +480,8 @@
           ".scopegrain/skills/organic-driven-development/SKILL.md",
           ".scopegrain/skills/work-unit-commits/SKILL.md",
           ".scopegrain/skills/chained-pr/SKILL.md",
+          ".scopegrain/references/external-runner-contract.md",
+          ".scopegrain/references/workflow-profiles.md",
           ".scopegrain/catalog.json",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
@@ -559,6 +563,10 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-start/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-finish/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-handoff/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-status/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness/SKILL.md",
@@ -576,7 +584,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 247,
+          "create": 254,
           "noop": 0,
           "conflict": 0
         }
@@ -656,7 +664,8 @@
         "sessions": [],
         "project": {
           "name": "eval-smoke",
-          "root": "<ROOT>"
+          "root": "project",
+          "rootAbsolute": false
         },
         "workspace": {
           "revision": 0,
@@ -681,6 +690,7 @@
           "entries": []
         },
         "goals": [],
+        "goalsTruncated": false,
         "pendingJournalOperations": 0,
         "warnings": [],
         "structure": {
@@ -996,7 +1006,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 35,
+          "ok": 36,
           "warnings": 0,
           "failures": 0
         },
@@ -1012,12 +1022,12 @@
           {
             "name": "catalog",
             "ok": true,
-            "detail": "142 catalog entries validated"
+            "detail": "144 catalog entries validated"
           },
           {
             "name": "workspace-catalog",
             "ok": true,
-            "detail": "snapshot integrity hash-verified (142 entries)"
+            "detail": "snapshot integrity hash-verified (144 entries)"
           },
           {
             "name": "rule-overlay",
@@ -1142,7 +1152,10 @@
           {
             "name": "host-fragments",
             "ok": true,
-            "detail": "claude: 0 ok, 90 pending"
+            "detail": "claude: 0 ok, 94 pending",
+            "supportTiers": {
+              "claude": "experimental"
+            }
           },
           {
             "name": "host-merge-targets",
@@ -1164,15 +1177,21 @@
             ]
           },
           {
+            "name": "domain-packages",
+            "ok": true,
+            "detail": "plans, journal and queries expose public index.mjs packages; legacy shims are re-export only"
+          },
+          {
             "name": "docs-cli-drift",
             "ok": true,
-            "detail": "skipped: no README/docs markdown found",
+            "detail": "2 docs scanned; no drift",
             "stale": [],
             "undocumented": [],
-            "scannedDocs": 0,
+            "scannedDocs": 2,
             "flags": [],
             "counts": [],
-            "parity": []
+            "parity": [],
+            "links": []
           },
           {
             "name": "mcp-deps",
@@ -1211,5 +1230,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "743fcbb74ea31f378161a55e34873f48f4356d9e23b0b9fe9ae523648bde6967"
+  "storeHash": "59f36c665fd0b2ce8d1cbb2511283aa71206d86f8380a9ca42b5e692d75f1a73"
 }

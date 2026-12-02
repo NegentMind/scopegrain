@@ -64,10 +64,34 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   executions reported post-roadmap `npm run test:fast` at 1995/1995 passing
   and post-reconciliation `doctor` at 38 ok / 2 warnings / 0 failures; both are
   maintainer-machine evidence under Git-ignored `.scopegrain/reports/`, not reproducible release
-  gates. The release gate remains a fresh serial `npm test` plus the viewer
-  lane required by `prepack`.
+  gates. The release gate is `npm test` (bounded parallel, concurrency 4) plus
+  the viewer lane required by `prepack`; a fresh run on 2026-12-01 reported
+  **2070 tests, 2069 pass, 0 fail, 1 skipped in 561 s**, and the declarative
+  eval lane reported 5/5.
+- **Parallel test execution** — `npm test` now runs with
+  `--test-concurrency=4` and `npm run test:fast` with `6`, cutting wall time
+  from >38 min (serial, unfinished) to ~9.4 min on a 12-core machine. The
+  previous serial entry point is preserved as `npm run test:serial` for flake
+  bisection. File-level isolation (one process per file) keeps the existing
+  `tests/.tmp` and env scrubbing guarantees.
 
 ### Fixed
+
+- **Windows transient rename failures** — atomic rewrites retry briefly on
+  `EPERM`/`EBUSY`/`EACCES` (scanner or backup agent holding the destination)
+  instead of failing the write; every other error still propagates unchanged.
+- **MCP argument bounds** — `goal_create` array arguments (`successMetrics`,
+  `guardrails`, `linkedPlanKeys`) now advertise an item cap, and guardrail
+  strings advertise a length cap, so every string argument stays bounded on
+  the wire.
+- **Packaged metadata expectation** — the packaging test now accounts for
+  `server.json`, which ships with the tarball since the MCP registry metadata
+  change.
+- **`cross-spawn` advisory** — the transitive production dependency of the MCP
+  SDK was bumped from `7.0.6` to the patched `7.1.2` line
+  (GHSA-ghv9-86vm-4v8m, Windows command injection); `npm audit` reports zero
+  vulnerabilities. `7.1.2` was published 2026-11-29 and no older patched
+  release exists, so the usual seven-day soak is waived here on purpose.
 
 - **Windows verification shims** — `verify run` resolves extensionless Node
   npm/npx shims to their real entrypoints without invoking a shell, while

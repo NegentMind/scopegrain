@@ -279,6 +279,7 @@ test('both entrypoints delegate to the shared CLI and preserve package metadata'
   // not ship in the npm tarball.
   assert.deepEqual(pkg.files, [
     'bin', 'src', 'resources', 'policy', 'templates', 'schemas',
+    'server.json',
     'docs/*.md', 'docs/en/*.md', 'viewer/dist', 'examples',
     'CHANGELOG.md', 'AUTHORS', 'NOTICE',
   ]);
@@ -319,5 +320,12 @@ test('MCP context uses the same selector without connecting a transport', async 
 
 test('test script bounds file-level concurrency without skipping tests', () => {
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.scripts.test, 'node --test --test-concurrency=1 tests/*.test.mjs');
+  // Parallel by default, but bounded: an unbounded `--test-concurrency` would
+  // oversubscribe a CI runner, and any skip pattern would hide failures.
+  const m = /^node --test --test-concurrency=(\d+) tests\/\*\.test\.mjs$/
+    .exec(pkg.scripts.test);
+  assert.ok(m, `unexpected test script: ${pkg.scripts.test}`);
+  const n = Number(m[1]);
+  assert.ok(n >= 1 && n <= 8, `concurrency must stay bounded, got ${n}`);
+  assert.doesNotMatch(pkg.scripts.test, /--test-skip-pattern|--test-only/);
 });

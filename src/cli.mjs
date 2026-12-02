@@ -292,10 +292,12 @@ function parseArgs(argv) {
         continue;
       }
       flags[name] = a.slice(eq + 1);
-    } else if (a.startsWith('-')) {
+    } else if (a.startsWith('-') && a !== '-') {
       // A single-dash token is a flag, never a positional: `task show -x`
       // must fail as an unknown flag instead of resolving "-x" as an ID.
-      // A bare `--` remains the escape hatch for leading-dash positionals.
+      // A bare `-` stays positional: it is the documented "active task"
+      // sentinel (`task gate - <action>`). A bare `--` remains the escape
+      // hatch for any other leading-dash positional.
       unknownFlags.push(err('INVALID_ARGS', `unknown flag ${a}`));
     } else {
       positional.push(a);

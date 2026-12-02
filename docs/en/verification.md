@@ -15,7 +15,8 @@ that local evidence into a remote gate.
 
 | Local check | Copied result | Honest limit |
 | --- | --- | --- |
-| Local Node suite | `npm run test:fast` finished with exit 0: **1995 tests, 1995 pass, 0 fail, 0 cancelled, 0 skipped** | The log uses `--test-concurrency=2` over `tests/*.test.mjs`, the same glob as the complete Node suite but not a serial `npm test` execution; it also excludes the complete viewer lane |
+| Local Node suite | `npm test` finished with exit 0: **2070 tests, 2069 pass, 0 fail, 0 cancelled, 1 skipped** in **561 s** (2026-12-01) | Bounded parallel run (`--test-concurrency=4`) over `tests/*.test.mjs`; the only skip is the POSIX gate wrapper, which does not execute on win32. It excludes the complete viewer lane and `tests/eval/` (that lane was 5/5 separately). The serial run (`npm run test:serial`) is no longer the default |
+| Declarative eval | `node --test tests/eval/` exit 0: **5 pass, 0 fail** | Golden re-recorded after `project.root` became relative and `goalsTruncated` was added; it measures process/in-process parity, not model quality |
 | Local `doctor` | summary **38 ok / 2 warnings / 0 failures** | Local state after `update --reconcile`; the two residual warnings are discovery-scan truncation/partial depth. The former `docs-cli-drift` false positive for `--flag(span)` is fixed. This is one machine's health, not portable certification |
 | Scripted quickstart E2E | `elapsedMs` **8170** (**8.17 s**), init applied, Devin/OpenCode hook-gates installed (2 files per host) and final task in `CLOSE` revision 6 | Scripted measurement in a disposable fixture; neither human onboarding time nor external validation |
 | Paired benchmark v1 | **blocked, no empirical result** | Corpus and runner exist and their internal gates passed; API execution stayed blocked by an absent credential and CLI execution by the missing explicit spend confirmation |

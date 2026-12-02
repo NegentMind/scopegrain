@@ -219,11 +219,19 @@ test('task activate/deactivate preview without --apply; --apply moves the pointe
     assert.equal(off.output.cleared, true);
     assert.equal(fs.existsSync(pointer), false);
 
-    // Both paths share the NOT_FOUND gate.
+    // Both paths share the resolveTaskRef gate: a well-formed UUID that is
+    // absent is TASK_NOT_FOUND (getTask), a slug that matches nothing is
+    // NOT_FOUND. The preview must predict the apply outcome exactly.
     const unknown = '00000000-0000-4000-8000-000000000000';
     for (const extra of [[], ['--apply']]) {
       const missing = await call(
         ['task', 'activate', '--project', dir, unknown, ...extra]);
+      assert.equal(missing.code, 1);
+      assert.equal(missing.output.code, 'TASK_NOT_FOUND');
+    }
+    for (const extra of [[], ['--apply']]) {
+      const missing = await call(
+        ['task', 'activate', '--project', dir, 'no-such-slug', ...extra]);
       assert.equal(missing.code, 1);
       assert.equal(missing.output.code, 'NOT_FOUND');
     }

@@ -1,0 +1,1890 @@
+{
+  "name": "dry-run-gates",
+  "description": "CLI contract surface: interactive refusal, rejected flags, unknown commands, input validation, dry-run previews that write nothing, and CAS revision enforcement through the real binary.",
+  "recorded": {
+    "node": "v26.8.1",
+    "platform": "win32",
+    "scopegrain": "0.1.1"
+  },
+  "setup": {
+    "files": {
+      "answers.json": {
+        "name": "eval-gates",
+        "locale": "en",
+        "hosts": [
+          "claude"
+        ],
+        "paths": {
+          "plans": "docs/agent/plans",
+          "tasks": "docs/agent/tasks",
+          "reports": "docs/agent/reports",
+          "research": "docs/agent/research",
+          "decisions": "docs/agent/decisions",
+          "memory": ".scopegrain/memory",
+          "state": ".scopegrain/state"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "@root"
+      ],
+      "expectExit": 1,
+      "expectError": {
+        "error": {
+          "code": "INTERACTIVE_REQUIRED"
+        }
+      },
+      "expectState": {
+        "notExists": [
+          ".scopegrain/config.json"
+        ]
+      }
+    },
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "@root",
+        "--yes"
+      ],
+      "expectExit": 2,
+      "expectError": {
+        "error": {
+          "code": "INVALID_ARGS"
+        }
+      },
+      "expectState": {
+        "notExists": [
+          ".scopegrain/config.json"
+        ]
+      }
+    },
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "@root",
+        "--answers",
+        "@root/answers.json"
+      ],
+      "expectExit": 0,
+      "expectEnvelope": {
+        "mode": "dry-run"
+      },
+      "expectState": {
+        "notExists": [
+          ".scopegrain/config.json",
+          "CLAUDE.md"
+        ]
+      }
+    },
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "@root",
+        "--answers",
+        "@root/answers.json",
+        "--apply"
+      ],
+      "expectExit": 0,
+      "expectEnvelope": {
+        "mode": "applied",
+        "applied": true
+      },
+      "expectState": {
+        "exists": [
+          ".scopegrain/config.json"
+        ]
+      }
+    },
+    {
+      "cmd": [
+        "frobnicate"
+      ],
+      "expectExit": 2,
+      "expectError": {
+        "error": {
+          "code": "INVALID_ARGS"
+        }
+      }
+    },
+    {
+      "cmd": [
+        "inspect",
+        "--project",
+        "@root",
+        "--apply"
+      ],
+      "expectExit": 2,
+      "expectError": {
+        "error": {
+          "code": "INVALID_ARGS"
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "@root",
+        "--title",
+        "Gate task"
+      ],
+      "expectExit": 2,
+      "expectError": {
+        "error": {
+          "code": "INVALID_ARGS"
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "@root",
+        "--input",
+        "@root/missing-input.json"
+      ],
+      "expectExit": 1,
+      "expectError": {
+        "error": {
+          "code": "INPUT_NOT_FOUND"
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "list",
+        "--project",
+        "@root"
+      ],
+      "expectExit": 0,
+      "expectEnvelope": {
+        "tasks": [],
+        "malformed": []
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "@root",
+        "--title",
+        "Gate task",
+        "--contract",
+        "C",
+        "--author",
+        "eval"
+      ],
+      "expectExit": 0,
+      "expectEnvelope": {
+        "mode": "dry-run",
+        "applied": false,
+        "task": {
+          "state": "PLAN",
+          "revision": 0
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "list",
+        "--project",
+        "@root"
+      ],
+      "expectExit": 0,
+      "expectEnvelope": {
+        "tasks": [],
+        "malformed": []
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "@root",
+        "--title",
+        "Gate task",
+        "--contract",
+        "C",
+        "--author",
+        "eval",
+        "--apply"
+      ],
+      "expectExit": 0,
+      "expectEnvelope": {
+        "mode": "applied",
+        "task": {
+          "state": "PLAN",
+          "revision": 0
+        }
+      },
+      "save": {
+        "taskId": "task.id"
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "transition",
+        "--project",
+        "@root",
+        "${taskId}",
+        "ACT",
+        "--revision",
+        "5",
+        "--apply"
+      ],
+      "expectExit": 1,
+      "expectError": {
+        "error": {
+          "code": "REVISION_MISMATCH"
+        }
+      },
+      "expectState": {
+        "json": [
+          {
+            "path": "docs/agent/tasks/${taskId}.json",
+            "subset": {
+              "state": "PLAN",
+              "revision": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "transition",
+        "--project",
+        "@root",
+        "11111111-1111-4111-8111-111111111111",
+        "ACT",
+        "--revision",
+        "0",
+        "--apply"
+      ],
+      "expectExit": 1,
+      "expectError": {
+        "error": {
+          "code": "TASK_NOT_FOUND"
+        }
+      }
+    }
+  ],
+  "envelopes": [
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "<ROOT>"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "INTERACTIVE_REQUIRED",
+          "message": "init without --answers requires a terminal; no implicit writes",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "<ROOT>",
+        "--yes"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "INVALID_ARGS",
+          "message": "--yes is not supported; confirmation is always explicit",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "<ROOT>",
+        "--answers",
+        "<ROOT>/answers.json"
+      ],
+      "exit": 0,
+      "stdout": {
+        "mode": "dry-run",
+        "applied": false,
+        "files": [
+          {
+            "path": ".scopegrain/config.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/instructions.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/discovery.json",
+            "action": "create"
+          },
+          {
+            "path": "AGENTS.md",
+            "action": "create"
+          },
+          {
+            "path": "CLAUDE.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/claude-mcp.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/task-contract.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/policy/workflow.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/policy/operation-limits.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/policy/methodology.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/policy/agent-routing.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/plan-work.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/implement-task.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/intake.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/coordinate-plan.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/specify-change.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/triage-work.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/report-status.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/verify-work.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/review-change.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/audit-project.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/audit-harness.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/investigate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/compare-options.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/assess-release.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/plan-recovery.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/simplify-code.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/analyze-structure.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/audit-web-performance.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/requirements-analyst.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/verification-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/integration-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/release-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/task-brief.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/decision-request.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/review-request.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/recovery-brief.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/plan-brief.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/plan-execution.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/iteration-loop.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/finding-record.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/session-recitation.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/spec-brief.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/research-brief.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/human-decisions.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/resource-integrity.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/research-escalation.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/methodology.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/outcome-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/mcps/scopegrain.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/lead.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/architect.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/implementer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/algorithm-specialist.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/security-auditor.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/resilience-tester.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/performance-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/documentation.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/researcher.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/reviewer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agents/harness-maintainer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/project-onboarding/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/contract-execution/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/independent-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/planning-and-task-breakdown/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/spec-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/plan-coordination/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/incremental-implementation/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/systematic-debugging/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/debugging-and-error-recovery/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/test-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/code-review-and-quality/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/unified-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/source-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/context-engineering/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/security-and-hardening/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/documentation-and-adrs/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/git-workflow-and-versioning/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/shipping-and-launch/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/performance-optimization/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/code-simplification/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/session-handoff/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/select-capabilities/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/web-research/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/resolve-ambiguity/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/api-and-interface-design/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/api-design-principles/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/brainstorming/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/ci-cd-and-automation/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/constraint-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/deprecation-and-migration/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/discernment-nudge/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/doubt-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/artifact-completeness/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/clarify-intent/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/observability-and-instrumentation/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/plan-design-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/review-feedback/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/release-notes-one-pager/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/review-deep/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/writing-plans/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/safety.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/workflow.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/evidence.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/api-contract.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/clean-code.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/concurrency-async.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/core-engine.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/durability.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/frontend-web.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/indexes.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/js-ecosystem.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/mcp-integration.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/memory-budget.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/licensing-and-provenance.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/python-bindings.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/query-dsl.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/release-ci.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/server-mcp.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/architecture.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/backlog-format.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/build-system.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/clean-code-clean-architecture.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/definition-of-done.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/dev-tools.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/quality-floor.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/frontend-web.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/mcp-tools.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/observability-checklist.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/ocr-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/orchestration-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/performance-checklist.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/python-sdk.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/research-modules.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/security-checklist.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/ship-runbook.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/skills-engineering.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/test-suite.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/testing-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/graph-investigation.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/accessibility-checklist.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/reference-maintenance.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/rules-format.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/profiles/core.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/profiles/web.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/profiles/rust.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/profiles/python.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/profiles/database.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/task-domain.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/organic-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/work-unit-commits/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/skills/chained-pr/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/external-runner-contract.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/workflow-profiles.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/catalog.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-intake/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-coordinate-plan/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-specify-change/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-triage-work/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-report-status/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-verify-work/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-change/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-project/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-harness/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-investigate/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-compare-options/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-assess-release/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-recovery/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-simplify-code/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-analyze-structure/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-web-performance/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-requirements-analyst.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-verification-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-integration-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-release-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-outcome-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-lead.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-architect.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-implementer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-algorithm-specialist.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-security-auditor.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-resilience-tester.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-performance-engineer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-documentation.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-researcher.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-reviewer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-harness-maintainer.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-project-onboarding/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-contract-execution/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-independent-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-planning-and-task-breakdown/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-coordination/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-incremental-implementation/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-systematic-debugging/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-debugging-and-error-recovery/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-test-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-review-and-quality/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-unified-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-source-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-context-engineering/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-security-and-hardening/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-documentation-and-adrs/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-git-workflow-and-versioning/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-shipping-and-launch/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-performance-optimization/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-simplification/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-session-handoff/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-select-capabilities/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-web-research/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-resolve-ambiguity/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-api-and-interface-design/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-api-design-principles/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-brainstorming/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ci-cd-and-automation/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-constraint-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-deprecation-and-migration/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-discernment-nudge/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-doubt-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-artifact-completeness/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-clarify-intent/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-observability-and-instrumentation/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-design-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-feedback/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-release-notes-one-pager/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-deep/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-writing-plans/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-organic-driven-development/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work-unit-commits/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-chained-pr/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-start/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-finish/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-handoff/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-status/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-research/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ship/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rollback/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-simplify/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-codegraph/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cleanca/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-webperf/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/.gitignore",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/gitignore-proposal.txt",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/activation-plan.json",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/.gitattributes",
+            "action": "create"
+          }
+        ],
+        "discovery": {
+          "stacks": [],
+          "commands": [],
+          "fingerprint": "<SHA256>"
+        },
+        "methodology": "manual",
+        "nativeGateOffers": [],
+        "warnings": []
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
+        "init",
+        "--project",
+        "<ROOT>",
+        "--answers",
+        "<ROOT>/answers.json",
+        "--apply"
+      ],
+      "exit": 0,
+      "stdout": {
+        "mode": "applied",
+        "applied": true,
+        "structureIndex": {
+          "written": ".scopegrain/state/cache/structure-index.json",
+          "files": 3
+        },
+        "nativeGateOffers": [],
+        "created": 254,
+        "files": [
+          ".scopegrain/config.json",
+          ".scopegrain/instructions.md",
+          ".scopegrain/discovery.json",
+          "AGENTS.md",
+          "CLAUDE.md",
+          ".scopegrain/integrations/claude-mcp.json",
+          ".scopegrain/task-contract.md",
+          ".scopegrain/policy/workflow.json",
+          ".scopegrain/policy/operation-limits.json",
+          ".scopegrain/policy/methodology.json",
+          ".scopegrain/policy/agent-routing.json",
+          ".scopegrain/commands/plan-work.md",
+          ".scopegrain/commands/implement-task.md",
+          ".scopegrain/commands/intake.md",
+          ".scopegrain/commands/coordinate-plan.md",
+          ".scopegrain/commands/specify-change.md",
+          ".scopegrain/commands/triage-work.md",
+          ".scopegrain/commands/report-status.md",
+          ".scopegrain/commands/verify-work.md",
+          ".scopegrain/commands/review-change.md",
+          ".scopegrain/commands/audit-project.md",
+          ".scopegrain/commands/audit-harness.md",
+          ".scopegrain/commands/investigate.md",
+          ".scopegrain/commands/compare-options.md",
+          ".scopegrain/commands/assess-release.md",
+          ".scopegrain/commands/plan-recovery.md",
+          ".scopegrain/commands/simplify-code.md",
+          ".scopegrain/commands/analyze-structure.md",
+          ".scopegrain/commands/audit-web-performance.md",
+          ".scopegrain/agents/requirements-analyst.md",
+          ".scopegrain/agents/verification-engineer.md",
+          ".scopegrain/agents/integration-engineer.md",
+          ".scopegrain/agents/release-engineer.md",
+          ".scopegrain/prompts/task-brief.md",
+          ".scopegrain/prompts/decision-request.md",
+          ".scopegrain/prompts/review-request.md",
+          ".scopegrain/prompts/recovery-brief.md",
+          ".scopegrain/prompts/plan-brief.md",
+          ".scopegrain/prompts/plan-execution.md",
+          ".scopegrain/prompts/iteration-loop.md",
+          ".scopegrain/prompts/finding-record.md",
+          ".scopegrain/prompts/session-recitation.md",
+          ".scopegrain/prompts/spec-brief.md",
+          ".scopegrain/prompts/research-brief.md",
+          ".scopegrain/rules/human-decisions.md",
+          ".scopegrain/rules/resource-integrity.md",
+          ".scopegrain/rules/research-escalation.md",
+          ".scopegrain/rules/methodology.md",
+          ".scopegrain/skills/outcome-driven-development/SKILL.md",
+          ".scopegrain/mcps/scopegrain.json",
+          ".scopegrain/agents/lead.md",
+          ".scopegrain/agents/architect.md",
+          ".scopegrain/agents/implementer.md",
+          ".scopegrain/agents/algorithm-specialist.md",
+          ".scopegrain/agents/security-auditor.md",
+          ".scopegrain/agents/resilience-tester.md",
+          ".scopegrain/agents/performance-engineer.md",
+          ".scopegrain/agents/documentation.md",
+          ".scopegrain/agents/researcher.md",
+          ".scopegrain/agents/reviewer.md",
+          ".scopegrain/agents/harness-maintainer.md",
+          ".scopegrain/skills/project-onboarding/SKILL.md",
+          ".scopegrain/skills/contract-execution/SKILL.md",
+          ".scopegrain/skills/independent-review/SKILL.md",
+          ".scopegrain/skills/planning-and-task-breakdown/SKILL.md",
+          ".scopegrain/skills/spec-driven-development/SKILL.md",
+          ".scopegrain/skills/plan-coordination/SKILL.md",
+          ".scopegrain/skills/incremental-implementation/SKILL.md",
+          ".scopegrain/skills/systematic-debugging/SKILL.md",
+          ".scopegrain/skills/debugging-and-error-recovery/SKILL.md",
+          ".scopegrain/skills/test-driven-development/SKILL.md",
+          ".scopegrain/skills/code-review-and-quality/SKILL.md",
+          ".scopegrain/skills/unified-review/SKILL.md",
+          ".scopegrain/skills/source-driven-development/SKILL.md",
+          ".scopegrain/skills/context-engineering/SKILL.md",
+          ".scopegrain/skills/security-and-hardening/SKILL.md",
+          ".scopegrain/skills/documentation-and-adrs/SKILL.md",
+          ".scopegrain/skills/git-workflow-and-versioning/SKILL.md",
+          ".scopegrain/skills/shipping-and-launch/SKILL.md",
+          ".scopegrain/skills/performance-optimization/SKILL.md",
+          ".scopegrain/skills/code-simplification/SKILL.md",
+          ".scopegrain/skills/session-handoff/SKILL.md",
+          ".scopegrain/skills/select-capabilities/SKILL.md",
+          ".scopegrain/skills/web-research/SKILL.md",
+          ".scopegrain/skills/resolve-ambiguity/SKILL.md",
+          ".scopegrain/skills/api-and-interface-design/SKILL.md",
+          ".scopegrain/skills/api-design-principles/SKILL.md",
+          ".scopegrain/skills/brainstorming/SKILL.md",
+          ".scopegrain/skills/ci-cd-and-automation/SKILL.md",
+          ".scopegrain/skills/constraint-driven-development/SKILL.md",
+          ".scopegrain/skills/deprecation-and-migration/SKILL.md",
+          ".scopegrain/skills/discernment-nudge/SKILL.md",
+          ".scopegrain/skills/doubt-driven-development/SKILL.md",
+          ".scopegrain/skills/artifact-completeness/SKILL.md",
+          ".scopegrain/skills/clarify-intent/SKILL.md",
+          ".scopegrain/skills/observability-and-instrumentation/SKILL.md",
+          ".scopegrain/skills/plan-design-review/SKILL.md",
+          ".scopegrain/skills/review-feedback/SKILL.md",
+          ".scopegrain/skills/release-notes-one-pager/SKILL.md",
+          ".scopegrain/skills/review-deep/SKILL.md",
+          ".scopegrain/skills/writing-plans/SKILL.md",
+          ".scopegrain/rules/safety.md",
+          ".scopegrain/rules/workflow.md",
+          ".scopegrain/rules/evidence.md",
+          ".scopegrain/rules/review.md",
+          ".scopegrain/rules/api-contract.md",
+          ".scopegrain/rules/clean-code.md",
+          ".scopegrain/rules/concurrency-async.md",
+          ".scopegrain/rules/core-engine.md",
+          ".scopegrain/rules/durability.md",
+          ".scopegrain/rules/frontend-web.md",
+          ".scopegrain/rules/indexes.md",
+          ".scopegrain/rules/js-ecosystem.md",
+          ".scopegrain/rules/mcp-integration.md",
+          ".scopegrain/rules/memory-budget.md",
+          ".scopegrain/rules/licensing-and-provenance.md",
+          ".scopegrain/rules/python-bindings.md",
+          ".scopegrain/rules/query-dsl.md",
+          ".scopegrain/rules/release-ci.md",
+          ".scopegrain/rules/server-mcp.md",
+          ".scopegrain/references/architecture.md",
+          ".scopegrain/references/backlog-format.md",
+          ".scopegrain/references/build-system.md",
+          ".scopegrain/references/clean-code-clean-architecture.md",
+          ".scopegrain/references/definition-of-done.md",
+          ".scopegrain/references/dev-tools.md",
+          ".scopegrain/references/quality-floor.md",
+          ".scopegrain/references/frontend-web.md",
+          ".scopegrain/references/mcp-tools.md",
+          ".scopegrain/references/observability-checklist.md",
+          ".scopegrain/references/ocr-review.md",
+          ".scopegrain/references/orchestration-patterns.md",
+          ".scopegrain/references/performance-checklist.md",
+          ".scopegrain/references/python-sdk.md",
+          ".scopegrain/references/research-modules.md",
+          ".scopegrain/references/security-checklist.md",
+          ".scopegrain/references/ship-runbook.md",
+          ".scopegrain/references/skills-engineering.md",
+          ".scopegrain/references/test-suite.md",
+          ".scopegrain/references/testing-patterns.md",
+          ".scopegrain/references/graph-investigation.md",
+          ".scopegrain/references/accessibility-checklist.md",
+          ".scopegrain/references/reference-maintenance.md",
+          ".scopegrain/references/rules-format.md",
+          ".scopegrain/profiles/core.json",
+          ".scopegrain/profiles/web.json",
+          ".scopegrain/profiles/rust.json",
+          ".scopegrain/profiles/python.json",
+          ".scopegrain/profiles/database.json",
+          ".scopegrain/references/task-domain.md",
+          ".scopegrain/skills/organic-driven-development/SKILL.md",
+          ".scopegrain/skills/work-unit-commits/SKILL.md",
+          ".scopegrain/skills/chained-pr/SKILL.md",
+          ".scopegrain/references/external-runner-contract.md",
+          ".scopegrain/references/workflow-profiles.md",
+          ".scopegrain/catalog.json",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-intake/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-coordinate-plan/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-specify-change/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-triage-work/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-report-status/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-verify-work/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-change/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-project/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-harness/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-investigate/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-compare-options/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-assess-release/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-recovery/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-simplify-code/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-analyze-structure/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-web-performance/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-requirements-analyst.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-verification-engineer.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-integration-engineer.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-release-engineer.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-outcome-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-lead.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-architect.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-implementer.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-algorithm-specialist.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-security-auditor.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-resilience-tester.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-performance-engineer.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-documentation.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-researcher.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-reviewer.md",
+          ".scopegrain/integrations/native/claude/.claude/agents/scopegrain-harness-maintainer.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-project-onboarding/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-contract-execution/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-independent-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-planning-and-task-breakdown/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-coordination/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-incremental-implementation/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-systematic-debugging/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-debugging-and-error-recovery/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-test-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-review-and-quality/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-unified-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-source-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-context-engineering/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-security-and-hardening/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-documentation-and-adrs/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-git-workflow-and-versioning/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-shipping-and-launch/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-performance-optimization/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-simplification/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-session-handoff/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-select-capabilities/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-web-research/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-resolve-ambiguity/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-api-and-interface-design/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-api-design-principles/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-brainstorming/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ci-cd-and-automation/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-constraint-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-deprecation-and-migration/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-discernment-nudge/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-doubt-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-artifact-completeness/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-clarify-intent/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-observability-and-instrumentation/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-design-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-feedback/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-release-notes-one-pager/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-deep/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-writing-plans/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-organic-driven-development/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work-unit-commits/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-chained-pr/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-start/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-finish/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-handoff/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-status/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-research/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ship/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rollback/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-simplify/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-codegraph/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cleanca/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-webperf/SKILL.md",
+          ".scopegrain/.gitignore",
+          ".scopegrain/integrations/gitignore-proposal.txt",
+          ".scopegrain/integrations/native/activation-plan.json",
+          ".scopegrain/.gitattributes"
+        ],
+        "noop": [],
+        "counts": {
+          "create": 254,
+          "noop": 0,
+          "conflict": 0
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
+        "frobnicate"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "INVALID_ARGS",
+          "message": "unknown command 'frobnicate'; run scopegrain --help",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "cmd": [
+        "inspect",
+        "--project",
+        "<ROOT>",
+        "--apply"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "INVALID_ARGS",
+          "message": "--apply is not valid for inspect",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "<ROOT>",
+        "--title",
+        "Gate task"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "INVALID_ARGS",
+          "message": "--contract is required",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "<ROOT>",
+        "--input",
+        "<ROOT>/missing-input.json"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "INPUT_NOT_FOUND",
+          "message": "task input not found: <ROOT>\\missing-input.json",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "list",
+        "--project",
+        "<ROOT>"
+      ],
+      "exit": 0,
+      "stdout": {
+        "tasks": [],
+        "malformed": []
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "<ROOT>",
+        "--title",
+        "Gate task",
+        "--contract",
+        "C",
+        "--author",
+        "eval"
+      ],
+      "exit": 0,
+      "stdout": {
+        "mode": "dry-run",
+        "applied": false,
+        "task": {
+          "schemaVersion": 1,
+          "id": "<UUID>",
+          "title": "Gate task",
+          "slug": "001-gate-task",
+          "contract": "C",
+          "authorContext": "eval",
+          "scope": [],
+          "state": "PLAN",
+          "revision": 0,
+          "verification": null,
+          "review": null,
+          "createdAt": "<TS>",
+          "updatedAt": "<TS>",
+          "history": [
+            {
+              "at": "<TS>",
+              "event": "created",
+              "state": "PLAN",
+              "revision": 0,
+              "runId": "<UUID>"
+            }
+          ]
+        },
+        "files": [
+          {
+            "path": "docs/agent/tasks/<UUID>.json",
+            "action": "create"
+          }
+        ]
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
+        "task",
+        "list",
+        "--project",
+        "<ROOT>"
+      ],
+      "exit": 0,
+      "stdout": {
+        "tasks": [],
+        "malformed": []
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
+        "task",
+        "create",
+        "--project",
+        "<ROOT>",
+        "--title",
+        "Gate task",
+        "--contract",
+        "C",
+        "--author",
+        "eval",
+        "--apply"
+      ],
+      "exit": 0,
+      "stdout": {
+        "mode": "applied",
+        "applied": true,
+        "task": {
+          "schemaVersion": 1,
+          "id": "<UUID>",
+          "title": "Gate task",
+          "slug": "001-gate-task",
+          "contract": "C",
+          "authorContext": "eval",
+          "scope": [],
+          "state": "PLAN",
+          "revision": 0,
+          "verification": null,
+          "review": null,
+          "createdAt": "<TS>",
+          "updatedAt": "<TS>",
+          "history": [
+            {
+              "at": "<TS>",
+              "event": "created",
+              "state": "PLAN",
+              "revision": 0,
+              "runId": "<UUID>"
+            }
+          ]
+        },
+        "created": 1,
+        "files": [
+          "docs/agent/tasks/<UUID>.json"
+        ],
+        "noop": []
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
+        "task",
+        "transition",
+        "--project",
+        "<ROOT>",
+        "<UUID>",
+        "ACT",
+        "--revision",
+        "5",
+        "--apply"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "REVISION_MISMATCH",
+          "message": "expected revision 5 but stored 0",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "cmd": [
+        "task",
+        "transition",
+        "--project",
+        "<ROOT>",
+        "<UUID>",
+        "ACT",
+        "--revision",
+        "0",
+        "--apply"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "TASK_NOT_FOUND",
+          "message": "task not found: <UUID>",
+          "retryable": false
+        }
+      }
+    }
+  ],
+  "storeHash": "799d0a4e78fa3e90c205a62baefa63c22db7161afc3d6d4e101872ddb8485ca0"
+}

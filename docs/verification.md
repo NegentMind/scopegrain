@@ -11,7 +11,8 @@ evidencia local en un gate remoto.
 
 | Comprobacion local | Resultado copiado | Limite honesto |
 | --- | --- | --- |
-| Suite Node local | `npm run test:fast` termino con exit 0: **1995 tests, 1995 pass, 0 fail, 0 cancelled, 0 skipped** | El log usa `--test-concurrency=2` sobre `tests/*.test.mjs`, la misma glob de la suite Node completa pero no una ejecucion serial de `npm test`; tampoco incluye el carril completo del viewer |
+| Suite Node local | `npm test` termino con exit 0: **2070 tests, 2069 pass, 0 fail, 0 cancelled, 1 skipped** en **561 s** (2026-12-01) | Ejecucion paralela acotada (`--test-concurrency=4`) sobre `tests/*.test.mjs`; el unico skip es el wrapper POSIX del gate, que no se ejecuta en win32. No incluye el carril completo del viewer ni `tests/eval/` (ese carril dio 5/5 aparte). La ejecucion serial (`npm run test:serial`) ya no es el valor por defecto |
+| Eval declarativo | `node --test tests/eval/` exit 0: **5 pass, 0 fail** | Golden re-grabado tras cambiar `project.root` a forma relativa y anadir `goalsTruncated`; mide paridad proceso/in-process, no calidad del modelo |
 | `doctor` local | resumen **38 ok / 2 warnings / 0 failures** | Estado local tras `update --reconcile`; los dos warnings residuales son truncamiento/profundidad parcial del scan de discovery. El falso positivo `docs-cli-drift` de `--flag(span)` ya esta corregido. Es salud de una maquina concreta, no certificacion portable |
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
 | Benchmark pareado v1 | **bloqueado, sin resultado empirico** | Corpus y runner existen y sus gates internos pasaron; la ejecucion API quedo bloqueada por credencial ausente y la CLI por falta de confirmacion explicita de gasto |

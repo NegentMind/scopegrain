@@ -189,8 +189,12 @@ test('ENOSPC on the commit marker never half-commits silently', () => {
       f.journal, 'operations', result.operationId, 'commit.json')), false);
     const head = readHead(f);
     assert.equal(head.activeOperation.operationId, result.operationId);
+    // A new source (not a noop, not a conflicting rewrite) must be refused:
+    // the active pointer blocks any journaled write until recovery.
+    const fresh = { sourceKind: 'task', recordId: 'item2', sourceRevision: 0,
+      areaIds: [f.area], file: { rel: 'records/item2', content: 'other' } };
     assert.throws(
-      () => applyJournaledCreation(f.bound, [change([f.area])]),
+      () => applyJournaledCreation(f.bound, [fresh]),
       (e) => e.code === 'JOURNAL_RECOVERY_REQUIRED');
     // Without a commit marker the operation reads as 'prepared', so the only
     // accepted decision is abandon (which preserves the applied source);

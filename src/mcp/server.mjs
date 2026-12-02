@@ -1000,11 +1000,12 @@ export function createMCPTools(ctx, z) {
           metrics: z.record(z.unknown()).optional(),
           status: z.enum(GOAL_STATUSES).optional()
             .describe('initial status (default open)'),
-          successMetrics: z.array(z.record(z.unknown())).optional()
+          successMetrics: z.array(z.record(z.unknown())).max(64).optional()
             .describe('{name, operator, target, current?, source?} items; '
               + 'validated by the core'),
           guardrails: z.array(
-            z.union([z.string(), z.record(z.unknown())])).optional()
+            z.union([z.string().max(MAX_ARG_CHARS), z.record(z.unknown())]))
+            .max(64).optional()
             .describe('non-empty strings or metric items; validated by '
               + 'the core'),
           priority: z.enum(GOAL_PRIORITIES).optional(),
@@ -1013,7 +1014,8 @@ export function createMCPTools(ctx, z) {
           modality: z.enum(GOAL_MODALITIES).optional(),
           parentGoalId: z.string().max(MAX_ARG_CHARS).optional()
             .describe('existing goal UUID; a dangling parent is rejected'),
-          linkedPlanKeys: z.array(z.string().max(MAX_ARG_CHARS)).optional()
+          linkedPlanKeys: z.array(z.string().max(MAX_ARG_CHARS)).max(64)
+            .optional()
             .describe('plan slugs; deduplicated by the core'),
           notes: z.string().max(MAX_ARG_CHARS).optional(),
         },

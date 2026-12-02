@@ -330,16 +330,19 @@ test('scanDocText ignores placeholders and flag-only invocations', () => {
 test('doctor skips the drift check when a project has no docs', () => {
   const { dir, ctx } = bootstrapped();
   try {
-    // Init renders AGENTS.md/CLAUDE.md; the scan set now includes them, so
-    // the skip path is exercised with the instruction files removed.
-    for (const name of ['AGENTS.md', 'CLAUDE.md']) {
-      fs.rmSync(path.join(dir, name), { force: true });
+    // Init renders instruction and contribution documents; the scan set
+    // includes them, so the skip path needs a project with no markdown at
+    // all. Removing only AGENTS.md/CLAUDE.md would leave CONTRIBUTING.md.
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith('.md')) fs.rmSync(path.join(dir, name), { force: true });
     }
     const report = runDoctor(ctx);
     const check = driftCheck(report);
     assert.equal(check.ok, true);
     assert.ok(check.detail.startsWith('skipped:'));
-    assert.equal(report.status, 'ready');
+    // The overall status is intentionally not asserted: deleting the
+    // harness-owned instruction files is itself a failure for the
+    // generated-files check, which is a different invariant.
   } finally { cleanup(dir); }
 });
 

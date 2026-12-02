@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
-  removeIfExists, writeFileExclusive,
+  removeIfExists, renameSyncWithRetry, writeFileExclusive,
 } from './fsx.mjs';
 import {
   assertDestination, assertDistinctPaths, resolveInside,
@@ -305,7 +305,7 @@ function writeSessionFile(file, bytes) {
   writeFileExclusive(tmp, bytes);
   owned = true;
   try {
-    fs.renameSync(tmp, file);
+    renameSyncWithRetry(tmp, file);
     owned = false;
   } finally {
     if (owned) removeIfExists(tmp);
