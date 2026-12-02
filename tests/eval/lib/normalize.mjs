@@ -140,7 +140,13 @@ export function hashStateTree(root) {
       }
       let content;
       try {
-        content = normalizeString(fs.readFileSync(abs, 'utf8'), forms);
+        // State files embed native paths (host MCP fragments carry the
+        // project root plus its relative tail). Root substitution alone
+        // leaves the separator, so a Windows recording and a Linux replay
+        // hash differently. Separators are normalized for the hash only;
+        // the on-disk bytes are never rewritten.
+        content = normalizeString(fs.readFileSync(abs, 'utf8'), forms)
+          .split('\\').join('/');
       } catch {
         content = fs.readFileSync(abs); // binary: hash bytes as-is
       }
