@@ -142,15 +142,21 @@ export function acquireVerifiedLock(lockPath, code, existsMessage, options) {
     `${JSON.stringify({ t: token, pid: process.pid,
       at: Date.now() })}\n`);
   let fd;
+  // Windows reports a held/just-created file as EPERM or EBUSY instead of
+  // EEXIST when another process (scanner, indexer) still has a handle on
+  // it. Both mean "someone else holds this path", so they follow the same
+  // reclaim-then-fail-closed path as EEXIST.
+  const contended = (e) => e && ['EEXIST', 'EPERM', 'EBUSY', 'EACCES']
+    .includes(e.code);
   try {
     fd = fs.openSync(lockPath, 'wx');
   } catch (e) {
-    if (e && e.code === 'EEXIST') {
+    if (contended(e)) {
       tryReclaimStaleLock(lockPath, staleMs, orphanStaleMs);
       try {
         fd = fs.openSync(lockPath, 'wx');
       } catch (e2) {
-        if (e2 && e2.code === 'EEXIST') throw err(code, existsMessage);
+        if (contended(e2)) throw err(code, existsMessage);
         throw e2;
       }
     } else {

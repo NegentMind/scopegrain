@@ -129,7 +129,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: npm run test:coverage
       - name: Run eval scenario + golden replay suite
-        run: node --test tests/eval/
+        run: node --test tests/eval/*.test.mjs
 
   audit:
     name: Dependency audit (informational)
