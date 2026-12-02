@@ -4,6 +4,47 @@
 > English translation of the canonical Spanish document
 > (`../security.md`). The Spanish version prevails.
 
+## What this is and is not
+
+This section states the operational positioning against
+`policy/operation-limits.json`. The cited fields declare surface limits;
+they do not certify what the host does outside the flow.
+
+**What this is**
+
+- A traceability and proportional-rigor harness for agents: accounting
+  covers only explicitly recorded operations (`budgetMeasures` =
+  `"explicitly-recorded-operations-only"`) and tokens are self-reported
+  without verification (`tokenMeasures` = `"self-reported-unverified"`).
+- Project-local state with a journal and
+  [explicit recovery](journal-recovery.md) for harness-owned records; the
+  policy does not certify that property; it only bounds the surface through
+  `maxDocumentBytes`, `maxPlanTasks` and `maxSessionEvents`.
+- Fail-closed local integrity for harness-owned writes — create-only,
+  lock/CAS and rename described below — whose external coverage is limited
+  by `gateCoverage` = `"edit-class"`.
+- Advisory discipline for agent workflows: instructions, attestations and
+  gates structure the work, but evidence is not authenticated
+  (`authenticatesEvidence` = `false`) and the core does not intercept native
+  tools (`interceptsNativeTools` = `false`).
+
+**What this is not**
+
+- Not a sandbox: shell, network, MCP calls, host UI and non-edit tools
+  execute unmediated by Scopegrain because `interceptsNativeTools` = `false`
+  and `gateCoverage` = `"edit-class"`.
+- Not an authentication system: the policy declares
+  `authenticatesEvidence` = `false`; author/reviewer identities are
+  declarations and evidence is recorded without authentication. The opt-in
+  Ed25519 journal seal has no external anchoring.
+- Not multi-machine synchronization: state is project-local by design.
+  `policy/operation-limits.json` has no replication field; the
+  `maxSessionEvents` and `budgetMeasures` counters describe locally recorded
+  operation, not cross-machine coordination.
+- No guarantee that attestations reflect reality: `tokenMeasures` =
+  `"self-reported-unverified"` and `authenticatesEvidence` = `false` mean
+  the caller reports tokens/evidence without independent observation.
+
 ## Controls and verification evidence
 
 The following controls are implemented in the code; their proven scope

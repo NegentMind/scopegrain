@@ -9,7 +9,9 @@ import {
   catalogDestRel, getResource, loadWorkspaceCatalog, resolveCatalogEntry,
   resolveInvocation, validateProfile,
 } from './catalog.mjs';
-import { loadLimits, loadPolicy } from './policy.mjs';
+import {
+  GATE_COVERAGE_DEFAULT, loadLimits, loadPolicy, terminalStates,
+} from './policy.mjs';
 import { getTask } from './tasks.mjs';
 import { suggestCapabilities } from './task-suggest.mjs';
 import { resolveAgentRouting } from './agent-routing.mjs';
@@ -30,6 +32,26 @@ const ALLOWED = new Set([
   'arguments', 'script', 'lazy', 'full',
 ]);
 const INTERACTIONS = new Set(['direct', 'guided']);
+const GATE_SHELL_WARNING = 'gate-coverage: shell execution is not intercepted;'
+  + ' commands run outside the edit-class gate';
+
+// Shell exposure is read from declared workflow facts only. A pending
+// step.verify is a declared verification expectation whose mechanical check
+// requires command execution; the state-machine `verify` action means the
+// current lifecycle expects that execution now. Completed verification
+// attestations are evidence, not a future execution signal, so they
+// deliberately do not trigger this warning.
+function expectsShellExecution(commandId, task, permittedActions) {
+  if (commandId === 'verify-work') return true;
+  if (task === null) return false;
+  if (Array.isArray(permittedActions) && permittedActions.includes('verify')) {
+    return true;
+  }
+  if (terminalStates().includes(task.state)) return false;
+  return Array.isArray(task.steps) && task.steps.some((step) =>
+    step.status === 'pending'
+    && typeof step.verify === 'string' && step.verify.trim() !== '');
+}
 
 /**
  * Minimal context shape consumed directly by workflow packet assembly.
@@ -372,6 +394,11 @@ export function buildWorkflowPacket(ctx, opts = {}) {
   // Unknown ids warn, never fail: a stale ref must not brick packet
   // assembly. An unreadable store degrades to the same warning path.
   const packetWarnings = [];
+  const gateCoverage = limits.gateCoverage ?? GATE_COVERAGE_DEFAULT;
+  if (gateCoverage === 'edit-class'
+      && expectsShellExecution(inv.canonicalId, task, allowedActions)) {
+    packetWarnings.push(GATE_SHELL_WARNING);
+  }
   let verifyIndex = null;
   try {
     verifyIndex = new Map(listVerifyCommands(ctx).commands

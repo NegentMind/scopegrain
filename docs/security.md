@@ -1,5 +1,47 @@
 # Seguridad y modelo de confianza
 
+## Qué es y qué no es
+
+Esta sección fija el posicionamiento operativo contra
+`policy/operation-limits.json`. Los campos citados declaran límites de la
+superficie; no certifican lo que el anfitrión haga fuera del flujo.
+
+**Qué es**
+
+- Un harness de trazabilidad y rigor proporcional para agentes: la
+  contabilidad cubre solo operaciones explícitamente registradas
+  (`budgetMeasures` = `"explicitly-recorded-operations-only"`) y los tokens
+  son autodeclarados sin verificación (`tokenMeasures` =
+  `"self-reported-unverified"`).
+- Estado project-local con journal y
+  [recuperación explícita](journal-recovery.md) para registros harness-owned;
+  la política no certifica esa propiedad, solo acota la superficie mediante
+  `maxDocumentBytes`, `maxPlanTasks` y `maxSessionEvents`.
+- Integridad local fail-closed para escrituras harness-owned — create-only,
+  lock/CAS y rename descritos abajo — cuya cobertura externa queda limitada
+  por `gateCoverage` = `"edit-class"`.
+- Disciplina advisory para flujos de agentes: instrucciones, attestations y
+  gates estructuran el trabajo, pero la evidencia no se autentica
+  (`authenticatesEvidence` = `false`) y el núcleo no intercepta herramientas
+  nativas (`interceptsNativeTools` = `false`).
+
+**Qué no es**
+
+- No es un sandbox: shell, red, llamadas MCP, UI del anfitrión y herramientas
+  no-edit ejecutan sin mediación de Scopegrain porque `interceptsNativeTools`
+  = `false` y `gateCoverage` = `"edit-class"`.
+- No es un sistema de autenticación: la política declara
+  `authenticatesEvidence` = `false`; las identidades de autor/revisor son
+  declaraciones y la evidencia se registra sin autenticación. El sello
+  Ed25519 opt-in del journal carece de anclaje externo.
+- No es sincronización multi-máquina: el estado es project-local por diseño.
+  En `policy/operation-limits.json` no existe campo de replicación; los
+  contadores `maxSessionEvents` y `budgetMeasures` describen operación
+  registrada localmente, no coordinación entre máquinas.
+- No garantiza que las attestations reflejen realidad: `tokenMeasures` =
+  `"self-reported-unverified"` y `authenticatesEvidence` = `false` significan
+  que el llamador reporta tokens/evidencia sin observación independiente.
+
 ## Controles y evidencia de verificacion
 
 Los siguientes controles estan implementados en el codigo; su
