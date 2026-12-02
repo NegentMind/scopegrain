@@ -47,6 +47,14 @@ export const COMMAND_SPECS = {
       '--fail-on-error'], pos: 0,
     usage: 'journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]',
   },
+  'journal export-anchor': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'journal export-anchor --project PATH [--config REL] [--apply]',
+  },
+  'journal verify-anchor': {
+    flags: ['--project', '--config', '--fail-on-error'], pos: 1,
+    usage: 'journal verify-anchor FILE [--project PATH] [--config REL] [--fail-on-error]',
+  },
   'journal compact': {
     flags: ['--project', '--config', '--apply'], pos: 0,
     usage: 'journal compact --project PATH [--config REL] [--apply]',
@@ -722,7 +730,7 @@ const FAMILY_DESCRIPTIONS = {
   assess: 'evidence-only risk classification of a unified diff',
   view: 'serve the loopback project API/viewer',
   workspace: 'workspace enrollment records',
-  journal: 'pending journal operations and recovery',
+  journal: 'pending journal operations, recovery and integrity anchors',
   structure: 'structural code index (scan/status/show/refresh)',
   vantadb: 'optional VantaDB memory backend integration',
   capture: 'bounded external-input capture store and review',
@@ -770,7 +778,7 @@ export function helpResult() {
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize',
       'JSON creation previews do not reserve IDs; use IDs returned by --apply',
       'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
-      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition/activate/deactivate/doc, checklist mark, goal create/transition, memory add, journal compact/checkpoint, report save, helper install, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
+      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition/activate/deactivate/doc, checklist mark, goal create/transition, memory add, journal compact/checkpoint/export-anchor, report save, helper install, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
       'intake.mode (off|capture|suggest|auto) lives in .scopegrain/config.json under "intake"; edit the key directly — it is not an interactive wizard question and init --answers does not carry it',
       'Methodology checks and stored approvals are not native tool permissions',
       '--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it',

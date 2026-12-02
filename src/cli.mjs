@@ -56,6 +56,8 @@ export const COMMANDS = {
   'journal recover': COMMAND_SPECS['journal recover'],
   'journal checkpoint': COMMAND_SPECS['journal checkpoint'],
   'journal verify': COMMAND_SPECS['journal verify'],
+  'journal export-anchor': COMMAND_SPECS['journal export-anchor'],
+  'journal verify-anchor': COMMAND_SPECS['journal verify-anchor'],
   'journal compact': COMMAND_SPECS['journal compact'],
   'structure scan': COMMAND_SPECS['structure scan'],
   'structure status': COMMAND_SPECS['structure status'],

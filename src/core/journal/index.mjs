@@ -1500,3 +1500,10 @@ export function recoverJournalOperation(bound, operationId, options) {
   if (failure) throw failure;
   return result;
 }
+
+// Anchor export/verification lives in anchor.mjs; re-exported here so
+// consumers never bypass the domain package boundary.
+export {
+  buildJournalAnchor, prepareJournalAnchorExport, writeJournalAnchorExport,
+  verifyJournalAnchorArtifact,
+} from './anchor.mjs';

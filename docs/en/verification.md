@@ -809,3 +809,31 @@ Node runtime, without a shell. Evidence includes `pinnedExe`,
 non-regular structure fails with `VERIFY_EXEC_REJECTED`. Verified with
 `node --test tests/verify-commands.test.mjs tests/verify-path-pin.test.mjs`
 (31 pass, 0 fail).
+
+## External journal anchor
+
+`journal export-anchor --project PATH [--config REL] [--apply]` builds a
+self-contained JSON artifact from the latest signed checkpoint. The default
+preview prints the artifact without writing; `--apply` creates it, without
+overwriting divergent content, at
+`<paths.state>/integrity/anchor-<checkpointSeq>-<timestamp>.json`. The artifact
+carries `checkpointDigest`, `chainHead`, the complete signed checkpoint, the
+Ed25519 signature, the SPKI/PEM public key and the closed offline-verification
+instructions. The operator must copy that file outside the project tree: the
+in-project copy is only the initial export, not media separation.
+
+Offline verification: `scopegrain journal verify-anchor FILE [--project PATH]
+[--config REL] [--fail-on-error]` reads `FILE` under a size bound, writes
+nothing and requires no project context. It validates the closed shape,
+`sha256(canonicalJSON(checkpoint))`, the public-key `keyId` fingerprint and the
+signature over the canonical checkpoint bytes. When `--project` is passed, it
+adds a match check against the current local public key. It does not prove the
+copy's provenance or that the key is authentic; that trust comes from
+preserving the exported copy outside the attacker's reach or from
+authenticating the key through an independent channel.
+
+`checkpointDigest` is the external reference. If the journal was not supposed
+to advance, compare it with `journal verify --expect-digest HEX`. When later
+legitimate checkpoints exist, that flag is not a prefix comparison: require
+the line carrying the anchor's `checkpointSeq` to keep the exported digest and
+require `journal verify` to validate the complete chain.

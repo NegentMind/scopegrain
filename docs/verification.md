@@ -821,3 +821,32 @@ usando el runtime Node actual, sin shell. La evidencia incluye `pinnedExe`,
 enlazada o no regular produce `VERIFY_EXEC_REJECTED`. Verificado con
 `node --test tests/verify-commands.test.mjs tests/verify-path-pin.test.mjs`
 (31 pass, 0 fail).
+
+## Ancla externa del journal
+
+`journal export-anchor --project PATH [--config REL] [--apply]` construye un
+artefacto JSON autocontenido a partir del ultimo checkpoint firmado. La vista
+previa por defecto imprime el artefacto y no escribe; `--apply` lo crea, sin
+sobrescribir contenido divergente, en
+`<paths.state>/integrity/anchor-<checkpointSeq>-<timestamp>.json`. El artefacto
+incluye `checkpointDigest`, `chainHead`, el checkpoint firmado completo, la
+firma Ed25519, la clave publica SPKI/PEM y las instrucciones cerradas de
+verificacion offline. El operador debe copiar ese archivo fuera del arbol del
+proyecto: la copia dentro del proyecto es solo la exportacion inicial, no una
+separacion de medios.
+
+Verificacion offline: `scopegrain journal verify-anchor FILE [--project PATH]
+[--config REL] [--fail-on-error]` lee `FILE` con cota de tamano, no escribe y
+no exige contexto de proyecto. Prueba la forma cerrada,
+`sha256(canonicalJSON(checkpoint))`, el fingerprint `keyId` de la clave publica
+y la firma sobre los bytes canonicos del checkpoint. Si se pasa `--project`,
+añade una comprobacion de coincidencia con la clave publica local actual. No
+prueba la procedencia de la copia ni que la clave sea autentica; esa confianza
+viene de preservar la copia exportada fuera del alcance del atacante o de
+autenticar la clave por un canal independiente.
+
+`checkpointDigest` es la referencia externa. Si el journal no debia avanzar,
+puede contrastarse con `journal verify --expect-digest HEX`. Si existen
+checkpoints posteriores legitimos, ese flag no es una comparacion de prefijo:
+hay que exigir que la linea con el `checkpointSeq` del ancla conserve el digest
+exportado y que `journal verify` valide la cadena completa.

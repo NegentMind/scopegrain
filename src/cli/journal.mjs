@@ -3,6 +3,36 @@ import { resolveContext } from '../core/context.mjs';
 import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 export async function cmdJournal(sub, positional, flags, io) {
+  if (sub === 'verify-anchor') {
+    const { verifyJournalAnchorArtifact } =
+      await import('../core/journal.mjs');
+    const input = readInputFile(positional[0], 'journal anchor');
+    const result = verifyJournalAnchorArtifact(input);
+    if (flags['--project'] !== undefined || flags['--config'] !== undefined) {
+      const { bindWorkspace: bindAnchorWorkspace, getWorkspace: getAnchorWorkspace } =
+        await import('../core/workspaces.mjs');
+      const { journalSigningPublicKey } =
+        await import('../core/integrity/checkpoints.mjs');
+      const anchorCtx = resolveContext({
+        project: projectFlag(flags), config: flags['--config'],
+      });
+      const anchorWorkspace = getAnchorWorkspace(anchorCtx);
+      const anchorBound = bindAnchorWorkspace(anchorCtx, {
+        areaIds: anchorWorkspace.areas.map((area) => area.id) });
+      const local = journalSigningPublicKey(anchorBound);
+      const embeddedPem = input !== null && typeof input === 'object'
+        && !Array.isArray(input) && input.publicKey !== null
+        && typeof input.publicKey === 'object' && !Array.isArray(input.publicKey)
+        && typeof input.publicKey.pem === 'string' ? input.publicKey.pem : null;
+      const matches = local !== null && embeddedPem !== null
+        && local.pem === embeddedPem;
+      result.checks.push({ name: 'local-public-key', ok: matches,
+        detail: { keyId: local === null ? null : local.keyId } });
+      result.ok = result.checks.every((check) => check.ok);
+    }
+    if (flags['--fail-on-error'] === true && !result.ok) io.exitCode = 1;
+    return result;
+  }
   const { bindWorkspace, getWorkspace } = await import('../core/workspaces.mjs');
   const { getJournalOperation, listJournalPending, prepareJournalRecovery, recoverJournalOperation, compactJournal, countJournalPending } = await import('../core/journal.mjs');
   const ctx = resolveContext({
@@ -21,6 +51,31 @@ export async function cmdJournal(sub, positional, flags, io) {
       };
     }
     return createJournalCheckpoint(bound);
+  }
+  if (sub === 'export-anchor') {
+    const { prepareJournalAnchorExport, writeJournalAnchorExport } =
+      await import('../core/journal.mjs');
+    if (!flags['--apply']) {
+      const prepared = prepareJournalAnchorExport(bound);
+      return {
+        mode: 'dry-run', applied: false,
+        plan: {
+          verb: 'journal export-anchor',
+          path: prepared.path,
+          bytes: prepared.bytes.length,
+          createOnly: true,
+        },
+        artifact: prepared.artifact,
+      };
+    }
+    const written = writeJournalAnchorExport(bound);
+    return {
+      mode: 'applied', applied: true,
+      path: written.path,
+      bytes: written.bytes,
+      created: written.created,
+      artifact: written.artifact,
+    };
   }
   if (sub === 'verify') {
     const { verifyJournalIntegrity } =
