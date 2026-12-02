@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Cross-artifact analysis (spec-kit /speckit.analyze parity): reads the
-// task's formal bindings and reports coverage + consistency findings with
-// severities. Read-only — it never mutates records; findings feed review.
+// task's formal bindings and reports scenario/requirement coverage plus
+// reference-integrity findings (dangling refs, unresolved open questions)
+// with severities. Read-only — never mutates records; findings feed review.
 
 import { err } from './errors.mjs';
 import { getTask } from './tasks.mjs';

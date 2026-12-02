@@ -161,6 +161,14 @@ const FILE_PROBES = [
   { rel: 'src/main.rs', cliHint: 'rust' },
 ];
 
+// Member-root probes: the tables above only probe the project root, so a
+// package whose test or CI config lives under packages/*/ looks untested.
+// Only the entries that decide those two signals are re-probed, once per
+// discovered member root (capped) — the tree is never walked. DIR probes
+// are excluded on purpose: they feed layout/`kind` only, never a signal.
+const MEMBER_FILE_PROBES = FILE_PROBES.filter((p) => p.framework || p.ci);
+const MAX_MEMBER_PROBE_ROOTS = 8;
+
 // package.json dependency tables (existence of the dep name, never its
 // version nor the lockfile contents).
 const NODE_DEP_FRAMEWORKS = new Map([
@@ -525,6 +533,10 @@ export function investigateProject(projectRoot, options) {
         addPlatform('cli', e.path);
       }
       addFramework('cargo-test', e.path);
+    } else if (name === 'go.mod') {
+      // `go test` ships with the toolchain: a Go module declares its own
+      // runner, so there is no config file to probe for.
+      addFramework('go-test', e.path);
     } else if (name === 'pyproject.toml') {
       const text = rereadManifest(root, e.path, warnings);
       if (text === null) continue;
@@ -632,6 +644,25 @@ export function investigateProject(projectRoot, options) {
     const probe = FILE_PROBES.find((p) => p.rel === rel);
     if (probe && CI_PROVIDER_OF[probe.ci]) {
       ciProviders.push({ name: CI_PROVIDER_OF[probe.ci], path: rel });
+    }
+  }
+  // --- member-root probes: per-package test and CI configs ----------------
+  // Root-only probes make a monorepo look untested when every config sits
+  // under a member root; re-probe the framework/CI entries there.
+  const memberProbeRoots = [...memberRoots].sort();
+  if (memberProbeRoots.length > MAX_MEMBER_PROBE_ROOTS) {
+    warnings.push({
+      code: 'SCAN_TRUNCATED',
+      message: `member-root probing limited to ${MAX_MEMBER_PROBE_ROOTS} `
+        + 'of ' + memberProbeRoots.length + ' roots',
+    });
+  }
+  for (const m of memberProbeRoots.slice(0, MAX_MEMBER_PROBE_ROOTS)) {
+    for (const p of MEMBER_FILE_PROBES) {
+      const rel = `${m}/${p.rel}`;
+      if (!isRealFile(probePath(root, rel))) continue;
+      if (p.framework) addFramework(p.framework, rel);
+      if (p.ci) ciProviders.push({ name: CI_PROVIDER_OF[p.ci], path: rel });
     }
   }
   ciProviders.sort((a, b) => a.name.localeCompare(b.name));

@@ -72,9 +72,8 @@ otra maquina de estados.
 
 ## 5. Inventario del catalogo
 
-El inventario congelado del manifest activo al 2026-11-24
-(`resources/manifest.json` v`0.1.2`) contiene
-**140 entradas**:
+El inventario del manifest activo (`resources/manifest.json` v`0.1.9`)
+contiene **144 entradas**:
 
 | Tipo | Cantidad |
 | --- | ---: |
@@ -83,12 +82,12 @@ El inventario congelado del manifest activo al 2026-11-24
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 11 |
-| `reference` | 24 |
-| `rule` | 22 |
+| `reference` | 27 |
+| `rule` | 23 |
 | `skill` | 44 |
 
-Hay 24 identificadores de alias distintos y 32 correspondencias de alias,
-incluidas sus variantes de modo. Estos conteos no son equivalentes.
+Hay **36 aliases** declarados en el manifest. El conteo de entradas y el de
+aliases no son equivalentes.
 Las 44 skills activas no certifican las skills del archivo original.
 La fuente del catalogo es `resources/manifest.json`; las propuestas y
 snapshots no constituyen autorizacion para activar herramientas.
@@ -227,21 +226,25 @@ Ver [onboarding](onboarding.md) y [workflows](workflows.md).
 
 ## 11. MCP opcional
 
-El servidor MCP ofrece 40 herramientas estrictamente vinculadas al
-proyecto y configuracion seleccionados al iniciar: 23 de solo lectura
-(`READ_ONLY`), 4 que escriben estado local bajo la misma disciplina
+El servidor MCP ofrece **40 herramientas** estrictamente vinculadas al
+proyecto y configuracion seleccionados al iniciar: **26 de solo lectura**
+(`READ_ONLY`), **6 que escriben estado local** bajo la misma disciplina
 CAS/lock que el CLI (`WRITE_LOCAL`: `scopegrain_next_task` con
-`claimBy`, `scopegrain_task_meta`, `scopegrain_memory_add`,
-`scopegrain_goal_create`), 2 de descarte (`WRITE_DISCARD`:
+`claimBy`, `scopegrain_task_meta`, `scopegrain_task_transition`,
+`scopegrain_task_create`, `scopegrain_memory_add`,
+`scopegrain_goal_create`), **2 de descarte** (`WRITE_DISCARD`:
 `scopegrain_task_disposition`, `scopegrain_goal_transition`, ambas con
-`destructiveHint: true` por sus semanticas de descarte) y 6 de lectura
-de backend (`READ_BACKEND`) que lanzan el binario `vantadb-server`
-enrolado y llevan `openWorldHint: true`. Entre las de
-lectura estan `scopegrain_specification_get`, `scopegrain_approval_get`,
-`scopegrain_methodology_check`, `scopegrain_memory_read`,
-`scopegrain_goal_list`, `scopegrain_context`, `scopegrain_metrics` y
-`scopegrain_task_suggest` (sugerencia declarativa de skills por
-metadatos de tarea; nunca escribe `task.skills`).
+`destructiveHint: true` por sus semanticas de descarte) y **6 de lectura
+de backend** (`READ_BACKEND`) que lanzan el binario `vantadb-server`
+enrolado y llevan `openWorldHint: true`
+(`scopegrain_context`, `scopegrain_session_resume`,
+`scopegrain_memory_get`, `scopegrain_memory_search`,
+`scopegrain_memory_recall`, `scopegrain_memory_context`). Entre las de
+lectura puramente local estan `scopegrain_specification_get`,
+`scopegrain_approval_get`, `scopegrain_methodology_check`,
+`scopegrain_memory_read`, `scopegrain_goal_list`,
+`scopegrain_metrics` y `scopegrain_task_suggest` (sugerencia declarativa
+de skills por metadatos de tarea; nunca escribe `task.skills`).
 
 El transporte opcional es stdio. La carga del SDK es perezosa; las
 dependencias declaradas son `@modelcontextprotocol/sdk` 1.27.1 y `zod`
@@ -312,13 +315,17 @@ Ver [seguridad](security.md) y [compatibilidad](compatibility.md).
 
 ## 16. Estado de verificacion
 
-La suite cuenta actualmente **1703 pruebas** (conteo verificado en la
-auditoria del 2026-11-24). La ultima ejecucion integral registrada
-(`npm test` serial, 2026-11-23) reporto 1440 pruebas: 1435 pass, 5 fail
+La cifra vigente de la suite no se fija aqui: la fuente es
+[verificacion](verification.md), que la declara junto a su fecha de
+ejecucion y su limite honesto. A la fecha de este informe esa pagina
+registra **1995 pruebas** (`npm run test:fast`, ejecucion local del
+2026-11-30, 1995 pass). Cualquier conteo posterior debe leerse alli, no
+copiarse de este resumen. La ultima ejecucion integral serial registrada
+(`npm test`, 2026-11-23) reporto 1440 pruebas: 1435 pass, 5 fail
 (4 inestables de la tanda larga que pasan aisladas y 1 fallo
 pre-existente de `host-variants` reproducible en un worktree limpio de
 `HEAD`), exit 1, en Windows con Node.js v26.8.1 y npm 11.6.0; los
-commits posteriores ampliaron la suite sin una nueva integral
+commits posteriores ampliaron la suite sin una nueva integral serial
 registrada. Las integrales intermedias (673, 699, 770, 813, 1152 y
 1411) y las tandas anteriores de cada bloque son ejecuciones separadas,
 no cifras sumables; su alcance y resultados historicos estan en

@@ -534,6 +534,50 @@ export function listProposalDecisions(target) {
   return out;
 }
 
+// The log is read WHOLE on every listing, so it must never cross
+// DECISIONS_MAX_BYTES: one oversized record would make every read — and
+// proposeFromJournal with it — fail closed forever. Before an append that
+// would cross the bound the log is compacted to the latest record per
+// proposalId. Latest-wins is exactly the rule filterRejectedProposals
+// applies, so rejection semantics (proposalId + proposalHash) survive
+// compaction; only superseded history is dropped.
+function compactDecisionsLog(abs, reserveBytes) {
+  const st = lstatOrNull(abs);
+  if (!st || st.isSymbolicLink() || !st.isFile()) return;
+  const limited = readFileLimited(abs, DECISIONS_MAX_BYTES);
+  if (limited.exceeded) {
+    throw err('DOCUMENT_TOO_LARGE',
+      'capture decisions log exceeds bound and cannot be compacted');
+  }
+  const latest = new Map();
+  const text = decodeUtf8Strict(
+    limited.content, 'DECISIONS_MALFORMED', 'capture decisions log');
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue;
+    let record;
+    try {
+      record = validateDecisionRecord(JSON.parse(line));
+    } catch { continue; } // unreadable lines are not suppression state
+    latest.delete(record.proposalId); // re-insert to keep append order
+    latest.set(record.proposalId, record);
+  }
+  const body = [...latest.values()]
+    .map((record) => JSON.stringify(record) + '\n').join('');
+  if (Buffer.byteLength(body, 'utf8') + reserveBytes > DECISIONS_MAX_BYTES) {
+    throw err('DOCUMENT_TOO_LARGE',
+      'capture decisions log is full: compaction cannot free room for '
+      + 'another decision');
+  }
+  const tmp = `${abs}.compacting`;
+  try {
+    fs.writeFileSync(tmp, body, 'utf8');
+    fs.renameSync(tmp, abs);
+  } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ }
+    throw e;
+  }
+}
+
 // Persisted review: the pure gate runs first (an invalid proposal or
 // decision never writes), then the decision record is appended.
 // Returns {review, decision} — review is the same outcome reviewProposal
@@ -554,6 +598,11 @@ export function persistProposalDecision(target, proposalValue, decision) {
   }
   const abs = decisionsAbs(bound);
   mkdirpSync(path.dirname(abs));
+  const lineBytes = Buffer.byteLength(line, 'utf8');
+  const st = lstatOrNull(abs);
+  if (st && st.isFile() && Number(st.size) + lineBytes > DECISIONS_MAX_BYTES) {
+    compactDecisionsLog(abs, lineBytes);
+  }
   fs.appendFileSync(abs, line, 'utf8');
   return { review, decision: record };
 }

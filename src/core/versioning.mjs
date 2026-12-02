@@ -7,6 +7,7 @@ import { err } from './errors.mjs';
 import { VERSIONING_KEYS } from './config.mjs';
 import { loadOnboardingDefaults } from './policy.mjs';
 import { portableKey } from './paths.mjs';
+import { VERIFY_STORE_NAME } from './verify-commands.mjs';
 
 const REPORT_CATEGORIES = ['plans', 'tasks', 'reports', 'research',
   'decisions', 'memory', 'state'];
@@ -81,6 +82,25 @@ export function buildVersioningFiles({ configDir, paths, versioning,
       ...localProposal);
   }
 
+  // Trust material that lives inside the state root: the journal signing
+  // key (<paths.state>/integrity, integrity/checkpoints.mjs) and the
+  // approved-command store (<paths.state>/verify-commands.json). Both
+  // decide which commands run and who can forge journal anchors, so they
+  // are never versioned even when the `state` category is.
+  const stateRel = paths.state;
+  const stateInConfig = isInsideConfigDir(configDir, stateRel);
+  const stateBase = `/${escapeLiteral(
+    stateInConfig ? subOf(stateRel) : stateRel)}`;
+  const stateTrustLines = [
+    `${stateBase}/integrity/`,
+    `${stateBase}/${VERIFY_STORE_NAME}`,
+  ];
+  if (!stateInConfig) {
+    proposalLines.push(
+      '# trust material inside the state root (never version):',
+      ...stateTrustLines);
+  }
+
   const files = [];
   if (configDir !== '.') {
     files.push({
@@ -94,10 +114,12 @@ export function buildVersioningFiles({ configDir, paths, versioning,
         ...ignoreLines,
         '',
         '# Security: never version files that decide WHICH BINARY RUNS',
-        '# (vantadb.json carries an absolute binaryPath) or per-user',
-        '# session knowledge (context.md).',
+        '# (vantadb.json carries an absolute binaryPath), per-user',
+        '# session knowledge (context.md), the journal signing key',
+        '# (state/integrity) or the approved-command store.',
         '/vantadb.json',
         '/context.md',
+        ...(stateInConfig ? stateTrustLines : []),
         '',
       ].join('\n'),
     });

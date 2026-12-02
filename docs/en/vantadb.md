@@ -80,7 +80,22 @@ or syncs without an explicit command.
   never copied into reports or logs.
 - **Distribution**: official GitHub release assets (`ness-e/Vantadb`),
   verified against the `.sha256` sidecar before adoption. A mismatch
-  yields `VANTADB_HASH_MISMATCH` and adopts nothing.
+  yields `VANTADB_HASH_MISMATCH` and adopts nothing. Downloads only follow
+  `https` redirects to the initial host or the release allowlist
+  (`github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com`): a redirect anywhere else fails
+  with `VANTADB_DOWNLOAD_FAILED`, so a third party cannot serve a matching
+  asset+sidecar pair. Extraction resolves `tar` to an absolute realpath by
+  walking `PATH` (never implicit shell/working-directory resolution) and
+  fails closed when none is found; the chosen `tar` runs as
+  `tar --no-same-owner` and, on Linux only, `tar --no-same-permissions`, so
+  neither ownership nor permission bits are restored from the archive.
+- **Bounded, redacted third-party stderr**: the `vantadb-server` process is
+  not our code and can echo absolute paths or credentials it read from its
+  own environment. The `VANTADB_RPC_ERROR` error carries at most a
+  300-character single-line tail, with secrets (`token=`, `Bearer ...`,
+  opaque blobs), Windows/POSIX paths and ANSI escapes replaced by
+  `[redacted]`/`[redacted-path]`.
 
 ## Commands
 
@@ -195,6 +210,15 @@ The MCP server exposes additional `memory_*` tools. Five are read-only:
 
 Without enrollment they return `VANTADB_NOT_CONFIGURED` as a structured
 error; arguments are validated against the bound ctx with no path redirect.
+
+`vantadb status` and `scopegrain_memory_status` never return absolute paths:
+the payload is `{configured, config, binaryConfigured, storageConfigured,
+binaryPresent, storagePresent, pendingCommittedEvents}`, where
+`config.binaryPath`/`config.storagePath` are display forms (project-relative
+when they fall inside the project, the basename otherwise) and
+`binaryConfigured`/`storageConfigured` declare that a value exists. The
+`config.binarySha256` pin is still visible: it is a digest, not a machine
+path.
 
 Two additional `memory_*` tools operate on the local operational worklog
 (not on VantaDB; no enrollment required):

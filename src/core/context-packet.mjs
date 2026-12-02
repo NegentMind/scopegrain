@@ -7,6 +7,7 @@
 // Shared by the CLI 'context' command and the scopegrain_context MCP tool
 // so both hosts always see the same packet shape.
 import fs from 'node:fs';
+import path from 'node:path';
 import { configRel, resolveInside } from './paths.mjs';
 import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
   from './tokens.mjs';
@@ -70,6 +71,17 @@ export async function assembleContextPacket(ctx, opts = {}) {
       .map((s) => ({ id: s.id, taskId: s.taskId, used: s.used,
         limit: s.limit, revision: s.revision, updatedAt: s.updatedAt }));
   } catch { /* sessions dir absent — empty list */ }
+  // Open goals are read from a bounded window: when that window does not
+  // cover the whole log an open goal can be missing, so completeness is
+  // declared in the packet instead of assumed by the reader.
+  let openGoals = [];
+  let goalsTruncated = false;
+  try {
+    const listed = listGoals(ctx);
+    goalsTruncated = listed.truncated === true;
+    openGoals = listed.goals.filter((g) => g.status === 'open')
+      .map((g) => ({ id: g.id, title: g.title }));
+  } catch { /* goals log absent or unreadable — empty list */ }
   const packet = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -81,7 +93,11 @@ export async function assembleContextPacket(ctx, opts = {}) {
     // interactive surfaces follow it (see templates Language policy).
     locale: ctx.config.locale ?? 'en',
     userContext, sessions,
-    project: { name: ctx.projectName ?? null, root: ctx.projectRoot },
+    // Identity only: the absolute root would hand the host (and every
+    // MCP client) the operator's filesystem layout. `root` is the
+    // basename; `rootAbsolute` says so explicitly.
+    project: { name: ctx.projectName ?? null,
+      root: path.basename(ctx.projectRoot), rootAbsolute: false },
     workspace: {
       revision: workspace.revision, areas: workspace.areas.length,
       areaKeys: workspace.areas.map((a) => a.key),
@@ -136,14 +152,8 @@ export async function assembleContextPacket(ctx, opts = {}) {
             message: String(e.message ?? e) } };
       }
     })(),
-    goals: (() => {
-      try {
-        return listGoals(ctx).goals.filter((g) => g.status === 'open')
-          .map((g) => ({ id: g.id, title: g.title }));
-      } catch {
-        return [];
-      }
-    })(),
+    goals: openGoals,
+    goalsTruncated,
     pendingJournalOperations: pendingJournal,
     // Advisory warnings (e.g. packetBudgetTokens exceeded) — declared in
     // the packet itself, never silent. Populated after tokenEstimate.
@@ -339,6 +349,13 @@ function explainPacket(ctx, packet, opts) {
       case 'goals':
         push(k, `${memory}/goals.jsonl`, 'status == open',
           packet.goals.length === 0 ? ['no open goals'] : []);
+        break;
+      case 'goalsTruncated':
+        push(k, `${memory}/goals.jsonl`,
+          'goals window completeness (bounded read)',
+          packet.goalsTruncated
+            ? ['goals log truncated — open goals may be missing']
+            : []);
         break;
       case 'pendingJournalOperations':
         push(k, 'journal outbox', 'pending operations count'); break;

@@ -20,6 +20,7 @@ import { checklistFindings } from './checklists.mjs';
 
 const INPUT_KEYS = new Set(['taskId', 'to', 'outcomeEvidenceId']);
 const FORWARD_SOURCES = new Set(['STALL', 'PLAN', 'RESEARCH']);
+const PROGRESS_STATES = new Set(['VERIFY', 'EVALUATE', 'REVIEW', 'ACCEPT', 'COLLATERAL']);
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const issue = (code, message) => ({ code, message });
@@ -223,9 +224,12 @@ export function evaluateMethodology(ctx, task,
   // researchEscalation enforcement (policy/methodology.json): returning
   // to ACT from any downstream gate (VERIFY, COLLATERAL, EVALUATE,
   // REVIEW, ACCEPT) is a recorded rework cycle — an attempt that went
-  // back to implementation without closing. Entries from PLAN, RESEARCH
-  // or STALL are forward progress or the sanctioned research escape,
-  // never rework. At the authored
+  // back to implementation without closing. Entries from RESEARCH or
+  // STALL are the sanctioned research escape or a stall hand-back, and
+  // never rework. PLAN is forward progress only while the task has not
+  // reached a downstream gate yet: a PLAN -> ACT that follows recorded
+  // progress is the STALL -> PLAN -> ACT re-entry, i.e. rework. At the
+  // authored
   // revisitDesignAfterAttemptsWithoutProgress threshold (3 reworks),
   // further ->ACT requires a RESEARCH visit after the last rework. Only
   // recorded transitions count: investigateAfterSimilarFailures (2) is
@@ -238,12 +242,17 @@ export function evaluateMethodology(ctx, task,
     const history = Array.isArray(task.history) ? task.history : [];
     let reworks = 0;
     let lastRework = -1;
+    let progressed = false;
     history.forEach((h, i) => {
-      if (h?.event === 'transition' && h.to === 'ACT'
-          && !FORWARD_SOURCES.has(h.from)) {
+      const transition = h?.event === 'transition';
+      if (transition && h.to === 'ACT'
+          && (!FORWARD_SOURCES.has(h.from)
+            // PLAN -> ACT is rework only once this task already progressed.
+            || (h.from === 'PLAN' && progressed))) {
         reworks += 1;
         lastRework = i;
       }
+      if (transition && PROGRESS_STATES.has(h.to)) progressed = true;
     });
     const researchedSince = history.slice(lastRework + 1).some(
       (h) => h?.event === 'transition' && h.to === 'RESEARCH');

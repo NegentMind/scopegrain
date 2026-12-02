@@ -26,6 +26,14 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
   `bundle-mount`, `bundle-unmount`, `preset-register`) mutate the
   registry immediately — bounded non-destructive appends/flips
   (duplicates conflict with `CONFLICT`), not file-tree mutations.
+- Preview by default for bounded-effect verbs: `helper install`,
+  `report save`, `task activate`, `task deactivate`, `task doc` and
+  `journal checkpoint` write nothing without `--apply`; without the flag
+  they return `mode: 'dry-run'`, `applied: false` and a `plan` with the
+  exact effect (path, pointer, content change or pending-operation
+  count). `journal checkpoint` is detailed in
+  [journal-recovery](../journal-recovery.md); the rest, in their
+  sections.
 - `--yes` and `--force` do not exist: confirmation is always explicit.
 - `--project PATH` autodetects: without the flag the CLI walks up from
   the cwd to the first `.scopegrain/config.json` (bounded at 10 levels
@@ -33,10 +41,29 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
   marker at all the error is the historical `INVALID_ARGS`. `init` is
   the exception: it names the directory to initialize, is never
   inferred, and requires the flag. `--config REL` selects an
-  alternate config.
+  alternate config. An empty `--project` (`--project=`) is
+  `INVALID_ARGS` before any context or catalog resolution: an empty
+  path is never read as the cwd, and `--help` does not mask it.
 - GNU flag syntax: `--flag=value` is equivalent to `--flag value`
   (a boolean flag given `=value` is `INVALID_ARGS`), and `--` ends
   flag parsing — what follows counts as positionals.
+- A single-dash token is always a flag, never a positional: an unknown
+  short flag (`-x`) is `INVALID_ARGS` instead of degrading to a
+  positional (previously `task show -x` resolved `-x` as an ID). Only
+  `-h`, `-v` and `-V` are declared; `--` remains the escape hatch for
+  leading-dash positionals.
+- A command family without a subcommand does not guess:
+  `scopegrain <family>` is `INVALID_ARGS` and the message enumerates that
+  family's valid subcommands
+  (`<family> requires a subcommand; valid: …`); with an unknown
+  subcommand the message is
+  `unknown subcommand '…' for <family>; valid: …`. Both lists derive from
+  the canonical table, not from a hand copy.
+- An unknown flag does not always fail immediately: the error is
+  deferred so an explicit `--help` wins (`cmd --help --typo` prints that
+  verb's help). Structurally broken argv — missing or empty value,
+  `--yes`/`--force` — does fail at once: help never masks a malformed
+  command line.
 - `<verb> --help` (or `-h`) prints that command's entry (usage,
   flags, description); an unknown command with `--help` falls back to
   the global table.
@@ -63,6 +90,7 @@ usages come from `scopegrain --help`):
 | `NOT_FOUND`, `*_NOT_FOUND`, `INPUT_NOT_FOUND` | Missing resource, record or file |
 | `CONFLICT`, `*_CONFLICT`, `INIT_CONFLICT`, `CAS_MISMATCH`, `REVISION_MISMATCH`, `STATE_CONFLICT` | State/version collision; `*MISMATCH`, `STATE_CONFLICT`, `WRITE_FAILED` and `JOURNAL_BUSY` carry `retryable: true` |
 | `READ_FAILED`, `WRITE_FAILED`, `INVALID_PATH`, `DOCUMENT_TOO_LARGE`, `INPUT_TOO_LARGE` | Disk access or size problems |
+| `GOAL_LOG_TRUNCATED` | The readable window of `goals.jsonl` does not cover the log: operations that resolve goal ids (`goal create` with `parentGoalId`, `goal transition`) fail closed instead of answering a false `INVALID_ID` |
 | `WORKSPACE_*`, `JOURNAL_*` | Workspace enrollment and journal kernel |
 | `SESSION_*` | Bounded sessions (budget, revision, schema) |
 | `APPROVAL_*` | Approval records (CAS, state, schema) |
@@ -71,6 +99,13 @@ usages come from `scopegrain --help`):
 | `VANTADB_*`, `BRAIN_*` | VantaDB backend and brain channel |
 | `METHODOLOGY_REQUIRED`, `INTERACTIVE_REQUIRED`, `HOST_*` | Methodology, interaction and host gates |
 | `INTERNAL` | Any unclassified failure — reportable as a defect |
+
+An `INTERNAL` does not leak paths or implementation detail in the
+`message`: the raw exception text is appended only when the operator
+asks for it with `SCOPEGRAIN_DEBUG=1` in the environment. Without that
+opt-in the envelope stays stable and public; with it, it becomes a
+diagnostic aid. It is not a parser option: it is an environment
+variable and does not change the exit code.
 
 ## Lifecycle
 
@@ -519,6 +554,16 @@ records in `goals.jsonl`; latest entry per `id` wins. Tasks link via
 `task.goalIds`. `create` requires `title` and generates the UUID;
 `transition` re-appends the current entry with the new status.
 
+`goal list` (and `GET /api/goals`, MCP `scopegrain_goal_list`) returns
+`{goals, malformed, truncated, tail}`: `tail` is the read window size
+(1000 entries) and `truncated` declares that `goals.jsonl` may hold older
+entries outside it. Operations that need the WHOLE log to resolve an id
+never read absence as non-existence: with `truncated: true` they answer
+`GOAL_LOG_TRUNCATED` (`goal create` with `parentGoalId` and
+`goal transition`), and the action is to archive `goals.jsonl` and retry.
+MCP `scopegrain_goal_transition` accepts the same nine V2 states as the
+CLI.
+
 Optional V2 fields (closed shape, each validated only when present):
 `successMetrics` `[{name,operator:lt|lte|eq|gte|gt,target,current?,
 source?}]`, `guardrails` (each element a non-empty string or the same
@@ -551,13 +596,15 @@ rates, close-time p50/p95/p99 and per-skill ok/fail rates.
 ### report save / report list
 
 ```text
-scopegrain report save --project PATH
+scopegrain report save --project PATH [--apply]
 scopegrain report list --project PATH [--tail N]
 ```
 
 `save` runs the live doctor report and persists it create-only under
 `paths.reports` as `<ISO>-status.json`; `list` enumerates saved reports
-newest-first (default 50).
+newest-first (default 50). Preview by default: without `--apply` it
+returns the exact `rel` that would be created plus the report
+`status`/`summary`, without writing or creating the directory.
 
 ### activity record
 
@@ -620,14 +667,18 @@ Without `--apply` returns `mode:"preview"`.
 ### task activate / task active / task deactivate
 
 ```text
-scopegrain task activate --project PATH ID|SLUG
+scopegrain task activate --project PATH ID|SLUG [--apply]
 scopegrain task active --project PATH
-scopegrain task deactivate --project PATH
+scopegrain task deactivate --project PATH [--apply]
 ```
 
 Every task carries a monotonic `NNN-` slug derived from the title. The
 active-task pointer resolves `SCOPEGRAIN_TASK` (env) before the
-`<state>/active-task` file; a tampered pointer fails closed.
+`<state>/active-task` file; a tampered pointer fails closed. Preview by
+default: without `--apply`, `activate` resolves the task (same
+`NOT_FOUND` gate as the write path) and returns the destination pointer,
+and `deactivate` reports the pointer and whether it was set, without
+touching the file.
 
 ### task converge / task analyze / task checklist
 
@@ -646,6 +697,22 @@ artifacts (create-only, CAS, gated in converge). Checklist items still
 `pending` or `fail` also block `REVIEW -> ACCEPT` directly
 (`ACCEPT_CHECKLIST_OPEN`) — the gate is universal, independent of
 methodology mode; `pass` and `na` never block.
+
+### task doc
+
+```text
+scopegrain task doc --project PATH ID [--apply]
+```
+
+Renders the task's human-readable Markdown document at
+`<paths.tasks>/<uuid>.md` (front matter with id, state, revision and
+timestamps; sections for contract, scope, methodology, dependencies,
+steps, verification, review, notes and history), with headings and
+labels following `config.locale`. Preview by default: without `--apply`
+it renders and diffs in memory against the existing file — same
+renderer, same target path and same `NOT_FOUND` gate as the write path
+— and returns `{taskId, path, changed}` without writing. The write is
+idempotent: identical content does not rewrite the file.
 
 ### task suggest
 
@@ -689,13 +756,15 @@ tracking).
 ### helper install / helper list
 
 ```text
-scopegrain helper install --project PATH --input FILE
+scopegrain helper install --project PATH --input FILE [--apply]
 scopegrain helper list --project PATH
 ```
 
 Installs project-local helper scripts with a manifest (declarative
 contract; the harness never executes them). `list` enumerates and
-verifies integrity.
+verifies integrity. Preview by default: without `--apply` it returns the
+install plan validated against the manifest without writing
+destinations.
 
 ## Distribution (dist)
 
@@ -907,6 +976,15 @@ and the exact activation `argv`; the offer itself installs nothing:
 - `hermes`/`generic` and the rest: `documented-only`, no fragment — a
   native pilot remains required before any claim.
 
+The proposal separates what actually decides with two fields.
+`gateKind: 'executable'` means a hook invokes `task gate` and applies its
+verdict; `gateKind: 'declarative'` means only host policy is declared and
+the gate is never consulted; `gateKind: null` means no verified surface
+exists and no fragment is emitted. `shell` (`'posix'` | `'cmd'` |
+`null`) identifies the grammar the command was generated in: it is
+machine-local, not portable across systems, and no PowerShell variant is
+emitted. Per-host detail in [native-hosts](../native-hosts.md).
+
 The scope is edit-class only; shell, network, MCP and native UI actions
 are out of scope. The mechanism uses the project active task (or
 `SCOPEGRAIN_TASK`), is not session-isolated for concurrent host sessions,
@@ -1025,6 +1103,10 @@ scopegrain -h
 
 Prints `{name, version, node}` from the installed `package.json` without
 conflicting with `vantadb setup --version X`. `-h` aliases `--help`.
+All three version aliases (`--version`, `-v`, `-V`) reject extra
+arguments: `--version junk` is `INVALID_ARGS` instead of falling back to
+the global help table, and they are only recognized in the first argv
+position.
 
 ### config path / config show / config set
 

@@ -13,6 +13,13 @@ export async function cmdJournal(sub, positional, flags, io) {
   if (sub === 'checkpoint') {
     const { createJournalCheckpoint } =
       await import('../core/integrity/checkpoints.mjs');
+    if (!flags['--apply']) {
+      return {
+        mode: 'dry-run', applied: false,
+        plan: { verb: 'journal checkpoint',
+          pendingOperations: countJournalPending(bound) },
+      };
+    }
     return createJournalCheckpoint(bound);
   }
   if (sub === 'verify') {

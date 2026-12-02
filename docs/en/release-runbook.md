@@ -17,14 +17,14 @@
 |---|---|---|
 | npm name | `scopegrain` (unscoped). `npm view scopegrain` returned **404 as of 2026-11-24** — it was free at that check; current availability is not assumed and must be re-verified at every release | `package.json:name` |
 | Version | `0.1.1` (`package.json`, `server.json`, `viewer/package.json`) | — |
-| Catalog version | `resources/manifest.json` carries `version: 0.1.8` — **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json`. The canonical physical layout is tiered: `core/` (89), `advanced/` (54) and `experimental/` (1); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
+| Catalog version | `resources/manifest.json` carries `version: 0.1.9` — **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json`. The canonical physical layout is tiered: `core/` (89), `advanced/` (54) and `experimental/` (1); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
 | Local operational evidence | Separate local executions: post-roadmap Node suite `npm run test:fast` 1995/1995 pass; post-reconcile `doctor` 38 ok / 2 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from local operational evidence under `.scopegrain/reports/` (Git-ignored); not reproducible from a clone and not a substitute for fresh release gates |
 | Product validation | Benchmark v1 blocked with no empirical result; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |
 | `prepack` | `npm run build:viewer && npm test` — **runs automatically** on `npm pack` and `npm publish` | `package.json:scripts` |
 | `files[]` | `bin src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` is EXCLUDED** — the audit already flagged that `catalog legacy` is inoperable in the published package; keep the exclusion until the license review resolves (`AGENTS.md`: "initial archive is local-only pending provenance and license review") | `package.json:files` |
 | Lockfile | `package-lock.json` exists at root (commit `75b55e0`) | root |
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
-| CI | `.github/workflows/verify.yml`: Node 22/24 × ubuntu/windows matrix + viewer lane (lint, typecheck, test, build). **No publish workflow exists** | `.github/workflows/` |
+| CI | `.github/workflows/verify.yml`: Node 22/24 × ubuntu/windows matrix + viewer lane (lint, typecheck, test, build). `.github/workflows/release.yml` exists and is the only publish path: exclusive `v*` tag trigger, single `publish` job with tag/version and tarball asserts before `npm publish --provenance` | `.github/workflows/` |
 | MCP Registry | `server.json` at root + `"mcpName": "io.github.negentmind/scopegrain"` in `package.json` (registry validation) | `server.json` |
 
 ## 1. One-time setup
@@ -87,38 +87,46 @@ Notes:
 
 ### 2.3 Publishing
 
-**Option A — CI with provenance (recommended).** Add
-`.github/workflows/release.yml` (does not exist yet — proposal):
+**Option A — CI with provenance (implemented, recommended).** The
+`.github/workflows/release.yml` workflow exists; its content is the source
+of truth and this section only describes it. It triggers **only** on a
+`v*` tag: nothing runs on branches, so a red `verify.yml` cannot be
+bypassed by pushing a tag that happens to exist — the gates below re-run
+from the tagged tree. Single `publish` job on `ubuntu-latest`
+(`timeout-minutes: 90`, `concurrency` with `cancel-in-progress: false` so a
+publish is never cancelled mid-flight), `permissions: contents: read` +
+`id-token: write`. Steps:
 
-```yaml
-name: Release
-on:
-  push:
-    tags: ['v*']
-permissions:
-  id-token: write    # OIDC for npm provenance / trusted publishing
-  contents: read
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm --prefix viewer ci --ignore-scripts --no-audit --no-fund
-      - run: npm run build:viewer
-      - run: npm publish --provenance --access public
-```
+1. Tag checkout (`persist-credentials: false`, `fetch-depth: 0`) and
+   Node 24 with `registry-url: 'https://registry.npmjs.org'`.
+2. **Assert tag ↔ `package.json` ↔ `server.json`**: compares
+   `GITHUB_REF_NAME` without the `v` against `package.json:version` and
+   against `server.json:version` plus every `packages[].version`; any
+   mismatch aborts before any install work. npm rejects re-publishing a
+   version and the MCP registry publishes whatever `server.json`
+   declares, so a mismatch would ship a package whose metadata lies.
+3. `npm ci --ignore-scripts` and `npm --prefix viewer ci --ignore-scripts`
+   from the committed lockfiles.
+4. Explicit `npm test` (full suite) and `npm run build:viewer`:
+   `prepack` is not allowed to run implicitly three times across `pack`
+   and `publish`; both halves run once, here.
+5. `npm pack --ignore-scripts` into `$RUNNER_TEMP/release` plus a
+   **tarball assert**: requires `bin/scopegrain.mjs`, `server.json`,
+   `viewer/dist/index.html`, `policy/workflow.json`, `schemas/`,
+   `templates/` and `resources/i18n/`. Because nothing mutates the tree
+   between `pack` and `publish`, the published tarball is exactly the one
+   that was asserted.
+6. `npm publish --provenance --access public --ignore-scripts`.
 
 - `--provenance` (`npm publish` flag) generates Sigstore/Rekor attestations **only** in CI
   with OIDC (`id-token: write`). Outside CI npm cannot sign the
   attestation — option B publishes without provenance.
-- With Trusted Publishing configured no `NODE_AUTH_TOKEN` is needed;
-  with a classic token add `env: NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}`.
+- `npm publish --ignore-scripts` keeps `prepack` from rebuilding and
+  re-running the suite on a tree that already passed the gates.
+- Credential: the workflow carries `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}`
+  as a classic-token *fallback*. With **Trusted Publishing** (OIDC)
+  configured it is unnecessary: deleting that `env` entry and the
+  `registry-url` from the `setup-node` step leaves pure OIDC publishing.
 - Trigger: `git tag -s vX.Y.Z -m "release vX.Y.Z" && git push origin vX.Y.Z`
   (signed tag — doubles as external anchoring, see
   `external-anchoring-eval.md`).

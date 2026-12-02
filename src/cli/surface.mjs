@@ -39,8 +39,8 @@ export const COMMAND_SPECS = {
     usage: 'journal recover OPERATION --project PATH [--config REL] --input FILE [--apply]',
   },
   'journal checkpoint': {
-    flags: ['--project', '--config'], pos: 0,
-    usage: 'journal checkpoint --project PATH [--config REL]',
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'journal checkpoint --project PATH [--config REL] [--apply]',
   },
   'journal verify': {
     flags: ['--project', '--config', '--expect-digest', '--skip-chain-scan',
@@ -191,16 +191,16 @@ export const COMMAND_SPECS = {
     usage: 'task show --project PATH ID|SLUG',
   },
   'task activate': {
-    flags: ['--project', '--config'], pos: 1,
-    usage: 'task activate --project PATH ID|SLUG',
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'task activate --project PATH ID|SLUG [--apply]',
   },
   'task active': {
     flags: ['--project', '--config'], pos: 0,
     usage: 'task active --project PATH',
   },
   'task deactivate': {
-    flags: ['--project', '--config'], pos: 0,
-    usage: 'task deactivate --project PATH',
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'task deactivate --project PATH [--apply]',
   },
   'task transition': {
     flags: ['--project', '--config', '--revision', '--evidence', '--apply'],
@@ -208,8 +208,8 @@ export const COMMAND_SPECS = {
     usage: 'task transition --project PATH ID STATE --revision N [--evidence FILE] [--apply]',
   },
   'task doc': {
-    flags: ['--project', '--config'], pos: 1,
-    usage: 'task doc --project PATH ID',
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'task doc --project PATH ID [--apply]',
   },
   'task converge': {
     flags: ['--project', '--config', '--record'], pos: 1,
@@ -319,8 +319,8 @@ export const COMMAND_SPECS = {
     usage: 'metrics --project PATH',
   },
   'report save': {
-    flags: ['--project', '--config'], pos: 0,
-    usage: 'report save --project PATH',
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'report save --project PATH [--apply]',
   },
   'report list': {
     flags: ['--project', '--config', '--tail'], pos: 0,
@@ -618,8 +618,8 @@ export const COMMAND_SPECS = {
     usage: 'host gate --project PATH --host NAME  (read-only merge proposal for the native gate channel)',
   },
   'helper install': {
-    flags: ['--project', '--config', '--input'], pos: 0,
-    usage: 'helper install --project PATH --input FILE',
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'helper install --project PATH --input FILE [--apply]',
   },
   'helper list': {
     flags: ['--project', '--config'], pos: 0,
@@ -770,7 +770,7 @@ export function helpResult() {
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize',
       'JSON creation previews do not reserve IDs; use IDs returned by --apply',
       'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
-      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition, checklist mark, goal create/transition, memory add, journal compact, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
+      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition/activate/deactivate/doc, checklist mark, goal create/transition, memory add, journal compact/checkpoint, report save, helper install, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
       'intake.mode (off|capture|suggest|auto) lives in .scopegrain/config.json under "intake"; edit the key directly — it is not an interactive wizard question and init --answers does not carry it',
       'Methodology checks and stored approvals are not native tool permissions',
       '--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it',

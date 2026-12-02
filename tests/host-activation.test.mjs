@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Host activation: dry-run preview, create-only apply, noop re-apply,
-// conflict blocking, surface filtering, global/manual-merge/reserved
-// skips, the provisional hermes proposal and per-host structural parse
-// of applied destinations. Structural checks only - no host binary
-// certification.
+// conflict blocking, shared hook-config merge guidance, surface filtering,
+// global/manual-merge/reserved skips, the provisional hermes proposal and
+// per-host structural parse of applied destinations. Structural checks
+// only - no host binary certification.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -293,11 +293,57 @@ test('devin applies the dedicated mcp_config file and skips the legacy merge', (
       .files.find((f) => f.rel === '.devin/mcp_config.json').action,
       'conflict');
     assert.throws(() => applyActivation(ctx, { host: 'devin' }),
-      (e) => e.code === 'PLAN_CONFLICT');
+      (e) => e.code === 'PLAN_CONFLICT'
+        && /nothing was written/.test(e.message)
+        && /host activate --host devin --apply/.test(e.message));
     assert.equal(fs.readFileSync(
       path.join(dir, '.devin', 'mcp_config.json'), 'utf8'),
       '{"other":true}\n');
   } finally { cleanup(dir); }
+});
+
+test('existing shared hook config blocks with the exact merge procedure', () => {
+  // `.devin/hooks.v1.json` and `.agents/hooks.json` are create-only shared
+  // config: a user file is never merged or overwritten, and the conflict
+  // must say exactly how to finish the installation by hand.
+  const cases = [
+    ['devin', {}, '.devin/hooks.v1.json',
+      'host activate --host devin --gate-only --apply'],
+    ['antigravity', { surface: 'app-cli' }, '.agents/hooks.json',
+      'host activate --host antigravity --surface app-cli --gate-only --apply'],
+  ];
+  for (const [host, extra, rel, command] of cases) {
+    const { dir, ctx } = fixture([host]);
+    try {
+      const userHooks = '{"PreToolUse":[{"matcher":"^Bash$","hooks":'
+        + '[{"type":"command","command":"echo user"}]}]}\n';
+      writeFile(dir, rel, userHooks);
+      const preview = prepareActivation(ctx, { host, ...extra, gateOnly: true });
+      const file = preview.files.find((f) => f.rel === rel);
+      assert.equal(file.action, 'conflict', host);
+      assert.match(file.reason, /never merges or overwrites it/);
+      assert.ok(file.reason.includes(command), `${host}: ${file.reason}`);
+      assert.ok(preview.warnings.some((w) => /shared host config/.test(w)),
+        `${host} must warn that --apply aborts`);
+      // Atomic: the user file survives byte-identical and the bridge is not
+      // left behind either, so a half-installed hook cannot point at a
+      // missing bridge.
+      assert.throws(
+        () => applyActivation(ctx, { host, ...extra, gateOnly: true }),
+        (e) => {
+          assert.equal(e.code, 'PLAN_CONFLICT');
+          assert.ok(e.message.includes(rel), e.message);
+          assert.match(e.message, /never merged or overwritten/);
+          assert.ok(e.message.includes(command), e.message);
+          return true;
+        });
+      assert.equal(fs.readFileSync(path.join(dir, ...rel.split('/')), 'utf8'),
+        userHooks);
+      assert.ok(!exists(dir, host === 'devin'
+        ? '.devin/scopegrain-gate-bridge.mjs'
+        : '.agents/scopegrain-gate-bridge.mjs'));
+    } finally { cleanup(dir); }
+  }
 });
 
 test('opencode MCP fragment is disclosed as a manual merge, never written', () => {

@@ -291,6 +291,20 @@ test('marker-less diverged AGENTS.md still fails the generated check', () => {
   } finally { cleanup(dir); }
 });
 
+test('docs-cli-drift forwards broken internal links structurally', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    const clean = runDoctor(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    assert.ok(clean, 'docs-cli-drift check exists');
+    assert.deepEqual(clean.links, []);
+    writeFile(dir, 'docs/guide.md', '# Guia\n\n[roto](missing.md)\n');
+    const check = runDoctor(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    assert.equal(check.ok, false);
+    assert.deepEqual(check.links, ["docs/guide.md: broken link 'missing.md'"]);
+    assert.ok(check.detail.includes('broken links'));
+  } finally { cleanup(dir); }
+});
+
 test('operational checks: mcp-deps, viewer-build, and user-artifacts', async () => {
   const os = await import('node:os');
   const { dir, ctx } = bootstrapped();

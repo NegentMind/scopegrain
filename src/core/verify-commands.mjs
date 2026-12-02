@@ -9,6 +9,11 @@
 // it requires an explicitly approved record, spawns the stored argv
 // verbatim (spawn with an args array, never a shell string, never
 // shell:true), and bounds both runtime and captured output.
+//
+// The store is machine-local trust material, like vantadb.json: an
+// `approved:true` record is an operator decision made on THIS machine, so
+// the generated config-dir .gitignore always excludes it (versioning.mjs)
+// and a snapshot carried to another machine is never honored silently.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

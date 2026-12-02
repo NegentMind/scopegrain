@@ -10,8 +10,8 @@ import { resolveContext } from '../src/core/context.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
 import { loadCatalog } from '../src/core/catalog.mjs';
 import {
-  catalogCommandVerbs, checkDocsCliDrift, extractApiRoutes, extractCliVerbs,
-  scanDocSurface, scanDocText,
+  catalogCommandVerbs, checkDocsCliDrift, docFilesFor, extractApiRoutes,
+  extractCliVerbs, isSurfaceDoc, scanDocLinks, scanDocSurface, scanDocText,
 } from '../src/core/docs-cli-drift.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeFile,
@@ -330,10 +330,31 @@ test('scanDocText ignores placeholders and flag-only invocations', () => {
 test('doctor skips the drift check when a project has no docs', () => {
   const { dir, ctx } = bootstrapped();
   try {
+    // Init renders AGENTS.md/CLAUDE.md; the scan set now includes them, so
+    // the skip path is exercised with the instruction files removed.
+    for (const name of ['AGENTS.md', 'CLAUDE.md']) {
+      fs.rmSync(path.join(dir, name), { force: true });
+    }
     const report = runDoctor(ctx);
     const check = driftCheck(report);
     assert.equal(check.ok, true);
     assert.ok(check.detail.startsWith('skipped:'));
+    assert.equal(report.status, 'ready');
+  } finally { cleanup(dir); }
+});
+
+test('generated instruction files are scanned without coverage debt', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    const report = runDoctor(ctx);
+    const check = driftCheck(report);
+    // AGENTS.md + CLAUDE.md are scanned (init renders both) but they are
+    // context documents: they never report 160-odd undocumented verbs.
+    assert.equal(check.scannedDocs, 2);
+    assert.deepEqual(check.undocumented, []);
+    assert.deepEqual(check.stale, []);
+    assert.equal(check.ok, true, JSON.stringify(check));
+    assert.match(check.detail, /2 docs scanned; no drift/);
     assert.equal(report.status, 'ready');
   } finally { cleanup(dir); }
 });
@@ -391,4 +412,179 @@ test('summary partitions checks into ok/warnings/failures', () => {
       + bad.checks.filter((c) => !c.ok && c.severity === 'warning').length,
     bad.checks.length);
   } finally { cleanup(dir); }
+});
+
+// --- amplified scan set --------------------------------------------------
+
+const docRels = (root) => docFilesFor(root)
+  .map((abs) => path.relative(root, abs).split(path.sep).join('/'));
+
+test('docFilesFor scans root context docs and resources READMEs', () => {
+  const dir = makeTempDir('drift-docs');
+  try {
+    for (const rel of ['AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md',
+      'CHANGELOG.md', 'README.md', 'README.es.md', 'resources/README.md',
+      'resources/i18n/es/README.md', 'resources/core/skills/x/README.md',
+      'docs/b.md', 'docs/a.md', 'docs/en/a.md', 'notes.md']) {
+      writeFile(dir, rel, '# doc\n');
+    }
+    // Fixed priority order: instruction/release docs, root README, bundle
+    // READMEs, docs, docs/en — sorted by name inside every group.
+    assert.deepEqual(docRels(dir), [
+      'AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'CHANGELOG.md',
+      'README.es.md', 'README.md',
+      'resources/README.md', 'resources/core/skills/x/README.md',
+      'resources/i18n/es/README.md',
+      'docs/a.md', 'docs/b.md', 'docs/en/a.md',
+    ]);
+    // Deterministic across calls, and unlisted markdown stays out.
+    assert.deepEqual(docFilesFor(dir), docFilesFor(dir));
+    assert.ok(!docRels(dir).includes('notes.md'));
+  } finally { cleanup(dir); }
+});
+
+test('docFilesFor keeps the 64-file cap with the priority order', () => {
+  const dir = makeTempDir('drift-doc-cap');
+  try {
+    writeFile(dir, 'AGENTS.md', '# a\n');
+    for (let i = 0; i < 70; i += 1) {
+      writeFile(dir, `docs/doc-${String(i).padStart(2, '0')}.md`, '# d\n');
+    }
+    const rels = docRels(dir);
+    assert.equal(rels.length, 64);
+    assert.equal(rels[0], 'AGENTS.md');
+    assert.equal(rels.at(-1), 'docs/doc-62.md');
+  } finally { cleanup(dir); }
+});
+
+test('isSurfaceDoc separates documentation from context documents', () => {
+  for (const rel of ['README.md', 'README.es.md', 'docs/viewer.md',
+    'docs/en/viewer.md']) {
+    assert.equal(isSurfaceDoc(rel), true, `${rel} is surface documentation`);
+  }
+  for (const rel of ['AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md',
+    'CHANGELOG.md', 'resources/README.md', 'resources/i18n/es/README.md']) {
+    assert.equal(isSurfaceDoc(rel), false, `${rel} is a context document`);
+  }
+});
+
+test('context documents surface drift but never coverage debt', () => {
+  const inst = capabilityInstall();
+  const proj = makeTempDir('drift-context-only');
+  try {
+    writeFile(proj, 'resources/README.md', [
+      '# Bundle',
+      'node ./bin/scopegrain.mjs bogus --project PATH',
+      '`scopegrain init --project PATH`',
+    ].join('\n'));
+    const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
+    assert.deepEqual(r.undocumented, []);
+    assert.deepEqual(r.stale, ['bogus']);
+    assert.equal(r.ok, false);
+    assert.match(r.detail, /documented-but-nonexistent: bogus/);
+    assert.doesNotMatch(r.detail, /never referenced/);
+  } finally {
+    cleanup(inst);
+    cleanup(proj);
+  }
+});
+
+// --- snapshot markers ----------------------------------------------------
+
+test('count claims are exempt only with an explicit snapshot marker', () => {
+  const s = scanDocSurface([
+    'Piloto 2026-11-23: 33 tools.',
+    '',
+    'Al 2026-11-24: 33 tools.',
+    '',
+    '2026-11-24 inventory: 33 tools.',
+    '',
+    'Observados (2026-11-23): 33 tools.',
+  ].join('\n'));
+  // A bare date is not a marker: the paragraph keeps its claim checked.
+  assert.deepEqual(s.counts.map((c) => c.dated), [false, true, true, true]);
+});
+
+test('a dated paragraph without a marker still reports count drift', () => {
+  const inst = capabilityInstall();
+  const proj = makeTempDir('drift-snapshot');
+  try {
+    writeFile(proj, 'README.md', [
+      '# fixture',
+      '`scopegrain init --project PATH`',
+      '`scopegrain doctor --project PATH`',
+      '`scopegrain verify run ID --project PATH`',
+      '',
+      'Pilot session 2026-11-23: the MCP had 33 tools.',
+      '',
+      'Inventario al 2026-11-24: el MCP ofrecia 33 tools.',
+    ].join('\n'));
+    const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
+    assert.deepEqual(r.counts, [
+      'README.md: claimed 33 tools, code has 2',
+    ]);
+  } finally {
+    cleanup(inst);
+    cleanup(proj);
+  }
+});
+
+// --- internal links ------------------------------------------------------
+
+test('scanDocLinks keeps relative targets and drops non-path claims', () => {
+  assert.deepEqual(scanDocLinks([
+    'See [guide](guide.md) and [section](#local) and [web](https://x.test/a).',
+    'Image ![shot](assets/shot.png) and [anchored](../README.md#inicio).',
+    '```',
+    '[fenced](nope.md)',
+    '```',
+    '[site](/api/health) [proto](//cdn.test/x) [mail](mailto:a@b.test)',
+  ].join('\n')), ['guide.md', 'assets/shot.png', '../README.md']);
+});
+
+test('drift reports broken internal links and accepts resolvable ones', () => {
+  const inst = capabilityInstall();
+  const proj = makeTempDir('drift-links');
+  try {
+    writeFile(proj, 'README.md', '# fixture\n');
+    writeFile(proj, 'docs/guide.md', [
+      '# Guia',
+      '`scopegrain init --project PATH`',
+      '`scopegrain doctor --project PATH`',
+      '`scopegrain verify run ID --project PATH`',
+      '',
+      '[ok](../README.md) [ancla](#seccion) [roto](missing.md)',
+    ].join('\n'));
+    writeFile(proj, 'docs/en/guide.md', '# Guide\n');
+    const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
+    assert.deepEqual(r.links, ["docs/guide.md: broken link 'missing.md'"]);
+    assert.equal(r.ok, false);
+    assert.match(r.detail, /broken links: docs\/guide\.md/);
+  } finally {
+    cleanup(inst);
+    cleanup(proj);
+  }
+});
+
+test('broken-link findings are capped and marked', () => {
+  const inst = capabilityInstall();
+  const proj = makeTempDir('drift-links-cap');
+  try {
+    const lines = [
+      '# fixture',
+      '`scopegrain init --project PATH`',
+      '`scopegrain doctor --project PATH`',
+      '`scopegrain verify run ID --project PATH`',
+    ];
+    for (let i = 0; i < 22; i += 1) {
+      lines.push(`[x](missing-${String(i).padStart(2, '0')}.md)`);
+    }
+    writeFile(proj, 'README.md', lines.join('\n'));
+    const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
+    assert.equal(r.links.length, 21);
+    assert.equal(r.links.at(-1), '+2 more broken links');
+  } finally {
+    cleanup(inst);
+    cleanup(proj);
+  }
 });

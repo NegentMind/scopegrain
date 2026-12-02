@@ -143,13 +143,15 @@ private key. `head.json` folds `chainHead` per event, so truncations,
 rollbacks and fabricated events are detectable.
 
 ```text
-scopegrain journal checkpoint --project PATH [--config REL]
+scopegrain journal checkpoint --project PATH [--config REL] [--apply]
 scopegrain journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]
 ```
 
 `journal checkpoint` generates the keypair on first use and requires a
-quiescent journal (no active operation). From then on, every
-`finalizeOperation` auto-seals a checkpoint. `journal verify` recomputes
+quiescent journal (no active operation). Preview by default: without
+`--apply` it returns `mode: 'dry-run'` with the pending-operation count
+and touches neither the keypair nor the checkpoint; `--apply` emits it.
+From then on, every `finalizeOperation` auto-seals a checkpoint. `journal verify` recomputes
 the checkpoint chain, signatures, head sequence and — unless
 `--skip-chain-scan` — the full `chainHead`; `--expect-digest` requires a
 concrete digest of the last checkpoint (external anchoring) and

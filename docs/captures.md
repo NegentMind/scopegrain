@@ -256,12 +256,39 @@ const reviewed = reviewProposal(proposals[0], { action: 'approve' });
   admite `title`, `summary`, `category`, `subjectId`, `areaIds` y
   `supersedes` (`basis` no es editable).
 
+### Registro de decisiones persistido
+
+`persistProposalDecision` guarda cada decision revisada en un log
+append-only JSONL propiedad del proyecto en
+`<paths.state>/capture-proposal-decisions.jsonl` (misma familia que el
+worklog: un registro por linea, la ultima decision por `proposalId` gana,
+lectura acotada, lineas ilegibles reportadas y nunca confiadas). Cada
+registro lleva `schemaVersion`, `proposalId`, `proposalHash` (digest
+canonico de la propuesta revisada), `action` (`approve|reject|edit`),
+`reason` y `decidedAt`; el digest hace que un rechazo silencie solo esa
+propuesta exacta, nunca una propuesta materialmente distinta que reutilice
+el id deterministico.
+
+El log se lee ENTERO en cada listado, asi que nunca debe cruzar 1 MiB. Antes
+de un append que lo cruzaria se compacta a la ultima decision por
+`proposalId`: latest-wins es exactamente la regla que aplica el filtro de
+rechazos, asi que la semantica de supresion (`proposalId` + `proposalHash`)
+sobrevive a la compactacion y solo se descarta historia reemplazada. Dos
+casos de `DOCUMENT_TOO_LARGE`, ambos fail-closed:
+
+- el log preexistente ya supera 1 MiB: no se puede leer ni compactar, y el
+  append no se intenta;
+- tras compactar no cabe la nueva decision porque el log esta lleno de
+  `proposalId` distintos (cada uno con su ultima decision): la compactacion
+  no puede liberar espacio.
+
 ### Errores y limites de los productores
 
 - `INVALID_PROPOSAL` cubre validacion de propuestas, decisiones, opciones
   y el target. Los codigos de dominio se conservan: `INVALID_CAPTURE_INPUT`,
   `INVALID_ANSWERS`, `SCOPE_DENIED`, `WORKSPACE_*`, `JOURNAL_*`,
-  `INVALID_JSON_VALUE`.
+  `INVALID_JSON_VALUE`. El registro de decisiones agrega `DOCUMENT_TOO_LARGE`
+  para el log sobredimensionado o lleno (ver arriba).
 - Sin captura de conversaciones: no existe entrada de mensajes,
   transcripciones ni canales en la API. Sin auto-escritura: productores y
   `reviewProposal` hacen cero escrituras en filesystem. Sin promocion de

@@ -262,12 +262,38 @@ const reviewed = reviewProposal(proposals[0], { action: 'approve' });
   admits `title`, `summary`, `category`, `subjectId`, `areaIds` and
   `supersedes` (`basis` is not editable).
 
+### Persisted decision log
+
+`persistProposalDecision` stores every reviewed decision in a project-owned
+append-only JSONL log at `<paths.state>/capture-proposal-decisions.jsonl`
+(same family as the worklog: one record per line, latest decision per
+`proposalId` wins, bounded read, unreadable lines reported and never
+trusted). Each record carries `schemaVersion`, `proposalId`,
+`proposalHash` (canonical digest of the reviewed proposal), `action`
+(`approve|reject|edit`), `reason` and `decidedAt`; the digest makes a
+rejection silence only that exact proposal, never a materially different
+proposal reusing the deterministic id.
+
+The log is read WHOLE on every listing, so it must never cross 1 MiB.
+Before an append that would cross it, the log is compacted to the latest
+decision per `proposalId`: latest-wins is exactly the rule the rejection
+filter applies, so the suppression semantics (`proposalId` +
+`proposalHash`) survive compaction and only superseded history is dropped.
+Two `DOCUMENT_TOO_LARGE` cases, both fail-closed:
+
+- the pre-existing log already exceeds 1 MiB: it cannot be read or
+  compacted, and the append is not attempted;
+- after compaction the new decision still does not fit because the log is
+  full of distinct `proposalId` values (each with its latest decision):
+  compaction cannot free room.
+
 ### Producer errors and limits
 
 - `INVALID_PROPOSAL` covers proposal, decision, option and target
   validation. Domain codes are preserved: `INVALID_CAPTURE_INPUT`,
   `INVALID_ANSWERS`, `SCOPE_DENIED`, `WORKSPACE_*`, `JOURNAL_*`,
-  `INVALID_JSON_VALUE`.
+  `INVALID_JSON_VALUE`. The decision log adds `DOCUMENT_TOO_LARGE` for an
+  oversized or full log (see above).
 - No conversation capture: there is no message, transcript or channel
   input in the API. No self-writing: producers and `reviewProposal`
   make zero filesystem writes. No inference promotion: only an explicit

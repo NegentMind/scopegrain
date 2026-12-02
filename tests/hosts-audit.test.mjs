@@ -7,7 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { gateProposal } from '../src/hosts/gate-proposal.mjs';
+import { gateProposal, claudeGateCommand }
+  from '../src/hosts/gate-proposal.mjs';
 import { hostParity } from '../src/hosts/parity.mjs';
 import { buildActivation, prepareActivation }
   from '../src/hosts/activation.mjs';
@@ -31,17 +32,24 @@ test('claude gate command remaps every non-zero gate exit to 2', (t) => {
   const { dir, ctx } = bootstrappedCtx();
   try {
     const p = gateProposal(ctx, { host: 'claude' });
-    const command = p.fragment.hooks.PreToolUse[0].hooks[0].command;
     // Claude Code only treats exit 2 as blocking; 1 and 3 would be
     // non-blocking errors — the wrapper must enforce the fail-closed
-    // policy the fragment documents.
-    assert.match(command, /s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/);
+    // policy the fragment documents. The emitted wrapper follows the
+    // platform; the POSIX grammar is checked here by value, the cmd
+    // grammar by shape, so neither platform silently loses the remap.
+    const posix = claudeGateCommand(ctx.projectRoot, 'edit', 'posix');
+    const cmd = claudeGateCommand(ctx.projectRoot, 'edit', 'cmd');
+    assert.equal(p.fragment.hooks.PreToolUse[0].hooks[0].command,
+      process.platform === 'win32' ? cmd : posix);
+    assert.equal(p.shell, process.platform === 'win32' ? 'cmd' : 'posix');
+    assert.match(cmd, /\|\| exit \/b 2$/);
+    assert.match(posix, /s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/);
     const probe = spawnSync('sh', ['-c', 'true']);
     if (probe.error) {
       t.skip('sh unavailable; functional remap check skipped');
       return;
     }
-    const remap = command.slice(command.indexOf('; s=$?;') + 2);
+    const remap = posix.slice(posix.indexOf('; s=$?;') + 2);
     assert.match(remap, /^s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/);
     for (const code of [0, 1, 2, 3]) {
       const r = spawnSync('sh', ['-c', `(exit ${code}); ${remap}`]);

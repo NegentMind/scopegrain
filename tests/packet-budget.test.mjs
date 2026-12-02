@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import {
@@ -16,7 +17,8 @@ import { createTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
-import { appendWorklog, readWorklog } from '../src/core/worklog.mjs';
+import { appendWorklog, createGoal, readWorklog }
+  from '../src/core/worklog.mjs';
 import { bootstrappedCtx, cleanup, writeFile } from './helpers.mjs';
 import {
   formalFixture, lightFixture, saveTask,
@@ -98,6 +100,30 @@ test('context packet warnings field exists; under budget it stays empty', async 
     const out = await assembleContextPacket(ctx, { noVantadb: true });
     assert.ok(Array.isArray(out.warnings));
     assert.equal(out.warnings.length, 0);
+  } finally { cleanup(dir); }
+});
+
+test('context packet exposes the project basename, never the absolute root', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const out = await assembleContextPacket(ctx, { noVantadb: true });
+    // The host (and every MCP client) must not receive the operator's
+    // filesystem layout: identity is the basename plus an explicit flag.
+    assert.equal(out.project.root, path.basename(dir));
+    assert.equal(out.project.rootAbsolute, false);
+    assert.ok(!path.isAbsolute(out.project.root));
+  } finally { cleanup(dir); }
+});
+
+test('context packet goals window completeness is declared, not assumed', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const goal = createGoal(ctx, { title: 'Objective', status: 'open' });
+    const out = await assembleContextPacket(ctx, { noVantadb: true });
+    // A complete window says so instead of staying silent.
+    assert.equal(out.goalsTruncated, false);
+    assert.deepEqual(out.goals,
+      [{ id: goal.id, title: 'Objective' }]);
   } finally { cleanup(dir); }
 });
 

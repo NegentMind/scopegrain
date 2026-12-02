@@ -4,6 +4,7 @@
 // never write, never intercept conversations and never promote inference.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyPlan } from '../src/core/bootstrap.mjs';
@@ -15,6 +16,7 @@ import {
 } from '../src/core/journal.mjs';
 import { createCaptureStore } from '../src/core/captures.mjs';
 import {
+  filterRejectedProposals, listProposalDecisions, persistProposalDecision,
   proposeFromInitAnswers, proposeFromJournal, reviewProposal,
   validateProposal,
 } from '../src/core/capture-proposals.mjs';
@@ -462,5 +464,58 @@ test('producers perform zero filesystem writes', () => {
     reviewProposal(proposals[0], { action: 'approve' });
     proposeFromInitAnswers(answersAll, { areaIds: [f.a], subjectId: 's' });
     assert.deepEqual(tree(f.dir), before);
+  } finally { cleanup(f.dir); }
+});
+
+test('decisions log compacts before the size bound and keeps the store '
+    + 'usable and rejecting by proposalHash', () => {
+  const f = fixture();
+  try {
+    const log = path.join(f.dir,
+      ...f.state.split('/'), 'capture-proposal-decisions.jsonl');
+    const CAP = 1024 * 1024; // DECISIONS_MAX_BYTES
+    f.store.create(captureInput(f));
+    const [p] = proposeFromJournal(f.bound);
+    persistProposalDecision(f.bound, p, { action: 'reject', reason: 'noise' });
+    // Superseded duplicates of one decision fill the log close to the read
+    // bound; each is a valid record, only the latest per id matters.
+    const fillerId = crypto.randomUUID();
+    const filler = JSON.stringify({ schemaVersion: 1, proposalId: fillerId,
+      proposalHash: 'a'.repeat(64), action: 'approve', reason: null,
+      decidedAt: new Date().toISOString() }) + '\n';
+    const lines = [];
+    let bytes = fs.statSync(log).size;
+    while (bytes + filler.length <= CAP - 9000) {
+      lines.push(filler);
+      bytes += filler.length;
+    }
+    fs.appendFileSync(log, lines.join(''), 'utf8');
+    assert.ok(fs.statSync(log).size > CAP - 9300);
+    assert.equal(listProposalDecisions(f.bound).malformed.length, 0);
+
+    // A long-but-legal reason makes the next append cross the bound.
+    const pref = proposeFromInitAnswers(VALID_ANSWERS, { areaIds: [f.a] })[0];
+    persistProposalDecision(f.bound, pref,
+      { action: 'reject', reason: 'x'.repeat(15000) });
+
+    const size = fs.statSync(log).size;
+    assert.ok(size < CAP / 10, `log not compacted (${size} bytes)`);
+    assert.equal(fs.existsSync(`${log}.compacting`), false);
+    const { decisions, malformed } = listProposalDecisions(f.bound);
+    assert.equal(malformed.length, 0);
+    // Latest record per proposalId survives; superseded duplicates do not.
+    assert.deepEqual([...new Set(decisions.map((d) => d.proposalId))].sort(),
+      [fillerId, p.proposalId, pref.proposalId].sort());
+    // Rejection semantics are untouched: only the exact proposal hash is
+    // suppressed, and proposeFromJournal keeps working.
+    const emitted = proposeFromJournal(f.bound);
+    assert.equal(emitted.some((x) => x.proposalId === p.proposalId), false);
+    assert.equal(filterRejectedProposals([pref], decisions).length, 0);
+    assert.equal(filterRejectedProposals(
+      [{ ...pref, proposalId: fillerId }], decisions).length, 1);
+    // The store keeps accepting decisions after compaction.
+    persistProposalDecision(f.bound, p, { action: 'approve' });
+    assert.equal(proposeFromJournal(f.bound)
+      .some((x) => x.proposalId === p.proposalId), true);
   } finally { cleanup(f.dir); }
 });

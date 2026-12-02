@@ -190,7 +190,7 @@ python and database profiles do not impose IQL, WAL or a commercial
 model. Core always complements the chosen profile, without assuming
 tools. Release and license policies are agreed with the owner.
 
-The 24 active references are new neutral consultation syntheses;
+The 27 active references are new neutral consultation syntheses;
 their originals are kept separately. A reference does not acquire
 security authority by being cited.
 

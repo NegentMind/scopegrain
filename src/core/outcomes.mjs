@@ -213,8 +213,19 @@ function deriveFromTask(ctx, task, events, opts, noWorkspace, bound) {
   if (events.length > 0) {
     const opIds = new Set(events.map((e) => e.operationId));
     const tip = events.at(-1);
-    let snapshotBytes = 0;
+    // Every event snapshots its whole source document, so N commits of the
+    // SAME record would count that document's full size N times. estTok
+    // therefore sums the NEWEST verified snapshot per document and reports
+    // the superseded count: a conservative lower bound of the bytes served,
+    // never an N-times inflated figure.
+    const latestByDocument = new Map();
     for (const entry of events) {
+      const documentKey = `${entry.event.sourceKind}:`
+        + entry.event.recordId.toLowerCase();
+      latestByDocument.set(documentKey, entry); // sequence-ordered
+    }
+    let snapshotBytes = 0;
+    for (const entry of latestByDocument.values()) {
       snapshotBytes += readJournalSnapshot(
         bound, entry.operationId, entry.event.eventId).length;
     }
@@ -229,7 +240,9 @@ function deriveFromTask(ctx, task, events, opts, noWorkspace, bound) {
     packetsServidos = { value: opIds.size, basis: 'journal-operations' };
     estTok = {
       estimatedTokens: Math.ceil(snapshotBytes / 4),
-      estimator: TOKEN_ESTIMATOR, basis: 'snapshot-bytes',
+      estimator: TOKEN_ESTIMATOR, basis: 'latest-snapshot-bytes',
+      documents: latestByDocument.size,
+      supersededSnapshots: events.length - latestByDocument.size,
     };
   } else {
     issues.push(noWorkspace

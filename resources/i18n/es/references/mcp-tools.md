@@ -1,15 +1,16 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 37 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 40 herramientas `scopegrain_*` en cuatro clases de anotación:
 
-- **Solo lectura local (23)** — `readOnlyHint:true, openWorldHint:false`:
+- **Solo lectura local (26)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
-  `mcp_inventory`, `memory_read`, `memory_status`, `methodology_check`,
-  `metrics`, `plan_get`, `plan_next`, `resource_diagnose`,
-  `resource_search`, `session_get`, `specification_get`, `status`,
-  `task_suggest`, `workflow_packet`.
+  `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
+  `methodology_check`, `metrics`, `plan_get`, `plan_next`, `plan_preview`,
+  `resource_diagnose`, `resource_search`, `session_get`,
+  `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
+  `workflow_packet`.
 - **Solo lectura con backend (6)** — `readOnlyHint:true` PERO
   `openWorldHint:true`: `context`, `session_resume`, `memory_get`,
   `memory_search`, `memory_recall`, `memory_context`. Semántica de lectura,
@@ -67,6 +68,56 @@ Las anotaciones de herramientas no crean control de acceso ni autorizan
 acciones nativas. Stdout pertenece a los mensajes del protocolo; el
 logging de diagnóstico usa stderr. Las pruebas del SDK instalado y la
 interoperabilidad con host real son evidencias separadas.
+
+## Disposición por herramienta
+
+Clave de clase: `read-only` = `READ_ONLY`, `backend` = `READ_BACKEND`,
+`write` = `WRITE_LOCAL`, `discard` = `WRITE_DISCARD`. Las descripciones son
+los campos `description` anunciados; `scopegrain_mcp_inventory` devuelve el
+mismo conjunto derivado de los descriptores vivos.
+
+| Herramienta | Clase | Descripción |
+|---|---|---|
+| `approval_get` | read-only | Lee una aprobación almacenada ligada a contenido por ID SHA-256 |
+| `artifact_get` | read-only | Obtiene un artefacto almacenado por tipo y UUID |
+| `catalog_get` | read-only | Obtiene un recurso del catálogo con su contenido literal |
+| `catalog_list` | read-only | Lista entradas del catálogo, opcionalmente filtradas por tipo |
+| `check_action` | read-only | Comprueba si la política permite una acción en el estado de la tarea |
+| `get_task` | read-only | Obtiene una tarea por UUID |
+| `goal_list` | read-only | Lista goals; gana la última entrada por id |
+| `inspect` | read-only | Descubrimiento read-only del manifiesto del proyecto vinculado |
+| `list_tasks` | read-only | Lista las tareas almacenadas y las entradas malformadas |
+| `mcp_inventory` | read-only | Inventario formal de herramientas MCP derivado de los descriptores vivos |
+| `memory_proposals` | read-only | Lecciones recurrentes o duplicadas mapeadas a propuestas de promoción/fusión de reglas; solo sugiere |
+| `memory_read` | read-only | Lee la cola de entradas de un log de memoria operativa |
+| `memory_status` | read-only | Enrolamiento VantaDB, presencia de binario/almacenamiento y eventos de journal comprometidos pendientes |
+| `methodology_check` | read-only | Comprueba los gates metodológicos declarados para ACT o ACCEPT sin escribir |
+| `metrics` | read-only | Métricas derivadas de tareas: conteos por estado/backlog/prioridad/disposición, tasas de verificación y primer intento, percentiles de cierre, resultados por skill |
+| `plan_get` | read-only | Obtiene un plan almacenado por clave |
+| `plan_next` | read-only | Preparación de dependencias de un plan según el estado real de las tareas |
+| `plan_preview` | read-only | Radiografía previa a la ejecución: preparación, oleadas, riesgos de orden y estimación agregada de tokens |
+| `resource_diagnose` | read-only | Diagnostica un recurso del snapshot frente a su hash fijado |
+| `resource_search` | read-only | Busca en los metadatos de recursos del snapshot del workspace |
+| `session_get` | read-only | Obtiene una sesión almacenada por UUID |
+| `specification_get` | read-only | Lee una especificación estructurada por UUID del proyecto vinculado |
+| `status` | read-only | Informe doctor read-only del proyecto vinculado |
+| `task_link_suggest` | read-only | Aristas candidatas entre tareas (huecos del DAG del plan, títulos similares); aplicar la sugerencia sigue siendo una escritura explícita `task link` |
+| `task_suggest` | read-only | Sugiere capacidades desde los metadatos de la tarea (type/title/contract/scope); nunca muta task.skills |
+| `workflow_packet` | read-only | Paquete de workflow para un comando del catálogo |
+| `context` | backend | Paquete de arranque de sesión: puntero a instrucciones, identidad del workspace, distribución de tareas, trabajo listo, progreso reciente, goals abiertos, eventos de journal pendientes, tarea activa y rehidratación de memoria |
+| `memory_context` | backend | Rehidrata un registro: busca en todos los namespaces proyectados `sg-formal-v1-*` eventos de journal que mencionen el ID |
+| `memory_get` | backend | Lee un registro del backend VantaDB enrolado por namespace y clave |
+| `memory_recall` | backend | Recall L1 sobre el backend VantaDB enrolado; un `scope` explícito opta al pool machine-global `agent`/`team` |
+| `memory_search` | backend | Búsqueda híbrida sobre un namespace del backend VantaDB enrolado |
+| `session_resume` | backend | Restaura el estado operativo de la sesión (uso, estado de tareas, guía, rehidratación por registro), no el historial de conversación |
+| `goal_create` | write | Crea un registro de goal/objetivo al que las tareas se vinculan vía goalIds, con los campos de Goals V2 |
+| `memory_add` | write | Añade una entrada a un log de memoria operativa (lessons\|outcomes\|progress) |
+| `next_task` | write | Selecciona la siguiente tarea lista (PLAN + activa + deps cumplidas) y opcionalmente la reclama con una nota |
+| `task_create` | write | Crea un registro de tarea en el estado inicial del workflow; dry-run salvo `apply:true` |
+| `task_meta` | write | Patch de metadatos CAS sobre una tarea: fija campos semánticos, añade una nota o actualiza el estado de un paso |
+| `task_transition` | write | Conduce la FSM de tareas con la misma transición CAS que el CLI; dry-run salvo `apply:true` |
+| `task_disposition` | discard | Fija o limpia la disposición de una tarea (deferred\|icebox\|future\|discarded\|cancelled; active la limpia) |
+| `goal_transition` | discard | Cambia el estado de un goal por el ciclo de vida Goals V2 (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` junto a los legacy `open`, `achieved`, `dropped`) |
 
 ## Mantener un inventario de herramientas (cualquier harness)
 

@@ -8,7 +8,8 @@ import path from 'node:path';
 import { acquireVerifiedLock, releaseVerifiedLock }
   from '../src/core/locks.mjs';
 import {
-  assertRealDirChain, mkdirpVerified, resolveProjectRoot,
+  assertDestination, assertRealDirChain, mkdirpVerified, resolveInside,
+  resolveProjectRoot, toCanonicalRelative,
 } from '../src/core/paths.mjs';
 import {
   displayPath, mkdirpSync, readJsonFile, setPathDisplayRoot,
@@ -106,6 +107,53 @@ test('mkdirpSync post-check refuses a non-directory target', (t) => {
     assert.throws(() => mkdirpSync(file),
       (e) => e.code === 'FILE_ANCESTOR');
   } finally { t.mock.restoreAll(); cleanup(dir); }
+});
+
+test('Windows syntax is rejected by the canonical-path contract', () => {
+  // Host-independent: toCanonicalRelative normalizes '\\' to '/' first,
+  // then applies the same rules on every platform.
+  const rejected = [
+    '\\\\server\\share\\file.txt', // UNC share
+    '\\\\?\\C:\\x', // extended-length prefix
+    '\\leading\\slash', // single leading backslash -> absolute
+    'C:\\win\\path', // drive-letter absolute
+    'C:relative', // drive-relative
+    'file.txt:stream', // NTFS alternate data stream
+    'file.txt::$DATA', // unnamed ADS
+    'CON', 'NUL', 'nul.txt', 'con.tar.gz', 'COM1', 'LPT9.md',
+    'dir/CON/child', 'clock$', 'conout$.log', // reserved devices
+    '..\\..\\etc\\passwd', // backslash traversal
+    'a\\..\\b', // dot-dot segment after normalization
+    'dir\\', // empty trailing segment
+  ];
+  for (const p of rejected) {
+    assert.throws(() => toCanonicalRelative(p),
+      (e) => e.code === 'INVALID_PATH',
+      `expected rejection for ${JSON.stringify(p)}`);
+  }
+  // Backslashes are accepted as separators and normalized, not rejected.
+  assert.equal(toCanonicalRelative('a\\b\\c.txt'), 'a/b/c.txt');
+  assert.equal(toCanonicalRelative('docs\\españa\\plan.md'),
+    'docs/españa/plan.md');
+  // Reserved-prefix gating still sees a backslash-spelled first segment.
+  assert.throws(() => assertDestination('.git\\config'),
+    (e) => e.code === 'RESERVED_PATH');
+});
+
+test('resolveInside refuses Windows-syntax escapes before touching the fs', () => {
+  const dir = makeTempDir('win-paths');
+  try {
+    const root = resolveProjectRoot(dir);
+    for (const p of ['\\\\server\\share', 'C:\\abs', 'file.txt:stream',
+      '..\\..\\escape', 'NUL']) {
+      assert.throws(() => resolveInside(root, p),
+        (e) => e.code === 'INVALID_PATH' || e.code === 'OUTSIDE_ROOT',
+        `expected rejection for ${JSON.stringify(p)}`);
+    }
+    // A valid Windows-style relative path resolves under the root.
+    assert.equal(resolveInside(root, 'sub\\file.txt'),
+      path.join(root, 'sub', 'file.txt'));
+  } finally { cleanup(dir); }
 });
 
 test('displayPath relativizes to the display root, keeps basename', () => {

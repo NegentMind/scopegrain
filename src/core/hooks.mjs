@@ -33,7 +33,7 @@ export function gitHooksDir(ctx) {
   }
   if (st.isFile()) {
     const limited = readFileLimited(dotgit, MAX_GITFILE_BYTES);
-    const text = decodeUtf8Strict(limited.content, '.git file');
+    const text = decodeUtf8Strict(limited.content, 'MALFORMED', '.git file');
     const m = /^gitdir:\s*(.+)$/m.exec(text);
     if (!m) {
       throw err('MALFORMED_JSON', '.git file lacks a gitdir: pointer');
@@ -98,7 +98,8 @@ function readHook(hooksDir) {
   if (limited.exceeded) {
     throw err('DOCUMENT_TOO_LARGE', 'post-commit exceeds 64KiB');
   }
-  return { file, content: decodeUtf8Strict(limited.content, 'post-commit') };
+  return { file,
+    content: decodeUtf8Strict(limited.content, 'MALFORMED', 'post-commit') };
 }
 
 export function planHooks(ctx, { binAbs }) {

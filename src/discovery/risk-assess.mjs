@@ -18,6 +18,11 @@ const CI_WORKFLOW = /(?:^|\/)\.(?:github\/workflows|gitlab-ci\.|circleci|buildki
 const DELIVERY_PATH = /(?:^|\/)(?:Dockerfile[^/]*|docker-compose[^/]*|deploy(?:ment)?s?\/|install(?:er)?s?\/|releases?\/|helm\/|charts\/|terraform\/|k8s\/|(?:GNU)?Makefile[^/]*|packaging\/|systemd\/|\.github\/actions|\.github\/dependabot[^/]*|\.renovaterc[^/]*|renovate[^/]*\.json5?|renovate[^/]*\/)/i;
 const MIGRATION_PATH = /(?:^|\/)(?:migrations?|migrate|dbmigrate|alembic|flyway|liquibase)(?:\/|\.|_|-)/i;
 const CONTRACT_PATH = /(?:^|\/)resources\/manifest\.json$|(?:^|\/)schemas?\/|(?:^|\/)api(?:s)?\/|\.proto$|openapi[^/]*\.(?:ya?ml|json)$|(?:^|\/)package\.json$|(?:^|\/)go\.mod$|(?:^|\/)Cargo\.toml$/i;
+// Resolved dependency graph. A lockfile-only diff changes the exact code
+// that gets installed without touching a manifest, so it is evidence in
+// its own right — but it is not a public-contract change, and lockfile
+// churn is routine: the signal stays below HIGH on purpose.
+const SUPPLY_CHAIN_PATH = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock|bun\.lockb|Cargo\.lock|go\.sum|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|packages\.lock\.json|pubspec\.lock)$/i;
 const PASSIVE_EXT = /\.(?:md|markdown|rst|adoc|txt|org|tex)$/i;
 const DOC_DIRS = /(?:^|\/)(?:docs?|documentation|wiki)(?:\/|$)|(?:^|\/)(?:CHANGELOG[^/]*|LICENSE[^/]*|NOTICE[^/]*)$/i;
 
@@ -254,6 +259,11 @@ export function classifyRisk(parsed) {
     if (contractPath !== undefined) {
       reasons.push(reason('public-contract', contractPath,
         'public contract manifest/schema/api path changed'));
+    }
+    const lockPath = hitPath(SUPPLY_CHAIN_PATH);
+    if (lockPath !== undefined) {
+      reasons.push(reason('supply-chain', lockPath,
+        'resolved dependency lockfile changed'));
     }
     const shellPath = hitPath(SHELL_SOURCE);
     if (shellPath !== undefined) {

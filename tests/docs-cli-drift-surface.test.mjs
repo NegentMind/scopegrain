@@ -202,12 +202,14 @@ test('drift flags count claims that diverge from code, ignores unguarded', () =>
   }
 });
 
-test('drift skips count claims inside dated paragraphs', () => {
+test('drift exempts count claims only under an explicit snapshot marker', () => {
   const inst = install();
   const proj = project({
     'README.md': [
       '# fixture',
       'Pilot session 2026-11-23: the MCP had 33 tools and the CLI 3 verbos.',
+      '',
+      'Inventario al 2026-11-24: el MCP ofrecia 33 herramientas.',
       '',
       'El servidor MCP ofrece 33 herramientas.',
       '`scopegrain init --project PATH`',
@@ -218,10 +220,12 @@ test('drift skips count claims inside dated paragraphs', () => {
   try {
     const r = checkDocsCliDrift(
       { projectRoot: proj, installRoot: inst, catalog: null });
-    // The dated pilot line is a point-in-time record (skipped); the
-    // undated current-state claim still diverges and is reported.
+    // A bare date no longer exempts the paragraph (the pilot line is
+    // reported); the "al 2026-11-24" snapshot marker still does, and the
+    // undated current-state claim keeps diverging.
     assert.deepEqual(r.counts, [
       'README.md: claimed 33 herramientas, code has 3',
+      'README.md: claimed 33 tools, code has 3',
     ]);
   } finally {
     cleanup(inst);
@@ -305,6 +309,7 @@ test('a clean doc set reports no drift at all', () => {
     assert.deepEqual(r.flags, []);
     assert.deepEqual(r.counts, []);
     assert.deepEqual(r.parity, []);
+    assert.deepEqual(r.links, []);
   } finally {
     cleanup(inst);
     cleanup(proj);

@@ -9,7 +9,8 @@ import path from 'node:path';
 import { run } from '../src/cli.mjs';
 import { createConfig, KNOWN_HOSTS } from '../src/core/config.mjs';
 import {
-  VALID_ANSWERS, cleanup, exists, fakeIO, makeTempDir, readJson, writeJson,
+  VALID_ANSWERS, cleanup, exists, fakeIO, makeTempDir, readJson, withEnv,
+  writeJson,
 } from './helpers.mjs';
 
 function lastJson(io) {
@@ -281,4 +282,31 @@ test('doctor reports needs-attention before bootstrap files exist', async () => 
     assert.equal(out.status, 'needs-attention');
     assert.equal(out.changedDiscovery, true);
   } finally { cleanup(dir); }
+});
+
+test('INTERNAL envelopes never leak the raw exception message', async () => {
+  const { err, toErrorPayload } = await import('../src/core/errors.mjs');
+  const raw = new Error('EACCES: C:\\secret\\.scopegrain\\config.json');
+  // Absent by default: an ambient SCOPEGRAIN_DEBUG cannot widen the envelope.
+  withEnv({ SCOPEGRAIN_DEBUG: null }, () => {
+    const payload = toErrorPayload(raw);
+    assert.equal(payload.code, 'INTERNAL');
+    assert.equal(payload.message, 'internal error');
+    assert.equal(payload.retryable, false);
+    assert.ok(!JSON.stringify(payload).includes('secret'));
+  });
+  // Typed errors keep their authored message: it is the CLI contract.
+  const typed = toErrorPayload(err('NOT_FOUND', 'task x'));
+  assert.deepEqual(typed,
+    { code: 'NOT_FOUND', message: 'task x', retryable: false });
+  // SCOPEGRAIN_DEBUG=1 opts into the raw text in a separate field; the
+  // stable message and the envelope shape never change.
+  withEnv({ SCOPEGRAIN_DEBUG: '1' }, () => {
+    const dbg = toErrorPayload(raw);
+    assert.equal(dbg.message, 'internal error');
+    assert.match(dbg.detail, /secret/);
+  });
+  withEnv({ SCOPEGRAIN_DEBUG: '0' }, () => {
+    assert.equal(toErrorPayload(raw).detail, undefined);
+  });
 });

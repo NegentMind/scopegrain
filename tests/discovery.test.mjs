@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { inspectProject } from '../src/discovery/inspect.mjs';
+import { investigateProject } from '../src/discovery/semantic.mjs';
+import { classifyRisk, parseUnifiedDiff }
+  from '../src/discovery/risk-assess.mjs';
 import {
   cleanup, makeTempDir, trySymlink, writeFile, writeJson,
 } from './helpers.mjs';
@@ -261,5 +264,72 @@ test('unreadable manifest produces a warning, not a crash', () => {
     } finally {
       fs.openSync = orig;
     }
+  } finally { cleanup(dir); }
+});
+
+// --- risk classification: lockfiles ---------------------------------------
+
+// Minimal unified diff for one file: one context line keeps the declared
+// hunk counts honest (an overstated hunk is treated as malformed).
+function fileDiff(rel, added = ['x']) {
+  return [
+    `diff --git a/${rel} b/${rel}`,
+    `--- a/${rel}`, `+++ b/${rel}`,
+    `@@ -1,${added.length + 1} +1,${added.length + 1} @@`,
+    ' ctx',
+    ...added.map((a) => `+${a}`),
+  ].join('\n');
+}
+
+test('lockfile-only diff is supply-chain evidence, not an empty tier', () => {
+  for (const rel of ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock',
+    'Cargo.lock', 'go.sum', 'poetry.lock', 'Pipfile.lock']) {
+    const r = classifyRisk(parseUnifiedDiff(fileDiff(rel)));
+    assert.ok(r.reasons.some((x) => x.signal === 'supply-chain'
+      && x.path === rel), `${rel} must carry supply-chain evidence`);
+    // A resolved dependency graph is not a public-contract change, and
+    // routine lockfile churn must not be inflated to HIGH.
+    assert.ok(!r.reasons.some((x) => x.signal === 'public-contract'), rel);
+    assert.equal(r.risk, 'medium', rel);
+  }
+  // The manifest itself stays the public-contract signal.
+  const pkg = classifyRisk(parseUnifiedDiff(fileDiff('package.json')));
+  assert.equal(pkg.risk, 'high');
+  assert.ok(pkg.reasons.some((x) => x.signal === 'public-contract'));
+});
+
+// --- semantic investigation: go and monorepo member roots -----------------
+
+test('go.mod declares the built-in go test runner', () => {
+  const dir = makeTempDir('go-proj');
+  try {
+    writeFile(dir, 'go.mod', 'module example.com/x\n\ngo 1.22\n');
+    const inv = investigateProject(dir);
+    assert.ok(inv.stacks.some((s) => s.name === 'go'));
+    const fw = inv.test.frameworks.find((f) => f.name === 'go-test');
+    assert.ok(fw && fw.evidence.includes('go.mod'));
+    assert.ok(!inv.unknowns.some(
+      (u) => u.code === 'INVESTIGATION_NO_TEST_FRAMEWORK'));
+  } finally { cleanup(dir); }
+});
+
+test('monorepo member roots are probed for test and CI configs', () => {
+  const dir = makeTempDir('mono-member');
+  try {
+    writeJson(dir, 'package.json', {
+      name: 'root', workspaces: ['packages/*'],
+    });
+    writeJson(dir, 'packages/web/package.json', { name: 'web' });
+    writeFile(dir, 'packages/web/vitest.config.ts', 'export default {}\n');
+    writeFile(dir, 'packages/web/.gitlab-ci.yml', 'stages: []\n');
+    const inv = investigateProject(dir);
+    const fw = inv.test.frameworks.find((f) => f.name === 'vitest');
+    assert.ok(fw && fw.evidence.includes('packages/web/vitest.config.ts'));
+    assert.ok(inv.ci.providers.some((p) => p.name === 'gitlab-ci'
+      && p.path === 'packages/web/.gitlab-ci.yml'));
+    // The false negatives the root-only probes produced must be gone.
+    const codes = inv.unknowns.map((u) => u.code);
+    assert.ok(!codes.includes('INVESTIGATION_NO_TEST_FRAMEWORK'));
+    assert.ok(!codes.includes('INVESTIGATION_NO_CI'));
   } finally { cleanup(dir); }
 });

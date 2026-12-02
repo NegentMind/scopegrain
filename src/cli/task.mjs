@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+import fs from 'node:fs';
 import { err } from '../core/errors.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
+import { resolveInside } from '../core/paths.mjs';
+import { lstatOrNull } from '../core/fsx.mjs';
 import { decimalInt, projectFlag, readInputFile, requireFlag, validateEvidenceArg } from './args.mjs';
 import { finishCreation } from './creation.mjs';
 
@@ -244,7 +247,17 @@ export async function cmdTask(sub, positional, flags, io) {
     if (positional.length !== 1) {
       throw err('INVALID_ARGS', 'task activate requires exactly one ID|SLUG');
     }
-    const { setActiveTask } = await import('../core/active.mjs');
+    const { setActiveTask, resolveTaskRef, activeTaskRel } =
+      await import('../core/active.mjs');
+    if (!flags['--apply']) {
+      // resolveTaskRef runs the same NOT_FOUND gate as the write path.
+      return {
+        mode: 'dry-run', applied: false,
+        plan: { verb: 'task activate',
+          task: resolveTaskRef(ctx, positional[0]),
+          pointer: activeTaskRel(ctx) },
+      };
+    }
     return setActiveTask(ctx, positional[0]);
   }
   if (sub === 'active') {
@@ -256,7 +269,23 @@ export async function cmdTask(sub, positional, flags, io) {
         note: 'no active task; set via SCOPEGRAIN_TASK or task activate' };
   }
   if (sub === 'deactivate') {
-    const { clearActiveTask } = await import('../core/active.mjs');
+    const { clearActiveTask, activeTaskRel } =
+      await import('../core/active.mjs');
+    if (!flags['--apply']) {
+      // Same INVALID_STATE gate as clearActiveTask, minus the unlink.
+      const abs = resolveInside(
+        ctx.projectRoot, activeTaskRel(ctx), 'active-task');
+      const st = lstatOrNull(abs);
+      if (st && (st.isSymbolicLink() || !st.isFile())) {
+        throw err('INVALID_STATE',
+          `${activeTaskRel(ctx)} is not a regular file`);
+      }
+      return {
+        mode: 'dry-run', applied: false,
+        plan: { verb: 'task deactivate', pointer: activeTaskRel(ctx),
+          cleared: st !== null },
+      };
+    }
     return clearActiveTask(ctx);
   }
   if (sub === 'converge') {
@@ -320,6 +349,22 @@ export async function cmdTask(sub, positional, flags, io) {
   if (sub === 'doc') {
     if (positional.length !== 1) {
       throw err('INVALID_ARGS', 'task doc requires exactly one ID');
+    }
+    if (!flags['--apply']) {
+      // Render and diff in memory: same renderer, same target path and the
+      // same NOT_FOUND gate as writeTaskDoc, without the write.
+      const { renderTaskDoc, taskDocPath } =
+        await import('../core/taskdoc.mjs');
+      const task = getTask(ctx, positional[0]);
+      const abs = taskDocPath(ctx, task.id);
+      const content = renderTaskDoc(task, ctx.config?.locale);
+      let prior = null;
+      try { prior = fs.readFileSync(abs, 'utf8'); } catch { /* absent */ }
+      return {
+        mode: 'dry-run', applied: false,
+        plan: { verb: 'task doc', taskId: task.id, path: abs,
+          changed: prior !== content },
+      };
     }
     return writeTaskDoc(ctx, positional[0]);
   }

@@ -545,6 +545,49 @@ test('capture review resolves decisions and --apply creates an owned capture', a
   } finally { cleanup(f.dir); }
 });
 
+// ---------- helper install ----------
+
+test('helper install previews the copy plan; --apply copies and registers', async () => {
+  const f = configFixture();
+  try {
+    fs.writeFileSync(path.join(f.dir, 'probe.js'), 'console.log(1)\n');
+    const input = path.join(f.dir, 'helper.json');
+    fs.writeFileSync(input, JSON.stringify(
+      { id: 'probe', source: 'probe.js', runtime: 'node' }));
+    const before = tree(f.dir);
+
+    const dry = await call(['helper', 'install', '--project', f.dir,
+      '--input', input]);
+    assert.equal(dry.code, 0);
+    assert.equal(dry.output.mode, 'dry-run');
+    assert.equal(dry.output.applied, false);
+    assert.equal(dry.output.plan.id, 'probe');
+    assert.equal(dry.output.plan.file, '.scopegrain/helpers/probe-probe.js');
+    assert.match(dry.output.plan.sha256, /^[0-9a-f]{64}$/);
+    assert.deepEqual(tree(f.dir), before); // preview writes nothing
+
+    const applied = await call(['helper', 'install', '--project', f.dir,
+      '--input', input, '--apply']);
+    assert.equal(applied.code, 0);
+    assert.equal(applied.output.id, 'probe');
+    assert.equal(applied.output.sha256, dry.output.plan.sha256);
+    assert.ok(exists(f.dir, '.scopegrain/helpers/probe-probe.js'));
+    const listed = await call(['helper', 'list', '--project', f.dir]);
+    assert.equal(listed.output.helpers.length, 1);
+    assert.equal(listed.output.helpers[0].status, 'ok');
+
+    // Duplicate installs stay CONFLICT on both paths.
+    const conflict = await call(['helper', 'install', '--project', f.dir,
+      '--input', input]);
+    assert.equal(conflict.code, 1);
+    assert.equal(conflict.output.code, 'CONFLICT');
+    const conflictApply = await call(['helper', 'install', '--project', f.dir,
+      '--input', input, '--apply']);
+    assert.equal(conflictApply.code, 1);
+    assert.equal(conflictApply.output.code, 'CONFLICT');
+  } finally { cleanup(f.dir); }
+});
+
 // ---------- view ----------
 
 test('view binds loopback, serves health and stays up until closed', async () => {

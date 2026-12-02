@@ -11,7 +11,8 @@ import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import {
-  createOwnedPlanStore, getPlan, nextPlanTasks, preparePlan,
+  concludePlan, createOwnedPlanStore, getPlan, goalRollup, nextPlanTasks,
+  preparePlan,
 } from '../src/core/plans.mjs';
 import { createTask, getTask } from '../src/core/tasks.mjs';
 import {
@@ -23,10 +24,12 @@ import {
   recoverJournalOperation,
 } from '../src/core/journal.mjs';
 import { validateRecordTransition } from '../src/core/record-history.mjs';
+import { createGoal, readWorklog } from '../src/core/worklog.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, readJson, writeFile,
   writeJson,
 } from './helpers.mjs';
+import { seedState } from './methodology-fixtures.mjs';
 
 const SHA = (content) =>
   crypto.createHash('sha256').update(content).digest('hex');
@@ -613,5 +616,97 @@ test('update events carry CAS fields and chain to the create op', () => {
     const { event } = getJournalEvent(f.bound, upd.journal.operationId,
       planUpdate.eventId);
     assert.equal(event.operation, 'update');
+  } finally { cleanup(f.dir); }
+});
+
+// Regression: concludePlan used to read the conclusion record before
+// acquiring the lock, so a writer that landed in that window was
+// overwritten and its revision was reused. The read now happens inside
+// the lock; both conclusions must survive and the revision must advance.
+test('concludePlan re-reads under the lock: no lost conclusion', () => {
+  const f = fixture();
+  const open = fs.openSync;
+  try {
+    f.store.create({ areaIds: [f.a], plan: GOOD });
+    const [base, api] = getPlan(f.ctx, 'rel-1').tasks.map((t) => t.id);
+    seedState(f, getTask(f.ctx, base), 'CLOSE', null);
+    let inner = null;
+    let armed = true;
+    fs.openSync = function (file, flags, ...args) {
+      const target = String(file);
+      if (armed && flags === 'wx' && target.endsWith('.lock')
+          && target.includes('plan-conclusions')) {
+        armed = false;
+        // A second writer completes between the outer snapshot and the
+        // outer lock acquisition.
+        seedState(f, getTask(f.ctx, api), 'CLOSE', null);
+        inner = concludePlan(f.ctx, 'rel-1', { apply: true });
+      }
+      return open.call(this, file, flags, ...args);
+    };
+    let outer;
+    try {
+      // api was still PLAN in the outer snapshot, hence --partial.
+      outer = concludePlan(f.ctx, 'rel-1', { apply: true, partial: true });
+    } finally { fs.openSync = open; }
+    assert.equal(inner.mode, 'applied');
+    assert.equal(inner.wrote.outcomes, 2);
+    assert.equal(outer.mode, 'applied');
+    // The outer writer must see the members already logged by the inner.
+    assert.equal(outer.wrote.outcomes, 0);
+    assert.notEqual(outer.digest, inner.digest);
+    const rec = readJson(f.dir,
+      '.scopegrain/state/plan-conclusions/rel-1.json');
+    assert.equal(rec.revision, 1);
+    assert.equal(rec.conclusions.length, 2);
+    assert.deepEqual(rec.conclusions.map((c) => c.digest),
+      [inner.digest, outer.digest]);
+    assert.equal(rec.conclusions[0].partial, false);
+    assert.equal(rec.conclusions[1].partial, true);
+    const outs = readWorklog(f.ctx, 'outcomes', { tail: 20 }).entries;
+    assert.equal(outs.length, 2);
+    assert.deepEqual(outs.map((o) => o.taskId).sort(), [api, base].sort());
+  } finally { cleanup(f.dir); }
+});
+
+// The idempotency check moved under the lock; same digest must stay a
+// noop and must not bump the revision.
+test('concludePlan stays idempotent through the lock re-read', () => {
+  const f = fixture();
+  try {
+    f.store.create({ areaIds: [f.a], plan: GOOD });
+    const [base, api] = getPlan(f.ctx, 'rel-1').tasks.map((t) => t.id);
+    seedState(f, getTask(f.ctx, base), 'CLOSE', null);
+    seedState(f, getTask(f.ctx, api), 'CLOSE', null);
+    const first = concludePlan(f.ctx, 'rel-1', { apply: true });
+    assert.equal(first.mode, 'applied');
+    assert.equal(first.wrote.outcomes, 2);
+    const second = concludePlan(f.ctx, 'rel-1', { apply: true });
+    assert.equal(second.mode, 'noop');
+    assert.equal(second.wrote.outcomes, 0);
+    assert.equal(second.summary.status, 'completed');
+    const rec = readJson(f.dir,
+      '.scopegrain/state/plan-conclusions/rel-1.json');
+    assert.equal(rec.revision, 0);
+    assert.equal(rec.conclusions.length, 1);
+    assert.equal(readWorklog(f.ctx, 'outcomes', { tail: 20 }).entries.length,
+      2);
+  } finally { cleanup(f.dir); }
+});
+
+// A truncated goals window cannot prove absence: resolving a goal id
+// against it would answer INVALID_ID for a goal that is right there in
+// the window, so the rollup fails closed instead.
+test('goalRollup fails closed on a truncated goals window', () => {
+  const f = fixture();
+  try {
+    const goal = createGoal(f.ctx, { title: 'Objective' });
+    const mem = f.ctx.config.paths.memory;
+    const lines = Array.from({ length: 999 }, (_, i) =>
+      JSON.stringify({ note: `pad-${i}` }));
+    lines.push(JSON.stringify(goal));
+    writeFile(f.dir, `${mem}/goals.jsonl`, `${lines.join('\n')}\n`);
+    assert.throws(() => goalRollup(f.ctx, goal.id),
+      (e) => e.code === 'GOAL_LOG_TRUNCATED');
   } finally { cleanup(f.dir); }
 });

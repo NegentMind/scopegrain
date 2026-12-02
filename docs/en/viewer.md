@@ -99,7 +99,8 @@ All responses are JSON. Errors use `{error:{code,message}}` with matching
 HTTP status: `*_NOT_FOUND` 404, `INVALID_*`/`UNKNOWN_*` 400,
 `*_MALFORMED`/`*_DRIFT`/`DOCUMENT_TOO_LARGE` 422,
 `SCOPE_DENIED`/`WRITE_DISABLED` 403, `*_CONFLICT`/`WORKSPACE_STALE` 409,
-anything else 500. Non-GET methods on any path return 405 (PUT to the
+anything else 500. The bare `MALFORMED` code (invalid UTF-8 in a worklog)
+is 422 as well. Non-GET methods on any path return 405 (PUT to the
 catalog endpoint without `--allow-write` returns 403 `WRITE_DISABLED`);
 unknown paths 404; unknown query parameters 400.
 
@@ -115,7 +116,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/plan-docs` | plan file listing (`<paths.plans>/*.md`: name, bytes, updatedAt) |
 | `GET /api/plan-docs/:name` | plan file contents (`*.md` slug resolved inside the plans dir) |
 | `GET /api/plans/:key` | plan document + readiness + execution `waves` + persisted `runState` |
-| `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index |
+| `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index; a worklog with invalid UTF-8 answers 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes |
 | `GET /api/artifact-docs/:kind/:name` | artifact document contents (`*.md` slug bounded to the kind's dirs) |
 | `GET /api/artifacts?kind=&limit=&offset=` | `kind` required, one of `spec design report research decision lesson handoff review` |
@@ -123,8 +124,8 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/journal/operations?limit=&offset=` | operation summaries: `state`, `eventCount`, `sourceKinds`, `recordIds` |
 | `GET /api/journal/operations/:id` | full intent with events + recovery receipt |
 | `GET /api/captures?limit=&offset=` | per-capture `status` + `ownershipConfirmed` + scoped record or error |
-| `GET /api/memory` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`) |
-| `GET /api/goals` | project goals + linked tasks and completion progress |
+| `GET /api/memory` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
+| `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
 | `GET /api/reports` / `GET /api/reports/:name` | saved status reports from `report save` |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
@@ -136,6 +137,18 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/verify` | discovered and approved verification commands |
 | `GET /api/vantadb` | VantaDB enrollment status (never spawns binary) |
 | `GET /api/workflow` | canonical state machine and allowed transitions |
+
+`outcomes.estTok` (per terminal task) declares `estimatedTokens`, `estimator`
+(`utf8-bytes/4`), `basis` (`latest-snapshot-bytes`), `documents` and
+`supersededSnapshots`: it sums the bytes of the newest verified version of
+each journal document (key `sourceKind:recordId`) instead of counting every
+snapshot, so N commits of the same record never inflate the figure;
+`documents` reports how many distinct documents the window covers and
+`supersededSnapshots` how many snapshots were replaced (events minus
+documents). The estimate is lower than the previous `snapshot-bytes` basis
+and remains a local heuristic, never the host tokenizer count. The
+`outcomes.estTok` aggregate on `GET /api/metrics` summarizes those
+estimates as `total` and `p50`.
 
 Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 `abandoned`. Capture `status` values:

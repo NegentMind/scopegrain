@@ -139,13 +139,15 @@ clave privada local. `head.json` acumula `chainHead` por evento, asi que
 truncaciones, rollbacks y fabricaciones de eventos son detectables.
 
 ```text
-scopegrain journal checkpoint --project PATH [--config REL]
+scopegrain journal checkpoint --project PATH [--config REL] [--apply]
 scopegrain journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]
 ```
 
 `journal checkpoint` genera el par de claves en el primer uso y exige el
-journal sin operacion activa. A partir de ahi, cada `finalizeOperation`
-auto-sella un checkpoint. `journal verify` recomputa la cadena de
+journal sin operacion activa. Preview por defecto: sin `--apply`
+devuelve `mode: 'dry-run'` con el numero de operaciones pendientes y no
+toca el par de claves ni el checkpoint; `--apply` lo emite. A partir de
+ahi, cada `finalizeOperation` auto-sella un checkpoint. `journal verify` recomputa la cadena de
 checkpoints, las firmas, la secuencia del head y — salvo
 `--skip-chain-scan` — el `chainHead` completo; `--expect-digest` exige un
 digest concreto del ultimo checkpoint (anclaje externo) y

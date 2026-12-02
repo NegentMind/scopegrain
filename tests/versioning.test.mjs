@@ -59,6 +59,37 @@ test('gitignore covers only unversioned in-workspace categories', () => {
   assert.ok(prop.content.includes('never edits the project root'));
 });
 
+test('journal signing key and approved-command store stay ignored when state is versioned', () => {
+  const files = buildVersioningFiles({
+    configDir: '.scopegrain',
+    paths: DEFAULT_ANSWERS.paths,
+    versioning: { ...ALL_VERSIONING_FALSE, state: true },
+  });
+  const gi = files.find((f) => f.rel === '.scopegrain/.gitignore');
+  assert.ok(gi);
+  const lines = gi.content.split('\n');
+  // The Ed25519 journal key (integrity/checkpoints.mjs) and the
+  // approved-command store are machine-local trust material: versioning
+  // the state category must never publish them.
+  assert.ok(lines.includes('/state/integrity/'), 'journal key dir ignored');
+  assert.ok(lines.includes('/state/verify-commands.json'),
+    'approved command store ignored');
+  assert.ok(!lines.includes('/state/'), 'state itself stays versioned');
+});
+
+test('state trust material outside the config dir lands in the root proposal', () => {
+  const files = buildVersioningFiles({
+    configDir: '.scopegrain',
+    paths: { ...DEFAULT_ANSWERS.paths, state: 'docs/agent/state' },
+    versioning: { ...ALL_VERSIONING_FALSE, state: true },
+  });
+  const prop = files.find((f) => f.rel.includes('gitignore-proposal'));
+  assert.ok(prop.content.includes('/docs/agent/state/integrity/'));
+  assert.ok(prop.content.includes('/docs/agent/state/verify-commands.json'));
+  const gi = files.find((f) => f.rel === '.scopegrain/.gitignore');
+  assert.ok(!gi.content.includes('/state/integrity/'));
+});
+
 test('nested reviews override patterns follow the spec exactly', () => {
   const paths = { ...DEFAULT_ANSWERS.paths };
   // local reports + shared reviews: /reports/* then !/reports/reviews/
@@ -119,6 +150,9 @@ test('init applies versioning files; root .gitignore untouched', () => {
     const gi = fs.readFileSync(`${dir}/.scopegrain/.gitignore`, 'utf8');
     assert.ok(gi.includes('/plans/'));
     assert.ok(!gi.includes('/tasks/'));
+    // Trust material is never versioned, whatever the categories say.
+    assert.ok(gi.includes('/state/integrity/'));
+    assert.ok(gi.includes('/state/verify-commands.json'));
     const proposal = fs.readFileSync(
       `${dir}/.scopegrain/integrations/gitignore-proposal.txt`, 'utf8');
     assert.ok(proposal.includes('/.devin/hooks.v1.json'));

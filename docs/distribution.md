@@ -50,7 +50,7 @@ manifiesto, a la instalacion canonica y a herramientas de distribucion.
 | `dist bundle-install --project PATH --input FILE [--apply]` | Vista previa por defecto; con `--apply` copia las fuentes `file://` requeridas bajo `<configDir>/bundles/<id>/` (tope 256 archivos / 16 MiB, create-only, idempotente, provenance content-addressed con verificacion sha256 por pin). |
 | `dist bundle-mount --project PATH ID` | Monta un bundle instalado en el catalogo del workspace. |
 | `dist bundle-unmount --project PATH ID` | Desmonta un bundle del catalogo. |
-| `dist bundle-uninstall --project PATH ID [--keep-files]` | Retira el bundle instalado; `--keep-files` conserva los archivos copiados. Mutacion directa journaled (sin vista previa). |
+| `dist bundle-uninstall --project PATH ID [--keep-files] [--apply]` | Retira el bundle instalado; `--keep-files` conserva los archivos copiados. Vista previa por defecto: sin `--apply` lista el desmontaje y los archivos candidatos sin borrar nada; `--apply` ejecuta la retirada (journaled). |
 | `dist mounted-list --project PATH` | Lista las entradas montadas activas. |
 
 ### Extensiones
@@ -60,7 +60,7 @@ manifiesto, a la instalacion canonica y a herramientas de distribucion.
 | `dist extension-register --project PATH --input FILE` | Registro create-only: `id`, `version` semver, `source`, `lifecycle` (`onInstall`/`onActivate`/`onRemove`) y `contributes` con forma `<kind>/<id>`. |
 | `dist extension-list --project PATH` | Lista el registro de extensiones. |
 | `dist extension-activate --project PATH ID` / `dist extension-deactivate --project PATH ID` | Ciclo `registered -> active <-> disabled`; activar valida `contributes` contra el catalogo del workspace. Las extensiones activas aportan sus recursos declarados a los paquetes de workflow. |
-| `dist extension-remove --project PATH ID` | Retira una extension; exige que este `disabled` primero. Mutacion directa journaled. |
+| `dist extension-remove --project PATH ID [--apply]` | Retira una extension; exige que este `disabled` primero. Vista previa por defecto; `--apply` ejecuta la retirada (journaled). |
 
 ### Presets
 
@@ -68,7 +68,7 @@ manifiesto, a la instalacion canonica y a herramientas de distribucion.
 |---|---|
 | `dist preset-register --project PATH --input FILE` | Registro create-only de un preset `{id, priority, overrides:[]}`; cada override lleva `target` (`*`, `<kind>/*` o `<kind>/<id>`) y `op`. |
 | `dist preset-list --project PATH` | Lista los presets registrados. |
-| `dist preset-remove --project PATH ID` | Retira un preset. Mutacion directa journaled. |
+| `dist preset-remove --project PATH ID [--apply]` | Retira un preset. Vista previa por defecto; `--apply` ejecuta la retirada (journaled). |
 
 ### Mantenimiento y traza
 

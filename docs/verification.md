@@ -69,7 +69,7 @@ fallos: 436 `generated` mas `upgrade` y `host-fragments`, todos por la
 deriva `0.1.0 -> 0.1.1` de `.devin`/`.agents`; `opencode:v2` queda en
 `89 ok, 0 pending, 0 divergent`.
 
-| Bloque | Referencia | Evidencia observada |
+| Bloque | Referencia | Evidencia observada (snapshot al 2026-11-24) |
 | --- | --- | --- |
 | Evidencia, relaciones formales y outcomes | `4a2f3e9` | 73 pass, 0 fail, 0 skipped |
 | Gates, transiciones, acciones y sesiones | `9109755` | 111 pass, 0 fail, 0 skipped |
@@ -114,7 +114,7 @@ deriva `0.1.0 -> 0.1.1` de `.devin`/`.agents`; `opencode:v2` queda en
 | Piloto Antigravity (este repo) | Sesion Antigravity, 2026-11-18 | `host activate --surface app-cli --apply` genero 86 archivos `.agents/`; la sesion consumio las proyecciones y ejecuto un FMEA multi-agente que reporto 7 hallazgos (F-01..F-07), todos corregidos |
 | Piloto nativo Antigravity App/CLI (este repo) | Sesion fresca Antigravity, 2026-11-19 | 72 skills `scopegrain-*` y 15 subagentes auto-descubiertos desde `.agents/`; MCP `scopegrain` activo desde `.agents/mcp_config.json` con 18 herramientas read-only; `scopegrain_status` y `scopegrain_catalog_list` invocados en vivo (doctor `needs-attention` solo por `AGENTS.md`/`CLAUDE.md` deliberadamente divergentes y warnings `changedDiscovery`/`SCAN_PARTIAL_DEPTH`; catalogo de 130 entradas integro por hash); el subagente `scopegrain-reviewer` carecio de herramientas nativas de escritura/shell pero conservo `call_mcp_tool` hacia otros servidores MCP globales |
 | Piloto nativo OpenCode V2 (este repo + fixture) | Sesion fresca `opencode v2.3.2`, 2026-11-23 | 15 subagentes y 44 skills desde `.opencode/` (74 IDs visibles tras deduplicar contra `.agents/skills`, con `.opencode/skills` ganando precedencia); `/scopegrain-status` expandio en el composer TUI; MCP `scopegrain` con 33 tools (27 read-only, 6 local-write) y `scopegrain_status`/`catalog_list`/`list_tasks` invocados en vivo; el rol read-only bloqueo `edit`/`shell` por ausencia de tool y dejo alcanzables los escritores MCP externos; interrupcion/reanudacion sin repetir efectos ni duplicar contador (archivo de sesion byte-identico); limpieza sin rastros globales (sha256 de `~/.config/opencode/opencode.json` sin cambios) |
-| Primera ejecucion CI | GitHub Actions `verify.yml` manual, run 44391417084, 2026-11-18 | Exit 0: ~3.6 minutos por job |
+| Primera ejecucion CI | GitHub Actions `verify.yml` manual, run 44391417084, 2026-11-18 | Exit 0: ~3.6 minutos por job, medido sobre la forma de 2 jobs vigente en esa fecha. La forma actual es distinta: `verify.yml` tiene 4 jobs (`test`, `audit`, `package`, `viewer`) y `release.yml` anade `publish`; no hay tiempos por job medidos para esa forma de 4 jobs |
 | Verificacion VantaDB FIND-681..684 + modelo + hardening env | `vantadb-server 0.9.0` (sha256 `2d1d2e87…`), 2026-11-23 | Exit 0: probe `--probe` con `model_present:true`, `fallback:false`, `status:Ready`, `vector_search:true`, provider `ollama`, runtime `Performance`; `vantadb recall --scope agent` devolvio 3 worklogs reales de `l1/scopegrain` (modo `keyword`); VB-6 verificado en el gate congelado (`passed-functional-embeddings`: `embed_texts` estricto rechaza -32603, `memory_put` persiste `fallback:true`+`warning` sin vector); auditoria de codigo confirmo `dedup_policy` publicado (-32602 en valor invalido), allowlists `VANTADB_MCP_STRICT_PROFILE`/`VANTADB_MCP_ALLOW_TOOLS` (-32601 pre-efectos) y provider fail-closed con 0 egress; hardening spawn-env pineado (`ALLOW_TOOLS` de 8 tools, `DEDUP_POLICY=off`, `STRICT_EMBEDDINGS=true`, `INJECT_NAMESPACES=l1/,l3/`) cubierto por `vantadb-runtime.test.mjs` (54/54) |
 | Pilotos en anfitriones/superficies restantes | Pendientes | Ninguna otra superficie de la matriz de soporte tiene piloto nativo en sesion real |
 
@@ -404,7 +404,14 @@ Los gates focalizados por bloque no se suman al total. Hermes queda
 provisional sin formato verificado; ningun piloto real de anfitrion se
 ejecuto; VantaDB nativo sigue bloqueado por el control negativo de
 embeddings. La evidencia no certifica Node.js 22 ni otros sistemas
-operativos; el workflow manual ya completo su primera ejecucion remota con exito (2026-11-18, ~3.6 minutos por job).
+operativos; el workflow manual ya completo su primera ejecucion remota con
+exito (2026-11-18, ~3.6 minutos por job en la forma de 2 jobs vigente
+entonces). La estructura actual de CI es otra: `verify.yml` tiene 4 jobs —
+`test` (matriz Node 22/24 × ubuntu/windows), `audit` (informativo),
+`package` (gate del tarball) y `viewer` (lint, typecheck, test y build) — y
+`release.yml` anade un unico job `publish` que solo corre con un tag
+`v*`. No hay tiempos por job medidos para esa forma de 4 jobs: las
+cifras de esta seccion son de la ejecucion de 2026-11-18.
 
 Antes de este bloque de ownership se ejecuto una vez la receta privada de
 piloto MCP nativo, con una
@@ -453,9 +460,12 @@ ese filtro no es una suite completa. El script actual es
 
 La ejecucion integral serial de foundation duro aproximadamente 19 minutos
 y 13 segundos.
-El workflow manual reserva 180 minutos por job tras observarse ~112 minutos
-en la integral serial local; su primera ejecucion remota (2026-11-18)
-completo con exito en ~3.6 minutos por job.
+El job `test` del workflow manual reserva 180 minutos tras observarse ~112
+minutos en la integral serial local; su primera ejecucion remota (2026-11-18)
+completo con exito en ~3.6 minutos por job. Los demas jobs declaran
+presupuestos propios y mas cortos — `audit` 15, `viewer` 30 y `package`
+90 minutos — y el job `publish` de `release.yml` reserva 90. El
+presupuesto no es una medida: es un techo.
 
 La integral inicial del bloque anterior fallo porque una prueba obsoleta
 esperaba `INVALID_ARGS` para `catalog list --project`, opcion ya admitida;
@@ -692,6 +702,14 @@ control de acumulacion documentado arriba reduce un factor agravante
 plausible; no pretende ser la correccion causal del ENOSPC. Reproducir el
 fallo a demanda requeriria llenar el disco del host a proposito, accion
 destructiva fuera de alcance.
+
+Cobertura de regresion anadida (2026-12-01): `tests/enospc.test.mjs`
+inyecta el fallo en `fs.writeSync` (la syscall que devuelve ENOSPC) y fija
+el comportamiento fail-closed del journal en las cuatro ventanas de
+escritura (reserva de head, intent, publicacion de fuente y marcador de
+commit). No reproduce el ENOSPC real del host: simula el codigo de error en
+el punto exacto de fallo, sin privilegios. La causa raiz sigue sin
+establecerse.
 
 ## Humo de solo lectura (no escribe nada)
 

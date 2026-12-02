@@ -78,7 +78,23 @@ nada descarga, instala ni sincroniza sin un comando explicito.
   los bytes coincidentes nunca se copian a reportes ni logs.
 - **Distribucion**: assets oficiales de GitHub releases (`ness-e/Vantadb`),
   verificados contra el sidecar `.sha256` antes de adoptarse. Un mismatch
-  produce `VANTADB_HASH_MISMATCH` y no adopta nada.
+  produce `VANTADB_HASH_MISMATCH` y no adopta nada. La descarga solo sigue
+  redirects `https` hacia el host inicial o la allowlist de release
+  (`github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com`): un redirect a cualquier otro
+  host falla con `VANTADB_DOWNLOAD_FAILED`, de modo que un tercero no
+  puede servir un par asset+sidecar coherente. La extraccion resuelve `tar`
+  a un realpath absoluto recorriendo `PATH` (nunca via resolucion implicita
+  del shell ni el directorio de trabajo) y falla cerrado si no lo encuentra;
+  el `tar` elegido se invoca con `tar --no-same-owner` y, solo en Linux, con
+  `tar --no-same-permissions`, para no restaurar ownership ni bits de permiso
+  del archivo.
+- **stderr de terceros acotado y redactado**: el proceso `vantadb-server` no
+  es codigo propio y puede ecoar rutas absolutas o credenciales que leyo de
+  su propio entorno. El error `VANTADB_RPC_ERROR` incluye como maximo una
+  cola de 300 caracteres en una sola linea, con secretos (`token=`,
+  `Bearer ...`, blobs opacos), rutas Windows/POSIX y secuencias ANSI
+  sustituidos por `[redacted]`/`[redacted-path]`.
 
 ## Comandos
 
@@ -194,6 +210,14 @@ solo lectura:
 
 Sin enrolamiento devuelven `VANTADB_NOT_CONFIGURED` como error estructurado;
 los argumentos se validan por el bound del ctx, sin redireccion a otras rutas.
+
+`vantadb status` y `scopegrain_memory_status` nunca devuelven rutas absolutas:
+el payload es `{configured, config, binaryConfigured, storageConfigured,
+binaryPresent, storagePresent, pendingCommittedEvents}`, donde
+`config.binaryPath`/`config.storagePath` salen en forma de visualizacion (ruta
+relativa al proyecto cuando cae dentro, si no el basename) y
+`binaryConfigured`/`storageConfigured` declaran que el valor existe. El pin
+`config.binarySha256` si se conserva: es un digest, no una ruta de maquina.
 
 Dos tools `memory_*` adicionales operan sobre el worklog operativo local
 (no sobre VantaDB; no requieren enrolamiento):

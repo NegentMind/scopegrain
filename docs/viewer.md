@@ -100,7 +100,8 @@ Todas las respuestas son JSON. Los errores usan `{error:{code,message}}`
 con el status HTTP correspondiente: `*_NOT_FOUND` 404,
 `INVALID_*`/`UNKNOWN_*` 400, `*_MALFORMED`/`*_DRIFT`/
 `DOCUMENT_TOO_LARGE` 422, `SCOPE_DENIED`/`WRITE_DISABLED` 403,
-`*_CONFLICT`/`WORKSPACE_STALE` 409, cualquier otra cosa 500. Metodos
+`*_CONFLICT`/`WORKSPACE_STALE` 409, cualquier otra cosa 500. El codigo
+desnudo `MALFORMED` (UTF-8 invalido en un worklog) tambien es 422. Metodos
 no-GET sobre cualquier ruta devuelven 405 (PUT al endpoint del catalogo
 sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 404; parametros de query desconocidos 400.
@@ -117,7 +118,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/plan-docs` | listado de archivos de plan (`<paths.plans>/*.md`: nombre, bytes, updatedAt) |
 | `GET /api/plan-docs/:name` | contenido de un archivo de plan (slug `*.md` acotado al dir de planes) |
 | `GET /api/plans/:key` | documento de plan + readiness + olas (`waves`) + progreso persistido (`runState`) |
-| `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice |
+| `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; un worklog con UTF-8 invalido responde 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes |
 | `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |
 | `GET /api/artifacts?kind=&limit=&offset=` | `kind` requerido, uno de `spec design report research decision lesson handoff review` |
@@ -125,8 +126,8 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/journal/operations?limit=&offset=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds` |
 | `GET /api/journal/operations/:id` | intent completo con eventos + recibo de recuperacion |
 | `GET /api/captures?limit=&offset=` | `status` por captura + `ownershipConfirmed` + registro acotado o error |
-| `GET /api/memory` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada |
-| `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance |
+| `GET /api/memory` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
+| `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
 | `GET /api/reports` / `GET /api/reports/:name` | reportes guardados por `report save` |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudacion) |
@@ -138,6 +139,18 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/verify` | comandos de verificacion descubiertos y aprobados |
 | `GET /api/vantadb` | estado de enrolamiento VantaDB (sin spawnear binario) |
 | `GET /api/workflow` | maquina de estados canonica y transiciones permitidas |
+
+`outcomes.estTok` (por tarea terminal) declara `estimatedTokens`, `estimator`
+(`utf8-bytes/4`), `basis` (`latest-snapshot-bytes`), `documents` y
+`supersededSnapshots`: suma los bytes de la ultima version verificada de
+cada documento del journal (clave `sourceKind:recordId`) en lugar de
+contar cada snapshot, de modo que N commits del mismo registro no inflan
+la cifra; `documents` es cuantos documentos distintos cubre la ventana y
+`supersededSnapshots` cuantos snapshots quedaron reemplazados (eventos
+menos documentos). El valor estimado queda por debajo del que producia la
+base anterior (`snapshot-bytes`) y sigue siendo una heuristica local,
+nunca el conteo del tokenizer del anfitrion. El agregado `outcomes.estTok`
+de `GET /api/metrics` resume esas estimaciones como `total` y `p50`.
 
 Valores de `state` de las operaciones del journal: `committed`,
 `prepared` (sin confirmar), `abandoned`. Valores de `status` de

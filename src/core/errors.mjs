@@ -27,10 +27,20 @@ export function isRetryable(code) {
   return RETRYABLE_CODES.has(code);
 }
 
+// INTERNAL keeps a stable message: a raw exception message can carry absolute
+// paths or implementation detail. SCOPEGRAIN_DEBUG=1 opts into the raw text in
+// a separate `detail` field for local diagnosis; the envelope never changes.
+const INTERNAL_MESSAGE = 'internal error';
+
 export function toErrorPayload(e) {
   if (isTaskError(e)) {
     return { code: e.code, message: e.message, retryable: isRetryable(e.code) };
   }
-  const msg = e && e.message ? String(e.message) : String(e);
-  return { code: 'INTERNAL', message: msg, retryable: false };
+  const payload = {
+    code: 'INTERNAL', message: INTERNAL_MESSAGE, retryable: false,
+  };
+  if (process.env.SCOPEGRAIN_DEBUG === '1' && e && e.message) {
+    payload.detail = String(e.message);
+  }
+  return payload;
 }

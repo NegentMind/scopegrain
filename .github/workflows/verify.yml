@@ -6,6 +6,12 @@ name: Verification
 # docs/verification.md. PRs gate on the full suite; the viewer lane
 # typechecks and builds the SPA so frontend breakage cannot merge
 # silently.
+#
+# Install gates use `npm ci` instead of `npm install`: the committed
+# package-lock.json files (root and viewer/) are the only dependency
+# source a build may resolve from, so a desynchronised lockfile fails
+# here instead of silently producing a tarball from a different tree
+# than the one a consumer installs.
 
 on:
   workflow_dispatch:
@@ -50,12 +56,196 @@ jobs:
         run: |
           node --version
           npm --version
-      - name: Install test dependencies without lifecycle scripts
-        run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - name: Install dependencies from the committed lockfile
+        run: npm ci --ignore-scripts
+      # End-to-end smoke of the committed CLI entrypoint: a throwaway
+      # project outside the checkout is initialised and diagnosed. The
+      # temp directory lives under $RUNNER_TEMP (outside the worktree) so
+      # discovery cannot inherit this repository's own manifest or git
+      # remotes. Linux only: the Windows cells already exercise the same
+      # init/doctor code paths through the suite, and POSIX is where the
+      # shebang/binary contract is actually consumed.
+      - name: CLI smoke (init + doctor on a throwaway project)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          smoke="$RUNNER_TEMP/scopegrain-smoke"
+          rm -rf "$smoke"
+          mkdir -p "$smoke"
+          node bin/scopegrain.mjs init --project "$smoke" --defaults --apply
+          node bin/scopegrain.mjs doctor --project "$smoke" > "$RUNNER_TEMP/doctor.json"
+          cat "$RUNNER_TEMP/doctor.json"
+          node --input-type=module -e '
+          import fs from "node:fs";
+          const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+          const summary = report && report.summary ? report.summary : null;
+          if (!summary || !Number.isInteger(summary.failures)) {
+            console.error("doctor report has no summary.failures");
+            process.exit(1);
+          }
+          if (summary.failures !== 0) {
+            console.error("doctor reported " + summary.failures
+              + " failure(s) on a freshly initialised project");
+            process.exit(1);
+          }
+          // Warnings are allowed on purpose: host reachability and
+          // docs/CLI drift depend on the runner image, not on the code.
+          console.log("doctor: " + summary.ok + " ok, "
+            + summary.warnings + " warning(s), 0 failures");
+          ' "$RUNNER_TEMP/doctor.json"
+      # The ubuntu/24 cell runs the suite with the coverage reporter
+      # instead of running it twice: test:coverage is the same command
+      # plus --experimental-test-coverage. No threshold is asserted —
+      # see the note below.
       - name: Run complete test suite
+        if: matrix.os != 'ubuntu-latest' || matrix.node != '24'
         run: npm test
+      # Coverage is reported, not gated: no baseline has been measured
+      # from a real run yet, and inventing a threshold would either be
+      # trivially satisfied or block every PR. Once a real figure is
+      # recorded, add --test-coverage-lines/--test-coverage-branches
+      # here (Node >=22 supports both) and document it in
+      # docs/verification.md.
+      - name: Run complete test suite with coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+        run: npm run test:coverage
       - name: Run eval scenario + golden replay suite
         run: node --test tests/eval/
+
+  audit:
+    name: Dependency audit (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      # Deliberately non-blocking. Advisories are published against code
+      # that has not changed, so a blocking audit converts an upstream
+      # transitive finding into a merge block for every unrelated PR and
+      # pushes contributors towards blanket overrides. The findings stay
+      # visible in the job log; flip continue-on-error to false once the
+      # tree is audited clean and a renovation cadence exists.
+      - name: Audit locked dependency tree
+        continue-on-error: true
+        run: npm audit --audit-level=moderate
+
+  package:
+    name: Package tarball gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install dependencies from the committed lockfile
+        run: npm ci --ignore-scripts
+      - name: Install viewer dependencies from the committed lockfile
+        run: npm --prefix viewer ci --ignore-scripts
+      # Stand-in, not a lint gate: the core has no ESLint configuration,
+      # and adding one needs a config file plus devDependencies outside
+      # this workflow's ownership. This only proves every module the
+      # tarball ships is parseable — a module no test imports could
+      # otherwise ship syntactically broken.
+      - name: Syntax-check the shipped modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          while IFS= read -r -d '' file; do
+            node --check "$file" || failed=1
+          done < <(find bin src -name '*.mjs' -print0)
+          if [ "$failed" -ne 0 ]; then
+            echo "one or more shipped modules failed to parse" >&2
+            exit 1
+          fi
+          echo "all shipped .mjs modules parse"
+      # viewer/dist is gitignored and only exists after prepack, so a
+      # broken files[] entry or a broken viewer build is invisible to a
+      # checkout-based review. This step runs the real prepack (viewer
+      # build + full suite) from a clean clone and prints the file list.
+      - name: "Pack dry-run (runs prepack: viewer build + test suite)"
+        run: npm pack --dry-run
+      # The dry-run prints a human table; asserting on it would be
+      # brittle. Pack for real into $RUNNER_TEMP (never published) and
+      # assert on the tarball's own listing, which is the artifact a
+      # consumer installs. --ignore-scripts keeps the prepack work done
+      # above from running twice.
+      - name: Assert tarball contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/pack"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          npm pack --ignore-scripts --pack-destination "$dest" > /dev/null
+          tgz="$(find "$dest" -maxdepth 1 -name 'scopegrain-*.tgz' -print -quit)"
+          if [ -z "$tgz" ]; then
+            echo "npm pack produced no tarball in $dest" >&2
+            exit 1
+          fi
+          tar -tzf "$tgz" > "$RUNNER_TEMP/pack-list.txt"
+          wc -l "$RUNNER_TEMP/pack-list.txt"
+          node --input-type=module -e '
+          import fs from "node:fs";
+          const entries = fs.readFileSync(process.argv[1], "utf8")
+            .split("\n").map((l) => l.trim()).filter(Boolean)
+            .map((l) => l.replace(/^package\//, ""));
+          if (entries.length === 0) {
+            console.error("empty tarball listing");
+            process.exit(1);
+          }
+          const has = (want) => (want.endsWith("/")
+            ? entries.some((e) => e.startsWith(want))
+            : entries.includes(want));
+          const required = [
+            "bin/scopegrain.mjs",
+            "server.json",
+            "viewer/dist/index.html",
+            "policy/workflow.json",
+            "schemas/",
+            "templates/",
+            "resources/i18n/",
+          ];
+          const forbidden = [
+            "provenance/",
+            "legacy/",
+            "tests/",
+            "viewer/src/",
+            ".github/",
+            ".scopegrain/",
+            "node_modules/",
+          ];
+          const missing = required.filter((r) => !has(r));
+          const leaked = forbidden.filter((r) => entries.some((e) => e.startsWith(r)));
+          const shebang = fs.readFileSync("bin/scopegrain.mjs", "utf8").split("\n")[0];
+          if (!shebang.startsWith("#!/usr/bin/env node")) {
+            console.error("bin/scopegrain.mjs lost its shebang: " + JSON.stringify(shebang));
+            process.exit(1);
+          }
+          if (missing.length > 0) {
+            console.error("missing from the tarball: " + missing.join(", "));
+          }
+          if (leaked.length > 0) {
+            console.error("unexpected paths in the tarball: " + leaked.join(", "));
+          }
+          if (missing.length > 0 || leaked.length > 0) process.exit(1);
+          console.log("tarball ok: " + entries.length
+            + " entries; required paths present, excluded paths absent");
+          ' "$RUNNER_TEMP/pack-list.txt"
 
   viewer:
     name: Viewer build + typecheck
@@ -71,9 +261,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Install viewer dependencies without lifecycle scripts
+      - name: Install viewer dependencies from the committed lockfile
         working-directory: viewer
-        run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+        run: npm ci --ignore-scripts
       - name: Lint viewer
         working-directory: viewer
         run: npm run lint

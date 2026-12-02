@@ -53,7 +53,7 @@ installation and distribution tooling.
 | `dist bundle-install --project PATH --input FILE [--apply]` | Preview by default; with `--apply` copies the required `file://` sources under `<configDir>/bundles/<id>/` (256-file / 16 MiB cap, create-only, idempotent, content-addressed provenance with per-pin sha256 verification). |
 | `dist bundle-mount --project PATH ID` | Mounts an installed bundle into the workspace catalog. |
 | `dist bundle-unmount --project PATH ID` | Unmounts a bundle from the catalog. |
-| `dist bundle-uninstall --project PATH ID [--keep-files]` | Removes the installed bundle; `--keep-files` keeps the copied files. Direct journaled mutation (no preview). |
+| `dist bundle-uninstall --project PATH ID [--keep-files] [--apply]` | Removes the installed bundle; `--keep-files` keeps the copied files. Preview by default: without `--apply` it lists the unmount and the candidate files without deleting anything; `--apply` performs the removal (journaled). |
 | `dist mounted-list --project PATH` | Lists the active mounted entries. |
 
 ### Extensions
@@ -63,7 +63,7 @@ installation and distribution tooling.
 | `dist extension-register --project PATH --input FILE` | Create-only registration: `id`, semver `version`, `source`, `lifecycle` (`onInstall`/`onActivate`/`onRemove`) and `contributes` in `<kind>/<id>` form. |
 | `dist extension-list --project PATH` | Lists the extension registry. |
 | `dist extension-activate --project PATH ID` / `dist extension-deactivate --project PATH ID` | `registered -> active <-> disabled` lifecycle; activation validates `contributes` against the workspace catalog. Active extensions contribute their declared resources into workflow packets. |
-| `dist extension-remove --project PATH ID` | Removes an extension; it must be `disabled` first. Direct journaled mutation. |
+| `dist extension-remove --project PATH ID [--apply]` | Removes an extension; it must be `disabled` first. Preview by default; `--apply` performs the removal (journaled). |
 
 ### Presets
 
@@ -71,7 +71,7 @@ installation and distribution tooling.
 |---|---|
 | `dist preset-register --project PATH --input FILE` | Create-only registration of a preset `{id, priority, overrides:[]}`; each override carries a `target` (`*`, `<kind>/*` or `<kind>/<id>`) and an `op`. |
 | `dist preset-list --project PATH` | Lists registered presets. |
-| `dist preset-remove --project PATH ID` | Removes a preset. Direct journaled mutation. |
+| `dist preset-remove --project PATH ID [--apply]` | Removes a preset. Preview by default; `--apply` performs the removal (journaled). |
 
 ### Maintenance and trail
 

@@ -60,6 +60,45 @@ test('api bound to ::1 serves requests without 421', async (t) => {
   }
 });
 
+test('corrupt UTF-8 in memory logs returns 422 MALFORMED, not 500', async () => {
+  const f = baseFixture();
+  const p = f.ctx.config.paths;
+  // Small log: the whole-file decode path.
+  writeFile(f.dir, `${p.memory}/lessons.jsonl`, BAD_UTF8);
+  writeFile(f.dir, `${p.memory}/progress.jsonl`, BAD_UTF8);
+  // Over-window log: the bounded tail-window decode path (tail=1 => a
+  // 16 KiB window, so the corrupt tail line is inside the window).
+  const valid = [];
+  for (let i = 0; i < 400; i += 1) {
+    valid.push(JSON.stringify({ at: new Date().toISOString(),
+      taskId: crypto.randomUUID(), title: `pad ${i}` }) + '\n');
+  }
+  writeFile(f.dir, `${p.memory}/activity.jsonl`,
+    Buffer.concat([Buffer.from(valid.join(''), 'utf8'), BAD_UTF8]));
+  const api = createApiServer({
+    project: f.dir, config: CONFIG_REL, port: 0,
+  });
+  try {
+    const bound = await api.listen();
+    const base = `http://127.0.0.1:${bound.port}`;
+    const cases = [
+      '/api/memory?log=lessons',
+      '/api/memory?log=activity&tail=1',
+      '/api/graph/files',
+    ];
+    for (const rel of cases) {
+      const res = await fetch(`${base}${rel}`);
+      const body = await res.json();
+      assert.equal(res.status, 422, `${rel} -> ${res.status}`);
+      assert.ok(String(body.error.code).includes('MALFORMED'),
+        `${rel} code ${body.error.code}`);
+    }
+  } finally {
+    await api.close();
+    cleanup(f.dir);
+  }
+});
+
 test('corrupt UTF-8 in stored docs returns 422 MALFORMED, not 500', async () => {
   const f = baseFixture();
   const p = f.ctx.config.paths;

@@ -76,7 +76,14 @@ const WORKLOG_READ = [...WORKLOG_APPEND, 'goals'];
 const DISPOSITION_KINDS =
   ['deferred', 'icebox', 'future', 'discarded', 'cancelled', 'active'];
 const STEP_STATUSES = ['pending', 'done', 'skipped'];
-const GOAL_STATUSES = ['open', 'achieved', 'dropped'];
+// Goals V2 lifecycle; mirrors core/worklog.mjs:31-34 (parity-tested).
+const GOAL_STATUSES = [
+  'open', 'achieved', 'dropped',
+  'proposed', 'active', 'at-risk', 'verifying', 'stalled', 'abandoned',
+];
+// Closed V2 field domains; mirrors core/worklog.mjs:42-43.
+const GOAL_PRIORITIES = ['p0', 'p1', 'p2', 'p3'];
+const GOAL_MODALITIES = ['milestone', 'continuous'];
 const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
 
 // Tool-argument bounds. The stdio transport parses a whole JSON-RPC line
@@ -991,6 +998,24 @@ export function createMCPTools(ctx, z) {
           description: z.string().max(MAX_ARG_CHARS).optional(),
           horizon: z.string().max(MAX_ARG_CHARS).optional(),
           metrics: z.record(z.unknown()).optional(),
+          status: z.enum(GOAL_STATUSES).optional()
+            .describe('initial status (default open)'),
+          successMetrics: z.array(z.record(z.unknown())).optional()
+            .describe('{name, operator, target, current?, source?} items; '
+              + 'validated by the core'),
+          guardrails: z.array(
+            z.union([z.string(), z.record(z.unknown())])).optional()
+            .describe('non-empty strings or metric items; validated by '
+              + 'the core'),
+          priority: z.enum(GOAL_PRIORITIES).optional(),
+          deadline: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('ISO date YYYY-MM-DD[THH:mm]; validated by the core'),
+          modality: z.enum(GOAL_MODALITIES).optional(),
+          parentGoalId: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('existing goal UUID; a dangling parent is rejected'),
+          linkedPlanKeys: z.array(z.string().max(MAX_ARG_CHARS)).optional()
+            .describe('plan slugs; deduplicated by the core'),
+          notes: z.string().max(MAX_ARG_CHARS).optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1010,7 +1035,8 @@ export function createMCPTools(ctx, z) {
       name: 'scopegrain_goal_transition',
       config: {
         title: 'Transition Goal',
-        description: 'Change a goal status (open|achieved|dropped)',
+        description: 'Change a goal status (open|proposed|active|at-risk|'
+          + 'verifying|achieved|stalled|abandoned|dropped)',
         inputSchema: {
           id: z.string().max(MAX_ARG_CHARS).describe('goal UUID'),
           to: z.enum(GOAL_STATUSES),

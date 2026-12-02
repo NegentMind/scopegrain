@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { configRel, resolveProjectRoot } from '../core/paths.mjs';
+import {
+  assertDestination, configRel, resolveInside, resolveProjectRoot,
+} from '../core/paths.mjs';
+import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
+import { loadLimits } from '../core/policy.mjs';
 import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 // --- Product lifecycle verbs ---------------------------------------------
@@ -73,6 +79,57 @@ export async function cmdUninstall(flags) {
   return flags['--apply'] ? applyUninstall(ctx) : prepareUninstall(ctx);
 }
 
+const HELPER_RUNTIMES = ['node', 'sh', 'pwsh', 'python'];
+
+// Preview for `helper install`: the same input contract and conflict gates
+// core/helpers.mjs enforces, evaluated without touching the filesystem.
+// Kept next to the caller because helpers.mjs exposes no prepare/apply split.
+function previewHelperInstall(ctx, input, listHelpers) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw err('INVALID_VALUE', 'helper input must be an object');
+  }
+  for (const k of Object.keys(input)) {
+    if (!['id', 'source', 'runtime', 'description'].includes(k)) {
+      throw err('UNKNOWN_KEY', `helper input has unknown key '${k}'`);
+    }
+  }
+  if (typeof input.id !== 'string'
+      || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(input.id)) {
+    throw err('INVALID_VALUE', 'helper id must be a slug');
+  }
+  if (!HELPER_RUNTIMES.includes(input.runtime)) {
+    throw err('INVALID_VALUE',
+      `runtime must be one of ${HELPER_RUNTIMES.join(', ')}`);
+  }
+  const srcRel = assertDestination(input.source, 'helper source');
+  const srcAbs = resolveInside(ctx.projectRoot, srcRel, 'helper source');
+  const st = lstatOrNull(srcAbs);
+  if (!st || !st.isFile() || st.isSymbolicLink()) {
+    throw err('NOT_FOUND', `helper source ${srcRel} is not a regular file`);
+  }
+  const content = readFileLimited(srcAbs, loadLimits().maxDocumentBytes);
+  if (content.exceeded) throw err('DOCUMENT_TOO_LARGE', srcRel);
+  const sha256 = crypto.createHash('sha256')
+    .update(content.content).digest('hex');
+  const base = path.basename(srcRel).replace(/[^A-Za-z0-9._-]/g, '_');
+  const destRel = `${configRel(ctx, 'helpers')}/${input.id}-${base}`;
+  if (lstatOrNull(resolveInside(ctx.projectRoot, destRel, 'helper dest'))) {
+    throw err('CONFLICT', `helper destination ${destRel} already exists`);
+  }
+  if (listHelpers(ctx).some((h) => h.id === input.id)) {
+    throw err('CONFLICT', `helper id '${input.id}' is already registered`);
+  }
+  return {
+    mode: 'dry-run', applied: false,
+    plan: {
+      verb: 'helper install', id: input.id, file: destRel, source: srcRel,
+      sha256, runtime: input.runtime, contract: 'json-stdio',
+      description: typeof input.description === 'string'
+        ? input.description : '',
+    },
+  };
+}
+
 // Opt-in host activation: previews/applies generated proposals into
 // project-local destinations only; global and merge-required entries are
 // reported as skipped, never written.
@@ -83,7 +140,9 @@ export async function cmdHelper(sub, flags) {
   if (sub === 'install') {
     const input = readInputFile(
       requireFlag(flags, '--input'), 'helper input');
-    return installHelper(ctx, input);
+    return flags['--apply']
+      ? installHelper(ctx, input)
+      : previewHelperInstall(ctx, input, listHelpers);
   }
   throw err('INVALID_ARGS', `unknown helper subcommand '${sub}'`);
 }

@@ -39,6 +39,10 @@ import { cmdVerify } from './cli/verify.mjs';
 import { cmdRule } from './cli/rule.mjs';
 import { cmdView } from './cli/view.mjs';
 
+// Documented-surface anchor only: docs-cli-drift parses this literal
+// (extractCliVerbs) and tests/cli-modularization asserts it stays in parity
+// with COMMAND_SPECS. Dispatch below reads COMMAND_SPECS directly, so a new
+// canonical verb is reachable without a hand copy here.
 const COMMANDS = {
   inspect: COMMAND_SPECS['inspect'],
   init: COMMAND_SPECS['init'],
@@ -231,10 +235,16 @@ const BOOL_FLAGS = new Set([
   '--install-hooks',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
+const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
 
 function parseArgs(argv) {
   const flags = {};
   const positional = [];
+  // Unknown-flag errors are deferred so an explicit --help still wins:
+  // `cmd --help --typo` prints that verb's help instead of failing.
+  // Structurally broken argv (missing/empty value, --yes/--force) still
+  // throws immediately — help never masks a malformed command line.
+  const unknownFlags = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     // GNU separator: everything after a bare `--` is positional, even
@@ -265,7 +275,10 @@ function parseArgs(argv) {
       throw err('INVALID_ARGS', 'argv elements must be strings');
     } else if (a.startsWith('--')) {
       const eq = a.indexOf('=');
-      if (eq <= 2) throw err('INVALID_ARGS', `unknown flag ${a}`);
+      if (eq <= 2) {
+        unknownFlags.push(err('INVALID_ARGS', `unknown flag ${a}`));
+        continue;
+      }
       const name = a.slice(0, eq);
       if (REJECTED_FLAGS.has(name)) {
         throw err('INVALID_ARGS',
@@ -275,20 +288,41 @@ function parseArgs(argv) {
         throw err('INVALID_ARGS', `${name} does not take a value`);
       }
       if (!VALUE_FLAGS.has(name)) {
-        throw err('INVALID_ARGS', `unknown flag ${a}`);
+        unknownFlags.push(err('INVALID_ARGS', `unknown flag ${a}`));
+        continue;
       }
       flags[name] = a.slice(eq + 1);
+    } else if (a.startsWith('-')) {
+      // A single-dash token is a flag, never a positional: `task show -x`
+      // must fail as an unknown flag instead of resolving "-x" as an ID.
+      // A bare `--` remains the escape hatch for leading-dash positionals.
+      unknownFlags.push(err('INVALID_ARGS', `unknown flag ${a}`));
     } else {
       positional.push(a);
     }
   }
-  return { flags, positional };
+  return { flags, positional, unknownFlags };
+}
+
+// Family -> subcommand names, derived from the canonical spec table so both
+// dispatch and the "missing subcommand" error stay free of a hand copy.
+const FAMILIES = new Map();
+for (const key of Object.keys(COMMAND_SPECS)) {
+  const space = key.indexOf(' ');
+  if (space < 0) continue;
+  const family = key.slice(0, space);
+  if (!FAMILIES.has(family)) FAMILIES.set(family, []);
+  FAMILIES.get(family).push(key.slice(space + 1));
 }
 
 export async function run(argv, io) {
   try {
-    if (argv.length === 1
-        && (argv[0] === '--version' || argv[0] === '-v' || argv[0] === '-V')) {
+    if (VERSION_FLAGS.has(argv[0])) {
+      // `--version junk` fails instead of silently falling back to help.
+      if (argv.length > 1) {
+        throw err('INVALID_ARGS',
+          `--version takes no arguments; got '${argv[1]}'`);
+      }
       const pkg = JSON.parse(fs.readFileSync(
         new URL('../package.json', import.meta.url), 'utf8'));
       io.stdout(JSON.stringify({
@@ -303,25 +337,27 @@ export async function run(argv, io) {
       return 0;
     }
 
-    const { flags, positional } = parseArgs(argv);
+    const { flags, positional, unknownFlags } = parseArgs(argv);
     if (positional.length === 0) {
+      // A bare flag is not a command: `scopegrain -x` must fail, not help.
+      if (unknownFlags.length > 0) throw unknownFlags[0];
       io.stdout(JSON.stringify(helpResult(), null, 2));
       return 0;
     }
-    const GROUPED = new Set(['task', 'catalog', 'plan', 'artifact', 'session', 'resource', 'workspace', 'journal', 'capture',
-      'specification', 'design', 'outcome', 'approval', 'methodology', 'host', 'verify', 'vantadb', 'rule',
-      'helper', 'dist',
-      'memory', 'goal', 'report', 'activity', 'hooks', 'structure',
-      'constitution', 'config', 'eval']);
+    // An empty --project is malformed argv: reject it before resolution or
+    // any catalog/context work, and never let --help mask it.
+    if (flags['--project'] === '') {
+      throw err('INVALID_ARGS', '--project requires a non-empty path');
+    }
     let cmdKey;
     let spec;
     let aliasCommand = null;
-    if (GROUPED.has(positional[0])) {
+    if (FAMILIES.has(positional[0])) {
       cmdKey = `${positional[0]} ${positional[1] || ''}`.trim();
-      spec = COMMANDS[cmdKey];
-    } else if (Object.hasOwn(COMMANDS, positional[0])) {
+      spec = COMMAND_SPECS[cmdKey];
+    } else if (Object.hasOwn(COMMAND_SPECS, positional[0])) {
       cmdKey = positional[0];
-      spec = COMMANDS[cmdKey];
+      spec = COMMAND_SPECS[cmdKey];
     } else {
       // Aliases derive from canonical catalog command ids; catalog is only
       // loaded on this path so inspect/init stay independent of it. With
@@ -359,13 +395,14 @@ export async function run(argv, io) {
         io.stdout(JSON.stringify(helpResult(), null, 2));
         return 0;
       }
+      const family = FAMILIES.get(positional[0]);
+      if (family) {
+        throw err('INVALID_ARGS', positional.length === 1
+          ? `${positional[0]} requires a subcommand; valid: ${family.join(', ')}`
+          : `unknown subcommand '${positional[1]}' for ${positional[0]}; valid: ${family.join(', ')}`);
+      }
       throw err('INVALID_ARGS',
         `unknown command '${positional.slice(0, 2).join(' ')}'; run scopegrain --help`);
-    }
-    for (const name of Object.keys(flags)) {
-      if (name !== '--help' && !spec.flags.includes(name)) {
-        throw err('INVALID_ARGS', `${name} is not valid for ${cmdKey}`);
-      }
     }
     if (flags['--help']) {
       io.stdout(JSON.stringify({
@@ -378,8 +415,15 @@ export async function run(argv, io) {
       }, null, 2));
       return 0;
     }
+    // Unknown and inapplicable flags fail only after --help had its chance.
+    if (unknownFlags.length > 0) throw unknownFlags[0];
+    for (const name of Object.keys(flags)) {
+      if (!spec.flags.includes(name)) {
+        throw err('INVALID_ARGS', `${name} is not valid for ${cmdKey}`);
+      }
+    }
     const isAlias = aliasCommand !== null;
-    const grouped = GROUPED.has(positional[0]);
+    const grouped = FAMILIES.has(positional[0]);
     const rest = grouped ? positional.slice(2) : positional.slice(1);
     const [minP, maxP] = spec.pos === -1 ? [0, 1] : [spec.pos, spec.pos];
     if (rest.length < minP || rest.length > maxP) {

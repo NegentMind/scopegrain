@@ -147,6 +147,25 @@ test('context --explain --fields: explain projects like a normal key', async () 
   }
 });
 
+test('context --explain: goalsTruncated carries a truncation note', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    // 1000 entries fill the bounded goals window: the packet must declare
+    // that open goals may be missing instead of presenting a partial list.
+    const mem = ctx.config.paths.memory;
+    const lines = Array.from({ length: 1000 }, (_, i) =>
+      JSON.stringify({ note: `p${i}` }));
+    writeFile(dir, `${mem}/goals.jsonl`, `${lines.join('\n')}\n`);
+    const out = await assembleContextPacket(ctx,
+      { noVantadb: true, explain: true });
+    assert.equal(out.goalsTruncated, true);
+    assert.ok(out.explain.sections.goalsTruncated.notes.some(
+      (n) => n.includes('truncated')));
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('context --explain: deterministic across calls', async () => {
   const { dir, ctx } = ctxWithWorkspace();
   try {

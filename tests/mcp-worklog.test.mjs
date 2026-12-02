@@ -65,6 +65,71 @@ test('next_task selects by priority, skips claimed/iced/met-deps', async (t) => 
   } finally { cleanup(dir); }
 });
 
+test('goal_create carries the Goals V2 fields and transition drives V2 states', async () => {
+  const { dir, ctx, tools } = await setup();
+  try {
+    const parent = await call(tools, 'scopegrain_goal_create',
+      { title: 'Parent', status: 'active' });
+    const g = await call(tools, 'scopegrain_goal_create', {
+      title: 'V2 over MCP',
+      description: 'full surface',
+      horizon: 'Q1',
+      status: 'proposed',
+      successMetrics: [
+        { name: 'coverage', operator: 'gte', target: 80, current: 62 },
+        { name: 'launch', operator: 'eq', target: 'done' },
+      ],
+      guardrails: ['no PII in logs',
+        { name: 'p95', operator: 'lt', target: 250 }],
+      priority: 'p1',
+      deadline: '2026-12-31',
+      modality: 'continuous',
+      parentGoalId: parent.id,
+      linkedPlanKeys: ['rel-3', 'rel-3'],
+      notes: 'quarterly',
+    });
+    assert.equal(g.status, 'proposed');
+    assert.equal(g.priority, 'p1');
+    assert.equal(g.modality, 'continuous');
+    assert.equal(g.deadline, '2026-12-31');
+    assert.equal(g.notes, 'quarterly');
+    assert.equal(g.parentGoalId, parent.id);
+    assert.deepEqual(g.linkedPlanKeys, ['rel-3']); // core dedups
+    assert.equal(g.successMetrics[0].operator, 'gte');
+    assert.equal(g.successMetrics[1].current, null);
+    assert.equal(g.guardrails[1].name, 'p95');
+    // Every V2 status is reachable and the rich fields survive the
+    // append-only re-write.
+    for (const to of ['at-risk', 'verifying', 'stalled', 'abandoned']) {
+      await call(tools, 'scopegrain_goal_transition', { id: g.id, to });
+      const listed = (await call(tools, 'scopegrain_goal_list', {}))
+        .goals.find((x) => x.id === g.id);
+      assert.equal(listed.status, to);
+      assert.equal(listed.priority, 'p1');
+      assert.deepEqual(listed.linkedPlanKeys, ['rel-3']);
+    }
+    // The core still owns field semantics; failures surface as isError.
+    const create = tools.get('scopegrain_goal_create');
+    const badPriority = await create.handler({ title: 'X', priority: 'p9' });
+    assert.equal(badPriority.isError, true);
+    assert.match(badPriority.content[0].text, /INVALID_VALUE/);
+    const badStatus = await create.handler({ title: 'X', status: 'bogus' });
+    assert.equal(badStatus.isError, true);
+    const dangling = await create.handler({
+      title: 'X',
+      parentGoalId: '11111111-1111-4111-8111-111111111111',
+    });
+    assert.equal(dangling.isError, true);
+    assert.match(dangling.content[0].text, /INVALID_ID/);
+    const unknown = await create.handler({ title: 'X', bogus: 1 });
+    assert.equal(unknown.isError, true);
+    assert.match(unknown.content[0].text, /INVALID_ARGS/);
+    const badTo = await tools.get('scopegrain_goal_transition')
+      .handler({ id: g.id, to: 'in-progress' });
+    assert.equal(badTo.isError, true);
+  } finally { cleanup(dir); }
+});
+
 test('task_meta, disposition and memory/goal/metrics via handlers', async (t) => {
   const { dir, ctx, tools } = await setup();
   try {

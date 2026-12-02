@@ -5,6 +5,7 @@
 // operationId, snapshots hash-verified) and never copy record text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyPlan } from '../src/core/bootstrap.mjs';
@@ -18,6 +19,10 @@ import { createTask } from '../src/core/tasks.mjs';
 import {
   deriveTaskOutcome, listTerminalTaskOutcomes,
 } from '../src/core/outcomes.mjs';
+import { getJournalOperation } from '../src/core/journal.mjs';
+import {
+  createGoal, listGoals, transitionGoal,
+} from '../src/core/worklog.mjs';
 import { outcomeMetrics } from '../src/core/metrics.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeJson,
@@ -84,7 +89,7 @@ test('terminal task with full journal: counts, rework, duration, coverage', () =
     assert.deepEqual(o.packetsServidos,
       { value: 6, basis: 'journal-operations' });
     assert.equal(o.estTok.estimator, 'utf8-bytes/4');
-    assert.equal(o.estTok.basis, 'snapshot-bytes');
+    assert.equal(o.estTok.basis, 'latest-snapshot-bytes');
     assert.ok(o.estTok.estimatedTokens > 0);
     assert.equal(o.transiciones.total, 5);
     assert.equal(o.transiciones.porPar['ACT->VERIFY'], 2);
@@ -268,5 +273,60 @@ test('outcomeMetrics is deterministic and aggregates the population', () => {
       assert.equal(empty.tokens.realTotal, null);
       assert.equal(empty.tokens.realCoverage, null);
     } finally { cleanup(g.dir); }
+  } finally { cleanup(f.dir); }
+});
+
+test('estTok covers each document once: N commits never inflate it N times', () => {
+  const f = fixture();
+  try {
+    const { id, ops } = terminalOwned(f); // 6 ops, one task record
+    const o = deriveTaskOutcome(f.ctx, id);
+    assert.equal(o.journal.events, 6);
+    assert.equal(o.estTok.documents, 1);
+    assert.equal(o.estTok.supersededSnapshots, 5);
+    // The estimate is the newest verified snapshot of the document, once.
+    const tipOp = getJournalOperation(f.bound, ops[1]);
+    const tipEvent = tipOp.intent.events.find((e) => e.sourceKind === 'task');
+    const tipBytes = fs.statSync(path.join(
+      f.journal, 'snapshots', `${tipEvent.sourceHash}.blob`)).size;
+    assert.equal(o.estTok.estimatedTokens, Math.ceil(tipBytes / 4));
+    // Summing every snapshot (the previous behaviour) was several times
+    // larger for the very same document.
+    const allBytes = fs.readdirSync(path.join(f.journal, 'snapshots'))
+      .filter((n) => n.endsWith('.blob'))
+      .reduce((sum, n) =>
+        sum + fs.statSync(path.join(f.journal, 'snapshots', n)).size, 0);
+    assert.ok(allBytes > tipBytes * 2, `${allBytes} vs ${tipBytes}`);
+  } finally { cleanup(f.dir); }
+});
+
+test('goals: a truncated goals window fails closed, never INVALID_ID', () => {
+  const f = fixture();
+  try {
+    const goal = createGoal(f.ctx, { title: 'Buried goal' });
+    assert.equal(transitionGoal(f.ctx, goal.id, 'active').status, 'active');
+    assert.equal(listGoals(f.ctx).truncated, false);
+    // Push the goal past the readable window: 1000 later entries fill the
+    // line cap, so the oldest goal is no longer visible.
+    const log = path.join(f.dir,
+      ...f.ctx.config.paths.memory.split('/'), 'goals.jsonl');
+    const pad = [];
+    for (let i = 0; i < 1000; i += 1) {
+      pad.push(JSON.stringify({ at: new Date().toISOString(),
+        id: crypto.randomUUID(), title: `pad ${i}`, description: null,
+        status: 'open', horizon: null, metrics: null }));
+    }
+    fs.appendFileSync(log, pad.join('\n') + '\n', 'utf8');
+    const listed = listGoals(f.ctx);
+    assert.equal(listed.truncated, true);
+    assert.equal(listed.tail, 1000);
+    assert.equal(listed.goals.some((g) => g.id === goal.id), false);
+    // An invisible goal must not be reported as non-existent.
+    assert.throws(() => transitionGoal(f.ctx, goal.id, 'achieved'),
+      (e) => e.code === 'GOAL_LOG_TRUNCATED');
+    // Nor may a dangling parentGoalId slip through an incomplete window.
+    assert.throws(
+      () => createGoal(f.ctx, { title: 'Child', parentGoalId: goal.id }),
+      (e) => e.code === 'GOAL_LOG_TRUNCATED');
   } finally { cleanup(f.dir); }
 });

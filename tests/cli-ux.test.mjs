@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX surface fixes: per-command help, GNU flag forms, --project
 // autodetection, INVALID_ARGS exit code, --fields/--compact projection,
-// wizard prompts on stderr.
+// wizard prompts on stderr, strict token/--version contracts and the
+// family subcommand listing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
+import { COMMAND_SPECS } from '../src/cli/surface.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
@@ -204,4 +206,134 @@ test('dist registry verbs mutate immediately (documented exception)', async () =
       ['dist', 'extension-activate', '--project', dir, 'ext-1'], io3), 0);
     assert.equal(lastJson(io3).state, 'active');
   } finally { cleanup(dir); cleanup(input); }
+});
+
+test('unknown single-dash flags fail instead of becoming positionals', async () => {
+  const { dir } = enrolled();
+  try {
+    for (const args of [
+      ['task', 'show', '-x', '--project', dir],
+      ['task', 'show', '--project', dir, '-x'],
+      ['task', 'list', '-p', dir],
+      ['-x'],
+    ]) {
+      const io = fakeIO();
+      assert.equal(await run(args, io), 2, JSON.stringify(args));
+      assert.equal(errPayload(io).error.code, 'INVALID_ARGS');
+      assert.match(errPayload(io).error.message, /unknown flag -/);
+    }
+    // A bare -- still ends flag parsing, so the token becomes a positional
+    // and the positional-count gate rejects it. No verb declares a
+    // leading-dash positional today; -- is the documented escape hatch.
+    const sep = fakeIO();
+    assert.equal(await run(
+      ['task', 'list', '--project', dir, '--', '-x'], sep), 2);
+    assert.equal(errPayload(sep).error.code, 'INVALID_ARGS');
+    assert.match(errPayload(sep).error.message, /wrong argument count/);
+    // Only tokens in flag position are rejected: a value may start with a
+    // dash and still reaches its validator.
+    const neg = fakeIO();
+    assert.equal(await run(
+      ['journal', 'list', '--project', dir, '--since-sequence', '-1'], neg), 2);
+    assert.equal(errPayload(neg).error.code, 'INVALID_ARGS');
+    assert.match(errPayload(neg).error.message, /non-negative decimal integer/);
+  } finally { cleanup(dir); }
+});
+
+test('per-verb --help wins over unknown and inapplicable flags', async () => {
+  for (const [args, command] of [
+    [['task', 'list', '--help', '--apply'], 'task list'],
+    [['task', 'list', '--help', '--bogus'], 'task list'],
+    [['task', 'list', '--help', '--compact'], 'task list'],
+    [['task', 'show', '-h', '-x'], 'task show'],
+  ]) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 0, JSON.stringify(args));
+    assert.equal(lastJson(io).command, command);
+    assert.deepEqual(io.out.stderr, []);
+  }
+  // A malformed command line is never masked by --help: a value flag
+  // without its value, an empty value and --yes/--force all still fail.
+  for (const args of [
+    ['task', 'list', '--help', '--project'],
+    ['task', 'list', '--help', '--project='],
+    ['task', 'list', '--help', '--yes'],
+  ]) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 2, JSON.stringify(args));
+    assert.equal(errPayload(io).error.code, 'INVALID_ARGS');
+  }
+});
+
+test('--version takes no arguments; an empty --project is rejected', async () => {
+  for (const args of [['--version', 'junk'], ['-v', 'junk'], ['-V', '--help']]) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 2, JSON.stringify(args));
+    assert.equal(errPayload(io).error.code, 'INVALID_ARGS');
+    assert.match(errPayload(io).error.message, /--version takes no arguments/);
+  }
+  const ok = fakeIO();
+  assert.equal(await run(['--version'], ok), 0);
+  assert.match(lastJson(ok).version, /^\d+\.\d+\.\d+/);
+  // The value form stays vantadb setup's (--version X), not a global flag.
+  for (const args of [
+    ['task', 'list', '--project='], ['task', 'list', '--project', ''],
+  ]) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 2, JSON.stringify(args));
+    assert.equal(errPayload(io).error.code, 'INVALID_ARGS');
+    assert.match(errPayload(io).error.message, /non-empty path/);
+  }
+});
+
+test('a family without a subcommand lists its subcommands', async () => {
+  for (const family of ['task', 'journal', 'dist', 'eval']) {
+    const io = fakeIO();
+    assert.equal(await run([family], io), 2);
+    const payload = errPayload(io).error;
+    assert.equal(payload.code, 'INVALID_ARGS');
+    assert.match(payload.message,
+      new RegExp(`${family} requires a subcommand`));
+    // The list is derived from the canonical table, never hand-written.
+    const subs = Object.keys(COMMAND_SPECS)
+      .filter((key) => key.startsWith(`${family} `))
+      .map((key) => key.slice(family.length + 1));
+    assert.ok(subs.length > 0, family);
+    for (const sub of subs) {
+      assert.ok(payload.message.includes(sub), `${family}: ${sub} missing`);
+    }
+  }
+  // An unknown subcommand names the family and its valid set.
+  const bad = fakeIO();
+  assert.equal(await run(['vantadb', 'pending'], bad), 2);
+  const unknown = errPayload(bad).error;
+  assert.equal(unknown.code, 'INVALID_ARGS');
+  assert.match(unknown.message, /unknown subcommand 'pending' for vantadb/);
+  assert.match(unknown.message, /setup/);
+  // --help keeps the documented global-table fallback.
+  const help = fakeIO();
+  assert.equal(await run(['task', '--help'], help), 0);
+  assert.ok(Array.isArray(lastJson(help).commands));
+});
+
+test('every canonical command spec is dispatchable', async () => {
+  const keys = Object.keys(COMMAND_SPECS);
+  assert.ok(keys.length > 0);
+  for (const key of keys) {
+    const io = fakeIO();
+    assert.equal(await run([...key.split(' '), '--help'], io), 0, key);
+    assert.equal(lastJson(io).command, key, key);
+    assert.deepEqual(io.out.stderr, [], key);
+  }
+  // Resolution reads COMMAND_SPECS, not a hand copy: a spec key added at
+  // runtime is dispatchable without editing the dispatcher.
+  const PROBE = 'zz-probe';
+  try {
+    COMMAND_SPECS[PROBE] = { flags: ['--project'], pos: 0,
+      usage: `${PROBE} --project PATH` };
+    const io = fakeIO();
+    assert.equal(await run([PROBE, '--help'], io), 0);
+    assert.equal(lastJson(io).command, PROBE);
+  } finally { delete COMMAND_SPECS[PROBE]; }
+  assert.equal(Object.hasOwn(COMMAND_SPECS, PROBE), false);
 });

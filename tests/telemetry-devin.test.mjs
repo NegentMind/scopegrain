@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEVIN_POSTURES, getSessionConsumption, sessionUsageSummary,
+  DEVIN_POSTURES, aggregateSessionUsage, getSessionConsumption,
+  sessionUsageSummary,
 } from '../src/telemetry/devin.mjs';
 
 const KEY = 'test-secret-key-do-not-leak';
@@ -16,8 +17,14 @@ function okRes(payload) {
   };
 }
 
-test('postures enum is the closed triple', () => {
-  assert.deepEqual([...DEVIN_POSTURES], ['real', 'estimated', 'unavailable']);
+test('postures enum is closed and covers every emitted posture', () => {
+  assert.deepEqual([...DEVIN_POSTURES],
+    ['real', 'estimated', 'declared', 'unavailable']);
+  // 'declared' is emitted by both session summaries, so it belongs here.
+  assert.equal(sessionUsageSummary({ events: [] }).posture, 'declared');
+  assert.equal(aggregateSessionUsage([]).posture, 'declared');
+  assert.ok(DEVIN_POSTURES.includes(sessionUsageSummary({}).posture));
+  assert.ok(DEVIN_POSTURES.includes(aggregateSessionUsage([]).posture));
 });
 
 test('no credential => unavailable, fetch never called', async () => {

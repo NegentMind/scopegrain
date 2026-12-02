@@ -352,8 +352,9 @@ validated in a fresh real session (self-run) on 2026-11-23 against `opencode v2.
 15/15 `scopegrain-*` subagents resolved, 74 de-duplicated `scopegrain-*`
 skill IDs with `.opencode/skills` winning precedence over `.agents/skills`,
 `/scopegrain-status` expanding in the TUI composer, the `scopegrain` MCP
-exposing the 34 tools registered at that time (28 read-only,
-6 local-write; the surface is now 40 in four annotation classes) with
+exposing the 34 tools registered at that time (an observed 2026-11-23
+snapshot, not the current surface: 28 read-only, 6 local-write; the
+surface is now 40 in four annotation classes) with
 `scopegrain_status`/`catalog_list`/`list_tasks` invoked live, the read-only
 role blocking `edit`/`shell` by tool absence, interruption/resumption
 repeating no effects, and cleanup leaving no traces in the global OpenCode
@@ -369,8 +370,9 @@ by manual dispatch, pushes to `develop`/`main` and PRs targeting
 Licensed under the Apache License, Version 2.0 — see [LICENSE](LICENSE),
 [NOTICE](NOTICE) and [AUTHORS](AUTHORS). `package.json` declares the
 installable CLI binary (`scopegrain`) and bounded file
-list (`viewer/dist` included; `docs/assets` excluded from npm tarballs to
-keep installs under 1 MB). Publication to any external registry requires
+list (`viewer/dist` included; `docs/assets` excluded from the npm tarball to
+keep the package lean — the documentation images render on GitHub, not on
+npmjs). Publication to any external registry requires
 explicit owner authorization. The inherited material under `legacy/` is
 not part of the tracked repository and remains outside the distribution
 pending per-piece license review.

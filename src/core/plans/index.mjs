@@ -1776,7 +1776,15 @@ export function goalRollup(ctx, goalId) {
   if (!isUUID(goalId)) {
     throw err('INVALID_ID', 'goal id must be a UUID');
   }
-  const goal = listGoals(ctx).goals.find(
+  // Resolving against a truncated window would answer INVALID_ID for a
+  // goal that exists: fail closed like every other goal-id resolution.
+  const listed = listGoals(ctx);
+  if (listed.truncated) {
+    throw err('GOAL_LOG_TRUNCATED',
+      `goals log exceeds the readable window (${listed.tail} entries); `
+      + 'goal rollup cannot resolve goal ids — archive goals.jsonl and retry');
+  }
+  const goal = listed.goals.find(
     (g) => g.id.toLowerCase() === goalId.toLowerCase());
   if (!goal) {
     throw err('INVALID_ID', `goal ${goalId} not found`);
@@ -1938,17 +1946,16 @@ export function concludePlan(ctx, key,
     members: members.map((m) => [m.id, m.state, m.disposition?.kind ?? null]),
     partial,
   });
-  const { rel, record } = readPlanConclusionRecord(ctx, key);
-  const latest = record?.conclusions[record.conclusions.length - 1] ?? null;
   const ts = typeof now === 'string' && now ? now : new Date().toISOString();
 
-  const recorded = new Set(
-    (record?.conclusions ?? []).flatMap((c) => c.wroteMembers ?? []));
-  const toWrite = members.filter(
-    (m) => (m.outcome === 'ok' || m.outcome === 'fail')
-      && !recorded.has(m.id));
-
   if (!apply) {
+    const { rel, record } = readPlanConclusionRecord(ctx, key);
+    const latest = record?.conclusions[record.conclusions.length - 1] ?? null;
+    const recorded = new Set(
+      (record?.conclusions ?? []).flatMap((c) => c.wroteMembers ?? []));
+    const toWrite = members.filter(
+      (m) => (m.outcome === 'ok' || m.outcome === 'fail')
+        && !recorded.has(m.id));
     return {
       mode: 'preview', plan: key, summary, digest,
       alreadyConcluded: latest !== null && latest.digest === digest,
@@ -1959,14 +1966,8 @@ export function concludePlan(ctx, key,
       path: rel,
     };
   }
-  if (latest !== null && latest.digest === digest) {
-    return {
-      mode: 'noop', plan: key, summary: latest.summary, digest,
-      wrote: { outcomes: 0, activity: false, report: false },
-      path: rel,
-    };
-  }
 
+  const rel = planConclusionRel(ctx, key);
   const abs = resolveInside(ctx.projectRoot, rel, 'plan conclusion');
   mkdirpSync(path.dirname(abs));
   const lock = acquireVerifiedLock(
@@ -1974,6 +1975,22 @@ export function concludePlan(ctx, key,
     `plan conclusion for '${key}' is locked by another writer`);
   const tmpAbs = `${abs}.tmp.${crypto.randomBytes(8).toString('hex')}`;
   try {
+    // Re-read under the lock so a writer that landed between the caller's
+    // snapshot and lock acquisition cannot have its conclusion overwritten.
+    const { record } = readPlanConclusionRecord(ctx, key);
+    const latest = record?.conclusions[record.conclusions.length - 1] ?? null;
+    if (latest !== null && latest.digest === digest) {
+      return {
+        mode: 'noop', plan: key, summary: latest.summary, digest,
+        wrote: { outcomes: 0, activity: false, report: false },
+        path: rel,
+      };
+    }
+    const recorded = new Set(
+      (record?.conclusions ?? []).flatMap((c) => c.wroteMembers ?? []));
+    const toWrite = members.filter(
+      (m) => (m.outcome === 'ok' || m.outcome === 'fail')
+        && !recorded.has(m.id));
     // Worklog side effects happen first; the record only marks them as
     // written after they actually land, so a crash mid-write leaves no
     // phantom marks and the next call simply retries.

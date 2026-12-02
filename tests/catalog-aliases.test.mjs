@@ -2,9 +2,9 @@
 // Catalog aliases: resolution, defaults, conflicts, snapshot carry-over.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadCatalog, loadWorkspaceCatalog, resolveInvocation } from '../src/core/catalog.mjs';
+import { legacyGet, legacyList, loadCatalog, loadWorkspaceCatalog, resolveInvocation } from '../src/core/catalog.mjs';
 import {
-  bootstrappedCtx, cleanup,
+  bootstrappedCtx, cleanup, makeTempDir,
 } from './helpers.mjs';
 
 test('every authored alias resolves to its declared target/mode/params', () => {
@@ -69,5 +69,26 @@ test('snapshot carries aliases verbatim into the projected catalog', () => {
     assert.ok(cat.aliases.length > 0);
     const r = resolveInvocation(cat, { command: 'pipeline', mode: 'task' });
     assert.equal(r.canonicalId, 'implement-task');
+  } finally { cleanup(dir); }
+});
+
+test('legacy ledger absence is a clear error, not a raw ENOENT', () => {
+  // provenance/ is excluded from the published package (package.json
+  // files[]), so the frozen ledger is missing at runtime. `catalog legacy`
+  // and `catalog legacy-show` must explain that instead of surfacing the
+  // read path's ENOENT.
+  const dir = makeTempDir('no-provenance');
+  try {
+    const clear = (e) => {
+      assert.equal(e.code, 'LEGACY_NOT_FOUND');
+      assert.match(e.message, /provenance\/legacy-inventory\.json/);
+      assert.match(e.message, /source repository/);
+      assert.ok(!/ENOENT/.test(e.message));
+      return true;
+    };
+    assert.throws(() => legacyList({}, { installRoot: dir }), clear);
+    assert.throws(() => legacyList({ kind: 'skill' }, { installRoot: dir }),
+      clear);
+    assert.throws(() => legacyGet('skill', 'x', { installRoot: dir }), clear);
   } finally { cleanup(dir); }
 });

@@ -177,7 +177,8 @@ node .\bin\scopegrain.mjs task transition --project . <UUID> CLOSE --revision 5 
 `STALL`, `RESEARCH` and `ABANDON` are planned detours; returning to
 `ACT` invalidates the stored verification and review. The exact edges
 are in [task workflow](task-workflow.md) and `policy/workflow.json`.
-`task doc --project . <UUID>` renders the task's readable document.
+`task doc --project . <UUID>` renders the task's readable document;
+preview by default, `--apply` to write the file.
 
 ## 7. Bounded command verification
 

@@ -11,15 +11,33 @@ import {
 import { run } from '../src/cli.mjs';
 import { fakeIO } from './helpers.mjs';
 
-test('report save persists a doctor snapshot; list enumerates newest-first', async () => {
+test('report save previews the timestamped snapshot; --apply persists it', async () => {
   const dir = makeTempDir('cli-report');
   try {
     writeJson(dir, '.scopegrain/config.json',
       createConfig(dir, VALID_ANSWERS, {}));
+    // Preview: same report shape as --apply plus the dry-run marker, and
+    // not even the reports directory is created.
+    const dryIo = fakeIO();
+    const dryCode = await run(['report', 'save', '--project', dir], dryIo);
+    assert.equal(dryCode, 0);
+    const preview = JSON.parse(dryIo.out.stdout.at(-1));
+    assert.equal(preview.mode, 'dry-run');
+    assert.equal(preview.applied, false);
+    assert.ok(preview.rel.endsWith('-status.json'));
+    assert.equal(typeof preview.status, 'string');
+    const reportsDir = path.join(dir, ...VALID_ANSWERS.paths.reports.split('/'));
+    assert.equal(fs.existsSync(reportsDir), false);
+    const listIo = fakeIO();
+    assert.equal(await run(['report', 'list', '--project', dir], listIo), 0);
+    assert.deepEqual(JSON.parse(listIo.out.stdout.at(-1)).reports, []);
+
     const io = fakeIO();
-    const code = await run(['report', 'save', '--project', dir], io);
+    const code = await run(['report', 'save', '--project', dir, '--apply'], io);
     assert.equal(code, 0);
     const saved = JSON.parse(io.out.stdout.at(-1));
+    assert.equal(saved.mode, 'applied');
+    assert.equal(saved.applied, true);
     assert.ok(saved.rel.endsWith('-status.json'));
     assert.equal(typeof saved.status, 'string');
     const abs = path.join(dir, saved.rel);

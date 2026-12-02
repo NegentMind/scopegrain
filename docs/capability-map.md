@@ -2,7 +2,7 @@
 
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness.
 Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entradas
-(`manifest.json` v`0.1.8`, organizado físicamente por tiers `core`,
+(`manifest.json` v`0.1.9`, organizado físicamente por tiers `core`,
 `advanced` y `experimental`); la cifra vigente de la suite de tests se registra en
 [verification](verification.md) (cambia con cada ejecución).
 
@@ -203,7 +203,7 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_task_transition` | Transición FSM de tarea con `--apply` (dry-run si se omite) | `WRITE_LOCAL` |
 | `scopegrain_task_create` | Crea tarea (input record o campos planos) | `WRITE_LOCAL` |
 | `scopegrain_task_disposition` | Fija/limpia la disposición de una tarea | `WRITE_DISCARD` (`destructiveHint`: semántica de descarte) |
-| `scopegrain_goal_transition` | Transición de goal (`open\|achieved\|dropped`) | `WRITE_DISCARD` (`destructiveHint`: `dropped` descarta el goal) |
+| `scopegrain_goal_transition` | Transición de goal; acepta los 9 estados V2 (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` descartan el goal) |
 
 Ver `resources/advanced/references/mcp-tools.md` para la clasificación canónica por tool.
 
@@ -299,7 +299,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers:
 `resources/i18n/` contiene traducciones fuera de ese conteo. Inventario por
 tipo: 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
 11 prompts · 5 profiles · 1 mcp = **144 entradas** + 36 aliases. `manifest.json`
-v`0.1.8` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+v`0.1.9` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado
 opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/
 `references`; `mcps` es opcional (gating de descriptores MCP por perfil —

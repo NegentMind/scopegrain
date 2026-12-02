@@ -14,7 +14,8 @@
 // - posture 'declared' is produced by sessionUsageSummary() from caller-
 //   declared session event tokens; it is NOT 'real' observed consumption.
 
-export const DEVIN_POSTURES = Object.freeze(['real', 'estimated', 'unavailable']);
+export const DEVIN_POSTURES = Object.freeze(
+  ['real', 'estimated', 'declared', 'unavailable']);
 
 export const DEVIN_REASONS = Object.freeze([
   'no_session_id',

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // MCP audit fixes: honest inventory posture (network/retryable), human
-// titles on all 37 tools, memory_recall machine-global leak warning,
+// titles on all 40 tools, memory_recall machine-global leak warning,
 // session_resume noVantadb/timeoutMs parity, structureDebounceMs on the
 // context surface, untrusted-provenance marking, widened secret-egress
 // patterns and persisted capture-review decisions.
@@ -95,6 +95,95 @@ test('inventory reports honest network class and retryable posture', async () =>
       assert.equal(i.network, BACKEND_TOOLS.has(i.name) ? 'local' : 'never',
         i.name);
       assert.equal(i.retryable, !WRITE_TOOLS.has(i.name), i.name);
+    }
+  } finally { cleanup(dir); }
+});
+
+// The reference docs are part of the advertised contract: their counts
+// and tool names must match the live descriptors, so drift fails here
+// instead of waiting for a reader to notice a stale number.
+const TOOL_DOCS = [
+  new URL('../resources/advanced/references/mcp-tools.md', import.meta.url),
+  new URL('../resources/i18n/es/references/mcp-tools.md', import.meta.url),
+];
+
+test('mcp-tools references declare the live inventory', async () => {
+  const { dir, ctx } = miniCtx();
+  try {
+    const tools = await toolsIn(ctx);
+    const inv = buildMcpInventory(tools);
+    // Document order: local read-only, backend read-only, local write,
+    // discard write.
+    const expected = [
+      inv.filter((i) => i.disposition === 'read-only'
+        && i.network === 'never').length,
+      inv.filter((i) => i.network === 'local').length,
+      inv.filter((i) => i.disposition === 'local-write'
+        && !i.capabilities.destructive).length,
+      inv.filter((i) => i.capabilities.destructive).length,
+    ];
+    for (const url of TOOL_DOCS) {
+      const doc = fs.readFileSync(url, 'utf8');
+      const total = /\b(?:registers|registra) (\d+)/.exec(doc);
+      assert.ok(total, `no tool total in ${url.pathname}`);
+      assert.equal(Number(total[1]), tools.length, url.pathname);
+      const classes = [...doc.matchAll(/\*\*[^*]*\((\d+)\)\*\*/g)]
+        .map((m) => Number(m[1]));
+      assert.deepEqual(classes, expected, url.pathname);
+      assert.equal(classes.reduce((a, b) => a + b, 0), tools.length,
+        url.pathname);
+      for (const t of tools) {
+        const short = t.name.replace(/^scopegrain_/, '');
+        assert.ok(doc.includes(`\`${short}\``),
+          `${url.pathname} omits ${short}`);
+      }
+    }
+  } finally { cleanup(dir); }
+});
+
+// The core owns the Goals V2 domains; the MCP surface must not restate a
+// narrower copy. Both literals are read from source so a hand edit on
+// either side fails here, and the advertised zod enums are probed too.
+function literalArray(src, pattern) {
+  const m = pattern.exec(src);
+  assert.ok(m, `literal not found: ${pattern}`);
+  return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+}
+
+test('goal enums mirror the core contract and the advertised schema', async () => {
+  const core = fs.readFileSync(
+    new URL('../src/core/worklog.mjs', import.meta.url), 'utf8');
+  const server = fs.readFileSync(
+    new URL('../src/mcp/server.mjs', import.meta.url), 'utf8');
+  const domains = {};
+  for (const name of ['GOAL_STATUSES', 'GOAL_PRIORITIES', 'GOAL_MODALITIES']) {
+    domains[name] = literalArray(core,
+      new RegExp(`const ${name} = new Set\\(\\[([^\\]]*)\\]\\)`));
+    assert.deepEqual(literalArray(server,
+      new RegExp(`const ${name} = \\[([^\\]]*)\\]`)), domains[name], name);
+  }
+  const { dir, ctx } = miniCtx();
+  try {
+    const tools = new Map((await toolsIn(ctx)).map((x) => [x.name, x]));
+    const to = tools.get('scopegrain_goal_transition')
+      .config.inputSchema.to;
+    const create = tools.get('scopegrain_goal_create')
+      .config.inputSchema;
+    for (const status of domains.GOAL_STATUSES) {
+      assert.equal(to.safeParse(status).success, true, status);
+    }
+    assert.equal(to.safeParse('in-progress').success, false);
+    for (const p of domains.GOAL_PRIORITIES) {
+      assert.equal(create.priority.safeParse(p).success, true, p);
+    }
+    for (const m of domains.GOAL_MODALITIES) {
+      assert.equal(create.modality.safeParse(m).success, true, m);
+    }
+    // Every Goals V2 field the core accepts is advertised (closed arg set).
+    for (const key of ['successMetrics', 'guardrails', 'priority',
+      'deadline', 'modality', 'parentGoalId', 'linkedPlanKeys', 'notes',
+      'status']) {
+      assert.ok(key in create, `goal_create omits ${key}`);
     }
   } finally { cleanup(dir); }
 });

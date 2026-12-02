@@ -36,23 +36,20 @@ export function evaluateConvergence(ctx, task) {
       DONE_STATES.has(task.state) ? SEV.major : SEV.minor,
       `${pending.length} step(s) still pending`));
   }
-  const specExists = (id) => {
-    try { getArtifact(ctx, 'spec', id); return true; }
+  // A getter that throws means the referenced record is unreadable here.
+  const readable = (getter, ...args) => {
+    try { getter(...args); return true; }
     catch { return false; }
   };
-  const designExists = (id) => {
-    try { getArtifact(ctx, 'design', id); return true; }
-    catch { return false; }
-  };
-  if (task.specId && !specExists(task.specId)) {
+  if (task.specId && !readable(getArtifact, ctx, 'spec', task.specId)) {
     findings.push(finding('SPEC_MISSING', SEV.major,
       `specification ${task.specId} is unreadable`));
   }
-  if (task.designId && !designExists(task.designId)) {
+  if (task.designId && !readable(getArtifact, ctx, 'design', task.designId)) {
     findings.push(finding('DESIGN_MISSING', SEV.major,
       `design ${task.designId} is unreadable`));
   }
-  if (task.planKey && !artifactExists(getPlan, ctx, task.planKey)) {
+  if (task.planKey && !readable(getPlan, ctx, task.planKey)) {
     findings.push(finding('PLAN_MISSING', SEV.major,
       `plan '${task.planKey}' is unreadable`));
   }

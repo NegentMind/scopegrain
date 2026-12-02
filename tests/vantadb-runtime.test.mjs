@@ -14,6 +14,7 @@ import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import {
   DEFAULT_VANTADB_VERSION, VANTADB_BACKEND_ID, createStdioMcpClient,
   ensureVantaDBBinary, callVantaDBTool, getVantaDBRecord, loadVantaDBConfig, releaseAsset,
+  redactStderrTail, resolveDownloadTarget, resolveSystemTar,
   vantaDBContext, vantaDBDistill, vantaDBProbe,
   requireVantaDBConfig, saveVantaDBConfig, syncVantaDB, targetTriple,
   vantaDBReinforce, vantaDBStatus, vantaDBSyncPersona, vantaDBSyncWorklogs,
@@ -98,6 +99,7 @@ test('releaseAsset composes names, urls and binary name; validates semver', () =
 
 test('ensureVantaDBBinary verifies sha256, extracts and caches; mismatch fails closed', async () => {
   const dir = makeTempDir('vantadb-ensure');
+  const tarPath = path.join(dir, 'tar-fixture');
   try {
     const payload = Buffer.from('fake-archive-bytes');
     const hash = 'a'.repeat(64);
@@ -110,13 +112,14 @@ test('ensureVantaDBBinary verifies sha256, extracts and caches; mismatch fails c
       return payload;
     };
     const execImpl = (cmd, args) => {
-      assert.equal(cmd, 'tar');
-      const dest = args[args.length - 1];
+      // Extraction never runs an implicitly resolved `tar`.
+      assert.ok(path.isAbsolute(cmd), `tar must be absolute: ${cmd}`);
+      const dest = args[args.indexOf('-C') + 1];
       fs.writeFileSync(path.join(dest, 'vantadb-server'), '#!/bin/sh\n');
     };
     const wrongHash = await ensureVantaDBBinary({ version: '0.9.0',
       installRoot: path.join(dir, 'root'), platform: 'linux', arch: 'x64',
-      fetchImpl, execImpl }).then(() => null, (e) => e);
+      fetchImpl, execImpl, tarPath }).then(() => null, (e) => e);
     assert.equal(wrongHash.code, 'VANTADB_HASH_MISMATCH');
     assert.equal(fs.existsSync(path.join(dir, 'root', '0.9.0')), false);
 
@@ -127,7 +130,7 @@ test('ensureVantaDBBinary verifies sha256, extracts and caches; mismatch fails c
     // digest of the payload does not match sidecar -> still fails
     await assert.rejects(
       ensureVantaDBBinary({ version: '0.9.0', installRoot: path.join(dir, 'root'),
-        platform: 'linux', arch: 'x64', fetchImpl: fetch2, execImpl }),
+        platform: 'linux', arch: 'x64', fetchImpl: fetch2, execImpl, tarPath }),
       (e) => e.code === 'VANTADB_HASH_MISMATCH');
 
     // correct sidecar for the actual payload digest
@@ -138,7 +141,7 @@ test('ensureVantaDBBinary verifies sha256, extracts and caches; mismatch fails c
       : payload;
     const first = await ensureVantaDBBinary({ version: '0.9.0',
       installRoot: path.join(dir, 'root'), platform: 'linux', arch: 'x64',
-      fetchImpl: fetch3, execImpl });
+      fetchImpl: fetch3, execImpl, tarPath });
     assert.equal(first.downloaded, true);
     assert.equal(first.sha256, goodHash);
     assert.ok(first.binaryPath.endsWith(path.join('0.9.0', 'vantadb-server')));
@@ -153,6 +156,80 @@ test('ensureVantaDBBinary verifies sha256, extracts and caches; mismatch fails c
   } finally {
     cleanup(dir);
   }
+});
+
+test('extraction fails closed when no tar resolves, and tar resolves to a realpath', async () => {
+  const dir = makeTempDir('vantadb-tar');
+  try {
+    const name = process.platform === 'win32' ? 'tar.exe' : 'tar';
+    const fake = path.join(dir, name);
+    fs.writeFileSync(fake, '');
+    if (process.platform !== 'win32') fs.chmodSync(fake, 0o755);
+    assert.equal(resolveSystemTar({ pathEnv: dir }), fs.realpathSync(fake));
+    assert.equal(resolveSystemTar({ pathEnv: '' }), null);
+    assert.equal(resolveSystemTar({ pathEnv: path.join(dir, 'absent') }), null);
+    // A directory named like the tool is never an executable candidate.
+    const nested = path.join(dir, 'nested');
+    fs.mkdirSync(path.join(nested, name), { recursive: true });
+    assert.equal(resolveSystemTar({ pathEnv: nested }), null);
+
+    // No tar, no install: the fetch never even starts.
+    await assert.rejects(
+      ensureVantaDBBinary({ version: '0.9.0', installRoot: path.join(dir, 'root'),
+        platform: 'linux', arch: 'x64', tarPath: '',
+        fetchImpl: async () => { throw new Error('fetch must not run'); },
+        execImpl: () => { throw new Error('exec must not run'); } }),
+      (e) => e.code === 'VANTADB_EXTRACT_FAILED');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('download redirects are pinned to the release hosts', () => {
+  const base = 'https://github.com/ness-e/Vantadb/releases/download/v0.9.0/x.tar.gz';
+  assert.equal(
+    resolveDownloadTarget(base, 'https://objects.githubusercontent.com/a/b?x=1'),
+    'https://objects.githubusercontent.com/a/b?x=1');
+  assert.equal(
+    resolveDownloadTarget(base, '/ness-e/Vantadb/releases/download/v0.9.0/y'),
+    'https://github.com/ness-e/Vantadb/releases/download/v0.9.0/y');
+  // The initial hostname is always allowed, whatever it is.
+  assert.equal(resolveDownloadTarget('https://mirror.example/a', '/b'),
+    'https://mirror.example/b');
+  for (const bad of [
+    'https://evil.example/x.tar.gz',
+    'https://github.com.evil.example/x',
+    'https://objects.githubusercontent.com.evil.example/x',
+    'http://github.com/x',
+    'ftp://github.com/x',
+  ]) {
+    assert.throws(() => resolveDownloadTarget(base, bad),
+      (e) => e.code === 'VANTADB_DOWNLOAD_FAILED', `expected reject: ${bad}`);
+  }
+});
+
+test('stderr excerpts are bounded and redacted before entering an error', () => {
+  const raw = 'panic: cannot open C:\\Users\\eros\\.vantadb\\data\\x.db\n'
+    + 'and /home/eros/.vantadb/data/y.db\n'
+    + 'API_TOKEN=super-secret-value\n'
+    + `Authorization: Bearer ${'a'.repeat(40)}\n`
+    + `digest ${'b'.repeat(64)}\n`;
+  const out = redactStderrTail(raw);
+  assert.ok(!out.includes('C:\\Users'), 'no absolute Windows path');
+  assert.ok(!out.includes('/home/eros'), 'no absolute POSIX path');
+  assert.ok(!out.includes('super-secret-value'), 'no secret value');
+  assert.ok(!out.includes('a'.repeat(40)), 'no bearer token');
+  assert.ok(!out.includes('b'.repeat(64)), 'no opaque digest');
+  assert.match(out, /API_TOKEN=\[redacted\]/);
+  assert.match(out, /Bearer \[redacted\]/);
+  assert.ok(!out.includes('\n'), 'single line');
+  assert.ok(out.length <= 301);
+  assert.equal(redactStderrTail(''), '');
+  assert.equal(redactStderrTail(undefined), '');
+  // The bound keeps the TAIL of a long excerpt, not the head.
+  const long = redactStderrTail(`${'noise '.repeat(1000)}TAIL_MARKER`);
+  assert.ok(long.startsWith('…'));
+  assert.ok(long.endsWith('TAIL_MARKER'));
 });
 
 test('config save/load round-trip; absent, malformed and invalid fail closed', () => {
@@ -252,6 +329,30 @@ test('syncVantaDB drains committed events through a real stdio child', async () 
     assert.equal(result.serverInfo.name, 'fake-vantadb');
     const after = vantaDBStatus({ ctx: f.ctx, bound: f.bound });
     assert.equal(after.pendingCommittedEvents, 0);
+  } finally {
+    cleanup(f.dir);
+  }
+});
+
+test('status never returns absolute binary or storage paths', () => {
+  const f = fixture();
+  try {
+    const c = cfg(f.dir);
+    fs.writeFileSync(c.binaryPath, 'placeholder');
+    saveVantaDBConfig(f.ctx, c);
+    const status = vantaDBStatus({ ctx: f.ctx, bound: f.bound });
+    const serialized = JSON.stringify(status);
+    assert.ok(!serialized.includes(c.binaryPath), 'binary path never serialized');
+    assert.ok(!serialized.includes(c.storagePath), 'storage path never serialized');
+    assert.ok(!path.isAbsolute(status.config.binaryPath));
+    assert.ok(!path.isAbsolute(status.config.storagePath));
+    assert.ok(status.config.binaryPath.endsWith(path.basename(c.binaryPath)));
+    assert.ok(status.config.storagePath.endsWith(path.basename(c.storagePath)));
+    assert.equal(status.binaryConfigured, true);
+    assert.equal(status.storageConfigured, true);
+    assert.equal(status.binaryPresent, true);
+    // The enrolled digest stays visible: it is a pin, not a machine path.
+    assert.equal(status.config.binarySha256, c.binarySha256);
   } finally {
     cleanup(f.dir);
   }

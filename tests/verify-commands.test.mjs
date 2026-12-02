@@ -13,6 +13,7 @@ import {
   applyImportCommands, parseCommandArgv,
   prepareApproveDiscoveredCommands, runVerifyCommand, verifyStoreRel,
 } from '../src/core/verify-commands.mjs';
+import { buildVersioningFiles } from '../src/core/versioning.mjs';
 import { investigateProject } from '../src/discovery/semantic.mjs';
 import {
   bootstrappedMiniCtx, cleanup, exists, fakeIO, readJson, writeFile,
@@ -62,6 +63,25 @@ test('parseCommandArgv rejects shell syntax and path escapes', () => {
 });
 
 // --- store + CLI surface ---------------------------------------------------
+
+test('the generated config-dir .gitignore excludes the approved-command store', () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  try {
+    const rel = verifyStoreRel(ctx);
+    const configDir = ctx.configDir;
+    const files = buildVersioningFiles({
+      configDir,
+      paths: ctx.config.paths,
+      versioning: { ...ctx.config.versioning, state: true },
+    });
+    const gi = files.find((f) => f.rel === `${configDir}/.gitignore`);
+    assert.ok(gi);
+    // An approved:true record is an operator decision made on this
+    // machine; a snapshot must never travel as trusted input elsewhere.
+    assert.ok(gi.content.split('\n')
+      .includes(`/${rel.slice(configDir.length + 1)}`));
+  } finally { cleanup(dir); }
+});
 
 test('verify list is empty on a fresh project', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();

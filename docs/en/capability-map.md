@@ -3,7 +3,7 @@
 
 Detailed catalog of surfaces, subsystems, commands and guarantees of the
 harness. Reference state: `develop` branch, `scopegrain@0.1.1`, catalog
-`144` entries (`manifest.json` v`0.1.8`, physically organized into the
+`144` entries (`manifest.json` v`0.1.9`, physically organized into the
 `core`, `advanced` and `experimental` tiers); the current test-suite figure is
 recorded in [verification](verification.md) (it changes with every run).
 
@@ -204,7 +204,7 @@ binary and sends data to the configured memory backend:
 | `scopegrain_task_transition` | Task FSM transition with `--apply` (dry-run when omitted) | `WRITE_LOCAL` |
 | `scopegrain_task_create` | Creates a task (input record or flat fields) | `WRITE_LOCAL` |
 | `scopegrain_task_disposition` | Sets/clears a task disposition | `WRITE_DISCARD` (`destructiveHint`: discard semantics) |
-| `scopegrain_goal_transition` | Goal transition (`open\|achieved\|dropped`) | `WRITE_DISCARD` (`destructiveHint`: `dropped` discards the goal) |
+| `scopegrain_goal_transition` | Goal transition; accepts the 9 V2 states (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` discard the goal) |
 
 See `resources/advanced/references/mcp-tools.md` for the canonical per-tool
 classification.
@@ -304,7 +304,7 @@ The manifest's canonical entries are physically organized by tier:
 `resources/i18n/` holds translations outside that count. Inventory by
 kind: 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
 11 prompts · 5 profiles · 1 mcp = **144 entries** + 36 aliases. `manifest.json`
-v`0.1.8` is the catalog with SHA snapshots (`catalog check` verifies drift;
+v`0.1.9` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via
 `init`/`update`, opt-in versioning per category. Required profile keys
 are `skills`/`rules`/`references`; `mcps` is optional (per-profile MCP

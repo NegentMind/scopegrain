@@ -1,16 +1,16 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 39
+MCP queries are bound to the selected project. The server registers 40
 `scopegrain_*` tools in four annotation classes:
 
-- **Read-only local (25)** — `readOnlyHint:true, openWorldHint:false`:
+- **Read-only local (26)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
   `methodology_check`,
   `metrics`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
   `resource_search`, `session_get`, `specification_get`, `status`,
-  `task_suggest`, `workflow_packet`.
+  `task_link_suggest`, `task_suggest`, `workflow_packet`.
 - **Read-only with backend (6)** — `readOnlyHint:true` BUT
   `openWorldHint:true`: `context`, `session_resume`, `memory_get`,
   `memory_search`, `memory_recall`, `memory_context`. Read semantics, yet
@@ -64,6 +64,56 @@ derived-cache bookkeeping.
 Tool annotations do not create access control or authorize native actions.
 Stdout belongs to protocol messages; diagnostic logging uses stderr.
 Installed-SDK tests and live-host interoperability are separate evidence.
+
+## Per-tool dispositions
+
+Class key: `read-only` = `READ_ONLY`, `backend` = `READ_BACKEND`,
+`write` = `WRITE_LOCAL`, `discard` = `WRITE_DISCARD`. Descriptions are the
+advertised `description` fields; `scopegrain_mcp_inventory` returns the
+same set derived from the live descriptors.
+
+| Tool | Class | Description |
+|---|---|---|
+| `approval_get` | read-only | Read a stored content-bound approval by SHA-256 ID |
+| `artifact_get` | read-only | Get one stored artifact by kind and UUID |
+| `catalog_get` | read-only | Get one catalog resource with verbatim content |
+| `catalog_list` | read-only | List catalog entries, optionally filtered by kind |
+| `check_action` | read-only | Check whether policy allows an action in the task state |
+| `get_task` | read-only | Get one task by UUID |
+| `goal_list` | read-only | List goals; latest entry per id wins |
+| `inspect` | read-only | Read-only manifest discovery for the bound project |
+| `list_tasks` | read-only | List stored tasks and malformed entries |
+| `mcp_inventory` | read-only | Formal MCP tool inventory derived from the live descriptors |
+| `memory_proposals` | read-only | Recurrent or duplicated lessons mapped to rule promotion/merge proposals; suggestive only |
+| `memory_read` | read-only | Read tail entries from an operational memory log |
+| `memory_status` | read-only | VantaDB enrollment, binary/storage presence and pending committed journal events |
+| `methodology_check` | read-only | Check declared methodology gates for ACT or ACCEPT without writing |
+| `metrics` | read-only | Derived task metrics: state/backlog/priority/disposition counts, verification and first-try rates, close-time percentiles, per-skill outcomes |
+| `plan_get` | read-only | Get one stored plan by key |
+| `plan_next` | read-only | Dependency readiness of a plan from actual task state |
+| `plan_preview` | read-only | Pre-execution x-ray: readiness, waves, ordering risks and aggregate token estimate |
+| `resource_diagnose` | read-only | Diagnose one snapshot resource vs its pinned hash |
+| `resource_search` | read-only | Search workspace snapshot resource metadata |
+| `session_get` | read-only | Get one stored session by UUID |
+| `specification_get` | read-only | Read a structured specification by UUID for the bound project |
+| `status` | read-only | Read-only doctor report for the bound project |
+| `task_link_suggest` | read-only | Candidate edges between task records (plan-DAG gaps, similar titles); applying a hint stays an explicit `task link` write |
+| `task_suggest` | read-only | Suggest capabilities from task metadata (type/title/contract/scope); never mutates task.skills |
+| `workflow_packet` | read-only | Workflow packet for a catalog command |
+| `context` | backend | Session-start packet: instructions pointer, workspace identity, task distribution, ready work, recent progress, open goals, pending journal events, active task and memory rehydration |
+| `memory_context` | backend | Rehydrate one record: searches every projected `sg-formal-v1-*` namespace for journal events mentioning the record ID |
+| `memory_get` | backend | Read one record from the enrolled VantaDB backend by namespace and key |
+| `memory_recall` | backend | L1 recall over the enrolled VantaDB backend; an explicit scope opts into the machine-global `agent`/`team` pool |
+| `memory_search` | backend | Hybrid search over one namespace of the enrolled VantaDB backend |
+| `session_resume` | backend | Restore operational session state (usage, task state, guidance, record-level rehydration) — not conversation history |
+| `goal_create` | write | Create a goal/objective record tasks can link to via goalIds, Goals V2 fields included |
+| `memory_add` | write | Append an entry to an operational memory log (lessons\|outcomes\|progress) |
+| `next_task` | write | Select the next ready task (PLAN + active + deps met), optionally claiming it with a note |
+| `task_create` | write | Create a task record in the initial workflow state; dry-run unless `apply:true` |
+| `task_meta` | write | CAS metadata patch on a task: set semantic fields, append a note or update a step status |
+| `task_transition` | write | Drive the task FSM with the same CAS transition the CLI runs; dry-run unless `apply:true` |
+| `task_disposition` | discard | Set or clear a task disposition (deferred\|icebox\|future\|discarded\|cancelled; active clears) |
+| `goal_transition` | discard | Change a goal status across the Goals V2 lifecycle (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` beside the legacy `open`, `achieved`, `dropped`) |
 
 ## Keeping a tool inventory (any harness)
 

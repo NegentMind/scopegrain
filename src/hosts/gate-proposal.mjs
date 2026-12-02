@@ -28,6 +28,15 @@ const DEVIN_EDIT_MATCHER = '^(edit|write|multi_edit|notebook_edit)$';
 const ANTIGRAVITY_EDIT_MATCHER =
   '^(write_file|edit_file|replace_file_content|write_to_file)$';
 
+// Deadline pair for a command hook. The host kills the hook process tree at
+// HOOK_TIMEOUT_SECONDS; the bridge gives `task gate` its own, shorter
+// deadline (TIMEOUT_MS in templates/hosts/gate-bridge.mjs) so it can still
+// print a decision. A hook killed by the host emits nothing at all, and no
+// shell wrapper can recover from that, so the margin — not the wrapper — is
+// what protects the fail-closed decision.
+const HOOK_TIMEOUT_SECONDS = 15;
+const BRIDGE_STARTUP_BUDGET_MS = 2000;
+
 const RUNTIME_BRIDGE_DEST = Object.freeze({
   devin: '.devin/scopegrain-gate-bridge.mjs',
   antigravity: '.agents/scopegrain-gate-bridge.mjs',
@@ -84,12 +93,12 @@ function assertMachineRoot(projectRoot) {
 // are robust; cmd.exe double quotes are the portable Windows form. Rather
 // than pretend one quoting grammar fits both shells, generation rejects
 // characters that are unsafe for the shell of the machine doing the render.
-function shellQuote(absPath) {
+function quoteFor(platform, absPath) {
   if (/[\r\n]/.test(absPath)) {
     throw err('INVALID_ADAPTER_INPUT',
       'hook bridge path must not contain a newline');
   }
-  if (process.platform === 'win32') {
+  if (platform === 'win32') {
     if (/["%!]/.test(absPath)) {
       throw err('INVALID_ADAPTER_INPUT',
         'hook bridge path is unsafe for cmd.exe quoting');
@@ -99,17 +108,30 @@ function shellQuote(absPath) {
   return posixShellQuote(absPath);
 }
 
-function bridgeCommand(bridgeAbs, host) {
-  const primary = `${shellQuote(process.execPath)} ${shellQuote(bridgeAbs)} ${host}`;
-  // Devin/Antigravity treat most launch failures as non-blocking. The shell
-  // fallback therefore emits the host's explicit deny/block protocol with a
-  // successful shell exit when node or the bridge cannot even start. This
-  // cannot cover the host kill-timeout itself; the host timeout is padded
-  // beyond the bridge timeout for that reason.
+// The shell grammar of an emitted command, disclosed so a proposal is never
+// read as shell-agnostic.
+function shellKind(platform = process.platform) {
+  return platform === 'win32' ? 'cmd' : 'posix';
+}
+
+export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) {
+  const primary = `${quoteFor(platform, process.execPath)} `
+    + `${quoteFor(platform, bridgeAbs)} ${host}`;
+  // Devin/Antigravity treat most launch failures as non-blocking, so the
+  // shell fallback emits the host's explicit deny/block protocol instead of
+  // relying on the exit code. On POSIX the bridge stdout is captured, which
+  // extends fail-closed to a bridge that exits 0 without printing a decision.
+  // Neither form can cover a host kill: the shell dies with the hook.
   const decision = host === 'devin' ? 'block' : 'deny';
   const json = `{"decision":"${decision}","reason":"scopegrain gate bridge failed"}`;
-  if (process.platform === 'win32') return `${primary} || echo ${json}`;
-  return `${primary} || printf '%s\\n' ${posixShellQuote(json)}`;
+  if (platform === 'win32') return `${primary} || echo ${json}`;
+  return `out=$(${primary}); s=$?; if [ "$s" -ne 0 ] || [ -z "$out" ];`
+    + ` then printf '%s\\n' ${posixShellQuote(json)};`
+    + ' else printf \'%s\\n\' "$out"; fi';
+}
+
+function bridgeCommand(bridgeAbs, host) {
+  return bridgeHookCommand(bridgeAbs, host, process.platform);
 }
 
 function renderBridge({ installRoot, projectRoot, configRel }) {
@@ -132,6 +154,38 @@ function renderOpencodePlugin({ bridgeAbs, installRoot }) {
   }, 'opencode gate plugin');
 }
 
+// The bridge deadline is authored in the bridge template, so the margin is
+// derived from that file instead of duplicated: a template edit that pushes
+// the bridge past the host deadline fails generation rather than silently
+// turning a host kill into a fail-open allow.
+export function gateTimeoutMargin(templateText) {
+  const match = /const TIMEOUT_MS = (\d+);/.exec(templateText);
+  if (!match) {
+    throw err('TEMPLATE_MALFORMED', 'gate bridge template must declare '
+      + '`const TIMEOUT_MS = <ms>;` so the host-deadline margin stays checked');
+  }
+  const bridgeMs = Number(match[1]);
+  const hookMs = HOOK_TIMEOUT_SECONDS * 1000;
+  return { hookMs, bridgeMs, marginMs: hookMs - bridgeMs };
+}
+
+function assertGateTimeoutMargin(templateText) {
+  const margin = gateTimeoutMargin(templateText);
+  if (margin.marginMs < BRIDGE_STARTUP_BUDGET_MS) {
+    throw err('TEMPLATE_MALFORMED', `gate bridge deadline ${margin.bridgeMs} ms `
+      + `leaves ${margin.marginMs} ms of the ${margin.hookMs} ms hook deadline; `
+      + `at least ${BRIDGE_STARTUP_BUDGET_MS} ms is required for process `
+      + 'startup, otherwise a host-side kill suppresses the decision');
+  }
+  return margin;
+}
+
+function marginNote(margin) {
+  return `host hook deadline ${margin.hookMs} ms vs bridge deadline `
+    + `${margin.bridgeMs} ms (margin ${margin.marginMs} ms): a hook killed by `
+    + 'the host prints no decision, so this margin is the only defence';
+}
+
 function devinHooks(bridgeAbs) {
   return {
     PreToolUse: [
@@ -141,7 +195,7 @@ function devinHooks(bridgeAbs) {
           {
             type: 'command',
             command: bridgeCommand(bridgeAbs, 'devin'),
-            timeout: 15,
+            timeout: HOOK_TIMEOUT_SECONDS,
           },
         ],
       },
@@ -159,7 +213,7 @@ function antigravityHooks(bridgeAbs) {
             {
               type: 'command',
               command: bridgeCommand(bridgeAbs, 'antigravity'),
-              timeout: 15,
+              timeout: HOOK_TIMEOUT_SECONDS,
             },
           ],
         },
@@ -211,6 +265,12 @@ export function renderGateArtifacts({
     + 'destination, reconcile dedicated generated files or explicitly replace '
     + 'shared hook config before re-running host activation; edit-class tools '
     + 'only, shell execution is out of scope';
+  // Command-hook hosts share one deadline pair; opencode gates in-process
+  // through the plugin, so it never needs the host hook margin.
+  const margin = selected.some((host) => host !== 'opencode')
+    ? assertGateTimeoutMargin(
+      readGateTemplate(installRoot, 'templates/hosts/gate-bridge.mjs'))
+    : null;
 
   const addBridge = (host, variant, surfaces, selectionRequired) => {
     const rel = `${prefix}integrations/native/${host}/gate-bridge.mjs`;
@@ -238,7 +298,8 @@ export function renderGateArtifacts({
       host: 'devin', source: rel, destination: '.devin/hooks.v1.json',
       sharedConfig: true,
       note: regen + '; Devin blocks through the emitted decision JSON because '
-        + 'non-zero exits other than 2 are non-blocking',
+        + 'non-zero exits other than 2 are non-blocking; '
+        + `${shellKind()} shell wrapper; ${marginNote(margin)}`,
     }));
   }
 
@@ -253,7 +314,8 @@ export function renderGateArtifacts({
       host: 'antigravity', source: rel, destination: '.agents/hooks.json',
       variant: 'app-cli', surfaces: ['app', 'cli'], sharedConfig: true,
       note: regen + '; Antigravity command hooks are fail-open on non-zero, '
-        + 'so the bridge always exits 0 with an explicit allow/deny/force_ask decision',
+        + 'so the bridge always exits 0 with an explicit allow/deny/force_ask decision; '
+        + `${shellKind()} shell wrapper; ${marginNote(margin)}`,
     }));
   }
 
@@ -289,30 +351,46 @@ function posixShellQuote(value) {
   return "'" + text.replace(/'/g, "'\\''") + "'";
 }
 
-function gateCmd(ctx, action) {
-  const bin = path.resolve(INSTALL_ROOT, 'bin/scopegrain.mjs');
-  return `${posixShellQuote(process.execPath)} ${posixShellQuote(bin)} task gate`
-    + ` --project ${posixShellQuote(ctx.projectRoot)} - ${action}`
-    + '; s=$?; [ "$s" -eq 0 ] || exit 2';
+// One wrapper per shell grammar, selected by the platform of the machine
+// doing the render (the proposal is machine-local anyway). Both remap every
+// non-zero gate exit — including 3, require-gate — to the single blocking
+// code Claude honours.
+export function claudeGateCommand(
+  projectRoot, action, platform = process.platform, installRoot = INSTALL_ROOT,
+) {
+  const bin = path.resolve(installRoot, 'bin/scopegrain.mjs');
+  const head = `${quoteFor(platform, process.execPath)} `
+    + `${quoteFor(platform, bin)} task gate`
+    + ` --project ${quoteFor(platform, projectRoot)} - ${action}`;
+  if (platform === 'win32') return `${head} || exit /b 2`;
+  return `${head}; s=$?; [ "$s" -eq 0 ] || exit 2`;
 }
 
 function claudeProposal(ctx) {
+  const shell = shellKind();
   return {
     surface: 'settings.json hooks.PreToolUse',
     mergeTarget: '.claude/settings.json',
+    gateKind: 'executable',
+    shell,
     fragment: {
       hooks: {
         PreToolUse: [
           {
             matcher: 'Edit|Write|MultiEdit|NotebookEdit',
             hooks: [
-              { type: 'command', command: gateCmd(ctx, 'edit') },
+              { type: 'command', command: claudeGateCommand(ctx.projectRoot, 'edit') },
             ],
           },
         ],
       },
     },
-    note: 'manual merge proposal only; POSIX-shell wrapper. Exit contract: '
+    note: 'manual merge proposal only; the wrapper is generated for the shell '
+      + `of the machine that rendered it (shell: '${shell}' — POSIX \`$?\` vs `
+      + 'cmd.exe `|| exit /b 2`), so regenerate it per platform instead of '
+      + 'copying it. No PowerShell variant is emitted: a host that runs hook '
+      + 'commands through PowerShell must translate the wrapper or keep the '
+      + 'POSIX one. Exit contract: '
       + '0 allow, 2 deny, 3 require-gate. Claude blocks only on exit 2, so '
       + 'the wrapper remaps {1,3} to 2.',
   };
@@ -322,6 +400,8 @@ function codexProposal() {
   return {
     surface: 'config.toml approval_policy',
     mergeTarget: '.codex/config.toml',
+    gateKind: 'declarative',
+    shell: null,
     fragment: 'approval_policy = "on-request"',
     note: 'Declarative only: routes tool calls through the host\'s own'
       + ' approval flow. It does not call `task gate`.',
@@ -347,6 +427,9 @@ function nativeHookProposal(ctx, host) {
       ? 'OpenCode v2 project plugin permission.evaluate'
       : `${mergeTarget} PreToolUse command hook`,
     mergeTarget,
+    gateKind: 'executable',
+    // The plugin spawns node directly; the command hooks go through a shell.
+    shell: host === 'opencode' ? null : shellKind(),
     fragment,
     note: 'installable only through explicit `host activate --apply`; '
       + 'the bridge fails closed when it can run and gates edit-class tools '
@@ -358,6 +441,8 @@ function nativeHookProposal(ctx, host) {
 // A gate is only as honest as its surface. Devin/OpenCode/Antigravity use
 // the generated native artifacts; claude/codex retain their older manual
 // proposals; every other host remains documented-only with no fabrication.
+// `gateKind` keeps an executable hook apart from a declarative host policy:
+// only the first one actually asks `task gate` for a decision.
 export function gateProposal(ctx, { host }) {
   if (!KNOWN_HOSTS.includes(host)) {
     throw err('UNKNOWN_HOST',
@@ -368,6 +453,8 @@ export function gateProposal(ctx, { host }) {
     channel: 'gate-proposal',
     installed: false,
     interceptsNativeTools: false,
+    gateKind: null,
+    shell: null,
     exitContract: GATE_EXIT,
     actionMapping: {
       'edit-class host tools (edit/write/patch-class)': 'edit',

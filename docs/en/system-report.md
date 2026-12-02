@@ -79,9 +79,8 @@ another state machine.
 
 ## 5. Catalog inventory
 
-The frozen inventory of the active manifest as of 2026-11-24
-(`resources/manifest.json` v`0.1.2`) contains
-**140 entries**:
+The inventory of the active manifest (`resources/manifest.json` v`0.1.9`)
+contains **144 entries**:
 
 | Type | Count |
 | --- | ---: |
@@ -90,12 +89,12 @@ The frozen inventory of the active manifest as of 2026-11-24
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 11 |
-| `reference` | 24 |
-| `rule` | 22 |
+| `reference` | 27 |
+| `rule` | 23 |
 | `skill` | 44 |
 
-There are 24 distinct alias identifiers and 32 alias correspondences,
-including their mode variants. These counts are not equivalent.
+There are **36 aliases** declared in the manifest. The entry count and the
+alias count are not equivalent.
 The 44 active skills do not certify the skills of the original archive.
 The catalog source is `resources/manifest.json`; proposals and
 snapshots do not constitute authorization to activate tools.
@@ -235,22 +234,25 @@ See [onboarding](onboarding.md) and [workflows](workflows.md).
 
 ## 11. Optional MCP
 
-The MCP server offers 37 tools, strictly bound to the project and
-configuration selected at startup: 23 read-only (`READ_ONLY`), 4 that
-write local state under the same CAS/lock discipline as the CLI
+The MCP server offers **40 tools**, strictly bound to the project and
+configuration selected at startup: **26 read-only** (`READ_ONLY`),
+**6 that write local state** under the same CAS/lock discipline as the CLI
 (`WRITE_LOCAL`: `scopegrain_next_task` with `claimBy`,
-`scopegrain_task_meta`, `scopegrain_memory_add`,
-`scopegrain_goal_create`), 2 discard writers (`WRITE_DISCARD`:
+`scopegrain_task_meta`, `scopegrain_task_transition`,
+`scopegrain_task_create`, `scopegrain_memory_add`,
+`scopegrain_goal_create`), **2 discard writers** (`WRITE_DISCARD`:
 `scopegrain_task_disposition`, `scopegrain_goal_transition`, both with
-`destructiveHint: true` for their discard/drop semantics) and 6 backend
-reads (`READ_BACKEND`) that spawn the enrolled `vantadb-server` binary
-and are annotated `openWorldHint: true`. Among the
-read-only tools are `scopegrain_specification_get`,
-`scopegrain_approval_get`, `scopegrain_methodology_check`,
-`scopegrain_memory_read`, `scopegrain_goal_list`,
-`scopegrain_context`, `scopegrain_metrics` and `scopegrain_task_suggest`
-(a declared suggestion of skills from task metadata; it never writes
-`task.skills`).
+`destructiveHint: true` for their discard/drop semantics) and **6 backend
+reads** (`READ_BACKEND`) that spawn the enrolled `vantadb-server` binary
+and are annotated `openWorldHint: true` (`scopegrain_context`,
+`scopegrain_session_resume`, `scopegrain_memory_get`,
+`scopegrain_memory_search`, `scopegrain_memory_recall`,
+`scopegrain_memory_context`). Among the strictly local read-only tools are
+`scopegrain_specification_get`, `scopegrain_approval_get`,
+`scopegrain_methodology_check`, `scopegrain_memory_read`,
+`scopegrain_goal_list`, `scopegrain_metrics` and
+`scopegrain_task_suggest` (a declared suggestion of skills from task
+metadata; it never writes `task.skills`).
 
 The optional transport is stdio. SDK loading is lazy; the declared
 dependencies are `@modelcontextprotocol/sdk` 1.27.1 and `zod`
@@ -322,13 +324,16 @@ See [security](security.md) and [compatibility](compatibility.md).
 
 ## 16. Verification status
 
-The suite currently numbers **1703 tests** (count verified in the
-2026-11-24 audit). The latest recorded full run (`npm test` serial,
-2026-11-23) reported 1440 tests: 1435 pass, 5 fail (4 long-run flakes
-that pass standalone and 1 pre-existing `host-variants` failure
-reproducible on a clean `HEAD` worktree), exit 1, on Windows with
-Node.js v26.8.1 and npm 11.6.0; later commits grew the suite without a
-new recorded full run. The intermediate full runs
+The current suite figure is not fixed here: the source is
+[verification](verification.md), which declares it alongside its run date
+and honest limit. As of this report that page records **1995 tests**
+(`npm run test:fast`, local run on 2026-11-30, 1995 pass). Any later count
+must be read there, not copied from this summary. The latest recorded
+serial full run (`npm test`, 2026-11-23) reported 1440 tests: 1435 pass,
+5 fail (4 long-run flakes that pass standalone and 1 pre-existing
+`host-variants` failure reproducible on a clean `HEAD` worktree), exit 1,
+on Windows with Node.js v26.8.1 and npm 11.6.0; later commits grew the
+suite without a new recorded serial full run. The intermediate full runs
 (673, 699, 770, 813, 1152 and 1411) and the earlier batches of each
 block are separate runs, not summable figures; their scope and
 historical results are in [verification](verification.md). Historical

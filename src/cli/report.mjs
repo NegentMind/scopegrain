@@ -24,9 +24,16 @@ export async function cmdReport(sub, flags) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const rel = `${ctx.config.paths.reports}/${stamp}-status.json`;
     const abs = resolveInside(ctx.projectRoot, rel, 'report file');
+    // The snapshot name is timestamped, so the preview carries the exact
+    // path --apply would create; nothing is written (or mkdir'ed) here.
+    if (!flags['--apply']) {
+      return { mode: 'dry-run', applied: false, rel,
+        status: report.status, summary: report.summary };
+    }
     mkdirpSync(path.dirname(abs));
     writeFileExclusive(abs, JSON.stringify(report, null, 2) + '\n');
-    return { rel, status: report.status, summary: report.summary };
+    return { mode: 'applied', applied: true, rel,
+      status: report.status, summary: report.summary };
   }
   if (sub === 'list') {
     const tail = flags['--tail'] !== undefined

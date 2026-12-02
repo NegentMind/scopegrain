@@ -458,11 +458,39 @@ la activacion ni la mezcla con el consentimiento general de crear archivos.
 
 Caso acotado de configuracion compartida: `.devin/hooks.v1.json` y
 `.agents/hooks.json` son archivos completos solo cuando no existen; si el
-usuario ya tiene hooks, la activacion reporta conflicto y no fusiona ni
-sobrescribe. Llevan `sharedConfig: true` en el plan y `host manifest` los
+usuario ya tiene hooks, la activacion reporta conflicto, no fusiona ni
+sobrescribe, y el `--apply` completo aborta de forma atomica (el bridge
+tampoco se crea, de modo que nunca queda un hook apuntando a un bridge
+ausente). Llevan `sharedConfig: true` en el plan y `host manifest` los
 etiqueta `shared`: `update --reconcile` nunca reescribe una version
 divergente de esos archivos. Los bridges/plugins dedicados
 (`scopegrain-gate-*`) si son archivos generados reconciliables.
+
+No hay fusion automatica por diseno, y la razon no es pereza. La semantica
+de orden de varios grupos `PreToolUse` en esos archivos no esta verificada:
+una fusion que quede detras de un grupo permisivo del usuario instala un
+gate que nunca se ejecuta — fail-open silencioso, peor que un conflicto —
+y ademas escribiria en un archivo del usuario fuera del contrato
+create-only que `update --reconcile` respeta. El conflicto es por tanto el
+punto de entrega del procedimiento exacto, y el mensaje (tanto el `reason`
+de la previsualizacion como el `PLAN_CONFLICT` de `--apply`) lo incluye:
+
+1. Respaldar y renombrar aparte el archivo existente.
+2. Ejecutar `host activate --host devin --gate-only --apply` (o
+   `--host antigravity --surface app-cli`): crea el bridge y un archivo de
+   hooks que solo contiene el grupo/clave de Scopegrain.
+3. Reintegrar a mano los grupos guardados — Devin: dentro del arreglo
+   `PreToolUse`; Antigravity: claves de nivel superior junto a
+   `scopegrain-gate` — conservando `timeout: 15` y la ruta absoluta del
+   bridge sin cambios.
+4. Verificar que el bridge parsea (`node --check
+   .devin/scopegrain-gate-bridge.mjs`) antes de confiar en el hook.
+
+Tras una fusion manual el destino difiere legitimamente de la propuesta
+generada: `host activate` lo seguira clasificando `conflict` y el check
+`host-fragments` de `doctor` lo listara como divergente. Es esperado y no
+una regresion — no re-ejecutar `--apply` sobre ese host sin revisar el
+destino.
 
 ## Hooks nativos de enforcement
 
@@ -486,6 +514,30 @@ En OpenCode un `allow` del gate no degrada un `ask` preexistente del host;
 la aprobacion humana del host sigue aplicando. Antigravity IDE no instala
 este hook porque esa superficie sigue experimental.
 
+`host gate` distingue lo que de verdad decide con dos campos. `gateKind:
+'executable'` significa que un hook invoca `task gate` y aplica su veredicto
+(Devin, OpenCode, Antigravity App/CLI y la propuesta manual de Claude);
+`gateKind: 'declarative'` significa que solo se declara politica del host
+(Codex, `approval_policy = "on-request"`) y el gate nunca se consulta;
+`gateKind: null` significa que no hay superficie verificada y no se emite
+fragmento. `shell` (`'posix'` | `'cmd'` | `null`) identifica la gramatica
+con la que se genero el comando: es machine-local, no portable entre
+sistemas, y el wrapper de Claude remapea todo codigo no-cero a 2 en ambas
+gramaticas. No se emite variante PowerShell; un host que ejecute hooks a
+traves de PowerShell debe traducir el wrapper o conservar el POSIX.
+
+Presupuesto de tiempo del hook: el hook declara `timeout: 15` s y el bridge
+limita su propia espera de `task gate` a 8 s, con un margen derivado del
+template y verificado en generacion (debe quedar al menos 2 s para el
+arranque de procesos). El margen es la unica defensa real contra un kill
+del host: un hook matado no imprime decision y ningun wrapper puede
+recuperarse de eso. Sobre eso, el comando incluye un fallback fail-closed
+cuando node o el bridge no arrancan (codigo no-cero) y, en la gramatica
+POSIX, tambien cuando el bridge sale 0 sin imprimir decision; en `cmd` el
+fallback solo cubre el fallo de lanzamiento. Los valores no se cambian a la
+ligera: subir el `timeout` del hook o bajar el del bridge exige medir el
+peor caso real de `task gate` en la maquina, no una estimacion.
+
 Todos estos archivos contienen rutas absolutas machine-local. Deben quedar
 fuera de versionado. Tras mover el proyecto o la instalacion, revisar el
 destino: los bridges/plugins dedicados divergentes pueden reconciliarse con
@@ -499,9 +551,11 @@ control de workflow no adversarial, no una frontera de seguridad: shell,
 herramientas fuera de la clase edicion y la auto-modificacion de archivos
 del gate quedan fuera de su autoridad. El bridge falla cerrado cuando puede
 ejecutarse y el comando incluye un fallback de denegacion para fallos de
-lanzamiento; un timeout externo del host, hooks deshabilitados o un host que
-no carga la configuracion siguen siendo dependientes del host y no pueden
-convertirse en una garantia absoluta desde el cliente.
+lanzamiento y, en POSIX, para un bridge que no imprime decision; un timeout
+externo del host, hooks deshabilitados o un host que no carga la
+configuracion siguen siendo dependientes del host — el margen entre el
+deadline del hook y el del bridge solo reduce la probabilidad de un kill,
+no puede convertirse en una garantia absoluta desde el cliente.
 
 ## Activacion y recuperacion
 

@@ -441,6 +441,17 @@ function operation(loc, operationId, policy) {
   return { intent, intentDigest, state, recovery };
 }
 
+// A crash between the head reservation and the intent write leaves
+// operations/<id>/ holding at most the abandon receipt (see
+// missingIntentOperation). Such a residue is not a readable operation, so
+// listings and compaction skip it instead of wedging on JOURNAL_NOT_FOUND;
+// a present but malformed intent still fails closed.
+function operationOrResidue(loc, operationId, policy) {
+  const base = sub(loc, operationBase(loc, operationId));
+  if (!lstatOrNull(absolute(loc, `${base}/intent.json`))) return null;
+  return operation(loc, operationId, policy);
+}
+
 function authorizeEvent(bound, event) {
   return authorizeScope(bound, {
     workspaceId: event.workspaceId, projectId: event.projectId,
@@ -634,8 +645,8 @@ export function listJournalAcked(bound, options = {}) {
   const sorted = [...ids].sort();
   const next = [];
   for (const operationId of sorted) {
-    const loaded = operation(loc, operationId, policy);
-    if (loaded.state !== 'committed') continue;
+    const loaded = operationOrResidue(loc, operationId, policy);
+    if (!loaded || loaded.state !== 'committed') continue;
     for (const event of loaded.intent.events) {
       if (event.journalSequence <= after) continue;
       const ack = readAck(loc, operationId, event);
@@ -690,7 +701,8 @@ export function compactJournal(bound) {
       const operationId = entry.name;
       const active = head.activeOperation?.operationId === operationId;
       if (active || pending.has(operationId)) { kept.push(operationId); continue; }
-      const loaded = operation(loc, operationId, policy);
+      const loaded = operationOrResidue(loc, operationId, policy);
+      if (!loaded) continue;
       const fullyAcked = loaded.state === 'committed'
         && loaded.intent.events.every((event) => readAck(loc, operationId, event));
       if (loaded.state === 'prepared'

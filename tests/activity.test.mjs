@@ -45,6 +45,29 @@ test('hooks install refuses a .git gitdir pointer escaping the project', () => {
   } finally { cleanup(dir); }
 });
 
+// Non-roundtrippable bytes in the two hook inputs must raise a real
+// error code carrying the label — a two-argument decodeUtf8Strict call
+// would put the label in `code` and report an undefined label.
+test('hook inputs reject non-roundtrippable UTF-8 with MALFORMED', () => {
+  const { dir, ctx } = fixture();
+  const gitFileDir = makeTempDir('activity-gitfile-utf8');
+  writeJson(gitFileDir, '.scopegrain/config.json',
+    createConfig(gitFileDir, { ...VALID_ANSWERS }, {}));
+  const bad = Buffer.from([0x67, 0x80, 0x0a]);
+  fs.writeFileSync(path.join(gitFileDir, '.git'), bad);
+  const gitFileCtx = resolveContext({ project: gitFileDir });
+  try {
+    fs.writeFileSync(path.join(dir, '.git', 'hooks', 'post-commit'), bad);
+    assert.throws(() => planHooks(ctx, { binAbs: '/x/scopegrain.mjs' }),
+      (e) => e.code === 'MALFORMED' && e.message.includes('post-commit'));
+    assert.throws(() => gitHooksDir(gitFileCtx),
+      (e) => e.code === 'MALFORMED' && e.message.includes('.git file'));
+  } finally {
+    cleanup(dir);
+    cleanup(gitFileDir);
+  }
+});
+
 test('hook block single-quotes interpolated paths (shell injection guard)', () => {
   const { dir, ctx } = fixture();
   try {

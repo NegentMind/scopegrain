@@ -44,7 +44,11 @@ Compone `inspectProject` (no lo reimplementa) y agrega senales:
 - **Pruebas:** frameworks por configuracion permitida (vitest, jest,
   playwright, cypress, karma, mocha, pytest, phpunit, cargo-nextest) o
   por dependencias declaradas; `cargo-test`, `dotnet-test`, `xunit`,
-  `nunit`, `mstest`, `flutter_test` segun manifiesto.
+  `nunit`, `mstest`, `flutter_test`, `go-test` segun manifiesto.
+- **Sondas por miembro:** las sondas de framework de pruebas y de CI se
+  repiten una vez por cada `memberRoots` descubierto por los manifiestos
+  (maximo 8 raices, sin recorrer el arbol), para no emitir
+  `INVESTIGATION_NO_TEST_FRAMEWORK`/`..._NO_CI` falsos en monorepos.
 - **Docs:** archivos de instrucciones (AGENTS.md, CLAUDE.md, README
   variantes) por existencia y directorios docs/ o doc/.
 - **CI:** `.github/workflows` listado solo por nombres `*.yml`/`*.yaml`

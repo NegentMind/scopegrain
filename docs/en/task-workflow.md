@@ -178,13 +178,15 @@ node .\bin\scopegrain.mjs task reassess --project P <UUID> --revision 1 --input 
 node .\bin\scopegrain.mjs task list --project P --backlog future
 
 # Human-readable task document (Markdown rendered from the record)
-node .\bin\scopegrain.mjs task doc --project P <UUID>
+# Preview by default; --apply to write the file
+node .\bin\scopegrain.mjs task doc --project P <UUID> [--apply]
 ```
 
-`task doc` writes `.scopegrain/tasks/<uuid>.md` (or the destination
-configured under `paths.tasks`): front matter with id, state, revision and
-timestamps, plus sections for contract, scope, methodology, dependencies,
-steps, verification, review, notes and history. Document headings and
+`task doc` writes, with `--apply`, `.scopegrain/tasks/<uuid>.md` (or the
+destination configured under `paths.tasks`): front matter with id, state,
+revision and timestamps, plus sections for contract, scope, methodology,
+dependencies, steps, verification, review, notes and history. Document
+headings and
 labels follow `config.locale` (the document IS an operational artifact,
 not a canonical instruction — see the language policy in
 [product-contract](product-contract.md)). It is idempotent — a

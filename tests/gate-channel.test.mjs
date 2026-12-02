@@ -9,7 +9,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { run } from '../src/cli.mjs';
-import { gateProposal } from '../src/hosts/gate-proposal.mjs';
+import {
+  bridgeHookCommand, claudeGateCommand, gateProposal, gateTimeoutMargin,
+  renderGateArtifacts,
+} from '../src/hosts/gate-proposal.mjs';
+import { INSTALL_ROOT } from '../src/core/catalog.mjs';
 import { applyActivation, prepareActivation } from '../src/hosts/activation.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
@@ -17,6 +21,8 @@ import { clearActiveTask, setActiveTask } from '../src/core/active.mjs';
 import {
   DEFAULT_ANSWERS, bootstrappedCtx, cleanup, fakeIO, makeTempDir, writeJson,
 } from './helpers.mjs';
+
+const IS_WIN = process.platform === 'win32';
 
 function lastJson(io) {
   return JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
@@ -98,15 +104,60 @@ test('host gate emits a claude PreToolUse command-hook proposal', () => {
     assert.equal(p.status, 'proposal');
     assert.equal(p.installed, false);
     assert.equal(p.interceptsNativeTools, false);
+    assert.equal(p.gateKind, 'executable');
     const hook = p.fragment.hooks.PreToolUse[0];
     assert.equal(hook.matcher, 'Edit|Write|MultiEdit|NotebookEdit');
     // The emitted command must remap every non-zero gate exit to 2 —
     // Claude Code treats only exit 2 as blocking (fail-closed P0 fix).
-    assert.match(hook.hooks[0].command,
+    // The wrapper grammar follows the platform that rendered it, and the
+    // proposal says which one, so it is never read as shell-agnostic.
+    const posix = claudeGateCommand(ctx.projectRoot, 'edit', 'posix');
+    const cmd = claudeGateCommand(ctx.projectRoot, 'edit', 'cmd');
+    assert.match(posix,
       /task gate .* - edit; s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/);
+    assert.match(cmd, /task gate .* - edit \|\| exit \/b 2$/);
+    assert.ok(!cmd.includes('$?'), 'cmd.exe has no $? expansion');
+    assert.equal(p.shell, IS_WIN ? 'cmd' : 'posix');
+    assert.equal(hook.hooks[0].command, IS_WIN ? cmd : posix);
+    assert.match(p.note, /No PowerShell variant/);
     assert.equal(p.mergeTarget, '.claude/settings.json');
     assert.equal(p.exitContract[2], 'deny');
   } finally { cleanup(dir); }
+});
+
+test('claude wrapper fails closed per shell grammar', (t) => {
+  const { dir, ctx } = bootstrappedCtx();
+  const installRoot = makeTempDir('claude-gate-bin');
+  try {
+    // A stub `scopegrain` that exits with a controlled code proves the
+    // wrapper mapping without depending on real task state.
+    const bin = path.join(installRoot, 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    const stub = path.join(bin, 'scopegrain.mjs');
+    fs.writeFileSync(stub,
+      'process.exit(Number(process.env.SCOPEGRAIN_STUB_EXIT || 0));\n');
+    const runCase = (command, code) => {
+      const env = { ...process.env, SCOPEGRAIN_STUB_EXIT: String(code) };
+      return IS_WIN
+        ? spawnSync(command, { shell: true, encoding: 'utf8', env })
+        : spawnSync('sh', ['-c', command], { encoding: 'utf8', env });
+    };
+    if (!IS_WIN) {
+      const probe = spawnSync('sh', ['-c', 'true']);
+      if (probe.error) {
+        t.skip('sh unavailable');
+        return;
+      }
+    }
+    const platform = IS_WIN ? 'win32' : 'posix';
+    for (const code of [0, 1, 2, 3]) {
+      const command = claudeGateCommand(
+        ctx.projectRoot, 'edit', platform, installRoot);
+      const r = runCase(command, code);
+      assert.equal(r.status, code === 0 ? 0 : 2,
+        `gate exit ${code} must map to hook exit ${code === 0 ? 0 : 2}: ${r.stderr}`);
+    }
+  } finally { cleanup(dir); cleanup(installRoot); }
 });
 
 test('host gate exposes real proposals for the three validated hook hosts', () => {
@@ -114,9 +165,12 @@ test('host gate exposes real proposals for the three validated hook hosts', () =
   try {
     const devin = gateProposal(ctx, { host: 'devin' });
     assert.equal(devin.status, 'proposal');
+    assert.equal(devin.gateKind, 'executable');
+    assert.equal(devin.shell, IS_WIN ? 'cmd' : 'posix');
     assert.equal(devin.mergeTarget, '.devin/hooks.v1.json');
     assert.equal(devin.fragment.PreToolUse[0].matcher,
       '^(edit|write|multi_edit|notebook_edit)$');
+    assert.equal(devin.fragment.PreToolUse[0].hooks[0].timeout, 15);
     assert.match(devin.fragment.PreToolUse[0].hooks[0].command,
       /scopegrain-gate-bridge\.mjs.* devin/);
     assert.match(devin.fragment.PreToolUse[0].hooks[0].command,
@@ -124,6 +178,8 @@ test('host gate exposes real proposals for the three validated hook hosts', () =
 
     const anti = gateProposal(ctx, { host: 'antigravity' });
     assert.equal(anti.status, 'proposal');
+    assert.equal(anti.gateKind, 'executable');
+    assert.equal(anti.shell, IS_WIN ? 'cmd' : 'posix');
     assert.equal(anti.mergeTarget, '.agents/hooks.json');
     const group = anti.fragment['scopegrain-gate'].PreToolUse[0];
     assert.equal(group.matcher,
@@ -134,13 +190,31 @@ test('host gate exposes real proposals for the three validated hook hosts', () =
 
     const oc = gateProposal(ctx, { host: 'opencode' });
     assert.equal(oc.status, 'proposal');
+    assert.equal(oc.gateKind, 'executable');
+    // The plugin spawns node directly: no shell grammar is involved.
+    assert.equal(oc.shell, null);
     assert.equal(oc.mergeTarget, '.opencode/plugins/scopegrain-gate.js');
     assert.match(oc.fragment.plugin, /permission\?\.hook/);
     assert.match(oc.fragment.plugin, /execute\.before/);
 
     const cx = gateProposal(ctx, { host: 'codex' });
+    assert.equal(cx.gateKind, 'declarative');
+    assert.equal(cx.shell, null);
     assert.match(cx.fragment, /approval_policy = "on-request"/);
     assert.match(cx.note, /does not call `task gate`/);
+  } finally { cleanup(dir); }
+});
+
+test('host gate CLI output carries the gateKind distinction', async () => {
+  const { dir } = bootstrappedCtx();
+  try {
+    for (const [host, kind] of [['codex', 'declarative'],
+      ['devin', 'executable'], ['hermes', null]]) {
+      const io = fakeIO();
+      assert.equal(await run(
+        ['host', 'gate', '--project', dir, '--host', host], io), 0);
+      assert.equal(lastJson(io).gateKind, kind, host);
+    }
   } finally { cleanup(dir); }
 });
 
@@ -151,10 +225,85 @@ test('host gate without a verified surface reports documented-only', () => {
       const p = gateProposal(ctx, { host });
       assert.equal(p.status, 'documented-only', host);
       assert.equal(p.fragment, undefined);
+      assert.equal(p.gateKind, null, 'no gate may be claimed without a surface');
+      assert.equal(p.shell, null);
       assert.match(p.reason, /pilot remains required/);
     }
     assert.throws(() => gateProposal(ctx, { host: 'bogus' }),
       (e) => e.code === 'UNKNOWN_HOST');
+  } finally { cleanup(dir); }
+});
+
+test('gate hook deadline keeps a checked margin over the bridge deadline', () => {
+  const template = fs.readFileSync(path.join(
+    INSTALL_ROOT, 'templates', 'hosts', 'gate-bridge.mjs'), 'utf8');
+  const margin = gateTimeoutMargin(template);
+  assert.equal(margin.hookMs, 15000);
+  assert.equal(margin.bridgeMs, 8000);
+  assert.equal(margin.marginMs, 7000);
+  // Generation fails when a template edit pushes the bridge past the host
+  // deadline: a killed hook prints no decision, which is a fail-open allow.
+  const root = makeTempDir('gate-tpl');
+  const { dir, ctx } = bootstrappedCtx({ ...DEFAULT_ANSWERS, hosts: ['devin'] });
+  try {
+    const hosts = path.join(root, 'templates', 'hosts');
+    fs.mkdirSync(hosts, { recursive: true });
+    fs.writeFileSync(path.join(hosts, 'gate-bridge.mjs'),
+      template.replace('const TIMEOUT_MS = 8000;', 'const TIMEOUT_MS = 14000;'));
+    assert.throws(() => renderGateArtifacts({
+      configRel: ctx.configPath, projectRoot: dir,
+      installRoot: root, hosts: ['devin'],
+    }), (e) => e.code === 'TEMPLATE_MALFORMED' && /14000/.test(e.message));
+    fs.writeFileSync(path.join(hosts, 'gate-bridge.mjs'),
+      template.replace('const TIMEOUT_MS = 8000;', 'const TIMEOUT_MS = LIMIT;'));
+    assert.throws(() => renderGateArtifacts({
+      configRel: ctx.configPath, projectRoot: dir,
+      installRoot: root, hosts: ['devin'],
+    }), (e) => e.code === 'TEMPLATE_MALFORMED'
+      && /must declare/.test(e.message));
+  } finally { cleanup(dir); cleanup(root); }
+});
+
+test('generated command hook fails closed when the bridge prints nothing', (t) => {
+  const { dir } = bootstrappedCtx();
+  try {
+    const silent = path.join(dir, 'silent-bridge.mjs');
+    fs.writeFileSync(silent, 'process.exit(0);\n');
+    const approve = path.join(dir, 'approve-bridge.mjs');
+    fs.writeFileSync(approve,
+      'console.log(JSON.stringify({decision:"approve"}));\n');
+    const deny = path.join(dir, 'deny-bridge.mjs');
+    fs.writeFileSync(deny,
+      'console.log(JSON.stringify({decision:"block"}));process.exit(1);\n');
+
+    // cmd grammar: shape only (a killed host shell cannot be simulated).
+    const cmd = bridgeHookCommand(silent, 'devin', 'win32');
+    assert.match(cmd, /\|\| echo \{"decision":"block"/);
+    assert.match(bridgeHookCommand(silent, 'antigravity', 'win32'),
+      /\|\| echo \{"decision":"deny"/);
+
+    if (IS_WIN) {
+      t.skip('POSIX wrapper grammar is not executed on win32');
+      return;
+    }
+    const probe = spawnSync('sh', ['-c', 'true']);
+    if (probe.error) {
+      t.skip('sh unavailable');
+      return;
+    }
+    const call = (bridge, host) => spawnSync('sh', ['-c',
+      bridgeHookCommand(bridge, host, 'posix')], { encoding: 'utf8' });
+    // Silent bridge (exit 0, no decision) -> explicit deny/block.
+    const empty = call(silent, 'devin');
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.equal(JSON.parse(empty.stdout).decision, 'block');
+    assert.equal(JSON.parse(call(silent, 'antigravity').stdout).decision, 'deny');
+    // A decision followed by a non-zero exit is still fail-closed.
+    assert.equal(JSON.parse(call(deny, 'devin').stdout).decision, 'block');
+    // A healthy bridge decision is passed through untouched.
+    const ok = call(approve, 'devin');
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(JSON.parse(ok.stdout).decision, 'approve');
   } finally { cleanup(dir); }
 });
 

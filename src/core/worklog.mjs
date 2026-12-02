@@ -370,7 +370,7 @@ function readTailWindow(file, capBytes, label) {
       const nl = buf.indexOf(0x0a);
       start = nl === -1 ? off : nl + 1;
     }
-    return decodeUtf8Strict(buf.subarray(start, off), label);
+    return decodeUtf8Strict(buf.subarray(start, off), 'MALFORMED', label);
   } finally {
     fs.closeSync(fd);
   }
@@ -402,7 +402,7 @@ export function readWorklog(ctx, name, { tail = 50 } = {}) {
   } else {
     // size <= window <= cap: a full bounded read, never exceeded.
     const limited = readFileLimited(file, cap);
-    text = decodeUtf8Strict(limited.content, `${name} log`);
+    text = decodeUtf8Strict(limited.content, 'MALFORMED', `${name} log`);
   }
   const lines = text.split('\n').filter((l) => l.trim() !== '');
   const slice = lines.slice(-take);
@@ -421,13 +421,40 @@ export function readWorklog(ctx, name, { tail = 50 } = {}) {
 // Implemented over the goals.jsonl log: latest entry per id wins.
 // ---------------------------------------------------------------------------
 
+// `truncated` reports that older goal entries may exist beyond the read
+// window — either the byte window cut the file or the line cap was hit
+// (slice(-tail) drops the oldest lines silently, so a full window is the
+// honest conservative signal). Callers that need the WHOLE log to answer
+// (existence checks) must fail closed on it, never read absence as
+// non-existence.
 export function listGoals(ctx) {
-  const { entries, malformed } = readWorklog(ctx, 'goals', { tail: MAX_TAIL });
+  const { entries, malformed, truncated } =
+    readWorklog(ctx, 'goals', { tail: MAX_TAIL });
   const byId = new Map();
   for (const e of entries) {
     if (e && isUUID(e.id)) byId.set(e.id.toLowerCase(), e);
   }
-  return { goals: [...byId.values()], malformed };
+  const windowCovers = !truncated
+    && (entries.length + malformed.length) < MAX_TAIL;
+  return {
+    goals: [...byId.values()],
+    malformed,
+    truncated: !windowCovers,
+    tail: MAX_TAIL,
+  };
+}
+
+// Resolving a goal id against a truncated window would answer INVALID_ID
+// for a goal that exists, and would let a dangling parentGoalId through:
+// fail closed with an explicit store error instead.
+function completeGoalsWindow(ctx, action) {
+  const listed = listGoals(ctx);
+  if (listed.truncated) {
+    throw err('GOAL_LOG_TRUNCATED',
+      `goals log exceeds the readable window (${listed.tail} entries); `
+      + `${action} cannot resolve goal ids — archive goals.jsonl and retry`);
+  }
+  return listed;
 }
 
 export function createGoal(ctx, input) {
@@ -441,7 +468,7 @@ export function createGoal(ctx, input) {
   // A declared parent must exist — a dangling hierarchy is broken data,
   // not a forward reference (the log is append-only, order matters).
   if (input.parentGoalId !== undefined && input.parentGoalId !== null) {
-    const parent = listGoals(ctx).goals.find(
+    const parent = completeGoalsWindow(ctx, 'goal create').goals.find(
       (g) => g.id.toLowerCase() === String(input.parentGoalId).toLowerCase());
     if (!parent) {
       throw err('INVALID_ID',
@@ -483,7 +510,7 @@ export function transitionGoal(ctx, id, status) {
   let result;
   let failure;
   try {
-    const { goals } = listGoals(ctx);
+    const { goals } = completeGoalsWindow(ctx, 'goal transition');
     const current = goals.find(
       (g) => g.id.toLowerCase() === id.toLowerCase());
     if (!current) {

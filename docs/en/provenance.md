@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 130 entries + 32 aliases; active canonical catalog |
+| `resources/manifest.json` | 144 entries + 36 aliases (v`0.1.9`); active canonical catalog |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |
@@ -216,16 +216,19 @@ Classification: **(c) rewritten/fresh** for all 65, with a residual
 equivalent to §3 — the same paraphrase limitation applies even without a
 shared ID suggesting direct correspondence.
 
-## 5. Aliases (32)
+## 5. Aliases (36)
 
-The 32 manifest aliases deliberately reuse legacy command, skill, rule
-and reference IDs (`pipeline`, `spec`, `audit`, `progreso`,
-`campaign-executor`, `floor-guard`, `understand-anything`, etc.) as a
-compatibility surface resolving to the new canonical commands. They are
-routing entries without a body of their own: interface surface, not
-redistributable content. They require no body attestation; they do
-require a conscious decision about keeping the legacy nomenclature as
-public API.
+The manifest declares **36 alias entries** resolving to **28 distinct IDs**
+(mode variants do not count as IDs). Of those 28 IDs, **23 deliberately
+reuse legacy** command, skill, rule and reference IDs (`pipeline`, `spec`,
+`audit`, `progreso`, `campaign-executor`, `floor-guard`,
+`understand-anything`, etc.) as a compatibility surface resolving to the
+new canonical commands; the **remaining 5** (`start`, `work`, `finish`,
+`handoff`, `progress`) have no counterpart in
+`provenance/legacy-inventory.json`. They are routing entries without a
+body of their own: interface surface, not redistributable content. They
+require no body attestation; they do require a conscious decision about
+keeping the legacy nomenclature as public API.
 
 ## 6. What must be resolved before the package can go public
 
@@ -288,7 +291,7 @@ legacy counterparts, plus 7 new prompts (`plan-brief`, `plan-execution`,
 `iteration-loop`, `finding-record`, `session-recitation`, `spec-brief`,
 `research-brief`) added to the catalog (`manifest.json`, 139 entries at
 the time). The current state is different: 144 entries and manifest
-`0.1.8`.
+`0.1.9`.
 
 **Nature of the port (classification b):** the content was adapted, not
 copied verbatim — every reference to VantaDB, OpenCode, concrete MCP

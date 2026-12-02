@@ -72,7 +72,7 @@ test:smoke` → 215 pass, 0 fail. `doctor` keeps 438 failures: 436
 `0.1.0 -> 0.1.1` drift in `.devin`/`.agents`; `opencode:v2` stands at
 `89 ok, 0 pending, 0 divergent`.
 
-| Block | Reference | Observed evidence |
+| Block | Reference | Observed evidence (snapshot as of 2026-11-24) |
 | --- | --- | --- |
 | Evidence, formal relations and outcomes | `4a2f3e9` | 73 pass, 0 fail, 0 skipped |
 | Gates, transitions, actions and sessions | `9109755` | 111 pass, 0 fail, 0 skipped |
@@ -116,7 +116,7 @@ test:smoke` → 215 pass, 0 fail. `doctor` keeps 438 failures: 436
 | Devin Local pilot (this repo) | Fresh Devin session, 2026-11-17 | 42 `scopegrain-*` skills + 15 subagents auto-loaded; `scopegrain` MCP active from `.devin/mcp_config.json`; `scopegrain_status` invoked: doctor with 16 checks and a 130-entry catalog verified by hash |
 | Antigravity pilot (this repo) | Antigravity session, 2026-11-18 | `host activate --surface app-cli --apply` generated 86 `.agents/` files; the session consumed the projections and ran a multi-agent FMEA reporting 7 findings (F-01..F-07), all fixed |
 | Native Antigravity App/CLI pilot (this repo) | Fresh Antigravity session, 2026-11-19 | 72 `scopegrain-*` skills and 15 subagents auto-discovered from `.agents/`; `scopegrain` MCP active from `.agents/mcp_config.json` with 18 read-only tools; `scopegrain_status` and `scopegrain_catalog_list` invoked live (doctor `needs-attention` only for the deliberately divergent `AGENTS.md`/`CLAUDE.md` plus `changedDiscovery`/`SCAN_PARTIAL_DEPTH` warnings; 130-entry catalog hash-verified); the `scopegrain-reviewer` subagent had no native write/shell tools yet kept `call_mcp_tool` reaching other global MCP servers |
-| First CI run | GitHub Actions `verify.yml` manual, run 44391417084, 2026-11-18 | Exit 0: ~3.6 minutes per job |
+| First CI run | GitHub Actions `verify.yml` manual, run 44391417084, 2026-11-18 | Exit 0: ~3.6 minutes per job, measured on the 2-job shape in force on that date. The current shape differs: `verify.yml` has 4 jobs (`test`, `audit`, `package`, `viewer`) and `release.yml` adds `publish`; no per-job times have been measured for that 4-job shape |
 | VantaDB FIND-681..684 + model + env hardening verification | `vantadb-server 0.9.0` (sha256 `2d1d2e87…`), 2026-11-23 | Exit 0: `--probe` with `model_present:true`, `fallback:false`, `status:Ready`, `vector_search:true`, provider `ollama`, runtime `Performance`; `vantadb recall --scope agent` returned 3 real `l1/scopegrain` worklogs (keyword mode); VB-6 verified on the frozen gate (`passed-functional-embeddings`: strict `embed_texts` rejects -32603, `memory_put` persists `fallback:true`+`warning` with no vector); code audit confirmed published `dedup_policy` (-32602 on invalid values), `VANTADB_MCP_STRICT_PROFILE`/`VANTADB_MCP_ALLOW_TOOLS` allowlists (-32601 pre-effects) and fail-closed provider routing with 0 egress; pinned spawn env (8-tool `ALLOW_TOOLS`, `DEDUP_POLICY=off`, `STRICT_EMBEDDINGS=true`, `INJECT_NAMESPACES=l1/,l3/`) covered by `vantadb-runtime.test.mjs` (54/54) |
 | OpenCode V2 native pilot (this repo + fixture) | Fresh `opencode v2.3.2` session, 2026-11-23 | 15 subagents and 44 skills from `.opencode/` (74 visible IDs after de-duplicating against `.agents/skills`, with `.opencode/skills` winning precedence); `/scopegrain-status` expanded in the TUI composer; `scopegrain` MCP with 33 tools (27 read-only, 6 local-write) and `scopegrain_status`/`catalog_list`/`list_tasks` invoked live; the read-only role blocked `edit`/`shell` by tool absence and left external MCP writers reachable; interruption/resumption repeated no effects and duplicated no counter (session file byte-identical); cleanup left no global traces (sha256 of `~/.config/opencode/opencode.json` unchanged) |
 | Remaining host/surface pilots | Pending | No other surface in the support matrix has a native real-session pilot |
@@ -393,7 +393,14 @@ earlier runs are not summed with its total. These logs and the private
 diffs are Git-ignored and do not automatically accompany a clone. No
 producers, hooks, hosts or native VantaDB were activated. The evidence
 does not certify other operating systems or the declared minimum
-Node.js 22.
+Node.js 22. The manual workflow already completed its first remote run
+successfully (2026-11-18, ~3.6 minutes per job on the 2-job shape in
+force then). The current CI structure differs: `verify.yml` has 4 jobs —
+`test` (Node 22/24 × ubuntu/windows matrix), `audit` (informational),
+`package` (tarball gate) and `viewer` (lint, typecheck, test and build) —
+and `release.yml` adds a single `publish` job that runs only on a `v*`
+tag. No per-job times have been measured for that 4-job shape: the
+figures in this section come from the 2026-11-18 run.
 
 Before this ownership block, the private native MCP pilot recipe was
 run once, with a fresh database and synthetic data. The installed
@@ -443,9 +450,12 @@ that filter is not a complete suite. The current script is
 `node --test --test-concurrency=1 tests/*.test.mjs`.
 
 The serial full foundation run took approximately 19 minutes and 13
-seconds. The manual workflow reserves 180 minutes per job after observing ~112
-minutes for the serial local suite; its first remote run (2026-11-18)
-completed successfully in ~3.6 minutes per job.
+seconds. The `test` job of the manual workflow reserves 180 minutes after
+observing ~112 minutes for the serial local suite; its first remote run
+(2026-11-18) completed successfully in ~3.6 minutes per job. The other
+jobs declare their own, shorter budgets — `audit` 15, `viewer` 30 and
+`package` 90 minutes — and `release.yml`'s `publish` job reserves 90. A
+budget is not a measurement: it is a ceiling.
 
 The previous block's initial full run failed because an obsolete test
 expected `INVALID_ARGS` for `catalog list --project`, an option now
@@ -682,6 +692,13 @@ accumulation control documented above reduces one plausible aggravating
 factor; it is not claimed to be the causal fix for the ENOSPC. Reproducing
 the failure on demand would require deliberately filling the host disk, a
 destructive action out of scope.
+
+Regression coverage added (2026-12-01): `tests/enospc.test.mjs` injects the
+failure in `fs.writeSync` (the syscall that returns ENOSPC) and pins the
+journal's fail-closed behaviour across the four write windows (head
+reservation, intent, source publication and commit marker). It does not
+reproduce the host's real ENOSPC: it simulates the error code at the exact
+failure point, without privileges. The root cause remains unestablished.
 
 ## Read-only smoke (writes nothing)
 

@@ -10,8 +10,8 @@ import { resolveContext } from '../src/core/context.mjs';
 import { canonicalDigest } from '../src/core/digests.mjs';
 import { loadJournalPolicy, loadLimits } from '../src/core/policy.mjs';
 import {
-  ackJournalEvent, applyJournaledCreation, getJournalEvent, getJournalOperation,
-  listJournalPending, prepareJournalRecovery, recoverJournalOperation,
+  ackJournalEvent, applyJournaledCreation, compactJournal, getJournalEvent, getJournalOperation,
+  listJournalAcked, listJournalPending, prepareJournalRecovery, recoverJournalOperation,
 } from '../src/core/journal.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import { createVantaDBProjector } from '../src/integrations/vantadb.mjs';
@@ -558,4 +558,60 @@ test('replaced project root or journal link never redirects recovery', (t) => {
     assert.throws(() => recoverJournalOperation(f.bound, r.operationId, o),
       (e) => e.code === 'SYMLINK_REJECTED');
   } finally { cleanup(f.dir); cleanup(moved); }
+});
+
+// Crash inside persistIntent: the head reservation lands, intent.json never
+// does. Abandon-prepared then persists its receipt into that intent-less
+// directory, leaving operations/<id>/ holding recovery.json alone.
+function intentLess(f) {
+  const open = fs.openSync;
+  try {
+    fs.openSync = function (file, flags, ...args) {
+      if (flags === 'wx' && String(file).endsWith(`${path.sep}intent.json`)) {
+        throw new Error('fixture intent failure');
+      }
+      return open.call(this, file, flags, ...args);
+    };
+    assert.throws(() => applyJournaledCreation(f.bound, [change([f.a], 'item')]),
+      /fixture intent failure/);
+  } finally { fs.openSync = open; }
+  const reservation = JSON.parse(fs.readFileSync(head(f))).activeOperation;
+  const result = recoverJournalOperation(f.bound, reservation.operationId,
+    { action: 'abandon-prepared', expectedIntentDigest: reservation.intentDigest,
+      reason: 'operator decision' });
+  assert.equal(result.state, 'abandoned');
+  return reservation;
+}
+
+test('an intent-less operation residue never wedges acked listing or compaction', () => {
+  const f = fixture();
+  try {
+    const r = intentLess(f);
+    const residual = path.join(f.journal, 'operations', r.operationId);
+    assert.deepEqual(fs.readdirSync(residual), ['recovery.json']);
+    const receipt = fs.readFileSync(operationFile(f, r, 'recovery.json'));
+    assert.deepEqual(listJournalAcked(f.bound), { items: [], nextAfterSequence: null });
+    const result = compactJournal(f.bound);
+    assert.deepEqual(result.archived, []);
+    assert.equal(result.archivedCount, 0);
+    assert.equal(result.kept.includes(r.operationId), false);
+    assert.deepEqual(fs.readdirSync(residual), ['recovery.json']);
+    assert.equal(fs.existsSync(path.join(f.journal, 'archive/operations', r.operationId)), false);
+    assert.deepEqual(fs.readFileSync(operationFile(f, r, 'recovery.json')), receipt);
+    assert.equal(recoverJournalOperation(f.bound, r.operationId,
+      { action: 'abandon-prepared', expectedIntentDigest: r.intentDigest,
+        reason: 'operator decision' }).state, 'abandoned');
+    assert.deepEqual(fs.readFileSync(operationFile(f, r, 'recovery.json')), receipt);
+  } finally { cleanup(f.dir); }
+});
+
+test('a malformed intent is still reported by acked listing and compaction', () => {
+  const f = fixture();
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'item')]);
+    fs.unlinkSync(index(f, r));
+    fs.writeFileSync(operationFile(f, r, 'intent.json'), '{bad');
+    assert.throws(() => listJournalAcked(f.bound), (e) => e.code === 'JOURNAL_MALFORMED');
+    assert.throws(() => compactJournal(f.bound), (e) => e.code === 'JOURNAL_MALFORMED');
+  } finally { cleanup(f.dir); }
 });

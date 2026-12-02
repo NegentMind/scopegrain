@@ -9,7 +9,8 @@
 //   preflightPlan immediately before `wx` creation and rolls back only
 //   the files it created;
 // - create-only: an existing identical file is noop, anything else is
-//   conflict and blocks the whole apply;
+//   conflict and blocks the whole apply; a conflicting `sharedConfig`
+//   destination additionally reports its exact manual merge procedure;
 // - destinations are canonical project-relative paths only. Global host
 //   paths (~/...) and merge-required fragments (shared config files) are
 //   classified manual-only and never written;
@@ -33,6 +34,29 @@ import { renderNativeAdapters, effectiveSupportTier } from './native.mjs';
 const MERGE_KINDS = new Set(['agent-declaration', 'mcp']);
 // Shell home expansion: '~' or '~/...' denotes a global path.
 const GLOBAL_DEST = /^~([/\\]|$)/;
+
+// Exact manual-merge procedure per shared host config destination. There is
+// deliberately no automatic merge: the ordering/merge semantics of several
+// PreToolUse groups in these host files are not verified, and a wrong guess
+// installs a gate that never runs (silent fail-open) while rewriting a
+// user-owned file outside the create-only contract.
+const SHARED_CONFIG_MERGE = Object.freeze({
+  '.devin/hooks.v1.json': 'back up and rename the existing file aside, run '
+    + '`host activate --host devin --gate-only --apply` so the bridge and a '
+    + 'hooks file containing only the Scopegrain group are created, then merge '
+    + 'your saved groups back into that `PreToolUse` array by hand — the '
+    + 'Scopegrain group keeps `timeout: 15` and its absolute bridge path',
+  '.agents/hooks.json': 'back up and rename the existing file aside, run '
+    + '`host activate --host antigravity --surface app-cli --gate-only --apply` '
+    + 'so the bridge and a hooks file containing only the `scopegrain-gate` '
+    + 'key are created, then merge your saved top-level keys back next to that '
+    + 'key by hand — the key and its absolute bridge path stay unchanged',
+});
+
+function sharedConfigGuidance(rel) {
+  return SHARED_CONFIG_MERGE[rel]
+    ?? 'merge the generated proposal into the existing file by hand';
+}
 
 function assertCtx(ctx) {
   const { projectRoot, configPath, config } = ctx || {};
@@ -84,7 +108,11 @@ function previewActions(projectRoot, files) {
     const limited = readFileLimited(abs, incoming.length);
     if (limited.exceeded || !limited.content.equals(incoming)) {
       return { ...f, action: 'conflict',
-        reason: 'destination exists with different content' };
+        reason: f.sharedConfig === true
+          ? 'destination exists with different content and is user-owned shared '
+            + 'host configuration; activation never merges or overwrites it — '
+            + `proposal to merge: ${f.source}; ${sharedConfigGuidance(f.rel)}`
+          : 'destination exists with different content' };
     }
     return { ...f, action: 'noop' };
   });
@@ -244,6 +272,49 @@ const shape = (planned) => planned.map(
   ({ rel, action, source, kind, reason }) =>
     ({ rel, action, source, kind, ...(reason ? { reason } : {}) }));
 
+// A divergent shared host config file is a documented manual-merge state, not
+// an anomaly: disclose it separately so the operator learns that --apply will
+// abort until it is reconciled by hand.
+function sharedConfigConflicts(planned) {
+  return planned.filter(
+    (f) => f.sharedConfig === true && f.action === 'conflict');
+}
+
+function sharedConfigWarning(blocked) {
+  return `${blocked.length} shared host config destination(s) already exist `
+    + `(${blocked.map((f) => f.rel).join(', ')}); activation never merges or `
+    + 'overwrites them, so --apply aborts until each one is reconciled by hand';
+}
+
+// The bootstrap preflight message is generic ("existing files block init").
+// Activation knows which destinations collided and, for shared host config,
+// the exact manual procedure, so it re-throws with that detail instead of
+// letting the operator guess.
+function conflictError(cause, host, blocked) {
+  const paths = (Array.isArray(cause.conflicts) ? cause.conflicts : [])
+    .map((c) => c.path).filter((p) => typeof p === 'string');
+  // Only a content divergence has a merge procedure; a link or directory at a
+  // shared destination is an anomaly the owner must resolve first.
+  const mergeable = blocked.filter(
+    (f) => String(f.reason).includes('different content'));
+  const anomalous = blocked.length - mergeable.length;
+  const shared = mergeable.length > 0
+    ? '; shared host configuration is never merged or overwritten: '
+      + mergeable.map((f) => `${f.rel} (proposal: ${f.source}) — `
+        + sharedConfigGuidance(f.rel)).join(' | ')
+    : '';
+  const e = err('PLAN_CONFLICT',
+    `nothing was written; ${paths.length || 'the planned'} destination(s) `
+    + `conflict (${paths.join(', ') || 'see files'}). Reconcile each one by `
+    + 'hand — a divergent file is replaced or removed by its owner — then '
+    + `re-run \`host activate --host ${host} --apply\`${shared}`
+    + (anomalous > 0
+      ? '; a shared destination is a link or directory and must be fixed first'
+      : ''));
+  e.conflicts = cause.conflicts;
+  return e;
+}
+
 // prepareActivation(ctx, {host, surface?}) -> dry-run preview.
 // ctx is a resolveContext result (or the equivalent {projectRoot,
 // configPath, config}); surface optionally selects a variant id or one of
@@ -253,6 +324,7 @@ export function prepareActivation(ctx, {
 } = {}) {
   const plan = buildActivation(ctx, { host, surface, installRoot, gateOnly });
   const planned = previewActions(plan.projectRoot, plan.applyable);
+  const blocked = sharedConfigConflicts(planned);
   return {
     mode: 'dry-run',
     host,
@@ -262,7 +334,8 @@ export function prepareActivation(ctx, {
     gateOnly: plan.gateOnly,
     files: shape(planned),
     skipped: plan.skipped,
-    warnings: plan.warnings,
+    warnings: blocked.length > 0
+      ? [...plan.warnings, sharedConfigWarning(blocked)] : plan.warnings,
   };
 }
 
@@ -276,8 +349,15 @@ export function applyActivation(ctx, {
 } = {}) {
   const plan = buildActivation(ctx, { host, surface, installRoot, gateOnly });
   const planned = previewActions(plan.projectRoot, plan.applyable);
-  const result = applyPlan(plan.projectRoot,
-    plan.applyable.map((f) => ({ rel: f.rel, content: f.content })));
+  const blocked = sharedConfigConflicts(planned);
+  let result;
+  try {
+    result = applyPlan(plan.projectRoot,
+      plan.applyable.map((f) => ({ rel: f.rel, content: f.content })));
+  } catch (e) {
+    throw e?.code === 'PLAN_CONFLICT'
+      ? conflictError(e, host, blocked) : e;
+  }
   return {
     mode: 'applied',
     host,
@@ -288,6 +368,7 @@ export function applyActivation(ctx, {
     applied: result.created,
     files: shape(planned),
     skipped: plan.skipped,
-    warnings: plan.warnings,
+    warnings: blocked.length > 0
+      ? [...plan.warnings, sharedConfigWarning(blocked)] : plan.warnings,
   };
 }

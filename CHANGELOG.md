@@ -42,7 +42,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Canonical catalog layout restructured by tier** — canonical manifest
   entries now live under `resources/core/`, `resources/advanced/` and
   `resources/experimental/`; `resources/i18n/` holds translations outside
-  that count. `resources/manifest.json` is v0.1.8 with 144 entries and
+  that count. `resources/manifest.json` is v0.1.9 with 144 entries and
   36 aliases (44 skills, 23 rules, 18 commands, 15 agents, 27 references,
   11 prompts, 5 profiles, 1 MCP descriptor). Tier guides selective loading,
   not permissions.
@@ -72,6 +72,35 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Windows verification shims** — `verify run` resolves extensionless Node
   npm/npx shims to their real entrypoints without invoking a shell, while
   `.cmd`/`.bat` wrappers stay rejected.
+- **`task converge` on `planKey` tasks** — convergence threw a
+  `ReferenceError` for tasks carrying a `planKey`; the lookup now resolves
+  the referenced plan instead of aborting the verb.
+- **Journal recovery residue** — `journal acked` and `journal compact` were
+  blocked by a leftover operation record without an `intent`; such residue no
+  longer deadlocks the acknowledgement/compaction path.
+- **Methodology anti-thrash gate** — the `STALL→PLAN→ACT` cycle now counts as
+  rework, so repeatedly stalling to re-plan no longer evades the thrash gate.
+- **Plan conclusion lost update** — `concludePlan` re-reads the plan under the
+  lock before writing, removing the read-modify-write window.
+- **Goals V2 over MCP** — goal tools now drive the full V2 lifecycle
+  (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`,
+  `stalled`, `abandoned`) rather than the legacy three states; the MCP tool
+  inventory was resynchronized to the server (`40` tools: `26` `READ_ONLY`,
+  `6` `READ_BACKEND`, `6` `WRITE_LOCAL`, `2` `WRITE_DISCARD`), with
+  `scopegrain_context` reclassified as `READ_BACKEND` because it can spawn the
+  enrolled VantaDB binary.
+- **Worklog encoding** — malformed UTF-8 in worklog bodies now returns `422`
+  instead of `500`.
+- **Goal window truncation** — a truncated goal window fails closed with
+  `GOAL_LOG_TRUNCATED` instead of returning a partial read; the capture
+  decision log is compacted.
+- **Telemetry accounting** — `estTok` deduplicates per document, and
+  `'declared'` is added to `DEVIN_POSTURES` so the declared posture is not
+  reported as unknown.
+- **Generated-state and download hardening** — the generated `.gitignore`
+  covers `state/integrity/` and `state/verify-commands.json`; VantaDB download
+  redirects are pinned; `tar` is resolved through `realpath`; stderr output is
+  redacted; `memory_status` no longer emits absolute paths.
 
 ## [0.1.1] - 2026-11-22
 
@@ -111,7 +140,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   canonical commands (`resources/manifest.json` bumped to `0.1.1`), and
   added `examples/preset-yagni.json`.
 - **Test fixture optimization** — `bootstrappedMiniCtx`, `test:smoke`
-  (215 tests in ~43 s), `test:fast` (`--test-concurrency=2`), and
+  (215 tests in ~43 s), `test:fast`
+  (`npm run test:fast -- --test-concurrency=2`), and
   parameterized `assertOwnedStoreContract`; full serial suite recertified
   at **1411/1411 pass** plus **17/17 viewer tests** and 30-screen EN/ES
   Playwright visual audit with screenshots and walkthrough video under

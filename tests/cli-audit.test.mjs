@@ -175,8 +175,90 @@ test('dist bundle-uninstall previews delete candidates; --apply removes', async 
   } finally { cleanup(dir); }
 });
 
-// ---------- 4. --input outside project root warning ----------
+// ---------- 3b. task pointer/doc preview + --apply ----------
 
+async function createTask(dir) {
+  const input = writeJson(dir, '.inputs/task.json', {
+    title: 'T', contract: 'C', authorContext: 'u', scope: ['src/a'] });
+  const created = await call(
+    ['task', 'create', '--project', dir, '--input', input, '--apply']);
+  assert.equal(created.code, 0, JSON.stringify(created.output));
+  return created.output.task.id;
+}
+
+test('task activate/deactivate preview without --apply; --apply moves the pointer', async () => {
+  const { dir } = enrolled();
+  try {
+    const id = await createTask(dir);
+    const pointer = path.join(dir, '.scopegrain', 'active-task');
+
+    const dry = await call(['task', 'activate', '--project', dir, id]);
+    assert.equal(dry.code, 0);
+    assert.equal(dry.output.mode, 'dry-run');
+    assert.equal(dry.output.applied, false);
+    assert.equal(dry.output.plan.task.id, id);
+    assert.equal(dry.output.plan.pointer, '.scopegrain/active-task');
+    assert.equal(fs.existsSync(pointer), false);
+
+    const applied = await call(
+      ['task', 'activate', '--project', dir, id, '--apply']);
+    assert.equal(applied.code, 0);
+    assert.equal(applied.output.task.id, id);
+    assert.equal(fs.readFileSync(pointer, 'utf8').trim(), id);
+
+    const offDry = await call(['task', 'deactivate', '--project', dir]);
+    assert.equal(offDry.code, 0);
+    assert.equal(offDry.output.mode, 'dry-run');
+    assert.equal(offDry.output.applied, false);
+    assert.equal(offDry.output.plan.cleared, true);
+    assert.ok(fs.existsSync(pointer));
+
+    const off = await call(
+      ['task', 'deactivate', '--project', dir, '--apply']);
+    assert.equal(off.code, 0);
+    assert.equal(off.output.cleared, true);
+    assert.equal(fs.existsSync(pointer), false);
+
+    // Both paths share the NOT_FOUND gate.
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    for (const extra of [[], ['--apply']]) {
+      const missing = await call(
+        ['task', 'activate', '--project', dir, unknown, ...extra]);
+      assert.equal(missing.code, 1);
+      assert.equal(missing.output.code, 'NOT_FOUND');
+    }
+  } finally { cleanup(dir); }
+});
+
+test('task doc previews the render diff; --apply writes the markdown', async () => {
+  const { dir } = enrolled();
+  try {
+    const id = await createTask(dir);
+    const docAbs = path.join(dir, '.scopegrain', 'tasks', `${id}.md`);
+
+    const dry = await call(['task', 'doc', '--project', dir, id]);
+    assert.equal(dry.code, 0);
+    assert.equal(dry.output.mode, 'dry-run');
+    assert.equal(dry.output.applied, false);
+    assert.equal(dry.output.plan.taskId, id);
+    assert.equal(dry.output.plan.path, docAbs);
+    assert.equal(dry.output.plan.changed, true);
+    assert.equal(fs.existsSync(docAbs), false);
+
+    const applied = await call(
+      ['task', 'doc', '--project', dir, id, '--apply']);
+    assert.equal(applied.code, 0);
+    assert.equal(applied.output.taskId, id);
+    assert.equal(applied.output.changed, true);
+    assert.ok(fs.existsSync(docAbs));
+
+    // Re-rendering an unchanged record reports changed:false in preview.
+    const again = await call(['task', 'doc', '--project', dir, id]);
+    assert.equal(again.output.plan.changed, false);
+  } finally { cleanup(dir); }
+});
+
+// ---------- 4. --input outside project root warning ----------
 test('--input outside the project root warns on stderr after success', async () => {
   const { dir } = enrolled();
   const outside = `${dir}-outside-input.json`;
@@ -288,4 +370,22 @@ test('--help usages cover the new flags and log names', async () => {
   const notes = lastJson(io).notes.join('\n');
   assert.match(notes, /sync-persona/);
   assert.match(notes, /INPUT_OUTSIDE_PROJECT/);
+});
+
+// ---------- unknown flags fail closed before dispatch ----------
+
+test('an unknown flag fails before the verb runs or writes', async () => {
+  const { dir } = enrolled();
+  try {
+    const io = fakeIO();
+    assert.equal(await run(
+      ['task', 'create', '--project', dir, '-x', '--title', 'T',
+        '--contract', 'C', '--author', 'u', '--scope', 'src/a',
+        '--apply'], io), 2);
+    assert.equal(errPayload(io).error.code, 'INVALID_ARGS');
+    assert.match(errPayload(io).error.message, /unknown flag -x/);
+    const tasksDir = path.join(dir, '.scopegrain', 'tasks');
+    assert.equal(
+      fs.existsSync(tasksDir) ? fs.readdirSync(tasksDir).length : 0, 0);
+  } finally { cleanup(dir); }
 });

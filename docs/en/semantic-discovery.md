@@ -49,7 +49,11 @@ signals:
 - **Tests:** frameworks by permitted configuration (vitest, jest,
   playwright, cypress, karma, mocha, pytest, phpunit, cargo-nextest) or
   by declared dependencies; `cargo-test`, `dotnet-test`, `xunit`,
-  `nunit`, `mstest`, `flutter_test` per manifest.
+  `nunit`, `mstest`, `flutter_test`, `go-test` per manifest.
+- **Per-member probes:** test-framework and CI probes run once per
+  `memberRoots` entry discovered from manifests (at most 8 roots, without
+  walking the tree), so monorepos do not emit false
+  `INVESTIGATION_NO_TEST_FRAMEWORK`/`..._NO_CI` findings.
 - **Docs:** instruction files (AGENTS.md, CLAUDE.md, README variants)
   by existence and docs/ or doc/ directories.
 - **CI:** `.github/workflows` listed only by `*.yml`/`*.yaml` names

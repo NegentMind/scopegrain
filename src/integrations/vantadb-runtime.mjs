@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { err } from '../core/errors.mjs';
-import { readJsonFile, mkdirpSync, writeFileExclusive, removeIfExists, lstatOrNull, readDirBounded }
+import { displayPath, readJsonFile, mkdirpSync, writeFileExclusive, removeIfExists, lstatOrNull, readDirBounded }
   from '../core/fsx.mjs';
 import { configRel, resolveInside } from '../core/paths.mjs';
 import { listJournalAcked, listJournalPending } from '../core/journal.mjs';
@@ -202,9 +202,52 @@ export function saveVantaDBConfig(ctx, cfg) {
   return abs;
 }
 
-function downloadBytes(url, maxBytes, redirects = 0) {
+// Release downloads are served through GitHub's asset CDN after one
+// redirect. Only the initial URL's own hostname and these hosts are
+// followed: a redirect anywhere else would let a third party answer for
+// the sidecar that provides the digest we compare against.
+export const DOWNLOAD_HOST_ALLOWLIST = Object.freeze([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
+
+export function resolveDownloadTarget(baseUrl, location, allowedHosts) {
+  let next;
+  try {
+    next = new URL(location, baseUrl);
+  } catch {
+    throw err('VANTADB_DOWNLOAD_FAILED',
+      'download redirect target is not a valid URL');
+  }
+  if (next.protocol !== 'https:') {
+    throw err('VANTADB_DOWNLOAD_FAILED',
+      `refusing non-https download redirect (${next.protocol})`);
+  }
+  const allowed = allowedHosts
+    ?? [new URL(baseUrl).hostname, ...DOWNLOAD_HOST_ALLOWLIST];
+  if (!allowed.includes(next.hostname)) {
+    throw err('VANTADB_DOWNLOAD_FAILED',
+      `refusing redirect to non-release host '${next.hostname}'`);
+  }
+  return next.href;
+}
+
+function downloadBytes(url, maxBytes, redirects = 0, allowedHosts) {
+  let initial;
+  try {
+    initial = new URL(url);
+  } catch {
+    return Promise.reject(err('VANTADB_DOWNLOAD_FAILED',
+      'download URL is not a valid URL'));
+  }
+  if (initial.protocol !== 'https:') {
+    return Promise.reject(err('VANTADB_DOWNLOAD_FAILED',
+      `refusing non-https download (${initial.protocol})`));
+  }
+  const hosts = allowedHosts ?? [initial.hostname, ...DOWNLOAD_HOST_ALLOWLIST];
   return new Promise((resolve, reject) => {
-    const request = https.get(url, { headers: { 'user-agent': 'scopegrain' } }, (res) => {
+    const request = https.get(initial, { headers: { 'user-agent': 'scopegrain' } }, (res) => {
       const status = res.statusCode ?? 0;
       if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
         res.resume();
@@ -212,7 +255,14 @@ function downloadBytes(url, maxBytes, redirects = 0) {
           reject(err('VANTADB_DOWNLOAD_FAILED', 'too many redirects'));
           return;
         }
-        downloadBytes(new URL(res.headers.location, url).href, maxBytes, redirects + 1)
+        let next;
+        try {
+          next = resolveDownloadTarget(initial.href, res.headers.location, hosts);
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        downloadBytes(next, maxBytes, redirects + 1, hosts)
           .then(resolve, reject);
         return;
       }
@@ -245,9 +295,11 @@ function downloadBytes(url, maxBytes, redirects = 0) {
 
 // Trust note: the .sha256 sidecar ships in the same GitHub release as
 // the asset, so it proves integrity against corruption/truncation, NOT
-// authenticity against a compromised release channel. The durable trust
-// anchor is the binarySha256 pinned in vantadb.json at enrollment and
-// re-verified before every spawn.
+// authenticity against a compromised release channel. Redirects are
+// pinned to the release hosts (resolveDownloadTarget) so a foreign host
+// cannot serve a matching asset+sidecar pair. The durable trust anchor is
+// the binarySha256 pinned in vantadb.json at enrollment and re-verified
+// before every spawn.
 function parseSha256Sidecar(text, name) {
   const match = /^([0-9a-fA-F]{64})\s+\*?(\S+)\s*$/m.exec(text);
   if (!match || match[2] !== name) {
@@ -256,9 +308,46 @@ function parseSha256Sidecar(text, name) {
   return match[1].toLowerCase();
 }
 
-function extractArchive(execImpl, archiveAbs, destAbs) {
+// Extraction is the last place a substituted binary can run: `tar`
+// resolved implicitly through PATH (or, on Windows, the working
+// directory) executes whatever the caller's environment names first.
+// The interpreter is therefore resolved to an absolute realpath up front
+// and the install fails closed when none is found.
+export function resolveSystemTar({
+  platform = process.platform, pathEnv = process.env.PATH,
+} = {}) {
+  if (typeof pathEnv !== 'string' || pathEnv === '') return null;
+  const names = platform === 'win32' ? ['tar.exe'] : ['tar'];
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (dir === '') continue;
+    for (const name of names) {
+      try {
+        const real = fs.realpathSync(path.join(dir, name));
+        if (!fs.statSync(real).isFile()) continue;
+        if (platform !== 'win32') fs.accessSync(real, fs.constants.X_OK);
+        return real;
+      } catch {
+        continue;
+      }
+    }
+  }
+  return null;
+}
+
+// Restrictive extraction: never restore ownership from the archive, and
+// never restore its permission bits either. --no-same-permissions is
+// GNU tar only, so it is added just where the platform's tar has it
+// (bsdtar on darwin/win32 rejects it).
+function extractionFlags(platform = process.platform) {
+  const flags = ['--no-same-owner'];
+  if (platform === 'linux') flags.push('--no-same-permissions');
+  return flags;
+}
+
+function extractArchive(execImpl, tarAbs, archiveAbs, destAbs) {
   try {
-    execImpl('tar', ['-xf', archiveAbs, '-C', destAbs], { stdio: ['ignore', 'ignore', 'pipe'] });
+    execImpl(tarAbs, ['-xf', archiveAbs, '-C', destAbs,
+      ...extractionFlags()], { stdio: ['ignore', 'ignore', 'pipe'] });
   } catch (e) {
     throw err('VANTADB_EXTRACT_FAILED',
       `tar could not extract the asset: ${String(e.message || e).slice(0, 200)}`);
@@ -267,13 +356,18 @@ function extractArchive(execImpl, archiveAbs, destAbs) {
 
 export async function ensureVantaDBBinary({
   version, installRoot, platform = process.platform, arch = process.arch,
-  fetchImpl, execImpl,
+  fetchImpl, execImpl, tarPath,
 }) {
   const asset = releaseAsset(version, platform, arch);
   const versionDir = path.join(installRoot, version);
   const binaryAbs = path.join(versionDir, asset.binaryRel);
   if (fs.existsSync(binaryAbs)) {
     return { binaryPath: binaryAbs, version, downloaded: false, sha256: null };
+  }
+  const tarAbs = tarPath ?? resolveSystemTar();
+  if (typeof tarAbs !== 'string' || tarAbs === '') {
+    throw err('VANTADB_EXTRACT_FAILED',
+      'no tar executable on PATH to extract the release asset');
   }
   const fetch = fetchImpl ?? ((url, max) => downloadBytes(url, max));
   const exec = execImpl ?? ((cmd, args, opts) => execFileSync(cmd, args, opts));
@@ -289,7 +383,7 @@ export async function ensureVantaDBBinary({
     }
     const archiveAbs = path.join(tmpDir, asset.name);
     fs.writeFileSync(archiveAbs, archive);
-    extractArchive(exec, archiveAbs, tmpDir);
+    extractArchive(exec, tarAbs, archiveAbs, tmpDir);
     const extracted = path.join(tmpDir, asset.binaryRel);
     if (!fs.existsSync(extracted)) {
       throw err('VANTADB_EXTRACT_FAILED', 'asset did not contain vantadb-server');
@@ -345,6 +439,33 @@ function controlledEnv(storagePath) {
     // vectors (VB-6 contract, verified live on vantadb-server 0.9.0).
     VANTADB_STRICT_EMBEDDINGS: 'true',
   });
+}
+
+const STDERR_REDACT_LIMIT = 300;
+const STDERR_SECRET_RE =
+  /\b([A-Za-z0-9_.-]*(?:token|secret|password|passwd|credential|api[_-]?key|access[_-]?key)[A-Za-z0-9_.-]*)\s*[=:]\s*\S+/gi;
+const STDERR_BEARER_RE = /\bBearer\s+\S+/gi;
+const STDERR_BLOB_RE = /\b[A-Za-z0-9+/=_-]{32,}\b/g;
+const STDERR_WIN_PATH_RE = /\b[A-Za-z]:[\\/][^\s'"]*/g;
+const STDERR_POSIX_PATH_RE = /\/[\w.@+-]+(?:\/[\w.@+-]+)+/g;
+
+// stderr comes from a third-party process we do not control: it can echo
+// the storage path, absolute executable paths or credentials it read
+// from its own environment, and that excerpt is persisted inside an
+// error. Only a bounded, path- and secret-redacted tail may be included.
+export function redactStderrTail(raw) {
+  if (typeof raw !== 'string' || raw === '') return '';
+  const flat = raw.replace(/\r/g, '')
+    .replace(/\u001b\[[0-9;]*[A-Za-z]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(STDERR_SECRET_RE, '$1=[redacted]')
+    .replace(STDERR_BEARER_RE, 'Bearer [redacted]')
+    .replace(STDERR_BLOB_RE, '[redacted]')
+    .replace(STDERR_WIN_PATH_RE, '[redacted-path]')
+    .replace(STDERR_POSIX_PATH_RE, '[redacted-path]');
+  return flat.length > STDERR_REDACT_LIMIT
+    ? `…${flat.slice(-STDERR_REDACT_LIMIT)}` : flat;
 }
 
 export function createStdioMcpClient({
@@ -418,8 +539,9 @@ export function createStdioMcpClient({
       pending.delete(msg.id);
       clearTimeout(p.timer);
       if (msg.error) {
+        const tail = redactStderrTail(stderrTail.join(''));
         p.reject(err('VANTADB_RPC_ERROR',
-          `${msg.error.message ?? 'rpc error'}${stderrTail.length ? ` | stderr: ${stderrTail.join('').slice(-300)}` : ''}`));
+          `${msg.error.message ?? 'rpc error'}${tail ? ` | stderr: ${tail}` : ''}`));
       } else {
         p.resolve(msg.result);
       }
@@ -794,7 +916,16 @@ export function vantaDBStatus({ ctx, bound }) {
   }).items.filter((item) => item.state === 'committed');
   return {
     configured: cfg !== null,
-    config: cfg,
+    // Absolute paths decide which binary runs and where memory lives,
+    // and a status payload is printed and persisted: only display forms
+    // plus explicit configured flags leave this module.
+    config: cfg === null ? null : {
+      ...cfg,
+      binaryPath: displayPath(cfg.binaryPath),
+      storagePath: displayPath(cfg.storagePath),
+    },
+    binaryConfigured: cfg !== null,
+    storageConfigured: cfg !== null,
     binaryPresent: cfg ? fs.existsSync(cfg.binaryPath) : false,
     storagePresent: cfg ? fs.existsSync(cfg.storagePath) : false,
     pendingCommittedEvents: pending.length,

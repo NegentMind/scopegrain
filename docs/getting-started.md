@@ -174,7 +174,7 @@ node .\bin\scopegrain.mjs task transition --project . <UUID> CLOSE --revision 5 
 invalida la verification y la review almacenadas. Las aristas exactas
 estan en [flujo de tareas](task-workflow.md) y `policy/workflow.json`.
 `task doc --project . <UUID>` renderiza el documento legible de la
-tarea.
+tarea; preview por defecto, `--apply` para escribir el archivo.
 
 ## 7. Verificacion acotada de comandos
 

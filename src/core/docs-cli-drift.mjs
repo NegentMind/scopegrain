@@ -15,6 +15,28 @@
 // starting with it). Bare verb-shaped spans (e.g. `capture create`) only
 // earn "referenced" credit: prose mentions like `journal idle` or the
 // `create|show` alternation are not command claims.
+//
+// Scope of the scan (docFilesFor): the root README*, docs/*.md and
+// docs/en/*.md — the project's documentation tree — PLUS the root
+// instruction/release documents (AGENTS.md, CLAUDE.md, CONTRIBUTING.md,
+// CHANGELOG.md) and every README.md under resources/. The instruction and
+// release-note files are CONTEXT documents: they can credit verbs, flags,
+// counts and links (so they surface real drift), but they never create
+// coverage debt — `undocumented` stays measured against surface
+// documentation, because a generated AGENTS.md managed section is not a
+// claim to document the whole CLI surface.
+//
+// Numeric claims are exempt only inside a paragraph carrying an explicit
+// SNAPSHOT MARKER (an anchor word bound to a date: "al 2026-11-24",
+// "as of 2026-11-24", "inventario 2026-11-24", "observados (2026-11-23)",
+// "2026-11-24 inventory"). A bare ISO date no longer exempts a paragraph:
+// a dated note may still state a wrong current-surface number.
+//
+// Relative markdown links in the scanned documents are resolved against
+// the project root; a target that does not exist is reported as a broken
+// internal link. Fenced blocks, external schemes, protocol-relative
+// targets and pure anchors (`#section`) are not path claims, and a target
+// resolving outside the project root is skipped rather than read.
 import path from 'node:path';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
@@ -24,6 +46,13 @@ import { loadLimits } from './policy.mjs';
 
 const MAX_DOC_FILES = 64;
 const MAX_DIR_ENTRIES = 256;
+const MAX_LINK_FINDINGS = 20;
+// Root instruction/release documents: fixed names, fixed order. They are
+// context documents (see the module header): scanned, never coverage debt.
+const ROOT_CONTEXT_DOCS = Object.freeze([
+  'AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'CHANGELOG.md',
+]);
+const RESOURCE_README_MAX_DEPTH = 4;
 
 // String scanner shared by the literal matcher and template interpolation.
 // Backticks inside ${} are handled recursively; unterminated input simply
@@ -381,9 +410,23 @@ export function catalogCommandVerbs(catalog) {
   return verbs;
 }
 
-// README*.md at the root plus docs/*.md and docs/en/*.md, regular files
-// only. Missing/unreadable directories contribute nothing (the check
-// degrades to a graceful skip), and the total is bounded.
+// Deterministic name order: the filesystem order of readdir is not stable
+// across platforms/filesystems, and the doc cap below slices the list.
+function byName(a, b) {
+  if (a.name < b.name) return -1;
+  return a.name > b.name ? 1 : 0;
+}
+
+// The scanned set, in a fixed priority order so the cap always keeps the
+// highest-signal documents:
+//   1. root context docs (AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CHANGELOG.md)
+//   2. root README*.md
+//   3. README.md anywhere under resources/ (recursive, depth-bounded)
+//   4. docs/*.md
+//   5. docs/en/*.md
+// Regular non-symlink files only. Missing/unreadable directories
+// contribute nothing (the check degrades to a graceful skip), and the
+// total is bounded.
 export function docFilesFor(projectRoot) {
   const files = [];
   const collect = (dirAbs, filter) => {
@@ -395,13 +438,47 @@ export function docFilesFor(projectRoot) {
     } catch {
       return;
     }
-    for (const d of listing.entries) {
+    for (const d of [...listing.entries].sort(byName)) {
       if (d.isFile() && !d.isSymbolicLink() && filter(d.name)) {
         files.push(path.join(dirAbs, d.name));
       }
     }
   };
+  for (const name of ROOT_CONTEXT_DOCS) {
+    const abs = path.join(projectRoot, name);
+    const st = lstatOrNull(abs);
+    if (st && st.isFile() && !st.isSymbolicLink()) files.push(abs);
+  }
   collect(projectRoot, (n) => /^readme.*\.md$/i.test(n));
+  // resources/**/README.md: the bundle documents its own contract next to
+  // the manifest it describes. Walk is depth-bounded and stops as soon as
+  // the doc cap is already satisfied, so a pathological tree cannot make
+  // the doctor scan unbounded.
+  const walkResources = (dirAbs, depth) => {
+    if (depth > RESOURCE_README_MAX_DEPTH || files.length >= MAX_DOC_FILES) return;
+    const st = lstatOrNull(dirAbs);
+    if (!st || !st.isDirectory() || st.isSymbolicLink()) return;
+    let listing;
+    try {
+      listing = readDirBounded(dirAbs, MAX_DIR_ENTRIES);
+    } catch {
+      return;
+    }
+    for (const d of [...listing.entries].sort(byName)) {
+      if (d.isSymbolicLink()) continue;
+      const abs = path.join(dirAbs, d.name);
+      if (d.isDirectory()) {
+        walkResources(abs, depth + 1);
+      } else if (d.isFile() && /^readme\.md$/i.test(d.name)) {
+        files.push(abs);
+      }
+    }
+  };
+  try {
+    walkResources(resolveInside(projectRoot, 'resources', 'resources directory'), 0);
+  } catch {
+    // A linked or invalid resources directory is skipped, never fatal.
+  }
   for (const sub of ['docs', 'docs/en']) {
     try {
       collect(resolveInside(projectRoot, sub, 'docs directory'),
@@ -411,6 +488,14 @@ export function docFilesFor(projectRoot) {
     }
   }
   return files.slice(0, MAX_DOC_FILES);
+}
+
+// Surface documentation owns the coverage gate: only these files may
+// report `undocumented` verbs. Context documents (root instruction files,
+// release notes, resources READMEs) credit verbs without creating debt.
+export function isSurfaceDoc(rel) {
+  if (!rel.includes('/')) return /^readme.*\.md$/i.test(rel);
+  return rel.startsWith('docs/');
 }
 
 // --- scanning ------------------------------------------------------------
@@ -524,12 +609,21 @@ export function scanDocText(text, verbs) {
   return { referenced, stale };
 }
 
-const COUNT_RE = /\b(\d{1,3})[ \t]+(tools?|herramientas?|verbos?|verbs?|comandos?|commands?|skills?|reglas?|rules?|agentes?|agents?|referencias?|references?)\b/gi;
+// A count claim is a STANDALONE number: digits glued to a preceding word
+// character or hyphen belong to a compound token ("wave-2 tools", "V2
+// tools", "p50"), which is a label, not a quantity. The scan set now
+// includes release notes where those labels are common, so the boundary
+// has to be explicit instead of relying on `\b` alone.
+const COUNT_UNITS = 'tools?|herramientas?|verbos?|verbs?|comandos?|'
+  + 'commands?|skills?|reglas?|rules?|agentes?|agents?|referencias?|'
+  + 'references?';
+const COUNT_RE = new RegExp(
+  `(?<![\\w-])(\\d{1,3})[ \\t]+(${COUNT_UNITS})\\b`, 'gi');
 // capability-map.md is the project's surface inventory: unlike dated audits
 // or migration notes, its counts claim the current CLI/MCP/API/catalog shape.
 // This extended unit set is therefore scanned only for that document pair.
 const CAPABILITY_COUNT_RE = new RegExp(
-  '\\b(\\d{1,3})[ \\t]+(?:[A-Za-z-]+[ \\t]+)?('
+  '(?<![\\w-])(\\d{1,3})[ \\t]+(?:[A-Za-z-]+[ \\t]+)?('
   + 'tools?|herramientas?|verbos?|verbs?|comandos?|commands?|'
   + 'subcomandos?|subcommands?|skills?|reglas?|rules?|agentes?|agents?|'
   + 'referencias?|references?|prompts?|perfil(?:es)?|profiles?|mcp|'
@@ -580,7 +674,7 @@ function countNormalizedLine(line) {
 }
 
 function flagNameOf(token) {
-  const m = /^--[\w-]+/.exec(token);
+  const m = /^--[A-Za-z][\w-]*/.exec(token);
   return m ? m[0] : null;
 }
 
@@ -590,7 +684,20 @@ function flagNameOf(token) {
 // surface as drift.
 const DOCUMENTED_FLAG_PLACEHOLDER = '--flag';
 
-const DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/;
+// A point-in-time exemption needs an EXPLICIT snapshot marker: an anchor
+// word bound to an ISO date ("al 2026-11-24", "as of 2026-11-24",
+// "inventario 2026-11-24", "observados (2026-11-23)", "2026-11-24
+// inventory"). A bare date anywhere in the paragraph is not a marker — a
+// dated note can still assert a wrong current-surface number, so the
+// exemption would hide real drift.
+const ISO_DATE_SRC = '\\d{4}-\\d{2}-\\d{2}';
+const SNAPSHOT_ANCHOR_SRC = '(?:al|a\\s+fecha\\s+de|as\\s+of|snapshot|'
+  + 'corte\\s+al|inventario|inventory|observad[oa]s?|observed|'
+  + 'medid[oa]s?|measured|verificad[oa]s?|verified|'
+  + 'registrad[oa]s?|recorded)';
+const SNAPSHOT_MARKER_RE = new RegExp(
+  `\\b${SNAPSHOT_ANCHOR_SRC}\\b[\\s()\\[\\]:,.-]*${ISO_DATE_SRC}`
+  + `|${ISO_DATE_SRC}[\\s()\\[\\]:,.-]*\\b${SNAPSHOT_ANCHOR_SRC}\\b`, 'i');
 
 export function scanDocSurface(text, { capabilityMap = false } = {}) {
   const flags = new Map();
@@ -608,22 +715,21 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
     if (!flags.has(flag)) flags.set(flag, new Set());
     flags.get(flag).add(via);
   };
-  // A paragraph (maximal run of non-blank lines) containing an ISO date is
-  // a point-in-time record — pilot logs, session evidence, dated audit
-  // findings. Its numeric claims describe what was true on that date, not
-  // the current surface, so they are exempt from code-count comparison.
-  // Flags and verb claims stay checked: stale names mislead readers even
-  // inside dated prose.
+  // A paragraph (maximal run of non-blank lines) carrying an explicit
+  // snapshot marker is a point-in-time record — pilot logs, session
+  // evidence, dated audit findings. Its numeric claims describe what was
+  // true on that date, not the current surface, so they are exempt from
+  // code-count comparison. Flags and verb claims stay checked: stale names
+  // mislead readers even inside dated prose.
   const lines = text.split('\n');
   const datedLines = new Array(lines.length).fill(false);
   let paraStart = -1;
   const closeParagraph = (end) => {
     if (paraStart < 0) return;
-    for (let i = paraStart; i < end; i += 1) {
-      if (DATE_RE.test(lines[i])) {
-        for (let j = paraStart; j < end; j += 1) datedLines[j] = true;
-        break;
-      }
+    const marked = lines.slice(paraStart, end)
+      .some((l) => SNAPSHOT_MARKER_RE.test(l));
+    if (marked) {
+      for (let j = paraStart; j < end; j += 1) datedLines[j] = true;
     }
     paraStart = -1;
   };
@@ -672,6 +778,54 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
     }
   }
   return { flags, counts };
+}
+
+// --- internal links ------------------------------------------------------
+
+// Markdown inline links and images. Reference-style definitions
+// (`[id]: path`) and autolinks are not parsed: this is a deterministic
+// path-claim scanner, not a CommonMark implementation.
+const MD_LINK_RE = /!?\[[^\]\n]*\]\(([^)\n]+)\)/g;
+// `http:`, `https:`, `mailto:`, `data:`, `tel:` … are not local paths.
+const LINK_SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:/;
+
+// Relative link targets a document claims exist. Fenced blocks are
+// skipped (examples, not claims), as are external schemes,
+// protocol-relative targets and pure anchors. `#section` and `?query`
+// suffixes are stripped before resolution so anchors never look broken.
+// Targets containing spaces must be wrapped in `<...>`; a bare space ends
+// the target (the rest is a title).
+export function scanDocLinks(text) {
+  const targets = [];
+  const seen = new Set();
+  let inFence = false;
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) { inFence = !inFence; continue; }
+    if (inFence) continue;
+    for (const m of line.matchAll(MD_LINK_RE)) {
+      const raw = m[1].trim();
+      if (raw === '') continue;
+      let target = raw.split(/\s+/)[0];
+      if (target.startsWith('<') && target.endsWith('>')) {
+        target = target.slice(1, -1);
+      }
+      if (target === '' || target.startsWith('#') || target.startsWith('//')) {
+        continue;
+      }
+      if (LINK_SCHEME_RE.test(target)) continue;
+      const cut = target.search(/[#?]/);
+      if (cut >= 0) target = target.slice(0, cut);
+      if (target === '') continue;
+      // Site-absolute targets are not project files.
+      if (target.startsWith('/') || target.startsWith('\\')
+          || path.isAbsolute(target)) continue;
+      if (seen.has(target)) continue;
+      seen.add(target);
+      targets.push(target);
+    }
+  }
+  return targets;
 }
 
 export function headingSignature(text) {
@@ -833,7 +987,7 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
   }
   const skipped = (detail) => ({
     ok: true, skipped: true, detail, stale: [], undocumented: [],
-    scannedDocs: 0, flags: [], counts: [], parity: [],
+    scannedDocs: 0, flags: [], counts: [], parity: [], links: [],
   });
   if (verbs === null || verbs.length === 0) {
     return skipped('skipped: CLI verb table unavailable');
@@ -860,7 +1014,9 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
   const badFlags = new Map();
   const countFindings = [];
   const parity = [];
+  const brokenLinks = new Set();
   const texts = new Map();
+  let surfaceDocs = 0;
   for (const abs of docs) {
     let text;
     try {
@@ -872,6 +1028,7 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
     }
     const rel = path.relative(projectRoot, abs).split(path.sep).join('/');
     if (rel.startsWith('docs/')) texts.set(rel, text);
+    if (isSurfaceDoc(rel)) surfaceDocs += 1;
     const r = scanDocText(text, verbSet);
     for (const v of r.referenced) referenced.add(v);
     for (const v of r.stale) stale.add(v);
@@ -890,6 +1047,16 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
         countFindings.push(
           `${rel}: claimed ${claim.n} ${claim.unit}, code has ${expected}`);
       }
+    }
+    // Internal links: resolve against the linking document's directory and
+    // only assert existence inside the project root. A target escaping the
+    // root is not verifiable here, so it is skipped, never read.
+    for (const target of scanDocLinks(text)) {
+      const resolved = path.resolve(path.dirname(abs), target);
+      const relTarget = path.relative(projectRoot, resolved);
+      if (relTarget.startsWith('..') || path.isAbsolute(relTarget)) continue;
+      if (lstatOrNull(resolved) !== null) continue;
+      brokenLinks.add(`${rel}: broken link '${target}'`);
     }
   }
   const esNames = listDocNames(projectRoot, 'docs');
@@ -926,14 +1093,23 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
     }
   }
   const staleList = [...stale].sort();
-  const undocumented = [...verbSet].filter((v) => !referenced.has(v)).sort();
+  // Coverage debt is a surface-documentation claim only: with just context
+  // documents (generated AGENTS.md/CLAUDE.md, release notes) there is no
+  // "docs must list every verb" contract to enforce.
+  const undocumented = surfaceDocs === 0 ? []
+    : [...verbSet].filter((v) => !referenced.has(v)).sort();
   const flagList = [...badFlags.keys()].sort().map((f) => {
     const via = [...badFlags.get(f)].sort().join('+');
     return `${f}(${via})`;
   });
+  const linkList = [...brokenLinks].sort();
+  const links = linkList.slice(0, MAX_LINK_FINDINGS);
+  if (linkList.length > MAX_LINK_FINDINGS) {
+    links.push(`+${linkList.length - MAX_LINK_FINDINGS} more broken links`);
+  }
   const ok = staleList.length === 0 && undocumented.length === 0
     && flagList.length === 0 && countFindings.length === 0
-    && parity.length === 0;
+    && parity.length === 0 && links.length === 0;
   const detail = ok ? `${docs.length} docs scanned; no drift` : [
     staleList.length > 0
       ? `documented-but-nonexistent: ${staleList.join(', ')}` : null,
@@ -945,9 +1121,12 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
       ? `count drift: ${countFindings.join('; ')}` : null,
     parity.length > 0
       ? `es/en gaps: ${parity.join('; ')}` : null,
+    links.length > 0
+      ? `broken links: ${links.join('; ')}` : null,
   ].filter(Boolean).join('; ');
   return {
     ok, detail, stale: staleList, undocumented, scannedDocs: docs.length,
     flags: flagList, counts: countFindings.sort(), parity: parity.sort(),
+    links,
   };
 }

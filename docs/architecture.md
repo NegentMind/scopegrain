@@ -64,7 +64,7 @@ src/core/evidence.mjs     Validacion de verification/review (attestations)
 src/core/transition.mjs   Transiciones CAS con lock por tarea, checkAction y store owned mutable
 src/core/bootstrap.mjs    Plan de init, preflight, apply con rollback
 src/core/doctor.mjs       Chequeo de salud de solo lectura
-src/core/docs-cli-drift.mjs Deriva docs<->CLI: verbos documentados vs superficie real
+src/core/docs-cli-drift.mjs Deriva docs<->CLI: verbos, flags, conteos, paridad ES/EN y enlaces internos vs superficie real
 src/core/lifecycle.mjs    adopt/update/backup/restore/uninstall: previews y applies create-only
 src/discovery/inspect.mjs Escaneo acotado de manifiestos
 src/discovery/semantic.mjs Investigacion semantica acotada de solo lectura
@@ -81,7 +81,7 @@ src/core/operations.mjs   Descriptors de operacion compartidos (CLI/MCP parity)
 src/core/active.mjs       Puntero de tarea activa: env SCOPEGRAIN_TASK sobre state
 src/core/activity.mjs     Registro retroactivo de actividad: worklog, nunca tasks imposibles de cerrar
 src/core/worklog.mjs      Logs JSONL acotados (lessons/outcomes/progress/goals/activity) con rotacion
-src/telemetry/devin.mjs   Adaptador Devin ACU/tokens con posturas real/estimated/unavailable
+src/telemetry/devin.mjs   Adaptador Devin ACU/tokens con posturas real/estimated/declared/unavailable
 src/core/converge.mjs     Findings tipados spec/plan/tasks vs codigo + veredicto
 src/core/checklists.mjs   Checklists CHK### reviewer-owned con CAS
 src/core/analyze.mjs      Analisis cross-artifact de cobertura y drift

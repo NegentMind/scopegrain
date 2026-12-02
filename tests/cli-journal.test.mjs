@@ -94,6 +94,35 @@ function tree(dir) {
   return result;
 }
 
+test('journal checkpoint previews without writing; --apply seals the head', async () => {
+  const f = fixture();
+  try {
+    applyJournaledCreation(f.bound, [change(f, 'item')]);
+    const before = tree(f.dir);
+    const dry = await call(['journal', 'checkpoint', '--project', f.dir,
+      '--config', f.configRel]);
+    assert.equal(dry.code, 0);
+    assert.equal(dry.output.mode, 'dry-run');
+    assert.equal(dry.output.applied, false);
+    assert.equal(dry.output.plan.verb, 'journal checkpoint');
+    assert.ok(Number.isSafeInteger(dry.output.plan.pendingOperations));
+    // No checkpoint line and no signing pair: the preview is read-only.
+    assert.deepEqual(tree(f.dir), before);
+
+    const applied = await call(['journal', 'checkpoint', '--project', f.dir,
+      '--config', f.configRel, '--apply']);
+    assert.equal(applied.code, 0);
+    assert.equal(applied.output.checkpointSeq, 0);
+    assert.ok(Number.isSafeInteger(applied.output.headSequence));
+    assert.match(applied.output.signature, /^[A-Za-z0-9+/=]+$/);
+    const sealed = path.join(f.journal, 'checkpoints.jsonl');
+    assert.ok(fs.existsSync(sealed));
+    assert.equal(fs.readFileSync(sealed, 'utf8').trim().split('\n').length, 1);
+    assert.ok(fs.existsSync(
+      path.join(f.dir, 'custom/state/integrity/journal-ed25519.key')));
+  } finally { cleanup(f.dir); }
+});
+
 test('journal help lists exactly the authored grouped usages', async () => {
   const result = await call(['--help']);
   assert.equal(result.code, 0);

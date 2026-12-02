@@ -1222,6 +1222,7 @@ export function runDoctor(ctx, opts = {}) {
         counts: drift.counts,
         parity: drift.parity,
       };
+      if (Array.isArray(drift.links)) extra.links = drift.links;
       if (drift.ok) {
         push('docs-cli-drift', true, drift.detail, extra);
       } else {

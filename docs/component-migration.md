@@ -174,7 +174,7 @@ web, rust, python y database no imponen IQL, WAL ni un modelo comercial.
 Core siempre complementa el perfil elegido, sin asumir herramientas.
 Las politicas de release y licencias se acuerdan con el propietario.
 
-Las 24 referencias activas son nuevas sintesis neutrales de consulta;
+Las 27 referencias activas son nuevas sintesis neutrales de consulta;
 sus originales se conservan por separado. Una referencia no adquiere
 autoridad de seguridad por ser citada.
 

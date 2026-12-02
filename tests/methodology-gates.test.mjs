@@ -591,3 +591,90 @@ test('researchEscalation: rework via COLLATERAL/EVALUATE detours counts too', ()
     assertAllowed(f, { to: 'ACT' });
   } finally { cleanup(f.dir); }
 });
+
+test('researchEscalation: first PLAN->ACT of a new task is never a rework', () => {
+  const f = lightFixture({ mode: 'organic-sdd' });
+  try {
+    const t = (from, to, revision) => ({ at: f.task.createdAt,
+      event: 'transition', from, to, revision });
+    const base = { at: f.task.createdAt, event: 'created',
+      state: 'PLAN', revision: 0 };
+    // New task: the legitimate first implementation must stay unpenalized.
+    saveTask(f, { ...f.task, state: 'ACT', revision: 1,
+      history: [base, t('PLAN', 'ACT', 1)] });
+    assertAllowed(f, { to: 'ACT' });
+    // A single STALL -> PLAN -> ACT re-entry after one attempt is rework,
+    // but one rework is still under the authored threshold (3).
+    saveTask(f, { ...f.task, state: 'ACT', revision: 5,
+      history: [base, t('PLAN', 'ACT', 1), t('ACT', 'VERIFY', 2),
+        t('VERIFY', 'STALL', 3), t('STALL', 'PLAN', 4),
+        t('PLAN', 'ACT', 5)] });
+    assertAllowed(f, { to: 'ACT' });
+  } finally { cleanup(f.dir); }
+});
+
+test('researchEscalation: STALL->PLAN->ACT rework loop after VERIFY is counted', () => {
+  // Regression for the anti-thrash bypass: the cycle the error message
+  // suggests as an escape (VERIFY -> STALL -> PLAN -> ACT) re-entered ACT
+  // from PLAN, a FORWARD_SOURCES member, so the counter stayed at zero and
+  // RESEARCH_ESCALATION_REQUIRED was avoidable indefinitely.
+  const f = lightFixture({ mode: 'organic-sdd' });
+  try {
+    const t = (from, to, revision) => ({ at: f.task.createdAt,
+      event: 'transition', from, to, revision });
+    const base = { at: f.task.createdAt, event: 'created',
+      state: 'PLAN', revision: 0 };
+    const cycles = (start, n) => {
+      const out = [];
+      for (let i = 0; i < n; i += 1) {
+        const r = start + i * 4;
+        out.push(t('ACT', 'VERIFY', r), t('VERIFY', 'STALL', r + 1),
+          t('STALL', 'PLAN', r + 2), t('PLAN', 'ACT', r + 3));
+      }
+      return out;
+    };
+    const head = [base, t('PLAN', 'ACT', 1)];
+    // Two cycles remain under revisitDesignAfterAttemptsWithoutProgress.
+    saveTask(f, { ...f.task, state: 'ACT', revision: 9,
+      history: [...head, ...cycles(2, 2)] });
+    assertAllowed(f, { to: 'ACT' });
+    // Three cycles reach the threshold: exactly the PLAN->ACT re-entries.
+    saveTask(f, { ...f.task, state: 'ACT', revision: 13,
+      history: [...head, ...cycles(2, 3)] });
+    has(query(f, { to: 'ACT' }), 'RESEARCH_ESCALATION_REQUIRED',
+      '3 rework cycle(s)');
+  } finally { cleanup(f.dir); }
+});
+
+test('researchEscalation: RESEARCH after the last STALL->PLAN->ACT rework clears it', () => {
+  const f = lightFixture({ mode: 'organic-sdd' });
+  try {
+    const t = (from, to, revision) => ({ at: f.task.createdAt,
+      event: 'transition', from, to, revision });
+    const base = { at: f.task.createdAt, event: 'created',
+      state: 'PLAN', revision: 0 };
+    const cycles = (start, n) => {
+      const out = [];
+      for (let i = 0; i < n; i += 1) {
+        const r = start + i * 4;
+        out.push(t('ACT', 'VERIFY', r), t('VERIFY', 'STALL', r + 1),
+          t('STALL', 'PLAN', r + 2), t('PLAN', 'ACT', r + 3));
+      }
+      return out;
+    };
+    const head = [base, t('PLAN', 'ACT', 1)];
+    // Sanctioned escape after the last counted rework.
+    saveTask(f, { ...f.task, state: 'ACT', revision: 17,
+      history: [...head, ...cycles(2, 3), t('ACT', 'VERIFY', 14),
+        t('VERIFY', 'COLLATERAL', 15), t('COLLATERAL', 'RESEARCH', 16),
+        t('RESEARCH', 'ACT', 17)] });
+    assertAllowed(f, { to: 'ACT' });
+    // A RESEARCH visit before the last counted rework does not clear it.
+    saveTask(f, { ...f.task, state: 'ACT', revision: 22,
+      history: [...head, ...cycles(2, 1), t('ACT', 'VERIFY', 6),
+        t('VERIFY', 'COLLATERAL', 7), t('COLLATERAL', 'RESEARCH', 8),
+        t('RESEARCH', 'ACT', 9), ...cycles(10, 3)] });
+    has(query(f, { to: 'ACT' }), 'RESEARCH_ESCALATION_REQUIRED',
+      '4 rework cycle(s)');
+  } finally { cleanup(f.dir); }
+});
