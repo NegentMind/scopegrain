@@ -36,9 +36,9 @@ harness en trabajo real.
 
 | Tarea local | Brazo | Par comparable | Inicio del primer comando | Primer `CLOSE` con evidencia | `M02` min | Duración `M10` min | Estado final `M01` | Ref. evidencia redactada |
 |---|---|---|---|---|---:|---:|---|---|
-| `T01` | `con / sin` | `T02` | `____` | `____` | `__` | `__` | `CLOSE / ABANDON / BLOCKED` | `____` |
-| `T02` | `con / sin` | `T01` | `____` | `____` | `__` | `__` | `CLOSE / ABANDON / BLOCKED` | `____` |
-| `T__` | `longitudinal` | `—` | `____` | `____` | `__` | `__` | `CLOSE / ABANDON / BLOCKED` | `____` |
+| `T01` | `con / sin` | `T02` | `____` | `____` | `__` | `__` | `estado exacto del workflow` | `____` |
+| `T02` | `con / sin` | `T01` | `____` | `____` | `__` | `__` | `estado exacto del workflow` | `____` |
+| `T__` | `longitudinal` | `—` | `____` | `____` | `__` | `__` | `estado exacto del workflow` | `____` |
 
 Definiciones:
 
@@ -46,9 +46,10 @@ Definiciones:
 - **Cerrada:** alcanzó `CLOSE` con evidencia según el flujo.
 - **Abandonada:** pasó a `ABANDON` o se abandonó después de empezar; cuenta
   como fracaso según `X6`, no se borra.
-- **Bloqueada:** no puede continuar por causa externa acotada. Si el harness no
-  tiene ese estado operativo, se registra aquí como estado declarado del piloto,
-  no como transición inventada.
+- **En pausa/bloqueada por causa externa:** no es un estado terminal. Si sigue
+  abierta usa `STALL` cuando corresponda o el estado exacto vigente; si la
+  causa externa termina el trabajo, el outcome real es `ABANDON`. `BLOCKED`
+  no existe en el workflow y no debe inventarse.
 - Si no hay `CLOSE`, `M02` es `unavailable`, nunca `0`.
 
 ## 3. Intervenciones humanas (`M05`)
@@ -67,8 +68,10 @@ Total que cuenta en `M05`, brazo con Scopegrain: `__` · brazo sin Scopegrain: `
 ## 4. Eventos de rework
 
 Un rework operativo es una vuelta a `ACT` desde `VERIFY`, `EVALUATE`, `REVIEW`,
-`ACCEPT` o `COLLATERAL` (`* -> ACT`). Registra el evento aunque luego el valor
-formal `M04` quede `unavailable` por falta de exportador.
+`ACCEPT` o `COLLATERAL` (`* -> ACT`). Registra el evento como observación
+cualitativa; el valor formal `M04` se copia del artefacto
+`journal export-telemetry` (`tasks[N].reworkCount`). Si esa exportación falla,
+`M04` es `unavailable`, no una suma manual.
 
 | Fecha/hora | Tarea | Transición | Quién detectó el problema | Causa breve, sin contenido sensible |
 |---|---|---|---|---|
@@ -112,7 +115,7 @@ comerciales. Indica si la cita está parafraseada.
 | Tareas intentadas | `__` |
 | Tareas cerradas | `__` |
 | Tareas abandonadas | `__` |
-| Tareas bloqueadas declaradas | `__` |
+| Tareas en `STALL` al cierre del período | `__` |
 | Reworks observados totales | `__` |
 | Defectos escapados totales | `__` |
 | Incidentes de seguridad o pérdida de datos (`M12`) | `__` |

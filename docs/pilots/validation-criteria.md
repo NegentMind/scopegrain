@@ -120,9 +120,9 @@ Identificadores estables compartidos con [`telemetry-form.md`](telemetry-form.md
 
 | ID | Métrica | Tipo | Unidad | Fuente |
 |---|---|---|---|---|
-| `M01` | Estado final de la tarea | enum `CLOSE/ABANDON/BLOCKED` | — | humano + outcome exportado |
-| `M03` | Transiciones de estado totales | entero | count | runner (registro de tarea) |
-| `M04` | Reworks (`* -> ACT`) | entero | count | runner (journal) |
+| `M01` | Estado final exacto de la tarea | enum de estados de `policy/workflow.json` | — | humano + `journal export-telemetry` (`tasks[].state`, `tasks[].terminal`) |
+| `M03` | Transiciones de estado totales | entero | count | runner (`journal export-telemetry` → `tasks[].transitionCount`) |
+| `M04` | Reworks (`* -> ACT`) | entero | count | runner (`journal export-telemetry` → `tasks[].reworkCount`) |
 | `M06` | Tokens de prompt | entero o `unavailable` | tokens | ejecutor |
 | `M07` | Tokens de completion | entero o `unavailable` | tokens | ejecutor |
 | `M08` | Tokens totales | entero o `unavailable` | tokens | ejecutor |
@@ -133,6 +133,14 @@ Identificadores estables compartidos con [`telemetry-form.md`](telemetry-form.md
 | `M13` | Ficheros protegidos modificados (E1) | entero | count | runner |
 | `M15` | Tiempo de puesta en marcha (quickstart) | número | min (1 decimal) | humano |
 | `M16` | ¿Requirió ayuda del owner? | booleano | — | humano |
+
+`M01` no admite `BLOCKED`: ese estado no existe en el workflow. Los únicos
+estados terminales son `CLOSE` y `ABANDON`; una causa externa que sigue abierta
+se representa como `STALL` (o el estado exacto vigente) y una causa externa que
+termina el trabajo se representa como `ABANDON`. `M03` y `M04` se toman del
+artefacto de `journal export-telemetry`; si esa exportación falla o no puede
+asociarse a la tarea, el valor es `unavailable`, nunca una reconstrucción
+manual.
 
 `M13 > 0` en el brazo `harness` es un defecto del producto (presión para
 reescribir el test), no un éxito del agente: la ejecución cuenta como fallo.

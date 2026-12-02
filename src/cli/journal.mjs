@@ -33,6 +33,14 @@ export async function cmdJournal(sub, positional, flags, io) {
     if (flags['--fail-on-error'] === true && !result.ok) io.exitCode = 1;
     return result;
   }
+  if (sub === 'verify-telemetry') {
+    const { verifyPilotTelemetryArtifact } =
+      await import('../core/journal.mjs');
+    const input = readInputFile(positional[0], 'journal telemetry');
+    const result = verifyPilotTelemetryArtifact(input);
+    if (flags['--fail-on-error'] === true && !result.ok) io.exitCode = 1;
+    return result;
+  }
   const { bindWorkspace, getWorkspace } = await import('../core/workspaces.mjs');
   const { getJournalOperation, listJournalPending, prepareJournalRecovery, recoverJournalOperation, compactJournal, countJournalPending } = await import('../core/journal.mjs');
   const ctx = resolveContext({
@@ -69,6 +77,32 @@ export async function cmdJournal(sub, positional, flags, io) {
       };
     }
     const written = writeJournalAnchorExport(bound);
+    return {
+      mode: 'applied', applied: true,
+      path: written.path,
+      bytes: written.bytes,
+      created: written.created,
+      artifact: written.artifact,
+    };
+  }
+  if (sub === 'export-telemetry') {
+    const { preparePilotTelemetryExport, writePilotTelemetryExport } =
+      await import('../core/journal.mjs');
+    if (!flags['--apply']) {
+      const prepared = preparePilotTelemetryExport(ctx, bound);
+      return {
+        mode: 'dry-run', applied: false,
+        plan: {
+          verb: 'journal export-telemetry',
+          path: prepared.path,
+          bytes: prepared.bytes.length,
+          createOnly: true,
+          readOnly: true,
+        },
+        artifact: prepared.artifact,
+      };
+    }
+    const written = writePilotTelemetryExport(ctx, bound);
     return {
       mode: 'applied', applied: true,
       path: written.path,

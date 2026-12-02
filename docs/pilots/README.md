@@ -16,7 +16,7 @@ concluyente.
 | [`telemetry-form.md`](telemetry-form.md) | **Instrumento de recogida**: cada métrica con tipo, unidad y fuente (`runner` / `ejecutor` / `humano`), más las reglas de integridad. |
 | [`recruitment-kit.md`](recruitment-kit.md) | **Kit enviable a candidatos**: qué se mide, compromiso, instalación, privacidad y marco de falsación. |
 | [`participant-log-template.md`](participant-log-template.md) | **Plantilla de registro longitudinal**: sesiones, tareas, reworks, defectos escapados, fricción y citas redactadas. |
-| [`telemetry-export.md`](telemetry-export.md) | **Exportación opt-in manual**: comandos disponibles, límites del tooling, inclusión/exclusión de `.scopegrain/` y checklist. |
+| [`telemetry-export.md`](telemetry-export.md) | **Exportación opt-in**: `journal export-telemetry`, verificación del artefacto, inclusión/exclusión de `.scopegrain/` y checklist. |
 | [`eval/benchmarks/v1/README.md`](../../eval/benchmarks/v1/README.md) | Benchmark pareado controlado (30 escenarios, 60 ejecuciones) que alimenta la métrica primaria `M14`. |
 
 Orden de lectura para un candidato: `recruitment-kit.md`. Para un participante:
@@ -27,9 +27,13 @@ antes por diseño.
 ## Los 3 pasos del piloto
 
 1. **Preparar (15 min, owner + participante)**
-   - El participante instala Scopegrain desde npm o desde el clon.
-   - Ejecuta el [quickstart](../quickstart.md): `init --defaults
-     --install-hooks --apply`, `doctor`, `view`.
+   - El participante verifica `node --version` y `npm --version`, e instala
+     Scopegrain desde npm o desde el clon.
+   - Crea las dos raíces separadas del procedimiento de aislamiento del
+     [kit de reclutamiento](recruitment-kit.md) y comprueba que el baseline no
+     contiene `.scopegrain/config.json`.
+   - Ejecuta el [quickstart](../quickstart.md) solo en el brazo con harness:
+     `init --defaults --install-hooks --apply`, `doctor`, `view`.
    - Se declaran **antes** de la primera sesión: el proyecto acotado, las dos
      tareas comparables (una por brazo) y el orden del diseño cruzado.
    - Se registra `M15` (tiempo de puesta en marcha) y `M16` (¿hubo ayuda del
@@ -45,7 +49,10 @@ antes por diseño.
      invalida la métrica, no la sesión: se anota y se reporta.
 
 3. **Cerrar y medir (15 min)**
-   - Exporta el outcome de la tarea y el `doctor` final de cada brazo.
+   - En el brazo con harness ejecuta `scopegrain journal export-telemetry
+     --project <raíz-harness>` en dry-run, revisa el artefacto y solo entonces
+     repite con `--apply`; verifica el archivo con
+     `journal verify-telemetry`. Complementa con el `doctor` final de cada brazo.
    - Rellena el [formulario de telemetría opt-in](telemetry-form.md), una
      tabla por brazo, con postura por cada métrica autoinformada.
    - Aplica los [criterios pre-registrados](validation-criteria.md) §5 y

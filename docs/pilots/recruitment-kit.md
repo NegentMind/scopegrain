@@ -69,6 +69,7 @@ Si el owner te indica una versión npm publicada:
 
 ```powershell
 node --version
+npm --version
 npm install -g scopegrain@<versión-indicada>
 scopegrain --version
 ```
@@ -78,6 +79,8 @@ Si trabajas desde una copia fuente indicada por el owner:
 ```powershell
 git clone <url-indicada-por-el-owner>
 cd <directorio-del-clon>
+node --version
+npm --version
 npm install
 npm link
 scopegrain --version
@@ -98,6 +101,49 @@ skills ni configuración global del host. Para `M15` el protocolo mide solo
 `init`+`doctor`+`view`; la primera tarea del [quickstart](../quickstart.md) es
 evidencia operativa adicional y no debe mezclarse con esa duración sin enmienda.
 
+## Aislamiento operativo del brazo baseline
+
+El aislamiento soportado es trabajar con **dos raíces de proyecto separadas**;
+todos los comandos de Scopegrain aceptan `--project PATH`, por lo que no hace
+falta compartir `.scopegrain/` ni cambiar la configuración global.
+
+1. Antes de la primera sesión crea dos copias o worktrees independientes del
+   mismo punto de partida, por ejemplo `pilot-baseline/` y `pilot-harness/`.
+   Deben estar fuera de cualquier directorio padre ya inicializado con
+   Scopegrain: la detección por defecto sube ancestros y un `.scopegrain/`
+   del padre contaminaría el baseline.
+2. Si el punto de partida ya contiene `.scopegrain/config.json`, no sirve como
+   baseline del piloto: usa una copia previa a la adopción o declara el diseño
+   no válido antes de medir. No borres estado existente para "fabricar" un
+   baseline.
+3. Inicializa **solo** `pilot-harness/`:
+
+   ```powershell
+   scopegrain init --project .\pilot-harness --defaults --install-hooks --apply
+   scopegrain doctor --project .\pilot-harness
+   ```
+
+4. Verifica la separación antes de trabajar:
+
+   ```powershell
+   Test-Path .\pilot-harness\.scopegrain\config.json   # debe ser True
+   Test-Path .\pilot-baseline\.scopegrain\config.json  # debe ser False
+   ```
+
+5. Durante el brazo con harness ejecuta los comandos con
+   `--project .\pilot-harness` o desde esa raíz. Durante el baseline no uses
+   comandos de Scopegrain contra esa copia; ni siquiera una lectura accidental
+   debe convertirse en adopción.
+6. Al cerrar, exporta telemetría solo del brazo con harness:
+
+   ```powershell
+   scopegrain journal export-telemetry --project .\pilot-harness
+   ```
+
+Si cualquiera de estas comprobaciones falla, detén la sesión y declara el par
+como contaminado según `validation-criteria.md` §6; no lo repares después de
+ver resultados.
+
 ## Qué datos se recogen si aceptas el opt-in
 
 - Identidad mínima seudonimizada, host, modelo, orden del diseño cruzado y las
@@ -116,7 +162,8 @@ evidencia operativa adicional y no debe mezclarse con esa duración sin enmienda
 No debes enviar código, contenido de archivos, prompts, secretos, credenciales,
 títulos de tareas, contratos, rutas ni nombres de clientes. Tampoco se acepta un
 volcado bruto de `.scopegrain/` ni un bundle de backup. El piloto no tiene un
-canal de subida automática: la exportación es manual, local y revisable; sigue
+canal de subida automática: la exportación es local, explícita y revisable con
+`scopegrain journal export-telemetry`; sigue
 [`telemetry-export.md`](telemetry-export.md).
 
 Precisión importante: `.scopegrain/` sí puede contener localmente títulos, rutas

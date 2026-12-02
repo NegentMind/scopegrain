@@ -1507,3 +1507,10 @@ export {
   buildJournalAnchor, prepareJournalAnchorExport, writeJournalAnchorExport,
   verifyJournalAnchorArtifact,
 } from './anchor.mjs';
+
+// Pilot telemetry is a separate read model in telemetry.mjs; re-exported
+// through the journal boundary so the CLI never imports package internals.
+export {
+  buildPilotTelemetry, preparePilotTelemetryExport, writePilotTelemetryExport,
+  verifyPilotTelemetryArtifact,
+} from './telemetry.mjs';

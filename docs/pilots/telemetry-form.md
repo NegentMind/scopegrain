@@ -59,7 +59,7 @@ Repite el bloque dos veces: una tarea **con** Scopegrain y una **sin** él.
 
 | ID | Métrica | Tipo | Unidad | Fuente | Postura admitida | Valor |
 |---|---|---|---|---|---|---|
-| `M01` | Estado final de la tarea | enum | — | `humano` | `CLOSE / ABANDON / BLOCKED` | `________` |
+| `M01` | Estado final exacto de la tarea | enum de workflow | — | `humano` | estado real; `BLOCKED` no existe | `________` |
 | `M02` | Tiempo hasta el primer `CLOSE` | número (1 decimal) | min | `humano` | medido | `____` |
 | `M03` | Transiciones de estado totales | entero ≥ 0 | count | `runner` | medido | `____` |
 | `M04` | Reworks (`* -> ACT`) | entero ≥ 0 | count | `runner` | medido | `____` |
@@ -74,6 +74,13 @@ Repite el bloque dos veces: una tarea **con** Scopegrain y una **sin** él.
 
 ### Definiciones operativas (para que dos observadores cuenten igual)
 
+- `M01` — copia el estado exacto del workflow desde el artefacto
+  `journal export-telemetry` (`tasks[N].state`) y conserva `terminal` en notas.
+  `CLOSE` y `ABANDON` son terminales; `STALL` no lo es. `BLOCKED` no es un
+  valor válido.
+- `M03` — copia `tasks[N].transitionCount` del artefacto de telemetría.
+- `M04` — copia `tasks[N].reworkCount`; el desglose por origen queda en
+  `tasks[N].reworksByOrigin`.
 - `M02` — desde el primer comando del participante hasta `CLOSE` con
   evidencia; si no hay `CLOSE`, `unavailable` (no `0`).
 - `M05` — toda acción humana **no pedida por el flujo**: editar un artefacto
