@@ -47,6 +47,7 @@
   "scripts": {
     "lint:core": "eslint src",
     "typecheck:core": "tsc -p tsconfig.core.json",
+    "docs:generate": "node scripts/generate-docs.mjs",
     "test": "node --test --test-concurrency=4 tests/*.test.mjs",
     "test:fast": "node --test --test-concurrency=6 tests/*.test.mjs",
     "test:serial": "node --test --test-concurrency=1 tests/*.test.mjs",

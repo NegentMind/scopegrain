@@ -30,9 +30,11 @@ los hechos y riesgos declarados.
   gates instalados en el anfitrion cubren solo tools de clase edicion
   (`gateCoverage` en `policy/operation-limits.json`); shell, red y MCP quedan
   fuera del gate.
+<!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
   (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 40 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
+<!-- /GENERATED:readme-visibility -->
 
 El producto se llama Scopegrain. `scopegrain` es la entrada CLI y el
 nombre del servidor MCP (tools `scopegrain_*`). La configuracion del
@@ -52,7 +54,7 @@ superficie de comandos — solo los verbos siguientes.
 | Chequeo de salud | `doctor` | Diagnostica configuracion, archivos generados, journal, stores, hooks, deps MCP, artefactos de usuario e integraciones — solo lectura, nunca repara en silencio |
 | Reinvestigacion | `investigate --diff` | Compara la evidencia actual del proyecto con las decisiones de descubrimiento registradas y reporta que cambio |
 | Estructura del codigo | `structure status` / `refresh` | Comprueba frescura stat-only o reconstruye el indice estructural solo si esta obsoleto (`context` sigue siendo solo lectura) |
-| Panel | `view` | Lanza el dashboard web local (16 vistas, ES/EN); es de solo lectura por defecto y nunca muta estado salvo que la edicion de catalogo se habilite explicitamente con `--allow-write` |
+| Panel | `view` | Lanza el dashboard web local (<!-- GENERATED:readme-viewer-count -->16<!-- /GENERATED:readme-viewer-count --> vistas, ES/EN); es de solo lectura por defecto y nunca muta estado salvo que la edicion de catalogo se habilite explicitamente con `--allow-write` |
 | Verificacion | `verify approve` + `verify run` | Pone un comando de verificacion en lista blanca y luego ejecuta solo comandos aprobados con salida acotada |
 | Decisiones | `approval answer` | Resuelve aprobaciones humanas pendientes |
 | Intake de solicitudes | `intake.mode` en `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — clasifica cada solicitud y persiste un registro; edita la clave `"intake"` directamente (no es pregunta del asistente ni llega por `--answers`) |

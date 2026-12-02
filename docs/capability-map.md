@@ -1,10 +1,12 @@
 # Scopegrain — Mapa completo de capacidades
 
-Catálogo detallado de superficies, subsistemas, comandos y garantías del harness.
-Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entradas
-(`manifest.json` v`0.1.9`, organizado físicamente por tiers `core`,
-`advanced` y `experimental`); la cifra vigente de la suite de tests se registra en
-[verification](verification.md) (cambia con cada ejecución).
+<!-- GENERATED:reference-state -->
+Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
+referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entradas (`manifest.json`
+v`0.1.9`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
+ejecución).
+<!-- /GENERATED:reference-state -->
 
 > Convenciones: *(write)* = muta estado; *(preview/apply)* = dry-run por defecto,
 > `--apply` confirma; lo demás es read-only. `--yes`/`--force` no existen: toda
@@ -14,13 +16,15 @@ Estado de referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entrad
 
 ## 1. Superficies de entrada
 
+<!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 163 subcomandos registrados, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 163 subcomandos registrados en 44 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 40 tools `scopegrain_*`: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 8 de escritura (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — una ruta admite PUT solo con el opt-in `--allow-write` |
+| API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 144 entradas + 36 aliases | Proyectable al proyecto |
+<!-- /GENERATED:entry-surface-rows -->
 
 ---
 
@@ -112,7 +116,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 | `catalog legacy/legacy-show` | Procedencia congelada de recursos legacy (solo metadata) |
 | `resource search/diagnose` | Recursos instalados vs snapshot; tamper-evidence |
 | `resource restore-plan/restore` | Restore CAS con re-verificación TOCTOU |
-| `host activate` | Fragmentos nativos por host+surface; hosts conocidos: claude, codex, opencode, devin, antigravity, copilot, cursor, hermes, generic, cline, roo, kilo, gemini-cli y windsurf. Cada destino declara `activationMode: apply\|merge\|manual` (el campo legado `manualMerge` se conserva deprecado); los merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) son machine-local, gitignored y auditados por el check `host-merge-targets` de `doctor`. Proponer ≠ activar; solo destinos project-local. Tiers de soporte: `devin`, `opencode` y `antigravity` son `supported`; el resto es `experimental` (incluido el override `antigravity:ide`). Para Devin/OpenCode/Antigravity también pueden instalarse artefactos hook-gate explícitos limitados a tools de clase edición |
+| `host activate` | <!-- GENERATED:host-surface -->Fragmentos nativos por host+surface; 14 hosts conocidos: claude, codex, opencode, devin, antigravity, copilot, cursor, hermes, generic, cline, roo, kilo, gemini-cli y windsurf. Cada destino declara `activationMode: apply\|merge\|manual` (el campo legado `manualMerge` se conserva deprecado); los merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) son machine-local, gitignored y auditados por el check `host-merge-targets` de `doctor`. Proponer ≠ activar; solo destinos project-local. Tiers de soporte host-level: 3 hosts son `supported` (`devin`, `opencode` y `antigravity`); el resto es `experimental`. Overrides de surface: `antigravity:ide=experimental`. 3 hosts (`devin`, `opencode` y `antigravity`) también pueden instalar artefactos hook-gate explícitos limitados a tools de clase edición<!-- /GENERATED:host-surface --> |
 | `hooks install/uninstall` | Bloque administrado en `post-commit`, idempotente, nunca toca hooks del usuario |
 | `helper install/list` | Helper scripts project-local con manifiesto declarativo (el harness nunca los ejecuta) |
 | `specification clarify` | Sesiones de clarificación fechadas, create-only, sobre la spec |
@@ -196,27 +200,29 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — 40 tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->40<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
-### Read-only locales (26) — `readOnlyHint`, `openWorldHint:false`
+### Read-only locales (<!-- GENERATED:mcp-readonly-count -->26<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
-`approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`,
-`get_task`, `goal_list`, `inspect`, `list_tasks`, `mcp_inventory`,
-`memory_proposals`, `memory_read`,
-`memory_status`, `methodology_check`, `metrics`, `plan_get`, `plan_next`,
-`plan_preview`,
-`resource_diagnose`, `resource_search`, `session_get`, `specification_get`,
-`status`, `task_link_suggest`, `task_suggest`, `workflow_packet`
+<!-- GENERATED:mcp-readonly-list -->
+`approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
+`goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
+`memory_status`, `methodology_check`, `metrics`, `plan_get`, `plan_next`, `plan_preview`,
+`resource_diagnose`, `resource_search`, `session_get`, `specification_get`, `status`,
+`task_link_suggest`, `task_suggest`, `workflow_packet`
+<!-- /GENERATED:mcp-readonly-list -->
 
-### Read-only con backend (6) — `readOnlyHint` + `openWorldHint:true`
+### Read-only con backend (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
 
 Semántica de lectura, pero el handler lanza el binario `vantadb-server`
 enrolado y envía datos al backend de memoria configurado:
 
+<!-- GENERATED:mcp-backend-list -->
 `context`, `memory_context`, `memory_get`, `memory_recall`, `memory_search`,
 `session_resume`
+<!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (8)
+### Escritura local (<!-- GENERATED:mcp-write-count -->8<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|
@@ -236,21 +242,22 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — 38 rutas GET (una admite PUT opt-in)
+## 4. API local — <!-- GENERATED:api-route-count -->38<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
 
+<!-- GENERATED:api-route-list -->
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
-`plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` ·
-`artifacts` · `artifacts/:kind/:id` · `journal/operations` ·
-`journal/operations/:id` · `captures` · `memory` · `checklists` ·
-`constitution` · `active-task` · `goals` · `goals/:id` · `metrics` ·
-`reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
-`approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` ·
-`workflow` · `graph/files` · `rules`
+`plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
+`artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` · `captures` ·
+`memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
+`metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
+`approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` · `workflow` ·
+`graph/files` · `rules`
+<!-- /GENERATED:api-route-list -->
 
 Seguridad: loopback únicamente, anti-DNS-rebinding (Host/Origin),
 `Cache-Control: no-store`, `nosniff`, `no-referrer`. Solo lectura por
-defecto: todo método no-GET recibe 405. La única excepción es opt-in —
+defecto: todo método no-GET recibe 405. El acceso de escritura es opt-in —
 `PUT /api/catalog/:kind/:id` (edición acotada de documento de catálogo con
 verificación CAS y cuerpo JSON acotado) existe solo cuando la API se arranca
 con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
@@ -258,11 +265,13 @@ con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
 método inexistente. La superficie estática del visor sigue siendo GET-only
 en todos los modos.
 
-## 5. Visor — 16 vistas
+## 5. Visor — <!-- GENERATED:viewer-count -->16<!-- /GENERATED:viewer-count --> vistas
 
-Workspace · Tasks · Plans · Goals · State · Sessions · Approvals · Journal ·
-Artifacts · Captures · Memory · Reports · Graph · Metrics · Catalog · System
-(Graph = DAG de dependencias + funnel de lifecycle).
+<!-- GENERATED:viewer-list -->
+Espacio de trabajo · Tareas · Planes · Metas · Estado · Sesiones · Aprobaciones · Diario ·
+Artefactos · Capturas · Memoria · Informes · Grafo · Métricas · Catálogo · Sistema
+<!-- /GENERATED:viewer-list -->
+(Grafo = DAG de dependencias + funnel de lifecycle).
 
 Producto: Markdown renderizado (react-markdown+GFM), i18n EN/ES, `ErrorBoundary`
 por pestaña con retry y detalles colapsables, a11y (teclado en filas, `aria-*`,
@@ -318,16 +327,17 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 
 ## 9. Recursos canónicos (proyectables)
 
-Las entradas canónicas del manifest se organizan físicamente por tiers:
-`core/` = 89, `advanced/` = 54 y `experimental/` = 1 recursos de catálogo;
-`resources/i18n/` contiene traducciones fuera de ese conteo. Inventario por
-tipo: 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
-11 prompts · 5 profiles · 1 mcp = **144 entradas** + 36 aliases. `manifest.json`
-v`0.1.9` es el catálogo con snapshots SHA (`catalog check` verifica drift;
-byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado
-opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/
-`references`; `mcps` es opcional (gating de descriptores MCP por perfil —
-`core` declara `mcp/scopegrain`, que suplementa todo packet).
+<!-- GENERATED:canonical-resources -->
+Las entradas canónicas del manifest se organizan físicamente por tiers: `core/` = 89,
+`advanced/` = 54 y `experimental/` = 1 recursos de catálogo; `resources/i18n/` contiene
+traducciones fuera de ese conteo. Inventario por tipo: 44 skills · 23 rules · 18 commands ·
+15 agents · 27 references · 11 prompts · 5 profiles · 1 mcp = **144 entradas** + 36 aliases.
+`manifest.json` v`0.1.9` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
+por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
+opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que
+suplementa todo packet).
+<!-- /GENERATED:canonical-resources -->
 
 ## 10. Estado y rutas
 

@@ -72,6 +72,7 @@ otra maquina de estados.
 
 ## 5. Inventario del catalogo
 
+<!-- GENERATED:catalog-inventory -->
 El inventario del manifest activo (`resources/manifest.json` v`0.1.9`)
 contiene **144 entradas**:
 
@@ -91,10 +92,11 @@ aliases no son equivalentes.
 Las 44 skills activas no certifican las skills del archivo original.
 La fuente del catalogo es `resources/manifest.json`; las propuestas y
 snapshots no constituyen autorizacion para activar herramientas.
+<!-- /GENERATED:catalog-inventory -->
 
 ### Procedimientos
 
-Los 18 comandos del catalogo se agrupan por responsabilidad:
+Los <!-- GENERATED:catalog-command-count -->18<!-- /GENERATED:catalog-command-count --> comandos del catalogo se agrupan por responsabilidad:
 
 - Planificacion y ejecucion: `plan-work`, `implement-task`,
   `coordinate-plan`, `specify-change`, `triage-work`.
@@ -111,15 +113,18 @@ ejecuta un modelo ni delega por si mismo.
 
 ### Roles y perfiles
 
-Los 15 roles son `requirements-analyst`, `verification-engineer`,
-`integration-engineer`, `release-engineer`, `lead`, `architect`,
-`implementer`, `algorithm-specialist`, `security-auditor`,
-`resilience-tester`, `performance-engineer`, `documentation`, `researcher`,
-`reviewer` y `harness-maintainer`. Son responsabilidades, no identidades
+<!-- GENERATED:catalog-roles -->
+Los 15 roles son `requirements-analyst`, `verification-engineer`, `integration-engineer`,
+`release-engineer`, `lead`, `architect`, `implementer`, `algorithm-specialist`,
+`security-auditor`, `resilience-tester`, `performance-engineer`, `documentation`,
+`researcher`, `reviewer` y `harness-maintainer`. Son responsabilidades, no identidades
 autenticadas ni elecciones de modelo.
+<!-- /GENERATED:catalog-roles -->
 
-Los cinco perfiles son `core`, `web`, `rust`, `python` y `database`.
-Los perfiles optativos no instalan stacks ni autorizan herramientas.
+<!-- GENERATED:catalog-profiles -->
+Los 5 perfiles son `core`, `web`, `rust`, `python` y `database`. Los perfiles optativos no
+instalan stacks ni autorizan herramientas.
+<!-- /GENERATED:catalog-profiles -->
 
 ## 6. Datos y ubicaciones
 
@@ -226,25 +231,29 @@ Ver [onboarding](onboarding.md) y [workflows](workflows.md).
 
 ## 11. MCP opcional
 
-El servidor MCP ofrece **40 herramientas** estrictamente vinculadas al
-proyecto y configuracion seleccionados al iniciar: **26 de solo lectura**
-(`READ_ONLY`), **6 que escriben estado local** bajo la misma disciplina
-CAS/lock que el CLI (`WRITE_LOCAL`: `scopegrain_next_task` con
-`claimBy`, `scopegrain_task_meta`, `scopegrain_task_transition`,
-`scopegrain_task_create`, `scopegrain_memory_add`,
-`scopegrain_goal_create`), **2 de descarte** (`WRITE_DISCARD`:
-`scopegrain_task_disposition`, `scopegrain_goal_transition`, ambas con
-`destructiveHint: true` por sus semanticas de descarte) y **6 de lectura
-de backend** (`READ_BACKEND`) que lanzan el binario `vantadb-server`
-enrolado y llevan `openWorldHint: true`
-(`scopegrain_context`, `scopegrain_session_resume`,
-`scopegrain_memory_get`, `scopegrain_memory_search`,
-`scopegrain_memory_recall`, `scopegrain_memory_context`). Entre las de
-lectura puramente local estan `scopegrain_specification_get`,
-`scopegrain_approval_get`, `scopegrain_methodology_check`,
-`scopegrain_memory_read`, `scopegrain_goal_list`,
-`scopegrain_metrics` y `scopegrain_task_suggest` (sugerencia declarativa
-de skills por metadatos de tarea; nunca escribe `task.skills`).
+<!-- GENERATED:mcp-inventory -->
+El servidor MCP ofrece **40 herramientas** estrictamente vinculadas al proyecto y
+configuracion seleccionados al iniciar: **26 de solo lectura local** (`READ_ONLY`:
+`scopegrain_approval_get`, `scopegrain_artifact_get`, `scopegrain_catalog_get`,
+`scopegrain_catalog_list`, `scopegrain_check_action`, `scopegrain_get_task`,
+`scopegrain_goal_list`, `scopegrain_inspect`, `scopegrain_list_tasks`,
+`scopegrain_mcp_inventory`, `scopegrain_memory_proposals`, `scopegrain_memory_read`,
+`scopegrain_memory_status`, `scopegrain_methodology_check`, `scopegrain_metrics`,
+`scopegrain_plan_get`, `scopegrain_plan_next`, `scopegrain_plan_preview`,
+`scopegrain_resource_diagnose`, `scopegrain_resource_search`, `scopegrain_session_get`,
+`scopegrain_specification_get`, `scopegrain_status`, `scopegrain_task_link_suggest`,
+`scopegrain_task_suggest`, `scopegrain_workflow_packet`), **6 que escriben estado local**
+bajo la misma disciplina CAS/lock que el CLI (`WRITE_LOCAL`: `scopegrain_goal_create`,
+`scopegrain_memory_add`, `scopegrain_next_task`, `scopegrain_task_create`,
+`scopegrain_task_meta`, `scopegrain_task_transition`), **2 de descarte** (`WRITE_DISCARD`:
+`scopegrain_goal_transition`, `scopegrain_task_disposition`; ambas con
+`destructiveHint: true` por sus semanticas de descarte) y **6 de lectura de backend**
+(`READ_BACKEND`: `scopegrain_context`, `scopegrain_memory_context`, `scopegrain_memory_get`,
+`scopegrain_memory_recall`, `scopegrain_memory_search`, `scopegrain_session_resume`) que
+lanzan el binario `vantadb-server` enrolado y llevan `openWorldHint: true`.
+`scopegrain_next_task` admite `claimBy`; `scopegrain_task_suggest` es una sugerencia
+declarativa de skills desde metadatos de tarea y nunca escribe `task.skills`.
+<!-- /GENERATED:mcp-inventory -->
 
 El transporte opcional es stdio. La carga del SDK es perezosa; las
 dependencias declaradas son `@modelcontextprotocol/sdk` 1.27.1 y `zod`

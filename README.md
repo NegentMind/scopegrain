@@ -27,9 +27,11 @@ risks.
   auditable trail. The installed host gates cover edit-class tools only
   (`gateCoverage` in `policy/operation-limits.json`); shell, network and
   MCP tools stay outside the gate.
+<!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
   16 views, EN/ES) and a 40-tool MCP server keep human operators and agents
   aligned without leaving the repository.
+<!-- /GENERATED:readme-visibility -->
 
 The product is called Scopegrain. `scopegrain` is the CLI entry point
 and the MCP server name (`scopegrain_*` tools). Project configuration
@@ -49,7 +51,7 @@ only the verbs below.
 | Health check | `doctor` | Diagnoses configuration, generated files, journal, stores, hooks, MCP deps, user artifacts and optional integrations — read-only, never repairs silently |
 | Re-investigation | `investigate --diff` | Compares the current project evidence with the recorded discovery decisions and reports what changed |
 | Code structure | `structure status` / `refresh` | Checks freshness stat-only or rebuilds the persisted structural index when stale (`context` stays strictly read-only) |
-| Dashboard | `view` | Starts the local web dashboard (16 views, EN/ES); it is read-only by default and never mutates state unless catalog editing is explicitly enabled with `--allow-write` |
+| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->16<!-- /GENERATED:readme-viewer-count --> views, EN/ES); it is read-only by default and never mutates state unless catalog editing is explicitly enabled with `--allow-write` |
 | Verification | `verify approve` + `verify run` | Whitelists a verification command, then runs only approved commands with bounded output |
 | Decisions | `approval answer` | Resolves pending human-in-the-loop approvals |
 | Request intake | `intake.mode` in `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — classifies each request and persists a record; edit the `"intake"` key directly (not a wizard question, not carried by `--answers`) |

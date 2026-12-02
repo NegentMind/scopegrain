@@ -74,6 +74,8 @@ jobs:
       # the highest-risk core modules plus everything they import.
       - name: Lint the core
         run: npm run lint:core
+      - name: Check generated documentation freshness
+        run: node scripts/generate-docs.mjs --check
       - name: Typecheck the core (incremental allowlist)
         run: npm run typecheck:core
       # End-to-end smoke of the committed CLI entrypoint: a throwaway

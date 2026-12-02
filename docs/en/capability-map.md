@@ -1,11 +1,13 @@
 <!-- translated-from: docs/capability-map.md @ 2026-12-01 -->
 # Scopegrain — Complete capability map
 
-Detailed catalog of surfaces, subsystems, commands and guarantees of the
-harness. Reference state: `develop` branch, `scopegrain@0.1.1`, catalog
-`144` entries (`manifest.json` v`0.1.9`, physically organized into the
-`core`, `advanced` and `experimental` tiers); the current test-suite figure is
-recorded in [verification](verification.md) (it changes with every run).
+<!-- GENERATED:reference-state -->
+Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
+state: `develop` branch, `scopegrain@0.1.1`, catalog `144` entries (`manifest.json`
+v`0.1.9`, physically organized into the `core`, `advanced` and `experimental` tiers); the
+current test-suite figure is recorded in [verification](verification.md) (it changes with
+every run).
+<!-- /GENERATED:reference-state -->
 
 > English translation of the canonical Spanish document
 > (`../capability-map.md`). The Spanish version prevails.
@@ -19,13 +21,15 @@ recorded in [verification](verification.md) (it changes with every run).
 
 ## 1. Entry surfaces
 
+<!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 163 registered subcommands, lazy per-command imports | Human and agent |
+| CLI `bin/scopegrain.mjs` | 163 registered subcommands across 44 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 40 `scopegrain_*` tools: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 8 writers (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
-| Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — one route admits PUT only with the `--allow-write` opt-in |
+| Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 144 entries + 36 aliases | Projectable into the project |
+<!-- /GENERATED:entry-surface-rows -->
 
 ---
 
@@ -113,7 +117,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 | `catalog legacy/legacy-show` | Frozen provenance of legacy resources (metadata only) |
 | `resource search/diagnose` | Installed resources vs snapshot; tamper-evidence |
 | `resource restore-plan/restore` | CAS restore with TOCTOU re-verification |
-| `host activate` | Native fragments per host+surface; known hosts: claude, codex, opencode, devin, antigravity, copilot, cursor, hermes, generic, cline, roo, kilo, gemini-cli and windsurf. Every destination declares `activationMode: apply\|merge\|manual` (the legacy `manualMerge` field is retained, deprecated); merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) are machine-local, gitignored and audited by `doctor`'s `host-merge-targets` check. Proposing ≠ activating; project-local destinations only. Support tiers: `devin`, `opencode` and `antigravity` are `supported`; the rest are `experimental` (including the `antigravity:ide` override). Devin/OpenCode/Antigravity can also install explicit hook-gate artifacts limited to edit-class tools |
+| `host activate` | <!-- GENERATED:host-surface -->Native fragments per host+surface; 14 known hosts: claude, codex, opencode, devin, antigravity, copilot, cursor, hermes, generic, cline, roo, kilo, gemini-cli and windsurf. Every destination declares `activationMode: apply\|merge\|manual` (the legacy `manualMerge` field is retained, deprecated); merge targets (`.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`, `.agents/mcp_config.json`, `.devin/mcp_config.json`) are machine-local, gitignored and audited by `doctor`'s `host-merge-targets` check. Proposing ≠ activating; project-local destinations only. Host-level support tiers: 3 hosts are `supported` (`devin`, `opencode` and `antigravity`); the rest are `experimental`. Surface overrides: `antigravity:ide=experimental`. 3 hosts (`devin`, `opencode` and `antigravity`) can also install explicit hook-gate artifacts limited to edit-class tools<!-- /GENERATED:host-surface --> |
 | `hooks install/uninstall` | Managed block in `post-commit`, idempotent, never touches user hooks |
 | `helper install/list` | Project-local helper scripts with a declarative manifest (the harness never runs them) |
 | `specification clarify` | Dated clarification sessions, create-only, over the spec |
@@ -197,27 +201,29 @@ The tables above list verbs, not their write contract. How to read them
 
 ---
 
-## 3. MCP — 40 `scopegrain_*` tools
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->40<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
 
-### Local read-only (26) — `readOnlyHint`, `openWorldHint:false`
+### Local read-only (<!-- GENERATED:mcp-readonly-count -->26<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
-`approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`,
-`get_task`, `goal_list`, `inspect`, `list_tasks`, `mcp_inventory`,
-`memory_proposals`, `memory_read`,
-`memory_status`, `methodology_check`, `metrics`, `plan_get`, `plan_next`,
-`plan_preview`,
-`resource_diagnose`, `resource_search`, `session_get`, `specification_get`,
-`status`, `task_link_suggest`, `task_suggest`, `workflow_packet`
+<!-- GENERATED:mcp-readonly-list -->
+`approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
+`goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
+`memory_status`, `methodology_check`, `metrics`, `plan_get`, `plan_next`, `plan_preview`,
+`resource_diagnose`, `resource_search`, `session_get`, `specification_get`, `status`,
+`task_link_suggest`, `task_suggest`, `workflow_packet`
+<!-- /GENERATED:mcp-readonly-list -->
 
-### Backend read-only (6) — `readOnlyHint` + `openWorldHint:true`
+### Backend read-only (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
 
 Read semantics, but the handler spawns the enrolled `vantadb-server`
 binary and sends data to the configured memory backend:
 
+<!-- GENERATED:mcp-backend-list -->
 `context`, `memory_context`, `memory_get`, `memory_recall`, `memory_search`,
 `session_resume`
+<!-- /GENERATED:mcp-backend-list -->
 
-### Local write (8)
+### Local write (<!-- GENERATED:mcp-write-count -->8<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutation | Annotation |
 |---|---|---|
@@ -239,32 +245,35 @@ untranslated.
 
 ---
 
-## 4. Local API — 38 GET routes (one admits opt-in PUT)
+## 4. Local API — <!-- GENERATED:api-route-count -->38<!-- /GENERATED:api-route-count --> GET routes (<!-- GENERATED:api-write-note -->1 endpoint admits opt-in PUT<!-- /GENERATED:api-write-note -->)
 
+<!-- GENERATED:api-route-list -->
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
-`plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` ·
-`artifacts` · `artifacts/:kind/:id` · `journal/operations` ·
-`journal/operations/:id` · `captures` · `memory` · `checklists` ·
-`constitution` · `active-task` · `goals` · `goals/:id` · `metrics` ·
-`reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
-`approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` ·
-`workflow` · `graph/files` · `rules`
+`plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
+`artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` · `captures` ·
+`memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
+`metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
+`approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` · `workflow` ·
+`graph/files` · `rules`
+<!-- /GENERATED:api-route-list -->
 
 Security: loopback only, anti-DNS-rebinding (Host/Origin),
 `Cache-Control: no-store`, `nosniff`, `no-referrer`. Read-only by
-default: every non-GET method receives 405. The single exception is
-opt-in — `PUT /api/catalog/:kind/:id` (a bounded catalog document edit
+default: every non-GET method receives 405. Write access is opt-in —
+`PUT /api/catalog/:kind/:id` (a bounded catalog document edit
 with CAS verification and bounded JSON body) exists only when the API is
 started with `--allow-write` (`view --allow-write`); without that opt-in
 PUT receives 403 `WRITE_DISABLED` instead of 405, so callers can tell a
 disabled capability apart from a nonexistent method. The viewer static
 surface stays GET-only in every mode.
 
-## 5. Viewer — 16 views
+## 5. Viewer — <!-- GENERATED:viewer-count -->16<!-- /GENERATED:viewer-count --> views
 
-Workspace · Tasks · Plans · Goals · State · Sessions · Approvals · Journal ·
+<!-- GENERATED:viewer-list -->
+Workspace · Work items · Plans · Goals · State · Sessions · Approvals · Journal ·
 Artifacts · Captures · Memory · Reports · Graph · Metrics · Catalog · System
+<!-- /GENERATED:viewer-list -->
 (Graph = dependency DAG + lifecycle funnel).
 
 Product: rendered Markdown (react-markdown+GFM), EN/ES i18n, per-tab
@@ -323,17 +332,17 @@ plus `RESEARCH`, `STALL`, `ABANDON` (terminal). Rules:
 
 ## 9. Canonical resources (projectable)
 
-The manifest's canonical entries are physically organized by tier:
-`core/` = 89, `advanced/` = 54 and `experimental/` = 1 catalog resources;
-`resources/i18n/` holds translations outside that count. Inventory by
-kind: 44 skills · 23 rules · 18 commands · 15 agents · 27 references ·
-11 prompts · 5 profiles · 1 mcp = **144 entries** + 36 aliases. `manifest.json`
+<!-- GENERATED:canonical-resources -->
+The manifest's canonical entries are physically organized by tier: `core/` = 89, `advanced/`
+= 54 and `experimental/` = 1 catalog resources; `resources/i18n/` holds translations outside
+that count. Inventory by kind: 44 skills · 23 rules · 18 commands · 15 agents · 27
+references · 11 prompts · 5 profiles · 1 mcp = **144 entries** + 36 aliases. `manifest.json`
 v`0.1.9` is the catalog with SHA snapshots (`catalog check` verifies drift;
-byte-deterministic, no `generatedAt`); installation via
-`init`/`update`, opt-in versioning per category. Required profile keys
-are `skills`/`rules`/`references`; `mcps` is optional (per-profile MCP
-descriptor gating — `core` declares `mcp/scopegrain`, supplementing
-every packet).
+byte-deterministic, no `generatedAt`); installation via `init`/`update`, opt-in versioning
+per category. Required profile keys are `skills`/`rules`/`references`; `mcps` is optional
+(per-profile MCP descriptor gating — `core` declares `mcp/scopegrain`, supplementing every
+packet).
+<!-- /GENERATED:canonical-resources -->
 
 ## 10. State and paths
 
