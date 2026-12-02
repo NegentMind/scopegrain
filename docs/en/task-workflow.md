@@ -55,7 +55,17 @@ cannot express; the runtime reads and pins them (`transition.mjs`,
 divergence = `POLICY_INVALID`): `terminalDispositions` =
 `discarded`/`cancelled` with `terminalDispositionTarget` = `ABANDON`,
 and `methodologyRevalidatedTargets` = `ACT`/`ACCEPT`/`CLOSE` (the
-targets requiring a revalidated methodology gate).
+targets requiring a revalidated methodology gate), plus
+`consecutiveStallThreshold` = `2`.
+
+The runtime `consecutiveStalls` counter counts entries into `STALL` since
+the latest downstream progress (`VERIFY`, `COLLATERAL`, `EVALUATE`,
+`REVIEW`, `ACCEPT` or `CLOSE`). `STALL -> PLAN` does not reset it
+silently: at the threshold, non-progress transitions fail with
+`STALL_GATE_BLOCKED`; only real progress, `ABANDON`, or an audited
+`stallClearance` `{by, reason}` on `STALL -> PLAN` may continue. Terminal
+`discarded`/`cancelled` dispositions require a non-empty `reason` both at
+write time and in stored data.
 
 There is one exception that is not a policy edge: `REVIEW -> REVIEW`
 is admitted in code exclusively as an evidence attachment. It allows
@@ -125,7 +135,13 @@ in `policy/operation-limits.json` (legacy `BUDGET_LIMITS` equivalent);
 an explicit `null` disables that measure. Counts cover recorded
 operations only — transitions, `check_action`, `verify run`, member
 dispatches — never native tool calls
-(`budgetMeasures: explicitly-recorded-operations-only`).
+(`budgetMeasures: explicitly-recorded-operations-only`). Consumption is
+persisted in a journaled per-task ledger (`<state>/budgets/tasks/`) with
+auditable pre/post-images; the `preAction` evaluator exposes
+`when.budgetExhausted`, and a `preAction` rule can gate or block
+actions once a measure reaches its ceiling. The event
+that exactly reaches the limit is recorded; the next operation fails with
+`BUDGET_EXHAUSTED` pending an owner decision.
 
 Two deliberately distinct dependency layers: a plan's DAG
 (`tasks[].dependsOn` by keys) is the hard constraint — the ACT gate
@@ -301,6 +317,16 @@ with `verdict:"approve"`:
 must match the stored author and `reviewerContext` must be non-empty
 and different. These are recorded declarations, not authenticated
 identity.
+
+Opt-in strict contract: `verification.schemaVersion:2` turns every check
+into a `verifyRun` reference to journaled `verify run` evidence; run ids
+cannot be reused and command/cwd/result must match the artifact.
+`review.schemaVersion:2` adds distinct registered-session
+`authorContextId` and `reviewerContextId`; the author session must belong
+to the task. Both contracts are validated on attach, ACCEPT and CLOSE.
+Legacy payloads (no schemaVersion or version 1) remain valid as
+grandfathered attestations; `doctor` marks them as warnings and never
+migrates them. Full contract in [verification.md](verification.md).
 
 ## Invalidation
 

@@ -50,8 +50,18 @@ las aristas no pueden expresar; el runtime las lee y fija
 `terminalDispositions` = `discarded`/`cancelled` con
 `terminalDispositionTarget` = `ABANDON`, y
 `methodologyRevalidatedTargets` = `ACT`/`ACCEPT`/`CLOSE` (los destinos
-que requieren gate metodologico revalidado).
+que requieren gate metodologico revalidado), y
+`consecutiveStallThreshold` = `2`.
 ```
+
+El contador runtime `consecutiveStalls` cuenta entradas a `STALL` desde el
+ultimo progreso downstream (`VERIFY`, `COLLATERAL`, `EVALUATE`, `REVIEW`,
+`ACCEPT` o `CLOSE`). `STALL -> PLAN` no lo resetea silenciosamente: al
+alcanzar el umbral, las transiciones no-progreso fallan con
+`STALL_GATE_BLOCKED`; solo el progreso real, `ABANDON`, o un
+`stallClearance` `{by, reason}` registrado en `STALL -> PLAN` continuan.
+Las disposiciones terminales `discarded`/`cancelled` exigen `reason` no
+vacia en la escritura y en el dato almacenado.
 
 Existe una excepcion que no es arista de la politica: `REVIEW -> REVIEW`
 se admite en codigo exclusivamente como adjunto de evidencia. Permite
@@ -119,7 +129,13 @@ ademas de `turns`/`notes`. Cada clave omitida cae al `budgetDefaults` de
 legacy); un `null` explicito desactiva esa medida. Las medidas cuentan
 solo operaciones registradas — transiciones, `check_action`,
 `verify run`, dispatch de miembros — nunca tool calls nativos
-(`budgetMeasures: explicitly-recorded-operations-only`).
+(`budgetMeasures: explicitly-recorded-operations-only`). El consumo se
+persiste en un ledger journalizado por tarea (`<state>/budgets/tasks/`),
+con pre/post-imagen auditable; la evaluacion `preAction` expone
+`when.budgetExhausted` y una regla `preAction` puede marcar o bloquear
+acciones cuando una medida llega a su techo. El caso
+que alcanza exactamente el limite queda registrado; la operacion siguiente
+falla con `BUDGET_EXHAUSTED` hasta decision del owner.
 
 Dos capas de dependencias, deliberadamente distintas: el DAG de un plan
 (`tasks[].dependsOn` por claves) es la restriccion fuerte — el gate ACT la
@@ -292,8 +308,17 @@ automaticamente.
 Alternativa `waived`: `{"mode":"waived","owner":"...","reference":"...",
 "reason":"...","verdict":"approve"}`. En modo `fresh`, `authorContext` debe
 coincidir con el autor almacenado y `reviewerContext` debe ser no vacio y
-distinto. Son
-declaraciones registradas, no identidad autenticada.
+distinto. Son declaraciones registradas, no identidad autenticada.
+
+Contrato estricto opt-in: `verification.schemaVersion:2` convierte cada check
+en una referencia `verifyRun` a evidencia journaled de `verify run`; los ids
+de ejecucion no pueden repetirse y comando/cwd/resultado deben coincidir con
+el artefacto. `review.schemaVersion:2` anade `authorContextId` y
+`reviewerContextId` de sesiones registradas distintas; la sesion autora debe
+pertenecer a la tarea. Ambos contratos se validan al adjuntar, aceptar y
+cerrar. Los payloads legacy (sin schemaVersion o version 1) permanecen
+validos como attestations grandfathered; `doctor` los marca como warnings,
+no los migra. Contrato completo en [verification.md](verification.md).
 
 ## Invalidacion
 

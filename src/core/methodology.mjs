@@ -13,9 +13,12 @@ import { unresolvedQuestions } from './clarify.mjs';
 import { getTask, listTasks } from './tasks.mjs';
 import { getPlan, listPlans } from './plans.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
+import { validateVerificationRunBindings } from './verify-runs.mjs';
+import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { resolveInside } from './paths.mjs';
 import { actionsFor, loadMethodologyPolicy } from './policy.mjs';
 import { applyPreActionHooks, loadHooksPolicy } from './hooks-policy.mjs';
+import { budgetStatus } from './budgets.mjs';
 import { checklistFindings } from './checklists.mjs';
 
 const INPUT_KEYS = new Set(['taskId', 'to', 'outcomeEvidenceId']);
@@ -102,14 +105,23 @@ function checkChecklist(ctx, task, issues) {
   }
 }
 
-function checkAcceptance(task, issues) {
+function checkAcceptance(ctx, task, issues) {
   let verification = null;
-  try { verification = validateVerification(task.verification); }
-  catch (e) {
+  try {
+    verification = validateVerification(task.verification);
+    if (verification.schemaVersion === 2) {
+      validateVerificationRunBindings(ctx, verification);
+    }
+  } catch (e) {
     issues.push(issue(e.code, `verification: ${e.message}`));
   }
-  try { validateReview(task.review, task); }
-  catch (e) {
+  try {
+    const review = validateReview(task.review, task);
+    if (review.mode === 'fresh'
+        && /** @type {any} */ (review).schemaVersion === 2) {
+      validateRegisteredReviewContexts(ctx, task, review);
+    }
+  } catch (e) {
     issues.push(issue(e.code, `review: ${e.message}`));
   }
   return verification;
@@ -272,7 +284,7 @@ export function evaluateMethodology(ctx, task,
       catch (e) { issues.push(issue(e.code, `task scope '${s}': ${e.message}`)); }
     }
     if (to === 'ACCEPT') {
-      checkAcceptance(task, issues);
+      checkAcceptance(ctx, task, issues);
       checkChecklist(ctx, task, issues);
     }
     return result(route);
@@ -295,7 +307,7 @@ export function evaluateMethodology(ctx, task,
   task.planKey !== null ? b.planDigest : b.taskDigest, issues);
   checkDependencies(task, b, issues);
   if (to === 'ACCEPT') {
-    const verification = checkAcceptance(task, issues);
+    const verification = checkAcceptance(ctx, task, issues);
     checkOutcome(ctx, task, b, verification, previousRevision, issues);
     checkChecklist(ctx, task, issues);
   }
@@ -371,8 +383,16 @@ export function evaluateTaskActions(ctx, task, { installRoot } = {}) {
       } catch { /* unreadable plan: no inherited classification */ }
     }
   }
+  // `when.budgetExhausted` reads the journaled ledger lazily and only when
+  // a policy rule declares the condition. Legacy unenrolled projects report
+  // a zero unjournaled budget, so the hook layer never rewrites their
+  // read-only/check-action contract retroactively.
+  const budget = policy.preAction.some((h) => h.when.budgetExhausted !== undefined)
+    ? budgetStatus(ctx, task.id)
+    : undefined;
   const hooks = applyPreActionHooks(task, statePermitted,
-    { ...(installRoot ? { installRoot } : {}), peers, classification });
+    { ...(installRoot ? { installRoot } : {}), peers, classification, budget });
   return { permitted: hooks.permitted, methodology,
-    actionHooks: { applied: hooks.applied, gated: hooks.gated } };
+    actionHooks: { applied: hooks.applied, gated: hooks.gated },
+    ...(budget ? { budget } : {}) };
 }

@@ -32,7 +32,7 @@ const PHASES = new Set(['before', 'after']);
 const PRE_ACTION_EFFECTS = new Set(['block', 'require-gate', 'record']);
 const PRE_ACTION_WHEN_KEYS = new Set(
   ['action', 'stateIn', 'scopeOver', 'skillsMissing', 'scopeOverlapIn',
-    'dataClassificationIn']);
+    'dataClassificationIn', 'budgetExhausted']);
 const STATE_RE = /^[A-Z]+$/;
 
 let cached = null;
@@ -173,6 +173,11 @@ export function loadHooksPolicy({ installRoot = INSTALL_ROOT } = {}) {
         throw err('POLICY_MALFORMED',
           `${at}.when.dataClassificationIn must be a non-empty array of public|internal|confidential|pii`);
       }
+      if (w.budgetExhausted !== undefined
+          && typeof w.budgetExhausted !== 'boolean') {
+        throw err('POLICY_MALFORMED',
+          `${at}.when.budgetExhausted must be boolean`);
+      }
       preAction.push({ id: h.id, when: w, then: h.then,
         reason: h.reason ?? null });
     }
@@ -204,7 +209,7 @@ function scopesOverlap(a, b) {
 // ctx exists (evaluateTaskActions); hooks-policy itself stays pure. A
 // task or peer with an empty scope declares no write region and never
 // overlaps; the task itself is excluded by id.
-function preActionMatches(w, task, action, peers, classification) {
+function preActionMatches(w, task, action, peers, classification, budget) {
   if (w.action !== '*' && w.action !== action) return null;
   if (w.stateIn !== undefined && !w.stateIn.includes(task.state)) {
     return null;
@@ -232,6 +237,11 @@ function preActionMatches(w, task, action, peers, classification) {
       && !w.dataClassificationIn.includes(classification)) {
     return null;
   }
+  if (w.budgetExhausted !== undefined) {
+    const exhausted = Array.isArray(budget?.exhausted)
+      && budget.exhausted.length > 0;
+    if (w.budgetExhausted !== exhausted) return null;
+  }
   return { conflicts };
 }
 
@@ -244,10 +254,11 @@ function preActionMatches(w, task, action, peers, classification) {
 /**
  * @param {any} task
  * @param {Iterable<string>} permitted
- * @param {{installRoot?: string, peers?: any, classification?: string}} options
+ * @param {{installRoot?: string, peers?: any, classification?: string,
+ *   budget?: any}} options
  */
 export function applyPreActionHooks(task, permitted,
-    { installRoot, peers, classification } = {}) {
+    { installRoot, peers, classification, budget } = {}) {
   const hooks = loadHooksPolicy({ installRoot }).preAction;
   if (hooks.length === 0) {
     return { permitted: [...permitted], applied: [], gated: [] };
@@ -259,7 +270,7 @@ export function applyPreActionHooks(task, permitted,
     let drop = false;
     for (const h of hooks) {
       const match = preActionMatches(
-        h.when, task, action, peers, classification);
+        h.when, task, action, peers, classification, budget);
       if (!match) continue;
       applied.push({ id: h.id, action, effect: h.then, reason: h.reason,
         ...(match.conflicts ? { with: match.conflicts } : {}) });

@@ -31,7 +31,8 @@
     "note": "Runtime-enforced content guards that transition edges cannot express. Read and pinned by transition.mjs; divergence fails POLICY_INVALID.",
     "terminalDispositions": ["discarded", "cancelled"],
     "terminalDispositionTarget": "ABANDON",
-    "methodologyRevalidatedTargets": ["ACT", "ACCEPT", "CLOSE"]
+    "methodologyRevalidatedTargets": ["ACT", "ACCEPT", "CLOSE"],
+    "consecutiveStallThreshold": 2
   },
   "acceptance": {
     "verificationStatuses": ["pass"],

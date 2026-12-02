@@ -38,6 +38,9 @@ const TASK_KEYS = new Set([
   'sideEffects', 'executionType', 'outputContract', 'reviewRubric',
   'fallback', 'contextInheritance', 'modelTier', 'directives',
   'sharedContext', 'dataClassification', 'budget',
+  // Runtime-owned loop-prevention counter (optional on stored records;
+  // absent means zero for pre-feature tasks). Never user-input normalized.
+  'consecutiveStalls',
 ]);
 const V3_KEYS = new Set([
   'backlog', 'disposition', 'priority', 'severity', 'type', 'effort',
@@ -194,6 +197,11 @@ function validateV3Fields(task, label) {
       if (!['kind', 'reason', 'at', 'by'].includes(k)) {
         throw err('TASK_MALFORMED', `${label}.disposition unknown key '${k}'`);
       }
+    }
+    if ((d.kind === 'discarded' || d.kind === 'cancelled')
+        && (typeof d.reason !== 'string' || d.reason.trim() === '')) {
+      throw err('TASK_MALFORMED',
+        `${label}.disposition ${d.kind} requires a non-empty reason`);
     }
   }
   if (task.priority !== null && !TASK_PRIORITIES.has(task.priority)) {
@@ -504,6 +512,12 @@ export function validateTaskShape(task, label = 'task') {
   }
   if (!Number.isSafeInteger(task.revision) || task.revision < 0) {
     throw err('TASK_MALFORMED', `${label}.revision must be a non-negative integer`);
+  }
+  if (task.consecutiveStalls !== undefined
+      && (!Number.isSafeInteger(task.consecutiveStalls)
+        || task.consecutiveStalls < 0)) {
+    throw err('TASK_MALFORMED',
+      `${label}.consecutiveStalls must be a non-negative integer`);
   }
   const isCanon = (v) => typeof v === 'string' && Number.isFinite(Date.parse(v))
     && new Date(Date.parse(v)).toISOString() === v;

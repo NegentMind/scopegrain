@@ -30,6 +30,8 @@ import {
   normalizeV3Input, V3_DEFAULTS,
 } from './tasks.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
+import { validateVerificationRunBindings } from './verify-runs.mjs';
+import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { checklistFindings } from './checklists.mjs';
 import { evaluateMethodology, evaluateTaskActions } from './methodology.mjs';
 import {
@@ -48,8 +50,27 @@ import {
 import { isRecordUUID } from './record-ownership-data.mjs';
 
 const TRANSITION_KEYS = new Set([
-  'id', 'to', 'expectedRevision', 'verification', 'review',
+  'id', 'to', 'expectedRevision', 'verification', 'review', 'stallClearance',
 ]);
+
+// Progress targets reuse the methodology's downstream-state definition
+// plus terminal CLOSE: reaching one proves the work advanced out of a
+// no-progress loop. STALL -> PLAN is only a reset when it carries the
+// explicit owner clearance below; otherwise it preserves the count.
+const STALL_PROGRESS_TARGETS = new Set([
+  'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW', 'ACCEPT', 'CLOSE',
+]);
+
+function validateStallClearance(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || Object.keys(value).some((k) => !['by', 'reason'].includes(k))
+      || typeof value.by !== 'string' || value.by.trim() === ''
+      || typeof value.reason !== 'string' || value.reason.trim() === '') {
+    throw err('INVALID_VALUE',
+      'stallClearance must be {by:<non-empty>,reason:<non-empty>}');
+  }
+  return { by: value.by.trim(), reason: value.reason.trim() };
+}
 
 function acquireLock(taskFile) {
   const lockPath = taskFile + '.lock';
@@ -90,6 +111,13 @@ export function validateTransitionInput(input) {
     throw err('INVALID_EVIDENCE',
       'evidence cannot be attached on a transition to ACT');
   }
+  if (input.stallClearance !== undefined) {
+    if (to !== 'PLAN') {
+      throw err('INVALID_VALUE',
+        'stallClearance is only meaningful on a transition to PLAN');
+    }
+    validateStallClearance(input.stallClearance);
+  }
 }
 
 // The canonical policy's `constraints` block declares the content guards
@@ -104,11 +132,30 @@ function workflowConstraints() {
   if (c === null || typeof c !== 'object' || Array.isArray(c)
       || !exact(c.terminalDispositions, ['discarded', 'cancelled'])
       || c.terminalDispositionTarget !== 'ABANDON'
-      || !exact(c.methodologyRevalidatedTargets, ['ACT', 'ACCEPT', 'CLOSE'])) {
+      || !exact(c.methodologyRevalidatedTargets, ['ACT', 'ACCEPT', 'CLOSE'])
+      || c.consecutiveStallThreshold !== 2) {
     throw err('POLICY_INVALID',
       'policy/workflow.json constraints diverge from the authored gates');
   }
   return c;
+}
+
+// Pre-feature records have no counter field. Deriving the count from the
+// authoritative transition history keeps them fail-closed instead of
+// granting a free bypass; once written, the explicit record field is the
+// current value and history remains audit evidence.
+export function consecutiveStallsFor(task) {
+  if (task.consecutiveStalls !== undefined) return task.consecutiveStalls;
+  let count = 0;
+  for (const h of Array.isArray(task.history) ? task.history : []) {
+    if (h?.event !== 'transition') continue;
+    if (h.to === 'STALL') count += 1;
+    else if (STALL_PROGRESS_TARGETS.has(h.to)
+        || (h.from === 'STALL' && h.to === 'PLAN' && h.stallClearance)) {
+      count = 0;
+    }
+  }
+  return count;
 }
 
 // All transition decision logic given the current stored record: revision
@@ -156,14 +203,44 @@ export function evaluateTaskTransition(ctx, task, input,
       `task is ${dispKind}; transition to ${constraints.terminalDispositionTarget} or clear disposition first`);
   }
 
+  const stallsBefore = consecutiveStallsFor(task);
+  const threshold = constraints.consecutiveStallThreshold;
+  const progressTarget = STALL_PROGRESS_TARGETS.has(to);
+  const clearance = input.stallClearance === undefined ? null
+    : validateStallClearance(input.stallClearance);
+  const clearanceApplies = clearance !== null
+    && task.state === 'STALL' && to === 'PLAN';
+  if (clearance !== null && !clearanceApplies) {
+    throw err('INVALID_VALUE',
+      'stallClearance only applies to STALL -> PLAN');
+  }
+  // At the policy threshold the loop is closed fail-closed: only a real
+  // downstream progress target, terminal ABANDON, or an explicit owner
+  // clearance on STALL -> PLAN may proceed. The clearance is declarative
+  // (like every owner field here), but it is required and audited rather
+  // than an invisible reset.
+  if (stallsBefore >= threshold && !progressTarget
+      && to !== constraints.terminalDispositionTarget && !clearanceApplies) {
+    throw err('STALL_GATE_BLOCKED',
+      `consecutive stall threshold ${threshold} reached (${stallsBefore}); `
+      + `${task.state} -> ${to} requires recorded progress, `
+      + `${constraints.terminalDispositionTarget}, or stallClearance on STALL -> PLAN`);
+  }
+
   let verification = task.verification;
   let review = task.review;
   if (input.verification !== undefined) {
     verification = validateVerification(input.verification);
+    if (verification.schemaVersion === 2) {
+      validateVerificationRunBindings(ctx, verification);
+    }
     if (input.review === undefined) review = null; // new verification voids review
   }
   if (input.review !== undefined) {
     review = validateReview(input.review, task);
+    if (review.mode === 'fresh' && review.schemaVersion === 2) {
+      validateRegisteredReviewContexts(ctx, task, review);
+    }
   }
   if (to === 'ACT') {
     verification = null; // returning to implementation voids evidence
@@ -184,6 +261,12 @@ export function evaluateTaskTransition(ctx, task, input,
     // requires every check to pass and the verdict to be approval.
     verification = validateVerification(verification);
     review = validateReview(review, task);
+    if (verification.schemaVersion === 2) {
+      validateVerificationRunBindings(ctx, verification);
+    }
+    if (review.mode === 'fresh' && review.schemaVersion === 2) {
+      validateRegisteredReviewContexts(ctx, task, review);
+    }
     const acceptance = loadPolicy().acceptance;
     if (!verification.checks.every(
         (c) => acceptance.verificationStatuses.includes(c.status))) {
@@ -207,19 +290,39 @@ export function evaluateTaskTransition(ctx, task, input,
     }
   }
 
+  let consecutiveStalls = stallsBefore;
+  if (to === 'STALL') consecutiveStalls += 1;
+  else if (progressTarget || clearanceApplies) consecutiveStalls = 0;
   const next = {
     ...task,
     state: to,
     revision: task.revision + 1,
     verification,
     review,
+    consecutiveStalls,
     updatedAt: at,
     history: [...task.history, {
       at, event: 'transition', from: task.state, to,
       revision: task.revision + 1, runId,
+      ...(clearanceApplies ? { stallClearance: clearance } : {}),
     }],
   };
+  if (consecutiveStalls === 0 && task.consecutiveStalls === undefined) {
+    delete next.consecutiveStalls; // absent is zero for pre-feature records
+  }
   validateTaskShape(next, `task ${id}`);
+  // CLOSE is the point at which evidence becomes terminal. Schema-2
+  // evidence is therefore re-resolved here even in manual methodology mode:
+  // an accepted task must not close on a reference whose journaled artifact
+  // or registered review context disappeared after ACCEPT.
+  if (to === 'CLOSE') {
+    if (verification?.schemaVersion === 2) {
+      validateVerificationRunBindings(ctx, verification);
+    }
+    if (review?.mode === 'fresh' && review?.schemaVersion === 2) {
+      validateRegisteredReviewContexts(ctx, task, review);
+    }
+  }
   // CLOSE re-runs the gate too: an approval valid at ACCEPT can be revoked
   // afterwards, and closure must not carry a stale grant. evaluateMethodology
   // only adds the outcome/acceptance proof for to === 'ACCEPT', so CLOSE gets
@@ -371,9 +474,11 @@ export function validateMetaUpdateInput(input) {
     const d = input.disposition;
     if (typeof d !== 'object' || Array.isArray(d)
         || !DISPOSITION_KINDS.has(d.kind)
-        || Object.keys(d).some((k) => !['kind', 'reason', 'by'].includes(k))) {
+        || Object.keys(d).some((k) => !['kind', 'reason', 'by'].includes(k))
+        || (['discarded', 'cancelled'].includes(d.kind)
+          && (typeof d.reason !== 'string' || d.reason.trim() === ''))) {
       throw err('INVALID_VALUE',
-        'disposition must be null or {kind:deferred|icebox|future|discarded|cancelled,reason?,by?}');
+        'disposition must be null or {kind:deferred|icebox|future|discarded|cancelled,reason?,by?}; discarded/cancelled require a non-empty reason');
     }
   }
 }
@@ -720,7 +825,8 @@ export function checkAction(ctx, taskId, action) {
     throw err('INVALID_ACTION', `unknown action '${String(action)}'`);
   }
   const task = getTask(ctx, taskId);
-  const { permitted, actionHooks } = evaluateTaskActions(ctx, task);
+  const evaluated = evaluateTaskActions(ctx, task);
+  const { permitted, actionHooks } = evaluated;
   const gate = actionHooks.gated.find((g) => g.action === action) ?? null;
   return {
     id: task.id,
@@ -732,6 +838,7 @@ export function checkAction(ctx, taskId, action) {
     // permitted set, plus the gate flag when this action is gated.
     actionHooks,
     ...(gate ? { gate } : {}),
+    ...(evaluated.budget ? { budget: evaluated.budget } : {}),
   };
 }
 
