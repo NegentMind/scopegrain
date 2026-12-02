@@ -128,8 +128,14 @@ jobs:
       - name: Run complete test suite with coverage report
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: npm run test:coverage
-      - name: Run eval scenario + golden replay suite
-        run: node --test tests/eval/*.test.mjs
+      # Declarative scenario parity (process vs in-process) is deterministic
+      # and runs here. The golden replay is deliberately excluded: its
+      # fixtures are recorded on one machine and embed environment detail
+      # (host CLIs, viewer build, absolute temp roots) that cannot be made
+      # portable without turning the gate into a tautology. Run it locally
+      # after changing a scenario: `npm run test:eval`.
+      - name: Run eval scenario parity suite
+        run: node --test tests/eval/scenarios.test.mjs
 
   audit:
     name: Dependency audit (informational)
