@@ -1011,7 +1011,10 @@ Contrato completo en `docs/verification.md`: nada se auto-aprueba ni se
 auto-ejecuta — `add`/`approve`/`discover` previsualizan como el resto de
 verbos mutantes, y `run` solo ejecuta un registro explicitamente
 aprobado como argv literal (acotado, nunca un shell). `--fail-on-error`
-propaga el codigo de salida del hijo (o 1 en timeout/senal) para CI.
+propaga el codigo de salida del hijo (o 1 en timeout/senal) para CI. En un
+workspace enrolled, `run` ademas journala evidencia `verify-run` y devuelve
+`runEvidence`; solo `runEvidence.reference` de una operacion confirmada puede
+alimentar verification `schemaVersion:2` (ver `docs/verification.md`).
 
 Nota Windows: `.cmd`/`.bat` siguen prohibidos. Como caso acotado,
 cuando `npm` o `npx` se pinea al shim extensionless de Node, `run` no usa

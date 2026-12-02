@@ -1007,7 +1007,10 @@ Full contract in `../verification.md`: nothing auto-approves or
 auto-executes — `add`/`approve`/`discover` preview like every other
 mutating verb, and `run` only executes an explicitly approved record as
 literal argv (bounded, never a shell). `--fail-on-error` propagates the
-child exit code (or 1 on timeout/signal) for CI.
+child exit code (or 1 on timeout/signal) for CI. In an enrolled workspace,
+`run` also journals `verify-run` evidence and returns `runEvidence`; only a
+confirmed operation's `runEvidence.reference` can feed verification
+`schemaVersion:2` (see `docs/en/verification.md`).
 
 Windows note: `.cmd`/`.bat` remain forbidden. As a bounded exception,
 when `npm` or `npx` is pinned to Node's extensionless shim, `run` uses

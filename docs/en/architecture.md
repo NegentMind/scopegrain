@@ -36,6 +36,7 @@ src/core/user-config.mjs  Optional global onboarding defaults (~/.config/scopegr
 src/core/context.mjs      Binds explicit project root + loaded config
 src/core/workspaces.mjs   Per-project identity, areas, internal scope authorization and mutable owned descriptor
 src/core/journal/index.mjs Internal create/update journal with CAS under lock and bounded outbox (shim: journal.mjs)
+src/core/journal/telemetry.mjs Read-only pilot exporter for aggregated/anonymized telemetry (re-exported through journal.mjs)
 src/core/record-history.mjs Pure validators for update changes and create/update chain coherence
 src/core/capture-data.mjs Pure capture note/ownership contracts
 src/core/captures.mjs     Typed capture store with journal proof

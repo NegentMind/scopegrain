@@ -25,6 +25,10 @@ import { failureSignatures } from './error-signature.mjs';
 import { readWorklog } from './worklog.mjs';
 import { validateSessionShape } from './sessions.mjs';
 import { validateVerifyStore, verifyStoreRel } from './verify-commands.mjs';
+import { inspectVerifyRunBinding } from './verify-runs.mjs';
+import { validateVerification, validateReview } from './evidence.mjs';
+import { inspectReviewIndependence } from './review-independence.mjs';
+import { validateTaskShape } from './tasks.mjs';
 import { gitHooksDir } from './hooks.mjs';
 import { detectHostClis } from './host-cli.mjs';
 import { prepareActivation } from '../hosts/activation.mjs';
@@ -67,6 +71,13 @@ const CHECK_FIX = {
   'verify-store': 'restore the store from `scopegrain restore --from '
     + '<bundle>` or remove it and re-seed with '
     + '`scopegrain verify discover --project . --apply`',
+  'verification-evidence': 'execute approved checks through '
+    + '`scopegrain verify run <id>` in an enrolled workspace and attach '
+    + 'verification schemaVersion 2 with the returned runEvidence.reference; '
+    + 'legacy unbound attestations remain grandfathered warnings',
+  'review-independence': 'register distinct author/reviewer session ids in '
+    + 'review schemaVersion 2, or record an explicit owner waiver; legacy '
+    + 'label-only reviews remain grandfathered warnings',
   'sessions': 'quarantine or repair the named session record files '
     + '(fail-closed by design)',
   'worklogs': 'quarantine or restore the named JSONL file from '
@@ -1301,6 +1312,129 @@ export function runDoctor(ctx, opts = {}) {
         ? 'viewer/dist/index.html present'
         : 'viewer/dist not built (API-only; run npm run build in viewer/)',
       { built });
+  }
+
+  // Verification-binding and review-independence posture over task records.
+  // Legacy schema-1 attestations are grandfathered and reported as warnings;
+  // schema-2 payloads are strict contract claims, so unresolved/mismatched
+  // journal evidence or unregistered review contexts fail the check.
+  const scanTaskEvidence = () => {
+    const out = {
+      checked: 0, malformed: [], verification: {
+        legacyUnbound: 0, bound: 0, invalid: [],
+      }, review: {
+        legacyUnregistered: 0, registered: 0, waived: 0, invalid: [],
+      },
+    };
+    let dirAbs;
+    try { dirAbs = resolveInside(projectRoot, config.paths.tasks, 'doctor:tasks'); }
+    catch { return out; }
+    const st = lstatOrNull(dirAbs);
+    if (!st || !st.isDirectory() || st.isSymbolicLink()) return out;
+    const cap = 200;
+    let entries;
+    try { entries = readDirBounded(dirAbs, cap).entries; }
+    catch (e) {
+      out.malformed.push(`tasks: ${e.code ?? e.message}`);
+      return out;
+    }
+    for (const entry of entries) {
+      if (!entry.name.endsWith('.json') || out.checked >= cap) continue;
+      if (!entry.isFile() || entry.isSymbolicLink()) continue;
+      out.checked += 1;
+      const label = `tasks/${entry.name}`;
+      let task;
+      try {
+        const lim = readFileLimited(path.join(dirAbs, entry.name),
+          loadLimits().maxDocumentBytes);
+        if (lim.exceeded) throw new Error('DOCUMENT_TOO_LARGE');
+        task = validateTaskShape(JSON.parse(decodeUtf8Strict(
+          lim.content, 'INVALID_UTF8', label)), label);
+      } catch (e) {
+        out.malformed.push(`${label}: ${e.code ?? e.message}`);
+        continue;
+      }
+      if (task.verification !== null && task.verification !== undefined) {
+        try {
+          const verification = validateVerification(task.verification);
+          if (verification.schemaVersion === 2) {
+            for (const [index, check] of verification.checks.entries()) {
+              const inspected = inspectVerifyRunBinding(ctx, check);
+              if (inspected.ok) out.verification.bound += 1;
+              else {
+                out.verification.invalid.push(
+                  `${task.id} check ${index}: ${inspected.code}`);
+              }
+            }
+          } else {
+            out.verification.legacyUnbound += verification.checks.length;
+          }
+        } catch (e) {
+          out.verification.invalid.push(`${task.id}: ${e.code ?? e.message}`);
+        }
+      }
+      if (task.review !== null && task.review !== undefined) {
+        try {
+          const review = validateReview(task.review, task);
+          const inspected = inspectReviewIndependence(ctx, task, review);
+          if (inspected.state === 'separate-registered') out.review.registered += 1;
+          else if (inspected.state === 'waived') out.review.waived += 1;
+          else if (inspected.state === 'legacy-declared') out.review.legacyUnregistered += 1;
+          else {
+            out.review.invalid.push(`${task.id}: ${inspected.code}`);
+          }
+        } catch (e) {
+          out.review.invalid.push(`${task.id}: ${e.code ?? e.message}`);
+        }
+      }
+    }
+    return out;
+  };
+  const evidenceScan = scanTaskEvidence();
+  {
+    const strictBad = evidenceScan.verification.invalid.length
+      + evidenceScan.malformed.length;
+    const legacy = evidenceScan.verification.legacyUnbound;
+    const ok = strictBad === 0 && legacy === 0;
+    const detail = strictBad > 0
+      ? `${strictBad} invalid strict verification binding(s): `
+        + [...evidenceScan.verification.invalid, ...evidenceScan.malformed]
+          .slice(0, 5).join('; ')
+      : legacy > 0
+        ? `${legacy} legacy verification check(s) lack executed verify-run evidence`
+        : evidenceScan.verification.bound > 0
+          ? `${evidenceScan.verification.bound} check(s) bound to journaled verify-run evidence`
+          : 'no verification evidence recorded';
+    push('verification-evidence', ok, detail, {
+      ...(strictBad === 0 && legacy > 0 ? { severity: 'warning' } : {}),
+      checkedTasks: evidenceScan.checked,
+      legacyUnbound: legacy,
+      bound: evidenceScan.verification.bound,
+      invalid: evidenceScan.verification.invalid.slice(0, 20),
+    });
+  }
+  {
+    const strictBad = evidenceScan.review.invalid.length
+      + evidenceScan.malformed.length;
+    const legacy = evidenceScan.review.legacyUnregistered;
+    const ok = strictBad === 0 && legacy === 0;
+    const detail = strictBad > 0
+      ? `${strictBad} invalid registered review context(s): `
+        + evidenceScan.review.invalid.slice(0, 5).join('; ')
+      : legacy > 0
+        ? `${legacy} legacy fresh review(s) use unregistered context labels`
+        : evidenceScan.review.registered > 0 || evidenceScan.review.waived > 0
+          ? `${evidenceScan.review.registered} registered independent review(s), `
+            + `${evidenceScan.review.waived} waived`
+          : 'no review evidence recorded';
+    push('review-independence', ok, detail, {
+      ...(strictBad === 0 && legacy > 0 ? { severity: 'warning' } : {}),
+      checkedTasks: evidenceScan.checked,
+      legacyUnregistered: legacy,
+      registered: evidenceScan.review.registered,
+      waived: evidenceScan.review.waived,
+      invalid: evidenceScan.review.invalid.slice(0, 20),
+    });
   }
 
   // User artifacts integrity: optional <configDir>/context.md plus JSON

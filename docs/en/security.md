@@ -117,7 +117,9 @@ not amount to a security certification.
 - **Attestations, not identity.** `authorContext`/`reviewerContext` and
   the evidence are registered declarations; there is no cryptographic
   authentication nor observation of what the host did outside the
-  flow.
+  flow. In review `schemaVersion:2`, `*ContextId` values resolve to
+  registered sessions and distinguish records, but still do not prove a real
+  host identity or context boundary.
 - **Declared, not measured, tokens.** Per-event session `tokens` and
   `tokenLimit` are caller declarations; the harness neither observes nor
   authenticates the host's real consumption
@@ -131,8 +133,11 @@ not amount to a security certification.
   Scopegrain; other tools can edit task files. The policy check and a
   session append do not constitute a distributed transaction with the
   host's native tools.
-- **Declared scope and evidence.** A check listed as `pass` does not
-  prove it ran; trust comes from the human process.
+- **Declared scope and evidence.** In legacy/schemaVersion-1 verification,
+  a check listed as `pass` does not prove it ran; trust comes from the human
+  process. In `schemaVersion:2`, the check does prove against the journal
+  that the harness executed the approved argv and observed the declared
+  result, but it does not prove coverage, intent or human authorship.
 - **Hashes, not product observation.** Bindings and approvals detect
   drift of validated records/payloads, not changes to every cited file
   or the worktree. They do not authenticate actor/reviewer, do not lock

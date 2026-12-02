@@ -113,6 +113,9 @@ alcance probado y las limitaciones se registran en
 - **Attestations, no identidad.** `authorContext`/`reviewerContext` y las
   evidencias son declaraciones registradas; no hay autenticacion
   criptografica ni observacion de lo que el anfitrion hizo fuera del flujo.
+  En review `schemaVersion:2`, los `*ContextId` resuelven a sesiones
+  registradas y distinguen registros, pero siguen sin probar una frontera
+  real de identidad o de contexto del anfitrion.
 - **Tokens declarados, no medidos.** Los `tokens` por evento de sesion y
   el `tokenLimit` son declaraciones del llamador; el harness no observa
   ni autentica el consumo real del anfitrion
@@ -127,8 +130,11 @@ alcance probado y las limitaciones se registran en
   Scopegrain; otras herramientas pueden editar los archivos de tareas.
   La comprobacion de politica y el append de una sesion no constituyen
   una transaccion distribuida con las herramientas nativas del anfitrion.
-- **Scope y evidencia declarados.** Que un check figure como `pass` no
-  prueba que se ejecuto; la confianza la aporta el proceso humano.
+- **Scope y evidencia declarados.** En verification legacy/schemaVersion 1,
+  que un check figure como `pass` no prueba que se ejecuto; la confianza la
+  aporta el proceso humano. En `schemaVersion:2`, el check si prueba contra el
+  journal que el harness ejecuto el argv aprobado y observo el resultado
+  declarado, pero no prueba cobertura, intencion ni autoria humana.
 - **Hashes, no observacion del producto.** Los bindings y aprobaciones
   detectan deriva de registros/payloads validados, no cambios de todos los
   archivos citados o del worktree. No autentican actor/revisor, no bloquean

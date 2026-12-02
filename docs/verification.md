@@ -822,6 +822,80 @@ enlazada o no regular produce `VERIFY_EXEC_REJECTED`. Verificado con
 `node --test tests/verify-commands.test.mjs tests/verify-path-pin.test.mjs`
 (31 pass, 0 fail).
 
+### Evidencia ejecutada de `verify run` (verification schemaVersion 2)
+
+En un workspace enrolled, `verify run` tambien intenta journalar un artefacto
+inmutable de ejecucion en `<paths.state>/verify-runs/<runId>.json` como un
+evento `verify-run`. El JSON del resultado incluye `runEvidence`:
+
+- `state:'journaled'` + `reference` cuando la operacion quedo confirmada;
+- `state:'unconfirmed'` cuando existe una operacion recuperable pero aun no
+  confirmada;
+- `state:'not-journaled'` con `code`/`detail` cuando no hay enrollment o la
+  escritura fallo. Nunca se simula una referencia.
+
+`reference` tiene exactamente `{runId, commandId, operationId, eventId,
+sourceHash}`. Una verificacion `schemaVersion:2` debe copiar esa referencia en
+cada check como `verifyRun` y no puede omitirla ni reutilizar el mismo `runId`
+en dos checks:
+
+```json
+{
+  "schemaVersion": 2,
+  "checks": [{
+    "command": "node scripts/ok.mjs",
+    "cwd": ".",
+    "status": "pass",
+    "evidence": "verify-run journaled",
+    "verifyRun": {
+      "runId": "<uuid>",
+      "commandId": "vc<12-hex>",
+      "operationId": "<uuid>",
+      "eventId": "<uuid>",
+      "sourceHash": "<64-hex>"
+    }
+  }]
+}
+```
+
+Al adjuntar, aceptar y cerrar, el runtime resuelve el evento comprometido del
+journal, lee el snapshot por hash, valida el artefacto cerrado y exige
+coincidencia exacta de `command`, `cwd`, `commandId` y resultado derivado por
+el ejecutor. La derivacion es cerrada: timeout/senal => `error`; con asserts,
+`pass` solo si todos pasan; sin asserts, exit 0 => `pass` y cualquier otro
+codigo => `fail`. Una referencia inexistente, no comprometida, adulterada o
+reutilizada falla cerrado con `INVALID_EVIDENCE`. El artefacto durable guarda
+digests y conteos de stdout/stderr, no copia su contenido.
+
+Versionado y grandfathering: una verificacion sin `schemaVersion` o con
+`schemaVersion:1` sigue siendo la attestation historica. `doctor` la reporta
+en `verification-evidence` como warning (`legacyUnbound`) en vez de reescribir
+o rechazar registros antiguos. Los payloads `schemaVersion:2` invalidos son
+fallos estrictos. Esta evidencia prueba que el harness ejecuto ese argv
+aprobado y journalo la observacion acotada; no autentica identidad, intencion,
+cobertura semantica ni lo que ocurrio fuera del flujo supervisado.
+
+### Independencia registrada de review (review schemaVersion 2)
+
+La review `fresh` historica compara las cadenas declaradas `authorContext` y
+`reviewerContext`. Eso sigue siendo insuficiente para distinguir contextos:
+dos strings distintas pueden ser la misma sesion operativa. Una review
+`schemaVersion:2` anade `authorContextId` y `reviewerContextId` (UUIDs de
+sesiones registradas en `<paths.state>/sessions/`):
+
+- ambos ids son obligatorios, distintos y deben resolver a sesiones validas;
+- la sesion `authorContextId` debe pertenecer a la tarea revisada;
+- la sesion reviewer debe existir como registro independiente, pero no se
+  finge que su `taskId` demuestre la frontera real del anfitrion;
+- la validacion se repite al adjuntar, aceptar y cerrar.
+
+`doctor` clasifica la postura en `review-independence`:
+`separate-registered` para schemaVersion 2 valida, warning `legacy-declared`
+para reviews antiguas solo por etiquetas, `waived` para waiver explicito y
+fallo para registros estrictos ausentes/invalidos. Los identificadores siguen
+siendo declaraciones de contexto operativo, no identidad criptografica ni
+prueba de que el anfitrion ejecuto procesos mentales separados.
+
 ## Ancla externa del journal
 
 `journal export-anchor --project PATH [--config REL] [--apply]` construye un

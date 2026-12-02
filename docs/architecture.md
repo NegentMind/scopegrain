@@ -31,6 +31,7 @@ src/core/user-config.mjs  Defaults globales opcionales de onboarding (~/.config/
 src/core/context.mjs      Vincula project root explicito + config cargada
 src/core/workspaces.mjs   Identidad por proyecto, areas, autorizacion interna de scope y descriptor owned mutable
 src/core/journal/index.mjs Journal interno create/update con CAS bajo lock y outbox acotado (shim: journal.mjs)
+src/core/journal/telemetry.mjs Exportador piloto read-only de telemetria agregada/anonimizada (reexportado por journal.mjs)
 src/core/record-history.mjs Validadores puros de update changes y coherencia de cadena create/update
 src/core/capture-data.mjs Contratos puros de notas/ownership de captura
 src/core/captures.mjs     Store tipado de capturas con prueba journal
@@ -60,7 +61,9 @@ src/core/metrics.mjs      Agregado puro de outcomes terminales (cobertura, rewor
 src/core/methodology.mjs  Gates ACT/ACCEPT y acciones efectivas compartidas
 src/core/sessions.mjs     Operaciones registradas, CAS, presupuesto, resume y store owned mutable
 src/core/versioning.mjs   Ignore propio y propuestas externas por categoria
-src/core/evidence.mjs     Validacion de verification/review (attestations)
+src/core/evidence.mjs     Validacion pura de verification/review y formas schemaVersion 1/2
+src/core/verify-runs.mjs  Artefactos verify-run journaled y resolucion de bindings por evento/hash
+src/core/review-independence.mjs Clasificacion/validacion de contextos review registrados en sesiones
 src/core/transition.mjs   Transiciones CAS con lock por tarea, checkAction y store owned mutable
 src/core/bootstrap.mjs    Plan de init, preflight, apply con rollback
 src/core/doctor.mjs       Chequeo de salud de solo lectura
@@ -292,8 +295,14 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   existente es conflicto y nunca se recupera automaticamente. Escritura
   atomica via temporal exclusivo + rename; `finally` solo limpia el lock y
   el temporal propios.
-- **Evidencia:** verification y review son attestations declaradas; `ACT`
-  las invalida y una verificacion nueva invalida la review previa.
+- **Evidencia:** verification y review legacy (`schemaVersion` ausente o 1)
+  son attestations declaradas; `ACT` las invalida y una verificacion nueva
+  invalida la review previa. `schemaVersion:2` es opt-in estricto:
+  verification liga cada check a un evento `verify-run` comprometido en el
+  journal (comando/cwd/resultado coincidentes, sin reutilizacion) y review
+  fresh liga ambos contextos a sesiones registradas distintas; ambos se
+  revalidan al adjuntar, aceptar y cerrar. La evidencia maquina no autentica
+  identidad ni intencion.
 - **Sesiones:** el writer emite `schemaVersion: 2` y el lector acepta 1 y
   2; un append promueve una v1 almacenada a v2. `tokenLimit` y el campo
   `tokens` por evento (`{prompt, completion, total}`) son valores

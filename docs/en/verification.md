@@ -810,6 +810,81 @@ non-regular structure fails with `VERIFY_EXEC_REJECTED`. Verified with
 `node --test tests/verify-commands.test.mjs tests/verify-path-pin.test.mjs`
 (31 pass, 0 fail).
 
+### Executed `verify run` evidence (verification schemaVersion 2)
+
+In an enrolled workspace, `verify run` also attempts to journal an immutable
+execution artifact at `<paths.state>/verify-runs/<runId>.json` as one
+`verify-run` event. The result JSON includes `runEvidence`:
+
+- `state:'journaled'` plus `reference` when the operation was confirmed;
+- `state:'unconfirmed'` when a recoverable operation exists but is not yet
+  confirmed;
+- `state:'not-journaled'` with `code`/`detail` when enrollment is absent or
+  the write failed. A reference is never fabricated.
+
+`reference` is exactly `{runId, commandId, operationId, eventId,
+sourceHash}`. A `schemaVersion:2` verification must copy that reference into
+every check as `verifyRun`; no check may omit it and two checks may not reuse
+the same `runId`:
+
+```json
+{
+  "schemaVersion": 2,
+  "checks": [{
+    "command": "node scripts/ok.mjs",
+    "cwd": ".",
+    "status": "pass",
+    "evidence": "verify-run journaled",
+    "verifyRun": {
+      "runId": "<uuid>",
+      "commandId": "vc<12-hex>",
+      "operationId": "<uuid>",
+      "eventId": "<uuid>",
+      "sourceHash": "<64-hex>"
+    }
+  }]
+}
+```
+
+When evidence is attached, accepted and closed, the runtime resolves the
+committed journal event, reads the snapshot by hash, validates the closed
+artifact and requires exact agreement on `command`, `cwd`, `commandId` and
+the executor-derived result. The derivation is closed: timeout/signal =>
+`error`; with asserts, `pass` only when every assert passes; without asserts,
+exit 0 => `pass` and any other code => `fail`. A missing, uncommitted,
+adulterated or reused reference fails closed with `INVALID_EVIDENCE`. The
+durable artifact stores stdout/stderr digests and byte counts, not their
+contents.
+
+Versioning and grandfathering: verification without `schemaVersion`, or with
+`schemaVersion:1`, remains the historical attestation. `doctor` reports it in
+`verification-evidence` as a warning (`legacyUnbound`) instead of rewriting or
+rejecting old records. Invalid `schemaVersion:2` payloads are strict failures.
+This evidence proves that the harness executed that approved argv and
+journaled the bounded observation; it does not authenticate identity, intent,
+semantic coverage or anything outside the supervised flow.
+
+### Registered review independence (review schemaVersion 2)
+
+The historical `fresh` review compares the declared `authorContext` and
+`reviewerContext` strings. That is not enough to distinguish contexts: two
+different strings can name the same operational session. A
+`schemaVersion:2` review adds `authorContextId` and `reviewerContextId`
+(UUIDs of sessions registered under `<paths.state>/sessions/`):
+
+- both ids are required, distinct and must resolve to valid sessions;
+- the `authorContextId` session must belong to the reviewed task;
+- the reviewer session must exist as an independent registered record, but its
+  `taskId` is not falsely treated as proof of the real host boundary;
+- validation repeats when evidence is attached, accepted and closed.
+
+`doctor` classifies posture in `review-independence`:
+`separate-registered` for valid schemaVersion 2, a `legacy-declared` warning
+for old label-only reviews, `waived` for an explicit waiver, and failure for
+missing/invalid strict registrations. These identifiers remain declarations of
+operational context, not cryptographic identity or proof that the host really
+used separate reasoning contexts.
+
 ## External journal anchor
 
 `journal export-anchor --project PATH [--config REL] [--apply]` builds a

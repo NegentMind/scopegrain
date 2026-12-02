@@ -28,6 +28,7 @@ import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
 import { loadLimits } from './policy.mjs';
+import { journalVerifyRun } from './verify-runs.mjs';
 
 export const VERIFY_STORE_NAME = 'verify-commands.json';
 
@@ -917,7 +918,9 @@ export async function runVerifyCommand(ctx, id, options = {}) {
   const spawnArgs = rewrite
     ? [...rewrite.args, ...rec.argv.slice(1)] : rec.argv.slice(1);
   const cwdAbs = resolveCwd(ctx, rec.cwd);
+  const startedAt = new Date().toISOString();
   const started = Date.now();
+  let finishedAt = startedAt;
   return new Promise((resolve, reject) => {
     let child;
     try {
@@ -976,10 +979,12 @@ export async function runVerifyCommand(ctx, id, options = {}) {
       finish(reject, wrapSpawnError(e, exe));
     });
     child.on('close', (code, signal) => {
+      finishedAt = new Date().toISOString();
       finish(resolve, {
         id: rec.id,
         command: rec.command,
         argv: [...rec.argv],
+        fingerprint: rec.fingerprint,
         resolvedExe: spawnExe,
         resolvedArgv: [...spawnArgs],
         pinnedExe,
@@ -998,6 +1003,11 @@ export async function runVerifyCommand(ctx, id, options = {}) {
     });
   }).then((result) => {
     const evaluated = evalAsserts(asserts, result);
-    return evaluated === null ? result : { ...result, asserts: evaluated };
+    const executed = evaluated === null ? result : { ...result, asserts: evaluated };
+    // Evidence persistence is deliberately part of the run result, not a
+    // hidden side effect: enrolled workspaces get a journal reference, while
+    // unenrolled or degraded journals surface an explicit not-journaled state.
+    const runEvidence = journalVerifyRun(ctx, executed, { startedAt, finishedAt });
+    return { ...executed, runEvidence };
   });
 }

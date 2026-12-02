@@ -1006,7 +1006,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 36,
+          "ok": 38,
           "warnings": 0,
           "failures": 0
         },
@@ -1192,6 +1192,25 @@
             "detail": "<VOLATILE>"
           },
           {
+            "name": "verification-evidence",
+            "ok": true,
+            "detail": "no verification evidence recorded",
+            "checkedTasks": 1,
+            "legacyUnbound": 0,
+            "bound": 0,
+            "invalid": []
+          },
+          {
+            "name": "review-independence",
+            "ok": true,
+            "detail": "no review evidence recorded",
+            "checkedTasks": 1,
+            "legacyUnregistered": 0,
+            "registered": 0,
+            "waived": 0,
+            "invalid": []
+          },
+          {
             "name": "user-artifacts",
             "ok": true,
             "detail": "1 user artifact(s) valid",
@@ -1207,5 +1226,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "f639955a2833d5dde9489ad2f2d55adad52f745bca2788d21a8f38653a9d61dc"
+  "storeHash": "255e004e16a16c41fbab0cfafaa00478958574910d12683221c7dd375f609c6b"
 }
