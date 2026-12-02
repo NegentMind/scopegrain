@@ -66,12 +66,36 @@ export function normalizeValue(value, forms) {
   return value;
 }
 
+// Doctor checks whose result depends on the machine running the replay
+// (Node version, $HOME, whether viewer/dist or node_modules exist, which
+// host CLIs are installed) rather than on the project state under test.
+// Their name is pinned; their verdict and detail are not comparable across
+// machines, so the whole check is scrubbed.
+const VOLATILE_DOCTOR_CHECKS = new Set([
+  'runtime', 'host-cli', 'user-config', 'viewer-build', 'mcp-deps',
+]);
+
+function scrubDoctor(payload) {
+  if (payload === null || typeof payload !== 'object'
+      || !Array.isArray(payload.checks)) return payload;
+  return {
+    ...payload,
+    checks: payload.checks.map((check) => (
+      VOLATILE_DOCTOR_CHECKS.has(check?.name)
+        ? { name: check.name, detail: '<VOLATILE>' }
+        : check)),
+  };
+}
+
 // The comparison unit for golden sessions and process/in-process parity:
 // argv, exit code and both channels, parsed to JSON when the wire is JSON.
 export function stepEnvelope(step, forms) {
-  const normChannel = (parsed, raw) => parsed !== undefined
-    ? normalizeValue(parsed, forms)
-    : normalizeString(raw, forms);
+  const isDoctor = step.cmd[0] === 'doctor';
+  const normChannel = (parsed, raw) => {
+    if (parsed === undefined) return normalizeString(raw, forms);
+    const normalized = normalizeValue(parsed, forms);
+    return isDoctor ? scrubDoctor(normalized) : normalized;
+  };
   return {
     cmd: step.cmd.map((arg) => normalizeString(arg, forms)),
     exit: step.exit,

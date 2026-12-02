@@ -1101,8 +1101,7 @@
           },
           {
             "name": "runtime",
-            "ok": true,
-            "detail": "node 26.8.1 (requires >=22)"
+            "detail": "<VOLATILE>"
           },
           {
             "name": "policy",
@@ -1165,17 +1164,7 @@
           },
           {
             "name": "host-cli",
-            "ok": true,
-            "detail": "found: none; not found: claude",
-            "hosts": {
-              "claude": {
-                "found": false,
-                "location": null
-              }
-            },
-            "missing": [
-              "claude"
-            ]
+            "detail": "<VOLATILE>"
           },
           {
             "name": "domain-packages",
@@ -1196,20 +1185,11 @@
           },
           {
             "name": "mcp-deps",
-            "ok": true,
-            "detail": "MCP dependencies installed (@modelcontextprotocol/sdk, zod)",
-            "installed": [
-              "@modelcontextprotocol/sdk",
-              "zod"
-            ],
-            "missing": [],
-            "ready": true
+            "detail": "<VOLATILE>"
           },
           {
             "name": "viewer-build",
-            "ok": true,
-            "detail": "viewer/dist/index.html present",
-            "built": true
+            "detail": "<VOLATILE>"
           },
           {
             "name": "user-artifacts",
@@ -1219,11 +1199,7 @@
           },
           {
             "name": "user-config",
-            "ok": true,
-            "detail": "no global user config (using workspace/policy defaults)",
-            "path": "C:\\Users\\Eros\\.config\\scopegrain\\config.json",
-            "exists": false,
-            "source": "default"
+            "detail": "<VOLATILE>"
           }
         ],
         "warnings": []
