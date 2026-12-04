@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Kill -9 durability: a REAL child process runs journaled creations and
-// announces each committed operation on stdout before starting the next
-// one. The parent kills it with SIGKILL at a random point. On reopen:
+// records each committed operation in a synchronous control log before
+// starting the next one. The parent kills it with SIGKILL while the child
+// is stopped at an explicit seam inside the next operation. On reopen:
 //
 //   * every announced operation is durable: committed on disk, source
 //     file bytes identical to its content-addressed snapshot
@@ -13,6 +14,19 @@
 //     durable), and a committed op's sources match snapshots exactly
 //   * a wedged head (activeOperation != null) is resolvable through the
 //     structured recovery path, after which the journal is healthy
+//
+// Platform-honest synchronization: stdout pipes are diagnostics, never the
+// control plane. Node's pipe stdio is platform-dependent (synchronous on
+// Windows, asynchronous on POSIX), and parent wakeup/batching is a scheduler
+// race in either implementation. A wall-clock sleep after observing a line
+// can therefore kill before the next operation reaches the journal write
+// path on one machine and inside persistIntent on another.
+// That was the Windows CI flake class. Instead the child writes complete
+// control lines with writeSync and blocks inside its own process
+// immediately before opening the victim operation's intent.json.
+// The parent waits for the seam FILE, then kills. The kill is still a real
+// external SIGKILL in the product write path, but the chosen crash point is
+// deterministic on POSIX and Windows.
 //
 // Windows note: process.kill with any signal maps to TerminateProcess —
 // SIGKILL is not distinguishable from SIGTERM there, but termination is
@@ -32,7 +46,7 @@ import {
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import { VALID_ANSWERS, cleanup, makeTempDir, writeJson } from './helpers.mjs';
 import {
-  hardKill, mulberry32, sleep, spawnNode, waitForLines,
+  hardKill, sleep, spawnNode,
 } from './eval/lib/child-procs.mjs';
 
 const CHILD = fileURLToPath(new URL(
@@ -55,8 +69,97 @@ function fixture() {
   };
 }
 
+function controlFixture() {
+  const dir = makeTempDir('kill9-control');
+  const announcements = path.join(dir, 'announcements.log');
+  fs.writeFileSync(announcements, '');
+  return {
+    dir,
+    announcements,
+    seam: path.join(dir, 'intent-seam.json'),
+    seamReady: path.join(dir, 'intent-seam.ready'),
+  };
+}
+
+// Only newline-terminated control lines are decoded. If SIGKILL lands in
+// the middle of a control append, the trailing partial bytes are evidence
+// of the kill, never a false operation announcement.
+function completeControlLines(file) {
+  if (!fs.existsSync(file)) return [];
+  const text = fs.readFileSync(file, 'utf8');
+  const end = text.lastIndexOf('\n') + 1;
+  if (!end) return [];
+  return text.slice(0, end).split('\n')
+    .map((line) => line.replace(/\r$/, ''))
+    .filter((line) => line.length > 0);
+}
+
+function readAnnouncements(file) {
+  const lines = completeControlLines(file);
+  const announced = new Map();
+  const failures = [];
+  for (const line of lines) {
+    const m = /^(DONE|PENDING) ([0-9a-f-]{36}) (\S+)$/.exec(line);
+    if (m) announced.set(m[2], { rel: m[3], done: m[1] === 'DONE' });
+    if (line.startsWith('FAILED ')) failures.push(line);
+  }
+  return { lines, announced, failures };
+}
+
+async function waitForControlFile(file, child, { timeoutMs = 60_000 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      if (fs.statSync(file).size > 0) return true;
+    } catch (e) {
+      // Windows filter drivers can transiently deny a stat while scanning a
+      // just-closed control file. The bounded wait treats those like absence;
+      // every unexpected error remains fatal.
+      if (!['ENOENT', 'EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+    }
+    if (child.exitCode !== null || child.killed) return false;
+    await sleep(5);
+  }
+  return false;
+}
+
+// Runs a real child to the deterministic persistIntent seam, verifies that
+// it is still alive there, then SIGKILLs it. All control data is copied to
+// memory before the temporary control directory is removed.
+async function killAtIntentSeam(f, { ops, victimIndex }) {
+  const control = controlFixture();
+  let child = null;
+  try {
+    child = spawnNode(CHILD, [
+      '--project', f.dir, '--config', '.scopegrain/config.json',
+      '--ops', String(ops),
+      '--control-dir', control.dir,
+      '--pause-before-intent', String(victimIndex),
+    ], { timeoutMs: 120_000 });
+    const reached = await waitForControlFile(control.seamReady, child);
+    assert.ok(reached,
+      `child never reached the intent seam; stderr: ${child.stderrText}`);
+    assert.equal(child.exitCode, null,
+      'child exited before the external SIGKILL');
+    hardKill(child);
+    const exit = await child.exited;
+    assert.notEqual(exit.timedOut, true, 'child timed out');
+    const seam = JSON.parse(fs.readFileSync(control.seam, 'utf8'));
+    const log = readAnnouncements(control.announcements);
+    return { exit, seam, log };
+  } finally {
+    if (child && child.exitCode === null) {
+      hardKill(child);
+      await child.exited;
+    }
+    cleanup(control.dir);
+  }
+}
+
 async function verifyJournal(f, announced) {
   const { bound, dir, journal } = f;
+  const head = JSON.parse(
+    fs.readFileSync(path.join(journal, 'head.json'), 'utf8'));
   // 1. Every DONE op is durable: committed, source bytes == snapshot.
   //    A PENDING announce means the apply failed after the intent was
   //    durable — the op is consistent 'prepared', never 'committed'.
@@ -92,15 +195,31 @@ async function verifyJournal(f, announced) {
     }
   }
   // 2. Persisted ops beyond the announced set: at most one (sequential
-  // writer), and it must be FULLY consistent — never partial garbage.
+  // writer). It is either a complete operation or the designed reserved-
+  // but-unwritten intent left by a crash inside persistIntent. A missing
+  // intent is not corruption by itself: head.activeOperation carries the
+  // digest needed to abandon it, and the recovery path validates the rest.
   const opsDir = path.join(journal, 'operations');
   const persisted = fs.existsSync(opsDir)
     ? fs.readdirSync(opsDir).filter((n) => UUID.test(n)) : [];
   const extra = persisted.filter((id) => !announced.has(id));
   assert.ok(extra.length <= 1,
     `more than one un-announced operation persisted: ${extra.join(',')}`);
+  const missingIntents = [];
   for (const opId of extra) {
-    const loaded = getJournalOperation(bound, opId); // must validate
+    let loaded;
+    try {
+      loaded = getJournalOperation(bound, opId); // must validate when present
+    } catch (e) {
+      assert.equal(e.code, 'JOURNAL_NOT_FOUND',
+        `un-announced op ${opId} failed with ${e.code}, not missing intent`);
+      assert.equal(head.activeOperation?.operationId, opId,
+        `missing intent ${opId} is not the reserved active operation`);
+      assert.deepEqual(fs.readdirSync(path.join(opsDir, opId)), [],
+        `missing intent ${opId} has unexpected operation artifacts`);
+      missingIntents.push(opId);
+      continue;
+    }
     assert.ok(['prepared', 'committed'].includes(loaded.state),
       `un-announced op ${opId} in unexpected state ${loaded.state}`);
     for (const ev of loaded.intent.events) {
@@ -129,8 +248,6 @@ async function verifyJournal(f, announced) {
   }
   // 4. Head: parseable, sequence covers every announced op plus at most
   // one reservation for the in-flight op (one event per child op).
-  const head = JSON.parse(
-    fs.readFileSync(path.join(journal, 'head.json'), 'utf8'));
   assert.ok(head.lastSequence >= announced.size,
     `head.lastSequence ${head.lastSequence} < announced ${announced.size}`);
   assert.ok(head.lastSequence <= announced.size + 1,
@@ -163,77 +280,48 @@ async function verifyJournal(f, announced) {
   // 6. Post-condition: the journal answers its normal reads.
   listJournalPending(bound);
   assert.equal(typeof countJournalPending(bound), 'number');
+  return { extra, missingIntents };
 }
 
-test('SIGKILL mid-run: announced ops durable, un-announced never corrupt', async (t) => {
+test('SIGKILL mid-run: announced ops durable, un-announced never corrupt', async () => {
   const f = fixture();
-  const OPS = 24;
+  const OPS = 6;
   try {
-    const child = spawnNode(CHILD, [
-      '--project', f.dir, '--config', '.scopegrain/config.json',
-      '--ops', String(OPS),
-    ], { timeoutMs: 120_000 });
-    try {
-      // Deterministic kill point: after K announced ops (0 < K < OPS),
-      // plus a small seeded delay so the kill lands inside op K+1.
-      const rand = mulberry32(0x9e3779b9);
-      const killAfter = 1 + Math.floor(rand() * (OPS - 2));
-      const ready = await waitForLines(
-        child, (lines) => lines.length >= killAfter + 1
-          || lines.includes('ALLDONE'));
-      assert.ok(ready, 'child never announced its first operations');
-      await sleep(Math.floor(rand() * 60));
-      if (child.exitCode === null) hardKill(child);
-      const exit = await child.exited;
-      assert.notEqual(exit.timedOut, true, 'child timed out');
-      // Parse announcements (lines: READY/DONE opId rel/...).
-      const announced = new Map();
-      for (const line of child.lines) {
-        const m = /^(DONE|PENDING) ([0-9a-f-]{36}) (\S+)$/.exec(line);
-        if (m) announced.set(m[2], { rel: m[3], done: m[1] === 'DONE' });
-      }
-      await verifyJournal(f, announced);
-    } finally {
-      if (child.exitCode === null) hardKill(child);
+    // No wall-clock jitter and no fixed-seed pseudo-randomness: exactly three
+    // confirmed operations precede the victim. Three is enough to exercise
+    // ordered durability of multiple committed operations while keeping the
+    // Windows CI cost bounded; victim zero is covered by the second test.
+    const killAfter = 3;
+    const run = await killAtIntentSeam(f, { ops: OPS, victimIndex: killAfter });
+    assert.deepEqual(run.log.failures, []);
+    assert.equal(run.log.announced.size, killAfter,
+      'control log does not contain exactly the pre-victim operations');
+    for (const info of run.log.announced.values()) {
+      assert.ok(info.done, 'pre-victim operation was not confirmed');
     }
+    assert.equal(run.log.lines.includes('ALLDONE'), false,
+      'child completed despite the external SIGKILL');
+    const verification = await verifyJournal(f, run.log.announced);
+    assert.deepEqual(verification.extra, [run.seam.operationId],
+      'the victim operation is not the only un-announced operation');
+    assert.deepEqual(verification.missingIntents, [run.seam.operationId],
+      'the victim did not die in the intended missing-intent window');
   } finally {
     cleanup(f.dir);
   }
 });
 
-test('SIGKILL before first op: empty journal stays clean or reserved', async () => {
+test('SIGKILL inside first op: first reservation is recoverable', async () => {
   const f = fixture();
   try {
-    const child = spawnNode(CHILD, [
-      '--project', f.dir, '--config', '.scopegrain/config.json',
-      '--ops', '30',
-    ], { timeoutMs: 120_000 });
-    try {
-      // Kill as soon as READY arrives — the first op is in flight.
-      const ready = await waitForLines(child,
-        (lines) => lines.includes('READY'));
-      assert.ok(ready, 'child never bound the workspace');
-      hardKill(child);
-      await child.exited;
-      // Zero or one op may have been announced before the kill landed.
-      const announced = new Map();
-      for (const line of child.lines) {
-        const m = /^(DONE|PENDING) ([0-9a-f-]{36}) (\S+)$/.exec(line);
-        if (m) announced.set(m[2], { rel: m[3], done: m[1] === 'DONE' });
-      }
-      const journalDir = f.journal;
-      if (!fs.existsSync(journalDir)
-          || !fs.existsSync(path.join(journalDir, 'head.json'))) {
-        // Killed before the first head reservation: no journal at all.
-        assert.equal(announced.size, 0);
-        assert.equal(fs.existsSync(path.join(f.dir, 'kill9')), false,
-          'records materialized with no journal history');
-        return;
-      }
-      await verifyJournal(f, announced);
-    } finally {
-      if (child.exitCode === null) hardKill(child);
-    }
+    // Same live kill, but with an initially empty journal: the first head
+    // reservation is the only history and must still be recoverable.
+    const run = await killAtIntentSeam(f, { ops: 30, victimIndex: 0 });
+    assert.deepEqual(run.log.lines, ['READY']);
+    assert.equal(run.log.announced.size, 0);
+    const verification = await verifyJournal(f, run.log.announced);
+    assert.deepEqual(verification.extra, [run.seam.operationId]);
+    assert.deepEqual(verification.missingIntents, [run.seam.operationId]);
   } finally {
     cleanup(f.dir);
   }

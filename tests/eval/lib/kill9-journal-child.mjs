@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Kill-9 durability worker. Standalone child process: binds to an
-// already workspace-enrolled project and runs N journaled creations,
-// announcing each outcome on stdout BEFORE starting the next operation:
+// already workspace-enrolled project and runs N journaled creations.
+// The durable control plane is a synchronous append-only log, not stdout.
+// Node's pipe stdio is platform-dependent (synchronous on Windows,
+// asynchronous on POSIX) and parent wakeup/batching is a scheduling race in
+// either implementation, so a pipe line cannot define a deterministic crash
+// point inside the child. Each complete control-log line reaches the kernel
+// with writeSync BEFORE the next operation (process death cannot roll back
+// an already-written file page):
 //   READY                        -> workspace bound, first op starting
 //   DONE  <operationId> <rel>    -> operation committed AND confirmed
 //   PENDING <operationId> <rel>  -> apply returned unconfirmed
 //   ALLDONE                      -> loop finished, clean exit
-// The parent test kills this process with SIGKILL at a random point and
-// then verifies that every DONE operation is durable and no un-announced
-// operation materialized partially.
+// stdout mirrors the same lines for diagnostics only.
+//
+// `--pause-before-intent <op-index>` is the deterministic crash seam used by
+// the parent test. The worker monkey-patches fs.openSync inside ITS OWN
+// process only and blocks immediately before the product opens the victim
+// operation's intent.json. At that point persistIntent has already reserved
+// head and written snapshots, so an external SIGKILL exercises the designed
+// missing-intent recovery window without any wall-clock or pipe-timing race.
+// The seam is announced in intent-seam.json through the same synchronous
+// control plane; the worker then waits for the parent to kill it.
+import fs from 'node:fs';
+import path from 'node:path';
 import { resolveContext } from '../../../src/core/context.mjs';
 import { applyJournaledCreation } from '../../../src/core/journal.mjs';
 import { bindWorkspace, getWorkspace } from '../../../src/core/workspaces.mjs';
@@ -22,10 +37,88 @@ const flag = (name, fallback) => {
 const project = flag('--project', null);
 const config = flag('--config', '.scopegrain/config.json');
 const ops = Number(flag('--ops', '20'));
+const controlDir = flag('--control-dir', null);
+const pauseBeforeIntent = Number(flag('--pause-before-intent', '-1'));
 
 if (!project) {
   process.stderr.write('kill9-journal-child: --project is required\n');
   process.exit(2);
+}
+if (pauseBeforeIntent >= 0 && !controlDir) {
+  process.stderr.write('kill9-journal-child: --pause-before-intent requires --control-dir\n');
+  process.exit(2);
+}
+
+const control = controlDir ? {
+  announcements: path.join(controlDir, 'announcements.log'),
+  seam: path.join(controlDir, 'intent-seam.json'),
+  seamReady: path.join(controlDir, 'intent-seam.ready'),
+} : null;
+
+// Capture the primitive before the test-only patch below. Control writes
+// must never recurse through the patched openSync.
+const openSync = fs.openSync;
+
+function writeAllSync(fd, bytes) {
+  let offset = 0;
+  while (offset < bytes.length) {
+    const count = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset);
+    if (count <= 0) throw new Error('control-plane write made no progress');
+    offset += count;
+  }
+}
+
+function writeControlFile(file, text) {
+  const fd = openSync.call(fs, file, 'w');
+  try {
+    writeAllSync(fd, Buffer.from(text, 'utf8'));
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+let announcementsFd = null;
+function appendControlLine(line) {
+  if (announcementsFd === null) {
+    announcementsFd = openSync.call(fs, control.announcements, 'a');
+  }
+  writeAllSync(announcementsFd, Buffer.from(`${line}\n`, 'utf8'));
+}
+
+function closeControlLog() {
+  if (announcementsFd === null) return;
+  try { fs.closeSync(announcementsFd); } catch { /* process exit closes it */ }
+  announcementsFd = null;
+}
+
+function announce(line) {
+  if (control) appendControlLine(line);
+  process.stdout.write(`${line}\n`);
+}
+
+let pauseIntentArmed = false;
+const seamSleeper = new Int32Array(new SharedArrayBuffer(4));
+if (control && pauseBeforeIntent >= 0) {
+  fs.openSync = function openSyncWithKill9Seam(file, flags, ...args) {
+    const normalized = String(file).replaceAll('\\', '/');
+    const intent = /\/operations\/([0-9a-f-]{36})\/intent\.json$/.exec(normalized);
+    if (pauseIntentArmed && flags === 'wx' && intent) {
+      writeControlFile(control.seam, `${JSON.stringify({
+        phase: 'before-intent-open', operationId: intent[1], pid: process.pid,
+      })}\n`);
+      // Publish readiness only after the JSON file is complete and closed;
+      // the parent must never treat a freshly-created partial body as the
+      // deterministic handshake.
+      writeControlFile(control.seamReady, 'ready\n');
+      // The parent is expected to SIGKILL this process while it is inside
+      // the product write path. The bounded wait only prevents a forgotten
+      // child from hanging forever if the parent itself fails.
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) Atomics.wait(seamSleeper, 0, 0, 25);
+      throw new Error('kill9 control seam was not interrupted by SIGKILL');
+    }
+    return openSync.call(this, file, flags, ...args);
+  };
 }
 
 const ctx = resolveContext({ project, config });
@@ -33,11 +126,12 @@ const workspace = getWorkspace(ctx);
 const areaIds = workspace.areas.map((area) => area.id);
 const bound = bindWorkspace(ctx, { areaIds });
 
-process.stdout.write('READY\n');
+announce('READY');
 
 for (let i = 0; i < ops; i += 1) {
   const rel = `kill9/records/rec-${i}.json`;
   const content = `${JSON.stringify({ i, recordId: `kill9-${i}`, pad: 'x'.repeat(64) })}\n`;
+  pauseIntentArmed = i === pauseBeforeIntent;
   try {
     const result = applyJournaledCreation(bound, [{
       sourceKind: 'task',
@@ -47,14 +141,17 @@ for (let i = 0; i < ops; i += 1) {
       file: { rel, content },
     }]);
     if (result.status === 'committed' && result.journalState === 'confirmed') {
-      process.stdout.write(`DONE ${result.operationId} ${rel}\n`);
+      announce(`DONE ${result.operationId} ${rel}`);
     } else {
       // Unconfirmed-but-consistent: the operation exists in the journal
       // in a recoverable state. The parent treats it like a DONE target.
-      process.stdout.write(`PENDING ${result.operationId} ${rel}\n`);
+      announce(`PENDING ${result.operationId} ${rel}`);
     }
   } catch (e) {
-    process.stdout.write(`FAILED ${e.code ?? 'INTERNAL'} ${rel}\n`);
+    announce(`FAILED ${e.code ?? 'INTERNAL'} ${rel}`);
+  } finally {
+    pauseIntentArmed = false;
   }
 }
-process.stdout.write('ALLDONE\n');
+announce('ALLDONE');
+closeControlLog();
