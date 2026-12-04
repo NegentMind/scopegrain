@@ -22,9 +22,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { canonicalJSON, canonicalDigest } from '../digests.mjs';
 import { err } from '../errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry } from '../fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
+  renameSyncWithRetry } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
-import { resolveInside } from '../paths.mjs';
+import { mkdirpVerified, resolveInside } from '../paths.mjs';
 import { loadLimits } from '../policy.mjs';
 import { resolveWorkspaceState } from '../workspaces.mjs';
 
@@ -35,6 +36,8 @@ const SIG_B64 = /^[A-Za-z0-9+/]{86}==$/; // Ed25519: 64 bytes -> 88 base64 chars
 const CHAIN_SEED = 'scopegrain-journal-v1';
 const KEY_NAME = 'journal-ed25519';
 const KEY_PEM_LIMIT = 64 * 1024;
+const ROTATION_FILE_LIMIT = 64 * 1024;
+const MAX_ROTATION_RECORDS = 1024;
 const TAIL_WINDOW = 64 * 1024;
 const READ_CHUNK = 64 * 1024;
 // Policy-free bound on verify scans: each line is ~400 bytes, so this is
@@ -95,6 +98,8 @@ function projectPaths(bound) {
     headAbs: path.join(journalAbs, 'head.json'),
     keyAbs: path.join(integrityAbs, `${KEY_NAME}.key`),
     pubAbs: path.join(integrityAbs, `${KEY_NAME}.pub`),
+    keysAbs: path.join(integrityAbs, 'keys'),
+    rotationsAbs: path.join(integrityAbs, 'rotations'),
   };
 }
 
@@ -210,8 +215,9 @@ const CHECKPOINT_REQUIRED = CHECKPOINT_KEYS.slice(0, 7);
 const SIGNATURE_KEYS = ['alg', 'keyId', 'sig'];
 
 // Closed-shape validation of one stored line: {checkpoint, signature}.
-// supersedesKeyId is reserved for key rotation (design §3.6): accepted
-// as null or a key id, never emitted by this version.
+// supersedesKeyId is the key-rotation transition marker (design §3.6):
+// absent on legacy/same-key lines, null tolerated for backward schema
+// compatibility, and a key id only on the first checkpoint after rotation.
 function validateCheckpointRecord(value) {
   const code = 'JOURNAL_MALFORMED';
   closed(value, ['checkpoint', 'signature'], ['checkpoint', 'signature'],
@@ -515,19 +521,352 @@ function samePublicKey(a, b) {
   return derA.equals(derB);
 }
 
+// Create one immutable integrity file through a complete temporary write
+// followed by renameSyncWithRetry. Rotation commits must never expose a
+// half-written record; unrenamed `.tmp-*` residue is ignored by readers and
+// can only be removed by the owner.
+function atomicCreate(abs, bytes, mode) {
+  const tmp = path.join(path.dirname(abs),
+    `.tmp-${path.basename(abs)}-${crypto.randomUUID()}`);
+  let fd;
+  let closedFd = false;
+  try {
+    fd = fs.openSync(tmp, 'wx', mode);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = fs.writeSync(fd, bytes, offset, bytes.length - offset);
+      if (count <= 0) {
+        throw err('WRITE_FAILED', `integrity write made no progress: ${abs}`);
+      }
+      offset += count;
+    }
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    closedFd = true;
+    if (lstatOrNull(abs)) {
+      throw err('CONFLICT', `integrity destination already exists: ${abs}`);
+    }
+    renameSyncWithRetry(tmp, abs);
+    syncDir(path.dirname(abs));
+  } catch (e) {
+    if (fd !== undefined && !closedFd) {
+      try { fs.closeSync(fd); } catch { /* descriptor may already be closed */ }
+    }
+    try { fs.unlinkSync(tmp); } catch { /* best effort: our own temp only */ }
+    throw e;
+  }
+}
+
+function parsePublicKeyPem(pem, label, { requireCanonical = false } = {}) {
+  let publicKey;
+  try {
+    publicKey = crypto.createPublicKey(pem);
+  } catch {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not valid PEM`);
+  }
+  if (publicKey.asymmetricKeyType !== 'ed25519') {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not Ed25519`);
+  }
+  const canonicalPem = publicKey.export({ format: 'pem', type: 'spki' });
+  // Operator-provisioned legacy key files may carry benign PEM formatting
+  // differences; cryptographic equality is enough there. Signed rotation
+  // records are stricter because their embedded key material is part of a
+  // closed artifact schema written by this implementation.
+  if (requireCanonical && pem !== canonicalPem) {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not canonical SPKI PEM`);
+  }
+  return { keyId: keyIdOf(publicKey), pem: canonicalPem, publicKey };
+}
+
+function readPublicKeyFile(abs, label) {
+  const stat = lstatOrNull(abs);
+  if (!stat) return null;
+  if (!stat.isFile()) {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not a regular file`);
+  }
+  return parsePublicKeyPem(readPem(abs, label), label);
+}
+
+function readPrivateKeyFile(abs, label) {
+  const stat = lstatOrNull(abs);
+  if (!stat) return null;
+  if (!stat.isFile()) {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not a regular file`);
+  }
+  let privateKey;
+  try {
+    privateKey = crypto.createPrivateKey(readPem(abs, label));
+  } catch (e) {
+    if (e.code === 'INTEGRITY_KEY_MALFORMED') throw e;
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not a valid private key`);
+  }
+  if (privateKey.asymmetricKeyType !== 'ed25519') {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} is not Ed25519`);
+  }
+  return privateKey;
+}
+
+// ==== key rotation lineage ====
+// A rotation is an immutable, canonical JSON record under integrity/rotations/.
+// The record carries both public keys and is signed by the PREVIOUS private
+// key. Records form a dense chain; the fixed journal-ed25519.pub file remains
+// the genesis public key for a rotated journal, while each rotated generation
+// lives under integrity/keys/<keyId>.{key,pub}. The latest record is the
+// active key pointer, so committing a rotation is one atomic file rename.
+
+const ROTATION_WRAPPER_KEYS = ['rotation', 'signature'];
+const ROTATION_KEYS = ['schemaVersion', 'rotationSeq', 'createdAt',
+  'previousKey', 'nextKey'];
+const ROTATION_KEY_MATERIAL_KEYS = ['format', 'keyId', 'pem'];
+const ROTATION_FILE = /^rotation-([0-9]{16})\.json$/;
+
+function rotationFileName(seq) {
+  return `rotation-${String(seq).padStart(16, '0')}.json`;
+}
+
+function rotationFileRel(p, seq) {
+  return `${p.stateRel}/integrity/rotations/${rotationFileName(seq)}`;
+}
+
+function generationKeyRel(p, keyId, extension) {
+  return `${p.stateRel}/integrity/keys/${keyId}.${extension}`;
+}
+
+function generationKeyAbs(p, keyId, extension) {
+  return path.join(p.keysAbs, `${keyId}.${extension}`);
+}
+
+function validateRotationKeyMaterial(value, label) {
+  closed(value, ROTATION_KEY_MATERIAL_KEYS, ROTATION_KEY_MATERIAL_KEYS,
+    'INTEGRITY_KEY_MALFORMED', label);
+  if (value.format !== 'pem-spki' || !KEY_ID.test(value.keyId)
+      || typeof value.pem !== 'string' || value.pem.length > KEY_PEM_LIMIT) {
+    throw err('INTEGRITY_KEY_MALFORMED', `${label} has invalid fields`);
+  }
+  const parsed = parsePublicKeyPem(value.pem, label, { requireCanonical: true });
+  if (parsed.keyId !== value.keyId) {
+    throw err('INTEGRITY_KEY_ROTATION_INVALID',
+      `${label} keyId does not match the PEM`);
+  }
+  return parsed;
+}
+
+function validateRotationRecord(value) {
+  const code = 'INTEGRITY_KEY_MALFORMED';
+  closed(value, ROTATION_WRAPPER_KEYS, ROTATION_WRAPPER_KEYS,
+    code, 'rotation record');
+  const rotation = value.rotation;
+  closed(rotation, ROTATION_KEYS, ROTATION_KEYS, code, 'key rotation');
+  if (rotation.schemaVersion !== 1
+      || !Number.isSafeInteger(rotation.rotationSeq) || rotation.rotationSeq < 0
+      || !isoTime(rotation.createdAt)) {
+    throw err(code, 'key rotation has invalid fields');
+  }
+  const previous = validateRotationKeyMaterial(
+    rotation.previousKey, 'rotation previous key');
+  const next = validateRotationKeyMaterial(rotation.nextKey, 'rotation next key');
+  if (previous.keyId === next.keyId) {
+    throw err('INTEGRITY_KEY_ROTATION_INVALID',
+      'key rotation reuses the same key id');
+  }
+  const signature = value.signature;
+  closed(signature, SIGNATURE_KEYS, SIGNATURE_KEYS, code, 'rotation signature');
+  if (signature.alg !== 'ed25519' || !KEY_ID.test(signature.keyId)
+      || typeof signature.sig !== 'string' || !SIG_B64.test(signature.sig)) {
+    throw err(code, 'rotation signature has invalid fields');
+  }
+  if (signature.keyId !== previous.keyId) {
+    throw err('INTEGRITY_KEY_ROTATION_INVALID',
+      'rotation signature keyId does not match the previous key');
+  }
+  let valid = false;
+  try {
+    valid = crypto.verify(null,
+      Buffer.from(canonicalJSON(rotation), 'utf8'),
+      previous.publicKey, Buffer.from(signature.sig, 'base64'));
+  } catch {
+    valid = false;
+  }
+  if (!valid) {
+    throw err('INTEGRITY_KEY_ROTATION_INVALID', 'rotation signature verification failed');
+  }
+  return {
+    rotation, signature,
+    previousPublicKey: previous.publicKey,
+    nextPublicKey: next.publicKey,
+  };
+}
+
+function readRotationRecord(abs) {
+  const limited = readFileLimited(abs, ROTATION_FILE_LIMIT);
+  if (limited.exceeded) {
+    throw err('INTEGRITY_KEY_MALFORMED', 'rotation record exceeds limit');
+  }
+  const text = decodeUtf8Strict(
+    limited.content, 'INTEGRITY_KEY_MALFORMED', 'rotation record');
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw err('INTEGRITY_KEY_MALFORMED', 'malformed rotation record');
+  }
+  const record = validateRotationRecord(value);
+  const canonical = `${canonicalJSON({
+    rotation: record.rotation, signature: record.signature,
+  })}\n`;
+  if (text !== canonical) {
+    throw err('INTEGRITY_KEY_MALFORMED', 'rotation record is not canonical JSON');
+  }
+  return record;
+}
+
+// Read and authenticate the complete local rotation chain. Unknown committed
+// files fail closed; `.tmp-*` names are ignored because atomicCreate can leave
+// them after a hard crash before rename and they never became lineage.
+function readRotationRecords(p) {
+  const stat = lstatOrNull(p.rotationsAbs);
+  if (!stat) return [];
+  if (!stat.isDirectory()) {
+    throw err('INTEGRITY_KEY_MALFORMED', 'rotation path is not a directory');
+  }
+  const listing = readDirBounded(p.rotationsAbs, MAX_ROTATION_RECORDS + 1);
+  if (listing.truncated) {
+    throw err('INTEGRITY_KEY_MALFORMED', 'rotation directory exceeds record bound');
+  }
+  const files = [];
+  for (const entry of listing.entries) {
+    if (entry.name.startsWith('.tmp-')) continue;
+    const match = ROTATION_FILE.exec(entry.name);
+    if (!match || !entry.isFile()) {
+      throw err('INTEGRITY_KEY_MALFORMED',
+        `unexpected rotation directory entry: ${entry.name}`);
+    }
+    files.push({ seq: Number(match[1]), name: entry.name });
+  }
+  files.sort((a, b) => a.seq - b.seq);
+  if (files.length > MAX_ROTATION_RECORDS) {
+    throw err('INTEGRITY_KEY_MALFORMED', 'rotation lineage exceeds record bound');
+  }
+  const records = [];
+  const keyIds = new Set();
+  for (let i = 0; i < files.length; i += 1) {
+    if (files[i].seq !== i) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID',
+        'rotation records are not dense from sequence zero');
+    }
+    const record = readRotationRecord(path.join(p.rotationsAbs, files[i].name));
+    if (record.rotation.rotationSeq !== i) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID',
+        'rotation record sequence does not match its file name');
+    }
+    if (i > 0) {
+      const prior = records[i - 1];
+      if (record.rotation.previousKey.keyId !== prior.rotation.nextKey.keyId
+          || !samePublicKey(record.previousPublicKey, prior.nextPublicKey)) {
+        throw err('INTEGRITY_KEY_ROTATION_INVALID',
+          'rotation records do not form a continuous key chain');
+      }
+    }
+    if (i === 0) keyIds.add(record.rotation.previousKey.keyId);
+    if (keyIds.has(record.rotation.nextKey.keyId)) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID',
+        'rotation lineage reuses a key id');
+    }
+    keyIds.add(record.rotation.nextKey.keyId);
+    records.push(record);
+  }
+  return records;
+}
+
+function activeKeyLocation(p, rotations) {
+  if (rotations.length === 0) {
+    return { keyAbs: p.keyAbs, pubAbs: p.pubAbs, legacy: true, keyId: null };
+  }
+  const keyId = rotations.at(-1).rotation.nextKey.keyId;
+  return {
+    keyAbs: generationKeyAbs(p, keyId, 'key'),
+    pubAbs: generationKeyAbs(p, keyId, 'pub'),
+    legacy: false,
+    keyId,
+  };
+}
+
+// The first rotation must be anchored to the untouched legacy public key and
+// the latest generation public key must be the one committed in the lineage.
+// Verification deliberately authenticates public material without reading any
+// private key.
+function validateRotationStorage(p, rotations) {
+  if (rotations.length === 0) return;
+  const genesis = readPublicKeyFile(p.pubAbs, 'journal genesis public key');
+  if (genesis === null) {
+    throw err('INTEGRITY_KEY_NOT_FOUND', 'journal genesis public key is missing');
+  }
+  if (!samePublicKey(genesis.publicKey, rotations[0].previousPublicKey)) {
+    throw err('INTEGRITY_KEY_MISMATCH',
+      'journal genesis public key does not match the rotation chain');
+  }
+  for (const record of rotations) {
+    const keyId = record.rotation.nextKey.keyId;
+    const current = readPublicKeyFile(
+      generationKeyAbs(p, keyId, 'pub'), 'rotated journal public key');
+    if (current === null) {
+      throw err('INTEGRITY_KEY_NOT_FOUND',
+        `rotated journal public key is missing: ${keyId}`);
+    }
+    if (!samePublicKey(current.publicKey, record.nextPublicKey)) {
+      throw err('INTEGRITY_KEY_MISMATCH',
+        'rotated journal public key does not match the rotation chain');
+    }
+  }
+}
+
+function rotationConnects(rotations, fromKeyId, toKeyId) {
+  if (rotations.length === 0) return false;
+  const lineage = [rotations[0].rotation.previousKey.keyId,
+    ...rotations.map((record) => record.rotation.nextKey.keyId)];
+  const from = lineage.indexOf(fromKeyId);
+  return from !== -1 && lineage.indexOf(toKeyId) > from;
+}
+
+// Rotation is control-plane evidence, not a repair mechanism for an
+// already-broken key transition. If a checkpoint tail exists, the active key
+// must already be the tail key or a descendant of it through committed
+// lineage; otherwise rotation would only add well-formed evidence on top of
+// a chain that can never verify. Preview and apply share this fail-closed
+// gate so a dry-run never advertises a rotation that apply must reject.
+function assertActiveContinuesCheckpointChain(p, rotations, activeKeyId) {
+  const tail = readTailLine(p.checkpointsAbs);
+  if (tail === null) return;
+  const latest = parseCheckpointLine(tail, 'checkpoint tail');
+  const checkpointKeyId = latest.signature.keyId;
+  if (checkpointKeyId !== activeKeyId
+      && !rotationConnects(rotations, checkpointKeyId, activeKeyId)) {
+    throw err('INTEGRITY_KEY_ROTATION_INVALID',
+      'active signing key does not continue the checkpoint chain');
+  }
+}
+
 // Key loading under the journal lock. generate:true (the explicit
-// checkpoint command) creates the pair on first use; the auto-emit path
-// passes generate:false and stays disarmed until then. A stored public
-// key that does not match the private key fails closed — signing with a
-// split pair would emit checkpoints no verifier can check.
+// checkpoint command) creates the legacy pair on first use; the auto-emit path
+// passes generate:false and stays disarmed until then. After a rotation the
+// active pair is generation-addressed and generate:true can never invent a
+// replacement outside the committed lineage. A stored public key that does
+// not match the private key fails closed — signing with a split pair would
+// emit checkpoints no verifier can check.
 function loadKeys(p, { generate }) {
-  const keyStat = lstatOrNull(p.keyAbs);
-  const pubStat = lstatOrNull(p.pubAbs);
+  const rotations = readRotationRecords(p);
+  validateRotationStorage(p, rotations);
+  const active = activeKeyLocation(p, rotations);
+  const keyStat = lstatOrNull(active.keyAbs);
+  const pubStat = lstatOrNull(active.pubAbs);
   let privateKey;
   let publicKey;
   if (!keyStat) {
+    if (rotations.length > 0) {
+      throw err('INTEGRITY_KEY_NOT_FOUND', 'active journal signing key is missing');
+    }
     if (!generate) return null;
-    fs.mkdirSync(p.integrityAbs, { recursive: true });
+    mkdirpVerified(p.projectRoot, p.integrityAbs);
     const pair = crypto.generateKeyPairSync('ed25519');
     privateKey = pair.privateKey;
     publicKey = pair.publicKey;
@@ -535,35 +874,27 @@ function loadKeys(p, { generate }) {
       Buffer.from(privateKey.export({ format: 'pem', type: 'pkcs8' })), 0o600);
     writeExclusive(p.pubAbs,
       Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
-    return { privateKey, publicKey };
+    return { privateKey, publicKey, rotations };
   }
-  if (!keyStat.isFile()) {
-    throw err('INTEGRITY_KEY_MALFORMED', 'signing key is not a regular file');
-  }
-  try {
-    privateKey = crypto.createPrivateKey(readPem(p.keyAbs, 'journal signing key'));
-  } catch (e) {
-    if (e.code === 'INTEGRITY_KEY_MALFORMED') throw e;
-    throw err('INTEGRITY_KEY_MALFORMED', 'journal signing key is not a valid private key');
+  privateKey = readPrivateKeyFile(active.keyAbs, 'journal signing key');
+  if (privateKey === null) {
+    throw err('INTEGRITY_KEY_NOT_FOUND', 'active journal signing key is missing');
   }
   publicKey = crypto.createPublicKey(privateKey);
   if (pubStat) {
-    let stored;
-    try {
-      stored = crypto.createPublicKey(readPem(p.pubAbs, 'journal public key'));
-    } catch (e) {
-      if (e.code === 'INTEGRITY_KEY_MALFORMED') throw e;
-      throw err('INTEGRITY_KEY_MALFORMED', 'journal public key is not valid');
+    const stored = readPublicKeyFile(active.pubAbs, 'journal public key');
+    if (stored === null) {
+      throw err('INTEGRITY_KEY_NOT_FOUND', 'journal public key is missing');
     }
-    if (!samePublicKey(stored, publicKey)) {
+    if (!samePublicKey(stored.publicKey, publicKey)) {
       throw err('INTEGRITY_KEY_MISMATCH',
         'journal public key does not match the signing key');
     }
   } else {
-    writeExclusive(p.pubAbs,
+    writeExclusive(active.pubAbs,
       Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
   }
-  return { privateKey, publicKey };
+  return { privateKey, publicKey, rotations };
 }
 
 // ==== emission ====
@@ -585,11 +916,14 @@ function appendCheckpointLocked(p, { generate, at }) {
   const tail = readTailLine(p.checkpointsAbs);
   let checkpointSeq = 0;
   let prevCheckpointDigest = null;
+  let previousKeyId = null;
   if (tail !== null) {
     const previous = parseCheckpointLine(tail, 'checkpoint tail');
     checkpointSeq = previous.checkpoint.checkpointSeq + 1;
     prevCheckpointDigest = canonicalDigest(previous.checkpoint);
+    previousKeyId = previous.signature.keyId;
   }
+  const activeKeyId = keyIdOf(keys.publicKey);
   const checkpoint = {
     schemaVersion: 1,
     checkpointSeq,
@@ -599,9 +933,19 @@ function appendCheckpointLocked(p, { generate, at }) {
     chainHead: head.chainHead ?? null,
     prevCheckpointDigest,
   };
+  if (previousKeyId !== null && previousKeyId !== activeKeyId) {
+    if (!rotationConnects(keys.rotations, previousKeyId, activeKeyId)) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID',
+        'checkpoint signing key changed without a valid rotation chain');
+    }
+    // Key lineage is embedded at the exact chain transition. Later
+    // checkpoints under the new key omit the field, so legacy single-key
+    // lines remain byte-compatible and sparse.
+    checkpoint.supersedesKeyId = previousKeyId;
+  }
   const signature = {
     alg: 'ed25519',
-    keyId: keyIdOf(keys.publicKey),
+    keyId: activeKeyId,
     sig: crypto.sign(null, Buffer.from(canonicalJSON(checkpoint), 'utf8'),
       keys.privateKey).toString('base64'),
   };
@@ -615,7 +959,9 @@ function appendCheckpointLocked(p, { generate, at }) {
 // provisioned keypair) arms the journal.
 export function maybeEmitCheckpoint(bound) {
   const p = projectPaths(bound);
-  if (!lstatOrNull(p.keyAbs)) return null;
+  const rotations = readRotationRecords(p);
+  const active = activeKeyLocation(p, rotations);
+  if (!lstatOrNull(active.keyAbs)) return null;
   return appendCheckpointLocked(p, { generate: false });
 }
 
@@ -641,53 +987,255 @@ export function createJournalCheckpoint(bound, opts = {}) {
   }
 }
 
+function loadExistingActiveKeypair(p, rotations) {
+  validateRotationStorage(p, rotations);
+  const active = activeKeyLocation(p, rotations);
+  const privateKey = readPrivateKeyFile(active.keyAbs, 'journal signing key');
+  if (privateKey === null) {
+    throw err('INTEGRITY_KEY_NOT_FOUND',
+      'no journal signing key exists; run journal checkpoint --apply first');
+  }
+  const stored = readPublicKeyFile(active.pubAbs, 'journal public key');
+  if (stored === null) {
+    throw err('INTEGRITY_KEY_NOT_FOUND', 'journal public key is missing');
+  }
+  const publicKey = crypto.createPublicKey(privateKey);
+  if (!samePublicKey(stored.publicKey, publicKey)) {
+    throw err('INTEGRITY_KEY_MISMATCH',
+      'journal public key does not match the signing key');
+  }
+  return {
+    privateKey, publicKey,
+    keyId: keyIdOf(publicKey),
+    pem: publicKey.export({ format: 'pem', type: 'spki' }),
+  };
+}
+
+function writeGenerationKeypair(p, keyId, privateKey, publicKey) {
+  mkdirpVerified(p.projectRoot, p.keysAbs);
+  atomicCreate(generationKeyAbs(p, keyId, 'pub'),
+    Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
+  atomicCreate(generationKeyAbs(p, keyId, 'key'),
+    Buffer.from(privateKey.export({ format: 'pem', type: 'pkcs8' })), 0o600);
+}
+
+function writeRotationRecord(p, rotationSeq, record) {
+  mkdirpVerified(p.projectRoot, p.rotationsAbs);
+  const abs = path.join(p.rotationsAbs, rotationFileName(rotationSeq));
+  atomicCreate(abs, Buffer.from(`${canonicalJSON(record)}\n`, 'utf8'), 0o644);
+  return rotationFileRel(p, rotationSeq);
+}
+
+// Read-only rotation preview. The next key id is deliberately absent: it is
+// random and generating a throwaway keypair would make the preview look more
+// exact than the apply can truthfully be. The sequenced record path is exact.
+export function prepareJournalKeyRotation(bound, opts = {}) {
+  closed(opts, [], [], 'INVALID_JOURNAL_INPUT', 'key rotation options');
+  const p = projectPaths(bound);
+  const rotations = readRotationRecords(p);
+  const active = loadExistingActiveKeypair(p, rotations);
+  assertActiveContinuesCheckpointChain(p, rotations, active.keyId);
+  if (rotations.length >= MAX_ROTATION_RECORDS) {
+    throw err('INTEGRITY_KEY_ROTATION_INVALID', 'rotation lineage is full');
+  }
+  return {
+    mode: 'dry-run', applied: false,
+    plan: {
+      verb: 'journal rotate-key',
+      previousKeyId: active.keyId,
+      supersedesKeyId: active.keyId,
+      rotationSeq: rotations.length,
+      rotationPath: rotationFileRel(p, rotations.length),
+      createOnly: true,
+      checkpointChain: 'continues',
+    },
+  };
+}
+
+// Rotate the active signing key without breaking checkpoint verification.
+// Ordering is safety-critical: the complete next generation is written first,
+// then exactly one immutable rotation record is atomically renamed into the
+// dense lineage. That record is both the old-key-signed authorization evidence
+// and the active-key pointer. A crash before the rename leaves only orphaned
+// generation files; a crash after it exposes a complete, verifiable rotation.
+// The old private key is not shredded: rotation is lineage continuity, not
+// compromise recovery, and secure erasure cannot be promised portablely.
+export function rotateJournalSigningKey(bound, opts = {}) {
+  closed(opts, ['at'], [], 'INVALID_JOURNAL_INPUT', 'key rotation options');
+  if (opts.at !== undefined && !isoTime(opts.at)) {
+    throw err('INVALID_JOURNAL_INPUT', 'key rotation timestamp must be canonical ISO');
+  }
+  const p = projectPaths(bound);
+  fs.mkdirSync(p.journalAbs, { recursive: true });
+  const lock = acquireVerifiedLock(
+    p.lockAbs, 'JOURNAL_LOCKED', 'journal lock already exists');
+  try {
+    resolveWorkspaceState(bound);
+    const rotations = readRotationRecords(p);
+    const previous = loadExistingActiveKeypair(p, rotations);
+    assertActiveContinuesCheckpointChain(p, rotations, previous.keyId);
+    if (rotations.length >= MAX_ROTATION_RECORDS) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID', 'rotation lineage is full');
+    }
+    const pair = crypto.generateKeyPairSync('ed25519');
+    const nextPem = pair.publicKey.export({ format: 'pem', type: 'spki' });
+    const nextKeyId = keyIdOf(pair.publicKey);
+    if (nextKeyId === previous.keyId
+        || rotationConnects(rotations, nextKeyId, previous.keyId)
+        || rotationConnects(rotations, previous.keyId, nextKeyId)) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID',
+        'generated key collides with the existing rotation lineage');
+    }
+    writeGenerationKeypair(p, nextKeyId, pair.privateKey, pair.publicKey);
+    const rotation = {
+      schemaVersion: 1,
+      rotationSeq: rotations.length,
+      createdAt: opts.at ?? new Date().toISOString(),
+      previousKey: {
+        format: 'pem-spki', keyId: previous.keyId, pem: previous.pem,
+      },
+      nextKey: {
+        format: 'pem-spki', keyId: nextKeyId, pem: nextPem,
+      },
+    };
+    const record = {
+      rotation,
+      signature: {
+        alg: 'ed25519',
+        keyId: previous.keyId,
+        sig: crypto.sign(null, Buffer.from(canonicalJSON(rotation), 'utf8'),
+          previous.privateKey).toString('base64'),
+      },
+    };
+    const rotationPath = writeRotationRecord(p, rotations.length, record);
+    return {
+      mode: 'applied', applied: true,
+      rotationSeq: rotation.rotationSeq,
+      createdAt: rotation.createdAt,
+      previousKeyId: previous.keyId,
+      keyId: nextKeyId,
+      supersedesKeyId: previous.keyId,
+      rotationPath,
+      publicKeyPath: generationKeyRel(p, nextKeyId, 'pub'),
+      checkpointChain: 'continues',
+    };
+  } finally {
+    releaseVerifiedLock(lock);
+  }
+}
+
 // The distributed public key material, or null when the journal has
-// never been armed. The key id is a convenience label — authentication
+// never been armed. In a rotated journal this resolves through the signed
+// rotation lineage to the active generation; the fixed legacy .pub remains
+// only the genesis key. The key id is a convenience label — authentication
 // is the signature verified against this exact PEM.
 export function journalSigningPublicKey(bound) {
   const p = projectPaths(bound);
-  const stat = lstatOrNull(p.pubAbs);
-  if (!stat || !stat.isFile()) return null;
-  let publicKey;
-  try {
-    publicKey = crypto.createPublicKey(readPem(p.pubAbs, 'journal public key'));
-  } catch (e) {
-    if (e.code === 'INTEGRITY_KEY_MALFORMED') throw e;
-    throw err('INTEGRITY_KEY_MALFORMED', 'journal public key is not valid');
+  const rotations = readRotationRecords(p);
+  if (rotations.length > 0) {
+    validateRotationStorage(p, rotations);
+    const active = activeKeyLocation(p, rotations);
+    const current = readPublicKeyFile(active.pubAbs, 'active journal public key');
+    if (current === null) {
+      throw err('INTEGRITY_KEY_NOT_FOUND', 'active journal public key is missing');
+    }
+    return {
+      keyId: current.keyId,
+      pem: current.pem,
+      rel: generationKeyRel(p, current.keyId, 'pub'),
+    };
   }
+  const current = readPublicKeyFile(p.pubAbs, 'journal public key');
+  if (current === null) return null;
   return {
-    keyId: keyIdOf(publicKey),
-    pem: publicKey.export({ format: 'pem', type: 'spki' }),
+    keyId: current.keyId,
+    pem: current.pem,
     rel: `${p.stateRel}/integrity/${KEY_NAME}.pub`,
   };
 }
 
+// Public key for one checkpoint signature keyId. Unlike
+// journalSigningPublicKey (the ACTIVE key), this lookup resolves retired keys
+// through the authenticated rotation lineage, which is what an anchor for a
+// pre-rotation latest checkpoint needs. It never falls back to another key:
+// absence is reported as null and the caller must fail rather than substitute.
+export function journalCheckpointPublicKey(bound, keyId) {
+  if (!KEY_ID.test(keyId)) {
+    throw err('INVALID_JOURNAL_INPUT', 'checkpoint keyId must be a 16-char hex fingerprint');
+  }
+  const p = projectPaths(bound);
+  const keyring = verificationKeyring(p);
+  if (keyring.missing) return null;
+  const publicKey = keyring.keys.get(keyId);
+  if (publicKey === undefined) return null;
+  const rotated = keyring.rotations.length > 0;
+  const genesisKeyId = rotated
+    ? keyring.rotations[0].rotation.previousKey.keyId : keyring.activeKeyId;
+  return {
+    keyId,
+    pem: publicKey.export({ format: 'pem', type: 'spki' }),
+    rel: rotated && keyId !== genesisKeyId
+      ? generationKeyRel(p, keyId, 'pub')
+      : `${p.stateRel}/integrity/${KEY_NAME}.pub`,
+  };
+}
+
 // ==== verification ====
+
+// Public-key ring for checkpoint verification. Legacy single-key journals use
+// exactly the fixed .pub they always used. Rotated journals authenticate the
+// dense signed lineage, anchor its first previous key to the untouched legacy
+// genesis .pub, and expose every retired public key embedded in the signed
+// rotation records. No private key is read here.
+function verificationKeyring(p) {
+  const rotations = readRotationRecords(p);
+  validateRotationStorage(p, rotations);
+  const keys = new Map();
+  if (rotations.length === 0) {
+    const current = readPublicKeyFile(p.pubAbs, 'journal public key');
+    if (current === null) return { missing: true, keys, rotations, activeKeyId: null };
+    keys.set(current.keyId, current.publicKey);
+    return {
+      missing: false, keys, rotations, activeKeyId: current.keyId,
+    };
+  }
+  keys.set(rotations[0].rotation.previousKey.keyId, rotations[0].previousPublicKey);
+  for (const record of rotations) {
+    keys.set(record.rotation.nextKey.keyId, record.nextPublicKey);
+  }
+  return {
+    missing: false, keys, rotations,
+    activeKeyId: rotations.at(-1).rotation.nextKey.keyId,
+  };
+}
 
 function verifySignatures(p, records, push) {
   if (records.length === 0) {
     push('checkpoint-signatures', false, { reason: 'no verifiable checkpoints' });
     return false;
   }
-  const stat = lstatOrNull(p.pubAbs);
-  if (!stat || !stat.isFile()) {
+  let keyring;
+  try {
+    keyring = verificationKeyring(p);
+  } catch (e) {
+    push('checkpoint-signatures', false, {
+      reason: 'key lineage unreadable', code: e.code, message: e.message,
+    });
+    return false;
+  }
+  if (keyring.missing) {
     push('checkpoint-signatures', false, { reason: 'public key missing' });
     return false;
   }
-  let publicKey;
-  try {
-    publicKey = crypto.createPublicKey(readPem(p.pubAbs, 'journal public key'));
-  } catch (e) {
-    push('checkpoint-signatures', false,
-      { reason: 'public key unreadable', code: e.code });
-    return false;
-  }
-  const localKeyId = keyIdOf(publicKey);
   for (let i = 0; i < records.length; i += 1) {
     const record = records[i];
-    if (record.signature.keyId !== localKeyId) {
+    const publicKey = keyring.keys.get(record.signature.keyId);
+    if (publicKey === undefined) {
       push('checkpoint-signatures', false, {
-        line: i, reason: 'keyId differs from the local public key',
+        line: i,
+        reason: keyring.rotations.length === 0
+          ? 'keyId differs from the local public key'
+          : 'no public key for checkpoint keyId',
         keyId: record.signature.keyId,
       });
       return false;
@@ -705,7 +1253,52 @@ function verifySignatures(p, records, push) {
       return false;
     }
   }
-  push('checkpoint-signatures', true, { keyId: localKeyId });
+
+  const firstSupersedes = records[0].checkpoint.supersedesKeyId;
+  if (firstSupersedes !== undefined && firstSupersedes !== null) {
+    push('checkpoint-signatures', false, {
+      line: 0, reason: 'genesis checkpoint cannot supersede a key',
+    });
+    return false;
+  }
+  for (let i = 1; i < records.length; i += 1) {
+    const previousKeyId = records[i - 1].signature.keyId;
+    const currentKeyId = records[i].signature.keyId;
+    const declared = records[i].checkpoint.supersedesKeyId ?? null;
+    if (previousKeyId === currentKeyId) {
+      if (declared !== null) {
+        push('checkpoint-signatures', false, {
+          line: i, reason: 'unexpected supersedesKeyId without key change',
+        });
+        return false;
+      }
+      continue;
+    }
+    if (declared !== previousKeyId) {
+      push('checkpoint-signatures', false, {
+        line: i, reason: 'key change does not declare the previous key id',
+        expected: previousKeyId, actual: declared,
+      });
+      return false;
+    }
+    if (!rotationConnects(keyring.rotations, previousKeyId, currentKeyId)) {
+      push('checkpoint-signatures', false, {
+        line: i, reason: 'no signed rotation chain connects the checkpoint keys',
+        previousKeyId, keyId: currentKeyId,
+      });
+      return false;
+    }
+  }
+
+  if (keyring.rotations.length === 0) {
+    push('checkpoint-signatures', true, { keyId: keyring.activeKeyId });
+  } else {
+    push('checkpoint-signatures', true, {
+      activeKeyId: keyring.activeKeyId,
+      keyIds: [...keyring.keys.keys()],
+      rotationCount: keyring.rotations.length,
+    });
+  }
   return true;
 }
 

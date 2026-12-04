@@ -18,6 +18,9 @@ import {
   applyJournaledCreation, applyJournaledRecordUpdate, getJournalOperation,
   recoverJournalOperation,
 } from '../src/core/journal.mjs';
+import {
+  createJournalCheckpoint, rotateJournalSigningKey,
+} from '../src/core/integrity/checkpoints.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import {
   answerApproval, describeApprovalTarget, prepareApproval,
@@ -262,6 +265,31 @@ test('committed update operation conforms to intent schema', () => {
     conform('journal-intent',
       journalRead(f, `operations/${result.operationId}/intent.json`),
       'persisted update intent.json');
+  } finally { cleanup(f.dir); }
+});
+
+test('checkpoint lines conform to checkpoint schema across key rotation', () => {
+  const f = workspaceFixture();
+  try {
+    applyJournaledCreation(f.bound, [
+      { sourceKind: 'task', recordId: 'r-one', sourceRevision: 0,
+        areaIds: [f.a], file: { rel: 'records/one', content: 'one' } },
+    ]);
+    createJournalCheckpoint(f.bound);
+    const rotation = rotateJournalSigningKey(f.bound);
+    applyJournaledCreation(f.bound, [
+      { sourceKind: 'task', recordId: 'r-two', sourceRevision: 0,
+        areaIds: [f.a], file: { rel: 'records/two', content: 'two' } },
+    ]);
+    const lines = fs.readFileSync(
+      path.join(f.dir, f.stateRel, 'journal', 'checkpoints.jsonl'), 'utf8')
+      .split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    assert.equal(lines.length, 2);
+    for (const [index, line] of lines.entries()) {
+      conform('journal-checkpoint', line, `checkpoint line ${index}`);
+    }
+    assert.equal(lines[1].checkpoint.supersedesKeyId, rotation.previousKeyId);
+    assert.equal(lines[1].signature.keyId, rotation.keyId);
   } finally { cleanup(f.dir); }
 });
 

@@ -5,6 +5,8 @@ export class TaskError extends Error {
     super(message);
     this.name = 'TaskError';
     this.code = code;
+    /** @type {{ status?: string, operationId?: string } | undefined} */
+    this.journal = undefined;
   }
 }
 

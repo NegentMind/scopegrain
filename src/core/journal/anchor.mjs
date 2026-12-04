@@ -12,7 +12,7 @@ import { err } from '../errors.mjs';
 import { lstatOrNull, readFileLimited } from '../fsx.mjs';
 import { mkdirpVerified, resolveInside } from '../paths.mjs';
 import {
-  journalSigningPublicKey, verifyJournalIntegrity,
+  journalCheckpointPublicKey, verifyJournalIntegrity,
 } from '../integrity/checkpoints.mjs';
 import { resolveWorkspaceState } from '../workspaces.mjs';
 
@@ -159,10 +159,14 @@ export function buildJournalAnchor(bound) {
     throw err('JOURNAL_ANCHOR_UNAVAILABLE',
       'latest checkpoint predates chainHead; create a fresh checkpoint first');
   }
-  const publicKey = journalSigningPublicKey(bound);
-  if (publicKey === null || publicKey.keyId !== flat.keyId) {
+  // The artifact needs the key that signed THIS checkpoint, not whatever key
+  // is active now. After rotation those differ until the first post-rotation
+  // checkpoint; substituting the active key would make a valid historical seal
+  // unexportable and would fail offline verification anyway.
+  const publicKey = journalCheckpointPublicKey(bound, flat.keyId);
+  if (publicKey === null) {
     throw err('JOURNAL_CHECKPOINT_UNTRUSTED',
-      'journal public key does not match the latest checkpoint signature');
+      'no local public key matches the latest checkpoint signature');
   }
   const artifact = {
     schemaVersion: 1,

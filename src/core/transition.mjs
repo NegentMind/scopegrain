@@ -3,18 +3,19 @@
 // The owned-task store adds an opt-in journal-backed writer/reader for
 // the same records: creates pair the task document with an ownership
 // sidecar in one recoverable operation, transitions commit one CAS
-// update operation over BOTH files (task source first, sidecar second,
-// the sibling ordering convention), and reads prove the current bytes
-// by walking the sidecar's per-record operation chain - a dense array
-// indexed by revision (the approvals pattern; this sidecar already
-// lived under record-ownership/ where that convention is established).
+// update operation over both files (task source plus sidecar; an
+// enrolled budget adds its ledger event before them), and reads prove
+// the current bytes by walking the sidecar's per-record operation
+// chain - a dense array indexed by revision (the approvals pattern;
+// this sidecar already lived under record-ownership/ where that
+// convention is established).
 // The journal operations directory is never enumerated: reads are
 // O(record revisions), bounded by maxSessionEvents like siblings.
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import {
-  mkdirpSync, removeIfExists, writeFileExclusive,
+  mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive,
   renameSyncWithRetry } from './fsx.mjs';
 import {
   isTransitionAllowed, knownActions, knownStates, loadLimits, loadPolicy,
@@ -34,6 +35,7 @@ import { validateVerificationRunBindings } from './verify-runs.mjs';
 import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { checklistFindings } from './checklists.mjs';
 import { evaluateMethodology, evaluateTaskActions } from './methodology.mjs';
+import { prepareComposedBudgetConsumption } from './budgets.mjs';
 import {
   classifyWork, validateMethodologyData,
 } from './methodology-data.mjs';
@@ -354,6 +356,50 @@ export function evaluateTaskTransition(ctx, task, input,
   return { next, serialized };
 }
 
+function currentTaskBytes(file) {
+  const limited = readFileLimited(file, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('DOCUMENT_TOO_LARGE', 'task record exceeds document limit');
+  }
+  return limited.content;
+}
+
+function unconfirmedComposedTransition(journal) {
+  const failure = err('JOURNAL_SOURCE_UNCONFIRMED',
+    'budgeted transition is unconfirmed; recover the journal before retrying');
+  failure.journal = journal;
+  return failure;
+}
+
+// Enrolled legacy transitions do not use the legacy temp+rename writer: the
+// budget decrement and the task post-image are one multi-event journaled CAS
+// update. The ledger event is first so an interrupted apply can over-count an
+// attempt but can never apply the task mutation without its decrement.
+function applyBudgetedLegacyTransition(ctx, input, task, file, budget) {
+  const rel = `${ctx.config.paths.tasks}/${task.id.toLowerCase()}.json`;
+  const bytes = currentTaskBytes(file);
+  let built = null;
+  const journal = applyJournaledRecordUpdate(budget.bound, (identity) => {
+    const evaluated = evaluateTaskTransition(
+      ctx, task, input, identity.createdAt, identity.operationId);
+    const sourceBytes = Buffer.from(evaluated.serialized, 'utf8');
+    const budgeted = budget.changeFor(identity);
+    built = { next: evaluated.next };
+    return [
+      budgeted.change,
+      { sourceKind: 'task', recordId: task.id,
+        sourceRevision: task.revision,
+        previousHash: sha256Hex(bytes),
+        areaIds: [...budget.areaIds],
+        file: { rel, content: sourceBytes } },
+    ];
+  });
+  if (journal.status !== 'committed' || built === null) {
+    throw unconfirmedComposedTransition(journal);
+  }
+  return built.next;
+}
+
 export function transitionTask(ctx, input) {
   validateTransitionInput(input);
   const file = taskFilePath(ctx, input.id);
@@ -365,13 +411,23 @@ export function transitionTask(ctx, input) {
   try {
     const task = getTask(ctx, input.id);
     const evaluated = evaluateTaskTransition(ctx, task, input);
-    mkdirpSync(path.dirname(file));
-    tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-    writeFileExclusive(tmpPath, evaluated.serialized); // cleans itself on write failure
-    tmpOwned = true;
-    renameSyncWithRetry(tmpPath, file);
-    tmpOwned = false;
-    next = evaluated.next;
+    // Validate first: a rejected transition must neither enroll a ledger nor
+    // consume budget. Preparation itself may create only the zero-event
+    // enrollment ledger; the actual decrement travels with the task update.
+    const budget = prepareComposedBudgetConsumption(ctx, {
+      taskId: task.id, operation: 'task_transition',
+    });
+    if (budget !== null) {
+      next = applyBudgetedLegacyTransition(ctx, input, task, file, budget);
+    } else {
+      mkdirpSync(path.dirname(file));
+      tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+      writeFileExclusive(tmpPath, evaluated.serialized); // cleans itself on write failure
+      tmpOwned = true;
+      renameSyncWithRetry(tmpPath, file);
+      tmpOwned = false;
+      next = evaluated.next;
+    }
   } catch (e) {
     failure = e;
   } finally {
@@ -847,9 +903,10 @@ export function checkAction(ctx, taskId, action) {
 //
 // The record is mutable, so the store follows the sibling mutable-store
 // pattern: create emits one two-event create op (task + record-ownership
-// sidecar, both revision 0); each transition emits one two-event CAS
-// update op in the same [source, sidecar] order as sessions, whose
-// sidecar event advances the sidecar as the per-record chain head. The
+// sidecar, both revision 0); each transition emits one CAS update op over
+// task + sidecar, preceded by the budget-ledger event when the record is
+// explicitly budget-enrolled. The sidecar event still advances the sidecar
+// as the per-record chain head. The
 // sidecar keeps the shared rev0 fields plus `chain`, a dense array of
 // operation ids indexed by revision (chain[k] produced revision k, the
 // tip last) - the approvals indexing pattern, chosen over the sessions
@@ -942,6 +999,10 @@ function proveOwnedTask(bound, recordId, sourceRel, ownershipRel) {
   for (const hop of walkOwnedIndex(bound, owned.chain, {
     sourceKind: 'task', sidecarKind: 'record-ownership',
     recordId, sourceRel, sidecarRel: ownershipRel, scopeJson,
+    // Budgeted transitions compose the per-task ledger into the same CAS
+    // operation. The extra event never substitutes for either half of the
+    // ownership pair; unrelated extra effects still fail the proof.
+    allowedExtraSourceKinds: ['budget-ledger'],
     code: OWNED_PROOF.malformed, notCommittedCode: OWNED_PROOF.notCommitted,
     label: 'task' })) {
     // Each revision's sidecar snapshot re-proves the chain prefix.
@@ -1124,6 +1185,13 @@ export function createOwnedTaskStore(ctx, options) {
         throw err('SCOPE_DENIED',
           'transition scope must equal the record ownership scope');
       }
+      // Evaluate once before enrollment so a rejected transition cannot even
+      // create the zero-event budget ledger; the journal callback evaluates
+      // again with the operation identity that will be persisted.
+      evaluateTaskTransition(privateCtx, proof.record, inner);
+      const budget = prepareComposedBudgetConsumption(privateCtx, {
+        taskId: recordId, operation: 'task_transition',
+      }, { areaIds: proof.ownership.scope.areaIds });
       journal = applyJournaledRecordUpdate(bound, (identity) => {
         const { next, serialized } = evaluateTaskTransition(privateCtx,
           proof.record, inner, identity.createdAt, identity.operationId);
@@ -1134,7 +1202,13 @@ export function createOwnedTaskStore(ctx, options) {
           [...proof.ownership.chain, identity.operationId]);
         const nextSidecarBytes = ownedDocumentBytes(nextOwned, 'task ownership');
         built = { next };
-        return [
+        const changes = [];
+        if (budget !== null) {
+          // Fail-closed ordering: the decrement lands before the mutation in
+          // multi-file apply, so a crash can over-count but never under-count.
+          changes.push(budget.changeFor(identity).change);
+        }
+        changes.push(
           { sourceKind: 'task', recordId,
             sourceRevision: proof.record.revision,
             // The proven tip hash equals sha256 of the current bytes
@@ -1149,8 +1223,12 @@ export function createOwnedTaskStore(ctx, options) {
             previousHash: sha256Hex(proof.sidecarBytes),
             areaIds: [...proof.ownership.scope.areaIds],
             file: { rel: ownershipRel, content: nextSidecarBytes } },
-        ];
+        );
+        return changes;
       });
+      if (budget !== null && journal.status !== 'committed') {
+        throw unconfirmedComposedTransition(journal);
+      }
     } catch (e) {
       failure = e;
     } finally {

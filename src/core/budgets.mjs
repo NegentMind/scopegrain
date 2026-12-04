@@ -12,7 +12,7 @@ import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
 import { resolveInside } from './paths.mjs';
 import { BUDGET_LIMIT_KEYS, loadLimits } from './policy.mjs';
 import { getTask } from './tasks.mjs';
-import { getPlan } from './plans.mjs';
+import { getPlan, listPlans } from './plans.mjs';
 import {
   applyJournaledRecordCreation, applyJournaledRecordUpdate,
   getJournalOperation, readJournalSnapshot,
@@ -55,7 +55,7 @@ function validateLedger(value, label = 'budget ledger') {
       || !UUID_RE.test(value.tipOperationId || '')
       || !isCanon(value.createdAt) || !isCanon(value.updatedAt)
       || !Array.isArray(value.events)
-      || value.events.length !== value.revision) {
+      || value.events.length > value.revision) {
     throw err('BUDGET_LEDGER_MALFORMED', `${label} has invalid fields`);
   }
   for (const ev of value.events) {
@@ -108,6 +108,40 @@ function bindAllAreas(ctx) {
   const workspace = getWorkspace(ctx);
   const areaIds = workspace.areas.map((area) => area.id);
   return { bound: bindWorkspace(ctx, { areaIds }), areaIds };
+}
+
+function bindBudgetAreas(ctx, areaIds = null) {
+  if (areaIds === null) return bindAllAreas(ctx);
+  const scoped = [...areaIds];
+  return { bound: bindWorkspace(ctx, { areaIds: scoped }), areaIds: scoped };
+}
+
+function isBudgetConfig(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Enrollment is record-explicit: a budget object on the task or on its
+// plan opts that task in. Policy budgetDefaults are only fallbacks for an
+// enrolled record; by themselves they never enroll every legacy task.
+function resolveBudgetEnrollment(ctx, task, planKey = null) {
+  let key = planKey ?? task.planKey ?? null;
+  let plan = null;
+  if (key) {
+    try { plan = getPlan(ctx, key); } catch { plan = null; }
+  } else {
+    // Light/organic plan members do not duplicate planKey on the task record
+    // (only formal pairs do), so enrollment by plan needs the same bounded
+    // reverse membership lookup used by inherited data classification.
+    try {
+      plan = listPlans(ctx).plans.find((candidate) =>
+        candidate.tasks.some((member) => member.id === task.id)) ?? null;
+      key = plan?.key ?? null;
+    } catch { plan = null; }
+  }
+  return {
+    key, plan,
+    enrolled: isBudgetConfig(task.budget) || isBudgetConfig(plan?.budget),
+  };
 }
 
 // Current bytes are trusted only when the ledger tip names a committed
@@ -182,12 +216,10 @@ export function exhaustedBudgetMeasures(limits, usage) {
 export function budgetStatus(ctx, taskId, { planKey = null, sessionLimit = null,
     now = new Date().toISOString() } = {}) {
   const task = getTask(ctx, taskId);
-  let plan = null;
-  const key = planKey ?? task.planKey ?? null;
-  if (key) {
-    try { plan = getPlan(ctx, key); } catch { plan = null; }
-  }
-  const limits = effectiveBudgetLimits(task, { plan, sessionLimit });
+  const enrollment = resolveBudgetEnrollment(ctx, task, planKey);
+  const limits = effectiveBudgetLimits(task, {
+    plan: enrollment.plan, sessionLimit,
+  });
   let ledger = null;
   let journaled = false;
   try {
@@ -237,14 +269,25 @@ function serializeLedger(ledger) {
   return bytes;
 }
 
-// Consume one explicitly registered operation before the operation's own
-// effect. If consumption succeeds and the caller later crashes, the ledger
-// can over-count but never under-count: the safe direction for a budget.
-// The pre-image/post-image pair is retained by the journal update seam.
-export function consumeBudgetOperation(ctx, input) {
-  validateConsumptionInput(input);
+function journalUnconfirmed(journal, message) {
+  const failure = err('JOURNAL_SOURCE_UNCONFIRMED', message);
+  failure.journal = journal;
+  return failure;
+}
+
+function consumptionEvent(input, key, identity) {
+  return {
+    operation: input.operation,
+    ...(input.result !== undefined ? { result: input.result } : {}),
+    at: identity.createdAt,
+    journalOperationId: identity.operationId,
+    ...(key ? { planKey: key } : {}),
+    ...(input.sessionId !== undefined ? { sessionId: input.sessionId } : {}),
+  };
+}
+
+function consumeWithBinding(ctx, input, bound, areaIds) {
   const task = getTask(ctx, input.taskId);
-  const { bound, areaIds } = bindAllAreas(ctx);
   const current = readVerifiedLedger(ctx, bound, task.id);
   const key = input.planKey ?? task.planKey ?? null;
   let plan = null;
@@ -262,14 +305,6 @@ export function consumeBudgetOperation(ctx, input) {
   }
 
   let built = null;
-  const eventFor = (identity) => ({
-    operation: input.operation,
-    ...(input.result !== undefined ? { result: input.result } : {}),
-    at: identity.createdAt,
-    journalOperationId: identity.operationId,
-    ...(key ? { planKey: key } : {}),
-    ...(input.sessionId !== undefined ? { sessionId: input.sessionId } : {}),
-  });
   let journal;
   if (current === null) {
     journal = applyJournaledRecordCreation(bound, (identity) => {
@@ -280,7 +315,7 @@ export function consumeBudgetOperation(ctx, input) {
         tipOperationId: identity.operationId,
         createdAt: identity.createdAt,
         updatedAt: identity.createdAt,
-        events: [eventFor(identity)],
+        events: [consumptionEvent(input, key, identity)],
       });
       const content = serializeLedger(ledger);
       built = ledger;
@@ -297,7 +332,8 @@ export function consumeBudgetOperation(ctx, input) {
         revision: current.ledger.revision + 1,
         tipOperationId: identity.operationId,
         updatedAt: identity.createdAt,
-        events: [...current.ledger.events, eventFor(identity)],
+        events: [...current.ledger.events,
+          consumptionEvent(input, key, identity)],
       });
       const content = serializeLedger(ledger);
       built = ledger;
@@ -320,6 +356,194 @@ export function consumeBudgetOperation(ctx, input) {
       planKey: key, sessionLimit: input.sessionLimit ?? null,
     }),
   };
+}
+
+// Consume one explicitly registered operation before the operation's own
+// effect. If consumption succeeds and the caller later crashes, the ledger
+// can over-count but never under-count: the safe direction for a budget.
+// The pre-image/post-image pair is retained by the journal update seam.
+export function consumeBudgetOperation(ctx, input) {
+  validateConsumptionInput(input);
+  const { bound, areaIds } = bindAllAreas(ctx);
+  return consumeWithBinding(ctx, input, bound, areaIds);
+}
+
+// Automatic-call variant: record-explicit enrollment is required, and a
+// project without a journal workspace remains outside the measured set.
+export function consumeBudgetOperationIfConfigured(ctx, input) {
+  validateConsumptionInput(input);
+  const task = getTask(ctx, input.taskId);
+  const enrollment = resolveBudgetEnrollment(ctx, task, input.planKey ?? null);
+  if (!enrollment.enrolled) return null;
+  let binding;
+  try {
+    binding = bindAllAreas(ctx);
+  } catch (e) {
+    if (e && e.code === 'WORKSPACE_NOT_FOUND') return null;
+    throw e;
+  }
+  const resolvedInput = enrollment.key && input.planKey === undefined
+    ? { ...input, planKey: enrollment.key }
+    : input;
+  return consumeWithBinding(ctx, resolvedInput, binding.bound, binding.areaIds);
+}
+
+function createEmptyLedger(ctx, bound, areaIds, task) {
+  let created = null;
+  const rel = budgetLedgerRel(ctx, task.id);
+  const journal = applyJournaledRecordCreation(bound, (identity) => {
+    const ledger = validateLedger({
+      schemaVersion: 1,
+      taskId: task.id,
+      revision: 0,
+      tipOperationId: identity.operationId,
+      createdAt: identity.createdAt,
+      updatedAt: identity.createdAt,
+      events: [],
+    });
+    const content = serializeLedger(ledger);
+    created = { ledger, bytes: content, rel };
+    return [{
+      sourceKind: 'budget-ledger', recordId: task.id, sourceRevision: 0,
+      areaIds: [...areaIds], file: { rel, content },
+    }];
+  });
+  if (journal.status !== 'committed' || created === null) {
+    throw journalUnconfirmed(journal,
+      'budget ledger enrollment is unconfirmed; recover the journal before mutating the task');
+  }
+  return { ...created, enrollmentJournal: journal };
+}
+
+// Prepare the ledger half of a composed mutation. Enrollment may create a
+// zero-event ledger first; the returned change is then added to the caller's
+// own journaled operation, so one committed operation carries both the budget
+// decrement and the domain mutation. The caller must put this change first:
+// if a crash interrupts multi-file apply, over-counting an attempted mutation
+// is safe while applying the mutation without its decrement is not.
+export function prepareComposedBudgetConsumption(ctx, input,
+    { areaIds = null } = {}) {
+  validateConsumptionInput(input);
+  const task = getTask(ctx, input.taskId);
+  const enrollment = resolveBudgetEnrollment(ctx, task, input.planKey ?? null);
+  if (!enrollment.enrolled) return null;
+  let binding;
+  try {
+    binding = bindBudgetAreas(ctx, areaIds);
+  } catch (e) {
+    if (e && e.code === 'WORKSPACE_NOT_FOUND') return null;
+    throw e;
+  }
+  let current = readVerifiedLedger(ctx, binding.bound, task.id);
+  let enrollmentJournal = null;
+  if (current === null) {
+    const created = createEmptyLedger(
+      ctx, binding.bound, binding.areaIds, task);
+    current = { ledger: created.ledger, bytes: created.bytes, rel: created.rel };
+    enrollmentJournal = created.enrollmentJournal;
+  }
+  const limits = effectiveBudgetLimits(task, {
+    plan: enrollment.plan, sessionLimit: input.sessionLimit ?? null,
+  });
+  const priorUsage = budgetUsage(current.ledger);
+  const priorExhausted = exhaustedBudgetMeasures(limits, priorUsage);
+  if (priorExhausted.length > 0) {
+    throw err('BUDGET_EXHAUSTED',
+      `budget exhausted for task ${task.id}: ${priorExhausted.join(', ')}`);
+  }
+  return {
+    task,
+    key: enrollment.key,
+    limits,
+    priorUsage,
+    enrollmentJournal,
+    bound: binding.bound,
+    areaIds: binding.areaIds,
+    changeFor(identity) {
+      const ledger = validateLedger({
+        ...current.ledger,
+        revision: current.ledger.revision + 1,
+        tipOperationId: identity.operationId,
+        updatedAt: identity.createdAt,
+        events: [...current.ledger.events,
+          consumptionEvent(input, enrollment.key, identity)],
+      });
+      const content = serializeLedger(ledger);
+      return {
+        ledger,
+        change: {
+          sourceKind: 'budget-ledger', recordId: task.id,
+          sourceRevision: current.ledger.revision,
+          previousHash: sha256(current.bytes),
+          areaIds: [...binding.areaIds],
+          file: { rel: current.rel, content },
+        },
+      };
+    },
+  };
+}
+
+// Correct the pessimistic result of a pre-executed operation (currently used
+// by verify-run reservations) without adding a second consumption event. The
+// ledger revision is therefore a mutation revision; events.length remains the
+// consumption count. Journal pre/post-images preserve the correction itself.
+export function annotateBudgetOperationResult(ctx, input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw err('INVALID_BUDGET_INPUT', 'budget result input must be an object');
+  }
+  for (const key of Object.keys(input)) {
+    if (!['taskId', 'journalOperationId', 'result'].includes(key)) {
+      throw err('UNKNOWN_KEY', `budget result received unknown key '${key}'`);
+    }
+  }
+  if (!UUID_RE.test(input.taskId || '')
+      || !UUID_RE.test(input.journalOperationId || '')
+      || !['pass', 'fail', 'error'].includes(input.result)) {
+    throw err('INVALID_BUDGET_INPUT',
+      'budget result requires task/journal UUIDs and pass|fail|error');
+  }
+  const task = getTask(ctx, input.taskId);
+  const { bound, areaIds } = bindAllAreas(ctx);
+  const current = readVerifiedLedger(ctx, bound, task.id);
+  if (current === null) {
+    throw err('BUDGET_LEDGER_MALFORMED', 'budget ledger does not exist');
+  }
+  const index = current.ledger.events.findIndex((event) =>
+    event.journalOperationId.toLowerCase()
+      === input.journalOperationId.toLowerCase());
+  if (index < 0) {
+    throw err('INVALID_BUDGET_INPUT',
+      'journal operation is not a budget consumption for this task');
+  }
+  if (current.ledger.events[index].result === input.result) {
+    return { mode: 'unchanged', ledger: current.ledger, journal: null };
+  }
+  let built = null;
+  const journal = applyJournaledRecordUpdate(bound, (identity) => {
+    const events = current.ledger.events.map((event, i) =>
+      i === index ? { ...event, result: input.result } : event);
+    const ledger = validateLedger({
+      ...current.ledger,
+      revision: current.ledger.revision + 1,
+      tipOperationId: identity.operationId,
+      updatedAt: identity.createdAt,
+      events,
+    });
+    const content = serializeLedger(ledger);
+    built = ledger;
+    return [{
+      sourceKind: 'budget-ledger', recordId: task.id,
+      sourceRevision: current.ledger.revision,
+      previousHash: sha256(current.bytes),
+      areaIds: [...areaIds],
+      file: { rel: current.rel, content },
+    }];
+  });
+  if (journal.status === 'unconfirmed') {
+    return { mode: 'unconfirmed', ledger: null, journal,
+      cause: journal.cause ?? null };
+  }
+  return { mode: 'applied', ledger: built, journal };
 }
 
 // Null-object variant for legacy unenrolled projects: operations that are

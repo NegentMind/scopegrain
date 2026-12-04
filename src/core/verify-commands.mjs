@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { err } from './errors.mjs';
+import { err, toErrorPayload } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   removeIfExists, writeFileExclusive,
@@ -29,6 +29,10 @@ import {
 } from './locks.mjs';
 import { loadLimits } from './policy.mjs';
 import { journalVerifyRun } from './verify-runs.mjs';
+import { getActiveTask } from './active.mjs';
+import {
+  annotateBudgetOperationResult, consumeBudgetOperationIfConfigured,
+} from './budgets.mjs';
 
 export const VERIFY_STORE_NAME = 'verify-commands.json';
 
@@ -811,7 +815,7 @@ const ASSERT_KEYS = ['expectExit', 'expectStdout', 'expectStderr'];
 
 function runOptions(input) {
   const opts = closedOptions(
-    input, ['timeoutMs', 'maxOutputBytes', 'asserts'], 'run options');
+    input, ['timeoutMs', 'maxOutputBytes', 'asserts', 'taskId'], 'run options');
   let timeoutMs = DEFAULT_TIMEOUT_MS;
   let maxOutputBytes = DEFAULT_MAX_OUTPUT;
   if (opts.timeoutMs !== undefined) {
@@ -856,7 +860,11 @@ function runOptions(input) {
     }
     if (Object.keys(asserts).length === 0) asserts = null;
   }
-  return { timeoutMs, maxOutputBytes, asserts };
+  if (opts.taskId !== undefined && opts.taskId !== null
+      && typeof opts.taskId !== 'string') {
+    throw err('INVALID_VALUE', 'taskId must be a string or null');
+  }
+  return { timeoutMs, maxOutputBytes, asserts, taskId: opts.taskId };
 }
 
 // Literal-substring matching only — no regex, so an asserted pattern can
@@ -878,13 +886,64 @@ function evalAsserts(asserts, result) {
   return { passed: checks.every((c) => c.matched), checks };
 }
 
+function resolveRunBudgetTask(ctx, taskIdOption) {
+  if (taskIdOption === null) return null;
+  if (typeof taskIdOption === 'string') return taskIdOption;
+  const active = getActiveTask(ctx);
+  return active.task?.id ?? null;
+}
+
+function consumeVerifyRunBudget(ctx, taskId) {
+  if (taskId === null) return null;
+  const consumption = consumeBudgetOperationIfConfigured(ctx, {
+    // The debit is a pre-execution reservation: once it is committed the
+    // command may run, and a crash can over-count an attempt but never run
+    // uncharged. 'error' is the pessimistic result until close corrects it.
+    taskId, operation: 'verify_run', result: 'error',
+  });
+  if (consumption === null) return null;
+  if (consumption.mode !== 'applied') {
+    const failure = err('JOURNAL_SOURCE_UNCONFIRMED',
+      'verify-run budget consumption is unconfirmed; recover the journal before running');
+    failure.journal = consumption.journal;
+    throw failure;
+  }
+  return consumption;
+}
+
+function verifyRunBudgetResult(executed) {
+  if (executed.status !== 'exit') return 'error';
+  if (executed.code === 0 && (!executed.asserts || executed.asserts.passed)) {
+    return 'pass';
+  }
+  return 'fail';
+}
+
+function correctVerifyRunBudget(ctx, consumption, result) {
+  if (result === 'error') return { mode: 'unchanged' };
+  try {
+    const correction = annotateBudgetOperationResult(ctx, {
+      taskId: consumption.ledger?.taskId,
+      journalOperationId: consumption.journal.operationId,
+      result,
+    });
+    return {
+      mode: correction.mode,
+      journalOperationId: correction.journal?.operationId ?? null,
+      ...(correction.cause ? { cause: correction.cause } : {}),
+    };
+  } catch (e) {
+    return { mode: 'failed', error: toErrorPayload(e) };
+  }
+}
+
 // Executes ONE explicitly approved record. Refuses unapproved commands —
 // declared and inferred alike — with a structured error. argv is passed
 // to spawn verbatim: no shell string, no shell:true, no interpolation.
 // Output capture is bounded; excess output is dropped, never buffered.
 // Async contract: validation failures reject, they never throw sync.
 export async function runVerifyCommand(ctx, id, options = {}) {
-  const { timeoutMs, maxOutputBytes, asserts } = runOptions(options);
+  const { timeoutMs, maxOutputBytes, asserts, taskId } = runOptions(options);
   const doc = readStoreDoc(verifyStoreAbs(ctx));
   const rec = findCommand(doc, id);
   if (rec.approved !== true) {
@@ -918,6 +977,12 @@ export async function runVerifyCommand(ctx, id, options = {}) {
   const spawnArgs = rewrite
     ? [...rewrite.args, ...rec.argv.slice(1)] : rec.argv.slice(1);
   const cwdAbs = resolveCwd(ctx, rec.cwd);
+  // All cheap validation/pinning is complete before this point: malformed
+  // requests never burn budget. The optional association is the explicit
+  // core-option taskId, or the canonical active task when the option is
+  // omitted; taskId:null disables association for embedded callers.
+  const budgetTaskId = resolveRunBudgetTask(ctx, taskId);
+  const budgetConsumption = consumeVerifyRunBudget(ctx, budgetTaskId);
   const startedAt = new Date().toISOString();
   const started = Date.now();
   let finishedAt = startedAt;
@@ -1008,6 +1073,20 @@ export async function runVerifyCommand(ctx, id, options = {}) {
     // hidden side effect: enrolled workspaces get a journal reference, while
     // unenrolled or degraded journals surface an explicit not-journaled state.
     const runEvidence = journalVerifyRun(ctx, executed, { startedAt, finishedAt });
-    return { ...executed, runEvidence };
+    if (budgetConsumption === null) return { ...executed, runEvidence };
+    const budgetResult = verifyRunBudgetResult(executed);
+    return {
+      ...executed,
+      runEvidence,
+      budget: {
+        taskId: budgetTaskId,
+        operation: 'verify_run',
+        consumptionOperationId: budgetConsumption.journal.operationId,
+        initialResult: 'error',
+        result: budgetResult,
+        resultCorrection: correctVerifyRunBudget(
+          ctx, budgetConsumption, budgetResult),
+      },
+    };
   });
 }

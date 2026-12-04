@@ -228,17 +228,20 @@ export function requireCommittedOp(bound, operationId, notCommittedCode,
 }
 
 // Two-event operation pair: exactly one event per stream naming this
-// record, its paths, the op timestamp and (optionally) the stored
-// scope. spec: { sourceKind, sidecarKind, recordId, sourceRel,
-// sidecarRel, scopeJson?, checkTimes?, code, label }
+// record, its paths, the op timestamp and (optionally) the stored scope.
+// Stores that explicitly compose additional records may name
+// `allowedExtraSourceKinds`; unrelated extra effects still fail closed, and
+// the default remains the historical strict two-event contract.
+// spec: { sourceKind, sidecarKind, recordId, sourceRel,
+// sidecarRel, scopeJson?, checkTimes?, allowedExtraSourceKinds?, code, label }
 export function findOwnedPair(loaded, spec) {
   const events = loaded.intent.events;
-  if (events.length !== 2) {
-    throw err(spec.code, `${spec.label} operation is not two events`);
-  }
   const source = events.find((e) => e.sourceKind === spec.sourceKind);
   const sidecar = events.find((e) => e.sourceKind === spec.sidecarKind);
+  const extras = events.filter((e) => e !== source && e !== sidecar);
+  const allowedExtras = new Set(spec.allowedExtraSourceKinds ?? []);
   if (!source || !sidecar
+      || extras.some((e) => !allowedExtras.has(e.sourceKind))
       || source.recordId !== spec.recordId
       || sidecar.recordId !== spec.recordId
       || !sameRecordLocator(source.sourceRel, spec.sourceRel)

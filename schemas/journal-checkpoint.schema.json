@@ -26,7 +26,7 @@
         },
         "supersedesKeyId": {
           "anyOf": [{"type": "null"}, {"$ref": "#/$defs/keyId"}],
-          "description": "Reserved for key rotation: the previous key id sealed by the first checkpoint signed under a new key. Never emitted by this version."
+          "description": "Key-rotation transition marker: the previous signing key id, sealed only by the first checkpoint whose signature uses a different key. Absent on same-key lines; null tolerated for backward schema compatibility."
         }
       }
     },
@@ -57,5 +57,5 @@
       "description": "Canonical Date.toISOString value, validated at runtime."
     }
   },
-  "description": "One canonical-JSON line of <paths.state>/journal/checkpoints.jsonl. Runtime validates strict monotonic checkpointSeq, the prevCheckpointDigest link (canonicalDigest of the previous checkpoint object), non-decreasing headSequence, the Ed25519 signature against <paths.state>/integrity/journal-ed25519.pub, and that the sealed headSequence/chainHead prefix is re-derivable from persisted intents. headSha256 anchors the exact head.json bytes at seal time, including transitory activeOperation/pendingOperations fields."
+  "description": "One canonical-JSON line of <paths.state>/journal/checkpoints.jsonl. Runtime validates strict monotonic checkpointSeq, the prevCheckpointDigest link (canonicalDigest of the previous checkpoint object), non-decreasing headSequence, each Ed25519 signature against the fixed genesis public key or the authenticated rotation lineage under <paths.state>/integrity/, and that the sealed headSequence/chainHead prefix is re-derivable from persisted intents. headSha256 anchors the exact head.json bytes at seal time, including transitory activeOperation/pendingOperations fields."
 }
