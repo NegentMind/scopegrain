@@ -1,38 +1,312 @@
 # Contributing to Scopegrain
 
+This file is for changes to the Scopegrain harness itself. Read
+`README.md`, `AGENTS.md` and `docs/architecture.md` before touching core
+behavior; read `docs/security.md` before changing trust, path, process or
+host-integration boundaries.
+
 ## Evidence gate
 
 A contribution is evaluated on the evidence it carries, not on how
 plausible its reasoning sounds. Claims about behavior must cite executed
 checks; "could theoretically fail" is not a bug report, and "should work"
-is not verification. Never claim an unexecuted check passed.
+is not verification. Never claim an unexecuted check passed. When a check
+was not run, say so explicitly and name the exact command the reviewer
+should run.
 
-## Testing deterministic behavior
+## Local setup
 
-- Behavioral changes require **positive and negative** coverage: the new
-  path works *and* the failure/rejection path is asserted.
-- Bug fixes require before-and-after regression evidence: a test that
-  fails on the old behavior and passes on the fix.
-- Security-sensitive changes (path validation, CAS, ownership, journal)
-  additionally need an adversarial case (forged/tampered input).
-- Run `node --test tests/` (or the focused file) and report real output.
+- Node.js **22 or later** is required (`package.json` `engines.node`).
+- Install from the committed lockfile:
 
-## Commit and review hygiene
+```powershell
+npm ci --ignore-scripts
+```
 
-- Behavioral changes update `docs/` and tests in the same change.
-- AI-authored commits disclose generation: `Generated with [Devin]` +
-  `Co-Authored-By` trailer in the commit message.
+- The CLI can run in place without global installation:
+
+```powershell
+node ./bin/scopegrain.mjs --version
+```
+
+- `npm link` is optional and only needed when testing the global
+  `scopegrain` binary name. Do not install or write outside the checkout
+  without owner authorization.
+
+## Verification commands
+
+The canonical core lane is:
+
+```powershell
+npm test
+node --test --test-concurrency=4 tests/*.test.mjs
+npm run lint:core
+npm run typecheck:core
+node scripts/generate-docs.mjs --check
+```
+
+Notes:
+
+- `npm test` is exactly the `node --test --test-concurrency=4
+  tests/*.test.mjs` script declared in `package.json`; use either form.
+  For a focused file, use `node --test tests/<file>.test.mjs` and report
+  that narrower scope.
+- `npm run lint:core` runs ESLint over `src/` with correctness rules only;
+  it is not a formatter gate.
+- `npm run typecheck:core` runs `tsc -p tsconfig.core.json` over an
+  incremental allowlist. Expanding that allowlist is welcome, but do not
+  suppress findings with blanket `@ts-ignore`/`@ts-nocheck`.
+- `node scripts/generate-docs.mjs --check` is read-only. Use
+  `node scripts/generate-docs.mjs` (or `npm run docs:generate`) after a
+  public-surface change, then rerun `--check`.
+- `npm run test:eval` runs `node --test tests/eval/*.test.mjs`: both the
+  deterministic scenario parity suite and the golden replay. The golden
+  replay is **environment-sensitive and local-only**; CI deliberately runs
+  only `node --test tests/eval/scenarios.test.mjs`. Record or compare
+  goldens locally after changing eval scenarios, and report the machine
+  context when they drift.
+- Viewer changes have a separate lane. The viewer package declares
+  `npm --prefix viewer run lint`, `npm --prefix viewer run typecheck`,
+  `npm --prefix viewer run test` and `npm --prefix viewer run build`.
+
+## Architectural invariants
+
+Breaking these is not a style issue; it changes the product contract.
+
+1. **Host-neutral core.** `src/core/` must stay independent of any coding
+   agent API, vendor product domain, LLM client or host SDK. Host-specific
+   translation belongs in `src/hosts/`, adapters or templates.
+2. **Domain package boundaries.** `src/core/journal.mjs`,
+   `src/core/plans.mjs` and `src/api/queries.mjs` are compatibility shims
+   and must remain pure re-exports. The public implementation surface is
+   the corresponding `index.mjs` package; never import package internals
+   directly from outside the package, and never move logic into a shim.
+   `doctor` has a `domain-packages` check for this boundary.
+3. **Canonical workflow policy.** `policy/workflow.json` is the canonical
+   workflow contract, but the authored graph is also pinned in
+   `src/core/policy.mjs`; divergence fails closed with `POLICY_INVALID`.
+   A workflow change therefore requires coordinated changes to the JSON,
+   the pin, gates, tests and documentation. Project copies of policy files
+   are references, not runtime overrides of the installed harness policy.
+4. **Canonical resource catalog.** `resources/manifest.json` is the
+   catalog contract. Canonical resources live under `resources/core/`,
+   `resources/advanced/` or `resources/experimental/`; translations live
+   under `resources/i18n/`; templates live under `templates/`. Do not
+   scatter instruction text through executable code. Any change under
+   `resources/` requires a strict `manifest.json` version bump (CI checks
+   this with `scripts/check-manifest-version.mjs`).
+5. **Preview-first mutation.** File-tree mutating verbs preview by
+   default and write only with `--apply`. `--yes` and `--force` are not
+   supported as bypass flags. The bounded exceptions that mutate local registry
+   state immediately must remain bounded, non-destructive and explicitly
+   documented in `docs/cli-reference.md`.
+6. **Fail-closed state.** Malformed, drifted, partial or foreign state is
+   a structured error, not input to silently adopt, repair or overwrite.
+   Journal recovery is explicit and never fabricates a commit marker or
+   restores bytes automatically.
+7. **Atomic bounded writes.** Use the existing filesystem primitives:
+   complete preflight before mutation, exclusive `wx` creation, fsync'd
+   staging files, atomic publication, ownership-checked cleanup, CAS where
+   applicable, and `renameSyncWithRetry` for replacement renames. Do not
+   introduce raw unbounded `readFileSync`/`writeFileSync` paths in core.
+8. **Dependency boundary.** The core runtime uses Node built-ins only.
+   This does **not** mean `package.json` has no dependencies:
+   `@modelcontextprotocol/sdk` and `zod` are present for the optional MCP
+   server and are imported lazily from `src/mcp/server.mjs`. Do not import
+   them from core or make CLI startup depend on them. A new dependency
+   needs explicit justification, lockfile review and a lazy/bounded
+   integration point.
+9. **Process and network boundary.** Core does not spawn processes or open
+   sockets on its own initiative. The declared exceptions are narrow:
+   `verify run` executes one approved literal argv with `shell:false`, the
+   optional VantaDB integration spawns the enrolled verified binary, and
+   the opt-in viewer binds a loopback HTTP server. Do not broaden these
+   exceptions by convenience.
+10. **Gate scope honesty.** Native hook gates cover edit-class tools only.
+    Shell, network, MCP calls and host UI actions are outside the gate.
+    Never describe instructions, hooks or Markdown as a sandbox.
+
+## Changing the CLI surface
+
+The CLI surface drifted repeatedly because the registration sequence was
+tribal knowledge. Follow all steps; skipping one leaves a partially
+registered verb or stale documentation.
+
+1. **Confirm the verb does not already exist.** Check
+   `src/cli/surface.mjs`, `scopegrain --help`, and catalog aliases. Do not
+   add a built-in verb for something that is a catalog command alias.
+2. **Implement behavior behind the correct boundary.** Domain logic
+   belongs in core/domain modules; CLI code only adapts argv/input/output.
+   Handler modules under `src/cli/` must not import `src/cli.mjs` (that
+   would create a cycle).
+3. **Register the canonical spec** in `COMMAND_SPECS` in
+   `src/cli/surface.mjs`:
+   - key: exact verb (`family subcommand` or top-level command);
+   - `flags`: exact per-command whitelist;
+   - `pos`: exact positional count, or `-1` only for the documented 0-or-1
+     positional form;
+   - `usage`: the exact public usage string.
+4. **Register parser flags** in `src/cli.mjs`. The global parser first
+   recognizes `VALUE_FLAGS` and `BOOL_FLAGS`; only afterwards does it apply
+   the per-command spec whitelist. A spec-only flag is unreachable. Never
+   add `--yes` or `--force`.
+5. **Update the literal dispatcher shim** in `src/cli.mjs`:
+
+```js
+'family verb': COMMAND_SPECS['family verb'],
+```
+
+   Keep the entry in the same relative order as `COMMAND_SPECS`:
+   `tests/cli-modularization.test.mjs` compares the extracted shim keys
+   with `Object.keys(COMMAND_SPECS)` using ordered `deepEqual`. The
+   literal `COMMANDS` object is intentionally retained because
+   `docs-cli-drift` scans it as the documented-surface anchor.
+6. **Wire dispatch.** Existing families normally dispatch inside their
+   `src/cli/<family>.mjs` handler. A new family requires a cohesive
+   handler module, an import in `src/cli.mjs`, and a dispatch branch. If
+   that creates a new exported `cmd*` handler, update `EXPECTED_HANDLERS`
+   in `tests/cli-modularization.test.mjs`.
+7. **Update help metadata.** Add a new family description in
+   `FAMILY_DESCRIPTIONS` when needed. If the verb mutates, previews, has a
+   special exit contract or is an exception to a general rule, update the
+   help notes in `src/cli/surface.mjs` as well.
+8. **Update hardcoded surface-count tests.** Search for the old count
+   rather than assuming there is one occurrence. Currently the real CLI
+   count is asserted in both:
+   - `tests/cli-modularization.test.mjs` (`shimVerbs.length`);
+   - `tests/docs-cli-drift.test.mjs` (`verbs.length`, plus the scanner
+     fixture text that carries the current CLI count).
+
+   If the change also alters MCP, API or catalog inventory, update the
+   relevant assertions in `tests/docs-cli-drift.test.mjs` in the same
+   change.
+9. **Add behavior tests.** Cover at least the success path, malformed
+   argv/input, the failure/rejection path, and dry-run versus `--apply`
+   persistence for a mutation. Security-sensitive input needs a forged or
+   tampered case.
+10. **Update user documentation.** `docs/cli-reference.md` is the Spanish
+    canonical document and `docs/en/cli-reference.md` is the English
+    translation; update both when a public verb or flag changes. Update
+    the owning area guide as needed. Do not hand-edit text between
+    `<!-- GENERATED:name -->` markers.
+11. **Regenerate generated documentation:**
+
+```powershell
+node scripts/generate-docs.mjs
+node scripts/generate-docs.mjs --check
+```
+
+    The generator derives counts from `src/cli.mjs`,
+    `src/cli/surface.mjs`, MCP descriptors, API routes, the resource
+    manifest and host policies. It writes only marked generated blocks in
+    `README.md`, `README.es.md`, `docs/capability-map.md`,
+    `docs/en/capability-map.md`, `docs/system-report.md` and
+    `docs/en/system-report.md`. If the desired presentation changes,
+    change `scripts/generate-docs.mjs`; never patch generated output by
+    hand.
+12. **Run the focused tests and then the core lane.** Report exactly what
+    ran. A docs-only surface-count update is still a public-surface change
+    and must not be merged with stale generated blocks.
+
+## Test fixtures and conventions
+
+Tests use `node:test` plus `node:assert/strict`; there is no Jest-style
+framework in the core suite. Temporary projects live under `tests/.tmp`
+and each test removes only directories it created.
+
+Use the generic helpers in `tests/helpers.mjs` by default:
+
+- `makeTempDir` + `cleanup` for isolated temporary trees. `cleanup` uses
+  bounded retries because Windows scanners can transiently lock files.
+- `writeFile`, `writeJson`, `readJson`, `exists` for path-safe fixture
+  construction.
+- `fakeIO` for in-process CLI tests; assert stdout/stderr JSON and exit
+  codes separately.
+- `bootstrappedMiniCtx` when a core/unit test needs a valid config and
+  empty declared stores but does **not** read the projected catalog or
+  host fragments.
+- `bootstrappedCtx` only when the test really needs the full generated
+  catalog snapshot. It copies a canonical render rather than regenerating
+  hundreds of files, but it is still the heavier fixture.
+- `withEnv` for environment-sensitive behavior; never let a developer's
+  exported `SCOPEGRAIN_*` or `VANTADB_*` variables leak across tests.
+- `trySymlink` where link behavior matters; Windows may deny symlink
+  creation without privilege, so tests must tolerate creation failure
+  rather than assume a fixed errno.
+
+`tests/helpers/lifecycle-fixture.mjs` is a specialized tier, not a
+duplicate of the generic helpers:
+
+- `configuredCtx()` writes only a valid config; use it for lifecycle
+  paths such as adopt/backup/restore that do not inspect generated files.
+- its `bootstrappedMiniCtx()` builds a full generated plan from a minimal
+  install root and returns `{ dir, ctx, plan, installRoot }`; use it for
+  lifecycle, doctor, host and activation tests that compare generated
+  files, and pass the returned `installRoot` to the verb under test.
+- call `destroyLifecycleInstall()` from an `after()` hook in every file
+  that uses that install root.
+- the name collision with `bootstrappedMiniCtx` in `tests/helpers.mjs` is
+  intentional but easy to misuse: the generic one is config-only, while
+  the lifecycle one is a generated mini installation. Do not import both
+  into one test file unless the distinction is necessary and explicit.
+
+Behavioral changes require positive **and** negative coverage. Bug fixes
+require regression evidence that would fail on the old behavior. Changes
+to path validation, CAS, ownership, journal, verification execution or
+host gates additionally require adversarial/tampered-input coverage.
+
+### Windows pitfalls
+
+- The repository path itself contains a space (`VantaDB Proyect`). Spawn
+  with argv arrays and `process.execPath`; never concatenate shell
+  strings. `verify run` keeps the same literal-argv boundary.
+- Do not hardcode `/` or `\` in expected filesystem paths. Use
+  `path.join` for construction and normalize separators explicitly when
+  comparing portable output.
+- Windows antivirus, indexing or backup processes can hold a destination
+  open and produce transient `EPERM`/`EBUSY`/`EACCES` on rename. Use
+  `renameSyncWithRetry` for replace renames; do not invent ad-hoc retry
+  loops, and do not retry permanent errors.
+- There is currently no root `.gitattributes`. Markdown generation
+  preserves each document's dominant line ending, but an editor configured
+  for CRLF can still turn a one-line change into a whole-file diff. Check
+  `git diff --stat` before submitting and do not normalize unrelated
+  files. Managed generated project files have their own `-text` rules;
+  repository source files do not.
+- `.cmd`/`.bat` execution is intentionally outside the approved `verify
+  run` boundary. The Windows npm/npx shim handling resolves real Node
+  entrypoints without relaxing the no-shell rule; do not "fix" failures
+  by enabling `shell:true`.
+
+## Documentation expectations
+
+- Public behavior changes update tests and documentation in the same
+  change.
+- `docs/*.md` is the Spanish-canonical documentation set; `docs/en/*.md`
+  carries the English translations. Keep pairs semantically synchronized.
+  Internal instructions and canonical catalog resources stay in English.
+- Operational plans, reviews, notes and logs belong under `.scopegrain/`,
+  not in product documentation.
+- Numeric public-surface inventory belongs in generated blocks or must
+  carry an explicit dated snapshot marker. Do not state current CLI/MCP/
+  API/catalog counts in prose where the drift checker will read them as
+  current claims.
+- Architecture decisions with durable consequences belong in
+  `docs/adr/`; mark reconstructed rationale honestly instead of inventing
+  history.
+
+## Review and authorization expectations
+
+- Preserve existing user changes. Do not load or execute
+  `legacy/opencode/`.
+- Ask before network access, installations, destructive actions,
+  publication or pushing. A local commit does not authorize a push.
+- Independent review requires a separate context or an explicit owner
+  waiver; identifiers in evidence are declarations, not authenticated
+  identity.
 - Keep changes inside the authorized workspace; never write outside the
   project root or to global host paths.
-- A local commit does not authorize push or publication — ask first.
-
-## Invariants not negotiable
-
-- Core is synchronous, dependency-light, and never spawns processes or
-  opens sockets (`child_process`, network) implicitly.
-- Mutations are dry-run/preview first, exclusive/create-only, bounded,
-  conflict-detecting and atomic.
-- Paths stay inside authorized roots; symlinks, junctions and
-  regular-file ancestors on destination paths are rejected.
-- Foreign user bytes are never overwritten outside the explicit
-  managed-marker contract.
+- AI-authored commits disclose generation with `Generated with [Devin]`
+  and a `Co-Authored-By` trailer in the commit message.
+- Keep the change scoped. Do not attach unrelated refactors, formatting
+  normalization or dependency updates to a behavioral fix.
