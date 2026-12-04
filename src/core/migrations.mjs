@@ -18,13 +18,14 @@ import {
 } from './fsx.mjs';
 import {
   applyJournaledRecordUpdate, getJournalOperation, readJournalSnapshot,
+  readJournalUpdatePreimage,
 } from './journal.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
 import {
   normalizeScenarioRefs, validateMethodologyData,
 } from './methodology-data.mjs';
-import { authorizeScope } from './workspaces.mjs';
+import { authorizeScope, bindWorkspace } from './workspaces.mjs';
 import { buildMigrationData, renderMigration } from './migration-data.mjs';
 import { listPlans } from './plans.mjs';
 import { isSameOrAncestor, resolveInside, assertDestination } from './paths.mjs';
@@ -351,7 +352,7 @@ export function createMigration(ctx, bound, input) {
 // ---------------------------------------------------------------------------
 
 const APPLY_INPUT_KEYS = new Set(['expectedRevision']);
-const MIGRATION_HISTORY_EVENT = 'formal-binding-migration';
+export const MIGRATION_HISTORY_EVENT = 'formal-binding-migration';
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -465,7 +466,11 @@ function requireApprovedTarget(ctx, input, expectedDigest, label) {
   }
   const current = desc.target;
   const target = approval.target;
-  if (target.kind !== current.kind || target.artifactKind !== current.artifactKind
+  const currentArtifactKind = current.kind === 'artifact'
+    ? current.artifactKind : undefined;
+  const targetArtifactKind = target.kind === 'artifact'
+    ? target.artifactKind : undefined;
+  if (target.kind !== current.kind || targetArtifactKind !== currentArtifactKind
       || target.digest !== current.digest
       || target.id.toLowerCase() !== current.id.toLowerCase()) {
     throw err('MIGRATION_APPROVAL_REQUIRED',
@@ -553,26 +558,24 @@ function lineageFailure(message, cause = null) {
   migrationError('MIGRATION_LINEAGE_INVALID', `${message}${suffix}`);
 }
 
-// Prove that the post-migration shape came from THIS approved artifact and
-// a committed journal operation. A matching post-binding projection without
-// that chain is corruption evidence, never adoption of plausible bytes.
-function proveMigrationLineage(ctx, bound, artifact, binding, current) {
-  const data = artifact.data;
-  const events = current.task.history.filter((h) =>
-    h.event === MIGRATION_HISTORY_EVENT
-    && (h.migrationKey === data.migrationKey
-      || h.artifactId?.toLowerCase?.() === artifact.id.toLowerCase()));
-  if (events.length === 0) return null;
-  if (events.length !== 1) {
-    lineageFailure(`task ${current.task.id} carries ${events.length} matching migration events`);
-  }
-  const event = events[0];
+function rethrowLineageFailure(message, cause) {
+  if (cause && cause.code === 'MIGRATION_LINEAGE_INVALID') throw cause;
+  lineageFailure(message, cause);
+}
+
+function migrationEvents(task) {
+  return (Array.isArray(task.history) ? task.history : [])
+    .filter((h) => h?.event === MIGRATION_HISTORY_EVENT);
+}
+
+function assertMigrationHistoryEvent(event, data, artifact,
+    artifactDigest, approvalId) {
   const required = {
     revision: data.task.observedRevision + 1,
     migrationKey: data.migrationKey,
     artifactId: artifact.id,
-    artifactDigest: binding.artifactDigest,
-    approvalId: binding.migrationApproval.id,
+    artifactDigest,
+    approvalId,
     methodologyChange: data.methodology.change,
     beforeStaticDigest: data.task.beforeStaticDigest,
     afterStaticDigest: data.afterStaticDigest,
@@ -591,6 +594,13 @@ function proveMigrationLineage(ctx, bound, artifact, binding, current) {
       || event.runId !== event.journalOperationId) {
     lineageFailure('migration history event lacks a coherent journal operation id');
   }
+}
+
+// Prove both sides of the journaled CAS amendment. The post-image snapshot is
+// the normal event snapshot; update operations also persist the CAS pre-image
+// under previousHash. A valid migration therefore proves the approved before
+// and after static projections, not merely the existence of a commit marker.
+function assertMigrationJournalChain(bound, event, data, taskId, sourceRel) {
   let loaded;
   try {
     loaded = getJournalOperation(bound, event.journalOperationId);
@@ -605,13 +615,35 @@ function proveMigrationLineage(ctx, bound, artifact, binding, current) {
   }
   const journalEvent = loaded.intent.events[0];
   if (journalEvent.sourceKind !== 'task-migration'
-      || journalEvent.recordId !== current.task.id.toLowerCase()
+      || journalEvent.recordId !== taskId.toLowerCase()
       || journalEvent.sourceRevision !== data.task.observedRevision
-      || journalEvent.sourceRel !== current.rel
+      || journalEvent.sourceRel !== sourceRel
       || journalEvent.operation !== 'update'
-      || journalEvent.previousHash === null) {
+      || journalEvent.previousHash === null
+      || journalEvent.createdAt !== event.at
+      || canonicalJSON(journalEvent.areaIds) !== canonicalJSON(data.areaIds)) {
     lineageFailure('migration journal event does not describe the expected task CAS update');
   }
+
+  let preimage;
+  try {
+    preimage = readJournalUpdatePreimage(
+      bound, event.journalOperationId, journalEvent.eventId);
+  } catch (e) {
+    lineageFailure('migration journal preimage is unreadable', e);
+  }
+  let preimageTask;
+  try {
+    preimageTask = parseLineageSnapshot(preimage, taskId);
+  } catch (e) {
+    rethrowLineageFailure('migration journal preimage is not the approved task', e);
+  }
+  if (preimageTask.revision !== data.task.observedRevision
+      || canonicalDigest(taskStaticProjection(preimageTask))
+        !== data.task.beforeStaticDigest) {
+    lineageFailure('migration journal preimage is not the approved pre-binding task');
+  }
+
   let snapshot;
   try {
     snapshot = readJournalSnapshot(
@@ -619,15 +651,131 @@ function proveMigrationLineage(ctx, bound, artifact, binding, current) {
   } catch (e) {
     lineageFailure('migration journal snapshot is unreadable', e);
   }
-  const snapshotTask = parseLineageSnapshot(snapshot, current.task.id);
+  let snapshotTask;
+  try {
+    snapshotTask = parseLineageSnapshot(snapshot, taskId);
+  } catch (e) {
+    rethrowLineageFailure('migration journal snapshot is not the approved task', e);
+  }
+  const snapshotEvents = migrationEvents(snapshotTask);
   if (snapshotTask.revision !== data.task.observedRevision + 1
       || canonicalDigest(taskStaticProjection(snapshotTask)) !== data.afterStaticDigest
-      || !snapshotTask.history.some((h) => h.event === MIGRATION_HISTORY_EVENT
-        && h.migrationKey === data.migrationKey
-        && h.journalOperationId === event.journalOperationId)) {
+      || snapshotEvents.length !== 1
+      || canonicalJSON(snapshotEvents[0]) !== canonicalJSON(event)) {
     lineageFailure('migration journal snapshot is not the approved post-binding task');
   }
-  return { historyEvent: event, operation: loaded, journalEvent, snapshotTask };
+  return {
+    operation: loaded, journalEvent, preimageTask, snapshotTask,
+  };
+}
+
+// Prove that the post-migration shape came from THIS approved artifact and
+// a committed journal operation. A matching post-binding projection without
+// that chain is corruption evidence, never adoption of plausible bytes.
+function proveMigrationLineage(ctx, bound, artifact, binding, current) {
+  const data = artifact.data;
+  const events = migrationEvents(current.task);
+  if (events.length === 0) return null;
+  if (events.length !== 1) {
+    lineageFailure(`task ${current.task.id} carries ${events.length} migration events`);
+  }
+  const event = events[0];
+  assertMigrationHistoryEvent(event, data, artifact,
+    binding.artifactDigest, binding.migrationApproval.id);
+  const chain = assertMigrationJournalChain(
+    bound, event, data, current.task.id, current.rel);
+  return { historyEvent: event, ...chain };
+}
+
+function matchingPostBindingArtifacts(ctx, task) {
+  // A post-binding projection is necessarily formal. Restricting the reverse
+  // lookup to that shape avoids scanning the migration catalog for ordinary
+  // manual/light tasks while still catching deletion of the history event:
+  // history is outside the static digest, so digest equality alone would
+  // otherwise leave no trigger for the continuing gate.
+  if (typeof task.specId !== 'string' || typeof task.designId !== 'string') {
+    return [];
+  }
+  const digest = canonicalDigest(taskStaticProjection(task));
+  return listArtifacts(ctx, 'migration').artifacts.filter((artifact) =>
+    artifact.data.task.id.toLowerCase() === task.id.toLowerCase()
+    && artifact.data.afterStaticDigest === digest);
+}
+
+function bindLineageWorkspace(ctx, data) {
+  // Least privilege for a read-only proof: only the areas recorded in the
+  // approved migration artifact are needed to authorize its journal event.
+  // If one of those areas no longer belongs to the workspace the binding is
+  // stale and the continuing gate fails closed.
+  return bindWorkspace(ctx, { areaIds: data.areaIds });
+}
+
+// Continuing read model used by later methodology gates. It deliberately
+// validates only migration lineage: spec/design/task approvals remain the
+// normal SDD checks in methodology.mjs and are never replaced by this proof.
+// Any artifact, approval, history, journal, pre-image, post-image or static
+// digest inconsistency is collapsed to the stable fail-closed lineage code.
+export function validateTaskMigrationLineage(ctx, task) {
+  const events = migrationEvents(task);
+  if (events.length === 0) {
+    if (matchingPostBindingArtifacts(ctx, task).length > 0) {
+      lineageFailure(`task ${task.id} matches a migration post-binding digest without its history event`);
+    }
+    return null;
+  }
+  if (events.length !== 1) {
+    lineageFailure(`task ${task.id} carries ${events.length} migration events`);
+  }
+  const event = events[0];
+  let artifact;
+  try {
+    if (typeof event.artifactId !== 'string' || !UUID_RE.test(event.artifactId)) {
+      lineageFailure('migration history event lacks a valid artifact id');
+    }
+    artifact = getArtifact(ctx, 'migration', event.artifactId);
+  } catch (e) {
+    rethrowLineageFailure('migration artifact is unavailable or malformed', e);
+  }
+  const data = artifact.data;
+  if (data.task.id.toLowerCase() !== task.id.toLowerCase()) {
+    lineageFailure('migration artifact belongs to a different task');
+  }
+  const artifactDigest = canonicalDigest(artifact);
+  if (event.artifactDigest !== artifactDigest
+      || event.migrationKey !== data.migrationKey) {
+    lineageFailure('migration history event does not match the current artifact digest/key');
+  }
+
+  let migrationApproval;
+  try {
+    ({ approval: migrationApproval } = requireApprovedTarget(ctx, {
+      kind: 'artifact', artifactKind: 'migration', id: artifact.id,
+    }, artifactDigest, 'migration artifact'));
+  } catch (e) {
+    rethrowLineageFailure('migration artifact approval is not currently approved', e);
+  }
+  try {
+    assertMigrationHistoryEvent(
+      event, data, artifact, artifactDigest, migrationApproval.id);
+  } catch (e) {
+    rethrowLineageFailure('migration history lineage is inconsistent', e);
+  }
+  if (canonicalDigest(taskStaticProjection(task)) !== data.afterStaticDigest) {
+    lineageFailure('current task static projection does not match the approved post-binding digest');
+  }
+
+  let bound;
+  try {
+    bound = bindLineageWorkspace(ctx, data);
+  } catch (e) {
+    rethrowLineageFailure('migration lineage workspace is unavailable or stale', e);
+  }
+  const chain = assertMigrationJournalChain(
+    bound, event, data, task.id, taskRel(ctx, task.id));
+  return {
+    artifact, artifactDigest, migrationApproval,
+    historyEvent: event, ...chain,
+  };
 }
 
 const PRISTINE_BOOKKEEPING_EVENTS = new Set([
@@ -831,7 +979,8 @@ export function prepareMigrationApply(ctx, bound, migrationId, input) {
       fromRevision: evaluated.current.task.revision,
       toRevision: evaluated.current.task.revision + 1,
       previousHash: evaluated.previousHash,
-      postimageBytes: Buffer.byteLength(evaluated.serialized, 'utf8'),
+      postimageBytes: Buffer.byteLength(
+        /** @type {any} */ (evaluated).serialized, 'utf8'),
       journalEvents: 1,
       validation: {
         migrationContract: 'valid',

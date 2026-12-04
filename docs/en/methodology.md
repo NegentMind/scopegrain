@@ -114,6 +114,17 @@ requires an individually approved approval of the migration artifact and
 writes the single journaled CAS update with a `formal-binding-migration`
 history event.
 
+After that write, the later methodology gates of ACT, ACCEPT and CLOSE
+revalidate the lineage of any task carrying that event. The check requires
+the current migration artifact and its digest, a live migration approval,
+coherent `migrationKey` and revision, a live or archived committed journal
+operation, the CAS preimage and the snapshot postimage with their before/after
+static digests. Any inconsistency accumulates as `MIGRATION_LINEAGE_INVALID`
+and blocks fail-closed. If the event was deleted but the formal task still
+matches a migration artifact's post-binding digest, that absence is invalid
+lineage as well. This check is additive: it does not replace the normal spec,
+design or task approvals.
+
 The migration does not approve the resulting task. Because the task digest
 changes, the operator must then create/answer the task/mini-plan approval
 required by the normal gates. A non-pristine, planned, closed, owned or

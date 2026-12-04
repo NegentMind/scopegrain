@@ -106,6 +106,18 @@ exige una aprobacion individual aprobada del artefacto migration y escribe
 la unica actualizacion CAS por journal con un evento historico
 `formal-binding-migration`.
 
+Despues de esa escritura, los gates metodologicos posteriores de ACT, ACCEPT
+y CLOSE revalidan la lineage de cualquier task que cargue ese evento. La
+comprobacion exige el artefacto migration actual y su digest, una aprobacion
+migration vigente, la coherencia de `migrationKey` y revision, una operacion
+journal committed viva o archivada, la preimage CAS y la postimage snapshot
+con sus digests estaticos before/after. Cualquier inconsistencia se acumula
+como `MIGRATION_LINEAGE_INVALID` y bloquea fail-closed. Si el evento fue
+borrado pero la task formal sigue coincidiendo con el digest post-binding de
+un artefacto migration, esa ausencia tambien es lineage invalida. Esta
+comprobacion es adicional: no sustituye las aprobaciones normales de spec,
+design o task.
+
 La migracion no aprueba la task resultante. Como el digest de la task cambia,
 el operador debe crear/responder despues la aprobacion de task/mini-plan que
 exijan los gates normales. Una task no pristine, planificada, cerrada,

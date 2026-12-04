@@ -20,6 +20,9 @@ import { actionsFor, loadMethodologyPolicy } from './policy.mjs';
 import { applyPreActionHooks, loadHooksPolicy } from './hooks-policy.mjs';
 import { budgetStatus } from './budgets.mjs';
 import { checklistFindings } from './checklists.mjs';
+import {
+  MIGRATION_HISTORY_EVENT, validateTaskMigrationLineage,
+} from './migrations.mjs';
 
 const INPUT_KEYS = new Set(['taskId', 'to', 'outcomeEvidenceId']);
 const FORWARD_SOURCES = new Set(['STALL', 'PLAN', 'RESEARCH']);
@@ -68,6 +71,22 @@ function checkApproval(ctx, input, expectedDigest, issues) {
   if (scopeKey(a.scope) !== scopeKey(desc.scope)) {
     issues.push(issue('APPROVAL_SCOPE_CHANGED',
       `${label} approval scope differs from current exact paths/effects`));
+  }
+}
+
+// Continuing migration lineage is orthogonal to the normal content-bound
+// spec/design/task approvals. The migration-specific validator already
+// collapses artifact, approval, journal and digest drift into its stable
+// domain error; the gate reports that code as an accumulated issue instead
+// of throwing past the remaining independent checks.
+function checkMigrationLineage(ctx, task, issues) {
+  try {
+    validateTaskMigrationLineage(ctx, task);
+  } catch (e) {
+    issues.push(issue('MIGRATION_LINEAGE_INVALID',
+      e && e.code === 'MIGRATION_LINEAGE_INVALID'
+        ? e.message
+        : `migration lineage validation failed: ${e?.code ?? 'UNKNOWN'}: ${e?.message ?? e}`));
   }
 }
 
@@ -189,7 +208,11 @@ function carriesMethodologyMetadata(task) {
     || (task.schemaVersion === 3
         && (task.methodology !== null
             || (typeof task.specId === 'string'
-                && typeof task.designId === 'string')));
+                && typeof task.designId === 'string')
+            // A migration event is itself formal-binding evidence. If later
+            // corruption strips the metadata fields, the task must not drop
+            // back to the manual route and thereby bypass the lineage gate.
+            || task.history.some((h) => h?.event === MIGRATION_HISTORY_EVENT)));
 }
 
 // Internal seam: supplied task is already validated (stored or prospective).
@@ -213,6 +236,10 @@ export function evaluateMethodology(ctx, task,
       'selected methodology mode requires V2 or V3 task metadata'));
     return result('blocked');
   }
+  // Migration lineage is evaluated for every gated target, including the
+  // CLOSE revalidation path. It supplements the ordinary formal approvals
+  // below; a valid migration never satisfies those approvals by itself.
+  checkMigrationLineage(ctx, task, issues);
   let classification = null;
   if (task.methodology !== null) {
     classification = classifyWork(task.methodology);

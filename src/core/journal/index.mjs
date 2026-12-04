@@ -571,6 +571,26 @@ export function readJournalSnapshot(bound, operationId, eventId) {
   return verifiedSnapshot(loc, event);
 }
 
+// Update operations persist their CAS pre-image as a second content-addressed
+// blob keyed by previousHash. Expose it through the same authenticated
+// operation/event boundary as post-image snapshots; callers remain unable to
+// enumerate or address arbitrary journal files directly.
+export function readJournalUpdatePreimage(bound, operationId, eventId) {
+  const loc = location(bound);
+  const loaded = operation(loc, operationId, loadJournalPolicy());
+  const event = selectEvent(loaded, eventId);
+  authorizeEvent(bound, event);
+  if (event.operation !== 'update') {
+    throw err('INVALID_JOURNAL_INPUT', 'journal event has no update preimage');
+  }
+  const bytes = readBytes(loc, sub(loc, `snapshots/${event.previousHash}.blob`),
+    'JOURNAL_SNAPSHOT_MISSING');
+  if (digestBytes(bytes) !== event.previousHash) {
+    throw err('JOURNAL_SNAPSHOT_MISMATCH', 'journal preimage hash mismatch');
+  }
+  return bytes;
+}
+
 export function listJournalPending(bound, options = {}) {
   const loc = location(bound);
   const policy = loadJournalPolicy();
