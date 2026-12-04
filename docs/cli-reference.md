@@ -160,6 +160,19 @@ Los checkpoints firmados y `journal verify` se documentan en
 artefactos externos create-only derivados del journal: la vista previa es el
 comportamiento por defecto y ninguno escribe sin `--apply`.
 
+### journal rotate-key
+
+```text
+scopegrain journal rotate-key --project PATH [--config REL] [--apply]
+```
+
+Rota la clave de firma Ed25519 del journal sin invalidar la historia: la
+generacion nueva queda bajo `integrity/keys/` y el registro de rotacion —
+firmado por la clave anterior — se publica en `integrity/rotations/`. Los
+checkpoints anteriores verifican con su clave original mediante el linaje
+autenticado; la rotacion se rechaza si la clave activa no continua la cadena
+del ultimo checkpoint. Vista previa por defecto; escribe solo con `--apply`.
+
 ### journal export-anchor / journal verify-anchor
 
 ```text

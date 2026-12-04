@@ -163,6 +163,20 @@ Signed checkpoints and `journal verify` are documented in
 create-only external artifacts derived from the journal: preview is the
 default and neither writes without `--apply`.
 
+### journal rotate-key
+
+```text
+scopegrain journal rotate-key --project PATH [--config REL] [--apply]
+```
+
+Rotates the journal Ed25519 signing key without invalidating history: the
+new generation lives under `integrity/keys/` and the rotation record —
+signed by the previous key — is published under `integrity/rotations/`.
+Earlier checkpoints still verify with their original key through the
+authenticated lineage; rotation is refused when the active key does not
+continue the last checkpoint's chain. Dry-run by default; writes only with
+`--apply`.
+
 ### journal export-anchor / journal verify-anchor
 
 ```text
