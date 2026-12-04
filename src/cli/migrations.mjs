@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Migration inspection/application handlers. Registration in the canonical
-// CLI surface is intentionally separate from this module.
+// Migration creation, inspection and application handlers. Registration in
+// the canonical CLI surface is intentionally separate from this module.
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { decimalInt, projectFlag, requireFlag } from './args.mjs';
+import {
+  decimalInt, projectFlag, readInputFile, requireFlag,
+} from './args.mjs';
 
 export async function cmdMigration(sub, positional, flags) {
   const { bindWorkspace, getWorkspace } = await import('../core/workspaces.mjs');
   const {
-    applyMigration, inspectMigration, inspectMigrations, prepareMigrationApply,
+    applyMigration, createMigration, inspectMigration, inspectMigrations,
+    prepareMigrationApply, prepareMigrationCreate,
   } = await import('../core/migrations.mjs');
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
@@ -20,6 +23,29 @@ export async function cmdMigration(sub, positional, flags) {
 
   if (sub === 'list') return inspectMigrations(ctx, bound);
   if (sub === 'show') return inspectMigration(ctx, bound, positional[0]);
+  if (sub === 'create') {
+    const input = readInputFile(requireFlag(flags, '--input'), 'migration create input');
+    if (flags['--apply']) return createMigration(ctx, bound, input);
+    const prepared = prepareMigrationCreate(ctx, bound, input);
+    let files;
+    if (prepared.reused) {
+      files = [{ path: prepared.existing.rel, action: 'noop' }];
+    } else {
+      const { preflightPlan } = await import('../core/bootstrap.mjs');
+      const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
+      files = planned.map((f) => ({ path: f.rel, action: f.action }));
+    }
+    return {
+      mode: 'dry-run',
+      applied: false,
+      artifact: prepared.artifact,
+      files,
+      reused: prepared.reused,
+      path: prepared.existing?.rel ?? prepared.file?.rel ?? null,
+      warnings: prepared.warnings,
+      validation: prepared.validation,
+    };
+  }
   if (sub === 'apply') {
     const revision = decimalInt(requireFlag(flags, '--revision'), '--revision');
     const input = { expectedRevision: revision };

@@ -138,6 +138,16 @@ acumulado de eventos y el digest del checkpoint previo, firmados con la
 clave privada local. `head.json` acumula `chainHead` por evento, asi que
 truncaciones, rollbacks y fabricaciones de eventos son detectables.
 
+La clave puede rotarse sin invalidar la historia: el par inicial permanece
+como génesis, cada generación rotada vive en `integrity/keys/<keyId>.{key,pub}`
+y cada transición queda autorizada por un registro firmado e inmutable en
+`integrity/rotations/`. El primer checkpoint bajo una clave distinta declara
+`supersedesKeyId`; `journal verify` autentica esa cadena de rotación y usa el
+keyring completo, no sólo la clave activa. Un reemplazo manual de clave sin
+registro firmado rompe la verificación en vez de continuar silenciosamente.
+La primitiva de rotación existe en core; su verbo CLI es un registro aditivo
+pendiente de la superficie de comandos.
+
 ```text
 scopegrain journal checkpoint --project PATH [--config REL] [--apply]
 scopegrain journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]

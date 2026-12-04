@@ -1,13 +1,13 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 40
+MCP queries are bound to the selected project. The server registers 43
 `scopegrain_*` tools in four annotation classes:
 
-- **Read-only local (26)** — `readOnlyHint:true, openWorldHint:false`:
+- **Read-only local (27)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
-  `methodology_check`,
+  `methodology_check`, `migration_get`,
   `metrics`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
   `resource_search`, `session_get`, `specification_get`, `status`,
   `task_link_suggest`, `task_suggest`, `workflow_packet`.
@@ -23,11 +23,12 @@ MCP queries are bound to the selected project. The server registers 40
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (6)** — `WRITE_LOCAL`: `next_task` (writes only when
+- **Local write (8)** — `WRITE_LOCAL`: `next_task` (writes only when
   `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
   patch), `task_transition` (task FSM CAS transition), `task_create`
-  (task record creation), `memory_add`, `goal_create`. All bounded
-  journaled mutations.
+  (task record creation), `memory_add`, `migration_create`,
+  `migration_apply`, `goal_create`. All bounded journaled or create-only
+  mutations.
 - **Discard write (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Discard semantics — a
   `discarded`/`cancelled` disposition or a `dropped` goal shelves work —
@@ -42,8 +43,10 @@ write would store, methodology gates included) and only `apply:true`
 commits; an applied `CLOSE` archives the outcome to the progress log
 (best-effort), same as `task transition --apply`. `task_create` accepts
 either the full `input` document (`task create --input` keys) or the
-flat field form; the two are mutually exclusive. Other mutations stay
-explicit through CLI apply operations.
+flat field form; the two are mutually exclusive. Migration tools follow
+the same discipline: `migration_create` and `migration_apply` preview by
+default and only `apply:true` writes; approval answers remain CLI-only.
+Other mutations stay explicit through CLI apply operations.
 
 Every tool result carries `structuredContent` beside the JSON text block
 (non-object payloads are enveloped as `{result: ...}`), and every tool
@@ -88,6 +91,7 @@ same set derived from the live descriptors.
 | `memory_read` | read-only | Read tail entries from an operational memory log |
 | `memory_status` | read-only | VantaDB enrollment, binary/storage presence and pending committed journal events |
 | `methodology_check` | read-only | Check declared methodology gates for ACT or ACCEPT without writing |
+| `migration_get` | read-only | Inspect one migration artifact and its current application state without writing |
 | `metrics` | read-only | Derived task metrics: state/backlog/priority/disposition counts, verification and first-try rates, close-time percentiles, per-skill outcomes |
 | `plan_get` | read-only | Get one stored plan by key |
 | `plan_next` | read-only | Dependency readiness of a plan from actual task state |
@@ -108,6 +112,8 @@ same set derived from the live descriptors.
 | `session_resume` | backend | Restore operational session state (usage, task state, guidance, record-level rehydration) — not conversation history |
 | `goal_create` | write | Create a goal/objective record tasks can link to via goalIds, Goals V2 fields included |
 | `memory_add` | write | Append an entry to an operational memory log (lessons\|outcomes\|progress) |
+| `migration_apply` | write | Apply an approved migration artifact through the journaled CAS path; dry-run unless `apply:true` |
+| `migration_create` | write | Create a governed first-time formal-binding migration artifact; dry-run unless `apply:true` |
 | `next_task` | write | Select the next ready task (PLAN + active + deps met), optionally claiming it with a note |
 | `task_create` | write | Create a task record in the initial workflow state; dry-run unless `apply:true` |
 | `task_meta` | write | CAS metadata patch on a task: set semantic fields, append a note or update a step status |

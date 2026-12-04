@@ -24,8 +24,8 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 170 registered subcommands across 45 dispatcher families, lazy per-command imports | Human and agent |
-| MCP `src/mcp/server.mjs` | 40 `scopegrain_*` tools: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 8 writers (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
+| CLI `bin/scopegrain.mjs` | 172 registered subcommands across 45 dispatcher families, lazy per-command imports | Human and agent |
+| MCP `src/mcp/server.mjs` | 43 `scopegrain_*` tools: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 10 writers (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 144 entries + 36 aliases | Projectable into the project |
@@ -201,16 +201,16 @@ The tables above list verbs, not their write contract. How to read them
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->40<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->43<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
 
-### Local read-only (<!-- GENERATED:mcp-readonly-count -->26<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Local read-only (<!-- GENERATED:mcp-readonly-count -->27<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
 `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
 `goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
-`memory_status`, `methodology_check`, `metrics`, `plan_get`, `plan_next`, `plan_preview`,
-`resource_diagnose`, `resource_search`, `session_get`, `specification_get`, `status`,
-`task_link_suggest`, `task_suggest`, `workflow_packet`
+`memory_status`, `methodology_check`, `metrics`, `migration_get`, `plan_get`, `plan_next`,
+`plan_preview`, `resource_diagnose`, `resource_search`, `session_get`, `specification_get`,
+`status`, `task_link_suggest`, `task_suggest`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Backend read-only (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
@@ -223,7 +223,7 @@ binary and sends data to the configured memory backend:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Local write (<!-- GENERATED:mcp-write-count -->8<!-- /GENERATED:mcp-write-count -->)
+### Local write (<!-- GENERATED:mcp-write-count -->10<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutation | Annotation |
 |---|---|---|

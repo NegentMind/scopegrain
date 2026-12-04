@@ -44,6 +44,7 @@ import { Markdown } from '@/components/Markdown';
 
 const CHAIN_KINDS: ArtifactKind[] = ['spec', 'design', 'report'];
 const OTHER_KINDS: ArtifactKind[] = [
+  'migration',
   'research',
   'decision',
   'lesson',

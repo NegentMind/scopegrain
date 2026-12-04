@@ -1,6 +1,6 @@
 # Evaluación: transporte HTTP Streamable para el servidor MCP
 
-> Evaluación de la auditoría 2026-11-24. Estado: **el servidor MCP es
+> Evaluación de la auditoría 2026-11-24 (snapshot 2026-11-24). Estado: **el servidor MCP es
 > hoy exclusivamente stdio** (`src/mcp/server.mjs:805-812`,
 > `server.json` declara `"transport": {"type": "stdio"}`). No existe
 > código HTTP-MCP. Esto es una evaluación de diseño, no un plan de
@@ -12,7 +12,7 @@
 |---|---|---|
 | Transporte | `StdioServerTransport` único; el módulo no arranca nada al importarse | `src/mcp/server.mjs:805-812` |
 | Separación server/transporte | `createMCPServer({project,config})` devuelve `{server, ctx}` **sin conectar transporte** — seam de inyección ya existente | `src/mcp/server.mjs:787-803` |
-| Herramientas | 40 tools con handlers que cierran sobre un único `ctx` (un proyecto, una config); input estricto vía `strictify` + zod `.strict()`; anotaciones honestas (`readOnlyHint`, `openWorldHint`) | `src/mcp/server.mjs:139-166, 169-779` |
+| Herramientas | 40 tools (snapshot 2026-11-24) con handlers que cierran sobre un único `ctx` (un proyecto, una config); input estricto vía `strictify` + zod `.strict()`; anotaciones honestas (`readOnlyHint`, `openWorldHint`) | `src/mcp/server.mjs:139-166, 169-779` |
 | SDK | `@modelcontextprotocol/sdk@1.32.2` incluye `server/streamableHttp.js` (`StreamableHTTPServerTransport`) y middlewares de auth (`server/auth/`) | `node_modules/@modelcontextprotocol/sdk/dist/esm/server/` |
 | Patrón reusable | `src/api/server.mjs`: bind sólo a literales loopback (`LOOPBACK_HOSTS`), guard anti-DNS-rebinding `requestOriginAllowed` (Host debe ser literal loopback/`localhost`; Origin, si viene, idem), rutas whitelisted, cuerpo acotado | `src/api/server.mjs:28-32, 222-262, 276-303` |
 
@@ -46,7 +46,7 @@ toques en `cli.mjs`. La estimación del encargo (150-300) es correcta en
 magnitud, quizá optimista si se incluye gestión de sesiones stateful
 con ciclo de vida completo.
 
-lo que NO cambia: las 40 tools, `strictify`, zod, `createMCPServer` —
+lo que NO cambia: las 40 tools del snapshot 2026-11-24, `strictify`, zod, `createMCPServer` —
 todo eso es agnóstico al transporte por diseño del SDK.
 
 ## 4. Riesgos añadidos (FMEA)

@@ -121,7 +121,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; un worklog con UTF-8 invalido responde 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes |
 | `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |
-| `GET /api/artifacts?kind=&limit=&offset=` | `kind` requerido, uno de `spec design report research decision lesson handoff review` |
+| `GET /api/artifacts?kind=&limit=&offset=` | `kind` requerido, uno de `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | documento de artefacto (`body` truncado) |
 | `GET /api/journal/operations?limit=&offset=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds` |
 | `GET /api/journal/operations/:id` | intent completo con eventos + recibo de recuperacion |
@@ -219,7 +219,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). L
 | **Metas (`Goals`)** | Metas abiertas/logradas/descartadas, horizonte, barra de progreso y listado interactivo de tareas enlazadas a cada meta. |
 | **Sesiones (`Sessions`)** | Sesiones acotadas con presupuesto de operaciones, detalle con panel de contexto y reanudacion (`resumeContext`: tarea vinculada, barra de uso/restante, referencias `plan`/`spec`/`design`, ultimo evento y comando exacto de `session resume`). |
 | **Aprobaciones (`Approvals`)** | Cola HITL de aprobaciones por digest, estado, rutas acotadas e historial de respuestas/revocaciones. |
-| **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
+| **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
 | **Capturas (`Captures`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas. |

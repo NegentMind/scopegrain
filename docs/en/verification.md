@@ -897,8 +897,13 @@ Ed25519 signature, the SPKI/PEM public key and the closed offline-verification
 instructions. The operator must copy that file outside the project tree: the
 in-project copy is only the initial export, not media separation.
 
-Offline verification: `scopegrain journal verify-anchor FILE [--project PATH]
-[--config REL] [--fail-on-error]` reads `FILE` under a size bound, writes
+Offline verification:
+
+```text
+scopegrain journal verify-anchor FILE [--project PATH] [--config REL] [--fail-on-error]
+```
+
+Reads `FILE` under a size bound, writes
 nothing and requires no project context. It validates the closed shape,
 `sha256(canonicalJSON(checkpoint))`, the public-key `keyId` fingerprint and the
 signature over the canonical checkpoint bytes. When `--project` is passed, it
@@ -912,3 +917,27 @@ to advance, compare it with `journal verify --expect-digest HEX`. When later
 legitimate checkpoints exist, that flag is not a prefix comparison: require
 the line carrying the anchor's `checkpointSeq` to keep the exported digest and
 require `journal verify` to validate the complete chain.
+
+## Pilot telemetry artifact
+
+```text
+scopegrain journal export-telemetry --project PATH [--config REL] [--apply]
+scopegrain journal verify-telemetry FILE [--fail-on-error]
+```
+
+`journal export-telemetry` is an opt-in, offline, create-only pilot exporter.
+The dry run prints the complete artifact without writing; `--apply` creates
+`pilot-export/telemetry-<window>-<digest>.json` in the project root, outside
+`.scopegrain/`. Content is limited to hashed pseudonyms, states, counts,
+sequences, hour buckets and journal aggregates. It includes no titles, paths,
+prompts, snapshots, free text or raw UUIDs; even so, pseudonymization does not
+guarantee anonymity in small samples and the artifact must be reviewed before
+sharing.
+
+`journal verify-telemetry` validates the closed shape, embedded anonymization
+contract and `contentDigest` over
+`canonicalJSON({source,window,tasks,totals})` offline. It detects file editing
+or corruption; it does not authenticate the participant or prove that the
+aggregated source state was honest. `--fail-on-error` returns exit 1 when
+verification is not `ok`. The operational allowlist and consent/submission
+procedure are in [pilots/telemetry-export](pilots/telemetry-export.md).

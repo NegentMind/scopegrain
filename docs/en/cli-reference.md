@@ -156,6 +156,168 @@ candidate is hash re-verified before deletion; anything diverged or
 changed is reported in `leftBehind`, never deleted. Emptied harness
 directories are removed bottom-up; the project root is never touched.
 
+## Journal: external anchors and pilot telemetry
+
+Signed checkpoints and `journal verify` are documented in
+[journal-recovery](../journal-recovery.md). The following two pairs are
+create-only external artifacts derived from the journal: preview is the
+default and neither writes without `--apply`.
+
+### journal export-anchor / journal verify-anchor
+
+```text
+scopegrain journal export-anchor --project PATH [--config REL] [--apply]
+scopegrain journal verify-anchor FILE [--project PATH] [--config REL] [--fail-on-error]
+```
+
+`journal export-anchor` takes the latest valid signed checkpoint and builds a
+self-contained JSON artifact carrying the checkpoint, its Ed25519 signature,
+the public key that verifies it and the closed canonicalization instructions.
+`--apply` creates `<paths.state>/integrity/anchor-<checkpointSeq>-<timestamp>.json`
+without overwriting divergent content. The copy must be moved to independent
+media to have external evidentiary value.
+
+`journal verify-anchor` validates `FILE` offline: closed shape,
+`checkpointDigest`, the public-key `keyId` fingerprint and the signature over
+`canonicalJSON(checkpoint)`. It does not require a project; when `--project`
+is passed it adds a comparison against the current local public key.
+`--fail-on-error` turns an invalid artifact into exit 1. The full contract
+and trust boundary are in [verification](verification.md#external-journal-anchor).
+
+### journal export-telemetry / journal verify-telemetry
+
+```text
+scopegrain journal export-telemetry --project PATH [--config REL] [--apply]
+scopegrain journal verify-telemetry FILE [--fail-on-error]
+```
+
+`journal export-telemetry` aggregates pilot state into a minimized,
+pseudonymized artifact: states, counts, sequences, hour buckets and journal
+aggregates; never titles, paths, snapshots, prompts, free text or raw UUIDs.
+The dry run prints the complete artifact for review. `--apply` creates
+`pilot-export/telemetry-<window>-<digest>.json` in the project root (outside
+`.scopegrain/`); re-exporting unchanged state is a no-op and a divergent
+destination exits with `CONFLICT`.
+
+`journal verify-telemetry` validates the artifact offline against its embedded
+schema and recomputes `contentDigest`; it detects editing or corruption but
+does not authenticate the participant or the honesty of the source state. The
+allowlist and submission procedure are in
+[pilots/telemetry-export](pilots/telemetry-export.md).
+
+## Governed formal-binding migrations
+
+`migration` artifacts repair one exceptional case: a legacy V3 task still
+in `PLAN`, still pristine and without formal references may receive its
+first `specId`/`designId`/`scenarioRefs` binding under content-bound
+approval. They are not a generic rebinding mechanism: any previous formal
+reference, verification/review evidence, transition, terminal disposition
+or plan membership invalidates the migration.
+
+### migration create
+
+```text
+scopegrain migration create --project PATH [--config REL] --input FILE [--apply]
+```
+
+`--input` is a closed JSON document:
+
+```json
+{
+  "taskId": "UUID",
+  "expectedTaskRevision": 0,
+  "specId": "UUID",
+  "designId": "UUID",
+  "scenarioRefs": [
+    { "requirementId": "R1", "scenarioId": "S1" }
+  ],
+  "areaIds": ["workspace-area-UUID"],
+  "reason": "human reason for the repair",
+  "references": ["optional/path"]
+}
+```
+
+Required keys: `taskId`, `expectedTaskRevision`, `specId`, `designId`,
+`scenarioRefs`, `areaIds` and `reason`. `scenarioRefs` must be explicit,
+non-empty and present in the specification; it is normalized to the spec's
+canonical spelling. `areaIds` must be authorized by the enrolled workspace.
+`methodology` is the optional complete replacement assessment; when omitted
+the artifact uses `change: "preserve"`. A replacement must preserve
+`request`, `intent` and `authorization` exactly, resolve what is needed to
+classify as `sdd`, and cannot use `blocked`, `light` or `read-only` routes.
+`references` is optional artifact metadata.
+
+`create` derives the current task snapshot and spec/design digests; it never
+accepts them from input. Before writing it validates the complete typed
+contract, expected CAS revision, pristine state, absence of an owned-task
+sidecar, containment of task scope in approved spec scope, absence of open
+questions and current `approved` spec/design approvals. History may contain
+non-transition bookkeeping (`created`, `meta-update`, `authorized`,
+`reassessed`) — required to repair legacy assessments/authorization — but any
+transition or unknown event invalidates migration. Approval of the migration
+artifact itself cannot be required during `create` because it does not exist
+yet; it is mandatory during `apply`.
+
+Without `--apply` the command returns `mode: "dry-run"`, `applied: false`,
+the validated artifact and create-only `files`; it creates neither a lock
+nor a file. With `--apply` it creates
+`<paths.plans>/migrations/<uuid>.json` without overwriting. Repeating the
+same creation while the state remains valid reuses a semantically and
+deterministically identical artifact (`reused: true`, `created: 0`, `noop`)
+instead of accumulating duplicates; divergent artifacts are never repaired
+or merged. Validation is repeated under the creation lock before writing.
+
+### migration list / migration show
+
+```text
+scopegrain migration list --project PATH [--config REL]
+scopegrain migration show --project PATH UUID [--config REL]
+```
+
+Bounded read-only inspection. `list` returns `migrations` and `malformed`;
+`show` returns the complete artifact plus the same applicability report.
+Stored-contract validity is separated from current state:
+`application.status` is `pending` when the migration can be applied,
+`applied` when journaled lineage already proves application, or `blocked`
+with `issues` when the artifact remains valid but current state no longer
+permits application.
+
+### migration apply
+
+```text
+scopegrain migration apply --project PATH UUID --revision N [--apply]
+```
+
+`--revision N` is the exact CAS revision observed by the artifact
+(`data.task.observedRevision`); no semantic overrides exist. Without
+`--apply` the command returns the byte-exact plan of the single journaled
+event (`operation: "update"`, `sourceKind: "task-migration"`, hashes,
+revisions and postimage bytes) without acquiring locks or writing. With
+`--apply` it requires an individual `approved` approval of the migration
+artifact itself, revalidates spec/design/scenarios/scope/pristine state in
+the journaled path and updates the task through CAS. Retrying an already
+committed migration with the same lineage returns
+`alreadyApplied: true`/`status: "unchanged"` without incrementing the
+revision; lineage, digest, approval or revision divergence fails closed.
+
+Minimum operator flow:
+
+```text
+scopegrain migration create --project . --input migration.json
+scopegrain migration create --project . --input migration.json --apply
+scopegrain approval target --project . --input target.json
+scopegrain approval create --project . --input approval.json --apply
+scopegrain approval answer --project . --input answer.json --apply
+scopegrain migration apply --project . MIGRATION_UUID --revision 0
+scopegrain migration apply --project . MIGRATION_UUID --revision 0 --apply
+```
+
+Frequent migration-specific errors: `MIGRATION_TASK_NOT_PRISTINE`,
+`MIGRATION_BINDING_DRIFT`, `MIGRATION_APPROVAL_REQUIRED`,
+`MIGRATION_SCOPE_OUTSIDE_SPEC`, `MIGRATION_PLAN_MEMBERSHIP`,
+`MIGRATION_DATA_MALFORMED`, `INVALID_SCENARIO_REFS` and
+`REVISION_MISMATCH`.
+
 ## Owned records
 
 ### approval show

@@ -42,6 +42,10 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--apply'], pos: 0,
     usage: 'journal checkpoint --project PATH [--config REL] [--apply]',
   },
+  'journal rotate-key': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'journal rotate-key --project PATH [--config REL] [--apply]',
+  },
   'journal verify': {
     flags: ['--project', '--config', '--expect-digest', '--skip-chain-scan',
       '--fail-on-error'], pos: 0,
@@ -66,6 +70,10 @@ export const COMMAND_SPECS = {
   'journal compact': {
     flags: ['--project', '--config', '--apply'], pos: 0,
     usage: 'journal compact --project PATH [--config REL] [--apply]',
+  },
+  'migration create': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'migration create --project PATH --input FILE [--apply]',
   },
   'migration list': {
     flags: ['--project', '--config'], pos: 0,

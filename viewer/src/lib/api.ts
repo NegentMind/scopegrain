@@ -418,7 +418,7 @@ export interface PlanDetail extends PlanBreakdown {
 }
 
 export type ArtifactKind =
-  | 'spec' | 'design' | 'report' | 'research'
+  | 'spec' | 'design' | 'migration' | 'report' | 'research'
   | 'decision' | 'lesson' | 'handoff' | 'review';
 
 export interface ArtifactSummary {

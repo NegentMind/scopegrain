@@ -142,6 +142,17 @@ checkpoint records `headSequence`, `headSha256`, the accumulated event
 private key. `head.json` folds `chainHead` per event, so truncations,
 rollbacks and fabricated events are detectable.
 
+The key can rotate without invalidating history: the initial pair remains
+the genesis generation, each rotated generation lives under
+`integrity/keys/<keyId>.{key,pub}` and every transition is authorized by an
+immutable signed record under `integrity/rotations/`. The first checkpoint
+under a different key declares `supersedesKeyId`; `journal verify`
+authenticates that rotation chain and uses the complete keyring rather than
+only the active key. A manual key replacement without a signed rotation
+breaks verification instead of silently continuing.
+The rotation primitive exists in core; its CLI verb remains an additive
+command-surface registration.
+
 ```text
 scopegrain journal checkpoint --project PATH [--config REL] [--apply]
 scopegrain journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]

@@ -29,7 +29,7 @@ risks.
   MCP tools stay outside the gate.
 <!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
-  16 views, EN/ES) and a 40-tool MCP server keep human operators and agents
+  16 views, EN/ES) and a 43-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
 

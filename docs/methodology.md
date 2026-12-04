@@ -87,6 +87,31 @@ trabajo de una sucesora para poder cerrar su propia contribucion.
 Las dependencias transitivas deben estar en CLOSE. Aprobar un plan no
 convierte sus tareas en ejecutadas ni inicia agentes.
 
+### Migracion excepcional de primera vinculacion
+
+Un artefacto `migration` solo repara una task legacy V3 que sigue pristine:
+`PLAN`, sin eventos de transicion de ciclo de vida, verificacion/review/
+disposition, referencias formales ni `scenarioRefs`, sin membresia en planes
+y sin sidecar owned-task. Las entradas bookkeeping `created`, `meta-update`,
+`authorized` y `reassessed` no son transiciones; quedan cubiertas por el
+snapshot CAS. La operacion admitida es `bind-formal-task`; no existe
+rebinding general ni migracion de planes.
+
+`migration create` deriva snapshot, digests estaticos y scenarioRefs del
+estado real. Valida revision CAS, scope contenido en la spec, ausencia de
+preguntas abiertas, aprobaciones actuales de spec/design y una metodologia
+final que clasifica exactamente como SDD. Es dry-run por defecto y la
+escritura es create-only. `migration apply` no es una transicion PLAN/ACT:
+exige una aprobacion individual aprobada del artefacto migration y escribe
+la unica actualizacion CAS por journal con un evento historico
+`formal-binding-migration`.
+
+La migracion no aprueba la task resultante. Como el digest de la task cambia,
+el operador debe crear/responder despues la aprobacion de task/mini-plan que
+exijan los gates normales. Una task no pristine, planificada, cerrada,
+owned o fuera de scope sigue la ruta de supersedes-and-link; ninguna edicion
+manual de JSON ni `task meta` puede sustituir este camino.
+
 ## Gates y permisos
 
 ACT revalida referencias, digests, pertenencia al plan, escenarios,

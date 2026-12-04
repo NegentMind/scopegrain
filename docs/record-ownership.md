@@ -435,9 +435,13 @@ congelados, `get` fail-closed que reprueba la cadena committed completa,
 y nunca listados, fallback de historial como actual ni adopcion de
 archivos plausibles. Genesis y mutaciones son operaciones de uno o dos
 eventos segun el store: dos create rev0 para el par fuente+sidecar; dos
-update cuando el sidecar es mutable. Solo el enrolamiento perezoso del
-workspace usa un create de un solo evento (el puntero). Todos conservan
-el recibo `journal` completo, incluido el incierto.
+update cuando el sidecar es mutable. La unica excepcion acotada es una
+transicion de tarea explicitamente enrolada en budget, que añade un
+tercer evento update `budget-ledger` dentro de la misma operacion CAS;
+la prueba owned sigue exigiendo el par fuente+sidecar y rechaza cualquier
+otro evento extra. Solo el enrolamiento perezoso del workspace usa un
+create de un solo evento (el puntero). Todos conservan el recibo
+`journal` completo, incluido el incierto.
 
 La maquinaria mecanica de la prueba vive una sola vez en
 `src/core/owned-chain.mjs`: lectura acotada del archivo vigente bajo
@@ -450,7 +454,7 @@ sidecar y los gates de negocio siguen siendo locales a cada store.
 
 | Store | Factoria y API | Sidecar | Operaciones |
 | --- | --- | --- | --- |
-| Tarea | `createOwnedTaskStore(ctx, { areaIds })` (`src/core/transition.mjs`): `prepare`, `create`, `get`, `transition` | `<paths.state>/record-ownership/task/<uuid>.json`, mutable con `chain` | create: 2 create rev0 (`task` + `record-ownership`); transition: 2 update |
+| Tarea | `createOwnedTaskStore(ctx, { areaIds })` (`src/core/transition.mjs`): `prepare`, `create`, `get`, `transition` | `<paths.state>/record-ownership/task/<uuid>.json`, mutable con `chain` | create: 2 create rev0 (`task` + `record-ownership`); transition: 2 update, o 3 con `budget-ledger` si la tarea esta enrolada |
 | Aprobacion | `createOwnedApprovalStore` (`src/core/approvals.mjs`): `prepare`, `create`, `get`, `answer` | `<paths.state>/record-ownership/approval/<sha256>.json`, mutable con `chain` | create: 2 create rev0; answer: 2 update (`approval` + `record-ownership`) |
 | Sesion | `createOwnedSessionStore` (`src/core/sessions.mjs`): `prepare`, `create`, `prepareRecord`, `record`, `get`, `resume` | `<paths.state>/session-ownership/<uuid>.json`, cabeza de cadena mutable | open: 2 create rev0 (`session` + `session-ownership`); record: 2 update |
 | Plan | `createOwnedPlanStore` (`src/core/plans.mjs`): `prepare`, `create`, `get`, `update` | `<paths.state>/plan-ownership/<key>.json`, mutable con `operations` | create: 2 create rev0 (`plan` + `plan-ownership`); update: 2 update |
@@ -476,11 +480,14 @@ densa de operationIds donde `chain[k]` produjo la revision k,
   durante toda la ventana. Bajo ese lock prueba el ownership vigente y
   corre `evaluateTaskTransition` (CAS de revision, arista de workflow,
   evidencia, ACCEPT y gate metodologico) dentro del callback del kernel;
-  emite una operacion de dos eventos update (`task` y sidecar)
-  encadenada a la punta probada.
+  emite una operacion update (`task` y sidecar) encadenada a la punta
+  probada. Si la tarea/plan lleva `budget` explicito, la misma operacion
+  precede esos dos eventos con un update `budget-ledger` de la misma
+  tarea; ese extra es el unico permitido por la prueba.
 - **`get`** recorre la `chain` del sidecar hacia adelante: cada
-  operacion referida debe estar committed con exactamente dos eventos y
-  ambas series (fuente y sidecar) validan con
+  operacion referida debe estar committed con el par exacto fuente+sidecar
+  (mas solo el extra `budget-ledger` permitido en tareas) y ambas series
+  validan con
   `validateRecordTransition` desde el create; el snapshot del sidecar
   de cada revision reprueba el prefijo de `chain`. No enumera
   `journal/operations`. Ademas exige `record.revision ===`

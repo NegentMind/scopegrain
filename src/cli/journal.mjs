@@ -11,7 +11,7 @@ export async function cmdJournal(sub, positional, flags, io) {
     if (flags['--project'] !== undefined || flags['--config'] !== undefined) {
       const { bindWorkspace: bindAnchorWorkspace, getWorkspace: getAnchorWorkspace } =
         await import('../core/workspaces.mjs');
-      const { journalSigningPublicKey } =
+      const { journalCheckpointPublicKey } =
         await import('../core/integrity/checkpoints.mjs');
       const anchorCtx = resolveContext({
         project: projectFlag(flags), config: flags['--config'],
@@ -19,7 +19,13 @@ export async function cmdJournal(sub, positional, flags, io) {
       const anchorWorkspace = getAnchorWorkspace(anchorCtx);
       const anchorBound = bindAnchorWorkspace(anchorCtx, {
         areaIds: anchorWorkspace.areas.map((area) => area.id) });
-      const local = journalSigningPublicKey(anchorBound);
+      const embeddedKeyId = input !== null && typeof input === 'object'
+        && !Array.isArray(input) && input.publicKey !== null
+        && typeof input.publicKey === 'object' && !Array.isArray(input.publicKey)
+        && typeof input.publicKey.keyId === 'string'
+        && /^[0-9a-f]{16}$/.test(input.publicKey.keyId) ? input.publicKey.keyId : null;
+      const local = embeddedKeyId === null ? null
+        : journalCheckpointPublicKey(anchorBound, embeddedKeyId);
       const embeddedPem = input !== null && typeof input === 'object'
         && !Array.isArray(input) && input.publicKey !== null
         && typeof input.publicKey === 'object' && !Array.isArray(input.publicKey)
@@ -59,6 +65,13 @@ export async function cmdJournal(sub, positional, flags, io) {
       };
     }
     return createJournalCheckpoint(bound);
+  }
+  if (sub === 'rotate-key') {
+    const { prepareJournalKeyRotation, rotateJournalSigningKey } =
+      await import('../core/integrity/checkpoints.mjs');
+    return flags['--apply']
+      ? rotateJournalSigningKey(bound)
+      : prepareJournalKeyRotation(bound);
   }
   if (sub === 'export-anchor') {
     const { prepareJournalAnchorExport, writeJournalAnchorExport } =

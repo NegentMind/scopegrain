@@ -54,6 +54,8 @@ src/core/resource-recovery.mjs Search, diagnosis and hash-based restoration
 src/core/workflows.mjs    Procedure/context packages, no LLM execution
 src/core/plans/index.mjs  DAG plans, readiness from current tasks and mutable owned store (shim: plans.mjs)
 src/core/artifacts.mjs    Immutable operational artifacts by UUID
+src/core/migration-data.mjs Pure typed migration artifact contract, rendering and digests
+src/core/migrations.mjs   Create-only migration creation, inspection and journaled apply
 src/core/specification-data.mjs Specification/design shape and types
 src/core/outcome-data.mjs  Linked outcome report shape
 src/core/specifications.mjs Structured specifications and linked design
@@ -233,6 +235,20 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   `vantadb setup` enrollment.
   Result, error and boundary contract in the
   [ownership guide](record-ownership.md#cli).
+- `migration` artifacts are immutable V2 exceptions: they cover only
+  `bind-formal-task` for a pristine standalone legacy V3 task without an
+  owned-task sidecar. `migration create` derives the snapshot, digests and
+  typed data from current state (never accepting them from the caller),
+  requires authorized workspace scope, currently approved spec/design,
+  canonical scenarios, scope coverage and a final SDD methodology; dry-run is
+  byte-clean and create `--apply` takes a creation lock for a create-only
+  write. Repeating a semantically and deterministically identical creation
+  reuses the existing
+  artifact as a no-op; divergent bytes are never repaired or overwritten.
+  `migration apply` requires the artifact's own approved approval, revalidates
+  state through the CAS path and emits exactly one `task-migration` journal
+  event; it is neither a workflow edge nor a generic rebinding mechanism. The
+  HTTP API and viewer expose migrations read-only.
 - A local ack is an adapter declaration, not proof of remote execution.
   Before exposing the journal to untrusted tools, typed adapters and
   record ownership are needed. The lock is cooperative; it does not
@@ -366,6 +382,7 @@ cross-field coherence, CAS) are noted in each schema's `description`.
 | `record-ownership.schema.json` | Ownership sidecar (capture only) |
 | `specification-data.schema.json` | `data` of a structured V2 spec |
 | `design-data.schema.json` | `data` of a V2 design bound to a spec |
+| `migration-data.schema.json` | `data` of a V2 `bind-formal-task` migration |
 | `outcome-data.schema.json` | `data` of a V2 report (outcome) |
 | `workspace.schema.json` | Workspace identity descriptor (`paths.state/workspace.json`) |
 | `journal-intent.schema.json` | Journal intent (homogeneous create/update events) |
@@ -377,8 +394,8 @@ cross-field coherence, CAS) are noted in each schema's `description`.
 
 Conformance is a real gate: `tests/schemas.test.mjs` persists or derives
 records through the real APIs (workspace, create/update intents, commit,
-both recovery receipts, pending/answered/revoked approvals and normalized
-assessments) and requires each one to satisfy its schema with a bounded
+both recovery receipts, pending/answered/revoked approvals, migration typed
+data and normalized assessments) and requires each one to satisfy its schema with a bounded
 draft-2020-12 subset checker — no ajv dependency. A shape change that
 breaks the contract fails the test; a schema edited with keywords outside
 the subset fails loudly.

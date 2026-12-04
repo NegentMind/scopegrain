@@ -19,8 +19,8 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 170 subcomandos registrados en 45 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 40 tools `scopegrain_*`: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 8 de escritura (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| CLI `bin/scopegrain.mjs` | 172 subcomandos registrados en 45 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| MCP `src/mcp/server.mjs` | 43 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 10 de escritura (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 144 entradas + 36 aliases | Proyectable al proyecto |
@@ -200,16 +200,16 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->40<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->43<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
-### Read-only locales (<!-- GENERATED:mcp-readonly-count -->26<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Read-only locales (<!-- GENERATED:mcp-readonly-count -->27<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
 `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
 `goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
-`memory_status`, `methodology_check`, `metrics`, `plan_get`, `plan_next`, `plan_preview`,
-`resource_diagnose`, `resource_search`, `session_get`, `specification_get`, `status`,
-`task_link_suggest`, `task_suggest`, `workflow_packet`
+`memory_status`, `methodology_check`, `metrics`, `migration_get`, `plan_get`, `plan_next`,
+`plan_preview`, `resource_diagnose`, `resource_search`, `session_get`, `specification_get`,
+`status`, `task_link_suggest`, `task_suggest`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Read-only con backend (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
@@ -222,7 +222,7 @@ enrolado y envía datos al backend de memoria configurado:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (<!-- GENERATED:mcp-write-count -->8<!-- /GENERATED:mcp-write-count -->)
+### Escritura local (<!-- GENERATED:mcp-write-count -->10<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|

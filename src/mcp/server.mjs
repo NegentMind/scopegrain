@@ -46,6 +46,10 @@ import { callVantaDBTool, getVantaDBRecord, requireVantaDBConfig,
 import { recordRehydration } from '../integrations/vantadb-rehydrate.mjs';
 import { assembleContextPacket } from '../core/context-packet.mjs';
 import { buildMcpInventory } from '../core/mcp-inventory.mjs';
+import {
+  applyMigration, createMigration, inspectMigration,
+  prepareMigrationApply, prepareMigrationCreate,
+} from '../core/migrations.mjs';
 
 const PROTOCOL_NOTE = 'stdout is reserved for MCP protocol; logs go to stderr';
 
@@ -259,6 +263,12 @@ export function createMCPTools(ctx, z) {
       skillOutcomes: z.record(z.unknown()),
       malformed: z.array(z.record(z.unknown())),
     }).passthrough(),
+  };
+  const allAreasBinding = () => {
+    const workspace = getWorkspace(ctx);
+    return bindWorkspace(ctx, {
+      areaIds: workspace.areas.map((area) => area.id),
+    });
   };
   const tools = [
     {
@@ -563,6 +573,70 @@ export function createMCPTools(ctx, z) {
         annotations: READ_ONLY,
       },
       handler: wrap(async ({ id }) => getApproval(ctx, id)),
+    },
+    {
+      name: 'scopegrain_migration_get',
+      config: {
+        title: 'Get Migration',
+        description: 'Inspect one migration artifact and its current application state without writing.',
+        inputSchema: { id: z.string().max(MAX_ARG_CHARS).describe('migration artifact UUID') },
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async ({ id }) => inspectMigration(ctx, allAreasBinding(), id)),
+    },
+    {
+      name: 'scopegrain_migration_create',
+      config: {
+        title: 'Create Migration',
+        description: 'Prepare a governed first-time formal-binding migration artifact for a pristine legacy task. Dry-run by default; apply:true writes the create-only artifact. `input` uses the same closed document as CLI `migration create --input`.',
+        inputSchema: {
+          input: z.record(z.unknown())
+            .describe('migration create input document'),
+          apply: z.boolean().optional()
+            .describe('write the artifact; omitted/false previews'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const bound = allAreasBinding();
+        if (a.apply === true) return createMigration(ctx, bound, a.input);
+        const prepared = prepareMigrationCreate(ctx, bound, a.input);
+        let files;
+        if (prepared.reused) {
+          files = [{ path: prepared.existing.rel, action: 'noop' }];
+        } else {
+          const { preflightPlan } = await import('../core/bootstrap.mjs');
+          files = preflightPlan(ctx.projectRoot, [prepared.file])
+            .map((f) => ({ path: f.rel, action: f.action }));
+        }
+        return {
+          mode: 'dry-run', applied: false, artifact: prepared.artifact,
+          files, reused: prepared.reused,
+          path: prepared.existing?.rel ?? prepared.file?.rel ?? null,
+          warnings: prepared.warnings, validation: prepared.validation,
+        };
+      }),
+    },
+    {
+      name: 'scopegrain_migration_apply',
+      config: {
+        title: 'Apply Migration',
+        description: 'Apply an approved migration artifact through the journaled CAS path. Dry-run by default; apply:true commits exactly one task update when the current lineage still matches.',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('migration artifact UUID'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER).describe('task CAS revision observed by the migration'),
+          apply: z.boolean().optional()
+            .describe('commit the journaled update; omitted/false previews'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = { expectedRevision: a.expectedRevision };
+        return a.apply === true
+          ? applyMigration(ctx, allAreasBinding(), a.id, input)
+          : prepareMigrationApply(ctx, allAreasBinding(), a.id, input);
+      }),
     },
     {
       name: 'scopegrain_methodology_check',

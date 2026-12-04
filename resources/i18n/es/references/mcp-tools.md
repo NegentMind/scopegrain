@@ -1,13 +1,14 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 40 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 43 herramientas `scopegrain_*` en cuatro clases de anotación:
 
-- **Solo lectura local (26)** — `readOnlyHint:true, openWorldHint:false`:
+- **Solo lectura local (27)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
-  `methodology_check`, `metrics`, `plan_get`, `plan_next`, `plan_preview`,
+  `methodology_check`, `migration_get`, `metrics`, `plan_get`, `plan_next`,
+  `plan_preview`,
   `resource_diagnose`, `resource_search`, `session_get`,
   `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
   `workflow_packet`.
@@ -24,11 +25,12 @@ registra 40 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (6)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
+- **Escritura local (8)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
   `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
   `task_create` (creación de registros de tarea), `memory_add`,
-  `goal_create`. Todas mutaciones acotadas registradas en journal.
+  `migration_create`, `migration_apply`, `goal_create`. Todas son mutaciones
+  acotadas registradas en journal o escrituras create-only.
 - **Escritura de descarte (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Semántica de descarte — una
   disposición `discarded`/`cancelled` o un goal `dropped` archiva trabajo —
@@ -44,7 +46,10 @@ escritura almacenaría, gates metodológicos incluidos) y solo `apply:true`
 confirma; un `CLOSE` aplicado archiva el resultado en el log de progreso
 (best-effort), igual que `task transition --apply`. `task_create` acepta
 el documento `input` completo (claves de `task create --input`) o la
-forma de campos planos; ambas son mutuamente excluyentes. Otras
+forma de campos planos; ambas son mutuamente excluyentes. Las
+herramientas de migración siguen la misma disciplina: `migration_create`
+y `migration_apply` previsualizan por defecto y solo `apply:true`
+escribe; las respuestas de aprobación permanecen solo en CLI. Otras
 mutaciones permanecen explícitas a través de operaciones CLI de apply.
 
 Cada resultado de herramienta lleva `structuredContent` junto al bloque
@@ -92,6 +97,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `memory_read` | read-only | Lee la cola de entradas de un log de memoria operativa |
 | `memory_status` | read-only | Enrolamiento VantaDB, presencia de binario/almacenamiento y eventos de journal comprometidos pendientes |
 | `methodology_check` | read-only | Comprueba los gates metodológicos declarados para ACT o ACCEPT sin escribir |
+| `migration_get` | read-only | Inspecciona un artefacto de migración y su estado de aplicación actual sin escribir |
 | `metrics` | read-only | Métricas derivadas de tareas: conteos por estado/backlog/prioridad/disposición, tasas de verificación y primer intento, percentiles de cierre, resultados por skill |
 | `plan_get` | read-only | Obtiene un plan almacenado por clave |
 | `plan_next` | read-only | Preparación de dependencias de un plan según el estado real de las tareas |
@@ -112,6 +118,8 @@ mismo conjunto derivado de los descriptores vivos.
 | `session_resume` | backend | Restaura el estado operativo de la sesión (uso, estado de tareas, guía, rehidratación por registro), no el historial de conversación |
 | `goal_create` | write | Crea un registro de goal/objetivo al que las tareas se vinculan vía goalIds, con los campos de Goals V2 |
 | `memory_add` | write | Añade una entrada a un log de memoria operativa (lessons\|outcomes\|progress) |
+| `migration_apply` | write | Aplica un artefacto de migración aprobado por la ruta CAS registrada en journal; dry-run salvo `apply:true` |
+| `migration_create` | write | Crea un artefacto gobernado de migración de primer vínculo formal; dry-run salvo `apply:true` |
 | `next_task` | write | Selecciona la siguiente tarea lista (PLAN + activa + deps cumplidas) y opcionalmente la reclama con una nota |
 | `task_create` | write | Crea un registro de tarea en el estado inicial del workflow; dry-run salvo `apply:true` |
 | `task_meta` | write | Patch de metadatos CAS sobre una tarea: fija campos semánticos, añade una nota o actualiza el estado de un paso |

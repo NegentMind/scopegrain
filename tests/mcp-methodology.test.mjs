@@ -24,7 +24,9 @@ const OLD_NAMES = [
   'scopegrain_session_resume', 'scopegrain_resource_search', 'scopegrain_resource_diagnose',
 ];
 const NEW_NAMES = [
-  'scopegrain_specification_get', 'scopegrain_approval_get', 'scopegrain_methodology_check',
+  'scopegrain_specification_get', 'scopegrain_approval_get',
+  'scopegrain_migration_get', 'scopegrain_migration_create',
+  'scopegrain_migration_apply', 'scopegrain_methodology_check',
   'scopegrain_memory_status', 'scopegrain_memory_get',
   'scopegrain_memory_search', 'scopegrain_memory_recall',
   'scopegrain_memory_context',
@@ -44,6 +46,7 @@ const WRITE_TOOLS = new Set([
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
   'scopegrain_task_create', 'scopegrain_memory_add',
+  'scopegrain_migration_create', 'scopegrain_migration_apply',
   'scopegrain_goal_create', 'scopegrain_goal_transition',
 ]);
 // Stat-tuple snapshot: cheaper than byte reads and stricter for a
@@ -104,8 +107,8 @@ async function withWire(f, body) {
 }
 function namesContract(tools) {
   const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES];
-  assert.equal(tools.length, 40);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 40);
+  assert.equal(tools.length, 43);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 43);
   assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL].sort());
   assert.deepEqual(tools.filter((t) => !OLD_NAMES.includes(t.name)).map((t) => t.name).sort(),
     [...NEW_NAMES, ...W2_NAMES].sort());
@@ -146,7 +149,7 @@ test('server import remains lazy and cannot implicitly start stdio', async () =>
   assert.equal(typeof mod.startMCPServer, 'function');
 });
 
-test('descriptors are exact40, additions carry lead-authored literal metadata', async () => {
+test('descriptors are exact43, additions carry lead-authored literal metadata', async () => {
   const f = formalFixture();
   try {
     const tools = await descriptors(f);
@@ -277,7 +280,7 @@ test('blocked methodology is an ordinary allowed:false response, direct and wire
   } finally { cleanup(f.dir); }
 });
 
-test('wire registers exact40 strict tools, reads bound records and ACCEPT locator without any writes', async () => {
+test('wire registers exact43 strict tools, reads bound records and ACCEPT locator without any writes', async () => {
   const f = formalFixture();
   try {
     f.task = seedState(f, f.task); // SYNTHETIC declared REVIEW fixture only

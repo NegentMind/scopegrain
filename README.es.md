@@ -32,7 +32,7 @@ los hechos y riesgos declarados.
   fuera del gate.
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
-  (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 40 tools
+  (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 43 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 <!-- /GENERATED:readme-visibility -->
 

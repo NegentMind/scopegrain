@@ -4,7 +4,7 @@
 > English translation of the canonical Spanish document
 > (`../mcp-http-eval.md`). The Spanish version prevails.
 
-> Evaluation from the 2026-11-24 audit. Status: **the MCP server is
+> Evaluation from the 2026-11-24 audit (snapshot 2026-11-24). Status: **the MCP server is
 > stdio-only today** (`src/mcp/server.mjs:805-812`; `server.json`
 > declares `"transport": {"type": "stdio"}`). No HTTP-MCP code exists.
 > This is a design evaluation, not an authorized implementation plan.
@@ -15,7 +15,7 @@
 |---|---|---|
 | Transport | Single `StdioServerTransport`; importing the module starts nothing | `src/mcp/server.mjs:805-812` |
 | Server/transport split | `createMCPServer({project,config})` returns `{server, ctx}` **without connecting a transport** — the injection seam already exists | `src/mcp/server.mjs:787-803` |
-| Tools | 40 tools with handlers closing over a single `ctx` (one project, one config); strict input via `strictify` + zod `.strict()`; honest annotations (`readOnlyHint`, `openWorldHint`) | `src/mcp/server.mjs:139-166, 169-779` |
+| Tools | 40 tools (snapshot 2026-11-24) with handlers closing over a single `ctx` (one project, one config); strict input via `strictify` + zod `.strict()`; honest annotations (`readOnlyHint`, `openWorldHint`) | `src/mcp/server.mjs:139-166, 169-779` |
 | SDK | `@modelcontextprotocol/sdk@1.32.2` ships `server/streamableHttp.js` (`StreamableHTTPServerTransport`) and auth middleware (`server/auth/`) | `node_modules/@modelcontextprotocol/sdk/dist/esm/server/` |
 | Reusable pattern | `src/api/server.mjs`: literal-loopback bind only (`LOOPBACK_HOSTS`), anti-DNS-rebinding guard `requestOriginAllowed` (Host must be a loopback literal/`localhost`; Origin, when present, likewise), whitelisted routes, bounded body | `src/api/server.mjs:28-32, 222-262, 276-303` |
 
@@ -48,7 +48,7 @@ touches in `cli.mjs`. The brief's estimate (150-300) is right in
 magnitude, perhaps optimistic if full stateful session lifecycle is
 included.
 
-What does NOT change: the 40 tools, `strictify`, zod,
+What does NOT change: the 40 tools from snapshot 2026-11-24, `strictify`, zod,
 `createMCPServer` — all transport-agnostic by SDK design.
 
 ## 4. Added risks (FMEA)

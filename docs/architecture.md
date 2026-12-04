@@ -49,6 +49,8 @@ src/core/resource-recovery.mjs Busqueda, diagnostico y restauracion por hash
 src/core/workflows.mjs    Paquetes de procedimiento/contexto, sin ejecucion LLM
 src/core/plans/index.mjs  Planes DAG, readiness desde tareas actuales y store owned mutable (shim: plans.mjs)
 src/core/artifacts.mjs    Artefactos operativos inmutables por UUID
+src/core/migration-data.mjs Contrato puro, render y digests del artefacto migration
+src/core/migrations.mjs   Creacion create-only, inspeccion y apply journaled de migrations
 src/core/specification-data.mjs Forma y tipos de especificacion/design
 src/core/outcome-data.mjs  Forma del informe vinculado de resultado
 src/core/specifications.mjs Especificaciones estructuradas y design vinculado
@@ -224,6 +226,20 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   explicito de `vantadb setup`.
   Contrato de resultados, errores y limites en la
   [guia de ownership](record-ownership.md#cli).
+- Los artefactos `migration` son V2, inmutables y excepcionales: cubren solo
+  `bind-formal-task` para una task legacy V3 pristine, standalone y sin
+  sidecar owned-task. `migration create` deriva snapshot, digests y datos
+  typed del estado actual (nunca los acepta del llamante), exige scope de
+  workspace autorizado, spec/design actuales aprobados, escenarios canonicos,
+  cobertura de scope y una metodologia final SDD; el dry-run es byte-clean y
+  el `--apply` de create toma un lock de creacion para una escritura
+  create-only. Repetir una creacion semantica y deterministicamente identica
+  reutiliza el artefacto existente como no-op; lo divergente nunca se repara
+  ni sobrescribe. `migration apply` exige una aprobacion individual en estado
+  `approved` del propio artefacto, revalida el estado bajo el camino CAS y
+  emite exactamente un evento journal `task-migration`; no es
+  una arista del workflow ni un mecanismo general de rebinding. La API HTTP y
+  el viewer solo lo exponen en lectura.
 - Un ack local es una declaracion del adaptador, no prueba de ejecucion remota.
   Antes de exponer el journal a herramientas no confiables hacen falta
   adaptadores tipados y ownership de registros. El lock es cooperativo; no
@@ -357,6 +373,7 @@ la realidad, nunca al reves. Los limites que JSON Schema no puede expresar
 | `record-ownership.schema.json` | Sidecar de ownership (exclusivo de capture) |
 | `specification-data.schema.json` | Datos `data` de spec V2 estructurada |
 | `design-data.schema.json` | Datos `data` de design V2 vinculado a spec |
+| `migration-data.schema.json` | Datos `data` de migration V2 `bind-formal-task` |
 | `outcome-data.schema.json` | Datos `data` de report V2 (outcome) |
 | `workspace.schema.json` | Descriptor de identidad de workspace (`paths.state/workspace.json`) |
 | `journal-intent.schema.json` | Intent de journal (eventos create/update homogeneos) |
@@ -368,8 +385,8 @@ la realidad, nunca al reves. Los limites que JSON Schema no puede expresar
 
 La conformidad es un gate real: `tests/schemas.test.mjs` persiste o deriva
 registros con las APIs reales (workspace, intents create/update, commit,
-ambos recibos de recovery, aprobaciones pending/answered/revoked y
-assessments normalizados) y exige que satisfagan cada esquema con un
+ambos recibos de recovery, aprobaciones pending/answered/revoked, typed data
+de migration y assessments normalizados) y exige que satisfagan cada esquema con un
 comprobador acotado del subconjunto draft-2020-12 usado — sin dependencia
 de ajv. Un cambio de forma que rompa el contrato hace fallar el test;
 un esquema editado con keywords fuera del subconjunto falla en voz alta.

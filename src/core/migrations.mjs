@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Factory for immutable migration artifacts. This slice intentionally stops
-// at artifact preparation: it does not load/mutate task records and does not
-// implement the governed create/apply lifecycle owned by the next slice.
+// Factory and governed lifecycle for immutable migration artifacts. Static
+// preparation remains deliberately separate from the stateful create/apply
+// boundaries below: create validates current foreign state and writes only a
+// create-only artifact; apply re-proves that state and journals the task CAS.
 import crypto from 'node:crypto';
 import { err, toErrorPayload } from './errors.mjs';
 import {
-  getArtifact, listArtifacts, prepareArtifact,
+  artifactDirRel, getArtifact, listArtifacts, prepareArtifact,
 } from './artifacts.mjs';
+import { applyPlan, preflightPlan } from './bootstrap.mjs';
 import {
   describeApprovalTarget, getApproval,
 } from './approvals.mjs';
@@ -19,7 +21,10 @@ import {
 } from './journal.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
-import { normalizeScenarioRefs } from './methodology-data.mjs';
+import {
+  normalizeScenarioRefs, validateMethodologyData,
+} from './methodology-data.mjs';
+import { authorizeScope } from './workspaces.mjs';
 import { buildMigrationData, renderMigration } from './migration-data.mjs';
 import { listPlans } from './plans.mjs';
 import { isSameOrAncestor, resolveInside, assertDestination } from './paths.mjs';
@@ -61,6 +66,277 @@ export function prepareMigrationArtifact(ctx, input) {
     body,
     references: input.references,
   }, { data });
+}
+
+// ---------------------------------------------------------------------------
+// Governed bind-formal-task creation
+//
+// `prepareMigrationArtifact` intentionally accepts an already materialized
+// payload. Creation is the stateful boundary that derives that payload from
+// the CURRENT task/spec/design, proves pristine-ness and content-bound spec/
+// design approval before any write, and then reuses an existing semantically
+// identical artifact when possible. Reuse is byte-content reuse of the typed
+// artifact semantics, not overwrite: a divergent artifact is never repaired
+// or replaced. Because artifact ids/timestamps are part of the approved
+// artifact identity, exact reuse necessarily requires the original artifact
+// to still exist.
+// ---------------------------------------------------------------------------
+
+const CREATE_INPUT_KEYS = new Set([
+  'taskId', 'expectedTaskRevision', 'specId', 'designId', 'scenarioRefs',
+  'methodology', 'areaIds', 'reason', 'references',
+]);
+const CREATE_REQUIRED_KEYS = [
+  'taskId', 'expectedTaskRevision', 'specId', 'designId', 'scenarioRefs',
+  'areaIds', 'reason',
+];
+const CREATE_LOCK_NAME = 'migration-create.lock';
+
+function validateCreateInput(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw err('INVALID_MIGRATION_INPUT', 'migration create input must be an object');
+  }
+  for (const key of Object.keys(input)) {
+    if (!CREATE_INPUT_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY', `migration create input has unknown key '${key}'`);
+    }
+  }
+  for (const key of CREATE_REQUIRED_KEYS) {
+    if (!Object.hasOwn(input, key)) {
+      throw err('INVALID_MIGRATION_INPUT',
+        `migration create input is missing '${key}'`);
+    }
+  }
+  for (const key of ['taskId', 'specId', 'designId']) {
+    if (typeof input[key] !== 'string' || !UUID_RE.test(input[key])) {
+      throw err('INVALID_ID', `migration create ${key} must be a UUID`);
+    }
+  }
+  if (!Number.isSafeInteger(input.expectedTaskRevision)
+      || input.expectedTaskRevision < 0) {
+    throw err('REVISION_MISMATCH',
+      'expectedTaskRevision must be a non-negative safe integer');
+  }
+  if (!Array.isArray(input.scenarioRefs) || input.scenarioRefs.length === 0) {
+    throw err('INVALID_SCENARIO_REFS',
+      'migration create scenarioRefs must be explicit and non-empty');
+  }
+  if (!Array.isArray(input.areaIds) || input.areaIds.length === 0
+      || !input.areaIds.every((id) => typeof id === 'string' && UUID_RE.test(id))) {
+    throw err('INVALID_MIGRATION_INPUT',
+      'migration create areaIds must be a non-empty UUID array');
+  }
+  if (Object.hasOwn(input, 'methodology')
+      && (input.methodology === null || typeof input.methodology !== 'object'
+        || Array.isArray(input.methodology))) {
+    throw err('INVALID_MIGRATION_INPUT',
+      'migration create methodology replacement must be an object');
+  }
+}
+
+function authorizedCreateAreaIds(bound, areaIds) {
+  const canonical = areaIds.map((id) => id.toLowerCase());
+  try {
+    // Do not trust the enumerable properties alone: authorizeScope re-proves
+    // the opaque binding in the workspace WeakMap and rejects stale workspace
+    // metadata before the artifact can claim those areas.
+    authorizeScope(bound, {
+      workspaceId: bound?.workspaceId,
+      projectId: bound?.projectId,
+      repositoryId: bound?.repositoryId,
+      areaIds: canonical,
+    });
+  } catch (e) {
+    if (e && typeof e.code === 'string') throw e;
+    throw err('SCOPE_DENIED',
+      'migration create requires an authentic enrolled workspace binding');
+  }
+  return canonical;
+}
+
+function migrationCreateTitle(task) {
+  return `Bind pristine legacy task ${task.id}`;
+}
+
+function createLockAbs(ctx) {
+  const stateRel = assertDestination(ctx.config.paths.state, 'paths.state');
+  return resolveInside(ctx.projectRoot, `${stateRel}/${CREATE_LOCK_NAME}`,
+    'migration create lock');
+}
+
+function existingArtifactRel(ctx, id) {
+  return `${artifactDirRel(ctx, 'migration')}/${id.toLowerCase()}.json`;
+}
+
+function sameMigrationArtifact(candidate, prepared) {
+  return candidate.schemaVersion === prepared.artifact.schemaVersion
+    && candidate.kind === prepared.artifact.kind
+    && candidate.title === prepared.artifact.title
+    && candidate.body === prepared.artifact.body
+    && canonicalJSON(candidate.references) === canonicalJSON(prepared.artifact.references)
+    && canonicalJSON(candidate.data) === canonicalJSON(prepared.artifact.data);
+}
+
+function reusableMigrationArtifact(ctx, prepared) {
+  // Malformed files are not guesses about semantic equality; valid artifacts
+  // remain inspectable, and creating a valid artifact never mutates them.
+  const existing = listArtifacts(ctx, 'migration').artifacts.find((artifact) =>
+    sameMigrationArtifact(artifact, prepared));
+  if (!existing) return null;
+  return { artifact: existing, rel: existingArtifactRel(ctx, existing.id) };
+}
+
+function deriveMigrationCreate(ctx, bound, input) {
+  validateCreateInput(input);
+  const areaIds = authorizedCreateAreaIds(bound, input.areaIds);
+  const current = readMigrationTask(ctx, input.taskId);
+  if (current.task.revision !== input.expectedTaskRevision) {
+    throw err('REVISION_MISMATCH',
+      `task revision is ${current.task.revision}, expected `
+      + `${input.expectedTaskRevision}`);
+  }
+  assertNoOwnedTaskSidecar(ctx, input.taskId);
+  const warnings = [];
+  assertPristineTask(ctx, null, current, warnings);
+  if (current.task.methodology === null) {
+    throw err('MIGRATION_METHODOLOGY_REQUIRED',
+      'migration create requires a stored methodology assessment; '
+      + 'run task reassess before creating the migration');
+  }
+
+  const spec = getSpecification(ctx, input.specId);
+  const specDigest = canonicalDigest(spec);
+  const design = getArtifact(ctx, 'design', input.designId);
+  const designDigest = canonicalDigest(design);
+  if (design.schemaVersion !== 2 || design.data === undefined
+      || design.data.specId.toLowerCase() !== spec.id.toLowerCase()
+      || design.data.specDigest !== specDigest) {
+    throw err('MIGRATION_BINDING_DRIFT',
+      `design ${input.designId} is not bound to the current spec digest`);
+  }
+  const open = unresolvedQuestions(ctx, spec);
+  if (open.length > 0) {
+    throw err('APPROVAL_OPEN_QUESTIONS',
+      `spec ${spec.id} has ${open.length} unresolved open question(s)`);
+  }
+  const scenarioRefs = normalizeScenarioRefs(
+    spec, input.scenarioRefs, { stored: false });
+  for (const scopePath of current.task.scope) {
+    const contained = spec.data.scope.some((specScope) =>
+      isSameOrAncestor(specScope, scopePath, { caseSensitive: true }));
+    if (!contained) {
+      throw err('MIGRATION_SCOPE_OUTSIDE_SPEC',
+        `task scope '${scopePath}' is outside the approved spec scope`);
+    }
+  }
+  // Spec/design approvals are required at creation: an artifact that is
+  // impossible to apply because its foreign targets were never approved is
+  // not a useful approval draft. Their digest binding is re-proven at apply.
+  requireApprovedTarget(ctx, {
+    kind: 'artifact', artifactKind: 'spec', id: spec.id,
+  }, specDigest, 'spec');
+  requireApprovedTarget(ctx, {
+    kind: 'artifact', artifactKind: 'design', id: design.id,
+  }, designDigest, 'design');
+
+  const before = validateMethodologyData(
+    current.task.methodology, 'current task methodology', { stored: true });
+  const replacing = Object.hasOwn(input, 'methodology');
+  const after = replacing
+    ? validateMethodologyData(
+      input.methodology, 'migration methodology replacement')
+    : before;
+  const title = migrationCreateTitle(current.task);
+  const artifactInput = {
+    title,
+    references: input.references,
+    operation: 'bind-formal-task',
+    task: {
+      id: current.task.id,
+      title: current.task.title,
+      contract: current.task.contract,
+      authorContext: current.task.authorContext,
+      scope: current.task.scope,
+      createdAt: current.task.createdAt,
+      observedRevision: current.task.revision,
+    },
+    binding: {
+      specId: spec.id,
+      specDigest,
+      designId: design.id,
+      designDigest,
+      planKey: null,
+      scenarioRefs,
+    },
+    methodology: {
+      change: replacing ? 'replace' : 'preserve',
+      before,
+      after,
+    },
+    areaIds,
+    reason: input.reason,
+  };
+  const prepared = prepareMigrationArtifact(ctx, artifactInput);
+  return { prepared, warnings };
+}
+
+// Read-only creation preparation. The result is suitable for a CLI/MCP dry
+// run. `file` is null when an existing migration already carries the same
+// typed semantic payload and deterministic rendered body.
+export function prepareMigrationCreate(ctx, bound, input) {
+  const { prepared, warnings } = deriveMigrationCreate(ctx, bound, input);
+  const existing = reusableMigrationArtifact(ctx, prepared);
+  return {
+    artifact: existing ? existing.artifact : prepared.artifact,
+    file: existing ? null : prepared.file,
+    existing,
+    reused: existing !== null,
+    warnings,
+    validation: {
+      artifactContract: 'validated-before-write',
+      taskPristine: true,
+      specDesignApproved: true,
+      currentState: true,
+    },
+  };
+}
+
+function migrationCreateResult(prepared, applyResult) {
+  return {
+    mode: 'applied',
+    applied: true,
+    artifact: prepared.artifact,
+    created: applyResult?.created ?? 0,
+    files: applyResult?.files ?? [],
+    noop: applyResult?.noop
+      ?? (prepared.existing ? [prepared.existing.rel] : []),
+    reused: prepared.reused,
+    path: prepared.existing?.rel ?? prepared.file?.rel ?? null,
+    warnings: prepared.warnings,
+    validation: prepared.validation,
+  };
+}
+
+// Create-only application. The lock serializes scan+write so two concurrent
+// identical creations cannot both mint distinct artifacts. Validation is
+// repeated inside the lock: passing dry-run bytes must never become a stale
+// write authorization. A semantically identical existing artifact is a no-op;
+// a divergent artifact is neither overwritten nor merged.
+export function createMigration(ctx, bound, input) {
+  // Cheap fail-fast pre-validation before taking the lock. The authoritative
+  // validation below runs after lock acquisition.
+  prepareMigrationCreate(ctx, bound, input);
+  const lock = acquireVerifiedLock(createLockAbs(ctx), 'CONFLICT',
+    'another migration creation is in progress');
+  try {
+    const prepared = prepareMigrationCreate(ctx, bound, input);
+    if (prepared.reused) return migrationCreateResult(prepared, null);
+    const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
+    const applied = applyPlan(ctx.projectRoot, planned);
+    return migrationCreateResult(prepared, applied);
+  } finally {
+    releaseVerifiedLock(lock);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -354,6 +630,10 @@ function proveMigrationLineage(ctx, bound, artifact, binding, current) {
   return { historyEvent: event, operation: loaded, journalEvent, snapshotTask };
 }
 
+const PRISTINE_BOOKKEEPING_EVENTS = new Set([
+  'created', 'meta-update', 'authorized', 'reassessed',
+]);
+
 function assertPristineTask(ctx, data, current, warnings) {
   const task = current.task;
   const bad = (reason) => migrationError('MIGRATION_TASK_NOT_PRISTINE', reason);
@@ -361,8 +641,15 @@ function assertPristineTask(ctx, data, current, warnings) {
     bad(`task schemaVersion must be 3, got ${task.schemaVersion}`);
   }
   if (task.state !== 'PLAN') bad(`task state must be PLAN, got ${task.state}`);
-  if (task.history.length !== 1 || task.history[0]?.event !== 'created') {
-    bad('task history must contain exactly the creation event');
+  // Pristine means no lifecycle transition/evidence lineage, not "bytes never
+  // edited". Reassessment/authorization are the legal repairs that make some
+  // legacy light records migratable at all; orthogonal metadata is preserved
+  // by the postimage and ordinary drift is caught by revision/CAS. Unknown or
+  // lifecycle events remain fail-closed.
+  if (task.history[0]?.event !== 'created'
+      || task.history.some((event) =>
+        !PRISTINE_BOOKKEEPING_EVENTS.has(event.event))) {
+    bad('task history contains a lifecycle transition or unknown event');
   }
   if (task.verification !== null || task.review !== null) {
     bad('task carries verification or review evidence');

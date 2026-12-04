@@ -1,12 +1,13 @@
 # Diseño: checkpoint firmado del journal (records integrity)
 
 > **Estado:** IMPLEMENTADO, OPT-IN — documento de decisión de la auditoría 2026-11-24,
-> actualizado el 2026-12-02. Las firmas de checkpoint Ed25519, el `chainHead` y
-> `journal verify` existen en `src/core/integrity/checkpoints.mjs` y
-> `src/core/journal/index.mjs`. Siguen siendo opt-in: sin clave armada el journal
-> no firma y la verificación reporta `signed:false`. Lo que este documento
-> describe como pendiente es la rotación de clave y el anclaje externo, no la
-> implementación.
+> actualizado el 2026-12-02. Las firmas de checkpoint Ed25519, el `chainHead`,
+> `journal verify`, el anclaje externo y la rotación de claves existen en
+> `src/core/integrity/checkpoints.mjs`, `src/core/journal/index.mjs` y
+> `src/core/journal/anchor.mjs`. Siguen siendo opt-in: sin clave armada el journal
+> no firma y la verificación reporta `signed:false`. Las secciones 3.1-3.6
+> conservan el razonamiento original; donde la implementación posterior precisa
+> un detalle, el texto lo marca explícitamente.
 
 ## 1. Estado real verificado (corrección de premisa)
 
@@ -163,20 +164,33 @@ Formato byte a byte — **una línea JSON canónica por checkpoint**:
 ### 3.6 Claves
 
 - Keyfile separado, **fuera** del árbol journaled:
-  `<projectRoot>/.scopegrain/integrity/journal-ed25519.key` (PKCS8 PEM)
-  + `.pub` (SPKI PEM). `.scopegrain/` ya está fuera de Git en este repo.
+  `<paths.state>/integrity/journal-ed25519.key` (PKCS8 PEM)
+  + `.pub` (SPKI PEM). En la configuración habitual `<paths.state>` es
+  `.scopegrain/state`, dentro del proyecto pero fuera de `journal/`.
 - Permisos 0600 donde el FS lo soporte; en Windows la ACL equivalente
   es responsabilidad del operador (igual que el resto del estado).
-- Config: puntero opcional `integrity.signingKey` en `config.json`
-  (ruta relativa al proyecto, validada por `resolveInside`); si no hay
-  clave, el journaling funciona igual — los checkpoints simplemente
-  no se emiten (opt-in, fail-visible, nunca fail-silent: el comando
-  `journal verify` reporta «sin firma» explícitamente).
-- Rotación: nuevo par → primer checkpoint con `keyId` nuevo incluye
-  campo `supersedesKeyId` firmado por la clave NUEVA; la cadena de
-  checkpoints continúa (no se reinicia `checkpointSeq`). La confianza
-  en la nueva clave se distribuye por el mismo canal que la anterior
-  (commit firmado de git, publicación de la pubkey en el repo).
+- Config: la implementación no admite un puntero `integrity.signingKey`
+  configurable; la ubicación bajo `<paths.state>/integrity/` es fija y queda
+  validada por `resolveInside`. Si no hay clave, el journaling funciona igual
+  — los checkpoints simplemente no se emiten (opt-in, fail-visible, nunca
+  fail-silent: el comando `journal verify` reporta «sin firma»
+  explícitamente).
+- Rotación implementada: el par fijo `journal-ed25519.{key,pub}` queda como
+  generación génesis. Cada rotación crea una generación nueva bajo
+  `<paths.state>/integrity/keys/<keyId>.{key,pub}` y compromete un registro
+  inmutable `<paths.state>/integrity/rotations/rotation-<seq>.json`, firmado
+  por la clave privada anterior y encadenado de forma densa desde la génesis.
+  El primer checkpoint cuyo `signature.keyId` cambia incluye
+  `supersedesKeyId` con el keyId del checkpoint anterior; la cadena de
+  checkpoints continúa (no se reinicia `checkpointSeq`). Si varias rotaciones
+  ocurren antes del siguiente checkpoint, la transición se acepta sólo porque
+  esos registros conectan ambos keyIds transitivamente. Un cambio manual de
+  clave sin esa cadena firmada no puede continuar la cadena de checkpoints.
+  La clave privada retirada no se destruye automáticamente: la rotación
+  preserva continuidad de linaje, no recuperación tras compromiso; la
+  confianza en cualquier clave sigue exigiendo distribución/autenticación por
+  un canal independiente. La primitiva está implementada en core; el verbo CLI
+  queda como registro aditivo de superficie, sin efecto sobre el formato.
 
 ## 4. Canonicalización: `canonicalJSON` ≡ JCS (RFC 8785)
 

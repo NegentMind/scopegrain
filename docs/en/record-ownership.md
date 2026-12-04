@@ -442,9 +442,12 @@ re-proves the whole committed chain, and never listings, history
 fallback as current or adoption of plausible files. Genesis and
 mutations are one- or two-event operations per store: two rev0
 creates for the source+sidecar pair; two updates when the sidecar is
-mutable. Only lazy workspace enrollment uses a single-event create
-(the pointer). All keep the complete `journal` receipt, including the
-uncertain one.
+mutable. The single bounded exception is an explicitly budget-enrolled
+task transition, which adds a third `budget-ledger` update event inside
+the same CAS operation; the owned proof still requires the source+sidecar
+pair and rejects every other extra effect. Only lazy workspace enrollment
+uses a single-event create (the pointer). All keep the complete `journal`
+receipt, including the uncertain one.
 
 The proof's mechanical machinery lives exactly once in
 `src/core/owned-chain.mjs`: bounded current-file reads under a
@@ -457,7 +460,7 @@ to each store.
 
 | Store | Factory and API | Sidecar | Operations |
 | --- | --- | --- | --- |
-| Task | `createOwnedTaskStore(ctx, { areaIds })` (`src/core/transition.mjs`): `prepare`, `create`, `get`, `transition` | `<paths.state>/record-ownership/task/<uuid>.json`, mutable with `chain` | create: 2 rev0 creates (`task` + `record-ownership`); transition: 2 updates |
+| Task | `createOwnedTaskStore(ctx, { areaIds })` (`src/core/transition.mjs`): `prepare`, `create`, `get`, `transition` | `<paths.state>/record-ownership/task/<uuid>.json`, mutable with `chain` | create: 2 rev0 creates (`task` + `record-ownership`); transition: 2 updates, or 3 with `budget-ledger` when the task is enrolled |
 | Approval | `createOwnedApprovalStore` (`src/core/approvals.mjs`): `prepare`, `create`, `get`, `answer` | `<paths.state>/record-ownership/approval/<sha256>.json`, mutable with `chain` | create: 2 rev0 creates; answer: 2 updates (`approval` + `record-ownership`) |
 | Session | `createOwnedSessionStore` (`src/core/sessions.mjs`): `prepare`, `create`, `prepareRecord`, `record`, `get`, `resume` | `<paths.state>/session-ownership/<uuid>.json`, mutable chain head | open: 2 rev0 creates (`session` + `session-ownership`); record: 2 updates |
 | Plan | `createOwnedPlanStore` (`src/core/plans.mjs`): `prepare`, `create`, `get`, `update` | `<paths.state>/plan-ownership/<key>.json`, mutable with `operations` | create: 2 rev0 creates (`plan` + `plan-ownership`); update: 2 updates |
@@ -484,11 +487,14 @@ bounded by `maxSessionEvents`).
   whole window. Under that lock it proves the current ownership and
   runs `evaluateTaskTransition` (revision CAS, workflow edge,
   evidence, ACCEPT and methodology gate) inside the kernel callback;
-  it emits a two-update-event operation (`task` and sidecar) chained
-  to the proven tip.
+  it emits an update operation (`task` and sidecar) chained to the
+  proven tip. When the task/plan carries an explicit `budget`, the same
+  operation precedes those two events with a `budget-ledger` update for
+  the same task; that extra is the only one admitted by the proof.
 - **`get`** walks the sidecar's `chain` forward: each referenced
-  operation must be committed with exactly two events and both series
-  (source and sidecar) validate with `validateRecordTransition` from
+  operation must be committed with the exact source+sidecar pair (plus
+  only the admitted task `budget-ledger` extra) and both series validate
+  with `validateRecordTransition` from
   the create; each revision's sidecar snapshot re-proves the `chain`
   prefix. It does not enumerate `journal/operations`. It also requires
   `record.revision ===` `sourceRevision` and current bytes equal to

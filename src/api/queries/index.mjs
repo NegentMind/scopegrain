@@ -42,7 +42,7 @@ import { outcomeMetrics } from '../../core/metrics.mjs';
 import { aggregateSessionUsage } from '../../telemetry/devin.mjs';
 
 export const ARTIFACT_KINDS = Object.freeze(
-  ['spec', 'design', 'report', 'research', 'decision', 'lesson',
+  ['spec', 'design', 'migration', 'report', 'research', 'decision', 'lesson',
     'handoff', 'review']);
 
 const UUID_RE =

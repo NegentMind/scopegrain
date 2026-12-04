@@ -23,6 +23,23 @@ gates. An allowed methodology query does not by itself authorize a
 transition or native tools. Revoking consent may remove `edit` from
 a task that was already in ACT.
 
+### Migration outside the state machine
+
+`migration apply` is neither a state transition nor a CAS exception. It is
+the exceptional first-formal-binding repair for a pristine legacy V3 task in
+PLAN: it writes `specId`, `designId`, `scenarioRefs` and, when declared by
+the artifact, the approved methodology replacement; it increments `revision`
+by one and appends a `formal-binding-migration` history event without
+changing `state`. The operation requires approval of the migration artifact
+and one journaled `task-migration` operation. Retrying the same committed
+lineage is idempotent, but matching bytes without lineage are not adopted.
+
+There is no general rebinding. If the task has any transition,
+verification/review, disposition, formal reference, plan membership or
+owned-task sidecar, migration fails closed and supersede-and-link is the
+correct path. Input and dry-run details are in
+[CLI reference](cli-reference.md#migration-create).
+
 ## States and transitions
 
 The canonical state machine is in `policy/workflow.json`:
@@ -130,18 +147,59 @@ records null it out). Full field table:
 `budget` (task and plan records) declares per-record operational
 ceilings — `maxIterations`, `maxRecordedOperations`,
 `maxSubAgentDispatches`, `maxConsecutiveFails`, `maxDurationMinutes`
-plus `turns`/`notes`. Any key omitted falls back to `budgetDefaults`
-in `policy/operation-limits.json` (legacy `BUDGET_LIMITS` equivalent);
-an explicit `null` disables that measure. Counts cover recorded
-operations only — transitions, `check_action`, `verify run`, member
-dispatches — never native tool calls
-(`budgetMeasures: explicitly-recorded-operations-only`). Consumption is
-persisted in a journaled per-task ledger (`<state>/budgets/tasks/`) with
-auditable pre/post-images; the `preAction` evaluator exposes
-`when.budgetExhausted`, and a `preAction` rule can gate or block
-actions once a measure reaches its ceiling. The event
-that exactly reaches the limit is recorded; the next operation fails with
-`BUDGET_EXHAUSTED` pending an owner decision.
+plus `turns`/`notes`. Enrollment is strictly opt-in: a task enters the
+regime only when the task itself or its plan carries an explicit
+`budget` object (even `{}`). `budgetDefaults` in
+`policy/operation-limits.json` are measure fallbacks for records already
+enrolled, not global enrollment; an explicit `null` disables that
+measure. Projects and tasks without the field create no ledger and see
+no behavior change. Because the ledger is journaled, automatic consumption
+also requires an enrolled workspace; without one the operation keeps the
+unmeasured legacy path rather than pretending to account for it.
+
+Counts cover recorded operations only — never native tool calls
+(`budgetMeasures: explicitly-recorded-operations-only`). Automatic
+consumption currently exists in two real operation paths:
+
+- `transitionTask` (and owned-task-store transitions): after the
+  transition gates pass, the ledger decrement and task mutation are
+  written in ONE journaled multi-event CAS operation. The first use may
+  create a zero-event enrollment ledger beforehand; that enrollment is
+  not consumption. Inside the composed operation the `budget-ledger`
+  event is applied first: a crash may over-count an attempt but can
+  never apply a transition without its debit.
+- `verify run`: the core API accepts `taskId`; when omitted the
+  canonical active task (`SCOPEGRAIN_TASK` or the `active-task` pointer)
+  is used, and embedded callers may pass `taskId: null` to disable
+  association. After command, pin, cwd and assert validation, a
+  `verify_run` reservation is debited with the pessimistic result
+  `error` BEFORE spawn. When the child closes, the same ledger event is
+  corrected to `pass` or `fail` without adding a second consumption; on
+  crash or spawn failure it remains `error` (the safe direction). Ledger
+  `revision` counts ledger mutations; `events.length` counts consumed
+  operations.
+
+`check_action` remains a read-only evaluation and is not consumed
+automatically. `plan_member_dispatch` exists as an event type for hosts
+that explicitly record a real dispatch through the consumption API, but
+the harness currently has NO first-class primitive that executes or
+launches plan members (`plan run` only computes/persists the wave
+checkpoint); therefore there is no honest automatic consumption for
+that type until such a primitive exists.
+
+Consumption is persisted in a journaled per-task ledger
+(`<state>/budgets/tasks/`) with auditable pre/post-images; the
+`preAction` evaluator exposes `when.budgetExhausted`, and a `preAction`
+rule can gate or block actions once a measure reaches its ceiling. The
+event that exactly reaches the limit is recorded; the next operation
+fails with `BUDGET_EXHAUSTED` pending an owner decision. A crash during
+apply leaves a `prepared` journal receipt that blocks later writes until
+explicit recovery; nothing is silently retried or debited twice. The
+residual window is that multiple files cannot be renamed as one atom:
+if the crash happens between renames, or after bytes are applied but
+before the commit marker, recovery preserves sources and may leave the
+system fail-closed or a consumption without its mutation (over-count),
+never a committed mutation without its debit.
 
 Two deliberately distinct dependency layers: a plan's DAG
 (`tasks[].dependsOn` by keys) is the hard constraint — the ACT gate

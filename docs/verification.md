@@ -909,8 +909,13 @@ verificacion offline. El operador debe copiar ese archivo fuera del arbol del
 proyecto: la copia dentro del proyecto es solo la exportacion inicial, no una
 separacion de medios.
 
-Verificacion offline: `scopegrain journal verify-anchor FILE [--project PATH]
-[--config REL] [--fail-on-error]` lee `FILE` con cota de tamano, no escribe y
+Verificacion offline:
+
+```text
+scopegrain journal verify-anchor FILE [--project PATH] [--config REL] [--fail-on-error]
+```
+
+Lee `FILE` con cota de tamano, no escribe y
 no exige contexto de proyecto. Prueba la forma cerrada,
 `sha256(canonicalJSON(checkpoint))`, el fingerprint `keyId` de la clave publica
 y la firma sobre los bytes canonicos del checkpoint. Si se pasa `--project`,
@@ -924,3 +929,27 @@ puede contrastarse con `journal verify --expect-digest HEX`. Si existen
 checkpoints posteriores legitimos, ese flag no es una comparacion de prefijo:
 hay que exigir que la linea con el `checkpointSeq` del ancla conserve el digest
 exportado y que `journal verify` valide la cadena completa.
+
+## Artefacto de telemetria piloto
+
+```text
+scopegrain journal export-telemetry --project PATH [--config REL] [--apply]
+scopegrain journal verify-telemetry FILE [--fail-on-error]
+```
+
+`journal export-telemetry` es un exportador piloto opt-in, offline y
+create-only. El dry-run imprime el artefacto completo y no escribe; `--apply`
+crea `pilot-export/telemetry-<ventana>-<digest>.json` en la raiz del proyecto,
+fuera de `.scopegrain/`. El contenido esta limitado a seudonimos hash,
+estados, conteos, secuencias, buckets horarios y agregados del journal. No
+incluye titulos, rutas, prompts, snapshots, texto libre ni UUID crudos; aun
+asi, la seudonimizacion no garantiza anonimato en muestras pequenas y el
+artefacto debe revisarse antes de compartirse.
+
+`journal verify-telemetry` valida offline la forma cerrada, el contrato de
+anonimizacion incrustado y `contentDigest` sobre
+`canonicalJSON({source,window,tasks,totals})`. Detecta edicion o corrupcion
+del archivo; no autentica al participante ni prueba que el estado agregado
+fuese honesto. `--fail-on-error` devuelve exit 1 si la verificacion no es
+`ok`. La allowlist operativa y el procedimiento de consentimiento/envio estan
+en [pilots/telemetry-export](pilots/telemetry-export.md).
