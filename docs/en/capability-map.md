@@ -24,7 +24,7 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 165 registered subcommands across 44 dispatcher families, lazy per-command imports | Human and agent |
+| CLI `bin/scopegrain.mjs` | 170 registered subcommands across 45 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 40 `scopegrain_*` tools: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 8 writers (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
@@ -149,7 +149,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 |---|---|
 | `verify discover` | Infers candidates from real manifests (never invented; ambiguous pm → skipped) |
 | `verify add/approve/approve-discovered` | Explicit whitelist, tamper-evident, preview+apply |
-| `verify run ID` | Executes only approved commands as literal argv (never shell): bounded timeout, capped output, optional `--fail-on-error`, literal output asserts (`--expect-exit/-stdout/-stderr`) |
+| `verify run ID` | Executes only approved commands as literal argv (never shell): bounded timeout, capped output, optional `--fail-on-error`, literal output asserts (`--expect-exit/-stdout/-stderr`); in an enrolled workspace it journals `verify-run` evidence and returns `runEvidence.reference` for verification `schemaVersion:2` |
 
 ### 2.9 Installation lifecycle
 
@@ -293,6 +293,12 @@ plus `RESEARCH`, `STALL`, `ABANDON` (terminal). Rules:
 - `REVIEW→REVIEW` only to attach verification/review evidence.
 - Universal ACCEPT gate: all checks `pass` + review `approve`
   (`fresh`: reviewerContext ≠ authorContext; `waived`: owner+reference+reason).
+  Opt-in strict contracts: verification `schemaVersion:2` requires every
+  check bound to a unique matching journaled `verify run`; fresh review
+  `schemaVersion:2` requires distinct session-registered
+  `authorContextId`/`reviewerContextId`. Both are revalidated on
+  attach/ACCEPT/CLOSE; legacy payloads are grandfathered and `doctor` marks
+  them as warnings.
 - Methodological gate re-evaluated on `→ACT`, `→ACCEPT` and `→CLOSE`.
 - `discarded`/`cancelled` dispositions → only `→ABANDON`.
 - The canonical contract's `constraints` block declares these runtime

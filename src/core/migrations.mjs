@@ -2,9 +2,30 @@
 // Factory for immutable migration artifacts. This slice intentionally stops
 // at artifact preparation: it does not load/mutate task records and does not
 // implement the governed create/apply lifecycle owned by the next slice.
-import { err } from './errors.mjs';
-import { prepareArtifact } from './artifacts.mjs';
+import crypto from 'node:crypto';
+import { err, toErrorPayload } from './errors.mjs';
+import {
+  getArtifact, listArtifacts, prepareArtifact,
+} from './artifacts.mjs';
+import {
+  describeApprovalTarget, getApproval,
+} from './approvals.mjs';
+import { canonicalDigest, canonicalJSON, taskStaticProjection } from './digests.mjs';
+import {
+  decodeUtf8Strict, lstatOrNull, readFileLimited,
+} from './fsx.mjs';
+import {
+  applyJournaledRecordUpdate, getJournalOperation, readJournalSnapshot,
+} from './journal.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
+import { unresolvedQuestions } from './clarify.mjs';
+import { normalizeScenarioRefs } from './methodology-data.mjs';
 import { buildMigrationData, renderMigration } from './migration-data.mjs';
+import { listPlans } from './plans.mjs';
+import { isSameOrAncestor, resolveInside, assertDestination } from './paths.mjs';
+import { loadLimits } from './policy.mjs';
+import { getSpecification } from './specifications.mjs';
+import { taskFilePath, validateTaskShape } from './tasks.mjs';
 
 const INPUT_KEYS = new Set([
   'title', 'references', 'operation', 'task', 'binding', 'methodology',
@@ -40,4 +61,642 @@ export function prepareMigrationArtifact(ctx, input) {
     body,
     references: input.references,
   }, { data });
+}
+
+// ---------------------------------------------------------------------------
+// Governed bind-formal-task application
+//
+// The artifact contract is intentionally static. This slice re-proves the
+// current foreign bindings, task pristine-ness and byte-level CAS inputs
+// before proposing exactly one journaled update event. The journal kernel
+// remains the only writer of the postimage; dry-run inspection never takes
+// the task lock because even a transient lock file would violate byte-level
+// read-only behavior.
+// ---------------------------------------------------------------------------
+
+const APPLY_INPUT_KEYS = new Set(['expectedRevision']);
+const MIGRATION_HISTORY_EVENT = 'formal-binding-migration';
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function digestBytes(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+function migrationError(code, message) {
+  throw err(code, message);
+}
+
+function validateApplyInput(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw err('INVALID_MIGRATION_INPUT', 'migration apply input must be an object');
+  }
+  for (const key of Object.keys(input)) {
+    if (!APPLY_INPUT_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY', `migration apply input has unknown key '${key}'`);
+    }
+  }
+  if (!Number.isSafeInteger(input.expectedRevision)
+      || input.expectedRevision < 0) {
+    throw err('REVISION_MISMATCH',
+      'expectedRevision must be a non-negative safe integer');
+  }
+}
+
+function taskRel(ctx, taskId) {
+  const tasksRel = assertDestination(ctx.config.paths.tasks, 'paths.tasks');
+  return `${tasksRel}/${taskId.toLowerCase()}.json`;
+}
+
+function parseTaskBytes(bytes, taskId, label = 'task source') {
+  const text = decodeUtf8Strict(bytes, 'TASK_MALFORMED', `task ${taskId}`);
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw err('TASK_MALFORMED', `${label} contains malformed JSON`);
+  }
+  try {
+    validateTaskShape(parsed, `task ${taskId}`);
+  } catch (e) {
+    if (e && e.code === 'TASK_MALFORMED') throw e;
+    throw err('TASK_MALFORMED',
+      `${label} failed structural validation: ${e.message}`);
+  }
+  if (parsed.id.toLowerCase() !== taskId.toLowerCase()) {
+    throw err('TASK_MALFORMED', `${label} id does not match the migration target`);
+  }
+  return parsed;
+}
+
+function readMigrationTask(ctx, taskId) {
+  const rel = taskRel(ctx, taskId);
+  const abs = resolveInside(ctx.projectRoot, rel, 'migration task');
+  const stat = lstatOrNull(abs);
+  if (!stat) throw err('TASK_NOT_FOUND', `task not found: ${taskId}`);
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw err('SYMLINK_REJECTED', `migration task is not a regular file: ${taskId}`);
+  }
+  const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('TASK_MALFORMED', `task ${taskId} exceeds document limit`);
+  }
+  return {
+    rel,
+    bytes: limited.content,
+    task: parseTaskBytes(limited.content, taskId),
+  };
+}
+
+function assertNoOwnedTaskSidecar(ctx, taskId) {
+  const stateRel = assertDestination(ctx.config.paths.state, 'paths.state');
+  const rel = `${stateRel}/record-ownership/task/${taskId.toLowerCase()}.json`;
+  const abs = resolveInside(ctx.projectRoot, rel, 'task ownership sidecar');
+  if (lstatOrNull(abs)) {
+    throw err('MIGRATION_OWNED_TASK_UNSUPPORTED',
+      'owned task records are outside the legacy migration writer; '
+      + `refusing to write ${rel}`);
+  }
+}
+
+function scopeKey(scope) {
+  return canonicalJSON({
+    paths: [...scope.paths].sort(), effects: [...scope.effects].sort(),
+  });
+}
+
+// The migration artifact, its spec and its design all require a current
+// individual approved content-bound approval. The check mirrors the
+// methodology gate, but failures are migration-specific so operators can
+// distinguish repair-authorization problems from normal SDD gate state.
+function requireApprovedTarget(ctx, input, expectedDigest, label) {
+  const desc = describeApprovalTarget(ctx, input);
+  if (desc.target.digest !== expectedDigest) {
+    throw err('MIGRATION_BINDING_DRIFT',
+      `${label} current digest ${desc.target.digest} does not match `
+      + `the migration digest ${expectedDigest}`);
+  }
+  let approval;
+  try {
+    approval = getApproval(ctx, desc.target.digest);
+  } catch (e) {
+    throw err('MIGRATION_APPROVAL_REQUIRED',
+      `${label} approval is unavailable: ${e.code}: ${e.message}`);
+  }
+  if (approval.status !== 'approved') {
+    throw err('MIGRATION_APPROVAL_REQUIRED',
+      `${label} approval status is '${approval.status}', not approved`);
+  }
+  const current = desc.target;
+  const target = approval.target;
+  if (target.kind !== current.kind || target.artifactKind !== current.artifactKind
+      || target.digest !== current.digest
+      || target.id.toLowerCase() !== current.id.toLowerCase()) {
+    throw err('MIGRATION_APPROVAL_REQUIRED',
+      `${label} approved target does not match the current target`);
+  }
+  if (scopeKey(approval.scope) !== scopeKey(desc.scope)) {
+    throw err('MIGRATION_APPROVAL_REQUIRED',
+      `${label} approval scope differs from the current exact scope`);
+  }
+  return { approval, description: desc };
+}
+
+function loadMigrationBinding(ctx, artifact) {
+  const data = artifact.data;
+  const artifactDigest = canonicalDigest(artifact);
+  const migrationApproval = requireApprovedTarget(ctx, {
+    kind: 'artifact', artifactKind: 'migration', id: artifact.id,
+  }, artifactDigest, 'migration artifact');
+
+  const spec = getSpecification(ctx, data.binding.specId);
+  const specDigest = canonicalDigest(spec);
+  if (specDigest !== data.binding.specDigest) {
+    throw err('MIGRATION_BINDING_DRIFT',
+      `spec ${data.binding.specId} digest no longer matches the migration`);
+  }
+  const design = getArtifact(ctx, 'design', data.binding.designId);
+  const designDigest = canonicalDigest(design);
+  if (design.schemaVersion !== 2 || design.data === undefined
+      || design.data.specId.toLowerCase() !== spec.id.toLowerCase()
+      || design.data.specDigest !== specDigest) {
+    throw err('MIGRATION_BINDING_DRIFT',
+      `design ${data.binding.designId} is not bound to the current spec digest`);
+  }
+  if (designDigest !== data.binding.designDigest) {
+    throw err('MIGRATION_BINDING_DRIFT',
+      `design ${data.binding.designId} digest no longer matches the migration`);
+  }
+  const open = unresolvedQuestions(ctx, spec);
+  if (open.length > 0) {
+    throw err('APPROVAL_OPEN_QUESTIONS',
+      `spec ${spec.id} has ${open.length} unresolved open question(s)`);
+  }
+
+  let scenarioRefs;
+  try {
+    scenarioRefs = normalizeScenarioRefs(
+      spec, data.binding.scenarioRefs, { stored: true });
+  } catch (e) {
+    throw err('MIGRATION_DATA_INCONSISTENT',
+      `migration scenarioRefs are not present canonically in the spec: ${e.message}`);
+  }
+  if (canonicalJSON(scenarioRefs) !== canonicalJSON(data.binding.scenarioRefs)) {
+    throw err('MIGRATION_DATA_INCONSISTENT',
+      'migration scenarioRefs are not the canonical spec spellings');
+  }
+  for (const scopePath of data.task.scope) {
+    const contained = spec.data.scope.some((specScope) =>
+      isSameOrAncestor(specScope, scopePath, { caseSensitive: true }));
+    if (!contained) {
+      throw err('MIGRATION_SCOPE_OUTSIDE_SPEC',
+        `task scope '${scopePath}' is outside the approved spec scope`);
+    }
+  }
+
+  const specApproval = requireApprovedTarget(ctx, {
+    kind: 'artifact', artifactKind: 'spec', id: spec.id,
+  }, specDigest, 'spec');
+  const designApproval = requireApprovedTarget(ctx, {
+    kind: 'artifact', artifactKind: 'design', id: design.id,
+  }, designDigest, 'design');
+  return {
+    artifactDigest, spec, design, scenarioRefs,
+    migrationApproval: migrationApproval.approval,
+    specApproval: specApproval.approval,
+    designApproval: designApproval.approval,
+  };
+}
+
+function parseLineageSnapshot(bytes, taskId) {
+  return parseTaskBytes(bytes, taskId, 'migration journal snapshot');
+}
+
+function lineageFailure(message, cause = null) {
+  const suffix = cause ? ` (${cause.code}: ${cause.message})` : '';
+  migrationError('MIGRATION_LINEAGE_INVALID', `${message}${suffix}`);
+}
+
+// Prove that the post-migration shape came from THIS approved artifact and
+// a committed journal operation. A matching post-binding projection without
+// that chain is corruption evidence, never adoption of plausible bytes.
+function proveMigrationLineage(ctx, bound, artifact, binding, current) {
+  const data = artifact.data;
+  const events = current.task.history.filter((h) =>
+    h.event === MIGRATION_HISTORY_EVENT
+    && (h.migrationKey === data.migrationKey
+      || h.artifactId?.toLowerCase?.() === artifact.id.toLowerCase()));
+  if (events.length === 0) return null;
+  if (events.length !== 1) {
+    lineageFailure(`task ${current.task.id} carries ${events.length} matching migration events`);
+  }
+  const event = events[0];
+  const required = {
+    revision: data.task.observedRevision + 1,
+    migrationKey: data.migrationKey,
+    artifactId: artifact.id,
+    artifactDigest: binding.artifactDigest,
+    approvalId: binding.migrationApproval.id,
+    methodologyChange: data.methodology.change,
+    beforeStaticDigest: data.task.beforeStaticDigest,
+    afterStaticDigest: data.afterStaticDigest,
+  };
+  for (const [key, expected] of Object.entries(required)) {
+    const actual = event[key];
+    const equal = typeof expected === 'string' && UUID_RE.test(expected)
+      ? String(actual).toLowerCase() === expected.toLowerCase()
+      : actual === expected;
+    if (!equal) {
+      lineageFailure(`migration history event ${key} does not match the approved artifact`);
+    }
+  }
+  if (typeof event.journalOperationId !== 'string'
+      || !UUID_RE.test(event.journalOperationId)
+      || event.runId !== event.journalOperationId) {
+    lineageFailure('migration history event lacks a coherent journal operation id');
+  }
+  let loaded;
+  try {
+    loaded = getJournalOperation(bound, event.journalOperationId);
+  } catch (e) {
+    lineageFailure('migration journal operation is unreadable', e);
+  }
+  if (loaded.state !== 'committed') {
+    lineageFailure(`migration journal operation is '${loaded.state}', not committed`);
+  }
+  if (loaded.intent.events.length !== 1) {
+    lineageFailure('migration journal operation does not contain exactly one event');
+  }
+  const journalEvent = loaded.intent.events[0];
+  if (journalEvent.sourceKind !== 'task-migration'
+      || journalEvent.recordId !== current.task.id.toLowerCase()
+      || journalEvent.sourceRevision !== data.task.observedRevision
+      || journalEvent.sourceRel !== current.rel
+      || journalEvent.operation !== 'update'
+      || journalEvent.previousHash === null) {
+    lineageFailure('migration journal event does not describe the expected task CAS update');
+  }
+  let snapshot;
+  try {
+    snapshot = readJournalSnapshot(
+      bound, event.journalOperationId, journalEvent.eventId);
+  } catch (e) {
+    lineageFailure('migration journal snapshot is unreadable', e);
+  }
+  const snapshotTask = parseLineageSnapshot(snapshot, current.task.id);
+  if (snapshotTask.revision !== data.task.observedRevision + 1
+      || canonicalDigest(taskStaticProjection(snapshotTask)) !== data.afterStaticDigest
+      || !snapshotTask.history.some((h) => h.event === MIGRATION_HISTORY_EVENT
+        && h.migrationKey === data.migrationKey
+        && h.journalOperationId === event.journalOperationId)) {
+    lineageFailure('migration journal snapshot is not the approved post-binding task');
+  }
+  return { historyEvent: event, operation: loaded, journalEvent, snapshotTask };
+}
+
+function assertPristineTask(ctx, data, current, warnings) {
+  const task = current.task;
+  const bad = (reason) => migrationError('MIGRATION_TASK_NOT_PRISTINE', reason);
+  if (task.schemaVersion !== 3) {
+    bad(`task schemaVersion must be 3, got ${task.schemaVersion}`);
+  }
+  if (task.state !== 'PLAN') bad(`task state must be PLAN, got ${task.state}`);
+  if (task.history.length !== 1 || task.history[0]?.event !== 'created') {
+    bad('task history must contain exactly the creation event');
+  }
+  if (task.verification !== null || task.review !== null) {
+    bad('task carries verification or review evidence');
+  }
+  if ((task.disposition ?? null) !== null) {
+    bad('task carries a terminal or triage disposition');
+  }
+  if (task.specId !== null || task.designId !== null || task.planKey !== null
+      || !Array.isArray(task.scenarioRefs) || task.scenarioRefs.length !== 0) {
+    bad('task already carries formal references or scenarioRefs');
+  }
+  const plans = listPlans(ctx);
+  if (plans.malformed.length > 0) {
+    throw err('MIGRATION_PLAN_MEMBERSHIP_UNKNOWN',
+      `cannot prove plan membership absence: ${plans.malformed[0].error.code}: `
+      + plans.malformed[0].error.message);
+  }
+  const member = plans.plans.find((plan) => plan.tasks.some((ref) =>
+    ref.id.toLowerCase() === task.id.toLowerCase()));
+  if (member) {
+    throw err('MIGRATION_PLAN_MEMBERSHIP',
+      `task ${task.id} is already a member of plan '${member.key}'`);
+  }
+  if (Array.isArray(task.dependsOn) && task.dependsOn.length > 0) {
+    warnings.push('dependsOn is preserved as informational metadata only; '
+      + 'standalone dependsOn is not a formal dependency gate');
+  }
+}
+
+function assertCurrentSnapshot(data, current) {
+  const task = current.task;
+  if (task.revision !== data.task.observedRevision) {
+    throw err('MIGRATION_TASK_DRIFT',
+      `task revision is ${task.revision}, but the migration observed `
+      + `${data.task.observedRevision}`);
+  }
+  const staticDigest = canonicalDigest(taskStaticProjection(task));
+  if (staticDigest !== data.task.beforeStaticDigest) {
+    throw err('MIGRATION_TASK_DRIFT',
+      'current task static projection does not match the approved before digest');
+  }
+  if (canonicalJSON(task.methodology) !== canonicalJSON(data.methodology.before)) {
+    throw err('MIGRATION_TASK_DRIFT',
+      'current task methodology does not match the approved before assessment');
+  }
+}
+
+function buildPostimage(artifact, binding, current, at, operationId) {
+  const data = artifact.data;
+  const next = {
+    ...current.task,
+    specId: data.binding.specId,
+    designId: data.binding.designId,
+    planKey: null,
+    scenarioRefs: binding.scenarioRefs,
+    methodology: data.methodology.after,
+    revision: current.task.revision + 1,
+    updatedAt: at,
+    history: [...current.task.history, {
+      at,
+      event: MIGRATION_HISTORY_EVENT,
+      revision: current.task.revision + 1,
+      runId: operationId,
+      journalOperationId: operationId,
+      migrationKey: data.migrationKey,
+      artifactId: artifact.id,
+      artifactDigest: binding.artifactDigest,
+      approvalId: binding.migrationApproval.id,
+      methodologyChange: data.methodology.change,
+      beforeStaticDigest: data.task.beforeStaticDigest,
+      afterStaticDigest: data.afterStaticDigest,
+    }],
+  };
+  validateTaskShape(next, `task ${current.task.id}`);
+  const afterDigest = canonicalDigest(taskStaticProjection(next));
+  if (afterDigest !== data.afterStaticDigest) {
+    throw err('MIGRATION_DATA_INCONSISTENT',
+      'the approved post-binding projection cannot be reproduced from current inputs');
+  }
+  const serialized = JSON.stringify(next, null, 2) + '\n';
+  if (Buffer.byteLength(serialized, 'utf8') > loadLimits().maxDocumentBytes) {
+    throw err('DOCUMENT_TOO_LARGE', 'migrated task record exceeds document limit');
+  }
+  return { next, serialized, afterDigest };
+}
+
+// Shared read-only evaluation. expectedRevision may be null for inspection;
+// apply input validation always requires the exact integer before calling it.
+function evaluateMigration(ctx, bound, artifact, input, {
+  at = new Date().toISOString(), operationId = crypto.randomUUID(),
+} = {}) {
+  const data = artifact.data;
+  const binding = loadMigrationBinding(ctx, artifact);
+  const current = readMigrationTask(ctx, data.task.id);
+  assertNoOwnedTaskSidecar(ctx, data.task.id);
+  const lineage = proveMigrationLineage(ctx, bound, artifact, binding, current);
+  const currentStaticDigest = canonicalDigest(taskStaticProjection(current.task));
+  const warnings = [];
+  if (currentStaticDigest === data.afterStaticDigest) {
+    if (!lineage) {
+      lineageFailure(
+        'task matches the post-binding projection but lacks committed migration lineage');
+    }
+    return {
+      alreadyApplied: true, artifact, binding, current, lineage,
+      previousHash: digestBytes(current.bytes), warnings,
+    };
+  }
+  if (lineage) {
+    lineageFailure('migration lineage exists but current static projection drifted');
+  }
+  assertPristineTask(ctx, data, current, warnings);
+  if (input.expectedRevision !== null
+      && input.expectedRevision !== current.task.revision) {
+    throw err('REVISION_MISMATCH',
+      `expected revision ${input.expectedRevision} but stored ${current.task.revision}`);
+  }
+  assertCurrentSnapshot(data, current);
+  const previousHash = digestBytes(current.bytes);
+  const post = buildPostimage(artifact, binding, current, at, operationId);
+  return {
+    alreadyApplied: false, artifact, binding, current, lineage: null,
+    previousHash, warnings, ...post,
+  };
+}
+
+function migrationResultBase(evaluated) {
+  const data = evaluated.artifact.data;
+  return {
+    taskId: data.task.id,
+    migrationId: evaluated.artifact.id,
+    migrationKey: data.migrationKey,
+    operation: data.operation,
+    artifactDigest: evaluated.binding.artifactDigest,
+    approvalId: evaluated.binding.migrationApproval.id,
+    methodologyChange: data.methodology.change,
+    beforeStaticDigest: data.task.beforeStaticDigest,
+    afterStaticDigest: data.afterStaticDigest,
+  };
+}
+
+function alreadyAppliedResult(evaluated) {
+  return {
+    status: 'unchanged',
+    alreadyApplied: true,
+    operationId: evaluated.lineage.historyEvent.journalOperationId,
+    eventIds: [evaluated.lineage.journalEvent.eventId],
+    journalState: 'confirmed',
+    pendingMemory: false,
+    result: { updated: 0, files: [evaluated.current.rel] },
+    cause: null,
+    warnings: [...evaluated.warnings],
+    taskRevision: evaluated.current.task.revision,
+    ...migrationResultBase(evaluated),
+  };
+}
+
+// Read-only application preview. This deliberately does not acquire the
+// task lock: even transient lock creation would make the dry-run non-clean.
+export function prepareMigrationApply(ctx, bound, migrationId, input) {
+  validateApplyInput(input);
+  const artifact = getArtifact(ctx, 'migration', migrationId);
+  const evaluated = evaluateMigration(ctx, bound, artifact, input);
+  if (evaluated.alreadyApplied) {
+    return {
+      mode: 'dry-run', applied: false,
+      ...alreadyAppliedResult(evaluated),
+    };
+  }
+  const data = artifact.data;
+  return {
+    mode: 'dry-run', applied: false, alreadyApplied: false,
+    plan: {
+      verb: 'migration apply',
+      sourceKind: 'task-migration',
+      recordId: data.task.id,
+      sourceRel: evaluated.current.rel,
+      operation: 'update',
+      fromRevision: evaluated.current.task.revision,
+      toRevision: evaluated.current.task.revision + 1,
+      previousHash: evaluated.previousHash,
+      postimageBytes: Buffer.byteLength(evaluated.serialized, 'utf8'),
+      journalEvents: 1,
+      validation: {
+        migrationContract: 'valid',
+        taskPristine: true,
+        foreignBindingsCurrent: true,
+        approvalsApproved: true,
+      },
+    },
+    warnings: [...evaluated.warnings],
+    ...migrationResultBase(evaluated),
+  };
+}
+
+// Locked, journaled application. Validation runs once before acquiring the
+// task lock (so invalid input leaves no lock artifact) and again inside the
+// journal callback with the kernel operation identity. The kernel performs
+// byte-CAS before reserving sequences, under the journal lock and after
+// staging; apply-phase failures remain explicit unconfirmed operations for
+// the existing recovery verbs.
+export function applyMigration(ctx, bound, migrationId, input) {
+  validateApplyInput(input);
+  const artifact = getArtifact(ctx, 'migration', migrationId);
+  const initial = evaluateMigration(ctx, bound, artifact, input);
+  if (initial.alreadyApplied) return alreadyAppliedResult(initial);
+
+  const file = taskFilePath(ctx, artifact.data.task.id);
+  const lock = acquireVerifiedLock(`${file}.lock`, 'TASK_LOCKED',
+    'task lock is held by another live operation');
+  let failure;
+  let result;
+  try {
+    let evaluated = null;
+    const journal = applyJournaledRecordUpdate(bound, (identity) => {
+      evaluated = evaluateMigration(ctx, bound, artifact, input, {
+        at: identity.createdAt, operationId: identity.operationId,
+      });
+      if (evaluated.alreadyApplied) {
+        // A retry raced the first validation and committed before this
+        // operation was proposed. Returning no changes is not a legal
+        // journal operation, so fail closed; the next read/apply is the
+        // idempotent alreadyApplied result.
+        throw err('MIGRATION_COMMITTED_RACE',
+          'migration committed while the task lock was being acquired; retry to read lineage');
+      }
+      return [{
+        sourceKind: 'task-migration',
+        recordId: artifact.data.task.id.toLowerCase(),
+        sourceRevision: evaluated.current.task.revision,
+        previousHash: evaluated.previousHash,
+        areaIds: [...artifact.data.areaIds],
+        file: { rel: evaluated.current.rel, content: evaluated.serialized },
+      }];
+    });
+    const warnings = [
+      ...(evaluated?.warnings ?? initial.warnings),
+      ...journal.warnings,
+    ];
+    result = {
+      status: journal.status,
+      alreadyApplied: false,
+      operationId: journal.operationId,
+      eventIds: journal.eventIds,
+      journalState: journal.journalState,
+      pendingMemory: journal.pendingMemory,
+      result: journal.result,
+      cause: journal.cause,
+      warnings,
+      taskRevision: journal.status === 'committed'
+        ? evaluated.current.task.revision + 1
+        : evaluated.current.task.revision,
+      ...migrationResultBase(evaluated),
+    };
+  } catch (e) {
+    failure = e;
+  } finally {
+    try {
+      releaseVerifiedLock(lock);
+    } catch (e) {
+      if (!failure) failure = e;
+    }
+  }
+  if (failure) throw failure;
+  return result;
+}
+
+function inspectionError(error) {
+  const payload = toErrorPayload(error);
+  return { code: payload.code, message: payload.message };
+}
+
+function inspectOneMigration(ctx, bound, artifact) {
+  const base = {
+    id: artifact.id,
+    title: artifact.title,
+    artifactDigest: canonicalDigest(artifact),
+    operation: artifact.data.operation,
+    migrationKey: artifact.data.migrationKey,
+    taskId: artifact.data.task.id,
+    observedRevision: artifact.data.task.observedRevision,
+    contract: { valid: true },
+  };
+  try {
+    const evaluated = evaluateMigration(ctx, bound, artifact, {
+      expectedRevision: null,
+    });
+    if (evaluated.alreadyApplied) {
+      return {
+        ...base,
+        application: {
+          status: 'applied', eligible: false, alreadyApplied: true,
+          currentRevision: evaluated.current.task.revision,
+          journalOperationId: evaluated.lineage.historyEvent.journalOperationId,
+          issues: [],
+        },
+        warnings: [...evaluated.warnings],
+      };
+    }
+    return {
+      ...base,
+      application: {
+        status: 'pending', eligible: true, alreadyApplied: false,
+        currentRevision: evaluated.current.task.revision,
+        targetRevision: evaluated.current.task.revision + 1,
+        issues: [],
+      },
+      warnings: [...evaluated.warnings],
+    };
+  } catch (e) {
+    return {
+      ...base,
+      application: {
+        status: 'blocked', eligible: false, alreadyApplied: false,
+        issues: [inspectionError(e)],
+      },
+      warnings: [],
+    };
+  }
+}
+
+export function inspectMigration(ctx, bound, migrationId) {
+  const artifact = getArtifact(ctx, 'migration', migrationId);
+  return { ...inspectOneMigration(ctx, bound, artifact), artifact };
+}
+
+// Bounded read model for the CLI: artifact contract status is separated
+// from current applicability, so a valid stored migration remains auditable
+// even after its one-shot application has committed.
+export function inspectMigrations(ctx, bound) {
+  const listed = listArtifacts(ctx, 'migration');
+  return {
+    migrations: listed.artifacts.map((artifact) =>
+      inspectOneMigration(ctx, bound, artifact)),
+    malformed: listed.malformed,
+  };
 }

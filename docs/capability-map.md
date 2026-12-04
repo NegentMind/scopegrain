@@ -19,7 +19,7 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 165 subcomandos registrados en 44 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 170 subcomandos registrados en 45 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 40 tools `scopegrain_*`: 26 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 8 de escritura (6 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
@@ -148,7 +148,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 |---|---|
 | `verify discover` | Infiere candidatos desde manifests reales (nunca inventados; pm ambiguo → skipped) |
 | `verify add/approve/approve-discovered` | Whitelist explícita, tamper-evident, preview+apply |
-| `verify run ID` | Ejecuta solo comandos aprobados como argv literal (nunca shell): timeout acotado, output capado, `--fail-on-error` opcional, asserts literales de salida (`--expect-exit/-stdout/-stderr`) |
+| `verify run ID` | Ejecuta solo comandos aprobados como argv literal (nunca shell): timeout acotado, output capado, `--fail-on-error` opcional, asserts literales de salida (`--expect-exit/-stdout/-stderr`); en workspace enrolled journala evidencia `verify-run` y devuelve `runEvidence.reference` para verification `schemaVersion:2` |
 
 ### 2.9 Ciclo de vida de la instalación
 
@@ -288,6 +288,11 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 - `REVIEW→REVIEW` solo para adjuntar evidencia verification/review.
 - Gate universal de ACCEPT: todos los checks `pass` + review `approve`
   (`fresh`: reviewerContext ≠ authorContext; `waived`: owner+reference+reason).
+  Contratos estrictos opt-in: verification `schemaVersion:2` exige cada check
+  ligado a un `verify run` journaled, único y coincidente; review fresh
+  `schemaVersion:2` exige `authorContextId`/`reviewerContextId` distintos y
+  registrados como sesiones. Ambos se revalidan en attach/ACCEPT/CLOSE;
+  payloads legacy quedan grandfathered y `doctor` los marca como warnings.
 - Gate metodológico re-evaluado en `→ACT`, `→ACCEPT` y `→CLOSE`.
 - Dispositions `discarded`/`cancelled` → solo `→ABANDON`.
 - El bloque `constraints` del contrato canónico declara estos gates de runtime

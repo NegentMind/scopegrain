@@ -16,7 +16,7 @@ const EXPECTED_HANDLERS = [
   'cmdActivity', 'cmdAdopt', 'cmdApproval', 'cmdArtifact', 'cmdAssess',
   'cmdBackup', 'cmdCapture', 'cmdCatalog', 'cmdConstitution', 'cmdContext',
   'cmdDist', 'cmdGoal', 'cmdHelper', 'cmdHooks', 'cmdHost', 'cmdInit',
-  'cmdInvestigate', 'cmdJournal', 'cmdMemory', 'cmdMethodology',
+  'cmdInvestigate', 'cmdJournal', 'cmdMemory', 'cmdMethodology', 'cmdMigration',
   'cmdOwnedFormalArtifact', 'cmdOwnedSpecification', 'cmdPlan', 'cmdReport',
   'cmdResource', 'cmdRestore', 'cmdRule', 'cmdSession', 'cmdStructure',
   'cmdTask', 'cmdTypedArtifact', 'cmdUninstall', 'cmdUpdate', 'cmdUserConfig',
@@ -38,7 +38,7 @@ test('the dispatcher shim and canonical command specs expose identical verbs', (
   const shimVerbs = extractCliVerbs(source);
   assert.ok(shimVerbs !== null);
   assert.deepEqual(shimVerbs, Object.keys(COMMAND_SPECS));
-  assert.equal(shimVerbs.length, 165);
+  assert.equal(shimVerbs.length, 170);
 });
 
 test('all command handlers are exported from cli modules without a cycle to cli.mjs', () => {

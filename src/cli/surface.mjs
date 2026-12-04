@@ -55,9 +55,29 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--fail-on-error'], pos: 1,
     usage: 'journal verify-anchor FILE [--project PATH] [--config REL] [--fail-on-error]',
   },
+  'journal export-telemetry': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'journal export-telemetry --project PATH [--config REL] [--apply]',
+  },
+  'journal verify-telemetry': {
+    flags: ['--fail-on-error'], pos: 1,
+    usage: 'journal verify-telemetry FILE [--fail-on-error]',
+  },
   'journal compact': {
     flags: ['--project', '--config', '--apply'], pos: 0,
     usage: 'journal compact --project PATH [--config REL] [--apply]',
+  },
+  'migration list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'migration list --project PATH [--config REL]',
+  },
+  'migration show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'migration show --project PATH UUID [--config REL]',
+  },
+  'migration apply': {
+    flags: ['--project', '--config', '--revision', '--apply'], pos: 1,
+    usage: 'migration apply --project PATH UUID --revision N [--apply]',
   },
   'structure scan': {
     flags: ['--project', '--config', '--apply'], pos: 0,
@@ -731,6 +751,7 @@ const FAMILY_DESCRIPTIONS = {
   view: 'serve the loopback project API/viewer',
   workspace: 'workspace enrollment records',
   journal: 'pending journal operations, recovery and integrity anchors',
+  migration: 'governed first-time formal-binding migration artifacts',
   structure: 'structural code index (scan/status/show/refresh)',
   vantadb: 'optional VantaDB memory backend integration',
   capture: 'bounded external-input capture store and review',

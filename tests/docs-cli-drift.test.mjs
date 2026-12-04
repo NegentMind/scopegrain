@@ -119,7 +119,7 @@ test('extractCliVerbs reads the real COMMANDS table', () => {
   const src = fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'cli.mjs'), 'utf8');
   const verbs = extractCliVerbs(src);
-  assert.equal(verbs.length, 165);
+  assert.equal(verbs.length, 170);
   for (const v of ['doctor', 'init', 'task create', 'task check-action',
     'catalog legacy-show', 'verify run', 'view', 'mcp']) {
     assert.ok(verbs.includes(v), `missing verb ${v}`);
@@ -165,7 +165,7 @@ test('capability count scanner reads markdown-wrapped bilingual counts', () => {
     'MCP — 40 `scopegrain_*` tools',
     '**144 entries** + 32 aliases',
     'Local API — 38 GET routes',
-    'CLI — 165 registered subcommands',
+    'CLI — 170 registered subcommands',
   ].join('\n'), { capabilityMap: true });
   assert.deepEqual(s.counts.map((c) => [c.n, c.unit]), [
     [142, 'entradas'],
@@ -173,7 +173,7 @@ test('capability count scanner reads markdown-wrapped bilingual counts', () => {
     [144, 'entries'],
     [32, 'aliases'],
     [38, 'routes'],
-    [165, 'subcommands'],
+    [170, 'subcommands'],
   ]);
 });
 

@@ -30,6 +30,7 @@ import { cmdActivity } from './cli/activity.mjs';
 import { cmdHooks } from './cli/hooks.mjs';
 import { cmdGoal } from './cli/goal.mjs';
 import { cmdJournal } from './cli/journal.mjs';
+import { cmdMigration } from './cli/migrations.mjs';
 import { cmdVantaDB } from './cli/vantadb.mjs';
 import { cmdMethodology } from './cli/methodology.mjs';
 import { cmdSession } from './cli/session.mjs';
@@ -58,7 +59,12 @@ export const COMMANDS = {
   'journal verify': COMMAND_SPECS['journal verify'],
   'journal export-anchor': COMMAND_SPECS['journal export-anchor'],
   'journal verify-anchor': COMMAND_SPECS['journal verify-anchor'],
+  'journal export-telemetry': COMMAND_SPECS['journal export-telemetry'],
+  'journal verify-telemetry': COMMAND_SPECS['journal verify-telemetry'],
   'journal compact': COMMAND_SPECS['journal compact'],
+  'migration list': COMMAND_SPECS['migration list'],
+  'migration show': COMMAND_SPECS['migration show'],
+  'migration apply': COMMAND_SPECS['migration apply'],
   'structure scan': COMMAND_SPECS['structure scan'],
   'structure status': COMMAND_SPECS['structure status'],
   'structure show': COMMAND_SPECS['structure show'],
@@ -465,6 +471,8 @@ export async function run(argv, io) {
       result = await cmdWorkspace(cmdKey.slice(10), flags);
     } else if (cmdKey.startsWith('journal ')) {
       result = await cmdJournal(cmdKey.slice(8), rest, flags, io);
+    } else if (cmdKey.startsWith('migration ')) {
+      result = await cmdMigration(cmdKey.slice(10), rest, flags);
     } else if (cmdKey.startsWith('structure ')) {
       result = await cmdStructure(cmdKey.slice(10), flags);
     } else if (cmdKey.startsWith('config ')) {
