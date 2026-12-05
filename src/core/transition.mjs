@@ -34,7 +34,12 @@ import { validateReview, validateVerification } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
 import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { checklistFindings } from './checklists.mjs';
-import { evaluateMethodology, evaluateTaskActions } from './methodology.mjs';
+import {
+  evaluateCloseContract, evaluateMethodology, evaluateTaskActions,
+} from './methodology.mjs';
+import {
+  OWNER_DECISION_BLOCKING_CLASS, planMembershipsForTask,
+} from './plans.mjs';
 import { prepareComposedBudgetConsumption } from './budgets.mjs';
 import {
   classifyWork, validateMethodologyData,
@@ -229,6 +234,35 @@ export function evaluateTaskTransition(ctx, task, input,
       + `${constraints.terminalDispositionTarget}, or stallClearance on STALL -> PLAN`);
   }
 
+  // Plan-member owner-decision annotations are effective at the
+  // implementation boundary. They do not mutate task disposition and do not
+  // block research, stall handling or abandonment; a pending owner decision
+  // prevents every entry into ACT (including RESEARCH -> ACT, otherwise that
+  // sanctioned research path would be a trivial bypass). The live plan
+  // document is read on every attempt, so a valid metadata update to status
+  // 'resolved' clears the gate naturally.
+  if (to === 'ACT') {
+    const pending = planMembershipsForTask(ctx, task.id).filter(
+      ({ member }) => member.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
+        && member.blocking.status === 'pending');
+    if (pending.length > 0) {
+      const { plan, member } = pending[0];
+      const blocking = member.blocking;
+      const ref = blocking.decisionRef !== null
+        ? ` decisionRef '${blocking.decisionRef}'` : '';
+      const extra = pending.length > 1
+        ? `; ${pending.length - 1} additional pending membership(s) also apply` : '';
+      const e = err('OWNER_DECISION_REQUIRED',
+        `plan '${plan.key}' member '${member.key}' has pending owner-decision blocking${ref}: `
+        + `${blocking.reason}; resolve that plan blocking record before entering ACT${extra}`);
+      /** @type {any} */ (e).planKey = plan.key;
+      /** @type {any} */ (e).memberKey = member.key;
+      /** @type {any} */ (e).decisionRef = blocking.decisionRef;
+      /** @type {any} */ (e).blocking = { ...blocking };
+      throw e;
+    }
+  }
+
   let verification = task.verification;
   let review = task.review;
   if (input.verification !== undefined) {
@@ -290,6 +324,23 @@ export function evaluateTaskTransition(ctx, task, input,
         `ACCEPT blocked by ${open.length} open/failed checklist item(s); ` +
         `first: ${open[0].detail}`);
     }
+  }
+
+  // Plan close contracts tighten the evidence boundary after the universal
+  // ACCEPT floor has run. EVALUATE is the first forward edge that may not be
+  // crossed without required verification; ACCEPT/CLOSE re-check the close
+  // postures so mid-flight contract updates cannot be bypassed. Free-text
+  // requirements remain declarative inside the issue text, never enforced.
+  const closeResult = evaluateCloseContract(ctx, task, {
+    to, verification, review,
+  });
+  if (!closeResult.allowed) {
+    const first = closeResult.issues[0];
+    const e = err('CLOSE_CONTRACT_BLOCKED',
+      `plan closeContract blocked ${task.state} -> ${to}: ${first.code}: ${first.message}`);
+    /** @type {any} */ (e).issues = closeResult.issues;
+    /** @type {any} */ (e).result = closeResult;
+    throw e;
   }
 
   let consecutiveStalls = stallsBefore;

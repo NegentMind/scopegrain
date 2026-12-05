@@ -16,8 +16,9 @@ import {
 import { loadPolicy, loadLimits } from '../policy.mjs';
 import {
   buildTaskRecord, DATA_CLASSIFICATIONS, getTask, listTasks,
-  nextTaskSlug, normalizeTaskInput, validateBudgetShape,
-  validateSharedContext, validateTaskShape,
+  nextTaskSlug, normalizeTaskInput, validateBlastRadiusShape,
+  validateBudgetShape, validateSharedContext, validateTagsShape,
+  validateTaskShape,
 } from '../tasks.mjs';
 import { canonicalDigest, canonicalJSON } from '../digests.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../tokens.mjs';
@@ -55,6 +56,7 @@ const TASK_V3_FORWARD = [
   'agentRole', 'expectedOutputs', 'sideEffects', 'executionType',
   'outputContract', 'reviewRubric', 'fallback', 'contextInheritance',
   'modelTier', 'directives', 'sharedContext', 'dataClassification',
+  'tags', 'blastRadius',
 ];
 const PLAN_V3_KEYS = new Set([
   'triage', 'appetite', 'cynefin', 'riskRegister', 'premortem',
@@ -108,7 +110,7 @@ const WAVE_LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const CLOSE_REQUIREMENT_MODES = new Set(['required', 'optional']);
 const CLOSE_REVIEW_MODES = new Set(
   ['independent-required', 'owner-waiver-allowed']);
-const OWNER_DECISION_BLOCKING_CLASS = 'owner-decision';
+export const OWNER_DECISION_BLOCKING_CLASS = 'owner-decision';
 const BLOCKING_STATUSES = new Set(['pending', 'resolved']);
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 const PLAN_INPUT_KEYS = new Set(
@@ -263,9 +265,10 @@ function validateAggregateRisk(value, label, code) {
   };
 }
 
-// closeContract is declarative uniformity data for every member. It is not
+// closeContract is uniform close-posture data for every member. It is not
 // a command runner and does not weaken transition/methodology gates; those
-// layers remain responsible for enforcement.
+// layers remain responsible for enforcement. Its free-text requirements stay
+// declarative host/reviewer guidance.
 function validateCloseContract(value, label, code) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw err(code, `${label} must be an object`);
@@ -1065,6 +1068,17 @@ export function validatePlanInput(ctx, input) {
       ...validatePlanMemberExt(t, `tasks[${i}]`, 'INVALID_PLAN'),
       ...validatePlanMemberBrief(t, `tasks[${i}]`, 'INVALID_PLAN'),
     };
+    // tags/blastRadius are task-record fields projected through the embedded
+    // member spec. Validate them against the canonical task validators here
+    // as well, so malformed plan input names the member spec instead of
+    // surfacing as an anonymous nested task normalization failure.
+    if (t.tags !== undefined && t.tags !== null) {
+      validateTagsShape(t.tags, `tasks[${i}].tags`, 'INVALID_PLAN');
+    }
+    if (t.blastRadius !== undefined && t.blastRadius !== null) {
+      validateBlastRadiusShape(t.blastRadius,
+        `tasks[${i}].blastRadius`, 'INVALID_PLAN');
+    }
     const v3Forward = {};
     for (const k of TASK_V3_FORWARD) {
       if (t[k] !== undefined) v3Forward[k] = t[k];
@@ -1479,6 +1493,37 @@ export function listPlans(ctx) {
         error: { code: e.code || 'INTERNAL', message: e.message },
       });
     }
+  }
+  return out;
+}
+
+// Reverse membership lookup used by transition/methodology integration
+// gates. Formal tasks normally name their plan through planKey, but plan
+// membership itself lives in the plan document and informal members have no
+// back-reference; the valid plan set is therefore the authoritative source.
+// A malformed plan file is not ignored here: because membership cannot be
+// disproven, treating it as absent would silently disable a governance gate.
+// The workflow gate fails closed until the registry entry is repaired. Read
+// surfaces still use listPlans().malformed without making that transition
+// decision.
+export function planMembershipsForTask(ctx, taskId) {
+  if (!isUUID(taskId)) {
+    throw err('INVALID_ID', `task id must be a UUID, got: ${String(taskId)}`);
+  }
+  const listed = listPlans(ctx);
+  if (listed.malformed.length > 0) {
+    const first = listed.malformed[0];
+    const e = err('PLAN_GOVERNANCE_UNREADABLE',
+      `cannot prove plan-member governance while plan file '${first.file}' is malformed `
+      + `(${first.error.code}: ${first.error.message}); repair or remove it before lifecycle transitions`);
+    /** @type {any} */ (e).malformed = listed.malformed;
+    throw e;
+  }
+  const needle = taskId.toLowerCase();
+  const out = [];
+  for (const plan of listed.plans) {
+    const member = plan.tasks.find((m) => m.id.toLowerCase() === needle);
+    if (member) out.push({ plan, member });
   }
   return out;
 }
@@ -2335,7 +2380,7 @@ export function previewPlan(ctx, key) {
       closeContract: plan.closeContract ?? null,
       standingAuthorizations: plan.standingAuthorizations ?? null,
       budget: plan.budget ?? null,
-      enforcement: 'declarative-at-plan-layer; transition-and-approval-gates-unchanged',
+      enforcement: 'transition-and-approval-gates-enforce-owner-decision-and-closeContract; requirements-and-standingAuthorizations-declarative',
     },
     orderingRisks: risks,
     tokenEstimate: {

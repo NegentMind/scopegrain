@@ -11,7 +11,7 @@ import { canonicalDigest, canonicalJSON } from './digests.mjs';
 import { getArtifact } from './artifacts.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
 import { getTask, listTasks } from './tasks.mjs';
-import { getPlan, listPlans } from './plans.mjs';
+import { getPlan, listPlans, planMembershipsForTask } from './plans.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
 import { validateRegisteredReviewContexts } from './review-independence.mjs';
@@ -198,6 +198,92 @@ function checkOutcome(ctx, task, b, verification, previousRevision, issues) {
     canonicalDigest(report), issues);
 }
 
+const CLOSE_CONTRACT_VERIFICATION_TARGETS = new Set(
+  ['EVALUATE', 'REVIEW', 'ACCEPT', 'CLOSE']);
+const CLOSE_CONTRACT_ACCEPTANCE_TARGETS = new Set(['ACCEPT', 'CLOSE']);
+const CLOSE_CONTRACT_ANY_TARGETS = new Set([
+  ...CLOSE_CONTRACT_VERIFICATION_TARGETS,
+  ...CLOSE_CONTRACT_ACCEPTANCE_TARGETS,
+]);
+
+// Plan closeContract evaluation over the effective post-transition evidence.
+// This layer is deliberately independent of methodology mode: a uniform close
+// bar declared by a plan applies to manual, light and formal members alike.
+// Only machine-checkable postures are enforced here. `requirements` remains
+// free-text host/reviewer guidance and is copied into issue text as such.
+/**
+ * @param {any} ctx
+ * @param {any} task
+ * @param {{to?: string, verification?: any, review?: any}} [options]
+ */
+export function evaluateCloseContract(ctx, task, options = {}) {
+  const {
+    to = 'ACT',
+    verification = task.verification,
+    review = task.review,
+  } = options;
+  const issues = [];
+  const applicable = [];
+  if (!CLOSE_CONTRACT_ANY_TARGETS.has(to)) {
+    return {
+      allowed: true, issues, appliesTo: 'all-members',
+      contracts: applicable, requirementsEnforced: false,
+    };
+  }
+  for (const { plan, member } of planMembershipsForTask(ctx, task.id)) {
+    const contract = plan.closeContract ?? null;
+    if (contract === null || contract.appliesTo !== 'all-members') continue;
+    applicable.push({
+      planKey: plan.key, memberKey: member.key,
+      verification: contract.verification, review: contract.review,
+      outcome: contract.outcome,
+      requirements: contract.requirements ?? [],
+    });
+    const subject = `plan '${plan.key}' member '${member.key}' closeContract`;
+    const freeText = (contract.requirements ?? []).length > 0
+      ? `; requirements are declarative and were not evaluated: `
+        + contract.requirements.join('; ')
+      : '';
+    if (contract.verification === 'required'
+        && CLOSE_CONTRACT_VERIFICATION_TARGETS.has(to)
+        && !verification) {
+      const advice = to === 'EVALUATE'
+        ? 'before leaving VERIFY/COLLATERAL for EVALUATE'
+        : `before entering ${to}`;
+      issues.push(issue('CLOSE_CONTRACT_VERIFICATION_REQUIRED',
+        `${subject} requires verification evidence ${advice}${freeText}`));
+    }
+    if (contract.outcome === 'required'
+        && CLOSE_CONTRACT_ACCEPTANCE_TARGETS.has(to)) {
+      const outcomeId = verification?.outcomeEvidenceId;
+      if (!outcomeId) {
+        issues.push(issue('CLOSE_CONTRACT_OUTCOME_REQUIRED',
+          `${subject} requires verification.outcomeEvidenceId before ${to}${freeText}`));
+      } else {
+        try {
+          getArtifact(ctx, 'report', outcomeId);
+        } catch (e) {
+          issues.push(issue('CLOSE_CONTRACT_OUTCOME_INVALID',
+            `${subject} outcomeEvidenceId ${outcomeId} does not resolve to a current report artifact: ${e.message}${freeText}`));
+        }
+      }
+    }
+    if (contract.review === 'independent-required'
+        && CLOSE_CONTRACT_ACCEPTANCE_TARGETS.has(to)
+        && review?.mode !== 'fresh') {
+      issues.push(issue('CLOSE_CONTRACT_INDEPENDENT_REVIEW_REQUIRED',
+        `${subject} requires a fresh independent review before ${to}; owner waivers do not satisfy it${freeText}`));
+    }
+  }
+  return {
+    allowed: issues.length === 0,
+    issues,
+    appliesTo: 'all-members',
+    contracts: applicable,
+    requirementsEnforced: false,
+  };
+}
+
 // V3 records preserve the methodology metadata and formal refs that V2
 // carries (transition.mjs keeps them through meta updates). A task
 // "carries" methodology metadata when it is V2, or V3 with an assessment
@@ -222,6 +308,10 @@ export function evaluateMethodology(ctx, task,
   const mode = validateMethodologyMode(ctx.config.methodology, 'config.methodology');
   const enforced = mode !== 'manual' || carriesMethodologyMetadata(task);
   const issues = [];
+  // A plan closeContract is not a methodology mode and never depends on the
+  // manual/light/formal route. Surface the same machine-checkable issues in
+  // methodology probes that transition.mjs enforces for the prospective move.
+  issues.push(...evaluateCloseContract(ctx, task, { to }).issues);
   const result = (route) => ({
     mode, enforced, allowed: issues.length === 0, route,
     classificationBasis: 'operator-attestation', issues,
