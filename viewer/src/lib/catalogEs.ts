@@ -18,6 +18,7 @@ export const CATALOG_DESC_ES: Record<string, string> = {
   'command:compare-options': 'Compara la evidencia existente y recomienda una decisión explícita del owner.',
   'command:assess-release': 'Evalúa la preparación para release sin publicar ni desplegar.',
   'command:plan-recovery': 'Prepara un plan de recuperación desde el estado observado sin aplicarlo.',
+  'command:rollback-release': 'Ejecuta un rollback post-release aprobado con evidencia y comunicación.',
   'command:simplify-code': 'Simplifica complejidad demostrada preservando el comportamiento observable.',
   'command:analyze-structure': 'Analiza el impacto estructural con el grafo disponible y evidencia del código.',
   'command:audit-web-performance': 'Evalúa una carga web autorizada con evidencia de rendimiento reproducible.',

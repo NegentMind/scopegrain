@@ -82,4 +82,5 @@ evidence, not intent.
 
 GO hands the owner the release decision; execution is a separate
 explicitly authorized action. A failed or compromised release goes to
-`plan-recovery`; post-decision state is visible in `report-status`.
+`plan-recovery`; once the owner approves that plan, `rollback-release` is
+its execution counterpart. Post-decision state is visible in `report-status`.

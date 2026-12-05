@@ -89,4 +89,5 @@ de recibos y registros, nunca de inferencia.
 ## Entrega
 
 Cierra entregando al propietario la siguiente puerta: ejecutar el plan
-aprobado, o `report-status` para el panel posterior a la recuperación.
+aprobado mediante `rollback-release`, o `report-status` para el panel
+posterior a la recuperación.

@@ -93,5 +93,6 @@ intención.
 
 GO entrega al propietario la decisión de la release; la ejecución es una
 acción aparte explícitamente autorizada. Una release fallida o
-comprometida va a `plan-recovery`; el estado posterior a la decisión es
-visible en `report-status`.
+comprometida va a `plan-recovery`; una vez que el propietario aprueba ese
+plan, `rollback-release` es su contraparte de ejecución. El estado
+posterior a la decisión es visible en `report-status`.

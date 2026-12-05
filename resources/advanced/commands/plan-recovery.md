@@ -81,5 +81,5 @@ inference.
 
 ## Handoff
 
-Close by handing the owner the next gate: execute the approved plan,
-or `report-status` for the post-recovery dashboard.
+Close by handing the owner the next gate: execute the approved plan through
+`rollback-release`, or `report-status` for the post-recovery dashboard.

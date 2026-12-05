@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.9",
+  "version": "0.1.10",
   "entries": [
     {
       "kind": "command",
@@ -647,6 +647,38 @@
         "session-recitation",
         "spec-brief",
         "task-brief"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "rollback-release",
+      "path": "resources/advanced/commands/rollback-release.md",
+      "description": "Execute an approved post-release rollback with evidence and communication.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ],
+      "agents": [
+        "release-engineer",
+        "resilience-tester"
+      ],
+      "skills": [
+        "debugging-and-error-recovery",
+        "shipping-and-launch"
+      ],
+      "rules": [
+        "durability",
+        "evidence",
+        "human-decisions",
+        "release-ci"
+      ],
+      "references": [
+        "ship-runbook"
+      ],
+      "prompts": [
+        "decision-request",
+        "finding-record",
+        "session-recitation"
       ]
     },
     {
