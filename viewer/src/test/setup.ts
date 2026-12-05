@@ -19,3 +19,14 @@ if (typeof window.matchMedia !== 'function') {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 }
+
+// jsdom does not implement ResizeObserver; Radix floating content (tooltips)
+// uses it to measure the anchored element. The tests only need lifecycle-safe
+// no-ops, not layout notifications.
+if (typeof globalThis.ResizeObserver !== 'function') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

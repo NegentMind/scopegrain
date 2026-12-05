@@ -32,6 +32,13 @@ import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { usePoll } from '@/components/viz';
 import { openTask } from '@/lib/nav';
 import { Markdown } from '@/components/Markdown';
+import {
+  hasVisiblePlanMemberDirection,
+  PlanDirectionOverviewBadges,
+  PlanGovernancePanel,
+  PlanMemberDirectionBadges,
+  PlanWaveReadinessPanel,
+} from '@/components/PlanDirection';
 
 // Semantic triad via lib/tones (audit E1): readiness/status are outcomes,
 // not categories — ok / warn / info / neutral only.
@@ -210,11 +217,12 @@ function PlanRow({
           active && 'bg-accent',
         )}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono font-medium">{p.key}</span>
           <Badge variant="outline" className={toneClasses(STATUS_TONE[p.status]).badge}>
             {t(`plans.statuses.${p.status}`)}
           </Badge>
+          <PlanDirectionOverviewBadges members={p.readiness ?? []} />
           <span
             className="ml-auto text-xs text-muted-foreground"
             title={p.createdAt}
@@ -249,6 +257,9 @@ function PlanDetail({ planKey }: { planKey: string }) {
   const { plan, readiness, waves, runState } = detail.data;
   const byId = new Map(readiness.map((r) => [r.id, r]));
   const members = detail.data.tasks;
+  const directionByKey = new Map(plan.tasks.map((task) => [task.key, task]));
+  const hasDirection = members.some((task) =>
+    hasVisiblePlanMemberDirection(directionByKey.get(task.key)));
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -286,12 +297,23 @@ function PlanDetail({ planKey }: { planKey: string }) {
       </div>
       <ProgressBar pct={detail.data.progress} label={t('plans.title')} />
 
+      <PlanGovernancePanel
+        aggregateRisk={plan.aggregateRisk}
+        closeContract={plan.closeContract}
+        standingAuthorizations={plan.standingAuthorizations}
+        budget={plan.budget}
+      />
+      <PlanWaveReadinessPanel readiness={waves?.waveReadiness} />
+
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t('common.key')}</TableHead>
             <TableHead>{t('common.title')}</TableHead>
             <TableHead>{t('common.state')}</TableHead>
+            {hasDirection ? (
+              <TableHead>{t('plans.direction.title')}</TableHead>
+            ) : null}
             <TableHead>{t('plans.blockedBy')}</TableHead>
             <TableHead>{t('tasks.dependsOn')}</TableHead>
           </TableRow>
@@ -319,6 +341,13 @@ function PlanDetail({ planKey }: { planKey: string }) {
                 <TableCell>
                   {task.state ? <StateBadge state={task.state} /> : t('common.none')}
                 </TableCell>
+                {hasDirection ? (
+                  <TableCell>
+                    <PlanMemberDirectionBadges
+                      member={directionByKey.get(task.key)}
+                    />
+                  </TableCell>
+                ) : null}
                 <TableCell>
                   {r ? (
                     <Badge

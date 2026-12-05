@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
   type GraphFiles,
@@ -247,5 +248,54 @@ describe('WorkspaceView', () => {
     expect(screen.getByText('Record plan')).toBeInTheDocument();
     expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
     expect(screen.getAllByText('T2').length).toBeGreaterThan(0);
+  });
+
+  it('shows direction metadata in workspace plan rows without changing their collapse flow', async () => {
+    const user = userEvent.setup();
+    const directed: PlanList = {
+      ...PLANS,
+      plans: [{
+        ...PLANS.plans[0],
+        readiness: [
+          {
+            key: 'T1', id: 'task-1', state: 'ACT', status: 'active',
+            blockedBy: [], wave: 'W15', lane: 'backend',
+            origin: { kind: 'original' },
+            blocking: {
+              class: 'owner-decision', reason: 'Choose rollout gate',
+              since: '2026-01-01', decisionRef: 'decision-rollout',
+              status: 'pending', resolution: null,
+            },
+          },
+          {
+            key: 'T2', id: 'task-2', state: 'CLOSE', status: 'closed',
+            blockedBy: [], wave: 'W16', lane: null,
+            origin: {
+              kind: 'residual', cause: 'late index corruption',
+              discoveredAt: '2026-01-02',
+            },
+            blocking: null,
+          },
+        ],
+      }],
+    };
+    vi.mocked(api.plans).mockResolvedValue(directed);
+    render(<TooltipProvider><WorkspaceView /></TooltipProvider>);
+
+    await screen.findByText('Release rollout');
+    expect(screen.getByText('waves ×2')).toBeInTheDocument();
+    expect(screen.getByText('residual ×1')).toBeInTheDocument();
+    expect(screen.getByText('owner decision ×1')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /release-plan/i }));
+
+    expect(await screen.findByText('wave W15')).toBeInTheDocument();
+    expect(screen.getByText('lane backend')).toBeInTheDocument();
+    expect(screen.getByRole('button', {
+      name: 'owner decision pending: Choose rollout gate',
+    })).toBeInTheDocument();
+    expect(screen.getByRole('button', {
+      name: 'residual: late index corruption',
+    })).toBeInTheDocument();
   });
 });

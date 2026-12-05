@@ -33,6 +33,11 @@ import {
 import { toneClasses, type Tone } from '@/lib/tones';
 import { RefreshDot } from '@/components/ViewSection';
 import { MalformedNote } from '@/components/MalformedNote';
+import {
+  hasVisiblePlanMemberDirection,
+  PlanDirectionOverviewBadges,
+  PlanMemberDirectionBadges,
+} from '@/components/PlanDirection';
 import { cn } from '@/lib/utils';
 
 const STATUS_TONE: Record<PlanStatus, Tone> = {
@@ -92,6 +97,7 @@ function PlanStatusBadges({ plan }: { plan: PlanSummary }) {
           </Badge>
         ) : null,
       )}
+      <PlanDirectionOverviewBadges members={plan.readiness ?? []} />
     </>
   );
 }
@@ -136,6 +142,11 @@ function PlanTaskTable({ plan }: { plan: PlanSummary }) {
                   <span className="ml-2 font-mono text-xs text-destructive">
                     {task.error.code}
                   </span>
+                ) : null}
+                {hasVisiblePlanMemberDirection(readiness) ? (
+                  <div className="mt-1">
+                    <PlanMemberDirectionBadges member={readiness} />
+                  </div>
                 ) : null}
               </TableCell>
               <TableCell>

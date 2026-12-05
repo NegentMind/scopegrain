@@ -224,7 +224,30 @@ export interface TaskList {
   truncated: boolean;
 }
 
-export interface PlanReadiness {
+export type PlanMemberOrigin =
+  | { kind: 'original' }
+  | { kind: 'residual'; cause: string; discoveredAt: string };
+
+export interface PlanMemberBlocking {
+  class: 'owner-decision';
+  reason: string;
+  since: string | null;
+  decisionRef: string | null;
+  status: 'pending' | 'resolved';
+  resolution: string | null;
+}
+
+// Direction metadata is additive V3 data. On legacy plans these fields are
+// absent; on V3 members they may be explicitly null. Both mean "not declared"
+// for rendering purposes.
+export interface PlanDirectionFields {
+  wave?: string | null;
+  lane?: string | null;
+  origin?: PlanMemberOrigin | null;
+  blocking?: PlanMemberBlocking | null;
+}
+
+export interface PlanReadiness extends PlanDirectionFields {
   key: string;
   id: string;
   state: string;
@@ -271,7 +294,7 @@ export interface PlanStatusDetail {
     disposition: unknown; error: string | null }[];
 }
 
-export interface PlanWaveTask {
+export interface PlanWaveTask extends PlanDirectionFields {
   key: string;
   id?: string;
   state?: string;
@@ -279,9 +302,59 @@ export interface PlanWaveTask {
   triage?: string;
 }
 
+export interface PlanWaveCounts {
+  total: number;
+  ready: number;
+  blocked: number;
+  active: number;
+  closed: number;
+  triaged: number;
+  residual: number;
+  ownerDecision: number;
+}
+
+export interface PlanWaveLane {
+  lane: string | null;
+  laneMode: string;
+  tasks: string[];
+  counts?: PlanWaveCounts;
+}
+
+export interface PlanDeclaredWaveMember extends PlanDirectionFields {
+  key: string;
+  id: string;
+  state: string | null;
+  status: string;
+  blockedBy: string[];
+  triage: string | null;
+  triageReason: string | null;
+}
+
+export interface PlanDeclaredWave {
+  wave: string;
+  counts: PlanWaveCounts;
+  lanes: PlanWaveLane[];
+  tasks: PlanDeclaredWaveMember[];
+}
+
+export interface PlanWaveReadiness {
+  semantics: string;
+  ordering: string[];
+  waves: PlanDeclaredWave[];
+  unassigned: Omit<PlanDeclaredWave, 'wave'> & { wave: null };
+  counts: PlanWaveCounts;
+}
+
 export interface PlanWaves {
   plan: string | { key: string; title: string };
-  waves: { wave?: number; parallel: boolean; tasks: (string | PlanWaveTask)[] }[];
+  waves: {
+    wave?: number;
+    parallel: boolean;
+    lanes?: PlanWaveLane[];
+    laneParallelWidth?: number;
+    tasks: (string | PlanWaveTask)[];
+  }[];
+  waveReadiness?: PlanWaveReadiness | null;
   triaged?: { key: string; triage: string; reason?: string }[];
   unscheduled?: (string | PlanWaveTask)[];
   closed?: string[];
@@ -406,6 +479,43 @@ export interface LinkSuggestions {
   tasksTotal: number;
 }
 
+export interface PlanAggregateRisk {
+  level: 'low' | 'medium' | 'high';
+  rationale: string;
+  assessedAt: string | null;
+  assessedBy: string | null;
+}
+
+export interface PlanCloseContract {
+  appliesTo: 'all-members';
+  verification: 'required' | 'optional' | null;
+  review: 'independent-required' | 'owner-waiver-allowed' | null;
+  outcome: 'required' | 'optional' | null;
+  requirements: string[] | null;
+  notes: string | null;
+}
+
+export interface PlanStandingAuthorization {
+  id: string;
+  actor: string;
+  reference: string;
+  approvalId: string | null;
+  scope: 'plan';
+  issuedAt: string;
+  expiresAt: string | null;
+  note: string | null;
+}
+
+export interface PlanBudget {
+  turns?: number | null;
+  notes?: string | null;
+  maxIterations?: number | null;
+  maxRecordedOperations?: number | null;
+  maxSubAgentDispatches?: number | null;
+  maxConsecutiveFails?: number | null;
+  maxDurationMinutes?: number | null;
+}
+
 export interface PlanDetail extends PlanBreakdown {
   plan: {
     schemaVersion: number;
@@ -413,13 +523,19 @@ export interface PlanDetail extends PlanBreakdown {
     title: string;
     authorContext: string;
     inputDigest: string;
-    tasks: { key: string; id: string; dependsOn: string[] }[];
+    tasks: ({ key: string; id: string; dependsOn: string[] }
+      & PlanDirectionFields)[];
     createdAt: string;
-    specId?: string;
-    designId?: string;
+    specId?: string | null;
+    designId?: string | null;
     appetite?: string | null;
     cynefin?: string | null;
     stopConditions?: string[] | null;
+    waveOrder?: string[] | null;
+    aggregateRisk?: PlanAggregateRisk | null;
+    closeContract?: PlanCloseContract | null;
+    standingAuthorizations?: PlanStandingAuthorization[] | null;
+    budget?: PlanBudget | null;
   };
   readiness: PlanReadiness[];
   waves: PlanWaves | null;
