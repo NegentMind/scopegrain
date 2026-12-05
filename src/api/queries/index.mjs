@@ -237,6 +237,8 @@ function taskSummary(task) {
     stepsDone: Array.isArray(task.steps)
       ? task.steps.filter((s) => s.status === 'done').length : 0,
     uncertainty: task.uncertainty ?? null,
+    tags: Array.isArray(task.tags) ? task.tags : null,
+    blastRadius: task.blastRadius ?? null,
     allowedTools: Array.isArray(task.allowedTools) ? task.allowedTools : null,
     requiredCapabilities: Array.isArray(task.requiredCapabilities)
       ? task.requiredCapabilities : null,

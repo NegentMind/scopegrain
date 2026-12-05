@@ -8,7 +8,7 @@ import {
 import { ChevronDown } from 'lucide-react';
 import { api, type TaskDetail } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
-import { ListSkeleton, StateBadge } from '@/components/StatusBits';
+import { ListSkeleton, StateBadge, TagBadges } from '@/components/StatusBits';
 import { cn } from '@/lib/utils';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { Markdown } from '@/components/Markdown';
@@ -140,6 +140,7 @@ export function TaskDetailPanel({
             </Badge>
           )}
           {task.backlog && <Badge variant="secondary" className="font-mono">{task.backlog}</Badge>}
+          <TagBadges tags={task.tags} />
           {uncertaintyObj && (
             <Badge variant="outline" className={cn(toneClasses('warn').badge)}>
               {t('tasks.uncertainty')}: {uncertaintyObj.uphill ?? 0}↑ {uncertaintyObj.downhill ?? 0}↓
@@ -217,6 +218,36 @@ export function TaskDetailPanel({
           <p className="text-xs text-muted-foreground">{t('common.truncatedByApi')}</p>
         ) : null}
       </Field>
+
+      {task.blastRadius ? (
+        <Field label={t('tasks.blastRadius')}>
+          <div className="space-y-2 text-xs">
+            <p className="whitespace-pre-wrap break-words">{task.blastRadius.summary}</p>
+            {task.blastRadius.affectedPaths.length > 0 ? (
+              <div>
+                <h5 className="mb-1 font-medium text-muted-foreground">
+                  {t('tasks.affectedPaths')}
+                </h5>
+                <ul className="list-inside list-disc font-mono">
+                  {task.blastRadius.affectedPaths.map((p, i) => (
+                    <li key={`${p}:${i}`}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {task.blastRadius.riskNote ? (
+              <div>
+                <h5 className="mb-1 font-medium text-muted-foreground">
+                  {t('tasks.riskNote')}
+                </h5>
+                <p className="whitespace-pre-wrap break-words text-muted-foreground">
+                  {task.blastRadius.riskNote}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </Field>
+      ) : null}
 
       {(task.dependsOn?.length ?? 0) > 0 && (
         <Field label={t('tasks.dependsOn')}>

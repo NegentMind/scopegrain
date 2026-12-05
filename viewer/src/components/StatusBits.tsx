@@ -58,6 +58,47 @@ export function StateBadge({ state }: { state: string }) {
   );
 }
 
+export function TagBadges({
+  tags,
+  limit,
+  className,
+}: {
+  tags?: string[] | null;
+  limit?: number;
+  className?: string;
+}) {
+  const t = useT();
+  if (!tags?.length) return null;
+  const shown = limit === undefined ? tags : tags.slice(0, limit);
+  const hidden = tags.length - shown.length;
+  return (
+    <span
+      className={cn('inline-flex max-w-full flex-wrap items-center gap-1', className)}
+      aria-label={t('tasks.tags')}
+    >
+      {shown.map((tag, i) => (
+        <Badge
+          key={`${tag}:${i}`}
+          variant="outline"
+          title={tag}
+          className="max-w-36 font-mono text-2xs"
+        >
+          {tag}
+        </Badge>
+      ))}
+      {hidden > 0 ? (
+        <Badge
+          variant="secondary"
+          title={tags.join(', ')}
+          className="font-mono text-2xs"
+        >
+          +{hidden}
+        </Badge>
+      ) : null}
+    </span>
+  );
+}
+
 const OWNERSHIP_TONE: Record<CaptureStatus, Tone> = {
   proved: 'ok',
   drifted: 'warn',

@@ -33,6 +33,7 @@ import {
   ListSkeleton,
   ShortId,
   StateBadge,
+  TagBadges,
 } from '@/components/StatusBits';
 import {
   SelectableRow,
@@ -218,6 +219,7 @@ export function TasksView() {
                             {task.planKey}
                           </Badge>
                         ) : null}
+                        <TagBadges tags={task.tags} limit={3} className="mt-0.5" />
                       </TableCell>
                       <TableCell>
                         <StateBadge state={task.state} />

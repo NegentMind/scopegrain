@@ -37,7 +37,7 @@ const TASK_KEYS = new Set([
   'allowedTools', 'requiredCapabilities', 'agentRole', 'expectedOutputs',
   'sideEffects', 'executionType', 'outputContract', 'reviewRubric',
   'fallback', 'contextInheritance', 'modelTier', 'directives',
-  'sharedContext', 'dataClassification', 'budget',
+  'sharedContext', 'dataClassification', 'budget', 'tags', 'blastRadius',
   // Runtime-owned loop-prevention counter (optional on stored records;
   // absent means zero for pre-feature tasks). Never user-input normalized.
   'consecutiveStalls',
@@ -54,7 +54,7 @@ const V3_EXT_KEYS = new Set([
   'allowedTools', 'requiredCapabilities', 'agentRole', 'expectedOutputs',
   'sideEffects', 'executionType', 'outputContract', 'reviewRubric',
   'fallback', 'contextInheritance', 'modelTier', 'directives',
-  'sharedContext', 'dataClassification', 'budget',
+  'sharedContext', 'dataClassification', 'budget', 'tags', 'blastRadius',
 ]);
 const TASK_PRIORITIES = new Set(['p0', 'p1', 'p2', 'p3', 'backlog']);
 const TASK_SEVERITIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
@@ -136,6 +136,86 @@ export function validateBudgetShape(value, label, code = 'INVALID_VALUE') {
   }
   return out;
 }
+
+const TAG_MAX_COUNT = 32;
+const TAG_MAX_BYTES = 64;
+const BLAST_RADIUS_MAX_PATHS = 64;
+const BLAST_RADIUS_SUMMARY_MAX_BYTES = 512;
+const BLAST_RADIUS_RISK_NOTE_MAX_BYTES = 1024;
+const BLAST_RADIUS_KEYS = new Set(['summary', 'affectedPaths', 'riskNote']);
+
+function boundedNonEmptyString(value, label, maxBytes, code) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw err(code, `${label} must be a non-empty string`);
+  }
+  if (Buffer.byteLength(value, 'utf8') > maxBytes) {
+    throw err(code, `${label} exceeds ${maxBytes} bytes`);
+  }
+  return value;
+}
+
+// Free-form cross-cutting classification labels. Tags are deliberately not
+// enum-constrained: the backlog taxonomy is project-owned, while the count
+// and byte bounds keep one record inside the document budget.
+export function validateTagsShape(value, label = 'tags', code = 'INVALID_VALUE') {
+  if (!Array.isArray(value)) {
+    throw err(code, `${label} must be an array of non-empty strings or null`);
+  }
+  if (value.length > TAG_MAX_COUNT) {
+    throw err(code, `${label} allows at most ${TAG_MAX_COUNT} entries`);
+  }
+  return value.map((tag, i) => {
+    if (typeof tag !== 'string' || tag.trim() === '') {
+      throw err(code, `${label}[${i}] must be a non-empty string`);
+    }
+    if (Buffer.byteLength(tag, 'utf8') > TAG_MAX_BYTES) {
+      throw err(code, `${label}[${i}] exceeds ${TAG_MAX_BYTES} bytes`);
+    }
+    return tag;
+  });
+}
+
+// Structured failure/revert impact. `affectedPaths` is explicit even when
+// empty: omitting it is malformed input, while [] honestly means "no
+// project-path impact identified". Components/consumers that are not paths
+// belong in summary/riskNote rather than in a fake path encoding.
+export function validateBlastRadiusShape(value, label = 'blastRadius',
+    code = 'INVALID_VALUE', { canonicalize = true } = {}) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err(code, `${label} must be an object or null`);
+  }
+  for (const k of Object.keys(value)) {
+    if (!BLAST_RADIUS_KEYS.has(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  const summary = boundedNonEmptyString(value.summary,
+    `${label}.summary`, BLAST_RADIUS_SUMMARY_MAX_BYTES, code);
+  if (!Array.isArray(value.affectedPaths)) {
+    throw err(code, `${label}.affectedPaths must be an array of relative paths`);
+  }
+  if (value.affectedPaths.length > BLAST_RADIUS_MAX_PATHS) {
+    throw err(code,
+      `${label}.affectedPaths allows at most ${BLAST_RADIUS_MAX_PATHS} entries`);
+  }
+  const affectedPaths = value.affectedPaths.map((p, i) => {
+    const itemLabel = `${label}.affectedPaths[${i}]`;
+    if (typeof p !== 'string' || p.trim() === '') {
+      throw err(code, `${itemLabel} must be a non-empty string`);
+    }
+    const canonical = assertDestination(p, itemLabel);
+    if (!canonicalize && canonical !== p) {
+      throw err(code, `${itemLabel} is not canonical: ${p}`);
+    }
+    return canonical;
+  });
+  const out = { summary, affectedPaths };
+  if (value.riskNote !== undefined) {
+    out.riskNote = boundedNonEmptyString(value.riskNote,
+      `${label}.riskNote`, BLAST_RADIUS_RISK_NOTE_MAX_BYTES, code);
+  }
+  return out;
+}
 export const RELATION_KINDS = new Set(
   ['see', 'supersedes', 'duplicateOf', 'blocks']);
 const STEP_STATUSES = new Set(['pending', 'done', 'skipped']);
@@ -149,7 +229,7 @@ const CREATE_KEYS = new Set([
   'agentRole', 'expectedOutputs', 'sideEffects', 'executionType',
   'outputContract', 'reviewRubric', 'fallback', 'contextInheritance',
   'modelTier', 'directives', 'sharedContext', 'dataClassification',
-  'budget',
+  'budget', 'tags', 'blastRadius',
 ]);
 const V2_KEYS = new Set(
   ['methodology', 'specId', 'designId', 'planKey', 'scenarioRefs']);
@@ -236,6 +316,13 @@ function validateV3Fields(task, label) {
   }
   if (task.budget !== null && task.budget !== undefined) {
     validateBudgetShape(task.budget, `${label}.budget`, 'TASK_MALFORMED');
+  }
+  if (task.tags !== undefined && task.tags !== null) {
+    validateTagsShape(task.tags, `${label}.tags`, 'TASK_MALFORMED');
+  }
+  if (task.blastRadius !== undefined && task.blastRadius !== null) {
+    validateBlastRadiusShape(task.blastRadius, `${label}.blastRadius`,
+      'TASK_MALFORMED', { canonicalize: false });
   }
   if (task.relations !== null) {
     const r = task.relations;
@@ -891,6 +978,14 @@ export function normalizeV3Input(input) {
     v3.budget = input.budget === null ? null
       : validateBudgetShape(input.budget, 'budget');
   }
+  if (has('tags')) {
+    v3.tags = input.tags === null ? null
+      : validateTagsShape(input.tags, 'tags');
+  }
+  if (has('blastRadius')) {
+    v3.blastRadius = input.blastRadius === null ? null
+      : validateBlastRadiusShape(input.blastRadius, 'blastRadius');
+  }
   const nonEmptyStr = (k) => {
     if (!has(k)) return;
     if (input[k] !== null
@@ -1080,7 +1175,7 @@ export const V3_DEFAULTS = {
   allowedTools: null, requiredCapabilities: null, agentRole: null,
   expectedOutputs: null, sideEffects: null, executionType: null,
   outputContract: null, reviewRubric: null, fallback: null,
-  budget: null,
+  budget: null, tags: null, blastRadius: null,
   contextInheritance: null, modelTier: null, directives: null,
   sharedContext: null, dataClassification: null,
 };

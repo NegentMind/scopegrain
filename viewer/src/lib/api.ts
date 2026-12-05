@@ -70,6 +70,12 @@ export interface TaskDisposition {
   by?: string | null;
 }
 
+export interface TaskBlastRadius {
+  summary: string;
+  affectedPaths: string[];
+  riskNote?: string;
+}
+
 export interface MalformedEntry {
   file: string;
   error: { code: string; message: string };
@@ -104,6 +110,8 @@ export interface TaskSummary {
   stepsTotal: number;
   stepsDone: number;
   uncertainty: string | null;
+  tags: string[] | null;
+  blastRadius: TaskBlastRadius | null;
 }
 
 export interface TaskHistoryEntry {
@@ -147,6 +155,8 @@ export interface TaskDetail {
   dependsOn?: string[];
   relations?: Record<string, string[]>;
   goalIds?: string[];
+  tags?: string[] | null;
+  blastRadius?: TaskBlastRadius | null;
   analysis?: {
     blastRadius?: string; impact?: string; invariants?: string[];
     debt?: string; debugEvidence?: string; security?: string;
