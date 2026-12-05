@@ -1,0 +1,8 @@
+# Line-ending convention: LF in the repository, normalized on commit.
+# Added in the 2026-12 repository-wide renormalization (pre-0.1.1 publication).
+* text=auto eol=lf
+
+# Binary assets must never be renormalized.
+*.png binary
+*.webm binary
+*.ico binary
