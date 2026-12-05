@@ -95,7 +95,7 @@ export function proposeMemoryRules(ctx, options = {}) {
     throw err('INVALID_VALUE', `tail must be 0..${MAX_TAIL}`);
   }
   const { entries, malformed, truncated } =
-    readWorklog(ctx, 'lessons', { tail });
+    readWorklog(ctx, 'lessons', { tail, archives: true });
   // A workspace without a projected catalog has no canonical rules to
   // suppress already-promoted lessons — degrade to an empty rule set
   // instead of failing the whole surface (the rest is lessons-only).

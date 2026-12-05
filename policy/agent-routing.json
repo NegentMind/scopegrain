@@ -1,4 +1,25 @@
 {
   "schemaVersion": 1,
-  "rules": []
+  "defaultModelTier": "fast",
+  "modelEscalation": {
+    "enabled": true,
+    "sameErrorFailuresPerStep": 1
+  },
+  "rules": [
+    {
+      "id": "model-tier-fast",
+      "match": { "modelTier": "fast" },
+      "requiredCapabilities": ["model-tier-fast"]
+    },
+    {
+      "id": "model-tier-standard",
+      "match": { "modelTier": "standard" },
+      "requiredCapabilities": ["model-tier-standard"]
+    },
+    {
+      "id": "model-tier-reasoning",
+      "match": { "modelTier": "reasoning" },
+      "requiredCapabilities": ["model-tier-reasoning"]
+    }
+  ]
 }

@@ -6,6 +6,7 @@
 // 'partial'/'unavailable' coverage propagate from the outcome layer —
 // aggregates over missing data report null, never invented values.
 import { listTerminalTaskOutcomes } from './outcomes.mjs';
+import { skillOutcomeStats } from './worklog.mjs';
 
 // Nearest-rank percentile over a sorted numeric sample. Empty input is
 // null so absent data stays absent.
@@ -56,6 +57,7 @@ export function outcomeMetrics(ctx, opts = {}) {
   }
   const durs = sortedNumbers(durations);
   const ests = sortedNumbers(estimates);
+  const skills = skillOutcomeStats(ctx);
   return {
     count,
     byTerminalState,
@@ -85,6 +87,13 @@ export function outcomeMetrics(ctx, opts = {}) {
     tokens: {
       realTotal: realCount === 0 ? null : realTotal,
       realCoverage: count === 0 ? null : realCount / count,
+    },
+    skillOutcomes: skills.skillOutcomes,
+    skillOutcomeCoverage: {
+      entries: skills.entries,
+      skipped: skills.skipped,
+      truncated: skills.truncated,
+      malformed: skills.malformed.length,
     },
   };
 }

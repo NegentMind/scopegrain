@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
-  renameSyncWithRetry }
+import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readDirBounded,
+  readFileLimited, renameSyncWithRetry }
   from './fsx.mjs';
 import { resolveInside } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
@@ -26,6 +26,11 @@ const LOG_NAMES = new Set(['lessons', 'outcomes', 'progress', 'goals',
   'activity']);
 const MAX_LINE_BYTES = 16 * 1024;
 const MAX_TAIL = 1000;
+// Lessons/outcomes/progress/activity are episodic evidence streams: their
+// newest tail is the operational surface. goals is deliberately excluded —
+// it is a latest-entry-per-id store whose correctness depends on older
+// records staying visible to the bounded reader.
+const EPISODIC_LOGS = new Set(['lessons', 'outcomes', 'progress', 'activity']);
 // Goals V2: the lifecycle widened to proposed|active|at-risk|verifying|
 // stalled|abandoned while legacy open|achieved|dropped stay valid — no
 // migration, both spellings coexist in the log.
@@ -194,6 +199,32 @@ function validateEntryFields(entry, allowed, label) {
   }
 }
 
+// Rotation thresholds are derived from the mechanics of this store, not
+// copied from the legacy markdown rotation script:
+// - bytes: the existing operation-limits document cap (backwards compatible);
+// - lines: MAX_TAIL, because 1000 is the largest window any reader can
+//   consume — a larger active segment would be partially invisible by
+//   construction;
+// - session TTL: operation-limits.budgetDefaults.maxDurationMinutes, the
+//   only authored wall-clock budget for a work session. For episodic JSONL
+//   memory it marks an inactivity boundary: the first append after that
+//   gap starts a fresh archived segment. A null budget disables this trigger
+//   instead of inventing a replacement lifetime.
+export function memoryRotationThresholds(limits = loadLimits()) {
+  const minutes = limits.budgetDefaults?.maxDurationMinutes;
+  return {
+    maxDocumentBytes: limits.maxDocumentBytes,
+    maxActiveLines: MAX_TAIL,
+    sessionTtlMs: Number.isSafeInteger(minutes) && minutes > 0
+      ? minutes * 60 * 1000 : null,
+    basis: {
+      maxDocumentBytes: 'operation-limits.maxDocumentBytes',
+      maxActiveLines: 'worklog.MAX_TAIL read window',
+      sessionTtlMs: 'operation-limits.budgetDefaults.maxDurationMinutes',
+    },
+  };
+}
+
 export function appendWorklog(ctx, name, fields) {
   let entry;
   if (name === 'lessons') {
@@ -323,21 +354,73 @@ export function appendWorklog(ctx, name, fields) {
   }
   const file = logPath(ctx, name);
   mkdirpSync(path.dirname(file));
-  rotateIfOversized(ctx, file, name);
+  rotateIfNeeded(ctx, file, name);
   fs.appendFileSync(file, line, 'utf8');
   return record;
 }
 
+// Inspect the active JSONL segment just enough to evaluate the rotation
+// triggers. The byte trigger never needs a full scan, but the scan is still
+// bounded to the document cap plus one maximum line: larger foreign files
+// rotate on size anyway and must not impose unbounded append cost.
+function inspectJsonlSegment(file, maxBytes) {
+  const limited = readFileLimited(file, maxBytes);
+  if (limited.exceeded) {
+    return { lineCount: Number.POSITIVE_INFINITY, newestAt: null };
+  }
+  const bytes = limited.content;
+  let lineCount = 0;
+  let start = 0;
+  let lastLine = null;
+  for (;;) {
+    const nl = bytes.indexOf(0x0a, start);
+    if (nl === -1) break;
+    if (nl > start) lastLine = bytes.subarray(start, nl);
+    lineCount += 1;
+    start = nl + 1;
+  }
+  if (start < bytes.length) {
+    lineCount += 1;
+    lastLine = bytes.subarray(start);
+  }
+  let newestAt = null;
+  if (lastLine !== null && lastLine.length <= MAX_LINE_BYTES) {
+    try {
+      const parsed = JSON.parse(lastLine.toString('utf8'));
+      if (typeof parsed?.at === 'string' && Number.isFinite(Date.parse(parsed.at))) {
+        newestAt = parsed.at;
+      }
+    } catch { /* foreign/malformed lines simply carry no timestamp signal */ }
+  }
+  return { lineCount, newestAt };
+}
+
 // The active segment is rotated, whole and immutable, into
-// <memory>/archive/ once it exceeds the document cap, so one log file
-// never grows without bound. Archived segments are evidence and are
-// never deleted; the bounded tail reader covers whatever the active
-// segment still holds. Rotation is best-effort: another process holding
-// the file open (Windows rename semantics) defers it rather than
-// failing the append.
-function rotateIfOversized(ctx, file, name) {
+// <memory>/archive/. Size rotation is the pre-existing hard bound; line
+// and session-TTL rotation are finer triggers for episodic logs so the
+// active segment remains inside the window readers can actually consume.
+// Archived segments are evidence and are never deleted. Rotation is
+// best-effort: another process holding the file open (Windows rename
+// semantics) defers it rather than failing the append.
+function rotateIfNeeded(ctx, file, name) {
   const st = lstatOrNull(file);
-  if (!st || !st.isFile() || st.size <= loadLimits().maxDocumentBytes) return;
+  if (!st || !st.isFile()) return;
+  const thresholds = memoryRotationThresholds();
+  const reasons = [];
+  if (st.size > thresholds.maxDocumentBytes) reasons.push('maxDocumentBytes');
+  if (EPISODIC_LOGS.has(name)) {
+    const scan = inspectJsonlSegment(
+      file, thresholds.maxDocumentBytes + MAX_LINE_BYTES);
+    // appendWorklog rotates BEFORE writing. At MAX_TAIL - 1 lines the new
+    // entry still fits the maximum reader window exactly; at MAX_TAIL the
+    // append would make the oldest line invisible, so the boundary is >=.
+    if (scan.lineCount >= thresholds.maxActiveLines) reasons.push('maxActiveLines');
+    if (thresholds.sessionTtlMs !== null && scan.newestAt !== null) {
+      const ageMs = Date.now() - Date.parse(scan.newestAt);
+      if (ageMs >= thresholds.sessionTtlMs) reasons.push('sessionTtl');
+    }
+  }
+  if (reasons.length === 0) return;
   const archiveDir = path.join(memoryDirAbs(ctx), 'archive');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dest = path.join(archiveDir,
@@ -377,36 +460,97 @@ function readTailWindow(file, capBytes, label) {
   }
 }
 
-export function readWorklog(ctx, name, { tail = 50 } = {}) {
-  const file = logPath(ctx, name);
+function readSegmentLines(file, window, cap, label) {
   const st = lstatOrNull(file);
-  const out = { entries: [], malformed: [], truncated: false };
-  if (!st) return out;
+  if (!st) return { lines: [], truncated: false, missing: true };
   if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('INVALID_PATH', `${label} is not a real file`);
+  }
+  let text;
+  let truncated = false;
+  if (Number(st.size) > window) {
+    text = readTailWindow(file, window, label);
+    truncated = true;
+  } else {
+    // size <= window <= cap: a full bounded read, never exceeded.
+    const limited = readFileLimited(file, cap);
+    text = decodeUtf8Strict(limited.content, 'MALFORMED', label);
+  }
+  return {
+    lines: text.split('\n').filter((l) => l.trim() !== ''),
+    truncated,
+    missing: false,
+  };
+}
+
+// Archive filenames embed the rotation instant in fixed-width ISO order.
+// Reverse lexical order is therefore newest-first; the random suffix only
+// breaks same-millisecond ties deterministically.
+function archiveSegmentFiles(ctx, name) {
+  const archiveDir = path.join(memoryDirAbs(ctx), 'archive');
+  const st = lstatOrNull(archiveDir);
+  if (!st) return [];
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw err('INVALID_PATH', 'memory archive is not a real directory');
+  }
+  const { entries } = readDirBounded(archiveDir, MAX_TAIL);
+  const prefix = `${name}-`;
+  const files = [];
+  for (const entry of entries) {
+    if (!entry.name.startsWith(prefix) || !entry.name.endsWith('.jsonl')) {
+      continue;
+    }
+    if (entry.isSymbolicLink() || !entry.isFile()) {
+      throw err('INVALID_PATH',
+        `${name} archive segment is not a real file: ${entry.name}`);
+    }
+    files.push(path.join(archiveDir, entry.name));
+  }
+  return files.sort((a, b) => path.basename(b).localeCompare(path.basename(a)));
+}
+
+// Bounded tail reader. By default it preserves the historical active-only
+// contract. With archives:true it continues backwards through rotated
+// immutable segments until the same bounded tail is full, so rotation does
+// not amputate recent evidence merely because a segment boundary was hit.
+export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
+  const file = logPath(ctx, name);
+  const active = lstatOrNull(file);
+  const archiveFiles = archives ? archiveSegmentFiles(ctx, name) : [];
+  const out = { entries: [], malformed: [], truncated: false };
+  if (!active && archiveFiles.length === 0) return out;
+  if (active && (active.isSymbolicLink() || !active.isFile())) {
     throw err('INVALID_PATH', `${name} log is not a real file`);
   }
   const take = Math.min(Math.max(0, tail), MAX_TAIL);
   if (take === 0) return out; // nothing is parsed — skip the read entirely
   const cap = loadLimits().maxDocumentBytes;
   // Bounded read: only the newest `take` lines are parsed and appendWorklog
-  // caps each line at MAX_LINE_BYTES, so take*(MAX_LINE_BYTES+1) bytes of
-  // tail provably cover them. `truncated` now means "the read window did
-  // not cover the whole file" — true both for over-cap logs and for
+  // caps each line at MAX_LINE_BYTES, so need*(MAX_LINE_BYTES+1) bytes of
+  // tail provably cover the lines still missing from each segment.
+  // `truncated` means "the read window did not
+  // cover a segment it examined" — true both for over-cap logs and for
   // smaller logs served from a bounded window. A foreign-written log with
   // lines longer than MAX_LINE_BYTES may surface fewer than `take`
   // entries, same degradation class as the over-cap path.
-  const window = Math.min(cap, take * (MAX_LINE_BYTES + 1));
-  let text;
-  if (Number(st.size) > window) {
-    text = readTailWindow(file, window, `${name} log`);
-    out.truncated = true;
-  } else {
-    // size <= window <= cap: a full bounded read, never exceeded.
-    const limited = readFileLimited(file, cap);
-    text = decodeUtf8Strict(limited.content, 'MALFORMED', `${name} log`);
+  const segments = [
+    ...(active ? [{ file, label: `${name} log` }] : []),
+    ...archiveFiles.map((f) => ({ file: f, label: `${name} archive segment` })),
+  ];
+  const chunks = [];
+  let covered = 0;
+  for (const segment of segments) {
+    if (covered >= take) break;
+    const need = take - covered;
+    const window = Math.min(cap, need * (MAX_LINE_BYTES + 1));
+    const read = readSegmentLines(
+      segment.file, window, cap, segment.label);
+    if (read.truncated) out.truncated = true;
+    const selected = read.lines.slice(-need);
+    chunks.unshift(selected);
+    covered += selected.length;
   }
-  const lines = text.split('\n').filter((l) => l.trim() !== '');
-  const slice = lines.slice(-take);
+  const slice = chunks.flat().slice(-take);
   for (const l of slice) {
     try {
       out.entries.push(JSON.parse(l));
@@ -550,6 +694,41 @@ export function transitionGoal(ctx, id, status) {
 // Metrics — derived aggregates, the tracer/eval-summary equivalent.
 // ---------------------------------------------------------------------------
 
+// Per-skill outcome counts are the feedback-loop seam shared by taskMetrics
+// and capability suggestion. They are derived from the append-only outcomes
+// log on every read — never precomputed on write — and opt into archive
+// segments so rotation does not erase the newest evidence window.
+export function skillOutcomeStats(ctx, { tail = MAX_TAIL } = {}) {
+  const { entries, malformed, truncated } = readWorklog(ctx, 'outcomes', {
+    tail, archives: true,
+  });
+  const skillOutcomes = {};
+  let skipped = 0;
+  for (const e of entries) {
+    if (e === null || typeof e !== 'object' || Array.isArray(e)
+        || !['ok', 'fail'].includes(e.outcome)
+        || !Array.isArray(e.skills)) {
+      skipped += 1;
+      continue;
+    }
+    for (const s of e.skills) {
+      if (typeof s !== 'string' || s.trim() === '') {
+        skipped += 1;
+        continue;
+      }
+      const agg = skillOutcomes[s] ?? (skillOutcomes[s] = { ok: 0, fail: 0 });
+      agg[e.outcome === 'ok' ? 'ok' : 'fail'] += 1;
+    }
+  }
+  return {
+    skillOutcomes,
+    entries: entries.length,
+    skipped,
+    malformed,
+    truncated,
+  };
+}
+
 export function taskMetrics(ctx) {
   const { tasks, malformed } = listTasks(ctx);
   const byState = {};
@@ -585,14 +764,7 @@ export function taskMetrics(ctx) {
   const pct = (p) => durations.length
     ? durations[Math.min(durations.length - 1, Math.floor(durations.length * p))]
     : null;
-  const { entries: outcomeEntries } = readWorklog(ctx, 'outcomes', { tail: MAX_TAIL });
-  const skillRates = {};
-  for (const e of outcomeEntries) {
-    for (const s of e.skills ?? []) {
-      const agg = skillRates[s] ?? (skillRates[s] = { ok: 0, fail: 0 });
-      agg[e.outcome === 'ok' ? 'ok' : 'fail'] += 1;
-    }
-  }
+  const { skillOutcomes: skillRates } = skillOutcomeStats(ctx);
   return {
     schemaVersion: 1,
     tasks: {
