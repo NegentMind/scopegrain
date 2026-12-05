@@ -1,0 +1,251 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  api,
+  type GraphFiles,
+  type Metrics,
+  type PlanList,
+  type WorkspaceSummary,
+} from '@/lib/api';
+import { setLocale } from '@/lib/i18n';
+import { clearApiCache } from '@/lib/useApi';
+import { WorkspaceView } from './WorkspaceView';
+
+const WORKSPACE: WorkspaceSummary = {
+  project: {
+    name: 'scopegrain',
+    configPath: '.scopegrain/config.json',
+    methodology: 'organic-sdd',
+    locale: 'en',
+    hosts: ['devin'],
+    paths: {},
+  },
+  workspace: {
+    workspaceId: 'workspace-1',
+    projectId: 'project-1',
+    repositoryId: 'repo-1',
+    revision: 7,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+    areas: [
+      { id: 'area-1', key: 'project', name: 'Project root' },
+    ],
+  },
+  counts: {
+    tasks: 2,
+    tasksByState: { PLAN: 1, CLOSE: 1 },
+    malformedTasks: 0,
+    plans: 1,
+    artifacts: { spec: 1, design: 1 },
+    captures: 0,
+    journalOperations: 0,
+  },
+};
+
+const PLANS: PlanList = {
+  malformed: [],
+  plans: [
+    {
+      key: 'release-plan',
+      schemaVersion: 1,
+      title: 'Release rollout',
+      authorContext: '',
+      inputDigest: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      specId: null,
+      designId: null,
+      taskCount: 2,
+      readiness: [
+        {
+          key: 'T1', id: 'task-1', state: 'ACT', status: 'active', blockedBy: [],
+        },
+        {
+          key: 'T2', id: 'task-2', state: 'CLOSE', status: 'closed', blockedBy: [],
+        },
+      ],
+      readinessError: null,
+      tasks: [
+        {
+          key: 'T1',
+          id: 'task-1',
+          dependsOn: ['T2'],
+          title: 'Implement API contract',
+          state: 'ACT',
+          disposition: null,
+          triage: null,
+          triageReason: null,
+        },
+        {
+          key: 'T2',
+          id: 'task-2',
+          dependsOn: [],
+          title: 'Record plan',
+          state: 'CLOSE',
+          disposition: null,
+          triage: null,
+          triageReason: null,
+        },
+      ],
+      done: 1,
+      total: 2,
+      active: 1,
+      progress: 50,
+      status: 'in_progress',
+      derivedStatus: 'active',
+    },
+  ],
+};
+
+const GRAPH: GraphFiles = {
+  schemaVersion: 1,
+  index: { present: true },
+  goals: [],
+  plans: [],
+  worklogTail: {
+    progress: { tail: 0, truncated: false, malformed: 0 },
+    activity: { tail: 0, truncated: false, malformed: 0 },
+  },
+  tasks: [],
+  tasksTotal: 0,
+  truncated: false,
+};
+
+const METRICS: Metrics = {
+  schemaVersion: 1,
+  tasks: {
+    total: 0,
+    byState: {},
+    byBacklog: {},
+    byType: {},
+    byPriority: {},
+    byDisposition: {},
+  },
+  verification: {
+    checks: 0,
+    passed: 0,
+    passRate: null,
+    firstTryTotal: 0,
+    firstTryPass: 0,
+    firstTryRate: null,
+  },
+  durationMs: { p50: null, p95: null, p99: null },
+  skillOutcomes: {},
+  malformed: [],
+};
+
+function mockWorkspaceApis() {
+  vi.spyOn(api, 'workspace').mockResolvedValue(WORKSPACE);
+  vi.spyOn(api, 'plans').mockResolvedValue(PLANS);
+  vi.spyOn(api, 'goals').mockResolvedValue({ goals: [], malformed: [] });
+  vi.spyOn(api, 'activeTask').mockResolvedValue({ task: null, source: null });
+  vi.spyOn(api, 'constitution').mockResolvedValue({ constitution: null });
+  vi.spyOn(api, 'checklists').mockResolvedValue({
+    checklists: [], malformed: [], truncated: false,
+  });
+  vi.spyOn(api, 'sessions').mockResolvedValue({
+    sessions: [], malformed: [], truncated: false,
+  });
+  vi.spyOn(api, 'approvals').mockResolvedValue({
+    approvals: [], malformed: [], truncated: false,
+  });
+  vi.spyOn(api, 'journalOperations').mockResolvedValue({
+    operations: [], malformed: [], truncated: false,
+  });
+  vi.spyOn(api, 'captures').mockResolvedValue({
+    captures: [], malformed: [], truncated: false,
+  });
+  vi.spyOn(api, 'memory').mockImplementation((log) => Promise.resolve({
+    log, entries: [], malformed: [],
+  }));
+  vi.spyOn(api, 'reports').mockResolvedValue({
+    reports: [], malformed: [], truncated: false,
+  });
+  vi.spyOn(api, 'graphFiles').mockResolvedValue(GRAPH);
+  vi.spyOn(api, 'metrics').mockResolvedValue(METRICS);
+  vi.spyOn(api, 'catalog').mockResolvedValue({
+    catalog: { counts: {}, entries: {}, aliases: [] },
+  });
+  vi.spyOn(api, 'vantadb').mockResolvedValue({
+    vantadb: { configured: false },
+  });
+  vi.spyOn(api, 'verify').mockResolvedValue({
+    store: 'verify', commands: [], truncated: false,
+  });
+  vi.spyOn(api, 'workflow').mockResolvedValue({
+    workflow: {
+      schemaVersion: 1,
+      initial: 'PLAN',
+      transitions: {
+        PLAN: ['ACT'],
+        ACT: ['CLOSE'],
+        CLOSE: [],
+      },
+      actions: {},
+    },
+  });
+}
+
+describe('WorkspaceView', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+    mockWorkspaceApis();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders one unified project snapshot and the complete domain overview', async () => {
+    render(<WorkspaceView />);
+
+    await screen.findByText('scopegrain');
+    expect(screen.getByText('Store snapshot')).toBeInTheDocument();
+    expect(screen.getByText('Enrolled areas')).toBeInTheDocument();
+    expect(screen.getByText('project')).toBeInTheDocument();
+    expect(screen.getByText('Domain overview')).toBeInTheDocument();
+
+    for (const label of [
+      'Work items', 'Plans', 'Goals', 'State', 'Sessions', 'Approvals',
+      'Journal', 'Artifacts', 'Captures', 'Memory', 'Reports',
+      'Graph', 'Metrics', 'Catalog', 'System',
+    ]) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+
+    expect(await screen.findByText('No goals recorded')).toBeInTheDocument();
+    expect(await screen.findByText('No sessions recorded.')).toBeInTheDocument();
+    expect(await screen.findByText('No saved reports')).toBeInTheDocument();
+    expect(await screen.findByText('1 open tasks')).toBeInTheDocument();
+  });
+
+  it('renders the workspace copy in Spanish', async () => {
+    setLocale('es', { persist: false });
+    render(<WorkspaceView />);
+
+    expect(await screen.findByText('Resumen por dominios')).toBeInTheDocument();
+    expect(screen.getByText('Estado de almacenes')).toBeInTheDocument();
+    expect(screen.getByText('Inscripción')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Grafos de ejecución desplegables/),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps plan tasks collapsed and expands them into a state table', async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceView />);
+
+    await screen.findByText('Release rollout');
+    expect(screen.queryByText('Implement API contract')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /release-plan/i }),
+    );
+
+    expect(await screen.findByText('Implement API contract')).toBeInTheDocument();
+    expect(screen.getByText('Record plan')).toBeInTheDocument();
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('T2').length).toBeGreaterThan(0);
+  });
+});

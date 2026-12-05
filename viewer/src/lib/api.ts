@@ -218,7 +218,7 @@ export interface PlanReadiness {
   key: string;
   id: string;
   state: string;
-  status: 'closed' | 'ready' | 'blocked' | 'active';
+  status: 'closed' | 'ready' | 'blocked' | 'active' | 'triaged';
   blockedBy: string[];
 }
 
