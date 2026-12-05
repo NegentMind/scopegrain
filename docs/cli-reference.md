@@ -1342,8 +1342,12 @@ miembro, más `aggregateRisk`, `closeContract` y `standingAuthorizations` a
 nivel plan. Las olas declaradas ordenan cohortes y las lanes marcan canales
 seriales de coordinación; el DAG de dependencias sigue mandando. Las
 autorizaciones son referencias auditables de evidencia owner, no permisos
-ejecutables. `plan next KEY --waves` devuelve `{declared, derived}` con
-ambas vistas; sin `--waves` conserva la salida legacy `{tasks}`.
+ejecutables. Un `blocking` owner-decision pendiente bloquea de forma dura la
+entrada a ACT. `closeContract` aplica `verification=required` desde EVALUATE
+en adelante y `outcome=required`/revisión independiente en ACCEPT/CLOSE; los
+requisitos free-text siguen declarativos. `plan next KEY --waves` devuelve
+`{declared, derived}` con ambas vistas; sin `--waves` conserva la salida
+legacy `{tasks}`.
 
 ### plan doc (proyección markdown derivada)
 
@@ -1429,9 +1433,11 @@ paralelos en la misma ola que declaran regiones de escritura solapadas,
 con la misma regla de contencion que los hooks preAction), riesgos
 `owner-decision` pendientes, `waveReadiness` para cohortes declaradas,
 `governance` (`aggregateRisk`, `closeContract`, `standingAuthorizations`,
-`budget` — declarativos, sin enforcement automatico) y
-`tokenEstimate` (estimador `utf8-bytes/4` sobre el documento del plan mas
-cada registro de tarea miembro legible). Si algun miembro no se puede
+`budget`; las posturas machine-checkable de `closeContract` se aplican
+en transiciones, mientras requisitos free-text, riesgo agregado y referencias
+de autorización siguen declarativos) y `tokenEstimate` (estimador
+`utf8-bytes/4` sobre el documento del plan mas cada registro de tarea
+miembro legible). Si algun miembro no se puede
 leer, `readiness` degrada a `{degraded, counts}` y `waves`/`unscheduled`
 salen `null` en vez de fallar — el riesgo `unreadable` lo registra.
 `scopegrain_plan_preview` expone el mismo resultado via MCP.

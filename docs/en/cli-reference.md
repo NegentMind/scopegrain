@@ -1338,8 +1338,12 @@ with plan-level `aggregateRisk`, `closeContract` and
 `standingAuthorizations`. Declared waves order cohorts and lanes mark serial
 coordination channels; the dependency DAG remains authoritative.
 Authorizations are auditable references to owner evidence, not executable
-grants. `plan next KEY --waves` returns `{declared, derived}` with both
-views; without `--waves` it preserves the legacy `{tasks}` output.
+grants. A pending owner-decision `blocking` record hard-blocks entry into
+ACT. `closeContract` enforces `verification=required` from EVALUATE onward
+and `outcome=required`/independent review at ACCEPT/CLOSE; free-text
+requirements stay declarative. `plan next KEY --waves` returns
+`{declared, derived}` with both views; without `--waves` it preserves the
+legacy `{tasks}` output.
 
 ### plan doc (derived markdown projection)
 
@@ -1423,9 +1427,11 @@ schedules — and `scope-overlap` — parallel members in the same wave
 declaring overlapping write regions, under the same containment rule as
 preAction hooks), pending `owner-decision` risks, `waveReadiness` for
 declared cohorts, `governance` (`aggregateRisk`, `closeContract`,
-`standingAuthorizations`, `budget` — declarative, with no automatic
-enforcement) and `tokenEstimate` (the `utf8-bytes/4` estimator over
-the plan document plus each readable member task record). When any
+`standingAuthorizations`, `budget`; machine-checkable `closeContract`
+postures are enforced in transitions, while free-text requirements,
+aggregate risk and authorization references remain declarative) and
+`tokenEstimate` (the `utf8-bytes/4` estimator over the plan document plus
+each readable member task record). When any
 member cannot be read, `readiness` degrades to `{degraded, counts}` and
 `waves`/`unscheduled` come out `null` instead of failing — the
 `unreadable` risk records it.

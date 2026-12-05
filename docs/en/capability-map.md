@@ -70,9 +70,9 @@ every run).
 | `task meta` | Updates fields (controlled patch, revision bump), including CAS set/clear of `tags` and `blastRadius` |
 | `task disposition` | `deferred\|icebox\|future\|discarded\|cancelled`; discarded/cancelled block everything except ABANDON |
 | `task note` / `task step` | Notes and per-step state (pending/done/skipped) |
-| `task transition` | CAS + evidence + methodological gate + terminal dispositions |
+| `task transition` | CAS + evidence + methodological/terminal gates + plan owner-decision and closeContract enforcement |
 | `task doc` | Renders the task's contract document |
-| `plan create/list/show/next` | Plans with tasks and dependencies; V3 accepts `waveOrder`, member `wave`/`lane`, residual `origin` and owner-decision `blocking`, plus declarative `aggregateRisk`/`closeContract`/`standingAuthorizations` governance; `plan next --waves` exposes declared cohorts + the derived DAG schedule |
+| `plan create/list/show/next` | Plans with tasks and dependencies; V3 accepts `waveOrder`, member `wave`/`lane`, residual `origin` and owner-decision `blocking` (pending entries hard-block ACT), plus `aggregateRisk`/`closeContract`/`standingAuthorizations` governance (machine-checkable closeContract postures enforced; requirements/risk/authorizations declarative); `plan next --waves` exposes declared cohorts + the derived DAG schedule |
 | `plan run` | Wave scheduling honoring the dependency DAG; declared lanes surface as serial coordination channels without replacing the DAG |
 | `session create/show/record/resume` | Sessions with explicit operation budget (`maxSessionEvents` limit), CAS, own lock, ACT events; optional self-reported token budget (`tokenLimit`, `self-reported-unverified`) |
 

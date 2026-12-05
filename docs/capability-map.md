@@ -65,13 +65,13 @@ ejecución).
 | `task meta` | Actualiza campos (patch controlado, bump de revisión), incluidos set/clear CAS de `tags` y `blastRadius` |
 | `task disposition` | `deferred\|icebox\|future\|discarded\|cancelled`; discarded/cancelled bloquean todo salvo ABANDON |
 | `task note` / `task step` | Notas y estado por paso (pending/done/skipped) |
-| `task transition` | CAS + evidencia + gate metodológico + disposiciones terminales |
+| `task transition` | CAS + evidencia + gates metodológicos/terminales + enforcement owner-decision y closeContract del plan |
 | `task doc` | Render del documento de contrato de la tarea |
 | `task activate/active/deactivate` | Puntero de tarea activa (`SCOPEGRAIN_TASK` > `<state>/active-task`); slugs `NNN-` monotónicos por tarea |
 | `task converge` | Compara implementación vs spec/plan/tasks → findings tipados + veredicto; `--record` persiste create-only |
 | `task analyze` | Reporte cross-artifact con severidades y cobertura spec↔plan↔tasks |
 | `task checklist` | Artefactos `CHK###` reviewer-owned (create-only, CAS, gate en converge) |
-| `plan create/list/show/next` | Planes con tasks y dependencias; V3 admite `waveOrder`, miembros con `wave`/`lane`, `origin` residual y `blocking` owner-decision, más gobernanza declarativa `aggregateRisk`/`closeContract`/`standingAuthorizations`; `plan next --waves` expone cohortes declaradas + schedule DAG derivado |
+| `plan create/list/show/next` | Planes con tasks y dependencias; V3 admite `waveOrder`, miembros con `wave`/`lane`, `origin` residual y `blocking` owner-decision (pendientes bloquean ACT), más gobernanza `aggregateRisk`/`closeContract`/`standingAuthorizations` (las posturas verificables de closeContract se aplican; requirements/risk/authorizations siguen declarativos); `plan next --waves` expone cohortes declaradas + schedule DAG derivado |
 | `plan stories` | Render `tasks.md` por user-story (`T###`, `[P]`, fases) |
 | `plan run` | Scheduling por olas respetando el DAG de dependencias; las lanes declaradas se exponen como canales seriales de coordinación sin reemplazar el DAG |
 | `session create/show/record/resume` | Sesiones con presupuesto explícito de operaciones (límite `maxSessionEvents`), CAS, lock propio, eventos ACT; presupuesto de tokens auto-reportados opcional (`tokenLimit`, `self-reported-unverified`) |
