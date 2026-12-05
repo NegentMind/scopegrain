@@ -21,7 +21,7 @@ import {
 } from '../tasks.mjs';
 import { canonicalDigest, canonicalJSON } from '../digests.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../tokens.mjs';
-import { getArtifact, prepareArtifact } from '../artifacts.mjs';
+import { getArtifact, isCanonicalTime, prepareArtifact } from '../artifacts.mjs';
 import { appendWorklog, listGoals } from '../worklog.mjs';
 import { getSpecification } from '../specifications.mjs';
 import { allScenarioRefs, planCarriesFormalPair }
@@ -69,14 +69,16 @@ const PLAN_V3_EXT_KEYS = new Set([
   'synthesisStrategy', 'replanPolicy', 'executiveSummary',
   'autonomyPolicy', 'concurrencyPolicy', 'ttlSeconds', 'supersedes',
   'version', 'createKey', 'ioBindings', 'directives', 'sharedContext',
-  'dataClassification',
+  'dataClassification', 'waveOrder', 'aggregateRisk', 'closeContract',
+  'standingAuthorizations',
 ]);
 // Non-null defaults emitted on write; every other ext key defaults to null.
 const PLAN_V3_EXT_DEFAULTS = { version: 1 };
 // Optional per-member annotations (V3 layer): validated when present on
 // input and stored members, emitted with null defaults on V3 writes.
 const PLAN_MEMBER_EXT_KEYS = new Set(
-  ['rationale', 'parameterOverrides', 'instructionPatches']);
+  ['rationale', 'parameterOverrides', 'instructionPatches',
+    'wave', 'lane', 'origin', 'blocking']);
 // Per-member plan-brief metadata restored from the legacy planning
 // contract. These fields describe why/how the planner admitted the member;
 // they stay on the plan entry and are not copied into the task record.
@@ -99,6 +101,16 @@ const AUTONOMY_POLICIES = new Set(
   ['full-auto', 'approve-first', 'gate-on-critical']);
 const CONCURRENCY_POLICIES = new Set(
   ['allow-parallel', 'queue', 'cancel-replace']);
+// Declared execution cohorts are labels, not DAG edges. Uppercase legacy
+// spellings such as W15 are valid; the label itself carries no ordering —
+// only its position in plan.waveOrder does.
+const WAVE_LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const CLOSE_REQUIREMENT_MODES = new Set(['required', 'optional']);
+const CLOSE_REVIEW_MODES = new Set(
+  ['independent-required', 'owner-waiver-allowed']);
+const OWNER_DECISION_BLOCKING_CLASS = 'owner-decision';
+const BLOCKING_STATUSES = new Set(['pending', 'resolved']);
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 const PLAN_INPUT_KEYS = new Set(
   ['key', 'title', 'authorContext', 'tasks', 'specId', 'designId',
     ...PLAN_V3_KEYS, ...PLAN_V3_EXT_KEYS]);
@@ -167,6 +179,224 @@ function validateRiskRegister(value, label, code = 'INVALID_PLAN') {
       trigger: r.trigger ?? null,
     };
   });
+}
+
+// Direction metadata accepts either a calendar date (legacy planning
+// notation, yyyy-mm-dd) or a canonical ISO timestamp. The value is stored
+// verbatim; no timezone normalization is invented.
+function isDateOnly(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const ms = Date.parse(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(ms)
+    && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+function isPlanDate(value) {
+  return isDateOnly(value) || isCanonicalTime(value);
+}
+
+function validatePlanDate(value, label, code) {
+  if (!isPlanDate(value)) {
+    throw err(code,
+      `${label} must be a yyyy-mm-dd date or canonical ISO timestamp`);
+  }
+  return value;
+}
+
+function planDateMs(value) {
+  return Date.parse(isDateOnly(value) ? `${value}T00:00:00.000Z` : value);
+}
+
+function validateWaveOrder(value, label, code) {
+  if (!Array.isArray(value) || value.length === 0
+      || value.length > loadLimits().maxPlanTasks) {
+    throw err(code,
+      `${label} must contain 1..${loadLimits().maxPlanTasks} wave labels`);
+  }
+  const seen = new Set();
+  return value.map((wave, i) => {
+    if (typeof wave !== 'string' || !WAVE_LABEL_RE.test(wave)) {
+      throw err(code,
+        `${label}[${i}] must match ${WAVE_LABEL_RE}`);
+    }
+    if (seen.has(wave)) {
+      throw err(code, `${label} duplicates wave '${wave}'`);
+    }
+    seen.add(wave);
+    return wave;
+  });
+}
+
+// aggregateRisk is the planner/owner's declared whole-plan judgement. It is
+// deliberately not derived from riskRegister: the register itemizes discrete
+// risks, while interactions between them can make the plan-level posture
+// higher (or explicitly lower) than any single row.
+function validateAggregateRisk(value, label, code) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err(code, `${label} must be an object`);
+  }
+  for (const k of Object.keys(value)) {
+    if (!['level', 'rationale', 'assessedAt', 'assessedBy'].includes(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  if (!RISK_GRADES.has(value.level)) {
+    throw err(code, `${label}.level must be low|medium|high`);
+  }
+  if (typeof value.rationale !== 'string' || value.rationale.trim() === '') {
+    throw err(code, `${label}.rationale must be a non-empty string`);
+  }
+  if (value.assessedAt !== undefined && value.assessedAt !== null) {
+    validatePlanDate(value.assessedAt, `${label}.assessedAt`, code);
+  }
+  if (value.assessedBy !== undefined && value.assessedBy !== null
+      && (typeof value.assessedBy !== 'string'
+        || value.assessedBy.trim() === '')) {
+    throw err(code, `${label}.assessedBy must be a non-empty string or null`);
+  }
+  return {
+    level: value.level, rationale: value.rationale,
+    assessedAt: value.assessedAt ?? null,
+    assessedBy: value.assessedBy ?? null,
+  };
+}
+
+// closeContract is declarative uniformity data for every member. It is not
+// a command runner and does not weaken transition/methodology gates; those
+// layers remain responsible for enforcement.
+function validateCloseContract(value, label, code) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err(code, `${label} must be an object`);
+  }
+  const keys = ['appliesTo', 'verification', 'review', 'outcome',
+    'requirements', 'notes'];
+  for (const k of Object.keys(value)) {
+    if (!keys.includes(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  const appliesTo = value.appliesTo ?? 'all-members';
+  if (appliesTo !== 'all-members') {
+    throw err(code, `${label}.appliesTo must be 'all-members'`);
+  }
+  for (const k of ['verification', 'outcome']) {
+    if (value[k] !== undefined && value[k] !== null
+        && !CLOSE_REQUIREMENT_MODES.has(value[k])) {
+      throw err(code, `${label}.${k} must be required|optional or null`);
+    }
+  }
+  if (value.review !== undefined && value.review !== null
+      && !CLOSE_REVIEW_MODES.has(value.review)) {
+    throw err(code,
+      `${label}.review must be independent-required|owner-waiver-allowed or null`);
+  }
+  if (value.requirements !== undefined && value.requirements !== null
+      && (!Array.isArray(value.requirements)
+        || !value.requirements.every(
+          (s) => typeof s === 'string' && s.trim() !== ''))) {
+    throw err(code,
+      `${label}.requirements must be an array of non-empty strings or null`);
+  }
+  if (value.notes !== undefined && value.notes !== null
+      && (typeof value.notes !== 'string' || value.notes.trim() === '')) {
+    throw err(code, `${label}.notes must be a non-empty string or null`);
+  }
+  const requirements = value.requirements ?? null;
+  const meaningful = value.verification != null || value.review != null
+    || value.outcome != null || (requirements?.length ?? 0) > 0;
+  if (!meaningful) {
+    throw err(code,
+      `${label} must declare at least one requirement or close posture`);
+  }
+  return {
+    appliesTo,
+    verification: value.verification ?? null,
+    review: value.review ?? null,
+    outcome: value.outcome ?? null,
+    requirements,
+    notes: value.notes ?? null,
+  };
+}
+
+// standingAuthorizations are references to owner authorization evidence with
+// plan-wide scope. They are declarations and audit links, not executable
+// grants: actor/reference are declared provenance (never authenticated), and
+// approvalId is digest-shaped so the approvals ledger can resolve it,
+// but this module intentionally does not import the approval core (which
+// already imports plans). Read-side resolution therefore belongs to a
+// higher-level integration seam outside this module.
+function validateStandingAuthorizations(value, label, code) {
+  if (!Array.isArray(value)) {
+    throw err(code, `${label} must be an array`);
+  }
+  const seen = new Set();
+  return value.map((a, i) => {
+    const al = `${label}[${i}]`;
+    if (a === null || typeof a !== 'object' || Array.isArray(a)) {
+      throw err(code, `${al} must be an object`);
+    }
+    const keys = ['id', 'actor', 'reference', 'approvalId', 'scope',
+      'issuedAt', 'expiresAt', 'note'];
+    for (const k of Object.keys(a)) {
+      if (!keys.includes(k)) {
+        throw err('UNKNOWN_KEY', `${al} received unknown key '${k}'`);
+      }
+    }
+    if (typeof a.id !== 'string' || !KEY_RE.test(a.id)) {
+      throw err(code, `${al}.id must match ${KEY_RE}`);
+    }
+    if (seen.has(a.id)) {
+      throw err(code, `${label} duplicates authorization id '${a.id}'`);
+    }
+    seen.add(a.id);
+    for (const k of ['actor', 'reference']) {
+      if (typeof a[k] !== 'string' || a[k].trim() === '') {
+        throw err(code, `${al}.${k} must be a non-empty string`);
+      }
+    }
+    if (a.approvalId !== undefined && a.approvalId !== null
+        && (typeof a.approvalId !== 'string'
+          || !SHA256_HEX_RE.test(a.approvalId))) {
+      throw err(code, `${al}.approvalId must be a sha256 hex digest or null`);
+    }
+    const scope = a.scope ?? 'plan';
+    if (scope !== 'plan') {
+      throw err(code, `${al}.scope must be 'plan'`);
+    }
+    if (a.issuedAt === undefined || a.issuedAt === null) {
+      throw err(code, `${al}.issuedAt is required`);
+    }
+    validatePlanDate(a.issuedAt, `${al}.issuedAt`, code);
+    if (a.expiresAt !== undefined && a.expiresAt !== null) {
+      validatePlanDate(a.expiresAt, `${al}.expiresAt`, code);
+      if (planDateMs(a.expiresAt) < planDateMs(a.issuedAt)) {
+        throw err(code, `${al}.expiresAt must not precede issuedAt`);
+      }
+    }
+    if (a.note !== undefined && a.note !== null
+        && (typeof a.note !== 'string' || a.note.trim() === '')) {
+      throw err(code, `${al}.note must be a non-empty string or null`);
+    }
+    return {
+      id: a.id, actor: a.actor, reference: a.reference,
+      approvalId: a.approvalId?.toLowerCase() ?? null,
+      scope, issuedAt: a.issuedAt, expiresAt: a.expiresAt ?? null,
+      note: a.note ?? null,
+    };
+  });
+}
+
+function completePlanV3(v3) {
+  const out = { ...v3 };
+  for (const k of PLAN_V3_KEYS) {
+    if (out[k] === undefined) out[k] = null;
+  }
+  for (const k of PLAN_V3_EXT_KEYS) {
+    if (out[k] === undefined) out[k] = PLAN_V3_EXT_DEFAULTS[k] ?? null;
+  }
+  return out;
 }
 
 // Plan-level semantic layer (schemaVersion 3): the legacy plan file's
@@ -356,12 +586,28 @@ function normalizePlanV3(input, taskKeys, errorFn) {
     }
     v3.dataClassification = input.dataClassification;
   }
-  if (Object.keys(v3).length) {
-    for (const k of PLAN_V3_EXT_KEYS) {
-      if (v3[k] === undefined) v3[k] = PLAN_V3_EXT_DEFAULTS[k] ?? null;
-    }
+  if (has('waveOrder')) {
+    v3.waveOrder = input.waveOrder === null ? null
+      : validateWaveOrder(input.waveOrder, 'waveOrder', 'INVALID_PLAN');
   }
-  return Object.keys(v3).length ? v3 : null;
+  if (has('aggregateRisk')) {
+    v3.aggregateRisk = input.aggregateRisk === null ? null
+      : validateAggregateRisk(input.aggregateRisk, 'aggregateRisk',
+        'INVALID_PLAN');
+  }
+  if (has('closeContract')) {
+    v3.closeContract = input.closeContract === null ? null
+      : validateCloseContract(input.closeContract, 'closeContract',
+        'INVALID_PLAN');
+  }
+  if (has('standingAuthorizations')) {
+    v3.standingAuthorizations = input.standingAuthorizations === null ? null
+      : validateStandingAuthorizations(input.standingAuthorizations,
+        'standingAuthorizations', 'INVALID_PLAN');
+  }
+  // Any V3-layer input upgrades the document to a complete V3 shape. Null
+  // is the explicit "not declared" value for both core and extension tiers.
+  return Object.keys(v3).length ? completePlanV3(v3) : null;
 }
 
 function validatePlanTrigger(value, label) {
@@ -382,6 +628,108 @@ function validatePlanTrigger(value, label) {
     throw err('INVALID_PLAN', `${label}.ref must be a string or null`);
   }
   return { kind: value.kind, ref: value.ref ?? null };
+}
+
+function validateWaveLaneLabel(value, label, code) {
+  if (value !== null && (typeof value !== 'string'
+      || !WAVE_LABEL_RE.test(value))) {
+    throw err(code, `${label} must match ${WAVE_LABEL_RE} or be null`);
+  }
+  return value;
+}
+
+// Member provenance. `original` is an explicit declaration, not a default:
+// null means the plan does not know/declare the origin. A residual member
+// must carry both the cause and the date it was discovered mid-execution.
+function validateMemberOrigin(value, label, code) {
+  if (value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw err(code, `${label} must be an object or null`);
+  }
+  for (const k of Object.keys(value)) {
+    if (!['kind', 'cause', 'discoveredAt'].includes(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  if (value.kind !== 'original' && value.kind !== 'residual') {
+    throw err(code, `${label}.kind must be original|residual`);
+  }
+  if (value.kind === 'original') {
+    if ((value.cause !== undefined && value.cause !== null)
+        || (value.discoveredAt !== undefined
+          && value.discoveredAt !== null)) {
+      throw err(code,
+        `${label} original may not carry cause or discoveredAt`);
+    }
+    return { kind: 'original', cause: null, discoveredAt: null };
+  }
+  if (typeof value.cause !== 'string' || value.cause.trim() === '') {
+    throw err(code, `${label}.cause is required for residual members`);
+  }
+  if (value.discoveredAt === undefined || value.discoveredAt === null) {
+    throw err(code, `${label}.discoveredAt is required for residual members`);
+  }
+  validatePlanDate(value.discoveredAt, `${label}.discoveredAt`, code);
+  return {
+    kind: 'residual', cause: value.cause,
+    discoveredAt: value.discoveredAt,
+  };
+}
+
+// Plan-level owner escalation annotation. This intentionally does NOT mutate
+// task disposition: tasks.mjs owns lifecycle dispositions, while a plan can
+// already explain why a member is waiting on an owner design decision.
+function validateMemberBlocking(value, label, code) {
+  if (value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw err(code, `${label} must be an object or null`);
+  }
+  const keys = ['class', 'reason', 'since', 'decisionRef', 'status',
+    'resolution'];
+  for (const k of Object.keys(value)) {
+    if (!keys.includes(k)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${k}'`);
+    }
+  }
+  if (value.class !== OWNER_DECISION_BLOCKING_CLASS) {
+    throw err(code, `${label}.class must be owner-decision`);
+  }
+  if (typeof value.reason !== 'string' || value.reason.trim() === '') {
+    throw err(code, `${label}.reason must be a non-empty string`);
+  }
+  const status = value.status ?? 'pending';
+  if (!BLOCKING_STATUSES.has(status)) {
+    throw err(code, `${label}.status must be pending|resolved`);
+  }
+  if (value.since !== undefined && value.since !== null) {
+    validatePlanDate(value.since, `${label}.since`, code);
+  }
+  if (value.decisionRef !== undefined && value.decisionRef !== null
+      && (typeof value.decisionRef !== 'string'
+        || value.decisionRef.trim() === '')) {
+    throw err(code, `${label}.decisionRef must be a non-empty string or null`);
+  }
+  if (value.resolution !== undefined && value.resolution !== null
+      && (typeof value.resolution !== 'string'
+        || value.resolution.trim() === '')) {
+    throw err(code, `${label}.resolution must be a non-empty string or null`);
+  }
+  if (status === 'resolved'
+      && (typeof value.resolution !== 'string'
+        || value.resolution.trim() === '')) {
+    throw err(code, `${label}.resolution is required when status is resolved`);
+  }
+  if (status === 'pending' && value.resolution != null) {
+    throw err(code, `${label}.resolution requires status resolved`);
+  }
+  return {
+    class: OWNER_DECISION_BLOCKING_CLASS,
+    reason: value.reason,
+    since: value.since ?? null,
+    decisionRef: value.decisionRef ?? null,
+    status,
+    resolution: value.resolution ?? null,
+  };
 }
 
 // Per-member annotation validators shared by input and stored-shape
@@ -416,6 +764,18 @@ function validatePlanMemberExt(t, label, code) {
         `${label}.instructionPatches must be an array of non-empty strings or null`);
     }
     out.instructionPatches = t.instructionPatches;
+  }
+  if (t.wave !== undefined) {
+    out.wave = validateWaveLaneLabel(t.wave, `${label}.wave`, code);
+  }
+  if (t.lane !== undefined) {
+    out.lane = validateWaveLaneLabel(t.lane, `${label}.lane`, code);
+  }
+  if (t.origin !== undefined) {
+    out.origin = validateMemberOrigin(t.origin, `${label}.origin`, code);
+  }
+  if (t.blocking !== undefined) {
+    out.blocking = validateMemberBlocking(t.blocking, `${label}.blocking`, code);
   }
   return out;
 }
@@ -556,6 +916,58 @@ function requireKey(value, label) {
       `${label} must match ${KEY_RE}`);
   }
   return value;
+}
+
+// Cross-field wave consistency. Semantics are deliberately complementary,
+// not a replacement scheduler: the dependency DAG remains authoritative for
+// eligibility. Declared waves order cohorts for human/host coordination;
+// when both ends of a dependency declare waves, the dependency must sit in
+// a strictly earlier cohort. A member may remain unassigned, in which case
+// the derived scheduler still places it by dependency depth.
+function validateDeclaredWaveConsistency(tasks, waveOrder, label, code) {
+  const assigned = tasks.filter((t) => t.wave !== undefined
+    && t.wave !== null);
+  if (assigned.length === 0) return;
+  if (!Array.isArray(waveOrder) || waveOrder.length === 0) {
+    throw err(code,
+      `${label}: member wave assignments require a declared waveOrder`);
+  }
+  const order = new Map(waveOrder.map((wave, i) => [wave, i]));
+  const byKey = new Map(tasks.map((t) => [t.key, t]));
+  for (const t of assigned) {
+    if (!order.has(t.wave)) {
+      throw err(code,
+        `${label}: task '${t.key}' uses undeclared wave '${t.wave}'`);
+    }
+  }
+  const depsOf = new Map(tasks.map((t) => [t.key, t.dependsOn ?? []]));
+  const transitiveMemo = new Map();
+  const transitiveDeps = (key) => {
+    if (transitiveMemo.has(key)) return transitiveMemo.get(key);
+    const out = new Set();
+    const pending = [...(depsOf.get(key) ?? [])];
+    // Dedupe before expansion: this terminates even for a cyclic input. The
+    // DAG validator remains the authority for reporting the cycle itself.
+    while (pending.length > 0) {
+      const dep = pending.pop();
+      if (out.has(dep)) continue;
+      out.add(dep);
+      pending.push(...(depsOf.get(dep) ?? []));
+    }
+    transitiveMemo.set(key, out);
+    return out;
+  };
+  for (const t of tasks) {
+    if (t.wave === undefined || t.wave === null) continue;
+    for (const depKey of transitiveDeps(t.key)) {
+      const dep = byKey.get(depKey);
+      if (dep?.wave === undefined || dep?.wave === null) continue;
+      if (order.get(dep.wave) >= order.get(t.wave)) {
+        throw err(code,
+          `${label}: dependency '${depKey}' must be in an earlier wave than '${t.key}'`);
+      }
+    }
+  }
 }
 
 // Strict input validation + DAG check. Pure: no file access beyond scope
@@ -709,8 +1121,19 @@ export function validatePlanInput(ctx, input) {
     };
   });
 
-  const v3 = normalizePlanV3(input, seen,
+  let v3 = normalizePlanV3(input, seen,
     (msg) => err('INVALID_PLAN', `plan input: ${msg}`));
+  // New direction-only member annotations are V3 data. Unlike legacy member
+  // triage (which predates the versioned member extension contract and is
+  // still ignored on V1 for compatibility), these keys did not exist before
+  // this layer, so using one unambiguously upgrades the plan instead of
+  // silently dropping the declaration.
+  const hasDirectionMember = input.tasks.some((t) => t !== null
+    && typeof t === 'object' && !Array.isArray(t)
+    && ['wave', 'lane', 'origin', 'blocking'].some((k) => t[k] !== undefined));
+  if (v3 === null && hasDirectionMember) v3 = completePlanV3({});
+  validateDeclaredWaveConsistency(tasks, v3?.waveOrder ?? null,
+    'plan input', 'INVALID_PLAN');
   if (v3?.supersedes != null
       && !lstatOrNull(planFileAbs(ctx, v3.supersedes))) {
     throw err('PLAN_NOT_FOUND',
@@ -831,6 +1254,10 @@ export function preparePlan(ctx, input) {
           rationale: p.t.rationale ?? null,
           parameterOverrides: p.t.parameterOverrides ?? null,
           instructionPatches: p.t.instructionPatches ?? null,
+          wave: p.t.wave ?? null,
+          lane: p.t.lane ?? null,
+          origin: p.t.origin ?? null,
+          blocking: p.t.blocking ?? null,
           premortem: p.t.premortem ?? null,
           stopConditions: p.t.stopConditions ?? null,
           cynefin: p.t.cynefin ?? null,
@@ -970,7 +1397,10 @@ export function validatePlanShape(plan, label = 'plan') {
     // Same validators as input: triage map keys must be plan task keys.
     try {
       normalizePlanV3(plan, keys, (m) => { throw new Error(m); });
+      validateDeclaredWaveConsistency(plan.tasks, plan.waveOrder ?? null,
+        label, 'PLAN_MALFORMED');
     } catch (e) {
+      if (e && e.code === 'PLAN_MALFORMED') throw e;
       throw err('PLAN_MALFORMED', `${label}: ${e.message}`);
     }
   } else {
@@ -1093,6 +1523,10 @@ export function nextPlanTasks(ctx, key) {
       blockedBy: unfinished,
       ...(t.triage !== undefined
         ? { triage: t.triage, triageReason: t.triageReason } : {}),
+      ...(t.wave !== undefined ? { wave: t.wave } : {}),
+      ...(t.lane !== undefined ? { lane: t.lane } : {}),
+      ...(t.origin !== undefined ? { origin: t.origin } : {}),
+      ...(t.blocking !== undefined ? { blocking: t.blocking } : {}),
     };
   });
 }
@@ -1334,6 +1768,10 @@ export function createOwnedPlanStore(ctx, options) {
             rationale: t.rationale ?? null,
             parameterOverrides: t.parameterOverrides ?? null,
             instructionPatches: t.instructionPatches ?? null,
+            wave: t.wave ?? null,
+            lane: t.lane ?? null,
+            origin: t.origin ?? null,
+            blocking: t.blocking ?? null,
             premortem: t.premortem ?? null,
             stopConditions: t.stopConditions ?? null,
             cynefin: t.cynefin ?? null,
@@ -1346,7 +1784,8 @@ export function createOwnedPlanStore(ctx, options) {
       ...(doc.schemaVersion >= 2
         ? { specId: doc.specId, designId: doc.designId } : {}),
       ...(doc.schemaVersion === 3
-        ? Object.fromEntries([...PLAN_V3_KEYS].map((k) => [k, doc[k]]))
+        ? completePlanV3(Object.fromEntries(
+          [...PLAN_V3_KEYS, ...PLAN_V3_EXT_KEYS].map((k) => [k, doc[k]])))
         : {}),
     };
     // Revalidate the emitted shape before the CAS write: a malformed
@@ -1519,6 +1958,89 @@ export function createOwnedPlanStore(ctx, options) {
   return Object.freeze({ prepare, create, get, update });
 }
 
+function emptyWaveCounts() {
+  return {
+    total: 0, ready: 0, blocked: 0, active: 0, closed: 0, triaged: 0,
+    residual: 0, ownerDecision: 0,
+  };
+}
+
+function countWaveMembers(members) {
+  const counts = emptyWaveCounts();
+  for (const m of members) {
+    counts.total += 1;
+    if (Object.hasOwn(counts, m.status)) counts[m.status] += 1;
+    if (m.origin?.kind === 'residual') counts.residual += 1;
+    if (m.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
+        && m.blocking.status === 'pending') {
+      counts.ownerDecision += 1;
+    }
+  }
+  return counts;
+}
+
+function summarizeWaveMembers(members) {
+  const lanes = new Map();
+  for (const m of members) {
+    const lane = m.lane ?? null;
+    if (!lanes.has(lane)) lanes.set(lane, []);
+    lanes.get(lane).push(m);
+  }
+  return {
+    counts: countWaveMembers(members),
+    lanes: [...lanes.entries()].map(([lane, laneMembers]) => ({
+      lane,
+      laneMode: lane === null ? 'not-lane-constrained' : 'serial-within-lane',
+      tasks: laneMembers.map((m) => m.key),
+      counts: countWaveMembers(laneMembers),
+    })),
+    tasks: members,
+  };
+}
+
+// Declared-wave readiness is an overlay on live readiness. It deliberately
+// complements rather than replaces the derived DAG schedule: waveOrder
+// coordinates human/host cohorts and lanes, while dependency depth remains
+// the machine authority for what may start. All plan members are counted,
+// including closed and triaged members, so a wave retrospective does not
+// lose work already done or intentionally dropped.
+function buildDeclaredWaveReadiness(plan, readiness) {
+  if (plan.schemaVersion !== 3 || !Array.isArray(plan.waveOrder)) return null;
+  const live = new Map(readiness.map((t) => [t.key, t]));
+  const members = plan.tasks.map((t) => {
+    const r = live.get(t.key) ?? {};
+    return {
+      key: t.key,
+      id: r.id ?? t.id,
+      state: r.state ?? null,
+      status: r.status ?? 'unknown',
+      blockedBy: r.blockedBy ?? [],
+      wave: t.wave ?? null,
+      lane: t.lane ?? null,
+      origin: t.origin ?? null,
+      blocking: t.blocking ?? null,
+      triage: t.triage ?? null,
+      triageReason: t.triageReason ?? null,
+    };
+  });
+  const grouped = new Map(plan.waveOrder.map((wave) => [wave, []]));
+  const unassigned = [];
+  for (const m of members) {
+    if (m.wave !== null && grouped.has(m.wave)) grouped.get(m.wave).push(m);
+    else unassigned.push(m);
+  }
+  return {
+    semantics: 'declared-cohorts-complement-derived-dag-waves',
+    ordering: [...plan.waveOrder],
+    waves: plan.waveOrder.map((wave) => ({
+      wave,
+      ...summarizeWaveMembers(grouped.get(wave)),
+    })),
+    unassigned: { wave: null, ...summarizeWaveMembers(unassigned) },
+    counts: countWaveMembers(members),
+  };
+}
+
 // Execution schedule: groups a plan's open, non-triaged tasks into waves
 // by dependency depth. A task enters wave W once every unfinished
 // dependency sits in an earlier wave; closed deps are already satisfied.
@@ -1550,19 +2072,65 @@ export function planWaves(ctx, key) {
     waves.push(wave.map((k) => {
       const t = statuses.get(k);
       return { key: k, id: t.id, state: t.state, status: t.status,
-        ...(t.triage !== undefined ? { triage: t.triage } : {}) };
+        ...(t.triage !== undefined ? { triage: t.triage } : {}),
+        ...(t.wave !== undefined ? { wave: t.wave } : {}),
+        ...(t.lane !== undefined ? { lane: t.lane } : {}),
+        ...(t.origin !== undefined ? { origin: t.origin } : {}),
+        ...(t.blocking !== undefined ? { blocking: t.blocking } : {}) };
     }));
   }
+  const readiness = [...statuses.values()];
   return {
     plan: { key: plan.key, title: plan.title },
-    waves: waves.map((tasks, i) => ({ wave: i, parallel: tasks.length > 1,
-      tasks })),
+    waves: waves.map((tasks, i) => {
+      const laneGroups = [...tasks.reduce((lanes, t) => {
+        const lane = t.lane ?? null;
+        if (!lanes.has(lane)) lanes.set(lane, []);
+        lanes.get(lane).push(t.key);
+        return lanes;
+      }, new Map()).entries()].map(([lane, keys]) => ({
+        lane,
+        laneMode: lane === null ? 'not-lane-constrained' : 'serial-within-lane',
+        tasks: keys,
+      }));
+      return {
+        wave: i,
+        // Dependency-parallel remains the legacy meaning of `parallel`; lanes
+        // are a coordination protocol layered on top. A host that honors lanes
+        // treats entries in one lane as a serial channel and may parallelize
+        // across distinct lanes only when scope/policy allow it.
+        parallel: tasks.length > 1,
+        lanes: laneGroups,
+        laneParallelWidth: laneGroups.reduce((width, group) => width
+          + (group.lane === null ? group.tasks.length : 1), 0),
+        tasks,
+      };
+    }),
+    waveReadiness: buildDeclaredWaveReadiness(plan, readiness),
     unscheduled: [...pending].map((k) => ({ key: k,
       ...(statuses.get(k) ?? {}) })),
     closed: [...statuses.values()].filter((t) => t.status === 'closed')
       .map((t) => t.key),
     triaged: [...statuses.values()].filter((t) => t.status === 'triaged')
       .map((t) => ({ key: t.key, triage: t.triage, reason: t.triageReason })),
+  };
+}
+
+// Read model used by the CLI: the derived DAG schedule plus the declared
+// cohort overlay in one bounded payload. `declared` is null for plans that
+// do not opt into waveOrder; `derived` remains populated either way.
+export function planWaveReadiness(ctx, key) {
+  const schedule = planWaves(ctx, key);
+  return {
+    schemaVersion: 1,
+    plan: schedule.plan,
+    declared: schedule.waveReadiness,
+    derived: {
+      waves: schedule.waves,
+      unscheduled: schedule.unscheduled,
+      closed: schedule.closed,
+      triaged: schedule.triaged,
+    },
   };
 }
 
@@ -1677,6 +2245,18 @@ export function previewPlan(ctx, key) {
         note: 'blocked by triaged member(s)' });
     }
   }
+  // Owner-decision annotations are escalation points, not task dispositions.
+  // Surface them in the x-ray even when the DAG would otherwise call the
+  // member ready: dependency readiness and decision readiness are distinct.
+  for (const t of plan.tasks) {
+    if (t.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
+        && t.blocking.status === 'pending') {
+      risks.push({ kind: 'owner-decision', member: t.key,
+        reason: t.blocking.reason, since: t.blocking.since,
+        decisionRef: t.blocking.decisionRef,
+        note: 'member is waiting on an owner decision (plan annotation)' });
+    }
+  }
   // nextPlanTasks/planWaves ignore terminal dispositions — a dropped
   // member in a non-terminal state is still scheduled. Flag it instead
   // of changing upstream semantics (out of scope for a read-only
@@ -1745,6 +2325,18 @@ export function previewPlan(ctx, key) {
       note: 'member read failures — see orderingRisks' },
     waves: schedule.waves,
     unscheduled: schedule.unscheduled,
+    waveReadiness: schedule.waveReadiness ?? null,
+    governance: {
+      // Plan-level declarations are constraints/evidence for hosts and
+      // reviewers. They do not weaken member transition gates: budget and
+      // closeContract remain policy inputs, and standingAuthorizations are
+      // references to owner approval evidence rather than executable grants.
+      aggregateRisk: plan.aggregateRisk ?? null,
+      closeContract: plan.closeContract ?? null,
+      standingAuthorizations: plan.standingAuthorizations ?? null,
+      budget: plan.budget ?? null,
+      enforcement: 'declarative-at-plan-layer; transition-and-approval-gates-unchanged',
+    },
     orderingRisks: risks,
     tokenEstimate: {
       estimator: TOKEN_ESTIMATOR,
@@ -1940,6 +2532,7 @@ export function concludePlan(ctx, key,
     status: derivePlanStatus(members),
     partial,
     counts,
+    ...(plan.closeContract ? { closeContract: plan.closeContract } : {}),
     members: members.map((m) => ({
       key: m.key, id: m.id, state: m.state, outcome: m.outcome,
       durationMs: m.durationMs, skills: m.skills,

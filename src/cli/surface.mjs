@@ -568,7 +568,8 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config'], pos: 1, usage: 'plan show KEY',
   },
   'plan next': {
-    flags: ['--project', '--config'], pos: 1, usage: 'plan next KEY',
+    flags: ['--project', '--config', '--waves'], pos: 1,
+    usage: 'plan next KEY [--waves]',
   },
   'plan status': {
     flags: ['--project', '--config'], pos: 1, usage: 'plan status KEY',

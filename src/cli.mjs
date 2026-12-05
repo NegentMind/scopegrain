@@ -246,7 +246,7 @@ const BOOL_FLAGS = new Set([
   '--repin',
   '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks',
+  '--install-hooks', '--waves',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);

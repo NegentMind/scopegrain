@@ -7,7 +7,7 @@ export async function cmdPlan(sub, positional, flags) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
   const {
     concludePlan, getPlan, listPlans, nextPlanTasks, planStatus,
-    previewPlan,
+    planWaveReadiness, previewPlan,
     preparePlan, recordPlanRun,
   } = await import('../core/plans.mjs');
   const ctx = resolveContext({
@@ -29,7 +29,10 @@ export async function cmdPlan(sub, positional, flags) {
   }
   if (sub === 'list') return listPlans(ctx);
   if (sub === 'show') return getPlan(ctx, positional[0]);
-  if (sub === 'next') return { tasks: nextPlanTasks(ctx, positional[0]) };
+  if (sub === 'next') {
+    if (flags['--waves']) return planWaveReadiness(ctx, positional[0]);
+    return { tasks: nextPlanTasks(ctx, positional[0]) };
+  }
   if (sub === 'status') return planStatus(ctx, positional[0]);
   if (sub === 'preview') return previewPlan(ctx, positional[0]);
   if (sub === 'conclude') {
