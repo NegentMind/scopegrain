@@ -3,8 +3,8 @@
 
 <!-- GENERATED:reference-state -->
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
-state: `develop` branch, `scopegrain@0.1.1`, catalog `144` entries (`manifest.json`
-v`0.1.9`, physically organized into the `core`, `advanced` and `experimental` tiers); the
+state: `develop` branch, `scopegrain@0.1.1`, catalog `145` entries (`manifest.json`
+v`0.1.10`, physically organized into the `core`, `advanced` and `experimental` tiers); the
 current test-suite figure is recorded in [verification](verification.md) (it changes with
 every run).
 <!-- /GENERATED:reference-state -->
@@ -24,11 +24,11 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 172 registered subcommands across 45 dispatcher families, lazy per-command imports | Human and agent |
+| CLI `bin/scopegrain.mjs` | 174 registered subcommands across 46 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 43 `scopegrain_*` tools: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 10 writers (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 38 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
-| Catalog `resources/manifest.json` | 144 entries + 36 aliases | Projectable into the project |
+| Catalog `resources/manifest.json` | 145 entries + 36 aliases | Projectable into the project |
 <!-- /GENERATED:entry-surface-rows -->
 
 ---
@@ -53,26 +53,27 @@ every run).
 
 | Command | What it does |
 |---|---|
-| `context [--tail N] [--no-vantadb] [--no-structure]` | Session-start packet: instructions, user's `context.md`, `locale`, workspace, ready tasks, goals, pending journal, recent worklog (degradable, never aborts). `--no-structure` serves the persisted index without rescanning (`structureDebounceMs` exists at API level); `tokenEstimate` declares `excludesSelf:true` plus the self-inclusive `wire` figure; `warnings[]` flags the wire exceeding the advisory `packetBudgetTokens` budget (16000, `policy/operation-limits.json`) |
+| `context [--tail N] [--no-vantadb] [--no-structure]` | Session-start packet: instructions, user's `context.md`, `locale`, workspace, ready tasks, goals, pending journal, recent worklog and the journal-verified structured savepoint (degradable, never aborts). `--no-structure` serves the persisted index without rescanning (`structureDebounceMs` exists at API level); `tokenEstimate` declares `excludesSelf:true` plus the self-inclusive `wire` figure; `warnings[]` flags the wire exceeding the advisory `packetBudgetTokens` budget (16000, `policy/operation-limits.json`) |
 | `workflow COMMAND` | Packet for an installed command: resources + modes + host + profile + interaction |
 | `task check-action` | Gate: may ACTION run against the task now? (abstract actions read/edit/propose/…; `interceptsNativeTools:false` in core/policy — installed edit-class hook-gates are a separate explicit channel) |
 | `task gate` | Decision endpoint for host hooks: same check plus exit contract 0/2/3/1 (fail-closed) |
 | `host gate` | Read-only gate-channel proposal; Devin/OpenCode/Antigravity project artifacts installable through `host activate --apply` for edit-class tools, while the rest stays manual or `documented-only` |
-| `task suggest` | Suggestive task-type → capability heuristic: ranked candidates with declared `reasons`; never injects into the packet. `--record --skills` persists an explicit selection to `task.skills` + an auditable `SKILLS_CARGADAS[phase]` note |
+| `task suggest` | Suggestive task-type → capability heuristic: ranked candidates with declared `reasons`, protective risk pins and a bounded historical-outcome adjustment; never injects into the packet. `--record --skills` persists an explicit selection to `task.skills` + an auditable `SKILLS_CARGADAS[phase]` note |
 | `methodology check` | Task readiness toward `ACT`/`ACCEPT` per methodological mode; `--outcome-evidence` simulates the report |
+| `savepoint save/show` | Structured continuity savepoint (active session/task, hypotheses, pending decisions, `nextStep`): full-snapshot create/supersede in one journaled CAS operation; reads verify the tip against the journal and degrade fail-closed |
 
 ### 2.3 Tasks, plans, sessions
 
 | Command | What it does |
 |---|---|
-| `task create/list/show` | V3 records with dependencies, scope, methodology |
-| `task meta` | Updates fields (controlled patch, revision bump) |
+| `task create/list/show` | V3 records with dependencies, scope, methodology; additive `tags` extension (≤32 bounded free-form labels) and structured `blastRadius` (`summary`, canonical `affectedPaths`, `riskNote`) |
+| `task meta` | Updates fields (controlled patch, revision bump), including CAS set/clear of `tags` and `blastRadius` |
 | `task disposition` | `deferred\|icebox\|future\|discarded\|cancelled`; discarded/cancelled block everything except ABANDON |
 | `task note` / `task step` | Notes and per-step state (pending/done/skipped) |
 | `task transition` | CAS + evidence + methodological gate + terminal dispositions |
 | `task doc` | Renders the task's contract document |
-| `plan create/list/show/next` | Plans with tasks and dependencies |
-| `plan run` | Wave scheduling honoring the dependency DAG |
+| `plan create/list/show/next` | Plans with tasks and dependencies; V3 accepts `waveOrder`, member `wave`/`lane`, residual `origin` and owner-decision `blocking`, plus declarative `aggregateRisk`/`closeContract`/`standingAuthorizations` governance; `plan next --waves` exposes declared cohorts + the derived DAG schedule |
+| `plan run` | Wave scheduling honoring the dependency DAG; declared lanes surface as serial coordination channels without replacing the DAG |
 | `session create/show/record/resume` | Sessions with explicit operation budget (`maxSessionEvents` limit), CAS, own lock, ACT events; optional self-reported token budget (`tokenLimit`, `self-reported-unverified`) |
 
 ### 2.4 Journal (transactional integrity)
@@ -103,9 +104,9 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 
 | Command | What it does |
 |---|---|
-| `memory add/list --log lessons\|outcomes\|progress` | JSONL worklogs; rotation to `memory/archive/` >1 MiB (best-effort); bounded tail-window reads |
+| `memory add/list --log lessons\|outcomes\|progress` | JSONL worklogs; best-effort rotation to `memory/archive/` by size, maximum line window or episodic-log inactivity TTL; bounded tail-window reads with archive-aware continuation where the consumer opts in |
 | `goal create/list/transition` | Goals linked to tasks, aggregate progress |
-| `metrics` | Store aggregates + outcome rates |
+| `metrics` | Store aggregates + per-skill outcome rates derived from active and archived logs, with explicit coverage |
 | `report save/list` | Persisted reports |
 | `activity record` | Activity linking task + progress |
 
@@ -180,9 +181,9 @@ committed+acked events.
 The tables above list verbs, not their write contract. How to read them
 (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
-- **Preview by default, writes with `--apply`** (six verbs):
+- **Preview by default, writes with `--apply`** (seven verbs):
   `helper install`, `report save`, `task activate`, `task deactivate`,
-  `task doc` and `journal checkpoint`. Without the flag they return
+  `task doc`, `journal checkpoint` and `savepoint save`. Without the flag they return
   `mode: 'dry-run'`, `applied: false` and a `plan` with the exact effect;
   every other mutating CLI verb follows the same convention.
 - **Documented exception — `dist` local registry**: `extension-register`,
@@ -340,21 +341,27 @@ plus `RESEARCH`, `STALL`, `ABANDON` (terminal). Rules:
 
 <!-- GENERATED:canonical-resources -->
 The manifest's canonical entries are physically organized by tier: `core/` = 89, `advanced/`
-= 54 and `experimental/` = 1 catalog resources; `resources/i18n/` holds translations outside
-that count. Inventory by kind: 44 skills · 23 rules · 18 commands · 15 agents · 27
-references · 11 prompts · 5 profiles · 1 mcp = **144 entries** + 36 aliases. `manifest.json`
-v`0.1.9` is the catalog with SHA snapshots (`catalog check` verifies drift;
+= 55 and `experimental/` = 1 catalog resources; `resources/i18n/` holds translations outside
+that count. Inventory by kind: 44 skills · 23 rules · 19 commands · 15 agents · 27
+references · 11 prompts · 5 profiles · 1 mcp = **145 entries** + 36 aliases. `manifest.json`
+v`0.1.10` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via `init`/`update`, opt-in versioning
 per category. Required profile keys are `skills`/`rules`/`references`; `mcps` is optional
 (per-profile MCP descriptor gating — `core` declares `mcp/scopegrain`, supplementing every
 packet).
 <!-- /GENERATED:canonical-resources -->
 
+The advanced `rollback-release` command completes the `assess-release` →
+`plan-recovery` cycle: it executes only an approved rollback plan, freezes
+pre-state evidence, treats commit/push/deploy/publish/migration/notification/
+deletion as distinct gates, and closes with explicit verification and
+communication.
+
 ## 10. State and paths
 
 | Key | Default | Contents |
 |---|---|---|
-| `state` | `.scopegrain/state/` | journal, sessions, workspace, verify-commands, record-ownership, init-session, `cache/structure-index.json`, `cache/catalog-fingerprint.json` (verify-then-pin catalog fingerprint cache; per-resource re-hash still enforced at serve time) |
+| `state` | `.scopegrain/state/` | journal, sessions, workspace, verify-commands, record-ownership, init-session, `savepoint.json` (mutable tip verified against the journal), `cache/structure-index.json`, `cache/catalog-fingerprint.json` (verify-then-pin catalog fingerprint cache; per-resource re-hash still enforced at serve time) |
 | `plans` | `.scopegrain/plans/` | plans + `specs/` |
 | `tasks` | `.scopegrain/tasks/` | task records |
 | `reports` | `.scopegrain/reports/` | reports + `reviews/` (fixed) |

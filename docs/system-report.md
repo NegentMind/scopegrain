@@ -73,13 +73,13 @@ otra maquina de estados.
 ## 5. Inventario del catalogo
 
 <!-- GENERATED:catalog-inventory -->
-El inventario del manifest activo (`resources/manifest.json` v`0.1.9`)
-contiene **144 entradas**:
+El inventario del manifest activo (`resources/manifest.json` v`0.1.10`)
+contiene **145 entradas**:
 
 | Tipo | Cantidad |
 | --- | ---: |
 | `agent` | 15 |
-| `command` | 18 |
+| `command` | 19 |
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 11 |
@@ -96,7 +96,7 @@ snapshots no constituyen autorizacion para activar herramientas.
 
 ### Procedimientos
 
-Los <!-- GENERATED:catalog-command-count -->18<!-- /GENERATED:catalog-command-count --> comandos del catalogo se agrupan por responsabilidad:
+Los <!-- GENERATED:catalog-command-count -->19<!-- /GENERATED:catalog-command-count --> comandos del catalogo se agrupan por responsabilidad:
 
 - Planificacion y ejecucion: `plan-work`, `implement-task`,
   `coordinate-plan`, `specify-change`, `triage-work`.

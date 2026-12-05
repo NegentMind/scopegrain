@@ -325,7 +325,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 254,
+        "created": 256,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -353,6 +353,7 @@
           ".scopegrain/commands/compare-options.md",
           ".scopegrain/commands/assess-release.md",
           ".scopegrain/commands/plan-recovery.md",
+          ".scopegrain/commands/rollback-release.md",
           ".scopegrain/commands/simplify-code.md",
           ".scopegrain/commands/analyze-structure.md",
           ".scopegrain/commands/audit-web-performance.md",
@@ -498,6 +499,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-compare-options/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-assess-release/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-recovery/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rollback-release/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-simplify-code/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-analyze-structure/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-web-performance/SKILL.md",
@@ -584,7 +586,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 254,
+          "create": 256,
           "noop": 0,
           "conflict": 0
         }
@@ -675,6 +677,7 @@
           ]
         },
         "activeTask": null,
+        "savepoint": null,
         "tasks": {
           "total": 0,
           "open": 0,
@@ -1022,12 +1025,12 @@
           {
             "name": "catalog",
             "ok": true,
-            "detail": "144 catalog entries validated"
+            "detail": "145 catalog entries validated"
           },
           {
             "name": "workspace-catalog",
             "ok": true,
-            "detail": "snapshot integrity hash-verified (144 entries)"
+            "detail": "snapshot integrity hash-verified (145 entries)"
           },
           {
             "name": "rule-overlay",
@@ -1152,7 +1155,7 @@
           {
             "name": "host-fragments",
             "ok": true,
-            "detail": "claude: 0 ok, 94 pending",
+            "detail": "claude: 0 ok, 95 pending",
             "supportTiers": {
               "claude": "experimental"
             }
@@ -1226,5 +1229,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "62a45b85f382068e247c810927caeeff31f4622ca751ffd8ec8cec44088c2f4b"
+  "storeHash": "1e83fb339f21325726b16ba68578fce439f156898cdc41974412df2a518093a9"
 }

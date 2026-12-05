@@ -32,7 +32,7 @@ const CFG = '.scopegrain/config.json';
 // Activation shape, policy enforcement and host-format rendering are
 // catalog-size independent. Use the shared three-resource installation
 // (real templates and host policies) instead of re-reading the full
-// 144-entry catalog for every preview/apply assertion.
+// 145-entry catalog for every preview/apply assertion.
 const miniInstall = () => lifecycleInstallRoot();
 const withMini = (opts) => ({ installRoot: miniInstall(), ...opts });
 function prepareActivation(ctx, opts) {

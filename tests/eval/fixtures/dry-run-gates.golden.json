@@ -437,6 +437,10 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/commands/rollback-release.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/commands/simplify-code.md",
             "action": "create"
           },
@@ -1017,6 +1021,10 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rollback-release/SKILL.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-simplify-code/SKILL.md",
             "action": "create"
           },
@@ -1378,7 +1386,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 254,
+        "created": 256,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -1406,6 +1414,7 @@
           ".scopegrain/commands/compare-options.md",
           ".scopegrain/commands/assess-release.md",
           ".scopegrain/commands/plan-recovery.md",
+          ".scopegrain/commands/rollback-release.md",
           ".scopegrain/commands/simplify-code.md",
           ".scopegrain/commands/analyze-structure.md",
           ".scopegrain/commands/audit-web-performance.md",
@@ -1551,6 +1560,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-compare-options/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-assess-release/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-recovery/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rollback-release/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-simplify-code/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-analyze-structure/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit-web-performance/SKILL.md",
@@ -1637,7 +1647,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 254,
+          "create": 256,
           "noop": 0,
           "conflict": 0
         }
@@ -1886,5 +1896,5 @@
       }
     }
   ],
-  "storeHash": "a38e13b10cb28f01b539db19af18c0f2cb46c877530372bf406b4e21df87b53f"
+  "storeHash": "ded2fd32e7d17d8f80c35f9669f2e2549baedfb9bfae997fcf45bc1f5dccde87"
 }

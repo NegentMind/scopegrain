@@ -2,8 +2,8 @@
 
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
-referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `144` entradas (`manifest.json`
-v`0.1.9`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `145` entradas (`manifest.json`
+v`0.1.10`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -19,11 +19,11 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 172 subcomandos registrados en 45 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 174 subcomandos registrados en 46 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 43 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 10 de escritura (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
-| Catálogo `resources/manifest.json` | 144 entradas + 36 aliases | Proyectable al proyecto |
+| Catálogo `resources/manifest.json` | 145 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
 ---
@@ -48,20 +48,21 @@ ejecución).
 
 | Comando | Qué hace |
 |---|---|
-| `context [--tail N] [--no-vantadb] [--no-structure]` | Packet de arranque de sesión: instrucciones, `context.md` del usuario, `locale`, workspace, tareas listas, goals, journal pendiente, worklog reciente (degradable, nunca aborta). `--no-structure` sirve el índice persistido sin re-escanear (`structureDebounceMs` existe a nivel API); `tokenEstimate` declara `excludesSelf:true` y la cifra auto-inclusiva `wire`; `warnings[]` avisa cuando el wire supera el presupuesto advisory `packetBudgetTokens` (16000, `policy/operation-limits.json`) |
+| `context [--tail N] [--no-vantadb] [--no-structure]` | Packet de arranque de sesión: instrucciones, `context.md` del usuario, `locale`, workspace, tareas listas, goals, journal pendiente, worklog reciente y savepoint estructurado verificado por journal (degradable, nunca aborta). `--no-structure` sirve el índice persistido sin re-escanear (`structureDebounceMs` existe a nivel API); `tokenEstimate` declara `excludesSelf:true` y la cifra auto-inclusiva `wire`; `warnings[]` avisa cuando el wire supera el presupuesto advisory `packetBudgetTokens` (16000, `policy/operation-limits.json`) |
 | `workflow COMMAND` | Packet de un comando instalado: resources + modes + host + profile + interaction |
 | `task check-action` | Gate: ¿puedo ejecutar ACTION sobre la tarea ahora? (acciones abstractas read/edit/propose/…; `interceptsNativeTools:false` en core/policy — los hook-gates edit-class instalados son un canal explícito separado) |
 | `task gate` | Endpoint de decisión para hooks de host: mismo chequeo + contrato de salida 0/2/3/1 (fail-closed) |
 | `host gate` | Propuesta read-only del canal de gate; Devin/OpenCode/Antigravity proyectan artifacts instalables por `host activate --apply` para clase edición, el resto queda manual o `documented-only` |
-| `task suggest` | Heurístico sugerente tipo-tarea → capacidades: candidatas rankeadas con `reasons` declaradas; nunca inyecta en el packet. `--record --skills` persiste una selección explícita en `task.skills` + nota auditable `SKILLS_CARGADAS[fase]` |
+| `task suggest` | Heurístico sugerente tipo-tarea → capacidades: candidatas rankeadas con `reasons` declaradas, pins protectores de riesgo y ajuste acotado por outcomes históricos; nunca inyecta en el packet. `--record --skills` persiste una selección explícita en `task.skills` + nota auditable `SKILLS_CARGADAS[fase]` |
 | `methodology check` | Readiness de tarea hacia `ACT`/`ACCEPT` según modo metodológico; `--outcome-evidence` simula el report |
+| `savepoint save/show` | Savepoint estructurado de continuidad (sesión/tarea activa, hipótesis, decisiones pendientes, `nextStep`): snapshot completo create/supersede en una operación journaled CAS; la lectura verifica el tip contra el journal y degrada fail-closed |
 
 ### 2.3 Tareas, planes, sesiones
 
 | Comando | Qué hace |
 |---|---|
-| `task create/list/show` | Records V3 con dependencias, scope, metodología |
-| `task meta` | Actualiza campos (patch controlado, bump de revisión) |
+| `task create/list/show` | Records V3 con dependencias, scope, metodología; extensión aditiva `tags` (≤32 etiquetas libres acotadas) y `blastRadius` estructurado (`summary`, `affectedPaths` canónicas, `riskNote`) |
+| `task meta` | Actualiza campos (patch controlado, bump de revisión), incluidos set/clear CAS de `tags` y `blastRadius` |
 | `task disposition` | `deferred\|icebox\|future\|discarded\|cancelled`; discarded/cancelled bloquean todo salvo ABANDON |
 | `task note` / `task step` | Notas y estado por paso (pending/done/skipped) |
 | `task transition` | CAS + evidencia + gate metodológico + disposiciones terminales |
@@ -70,9 +71,9 @@ ejecución).
 | `task converge` | Compara implementación vs spec/plan/tasks → findings tipados + veredicto; `--record` persiste create-only |
 | `task analyze` | Reporte cross-artifact con severidades y cobertura spec↔plan↔tasks |
 | `task checklist` | Artefactos `CHK###` reviewer-owned (create-only, CAS, gate en converge) |
-| `plan create/list/show/next` | Planes con tasks y dependencias |
+| `plan create/list/show/next` | Planes con tasks y dependencias; V3 admite `waveOrder`, miembros con `wave`/`lane`, `origin` residual y `blocking` owner-decision, más gobernanza declarativa `aggregateRisk`/`closeContract`/`standingAuthorizations`; `plan next --waves` expone cohortes declaradas + schedule DAG derivado |
 | `plan stories` | Render `tasks.md` por user-story (`T###`, `[P]`, fases) |
-| `plan run` | Scheduling por olas respetando el DAG de dependencias |
+| `plan run` | Scheduling por olas respetando el DAG de dependencias; las lanes declaradas se exponen como canales seriales de coordinación sin reemplazar el DAG |
 | `session create/show/record/resume` | Sesiones con presupuesto explícito de operaciones (límite `maxSessionEvents`), CAS, lock propio, eventos ACT; presupuesto de tokens auto-reportados opcional (`tokenLimit`, `self-reported-unverified`) |
 
 ### 2.4 Journal (integridad transaccional)
@@ -102,9 +103,9 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 
 | Comando | Qué hace |
 |---|---|
-| `memory add/list --log lessons\|outcomes\|progress` | Worklogs JSONL; rotación a `memory/archive/` >1 MiB (best-effort); lectura por ventana de cola acotada |
+| `memory add/list --log lessons\|outcomes\|progress` | Worklogs JSONL; rotación best-effort a `memory/archive/` por tamaño, ventana máxima de líneas o TTL de inactividad en logs episódicos; lectura por ventana de cola acotada con continuación archive-aware donde el consumidor lo pide |
 | `goal create/list/transition` | Goals vinculados a tareas, progreso agregado |
-| `metrics` | Agregados de store + tasas de outcome |
+| `metrics` | Agregados de store + tasas de outcome por skill derivadas del log activo y archivado, con cobertura explícita |
 | `report save/list` | Reports persistidos |
 | `activity record` | Actividad que enlaza tarea + progreso |
 
@@ -179,9 +180,9 @@ committed+acked.
 Las tablas de arriba enumeran verbos, no su contrato de escritura. Cómo
 leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
-- **Preview por defecto, escribe con `--apply`** (seis verbos):
+- **Preview por defecto, escribe con `--apply`** (siete verbos):
   `helper install`, `report save`, `task activate`, `task deactivate`,
-  `task doc` y `journal checkpoint`. Sin el flag devuelven
+  `task doc`, `journal checkpoint` y `savepoint save`. Sin el flag devuelven
   `mode: 'dry-run'`, `applied: false` y un `plan` con el efecto exacto;
   el resto de verbos mutantes del CLI sigue la misma convención.
 - **Excepción normada — registro local de `dist`**: `extension-register`,
@@ -334,21 +335,26 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 
 <!-- GENERATED:canonical-resources -->
 Las entradas canónicas del manifest se organizan físicamente por tiers: `core/` = 89,
-`advanced/` = 54 y `experimental/` = 1 recursos de catálogo; `resources/i18n/` contiene
-traducciones fuera de ese conteo. Inventario por tipo: 44 skills · 23 rules · 18 commands ·
-15 agents · 27 references · 11 prompts · 5 profiles · 1 mcp = **144 entradas** + 36 aliases.
-`manifest.json` v`0.1.9` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`advanced/` = 55 y `experimental/` = 1 recursos de catálogo; `resources/i18n/` contiene
+traducciones fuera de ese conteo. Inventario por tipo: 44 skills · 23 rules · 19 commands ·
+15 agents · 27 references · 11 prompts · 5 profiles · 1 mcp = **145 entradas** + 36 aliases.
+`manifest.json` v`0.1.10` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que
 suplementa todo packet).
 <!-- /GENERATED:canonical-resources -->
 
+El comando avanzado `rollback-release` completa el ciclo `assess-release` →
+`plan-recovery`: ejecuta solo un plan de rollback aprobado, congela evidencia
+previa, separa commit/push/deploy/publish/migración/notificación/borrado como
+puertas distintas y cierra con verificación y comunicación explícitas.
+
 ## 10. Estado y rutas
 
 | Clave | Default | Contenido |
 |---|---|---|
-| `state` | `.scopegrain/state/` | journal, sessions, workspace, verify-commands, record-ownership, init-session, `cache/structure-index.json`, `cache/catalog-fingerprint.json` (cache verify-then-pin del fingerprint del catálogo; el re-hash por recurso sigue enforceado al servir) |
+| `state` | `.scopegrain/state/` | journal, sessions, workspace, verify-commands, record-ownership, init-session, `savepoint.json` (tip mutable verificado contra journal), `cache/structure-index.json`, `cache/catalog-fingerprint.json` (cache verify-then-pin del fingerprint del catálogo; el re-hash por recurso sigue enforceado al servir) |
 | `plans` | `.scopegrain/plans/` | planes + `specs/` |
 | `tasks` | `.scopegrain/tasks/` | records de tarea |
 | `reports` | `.scopegrain/reports/` | reports + `reviews/` (fijo) |

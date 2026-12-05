@@ -119,7 +119,7 @@ test('extractCliVerbs reads the real COMMANDS table', () => {
   const src = fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'cli.mjs'), 'utf8');
   const verbs = extractCliVerbs(src);
-  assert.equal(verbs.length, 172);
+  assert.equal(verbs.length, 174);
   for (const v of ['doctor', 'init', 'task create', 'task check-action',
     'catalog legacy-show', 'verify run', 'view', 'mcp']) {
     assert.ok(verbs.includes(v), `missing verb ${v}`);
@@ -163,17 +163,17 @@ test('capability count scanner reads markdown-wrapped bilingual counts', () => {
   const s = scanDocSurface([
     'catálogo `142` entradas',
     'MCP — 43 `scopegrain_*` tools',
-    '**144 entries** + 32 aliases',
+    '**145 entries** + 32 aliases',
     'Local API — 38 GET routes',
-    'CLI — 172 registered subcommands',
+    'CLI — 174 registered subcommands',
   ].join('\n'), { capabilityMap: true });
   assert.deepEqual(s.counts.map((c) => [c.n, c.unit]), [
     [142, 'entradas'],
     [43, 'tools'],
-    [144, 'entries'],
+    [145, 'entries'],
     [32, 'aliases'],
     [38, 'routes'],
-    [172, 'subcommands'],
+    [174, 'subcommands'],
   ]);
 });
 
@@ -183,10 +183,10 @@ test('the real catalog exposes the manifest-derived counts', () => {
   for (const entry of catalog.entries) {
     kinds[entry.kind] = (kinds[entry.kind] || 0) + 1;
   }
-  assert.equal(catalog.entries.length, 144);
+  assert.equal(catalog.entries.length, 145);
   assert.equal(catalog.aliases.length, 36);
   assert.deepEqual(kinds, {
-    command: 18, agent: 15, prompt: 11, rule: 23, skill: 44,
+    command: 19, agent: 15, prompt: 11, rule: 23, skill: 44,
     mcp: 1, reference: 27, profile: 5,
   });
 });

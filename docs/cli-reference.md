@@ -25,8 +25,8 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
   registro al momento — son append/flip acotados y no destructivos
   (los duplicados chocan con `CONFLICT`), no mutaciones del arbol.
 - Preview por defecto en los verbos de efecto acotado: `helper install`,
-  `report save`, `task activate`, `task deactivate`, `task doc` y
-  `journal checkpoint` no escriben nada sin `--apply`; sin el flag
+  `report save`, `task activate`, `task deactivate`, `task doc`,
+  `journal checkpoint` y `savepoint save` no escriben nada sin `--apply`; sin el flag
   devuelven `mode: 'dry-run'`, `applied: false` y un `plan` con el efecto
   exacto (ruta, puntero, cambio de contenido o numero de operaciones
   pendientes). `journal checkpoint` se detalla en
@@ -394,6 +394,23 @@ fallan con `SESSION_TOKEN_BUDGET_EXHAUSTED`, de modo que un documento
 almacenado nunca supera su propio `tokenLimit`. `resume` y el dry-run
 de `record` exponen `usage.tokenUsage` / `tokenUsage` con `reported`,
 `limit`, `remaining`, `percent` (`null` sin presupuesto) y `measures`.
+
+### savepoint save / savepoint show
+
+`savepoint save --project PATH --input FILE [--apply]`
+`savepoint show [--project PATH] [--config REL]`
+
+`save` guarda un snapshot completo de continuidad — `sessionId`,
+`activeTask`, `hypotheses`, `pendingDecisions` y `nextStep` — en
+`<paths.state>/savepoint.json`. No es patch: la primera escritura crea la
+cadena y cada escritura posterior la supersede con revision+1 dentro de una
+unica operacion journaled CAS; las imagenes previas quedan en el journal.
+Las referencias a sesion/tarea se validan al escribir, no se revalidan al
+leer (el savepoint puede sobrevivir a su sesion). `show` y el packet
+`context` solo adoptan el tip cuando la operacion committed declarada prueba
+bytes identicos; tampering o prueba ausente degrada con error estructurado,
+nunca reescritura silenciosa. Sin `--apply`, `save` devuelve el modo
+`create|supersede` y el documento prospectivo.
 
 ## Recuperacion de recursos del catalogo
 
@@ -1319,6 +1336,15 @@ registro de la tarea generada. Cuando el miembro declara `effort` y
 `estimate.appetite`, `plan create` exige `appetite >= effort` usando el
 orden `hours < day < days < weeks`.
 
+La capa de dirección añade `waveOrder` a nivel plan y `wave`/`lane`,
+`origin` (`original|residual`) y `blocking` (`owner-decision`) a nivel
+miembro, más `aggregateRisk`, `closeContract` y `standingAuthorizations` a
+nivel plan. Las olas declaradas ordenan cohortes y las lanes marcan canales
+seriales de coordinación; el DAG de dependencias sigue mandando. Las
+autorizaciones son referencias auditables de evidencia owner, no permisos
+ejecutables. `plan next KEY --waves` devuelve `{declared, derived}` con
+ambas vistas; sin `--waves` conserva la salida legacy `{tasks}`.
+
 ### plan doc (proyección markdown derivada)
 
 ```text
@@ -1337,16 +1363,20 @@ fuente autoritativa. `planDocs` marca estas entradas con `generated:true` y
 ### routing declarativo de agentes
 
 El archivo de proyecto `.scopegrain/policy/agent-routing.json` tiene la
-forma `{schemaVersion:1, rules:[{id?, match:{keyPrefix?, backlog?},
-agentRole?, requiredCapabilities?}]}`. Cada regla exige al menos una
+forma `{schemaVersion:1, defaultModelTier?, modelEscalation?,
+rules:[{id?, match:{keyPrefix?, backlog?, modelTier?}, agentRole?,
+requiredCapabilities?, modelTier?}]}`. Cada regla exige al menos una
 condición y un destino; todas las condiciones declaradas deben coincidir y
 la primera regla coincidente gana. `keyPrefix` se compara con el slug completo, el slug sin el
-prefijo numérico `NNN-`, `planKey` e id; `backlog` es igualdad exacta. El paquete de workflow
+prefijo numérico `NNN-`, `planKey` e id; `backlog` y `modelTier` son igualdad exacta. El paquete de workflow
 expone la resolución en `taskRouting.agentRouting`: un match aporta
 `effectiveAgentRole` y capacidades base aditivas; sin match conserva el rol
 declarado o el default del orquestador (`fallback`) y nunca inventa uno.
-Es declarativo: no ejecuta agentes ni implica que el host tenga esa
-capacidad.
+`effectiveModelTier` se resuelve por regla → tarea → `defaultModelTier`;
+`modelEscalation` es advisory sobre fallos trailing idénticos de verificación
+(un paso de tier por umbral, o escalado humano en el tier máximo) y nunca
+reintenta, muta la tarea ni bypassa puertas del owner. Es declarativo: no
+ejecuta agentes ni implica que el host tenga esa capacidad.
 
 ### plan run (persistencia de olas)
 
@@ -1396,7 +1426,10 @@ ready/blocked/active/closed/triaged con `blockedBy`), `waves` y
 transitivamente — `dropped-scheduled` — miembro con disposicion terminal
 que `plan next`/`waves` siguen programando — y `scope-overlap` — miembros
 paralelos en la misma ola que declaran regiones de escritura solapadas,
-con la misma regla de contencion que los hooks preAction) y
+con la misma regla de contencion que los hooks preAction), riesgos
+`owner-decision` pendientes, `waveReadiness` para cohortes declaradas,
+`governance` (`aggregateRisk`, `closeContract`, `standingAuthorizations`,
+`budget` — declarativos, sin enforcement automatico) y
 `tokenEstimate` (estimador `utf8-bytes/4` sobre el documento del plan mas
 cada registro de tarea miembro legible). Si algun miembro no se puede
 leer, `readiness` degrada a `{degraded, counts}` y `waves`/`unscheduled`

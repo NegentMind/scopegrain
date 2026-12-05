@@ -27,6 +27,8 @@ remain valid forever; the layer is orthogonal to the lifecycle
 | `dependsOn` | `[id]` or null | Other task records this one waits on. |
 | `relations` | `{see?: [id], supersedes?: [id], duplicateOf?: [id], blocks?: [id]}` or null | Typed edges to other tasks or external refs. |
 | `goalIds` | `[UUID]` or null | Links into the goals log (`goal *`). |
+| `tags` | `[non-empty string]` or null | Free-form cross-cutting classification labels owned by the project taxonomy (not enum-constrained). At most 32 entries, each at most 64 UTF-8 bytes. Additive extension, same read/write rule as `allowedTools`. |
+| `blastRadius` | `{summary, affectedPaths: [relative path], riskNote?}` or null | Structured failure/revert impact. `summary` is required (≤512 UTF-8 bytes); `affectedPaths` is explicit even when empty, holds at most 64 canonical project-relative paths; `riskNote` is optional (≤1024 UTF-8 bytes). Components/consumers that are not paths belong in the text fields. Additive extension, same read/write rule as `allowedTools`. |
 | `analysis` | `{blastRadius?, impact?, invariants?, debt?, debugEvidence?, security?, performance?}` or null | Deep context, each a string. |
 | `steps` | `[{name, status: pending|done|skipped, verify?, files?, action?}]` or null | Atomic decomposition; `task step` mutates one entry by index. |
 | `notes` | `[string]` or null | Append-only narrative (`task note`). |
@@ -108,6 +110,10 @@ semantic or extension key still requires the full required V3 set above.
 | `supersedes` | plan key or null | Points to the plan this one replaces — replanning creates `v+1` with `supersedes` naming the prior plan, preserving the chain. The referenced plan must exist (`PLAN_NOT_FOUND`). |
 | `version` | int >= 1 (default `1`) | Human-meaningful revision of the planning chain, independent of the storage-layer `revision`. |
 | `createKey` | non-empty string or null | Idempotent-creation key: a second `plan create` carrying a key already held by an existing plan fails with `PLAN_CONFLICT`. Plans have no terminal state, so the key stays reserved while the plan exists. |
+| `waveOrder` | `[wave label]` or null | Declared execution-cohort ordering. Labels are unique, non-empty `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` strings; required whenever any member assigns `wave`. Declared cohorts coordinate humans/hosts but never replace dependency-DAG eligibility. |
+| `aggregateRisk` | `{level, rationale, assessedAt?, assessedBy?}` or null | Planner/owner whole-plan risk judgement (`low|medium|high` plus non-empty rationale). Deliberately declared rather than derived from `riskRegister`; dates are `yyyy-mm-dd` or canonical ISO timestamps. |
+| `closeContract` | `{appliesTo, verification?, review?, outcome?, requirements?, notes?}` or null | Uniform close posture for all members: verification/outcome `required|optional`, review `independent-required|owner-waiver-allowed`, optional requirement strings. Declarative input to hosts/reviewers; transition and approval gates are unchanged. |
+| `standingAuthorizations` | `[{id, actor, reference, approvalId?, scope, issuedAt, expiresAt?, note?}]` or null | Plan-wide references to owner authorization evidence. `approvalId` is a sha256 digest link, `scope` is currently `plan`, ids are unique and expiry may not precede issue. These are audit declarations, not executable grants or authenticated identity. |
 
 Individual `tasks[]` member entries on a V3 plan may also carry
 annotations (optional on input, emitted as null defaults on V3 writes):
@@ -117,6 +123,10 @@ annotations (optional on input, emitted as null defaults on V3 writes):
 | `rationale` | non-empty string or null | Why the planner picked this member — distinct from `triageReason`, which justifies the triage decision. |
 | `parameterOverrides` | `{key: string|number|boolean}` or null | Scalar values overriding the member's defaults for this instance (e.g. timeout, input payload). Declarative; hosts resolve them. |
 | `instructionPatches` | `[non-empty string]` or null | Extra instructions appended only to this instance of the member. |
+| `wave` | wave label or null | Declared cohort label. It must exist in plan `waveOrder`, and every transitive dependency with a declared wave must sit in a strictly earlier cohort. Coordination metadata only; the DAG remains authoritative. |
+| `lane` | lane label or null | Declared serial coordination channel within a wave (`serial-within-lane`). Distinct lanes may parallelize when scope/policy allow; the label uses the same grammar as wave labels. |
+| `origin` | `{kind: original}` or `{kind: residual, cause, discoveredAt}` or null | Member provenance. `original` carries no cause/date; `residual` requires non-empty `cause` and a `yyyy-mm-dd`/canonical-ISO `discoveredAt`. `null` means undeclared, not implicitly original. |
+| `blocking` | `{class: owner-decision, reason, since?, decisionRef?, status?, resolution?}` or null | Plan-level owner escalation annotation; it does not mutate task disposition. `status` is `pending` (default) or `resolved`; `resolution` is required when resolved and forbidden while pending. Pending entries surface in `plan preview` as `owner-decision` risks. |
 | `premortem` | non-empty string or null | Member-level pre-mortem analysis. |
 | `stopConditions` | `[non-empty string]` or null | Member-specific cancellation triggers. |
 | `cynefin` | `clear\|complicated\|complex\|chaotic\|confused` or null | Member complexity classification. |
@@ -140,12 +150,24 @@ Declarative data-flow wiring also lives on the V3 plan record:
 | `dataClassification` | `public\|internal\|confidential\|pii` or null | Plan-wide sensitivity level; inherited by members that don't declare their own. Feeds `when.dataClassificationIn` in `preAction` hooks as the effective classification fallback. |
 
 `plan next` is triage-aware: entries triaged `defer|skip|blocked` report
-status `triaged` instead of `ready`/`blocked`.
+status `triaged` instead of `ready`/`blocked`. `plan next --waves` returns
+the derived DAG schedule plus the declared-cohort overlay (`declared` is
+`null` without `waveOrder`).
 
 ## Operational memory (`.scopegrain/memory/*.jsonl`)
 
 Bounded append-only JSONL logs; `memory add --log X --input FILE`,
 `memory list --log X [--tail N]`.
+
+Episodic logs (`lessons`, `outcomes`, `progress`, `activity`) rotate the
+active segment into `memory/archive/` when it exceeds the document byte cap,
+reaches the maximum readable tail window (1000 lines), or starts a new append
+after the configured session-duration inactivity boundary. Rotation is
+best-effort and archives are immutable evidence. Readers keep the historical
+active-only contract by default; consumers that need continuity (outcome
+feedback, memory-rule proposals) opt into archive-aware bounded tails.
+`goals` does not rotate on the episodic triggers because latest-entry-per-id
+correctness depends on older goal records.
 
 - `lessons.jsonl` — `{topic?, text, ref?, taskId?}` durable learnings.
 - `outcomes.jsonl` — `{taskId, outcome: ok|fail, skills[]}`; feeds the
@@ -159,7 +181,8 @@ Bounded append-only JSONL logs; `memory add --log X --input FILE`,
 
 `metrics --project P` aggregates the store on read: counts by state,
 backlog, type, priority and disposition; verification pass/first-try
-rates; close-time p50/p95/p99; per-skill outcome rates.
+rates; close-time p50/p95/p99; per-skill outcome rates from the active plus
+archived outcomes window, with explicit coverage counters.
 
 ## Markdown-table backlog schema (when the project keeps a table backlog)
 

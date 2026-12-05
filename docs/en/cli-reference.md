@@ -27,8 +27,8 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
   registry immediately — bounded non-destructive appends/flips
   (duplicates conflict with `CONFLICT`), not file-tree mutations.
 - Preview by default for bounded-effect verbs: `helper install`,
-  `report save`, `task activate`, `task deactivate`, `task doc` and
-  `journal checkpoint` write nothing without `--apply`; without the flag
+  `report save`, `task activate`, `task deactivate`, `task doc`,
+  `journal checkpoint` and `savepoint save` write nothing without `--apply`; without the flag
   they return `mode: 'dry-run'`, `applied: false` and a `plan` with the
   exact effect (path, pointer, content change or pending-operation
   count). `journal checkpoint` is detailed in
@@ -396,6 +396,23 @@ record after the budget is reached, fail with
 own `tokenLimit`. `resume` and the `record` dry-run expose
 `usage.tokenUsage` / `tokenUsage` with `reported`, `limit`, `remaining`,
 `percent` (`null` without a budget) and `measures`.
+
+### savepoint save / savepoint show
+
+`savepoint save --project PATH --input FILE [--apply]`
+`savepoint show [--project PATH] [--config REL]`
+
+`save` stores a full continuity snapshot — `sessionId`, `activeTask`,
+`hypotheses`, `pendingDecisions` and `nextStep` — at
+`<paths.state>/savepoint.json`. It is not a patch: the first write creates
+the chain and every later write supersedes it at revision+1 inside one
+journaled CAS operation; prior images remain in the journal. Session/task
+references are validated at write time and never revalidated on read (the
+savepoint may outlive its session). `show` and the `context` packet adopt
+the tip only when the declared committed operation proves byte-identical
+bytes; tampering or missing proof degrades with a structured error, never
+silent rewriting. Without `--apply`, `save` returns the `create|supersede`
+mode and the prospective document.
 
 ## Catalog resource recovery
 
@@ -1315,6 +1332,15 @@ record. When a member declares both `effort` and `estimate.appetite`,
 `plan create` requires `appetite >= effort` using
 `hours < day < days < weeks`.
 
+The direction layer adds plan-level `waveOrder` plus member `wave`/`lane`,
+`origin` (`original|residual`) and `blocking` (`owner-decision`), together
+with plan-level `aggregateRisk`, `closeContract` and
+`standingAuthorizations`. Declared waves order cohorts and lanes mark serial
+coordination channels; the dependency DAG remains authoritative.
+Authorizations are auditable references to owner evidence, not executable
+grants. `plan next KEY --waves` returns `{declared, derived}` with both
+views; without `--waves` it preserves the legacy `{tasks}` output.
+
 ### plan doc (derived markdown projection)
 
 ```text
@@ -1332,17 +1358,21 @@ idempotent (`changed:false` when unchanged) and JSON remains authoritative.
 ### declarative agent routing
 
 The project file `.scopegrain/policy/agent-routing.json` has the shape
-`{schemaVersion:1, rules:[{id?, match:{keyPrefix?, backlog?}, agentRole?,
-requiredCapabilities?}]}`. Each rule needs at least one condition and one
-target; all declared conditions must match and the first matching rule wins.
+`{schemaVersion:1, defaultModelTier?, modelEscalation?, rules:[{id?,
+match:{keyPrefix?, backlog?, modelTier?}, agentRole?, requiredCapabilities?,
+modelTier?}]}`. Each rule needs at least one condition and one target; all
+declared conditions must match and the first matching rule wins.
 `keyPrefix` is compared with the full task slug, the slug without its
-numeric `NNN-` prefix, `planKey` and id; `backlog` is
-an exact match. The workflow packet exposes the resolution at
+numeric `NNN-` prefix, `planKey` and id; `backlog` and `modelTier` are
+exact matches. The workflow packet exposes the resolution at
 `taskRouting.agentRouting`: a match supplies `effectiveAgentRole` and
 additive baseline capabilities; without a match it preserves the declared
-role or the orchestrator default (`fallback`) and never invents one. This
-is declarative data: it neither executes agents nor proves the host has
-that capability.
+role or the orchestrator default (`fallback`) and never invents one.
+`effectiveModelTier` resolves rule → task → `defaultModelTier`;
+`modelEscalation` is advisory over identical trailing verification failures
+(one tier step per threshold hit, or human escalation at the top tier) and
+never retries, mutates the task or bypasses owner gates. This is declarative
+data: it neither executes agents nor proves the host has that capability.
 
 ### plan run (wave progress persistence)
 
@@ -1391,7 +1421,10 @@ blocked behind a triaged member, transitively — `dropped-scheduled` — a
 member with a terminal disposition that `plan next`/`waves` still
 schedules — and `scope-overlap` — parallel members in the same wave
 declaring overlapping write regions, under the same containment rule as
-preAction hooks) and `tokenEstimate` (the `utf8-bytes/4` estimator over
+preAction hooks), pending `owner-decision` risks, `waveReadiness` for
+declared cohorts, `governance` (`aggregateRisk`, `closeContract`,
+`standingAuthorizations`, `budget` — declarative, with no automatic
+enforcement) and `tokenEstimate` (the `utf8-bytes/4` estimator over
 the plan document plus each readable member task record). When any
 member cannot be read, `readiness` degrades to `{degraded, counts}` and
 `waves`/`unscheduled` come out `null` instead of failing — the
