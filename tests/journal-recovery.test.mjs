@@ -567,7 +567,9 @@ function intentLess(f) {
   const open = fs.openSync;
   try {
     fs.openSync = function (file, flags, ...args) {
-      if (flags === 'wx' && String(file).endsWith(`${path.sep}intent.json`)) {
+      const intentTemp = /^\.intent-[0-9a-f-]{36}-[0-9a-f-]{36}\.tmp$/
+        .test(path.basename(String(file)));
+      if (flags === 'wx' && intentTemp) {
         throw new Error('fixture intent failure');
       }
       return open.call(this, file, flags, ...args);

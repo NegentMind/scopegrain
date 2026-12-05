@@ -247,6 +247,12 @@ test('doctor flags history without head and orphan journal temp files', () => {
     const orphan = report.checks.find((c) => c.name === 'journal-tmp');
     assert.ok(orphan && !orphan.ok && orphan.severity === 'warning');
     assert.ok(orphan.detail.includes('.head-'));
+    writeFile(dir,
+      `${journalRel}/.intent-${crypto.randomUUID()}-${crypto.randomUUID()}.tmp`, '{}');
+    report = runDoctor(ctx);
+    const intentOrphan = report.checks.find((c) => c.name === 'journal-tmp');
+    assert.ok(intentOrphan && !intentOrphan.ok && intentOrphan.severity === 'warning');
+    assert.ok(intentOrphan.detail.includes('.intent-'));
   } finally { cleanup(dir); }
 });
 

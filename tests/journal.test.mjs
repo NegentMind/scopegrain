@@ -1017,7 +1017,9 @@ function wedgedIntent(f) {
   const open = fs.openSync;
   try {
     fs.openSync = function (file, flags, ...args) {
-      if (flags === 'wx' && String(file).endsWith(`${path.sep}intent.json`)) {
+      const intentTemp = /^\.intent-[0-9a-f-]{36}-[0-9a-f-]{36}\.tmp$/
+        .test(path.basename(String(file)));
+      if (flags === 'wx' && intentTemp) {
         const error = new Error('fixture intent failure');
         error.code = 'EIO';
         throw error;

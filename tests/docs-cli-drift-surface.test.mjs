@@ -80,10 +80,16 @@ test('extractMcpToolNames counts unique scopegrain_ tool literals', () => {
   assert.equal(real.size, 43);
 });
 
-test('scanDocSurface collects flags from spans and invocation examples', () => {
+test('scanDocSurface collects Scopegrain spans without foreign runtime leakage', () => {
   const s = scanDocSurface([
     '`scopegrain init --project PATH --bogus` runs setup.',
-    'The `--phantom` flag is documented prose.',
+    'The `--phantom` flag is documented Scopegrain prose.',
+    '`node --check src/example.mjs` validates a runtime file,',
+    'then `--check` remains a foreign runtime flag in this wrapped item.',
+    '`node scripts/generate-docs.mjs --check` is read-only; use it,',
+    'then rerun `--check` after refreshing generated documentation.',
+    '`node --test tests/x.test.mjs` runs tests,',
+    'and `--test` is foreign here.',
     'The `--flag=value` placeholder is documentation metasyntax.',
     'The `--flag value` placeholder is documentation metasyntax.',
     'npm installs need `--no-audit` on this line.',
@@ -94,9 +100,11 @@ test('scanDocSurface collects flags from spans and invocation examples', () => {
   assert.ok(s.flags.get('--bogus')?.has('invoke'));
   assert.ok(s.flags.get('--phantom')?.has('span'));
   assert.ok(s.flags.get('--gone')?.has('invoke'));
-  assert.ok(!s.flags.has('--no-audit'), 'foreign-tool lines are skipped');
-  assert.ok(!s.flags.has('--flag'), 'exact --flag is a doc placeholder');
   assert.ok(s.flags.get('--project')?.has('invoke'));
+  for (const foreign of ['--check', '--test', '--no-audit']) {
+    assert.ok(!s.flags.has(foreign), `${foreign} is foreign-command argv`);
+  }
+  assert.ok(!s.flags.has('--flag'), 'exact --flag is a doc placeholder');
 });
 
 test('scanDocSurface captures numeric claims for later classification', () => {

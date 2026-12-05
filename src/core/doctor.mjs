@@ -697,13 +697,13 @@ export function runDoctor(ctx, opts = {}) {
       }
       const tmp = [];
       for (const e of readDirBounded(journalAbs, MAX_LIST).entries) {
-        if (e.isFile() && /^\.head-[^/]+\.tmp$/.test(e.name)) {
+        if (e.isFile() && /^\.(?:head|intent)-[^/]+\.tmp$/.test(e.name)) {
           tmp.push(e.name);
         }
       }
       push('journal-tmp', tmp.length === 0,
         tmp.length === 0 ? 'no orphan temp files'
-          : `${tmp.length} orphan temp file(s), interrupted head write: `
+          : `${tmp.length} orphan temp file(s), interrupted journal write: `
             + `${tmp.slice(0, 5).join(', ')}`,
         tmp.length === 0 ? null : { severity: 'warning' });
     }

@@ -217,6 +217,48 @@ function atomicHead(loc, head) {
   syncDir(path.dirname(absolute(loc, targetRel)));
 }
 
+const HARDLINK_UNSUPPORTED = new Set(['EPERM', 'ENOTSUP', 'ENOSYS', 'EXDEV']);
+
+// Create-only atomic publication for journal records that must never
+// overwrite an existing artifact. The bytes are fsync'd in an owned temp
+// first; link(2)+unlink then publishes them atomically with EEXIST if a
+// foreign final path appears, preserving the zero-window guarantee of the
+// former direct 'wx' open. Plain renameSync is deliberately not used here:
+// it has no portable RENAME_NOREPLACE semantics and could overwrite that
+// foreign artifact. Filesystems without hardlink support fall back to the
+// direct exclusive write (same create-only guarantee, pre-hardening crash
+// semantics there), matching the bootstrap plan-writer convention.
+function writeNewAtomicCreate(loc, rel, content, tempRel) {
+  ensureDir(loc, path.posix.dirname(rel));
+  const owner = writeNew(loc, tempRel, content);
+  const tempAbs = absolute(loc, tempRel);
+  const targetAbs = absolute(loc, rel);
+  let linked = false;
+  try {
+    try {
+      fs.linkSync(tempAbs, targetAbs);
+      linked = true;
+    } catch (e) {
+      if (!HARDLINK_UNSUPPORTED.has(e?.code)) throw e;
+    }
+    if (linked) {
+      syncDir(path.dirname(targetAbs));
+    } else {
+      writeNew(loc, rel, content);
+    }
+  } catch (e) {
+    removeOwned(loc, tempRel, owner);
+    throw e;
+  }
+  removeOwned(loc, tempRel, owner);
+}
+
+function writeNewIntent(loc, operationId, content) {
+  writeNewAtomicCreate(loc,
+    sub(loc, `operations/${operationId}/intent.json`), content,
+    sub(loc, `.intent-${operationId}-${crypto.randomUUID()}.tmp`));
+}
+
 // The journal lock delegates to the verified-lock layer: payload carries
 // {t,pid,at}, so a crashed writer (dead pid) is reclaimed on the next
 // acquire while a live one is never broken. Legacy bare-token and
@@ -913,7 +955,10 @@ function writableJournal(loc, policy) {
 
 // Reserve the sequences in head, persist snapshots, intent and outbox in
 // the fixed order. extraBlobs are additional content-addressed snapshot
-// files (update pre-images) written after the per-event post-images.
+// files (update pre-images) written after the per-event post-images. The
+// intent itself is staged fsync'd and published create-only in one atomic
+// link step, so interruption can leave an owned orphan temp or no intent —
+// never a partial intent.json at the final path.
 // The head reservation stays FIRST on purpose: it allocates the sequence
 // range under the lock, keeps "head exists before any history" true for
 // readHead, and snapshots-before-intent preserves the invariant that a
@@ -949,7 +994,7 @@ function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = 
   for (const blob of extraBlobs) {
     saveBlob(loc, blob.hash, blob.bytes);
   }
-  writeNew(loc, sub(loc, `operations/${intent.operationId}/intent.json`), intentBytes);
+  writeNewIntent(loc, intent.operationId, intentBytes);
   writeNew(loc, sub(loc, `outbox/${intent.operationId}.json`),
     jsonBytes({ schemaVersion: 1, operationId: intent.operationId, intentDigest }));
   return { intentDigest, reserved };

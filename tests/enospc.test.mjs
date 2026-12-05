@@ -102,7 +102,7 @@ test('ENOSPC on the intent write leaves a readable head and blocks writes', () =
   const f = fixture();
   try {
     const restore = failWrites((file) =>
-      /\/journal\/operations\/[0-9a-f-]+\/intent\.json$/.test(file));
+      /\/journal\/\.intent-[0-9a-f-]+-[0-9a-f-]+\.tmp$/.test(file));
     try {
       assert.throws(() => applyJournaledCreation(f.bound, [change([f.area])]),
         (e) => e.code === 'ENOSPC');

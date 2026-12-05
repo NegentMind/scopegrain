@@ -22,9 +22,10 @@
 // can therefore kill before the next operation reaches the journal write
 // path on one machine and inside persistIntent on another.
 // That was the Windows CI flake class. Instead the child writes complete
-// control lines with writeSync and blocks inside its own process
-// immediately before opening the victim operation's intent.json.
-// The parent waits for the seam FILE, then kills. The kill is still a real
+// control lines with writeSync and blocks inside its own process either
+// immediately before opening the victim operation's staged intent temp or
+// after writing a strict prefix of it. The parent waits for the seam FILE,
+// then kills. The kill is still a real
 // external SIGKILL in the product write path, but the chosen crash point is
 // deterministic on POSIX and Windows.
 //
@@ -126,15 +127,16 @@ async function waitForControlFile(file, child, { timeoutMs = 60_000 } = {}) {
 // Runs a real child to the deterministic persistIntent seam, verifies that
 // it is still alive there, then SIGKILLs it. All control data is copied to
 // memory before the temporary control directory is removed.
-async function killAtIntentSeam(f, { ops, victimIndex }) {
+async function killAtIntentSeam(f, { ops, victimIndex, mode = 'before' }) {
   const control = controlFixture();
+  const seamFlag = mode === 'during' ? '--pause-during-intent' : '--pause-before-intent';
   let child = null;
   try {
     child = spawnNode(CHILD, [
       '--project', f.dir, '--config', '.scopegrain/config.json',
       '--ops', String(ops),
       '--control-dir', control.dir,
-      '--pause-before-intent', String(victimIndex),
+      seamFlag, String(victimIndex),
     ], { timeoutMs: 120_000 });
     const reached = await waitForControlFile(control.seamReady, child);
     assert.ok(reached,
@@ -322,6 +324,34 @@ test('SIGKILL inside first op: first reservation is recoverable', async () => {
     const verification = await verifyJournal(f, run.log.announced);
     assert.deepEqual(verification.extra, [run.seam.operationId]);
     assert.deepEqual(verification.missingIntents, [run.seam.operationId]);
+  } finally {
+    cleanup(f.dir);
+  }
+});
+
+test('SIGKILL during intent staging leaves no partial final intent', async () => {
+  const f = fixture();
+  try {
+    const run = await killAtIntentSeam(f, {
+      ops: 1, victimIndex: 0, mode: 'during',
+    });
+    assert.equal(run.seam.phase, 'during-intent-write');
+    assert.deepEqual(run.log.lines, ['READY']);
+    const victim = run.seam.operationId;
+    const finalIntent = path.join(
+      f.journal, 'operations', victim, 'intent.json');
+    assert.equal(fs.existsSync(finalIntent), false,
+      'killed staging write published a final intent');
+    const temps = fs.readdirSync(f.journal)
+      .filter((name) => name.startsWith(`.intent-${victim}-`) && name.endsWith('.tmp'));
+    assert.equal(temps.length, 1, 'expected exactly one owned staging temp residue');
+    const tempBytes = fs.readFileSync(path.join(f.journal, temps[0]));
+    assert.ok(tempBytes.length > 0, 'staging temp is empty; seam did not write a prefix');
+    assert.throws(() => JSON.parse(tempBytes.toString('utf8')),
+      'staging temp is complete JSON; seam did not exercise a partial write');
+    const verification = await verifyJournal(f, run.log.announced);
+    assert.deepEqual(verification.extra, [victim]);
+    assert.deepEqual(verification.missingIntents, [victim]);
   } finally {
     cleanup(f.dir);
   }

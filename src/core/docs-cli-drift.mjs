@@ -504,6 +504,9 @@ export function isSurfaceDoc(rel) {
 // `bin/x.mjs` mention is a FILE reference (architecture tree listings),
 // not a command claim.
 const NODE_BIN_RE = /\bnode[ \t]+\S*bin[\\/]scopegrain\.mjs\b[ \t]+([^\n`]*)/g;
+// Used only to suppress the generic foreign-`node` classification when the
+// node process is the Scopegrain entrypoint itself.
+const NODE_BIN_COMMAND_RE = /\bnode[ \t]+\S*bin[\\/]scopegrain\.mjs\b/g;
 const DOT_BIN_RE = /^\.[\\/]bin[\\/]scopegrain\.mjs\b[ \t]+(.*)$/;
 const SPAN_RE = /`([^`\n]+)`/g;
 const SPAN_INVOKE_RE = /^scopegrain\s+(\S.*)$/;
@@ -699,6 +702,45 @@ const SNAPSHOT_MARKER_RE = new RegExp(
   `\\b${SNAPSHOT_ANCHOR_SRC}\\b[\\s()\\[\\]:,.-]*${ISO_DATE_SRC}`
   + `|${ISO_DATE_SRC}[\\s()\\[\\]:,.-]*\\b${SNAPSHOT_ANCHOR_SRC}\\b`, 'i');
 
+function foreignCliOnLine(line) {
+  return FOREIGN_CLI_RE.test(
+    line.replace(NODE_BIN_COMMAND_RE, 'scopegrain-bin'));
+}
+
+// Propagating ownership is deliberately narrower than the legacy line-local
+// foreign-word heuristic: only a foreign token in command position (an
+// inline-command first word or a fenced command first word) owns following
+// continuation lines. Prose that merely mentions Node.js must not suppress
+// unrelated Scopegrain flag documentation in the same list item.
+function foreignCommandOnLine(line, trimmed, inFence) {
+  for (const m of line.matchAll(SPAN_RE)) {
+    const first = tokens(m[1].trim())[0] || '';
+    if (FOREIGN_CLI_RE.test(first)) return true;
+  }
+  if (!inFence) return false;
+  const first = tokens(trimmed)[0] || '';
+  return FOREIGN_CLI_RE.test(first);
+}
+
+function scopegrainCommandOnLine(line, trimmed, inFence) {
+  if ([...line.matchAll(NODE_BIN_RE)].length > 0) return true;
+  if (DOT_BIN_RE.exec(trimmed)) return true;
+  for (const m of line.matchAll(SPAN_RE)) {
+    if (SPAN_INVOKE_RE.exec(m[1].trim())) return true;
+  }
+  return inFence && SPAN_INVOKE_RE.exec(trimmed) !== null;
+}
+
+// A wrapped foreign-command example owns its continuation lines too. The
+// scanner's corpus is Scopegrain surface documentation, so an unowned bare
+// `--flag` span is still a Scopegrain prose claim; once node/npm/git/etc.
+// owns the current text block, however, bare flags such as the `--check` in
+// `node --check` / `node scripts/x --check` examples are foreign runtime or
+// script flags, not Scopegrain CLI drift. A new block or an explicit
+// Scopegrain invocation ends that foreign ownership.
+const BLOCK_START_RE = /^\s*(?:[-*+]|\d+[.)])\s/;
+const HEADING_RE = /^#{1,6}\s/;
+
 export function scanDocSurface(text, { capabilityMap = false } = {}) {
   const flags = new Map();
   const counts = [];
@@ -739,11 +781,22 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
   });
   closeParagraph(lines.length);
   let inFence = false;
+  let foreignOwnedBlock = false;
   let lineIndex = -1;
   for (const line of lines) {
     lineIndex += 1;
     const trimmed = line.trim();
-    if (trimmed.startsWith('```')) { inFence = !inFence; continue; }
+    if (trimmed === '' || HEADING_RE.test(trimmed) || BLOCK_START_RE.test(line)) {
+      foreignOwnedBlock = false;
+    }
+    if (trimmed.startsWith('```')) {
+      foreignOwnedBlock = false;
+      inFence = !inFence;
+      continue;
+    }
+    const foreignLine = foreignCliOnLine(line);
+    if (foreignCommandOnLine(line, trimmed, inFence)) foreignOwnedBlock = true;
+    else if (scopegrainCommandOnLine(line, trimmed, inFence)) foreignOwnedBlock = false;
     for (const m of line.matchAll(NODE_BIN_RE)) invocations.push(m[1]);
     const dotBin = DOT_BIN_RE.exec(trimmed);
     if (dotBin) invocations.push(dotBin[1]);
@@ -752,7 +805,7 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
       const invoke = SPAN_INVOKE_RE.exec(span);
       if (invoke) { invocations.push(invoke[1]); continue; }
       const first = span.split(/\s+/)[0] || '';
-      if (first.startsWith('--') && !FOREIGN_CLI_RE.test(trimmed)) {
+      if (first.startsWith('--') && !foreignLine && !foreignOwnedBlock) {
         noteFlag(flagNameOf(first), 'span');
       }
     }
@@ -772,6 +825,11 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
       }
     }
   }
+  // Invocation argv is always owned by the Scopegrain command being
+  // invoked. Bare spans were handled inline above because their ownership
+  // depends on the surrounding text block: Scopegrain prose claims stay
+  // scanned, while foreign runtime/script examples do not leak their flags
+  // into this CLI surface.
   for (const args of invocations) {
     for (const t of tokens(args)) {
       if (t.startsWith('--')) noteFlag(flagNameOf(t), 'invoke');
