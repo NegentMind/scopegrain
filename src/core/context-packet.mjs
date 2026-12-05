@@ -116,6 +116,28 @@ export async function assembleContextPacket(ctx, opts = {}) {
           message: String(e.message ?? e) } };
       }
     })(),
+    // Structured context save point: the journaled working-state snapshot
+    // (active task, open hypotheses, pending decisions, next step) left by
+    // the previous session. Read through its journal proof — a tampered or
+    // uncommitted tip degrades to a structured error, never aborts the
+    // packet and is never silently adopted as resume state.
+    savepoint: await (async () => {
+      try {
+        const { readVerifiedSavepoint } = await import('./savepoints.mjs');
+        const bound = bindWorkspace(ctx,
+          { areaIds: workspace.areas.map((a) => a.id) });
+        const current = readVerifiedSavepoint(ctx, bound);
+        return current === null ? null : current.savepoint;
+      } catch (e) {
+        // No enrolled workspace means no journaled save point can exist:
+        // null is the honest answer, not degradation. Every other failure
+        // (missing proof for existing bytes, tamper, malformed store) IS
+        // degradation and surfaces as a structured error marker.
+        if (e && e.code === 'WORKSPACE_NOT_FOUND') return null;
+        return { error: { code: e.code ?? 'INTERNAL',
+          message: String(e.message ?? e) } };
+      }
+    })(),
     tasks: {
       total: tasks.length, open: open.length, byState,
       ready: open.filter(
@@ -329,6 +351,20 @@ function explainPacket(ctx, packet, opts) {
         }
         push(k, 'env SCOPEGRAIN_TASK or <configDir>/active-task',
           'active task pointer', notes);
+        break;
+      }
+      case 'savepoint': {
+        const notes = [];
+        if (packet.savepoint?.error) {
+          notes.push(`degraded: ${packet.savepoint.error.code}`);
+        } else if (packet.savepoint === null) {
+          notes.push('no save point recorded (or no journaled workspace)');
+        } else {
+          notes.push(`revision ${packet.savepoint.revision}, updated `
+            + `${packet.savepoint.updatedAt}`);
+        }
+        push(k, `${state}/savepoint.json`,
+          'journaled structured context save point (verified tip)', notes);
         break;
       }
       case 'tasks':

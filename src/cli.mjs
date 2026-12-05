@@ -34,6 +34,7 @@ import { cmdMigration } from './cli/migrations.mjs';
 import { cmdVantaDB } from './cli/vantadb.mjs';
 import { cmdMethodology } from './cli/methodology.mjs';
 import { cmdSession } from './cli/session.mjs';
+import { cmdSavepoint } from './cli/savepoint.mjs';
 import { cmdAdopt, cmdUpdate, cmdBackup, cmdRestore, cmdUninstall, cmdHelper, cmdHost } from './cli/lifecycle.mjs';
 import { cmdAssess, cmdInvestigate } from './cli/assess.mjs';
 import { cmdVerify } from './cli/verify.mjs';
@@ -189,6 +190,8 @@ export const COMMANDS = {
   'session show': COMMAND_SPECS['session show'],
   'session record': COMMAND_SPECS['session record'],
   'session resume': COMMAND_SPECS['session resume'],
+  'savepoint save': COMMAND_SPECS['savepoint save'],
+  'savepoint show': COMMAND_SPECS['savepoint show'],
   adopt: COMMAND_SPECS['adopt'],
   update: COMMAND_SPECS['update'],
   backup: COMMAND_SPECS['backup'],
@@ -558,6 +561,8 @@ export async function run(argv, io) {
       result = await cmdHelper(cmdKey.slice(7), flags);
     } else if (cmdKey.startsWith('session ')) {
       result = await cmdSession(cmdKey.slice(8), rest, flags);
+    } else if (cmdKey.startsWith('savepoint ')) {
+      result = await cmdSavepoint(cmdKey.slice(10), rest, flags);
     } else {
       throw err('INVALID_ARGS', `unknown command '${cmdKey}'`);
     }

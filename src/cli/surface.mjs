@@ -607,6 +607,14 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--no-vantadb', '--timeout'], pos: 1,
     usage: 'session resume UUID [--no-vantadb] [--timeout MS]',
   },
+  'savepoint save': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'savepoint save --input FILE [--apply]',
+  },
+  'savepoint show': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'savepoint show [--project PATH] [--config REL]',
+  },
   adopt: {
     flags: ['--project', '--config', '--apply'], pos: 0,
     usage: 'adopt --project PATH [--config REL] [--apply]',
@@ -781,6 +789,7 @@ const FAMILY_DESCRIPTIONS = {
   resource: 'catalog resource diagnosis and pinned restore',
   dist: 'declarative distribution (bundles, presets, extensions)',
   session: 'bounded session records with token budgets',
+  savepoint: 'journaled structured context save points (session continuity)',
   host: 'host activation, manifests, parity and gate proposals',
   helper: 'project-local helper script installation',
   verify: 'supervised verification commands (approve, run)',
