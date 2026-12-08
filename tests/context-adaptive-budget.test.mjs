@@ -41,3 +41,14 @@ test('an impossible tokenBudget is reported, never hidden', async () => {
     assert.equal(packet.budget.withinBudget, false);
   } finally { cleanup(dir); }
 });
+
+test('--explain registers provenance for the budget section', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const packet = await assembleContextPacket(ctx,
+      { tokenBudget: 1, explain: true });
+    const entry = packet.explain.sections.budget;
+    assert.equal(entry.source, '--token-budget');
+    assert.ok(Array.isArray(entry.notes) && entry.notes.length > 0);
+  } finally { cleanup(dir); }
+});

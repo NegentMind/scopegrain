@@ -510,6 +510,17 @@ function explainPacket(ctx, packet, opts) {
           'project-scoped memory rehydration (optional backend)', notes);
         break;
       }
+      case 'budget': {
+        const notes = [packet.budget.withinBudget
+          ? 'fits after trim'
+          : 'still over budget: irreducible sections remain'];
+        if (packet.vantadb?.droppedForBudget) notes.push('vantadb rehydration dropped');
+        if (packet.sessionsDroppedForBudget) notes.push('sessions dropped');
+        if (packet.progress?.droppedForBudget
+            || packet.activity?.droppedForBudget) notes.push('worklog tail trimmed');
+        push(k, '--token-budget', 'opt-in adaptive trim, declared drops', notes);
+        break;
+      }
       case 'tokenEstimate':
         push(k, 'tokens.mjs estimator',
           'per-section and wire figures; excludes the explain block',
@@ -517,7 +528,8 @@ function explainPacket(ctx, packet, opts) {
             ? ['estimation unavailable — degraded packet'] : []);
         break;
       default:
-        push(k, 'packet', 'section without registered provenance');
+        push(k, 'packet', 'section without registered provenance',
+          ['unknown key: add an explain case when the section is introduced']);
     }
   }
   const explain = {
