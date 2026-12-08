@@ -438,6 +438,12 @@ function explainPacket(ctx, packet, opts) {
         break;
       case 'pendingJournalOperations':
         push(k, 'journal outbox', 'pending operations count'); break;
+      case 'pendingJournalError':
+        push(k, 'journal outbox', 'journal readability (degradation marker)',
+          packet.pendingJournalError
+            ? [`journal unreadable: ${packet.pendingJournalError.code}`]
+            : ['journal readable']);
+        break;
       case 'warnings':
         push(k, 'assembly', 'advisory warnings emitted this packet',
           packet.warnings.length === 0 ? ['none'] : []);
