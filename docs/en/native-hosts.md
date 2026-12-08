@@ -534,8 +534,10 @@ probability of a kill, it cannot become an absolute client-side guarantee.
 Inspect the complete generated activation plan, source, destination,
 version/surface and existing settings. Activation requires specific approval
 for that fixture/project and any associated tools, models, network or cost.
-Initialization does not install hooks/plugins, alter active host roots,
-grant auto-approval, register external servers or start MCP.
+Initialization does not install hooks/plugins by default
+(`init --install-hooks` is the explicit consent that installs gate-only
+artifacts), alter active host roots, grant auto-approval, register
+external servers or start MCP.
 
 `host manifest --project PATH --host NAME [--surface X]` produces the
 per-host install manifest (spec-kit parity): every file activation would

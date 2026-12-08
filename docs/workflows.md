@@ -120,9 +120,11 @@ La ejecucion utiliza [transiciones y evidencias](task-workflow.md).
 pendientes ya quedaron en olas anteriores y marca `parallel: true` cuando
 pueden ejecutarse a la vez. Las tareas con triage `defer|skip|blocked`
 quedan fuera en `triaged`; las activas o cerradas no se reprograman.
-El verbo es de solo lectura: devuelve `{plan, waves, triaged,
-unscheduled}` — el host/agente ejecuta el trabajo de cada tarea y registra
-transiciones y evidencia por su cuenta; Scopegrain ordena, no ejecuta.
+Sin `--apply` el verbo es de solo lectura y devuelve `{plan, waves,
+triaged, unscheduled}`; con `--apply` persiste checkpoints de progreso
+bajo el estado del proyecto para reanudar sin repetir olas. El
+host/agente ejecuta el trabajo de cada tarea y registra transiciones y
+evidencia por su cuenta; Scopegrain ordena, no ejecuta.
 
 ## Artefactos inmutables
 

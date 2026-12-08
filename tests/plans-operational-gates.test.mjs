@@ -319,3 +319,47 @@ test('embedded member specs project tags and blastRadius through canonical task 
       (e) => e.code === 'UNKNOWN_KEY');
   } finally { cleanup(dir); }
 });
+
+test('a light plan member cannot enter ACT while a transitive dependency is open', () => {
+  const { dir, ctx } = fixture('light-dag-gate');
+  try {
+    const light = {
+      schemaVersion: 1, request: 'light member', intent: 'change',
+      authorization: { status: 'authorized', actor: 'owner', reference: 'test' },
+      understanding: 'sufficient', uncertainty: 'resolved', risk: 'contained',
+      riskCategories: [], continuity: 'diff-sufficient',
+      evidence: ['fixture'], preferredRoute: 'auto',
+    };
+    const prepared = applyFixture(dir, ctx, {
+      key: 'light-dag', title: 'Light DAG', authorContext: 'gate-tests',
+      tasks: [
+        { key: 'a', title: 'A', contract: 'C', scope: [] },
+        { key: 'b', title: 'B', contract: 'C', scope: [], dependsOn: ['a'],
+          methodology: light },
+      ],
+    });
+    const byKey = Object.fromEntries(
+      prepared.plan.tasks.map((t) => [t.key, t.id]));
+    // Informal member: membership lives in the plan document, no planKey.
+    assert.equal(getTask(ctx, byKey.b).planKey, null);
+    assert.throws(() => move(ctx, byKey.b, 'ACT'), (e) => {
+      assert.equal(e.code, 'METHODOLOGY_BLOCKED');
+      assert.equal(e.issues[0].code, 'PLAN_DEPENDENCY_OPEN');
+      assert.match(e.issues[0].message, /dependency 'a' .* currently PLAN/);
+      return true;
+    });
+    assert.equal(getTask(ctx, byKey.b).state, 'PLAN');
+    // Close the dependency through the real lifecycle: the gate releases
+    // only on CLOSE, not on ACT or a terminal disposition.
+    move(ctx, byKey.a, 'ACT');
+    move(ctx, byKey.a, 'VERIFY');
+    move(ctx, byKey.a, 'EVALUATE');
+    move(ctx, byKey.a, 'REVIEW');
+    move(ctx, byKey.a, 'ACCEPT', {
+      verification: verification(),
+      review: fresh(getTask(ctx, byKey.a)),
+    });
+    move(ctx, byKey.a, 'CLOSE');
+    assert.equal(move(ctx, byKey.b, 'ACT').state, 'ACT');
+  } finally { cleanup(dir); }
+});

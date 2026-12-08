@@ -11,7 +11,9 @@ import { canonicalDigest, canonicalJSON } from './digests.mjs';
 import { getArtifact } from './artifacts.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
 import { getTask, listTasks } from './tasks.mjs';
-import { getPlan, listPlans, planMembershipsForTask } from './plans.mjs';
+import {
+  getPlan, listPlans, planBlockersForTask, planMembershipsForTask,
+} from './plans.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
 import { validateRegisteredReviewContexts } from './review-independence.mjs';
@@ -399,6 +401,15 @@ export function evaluateMethodology(ctx, task,
     for (const s of task.scope) {
       try { resolveInside(ctx.projectRoot, s, 'task.scope'); }
       catch (e) { issues.push(issue(e.code, `task scope '${s}': ${e.message}`)); }
+    }
+    // Plan DAG order is a governance constraint for every member, not only
+    // formal ones. Informal members carry no planKey back-reference, so the
+    // membership registry is the authoritative source here; owner-decision
+    // blocking stays in transition.mjs (it is not part of this DAG gate).
+    for (const blocker of planBlockersForTask(ctx, task.id)) {
+      if (blocker.code === 'PLAN_DEPENDENCY_OPEN') {
+        issues.push(issue(blocker.code, blocker.detail));
+      }
     }
     if (to === 'ACCEPT') {
       checkAcceptance(ctx, task, issues);

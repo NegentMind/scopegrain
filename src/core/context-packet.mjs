@@ -28,6 +28,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const { getSession, sessionsDirAbs } = await import('./sessions.mjs');
   const { bindWorkspace, getWorkspace } = await import('./workspaces.mjs');
   const { countJournalPending } = await import('./journal.mjs');
+  const { planBlockersForTask } = await import('./plans.mjs');
   const { terminalStates } = await import('./policy.mjs');
   const { structureStatus, storedStructureStatus } =
     await import('../discovery/structure.mjs');
@@ -39,11 +40,19 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const open = tasks.filter((t) => !terminal.has(t.state));
   const tail = opts.tail ?? 5;
   let pendingJournal = 0;
+  let pendingJournalError = null;
   try {
     const bound = bindWorkspace(ctx,
       { areaIds: workspace.areas.map((a) => a.id) });
     pendingJournal = countJournalPending(bound);
-  } catch { /* journal absent or unreadable — surface as 0 */ }
+  } catch (e) {
+    // An unreadable journal is not "nothing pending": it can be the very
+    // state that blocks every write. Keep the historical numeric field at
+    // 0 but declare the degradation explicitly instead of hiding it.
+    pendingJournalError = {
+      code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
+    };
+  }
   // User-owned session-start knowledge: .scopegrain/context.md, bounded.
   const contextMdPath = configRel(ctx, `context.md`);
   let userContext = null;
@@ -138,14 +147,47 @@ export async function assembleContextPacket(ctx, opts = {}) {
           message: String(e.message ?? e) } };
       }
     })(),
-    tasks: {
-      total: tasks.length, open: open.length, byState,
-      ready: open.filter(
-        // V1 records omit disposition entirely — absent == not disposed.
-        (t) => t.state === 'PLAN' && t.disposition == null)
-        .map((t) => ({ id: t.id, title: t.title,
-          priority: t.priority ?? null, backlog: t.backlog ?? null })),
-    },
+    tasks: (() => {
+      // V1 records omit disposition entirely — absent == not disposed.
+      const candidates = open.filter(
+        (t) => t.state === 'PLAN' && t.disposition == null);
+      // "Ready" must mean the ACT gate would let it through: a plan member
+      // with an open transitive dependency, or with a pending owner
+      // decision, is blocked even though its own state is PLAN. If the plan
+      // registry cannot be read, readiness cannot be proven: declare the
+      // error and claim nothing as ready (fail-closed, same posture as the
+      // transition gate).
+      const blocked = [];
+      let planGovernanceError = null;
+      try {
+        for (const t of candidates) {
+          for (const b of planBlockersForTask(ctx, t.id)) {
+            blocked.push({
+              id: t.id, title: t.title, code: b.code,
+              planKey: b.planKey, memberKey: b.memberKey,
+              ...(b.dependencyKey !== undefined
+                ? { dependencyKey: b.dependencyKey, state: b.state } : {}),
+              ...(b.decisionRef !== undefined
+                ? { decisionRef: b.decisionRef } : {}),
+            });
+          }
+        }
+      } catch (e) {
+        planGovernanceError = {
+          code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
+        };
+      }
+      const blockedIds = new Set(blocked.map((b) => b.id));
+      return {
+        total: tasks.length, open: open.length, byState,
+        ready: (planGovernanceError ? [] : candidates)
+          .filter((t) => !blockedIds.has(t.id))
+          .map((t) => ({ id: t.id, title: t.title,
+            priority: t.priority ?? null, backlog: t.backlog ?? null })),
+        blocked,
+        ...(planGovernanceError ? { planGovernanceError } : {}),
+      };
+    })(),
     // Session start must survive an unreadable or oversized log: read
     // bounded, degrade to an error marker, never throw the packet.
     progress: (() => {
@@ -177,6 +219,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
     goals: openGoals,
     goalsTruncated,
     pendingJournalOperations: pendingJournal,
+    pendingJournalError,
     // Advisory warnings (e.g. packetBudgetTokens exceeded) — declared in
     // the packet itself, never silent. Populated after tokenEstimate.
     warnings: [],

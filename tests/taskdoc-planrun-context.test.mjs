@@ -234,3 +234,38 @@ test('plan run preview writes nothing; --apply persists checkpoints and tracks r
     assert.throws(() => planRunState(ctx, 'rel-2'), { code: 'PLAN_RUN_MALFORMED' });
   } finally { cleanup(dir); }
 });
+
+test('context ready is dependency-aware and an unreadable journal is declared', async () => {
+  const { dir, ctx } = fixture();
+  try {
+    const byKey = Object.fromEntries(
+      getPlan(ctx, 'rel-2').tasks.map((t) => [t.key, t.id]));
+    const io = fakeIO();
+    assert.equal(await run(['context', '--project', dir], io), 0);
+    const out = JSON.parse(io.out.stdout.at(-1));
+    const readyIds = out.tasks.ready.map((t) => t.id);
+    // a and b have no dependencies; c depends on a+b and d on c.
+    assert.ok(readyIds.includes(byKey.a));
+    assert.ok(readyIds.includes(byKey.b));
+    assert.ok(!readyIds.includes(byKey.c));
+    assert.ok(!readyIds.includes(byKey.d));
+    const cBlocked = out.tasks.blocked.filter((x) => x.id === byKey.c);
+    assert.ok(cBlocked.length >= 1);
+    assert.ok(cBlocked.every((x) => x.code === 'PLAN_DEPENDENCY_OPEN'));
+    assert.equal(out.pendingJournalError, null);
+
+    // A corrupt head is not "nothing pending": it is declared as an error.
+    fs.mkdirSync(path.join(dir, '.scopegrain', 'state', 'journal'),
+      { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.scopegrain', 'state', 'journal', 'head.json'),
+      '{not json');
+    const io2 = fakeIO();
+    assert.equal(await run(['context', '--project', dir], io2), 0);
+    const out2 = JSON.parse(io2.out.stdout.at(-1));
+    assert.equal(out2.pendingJournalOperations, 0);
+    assert.ok(out2.pendingJournalError);
+    assert.equal(typeof out2.pendingJournalError.code, 'string');
+    assert.match(out2.pendingJournalError.message, /head/i);
+  } finally { cleanup(dir); }
+});

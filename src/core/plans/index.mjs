@@ -1528,6 +1528,69 @@ export function planMembershipsForTask(ctx, taskId) {
   return out;
 }
 
+// Governance blockers one plan membership imposes on a member, derived
+// from ACTUAL stored task state: transitive open dependencies plus a
+// pending owner-decision annotation. Shared by the ACT methodology gate
+// (checkDependencies/transition) and the session-start context packet, so
+// "ready" is the same predicate everywhere instead of three drifting
+// definitions. A dependency record that cannot be read is reported as
+// missing, never silently treated as closed.
+export function planMemberBlockers(ctx, plan, member) {
+  const out = [];
+  if (member.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
+      && member.blocking.status === 'pending') {
+    out.push({
+      code: 'OWNER_DECISION_REQUIRED',
+      planKey: plan.key,
+      memberKey: member.key,
+      decisionRef: member.blocking.decisionRef ?? null,
+      detail: `plan '${plan.key}' member '${member.key}' has a pending `
+        + 'owner-decision'
+        + (member.blocking.decisionRef
+          ? ` (${member.blocking.decisionRef})` : '')
+        + `: ${member.blocking.reason ?? 'decision required'}`,
+    });
+  }
+  const refs = new Map(plan.tasks.map((r) => [r.key, r]));
+  const seen = new Set();
+  const pending = [...member.dependsOn];
+  while (pending.length > 0) {
+    const key = pending.pop();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ref = refs.get(key); // DAG and keys validated by the actual getter
+    if (!ref) continue;
+    let ancestor = null;
+    try { ancestor = getTask(ctx, ref.id); } catch { ancestor = null; }
+    if (ancestor === null || ancestor.state !== 'CLOSE') {
+      out.push({
+        code: 'PLAN_DEPENDENCY_OPEN',
+        planKey: plan.key,
+        memberKey: member.key,
+        dependencyKey: key,
+        dependencyId: ref.id,
+        state: ancestor === null ? null : ancestor.state,
+        detail: `plan dependency '${key}' (${ref.id}) must be CLOSE, currently `
+          + (ancestor === null ? 'missing' : ancestor.state),
+      });
+    }
+    // Even a closed direct dependency cannot hide an unfinished ancestor.
+    pending.push(...ref.dependsOn);
+  }
+  return out;
+}
+
+// All blockers across every plan containing the task. Fail-closed on an
+// unreadable plan registry: membership cannot be disproven, so silence
+// would disable the gate (see planMembershipsForTask).
+export function planBlockersForTask(ctx, taskId) {
+  const out = [];
+  for (const { plan, member } of planMembershipsForTask(ctx, taskId)) {
+    out.push(...planMemberBlockers(ctx, plan, member));
+  }
+  return out;
+}
+
 // Dependency readiness from ACTUAL stored task state: ready = PLAN with
 // every dependency CLOSE; closed = CLOSE; blocked = PLAN with unfinished
 // deps; anything else = active. Missing/malformed tasks are errors.

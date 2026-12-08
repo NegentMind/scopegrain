@@ -120,10 +120,12 @@ Execution uses [transitions and evidence](task-workflow.md).
 from the DAG: each wave groups tasks whose pending dependencies were all
 scheduled in earlier waves and marks `parallel: true` when they can run
 concurrently. Tasks triaged `defer|skip|blocked` are reported under
-`triaged`; active or closed tasks are not rescheduled. The verb is
-read-only: it returns `{plan, waves, triaged, unscheduled}` — the
-host/agent performs each task's work and records transitions and
-evidence itself; Scopegrain orders, it does not execute.
+`triaged`; active or closed tasks are not rescheduled. Without
+`--apply` the verb is read-only and returns `{plan, waves, triaged,
+unscheduled}`; with `--apply` it persists progress checkpoints under the
+project state so a resume does not repeat waves. The host/agent performs
+each task's work and records transitions and evidence itself;
+Scopegrain orders, it does not execute.
 
 ## Immutable artifacts
 

@@ -563,7 +563,8 @@ Inspeccionar el plan de activacion generado completo, fuente, destino,
 version/superficie y ajustes existentes. La activacion requiere
 aprobacion especifica para ese fixture/proyecto y cualquier herramienta,
 modelo, red o costo asociado. La inicializacion no instala
-hooks/plugins, no altera raices de host activas, no otorga
+hooks/plugins por defecto (`init --install-hooks` es el consentimiento
+explicito que instala solo los artefactos de gate), no altera raices de host activas, no otorga
 autoaprobacion, no registra servidores externos ni inicia MCP.
 
 `host manifest --project PATH --host NAME [--surface X]` produce el
