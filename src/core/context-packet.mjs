@@ -30,7 +30,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const { countJournalPending } = await import('./journal.mjs');
   const { planBlockersForTask } = await import('./plans.mjs');
   const { terminalStates } = await import('./policy.mjs');
-  const { structureStatus, storedStructureStatus } =
+  const { structureStatus, storedStructureStatus, readStructureIndex } =
     await import('../discovery/structure.mjs');
   const workspace = getWorkspace(ctx);
   const { tasks } = listTasks(ctx);
@@ -91,6 +91,25 @@ export async function assembleContextPacket(ctx, opts = {}) {
     openGoals = listed.goals.filter((g) => g.status === 'open')
       .map((g) => ({ id: g.id, title: g.title }));
   } catch { /* goals log absent or unreadable — empty list */ }
+  // Active-task pointer read once: the packet section and the structure
+  // slice both consume it (env SCOPEGRAIN_TASK overrides the persisted
+  // <configDir>/active-task file). A dangling pointer degrades to a
+  // structured error, never aborts the session-start packet.
+  let activeTask = null;
+  let activeScope = [];
+  try {
+    const { getActiveTask } = await import('./active.mjs');
+    const found = getActiveTask(ctx);
+    if (found.task) {
+      activeTask = { id: found.task.id, slug: found.task.slug ?? null,
+        title: found.task.title, state: found.task.state,
+        source: found.source };
+      activeScope = Array.isArray(found.task.scope) ? found.task.scope : [];
+    }
+  } catch (e) {
+    activeTask = { error: { code: e.code ?? 'INTERNAL',
+      message: String(e.message ?? e) } };
+  }
   const packet = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -111,20 +130,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
       revision: workspace.revision, areas: workspace.areas.length,
       areaKeys: workspace.areas.map((a) => a.key),
     },
-    // Active-task pointer: env SCOPEGRAIN_TASK overrides the persisted
-    // <configDir>/active-task file. A dangling pointer degrades to a
-    // structured error, never aborts the session-start packet.
-    activeTask: await (async () => {
-      try {
-        const { getActiveTask } = await import('./active.mjs');
-        const { task, source } = getActiveTask(ctx);
-        return task ? { id: task.id, slug: task.slug ?? null,
-          title: task.title, state: task.state, source } : null;
-      } catch (e) {
-        return { error: { code: e.code ?? 'INTERNAL',
-          message: String(e.message ?? e) } };
-      }
-    })(),
+    activeTask,
     // Structured context save point: the journaled working-state snapshot
     // (active task, open hypotheses, pending decisions, next step) left by
     // the previous session. Read through its journal proof — a tampered or
@@ -238,8 +244,37 @@ export async function assembleContextPacket(ctx, opts = {}) {
     // cache so repeated session starts skip the O(n) stat walk.
     structure: (() => {
       try {
-        if (noStructure) return storedStructureStatus(ctx);
-        return structureStatus(ctx, { debounceMs: structureDebounceMs });
+        const status = noStructure
+          ? storedStructureStatus(ctx)
+          : structureStatus(ctx, { debounceMs: structureDebounceMs });
+        // Relevant slice: with an active task, carry only the indexed
+        // files under its declared scope instead of the whole tree.
+        // Bounded (200 rows) and degradable: an unreadable index stays a
+        // structured note, never aborts the packet.
+        let relevant = null;
+        if (activeTask && !activeTask.error && activeScope.length > 0) {
+          try {
+            const index = readStructureIndex(ctx);
+            if (index !== null) {
+              const inScope = (rel) => activeScope.some((s) => {
+                const norm = String(s).replace(/\\/g, '/').replace(/\/+$/, '');
+                if (norm === '' || norm === '.') return true;
+                return rel === norm || rel.startsWith(`${norm}/`);
+              });
+              const rows = index.files.filter((row) => inScope(row[0]))
+                .map(([p, lang, bytes, lines, functions, complexity]) =>
+                  ({ path: p, lang, bytes, lines, functions, complexity }));
+              relevant = {
+                activeTaskId: activeTask.id, scope: activeScope,
+                matched: rows.length, total: index.files.length,
+                files: rows.slice(0, 200),
+              };
+            }
+          } catch (e) {
+            relevant = { error: { code: e.code ?? 'INTERNAL' } };
+          }
+        }
+        return relevant === null ? status : { ...status, relevant };
       } catch {
         return { indexed: false, stale: null, summary: null };
       }
