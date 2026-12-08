@@ -131,7 +131,7 @@ function namesContract(tools) {
       assert.doesNotMatch(t.name, /create|answer|apply|mutate|assess/);
       assert.deepEqual(annotations, {
         readOnlyHint: true, destructiveHint: false,
-        openWorldHint: BACKEND_TOOLS.has(t.name),
+        openWorldHint: BACKEND_TOOLS.has(t.name), idempotentHint: true,
       });
     }
   }

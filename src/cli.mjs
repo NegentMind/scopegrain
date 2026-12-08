@@ -254,7 +254,7 @@ const VALUE_FLAGS = new Set([
   '--token-limit', '--hosts', '--structure-debounce', '--fields',
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr',
-  '--skills', '--phase',
+  '--skills', '--phase', '--token-budget',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -263,7 +263,7 @@ const BOOL_FLAGS = new Set([
   '--repin',
   '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves',
+  '--install-hooks', '--waves', '--http',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
