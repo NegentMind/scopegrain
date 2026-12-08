@@ -178,10 +178,17 @@ export async function assembleContextPacket(ctx, opts = {}) {
         };
       }
       const blockedIds = new Set(blocked.map((b) => b.id));
+      // Ready work is ordered by what the ACT gate would pick first:
+      // priority rank, then oldest first. Unknown/absent priority sorts
+      // last rather than first, so a declared priority always wins.
+      const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
+      const rank = (t) => PRIORITY_RANK[t.priority] ?? 5;
       return {
         total: tasks.length, open: open.length, byState,
         ready: (planGovernanceError ? [] : candidates)
           .filter((t) => !blockedIds.has(t.id))
+          .sort((a, b) => rank(a) - rank(b)
+            || String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))
           .map((t) => ({ id: t.id, title: t.title,
             priority: t.priority ?? null, backlog: t.backlog ?? null })),
         blocked,
