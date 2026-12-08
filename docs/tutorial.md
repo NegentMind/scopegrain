@@ -1,0 +1,92 @@
+# Tutorial: de cero a un proyecto funcionando
+
+Recorrido completo y verificado. Cada comando se ejecutó en un
+directorio temporal con un `package.json` mínimo (Node.js >= 22).
+
+## 0. Requisitos
+
+```powershell
+node --version   # >= 22
+npm install      # en el checkout de Scopegrain
+npm link         # deja `scopegrain` en el PATH
+```
+
+Sin `npm link`, usa `node ./bin/scopegrain.mjs` desde la raíz del repo.
+
+## 1. Inspeccionar (read-only, no escribe nada)
+
+```powershell
+scopegrain inspect --project "C:\path\demo"
+```
+
+Devuelve el snapshot de manifests detectados (stack `node`, lockfiles...).
+No ejecuta los comandos que descubre.
+
+## 2. Inicializar
+
+```powershell
+scopegrain init --project "C:\path\demo" --defaults --apply
+```
+
+Crea `.scopegrain/config.json`, instructions, discovery y los fragmentos de
+host. Sin `--apply` solo muestra el plan. `--defaults` evita el asistente
+interactivo. Si ya existen archivos con otro contenido, falla con
+`PLAN_CONFLICT` y **no** sobrescribe: reconcilia a mano.
+
+## 3. Enrolar el workspace
+
+`context` y los registros owned necesitan un workspace enrolado:
+
+```powershell
+scopegrain workspace init --project "C:\path\demo" --apply
+```
+
+Sin `--apply` muestra el descriptor que crearía (dry-run).
+
+## 4. Comprobar la salud
+
+```powershell
+scopegrain doctor --project "C:\path\demo"
+```
+
+Recién inicializado: `status: ready`, 0 avisos, 0 fallos. Es read-only y
+nunca repara solo: cada check fallido trae su `fix`.
+
+## 5. Paquete de arranque de sesión
+
+```powershell
+scopegrain context --project "C:\path\demo"
+```
+
+Un único paquete acotado: instructions, workspace, distribución de tareas,
+ready work, progreso reciente, goals abiertos, journal pendiente, sesiones,
+`structure`, `vantadb` y `tokenEstimate`. Añade `--token-budget N` para que
+recorte carga de bajo valor y declare lo descartado; `--explain` para la
+procedencia por sección.
+
+## 6. Flujo de trabajo
+
+```powershell
+scopegrain task create   --project "C:\path\demo" --input task.json   # preview
+scopegrain task create   --project "C:\path\demo" --input task.json --apply
+scopegrain task list     --project "C:\path\demo"
+scopegrain task transition <id> ACT --revision 0 --project "C:\path\demo" --apply
+```
+
+Toda mutación previsualiza por defecto y requiere `--apply`. Los gates de
+metodología (`organic-sdd`) se revalidan en cada transición.
+
+## 7. Opcional: servidor MCP
+
+```powershell
+scopegrain mcp --project "C:\path\demo"          # stdio (por defecto)
+scopegrain mcp --project "C:\path\demo" --http    # HTTP en 127.0.0.1:7732
+```
+
+El HTTP es opt-in, solo loopback y rechaza un `Host` no-loopback.
+
+## Errores comunes
+
+- `PLAN_CONFLICT`: ya hay archivos con otro contenido; no se sobrescribe.
+- `WORKSPACE_NOT_FOUND`: falta el paso 3 (`workspace init --apply`).
+- `INVALID_ARGS` (exit 2): flag desconocido o positional de más.
