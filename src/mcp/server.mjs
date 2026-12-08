@@ -1179,7 +1179,54 @@ export async function createMCPServer({ project, config }) {
   return { server, ctx };
 }
 
-export async function startMCPServer({ project, config }) {
+// Fixed loopback port for the opt-in HTTP transport (the local API owns
+// 7731). Loopback-only by bind address AND Host check, the same anti-DNS-
+// rebinding posture as the local API: a request whose Host is not a loopback
+// literal is refused before it reaches the transport.
+export const MCP_HTTP_PORT = 7732;
+
+export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT }) {
+  const { StreamableHTTPServerTransport } =
+    await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
+  const http = await import('node:http');
+  const { server } = await createMCPServer({ project, config });
+  // Stateless: one transport serves every request; no session id needed for
+  // a single local operator. enableJsonResponse keeps replies plain JSON
+  // (no SSE stream to hold open), which also makes the endpoint testable.
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined, enableJsonResponse: true,
+  });
+  await server.connect(transport);
+  const trusted = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  const httpServer = http.createServer((req, res) => {
+    const host = String(req.headers.host ?? '')
+      .replace(/:\d+$/, '').toLowerCase();
+    if (!trusted.has(host)) {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'forbidden host' }));
+      return;
+    }
+    transport.handleRequest(req, res).catch((e) => {
+      if (!res.headersSent) {
+        res.writeHead(500, { 'content-type': 'application/json' });
+      }
+      res.end(JSON.stringify({ error: String(e?.message ?? e) }));
+    });
+  });
+  await new Promise((resolve, reject) => {
+    httpServer.once('error', reject);
+    httpServer.listen(port, '127.0.0.1', () => {
+      httpServer.removeListener('error', reject);
+      resolve();
+    });
+  });
+  process.stderr.write(`scopegrain mcp: HTTP on http://127.0.0.1:${
+    httpServer.address().port} (Streamable HTTP)\n`);
+  return httpServer;
+}
+
+export async function startMCPServer({ project, config, http: useHttp = false }) {
+  if (useHttp) return startMCPHttpServer({ project, config });
   const { StdioServerTransport } =
     await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { server } = await createMCPServer({ project, config });

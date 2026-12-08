@@ -14,9 +14,9 @@ export const COMMAND_SPECS = {
     usage: 'doctor --project PATH [--config REL]',
   },
   mcp: {
-    flags: ['--project', '--config'],
+    flags: ['--project', '--config', '--http'],
     pos: 0,
-    usage: 'mcp --project PATH [--config REL]',
+    usage: 'mcp --project PATH [--config REL] [--http]',
   },
   'workspace show': {
     flags: ['--project', '--config'], pos: 0,

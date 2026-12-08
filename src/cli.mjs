@@ -479,6 +479,7 @@ export async function run(argv, io) {
       await startMCPServer({
         project: projectFlag(flags),
         config: flags['--config'],
+        http: flags['--http'] === true,
       });
       return 0;
     } else if (isAlias) {
