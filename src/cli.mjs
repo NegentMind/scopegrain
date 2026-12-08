@@ -11,35 +11,52 @@ import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, describeCommand, helpResult }
   from './cli/surface.mjs';
 import { projectFlag, readInputFile, requireFlag }
   from './cli/args.mjs';
-import { cmdInit } from './cli/init.mjs';
-import { cmdTask } from './cli/task.mjs';
-import { cmdCatalog } from './cli/catalog.mjs';
-import { cmdResource } from './cli/resource.mjs';
-import { cmdDist } from './cli/dist.mjs';
-import { cmdWorkflow } from './cli/workflow.mjs';
-import { cmdPlan } from './cli/plan.mjs';
-import { cmdArtifact, cmdOwnedSpecification, cmdOwnedFormalArtifact, cmdTypedArtifact, cmdConstitution, cmdApproval } from './cli/artifact.mjs';
-import { cmdContext } from './cli/context.mjs';
-import { cmdStructure } from './cli/structure.mjs';
-import { cmdUserConfig } from './cli/config.mjs';
-import { cmdWorkspace } from './cli/workspace.mjs';
-import { cmdCapture } from './cli/capture.mjs';
-import { cmdReport } from './cli/report.mjs';
-import { cmdMemory } from './cli/memory.mjs';
-import { cmdActivity } from './cli/activity.mjs';
-import { cmdHooks } from './cli/hooks.mjs';
-import { cmdGoal } from './cli/goal.mjs';
-import { cmdJournal } from './cli/journal.mjs';
-import { cmdMigration } from './cli/migrations.mjs';
-import { cmdVantaDB } from './cli/vantadb.mjs';
-import { cmdMethodology } from './cli/methodology.mjs';
-import { cmdSession } from './cli/session.mjs';
-import { cmdSavepoint } from './cli/savepoint.mjs';
-import { cmdAdopt, cmdUpdate, cmdBackup, cmdRestore, cmdUninstall, cmdHelper, cmdHost } from './cli/lifecycle.mjs';
-import { cmdAssess, cmdInvestigate } from './cli/assess.mjs';
-import { cmdVerify } from './cli/verify.mjs';
-import { cmdRule } from './cli/rule.mjs';
-import { cmdView } from './cli/view.mjs';
+// Command families load on demand: a one-shot invocation only pays for the
+// module it actually dispatches to. Every call site is `await cmdX(...)`, so
+// the wrappers are transparent. Dynamic import() is cached by the runtime, so
+// sharing a module across its exports costs nothing after the first load.
+const lazyCmd = (spec, name) => async (...args) => (await import(spec))[name](...args);
+const cmdInit = lazyCmd('./cli/init.mjs', 'cmdInit');
+const cmdTask = lazyCmd('./cli/task.mjs', 'cmdTask');
+const cmdCatalog = lazyCmd('./cli/catalog.mjs', 'cmdCatalog');
+const cmdResource = lazyCmd('./cli/resource.mjs', 'cmdResource');
+const cmdDist = lazyCmd('./cli/dist.mjs', 'cmdDist');
+const cmdWorkflow = lazyCmd('./cli/workflow.mjs', 'cmdWorkflow');
+const cmdPlan = lazyCmd('./cli/plan.mjs', 'cmdPlan');
+const cmdArtifact = lazyCmd('./cli/artifact.mjs', 'cmdArtifact');
+const cmdOwnedSpecification = lazyCmd('./cli/artifact.mjs', 'cmdOwnedSpecification');
+const cmdOwnedFormalArtifact = lazyCmd('./cli/artifact.mjs', 'cmdOwnedFormalArtifact');
+const cmdTypedArtifact = lazyCmd('./cli/artifact.mjs', 'cmdTypedArtifact');
+const cmdConstitution = lazyCmd('./cli/artifact.mjs', 'cmdConstitution');
+const cmdApproval = lazyCmd('./cli/artifact.mjs', 'cmdApproval');
+const cmdContext = lazyCmd('./cli/context.mjs', 'cmdContext');
+const cmdStructure = lazyCmd('./cli/structure.mjs', 'cmdStructure');
+const cmdUserConfig = lazyCmd('./cli/config.mjs', 'cmdUserConfig');
+const cmdWorkspace = lazyCmd('./cli/workspace.mjs', 'cmdWorkspace');
+const cmdCapture = lazyCmd('./cli/capture.mjs', 'cmdCapture');
+const cmdReport = lazyCmd('./cli/report.mjs', 'cmdReport');
+const cmdMemory = lazyCmd('./cli/memory.mjs', 'cmdMemory');
+const cmdActivity = lazyCmd('./cli/activity.mjs', 'cmdActivity');
+const cmdHooks = lazyCmd('./cli/hooks.mjs', 'cmdHooks');
+const cmdGoal = lazyCmd('./cli/goal.mjs', 'cmdGoal');
+const cmdJournal = lazyCmd('./cli/journal.mjs', 'cmdJournal');
+const cmdMigration = lazyCmd('./cli/migrations.mjs', 'cmdMigration');
+const cmdVantaDB = lazyCmd('./cli/vantadb.mjs', 'cmdVantaDB');
+const cmdMethodology = lazyCmd('./cli/methodology.mjs', 'cmdMethodology');
+const cmdSession = lazyCmd('./cli/session.mjs', 'cmdSession');
+const cmdSavepoint = lazyCmd('./cli/savepoint.mjs', 'cmdSavepoint');
+const cmdAdopt = lazyCmd('./cli/lifecycle.mjs', 'cmdAdopt');
+const cmdUpdate = lazyCmd('./cli/lifecycle.mjs', 'cmdUpdate');
+const cmdBackup = lazyCmd('./cli/lifecycle.mjs', 'cmdBackup');
+const cmdRestore = lazyCmd('./cli/lifecycle.mjs', 'cmdRestore');
+const cmdUninstall = lazyCmd('./cli/lifecycle.mjs', 'cmdUninstall');
+const cmdHelper = lazyCmd('./cli/lifecycle.mjs', 'cmdHelper');
+const cmdHost = lazyCmd('./cli/lifecycle.mjs', 'cmdHost');
+const cmdAssess = lazyCmd('./cli/assess.mjs', 'cmdAssess');
+const cmdInvestigate = lazyCmd('./cli/assess.mjs', 'cmdInvestigate');
+const cmdVerify = lazyCmd('./cli/verify.mjs', 'cmdVerify');
+const cmdRule = lazyCmd('./cli/rule.mjs', 'cmdRule');
+const cmdView = lazyCmd('./cli/view.mjs', 'cmdView');
 
 // Documented-surface anchor only: docs-cli-drift parses this literal
 // (extractCliVerbs) and tests/cli-modularization asserts it stays in parity
