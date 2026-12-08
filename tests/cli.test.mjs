@@ -310,3 +310,54 @@ test('INTERNAL envelopes never leak the raw exception message', async () => {
     assert.equal(toErrorPayload(raw).detail, undefined);
   });
 });
+
+test('task create and CLOSE emit the readable task document', async () => {
+  const dir = makeTempDir('cli-task-doc');
+  const answersFile = writeAnswers(dir);
+  const evidenceFile = `${dir}-evidence.json`;
+  try {
+    fs.writeFileSync(evidenceFile, JSON.stringify({
+      verification: {
+        checks: [{ command: 'npm test', cwd: '.', status: 'pass', evidence: 'x' }],
+      },
+      review: {
+        mode: 'fresh', reviewer: 'r', authorContext: 'ctx-a',
+        reviewerContext: 'ctx-b', verdict: 'approve',
+      },
+    }));
+    const io = fakeIO();
+    await run(['init', '--project', dir, '--answers', answersFile, '--apply'], io);
+    const ioC = fakeIO();
+    assert.equal(await run(['task', 'create', '--project', dir, '--title', 'T',
+      '--contract', 'C', '--author', 'ctx-a', '--scope', 'src/x',
+      '--apply'], ioC), 0);
+    const created = lastJson(ioC);
+    const task = created.task ?? created;
+    assert.equal(created.document.changed, true);
+    assert.ok(fs.existsSync(created.document.path));
+    assert.match(fs.readFileSync(created.document.path, 'utf8'), /state: PLAN/);
+    // Dry-run transitions never touch the derived document.
+    const ioDry = fakeIO();
+    await run(['task', 'transition', '--project', dir, task.id, 'ACT',
+      '--revision', '0'], ioDry);
+    assert.match(fs.readFileSync(created.document.path, 'utf8'), /state: PLAN/);
+    for (const [to, rev, extra] of [
+      ['ACT', 0, []],
+      ['VERIFY', 1, ['--evidence', evidenceFile]],
+      ['EVALUATE', 2, []],
+      ['REVIEW', 3, []],
+      ['ACCEPT', 4, []],
+    ]) {
+      const io = fakeIO();
+      assert.equal(await run(['task', 'transition', '--project', dir,
+        task.id, to, '--revision', String(rev), ...extra, '--apply'], io), 0);
+    }
+    const ioClose = fakeIO();
+    assert.equal(await run(['task', 'transition', '--project', dir,
+      task.id, 'CLOSE', '--revision', '5', '--apply'], ioClose), 0);
+    const closed = lastJson(ioClose);
+    assert.equal(closed.state, 'CLOSE');
+    assert.equal(closed.document.changed, true);
+    assert.match(fs.readFileSync(closed.document.path, 'utf8'), /state: CLOSE/);
+  } finally { cleanup(dir); cleanup(answersFile); cleanup(evidenceFile); }
+});

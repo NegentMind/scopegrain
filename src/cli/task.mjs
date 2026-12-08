@@ -408,6 +408,16 @@ export async function cmdTask(sub, positional, flags, io) {
           domain: next.backlog,
         });
       } catch { /* progress archive is best-effort; the CLOSE already committed */ }
+      // Regenerate the readable document at the end of the lifecycle:
+      // the JSON is the truth and this is derived, so a failure is
+      // reported without undoing a committed CLOSE.
+      try {
+        const doc = writeTaskDoc(ctx, next.id);
+        return { ...next, document: { path: doc.path, changed: doc.changed } };
+      } catch (e) {
+        return { ...next, document: { error: { code: e.code ?? 'INTERNAL',
+          message: String(e.message ?? e) } } };
+      }
     }
     return next;
   }
