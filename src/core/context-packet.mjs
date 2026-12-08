@@ -279,10 +279,19 @@ export async function assembleContextPacket(ctx, opts = {}) {
         recall: null, skipped: true, droppedForBudget: true };
     }
     for (const key of ['activity', 'progress']) {
-      while (over() && Array.isArray(packet[key]?.entries)
-          && packet[key].entries.length > 0) {
-        packet[key].entries.pop();
-        packet[key].droppedForBudget = true;
+      const section = packet[key];
+      if (!Array.isArray(section?.entries)) continue;
+      const read = section.entries.length;
+      // Keep at least one entry before dropping it: one recent item plus a
+      // declared summary carries more history per token than an empty list.
+      while (over() && section.entries.length > 1) section.entries.pop();
+      if (section.entries.length < read) {
+        section.droppedForBudget = true;
+        section.summary = {
+          read, kept: section.entries.length,
+          firstAt: section.entries[0]?.at ?? null,
+          lastAt: section.entries.at(-1)?.at ?? null,
+        };
       }
     }
     if (over() && Array.isArray(packet.sessions) && packet.sessions.length) {

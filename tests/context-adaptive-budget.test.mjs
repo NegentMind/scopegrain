@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
+import { createTask } from '../src/core/tasks.mjs';
+import { appendWorklog } from '../src/core/worklog.mjs';
 import { bootstrappedCtx, cleanup } from './helpers.mjs';
 
 function ctxWithWorkspace() {
@@ -50,5 +52,25 @@ test('--explain registers provenance for the budget section', async () => {
     const entry = packet.explain.sections.budget;
     assert.equal(entry.source, '--token-budget');
     assert.ok(Array.isArray(entry.notes) && entry.notes.length > 0);
+  } finally { cleanup(dir); }
+});
+
+test('trimming the worklog tail keeps one entry and declares a summary', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const task = createTask(ctx, {
+      contract: 'C', authorContext: 'a', scope: ['src/x'], title: 'T',
+    });
+    for (let i = 0; i < 6; i++) {
+      appendWorklog(ctx, 'progress',
+        { taskId: task.id, title: `e${i}`, summary: 's'.repeat(4000) });
+    }
+    const packet = await assembleContextPacket(ctx, { tokenBudget: 1 });
+    const sec = packet.progress;
+    assert.equal(sec.droppedForBudget, true);
+    assert.equal(sec.entries.length, 1);
+    assert.equal(sec.summary.read, 5); // readWorklog default tail
+    assert.equal(sec.summary.kept, 1);
+    assert.ok(sec.summary.lastAt);
   } finally { cleanup(dir); }
 });
