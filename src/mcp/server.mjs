@@ -53,6 +53,28 @@ import {
 
 const PROTOCOL_NOTE = 'stdout is reserved for MCP protocol; logs go to stderr';
 
+// Cursor pagination shared by the listing tools. `cursor` is an opaque
+// offset string returned as `nextCursor` by the previous page; `limit`
+// bounds the page. Invalid input fails closed instead of silently
+// returning the first page again.
+const DEFAULT_PAGE = 100;
+function paginate(items, { limit, cursor } = {}) {
+  const lim = limit ?? DEFAULT_PAGE;
+  if (!Number.isSafeInteger(lim) || lim < 1) {
+    throw err('INVALID_ARGS', 'limit must be a positive integer');
+  }
+  let offset = 0;
+  if (cursor !== undefined) {
+    if (typeof cursor !== 'string' || !/^\d+$/.test(cursor)) {
+      throw err('INVALID_ARGS', 'cursor must be a non-negative integer string');
+    }
+    offset = Number(cursor);
+  }
+  const page = items.slice(offset, offset + lim);
+  const next = offset + lim < items.length ? String(offset + lim) : null;
+  return { page, nextCursor: next };
+}
+
 const READ_ONLY = {
   readOnlyHint: true, destructiveHint: false, openWorldHint: false,
   idempotentHint: true,
@@ -337,11 +359,20 @@ export function createMCPTools(ctx, z) {
       name: 'scopegrain_list_tasks',
       config: {
         title: 'List Tasks',
-        description: 'List stored tasks and malformed entries',
-        inputSchema: {},
+        description: 'List stored tasks and malformed entries, one page at a time',
+        inputSchema: {
+          limit: z.number().int().min(1).max(1000).optional()
+            .describe('page size, default 100'),
+          cursor: z.string().max(64).optional()
+            .describe('nextCursor from the previous page'),
+        },
         annotations: READ_ONLY,
       },
-      handler: wrap(async () => listTasks(ctx)),
+      handler: wrap(async ({ limit, cursor }) => {
+        const all = listTasks(ctx);
+        const { page, nextCursor } = paginate(all.tasks, { limit, cursor });
+        return { tasks: page, malformed: all.malformed, nextCursor };
+      }),
     },
     {
       name: 'scopegrain_get_task',
@@ -401,20 +432,27 @@ export function createMCPTools(ctx, z) {
       name: 'scopegrain_catalog_list',
       config: {
         title: 'List Catalog Entries',
-        description: 'List catalog entries, optionally filtered by kind',
-        inputSchema: { kind: z.string().max(MAX_ARG_CHARS).optional().describe('entry kind') },
+        description: 'List catalog entries, optionally filtered by kind, one page at a time',
+        inputSchema: {
+          kind: z.string().max(MAX_ARG_CHARS).optional().describe('entry kind'),
+          limit: z.number().int().min(1).max(1000).optional()
+            .describe('page size, default 100'),
+          cursor: z.string().max(64).optional()
+            .describe('nextCursor from the previous page'),
+        },
         annotations: READ_ONLY,
       },
-      handler: wrapUntrusted('catalog', async ({ kind }) => {
+      handler: wrapUntrusted('catalog', async ({ kind, limit, cursor }) => {
         const catalog = loadWorkspaceCatalog(ctx);
         const entries = kind
           ? catalog.entries.filter((e) => e.kind === kind) : catalog.entries;
         if (kind && !catalog.entries.some((e) => e.kind === kind)) {
           throw err('CATALOG_UNKNOWN_KIND', `unknown catalog kind '${kind}'`);
         }
+        const { page, nextCursor } = paginate(entries, { limit, cursor });
         return {
           resourceRoot: ctx.configDir,
-          entries: entries.map((e) => ({
+          entries: page.map((e) => ({
             kind: e.kind, id: e.id, description: e.description,
             path: catalogDestRel(e), sourcePath: e.path,
           })),
@@ -423,6 +461,7 @@ export function createMCPTools(ctx, z) {
             default: a.default === true, target: a.target,
             targetMode: a.targetMode ?? null, parameters: a.parameters ?? {},
           })),
+          nextCursor,
         };
       }),
     },
@@ -1103,11 +1142,20 @@ export function createMCPTools(ctx, z) {
       name: 'scopegrain_goal_list',
       config: {
         title: 'List Goals',
-        description: 'List goals; latest entry per id wins',
-        inputSchema: {},
+        description: 'List goals; latest entry per id wins, one page at a time',
+        inputSchema: {
+          limit: z.number().int().min(1).max(1000).optional()
+            .describe('page size, default 100'),
+          cursor: z.string().max(64).optional()
+            .describe('nextCursor from the previous page'),
+        },
         annotations: READ_ONLY,
       },
-      handler: wrap(async () => listGoals(ctx)),
+      handler: wrap(async ({ limit, cursor }) => {
+        const all = listGoals(ctx);
+        const { page, nextCursor } = paginate(all.goals, { limit, cursor });
+        return { ...all, goals: page, nextCursor };
+      }),
     },
     {
       name: 'scopegrain_goal_transition',
