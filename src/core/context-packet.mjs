@@ -258,6 +258,32 @@ export async function assembleContextPacket(ctx, opts = {}) {
       }
     })(),
   };
+  // Adaptive trim (opt-in via tokenBudget): shed the lowest-value payload
+  // until the rough estimate fits, then the block below reports the exact
+  // result. Sections are dropped in ascending value: shared-memory
+  // rehydration, worklog tails, then session records. Every drop is
+  // declared in the packet, never silent; what cannot be dropped (tasks,
+  // workspace identity) stays and is reported as over budget.
+  if (Number.isInteger(opts.tokenBudget) && opts.tokenBudget > 0) {
+    const over = () => estimateJson(packet).estimatedTokens > opts.tokenBudget;
+    packet.budget = { requestedTokens: opts.tokenBudget };
+    if (over() && packet.vantadb) {
+      packet.vantadb = { enrolled: packet.vantadb.enrolled ?? null,
+        recall: null, skipped: true, droppedForBudget: true };
+    }
+    for (const key of ['activity', 'progress']) {
+      while (over() && Array.isArray(packet[key]?.entries)
+          && packet[key].entries.length > 0) {
+        packet[key].entries.pop();
+        packet[key].droppedForBudget = true;
+      }
+    }
+    if (over() && Array.isArray(packet.sessions) && packet.sessions.length) {
+      packet.sessions = [];
+      packet.sessionsDroppedForBudget = true;
+    }
+    packet.budget.withinBudget = !over();
+  }
   // Local token estimate (heuristic, never the host's real tokenizer):
   // per-section costs over the assembled packet plus two packet figures.
   // userContext is measured on the returned content — post 32 KiB cap —

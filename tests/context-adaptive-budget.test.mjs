@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adaptive context-packet budget: an explicit tokenBudget trims the
+// lowest-value payload and declares what it dropped; without it the packet
+// keeps the default shape (the feature is strictly opt-in).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { assembleContextPacket } from '../src/core/context-packet.mjs';
+import { prepareWorkspace } from '../src/core/workspaces.mjs';
+import { applyPlan } from '../src/core/bootstrap.mjs';
+import { bootstrappedCtx, cleanup } from './helpers.mjs';
+
+function ctxWithWorkspace() {
+  const { dir, ctx } = bootstrappedCtx();
+  const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
+  applyPlan(dir, [ws.file]);
+  return { dir, ctx };
+}
+
+test('no tokenBudget: packet carries no budget block (opt-in only)', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const packet = await assembleContextPacket(ctx, {});
+    assert.equal(packet.budget, undefined);
+  } finally { cleanup(dir); }
+});
+
+test('a generous tokenBudget stays within budget', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const packet = await assembleContextPacket(ctx, { tokenBudget: 10_000_000 });
+    assert.equal(packet.budget.requestedTokens, 10_000_000);
+    assert.equal(packet.budget.withinBudget, true);
+  } finally { cleanup(dir); }
+});
+
+test('an impossible tokenBudget is reported, never hidden', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const packet = await assembleContextPacket(ctx, { tokenBudget: 1 });
+    assert.equal(packet.budget.requestedTokens, 1);
+    assert.equal(packet.budget.withinBudget, false);
+  } finally { cleanup(dir); }
+});

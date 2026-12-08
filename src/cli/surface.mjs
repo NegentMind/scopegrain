@@ -303,11 +303,11 @@ export const COMMAND_SPECS = {
   'context': {
     flags: ['--project', '--config', '--tail', '--no-vantadb', '--timeout',
       '--no-structure', '--structure-debounce', '--fields', '--compact',
-      '--explain'],
+      '--token-budget', '--explain'],
     pos: 0,
     usage: 'context --project PATH [--tail N] '
       + '[--no-vantadb] [--no-structure] [--structure-debounce MS] '
-      + '[--timeout MS] [--fields CSV] [--compact] [--explain]',
+      + '[--timeout MS] [--fields CSV] [--compact] [--token-budget N] [--explain]',
   },
   'task check-action': {
     flags: ['--project', '--config'], pos: 2,

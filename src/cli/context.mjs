@@ -23,6 +23,8 @@ export async function cmdContext(flags) {
     structureDebounceMs: flags['--structure-debounce'] !== undefined
       ? decimalInt(flags['--structure-debounce'], '--structure-debounce')
       : undefined,
+    tokenBudget: flags['--token-budget'] !== undefined
+      ? decimalInt(flags['--token-budget'], '--token-budget') : undefined,
     explain: flags['--explain'] === true,
     fields: flags['--fields'],
     compact: flags['--compact'] === true,
