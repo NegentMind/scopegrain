@@ -701,6 +701,20 @@ reservation, intent, source publication and commit marker). It does not
 reproduce the host's real ENOSPC: it simulates the error code at the exact
 failure point, without privileges. The root cause remains unestablished.
 
+## CLI startup latency
+
+Method: `hyperfine` (or the minimum of N timed runs when unavailable)
+over `node bin/scopegrain.mjs --version`, compared with the `node -e 0`
+baseline on the same machine. Measured 2026-12-08 (Windows, Node 26.8.1,
+machine under concurrent load): min 108 ms / median 139 ms against a
+baseline min 63 ms / median 89 ms, i.e. ~45-50 ms of overhead over a cold
+Node start (module and CLI parsing).
+
+Startup loads command families on demand (`src/cli.mjs`), so a one-shot
+verb only pays for the dispatched module. The figure is indicative and
+machine-dependent: a regression is detected by comparing the minimum
+against the baseline, not against an absolute number.
+
 ## Read-only smoke (writes nothing)
 
 From the Scopegrain root:

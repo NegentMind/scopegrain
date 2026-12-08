@@ -712,6 +712,20 @@ commit). No reproduce el ENOSPC real del host: simula el codigo de error en
 el punto exacto de fallo, sin privilegios. La causa raiz sigue sin
 establecerse.
 
+## Latencia de arranque del CLI
+
+Metodo: `hyperfine` (o el minimo de N corridas temporizadas si no esta
+disponible) sobre `node bin/scopegrain.mjs --version`, comparado con el
+baseline `node -e 0` de la misma maquina. Medicion 2026-12-08 (Windows,
+Node 26.8.1, maquina con carga concurrente): minimo 108 ms / mediana
+139 ms frente a baseline minimo 63 ms / mediana 89 ms, es decir ~45-50 ms
+de sobrecarga sobre arrancar Node en frio (parseo de modulos y CLI).
+
+El arranque carga las familias de comandos bajo demanda (`src/cli.mjs`),
+asi que un verbo one-shot solo paga el modulo despachado. La cifra es
+indicativa y depende de la maquina: una regresion se detecta comparando
+el minimo contra el baseline, no contra un numero absoluto.
+
 ## Humo de solo lectura (no escribe nada)
 
 Desde la raiz de Scopegrain:
