@@ -519,3 +519,24 @@ test('decisions log compacts before the size bound and keeps the store '
       .some((x) => x.proposalId === p.proposalId), true);
   } finally { cleanup(f.dir); }
 });
+
+test('the same decision for one proposal is refused before any write', () => {
+  const f = fixture();
+  try {
+    const log = path.join(f.dir,
+      ...f.state.split('/'), 'capture-proposal-decisions.jsonl');
+    f.store.create(captureInput(f));
+    const [p] = proposeFromJournal(f.bound);
+    const first = persistProposalDecision(f.bound, p, { action: 'approve' });
+    const before = fs.readFileSync(log);
+    assert.throws(
+      () => persistProposalDecision(f.bound, p, { action: 'approve' }),
+      (e) => e.code === 'PROPOSAL_ALREADY_REVIEWED');
+    assert.deepEqual(fs.readFileSync(log), before);
+    // A different action is legitimate review history, not a duplicate.
+    const second = persistProposalDecision(
+      f.bound, p, { action: 'reject', reason: 'changed my mind' });
+    assert.equal(first.decision.proposalId, p.proposalId);
+    assert.equal(second.decision.action, 'reject');
+  } finally { cleanup(f.dir); }
+});

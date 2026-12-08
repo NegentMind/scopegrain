@@ -592,6 +592,22 @@ export function persistProposalDecision(target, proposalValue, decision) {
     reason: Object.hasOwn(decision, 'reason') ? decision.reason : null,
     decidedAt: new Date().toISOString(),
   });
+  // A proposal is reviewed once per (hash, action, reason). Repeating the
+  // exact decision used to append a duplicate record and, on approval, a
+  // second capture (plus a durable rule draft followed by a superficial
+  // error). Refuse before any write; a different action or a new proposal
+  // revision remains legitimate review history.
+  const prior = listProposalDecisions(bound).decisions;
+  const latest = [...prior].reverse()
+    .find((d) => d.proposalId === record.proposalId);
+  if (latest && latest.proposalHash === record.proposalHash
+      && latest.action === record.action
+      && (latest.reason ?? null) === (record.reason ?? null)) {
+    throw err('PROPOSAL_ALREADY_REVIEWED',
+      `proposal ${record.proposalId} already has this decision recorded at `
+      + `${latest.decidedAt}; nothing was written (use a different action `
+      + 'or a new proposal revision)');
+  }
   const line = JSON.stringify(record) + '\n';
   if (Buffer.byteLength(line, 'utf8') > DECISION_LINE_MAX) {
     throw err(CODE, 'proposal decision record exceeds line bound');
