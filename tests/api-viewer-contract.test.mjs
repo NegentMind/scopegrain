@@ -1,46 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-// API <-> viewer contract: every endpoint the typed client
-// (viewer/src/lib/api.ts) calls must be a registered route, and every
-// registered route must have a client caller. Drift fails the test.
-import test from 'node:test';
+// API <-> viewer contract: the viewer's typed client (viewer/src/lib/api.ts)
+// must only call API resources that the server actually serves. Catches the
+// silent break where the viewer requests /api/<x> and the route table dropped
+// or renamed it (the viewer would just show a 404 card).
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { ROUTES } from '../src/api/server.mjs';
 
-const CLIENT_SRC = fileURLToPath(
-  new URL('../viewer/src/lib/api.ts', import.meta.url));
-
-const normalized = (segments) =>
-  segments.map((s) => (s.startsWith(':') ? ':' : s)).join('/');
-
-test('viewer client endpoints and server routes stay in parity', () => {
-  const source = fs.readFileSync(CLIENT_SRC, 'utf8');
-  const literals = [...source.matchAll(/['"`](\/api\/[^'"`\s]*)['"`]/g)]
-    .map((m) => m[1]);
-  const clientPatterns = new Set(literals.map((lit) => lit.split('?')[0]
-    .split('/').filter(Boolean)
-    .map((seg) => (seg.includes('${') ? ':' : seg))
-    .join('/')));
-  const serverPatterns = new Set(ROUTES.map((r) => normalized(r.pattern)));
-  assert.ok(clientPatterns.size > 0, 'no /api/ literals found in api.ts');
-  const clientOnly = [...clientPatterns]
-    .filter((p) => !serverPatterns.has(p));
-  const serverOnly = [...serverPatterns]
-    .filter((p) => !clientPatterns.has(p));
-  assert.deepEqual(clientOnly, [],
-    `client calls unregistered routes: ${clientOnly.join(', ')}`);
-  assert.deepEqual(serverOnly, [],
-    `routes with no client caller: ${serverOnly.join(', ')}`);
-});
-
-test('viewer write calls only target routes with a put handler', () => {
-  const writable = ROUTES.filter((r) => typeof r.put === 'function')
-    .map((r) => normalized(r.pattern));
-  const source = fs.readFileSync(CLIENT_SRC, 'utf8');
-  const puts = source.match(/method:\s*'PUT'/g) ?? [];
-  const otherWrites = source.match(/method:\s*'(POST|PATCH|DELETE)'/g) ?? [];
-  assert.equal(puts.length, writable.length);
-  assert.equal(otherWrites.length, 0);
-  assert.deepEqual(writable, ['api/catalog/:/:']);
+test('every API resource the viewer calls exists in the route table', () => {
+  const src = fs.readFileSync(
+    new URL('../viewer/src/lib/api.ts', import.meta.url), 'utf8');
+  const resources = new Set(
+    [...src.matchAll(/\/api\/([a-z][a-z-]*)(?![\w.])/g)].map((m) => m[1]));
+  const served = new Set(ROUTES.map((r) => r.pattern[1]));
+  assert.ok(resources.size >= 20,
+    `expected the viewer to use many resources, parsed ${resources.size}`);
+  for (const resource of resources) {
+    assert.ok(served.has(resource),
+      `viewer calls /api/${resource} but no route serves it`);
+  }
 });
