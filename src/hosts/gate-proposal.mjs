@@ -449,6 +449,31 @@ function nativeHookProposal(ctx, host) {
   };
 }
 
+// Whether the rendered gate artifacts are already installed at their
+// project-local destinations, byte for byte. Deliberately conservative: a
+// hand-merged shared config that diverges from the proposal reports as not
+// installed instead of claiming a half-truth. Only full-file activation
+// destinations are consulted; shared host config is never written by us.
+function gateInstalled(ctx, host) {
+  if (!GATE_HOSTS.includes(host)) return false;
+  const { files, entries } = renderGateArtifacts({
+    configRel: ctx.configPath, projectRoot: ctx.projectRoot, hosts: [host],
+  });
+  if (entries.length === 0) return false;
+  const sources = new Map(files.map((f) => [f.rel, f.content]));
+  for (const entry of entries) {
+    const source = sources.get(entry.source);
+    if (!source || !entry.destination) return false;
+    try {
+      const abs = resolveInside(
+        ctx.projectRoot, entry.destination, 'gate destination');
+      const l = readFileLimited(abs, loadLimits().maxDocumentBytes);
+      if (l.exceeded || l.content.toString('utf8') !== source) return false;
+    } catch { return false; }
+  }
+  return true;
+}
+
 // A gate is only as honest as its surface. Devin/OpenCode/Antigravity use
 // the generated native artifacts; claude/codex retain their older manual
 // proposals; every other host remains documented-only with no fabrication.
@@ -488,6 +513,12 @@ export function gateProposal(ctx, { host }) {
   return {
     ...base,
     status: 'proposal',
+    installed: gateInstalled(ctx, host),
+    // The 0/1/2/3 exit contract belongs to command hooks. The OpenCode
+    // plugin returns JSON decisions through permission.evaluate and never
+    // sets a process exit code, so printing the contract there would be a
+    // false claim about the installed surface.
+    exitContract: host === 'opencode' ? null : GATE_EXIT,
     ...proposal,
     merge: 'owner installs or merges the proposal explicitly; the harness '
       + 'never writes shared host configuration without consent',

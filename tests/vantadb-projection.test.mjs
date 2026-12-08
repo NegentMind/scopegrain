@@ -636,7 +636,35 @@ test('lease contention rejects and replaced token or inode survives acknowledged
         assert.deepEqual(report.acknowledgedEventIds, r.eventIds);
         assert.ok(report.warnings.length);
         if (variant === 'replaced') assert.equal(fs.readFileSync(lease, 'utf8'), 'replacement');
-        else assert.match(fs.readFileSync(lease, 'utf8'), /^[0-9a-f-]{36}$/);
+        else {
+          // The lease now carries pid metadata so a crashed holder can be
+          // reclaimed; the token remains the ownership proof.
+          const held = JSON.parse(fs.readFileSync(lease, 'utf8'));
+          assert.match(held.t, /^[0-9a-f-]{36}$/);
+          assert.equal(held.pid, process.pid);
+        }
+      }
+    } finally { cleanup(f.dir); }
+  }
+});
+
+test('a crashed projector lease is reclaimed, a live one is never broken', async () => {
+  const deadPid = 0x7fffffff - 1;
+  for (const [pid, reclaimable] of [[deadPid, true], [process.pid, false]]) {
+    const f = fixture();
+    const b = backend();
+    try {
+      emit(f, [change([f.a], 'a', 'payload')]);
+      const lease = path.join(f.journal, '.vantadb-projection.lock');
+      fs.writeFileSync(lease, `${JSON.stringify({ t: 'held', pid, at: 1 })}\n`);
+      const p = projector(f, b);
+      if (!reclaimable) {
+        await assert.rejects(p.drain(), (e) => e.code === 'BRAIN_SYNC_LOCKED');
+        assert.ok(fs.existsSync(lease));
+      } else {
+        const report = await p.drain();
+        assert.ok(report.acknowledgedEventIds.length >= 1);
+        assert.equal(fs.existsSync(lease), false);
       }
     } finally { cleanup(f.dir); }
   }

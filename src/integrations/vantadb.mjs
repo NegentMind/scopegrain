@@ -7,6 +7,7 @@ import { err, toErrorPayload } from '../core/errors.mjs';
 import { decodeUtf8Strict, readFileLimited } from '../core/fsx.mjs';
 import { ackJournalEvent, getJournalEvent, listJournalPending, readJournalSnapshot }
   from '../core/journal.mjs';
+import { tryReclaimStaleLock } from '../core/locks.mjs';
 import { resolveInside } from '../core/paths.mjs';
 import { loadJournalPolicy } from '../core/policy.mjs';
 import { authorizeScope, resolveWorkspaceState } from '../core/workspaces.mjs';
@@ -69,8 +70,12 @@ function leaseMatches(loc, lease) {
   if (!current.isFile() || current.dev !== lease.owner.dev || current.ino !== lease.owner.ino) {
     return false;
   }
-  const bytes = readFileLimited(abs, Buffer.byteLength(lease.token));
-  return !bytes.exceeded && bytes.content.equals(Buffer.from(lease.token));
+  const bytes = readFileLimited(abs, 4096);
+  if (bytes.exceeded) return false;
+  try {
+    const held = JSON.parse(bytes.content.toString('utf8'));
+    return held?.t === lease.token && held?.pid === lease.pid;
+  } catch { return false; }
 }
 
 function releaseLease(loc, lease) {
@@ -82,18 +87,28 @@ function acquireLease(loc) {
   const abs = leasePath(loc);
   const root = fs.statSync(loc.projectRoot, { bigint: true });
   const token = crypto.randomUUID();
+  const pid = process.pid;
+  const bytes = Buffer.from(
+    `${JSON.stringify({ t: token, pid, at: Date.now() })}\n`);
   let fd;
-  try {
-    fd = fs.openSync(abs, 'wx');
-  } catch (e) {
-    if (e.code === 'EEXIST') throw err('BRAIN_SYNC_LOCKED', 'projection lease already exists');
-    throw e;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fd = fs.openSync(abs, 'wx');
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      // A crashed projector leaves the lease behind and would wedge every
+      // later sync. Reclaim with the same posture as any verified lock: a
+      // provably dead pid is recoverable, a live one never is, and the
+      // {dev, ino} re-check prevents deleting a successor's lease.
+      if (attempt === 0) { tryReclaimStaleLock(abs); continue; }
+      throw err('BRAIN_SYNC_LOCKED', 'projection lease already exists');
+    }
   }
   let owner;
   let fdClosed = false;
   try {
     owner = fs.fstatSync(fd, { bigint: true });
-    const bytes = Buffer.from(token);
     let offset = 0;
     while (offset < bytes.length) {
       const written = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset);
@@ -103,13 +118,13 @@ function acquireLease(loc) {
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fdClosed = true;
-    return { root, owner, token };
+    return { root, owner, token, pid };
   } catch (e) {
     if (!fdClosed) {
       try { fs.closeSync(fd); } catch { /* descriptor may already be closed */ }
     }
     if (owner) {
-      try { releaseLease(loc, { root, owner, token }); } catch { /* do not remove foreign lease */ }
+      try { releaseLease(loc, { root, owner, token, pid }); } catch { /* do not remove foreign lease */ }
     }
     throw e;
   }

@@ -211,6 +211,12 @@ test('host gate exposes real proposals for the three validated hook hosts', () =
     assert.equal(oc.gateKind, 'executable');
     // The plugin spawns node directly: no shell grammar is involved.
     assert.equal(oc.shell, null);
+    // The plugin returns JSON decisions; it never sets a process exit code,
+    // so the command-hook exit contract must not be advertised here.
+    assert.equal(oc.exitContract, null);
+    // Nothing is installed on a fresh project, and the field is derived
+    // from the real destinations rather than hardcoded.
+    assert.equal(oc.installed, false);
     assert.equal(oc.mergeTarget, '.opencode/plugins/scopegrain-gate.js');
     assert.match(oc.fragment.plugin, /permission\?\.hook/);
     assert.match(oc.fragment.plugin, /execute\.before/);
@@ -463,6 +469,9 @@ test('opencode plugin gates permission.evaluate without weakening host ask', asy
     // The generated plugin/bridge is executed below, so use the real CLI
     // installation for this activation while retaining the minimal project.
     applyActivationImpl(ctx, { host: 'opencode' });
+    // After explicit activation the proposal reports itself installed,
+    // derived from the files actually on disk.
+    assert.equal(gateProposal(ctx, { host: 'opencode' }).installed, true);
     const pluginPath = path.join(
       dir, '.opencode', 'plugins', 'scopegrain-gate.js');
     const plugin = (await import(pathToFileURL(pluginPath).href)).default;

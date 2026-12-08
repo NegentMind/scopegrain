@@ -210,7 +210,7 @@ test('operational checks: absent stores stay green on fresh init', () => {
     // created journal directory exists.
     for (const name of ['runtime', 'policy',
       'verify-store', 'sessions', 'worklogs', 'record-ownership',
-      'vantadb', 'hooks']) {
+      'vantadb', 'git-hook']) {
       assert.ok(report.checks.some((c) => c.name === name && c.ok),
         `expected ok check: ${name}`);
     }

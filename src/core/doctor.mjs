@@ -926,22 +926,22 @@ export function runDoctor(ctx, opts = {}) {
       hooksDir = gitHooksDir(ctx);
     } catch (e) {
       if (e.code === 'NOT_FOUND') {
-        push('hooks', true, 'not a git worktree');
+        push('git-hook', true, 'not a git worktree');
       } else {
-        push('hooks', false, `.git unusable: ${e.message}`);
+        push('git-hook', false, `.git unusable: ${e.message}`);
       }
     }
     if (hooksDir !== null) {
       const file = path.join(hooksDir, 'post-commit');
       const st = lstatOrNull(file);
       if (!st) {
-        push('hooks', true, 'managed hook absent');
+        push('git-hook', true, 'managed hook absent');
       } else if (st.isSymbolicLink() || !st.isFile()) {
-        push('hooks', false, 'post-commit is not a regular file');
+        push('git-hook', false, 'post-commit is not a regular file');
       } else {
         const l = readFileLimited(file, 65536);
         const text = l.exceeded ? '' : l.content.toString('latin1');
-        push('hooks', true,
+        push('git-hook', true,
           text.includes('scopegrain-activity')
             ? 'managed hook installed'
             : 'post-commit exists without managed block');

@@ -91,7 +91,8 @@ function pidAlive(pid) {
 // forever — liveness proves only that some process exists. Breaking a
 // live-pid lock by age would defeat the suspended-writer guarantee, so
 // recovery from pid reuse remains a manual operator action.
-function tryReclaimStaleLock(lockPath, staleMs, orphanStaleMs) {
+export function tryReclaimStaleLock(lockPath,
+    staleMs = DEFAULT_STALE_MS, orphanStaleMs = ORPHAN_LOCK_STALE_MS) {
   let stat;
   try {
     stat = fs.lstatSync(lockPath, { bigint: true });
