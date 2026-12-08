@@ -1176,6 +1176,39 @@ export async function createMCPServer({ project, config }) {
       inputSchema: z.object(tool.config.inputSchema ?? {}).strict(),
     }, tool.handler);
   }
+  // Read-only MCP resources: the same data the tools return, addressable by
+  // URI so a host can attach them directly (no tool round-trip). They never
+  // write and are bounded like their tool counterparts.
+  server.registerResource('context-packet', 'scopegrain://context', {
+    title: 'Session context packet',
+    description: 'Session-start packet for the bound project '
+      + '(same shape as scopegrain_context).',
+    mimeType: 'application/json',
+  }, async (uri) => ({
+    contents: [{
+      uri: uri.href, mimeType: 'application/json',
+      text: JSON.stringify(await assembleContextPacket(ctx, {}), null, 2),
+    }],
+  }));
+  server.registerResource('catalog', 'scopegrain://catalog', {
+    title: 'Workspace catalog',
+    description: 'Active catalog entries (kind/id/description) and aliases '
+      + 'for the bound project.',
+    mimeType: 'application/json',
+  }, async (uri) => {
+    const c = loadWorkspaceCatalog(ctx);
+    return {
+      contents: [{
+        uri: uri.href, mimeType: 'application/json',
+        text: JSON.stringify({
+          entries: c.entries.map((e) => ({
+            kind: e.kind, id: e.id, description: e.description,
+          })),
+          aliases: c.aliases ?? {},
+        }, null, 2),
+      }],
+    };
+  });
   return { server, ctx };
 }
 
