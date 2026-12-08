@@ -9,6 +9,20 @@ undocumented. The full command table comes from `scopegrain --help`;
 this document covers lifecycle, owned records, catalog resource
 recovery and the catalog aliases resolved at dispatch.
 
+## Surface stability
+
+- **Stable:** every verb documented in this document (and in the
+  `scopegrain --help` table) keeps its invocation form, its JSON output
+  keys and its exit-code contract while the major version does not change.
+  Changing any of the three is a breaking change (`CHANGELOG.md` note +
+  version bump).
+- **Experimental:** verbs absent from this document, and any field marked
+  as such in its section, carry no stability guarantee across minor
+  versions.
+- Count numbers (verbs, MCP tools, catalog entries) are informational: the
+  authoritative source is `scopegrain --help` and the live registry, not
+  fixed figures in prose.
+
 Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cli/surface.mjs`):
 
 - All output is JSON on stdout; errors are JSON on stderr. The exit

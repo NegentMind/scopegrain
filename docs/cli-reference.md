@@ -7,6 +7,20 @@ no documentados. La tabla completa de comandos sale de
 owned, recuperacion de recursos del catalogo y los alias de catalogo
 resueltos en dispatch.
 
+## Estabilidad de la superficie
+
+- **Estable:** todo verbo documentado en este documento (y en la tabla de
+  `scopegrain --help`) mantiene su forma de invocacion, su clave JSON de
+  salida y su contrato de exit code mientras la version mayor no cambie.
+  Cambiar cualquiera de los tres es un cambio incompatible (nota en
+  `CHANGELOG.md` + bump de version).
+- **Experimental:** los verbos ausentes de este documento, y cualquier
+  campo marcado como tal en su seccion, no tienen garantia de estabilidad
+  entre versiones menores.
+- Los numeros de conteo (verbos, tools MCP, entradas de catalogo) son
+  informativos: la fuente autoritativa es `scopegrain --help` y el
+  registro vivo, no cifras fijas en prosa.
+
 Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli/surface.mjs`):
 
 - Toda salida es JSON en stdout; los errores son JSON en stderr. El
