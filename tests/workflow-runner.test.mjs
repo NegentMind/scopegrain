@@ -156,3 +156,26 @@ test('terminal dispositions funnel to the policy-declared target via dist run', 
     assert.equal(getTask(f.ctx, f.task.id).state, 'ABANDON');
   } finally { cleanup(f.dir); }
 });
+
+test('a concurrent run of the same workflow id is rejected by the run lock', async () => {
+  const f = lightFixture();
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { configRel } = await import('../src/core/paths.mjs');
+  try {
+    const runDir = path.resolve(
+      f.ctx.projectRoot, configRel(f.ctx, 'workflow-runs'));
+    fs.mkdirSync(runDir, { recursive: true });
+    const lock = path.join(runDir, 'locked-run.json.lock');
+    fs.writeFileSync(lock, `${JSON.stringify(
+      { t: 'held', pid: process.pid, at: Date.now() })}\n`);
+    const doc = { schemaVersion: 1, id: 'locked-run',
+      steps: [{ id: 'check', op: 'converge.evaluate',
+        args: { taskId: f.task.id } }] };
+    assert.throws(() => runWorkflow(f.ctx, doc),
+      (e) => e.code === 'WORKFLOW_RUN_LOCKED');
+    fs.unlinkSync(lock);
+    const { run } = runWorkflow(f.ctx, doc);
+    assert.equal(run.status, 'completed');
+  } finally { cleanup(f.dir); }
+});

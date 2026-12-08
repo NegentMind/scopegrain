@@ -12,6 +12,7 @@ import { assertSafeId } from './identifiers.mjs';
 import { configRel, resolveInside } from './paths.mjs';
 import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { getTask } from './tasks.mjs';
 import { transitionTask } from './transition.mjs';
 import { evaluateConvergence, recordConvergence } from './converge.mjs';
@@ -155,37 +156,52 @@ function saveRun(ctx, run) {
 // Resume is idempotent: completed steps are never re-run.
 export function runWorkflow(ctx, doc, { resume = true } = {}) {
   const workflow = validateWorkflow(doc);
-  let run = resume ? loadRun(ctx, workflow.id) : null;
-  if (!run) {
-    run = {
-      schemaVersion: 1, id: workflow.id,
-      status: 'running',
-      completed: [], results: {},
-      startedAt: new Date().toISOString(),
-    };
-  }
-  for (const step of workflow.steps) {
-    if (run.completed.includes(step.id)) continue;
-    try {
-      const result = OPS[step.op](ctx, step.args ?? {});
-      run.results[step.id] = { ok: true, result };
-      run.completed.push(step.id);
-    } catch (e) {
-      run.results[step.id] = {
-        ok: false,
-        error: { code: e.code ?? 'INTERNAL',
-          message: String(e.message ?? e) },
+  // One writer per workflow run: two concurrent `dist run` invocations of the
+  // same document would execute the same steps and race the checkpoint file
+  // (last write wins). The lock uses the verified-lock stale policy, so a
+  // crashed run is reclaimable and cannot wedge the workflow forever.
+  fs.mkdirSync(resolveInside(
+    ctx.projectRoot, RUN_DIR(ctx), 'workflow runs'), { recursive: true });
+  const lock = acquireVerifiedLock(
+    resolveInside(ctx.projectRoot, `${runRel(ctx, workflow.id)}.lock`,
+      'workflow run lock'),
+    'WORKFLOW_RUN_LOCKED',
+    `workflow '${workflow.id}' is already running in another process`);
+  try {
+    let run = resume ? loadRun(ctx, workflow.id) : null;
+    if (!run) {
+      run = {
+        schemaVersion: 1, id: workflow.id,
+        status: 'running',
+        completed: [], results: {},
+        startedAt: new Date().toISOString(),
       };
-      run.status = 'failed';
-      run.failedStep = step.id;
-      saveRun(ctx, run);
-      return Object.freeze({ run, workflow: { id: workflow.id,
-        steps: workflow.steps.length } });
     }
-    saveRun(ctx, run); // resumable checkpoint after every step
+    for (const step of workflow.steps) {
+      if (run.completed.includes(step.id)) continue;
+      try {
+        const result = OPS[step.op](ctx, step.args ?? {});
+        run.results[step.id] = { ok: true, result };
+        run.completed.push(step.id);
+      } catch (e) {
+        run.results[step.id] = {
+          ok: false,
+          error: { code: e.code ?? 'INTERNAL',
+            message: String(e.message ?? e) },
+        };
+        run.status = 'failed';
+        run.failedStep = step.id;
+        saveRun(ctx, run);
+        return Object.freeze({ run, workflow: { id: workflow.id,
+          steps: workflow.steps.length } });
+      }
+      saveRun(ctx, run); // resumable checkpoint after every step
+    }
+    run.status = 'completed';
+    saveRun(ctx, run);
+    return Object.freeze({ run, workflow: { id: workflow.id,
+      steps: workflow.steps.length } });
+  } finally {
+    releaseVerifiedLock(lock);
   }
-  run.status = 'completed';
-  saveRun(ctx, run);
-  return Object.freeze({ run, workflow: { id: workflow.id,
-    steps: workflow.steps.length } });
 }
