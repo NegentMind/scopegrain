@@ -55,12 +55,14 @@ const PROTOCOL_NOTE = 'stdout is reserved for MCP protocol; logs go to stderr';
 
 const READ_ONLY = {
   readOnlyHint: true, destructiveHint: false, openWorldHint: false,
+  idempotentHint: true,
 };
 // Read semantics, but the handler spawns the enrolled vantadb-server
 // binary and sends data to the configured memory backend — it reaches
 // an external (non-file) world, so openWorldHint must honestly say so.
 const READ_BACKEND = {
   readOnlyHint: true, destructiveHint: false, openWorldHint: true,
+  idempotentHint: true,
 };
 const WRITE_LOCAL = {
   readOnlyHint: false, destructiveHint: false, openWorldHint: false,
