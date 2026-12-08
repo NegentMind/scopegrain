@@ -244,14 +244,23 @@ test('task doc previews the render diff; --apply writes the markdown', async () 
     const id = await createTask(dir);
     const docAbs = path.join(dir, '.scopegrain', 'tasks', `${id}.md`);
 
+    // Creation already emits the readable document (derived from the JSON),
+    // so the on-demand verb starts from an up-to-date file.
+    assert.ok(fs.existsSync(docAbs));
     const dry = await call(['task', 'doc', '--project', dir, id]);
     assert.equal(dry.code, 0);
     assert.equal(dry.output.mode, 'dry-run');
     assert.equal(dry.output.applied, false);
     assert.equal(dry.output.plan.taskId, id);
     assert.equal(dry.output.plan.path, docAbs);
-    assert.equal(dry.output.plan.changed, true);
-    assert.equal(fs.existsSync(docAbs), false);
+    assert.equal(dry.output.plan.changed, false);
+
+    // Moving the task makes the stored document stale again.
+    const moved = await call(['task', 'transition', '--project', dir, id,
+      'ACT', '--revision', '0', '--apply']);
+    assert.equal(moved.code, 0, JSON.stringify(moved.output));
+    const stale = await call(['task', 'doc', '--project', dir, id]);
+    assert.equal(stale.output.plan.changed, true);
 
     const applied = await call(
       ['task', 'doc', '--project', dir, id, '--apply']);
@@ -259,6 +268,7 @@ test('task doc previews the render diff; --apply writes the markdown', async () 
     assert.equal(applied.output.taskId, id);
     assert.equal(applied.output.changed, true);
     assert.ok(fs.existsSync(docAbs));
+    assert.match(fs.readFileSync(docAbs, 'utf8'), /state: ACT/);
 
     // Re-rendering an unchanged record reports changed:false in preview.
     const again = await call(['task', 'doc', '--project', dir, id]);
