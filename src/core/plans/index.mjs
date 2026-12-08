@@ -23,7 +23,7 @@ import {
 import { canonicalDigest, canonicalJSON } from '../digests.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../tokens.mjs';
 import { getArtifact, isCanonicalTime, prepareArtifact } from '../artifacts.mjs';
-import { appendWorklog, listGoals } from '../worklog.mjs';
+import { appendWorklog, listGoals, readWorklog } from '../worklog.mjs';
 import { getSpecification } from '../specifications.mjs';
 import { allScenarioRefs, planCarriesFormalPair }
   from '../methodology-data.mjs';
@@ -2590,6 +2590,30 @@ function memberOutcome(state, disposition) {
   return null;
 }
 
+// Crash-window idempotency for concludePlan: the conclusion record is the
+// durable marker, but the worklog side effects land before it. A retry after
+// a crash between both used to append the same lines again. An identical
+// entry in a bounded tail of the very log we write to carries no new
+// information, so skipping it is safe even when it came from an earlier
+// conclusion. The window is bounded by the reader tail, like every other
+// worklog consumer.
+function recentOutcomeKeys(ctx) {
+  try {
+    return new Set(readWorklog(ctx, 'outcomes', { tail: 1000 }).entries
+      .filter((e) => e && typeof e.taskId === 'string'
+        && Array.isArray(e.skills))
+      .map((e) => `${e.taskId}:${e.outcome}:${e.skills.join(',')}`));
+  } catch { return new Set(); }
+}
+
+function activityAlreadyRecorded(ctx, entry) {
+  try {
+    return readWorklog(ctx, 'activity', { tail: 200 }).entries.some(
+      (e) => e && e.kind === entry.kind && e.title === entry.title
+        && e.summary === entry.summary && e.linked === entry.linked);
+  } catch { return false; }
+}
+
 // `plan conclude KEY`: retrospective over member outcomes. Read-only
 // without apply; with apply it appends per-member outcomes to the
 // worklog (once per member — earlier conclusions are remembered), a
@@ -2700,12 +2724,20 @@ export function concludePlan(ctx, key,
         && !recorded.has(m.id));
     // Worklog side effects happen first; the record only marks them as
     // written after they actually land, so a crash mid-write leaves no
-    // phantom marks and the next call simply retries.
+    // phantom marks and the next call simply retries. The retry skips lines
+    // already present in a bounded tail of each log, so it cannot duplicate
+    // the outcome or activity entries it wrote before the crash.
+    let appendedOutcomes = 0;
+    const alreadyOutcomes = recentOutcomeKeys(ctx);
     for (const m of toWrite) {
+      const keyOf = `${m.id}:${m.outcome}:${m.skills.join(',')}`;
+      if (alreadyOutcomes.has(keyOf)) continue;
       appendWorklog(ctx, 'outcomes', {
         taskId: m.id, outcome: m.outcome, skills: m.skills });
+      alreadyOutcomes.add(keyOf);
+      appendedOutcomes += 1;
     }
-    appendWorklog(ctx, 'activity', {
+    const activityEntry = {
       taskId: null,
       title: `plan conclude '${key}'`,
       summary: `status ${summary.status}; ok ${counts.ok ?? 0}, fail `
@@ -2713,7 +2745,10 @@ export function concludePlan(ctx, key,
         + (partial ? `, ${pending.length} pending (partial)` : ''),
       kind: 'plan-conclusion',
       linked: `plan:${key}`,
-    });
+    };
+    if (!activityAlreadyRecorded(ctx, activityEntry)) {
+      appendWorklog(ctx, 'activity', activityEntry);
+    }
     let reportRel = null;
     if (report) {
       const prepared = prepareArtifact(ctx, 'report', {
@@ -2754,7 +2789,7 @@ export function concludePlan(ctx, key,
     return {
       mode: 'applied', plan: key, summary, digest,
       wrote: {
-        outcomes: toWrite.length, activity: true,
+        outcomes: appendedOutcomes, activity: true,
         report: reportRel !== null,
         ...(reportRel !== null ? { reportPath: reportRel } : {}),
       },

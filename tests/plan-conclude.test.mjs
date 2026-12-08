@@ -11,7 +11,7 @@ import {
 } from '../src/core/plans.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { getTask } from '../src/core/tasks.mjs';
-import { readWorklog } from '../src/core/worklog.mjs';
+import { appendWorklog, readWorklog } from '../src/core/worklog.mjs';
 import { seedState } from './methodology-fixtures.mjs';
 import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
@@ -38,6 +38,36 @@ test('conclude refuses non-terminal plans unless --partial', () => {
     assert.equal(pre.mode, 'preview');
     assert.equal(pre.alreadyConcluded, false);
     assert.equal(pre.summary.status, 'draft');
+  } finally { cleanup(f.dir); }
+});
+
+test('a retry after a crash does not duplicate outcomes or activity', () => {
+  const f = bootstrappedMiniCtx();
+  try {
+    const [a, b] = mkPlan(f.ctx, f.dir, 'crash-plan', ['a', 'b']);
+    seedState(f, getTask(f.ctx, a), 'CLOSE', null);
+    seedState(f, getTask(f.ctx, b), 'CLOSE', null);
+    // Simulate the crash window: the worklog lines landed but the
+    // conclusion record did not.
+    const pre = concludePlan(f.ctx, 'crash-plan');
+    const counts = pre.summary.counts;
+    appendWorklog(f.ctx, 'outcomes', { taskId: a, outcome: 'ok', skills: [] });
+    appendWorklog(f.ctx, 'outcomes', { taskId: b, outcome: 'ok', skills: [] });
+    appendWorklog(f.ctx, 'activity', {
+      taskId: null,
+      title: "plan conclude 'crash-plan'",
+      summary: `status ${pre.summary.status}; ok ${counts.ok ?? 0}, fail `
+        + `${counts.fail ?? 0}, dropped ${counts.dropped ?? 0}`,
+      kind: 'plan-conclusion',
+      linked: 'plan:crash-plan',
+    });
+    const applied = concludePlan(f.ctx, 'crash-plan', { apply: true });
+    assert.equal(applied.mode, 'applied');
+    assert.equal(applied.wrote.outcomes, 0);
+    assert.equal(readWorklog(f.ctx, 'outcomes', { tail: 20 }).entries.length,
+      2);
+    assert.equal(readWorklog(f.ctx, 'activity', { tail: 20 }).entries
+      .filter((e) => e.kind === 'plan-conclusion').length, 1);
   } finally { cleanup(f.dir); }
 });
 
