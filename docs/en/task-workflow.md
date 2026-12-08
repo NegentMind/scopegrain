@@ -303,6 +303,14 @@ point. When `wire` exceeds the advisory `packetBudgetTokens` budget
 `warnings[]`. Advisory and degradable: on failure it is `null` instead
 of aborting the packet.
 
+Estimator precision: `utf8-bytes/4` is exact for ASCII/English text (~4
+bytes per token) and tends to **underestimate** Spanish, code and
+punctuation-dense JSON, where the real tokenizer yields more tokens per
+byte (~2-3). It does not replace the host's measurement: for a strict
+budget, use `--token-budget` as a conservative ceiling and verify with
+the target model's tokenizer. The estimator is deterministic and has no
+plug-in: the figure is comparable across runs, not absolute.
+
 Workflow packets use a distinct route-aware surface: `packetBudgetByRoute`
 (`trivial` 2000, `light` 8000, `sdd` 16000) selects the advisory ceiling
 from `methodology.taskCheck.route`; everything other than `light`/`sdd`

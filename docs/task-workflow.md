@@ -297,6 +297,14 @@ punto fijo. Cuando `wire` supera el presupuesto consultivo
 lo declara en `warnings[]`. Es metadato consultivo y degradable: si falla
 sale `null` sin abortar el paquete.
 
+Precision del estimador: `utf8-bytes/4` es exacto para texto ASCII/ingles
+(~4 bytes por token) y tiende a **subestimar** en espanol, codigo y JSON
+denso en puntuacion, donde el tokenizer real rinde mas tokens por byte
+(~2-3). No sustituye la medicion del host: para un presupuesto estricto,
+usa `--token-budget` como techo conservador y verifica con el tokenizer
+del modelo destino. El estimador es determinista y no tiene plug-in: la
+cifra es comparable entre ejecuciones, no absoluta.
+
 Los packets de workflow usan una superficie distinta y consciente de ruta:
 `packetBudgetByRoute` (`trivial` 2000, `light` 8000, `sdd` 16000) selecciona
 el techo consultivo segun `methodology.taskCheck.route`; todo lo que no sea
