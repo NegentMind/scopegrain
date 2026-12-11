@@ -191,6 +191,7 @@ export function TaskDetailPanel({
       <Field label={t('tasks.context')}>
         <dl className="space-y-1 text-xs">
           {task.createdAt ? <KV k={t('tasks.created')} v={fmtDateTime(task.createdAt, locale)} /> : null}
+          {task.updatedAt ? <KV k={t('common.updatedAt')} v={fmtDateTime(task.updatedAt, locale)} /> : null}
           {task.slug ? <KV k="slug" v={<span className="font-mono">{task.slug}</span>} /> : null}
           <KV k={t('tasks.route')} v={task.methodologyRoute ?? m?.preferredRoute ?? t('common.none')} />
           {task.planKey ? <KV k={t('tasks.plan')} v={<span className="font-mono">{task.planKey}</span>} /> : null}

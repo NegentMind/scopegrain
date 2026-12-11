@@ -228,6 +228,53 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('brings the stacked detail into view on selection (BC-VI-010)', async () => {
+    // jsdom has no layout and no scrollIntoView: capture the receiver
+    // to prove the scroll call targets the detail element itself. The
+    // mechanism is width-agnostic in production (focusAndScroll always
+    // scrolls); what this pins is the call + focus, and the stacked
+    // DOM order that makes the scroll necessary below xl.
+    const scrollTargets: Element[] = [];
+    const scrollIntoView = vi.fn(function (
+      this: Element,
+      options?: boolean | ScrollIntoViewOptions,
+    ) {
+      scrollTargets.push(this);
+      void options;
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView, configurable: true, writable: true,
+    });
+    try {
+      vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A], [], false));
+      vi.spyOn(api, 'task').mockResolvedValue({
+        task: { ...A, contract: 'contract text', contractTruncated: false, authorContext: 'a', authorContextTruncated: false, scope: [], verification: null, review: null, history: [] } as unknown as TaskDetail,
+      });
+      const user = userEvent.setup();
+      render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+      await user.click(await screen.findByText('Alpha task'));
+
+      expect(await screen.findByText('contract text')).toBeInTheDocument();
+      const detail = document.getElementById('task-detail');
+      expect(detail).not.toBeNull();
+      await waitFor(() =>
+        expect(scrollTargets).toContain(detail));
+      expect(scrollIntoView).toHaveBeenCalledWith(
+        expect.objectContaining({ block: 'start' }));
+      expect(document.activeElement).toBe(detail);
+      // Stacked layout: below xl the detail follows the list card in
+      // DOM order inside the single-column grid container.
+      const listCard = detail?.previousElementSibling;
+      expect(listCard?.className).toContain('min-w-0');
+      const grid = listCard?.parentElement;
+      expect(grid?.className).toContain('grid');
+      expect(grid?.className).toContain('xl:grid-cols-');
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('shows an honest empty state when only malformed entries exist', async () => {
     vi.spyOn(api, 'tasks').mockResolvedValue(listPage([], [{
       file: 'broken-task.json',

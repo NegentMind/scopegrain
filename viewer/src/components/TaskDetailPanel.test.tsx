@@ -200,6 +200,7 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     expect(screen.getByText(/"a":1/)).toBeInTheDocument();
     // Created timestamp is labeled in the context field.
     expect(screen.getByText('Created')).toBeInTheDocument();
+    expect(screen.getByText('Updated')).toBeInTheDocument();
   });
 
   it('renders string-form uncertainty defensively (BC-VD-013)', () => {

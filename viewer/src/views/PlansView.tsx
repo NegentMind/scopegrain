@@ -234,10 +234,12 @@ export function PlansView() {
         region={t('plans.title')}
         locale={locale}
       >
+      {/* xl-only height cap: below xl the stacked panel scrolls with
+          the page (single scroll axis, BC-VI-010). */}
       <DocPanel
         id="plan-detail"
         focusOnMount={focusDetailOnMount}
-        className="min-w-0 self-start max-h-[36rem]"
+        className="min-w-0 self-start xl:max-h-[36rem]"
         title={sel === null
           ? t('plans.title')
           : `${t('plans.title')}: ${sel.kind === 'plan' ? sel.key : sel.name}`}

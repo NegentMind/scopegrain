@@ -504,6 +504,9 @@ describe('PlansView detail focus (BC-VI-009)', () => {
     const panel = document.getElementById('plan-detail');
     expect(panel).not.toBeNull();
     expect(panel?.tagName).toBe('ASIDE');
+    // Height cap only at xl: below it the stacked panel is one scroll
+    // axis with the page (BC-VI-010).
+    expect(panel?.className).toContain('xl:max-h-[36rem]');
     expect(panel).toHaveAttribute('tabindex', '-1');
     await waitFor(() => expect(document.activeElement).toBe(panel));
     expect(row).toHaveAttribute('aria-expanded', 'true');

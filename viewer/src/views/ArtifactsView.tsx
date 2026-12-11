@@ -381,6 +381,8 @@ function ArtifactDocPanel({
   const t = useT();
   const locale = useLocale();
   const doc = useApi(() => api.artifactDoc(kind, name), [kind, name], `artifact-doc:${kind}:${name}`);
+  // lg-only height cap: below lg the stacked panel scrolls with the
+  // page (single scroll axis, BC-VI-010); the grid is already 2-col at lg.
   return (
     <DocPanel
       id="artifact-doc-detail"
@@ -393,7 +395,7 @@ function ArtifactDocPanel({
           ? `${doc.data.dir}/${doc.data.name} · ${doc.data.bytes} B · ${fmtDateTime(doc.data.updatedAt, locale)}${doc.data.docTruncated ? ` ${t('artifacts.bodyTruncated')}` : ''}`
           : undefined
       }
-      className="min-w-0 animate-in fade-in-50 slide-in-from-right-1 self-start duration-200 max-h-[36rem]"
+      className="min-w-0 animate-in fade-in-50 slide-in-from-right-1 self-start duration-200 lg:max-h-[36rem]"
     >
       {doc.loading ? (
         <ListSkeleton rows={3} />
@@ -409,6 +411,7 @@ function ArtifactDocPanel({
 function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
   const t = useT();
   const te = useTEnum();
+  const locale = useLocale();
   const data = artifact.data as Record<string, unknown> | null;
   const dataRecord = data !== null && typeof data === 'object'
     && !Array.isArray(data) ? data : null;
@@ -432,6 +435,15 @@ function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
         <Badge variant="secondary" className="font-mono tabular-nums">
           v{artifact.schemaVersion}
         </Badge>
+        {/* created column is hidden below md in the list; the detail
+            keeps it reachable in the stacked layout (BC-VI-010). */}
+        <span
+          className="text-xs text-muted-foreground"
+          title={fmtDateTime(artifact.createdAt, locale)}
+        >
+          <span className="sr-only">{t('tasks.created')}: </span>
+          {fmtRel(artifact.createdAt, locale)}
+        </span>
       </div>
       <section aria-label={t('artifacts.body')}>
         <div className="max-h-[36rem] overflow-auto rounded-md border bg-muted/50 p-3">

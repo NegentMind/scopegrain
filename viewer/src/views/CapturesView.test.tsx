@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -99,6 +99,12 @@ describe('CapturesView detail rendering', () => {
     expect(screen.getByText(/local-cli/)).toBeInTheDocument();
     expect(screen.getByText('locale')).toBeInTheDocument();
     expect(screen.getByText('Alpha area')).toBeInTheDocument();
+    // Mobile-hidden columns are reachable in the detail (BC-VI-010):
+    // areas (above) and the captured timestamp field.
+    const detail = document.getElementById('capture-detail');
+    expect(detail).not.toBeNull();
+    expect(within(detail as HTMLElement).getByText('Captured'))
+      .toBeInTheDocument();
     expect(screen.getByText('Ownership confirmed')).toBeInTheDocument();
     expect(
       screen.getAllByText(SUPERSEDED_ID.slice(0, 8)).length,

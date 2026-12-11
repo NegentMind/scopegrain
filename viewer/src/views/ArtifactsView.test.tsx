@@ -163,6 +163,8 @@ describe('ArtifactsView structured data (BC-VD-008)', () => {
 
     expect(await screen.findByText('Structured data')).toBeInTheDocument();
     expect(screen.getByText('rationale')).toBeInTheDocument();
+    // createdAt reachable in the panel header (sr-only label + title).
+    expect(screen.getByText(/Created:/)).toBeInTheDocument();
     expect(screen.getByText('fast feedback loop')).toBeInTheDocument();
     expect(screen.getByText('ship')).toBeInTheDocument();
   });
