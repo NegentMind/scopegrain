@@ -2599,6 +2599,294 @@ export function previewPlan(ctx, key) {
   };
 }
 
+// `plan validate KEY` (task 358): collect-mode structural report over the
+// STORED plan document — unique member keys/ids, plan-internal dependsOn
+// resolvability, acyclicity and declared-wave coherence with the
+// topological order. Read-only: nothing is persisted and no execution is
+// scheduled. Unlike getPlan (which throws PLAN_MALFORMED on the first
+// defect), this never throws on a plan defect: every defect becomes an
+// issue entry so an external runner can consume {valid, issues} on
+// stdout. Only a malformed plan KEY (INVALID_VALUE from requireKey, same
+// as every other plan verb) still throws.
+//
+// Reuse, not reimplementation: cycle detection is delegated to the shared
+// validateDag and wave coherence to validateDeclaredWaveConsistency (the
+// same checks validatePlanShape/getPlan run at load); this function only
+// enumerates the simple set defects (duplicates, unknown/self deps) that
+// those throw-first validators cannot report exhaustively, and only
+// consults validatePlanShape when enumeration found nothing, to surface
+// residual shape defects (title, schemaVersion, unknown keys...).
+// Readiness/derived status reuse nextPlanTasks (ready/blockedBy) and
+// planStatus (derivePlanStatus) unchanged.
+//
+// Delegated, deliberately NOT duplicated here (triage 399 precedence):
+// referential existence for task-record links — a member's relations /
+// goalIds naming records that may not exist — belongs to audit task
+// 289-datos-integridad-referencial-de-enlaces (still PLAN when 358 was
+// implemented). Plan-internal dependsOn resolvability above is 358's own
+// contract and is fully checked. Member task files that cannot be read
+// are surfaced as unreadableMembers (previewPlan degradation semantics),
+// not as a structural invalidity.
+export function validatePlan(ctx, key) {
+  requireKey(key, 'plan key');
+  const delegatedChecks = [{
+    check: 'referential-existence',
+    fields: ['relations', 'goalIds'],
+    delegatedTo: '289-datos-integridad-referencial-de-enlaces',
+    note: 'existence of task-record links is owned by task 289 '
+      + '(triage 399: 289 before 358 in overlaps); plan-internal '
+      + 'dependsOn resolvability is checked above via validateDag',
+  }];
+  const report = (issues) => ({
+    schemaVersion: 1,
+    plan: key,
+    valid: issues.length === 0,
+    issues,
+    checks: {
+      uniqueKeys: !issues.some((i) => i.code === 'DUPLICATE_TASK_KEY'),
+      uniqueTaskIds: !issues.some((i) => i.code === 'DUPLICATE_TASK_ID'),
+      dependsOnResolvable: !issues.some(
+        (i) => i.code === 'UNKNOWN_DEPENDENCY'
+          || i.code === 'SELF_DEPENDENCY'),
+      acyclic: !issues.some((i) => i.code === 'DEPENDENCY_CYCLE'),
+      wavesCoherent: !issues.some(
+        (i) => i.code === 'WAVE_INCOHERENT' || i.code === 'DUPLICATE_WAVE'),
+    },
+    topologicalOrder: null,
+    derivedWaves: null,
+    declaredWaveOrder: null,
+    derivedStatus: null,
+    readiness: null,
+    unreadableMembers: [],
+    delegatedChecks,
+  });
+
+  const file = planFileAbs(ctx, key);
+  const st = lstatOrNull(file);
+  if (!st) {
+    return report([{
+      code: 'PLAN_NOT_FOUND', message: `plan not found: ${key}`,
+    }]);
+  }
+  if (st.isSymbolicLink() || !st.isFile()) {
+    return report([{
+      code: 'SYMLINK_REJECTED',
+      message: `plan file may not be a link: ${key}`,
+    }]);
+  }
+  let plan;
+  try {
+    const limited = readFileLimited(file, loadLimits().maxDocumentBytes);
+    if (limited.exceeded) {
+      return report([{
+        code: 'DOCUMENT_TOO_LARGE',
+        message: `plan ${key} exceeds document limit`,
+      }]);
+    }
+    const text = decodeUtf8Strict(
+      limited.content, 'PLAN_MALFORMED', `plan ${key}`);
+    try {
+      plan = JSON.parse(text);
+    } catch {
+      return report([{
+        code: 'PLAN_MALFORMED',
+        message: `plan ${key} contains malformed JSON`,
+      }]);
+    }
+  } catch (e) {
+    return report([{
+      code: e.code || 'PLAN_MALFORMED', message: e.message,
+    }]);
+  }
+  if (plan === null || typeof plan !== 'object' || Array.isArray(plan)) {
+    return report([{
+      code: 'PLAN_MALFORMED', message: `plan ${key} is not an object`,
+    }]);
+  }
+
+  const issues = [];
+  if (typeof plan.key === 'string' && plan.key !== key) {
+    issues.push({
+      code: 'PLAN_KEY_MISMATCH',
+      message: `plan key ${plan.key} does not match filename ${key}`,
+    });
+  }
+  if (!Array.isArray(plan.tasks) || plan.tasks.length === 0) {
+    issues.push({
+      code: 'EMPTY_PLAN',
+      message: Array.isArray(plan.tasks)
+        ? `plan ${key} declares no tasks`
+        : `plan ${key} has no tasks array`,
+    });
+    return report(issues);
+  }
+
+  // Enumerate set defects exhaustively (validateDag/validatePlanShape
+  // stop at the first one). Malformed entries are skipped for graph
+  // purposes and reported once each.
+  const allKeys = new Set(plan.tasks
+    .filter((t) => t !== null && typeof t === 'object'
+      && typeof t.key === 'string')
+    .map((t) => t.key));
+  const keySet = new Set();
+  const idSet = new Map();
+  const entries = []; // {key, dependsOn<string[]>, wave} — first occurrence
+  for (const [i, t] of plan.tasks.entries()) {
+    if (t === null || typeof t !== 'object' || Array.isArray(t)
+        || typeof t.key !== 'string' || !KEY_RE.test(t.key)) {
+      issues.push({
+        code: 'MALFORMED_TASK',
+        message: `plan ${key}.tasks[${i}] has no usable key`,
+      });
+      continue;
+    }
+    let deps = [];
+    if (t.dependsOn !== undefined) {
+      if (!Array.isArray(t.dependsOn)
+          || !t.dependsOn.every((d) => typeof d === 'string')) {
+        issues.push({
+          code: 'MALFORMED_DEPENDENCY', task: t.key,
+          message: `plan ${key} task '${t.key}'.dependsOn must be an `
+            + 'array of task keys',
+        });
+      } else {
+        deps = [...new Set(t.dependsOn)];
+      }
+    }
+    const dupKey = keySet.has(t.key);
+    if (dupKey) {
+      issues.push({
+        code: 'DUPLICATE_TASK_KEY', task: t.key,
+        message: `plan ${key} duplicates task key '${t.key}'`,
+      });
+    } else {
+      keySet.add(t.key);
+    }
+    if (typeof t.id === 'string' && t.id !== '') {
+      const lid = t.id.toLowerCase();
+      if (idSet.has(lid)) {
+        issues.push({
+          code: 'DUPLICATE_TASK_ID', task: t.key, id: t.id,
+          message: `plan ${key} duplicates task id ${t.id} `
+            + `(first on '${idSet.get(lid)}')`,
+        });
+      } else {
+        idSet.set(lid, t.key);
+      }
+    }
+    if (dupKey) continue;
+    entries.push({ key: t.key, dependsOn: deps, wave: t.wave });
+    for (const dep of deps) {
+      if (dep === t.key) {
+        issues.push({
+          code: 'SELF_DEPENDENCY', task: t.key, dependency: dep,
+          message: `plan ${key}: task '${t.key}' depends on itself`,
+        });
+      } else if (!allKeys.has(dep)) {
+        issues.push({
+          code: 'UNKNOWN_DEPENDENCY', task: t.key, dependency: dep,
+          message: `plan ${key}: task '${t.key}' depends on unknown `
+            + `key '${dep}'`,
+        });
+      }
+    }
+  }
+
+  // Cycles: delegate to the shared DAG validator over the resolvable
+  // subgraph (unknown/self edges already reported above), so cycle
+  // semantics stay single-sourced in validateDag.
+  try {
+    validateDag(entries.map((e) => ({
+      key: e.key,
+      dependsOn: e.dependsOn.filter((d) => d !== e.key && keySet.has(d)),
+    })), `plan ${key}`, keySet);
+  } catch (e) {
+    const chain = /through '([^']+)'/.exec(e.message || '')?.[1]
+      ?.split('->') ?? null;
+    issues.push({
+      code: 'DEPENDENCY_CYCLE',
+      ...(chain ? { cycle: chain } : {}),
+      message: e.message,
+    });
+  }
+
+  // Declared waves: duplicate waveOrder entries are a set defect;
+  // coherence itself is delegated to validateDeclaredWaveConsistency.
+  if (Array.isArray(plan.waveOrder)) {
+    const seenWaves = new Set();
+    for (const wave of plan.waveOrder) {
+      if (typeof wave !== 'string') continue;
+      if (seenWaves.has(wave)) {
+        issues.push({
+          code: 'DUPLICATE_WAVE', wave,
+          message: `plan ${key} duplicates declared wave '${wave}'`,
+        });
+      }
+      seenWaves.add(wave);
+    }
+  }
+  try {
+    validateDeclaredWaveConsistency(entries,
+      plan.waveOrder ?? null, `plan ${key}`, 'PLAN_INVALID_WAVE');
+  } catch (e) {
+    issues.push({ code: 'WAVE_INCOHERENT', message: e.message });
+  }
+
+  // Residual shape defects (everything validatePlanShape checks beyond
+  // the graph): surface its first error only when enumeration found
+  // nothing more specific to report.
+  let shapeOk = issues.length === 0;
+  if (shapeOk) {
+    try {
+      validatePlanShape(plan, `plan ${key}`);
+    } catch (e) {
+      shapeOk = false;
+      issues.push({
+        code: e.code || 'PLAN_MALFORMED', message: e.message,
+      });
+    }
+  }
+
+  const out = report(issues);
+  out.declaredWaveOrder = Array.isArray(plan.waveOrder)
+    ? [...plan.waveOrder] : null;
+  if (!shapeOk || issues.length > 0) return out;
+
+  // Valid: topological order by Kahn levels over the stored order (the
+  // DAG is proven acyclic by validateDag above), then readiness/status
+  // through the existing derived machinery.
+  const done = new Set();
+  const levels = [];
+  const order = [];
+  while (done.size < entries.length) {
+    const level = entries.filter((e) => !done.has(e.key)
+      && e.dependsOn.every((d) => done.has(d))).map((e) => e.key);
+    if (level.length === 0) break; // unreachable for a validated DAG
+    levels.push(level);
+    for (const k of level) { done.add(k); order.push(k); }
+  }
+  out.topologicalOrder = order;
+  out.derivedWaves = levels;
+  try {
+    out.derivedStatus = planStatus(ctx, key).derivedStatus;
+  } catch { out.derivedStatus = null; }
+  try {
+    const next = nextPlanTasks(ctx, key);
+    out.readiness = {
+      ready: next.filter((n) => n.status === 'ready').map((n) => n.key),
+      blocked: next.filter((n) => n.status === 'blocked')
+        .map((n) => ({ key: n.key, blockedBy: n.blockedBy })),
+    };
+  } catch {
+    // nextPlanTasks fails closed on the first unreadable member; mirror
+    // previewPlan and enumerate them instead of failing the report.
+    for (const t of plan.tasks) {
+      try { getTask(ctx, t.id); } catch { out.unreadableMembers.push(t.key); }
+    }
+  }
+  return out;
+}
+
 function evaluateGoalMetric(m) {
   const out = { ...m, met: null };
   if (m.current === null || m.current === undefined) return out;
