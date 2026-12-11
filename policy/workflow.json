@@ -28,11 +28,14 @@
     "ABANDON": ["read"]
   },
   "constraints": {
-    "note": "Runtime-enforced content guards that transition edges cannot express. Read and pinned by transition.mjs; divergence fails POLICY_INVALID.",
+    "note": "Runtime-enforced content guards that transition edges cannot express. Read and pinned by transition.mjs; divergence fails POLICY_INVALID. specLock (task 353): entering ACT on a task carrying the formal specId+designId pair requires the bound structured specification to have every section in specLockRequiredSections populated (methodology.mjs maps them onto spec data: purpose=outcome.statement, scope=scope[], acceptanceCriteria=requirements[].scenarios[].then, risksDependencies=constraints[] or a dependency subspec link, verification=outcome.evidencePlan) and the existing digest-bound spec approval to approve the current spec bytes (that approval is the lock; there is no stored spec_locked field and no second state machine). Tasks without the formal pair (light/manual) are unaffected.",
     "terminalDispositions": ["discarded", "cancelled"],
     "terminalDispositionTarget": "ABANDON",
     "methodologyRevalidatedTargets": ["ACT", "ACCEPT", "CLOSE"],
-    "consecutiveStallThreshold": 2
+    "consecutiveStallThreshold": 2,
+    "specLockFromState": "PLAN",
+    "specLockToState": "ACT",
+    "specLockRequiredSections": ["purpose", "scope", "acceptanceCriteria", "risksDependencies", "verification"]
   },
   "acceptance": {
     "verificationStatuses": ["pass"],

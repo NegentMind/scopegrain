@@ -87,6 +87,9 @@ export function formalFixture({ mini = true, three = false, approved = true,
         id, given: 'fixture', when: 'declared check', then: 'assigned result',
       })) }],
     scope: ['src/a', 'src/b'], openQuestions,
+    // risksDependencies section populated so the formal fixture spec
+    // satisfies the PLAN -> ACT contract lock (task 353).
+    constraints: ['fixture declared risk/dependency: synthetic only'],
   });
   applyPlan(f.dir, [s.file]);
   const d = prepareDesign(f.ctx, { specId: s.artifact.id,

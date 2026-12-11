@@ -108,6 +108,8 @@ function baseFixture({ openQuestions = [] } = {}) {
     }],
     scope: ['src/a'],
     openQuestions,
+    // risksDependencies populated for the PLAN -> ACT contract lock (353).
+    constraints: ['fixture declared risk/dependency: synthetic only'],
   });
   applyPlan(f.dir, [f.spec.file]);
   f.design = prepareDesign(f.ctx, {

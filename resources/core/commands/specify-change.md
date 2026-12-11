@@ -69,6 +69,29 @@ Persist the spec in configured harness paths, not product docs
 (`rules/methodology`). Record the key decision in the decisions path.
 Consider an ADR per architectural decision (`documentation-and-adrs`).
 
+### Contract-lock sections (required before PLAN -> ACT)
+
+A formal task carrying this spec (`specId`+`designId` pair) cannot enter
+ACT until the specification is contract-locked
+(`policy/workflow.json` `constraints.specLock*`, enforced in
+`methodology.mjs` on PLAN -> ACT): every section below populated in the
+structured spec data, plus the digest-bound spec approval over the
+current bytes (that approval is the lock — there is no stored
+`spec_locked` field). Write the sections as data, not only as prose:
+
+| Lock section | Structured spec field | Must contain |
+|---|---|---|
+| purpose | `outcome.statement` | the observable outcome, non-empty |
+| scope | `scope[]` | at least one in-project path |
+| acceptanceCriteria | `requirements[].scenarios[].then` | falsifiable result per scenario |
+| risksDependencies | `constraints[]` (non-empty) or a `subspecs` link of type `dependency` | declared risks/dependencies, or an explicit dependency link |
+| verification | `outcome.evidencePlan` | how each criterion is verified, non-empty |
+
+Incomplete specs may exist as drafts, but they do not lock: PLAN -> ACT
+blocks with `SPEC_LOCK_INCOMPLETE`. After locking, changes go through
+`amend-spec` (new immutable artifact + impact analysis + fresh
+approvals), never an in-place edit.
+
 Decision gates before writing:
 
 - Do prior specs, ADRs or design docs exist? Read them first (Step 1).
@@ -91,13 +114,22 @@ the configured harness spec path, not product documentation.
 # Spec: [Project/Feature Name]
 
 ## Objective
-[1-2 lines]
+[1-2 lines — purpose, `outcome.statement`]
 
 ## Target Users
 [who, what problem]
 
+## Scope
+[in-scope paths/areas (`scope[]`) + explicit non-goals]
+
 ## Core Features
 - [ ] Feature 1: [AC: what "done" looks like]
+
+## Acceptance Criteria
+- [ ] R1/S1: [given/when/then per scenario — `requirements[].scenarios[].then`]
+
+## Risks and Dependencies
+[declared risks/dependencies — `constraints[]` or dependency subspec links]
 
 ## Tech Stack
 [language, framework, deps, constraints]
@@ -108,7 +140,7 @@ the configured harness spec path, not product documentation.
 - Never: [prohibited patterns]
 
 ## Testing Strategy
-[how to verify each feature]
+[verification per acceptance criterion — `outcome.evidencePlan`]
 
 ## Project Structure
 [file tree or module layout if known]

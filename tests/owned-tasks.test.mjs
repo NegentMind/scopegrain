@@ -97,6 +97,8 @@ function formal(f) {
     requirements: [{ id: 'R1', statement: 'requirement',
       scenarios: [{ id: 'S1', given: 'g', when: 'w', then: 't' }] }],
     scope: ['src/a', 'src/b'], openQuestions: [],
+    // risksDependencies populated for the PLAN -> ACT contract lock (353).
+    constraints: ['fixture declared risk/dependency: synthetic only'],
   });
   applyPlan(f.dir, [s.file]);
   const d = prepareDesign(f.ctx, { specId: s.artifact.id,

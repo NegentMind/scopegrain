@@ -173,6 +173,31 @@ uncertainty, then one member section with contract, verified evidence,
 risk register and iterations (`steps`). JSON remains authoritative; the
 markdown is a regenerated view, never a second plan format.
 
+## Requirement -> task traceability matrix (contract lock)
+
+When the plan consumes a locked specification (`specify-change` +
+digest-bound approval; see `amend-spec` for post-lock changes), persist
+this matrix in the plan record before fixing any `do` gate:
+
+| Requirement (spec) | Scenario(s) | Task key/id | Verification (evidence) |
+|---|---|---|---|
+| R1 | S1, S2 | <task key> | <check/outcome that proves the scenario> |
+
+Rules:
+
+- Every requirement and scenario in the locked spec is assigned to at
+  least one `do` task (the task's `scenarioRefs` are the assignment); an
+  uncovered scenario is a plan gap — gate the affected work `blocked`
+  or `defer` with the reason, never silently `do`.
+- Every formal `do` task traces to at least one requirement/scenario;
+  a formal task with no trace row is not ready for PLAN -> ACT (the
+  spec lock gate enforces populated sections + current approval).
+- Light tasks record `n/a (light: <classification evidence>)` in the
+  matrix instead of fabricating a requirement link.
+- Amending the spec (`amend-spec`) requires updating this matrix in the
+  same change: changed scenarios re-map to tasks and list the
+  re-verification they owe.
+
 ## Definition of Done — per level (gate, not afterthought)
 
 | Level | Minimum |
@@ -229,6 +254,9 @@ unrecognized, interpret conservatively and mark unparseable items.
 | Result | Count |
 | do | N |  defer | N |  skip | N |  blocked | N |
 Status: ⬆ uphill = <open unknowns> · ⬇ downhill = <pending steps>
+
+## Traceability (locked spec)
+| Requirement | Scenario(s) | Task | Verification |
 
 ## Tasks
 ### Task 1: <key> — <description>

@@ -129,9 +129,10 @@ export function validateTransitionInput(input) {
 
 // The canonical policy's `constraints` block declares the content guards
 // edges cannot express (terminal dispositions, ->CLOSE methodology
-// revalidation). The runtime reads them here and pins them to the
-// authored values: a missing or divergent block fails closed with
-// POLICY_INVALID instead of silently weakening a gate.
+// revalidation, the PLAN -> ACT spec contract lock sections). The runtime
+// reads them here and pins them to the authored values: a missing or
+// divergent block fails closed with POLICY_INVALID instead of silently
+// weakening a gate.
 function workflowConstraints() {
   const c = loadPolicy().constraints;
   const exact = (v, want) => Array.isArray(v) && v.length === want.length
@@ -140,7 +141,12 @@ function workflowConstraints() {
       || !exact(c.terminalDispositions, ['discarded', 'cancelled'])
       || c.terminalDispositionTarget !== 'ABANDON'
       || !exact(c.methodologyRevalidatedTargets, ['ACT', 'ACCEPT', 'CLOSE'])
-      || c.consecutiveStallThreshold !== 2) {
+      || c.consecutiveStallThreshold !== 2
+      || c.specLockFromState !== 'PLAN'
+      || c.specLockToState !== 'ACT'
+      || !exact(c.specLockRequiredSections, [
+        'purpose', 'scope', 'acceptanceCriteria', 'risksDependencies',
+        'verification'])) {
     throw err('POLICY_INVALID',
       'policy/workflow.json constraints diverge from the authored gates');
   }

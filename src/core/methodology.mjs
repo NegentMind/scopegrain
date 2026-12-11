@@ -92,6 +92,56 @@ function checkMigrationLineage(ctx, task, issues) {
   }
 }
 
+// Contract lock (task 353, declared in policy/workflow.json
+// constraints.specLockRequiredSections and pinned in transition.mjs):
+// entering ACT on a formal task requires the bound specification to have
+// every section populated. There is no stored `spec_locked` field and no
+// second state machine: structured spec artifacts are immutable and the
+// pre-existing digest-bound spec approval (checkApproval below, which must
+// approve the CURRENT spec bytes) is the lock; this check only refuses to
+// lock an incomplete specification. Section -> spec-data mapping:
+//   purpose            outcome.statement (non-empty)
+//   scope              scope[] (non-empty)
+//   acceptanceCriteria requirements[].scenarios[].then (non-empty)
+//   risksDependencies  constraints[] (non-empty) or a subspec link of
+//                      type 'dependency'
+//   verification       outcome.evidencePlan (non-empty)
+// Stored-data validation already guarantees the non-empty text fields, so
+// in practice scope/risksDependencies are the sections a spec author can
+// still leave empty; the full check stays as defense in depth.
+const SPEC_LOCK_SECTIONS = [
+  ['purpose', 'outcome.statement'],
+  ['scope', 'scope[]'],
+  ['acceptanceCriteria', 'requirements[].scenarios[].then'],
+  ['risksDependencies', 'constraints[] or dependency subspec link'],
+  ['verification', 'outcome.evidencePlan'],
+];
+const nonEmptyText = (v) => typeof v === 'string' && v.trim() !== '';
+
+function specLockMissingSections(data) {
+  const missing = [];
+  const outcome = data?.outcome;
+  if (!nonEmptyText(outcome?.statement)) missing.push(SPEC_LOCK_SECTIONS[0]);
+  if (!Array.isArray(data?.scope) || data.scope.length === 0) {
+    missing.push(SPEC_LOCK_SECTIONS[1]);
+  }
+  const requirements = data?.requirements;
+  if (!Array.isArray(requirements) || requirements.length === 0
+      || requirements.some((r) => !Array.isArray(r?.scenarios)
+        || r.scenarios.length === 0
+        || r.scenarios.some((s) => !nonEmptyText(s?.then)))) {
+    missing.push(SPEC_LOCK_SECTIONS[2]);
+  }
+  const hasDependencyLink = Array.isArray(data?.subspecs)
+    && data.subspecs.some((l) => l?.type === 'dependency');
+  if (!(Array.isArray(data?.constraints) && data.constraints.length > 0)
+      && !hasDependencyLink) {
+    missing.push(SPEC_LOCK_SECTIONS[3]);
+  }
+  if (!nonEmptyText(outcome?.evidencePlan)) missing.push(SPEC_LOCK_SECTIONS[4]);
+  return missing;
+}
+
 function checkDependencies(task, b, issues) {
   if (!b.plan) return;
   const refs = new Map(b.plan.tasks.map((r) => [r.key, r]));
@@ -424,6 +474,23 @@ export function evaluateMethodology(ctx, task,
     if (unresolved.length > 0) {
       issues.push(issue('APPROVAL_OPEN_QUESTIONS',
         `spec ${b.spec.id} has ${unresolved.length} unresolved open question(s)`));
+    }
+    // Entry-to-ACT contract lock: PLAN -> ACT (and any re-entry to ACT,
+    // mirroring the owner-decision gate in transition.mjs) refuses an
+    // incomplete spec even when its approval is current. ACCEPT/CLOSE
+    // keep the approval revalidation below instead of re-running this
+    // section check. Light tasks never reach this formal branch.
+    if (to === 'ACT') {
+      const missing = specLockMissingSections(b.spec.data);
+      if (missing.length > 0) {
+        issues.push(issue('SPEC_LOCK_INCOMPLETE',
+          `spec ${b.spec.id} is not contract-locked for ACT: missing `
+          + `populated section(s) ${
+            missing.map(([section, field]) => `${section} (${field})`).join(', ')
+          }; complete the specification via specify-change and get its `
+          + 'current digest approved, or amend it via amend-spec, before '
+          + 'entering ACT'));
+      }
     }
   }
   checkApproval(ctx, { kind: 'artifact', artifactKind: 'spec', id: task.specId },

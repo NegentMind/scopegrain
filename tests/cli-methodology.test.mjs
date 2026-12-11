@@ -49,6 +49,8 @@ const specInput = () => ({
       id, given: 'fixture', when: 'declared check', then: 'declared result',
     })) }],
   scope: ['src/a', 'src/b'], openQuestions: [],
+  // risksDependencies populated for the PLAN -> ACT contract lock (353).
+  constraints: ['fixture declared risk/dependency: synthetic only'],
 });
 
 // Both directory membership and exact bytes are compared (including locks).
