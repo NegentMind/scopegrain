@@ -726,6 +726,12 @@ asi que un verbo one-shot solo paga el modulo despachado. La cifra es
 indicativa y depende de la maquina: una regresion se detecta comparando
 el minimo contra el baseline, no contra un numero absoluto.
 
+Presupuesto: la sobrecarga (minimo del CLI menos minimo del baseline
+`node -e 0`) no debe superar 100 ms en la maquina de referencia; por
+encima de 200 ms sostenidos o de 2x el baseline se considera regresion
+a investigar. Es un presupuesto documental medible con este metodo; su
+enforcement como test automatico reside en el backlog.
+
 ## Humo de solo lectura (no escribe nada)
 
 Desde la raiz de Scopegrain:

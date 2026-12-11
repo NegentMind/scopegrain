@@ -9,6 +9,12 @@ project. Scopegrain is the product name and the entire technical surface;
 the former technical identity is fully retired. This does not grant a
 redistribution license.
 
+> Historical contract (initial delivery): statements below about a
+> read-only MCP surface or no-execution limits describe the initial
+> baseline, not the current surface. For current tools and
+> authorizations, see [capability map](capability-map.md) and the
+> [CLI reference](cli-reference.md).
+
 This contract documents the initial core and its invariants. The current
 extensions are specified in [workflows](workflows.md),
 [native integrations](native-hosts.md) and

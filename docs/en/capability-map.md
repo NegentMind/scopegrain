@@ -1,4 +1,4 @@
-<!-- translated-from: docs/capability-map.md @ 2026-12-01 -->
+<!-- translated-from: docs/capability-map.md @ 2026-12-11 -->
 # Scopegrain — Complete capability map
 
 <!-- GENERATED:reference-state -->
@@ -236,6 +236,8 @@ binary and sends data to the configured memory backend:
 | `scopegrain_task_create` | Creates a task (input record or flat fields) | `WRITE_LOCAL` |
 | `scopegrain_task_disposition` | Sets/clears a task disposition | `WRITE_DISCARD` (`destructiveHint`: discard semantics) |
 | `scopegrain_goal_transition` | Goal transition; accepts the 9 V2 states (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` discard the goal) |
+| `scopegrain_migration_create` | Prepares a governed formal-binding migration artifact for a pristine legacy task (dry-run by default; `apply: true` writes the create-only artifact) | `WRITE_LOCAL` |
+| `scopegrain_migration_apply` | Applies the prepared formal-binding migration | `WRITE_LOCAL` |
 
 See `resources/advanced/references/mcp-tools.md` for the canonical per-tool
 classification.

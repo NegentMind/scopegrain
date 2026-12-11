@@ -687,7 +687,10 @@ session resume UUID [--no-vantadb] [--timeout MS]
   es la unica escritura que `context` puede producir — best-effort,
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
-  rehidratacion por record. La superficie MCP sigue siendo solo lectura.
+  rehidratacion por record. La superficie MCP es mayoritariamente de
+  lectura (33 de 43 tools); sus 10 tools de escritura locales mutan
+  solo records del proyecto, con dry-run por defecto y `--apply`
+  explicito, y nunca ejecutan shell (ver capability-map).
 
 ## Memoria operativa, metas y metricas
 

@@ -235,6 +235,8 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_task_create` | Crea tarea (input record o campos planos) | `WRITE_LOCAL` |
 | `scopegrain_task_disposition` | Fija/limpia la disposición de una tarea | `WRITE_DISCARD` (`destructiveHint`: semántica de descarte) |
 | `scopegrain_goal_transition` | Transición de goal; acepta los 9 estados V2 (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` descartan el goal) |
+| `scopegrain_migration_create` | Prepara un artefacto de migración formal-binding gobernado para una tarea legada pristine (dry-run por defecto; `apply: true` escribe el artefacto create-only) | `WRITE_LOCAL` |
+| `scopegrain_migration_apply` | Aplica la migración formal-binding preparada | `WRITE_LOCAL` |
 
 Ver `resources/advanced/references/mcp-tools.md` para la clasificación canónica por tool.
 

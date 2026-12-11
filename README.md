@@ -4,7 +4,8 @@ Portable proportional engineering harness for AI agents.
 
 > Canonical README in English. Spanish translation: `README.es.md`.
 > Docs pairing: `docs/*.md` is the Spanish-canonical set; `docs/en/*.md`
-> carries the English translations. Internal/canonical instructions stay
+> carries the English translations (ADRs under `docs/adr/` are
+> Spanish-only for now). Internal/canonical instructions stay
 > English; generated operational records follow `config.locale`.
 
 Scopegrain helps teams and operators who use coding agents to organize
@@ -255,6 +256,8 @@ writes only with `--apply` (detail: [CLI reference](docs/en/cli-reference.md)):
 | Verification | `verify list`, `add`, `approve`, `approve-discovered`, `discover` (`--approve`), `run` (`--fail-on-error`) |
 | Catalog and resources | `catalog list|show|check|legacy`, `resource search|diagnose|restore-plan|restore`, `methodology check`, `workflow` |
 | Hosts and surface | `host activate`, `view`, `mcp` |
+| Assessment, structure and migrations | `assess`, `structure`, `migration`, `rule`, `config`, `savepoint` |
+| Declared execution surfaces | `dist`, `hooks`, `vantadb`, `eval replay` |
 | Catalog aliases | `pipeline`, `spec`, `audit`, `research`, `status`, `backlog`, `ship`, `rollback`, `harness`, `webperf`, `cleanCA`, `codeGraph`, `code-simplify` |
 
 Old task and plan examples without formal references correspond to
@@ -311,7 +314,9 @@ Cloud is not considered equivalent to Local/CLI. See
   control, not a sandbox: read-class tools are ungated and shell, network,
   MCP or host UI actions are not intercepted.
 - The optional MCP is read-mostly: queries plus a small set of bounded
-  journaled mutations (memory/goal/disposition writes and task claiming).
+  journaled mutations (task create/transition/meta/disposition, goal
+  create/transition, memory adds, next-task claiming and migration
+  create/apply).
   It does not execute shell. Budgets count registered operations, not
   every host call, tokens or spend.
 - Hashes bind records and declared evidence; they do not prove actual
@@ -335,7 +340,7 @@ end-user outcomes.
 Post-roadmap evidence is **local operational evidence**, not a
 reproducible artifact distributed with the repository: the originals live
 under the Git-ignored `.scopegrain/reports/` tree. The verified summary combines
-separate local executions: `npm run test:fast` finished **1995/1995 passing** (same `tests/*.test.mjs`
+separate local executions: `npm run test:fast` finished **1995/1995 passing** in its recorded local run (same `tests/*.test.mjs`
 glob as the Node suite, but concurrency 2 — not the serial `npm test`
 release gate and not the complete viewer lane); local `doctor` reported
 **38 ok / 2 warnings / 0 failures**; and the scripted quickstart E2E closed

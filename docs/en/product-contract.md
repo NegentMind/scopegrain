@@ -93,9 +93,31 @@ errors) follow `config.locale`; the viewer and approval prompts already
 honor it.
 
 Pending a later version: composable organizational policies, audited
-domain profiles, global preference synchronization, native hook
-installation, automatic configuration migration, supervised
-verification execution and redistributable packaging.
+domain profiles, global preference synchronization, automatic
+configuration migration and redistributable packaging. Native hook
+installation and supervised verification execution are already
+implemented (see [capabilities](capability-map.md)).
+
+## External runner (route 2): execution boundary
+
+The core still does not execute models or agents. Route 2 adds a
+component outside the core — the runner — that consumes the external
+runner contract (`plan-next -> claim -> brief -> RESULT -> checkpoint`)
+and executes on a host, via the shared-service HTTP backend or
+per-job `opencode run --standalone`, only tasks already in ACT with
+contract, scope and declared budget. The runner never executes
+discovered commands nor free shell from the planning agent; the brief
+is built from the task record, with no hidden suffixes. A job runs in
+its own worktree with a verified touchset; git credentials stay on
+the host and `ask` permissions with no explicit answer from the
+declared policy end in interrupt/timeout, never implicit
+auto-approval. Results (RESULT envelope, diff, verification output
+and declared telemetry) return as evidence under `.scopegrain/`;
+transitions remain governed by the workflow and REVIEW/ACCEPT are
+not delegable to the runner. No mandatory daemon: the `once` cycle is
+invocable by a human or an external scheduler. This boundary does not
+turn the core into an executor: execution lives in the runner and
+the host, under an audited policy like any other surface.
 
 The catalog, native proposals, dependent plans, artifacts and current
 sessions are described in [workflows](workflows.md) and

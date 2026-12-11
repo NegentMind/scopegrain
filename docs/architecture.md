@@ -294,6 +294,12 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   sus bytes por los de otra instalacion.
 - Los procedimientos los interpreta el anfitrion. Scopegrain no crea
   clientes LLM ni ejecuta subagentes por tener una definicion de rol.
+  Las unicas ejecuciones del propio harness son las acotadas y ya
+  aprobadas de esta arquitectura: `verify run` (argv aprobado), el
+  binario VantaDB enrolado y `dist run` (primitivas declarativas del
+  propio harness, sin modelos). El runner externo de la ruta 2 vive
+  fuera del core y consume el contrato de runner externo; no altera
+  esta frontera (ver [contrato de producto](product-contract.md)).
 - La politica de onboarding propone todos los artefactos dentro de
   `.scopegrain/`; las ocho preferencias de versionado no autorizan
   modificar el Git del proyecto ni publicar datos privados.

@@ -89,8 +89,31 @@ cabeceras de taskdocs y, en el futuro, errores del CLI) siguen
 
 Pendientes de una version posterior: politicas organizativas componibles,
 perfiles de dominio auditados, sincronizacion de preferencias globales,
-instalacion de hooks nativos, migracion automatica de configuraciones,
-ejecucion supervisada de verificaciones y empaquetado redistribuible.
+migracion automatica de configuraciones y empaquetado redistribuible.
+La instalacion de hooks nativos y la ejecucion supervisada de
+verificaciones ya estan implementadas (ver [capacidades](capability-map.md)).
+
+## Runner externo (ruta 2): frontera de ejecucion
+
+El nucleo sigue sin ejecutar modelos ni agentes. La ruta 2 introduce
+un componente externo al core —el runner— que consume el contrato de
+runner externo (`plan-next -> claim -> brief -> RESULT -> checkpoint`)
+y ejecuta en un host, con backend HTTP del servicio compartido o
+`opencode run --standalone` por job, solo tareas ya en ACT con
+contrato, scope y presupuesto declarados. El runner nunca ejecuta
+comandos descubiertos ni recibe shell libre de la planificacion; el
+brief se construye desde el registro de la tarea, sin sufijos
+ocultos. Un job corre en worktree propio con touchset verificado; las
+credenciales git permanecen en el host y los permisos `ask` sin
+respuesta expresa de la politica declarada terminan en
+interrupt/timeout, nunca en auto-aprobacion implicita. El resultado
+(envelope RESULT, diff, salidas de verificacion y telemetria
+declarada) vuelve como evidencia a `.scopegrain/`; las transiciones
+las sigue gobernando el workflow y REVIEW/ACCEPT no son delegables al
+runner. Sin demonio obligatorio: el ciclo `once` es invocable por
+humano o scheduler externo. Esta frontera no convierte al core en
+ejecutor: lo ejecutable vive en el runner y en el host, bajo una
+politica auditada como cualquier otra superficie.
 
 El catalogo, las propuestas nativas, planes dependientes, artefactos y
 sesiones actuales se describen en [workflows](workflows.md) y
