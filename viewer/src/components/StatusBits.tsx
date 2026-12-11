@@ -23,10 +23,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { CaptureStatus, ListOrder } from '@/lib/api';
-import { useTEnum } from '@/lib/i18n';
+import { useT, useTEnum } from '@/lib/i18n';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
-import { useT } from '@/lib/i18n';
 
 // Pipeline phases are positions in a flow, not health: they render as
 // neutral mono. Color is reserved for outcome (audit E1 triad + neutral).
@@ -232,13 +231,14 @@ export function EmptyBox({
 
 export function ListSkeleton({
   rows = 5,
-  label = 'Loading',
+  label,
 }: {
   rows?: number;
   label?: string;
 }) {
+  const t = useT();
   return (
-    <div className="space-y-3" role="status" aria-busy="true" aria-label={label}>
+    <div className="space-y-3" role="status" aria-busy="true" aria-label={label ?? t('common.loading')}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-14 w-full" />
       ))}

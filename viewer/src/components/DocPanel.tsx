@@ -2,6 +2,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { focusAndScroll } from '@/lib/focusDetail';
+import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 // Right-hand detail panel for master-detail layouts: labelled landmark with
@@ -13,7 +14,7 @@ export function DocPanel({
   description,
   actions,
   onClose,
-  closeLabel = 'Close',
+  closeLabel,
   focusOnMount = false,
   id,
   className,
@@ -31,6 +32,7 @@ export function DocPanel({
   className?: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const titleId = React.useId();
   const asideRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
@@ -82,7 +84,7 @@ export function DocPanel({
                 variant="ghost"
                 size="icon-sm"
                 onClick={onClose}
-                aria-label={closeLabel}
+                aria-label={closeLabel ?? t('common.close')}
               >
                 <X aria-hidden="true" />
               </Button>
