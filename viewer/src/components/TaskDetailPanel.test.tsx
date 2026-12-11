@@ -45,6 +45,79 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     clearApiCache();
   });
 
+  it('renders full history transitions, meta fields, verifyRun and derived fields (BC-VI-016)', () => {
+    const task = {
+      ...DETAIL,
+      scope: ['src/a.ts'],
+      verification: {
+        schemaVersion: 2,
+        checks: [{
+          command: 'npm test', cwd: '.', status: 'pass', evidence: 'ok',
+          verifyRun: {
+            runId: 'run-1', commandId: 'cmd-1',
+            operationId: 'op-1234567890', eventId: 'ev-1234567890',
+            sourceHash: 'f'.repeat(64),
+          },
+        }],
+        coverage: [],
+      },
+      review: { schemaVersion: 2, verdict: 'approve' },
+      history: [
+        {
+          at: '2026-01-01T00:00:00.000Z', event: 'created',
+          state: 'PLAN', revision: 0,
+        },
+        {
+          at: '2026-01-02T00:00:00.000Z', event: 'transition',
+          from: 'PLAN', to: 'ACT', revision: 1, runId: 'run-abc',
+        },
+        {
+          at: '2026-01-03T00:00:00.000Z', event: 'transition',
+          from: 'STALL', to: 'PLAN', revision: 2, runId: 'run-stall',
+          stallClearance: { by: 'owner-ana', reason: 'unblocked' },
+        },
+        {
+          at: '2026-01-04T00:00:00.000Z', event: 'meta-update',
+          fields: ['title', 'priority'], revision: 3, runId: 'run-def',
+        },
+        {
+          at: '2026-01-05T00:00:00.000Z', event: 'evidence-repair',
+          fields: ['verification'], actor: 'owner-ana',
+          reason: 'stale evidence', revision: 4, runId: 'run-ghi',
+        },
+      ],
+    } as unknown as TaskDetail;
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={task} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+
+    // Transition renders from -> to (both state badges), not just event.
+    expect(screen.getAllByText('To do').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/→/).length).toBeGreaterThan(0);
+    // Meta-update and repair fields/actor/reason survive.
+    expect(screen.getByText(/fields: title, priority/)).toBeInTheDocument();
+    expect(screen.getByText(/fields: verification/)).toBeInTheDocument();
+    expect(screen.getAllByText(/owner-ana/).length).toBeGreaterThan(1);
+    expect(screen.getByText(/stale evidence/)).toBeInTheDocument();
+    expect(screen.getByText(/stallClearance: owner-ana — unblocked/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/runId: run-abc/)).toBeInTheDocument();
+    // verifyRun rendered complete.
+    expect(screen.getByText(/operationId: op-1234567890/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/eventId: ev-1234567890/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp('f'.repeat(64)))).toBeInTheDocument();
+    // Derived counts shown from the real lists.
+    expect(screen.getByText('scopeCount')).toBeInTheDocument();
+    // schemaVersion surfaces for both verification and review.
+    expect(screen.getAllByText(/schemaVersion/).length).toBeGreaterThan(0);
+    // cwd '.' (project root) is shown, not suppressed.
+    expect(screen.getByText('@.')).toBeInTheDocument();
+  });
+
   it('announces each step status in text and renders a distinct icon', () => {
     render(
       <TooltipProvider>

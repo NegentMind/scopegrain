@@ -211,6 +211,17 @@ export interface TaskHistoryEntry {
   at: string;
   event: string;
   state?: string;
+  // transition entries (src/core/transition.mjs): from -> to + runId,
+  // plus stallClearance {by, reason} when leaving STALL by clearance.
+  from?: string;
+  to?: string;
+  // meta-update / evidence-repair entries: changed field names, with
+  // actor/reason audited on repairs.
+  fields?: string[];
+  actor?: string;
+  reason?: string;
+  runId?: string;
+  stallClearance?: { by: string; reason: string };
   revision?: number;
   [key: string]: unknown;
 }

@@ -318,6 +318,20 @@ describe('TasksView pagination (BC-VI-007)', () => {
       .toBe(true);
   });
 
+  it('marks the active task row (BC-VI-016)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    vi.spyOn(api, 'activeTask').mockResolvedValue({
+      task: A, source: 'file',
+    } as Awaited<ReturnType<typeof api.activeTask>>);
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('Active')).toBeInTheDocument();
+    const alphaRow = screen.getByText('Alpha task').closest('tr') as HTMLElement;
+    expect(alphaRow.textContent).toContain('Active');
+    const betaRow = screen.getByText('Beta task').closest('tr') as HTMLElement;
+    expect(betaRow.textContent).not.toContain('Active');
+  });
+
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {
     vi.spyOn(api, 'tasks').mockRejectedValue(new Error('tasks down'));
     render(<TooltipProvider><TasksView /></TooltipProvider>);

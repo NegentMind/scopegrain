@@ -196,6 +196,8 @@ export function TaskDetailPanel({
           {task.slug ? <KV k="slug" v={<span className="font-mono">{task.slug}</span>} /> : null}
           <KV k={t('tasks.route')} v={task.methodologyRoute ?? m?.preferredRoute ?? t('common.none')} />
           {task.planKey ? <KV k={t('tasks.plan')} v={<span className="font-mono">{task.planKey}</span>} /> : null}
+          {(task.scope?.length ?? 0) > 0 ? <KV k="scopeCount" v={String(task.scope!.length)} /> : null}
+          {(task.scenarioRefs?.length ?? 0) > 0 ? <KV k="scenarioRefCount" v={String(task.scenarioRefs!.length)} /> : null}
           {task.specId ? <KV k={t('tasks.spec')} v={<span className="font-mono break-all">{task.specId}</span>} /> : null}
           {task.designId ? <KV k={t('tasks.design')} v={<span className="font-mono break-all">{task.designId}</span>} /> : null}
           {task.source ? <KV k={t('tasks.source')} v={task.source} /> : null}
@@ -433,7 +435,7 @@ export function TaskDetailPanel({
                       : toneClasses('err').badge,
                   )}>{te('check', c.status)}</Badge>
                   <span className="font-mono">{c.command}</span>
-                  {c.cwd && c.cwd !== '.' ? (
+                  {c.cwd ? (
                     <span className="font-mono text-2xs text-muted-foreground">
                       @{c.cwd}
                     </span>
@@ -443,9 +445,20 @@ export function TaskDetailPanel({
                   <p className="ml-1 mt-0.5 text-2xs text-muted-foreground">{c.evidence}</p>
                 ) : null}
                 {c.verifyRun ? (
-                  <p className="ml-1 mt-0.5 font-mono text-2xs break-all text-muted-foreground">
-                    verifyRun: {c.verifyRun.commandId} · {c.verifyRun.runId}
-                  </p>
+                  <span className="ml-1 mt-0.5 block space-y-0.5 font-mono text-2xs break-all text-muted-foreground">
+                    <span className="block">
+                      verifyRun: {c.verifyRun.commandId} · {c.verifyRun.runId}
+                    </span>
+                    <span className="block">
+                      operationId: {c.verifyRun.operationId}
+                    </span>
+                    <span className="block">
+                      eventId: {c.verifyRun.eventId}
+                    </span>
+                    <span className="block">
+                      sourceHash: {c.verifyRun.sourceHash}
+                    </span>
+                  </span>
                 ) : null}
               </li>
             ))}
@@ -460,6 +473,11 @@ export function TaskDetailPanel({
               ))}
             </ul>
           ) : null}
+          {verification.schemaVersion ? (
+            <p className="font-mono text-2xs text-muted-foreground">
+              schemaVersion: {verification.schemaVersion}
+            </p>
+          ) : null}
           {verification.outcomeEvidenceId ? (
             <p className="mt-1 font-mono text-2xs break-all text-muted-foreground">
               outcomeEvidenceId: {verification.outcomeEvidenceId}
@@ -471,6 +489,7 @@ export function TaskDetailPanel({
       {review && (
         <Field label={t('tasks.review')}>
           <dl className="space-y-1 text-xs">
+            {review.schemaVersion ? <KV k="schemaVersion" v={String(review.schemaVersion)} /> : null}
             {review.verdict ? <KV k={t('tasks.verdict')} v={review.verdict} /> : null}
             {review.mode ? <KV k={t('tasks.mode')} v={review.mode} /> : null}
             {review.reviewer ? <KV k={t('tasks.reviewer')} v={review.reviewer} /> : null}
@@ -581,7 +600,42 @@ export function TaskDetailPanel({
                 {fmtDateTime(h.at, locale)}
               </span>{' '}
               {te('ev', h.event)}
-              {h.state ? <> <StateBadge state={h.state} /></> : null}
+              {h.revision != null ? (
+                <span className="ml-1 font-mono text-2xs tabular-nums text-muted-foreground">
+                  rev {h.revision}
+                </span>
+              ) : null}
+              {h.from || h.to ? (
+                <>
+                  {' '}
+                  {h.from ? <StateBadge state={h.from} /> : null}
+                  {' → '}
+                  {h.to ? <StateBadge state={h.to} /> : null}
+                </>
+              ) : h.state ? (
+                <> <StateBadge state={h.state} /></>
+              ) : null}
+              {(h.fields?.length ?? 0) > 0 ? (
+                <span className="ml-1 font-mono text-2xs text-muted-foreground">
+                  fields: {h.fields!.join(', ')}
+                </span>
+              ) : null}
+              {h.actor ? (
+                <span className="ml-1 text-muted-foreground"> · {h.actor}</span>
+              ) : null}
+              {h.reason ? (
+                <span className="ml-1 text-muted-foreground"> — {h.reason}</span>
+              ) : null}
+              {h.stallClearance ? (
+                <span className="ml-1 font-mono text-2xs text-muted-foreground">
+                  stallClearance: {h.stallClearance.by} — {h.stallClearance.reason}
+                </span>
+              ) : null}
+              {h.runId ? (
+                <span className="block font-mono text-2xs break-all text-muted-foreground">
+                  runId: {h.runId}
+                </span>
+              ) : null}
             </li>
           ))}
         </ol>

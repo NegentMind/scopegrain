@@ -134,7 +134,12 @@ export function TasksView() {
       };
     },
   });
-  usePoll(list.reload);
+  const active = useApi(() => api.activeTask(), [], 'active-task');
+  const activeId = active.data?.task?.id ?? null;
+  usePoll(() => {
+    list.reload();
+    active.reload();
+  });
   const detail = useApi<TaskDetail | null>(
     () => (selected ? api.task(selected).then((r) => r.task) : Promise.resolve(null)),
     [selected],
@@ -374,6 +379,11 @@ export function TasksView() {
                         {task.planKey ? (
                           <Badge variant="secondary" className="mt-0.5 font-mono text-2xs">
                             {task.planKey}
+                          </Badge>
+                        ) : null}
+                        {task.id === activeId ? (
+                          <Badge variant="default" className="mt-0.5 ml-1 text-2xs">
+                            {t('tasks.active')}
                           </Badge>
                         ) : null}
                         {task.methodologyRoute ? (
