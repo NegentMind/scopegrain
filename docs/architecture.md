@@ -4,7 +4,9 @@ Scopegrain es un paquete Node.js ESM bajo licencia Apache-2.0 (Node >=22). El nu
 almacenamiento/control es sincronico, sin dependencias externas y sin sockets;
 no lanza procesos por iniciativa propia. Las excepciones acotadas son explicitas:
 `verify run` ejecuta un unico comando previamente aprobado como argv literal
-(sin shell) y la integracion VantaDB spawnea el binario enrolado por operacion.
+(sin shell), la integracion VantaDB spawnea el binario enrolado por operacion
+(extrayendolo con `tar` durante `setup`) y el hook `post-commit` instalado por
+el harness ejecuta `git` tras cada commit.
 La escritura queda limitada al proyecto explicitamente indicado (salvo la configuracion
 global opcional de onboarding en `~/.config/scopegrain/config.json` mediante
 `config set --apply`, que nunca sobreescribe un workspace). El servidor MCP es

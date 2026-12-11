@@ -133,7 +133,9 @@ capacidad de pendientes y la operacion lleva un marcador
 la compactacion normal como terminales. Un `vantadb.json` presente aunque
 invalido cuenta como enrolado (se encola; doctor/sync surfacean el error).
 Con enrolamiento pero sin `sync`, el outbox no se drena solo y al llegar a
-`maxPendingOperations` las escrituras journaled fallan con
+`maxPendingOperations` (10000 por defecto en `policy/journal.json`;
+`maxOperationEvents` 101 por operacion, paginacion de 50 por defecto y
+100 maximo) las escrituras journaled fallan con
 `JOURNAL_CAPACITY` — de ahi el retiro local explicito:
 
 ```text
@@ -177,8 +179,10 @@ y cada transición queda autorizada por un registro firmado e inmutable en
 `supersedesKeyId`; `journal verify` autentica esa cadena de rotación y usa el
 keyring completo, no sólo la clave activa. Un reemplazo manual de clave sin
 registro firmado rompe la verificación en vez de continuar silenciosamente.
-La primitiva de rotación existe en core; su verbo CLI es un registro aditivo
-pendiente de la superficie de comandos.
+El verbo CLI ya existe en la superficie: `journal rotate-key` (ver la
+[referencia CLI](cli-reference.md)). La rotación exige la clave activa
+vigente para firmar la transición; sin ella no hay rotación válida
+(ver el apartado siguiente).
 
 ```text
 scopegrain journal checkpoint --project PATH [--config REL] [--apply]
@@ -196,4 +200,30 @@ digest concreto del ultimo checkpoint (anclaje externo) y
 `--fail-on-error` propaga exit 1 cuando la verificacion no es `ok`.
 La verificacion es recomputable por terceros: el diseno completo esta en
 [records-integrity-design](records-integrity-design.md).
+
+### Si pierdes la clave o se ve comprometida
+
+- **Rotar no es recuperar.** `journal rotate-key` exige la clave activa
+  vigente para firmar la transicion; sin ella no existe rotacion valida.
+  Reemplazar la clave a mano sin registro firmado rompe `journal verify`
+  en vez de continuar en silencio: es el comportamiento buscado, no un
+  error a parchear borrando checkpoints.
+- **Perdida de la clave activa.** Los checkpoints ya emitidos siguen
+  siendo verificables contra el keyring publico conservado, pero no se
+  pueden emitir checkpoints nuevos ni continuar la cadena. La salida es
+  restaurar clave y estado desde backup (la copia completa de
+  `<paths.state>/integrity/` junto con el journal, no solo la clave) y
+  verificar con `journal verify`. Sin backup, el journal continua sin
+  sellar: `verify` lo reportara sobre lo nuevo y la historia posterior
+  carecera de checkpoints firmados hasta re-emitir una clave nueva como
+  genesis separada, que no continua la cadena anterior a efectos de
+  confianza.
+- **Compromiso.** Si aun controlas la clave, rota de inmediato, pero
+  trata el registro de rotacion firmado por la clave comprometida como
+  sospechoso y ancla el ultimo digest conocido bueno fuera de la
+  maquina cuanto antes. Si no la controlas, asume que todo checkpoint
+  posterior a la fecha de compromiso no es fiable.
+- **Prevencion.** Exporta el anchor (`journal export-anchor`) y guarda
+  el digest y la clave publica fuera de esta maquina: es la unica
+  copia que protege si se pierden clave y journal a la vez.
 

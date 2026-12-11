@@ -189,8 +189,8 @@ Formato byte a byte — **una línea JSON canónica por checkpoint**:
   La clave privada retirada no se destruye automáticamente: la rotación
   preserva continuidad de linaje, no recuperación tras compromiso; la
   confianza en cualquier clave sigue exigiendo distribución/autenticación por
-  un canal independiente. La primitiva está implementada en core; el verbo CLI
-  queda como registro aditivo de superficie, sin efecto sobre el formato.
+  un canal independiente. La primitiva y su verbo CLI (`journal rotate-key`)
+  ya están en la superficie; el verbo no altera el formato de checkpoints.
 
 ## 4. Canonicalización: `canonicalJSON` ≡ JCS (RFC 8785)
 

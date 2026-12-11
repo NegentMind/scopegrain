@@ -4,7 +4,8 @@
 The main suite (`tests/*.test.mjs`) exercises `run()` in-process only.
 This directory adds the layer the audit flagged as missing: scenarios
 executed against the **real `bin/scopegrain.mjs` binary as a child
-process**, plus recorded golden sessions replayed in CI.
+process**, plus recorded golden sessions replayed locally (deliberately
+excluded from CI, which runs them nowhere by default).
 
 Opt-in by design — `npm test` globs `tests/*.test.mjs` (flat) and never
 reaches this directory.

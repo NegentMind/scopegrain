@@ -50,9 +50,13 @@ alcance probado y las limitaciones se registran en
 
 - **Ejecucion acotada:** el nucleo no ejecuta ni expande comandos
   descubiertos en manifests; las propuestas llegan con `approved:false`.
-  La unica via de `child_process` es `verify run`, que exige aprobacion
+  La via principal de `child_process` es `verify run`, que exige aprobacion
   explicita, reconstruye y revalida el argv literal, corre con
-  `shell:false` y acota timeout y salida. La integracion VantaDB
+  `shell:false` y acota timeout y salida. Otras vias acotadas y
+  declaradas: la extraccion con `tar` (`execFileSync`) de la integracion
+  VantaDB durante `setup`, y el hook `post-commit` que el harness instala
+  y que ejecuta `git` tras cada commit. Ninguna de las tres expande
+  comandos descubiertos ni acepta shell libre. La integracion VantaDB
   (opcional) lanza un binario enrolado con nombre y ubicacion
   verificados; `vantadb.json` exige `binarySha256` pineado en el
   enrolamiento y el digest se re-verifica antes de cada spawn. El hijo

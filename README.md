@@ -120,10 +120,19 @@ optional MCP server requires the dependencies declared in
 ### Install globally (from a local clone)
 
 ```powershell
+git clone https://github.com/NegentMind/scopegrain.git
+cd scopegrain
 npm install
+npm --prefix viewer install
+npm run build:viewer
 npm link
 scopegrain --version
 ```
+
+The viewer build is required for `view` to serve the UI (without it,
+only the API responds). The package is not yet published to npm:
+install from a clone until a release is published (see the
+[release runbook](docs/en/release-runbook.md)).
 
 ### Quickstart on any project (3 commands)
 

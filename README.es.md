@@ -124,10 +124,19 @@ MCP opcional requiere las dependencias declaradas en `package.json`.
 ### Instalacion global (desde un clon local)
 
 ```powershell
+git clone https://github.com/NegentMind/scopegrain.git
+cd scopegrain
 npm install
+npm --prefix viewer install
+npm run build:viewer
 npm link
 scopegrain --version
 ```
+
+El build del visor es necesario para que `view` sirva la interfaz
+(sin el, solo responde la API). El paquete aun no esta publicado en
+npm: instala desde un clon hasta que haya una release publicada (ver
+el [runbook de release](docs/release-runbook.md)).
 
 ### Inicio rapido en cualquier proyecto (3 comandos)
 
@@ -260,6 +269,8 @@ por defecto y solo escribe con `--apply` (detalle: [referencia CLI](docs/cli-ref
 | Verificacion | `verify list`, `add`, `approve`, `approve-discovered`, `discover` (`--approve`), `run` (`--fail-on-error`) |
 | Catalogo y recursos | `catalog list|show|check|legacy`, `resource search|diagnose|restore-plan|restore`, `methodology check`, `workflow` |
 | Anfitriones y superficie | `host activate`, `view`, `mcp` |
+| Evaluacion, estructura y migraciones | `assess`, `structure`, `migration`, `rule`, `config`, `savepoint` |
+| Superficies de ejecucion declaradas | `dist`, `hooks`, `vantadb`, `eval replay` |
 | Aliases de catalogo | `pipeline`, `spec`, `audit`, `research`, `status`, `backlog`, `ship`, `rollback`, `harness`, `webperf`, `cleanCA`, `codeGraph`, `code-simplify` |
 
 Los ejemplos antiguos de tareas y planes sin referencias formales
@@ -317,8 +328,9 @@ comportamiento. Devin Cloud no se considera equivalente a Local/CLI. Ver
   no adversarial, no sandbox: las tools de lectura quedan fuera y shell, red,
   MCP o UI del anfitrion no se interceptan.
 - El MCP opcional es mayoritariamente de lectura: consultas mas un conjunto
-  acotado de mutaciones journaled (escrituras de memoria/metas/disposicion y
-  claim de tareas). No ejecuta shell. Los presupuestos cuentan operaciones
+  acotado de mutaciones journaled (creacion/transicion/meta/disposicion de
+  tareas, creacion/transicion de metas, anadidos de memoria, claim de la
+  siguiente tarea y creacion/aplicacion de migraciones). No ejecuta shell. Los presupuestos cuentan operaciones
   registradas, no todas las llamadas del anfitrion, tokens ni gasto.
 - Los hashes vinculan registros y evidencia declarada; no prueban ejecucion
   real, identidad de actores o revisores, ni el contenido completo del

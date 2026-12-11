@@ -1,3 +1,4 @@
+<!-- translated-from: docs/cli-reference.md @ 2026-12-11 -->
 # CLI surface reference
 
 > English translation of the canonical Spanish document

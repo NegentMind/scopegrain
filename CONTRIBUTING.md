@@ -267,12 +267,13 @@ host gates additionally require adversarial/tampered-input coverage.
   open and produce transient `EPERM`/`EBUSY`/`EACCES` on rename. Use
   `renameSyncWithRetry` for replace renames; do not invent ad-hoc retry
   loops, and do not retry permanent errors.
-- There is currently no root `.gitattributes`. Markdown generation
-  preserves each document's dominant line ending, but an editor configured
-  for CRLF can still turn a one-line change into a whole-file diff. Check
+- There is a root `.gitattributes` (`* text=auto eol=lf`, added in the
+  2026-12-04 renormalization). Markdown generation preserves each
+  document's dominant line ending, but an editor configured for CRLF
+  can still turn a one-line change into a whole-file diff. Check
   `git diff --stat` before submitting and do not normalize unrelated
   files. Managed generated project files have their own `-text` rules;
-  repository source files do not.
+  repository source files rely on the root `text=auto` rule.
 - `.cmd`/`.bat` execution is intentionally outside the approved `verify
   run` boundary. The Windows npm/npx shim handling resolves real Node
   entrypoints without relaxing the no-shell rule; do not "fix" failures

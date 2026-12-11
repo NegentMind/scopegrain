@@ -17,7 +17,7 @@
 | Evidencia local operativa | Ejecuciones locales separadas: suite Node post-roadmap `npm run test:fast` 1995/1995 pass; `doctor` tras reconcile 38 ok / 2 warnings / 0 failures; quickstart E2E scriptado 8.17 s | Resumen copiado de evidencia operativa local bajo `.scopegrain/reports/` (ignorada por Git); no es reproducible desde un clon ni sustituye gates frescos de release |
 | Validación de producto | Benchmark v1 bloqueado sin resultado empírico; piloto externo preparado pero inconcluso | No hay evidencia de mejora de outputs, productividad u outcomes |
 | `prepack` | `npm run build:viewer && npm test` — **se ejecuta solo** en `npm pack` y `npm publish` | `package.json:scripts` |
-| `files[]` | `bin src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` queda EXCLUIDO** — la auditoría ya marcó que `catalog legacy` queda inoperante en el paquete publicado; mantener la exclusión hasta revisar licencias (`AGENTS.md`: «initial archive is local-only pending provenance and license review») | `package.json:files` |
+| `files[]` | `bin server.json src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` queda EXCLUIDO** — la auditoría ya marcó que `catalog legacy` queda inoperante en el paquete publicado; mantener la exclusión hasta revisar licencias (`AGENTS.md`: «initial archive is local-only pending provenance and license review») | `package.json:files` |
 | Lockfile | `package-lock.json` existe en raíz (commit `75b55e0`) | raíz |
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
 | CI | `.github/workflows/verify.yml`: matriz Node 22/24 × ubuntu/windows + lane de viewer (lint, typecheck, test, build). `.github/workflows/release.yml` existe y es el único camino de publish: disparo exclusivo por tag `v*`, job único `publish` con asserts de tag/versión y de tarball antes de `npm publish --provenance` | `.github/workflows/` |
@@ -50,14 +50,14 @@
 - [ ] `docs/verification.md` → registrar la ejecución real de la suite
       (fecha, comando exacto, conteo). La evidencia operativa local posterior
       al roadmap reportó 1995/1995 con `npm run test:fast`, pero release exige
-      una ejecución fresca de `npm test` serial — **registrar la cifra real
+      una ejecución fresca de `npm test` (concurrencia 4 por defecto) — **registrar la cifra real
       de la salida, nunca copiar números**.
 - [ ] Commit de release: `chore(release): vX.Y.Z`.
 
 ### 2.2 Gates locales (ejecutar en la máquina del mantenedor)
 
 ```bash
-npm test                       # suite completa serial (node --test)
+npm test                       # suite completa (node --test, concurrencia 4)
 npm run build:viewer           # tsc --noEmit + vite build -> viewer/dist
 npm pack --dry-run             # inspección del tarball
 ```

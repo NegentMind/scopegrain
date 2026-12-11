@@ -57,7 +57,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Canonical catalog layout restructured by tier** — canonical manifest
   entries now live under `resources/core/`, `resources/advanced/` and
   `resources/experimental/`; `resources/i18n/` holds translations outside
-  that count. `resources/manifest.json` is v0.1.9 with 144 entries and
+  that count. `resources/manifest.json` is v0.1.10 with 145 entries and
   36 aliases (44 skills, 23 rules, 18 commands, 15 agents, 27 references,
   11 prompts, 5 profiles, 1 MCP descriptor). Tier guides selective loading,
   not permissions.
@@ -73,9 +73,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   E2E evidence measured 8.17 s from init to a task in `CLOSE`; this is a
   disposable-fixture automation result, not human onboarding validation.
 - **Documentation and evidence resynchronized** — current public counts are
-  163 CLI subcommands, 40 MCP tools (26 read-only local, 6 backend-read,
-  6 local-write, 2 discard-write), 38 local API GET routes (one opt-in PUT),
-  16 viewer views and the tiered 144-entry catalog. Separate local operational
+  175 CLI subcommands, 43 MCP tools (27 read-only local, 6 backend-read,
+  8 local-write, 2 discard-write), 38 local API GET routes (one opt-in PUT),
+  16 viewer views and the tiered 145-entry catalog. Separate local operational
   executions reported post-roadmap `npm run test:fast` at 1995/1995 passing
   and post-reconciliation `doctor` at 38 ok / 2 warnings / 0 failures; both are
   maintainer-machine evidence under Git-ignored `.scopegrain/reports/`, not reproducible release

@@ -10,7 +10,9 @@ The public surface is large: 165 CLI verbs, 40 MCP tools, dozens of local
 API routes and a tiered resource catalog. Hand-maintained counts and
 inventories had already drifted. Commit `f6315b1` records concrete wrong
 facts: documentation claimed 30 CLI families when the real surface had 44,
-and the known-host count was also wrong.
+and the known-host count was also wrong. (Counts at this writing; the
+current surface is 175 CLI verbs and 43 MCP tools — see the capability
+map, kept fresh by the check this ADR mandates.)
 
 A second coupling makes the problem worse: `src/cli.mjs` retains a literal
 `COMMANDS` anchor for source scanning while `src/cli/surface.mjs` owns the

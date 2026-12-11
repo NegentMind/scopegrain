@@ -53,9 +53,13 @@ not amount to a security certification.
 
 - **Bounded execution:** the core neither executes nor expands commands
   discovered in manifests; proposals arrive with `approved:false`. The
-  only `child_process` path is `verify run`, which requires explicit
+  main `child_process` path is `verify run`, which requires explicit
   approval, rebuilds and revalidates the literal argv, runs with
-  `shell:false`, and bounds timeout and output. The optional VantaDB
+  `shell:false`, and bounds timeout and output. Other bounded, declared
+  paths: the `tar` extraction (`execFileSync`) of the VantaDB integration
+  during `setup`, and the harness-installed `post-commit` hook, which
+  runs `git` after every commit. None of the three expands discovered
+  commands or accepts free shell. The optional VantaDB
   integration spawns an enrolled binary whose name and location are
   verified; `vantadb.json` mandates the enrollment-pinned `binarySha256`
   and the digest is re-verified before every spawn. The child runs with
