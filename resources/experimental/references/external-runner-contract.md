@@ -1,14 +1,27 @@
-# External Runner Contract
+# External Runner Contract (v2)
 
 The legacy `opencode-loop` plugin embedded the plan driver: it re-injected
 the iteration prompt per task until the campaign finished. Scopegrain has
 no embedded loop — execution continuity is a **host concern**. This
 document is the canonical protocol an external scheduler must honor to
-run a plan resumably without any loop inside the harness.
+run a plan resumably without any loop inside the harness. Version 2
+supersedes the v1 text of this document (and the closed runner contract it
+already carried effects for) while keeping its loop, checkpoint and
+terminal-state rules.
 
 Any scheduler that satisfies this contract works: a Devin scheduled
 session, a cron job, a CI trigger, a chat turn — the mechanism is the
-host's choice. The contract is deliberately scheduler-agnostic.
+host's choice. The contract is deliberately scheduler-agnostic. The
+harness has **no scheduler of its own and never dispatches**: thresholds,
+sweeps and checkpoints below are declared data and discipline that the
+runner/host consumes, not machinery the harness runs.
+
+Declared implementation sequence: the executor-backend spike (task 367),
+this contract v2 (task 356), the independent verifier with deterministic
+policy (task 369) and the worktree CLI (task 357) come **before** the
+foreground runner that implements this chain (task 368). The sequence is
+declared here and in task 368's notes because task `dependsOn` is not
+meta-updatable; the harness does not enforce the order mechanically.
 
 ## The runner loop
 
@@ -16,37 +29,117 @@ One iteration = one turn of the host scheduler. Repeat until a terminal
 condition (§Terminal states).
 
 ```
+context load                 → on-demand orphan sweep (§Orphan sweep)
+       ↓ clean or confirmed
 plan next KEY                → ready members (triage-aware)
-      ↓ pick one ready task
+       ↓ pick one ready task
 claim                        → atomic task transition PLAN→ACT (CAS on
                                --revision); a claimed task cannot be
                                double-started by a second runner
-      ↓
+       ↓
 brief                        → assemble the member packet per
                                prompts/plan-execution.md Part B
                                (the ten mandatory blocks)
-      ↓ execute the task
-RESULT block                 → verification/review evidence and the
-                               outcome, recorded through task
-                               transition --evidence
-      ↓
-plan run KEY --apply         → checkpoint appended at
-                               <state>/plan-runs/<KEY>.json
-      ↓ repeat
+       ↓ execute the task
+job report state             → mapped to a lifecycle transition
+                               (§Report states); the RESULT block and
+                               that transition are recorded as evidence
+       ↓
+checkpoint                   → versioned checkpoint appended at the
+                               task boundary (and at every wave
+                               boundary in parallel mode)
+       ↓ repeat
 ```
 
 `plan next` is triage-aware: members triaged `defer|skip|blocked`
 report `triaged`, not `ready` — a runner never dispatches them.
+
+## Report states → lifecycle transitions
+
+Each job/member execution reports exactly one state per iteration. The
+runner maps it — and only it — to the lifecycle; a report never skips a
+gate, and a stale report (revision behind the current record) is rejected
+by the CAS claim/record revision and re-read, never applied blindly.
+
+| Report state | Lifecycle effect |
+|---|---|
+| `working` | No transition. The task stays `ACT`; the report is progress evidence only (steps/tokens counters, evidence pointers) feeding the stall/timeout thresholds below. |
+| `blocked` | Transition to `STALL` and stop that member: ask the owner for a decision (Gate V per `prompts/decision-request`) and record the decision as evidence before any resume. A blocked member is never retried silently. |
+| `needs_review` | Transition to `REVIEW` with a fresh-context reviewer. Verification evidence must already be recorded; if it is not, the runner routes the member back to `VERIFY` first — review never accepts work on a completion claim alone. |
+| `completed` | Transition to `VERIFY` with the RESULT block as evidence. Completion is a claim to be checked, not a close: `EVALUATE`/`REVIEW`/`ACCEPT`/`CLOSE` remain gated as usual. |
+
+An unrecognized report state is malformed evidence, not a guessable
+transition: treat the member as `blocked` (halt it, `STALL`, owner
+decision) rather than advancing it in any direction.
+
+## Declared stall/timeout thresholds
+
+Thresholds are declared per run by the owner/run and consumed by the
+runner/host; the harness does not measure wall time or native token use
+(recorded-operation budgets count recorded operations only — see
+§Honesty boundaries). Declared defaults when a run declares none:
+
+| Threshold | Declared default | Meaning |
+|---|---|---|
+| Stall | 300 s without progress, refined by declared `minSteps`/`minTokens` | A report counts as progress only if the step or token counter advanced beyond the run's declared `minSteps`/`minTokens` floor since the last report/checkpoint. Crossing the window with neither floor met flags a suspected stall → the member follows the `blocked` path (`STALL` + owner decision); the runner does not silently loop it. |
+| Timeout | 30 min per member attempt | Expiry stops that attempt, records timeout evidence on the task, and follows the run's `FAIL_MODE` for that member (`stop`/`skip`); a timeout is never recorded as `completed`. |
+
+These time/progress thresholds complement — they do not replace — the
+result-based stall rule (consecutive failed iterations on the same member
+reach the stall threshold, §Terminal states). Declaring different values
+is a run/owner decision recorded with the run, not a harness edit.
+
+## Orphan sweep (on-demand, no daemon)
+
+Every context load — session start, `plan run` read, runner start — runs
+this sweep **before** any dispatch. There is no resident daemon and no
+background reconciler: the sweep exists because a host invoked a load,
+and it is read-only by default.
+
+Findings (each reported as *suspect*, never auto-resolved):
+
+- **Expired claims**: tasks in `ACT` under a claim/lease past its declared
+  TTL with no progress evidence recorded since the claim.
+- **Uncommitted work**: dirty working-tree paths inside a claimed task's
+  scope with no commensurate RESULT/checkpoint recorded.
+- **Orphaned sessions**: session records pointing at a task with no
+  progress recorded since.
+- **Checkpoint divergence**: the latest checkpoint's closed/remaining
+  members disagree with the current task records.
+
+The sweep never releases a claim, commits, stashes, discards or retries
+anything. Resolution happens only through the normal lifecycle (explicit
+transition or note with evidence), plus an owner decision whenever work
+may genuinely be in flight. Unresolved findings pause the resume (§Checkpoints and resume).
 
 ## Checkpoints and resume
 
 `plan run KEY` (dry-run) and `planRunState` expose the same resume view:
 closed members, remaining members, next wave, completion percent, and
 `completedSinceLastCheckpoint` against the latest persisted checkpoint.
-`plan run KEY --apply` persists a bounded checkpoint record
-(`schemaVersion:1`, last `MAX_PLAN_RUN_CHECKPOINTS` entries) under a
-verified lock — that file IS the resumable state. A fresh scheduler
-reads it instead of reconstructing progress.
+`plan run KEY --apply` persists bounded checkpoint records under a
+verified lock — those records ARE the resumable state. A fresh scheduler
+reads them instead of reconstructing progress.
+
+Discipline (v2):
+
+- **Append-only ledger**: the journal, worklog and task history are
+  append-only. Claims, report-state mappings, sweep findings, checkpoint
+  confirmations and owner decisions land as new entries; corrections are
+  new entries that supersede by reference. Runners never rewrite or
+  delete ledger entries.
+- **Versioned checkpoints at boundaries**: a checkpoint is appended at
+  every task boundary and at every wave boundary (parallel mode), not
+  only at the end of a run. Each entry carries its `schemaVersion` plus
+  the task revisions it summarizes, so a stale or superseded checkpoint
+  is detectable instead of silently trusted. Retention stays bounded
+  (last `MAX_PLAN_RUN_CHECKPOINTS` entries).
+- **Resume pauses to confirm**: on resume the runner presents the
+  checkpoint summary, the sweep findings and any divergence, then pauses
+  for operator/owner confirmation before claiming the next member. The
+  confirmation is recorded in the ledger. A checkpoint with an unknown
+  `schemaVersion`, unresolved orphans or divergences does not auto-resume:
+  it pauses for an owner decision, like a `blocked` member.
 
 ## Terminal states
 
@@ -58,8 +151,10 @@ Stop the loop when any holds:
 - The kill switch: `hooks halt` — a runner must check halt state each
   iteration and stop regardless of remaining work.
 - Stall: consecutive failed iterations on the same member reach the
-  stall threshold → the runner stops and asks the owner (Gate V per
-  `prompts/decision-request`), never loops a stuck member silently.
+  stall threshold, or the declared stall/timeout threshold (§Declared
+  stall/timeout thresholds) fires → the runner stops and asks the owner
+  (Gate V per `prompts/decision-request`), never loops a stuck member
+  silently.
 
 ## Failure policy
 
@@ -71,11 +166,12 @@ failure is recorded as evidence on the task, never as silent retry.
 
 ## Enforcement caveat (explicit, not a bug)
 
-Gates are **advisory**: `actionHooks.applied`/`require-gate` and the
-budget defaults only engage when the host invokes `check_action` before
-acting. A scheduler that never calls `check_action` faces no mechanical
-resistance — the contract's honest guarantee is auditability of what
-was recorded, not blocking of what was attempted. Runners SHOULD call
+Gates are **advisory**: `actionHooks.applied`/`require-gate`, the budget
+defaults and the thresholds above only engage when the host invokes
+`check_action` before acting and consumes the declared values. A
+scheduler that never calls `check_action` faces no mechanical
+resistance — the contract's honest guarantee is auditability of what was
+recorded, not blocking of what was attempted. Runners SHOULD call
 `check_action` for every mutating step and honor `hooks halt`.
 
 ## Honesty boundaries
@@ -89,7 +185,8 @@ was recorded, not blocking of what was attempted. Runners SHOULD call
   the same plan collide explicitly, never silently.
 - `budget` fields (record `budget`, `budgetDefaults`) count recorded
   operations only; a runner cannot budget native tool calls it does
-  not see.
+  not see. Stall/timeout counters are host-reported on the same basis:
+  declared, not harness-measured.
 
 ## Suggested scheduler mapping
 
