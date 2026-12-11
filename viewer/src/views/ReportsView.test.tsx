@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -129,6 +129,46 @@ describe('ReportsView malformed surfacing', () => {
       .toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
+  });
+
+  it('renders check results with words, not glyph/color alone (BC-VI-015)', async () => {
+    const name = '2026-01-01T00-00-00-status.json';
+    vi.spyOn(api, 'reports').mockResolvedValue({
+      reports: [name], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'report').mockResolvedValue({
+      name,
+      report: {
+        schemaVersion: 1,
+        status: 'ok',
+        summary: { ok: 1, warnings: 0, failures: 1 },
+        checks: [
+          { name: 'database', ok: true, detail: 'reachable' },
+          { name: 'disk', ok: false, detail: 'full' },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderReports();
+
+    await user.click(await screen.findByText(name));
+
+    expect(await screen.findByText('database')).toBeInTheDocument();
+    // Header names the outcome column (was "Ok").
+    expect(screen.getByRole('columnheader', { name: 'Result' }))
+      .toBeInTheDocument();
+    // Each state readable without color: visible word per row (mapped to
+    // its check), glyph itself aria-hidden inside that row's cell.
+    const dbRow = screen.getByText('database').closest('tr') as HTMLElement;
+    expect(within(dbRow).getByText('passed')).toBeInTheDocument();
+    expect(within(dbRow).queryByText('failed')).toBeNull();
+    const diskRow = screen.getByText('disk').closest('tr') as HTMLElement;
+    expect(within(diskRow).getByText('failed')).toBeInTheDocument();
+    expect(within(diskRow).queryByText('passed')).toBeNull();
+    for (const row of [dbRow, diskRow]) {
+      const glyph = within(row).getByText(/✓|✗/);
+      expect(glyph.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
   });
 
   it('moves focus into the detail on selection and returns it to the row on Escape (BC-VI-009)', async () => {

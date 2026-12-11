@@ -224,7 +224,7 @@ export function ReportsView() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-16">{t('common.ok')}</TableHead>
+                      <TableHead className="w-28">{t('reports.result')}</TableHead>
                       <TableHead>{t('common.name')}</TableHead>
                       <TableHead>{t('reports.summary')}</TableHead>
                     </TableRow>
@@ -233,7 +233,13 @@ export function ReportsView() {
                     {detail.data.report.checks.map((c) => (
                       <TableRow key={c.name}>
                         <TableCell className="font-mono">
-                          {c.ok ? '✓' : '✗'}
+                          <span
+                            aria-hidden="true"
+                            className={c.ok ? 'text-ok' : 'text-err'}
+                          >
+                            {c.ok ? '✓' : '✗'}
+                          </span>{' '}
+                          {c.ok ? t('reports.passed') : t('reports.failed')}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
                           {c.name}
