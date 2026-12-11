@@ -61,6 +61,25 @@ describe('StateView malformed surfacing', () => {
       expect.any(Number), expect.any(Number), 'asc');
   });
 
+  it('task button is typed, focusable-labelled with the full id (BC-VI-025)', async () => {
+    vi.spyOn(api, 'checklists').mockResolvedValue({
+      checklists: [makeChecklist('chk-1', 'First checklist')],
+      malformed: [], truncated: false,
+    });
+    render(<StateView />);
+
+    const btn = await screen.findByRole('button', {
+      name: 'task: task-chk-1',
+    });
+    expect(btn).toHaveAttribute('type', 'button');
+    expect(btn.className).toContain('focus-visible:outline-ring');
+    // Keyboard: focus + Enter navigates to the task.
+    btn.focus();
+    await userEvent.setup().keyboard('{Enter}');
+    expect(window.location.hash).toContain('task-chk-1');
+    window.location.hash = '#/state';
+  });
+
   it('shows the empty box plus file: code when no checklist parsed', async () => {
     vi.spyOn(api, 'checklists').mockResolvedValue({
       checklists: [],

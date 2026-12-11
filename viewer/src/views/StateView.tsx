@@ -193,9 +193,11 @@ export function StateView() {
                           {c.titleTruncated ? t('common.truncatedByApi') : ''}
                         </span>
                         <button
+                          type="button"
                           onClick={() => openTask(c.taskId)}
                           title={c.taskId}
-                          className="ml-2 font-mono text-xs text-muted-foreground underline-offset-2 hover:underline"
+                          aria-label={`${t('checklists.task')}: ${c.taskId}`}
+                          className="ml-2 rounded-sm font-mono text-xs text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           {t('checklists.task')} {c.taskId.slice(0, 8)}
                         </button>

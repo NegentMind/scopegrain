@@ -110,16 +110,25 @@ const OWNERSHIP_TONE: Record<CaptureStatus, Tone> = {
 };
 
 export function OwnershipBadge({ status }: { status: CaptureStatus }) {
+  const t = useT();
   const te = useTEnum();
   return (
     <Badge
       variant="outline"
+      title={status === 'proved'
+        ? t('captures.ownershipConfirmed')
+        : t('captures.ownershipUnconfirmed')}
       className={cn(
         'font-mono',
         toneClasses(OWNERSHIP_TONE[status] ?? 'err').badge,
       )}
     >
       {te('cap', status)}
+      <span className="sr-only">
+        : {status === 'proved'
+          ? t('captures.ownershipConfirmed')
+          : t('captures.ownershipUnconfirmed')}
+      </span>
     </Badge>
   );
 }

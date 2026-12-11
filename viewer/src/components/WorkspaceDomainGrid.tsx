@@ -385,6 +385,7 @@ function SessionsDomainCard() {
           <>
             <Badge variant="secondary" className="font-mono tabular-nums">
               {latest.used}/{latest.limit}
+              <span className="sr-only"> {t('sessions.used')}</span>
             </Badge>
             <Badge variant="outline" className="font-mono text-xs">
               {fmtRel(latest.updatedAt, locale)}

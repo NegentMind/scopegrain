@@ -202,6 +202,21 @@ describe('WorkspaceView', () => {
     vi.restoreAllMocks();
   });
 
+  it('labels the used/limit badge with its unit for AT (BC-VI-025)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [{
+        id: 's'.repeat(64), taskId: 't'.repeat(64), limit: 20, used: 3,
+        revision: 1, createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z', events: 2,
+      }],
+      malformed: [], truncated: false,
+    } as never);
+    render(<WorkspaceView />);
+
+    const badge = await screen.findByText(/3\/20/);
+    expect(badge.textContent).toContain('Used');
+  });
+
   it('qualifies a capped checklist count in the State card (BC-VI-017)', async () => {
     vi.spyOn(api, 'checklists').mockResolvedValue({
       checklists: Array.from({ length: 200 }, (_, i) => ({

@@ -389,7 +389,7 @@ function PlanRow({
           {p.title}
         </p>
         <div className="flex items-center gap-3">
-          <ProgressBar pct={p.progress} label={p.title} />
+          <ProgressBar pct={p.progress} decorative />
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
             {p.done}/{p.total}
             {p.progress !== null ? ` · ${p.progress}%` : ''}

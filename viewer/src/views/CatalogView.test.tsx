@@ -117,6 +117,36 @@ describe('CatalogView doc editor', () => {
     void user;
   });
 
+  it('expands binding overflow from the +n button (BC-VI-025)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { prompt: 1 },
+        entries: {
+          prompt: [{
+            id: 'demo-prompt',
+            description: 'Demo',
+            path: 'prompts/demo.md',
+            agents: ['a1', 'a2', 'a3', 'a4', 'a5'],
+          }],
+        },
+        aliases: [],
+      },
+    } as never);
+    const user = userEvent.setup();
+    render(<CatalogView />);
+
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+    const chip = await screen.findByRole('button', { name: /\+2 agents/ });
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('a4')).toBeNull();
+
+    await user.click(chip);
+    expect(chip).toHaveAttribute('aria-expanded', 'true');
+    // Revealed bindings are real buttons, reachable in tab order.
+    expect(screen.getByRole('button', { name: 'a4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'a5' })).toBeInTheDocument();
+  });
+
   it('shows a distinct no-match state and clears the catalog filter (BC-VI-011)', async () => {
     const user = userEvent.setup();
     render(<CatalogView />);

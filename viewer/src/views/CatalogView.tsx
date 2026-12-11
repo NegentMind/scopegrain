@@ -48,6 +48,64 @@ const DEP_KEYS: CatalogDepKey[] = [
   'agents', 'skills', 'rules', 'references', 'prompts', 'mcps',
 ];
 
+function BindingsGroup({
+  dk,
+  ids,
+  onNavigate,
+}: {
+  dk: CatalogDepKey;
+  ids: string[];
+  onNavigate?: (kind: string, id: string) => void;
+}) {
+  const t = useT();
+  const [expanded, setExpanded] = useState(false);
+  const CHIP_CAP = 3;
+  const rest = ids.slice(CHIP_CAP);
+  const chip = (id: string) => (
+    <button
+      key={id}
+      type="button"
+      title={t('catalog.viewDoc')}
+      className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+      onClick={() => onNavigate?.(dk.slice(0, -1), id)}
+    >
+      <Badge
+        variant="secondary"
+        className="font-mono text-xs hover:bg-accent"
+      >
+        {id}
+      </Badge>
+    </button>
+  );
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="text-xs text-muted-foreground">
+        {t(`catalog.dep.${dk}`)}:
+      </span>
+      {ids.slice(0, CHIP_CAP).map(chip)}
+      {rest.length > 0 ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={`+${rest.length} ${t(`catalog.dep.${dk}`)}`}
+            className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={() => setExpanded((e) => !e)}
+          >
+            <Badge
+              variant="outline"
+              className="font-mono text-xs hover:bg-accent"
+            >
+              +{rest.length}
+            </Badge>
+          </button>
+          {expanded ? rest.map(chip) : null}
+        </>
+      ) : null}
+    </span>
+  );
+}
+
 function Bindings({
   entry,
   onNavigate,
@@ -63,46 +121,18 @@ function Bindings({
     return <span className="text-muted-foreground">{t('common.none')}</span>;
   }
   // Cap visible chips per dep group (audit P2-09): the full binding list
-  // was a wall of badges; the overflow collapses into a `+n` chip whose
-  // tooltip lists the remaining ids.
-  const CHIP_CAP = 3;
+  // was a wall of badges; the overflow collapses into a `+n` button that
+  // expands the remaining ids in place (BC-VI-025).
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      {groups.map((dk) => {
-        const ids = entry[dk]!;
-        const rest = ids.slice(CHIP_CAP);
-        return (
-          <span key={dk} className="inline-flex flex-wrap items-center gap-1">
-            <span className="text-xs text-muted-foreground">
-              {t(`catalog.dep.${dk}`)}:
-            </span>
-            {ids.slice(0, CHIP_CAP).map((id) => (
-              <button
-                key={id}
-                type="button"
-                title={t('catalog.viewDoc')}
-                onClick={() => onNavigate?.(dk.slice(0, -1), id)}
-              >
-                <Badge
-                  variant="secondary"
-                  className="font-mono text-xs hover:bg-accent"
-                >
-                  {id}
-                </Badge>
-              </button>
-            ))}
-            {rest.length > 0 ? (
-              <Badge
-                variant="outline"
-                className="font-mono text-xs"
-                title={rest.join(', ')}
-              >
-                +{rest.length}
-              </Badge>
-            ) : null}
-          </span>
-        );
-      })}
+      {groups.map((dk) => (
+        <BindingsGroup
+          key={dk}
+          dk={dk}
+          ids={entry[dk]!}
+          onNavigate={onNavigate}
+        />
+      ))}
     </div>
   );
 }
