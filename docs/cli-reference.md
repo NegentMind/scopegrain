@@ -554,7 +554,9 @@ scopegrain pipeline --project . --mode run
 Otros alias declarados en el catalogo (`spec` -> `specify-change`,
 `audit` -> `verify-work`/`review-change`/
 `audit-project` segun modo, `research` -> `investigate`/
-`compare-options`) siguen exactamente el mismo mecanismo.
+`compare-options`) siguen exactamente el mismo mecanismo. El comando
+de catalogo `amend-spec` enmienda un spec bloqueado via analisis de
+impacto registrado; no es un verbo CLI.
 
 ## Descubrimiento estructural
 

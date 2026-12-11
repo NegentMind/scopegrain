@@ -558,7 +558,9 @@ scopegrain pipeline --project . --mode run
 Other aliases declared in the catalog (`spec` -> `specify-change`,
 `audit` -> `verify-work`/`review-change`/
 `audit-project` by mode, `research` -> `investigate`/
-`compare-options`) follow exactly the same mechanism.
+`compare-options`) follow exactly the same mechanism. The catalog
+command `amend-spec` amends a locked spec via a recorded impact
+analysis; it is not a CLI verb.
 
 ## Structural discovery
 
