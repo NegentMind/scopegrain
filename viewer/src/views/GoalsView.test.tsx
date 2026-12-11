@@ -52,6 +52,134 @@ describe('GoalsView malformed surfacing', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders V2 fields and linked type/plan badges (BC-VI-020)', async () => {
+    const parentId = '11111111-1111-4111-8111-111111111111';
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: '22222222-2222-4222-8222-222222222222',
+        title: 'V2 goal',
+        description: null,
+        status: 'open',
+        horizon: null,
+        metrics: 'weekly active teams',
+        priority: 'p1',
+        deadline: '2020-01-01',
+        modality: 'milestone',
+        parentGoalId: parentId,
+        linkedPlanKeys: ['release-plan'],
+        successMetrics: [
+          { name: 'teams', operator: 'gte', target: 10, current: 4 },
+        ],
+        guardrails: ['no regressions', { name: 'errors', operator: 'lt', target: 5 }],
+        notes: 'review monthly',
+        tasks: [{
+          id: '33333333-3333-4333-8333-333333333333',
+          title: 'Linked task',
+          state: 'ACT',
+          disposition: null,
+          priority: null,
+          type: 'implementation',
+          planKey: 'release-plan',
+        }],
+        taskCount: 1, tasksDone: 0, progress: 0,
+      }],
+      malformed: [],
+    } as never);
+    render(<GoalsView />);
+
+    expect(await screen.findByText('V2 goal')).toBeInTheDocument();
+    expect(screen.getByText(/Priority: p1/)).toBeInTheDocument();
+    expect(screen.getByText(/Deadline/)).toBeInTheDocument();
+    expect(screen.getByText(/2020-01-01 \(overdue\)/)).toBeInTheDocument();
+    expect(screen.getByText(parentId)).toBeInTheDocument();
+    expect(screen.getAllByText('release-plan').length).toBeGreaterThan(0);
+    expect(screen.getByText('milestone')).toBeInTheDocument();
+    expect(screen.getByText('weekly active teams')).toBeInTheDocument();
+    expect(screen.getByText(/teams gte 10 \(current: 4\)/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/no regressions/)).toBeInTheDocument();
+    expect(screen.getByText(/errors lt 5/)).toBeInTheDocument();
+    expect(screen.getByText('review monthly')).toBeInTheDocument();
+    // Linked task chips: type + plan.
+    expect(screen.getByText('implementation')).toBeInTheDocument();
+    expect(screen.getAllByText('release-plan').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows linked plans even when it is the only V2 field (BC-VI-020)', async () => {
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: '22222222-2222-4222-8222-222222222222',
+        title: 'Linked only',
+        description: null,
+        status: 'open',
+        horizon: null,
+        metrics: null,
+        linkedPlanKeys: ['solo-plan'],
+        tasks: [],
+        taskCount: 0, tasksDone: 0, progress: null,
+      }],
+      malformed: [],
+    } as never);
+    render(<GoalsView />);
+
+    expect(await screen.findByText('Linked only')).toBeInTheDocument();
+    expect(screen.getByText('Linked plans')).toBeInTheDocument();
+    expect(screen.getByText('solo-plan')).toBeInTheDocument();
+  });
+
+  it('marks overdue for live V2 statuses too (BC-VI-020)', async () => {
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: '22222222-2222-4222-8222-222222222222',
+        title: 'Active overdue',
+        description: null,
+        status: 'active',
+        horizon: null,
+        metrics: null,
+        deadline: '2020-01-01',
+        tasks: [],
+        taskCount: 0, tasksDone: 0, progress: null,
+      }],
+      malformed: [],
+    } as never);
+    render(<GoalsView />);
+
+    expect(await screen.findByText(/2020-01-01 \(overdue\)/))
+      .toBeInTheDocument();
+  });
+
+  it('invents no V2 fields for a V1 goal (BC-VI-020)', async () => {
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: '22222222-2222-4222-8222-222222222222',
+        title: 'V1 goal',
+        description: null,
+        status: 'open',
+        horizon: null,
+        metrics: null,
+        // Explicit nulls are the real legacy shape (writer re-appends).
+        priority: null,
+        deadline: null,
+        modality: null,
+        parentGoalId: null,
+        linkedPlanKeys: [],
+        successMetrics: [],
+        guardrails: [],
+        notes: null,
+        tasks: [],
+        taskCount: 0, tasksDone: 0, progress: null,
+      }],
+      malformed: [],
+    } as never);
+    render(<GoalsView />);
+
+    expect(await screen.findByText('V1 goal')).toBeInTheDocument();
+    expect(screen.queryByText(/Deadline/)).toBeNull();
+    expect(screen.queryByText(/Parent goal/)).toBeNull();
+    expect(screen.queryByText(/Priority:/)).toBeNull();
+    expect(screen.queryByText(/Success metrics/)).toBeNull();
+  });
+
   it('warns when the goals read window is truncated (BC-VI-008)', async () => {
     vi.spyOn(api, 'goals').mockResolvedValue({
       goals: [], malformed: [], truncated: true, tail: 1000,

@@ -17,7 +17,7 @@ import {
 } from '@/components/StatusBits';
 import { ProgressBar } from '@/components/ProgressBar';
 import { TaskLinkRow } from '@/components/TaskLinkRow';
-import { shortHash } from '@/lib/format';
+import { fmtDateTime, shortHash } from '@/lib/format';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { toneClasses, type Tone } from '@/lib/tones';
 
@@ -26,6 +26,21 @@ const STATUS_TONE: Record<string, Tone> = {
   achieved: 'ok',
   dropped: 'neutral',
 };
+
+const PRIORITY_TONE: Record<string, Tone> = {
+  p0: 'err',
+  p1: 'warn',
+  p2: 'info',
+  p3: 'neutral',
+};
+
+function formatGoalMetric(m: {
+  name: string; operator: string; target: number | string;
+  current?: number | string | null;
+}): string {
+  const base = `${m.name} ${m.operator} ${m.target}`;
+  return m.current != null ? `${base} (current: ${m.current})` : base;
+}
 
 export function GoalsView() {
   const t = useT();
@@ -49,6 +64,61 @@ export function GoalsView() {
         goals.map((g) => {
           const progress = g.progress;
           const pending = g.taskCount - g.tasksDone;
+          // Non-terminal statuses mirror isGoalOpen in the core: legacy
+          // 'open' plus the V2 lifecycle; unknown never counts as open.
+          const GOAL_OPEN = new Set([
+            'open', 'proposed', 'active', 'at-risk', 'verifying', 'stalled',
+          ]);
+          const overdue = g.deadline != null && GOAL_OPEN.has(g.status)
+            && Number.isFinite(Date.parse(g.deadline))
+            && Date.parse(g.deadline) < Date.now();
+          const successMetrics = Array.isArray(g.successMetrics)
+            ? g.successMetrics.filter(
+              (m) => m !== null && typeof m === 'object'
+                && !Array.isArray(m) && typeof m.name === 'string',
+            )
+            : [];
+          const guardrails = Array.isArray(g.guardrails)
+            ? g.guardrails.filter(
+              (x) => typeof x === 'string'
+                || (x !== null && typeof x === 'object' && !Array.isArray(x)
+                  && typeof x.name === 'string'),
+            )
+            : [];
+          const linkedPlanKeys = Array.isArray(g.linkedPlanKeys)
+            ? [...new Set(g.linkedPlanKeys.filter(
+              (k) => typeof k === 'string',
+            ))]
+            : [];
+          const v2Rows: Array<[string, string]> = [];
+          if (g.deadline) {
+            const shown = g.deadline.includes('T')
+              ? fmtDateTime(g.deadline)
+              : g.deadline;
+            v2Rows.push([
+              t('goals.deadline'),
+              overdue ? `${shown} (${t('goals.overdue')})` : shown,
+            ]);
+          }
+          if (g.parentGoalId) v2Rows.push([t('goals.parentGoal'), g.parentGoalId]);
+          if (g.modality) v2Rows.push([t('goals.modality'), g.modality]);
+          if (g.metrics) v2Rows.push([t('goals.metrics'), g.metrics]);
+          if (successMetrics.length > 0) {
+            v2Rows.push([
+              t('goals.successMetrics'),
+              successMetrics.map(formatGoalMetric).join(' · '),
+            ]);
+          }
+          if (guardrails.length > 0) {
+            v2Rows.push([
+              t('goals.guardrails'),
+              guardrails
+                .map((x) => (typeof x === 'string' ? x : formatGoalMetric(x)))
+                .join(' · '),
+            ]);
+          }
+          if (g.notes) v2Rows.push([t('goals.notes'), g.notes]);
+          const hasV2 = v2Rows.length > 0 || linkedPlanKeys.length > 0;
           return (
             <Card key={g.id}>
               <CardHeader className="pb-3">
@@ -76,6 +146,17 @@ export function GoalsView() {
                         {t(`goals.horizons.${g.horizon}`)}
                       </Badge>
                     ) : null}
+                    {g.priority ? (
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'font-mono',
+                          toneClasses(PRIORITY_TONE[g.priority] ?? 'neutral').badge,
+                        )}
+                      >
+                        {t('goals.priority')}: {g.priority}
+                      </Badge>
+                    ) : null}
                     <Badge variant="secondary" className="font-mono text-2xs">
                       {shortHash(g.id)}
                     </Badge>
@@ -86,6 +167,34 @@ export function GoalsView() {
                 <p className="font-mono text-xs break-all text-muted-foreground">
                   {g.id}
                 </p>
+                {hasV2 ? (
+                  <dl className="space-y-1 text-xs">
+                    {v2Rows.map(([k, v]) => (
+                      <div key={k}>
+                        <dt className="font-mono text-muted-foreground">{k}</dt>
+                        <dd className={cn(
+                          'whitespace-pre-wrap break-words',
+                          k === t('goals.deadline') && overdue && 'text-err',
+                          k === t('goals.parentGoal') && 'font-mono break-all',
+                        )}>{v}</dd>
+                      </div>
+                    ))}
+                    {linkedPlanKeys.length > 0 ? (
+                      <div>
+                        <dt className="font-mono text-muted-foreground">
+                          {t('goals.linkedPlans')}
+                        </dt>
+                        <dd className="flex flex-wrap gap-1">
+                          {linkedPlanKeys.map((k) => (
+                            <Badge key={k} variant="outline" className="font-mono text-2xs">
+                              {k}
+                            </Badge>
+                          ))}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                ) : null}
                 {/* Progress bar + counts */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
@@ -120,6 +229,16 @@ export function GoalsView() {
                             {tk.priority ? (
                               <Badge variant="secondary" className="font-mono text-2xs">
                                 {tk.priority}
+                              </Badge>
+                            ) : null}
+                            {tk.type ? (
+                              <Badge variant="outline" className="font-mono text-2xs">
+                                {tk.type}
+                              </Badge>
+                            ) : null}
+                            {tk.planKey ? (
+                              <Badge variant="outline" className="font-mono text-2xs">
+                                {tk.planKey}
                               </Badge>
                             ) : null}
                           </>

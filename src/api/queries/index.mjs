@@ -968,6 +968,22 @@ export function createApiQueries(ctx, options = {}) {
     const taskDir = resolveInside(ctx.projectRoot,
       ctx.config.paths.tasks, 'paths.tasks');
     const linked = new Map();
+    // planKey lives on plan membership, not reliably on the task record:
+    // derive taskId -> plan key from the plans (BC-VI-020). Best-effort
+    // enrichment: a broken plans dir degrades planKey to null rather
+    // than failing the goals list; on multi-membership the last plan in
+    // file order wins (nominal model is one plan per task; the record's
+    // own planKey, when present, takes precedence below).
+    const planKeyByTask = new Map();
+    try {
+      for (const p of listPlans(ctx).plans) {
+        for (const t of p.tasks ?? []) {
+          if (typeof t?.id === 'string') {
+            planKeyByTask.set(t.id.toLowerCase(), p.key);
+          }
+        }
+      }
+    } catch { /* membership is best-effort enrichment only */ }
     const st = lstatOrNull(taskDir);
     if (st && !st.isSymbolicLink() && st.isDirectory()) {
       for (const name of fs.readdirSync(taskDir).sort()) {
@@ -983,6 +999,8 @@ export function createApiQueries(ctx, options = {}) {
             id: rec.id, title: rec.title, state: rec.state,
             disposition: rec.disposition ?? null,
             priority: rec.priority ?? null, type: rec.type ?? null,
+            planKey: rec.planKey
+              ?? planKeyByTask.get(rec.id.toLowerCase()) ?? null,
           });
         }
       }

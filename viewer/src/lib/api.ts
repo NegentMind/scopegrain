@@ -867,15 +867,38 @@ export interface GoalLinkedTask {
   disposition: TaskDisposition | null;
   priority: string | null;
   type: string | null;
+  planKey?: string | null;
+}
+
+// Mirrors validateGoalMetric in src/core/worklog.mjs (closed keys).
+export interface GoalMetric {
+  name: string;
+  operator: 'lt' | 'lte' | 'eq' | 'gte' | 'gt';
+  target: number | string;
+  current?: number | string | null;
+  source?: string | null;
 }
 
 export interface Goal {
   id: string;
   title: string;
   description: string | null;
-  status: 'open' | 'achieved' | 'dropped';
+  status:
+    | 'open' | 'achieved' | 'dropped'
+    | 'proposed' | 'active' | 'at-risk' | 'verifying' | 'stalled'
+    | 'abandoned';
   horizon: string | null;
   metrics: string | null;
+  // V2 optional fields (validateGoalV2Fields in worklog.mjs): emitted
+  // only when declared on the stored record; absent/null = V1 shape.
+  priority?: 'p0' | 'p1' | 'p2' | 'p3' | null;
+  deadline?: string | null;
+  modality?: 'milestone' | 'continuous' | null;
+  parentGoalId?: string | null;
+  linkedPlanKeys?: string[] | null;
+  successMetrics?: GoalMetric[] | null;
+  guardrails?: (string | GoalMetric)[] | null;
+  notes?: string | null;
   tasks: GoalLinkedTask[];
   taskCount: number;
   tasksDone: number;
