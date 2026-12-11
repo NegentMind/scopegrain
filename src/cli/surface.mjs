@@ -779,6 +779,38 @@ export const WORKFLOW_ALIAS_FLAGS = [
   '--fields', '--compact',
 ];
 
+// Mutating-capable verbs for the SEC-06 bound-root disclosure: a verb is
+// mutating when its spec gates writes behind --apply (the preview/apply
+// family), when it mutates immediately with no --apply gate (the bounded
+// dist registry verbs, pack output, selftest probe, dist workflow runs and
+// verify run's approved-command execution), or when its mutating opt-in
+// flag is present on this invocation (investigate --save, task converge
+// --record, view --allow-write). Only project-bound verbs qualify: a
+// verb without --project in its spec (config set, assess) never binds a
+// project root, ancestor-detected or otherwise.
+const UNCONDITIONAL_MUTATING_VERBS = new Set([
+  'dist run',
+  'dist extension-register',
+  'dist extension-activate',
+  'dist extension-deactivate',
+  'dist bundle-mount',
+  'dist bundle-unmount',
+  'dist preset-register',
+  'dist pack',
+  'dist selftest',
+  'verify run',
+]);
+
+export function isMutatingCommand(cmdKey, flags = {}) {
+  const spec = COMMAND_SPECS[cmdKey];
+  if (!spec || !spec.flags.includes('--project')) return false;
+  if (cmdKey === 'investigate') return flags['--save'] === true;
+  if (cmdKey === 'task converge') return flags['--record'] === true;
+  if (cmdKey === 'view') return flags['--allow-write'] === true;
+  if (UNCONDITIONAL_MUTATING_VERBS.has(cmdKey)) return true;
+  return spec.flags.includes('--apply');
+}
+
 // Family-level descriptions: every command resolves its description by
 // exact key first, then by its first token (the family). Commands are
 // never documented as their own name.
@@ -847,7 +879,7 @@ export function helpResult() {
       'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code',
       'GNU forms: --flag=value equals --flag value; a bare -- ends flag parsing and everything after it is positional; -h is --help',
       'scopegrain <command> --help prints {command, usage, flags, description} for that verb',
-      '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize',
+      '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize; a mutating verb that binds its project this way adds top-level projectRoot + projectRootSource:"ancestor" to its preview and applied JSON (explicit --project and read-only verbs add nothing)',
       'JSON creation previews do not reserve IDs; use IDs returned by --apply',
       'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
       'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition/activate/deactivate/doc, checklist mark, goal create/transition, memory add, journal compact/checkpoint/export-anchor, report save, helper install, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
@@ -867,7 +899,7 @@ export function helpResult() {
       'verify run prints the result JSON and exits 0 by default; --fail-on-error propagates the command exit code (or 1 on timeout/signal/assert failure)',
       'verify run accepts literal-substring asserts: --expect-exit N, --expect-stdout PAT, --expect-stderr PAT — evaluated checks are recorded as structured evidence in the result JSON',
       'view serves a loopback API and keeps running; press Ctrl+C to stop; the server auto-reloads (Worker thread respawn) when the install src tree changes — --no-reload disables; an occupied default port walks to the next free one (an explicit --port fails fast); --allow-write opts in to the bounded catalog-doc edit endpoint (CAS-checked PUT) — the API stays read-only without it',
-      'an --input/--baseline file resolving outside --project emits an INPUT_OUTSIDE_PROJECT warning on stderr — advisory defense-in-depth, never a block',
+      'a caller-supplied input file resolving outside the resolved project root — --input, --baseline, --answers, --evidence or --assessment on a project-bound verb, or the FILE positional of journal verify-anchor with --project — emits an INPUT_OUTSIDE_PROJECT warning on stderr before dispatch: advisory defense-in-depth, never a block (TEMP/tooling inputs keep working); operator toolchain paths and project-relative contained reads are the documented exceptions in docs/security.md',
       'intent shortcuts are pure catalog aliases: start -> plan-work, work -> implement-task, finish -> verify-work (quick), status -> report-status, handoff -> coordinate-plan',
     ],
   };

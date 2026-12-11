@@ -54,7 +54,17 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
   infiere, y exige el flag. `--config REL` selecciona una config
   alternativa. Un `--project` vacio (`--project=`) es `INVALID_ARGS`
   antes de resolver contexto o catalogo: un path vacio nunca se
-  interpreta como el cwd, y `--help` no lo enmascara.
+  interpreta como el cwd, y `--help` no lo enmascara. Un verbo mutante
+  (preview/`--apply`, los verbos de registro local de `dist` sin puerta
+  `--apply`, `dist run`/`pack`/`selftest`, `verify run`, y los gated
+  `investigate --save` / `task converge --record` / `view
+  --allow-write`) invocado sin `--project` explicito muestra el root
+  ligado por ancestro en su JSON de salida — preview y aplicada — con
+  las claves aditivas de primer nivel `projectRoot` (ruta real
+  resuelta) y `projectRootSource: "ancestor"`, que marca la procedencia
+  implicita frente al flag explicito. Con `--project` explicito no se
+  anade ninguna de las dos claves, y los verbos de solo lectura
+  conservan su forma exacta.
 - Sintaxis GNU de flags: `--flag=valor` equivale a `--flag valor`
   (un flag booleano con `=valor` es `INVALID_ARGS`), y `--` cierra el
   parseo de flags — lo que sigue cuenta como posicional.
@@ -77,9 +87,16 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
 - `<verbo> --help` (o `-h`) imprime la entrada de ese comando (usage,
   flags, descripcion); un comando desconocido con `--help` cae a la
   tabla global.
-- Un `--input`/`--baseline` que resuelve fuera de `--project` emite un
-  aviso `INPUT_OUTSIDE_PROJECT` en stderr — defensa en profundidad
-  declarativa, nunca un bloqueo.
+- Un documento de entrada del operador que resuelve fuera del proyecto
+  resuelto — `--input`, `--baseline`, `--answers`, `--evidence` o
+  `--assessment` en un verbo ligado a proyecto, o el `FILE` posicional de
+  `journal verify-anchor` con `--project` — emite un aviso
+  `INPUT_OUTSIDE_PROJECT` en stderr **antes del dispatch** (también cuando
+  el dispatch luego falla): defensa en profundidad declarativa, nunca un
+  bloqueo; los inputs en TEMP del tooling propio siguen funcionando. Las
+  excepciones de operador (sin proyecto ligado, lecturas contenidas
+  project-relative y rutas toolchain) son la lista única de
+  `docs/security.md`.
 - Los enteros de flags (`--limit`, `--tail`, `--timeout`, `--top-k`,
   `--cursor`, `--revision`, `--index`, `--since-sequence`,
   `--token-limit`, `--port`, `--structure-debounce`) exigen decimal

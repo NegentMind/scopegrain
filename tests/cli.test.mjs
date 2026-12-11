@@ -227,7 +227,10 @@ test('init --defaults with no signals and no CLIs seeds only the minimal declare
       const both = fakeIO();
       assert.equal(await run(['init', '--project', dir, '--defaults',
         '--answers', answersFile], both), 2);
-      assert.equal(JSON.parse(both.out.stderr[0]).error.code, 'INVALID_ARGS');
+      // SEC-04/533: the outside --answers warning precedes the error.
+      assert.equal(JSON.parse(both.out.stderr[0]).warning.code,
+        'INPUT_OUTSIDE_PROJECT');
+      assert.equal(JSON.parse(both.out.stderr.at(-1)).error.code, 'INVALID_ARGS');
       assert.ok(!exists(dir, '.scopegrain/config.json'));
     });
   } finally { cleanup(dir); cleanup(binDir); cleanup(homeDir); cleanup(answersFile); }
@@ -294,7 +297,10 @@ test('init --defaults --all-hosts restores the broad opt-in seed', async () => {
         const bad2 = fakeIO();
         assert.equal(await run(['init', '--project', dir, '--all-hosts',
           '--answers', answersFile], bad2), 2);
-        assert.equal(JSON.parse(bad2.out.stderr[0]).error.code, 'INVALID_ARGS');
+        // SEC-04/533: the outside --answers warning precedes the error.
+        assert.equal(JSON.parse(bad2.out.stderr[0]).warning.code,
+          'INPUT_OUTSIDE_PROJECT');
+        assert.equal(JSON.parse(bad2.out.stderr.at(-1)).error.code, 'INVALID_ARGS');
       } finally { cleanup(answersFile); }
       assert.ok(!exists(dir, '.scopegrain/config.json'));
     });
@@ -391,7 +397,10 @@ test('task lifecycle through the CLI', async () => {
     fs.writeFileSync(badEvidence, JSON.stringify({ verification: {}, unknown: 1 }));
     await run(['task', 'transition', '--project', dir, task.id, 'EVALUATE',
       '--revision', '2', '--evidence', badEvidence], ioCE);
-    assert.equal(JSON.parse(ioCE.out.stderr[0]).error.code, 'INVALID_EVIDENCE');
+    // SEC-04/533: the outside --evidence warning precedes the error.
+    assert.equal(JSON.parse(ioCE.out.stderr[0]).warning.code,
+      'INPUT_OUTSIDE_PROJECT');
+    assert.equal(JSON.parse(ioCE.out.stderr.at(-1)).error.code, 'INVALID_EVIDENCE');
     cleanup(badEvidence);
   } finally { cleanup(dir); cleanup(answersFile); cleanup(evidenceFile); }
 });

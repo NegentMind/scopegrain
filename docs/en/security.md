@@ -113,6 +113,61 @@ not amount to a security certification.
   closed enum validated by `loadLimits`) and `doctor` reports it in the
   `policy` check together with the uncovered classes.
 
+## External input paths: uniform warning and operator exceptions
+
+This is the **single list** of paths external to a project. General rule
+(SEC-04): every project-bound verb that reads an operator-supplied document
+emits the `INPUT_OUTSIDE_PROJECT` warning on stderr **before dispatch**
+when that document resolves outside the resolved project root — same code
+and shape for every verb. The warning is advisory: it never blocks, never
+changes the exit code or the stdout JSON. Inputs under TEMP used by the
+operator's own tooling are the typical legitimate case: they keep working
+and simply stop being silent.
+
+**Always warn** (when they resolve outside the project):
+
+- `--input` on every project-bound verb that reads operator JSON through
+  the CLI reader: `task create/meta/reassess/checklist`, `plan create`,
+  `goal create`, `memory add`, `activity record`, `capture create/review`,
+  `migration create`, `workspace init`, `journal recover`,
+  `specification/design/outcome create` and `clarify`, `constitution set`,
+  `approval target/create/answer`, `resource restore-plan/restore`, the
+  document-reading `dist` verbs (`run`, `stack`, `compose`, `validate`,
+  `bundle-validate`, `extension-register`, `bundle-install`,
+  `preset-register`), `artifact add`, `session record`, `savepoint save`,
+  `helper install` and the `eval replay` fixture.
+- `--baseline` on `eval replay`.
+- `--evidence` on `task transition`.
+- `--answers` on `init`, measured against the target `--project`
+  directory (the project does not exist yet; `init` never binds by
+  detection).
+- The positional `FILE` of `journal verify-anchor` when `--project` is
+  passed explicitly (without `--project`, that verb binds no project).
+
+**Exceptions without warning, by design** (these are not silent reads of a
+project document from outside):
+
+1. **No project bound** — there is no resolved root to measure against:
+   `config path/show/set` (its destination is the user-global configuration,
+   `~/.config/scopegrain`, outside every project by design),
+   `assess --input/--assessment` (evidence-only diff classification; it
+   writes no project state) and `journal verify-telemetry FILE`
+   (standalone artifact verification; its spec binds no project).
+2. **Contained project-relative reads** — the core rejects paths outside
+   the project with an error (`resolveInside`/`assertDestination`), so no
+   silent external read exists to warn about: `--config`,
+   `rule propose --input`, `rule import --from`, `restore --from`,
+   `dist pack --source/--out` and relative destinations such as
+   `backup --to`.
+3. **Operator/toolchain paths** — not project input documents:
+   `vantadb setup --binary/--storage/--install-dir` (the binary must
+   resolve outside the project by design and its `binarySha256` is pinned
+   at enrollment and re-verified before every spawn; storage and install
+   are user toolchain roots), `workflow --script` (template text the core
+   inserts into the packet, never a file it reads), `--project` itself
+   (the target root, not an input) and the MCP stdio / viewer loopback
+   transports (sockets, not input files).
+
 ## What the code does NOT guarantee
 
 - **Markdown is not enforcement.** Generated instructions are

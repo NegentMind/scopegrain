@@ -82,9 +82,15 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
 - `<verb> --help` (or `-h`) prints that command's entry (usage,
   flags, description); an unknown command with `--help` falls back to
   the global table.
-- An `--input`/`--baseline` resolving outside `--project` emits an
-  `INPUT_OUTSIDE_PROJECT` warning on stderr — advisory
-  defense-in-depth, never a block.
+- An operator-supplied input document resolving outside the resolved
+  project root — `--input`, `--baseline`, `--answers`, `--evidence` or
+  `--assessment` on a project-bound verb, or the positional `FILE` of
+  `journal verify-anchor` with `--project` — emits an
+  `INPUT_OUTSIDE_PROJECT` warning on stderr **before dispatch** (also when
+  dispatch later fails): advisory defense-in-depth, never a block;
+  TEMP inputs from the operator's own tooling keep working. Operator
+  exceptions (no project bound, contained project-relative reads and
+  toolchain paths) are the single list in `docs/security.md`.
 - Integer flags (`--limit`, `--tail`, `--timeout`, `--top-k`,
   `--cursor`, `--revision`, `--index`, `--since-sequence`,
   `--token-limit`, `--port`, `--structure-debounce`) require a

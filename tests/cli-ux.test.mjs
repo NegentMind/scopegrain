@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
-import { COMMAND_SPECS } from '../src/cli/surface.mjs';
+import { COMMAND_SPECS, isMutatingCommand } from '../src/cli/surface.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
@@ -121,6 +121,70 @@ test('--project autodetects upward; explicit flag wins; init stays explicit', as
         const io2 = fakeIO();
         assert.equal(await run(['inspect', '--project', other], io2), 0);
       } finally { cleanup(other); }
+    });
+  } finally { cleanup(dir); }
+});
+
+test('mutating verbs without --project show the ancestor-bound root (SEC-06)', async () => {
+  // Classification: preview/apply verbs (spec declares --apply) plus the
+  // unconditional local-registry mutators; purely read-only verbs and
+  // --save/--record-gated verbs without their mutating flag stay out.
+  assert.equal(isMutatingCommand('task create', {}), true);
+  assert.equal(isMutatingCommand('report save', { '--apply': true }), true);
+  assert.equal(isMutatingCommand('dist extension-register', {}), true);
+  assert.equal(isMutatingCommand('dist bundle-mount', {}), true);
+  assert.equal(isMutatingCommand('investigate', {}), false);
+  assert.equal(isMutatingCommand('investigate', { '--save': true }), true);
+  assert.equal(isMutatingCommand('task converge', {}), false);
+  assert.equal(isMutatingCommand('task converge', { '--record': true }), true);
+  assert.equal(isMutatingCommand('task list', {}), false);
+  assert.equal(isMutatingCommand('context', {}), false);
+  assert.equal(isMutatingCommand('config set', { '--apply': true }), false);
+  assert.equal(isMutatingCommand('no-such-verb', {}), false);
+
+  const { dir } = enrolled();
+  const nested = path.join(dir, 'deep', 'nest');
+  const root = fs.realpathSync(dir);
+  try {
+    fs.mkdirSync(nested, { recursive: true });
+    await chdir(nested, async () => {
+      // Preview (dry-run) from a nested cwd without --project: the bound
+      // ancestor root and its provenance are visible before applying.
+      const preview = fakeIO();
+      assert.equal(await run(['report', 'save'], preview), 0);
+      const pv = lastJson(preview);
+      assert.equal(pv.mode, 'dry-run');
+      assert.equal(pv.projectRoot, root);
+      assert.equal(pv.projectRootSource, 'ancestor');
+      // Applied output carries the same bound root + marker.
+      const applied = fakeIO();
+      assert.equal(await run(['report', 'save', '--apply'], applied), 0);
+      const ap = lastJson(applied);
+      assert.equal(ap.mode, 'applied');
+      assert.equal(ap.projectRoot, root);
+      assert.equal(ap.projectRootSource, 'ancestor');
+      // Unconditional mutator (no --apply gate): same disclosure.
+      const extInput = path.join(dir, 'ext-sec06.json');
+      fs.writeFileSync(extInput, JSON.stringify({
+        id: 'ext-sec06', version: '1.0.0', contributes: [],
+      }));
+      const dist = fakeIO();
+      assert.equal(await run(
+        ['dist', 'extension-register', '--input', extInput], dist), 0);
+      assert.equal(lastJson(dist).projectRoot, root);
+      assert.equal(lastJson(dist).projectRootSource, 'ancestor');
+      // Explicit --project: no ancestor marker and no injected root field.
+      const explicit = fakeIO();
+      assert.equal(await run(
+        ['report', 'save', '--project', dir], explicit), 0);
+      const ex = lastJson(explicit);
+      assert.equal(ex.mode, 'dry-run');
+      assert.equal(Object.hasOwn(ex, 'projectRoot'), false);
+      assert.equal(Object.hasOwn(ex, 'projectRootSource'), false);
+      // Read-only verb without --project: shape unchanged, no marker.
+      const ro = fakeIO();
+      assert.equal(await run(['task', 'list'], ro), 0);
+      assert.equal(Object.hasOwn(lastJson(ro), 'projectRootSource'), false);
     });
   } finally { cleanup(dir); }
 });

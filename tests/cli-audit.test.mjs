@@ -277,7 +277,7 @@ test('task doc previews the render diff; --apply writes the markdown', async () 
 });
 
 // ---------- 4. --input outside project root warning ----------
-test('--input outside the project root warns on stderr after success', async () => {
+test('--input outside the project root warns on stderr before dispatch', async () => {
   const { dir } = enrolled();
   const outside = `${dir}-outside-input.json`;
   try {
@@ -298,13 +298,16 @@ test('--input outside the project root warns on stderr after success', async () 
       ['memory', 'add', '--project', dir, '--log', 'lessons',
         '--input', path.join(dir, 'in.json')], io2), 0);
     assert.deepEqual(io2.out.stderr, []);
-    // Failure path: the error owns stderr, no warning noise before it.
+    // Failure path (SEC-04/533): the warning is emitted BEFORE dispatch,
+    // so it precedes the dispatch error instead of being swallowed by it.
     fs.writeFileSync(outside, '{broken');
     const io3 = fakeIO();
     assert.equal(await run(
       ['memory', 'add', '--project', dir, '--log', 'lessons',
         '--input', outside], io3), 1);
-    assert.equal(io3.out.stderr.length, 1);
+    assert.equal(io3.out.stderr.length, 2);
+    assert.equal(JSON.parse(io3.out.stderr[0]).warning.code,
+      'INPUT_OUTSIDE_PROJECT');
     assert.equal(errPayload(io3).error.code, 'MALFORMED_JSON');
   } finally { cleanup(dir); cleanup(outside); }
 });

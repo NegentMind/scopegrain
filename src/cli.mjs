@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // CLI command surface. All results go to stdout as JSON; failures go to
 // stderr as {error:{code,message}} with a non-zero exit code.
-import path from 'node:path';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import { err, toErrorPayload } from './core/errors.mjs';
 import { resolveContext } from './core/context.mjs';
 import { detectProjectRoot } from './core/paths.mjs';
-import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, describeCommand, helpResult }
+import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, describeCommand, helpResult,
+  isMutatingCommand }
   from './cli/surface.mjs';
-import { projectFlag, readInputFile, requireFlag }
+import { projectFlag, readInputFile, requireFlag, warnInputOutsideProject,
+  withAncestorProjectRoot }
   from './cli/args.mjs';
 // Command families load on demand: a one-shot invocation only pays for the
 // module it actually dispatches to. Every call site is `await cmdX(...)`, so
@@ -473,6 +474,14 @@ export async function run(argv, io) {
       throw err('INVALID_ARGS',
         `wrong argument count for ${cmdKey}: ${spec.usage}`);
     }
+    // SEC-06: capture the ancestor-detected root before dispatch so a
+    // mutating verb that bound its project implicitly can disclose it.
+    const ancestorProjectRoot = flags['--project'] === undefined
+      ? detectProjectRoot(process.cwd()) : null;
+    // SEC-04: warn before dispatch (argv already validated, so --help and
+    // usage errors stay warning-free) — a dispatch failure can no longer
+    // swallow the outside-project notice.
+    warnInputOutsideProject(io, cmdKey, spec, flags, rest);
     let result;
     if (cmdKey === 'inspect') {
       result = (await import('./discovery/inspect.mjs'))
@@ -596,21 +605,9 @@ export async function run(argv, io) {
     } else {
       throw err('INVALID_ARGS', `unknown command '${cmdKey}'`);
     }
-    const boundProject = flags['--project']
-      ?? detectProjectRoot(process.cwd());
-    for (const inputFlag of ['--input', '--baseline']) {
-      if (flags[inputFlag] !== undefined && boundProject !== null
-          && boundProject !== undefined) {
-        const inputAbs = path.resolve(flags[inputFlag]);
-        const rel = path.relative(path.resolve(boundProject), inputAbs);
-        if (rel === '..' || rel.startsWith(`..${path.sep}`)
-            || path.isAbsolute(rel)) {
-          io.stderr(JSON.stringify({ warning: {
-            code: 'INPUT_OUTSIDE_PROJECT',
-            message: `${inputFlag} resolves outside the project root: ${inputAbs}`,
-          } }));
-        }
-      }
+    // SEC-06: disclose the ancestor-bound root on mutating results.
+    if (ancestorProjectRoot !== null && isMutatingCommand(cmdKey, flags)) {
+      result = withAncestorProjectRoot(result, ancestorProjectRoot);
     }
     // --fields CSV: top-level key projection for large packets
     // (context/workflow whitelist the flag; other verbs reject it).

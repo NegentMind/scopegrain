@@ -109,6 +109,60 @@ alcance probado y las limitaciones se registran en
   enum cerrado validado por `loadLimits`) y `doctor` lo reporta en el check
   `policy` junto con las clases no cubiertas.
 
+## Rutas de entrada externas: aviso uniforme y excepciones de operador
+
+Esta es la **lista única** de rutas externas a un proyecto. Regla general
+(SEC-04): todo verbo ligado a un proyecto que lee un documento suministrado
+por el operador emite el aviso `INPUT_OUTSIDE_PROJECT` en stderr **antes
+del dispatch** cuando ese documento resuelve fuera del root del proyecto
+resuelto — mismo código y forma para todos los verbos. El aviso es
+advisory: nunca bloquea, nunca cambia el código de salida ni el JSON de
+stdout. Los inputs en TEMP usados por tooling propio son el caso legítimo
+típico: funcionan igual y simplemente dejan de ser silenciosos.
+
+**Siempre avisan** (cuando resuelven fuera del proyecto):
+
+- `--input` en todo verbo ligado a proyecto que lee JSON del operador con
+  el lector CLI: `task create/meta/reassess/checklist`, `plan create`,
+  `goal create`, `memory add`, `activity record`, `capture create/review`,
+  `migration create`, `workspace init`, `journal recover`,
+  `specification/design/outcome create` y `clarify`, `constitution set`,
+  `approval target/create/answer`, `resource restore-plan/restore`, los
+  verbos `dist` que leen documento (`run`, `stack`, `compose`, `validate`,
+  `bundle-validate`, `extension-register`, `bundle-install`,
+  `preset-register`), `artifact add`, `session record`, `savepoint save`,
+  `helper install` y el fixture de `eval replay`.
+- `--baseline` en `eval replay`.
+- `--evidence` en `task transition`.
+- `--answers` en `init`, medido contra el directorio destino de
+  `--project` (el proyecto aún no existe; `init` nunca liga por detección).
+- El `FILE` posicional de `journal verify-anchor` cuando se pasa
+  `--project` explícito (sin `--project`, ese verbo no liga proyecto).
+
+**Excepciones sin aviso, por diseño** (no son lecturas silenciosas de un
+documento de proyecto desde fuera):
+
+1. **Sin proyecto ligado** — no hay root resuelto contra el que medir:
+   `config path/show/set` (su destino es la configuración global del
+   usuario, `~/.config/scopegrain`, fuera de todo proyecto por diseño),
+   `assess --input/--assessment` (clasificación evidence-only de un diff;
+   no escribe estado de proyecto) y `journal verify-telemetry FILE`
+   (verificación standalone de un artefacto; su spec no liga proyecto).
+2. **Lecturas project-relative contenidas** — el núcleo rechaza rutas
+   fuera del proyecto con error (`resolveInside`/`assertDestination`), así
+   que no existe lectura externa silenciosa que avisar: `--config`,
+   `rule propose --input`, `rule import --from`, `restore --from`,
+   `dist pack --source/--out` y destinos relativos como `backup --to`.
+3. **Rutas de operador/toolchain** — no son documentos de entrada del
+   proyecto: `vantadb setup --binary/--storage/--install-dir` (el binario
+   debe resolver fuera del proyecto por diseño y su `binarySha256` va
+   pineado al enrolar y re-verificado antes de cada spawn; storage e
+   install son raíces de toolchain del usuario), `workflow --script`
+   (texto de plantilla que el núcleo inserta en el packet, nunca un
+   fichero leído), el propio `--project` (es la raíz destino, no un
+   input) y los transportes MCP por stdio / viewer loopback (sockets, no
+   ficheros de entrada).
+
 ## Lo que el codigo NO garantiza
 
 - **Markdown no es enforcement.** Las instrucciones generadas son
