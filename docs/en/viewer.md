@@ -112,12 +112,12 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/tasks/:id` | full task record (`contract`/`authorContext` capped) |
 | `GET /api/tasks/link-suggest` | candidate edges the registry lacks (plan-DAG gaps, similar titles): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — read-only, applied via `task link --apply`; the Graph view lists them |
 | `GET /api/tasks/:id/doc` | rendered task document (`<paths.tasks>/<uuid>.md` via `task doc`) or `doc: null` |
-| `GET /api/plans` | plans + per-task readiness (or `readinessError`) + `malformed[]` |
-| `GET /api/plan-docs` | plan file listing (`<paths.plans>/*.md`: name, bytes, updatedAt) |
+| `GET /api/plans` | plans + per-task readiness (or `readinessError`) + `malformed[]`; opt-in `?limit=&offset=` pagination with `total`/`truncated`/`scanTruncated` (no params: legacy full list) |
+| `GET /api/plan-docs` | plan file listing (`<paths.plans>/*.md`: name, bytes, updatedAt); opt-in `?limit=&offset=` pagination with `total`, `truncated` (has-next-page) and `scanTruncated` (scan cap, 501) as separate fields; no params: full scanned list |
 | `GET /api/plan-docs/:name` | plan file contents (`*.md` slug resolved inside the plans dir) |
 | `GET /api/plans/:key` | plan document + readiness + execution `waves` + persisted `runState` |
 | `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index; a worklog with invalid UTF-8 answers 422 `MALFORMED` |
-| `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes |
+| `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes; `truncated`/`total` when a directory scan exceeds 501 |
 | `GET /api/artifact-docs/:kind/:name` | artifact document contents (`*.md` slug bounded to the kind's dirs) |
 | `GET /api/artifacts?kind=&limit=&offset=` | `kind` required, one of `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | artifact document (`body` capped) |
@@ -165,8 +165,17 @@ Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 ## Bounds
 
 - `limit` defaults to 200, max 500; `offset` is a non-negative integer.
-- Directory scans cap at 501 entries; beyond that the response carries
-  `truncated: true`.
+- Directory scans cap at 501 entries. In paginated lists and in
+  `plan-docs`, `truncated` means a next page is reachable via
+  `limit`/`offset` and `scanTruncated` means the scan itself was capped
+  (records unreachable by offset); `artifact-docs` is not paginated:
+  its `truncated` marks the scan cap and `total` keeps the real name
+  count.
+- Every truncated response is declared in the UI: a suffix next to the
+  affected figure or a window note; no per-record cut text is presented
+  as whole (`bodyTruncated`, `titleTruncated`, `contractTruncated`,
+  `authorContextTruncated`, `summaryTruncated`, `textTruncated`,
+  `docTruncated`, `filesTruncated`).
 - Artifact `body` truncates at 16384 chars with `[truncated by api]` and a
   `bodyTruncated` flag; capture `summary` at 4096; task `contract`/
   `authorContext`/`title` at 2048.

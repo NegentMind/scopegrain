@@ -303,6 +303,28 @@ describe('ArtifactsView per-section degradation (BC-VD-001)', () => {
     expect(screen.getByText('No documents for this kind.')).toBeInTheDocument();
   });
 
+  it('declares a capped docs scan next to the doc count (BC-VD-010)', async () => {
+    mockArtifacts([VALID_ARTIFACT]);
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec', docs: [], truncated: true, total: 502,
+    });
+    renderArtifacts();
+
+    expect(await screen.findByText(/truncated by API/))
+      .toBeInTheDocument();
+  });
+
+  it('shows no truncation notice when the docs scan is whole (BC-VD-010 negative)', async () => {
+    mockArtifacts([VALID_ARTIFACT]);
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec', docs: [], truncated: false, total: 0,
+    });
+    renderArtifacts();
+
+    expect(await screen.findByText('Valid spec')).toBeInTheDocument();
+    expect(screen.queryByText(/truncated by API/)).toBeNull();
+  });
+
   it('degrades only the docs card when the artifact-docs endpoint fails', async () => {
     vi.spyOn(api, 'artifacts').mockResolvedValue({
       kind: 'spec', artifacts: [VALID_ARTIFACT], malformed: [], truncated: false,

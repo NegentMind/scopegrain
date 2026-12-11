@@ -117,6 +117,16 @@ function SessionConsumptionSection({
                 : `${sc.tokens.prompt}/${sc.tokens.completion}/${sc.tokens.total}`}
             </TableCell>
           </TableRow>
+          {sc.sessions !== undefined ? (
+            <TableRow>
+              <TableCell>{t('metrics.sessions')}</TableCell>
+              <TableCell className="text-right font-mono tabular-nums">
+                {unavailable ? dash : num(sc.sessions)}
+                {!unavailable && sc.sessionsTruncated
+                  ? t('common.truncatedByApi') : ''}
+              </TableCell>
+            </TableRow>
+          ) : null}
           {sc.estimator ? (
             <TableRow>
               <TableCell>{t('metrics.estimator')}</TableCell>

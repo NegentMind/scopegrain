@@ -917,7 +917,12 @@ export const api = {
     request<PlanStatusDetail>(
       `/api/plans/${encodeURIComponent(key)}/status`),
   artifactDocs: (kind: ArtifactKind) =>
-    request<{ kind: ArtifactKind; docs: ArtifactDocSummary[] }>(
+    request<{
+      kind: ArtifactKind;
+      docs: ArtifactDocSummary[];
+      truncated?: boolean;
+      total?: number;
+    }>(
       `/api/artifact-docs?kind=${encodeURIComponent(kind)}`),
   artifactDoc: (kind: ArtifactKind, name: string) =>
     request<ArtifactDoc>(

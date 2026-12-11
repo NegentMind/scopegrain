@@ -119,7 +119,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/plan-docs/:name` | contenido de un archivo de plan (slug `*.md` acotado al dir de planes) |
 | `GET /api/plans/:key` | documento de plan + readiness + olas (`waves`) + progreso persistido (`runState`) |
 | `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; un worklog con UTF-8 invalido responde 422 `MALFORMED` |
-| `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes |
+| `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes; `truncated`/`total` cuando el escaneo por directorio supera 501 |
 | `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |
 | `GET /api/artifacts?kind=&limit=&offset=` | `kind` requerido, uno de `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | documento de artefacto (`body` truncado) |
@@ -169,8 +169,17 @@ capturas:
 
 - `limit` por defecto es 200, maximo 500; `offset` es un entero no
   negativo.
-- Los escaneos de directorio se limitan a 501 entradas; mas alla de eso
-  la respuesta lleva `truncated: true`.
+- Los escaneos de directorio se limitan a 501 entradas. En las listas
+  paginadas y en `plan-docs`, `truncated` significa que hay una pagina
+  siguiente alcanzable por `limit`/`offset` y `scanTruncated` que el
+  escaneo mismo fue capado (hay registros inalcanzables por offset);
+  `artifact-docs` no pagina: su `truncated` marca el cap de escaneo y
+  `total` conserva el conteo real de nombres.
+- Toda respuesta truncada se declara en la UI: sufijo junto a la cifra
+  afectada o nota de ventana; ningun texto recortado por registro se
+  presenta como completo (`bodyTruncated`, `titleTruncated`,
+  `contractTruncated`, `authorContextTruncated`, `summaryTruncated`,
+  `textTruncated`, `docTruncated`, `filesTruncated`).
 - El `body` de artefactos se trunca en 16384 caracteres con
   `[truncated by api]` y un flag `bodyTruncated`; el `summary` de
   capturas en 4096; `contract`/`authorContext`/`title` de tareas en

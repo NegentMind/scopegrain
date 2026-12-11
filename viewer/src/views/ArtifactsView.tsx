@@ -215,6 +215,7 @@ export function ArtifactsView() {
                 <CardTitle>{t('artifacts.docs')}</CardTitle>
                 <CardDescription>
                   {docCount} {t('artifacts.docCount')}
+                  {docs.data?.truncated ? t('common.truncatedByApi') : ''}
                 </CardDescription>
               </CardHeader>
               <CardContent>

@@ -779,6 +779,11 @@ export function CatalogView() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {data?.catalog?.truncated ? (
+          <p className="text-xs text-muted-foreground">
+            {t('common.truncatedByApi')}
+          </p>
+        ) : null}
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}

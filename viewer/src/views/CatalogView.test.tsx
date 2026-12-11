@@ -77,6 +77,26 @@ describe('CatalogView doc editor', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows no capped-listing note when the catalog is whole (BC-VD-010 negative)', async () => {
+    render(<CatalogView />);
+
+    expect(
+      await screen.findByRole('radio', { name: /Prompts/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('(truncated by API)')).toBeNull();
+  });
+
+  it('declares a capped catalog entry list instead of presenting it as whole (BC-VD-010)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: { ...CATALOG.catalog, truncated: true },
+    });
+    render(<CatalogView />);
+
+    expect(
+      await screen.findByText('(truncated by API)'),
+    ).toBeInTheDocument();
+  });
+
   it('hides the edit affordance when the doc is not writable', async () => {
     vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc({ writable: false }));
     render(<CatalogView />);

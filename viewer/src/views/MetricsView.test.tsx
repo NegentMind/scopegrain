@@ -237,6 +237,30 @@ describe('MetricsView outcomes and session tokens (BC-VD-009)', () => {
     expect(screen.queryByText(/Session tokens/)).toBeNull();
   });
 
+  it('does not declare truncation when the sessions window is whole (BC-VD-010 negative)', async () => {
+    mockMetrics({
+      ...BASE,
+      sessionConsumption: sc({ sessions: 10, sessionsTruncated: false }),
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Session consumption'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Sessions/)).toBeInTheDocument();
+    expect(screen.queryByText(/truncated by API/)).toBeNull();
+  });
+
+  it('declares a truncated sessions window in the consumption section (BC-VD-010)', async () => {
+    mockMetrics({
+      ...BASE,
+      sessionConsumption: sc({ sessions: 500, sessionsTruncated: true }),
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText(/500/)).toBeInTheDocument();
+    expect(screen.getByText(/truncated by API/)).toBeInTheDocument();
+  });
+
   it('renders session tokens even without outcomes, and null real tokens honestly', async () => {
     mockMetrics({
       ...BASE,

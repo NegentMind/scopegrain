@@ -600,7 +600,7 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function artifactDocs(kind) {
-    const out = { kind, docs: [] };
+    const out = { kind, docs: [], truncated: false, total: 0 };
     for (const dirRel of artifactDocDirs(kind)) {
       const dir = resolveInside(ctx.projectRoot, dirRel, 'artifact doc dir');
       const st = lstatOrNull(dir);
@@ -610,6 +610,12 @@ export function createApiQueries(ctx, options = {}) {
       }
       const names = fs.readdirSync(dir).sort()
         .filter((n) => DOC_RE.test(n));
+      // Scan-cap honesty (BC-VD-010): a directory whose matching names
+      // exceed dirScanCap caps the listing — mark truncated:true (this
+      // endpoint is unpaginated; planDocs instead separates has-next-page
+      // truncated from scanTruncated) and keep the real total visible.
+      out.total += names.length;
+      if (names.length > LIMITS.dirScanCap) out.truncated = true;
       for (const name of names.slice(0, LIMITS.dirScanCap)) {
         const file = resolveInside(dir, name, 'artifact doc');
         const fst = lstatOrNull(file);
@@ -968,7 +974,10 @@ export function createApiQueries(ctx, options = {}) {
       outcomes: outcomeMetrics(ctx),
       sessionConsumption: {
         ...aggregateSessionUsage(records),
-        sessionsTruncated: listed.truncated,
+        // Same dual-flag honesty as the sessions list (BC-VD-010 P3-2):
+        // a scan-capped directory makes the aggregate partial even when
+        // the valid-record window fits in one page.
+        sessionsTruncated: listed.truncated || listed.scanTruncated === true,
       },
     };
   }
