@@ -45,6 +45,7 @@ apart in what "fresh", "evidence" and "verdict" mean.
 
 - `independent-review` — the second-opinion protocol over plans, task
   files, changesets and PRs.
-- Future fresh-context protocols (independent verifier, council, blind
+- Council — the multi-seat instantiation in `independent-review`.
+- Future fresh-context protocols (independent verifier, blind
   comparison) reference these four elements as their shared core and
   add only their mechanism-specific sections on top.

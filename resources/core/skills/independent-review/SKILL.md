@@ -131,6 +131,101 @@ The orchestrator decides whether to iterate (changes-required) or
 accept (approve). The verdict is a gate input, not a merge
 authorization.
 
+## Council protocol — multi-seat fresh-judge instantiation
+
+The council is not a parallel mechanism and creates no seat-personas
+in the catalog: seats are depth-1 invocations, not roles. It
+instantiates the shared fresh-judge primitive
+(`references/fresh-judge.md`) N times — fresh session, bounded
+evidence, typed verdict per check — plus synthesis, with the
+accept/iterate decision remaining external to every seat and to the
+synthesizer (the judge proposes, harness policy disposes).
+
+### Activation
+
+Invoke a council only on a recorded trigger: **material uncertainty**
+(the verdict hinges on unresolved or conflicting evidence) or
+**declared high risk**. Never by default, never by routine, and never
+to multiply agreement cosmetically. Record the trigger and what is
+uncertain as evidence before convening; absent a trigger, use the
+single-reviewer procedure above.
+
+### Seats (depth-1, isolated)
+
+- Use **2–3 seats** as declarative guidance, not a runtime quota —
+  enough to surface disagreement, not a standing panel.
+- Each seat is a depth-1 fresh invocation dispatched solely by the
+  calling parent (the lead, orchestrator or reviewer that owns the
+  review). Seats do not dispatch further seats or subagents and do
+  not synthesize.
+- Seats do not see or communicate with each other: the same bounded
+  packet and the same question/contract go to every seat, and no
+  seat output is shared until all seats have returned. Each seat
+  follows the second-opinion procedure above and returns a typed
+  verdict per check with findings at `file:line`.
+- Model diversity is a selection criterion where the host allows
+  choosing models: prefer distinct models and record the declared
+  model per seat. Same-model seats may overlap and share blind
+  spots — disclose that overlap and never present same-model
+  agreement as cross-model diversity. Where the host offers no model
+  choice, declare that limit as an evidence gap.
+
+### Parentage and freshness evidence
+
+For each seat, record as evidence: the calling parent
+session/context reference, the seat session/context reference, the
+declared model, and the outcome of checking that the seat belongs to
+that parent and differs from the author/implementer context and from
+the other seats. Where the host exposes session lineage, cite it;
+where it does not, record "parentage not verifiable in this host" —
+a declared gap, never a verification the host did not provide.
+Identifiers remain attestations, not authenticated identity (see the
+fresh-judge Limits). A seat failing parentage or freshness is
+excluded from synthesis and disclosed, never relabeled independent.
+
+### Synthesis without tools, degradation, candidate findings
+
+- The synthesizer without tools consolidates the seat verdicts: it
+  receives only the seat outputs (and the packet references already
+  used), preserves per-seat provenance, and records agreement and
+  disagreement. It gathers no new evidence, runs no searches or
+  edits, and dispatches nobody. The reviewer role may synthesize
+  only in that tool-less step.
+- Graceful degradation: if one seat fails, times out or returns no
+  typed verdict, synthesis proceeds over the remaining seats, the
+  missing seat is recorded as a gap, and the council is disclosed
+  as degraded.
+- If every seat fails, the council outcome is **error** — no
+  consolidated verdict, and no approve/changes-required fabricated
+  from absent seats. Return the error to the orchestrator, who
+  externally decides retry, a single fresh review, or waiver.
+- Candidate-finding check: before a candidate finding drives
+  changes-required, a second fresh depth-1 context may confirm or
+  refute it from the bounded packet. Record the confirm/refute
+  evidence; an unconfirmed candidate remains a hypothesis or
+  verification gap, not a confirmed defect. That second context is
+  another fresh-judge instantiation, not communication between seats.
+
+Red flags: a council convened by routine; seats seeing each other's
+outputs; a seat dispatching further invocations; a synthesizer using
+tools to gather evidence; a verdict presented when all seats failed;
+same-model agreement presented as model diversity.
+
+### Lifecycle mapping: EVALUATE->REVIEW
+
+The council occupies the `EVALUATE->REVIEW` edge and adds no workflow
+state: EVALUATE assembles and freezes the bounded packet and records
+the activation trigger → council seats produce the REVIEW-side fresh
+judgments → the synthesizer without tools consolidates them → the
+consolidated verdict enters the REVIEW record as a gate input. Under
+`freshContextsMustDiffer` (`policy/workflow.json` acceptance), every
+seat context must differ from the author/implementer context and
+from the other seats, and the synthesizer's review context likewise
+differs from the author when it issues the review verdict. A
+context failing that check is excluded/disclosed as degraded above,
+not relabeled independent. The council never skips EVALUATE, ACCEPT
+or an owner waiver, and never authorizes merge, push or publication.
+
 ## Review framework — five axes
 
 The complete per-axis checklist lives in `code-review-and-quality` —

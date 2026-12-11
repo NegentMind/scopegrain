@@ -40,7 +40,12 @@ set only by the human, drift revalidation at EVALUATE).
 Do not edit the change, and do not approve work you authored as
 independent review — the reviewer context (`reviewer`, or `architect`
 for boundary questions) must differ from the author; a waiver must be an
-explicit owner decision, never an invented reviewer.
+explicit owner decision, never an invented reviewer. When material
+uncertainty or declared high risk is recorded, the `independent-review`
+council protocol may supply the separate-context verdicts (depth-1
+seats, synthesizer without tools) under `freshContextsMustDiffer`;
+its consolidated output remains a gate input, never a default step
+or a merge authorization.
 
 ## Focus: architecture / clean-code audit (cleanCA port)
 
