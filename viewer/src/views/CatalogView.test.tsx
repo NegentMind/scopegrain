@@ -167,6 +167,15 @@ describe('CatalogView doc editor', () => {
     await screen.findByText(/Unsaved draft from an older version/);
     await user.click(
       screen.getByRole('button', { name: 'Discard this draft' }));
+    // Two-step like every destructive path (BC-VD-016 round 2): the
+    // first click only arms, the stale text is still in the editor.
+    expect(
+      screen.getByRole('button', { name: 'Confirm discard' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('stale text');
+    await user.click(
+      screen.getByRole('button', { name: 'Confirm discard' }));
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('hello\n');
     expect(window.localStorage.getItem('sg-catalog-draft:prompt:demo-prompt'))
@@ -238,8 +247,16 @@ describe('CatalogView doc editor', () => {
     expect(
       screen.getByRole('button', { name: 'Reload document' }),
     ).toBeInTheDocument();
-    // Reload discards the draft and exits edit mode.
+    // Reloading discards the draft, so the first click only arms the
+    // confirmation; the text is still in the editor.
     await user.click(screen.getByRole('button', { name: 'Reload document' }));
+    expect(
+      screen.getByRole('button', { name: 'Reload and discard draft?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\nx');
+    await user.click(
+      screen.getByRole('button', { name: 'Reload and discard draft?' }));
     await waitFor(() =>
       expect(
         screen.queryByLabelText('Catalog document editor'),
@@ -278,6 +295,13 @@ describe('CatalogView doc editor', () => {
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('keep me');
     await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    // First click only arms the confirmation: the draft is untouched.
+    expect(
+      screen.getByRole('button', { name: 'Confirm discard' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('keep me');
+    await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('hello\n');
@@ -292,8 +316,10 @@ describe('CatalogView doc editor', () => {
     const clean = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(clean);
     expect(clean.defaultPrevented).toBe(false);
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
     const area = screen.getByLabelText('Catalog document editor');
     await user.type(area, 'x');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
     const dirty = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
@@ -358,5 +384,140 @@ describe('CatalogView doc editor', () => {
       expect(write).toHaveBeenLastCalledWith(
         'prompt', 'demo-prompt', 'my preserved draft', 'c'.repeat(64)));
     await screen.findByText('Saved.');
+  });
+
+  it('copies the draft on conflict before any discard (BC-VD-016)', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async (...args: [string]) => { void args; });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText }, configurable: true,
+    });
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    vi.spyOn(api, 'catalogDocWrite').mockRejectedValue(
+      new ApiError(409, 'WRITE_CONFLICT', 'catalog doc changed'));
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'precious draft');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Edit conflict');
+
+    await user.click(screen.getByRole('button', { name: 'Copy draft' }));
+
+    expect(await screen.findByText('Draft copied to clipboard'))
+      .toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('precious draft');
+    // Copying never discards: the editor still holds the text.
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('precious draft');
+  });
+
+  it('does not carry an armed reload or copied notice into a second conflict (BC-VD-016)', async () => {
+    const user = userEvent.setup();
+    const fresh = doc({ sha256: 'c'.repeat(64), body: 'server v2\n' });
+    vi.spyOn(api, 'catalogDoc')
+      .mockResolvedValueOnce(doc())
+      .mockResolvedValue(fresh);
+    vi.spyOn(api, 'catalogDocWrite').mockRejectedValue(
+      new ApiError(409, 'WRITE_CONFLICT', 'catalog doc changed'));
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.type(area, 'x');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Edit conflict');
+    // Arm the destructive reload, then change course: keep the draft.
+    await user.click(screen.getByRole('button', { name: 'Reload document' }));
+    expect(
+      screen.getByRole('button', { name: 'Reload and discard draft?' }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Reload latest and keep my draft' }));
+    await screen.findByText(/Draft kept — save to apply/);
+    await user.type(area, 'y');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Edit conflict');
+    // Second conflict starts unarmed: first click only arms again.
+    await user.click(screen.getByRole('button', { name: 'Reload document' }));
+    expect(
+      screen.getByRole('button', { name: 'Reload and discard draft?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\nxy');
+    await user.click(
+      screen.getByRole('button', { name: 'Reload and discard draft?' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText('Catalog document editor'),
+      ).not.toBeInTheDocument());
+  });
+
+  it('discards a clean draft in one step (no dirt, no arming needed)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText('Catalog document editor'),
+      ).not.toBeInTheDocument());
+  });
+
+  it('resets the discard arming after Cancel', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.type(area, 'x');
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    expect(
+      screen.getByRole('button', { name: 'Confirm discard' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    // Reopened editor starts unarmed: plain Discard, not the confirm.
+    expect(
+      screen.getByRole('button', { name: 'Discard draft' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Confirm discard' }),
+    ).toBeNull();
+  });
+
+  it('claims no copy success when the clipboard rejects (BC-VD-016)', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async (...args: [string]) => {
+      void args;
+      throw new Error('denied');
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText }, configurable: true,
+    });
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    vi.spyOn(api, 'catalogDocWrite').mockRejectedValue(
+      new ApiError(409, 'WRITE_CONFLICT', 'catalog doc changed'));
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.type(area, 'z');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Edit conflict');
+
+    await user.click(screen.getByRole('button', { name: 'Copy draft' }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Draft copied to clipboard')).toBeNull();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\nz');
   });
 });

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Copy, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import {
   Alert,
   AlertAction,
@@ -173,6 +173,10 @@ function DocPanel({
   const [rebased, setRebased] = useState(false);
   const [rebaseRequested, setRebaseRequested] = useState(false);
   const [staleDraft, setStaleDraft] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmStaleDiscard, setConfirmStaleDiscard] = useState(false);
+  const [confirmReload, setConfirmReload] = useState(false);
+  const [copied, setCopied] = useState(false);
   const draftRef = useRef('');
   // Generation token: a save that resolves after the panel moved to another
   // document must not close or clear the newer edit.
@@ -195,6 +199,10 @@ function DocPanel({
     setRebased(false);
     setRebaseRequested(false);
     setStaleDraft(false);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
   }, [kind, id, locale]);
 
   // Persist every keystroke of an active edit so switching documents,
@@ -234,6 +242,10 @@ function DocPanel({
       setConflict(false);
       setRebased(true);
       setRebaseRequested(false);
+      setConfirmDiscard(false);
+      setConfirmStaleDiscard(false);
+      setConfirmReload(false);
+      setCopied(false);
     }
     // Otherwise keep waiting: reload() is still in flight with old data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,6 +277,10 @@ function DocPanel({
   const startEdit = () => {
     if (d.sha256 === null) return;
     setRebaseRequested(false);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
     const stored = readStoredDraft(kind, id);
     if (stored !== null && stored.sha256 === d.sha256) {
       setDraft(stored.draft);
@@ -297,6 +313,10 @@ function DocPanel({
     setStaleDraft(false);
     setRestored(false);
     setRebased(true);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
   };
   const discardStaleDraft = () => {
     if (d.sha256 === null) return;
@@ -305,11 +325,19 @@ function DocPanel({
     setEditBase({ sha256: d.sha256, body: d.body });
     setStaleDraft(false);
     setRestored(false);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
   };
   const cancelEdit = () => {
     // Cancel closes the editor but KEEPS the stored draft for restore.
     setRebaseRequested(false);
     setStaleDraft(false);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
     setEditing(false);
     setSaveError(null);
     setConflict(false);
@@ -320,6 +348,10 @@ function DocPanel({
   const discardDraft = () => {
     setRebaseRequested(false);
     setStaleDraft(false);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
     clearStoredDraft(kind, id);
     setDraft('');
     setEditing(false);
@@ -359,6 +391,12 @@ function DocPanel({
     } catch (e) {
       if (run !== saveRun.current) return;
       if (e instanceof ApiError && e.status === 409) {
+        // A fresh conflict starts unarmed: no confirmation or copied
+        // notice from a previous conflict may carry over (BC-VD-016).
+        setConfirmDiscard(false);
+        setConfirmStaleDiscard(false);
+        setConfirmReload(false);
+        setCopied(false);
         setConflict(true);
       } else {
         setSaveError({
@@ -371,9 +409,14 @@ function DocPanel({
     }
   };
   const reloadDoc = () => {
-    // Explicit discard path: reload the on-disk version, drop the draft.
+    // Explicit discard path (behind the armed confirmation in the
+    // conflict alert): reload the on-disk version, drop the draft.
     setRebaseRequested(false);
     setStaleDraft(false);
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
     clearStoredDraft(kind, id);
     setEditing(false);
     setDraft('');
@@ -386,9 +429,35 @@ function DocPanel({
   };
   const reloadKeepingDraft = () => {
     // Keep the draft text; the rebase effect re-anchors it on the fresh
-    // sha when the reload lands, then the user saves explicitly.
+    // sha when the reload lands, then the user saves explicitly. Armed
+    // confirmations and the copied notice belong to this conflict
+    // round only — reset them so a later conflict starts unarmed.
+    setConfirmDiscard(false);
+    setConfirmStaleDiscard(false);
+    setConfirmReload(false);
+    setCopied(false);
     setRebaseRequested(true);
     reload();
+  };
+  // Destructive actions stay one explicit confirmation away from the
+  // draft text (BC-VD-016): Discard and the 409 reload both clear the
+  // stored draft, so the first click arms and the second executes.
+  const handleDiscardClick = () => {
+    if (dirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    discardDraft();
+  };
+  const copyDraft = async () => {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied(true);
+    } catch {
+      // Clipboard unavailable or denied: no success is claimed, and any
+      // earlier copied notice for a previous text is withdrawn.
+      setCopied(false);
+    }
   };
 
   return (
@@ -442,11 +511,33 @@ function DocPanel({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={discardStaleDraft}
+                  onClick={() => void copyDraft()}
                 >
-                  {t('catalog.discardStaleDraft')}
+                  <Copy />
+                  {t('catalog.copyDraft')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={confirmStaleDiscard ? 'destructive' : 'outline'}
+                  size="sm"
+                  onClick={() => {
+                    if (!confirmStaleDiscard) {
+                      setConfirmStaleDiscard(true);
+                      return;
+                    }
+                    discardStaleDraft();
+                  }}
+                >
+                  {confirmStaleDiscard
+                    ? t('catalog.confirmDiscard')
+                    : t('catalog.discardStaleDraft')}
                 </Button>
               </AlertAction>
+              {copied ? (
+                <span role="status" className="mt-1 block text-xs">
+                  {t('catalog.draftCopied')}
+                </span>
+              ) : null}
             </Alert>
           ) : null}
           {conflict ? (
@@ -473,12 +564,34 @@ function DocPanel({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={reloadDoc}
+                  onClick={() => void copyDraft()}
+                >
+                  <Copy />
+                  {t('catalog.copyDraft')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={confirmReload ? 'destructive' : 'outline'}
+                  size="sm"
+                  onClick={() => {
+                    if (!confirmReload) {
+                      setConfirmReload(true);
+                      return;
+                    }
+                    reloadDoc();
+                  }}
                 >
                   <RefreshCw />
-                  {t('catalog.reloadDoc')}
+                  {confirmReload
+                    ? t('catalog.confirmReload')
+                    : t('catalog.reloadDoc')}
                 </Button>
               </AlertAction>
+              {copied ? (
+                <span role="status" className="mt-1 block text-xs">
+                  {t('catalog.draftCopied')}
+                </span>
+              ) : null}
             </Alert>
           ) : null}
           {saveError ? <ErrorBox error={saveError} /> : null}
@@ -494,14 +607,31 @@ function DocPanel({
           ) : null}
           <textarea
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              // The clipboard holds the copied snapshot; editing makes
+              // the copied notice stale, so withdraw it (BC-VD-016 P3).
+              if (copied) setCopied(false);
+            }}
             readOnly={saving}
             aria-busy={saving}
             aria-label={t('catalog.editArea')}
             spellCheck={false}
             className="h-[28rem] w-full rounded-md border bg-muted/30 p-4 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            {(confirmDiscard || confirmStaleDiscard || confirmReload) ? (
+              <span role="status" className="sr-only">
+                {t('catalog.confirmDiscardHint')}
+              </span>
+            ) : (
+              <span role="status" className="sr-only" />
+            )}
+            {dirty ? (
+              <span role="status" className="text-xs text-warn">
+                {t('catalog.unsavedChanges')}
+              </span>
+            ) : null}
             <Button
               type="button"
               size="sm"
@@ -523,13 +653,15 @@ function DocPanel({
             </Button>
             <Button
               type="button"
-              variant="ghost"
+              variant={confirmDiscard ? 'destructive' : 'ghost'}
               size="sm"
-              onClick={discardDraft}
+              onClick={handleDiscardClick}
               disabled={saving}
             >
               <Trash2 />
-              {t('catalog.discardDraft')}
+              {confirmDiscard
+                ? t('catalog.confirmDiscard')
+                : t('catalog.discardDraft')}
             </Button>
           </div>
         </div>
