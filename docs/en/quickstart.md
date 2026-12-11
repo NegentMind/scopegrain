@@ -5,15 +5,35 @@ in `CLOSE` with verifiable evidence.
 
 ## The 3 steps
 
-### 1. Install
+### 1. Install (in the ORIGIN directory: the harness clone)
+
+There are two directories, with distinct roles. Do not confuse them:
+
+- **Origin** = your local clone of the Scopegrain harness. The CLI is
+  installed and linked there (`npm install`, `npm link`), once.
+- **Destination** = the user's project you will work in (where
+  `scopegrain init` runs in step 2). Nothing of Scopegrain is installed
+  there.
 
 ```powershell
+git clone https://github.com/NegentMind/scopegrain.git   # first time only
+cd scopegrain                                             # ORIGIN
+node --version                                            # expected: v22 or later
 npm install
+npm --prefix viewer install
+npm run build:viewer
 npm link
-scopegrain --version
+scopegrain --version                                      # expected: version 0.1.1
 ```
 
-Without `npm link`, use `node .\bin\scopegrain.mjs` for every command.
+> **Warning:** do not run `npm install` or `npm link` inside the
+> destination project. In an empty directory with no manifest,
+> `npm install` audits packages and creates no Scopegrain files, and
+> `npm link` fails without a manifest. All installation happens in the
+> origin.
+
+Without `npm link`, use `node .\bin\scopegrain.mjs` for every command
+(equivalent to the linked binary), from the origin root.
 
 ### 2. Initialize with hook consent
 
@@ -76,6 +96,60 @@ Create `task.json`:
 }
 ```
 
+Create `evidence.json` in the destination root. This is the complete
+minimum valid file (verified against `src/core/evidence.mjs`): replace
+`command`/`evidence` with a check you actually ran in your project and
+keep the rest of the shape.
+
+```json
+{
+  "verification": {
+    "schemaVersion": 1,
+    "checks": [
+      {
+        "command": "scopegrain doctor --project .",
+        "cwd": ".",
+        "status": "pass",
+        "evidence": "doctor finishes with status ready and 0 failures in the project root"
+      }
+    ]
+  },
+  "review": {
+    "mode": "fresh",
+    "reviewer": "independent-reviewer",
+    "authorContext": "quickstart",
+    "reviewerContext": "fresh-review-session",
+    "verdict": "approve"
+  }
+}
+```
+
+Rules the CLI validates (no invented fields: any unknown key is
+rejected):
+
+- Top level: only `verification` and `review`. `verification.checks`
+  must not be empty and every check requires non-empty `command`, `cwd`,
+  `status` and `evidence`; `cwd: "."` means the project root.
+  `status:"pass"` is the only one `ACCEPT` accepts (`fail`/`error` can be
+  recorded but do not accept). With `schemaVersion: 1` do not add
+  `verifyRun` (that requires `schemaVersion: 2` and an enrolled
+  `verify run`).
+- `review.mode:"fresh"` (the example above): non-empty `reviewer`,
+  `authorContext` and `reviewerContext`; `authorContext` must match the
+  task's `authorContext` **exactly** (`"quickstart"` in the `task.json`
+  above) and `reviewerContext` must differ from it.
+- `waived` variant: with no independent reviewer, replace the `review`
+  object with this one (no `schemaVersion`, no context ids), using real
+  values from your project:
+  `"review": { "mode": "waived", "owner": "<owner>", "reference": "<decision reference>", "reason": "<reason>", "verdict": "approve" }`.
+  `owner`, `reference` and `reason` are required and non-empty.
+
+The file is attached at the `VERIFY` step; the following steps without
+`--evidence` keep that verification and review, and `ACCEPT` revalidates
+them (every check `pass` and `verdict:"approve"`). Always attach
+verification and review together in the same file: new verification
+without review voids any previous review.
+
 ```powershell
 scopegrain task create --project . --input task.json --apply
 scopegrain task transition --project . <UUID> ACT --revision 0 --apply
@@ -86,13 +160,19 @@ scopegrain task transition --project . <UUID> ACCEPT --revision 4 --apply
 scopegrain task transition --project . <UUID> CLOSE --revision 5 --apply
 ```
 
-`evidence.json` must carry non-empty `verification.checks` with
-`status:"pass"` and `review.verdict:"approve"` (`fresh` or `waived`).
 Without that evidence `ACCEPT` fails closed.
 
 The metric is not “init finished”: it is **the first task in `CLOSE`
 with evidence**. The measured result of this version's E2E is stored in
 `.scopegrain/reports/2026-11-30-quickstart-e2e.json`. That path is maintainer-machine local evidence and is Git-ignored; it is not part of the artifact reproducible from a clone.
+
+Note (post-close state): after `CLOSE`, `doctor` may drop to
+`needs-attention` on the `verification-evidence` check for these legacy
+checks without an enrolled verify-run. Defining that post-close state as
+the expected “green” is the scope of task 548 in the
+`ecosistema-orquestacion` backlog; this quickstart does not resolve it.
+Success for this flow is the task in `CLOSE` with evidence, as defined
+above.
 
 ## If something fails
 

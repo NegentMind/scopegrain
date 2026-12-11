@@ -117,16 +117,28 @@ Node.js 22 or later is required. The CLI uses native modules; the
 optional MCP server requires the dependencies declared in
 `package.json`.
 
-### Install globally (from a local clone)
+### Install globally (from a local clone) — origin vs destination
+
+Two directories, with distinct roles:
+
+- **Origin** = your local clone of the Scopegrain harness. The CLI is
+  installed and linked there, once.
+- **Destination** = the user's project you will work in (where `init`
+  runs below). Nothing of Scopegrain is installed there: do **not** run
+  `npm install` or `npm link` in the destination — in an empty directory
+  `npm install` audits packages and creates no Scopegrain files, and
+  `npm link` fails without a manifest.
 
 ```powershell
+# ORIGIN directory (the harness clone; first time only for clone)
 git clone https://github.com/NegentMind/scopegrain.git
 cd scopegrain
+node --version                                            # expected: v22 or later
 npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version
+scopegrain --version                                      # expected: version 0.1.1
 ```
 
 The viewer build is required for `view` to serve the UI (without it,
@@ -134,7 +146,7 @@ only the API responds). The package is not yet published to npm:
 install from a clone until a release is published (see the
 [release runbook](docs/en/release-runbook.md)).
 
-### Quickstart on any project (3 commands)
+### Quickstart on any project (3 commands, destination directory)
 
 ```powershell
 scopegrain init --project "C:\path\my-project" --defaults --install-hooks --apply
