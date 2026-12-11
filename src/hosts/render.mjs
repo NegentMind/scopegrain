@@ -1,9 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Host integration proposals. These are reviewable FRAGMENTS, never merged
-// into active host configuration by Scopegrain. serverPath and projectRoot
-// inside are absolute and machine-local: regenerate after moving the
-// installation. --config is rendered as the project-relative POSIX path that
-// loadConfig accepts, validated as contained inside the project root.
+// into active host configuration by Scopegrain. --config is rendered as the
+// project-relative POSIX path that loadConfig accepts, validated as
+// contained inside the project root. --project stays the absolute project
+// root in both launch modes.
+//
+// Launch derivation (task 404): a "launch" prefix [command, ...prefixArgs]
+// precedes --project/--config in every fragment.
+// - Global mode: when the `scopegrain` binary resolves on PATH for the
+//   same installed package that owns serverPath (the default resolver), or
+//   when a resolver injected via opts.resolveScopegrainShim finds it, the
+//   launch is the bare ['scopegrain'] shim token: no absolute serverPath
+//   (and no `node <serverPath>`) is embedded, so the fragment survives
+//   relocating the global installation. Detection accepts the npm-generated
+//   Windows candidates (scopegrain.cmd/.ps1/.exe/.bat) but emission is
+//   always the bare, quoting-safe token `scopegrain`. Fragments are
+//   machineLocal:false in this mode.
+// - Dev mode (default otherwise, including a development checkout even
+//   when an unrelated global copy happens to be on PATH): the launch is
+//   ['node', serverPath] exactly as before, serverPath must be an absolute
+//   path string, and fragments stay machineLocal:true. Byte-identical to
+//   the pre-404 rendering.
+import fs from 'node:fs';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { isInside, toCanonicalRelative } from '../core/paths.mjs';
@@ -25,40 +43,213 @@ export function configArgToken(projectRoot, configAbs) {
   return toCanonicalRelative(rel, 'configPath');
 }
 
-function stdioArgs(serverPath, projectRoot, configRel) {
-  return [serverPath, '--project', projectRoot, '--config', configRel];
+// --- Launch derivation -------------------------------------------------
+
+const SHIM_BARE = 'scopegrain';
+const WIN_SHIM_CANDIDATES = [
+  'scopegrain.cmd', 'scopegrain.ps1', 'scopegrain.exe',
+  'scopegrain.bat', 'scopegrain',
+];
+const POSIX_SHIM_CANDIDATES = ['scopegrain'];
+
+// The install root that owns serverPath (<root>/src/mcp/server.mjs), or
+// null when serverPath is not an absolute path string.
+function serverInstallRoot(serverPath) {
+  if (typeof serverPath !== 'string' || !path.isAbsolute(serverPath)) {
+    return null;
+  }
+  return path.dirname(path.dirname(path.dirname(serverPath)));
 }
 
-function renderClaude(serverPath, projectRoot, configRel) {
+function samePath(a, b, platform) {
+  const ra = path.resolve(a);
+  const rb = path.resolve(b);
+  if (platform === 'win32') return ra.toLowerCase() === rb.toLowerCase();
+  return ra === rb;
+}
+
+// The `<prefix>/.../node_modules/scopegrain` package root embedded in a
+// path, if any (last occurrence wins for nested installs).
+function packageRootEmbedded(absPath, platform) {
+  const resolved = path.resolve(absPath);
+  const parts = resolved.split(path.sep);
+  for (let i = parts.length - 2; i >= 0; i -= 1) {
+    const seg = platform === 'win32' ? parts[i].toLowerCase() : parts[i];
+    const next = platform === 'win32'
+      ? parts[i + 1].toLowerCase() : parts[i + 1];
+    if (seg === 'node_modules' && next === 'scopegrain') {
+      const head = parts.slice(0, i + 2);
+      return parts[0] === ''
+        ? path.join(path.sep, ...head.slice(1))
+        : path.join(...head);
+    }
+  }
+  return null;
+}
+
+// Candidate package roots for a shim found at candidateAbs: npm global
+// layouts (<prefix>/node_modules/scopegrain on Windows, <prefix>/bin ->
+// ../lib/node_modules/scopegrain on POSIX) and the local-.bin layout
+// (<root>/node_modules/.bin/scopegrain -> ../scopegrain).
+function shimPackageRoots(candidateAbs) {
+  const dir = path.dirname(path.resolve(candidateAbs));
+  const roots = [
+    path.join(dir, 'node_modules', 'scopegrain'),
+    path.resolve(dir, '..', 'lib', 'node_modules', 'scopegrain'),
+  ];
+  if (path.basename(dir) === '.bin') {
+    roots.push(path.resolve(dir, '..', 'scopegrain'));
+  }
+  const embedded = packageRootEmbedded(candidateAbs);
+  if (embedded) roots.push(embedded);
+  try {
+    const real = packageRootEmbedded(fs.realpathSync(candidateAbs));
+    if (real) roots.push(real);
+  } catch { /* dangling shim: roots above still apply */ }
+  return roots;
+}
+
+// Default PATH scan: find `scopegrain` on PATH (accepting the Windows
+// .cmd/.ps1/.exe/.bat candidates npm generates) and return the absolute
+// candidate only when it belongs to the same installed package that owns
+// serverPath, or when serverPath itself lives in an installed
+// node_modules/scopegrain layout. A development checkout therefore keeps
+// the absolute dev launch even if an unrelated global copy is on PATH, and
+// existing dev-checkout rendering stays byte-identical. Returns the
+// absolute candidate path or null.
+export function resolveScopegrainShimOnPath({
+  serverPath, env = process.env, platform = process.platform,
+} = {}) {
+  const pathEnv = env?.PATH ?? env?.Path ?? '';
+  if (typeof pathEnv !== 'string' || pathEnv === '') return null;
+  const delimiter = platform === 'win32' ? ';' : ':';
+  const candidates = platform === 'win32'
+    ? WIN_SHIM_CANDIDATES : POSIX_SHIM_CANDIDATES;
+  const found = [];
+  for (const dir of String(pathEnv).split(delimiter)) {
+    if (dir === '') continue;
+    for (const name of candidates) {
+      const abs = path.join(dir, name);
+      try {
+        if (fs.statSync(abs).isFile()) found.push(abs);
+      } catch { /* not on this PATH entry */ }
+    }
+    if (found.length > 0 && platform !== 'win32') break;
+  }
+  if (found.length === 0) return null;
+  // No serverPath to match against: any PATH hit counts.
+  if (serverPath === undefined) return found[0];
+  const root = serverInstallRoot(serverPath);
+  if (root === null) return null;
+  const installedLayout = path.basename(root) === 'scopegrain'
+    && path.basename(path.dirname(root)) === 'node_modules';
+  if (installedLayout) return found[0];
+  for (const candidate of found) {
+    if (shimPackageRoots(candidate)
+      .some((r) => samePath(r, root, platform))) {
+      return candidate;
+    }
+    const embedded = packageRootEmbedded(root, platform);
+    if (embedded && samePath(embedded, root, platform)) return candidate;
+  }
+  return null;
+}
+
+function isShimToken(token) {
+  return typeof token === 'string'
+    && (token === SHIM_BARE || /^scopegrain\.(cmd|ps1|exe|bat)$/i.test(token));
+}
+
+// Normalize an injected resolver result / explicit launch to a launch
+// prefix. A found shim (true, a path string, or a token array) always
+// emits the bare `scopegrain` token. Returns null for "not found".
+function normalizeShimResult(result) {
+  if (Array.isArray(result)) {
+    if (result.length === 0
+      || !result.every((t) => typeof t === 'string' && t !== '')) {
+      throw err('INVALID_ADAPTER_INPUT',
+        'launch must be a non-empty array of non-empty strings');
+    }
+    return { launch: [...result], shim: isShimToken(result[0]) };
+  }
+  if (result === true || (typeof result === 'string' && result !== '')) {
+    return { launch: [SHIM_BARE], shim: true };
+  }
+  return null;
+}
+
+const RESOLVER_KEYS = [
+  'resolveScopegrainShim', 'scopegrainShimResolver', 'shimResolver',
+];
+
+// Derive the launch prefix for renderAdapters. Precedence: explicit
+// opts.launch, then an injected resolver (opts.resolveScopegrainShim and
+// aliases; a function is called with 'scopegrain', any other value is the
+// result itself — null/false forces dev mode without a PATH scan), then
+// the boolean opts.useScopegrainShim, then the default PATH resolver
+// (opts.env / opts.platform may be injected for tests). Returns
+// {launch|null, shim} where launch null means the dev launch.
+function deriveLaunch(opts, serverPath) {
+  if ('launch' in opts && opts.launch !== undefined) {
+    return normalizeShimResult(opts.launch) ?? { launch: null, shim: false };
+  }
+  for (const key of RESOLVER_KEYS) {
+    if (key in opts) {
+      const value = opts[key];
+      const result = typeof value === 'function'
+        ? value(SHIM_BARE) : value;
+      return normalizeShimResult(result) ?? { launch: null, shim: false };
+    }
+  }
+  if ('useScopegrainShim' in opts) {
+    return opts.useScopegrainShim
+      ? { launch: [SHIM_BARE], shim: true }
+      : { launch: null, shim: false };
+  }
+  const found = resolveScopegrainShimOnPath({
+    serverPath, env: opts.env, platform: opts.platform,
+  });
+  return found
+    ? { launch: [SHIM_BARE], shim: true }
+    : { launch: null, shim: false };
+}
+
+// Args after the launch command: the shim/dev prefix tail comes first,
+// then --project/--config.
+function stdioArgs(launch, projectRoot, configRel) {
+  return [...launch.slice(1), '--project', projectRoot, '--config', configRel];
+}
+
+function renderClaude(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
         type: 'stdio',
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
       },
     },
   }, null, 2) + '\n';
 }
 
-function renderDevin(serverPath, projectRoot, configRel) {
+function renderDevin(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
       },
     },
   }, null, 2) + '\n';
 }
 
-function renderCodex(serverPath, projectRoot, configRel) {
-  const args = stdioArgs(serverPath, projectRoot, configRel)
+function renderCodex(launch, projectRoot, configRel) {
+  const args = stdioArgs(launch, projectRoot, configRel)
     .map(tomlString).join(', ');
   return [
     '# Proposed fragment for .codex/config.toml (review before merging)',
     '[mcp_servers.scopegrain]',
-    'command = "node"',
+    `command = ${tomlString(launch[0])}`,
     `args = [${args}]`,
     '',
   ].join('\n');
@@ -66,13 +257,13 @@ function renderCodex(serverPath, projectRoot, configRel) {
 
 // Authoritative OpenCode V2 shape (opencode.ai/docs/mcp-servers):
 // {mcp:{servers:{scopegrain:{type:'local',command:[tokens],disabled:true}}}}
-function renderOpencode(serverPath, projectRoot, configRel) {
+function renderOpencode(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcp: {
       servers: {
         scopegrain: {
           type: 'local',
-          command: ['node', ...stdioArgs(serverPath, projectRoot, configRel)],
+          command: [...launch, '--project', projectRoot, '--config', configRel],
           disabled: true,
         },
       },
@@ -81,12 +272,12 @@ function renderOpencode(serverPath, projectRoot, configRel) {
 }
 
 // Antigravity (.agents/mcp_config.json): disabled:true proposal, stdio.
-function renderAntigravity(serverPath, projectRoot, configRel) {
+function renderAntigravity(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
         disabled: true,
       },
     },
@@ -97,7 +288,7 @@ function renderAntigravity(serverPath, projectRoot, configRel) {
 // approved target without a verified in-repo spec. The fragment subtree
 // mirrors the documented mcp_servers shape as strict JSON (valid YAML 1.2)
 // for manual merge only; enabled:false until the owner reviews it.
-function renderHermes(serverPath, projectRoot, configRel) {
+function renderHermes(launch, projectRoot, configRel) {
   return JSON.stringify({
     format: 'provisional',
     verified: false,
@@ -107,8 +298,8 @@ function renderHermes(serverPath, projectRoot, configRel) {
     fragment: {
       mcp_servers: {
         scopegrain: {
-          command: 'node',
-          args: stdioArgs(serverPath, projectRoot, configRel),
+          command: launch[0],
+          args: stdioArgs(launch, projectRoot, configRel),
           enabled: false,
         },
       },
@@ -116,25 +307,25 @@ function renderHermes(serverPath, projectRoot, configRel) {
   }, null, 2) + '\n';
 }
 
-function renderCopilot(serverPath, projectRoot, configRel) {
+function renderCopilot(launch, projectRoot, configRel) {
   return JSON.stringify({
     servers: {
       scopegrain: {
         type: 'stdio',
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
       },
     },
   }, null, 2) + '\n';
 }
 
-function renderCursor(serverPath, projectRoot, configRel) {
+function renderCursor(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
         type: 'stdio',
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
       },
     },
   }, null, 2) + '\n';
@@ -146,12 +337,12 @@ function renderCursor(serverPath, projectRoot, configRel) {
 // globalStorage). There is no project-level MCP config — the fragment is
 // a manual-merge proposal into a global file the harness never writes;
 // disabled:true keeps the merge opt-in after review.
-function renderCline(serverPath, projectRoot, configRel) {
+function renderCline(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
         disabled: true,
       },
     },
@@ -160,12 +351,12 @@ function renderCline(serverPath, projectRoot, configRel) {
 
 // Roo Code (.roo/mcp.json): project-level MCP config, mcpServers object
 // with command/args/disabled per the documented example.
-function renderRoo(serverPath, projectRoot, configRel) {
+function renderRoo(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
         disabled: true,
       },
     },
@@ -176,12 +367,12 @@ function renderRoo(serverPath, projectRoot, configRel) {
 // `mcp` key of kilo.jsonc (project root or .kilo/kilo.jsonc) as
 // {type:'local', command:[tokens], enabled} — enabled:false until the
 // owner reviews the merge.
-function renderKilo(serverPath, projectRoot, configRel) {
+function renderKilo(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcp: {
       scopegrain: {
         type: 'local',
-        command: ['node', ...stdioArgs(serverPath, projectRoot, configRel)],
+        command: [...launch, '--project', projectRoot, '--config', configRel],
         enabled: false,
       },
     },
@@ -192,12 +383,12 @@ function renderKilo(serverPath, projectRoot, configRel) {
 // command/args/cwd/timeout/trust — stdio is implied by `command` (no
 // `type` field). `trust` is never emitted: server approval stays
 // interactive.
-function renderGemini(serverPath, projectRoot, configRel) {
+function renderGemini(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
       },
     },
   }, null, 2) + '\n';
@@ -206,12 +397,12 @@ function renderGemini(serverPath, projectRoot, configRel) {
 // Windsurf / Devin Desktop (~/.codeium/windsurf/mcp_config.json): the
 // documented Cascade MCP file is GLOBAL — never written. The fragment is
 // a manual-merge proposal; disabled:true keeps it opt-in.
-function renderWindsurf(serverPath, projectRoot, configRel) {
+function renderWindsurf(launch, projectRoot, configRel) {
   return JSON.stringify({
     mcpServers: {
       scopegrain: {
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
         disabled: true,
       },
     },
@@ -220,15 +411,15 @@ function renderWindsurf(serverPath, projectRoot, configRel) {
 
 // Generic host: the most common JSON stdio MCP shape plus a note that the
 // descriptor is a scaffold, not a certified format (generic adapter).
-function renderGeneric(serverPath, projectRoot, configRel) {
+function renderGeneric(launch, projectRoot, configRel) {
   return JSON.stringify({
     note: 'generic host scaffold: merge mcpServers.scopegrain into the '
       + 'host MCP configuration manually after review',
     mcpServers: {
       scopegrain: {
         type: 'stdio',
-        command: 'node',
-        args: stdioArgs(serverPath, projectRoot, configRel),
+        command: launch[0],
+        args: stdioArgs(launch, projectRoot, configRel),
         disabled: true,
       },
     },
@@ -259,20 +450,33 @@ const RENDERERS = {
 };
 
 // renderAdapters(config, {projectRoot, configPath, instructionsPath,
-// serverPath}) -> {files, metadata}. projectRoot/configPath/serverPath must
-// be absolute; configPath must be contained inside projectRoot. Fragments
-// embed machine-local absolute server/root paths plus the project-relative
-// --config token.
+// serverPath, resolveScopegrainShim?, launch?, env?, platform?}) ->
+// {files, metadata}. projectRoot/configPath must always be absolute;
+// configPath must be contained inside projectRoot. In dev mode serverPath
+// must also be an absolute path string (unchanged INVALID_ADAPTER_INPUT
+// contract) and fragments embed machine-local absolute server/root paths
+// plus the project-relative --config token. In global (shim) mode
+// serverPath is ignored entirely — it may be omitted or relative — and
+// fragments embed only the bare `scopegrain` command plus the absolute
+// --project root and the relative --config token.
 export function renderAdapters(config, opts) {
-  const { projectRoot, configPath, instructionsPath, serverPath } = opts || {};
-  for (const [k, v] of Object.entries({
-    projectRoot, configPath, serverPath,
-  })) {
+  const options = opts || {};
+  const { projectRoot, configPath, instructionsPath, serverPath } = options;
+  for (const [k, v] of Object.entries({ projectRoot, configPath })) {
     if (typeof v !== 'string' || !path.isAbsolute(v)) {
       throw err('INVALID_ADAPTER_INPUT',
         `${k} must be an absolute path string`);
     }
   }
+  const derived = deriveLaunch(options, serverPath);
+  if (!derived.shim
+    && derived.launch === null
+    && (typeof serverPath !== 'string' || !path.isAbsolute(serverPath))) {
+    throw err('INVALID_ADAPTER_INPUT',
+      'serverPath must be an absolute path string');
+  }
+  const launch = derived.launch ?? ['node', serverPath];
+  const machineLocal = !derived.shim;
   const configRel = configArgToken(projectRoot, path.resolve(configPath));
   const files = [];
   for (const host of config.hosts) {
@@ -282,17 +486,22 @@ export function renderAdapters(config, opts) {
       host,
       relativePath: `integrations/${spec.file}`,
       format: spec.format,
-      machineLocal: true,
-      content: spec.render(serverPath, projectRoot, configRel),
+      machineLocal,
+      content: spec.render(launch, projectRoot, configRel),
     });
   }
   return {
     files,
     metadata: {
-      machineLocal: true,
+      machineLocal,
       instructionsPath: instructionsPath || null,
-      note: 'proposal fragments only; review before merging into host config; '
-        + 'regenerate after moving the installation or project',
+      note: derived.shim
+        ? 'proposal fragments only; review before merging into host config; '
+          + 'launch via the `scopegrain` shim found on PATH (no absolute '
+          + 'server path embedded); regenerate after relocating the project '
+          + 'or uninstalling the global scopegrain installation'
+        : 'proposal fragments only; review before merging into host config; '
+          + 'regenerate after moving the installation or project',
     },
   };
 }
