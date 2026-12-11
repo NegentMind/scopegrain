@@ -589,7 +589,11 @@ Antigravity still need a live enforcement pilot:
 The bridge invokes `scopegrain task gate` with the abstract `edit`
 action. Only edit-class tools (`edit`/`write`/`patch` and documented
 equivalents) enter the gate. Shell execution, network use, MCP tools and
-host UI actions are out of scope; this is not a sandbox. When the bridge can run, its decision is
+host UI actions are out of scope; this is not a sandbox. Verified live
+(smoke 541): the bridge invokes the gate without the edited path, so
+today it cannot tell an in-scope edit from an out-of-scope one while a
+task is active; path-aware containment is derived work, not a current
+guarantee. When the bridge can run, its decision is
 fail-closed: any gate error becomes a native `block`/`deny`. In OpenCode
 a gate `allow` does not weaken a pre-existing host `ask`; the host's
 human approval still applies. Antigravity IDE does not install this hook

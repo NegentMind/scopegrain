@@ -654,7 +654,11 @@ Limites explicitos del modelo: el gate usa la tarea activa del proyecto (o
 `SCOPEGRAIN_TASK`) y no esta ligado a sesiones concurrentes del host. Es
 control de workflow no adversarial, no una frontera de seguridad: shell,
 herramientas fuera de la clase edicion y la auto-modificacion de archivos
-del gate quedan fuera de su autoridad. El bridge falla cerrado cuando puede
+del gate quedan fuera de su autoridad. Ademas, verificado en vivo
+(smoke 541): el bridge invoca el gate sin la ruta de la edicion, asi que
+hoy no distingue una edicion dentro del scope de la tarea de una fuera
+de el cuando hay tarea activa; la contencion por ruta es trabajo
+derivado, no una garantia actual. El bridge falla cerrado cuando puede
 ejecutarse y el comando incluye un fallback de denegacion para fallos de
 lanzamiento y, en POSIX, para un bridge que no imprime decision; un timeout
 externo del host, hooks deshabilitados o un host que no carga la
