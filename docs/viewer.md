@@ -110,7 +110,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | --- | --- |
 | `GET /api/health` | `{status, api, schemaVersion, serverTime, startedAt, stamp, stale, reloadMode}` |
 | `GET /api/workspace` | resumen del proyecto, descriptor de workspace (o `null` cuando no esta enrolado), conteos de stores, areas |
-| `GET /api/tasks?limit=&offset=&order=` | resumenes de tareas + `malformed[]` + `truncated` |
+| `GET /api/tasks?limit=&offset=&order=` | resumenes de tareas + `malformed[]` + `total` (registros validos paginables) + `truncated`/`scanTruncated` |
 | `GET /api/tasks/:id` | registro de tarea completo (`contract`/`authorContext` truncados) |
 | `GET /api/tasks/link-suggest` | aristas candidatas no registradas (huecos del DAG de plan, títulos similares): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — solo lectura, se aplican con `task link --apply`; la vista Grafos las lista |
 | `GET /api/tasks/:id/doc` | documento de tarea renderizado (`<paths.tasks>/<uuid>.md` via `task doc`) o `doc: null` |
@@ -175,12 +175,18 @@ capturas:
   `journal/operations`, `captures`, `checklists`, `reports`, `sessions`,
   `approvals`): el orden se aplica antes de paginar y las entradas sin
   fecha conocida quedan siempre al final.
-- Los escaneos de directorio se limitan a 501 entradas. En las listas
-  paginadas y en `plan-docs`, `truncated` significa que hay una pagina
-  siguiente alcanzable por `limit`/`offset` y `scanTruncated` que el
-  escaneo mismo fue capado (hay registros inalcanzables por offset);
-  `artifact-docs` no pagina: su `truncated` marca el cap de escaneo y
-  `total` conserva el conteo real de nombres.
+- Los escaneos de `plan-docs`, `journal/operations` y `reports` se
+  limitan a 501 entradas: en ellas, `truncated` significa que hay una
+  pagina siguiente alcanzable por `limit`/`offset` y `scanTruncated` que
+  el escaneo mismo fue capado (hay registros inalcanzables por offset).
+  Las listas de stores JSON (`tasks`, `artifacts`, `captures`,
+  `checklists`, `sessions`, `approvals`) enumeran todos los registros
+  `.json` del store — los ficheros no-registro (p. ej. los `.md` de
+  tarea) no consumen escaneo — y paginan sobre la lista completa:
+  `scanTruncated` es `false` y `truncated` marca exactamente la pagina
+  siguiente alcanzable; `tasks` expone ademas `total`. `artifact-docs`
+  no pagina: su `truncated` marca el cap de escaneo y `total` conserva
+  el conteo real de nombres.
 - Toda respuesta truncada se declara en la UI: sufijo junto a la cifra
   afectada o nota de ventana; ningun texto recortado por registro se
   presenta como completo (`bodyTruncated`, `titleTruncated`,

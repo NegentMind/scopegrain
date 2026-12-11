@@ -50,8 +50,9 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Hard response bounds. LIST_LIMIT is the maximum items any endpoint
-// returns per request; the directory scan ceiling is one page higher so a
-// truncated flag can be reported honestly.
+// returns per request; the directory scan ceiling (for the listings that
+// still cap their scan: planDocs, journal operation dirs, reports) is one
+// page higher so a truncated flag can be reported honestly.
 export const LIMITS = Object.freeze({
   defaultListLimit: 200,
   maxListLimit: 500,
@@ -137,19 +138,26 @@ function sortByDateKey(items, sortKey, order, idOf) {
 
 function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE,
   options = {}) {
-  const out = { items: [], malformed: [], truncated: false, scanTruncated: false };
+  const out = {
+    items: [], malformed: [], total: 0, truncated: false, scanTruncated: false,
+  };
   const st = lstatOrNull(dirAbs);
   if (!st) return out;
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', `store path is not a real directory`);
   }
-  const scanned = readDirBounded(dirAbs, LIMITS.dirScanCap);
-  // `truncated` = has-next-page within the scanned window; `scanTruncated`
-  // = the directory scan itself was capped (records beyond dirScanCap are
-  // unreachable by offset). Keeping them separate prevents the paged
-  // client from requesting empty pages forever (BC-VI-007 review P1-1).
-  out.scanTruncated = scanned.truncated;
-  const names = scanned.entries
+  // Enumerate record files only, over the whole store — never a mixed
+  // entry window. The previous readDirBounded(dir, dirScanCap) counted
+  // every entry (json records AND .md companions) toward the cap, so in a
+  // mixed store records beyond the first 501 entries were unreachable by
+  // offset while `truncated` still read false (543). Semantics now match
+  // listTasks/listPlans: enumerate, filter to .json records, read and
+  // sort once, then paginate over the full list. The hard response bound
+  // remains the page limit (LIMITS.maxListLimit); the scan is not capped,
+  // so `scanTruncated` stays false and `truncated` is exactly "a next
+  // page is reachable via limit/offset". `total` mirrors plans: valid
+  // records available to paginate (malformed entries stay separate).
+  const names = fs.readdirSync(dirAbs, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
     .map((entry) => entry.name)
     .sort();
@@ -173,13 +181,14 @@ function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE,
       });
     }
   }
-  // Date order is applied to the whole scanned window before paging so
+  // Date order is applied to the whole store before paging so
   // page 1 holds the most recent entries (BC-VI-012); without a sortKey
   // the filename order above is kept for legacy consumers.
   if (options.sortKey) {
     sortByDateKey(all, options.sortKey, options.order,
       (x) => x?.id);
   }
+  out.total = all.length;
   const off = offset ?? 0;
   const lim = limit ?? all.length;
   out.items = all.slice(off, off + lim);
@@ -493,10 +502,10 @@ export function createApiQueries(ctx, options = {}) {
   function tasks({ limit, offset, order }) {
     const dir = resolveInside(ctx.projectRoot,
       ctx.config.paths.tasks, 'paths.tasks');
-    const { items, malformed, truncated, scanTruncated } = listStoreDir(
+    const { items, malformed, total, truncated, scanTruncated } = listStoreDir(
       dir, (id) => taskSummary(getTask(ctx, id)), limit, offset, UUID_RE,
       { sortKey: (t) => t.updatedAt ?? t.createdAt, order });
-    return { tasks: items, malformed, truncated, scanTruncated };
+    return { tasks: items, malformed, total, truncated, scanTruncated };
   }
 
   // `GET /api/tasks/link-suggest`: candidate edges the registry does not

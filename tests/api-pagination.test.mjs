@@ -5,10 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { createApiServer } from '../src/api/server.mjs';
 import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { preparePlan } from '../src/core/plans.mjs';
-import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
+import { createTask } from '../src/core/tasks.mjs';
+import {
+  bootstrappedMiniCtx, cleanup, readJson, writeJson,
+} from './helpers.mjs';
 
 const CONFIG_REL = '.scopegrain/config.json';
 
@@ -125,6 +129,75 @@ test('plan-docs without params returns the full scanned list beyond the HTTP 200
     assert.equal(all.body.docs.length, 205);
     assert.equal(all.body.total, 205);
     assert.equal(all.body.scanTruncated, false);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+test('tasks paginate the whole mixed json+md store beyond the old 501 scan cap', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    // One real record as clone template; every clone gets its own UUID,
+    // title and a strictly increasing chronology (history follows, as in
+    // api-list-order). A .md companion per task mirrors the real corpus
+    // (.scopegrain/tasks carries json records plus rendered .md docs), so
+    // the directory holds 2 * COUNT entries — well above dirScanCap (501).
+    const template = createTask(ctx, {
+      title: 'bulk-template', contract: 'c', authorContext: 'a', scope: [],
+    });
+    const tasksRel = ctx.config.paths.tasks;
+    const base = readJson(dir, `${tasksRel}/${template.id}.json`);
+    const COUNT = 530;
+    const baseMs = Date.UTC(2027, 0, 1);
+    const idsAsc = [];
+    for (let i = 0; i < COUNT; i += 1) {
+      const id = i === 0 ? template.id : randomUUID();
+      const iso = new Date(baseMs + i * 60_000).toISOString();
+      const rec = {
+        ...base,
+        id,
+        title: `bulk-${i}`,
+        createdAt: iso,
+        updatedAt: iso,
+        history: Array.isArray(base.history)
+          ? base.history.map((h) => ({ ...h, at: iso })) : base.history,
+      };
+      writeJson(dir, `${tasksRel}/${id}.json`, rec);
+      fs.writeFileSync(
+        path.join(dir, ...tasksRel.split('/'), `${id}.md`), '# Doc\n', 'utf8');
+      idsAsc.push(id);
+    }
+
+    // Legacy shape without params: the paged default (200) still applies,
+    // now with the honest total and a reachable next page.
+    const legacy = await srv.get('/api/tasks');
+    assert.equal(legacy.status, 200);
+    assert.equal(legacy.body.tasks.length, 200);
+    assert.equal(legacy.body.total, COUNT);
+    assert.equal(legacy.body.truncated, true);
+
+    const page1 = await srv.get('/api/tasks?limit=500&offset=0');
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.tasks.length, 500);
+    assert.equal(page1.body.total, COUNT);
+    assert.equal(page1.body.truncated, true);
+    assert.equal(page1.body.scanTruncated, false);
+    assert.deepEqual(page1.body.malformed, []);
+
+    const page2 = await srv.get('/api/tasks?limit=500&offset=500');
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.tasks.length, COUNT - 500);
+    assert.equal(page2.body.total, COUNT);
+    assert.equal(page2.body.truncated, false);
+    assert.equal(page2.body.scanTruncated, false);
+
+    // The two pages traverse the whole store: date-desc sequence with no
+    // gaps and no overlaps (a duplicated id would break the deepEqual).
+    const seen = [...page1.body.tasks, ...page2.body.tasks].map((t) => t.id);
+    assert.deepEqual(seen, [...idsAsc].reverse());
+    assert.equal(new Set(seen).size, COUNT);
   } finally {
     await srv.close();
     cleanup(dir);

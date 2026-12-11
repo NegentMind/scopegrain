@@ -108,7 +108,7 @@ unknown paths 404; unknown query parameters 400.
 | --- | --- |
 | `GET /api/health` | `{status, api, schemaVersion, serverTime, startedAt, stamp, stale, reloadMode}` |
 | `GET /api/workspace` | project summary, workspace descriptor (or `null` when not enrolled), store counts, areas |
-| `GET /api/tasks?limit=&offset=&order=` | task summaries + `malformed[]` + `truncated` |
+| `GET /api/tasks?limit=&offset=&order=` | task summaries + `malformed[]` + `total` (paginable valid records) + `truncated`/`scanTruncated` |
 | `GET /api/tasks/:id` | full task record (`contract`/`authorContext` capped) |
 | `GET /api/tasks/link-suggest` | candidate edges the registry lacks (plan-DAG gaps, similar titles): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — read-only, applied via `task link --apply`; the Graph view lists them |
 | `GET /api/tasks/:id/doc` | rendered task document (`<paths.tasks>/<uuid>.md` via `task doc`) or `doc: null` |
@@ -172,12 +172,17 @@ Journal operation `state` values: `committed`, `prepared` (unconfirmed),
   `journal/operations`, `captures`, `checklists`, `reports`, `sessions`,
   `approvals`): ordering applies before pagination and entries without a
   known date always sort last.
-- Directory scans cap at 501 entries. In paginated lists and in
-  `plan-docs`, `truncated` means a next page is reachable via
+- `plan-docs`, `journal/operations` and `reports` scans cap at 501
+  entries: there, `truncated` means a next page is reachable via
   `limit`/`offset` and `scanTruncated` means the scan itself was capped
-  (records unreachable by offset); `artifact-docs` is not paginated:
-  its `truncated` marks the scan cap and `total` keeps the real name
-  count.
+  (records unreachable by offset). The JSON-store lists (`tasks`,
+  `artifacts`, `captures`, `checklists`, `sessions`, `approvals`)
+  enumerate every `.json` record in the store — non-record files (e.g.
+  task `.md` docs) do not consume the scan — and paginate over the full
+  list: `scanTruncated` is `false` and `truncated` marks exactly the
+  reachable next page; `tasks` also exposes `total`. `artifact-docs`
+  is not paginated: its `truncated` marks the scan cap and `total`
+  keeps the real name count.
 - Every truncated response is declared in the UI: a suffix next to the
   affected figure or a window note; no per-record cut text is presented
   as whole (`bodyTruncated`, `titleTruncated`, `contractTruncated`,
