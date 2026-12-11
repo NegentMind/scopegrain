@@ -117,6 +117,10 @@ function shimPackageRoots(candidateAbs) {
 // the absolute dev launch even if an unrelated global copy is on PATH, and
 // existing dev-checkout rendering stays byte-identical. Returns the
 // absolute candidate path or null.
+/**
+ * @param {{ serverPath?: string, env?: Record<string, string>, platform?: string }} [options]
+ * @returns {string | null}
+ */
 export function resolveScopegrainShimOnPath({
   serverPath, env = process.env, platform = process.platform,
 } = {}) {
