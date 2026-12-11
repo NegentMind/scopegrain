@@ -677,6 +677,25 @@ configuracion siguen siendo dependientes del host — el margen entre el
 deadline del hook y el del bridge solo reduce la probabilidad de un kill,
 no puede convertirse en una garantia absoluta desde el cliente.
 
+Endurecimiento del bridge (tarea 643): dos decisiones declaradas cierran
+los opcionales de la revision de la 552/554 sin cambiar la semantica
+alli cerrada. (1) Stdin ilegible: quien envia JSON por stdin es el hook
+`PreToolUse` de Devin/Antigravity (el plugin de OpenCode siempre
+serializa JSON, y la propuesta manual de Claude nunca invoca el bridge:
+su wrapper llama a `task gate` sin parsear stdin), asi que un stdin no
+vacio que no parsea como JSON es entrada malformada, no una forma
+legitima: el bridge deniega fail-closed con motivo legible, sin evaluar
+el gate y por tanto sin linea en el registro de decisiones. El stdin
+vacio (o solo espacios, o terminal) sigue siendo «sin payload» y degrada
+a la decision solo-accion/tarea-activa declarada en la 552. (2) Exceso
+de rutas: ya no se capa en silencio en 8. Se evaluan TODAS las rutas
+extraidas bajo un unico deadline compartido (el mismo presupuesto total
+que tenia una sola evaluacion); gana la mas estricta y, si el presupuesto
+se agota a mitad de la lista, se deniega fail-closed en vez de aprobar
+la cola sin evaluar. Trade-off aceptado: una edicion legitima de varios
+ficheros completa cuando todas estan en scope, al coste de un spawn del
+gate por ruta; la latencia queda acotada dentro del deadline del hook.
+
 Registro de decisiones (tarea 553): cada evaluacion de `task gate` —
 permitida, denegada, require-gate (registrada como `ask`) o error de
 evaluacion — se anade como una linea JSON a

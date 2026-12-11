@@ -672,6 +672,25 @@ or a host that does not load the configuration remain host-dependent — the
 margin between the hook deadline and the bridge deadline only lowers the
 probability of a kill, it cannot become an absolute client-side guarantee.
 
+Bridge hardening (task 643): two declared decisions close the
+non-blocking optionals from the 552/554 review without changing the
+semantics settled there. (1) Illegible stdin: the sender of JSON on
+stdin is the Devin/Antigravity `PreToolUse` hook (the OpenCode plugin
+always serializes JSON, and Claude's manual proposal never invokes the
+bridge: its wrapper calls `task gate` without parsing stdin), so a
+non-empty stdin that does not parse as JSON is malformed input, not a
+legitimate shape: the bridge denies fail-closed with a legible reason,
+without evaluating the gate and therefore with no line in the decision
+log. Empty stdin (or whitespace-only, or a terminal) still means "no
+payload" and degrades to the action/active-task-only decision declared
+in 552. (2) Path excess: extraction no longer silently caps at 8. Every
+extracted path is evaluated under one shared deadline (the same total
+budget a single evaluation had); the strictest result wins and, if the
+budget runs out mid-list, the call denies fail-closed instead of
+approving the unevaluated tail. Accepted trade-off: a legitimate
+multi-file edit completes when every path is in scope, at the cost of
+one gate spawn per path; latency stays bounded inside the hook deadline.
+
 ## Activation And Recovery
 
 Inspect the complete generated activation plan, source, destination,
