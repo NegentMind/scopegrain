@@ -814,6 +814,24 @@ export interface JournalOperationDetail {
     decidedAt: string;
     [key: string]: unknown;
   } | null;
+  commitConfirmedAt?: string | null;
+}
+
+// Unacknowledged journal events awaiting remote ack (BC-VI-027).
+export interface JournalPendingItem {
+  operationId: string;
+  eventId: string;
+  journalSequence: number;
+  state: string;
+  intentDigest: string;
+  sourceKind: string;
+  recordId: string;
+  operation: string;
+}
+
+export interface JournalPendingList {
+  pending: JournalPendingItem[];
+  nextAfterSequence: number | null;
 }
 
 export type CaptureStatus =
@@ -1143,20 +1161,25 @@ export const api = {
   artifact: (kind: ArtifactKind, id: string) =>
     request<{ artifact: ArtifactSummary }>(
       `/api/artifacts/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`),
-  journalOperations: (limit = 200, offset = 0, order?: ListOrder) =>
+  journalOperations: (limit = 200, offset = 0, order?: ListOrder, archived = false) =>
     request<JournalOperationList>(
       `/api/journal/operations?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
-      (order ? `&order=${encodeURIComponent(order)}` : '')),
+      (order ? `&order=${encodeURIComponent(order)}` : '') +
+      (archived ? `&archived=1` : '')),
   journalOperation: (id: string) =>
     request<JournalOperationDetail>(
       `/api/journal/operations/${encodeURIComponent(id)}`),
+  journalPending: (limit = 50, afterSequence = 0) =>
+    request<JournalPendingList>(
+      `/api/journal/pending?limit=${encodeURIComponent(limit)}&afterSequence=${encodeURIComponent(afterSequence)}`),
   captures: (limit = 200, offset = 0, order?: ListOrder) =>
     request<CaptureList>(
       `/api/captures?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
       (order ? `&order=${encodeURIComponent(order)}` : '')),
-  memory: (log: MemoryLogName, tail = 200) =>
+  memory: (log: MemoryLogName, tail = 200, archives = false) =>
     request<MemoryLogResult>(
-      `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}`),
+      `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}` +
+      (archives ? `&archives=1` : '')),
   goals: () => request<GoalList>('/api/goals'),
   goal: (id: string) =>
     request<GoalRollup>(`/api/goals/${encodeURIComponent(id)}`),

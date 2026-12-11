@@ -124,10 +124,11 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |
 | `GET /api/artifacts?kind=&limit=&offset=&order=` | `kind` requerido, uno de `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | documento de artefacto (`body` truncado) |
-| `GET /api/journal/operations?limit=&offset=&order=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds` |
-| `GET /api/journal/operations/:id` | intent completo con eventos + recibo de recuperacion |
-| `GET /api/captures?limit=&offset=&order=` | `status` por captura + `ownershipConfirmed` + registro acotado o error |
-| `GET /api/memory` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
+| `GET /api/journal/operations?limit=&offset=&order=&archived=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds`; `archived=1` lista `journal/archive/operations` en lugar de las vivas (otro valor: 400 `INVALID_QUERY`) |
+| `GET /api/journal/operations/:id` | intent completo con eventos + recibo de recuperacion + `commitConfirmedAt` (instante de confirmacion del commit, `null` si el registro no lo trae) |
+| `GET /api/journal/pending?limit=&afterSequence=` | eventos confirmados/preparados sin ack remoto (outbox del journal) paginados por cursor de secuencia: `{pending, nextAfterSequence}`; la vista Diario los lista con conteo cargado (`+` si hay mas paginas) |
+| `GET /api/captures?limit=&offset=&order=` | `status` por captura + `ownershipConfirmed` + registro acotado o error; la vista Capturas filtra por `category` sobre lo cargado (las propuestas de regla son capturas con `category='rule'`) |
+| `GET /api/memory?log=&tail=&archives=` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; `archives=1` incluye los segmentos archivados; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
 | `GET /api/reports` / `GET /api/reports/:name` | reportes guardados por `report save` |

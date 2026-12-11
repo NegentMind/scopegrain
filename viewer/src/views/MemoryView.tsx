@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -50,10 +51,11 @@ export function MemoryView() {
   const locale = useLocale();
   const [log, setLog] = useState<MemoryLogName>('lessons');
   const [tail, setTail] = useState(200);
+  const [archives, setArchives] = useState(false);
   const { data, loading, error, reload } = useApi(
-    () => api.memory(log, tail),
-    [log, tail],
-    `memory:${log}:${tail}`,
+    () => api.memory(log, tail, archives),
+    [log, tail, archives],
+    `memory:${log}:${tail}:${archives ? 'arch' : 'live'}`,
   );
 
   if (loading) return <ListSkeleton />;
@@ -108,6 +110,15 @@ export function MemoryView() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={archives}
+            onClick={() => setArchives((v) => !v)}
+          >
+            {t('memory.includeArchives')}
+          </Button>
           </div>
         </div>
       </CardHeader>

@@ -21,7 +21,7 @@ ejecución).
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 175 subcomandos registrados en 46 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 43 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 10 de escritura (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 38 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
+| API local `src/api/server.mjs` | 39 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 145 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
@@ -245,17 +245,17 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — <!-- GENERATED:api-route-count -->38<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
+## 4. API local — <!-- GENERATED:api-route-count -->39<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
 `plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
-`artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` · `captures` ·
-`memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
-`metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
-`approvals/:id` · `catalog` · `catalog/:kind/:id` · `verify` · `vantadb` · `workflow` ·
-`graph/files` · `rules`
+`artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` ·
+`journal/pending` · `captures` · `memory` · `checklists` · `constitution` · `active-task` ·
+`goals` · `goals/:id` · `metrics` · `reports` · `reports/:name` · `sessions` ·
+`sessions/:id` · `approvals` · `approvals/:id` · `catalog` · `catalog/:kind/:id` ·
+`verify` · `vantadb` · `workflow` · `graph/files` · `rules`
 <!-- /GENERATED:api-route-list -->
 
 Seguridad: loopback únicamente, anti-DNS-rebinding (Host/Origin),

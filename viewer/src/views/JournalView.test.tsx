@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
   type JournalOperationSummary,
+  type JournalPendingItem,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -44,6 +45,9 @@ describe('JournalView malformed surfacing', () => {
   beforeEach(() => {
     clearApiCache();
     setLocale('en', { persist: false });
+    vi.spyOn(api, 'journalPending').mockResolvedValue({
+      pending: [], nextAfterSequence: null,
+    });
   });
 
   afterEach(() => {
@@ -67,13 +71,13 @@ describe('JournalView malformed surfacing', () => {
     expect(await screen.findByText(OPERATION_ID.slice(0, 8)))
       .toBeInTheDocument();
     expect(spy).toHaveBeenCalledWith(
-      expect.any(Number), expect.any(Number), 'desc');
+      expect.any(Number), expect.any(Number), 'desc', false);
 
     await user.click(screen.getByRole('button', { name: /Newest first/ }));
     const toggle = await screen.findByRole('button', { name: /Oldest first/ });
     await waitFor(() => expect(document.activeElement).toBe(toggle));
     expect(spy).toHaveBeenCalledWith(
-      expect.any(Number), expect.any(Number), 'asc');
+      expect.any(Number), expect.any(Number), 'asc', false);
   });
 
   it('shows the empty state plus the malformed note when only malformed entries exist', async () => {
@@ -122,7 +126,7 @@ describe('JournalView malformed surfacing', () => {
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy.mock.calls[1]).toEqual([200, 200, 'desc']);
+    expect(spy.mock.calls[1]).toEqual([200, 200, 'desc', false]);
   });
 
   it('shows valid operations and the malformed note together in the mixed case', async () => {
@@ -194,6 +198,9 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
   beforeEach(() => {
     clearApiCache();
     setLocale('en', { persist: false });
+    vi.spyOn(api, 'journalPending').mockResolvedValue({
+      pending: [], nextAfterSequence: null,
+    });
   });
 
   afterEach(() => {
@@ -333,5 +340,175 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     expect(await screen.findByText(EVENT_ID)).toBeInTheDocument();
     // Neither the list badge nor the detail recovery line renders.
     expect(screen.queryByText(/Recovery receipt/)).toBeNull();
+  });
+});
+
+describe('JournalView pending/archived surface (BC-VI-027)', () => {
+  const pendingItem = (sequence: number): JournalPendingItem => ({
+    operationId: '9'.repeat(64),
+    eventId: `11111111-1111-4111-8111-${String(sequence).padStart(12, '0')}`,
+    journalSequence: sequence,
+    state: 'committed',
+    intentDigest: 'd'.repeat(64),
+    sourceKind: 'task',
+    recordId: 'e'.repeat(64),
+    operation: 'capture-create',
+  });
+
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders pending acknowledgements and pages them by cursor', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    const spy = vi.spyOn(api, 'journalPending').mockImplementation(
+      async (_limit?: number, afterSequence?: number) => (
+        afterSequence === 0
+          ? { pending: [pendingItem(7)], nextAfterSequence: 7 }
+          : { pending: [pendingItem(9)], nextAfterSequence: null }
+      ));
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText('Pending acknowledgements'))
+      .toBeInTheDocument();
+    expect(screen.getByText('#7')).toBeInTheDocument();
+    expect(screen.getByText('capture-create')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Load more \(1\)/ }));
+
+    expect(await screen.findByText('#9')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Load more/ }))
+      .not.toBeInTheDocument();
+    expect(spy.mock.calls).toEqual([[50, 0], [50, 7]]);
+  });
+
+  it('disables Load more while a cursor page is in flight (review P2)', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    type Page = { pending: JournalPendingItem[]; nextAfterSequence: number | null };
+    let resolvePage: (v: Page) => void = () => undefined;
+    const page2 = new Promise<Page>((resolve) => { resolvePage = resolve; });
+    const spy = vi.spyOn(api, 'journalPending').mockImplementation(
+      async (_limit?: number, afterSequence?: number) => (
+        afterSequence === 0
+          ? { pending: [pendingItem(7)], nextAfterSequence: 7 }
+          : page2
+      ));
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText('#7')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: /Load more \(1\)/ });
+    await user.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+
+    resolvePage({ pending: [pendingItem(9)], nextAfterSequence: null });
+
+    expect(await screen.findByText('#9')).toBeInTheDocument();
+    expect(screen.getAllByText('#9')).toHaveLength(1);
+    expect(spy.mock.calls).toEqual([[50, 0], [50, 7]]);
+  });
+
+  it('dedupes a repeated event when appending a cursor page (review P2)', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    const first = pendingItem(7);
+    const repeated: JournalPendingItem = {
+      ...pendingItem(9),
+      eventId: first.eventId,
+    };
+    vi.spyOn(api, 'journalPending').mockImplementation(
+      async (_limit?: number, afterSequence?: number) => (
+        afterSequence === 0
+          ? { pending: [first], nextAfterSequence: 7 }
+          : { pending: [repeated], nextAfterSequence: null }
+      ));
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText('#7')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Load more \(1\)/ }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Load more/ }))
+        .not.toBeInTheDocument());
+    expect(screen.getAllByText('#7')).toHaveLength(1);
+    expect(screen.queryByText('#9')).not.toBeInTheDocument();
+    expect(screen.getByText('1 Pending acknowledgements'))
+      .toBeInTheDocument();
+  });
+
+  it('archived toggle lists archived operations with the archived flag', async () => {
+    const archivedOp: JournalOperationSummary = {
+      ...OPERATION,
+      operationId: 'a'.repeat(64),
+    };
+    const spy = vi.spyOn(api, 'journalOperations').mockImplementation(
+      async (_limit?: number, _offset?: number, _order?: 'asc' | 'desc',
+        archived?: boolean) => ({
+          operations: archived ? [archivedOp] : [OPERATION],
+          malformed: [], truncated: false,
+        }));
+    vi.spyOn(api, 'journalPending').mockResolvedValue({
+      pending: [], nextAfterSequence: null,
+    });
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText(OPERATION_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Archived' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(toggle);
+
+    expect(await screen.findByText('aaaaaaaa')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(OPERATION_ID.slice(0, 8)))
+      .not.toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'desc', true);
+  });
+
+  it('shows commitConfirmedAt in the detail when present', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalPending').mockResolvedValue({
+      pending: [], nextAfterSequence: null,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue({
+      operationId: OPERATION_ID,
+      state: 'committed',
+      intentDigest: OPERATION.intentDigest,
+      intent: {
+        schemaVersion: 1,
+        operationId: OPERATION_ID,
+        state: 'committed',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        events: [],
+      },
+      recovery: null,
+      commitConfirmedAt: '2026-01-03T00:00:00.000Z',
+    } as Awaited<ReturnType<typeof api.journalOperation>>);
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+    expect(document.querySelector('[title="2026-01-03T00:00:00.000Z"]'))
+      .not.toBeNull();
   });
 });

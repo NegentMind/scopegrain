@@ -180,7 +180,22 @@ export function CapturesView() {
 
   const captures = list.items;
   const malformed = list.malformed;
-  const stopIdx = Math.max(0, captures.findIndex((c) => c.id === openId));
+  // Category filter over loaded captures (BC-VI-027): rule proposals are
+  // captures with category 'rule'; the Catalog hint sends users here.
+  const [category, setCategory] = useState('');
+  const categories = useMemo(
+    () => [...new Set(
+      captures.flatMap((c) => (c.record ? [c.record.category] : [])),
+    )].sort(),
+    [captures],
+  );
+  const filteredCaptures = category
+    ? captures.filter((c) => c.record?.category === category)
+    : captures;
+  const stopIdx = Math.max(
+    0,
+    filteredCaptures.findIndex((c) => c.id === openId),
+  );
   const selected = captures.find((c) => c.id === openId) ?? null;
   const byStatus = new Map<string, number>();
   for (const c of captures) {
@@ -200,6 +215,29 @@ export function CapturesView() {
               flipping order never drops focus (BC-VI-012 review P1). */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <SortOrderToggle order={order} onChange={setOrder} />
+            <select
+              aria-label={t('captures.category')}
+              value={category}
+              onChange={(e) => {
+                const next = e.target.value;
+                setCategory(next);
+                // Review P3: close a detail whose row the new filter
+                // hides, instead of leaving an orphaned panel whose
+                // close would try to focus a filtered-out row. Focus
+                // stays on this select (the triggering control).
+                if (openId && next
+                  && !captures.some(
+                    (c) => c.id === openId && c.record?.category === next)) {
+                  setOpenId(null);
+                }
+              }}
+              className="h-8 rounded-md border bg-background px-2 text-xs"
+            >
+              <option value="">{t('captures.allCategories')}</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
             {captures.length > 0 ? (
               <>
                 <span className="text-xs font-medium tabular-nums">
@@ -221,6 +259,8 @@ export function CapturesView() {
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : captures.length === 0 ? (
             <EmptyBox>{t('captures.empty')}</EmptyBox>
+          ) : filteredCaptures.length === 0 ? (
+            <EmptyBox>{t('captures.noCategoryMatch')}</EmptyBox>
           ) : (
             <Table>
               <TableHeader>
@@ -234,7 +274,7 @@ export function CapturesView() {
                 </TableRow>
               </TableHeader>
               <TableBody {...roving}>
-                {captures.map((c, i) => (
+                {filteredCaptures.map((c, i) => (
                   <SelectableRow
                     key={c.id}
                     id={`capture-row-${c.id}`}

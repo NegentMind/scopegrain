@@ -38,6 +38,26 @@ const PROVED: CaptureItem = {
   locator: { operationId: OP_ID, eventId: EVENT_ID },
 };
 
+const RULE_PROPOSAL: CaptureItem = {
+  id: '723e4567-e89b-42d3-a456-000000000007',
+  status: 'proved',
+  ownershipConfirmed: true,
+  record: {
+    kind: 'scopegrain.capture',
+    revision: 0,
+    category: 'rule',
+    title: 'Rule proposal capture',
+    summary: 'Propose a new rule.',
+    summaryTruncated: false,
+    subjectId: 'rules',
+    supersedes: null,
+    capturedAt: '2026-12-02T10:00:00.000Z',
+    provenance: { basis: 'declared', origin: 'local-cli' },
+  },
+  scope: { areaIds: [AREA_ID] },
+  locator: { operationId: OP_ID, eventId: EVENT_ID },
+};
+
 const BROKEN: CaptureItem = {
   id: BROKEN_ID,
   status: 'drifted',
@@ -269,5 +289,34 @@ describe('CapturesView detail rendering', () => {
       expect(document.getElementById('capture-detail')).toBeNull());
     expect(row).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it('filters loaded captures by category, including rule proposals (BC-VI-027)', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED, RULE_PROPOSAL], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    expect(await screen.findByText('Locale preference')).toBeInTheDocument();
+    expect(screen.getByText('Rule proposal capture')).toBeInTheDocument();
+
+    // Open the preference detail first: filtering it out must close
+    // the detail instead of leaving an orphaned panel (review P3).
+    await user.click(screen.getByText('Locale preference'));
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+
+    const select = screen.getByLabelText('Category');
+    await user.selectOptions(select, 'rule');
+
+    expect(screen.getByText('Rule proposal capture')).toBeInTheDocument();
+    expect(screen.queryByText('Locale preference')).not.toBeInTheDocument();
+    expect(screen.queryByText('Prefer Spanish answers.'))
+      .not.toBeInTheDocument();
+
+    await user.selectOptions(select, '');
+    expect(screen.getByText('Locale preference')).toBeInTheDocument();
+    expect(screen.getByText('Rule proposal capture')).toBeInTheDocument();
   });
 });

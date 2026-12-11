@@ -20,6 +20,7 @@ import {
   api,
   type JournalOperationDetail,
   type JournalOperationSummary,
+  type JournalPendingItem,
   type ListOrder,
   type MalformedEntry,
 } from '@/lib/api';
@@ -48,12 +49,13 @@ export function JournalView() {
   const locale = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
   const [order, setOrder] = useState<ListOrder>('desc');
+  const [archived, setArchived] = useState(false);
   const list = usePagedList<JournalOperationSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (o) => o.operationId,
-    resetKey: order,
+    resetKey: `${order}:${archived ? 'archived' : 'live'}`,
     fetchPage: async (limit, offset) => {
-      const r = await api.journalOperations(limit, offset, order);
+      const r = await api.journalOperations(limit, offset, order, archived);
       return {
         items: r.operations, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -93,8 +95,23 @@ export function JournalView() {
             {t('journal.desc')}
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
-          <div className="pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <SortOrderToggle order={order} onChange={setOrder} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={archived}
+              onClick={() => {
+                setArchived((v) => !v);
+                // Review P3: the archived listing replaces the live
+                // one; a still-open live operation must not linger
+                // as the detail while browsing the archive.
+                setSelected(null);
+              }}
+            >
+              {t('journal.archived')}
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -203,6 +220,8 @@ export function JournalView() {
         </CardContent>
       </Card>
 
+      <PendingSection />
+
       <Card
         id="journal-detail"
         role="region"
@@ -250,6 +269,113 @@ export function JournalView() {
   );
 }
 
+function PendingSection() {
+  const t = useT();
+  const [items, setItems] = useState<JournalPendingItem[]>([]);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [error, setError] = useState<{ code?: string; message: string } | null>(null);
+  const [failed, setFailed] = useState<{ after: number; append: boolean } | null>(null);
+  const load = async (after: number, append: boolean) => {
+    // Review P2: a second Load more click inside the RTT must not
+    // re-issue the same closure cursor and duplicate the page.
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const r = await api.journalPending(50, after);
+      setItems((prev) => (append
+        ? [...prev, ...r.pending.filter(
+          (it) => !prev.some((p) => p.eventId === it.eventId))]
+        : r.pending));
+      setCursor(r.nextAfterSequence);
+      setError(null);
+      setFailed(null);
+    } catch (e) {
+      setError({
+        code: (e as { code?: string }).code,
+        message: (e as Error)?.message ?? 'request failed',
+      });
+      setFailed({ after, append });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      setLoaded(true);
+    }
+  };
+  // No poll (BC-VI-027): this view is in the static/no-poll split
+  // (viz.tsx usePoll convention), and a reset-poll would discard
+  // cursor pages the user already loaded via Load more.
+  useEffect(() => { void load(0, false); }, []);
+  if (!loaded) {
+    return (
+      <Card className="min-w-0" aria-busy="true">
+        <CardContent className="py-4">
+          <ListSkeleton />
+        </CardContent>
+      </Card>
+    );
+  }
+  const retryFailed = () => {
+    if (failed) void load(failed.after, failed.append);
+  };
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle>{t('journal.pendingTitle')}</CardTitle>
+        <CardDescription>
+          {items.length}{cursor != null ? '+' : ''} {t('journal.pendingTitle')}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {error && items.length === 0 ? (
+          <ErrorBox error={error} onRetry={retryFailed} />
+        ) : items.length === 0 ? (
+          <EmptyBox>{t('journal.pendingEmpty')}</EmptyBox>
+        ) : (
+          <>
+            <ul className="space-y-1 text-xs">
+              {items.map((it) => (
+                <li key={it.eventId} className="flex flex-wrap items-baseline gap-2">
+                  <ShortId id={it.operationId} />
+                  <span className="font-mono tabular-nums text-muted-foreground">
+                    #{it.journalSequence}
+                  </span>
+                  <span className="font-mono">{it.sourceKind}</span>
+                  <span className="text-muted-foreground">{it.operation}</span>
+                  <JournalStateBadge state={it.state} />
+                </li>
+              ))}
+            </ul>
+            {/* A failed Load more keeps the loaded pages on screen
+                (review P3): retry replays the failed cursor page
+                instead of resetting to the first page. */}
+            {error ? (
+              <div className="pt-3">
+                <ErrorBox error={error} onRetry={retryFailed} />
+              </div>
+            ) : null}
+            {cursor != null ? (
+              <div className="pt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void load(cursor, true)}
+                >
+                  {t('common.loadMore')} ({items.length})
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function OperationPanel({ op }: { op: JournalOperationDetail }) {
   const t = useT();
   const locale = useLocale();
@@ -293,6 +419,11 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
           fmtDateTime(op.intent.createdAt, locale),
           op.intent.createdAt,
         )}
+        {op.commitConfirmedAt ? metaRow(
+          t('journal.confirmedAt'),
+          fmtDateTime(op.commitConfirmedAt, locale),
+          op.commitConfirmedAt,
+        ) : null}
       </dl>
       <ol className="space-y-2">
         {op.intent.events.map((ev) => (

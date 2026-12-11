@@ -93,12 +93,36 @@ describe('MemoryView log toggle group', () => {
 
     expect(await screen.findByText(/window: last 200/)).toBeInTheDocument();
     expect(screen.getByText(/\(truncated by API\)/)).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith('lessons', 200);
+    expect(spy).toHaveBeenCalledWith('lessons', 200, false);
 
     await user.click(screen.getByRole('radio', { name: '500' }));
 
     expect(await screen.findByText(/window: last 500/)).toBeInTheDocument();
     expect(screen.queryByText(/\(truncated by API\)/)).not.toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith('lessons', 500);
+    expect(spy).toHaveBeenCalledWith('lessons', 500, false);
+  });
+
+  it('archives toggle refetches with archives=true (BC-VI-027)', async () => {
+    const spy = vi.spyOn(api, 'memory').mockImplementation(
+      async (_log, tail, archives) => ({
+        log: 'lessons',
+        entries: archives ? [{ text: 'archived-entry' }] : [],
+        malformed: [],
+        truncated: false,
+        tail,
+      }),
+    );
+    const user = userEvent.setup();
+    render(<MemoryView />);
+
+    const toggle = await screen.findByRole('button', { name: 'Include archives' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('archived-entry')).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(await screen.findByText('archived-entry')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(spy).toHaveBeenCalledWith('lessons', 200, true);
   });
 });

@@ -11,7 +11,7 @@ import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
   readJsonFile, removeIfExists, writeFileExclusive,
   renameSyncWithRetry } from '../../core/fsx.mjs';
-import { loadLimits } from '../../core/policy.mjs';
+import { loadJournalPolicy, loadLimits } from '../../core/policy.mjs';
 import {
   isUUID, listGoals, readWorklog, taskMetrics,
 } from '../../core/worklog.mjs';
@@ -28,7 +28,7 @@ import {
   planRunState, planStatus, planWaves,
 } from '../../core/plans.mjs';
 import { artifactDirRel, getArtifact, listArtifacts } from '../../core/artifacts.mjs';
-import { getJournalOperation } from '../../core/journal.mjs';
+import { getJournalOperation, listJournalPending } from '../../core/journal.mjs';
 import { bindWorkspace, getWorkspace } from '../../core/workspaces.mjs';
 import { createCaptureStore } from '../../core/captures.mjs';
 import { classifyWork } from '../../core/methodology-data.mjs';
@@ -91,6 +91,9 @@ export function parseListOptions(url) {
       { min: 0, max: Number.MAX_SAFE_INTEGER - 1, label: 'offset' }),
     // 'desc' = most recent first (BC-VI-012 default for date-ordered lists).
     order: orderRaw ?? 'desc',
+    // Cursor for sequence-ordered feeds (journal pending, BC-VI-027).
+    afterSequence: boundedInt(url.searchParams.get('afterSequence'), 0,
+      { min: 0, max: Number.MAX_SAFE_INTEGER - 1, label: 'afterSequence' }),
   };
 }
 
@@ -390,6 +393,10 @@ export function createApiQueries(ctx, options = {}) {
   const journalOpsDirAbs = () =>
     resolveInside(ctx.projectRoot,
       stateDirRel('journal/operations'), 'journal operations');
+
+  const journalArchiveOpsDirAbs = () =>
+    resolveInside(ctx.projectRoot,
+      stateDirRel('journal/archive/operations'), 'journal archive operations');
 
   const capturesDirAbs = () =>
     resolveInside(ctx.projectRoot,
@@ -878,24 +885,92 @@ export function createApiQueries(ctx, options = {}) {
     return { artifact: artifactSummary(a) };
   }
 
-  function journalOperations({ limit, offset, order }) {
+  function journalOperations({ limit, offset, order, archived }) {
+    if (archived !== null && archived !== undefined
+      && archived !== '0' && archived !== '1') {
+      throw err('INVALID_QUERY', `archived must be '0' or '1'`);
+    }
     const boundNow = boundOrThrow();
     const { items, malformed, truncated, scanTruncated } = listUuidDirs(
-      journalOpsDirAbs(),
+      archived === '1' ? journalArchiveOpsDirAbs() : journalOpsDirAbs(),
       (id) => operationSummary(getJournalOperation(boundNow, id), id),
       limit, offset, { sortKey: (o) => o.createdAt, order });
     return { operations: items, malformed, truncated, scanTruncated };
   }
 
+  // Unacknowledged committed/prepared events awaiting remote ack
+  // (BC-VI-027): cursor-paged by journalSequence over the core outbox.
+  // Review P1: parseListOptions defaults limit to the generic list
+  // default (200), above the journal policy maxPageSize (100) — the
+  // absent-vs-explicit distinction arrives as limitRaw from the route
+  // so a bare GET uses the core defaultPageSize and an explicit limit
+  // over the journal cap fails as INVALID_QUERY here, not as a core
+  // INVALID_JOURNAL_INPUT leaking through the facade.
+  function journalPending({ limit, limitRaw, afterSequence }) {
+    const policy = loadJournalPolicy();
+    let effectiveLimit;
+    if (limitRaw !== null && limitRaw !== undefined) {
+      if (limit > policy.maxPageSize) {
+        throw err('INVALID_QUERY',
+          `limit must be <= ${policy.maxPageSize} for journal pending`);
+      }
+      effectiveLimit = limit;
+    }
+    const { items, nextAfterSequence } = listJournalPending(
+      boundOrThrow(), {
+        afterSequence,
+        ...(effectiveLimit === undefined ? {} : { limit: effectiveLimit }),
+      });
+    return {
+      pending: items.map((it) => ({
+        operationId: it.operationId,
+        eventId: it.event.eventId,
+        journalSequence: it.event.journalSequence,
+        state: it.state,
+        intentDigest: it.intentDigest,
+        sourceKind: it.event.sourceKind,
+        recordId: it.event.recordId,
+        operation: it.event.operation,
+      })),
+      nextAfterSequence,
+    };
+  }
+
   function journalOperation(id) {
     const operationId = requireUuid(id, 'operation id');
     const loaded = getJournalOperation(boundOrThrow(), operationId);
+    // commit.confirmedAt (BC-VI-027): the core validates the commit
+    // record during load and discards the timestamp; re-read it here
+    // (live location first, archive fallback like operationBase).
+    let commitConfirmedAt = null;
+    for (const base of [`journal/operations/${operationId}`,
+      `journal/archive/operations/${operationId}`]) {
+      try {
+        const abs = resolveInside(
+          ctx.projectRoot, stateDirRel(`${base}/commit.json`), 'journal commit');
+        // Bounded, strict-UTF8 read (review P3), and only accept the
+        // timestamp when the record identity matches the loaded
+        // operation — a parseable record for another operation (or
+        // without a string confirmedAt) falls through to the next
+        // location instead of ending the search.
+        const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+        const raw = JSON.parse(decodeUtf8Strict(
+          limited.content, 'MALFORMED', 'journal commit'));
+        if (typeof raw?.confirmedAt === 'string'
+          && raw.operationId === operationId
+          && raw.intentDigest === loaded.intentDigest) {
+          commitConfirmedAt = raw.confirmedAt;
+          break;
+        }
+      } catch { /* absent in this location: try the next one */ }
+    }
     return {
       operationId,
       state: loaded.state,
       intentDigest: loaded.intentDigest,
       intent: loaded.intent,
       recovery: loaded.recovery,
+      commitConfirmedAt,
     };
   }
 
@@ -950,8 +1025,12 @@ export function createApiQueries(ctx, options = {}) {
     }
     const tail = boundedInt(url.searchParams.get('tail'),
       LIMITS.defaultListLimit, { min: 1, max: 1000, label: 'tail' });
+    const archivesRaw = url.searchParams.get('archives');
+    if (archivesRaw !== null && archivesRaw !== '0' && archivesRaw !== '1') {
+      throw err('INVALID_QUERY', `archives must be '0' or '1'`);
+    }
     const { entries, malformed, truncated, tail: servedTail } =
-      readWorklog(ctx, log, { tail });
+      readWorklog(ctx, log, { tail, archives: archivesRaw === '1' });
     return {
       log, entries, truncated, tail: servedTail,
       malformed: malformed.map((m) => ({
@@ -1792,7 +1871,7 @@ export function createApiQueries(ctx, options = {}) {
     health, workspace, tasks, task, taskDoc, plans, plan,
     planStatus: planStatusDetail,
     planDocs, planDoc, artifactDocs, artifactDoc,
-    artifacts, artifact, journalOperations, journalOperation, captures,
+    artifacts, artifact, journalOperations, journalOperation, journalPending, captures,
     memory, goals, goal: (id) => goalRollup(ctx, id), metrics, reports,
     report,
     sessions, session, approvals, approval, catalog, catalogDoc,

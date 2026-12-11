@@ -122,10 +122,11 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/artifact-docs/:kind/:name` | artifact document contents (`*.md` slug bounded to the kind's dirs) |
 | `GET /api/artifacts?kind=&limit=&offset=&order=` | `kind` required, one of `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | artifact document (`body` capped) |
-| `GET /api/journal/operations?limit=&offset=&order=` | operation summaries: `state`, `eventCount`, `sourceKinds`, `recordIds` |
-| `GET /api/journal/operations/:id` | full intent with events + recovery receipt |
-| `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error |
-| `GET /api/memory` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
+| `GET /api/journal/operations?limit=&offset=&order=&archived=` | operation summaries: `state`, `eventCount`, `sourceKinds`, `recordIds`; `archived=1` lists `journal/archive/operations` instead of the live ones (any other value: 400 `INVALID_QUERY`) |
+| `GET /api/journal/operations/:id` | full intent with events + recovery receipt + `commitConfirmedAt` (commit confirmation instant, `null` when the record does not carry it) |
+| `GET /api/journal/pending?limit=&afterSequence=` | committed/prepared events without remote ack (journal outbox), sequence-cursor paged: `{pending, nextAfterSequence}`; the Journal view lists them with a loaded count (`+` when more pages exist) |
+| `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error; the Captures view filters by `category` over the loaded set (rule proposals are captures with `category='rule'`) |
+| `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
 | `GET /api/reports` / `GET /api/reports/:name` | saved status reports from `report save` |
