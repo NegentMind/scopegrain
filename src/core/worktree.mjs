@@ -30,7 +30,7 @@ import {
   renameSyncWithRetry, writeFileExclusive,
 } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
-import { resolveInside } from './paths.mjs';
+import { assertNoSymlinkChain, resolveInside } from './paths.mjs';
 import { terminalStates } from './policy.mjs';
 import { listPlans } from './plans.mjs';
 import { listTasks } from './tasks.mjs';
@@ -429,6 +429,50 @@ function dirHash(dirAbs) {
   return hash.digest('hex');
 }
 
+// SEC-05 (task 534): remove ONLY the injected .opencode mirror, never
+// following a symlink/junction substituted at the mirror path. The
+// guarantee is made here with lstat instead of relying on rmSync's
+// link handling, which varies across runtimes. Reuses the 532
+// containment primitive (assertNoSymlinkChain) — no duplicated chain
+// logic. Behavior by leaf type, chosen by recoverability:
+// - leaf is a symlink/junction: unlink ONLY the link (unlink removes
+//   the reparse point, never its target) and report the mirror
+//   dropped. The flow is recoverable afterwards — remove proceeds to
+//   `git worktree remove`, sync recreates the mirror — so no error.
+// - leaf is a real directory: full-chain lstat re-verification, then
+//   the historical recursive rm.
+// - leaf is any other non-directory (e.g. a planted regular file):
+//   non-recursive rm (unlink equivalent; cannot escape the root).
+// - any INTERMEDIATE segment (the worktree root included) is a link:
+//   assertNoSymlinkChain raises SYMLINK_REJECTED and nothing is
+//   deleted — the root is git's directory, never ours to unlink.
+// Residual TOCTOU, same caveat as 532's mkdirpVerified: without
+// openat2/O_NOFOLLOW a segment swapped between the final lstat and
+// the rm can still race the operation; the check narrows the window
+// to the operation itself and makes the planted substitution fail
+// closed (or unlink-only) instead of recursing through the link.
+function removeInheritedMirror(wtPath, dest) {
+  const st = lstatOrNull(dest);
+  if (!st) return false;
+  const root = path.resolve(wtPath);
+  // Chain ABOVE the leaf must be link-free (root included). The leaf
+  // itself is handled by the unlink-only branch below, so verify the
+  // parent chain here; assertNoSymlinkChain(root, dest) would also
+  // reject the leaf.
+  assertNoSymlinkChain(root, path.dirname(path.resolve(dest)));
+  if (st.isSymbolicLink()) {
+    fs.unlinkSync(dest);
+    return true;
+  }
+  if (!st.isDirectory()) {
+    fs.rmSync(dest, { force: true });
+    return true;
+  }
+  assertNoSymlinkChain(root, dest);
+  fs.rmSync(dest, { recursive: true, force: true });
+  return true;
+}
+
 // Remove ONLY our injected .opencode artifact (never tracked content)
 // so `git worktree remove` does not refuse on our own mirror.
 function dropInjectedOpencode(wtPath, mode) {
@@ -441,8 +485,7 @@ function dropInjectedOpencode(wtPath, mode) {
   const root = path.resolve(wtPath);
   const resolved = path.resolve(dest);
   if (resolved !== path.join(root, '.opencode')) return false;
-  fs.rmSync(dest, { recursive: true, force: true });
-  return true;
+  return removeInheritedMirror(wtPath, dest);
 }
 
 // --- status / blockers -------------------------------------------------
@@ -833,13 +876,17 @@ export function applyWorktreeSync(ctx, ref) {
       if (trackedOpencode(plan.path)) {
         mode = 'checkout';
       } else {
-        fs.rmSync(dest, { recursive: true, force: true });
+        // SEC-05: a junction substituted for the copy mirror must be
+        // unlink-only, never recursed through (534 guard).
+        removeInheritedMirror(plan.path, dest);
         fs.cpSync(source, dest, { recursive: true });
         refreshed = true;
       }
     } else if (source && mode === 'symlink') {
-      const st = lstatOrNull(dest);
-      if (st) fs.rmSync(dest, { recursive: true, force: true });
+      // SEC-05: dropping the old link is unlink-only by construction
+      // (534 guard) — a junction swapped in for the legitimate link
+      // pointing at the canonical source must not be recursed through.
+      removeInheritedMirror(plan.path, dest);
       try {
         fs.symlinkSync(source, dest, 'dir');
         mode = 'symlink';

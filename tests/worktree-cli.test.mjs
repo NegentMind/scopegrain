@@ -268,3 +268,95 @@ test('worktree rejects invalid names, main-worktree removal and unknowns',
       cleanup(f.parent);
     }
   });
+
+// SEC-05 / task 534: the .opencode mirror this surface injected is
+// dropped before `git worktree remove` (and refreshed by sync) with a
+// recursive delete. If the mirror was substituted by a symlink/
+// junction to a directory OUTSIDE the worktree (sentinel), the drop
+// must unlink ONLY the link — never recurse through it — so the
+// sentinel and its content stay intact.
+function makeSentinel(parent) {
+  const sentinel = path.join(parent, 'sentinel');
+  fs.mkdirSync(path.join(sentinel, 'sub'), { recursive: true });
+  writeFile(sentinel, 'keep.txt', 'KEEP\n');
+  writeFile(sentinel, 'sub/deep.txt', 'DEEP\n');
+  return sentinel;
+}
+
+function assertSentinelIntact(sentinel) {
+  assert.equal(fs.readFileSync(path.join(sentinel, 'keep.txt'), 'utf8'),
+    'KEEP\n', 'sentinel file must survive mirror cleanup');
+  assert.equal(
+    fs.readFileSync(path.join(sentinel, 'sub', 'deep.txt'), 'utf8'),
+    'DEEP\n', 'sentinel nested file must survive mirror cleanup');
+}
+
+function substituteMirrorWithJunction(wtPath, sentinel) {
+  // Setup only: at this point the mirror is still the artifact the
+  // create step injected (real copy dir on Windows, live link to the
+  // canonical .opencode on POSIX); replacing it is the attack.
+  fs.rmSync(path.join(wtPath, '.opencode'),
+    { recursive: true, force: true });
+  fs.symlinkSync(sentinel, path.join(wtPath, '.opencode'), 'junction');
+  assert.ok(
+    fs.lstatSync(path.join(wtPath, '.opencode')).isSymbolicLink(),
+    'substituted mirror must be a symlink/junction');
+}
+
+test('worktree remove unlinks a junction substituted for the .opencode mirror without touching its target (SEC-05)',
+  { skip: SKIP }, async () => {
+    const f = makeRepo();
+    try {
+      const created = await call(['worktree', 'create', 'guard-wt',
+        '--project', f.dir, '--apply']);
+      assert.equal(created.code, 0, JSON.stringify(created));
+      const wtPath = created.output.path;
+      const sentinel = makeSentinel(f.parent);
+      substituteMirrorWithJunction(wtPath, sentinel);
+
+      const removed = await call(['worktree', 'remove', 'guard-wt',
+        '--project', f.dir, '--apply']);
+      assert.equal(removed.code, 0, JSON.stringify(removed));
+      assert.equal(removed.output.droppedInheritance, true,
+        'junction mirror is dropped link-only, so remove proceeds');
+      assert.equal(fs.existsSync(wtPath), false,
+        'worktree itself is removed');
+      assertSentinelIntact(sentinel);
+    } finally {
+      cleanup(f.parent);
+    }
+  });
+
+test('worktree sync unlinks a junction substituted for the .opencode mirror without touching its target (SEC-05)',
+  { skip: SKIP }, async () => {
+    const f = makeRepo();
+    try {
+      const created = await call(['worktree', 'create', 'guard-sync-wt',
+        '--project', f.dir, '--apply']);
+      assert.equal(created.code, 0, JSON.stringify(created));
+      const wtPath = created.output.path;
+      writeFile(f.dir, '.opencode/marker.txt', 'v2\n');
+      const sentinel = makeSentinel(f.parent);
+      substituteMirrorWithJunction(wtPath, sentinel);
+
+      const synced = await call(['worktree', 'sync', 'guard-sync-wt',
+        '--project', f.dir, '--apply']);
+      assert.equal(synced.code, 0, JSON.stringify(synced));
+      assert.equal(synced.output.refreshed, true,
+        'sync recreates a fresh mirror after unlinking the junction');
+      assert.equal(
+        fs.readFileSync(path.join(wtPath, '.opencode', 'marker.txt'),
+          'utf8'),
+        'v2\n', 'recreated mirror serves the canonical content');
+      const mirrorSt = fs.lstatSync(path.join(wtPath, '.opencode'));
+      if (mirrorSt.isSymbolicLink()) {
+        const target = path.resolve(wtPath,
+          fs.readlinkSync(path.join(wtPath, '.opencode')));
+        assert.notEqual(path.resolve(target), path.resolve(sentinel),
+          'recreated mirror must not point at the sentinel');
+      }
+      assertSentinelIntact(sentinel);
+    } finally {
+      cleanup(f.parent);
+    }
+  });
