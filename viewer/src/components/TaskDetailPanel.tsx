@@ -100,7 +100,7 @@ function TaskDocSection({ id }: { id: string }) {
         <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90" />
         {doc.data.bytes} B ·{' '}
         {doc.data.updatedAt ? fmtDateTime(doc.data.updatedAt, locale) : ''}
-        {doc.data.docTruncated ? ` ${t('common.truncatedByApi')}` : ''}
+        {doc.data.docTruncated ? t('common.truncatedByApi') : ''}
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-2 max-h-[36rem] overflow-auto rounded-md border bg-muted/40 p-3">
@@ -144,7 +144,10 @@ export function TaskDetailPanel({
   return (
     <div className="space-y-4 text-sm">
       <div>
-        <h3 className="text-base font-semibold">{task.title}</h3>
+        <h3 className="text-base font-semibold">
+          {task.title}
+          {task.titleTruncated ? t('common.truncatedByApi') : ''}
+        </h3>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <StateBadge state={task.state} />
           <Badge variant="secondary">rev {task.revision}</Badge>
@@ -432,6 +435,9 @@ export function TaskDetailPanel({
 
       <Field label={t('tasks.authorContext')}>
         <p className="whitespace-pre-wrap break-words">{task.authorContext}</p>
+        {task.authorContextTruncated ? (
+          <p className="text-xs text-muted-foreground">{t('common.truncatedByApi')}</p>
+        ) : null}
       </Field>
 
       {task.scope.length > 0 ? (

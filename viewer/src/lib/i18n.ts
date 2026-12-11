@@ -429,6 +429,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.indexedNoMeta': 'indexed',
     'graph.matched': '{n} indexed',
     'graph.filesTruncated': 'file list capped — more paths exist',
+    'graph.indexFilesTruncated': 'structure index capped — some files are not listed',
     'graph.logTruncated':
       'Recorded log tail reached — older file paths may be missing.',
     'graph.logMalformed': '({n} malformed entries skipped)',
@@ -1089,6 +1090,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.indexedNoMeta': 'indexado',
     'graph.matched': '{n} indexados',
     'graph.filesTruncated': 'lista recortada — hay más rutas',
+    'graph.indexFilesTruncated': 'índice estructural recortado — faltan rutas',
     'graph.logTruncated':
       'Cola del registro alcanzada — pueden faltar rutas más antiguas.',
     'graph.logMalformed': '({n} entradas malformadas omitidas)',

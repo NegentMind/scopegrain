@@ -181,7 +181,10 @@ export function StateView() {
                   <div key={c.id} className="rounded-md border px-3 py-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="font-medium">{c.title}</span>
+                        <span className="font-medium">
+                          {c.title}
+                          {c.titleTruncated ? t('common.truncatedByApi') : ''}
+                        </span>
                         <button
                           onClick={() => openTask(c.taskId)}
                           title={c.taskId}
@@ -217,6 +220,7 @@ export function StateView() {
                           </Badge>
                           <span className="min-w-0 flex-1">
                             {it.text}
+                            {it.textTruncated ? t('common.truncatedByApi') : ''}
                             {it.note ? (
                               <span className="text-muted-foreground"> — {it.note}</span>
                             ) : null}

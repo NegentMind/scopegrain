@@ -11,9 +11,9 @@ const DETAIL = {
   schemaVersion: 1,
   title: 'Panel fixture',
   contract: 'contract text',
-  contractTruncated: false,
+  contractTruncated: true,
   authorContext: 'tester',
-  authorContextTruncated: false,
+  authorContextTruncated: true,
   scope: [],
   state: 'ACT',
   revision: 1,
@@ -22,6 +22,7 @@ const DETAIL = {
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   history: [],
+  titleTruncated: true,
   steps: [
     { name: 'First step', status: 'done' },
     { name: 'Second step', status: 'skipped' },
@@ -71,5 +72,30 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     // done/skipped/pending have distinct shapes; the unknown-status
     // fallback may share the neutral shape with one of them.
     expect(iconShapes.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('marks truncated title, contract and author context (BC-VD-006)', () => {
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={DETAIL} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    // One notice per truncated field: title (inline), contract, author.
+    expect(screen.getAllByText(/truncated by API/)).toHaveLength(3);
+  });
+
+  it('shows no truncation notices when every flag is false (BC-VD-006 negative)', () => {
+    const whole = {
+      ...DETAIL,
+      titleTruncated: false,
+      contractTruncated: false,
+      authorContextTruncated: false,
+    } as unknown as TaskDetail;
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={whole} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByText(/truncated by API/)).toBeNull();
   });
 });

@@ -96,6 +96,7 @@ function CaptureDetail({ capture, areaNames, onClose }: {
               <span title={record.summaryTruncated ? record.summary : undefined}>
                 {record.summary}
                 {record.summaryTruncated ? '…' : ''}
+                {record.summaryTruncated ? t('common.truncatedByApi') : ''}
               </span>
             </Field>
             <Field label={t('captures.provenance')}>

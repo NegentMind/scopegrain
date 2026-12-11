@@ -242,6 +242,11 @@ export function TasksView() {
                         <span className="block truncate" title={task.title}>
                           {task.title}
                         </span>
+                        {task.titleTruncated ? (
+                          <span className="text-2xs text-muted-foreground">
+                            {t('common.truncatedByApi').trim()}
+                          </span>
+                        ) : null}
                         {task.planKey ? (
                           <Badge variant="secondary" className="mt-0.5 font-mono text-2xs">
                             {task.planKey}

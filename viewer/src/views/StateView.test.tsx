@@ -83,8 +83,9 @@ describe('StateView malformed surfacing', () => {
 
   it('announces each checklist item status beyond color (BC-VD-003)', async () => {
     const checklist = makeChecklist('chk-status', 'Status checklist');
+    checklist.titleTruncated = true;
     checklist.items = [
-      { id: 'item-a', status: 'pass', text: 'Alpha check', textTruncated: false, note: null },
+      { id: 'item-a', status: 'pass', text: 'Alpha check', textTruncated: true, note: null },
       { id: 'item-b', status: 'fail', text: 'Beta check', textTruncated: false, note: null },
       { id: 'item-c', status: 'pending', text: 'Gamma check', textTruncated: false, note: null },
       { id: 'item-d', status: 'na', text: 'Delta check', textTruncated: false, note: null },
@@ -95,7 +96,7 @@ describe('StateView malformed surfacing', () => {
     });
     render(<StateView />);
 
-    expect(await screen.findByText('Alpha check')).toBeInTheDocument();
+    expect(await screen.findByText(/Alpha check/)).toBeInTheDocument();
     const iconShapes = new Set<string>();
     for (const word of ['pass', 'fail', 'pending', 'n/a']) {
       const srText = screen.getByText(`: ${word}`);
@@ -112,5 +113,7 @@ describe('StateView malformed surfacing', () => {
     for (const word of ['pass', 'fail', 'pending', 'n/a']) {
       expect(screen.getByText(`1 ${word}`)).toBeInTheDocument();
     }
+    // Per-record truncation notices: checklist title + first item text.
+    expect(screen.getAllByText(/truncated by API/)).toHaveLength(2);
   });
 });

@@ -137,6 +137,25 @@ describe('CapturesView detail rendering', () => {
     expect(document.querySelector('table')).toBeNull();
   });
 
+  it('marks a truncated capture summary in the detail (BC-VD-006)', async () => {
+    const truncatedSummary: CaptureItem = {
+      ...PROVED,
+      record: PROVED.record
+        ? { ...PROVED.record, summaryTruncated: true }
+        : null,
+    };
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [truncatedSummary], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Locale preference'));
+
+    expect(await screen.findByText(/truncated by API/))
+      .toBeInTheDocument();
+  });
+
   it('paginates via Load more, dedupes repeated captures, and requests the next offset', async () => {
     const third: CaptureItem = {
       ...PROVED,

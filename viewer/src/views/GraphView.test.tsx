@@ -215,6 +215,8 @@ describe('GraphView malformed surfacing', () => {
       .toBeInTheDocument();
     expect(screen.getByText('No dependencies or relations recorded yet.'))
       .toBeInTheDocument();
+    // Negative control: an uncapped index shows no capped-index note.
+    expect(screen.queryByText(/structure index capped/)).toBeNull();
   });
 
   it('contains a broken-shape plans payload in the DAG boundary only', async () => {
@@ -245,6 +247,19 @@ describe('GraphView malformed surfacing', () => {
     expect(await screen.findByText('plans down')).toBeInTheDocument();
     expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
     expect(screen.getByText('broken-task.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+  });
+
+  it('notes a capped structure index in file impact (BC-VD-006)', async () => {
+    mockGraphApis();
+    vi.mocked(api.graphFiles).mockImplementation(async () => {
+      const payload = graphFiles();
+      payload.index.filesTruncated = true;
+      return payload;
+    });
+    renderGraph();
+
+    expect(await screen.findByText(/structure index capped/))
       .toBeInTheDocument();
   });
 });

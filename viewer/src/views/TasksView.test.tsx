@@ -94,6 +94,24 @@ describe('TasksView pagination (BC-VI-007)', () => {
       .not.toBeInTheDocument();
   });
 
+  it('marks a truncated task title instead of presenting it as whole (BC-VD-006)', async () => {
+    const truncated = { ...A, titleTruncated: true };
+    vi.spyOn(api, 'tasks').mockResolvedValue(
+      listPage([truncated], [], false));
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+    expect(screen.getByText(/truncated by API/)).toBeInTheDocument();
+  });
+
+  it('does not mark a whole task title (BC-VD-006 negative)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A], [], false));
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+    expect(screen.queryByText(/truncated by API/)).toBeNull();
+  });
+
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {
     vi.spyOn(api, 'tasks').mockRejectedValue(new Error('tasks down'));
     render(<TooltipProvider><TasksView /></TooltipProvider>);

@@ -491,6 +491,11 @@ function FileImpactSection({
       {!indexPresent && meta !== null ? (
         <EmptyBox>{t('graph.indexAbsent')}</EmptyBox>
       ) : null}
+      {indexPresent && meta?.index.filesTruncated ? (
+        <p className="text-xs text-muted-foreground">
+          {t('graph.indexFilesTruncated')}
+        </p>
+      ) : null}
       {meta !== null
       && (meta.worklogTail.progress.truncated
         || meta.worklogTail.activity.truncated) ? (
