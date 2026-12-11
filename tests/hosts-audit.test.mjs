@@ -64,7 +64,10 @@ test('codex TOML agents carry a source marker; parity counts them', () => {
   const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
   try {
     const plan = buildActivation(ctx, { host: 'codex' });
-    const tomls = plan.applyable.filter((f) => f.rel.endsWith('.toml'));
+    // Per-agent bridges carry the source marker; the synthesized shared
+    // project config (task 537) is not a per-agent bridge and is exempt.
+    const tomls = plan.applyable.filter((f) => f.rel.endsWith('.toml')
+      && f.rel !== '.codex/config.toml');
     assert.ok(tomls.length > 0);
     for (const f of tomls) {
       assert.match(String(f.content),

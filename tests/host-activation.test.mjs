@@ -273,13 +273,67 @@ test('policy roots under .git/node_modules/legacy are rejected at load', () => {
   }
 });
 
-test('merge-required entries are skipped, never applied', () => {
+test('codex project config is synthesized whole-file when absent', () => {
+  // Task 537 (verified against codex-cli 0.125.0): the two merge-required
+  // fragments (agent declarations + MCP block) both target the project
+  // `.codex/config.toml`. When that file does not exist yet, activation
+  // creates it whole-file (create-only, sharedConfig) from the re-derived
+  // fragments instead of skipping both. Codex still only loads it for a
+  // trusted project — that trust step lives in the user config and is
+  // never written here (docs/native-hosts.md, Codex section).
   const { dir, ctx } = fixture(['codex']);
   try {
+    const preview = prepareActivation(ctx, { host: 'codex' });
+    const planned = preview.files.find((f) => f.rel === '.codex/config.toml');
+    assert.ok(planned, 'fresh codex activation must plan the project config');
+    assert.equal(planned.action, 'create');
+    assert.equal(planned.kind, 'codex-config');
+    assert.ok(!preview.skipped.some((s) =>
+      s.destination === '.codex/config.toml'));
+    assert.ok(!exists(dir, '.codex/config.toml'),
+      'dry-run must write nothing');
+    // Gate-only activation never synthesizes the project config.
+    assert.ok(!prepareActivation(ctx, { host: 'codex', gateOnly: true })
+      .files.some((f) => f.rel === '.codex/config.toml'));
     const res = applyActivation(ctx, { host: 'codex' });
-    assert.ok(res.skipped.some((s) => s.destination === '.codex/config.toml'));
-    assert.ok(res.warnings.length > 0);
-    assert.ok(!exists(dir, '.codex/config.toml'));
+    assert.ok(exists(dir, '.codex/config.toml'));
+    assert.ok(exists(dir, '.codex/agents/scopegrain-reviewer.toml'));
+    const text = fs.readFileSync(
+      path.join(dir, '.codex', 'config.toml'), 'utf8');
+    assertToml(text, '.codex/config.toml');
+    assert.ok(text.includes('[mcp_servers.scopegrain]'));
+    assert.ok(text.includes('[agents."scopegrain-reviewer"]'));
+    assert.ok(text.includes('"--project"')
+      && text.includes(dir.replaceAll('\\', '\\\\')),
+      'MCP block must bind this project root (TOML-escaped)');
+    // 7 mini-catalog agents (reviewer + 6 readOnly peers), one declaration
+    // each — the agents fragment is merged, not just the MCP block.
+    assert.equal((text.match(/^config_file = /gm) || []).length, 7);
+    // Re-apply is a byte-identical noop for the synthesized file.
+    const second = applyActivation(ctx, { host: 'codex' });
+    assert.equal(second.files.find((f) => f.rel === '.codex/config.toml')
+      .action, 'noop');
+  } finally { cleanup(dir); }
+});
+
+test('codex project config merges manually when the file already exists', () => {
+  // An existing `.codex/config.toml` is user-owned shared configuration:
+  // activation never merges into or overwrites it. Both fragments stay
+  // skipped (manual merge), the rest of the activation still applies,
+  // and the existing bytes are untouched.
+  const { dir, ctx } = fixture(['codex']);
+  try {
+    const mine = '[mcp_servers.mine]\ncommand = "x"\n';
+    writeFile(dir, '.codex/config.toml', mine);
+    const preview = prepareActivation(ctx, { host: 'codex' });
+    assert.ok(preview.skipped.some((s) =>
+      s.destination === '.codex/config.toml'));
+    assert.ok(!preview.files.some((f) => f.rel === '.codex/config.toml'));
+    const res = applyActivation(ctx, { host: 'codex' });
+    assert.ok(res.skipped.some((s) =>
+      s.destination === '.codex/config.toml'));
+    assert.equal(fs.readFileSync(
+      path.join(dir, '.codex', 'config.toml'), 'utf8'), mine);
     assert.ok(exists(dir, '.codex/agents/scopegrain-reviewer.toml'));
   } finally { cleanup(dir); }
 });

@@ -137,9 +137,11 @@ dedicado `.agents/mcp_config.json` queda listo para activarse con
 ocurre ninguna instalacion automatica de agentes, workflows o MCP.
 
 Las declaraciones de roles de Codex se recopilan fuera de los archivos
-de rol descubribles en `agents-fragment.toml`; el destino propuesto
-`.codex/config.toml` necesita una fusion manual. La carga y el
-descubrimiento de roles dependen de la version instalada.
+de rol descubribles en `agents-fragment.toml`. Junto con el fragmento
+MCP, la activacion las sintetiza en el `.codex/config.toml` del proyecto
+cuando ese archivo aun no existe (fusion manual si ya existe y diverge):
+ver [Codex: trust del proyecto y config de proyecto](#codex-trust-del-proyecto-y-config-de-proyecto-verificado-en-01250).
+La carga y el descubrimiento de roles dependen de la version instalada.
 
 La convencion `.agents/` es compartida por productos. Un archivo con
 namespace alli aun puede ser descubierto por mas de un host; no es
@@ -465,8 +467,8 @@ del proyecto:
   re-renderiza como fragmento, y las rutas absolutas que el fragmento
   embebe llegan a la propuesta de gitignore para que el archivo de
   proyecto fusionado quede sin versionar. Nunca se escribe nada en el.
-  Los fragmentos de Claude y Codex conservan el arreglo silencioso
-  anterior.
+  Los fragmentos de Claude conservan el arreglo silencioso anterior; los
+  de Codex son la excepcion acotada de la seccion siguiente.
 - `surface` selecciona un id de variante (p. ej. `app-cli`, `ide`) o una
   de sus superficies declaradas. Como las variantes de Antigravity emiten
   los mismos destinos con permisos distintos, omitir una superficie alli
@@ -482,6 +484,68 @@ del proyecto:
   en los `mcp_config.json` de archivo completo. Determinista (sin
   timestamps) — un archivo stale o copiado a mano se diagnostica sin
   re-renderizar.
+
+### Codex: trust del proyecto y config de proyecto (verificado en 0.125.0)
+
+Verificado en vivo contra `codex-cli 0.125.0` en un proyecto temporal
+desechable (tareas 383 y 537; ningun experimento toco la config real del
+usuario mas alla de leer su estado de trust ya existente):
+
+- **Merge sintetizado create-only.** Los dos fragmentos que apuntan a
+  `.codex/config.toml` (declaraciones `[agents.*]` de
+  `integrations/native/codex/agents-fragment.toml` y bloque
+  `[mcp_servers.scopegrain]` de `integrations/codex-mcp.toml`) se
+  sintetizan en UN archivo de proyecto cuando el destino no existe aun
+  o ya es byte-identico a la sintesis: `host activate --host codex
+  --apply` lo crea como archivo completo `sharedConfig` (create-only,
+  nunca sobrescribe; `update --reconcile` nunca lo reescribe si diverge).
+  Si `.codex/config.toml` ya existe con otro contenido, ambos fragmentos
+  vuelven a `skipped` (fusion manual) y el resto de la activacion se
+  aplica igual. El archivo embebe rutas absolutas machine-local: debe
+  quedar sin versionar y regenerarse tras reubicar proyecto o instalacion.
+- **Trust: paso manual del operador, nunca de Scopegrain.** Codex solo
+  carga el config de proyecto de directorios confiados; el trust vive en
+  la config de USUARIO (`~/.codex/config.toml`), que Scopegrain nunca
+  escribe. Sin trust, `codex mcp list` ni siquiera muestra `scopegrain`
+  aunque el TOML de proyecto sea valido. Para confiar el proyecto,
+  ejecutar `codex` dentro del proyecto y aceptar el prompt de trust, o
+  anadir a mano a `~/.codex/config.toml` (ruta absoluta de la raiz del
+  proyecto; forma literal-string observada en configs reales, la forma
+  basic-string con backslashes escapados tambien se verifico):
+
+  ```toml
+  [projects.'C:\ruta\absoluta\del\proyecto']
+  trust_level = "trusted"
+  ```
+
+- **Verificacion.** Con cwd en la raiz del proyecto (desde un subdirectorio
+  resuelve por la raiz git; sin git, solo la raiz exacta cuenta):
+  `codex mcp list` (o `--json`) debe listar `scopegrain`, y
+  `codex mcp get scopegrain` muestra el comando/args generados
+  (`node <serverPath abs> --project <raiz abs> --config .scopegrain/config.json` en modo dev).
+- **Negativos verificados (no usar como sustitutos):**
+  `codex -c 'projects."<ruta>".trust_level="trusted"' mcp list` NO hace
+  visible el config de proyecto (probado en tres formas de ruta): el
+  override `-c` no sustituye el trust persistido en el archivo de usuario.
+  En cambio `-c mcp_servers.scopegrain.command=...` si lista el servidor
+  (prueba que la definicion es consumible), pero es solo de sesion y
+  omite el archivo de proyecto: no es el camino soportado.
+- **Verificacion desechable sin tocar la config real.** Para probar un
+  proyecto temporal sin confiar nada en `~/.codex`: crear un
+  `CODEX_HOME` temporal con un `config.toml` que contiene solo el bloque
+  `[projects.'<ruta del temporal>'] trust_level = "trusted"` de arriba,
+  ejecutar `codex mcp list --json` con cwd en el temporal y
+  `CODEX_HOME` apuntando ahi (en 0.125.0 no exige login para
+  `mcp list/get`), y borrar ambos temporales. Nunca anadir temporales a
+  la config real del usuario para un experimento.
+- **Agentes.** Las declaraciones `[agents.*]` viajan en el mismo archivo
+  confiado (15 en el catalogo completo). En 0.125.0 no se encontro un
+  comando de listado que exponga los agentes custom (`codex debug
+  prompt-input` no los nombra): el descubrimiento en sesion interactiva
+  queda sin verificar por CLI y no debe darse por hecho.
+- **Lo que nunca se toca:** `~/.codex/config.toml` y su `trust_level`,
+  la autenticacion de Codex y cualquier otra config global del host. La
+  activacion solo crea, si acaso, el `.codex/config.toml` del proyecto.
 
 Aplicar la activacion crea raices de host dentro del proyecto solamente
 (`.claude/`, `.codex/`, `.opencode/`, `.devin/`, `.agents/`, `.cursor/`,

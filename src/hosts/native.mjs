@@ -636,6 +636,12 @@ export function renderNativeAdapters(config, {
     'metadata:\n  generated-by: "scopegrain"\n'
     + `  scopegrain-version: ${JSON.stringify(version)}\n`
     + `  source: ${JSON.stringify(`${kind}/${id}`)}\n`;
+  // Body-carried form of the same provenance stamp, for hosts whose
+  // loader rejects the `metadata` frontmatter key (Devin subagents:
+  // CFG005, tasks 383/538). Same three facts, no frontmatter key.
+  const provBodyComment = (kind, id) =>
+    `<!-- generated-by: scopegrain v${version}; `
+    + `source: ${JSON.stringify(`${kind}/${id}`)} -->\n\n`;
   const files = [];
   const seenDest = new Set();
   const entries = [];
@@ -825,9 +831,17 @@ export function renderNativeAdapters(config, {
             pairs.push(['model', primary.model]);
             if (primary.variant) pairs.push(['variant', primary.variant]);
           }
+          // Devin subagents reject `metadata` frontmatter (CFG005 per
+          // profile in `devin doctor`); their provenance stamp moves to
+          // a body comment. Devin skills keep `metadata:` — that loader
+          // accepts it and doctor warns only about agents.
+          const devinAgent = host === 'devin';
           emitV('agent', e.id,
             `${hp.agentRoot}/${name}.md`,
-            frontmatter(pairs, extras + provFm('agent', e.id)) + body);
+            frontmatter(pairs,
+              extras + (devinAgent ? '' : provFm('agent', e.id)))
+            + (devinAgent ? provBodyComment('agent', e.id) : '')
+            + body);
         }
       }
       }
@@ -859,7 +873,10 @@ export function renderNativeAdapters(config, {
       }
     }
     // Codex: ONE declaration fragment outside the agent dir — it must not
-    // autodiscover as a role. Manual merge into .codex/config.toml only.
+    // autodiscover as a role. `host activate` synthesizes it together
+    // with the MCP fragment into the project .codex/config.toml when
+    // that file does not exist yet (activation.mjs, task 537); against
+    // an existing divergent file it remains a manual merge.
     if (hp.agentFormat === 'toml-with-declarations') {
       const decls = catalog.entries
         .filter((e) => e.kind === 'agent')

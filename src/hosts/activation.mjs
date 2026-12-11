@@ -25,12 +25,18 @@ import {
 } from '../core/paths.mjs';
 import { KNOWN_HOSTS, configDirOf } from '../core/config.mjs';
 import { loadCatalog, loadWorkspaceCatalog } from '../core/catalog.mjs';
-import { applyPlan } from '../core/bootstrap.mjs';
+import { applyPlan, INSTALL_ROOT } from '../core/bootstrap.mjs';
 import { renderNativeAdapters, effectiveSupportTier } from './native.mjs';
+import { renderAdapters } from './render.mjs';
 
 // Entry kinds that merge into a SHARED host configuration file (possibly
 // user-owned). They are review fragments, never whole new files, so
-// activation never writes them.
+// activation never writes them. One bounded exception (task 537, verified
+// against codex-cli 0.125.0): the two Codex fragments that both target the
+// project `.codex/config.toml` are synthesized into that file whole-file
+// when it does not exist yet (or is already byte-identical) — see
+// synthesizeCodexProjectConfig below. An existing divergent file stays a
+// manual merge, exactly like every other MERGE_KINDS entry.
 const MERGE_KINDS = new Set(['agent-declaration', 'mcp']);
 // Shell home expansion: '~' or '~/...' denotes a global path.
 const GLOBAL_DEST = /^~([/\\]|$)/;
@@ -51,11 +57,65 @@ const SHARED_CONFIG_MERGE = Object.freeze({
     + 'so the bridge and a hooks file containing only the `scopegrain-gate` '
     + 'key are created, then merge your saved top-level keys back next to that '
     + 'key by hand — the key and its absolute bridge path stay unchanged',
+  '.codex/config.toml': 'merge the [agents.*] declarations from '
+    + 'integrations/native/codex/agents-fragment.toml and '
+    + '[mcp_servers.scopegrain] from integrations/codex-mcp.toml into the '
+    + 'existing file by hand (activation only creates it whole-file when '
+    + 'it does not exist), keep the merged file unversioned because it '
+    + 'embeds machine-local absolute paths, then trust the project in '
+    + 'your user Codex config (~/.codex/config.toml) — Scopegrain never '
+    + 'writes that file (see docs/native-hosts.md, Codex section)',
 });
 
 function sharedConfigGuidance(rel) {
   return SHARED_CONFIG_MERGE[rel]
     ?? 'merge the generated proposal into the existing file by hand';
+}
+
+// Codex project config synthesis (task 537). Both Codex fragments target
+// the project `.codex/config.toml`: the [agents.*] declarations fragment
+// (rendered by native.mjs into integrations/native/codex/) and the
+// [mcp_servers.scopegrain] fragment (rendered by render.mjs into
+// integrations/codex-mcp.toml at init). Verified against codex-cli
+// 0.125.0 in a disposable project: concatenated into one file they are
+// valid TOML (15 agent declarations + the MCP server), and `codex mcp
+// list/get` shows scopegrain once the directory is trusted in the user
+// config — a `-c projects...trust_level=...` override does NOT make the
+// project file load, so trust stays an operator step in the user config
+// that Scopegrain never writes (docs/native-hosts.md, Codex section).
+// Synthesis is create-only: callers only use it when the destination is
+// absent or byte-identical; an existing divergent file remains manual.
+function stripLeadingFragmentComments(text) {
+  const lines = String(text).split('\n');
+  let i = 0;
+  while (i < lines.length
+      && (lines[i].trim() === '' || lines[i].trim().startsWith('#'))) {
+    i += 1;
+  }
+  return lines.slice(i).join('\n').replace(/\n+$/, '');
+}
+
+function synthesizeCodexProjectConfig(agentsFragment, mcpFragment) {
+  const agents = stripLeadingFragmentComments(agentsFragment);
+  const mcp = stripLeadingFragmentComments(mcpFragment);
+  if (agents === '' || mcp === '') return null;
+  return [
+    '# generated-by: scopegrain (host activate --host codex, create-only)',
+    '# Project Codex config synthesized from the two review fragments:',
+    '# agents-fragment.toml ([agents.*] declarations) and codex-mcp.toml',
+    '# ([mcp_servers.scopegrain]). Absolute paths are machine-local:',
+    '# keep this file unversioned and regenerate with',
+    '# `host activate --host codex --apply` after relocating the project',
+    '# or installation. Codex loads project config only for trusted',
+    '# projects (trust_level in the user config, ~/.codex/config.toml);',
+    '# that operator step is documented in docs/native-hosts.md and is',
+    '# never written by Scopegrain.',
+    '',
+    agents,
+    '',
+    mcp,
+    '',
+  ].join('\n');
 }
 
 function assertCtx(ctx) {
@@ -195,10 +255,66 @@ export function buildActivation(ctx, {
       + `(declared surfaces: ${selectors.join(', ')})`);
   }
 
+  // Codex whole-file synthesis (task 537): when BOTH merge fragments for
+  // `.codex/config.toml` are selected and the destination does not exist
+  // yet (or is already byte-identical to the synthesis), activation
+  // creates it whole-file as sharedConfig instead of skipping both —
+  // the same create-only contract as the Devin/Antigravity hook files.
+  // An existing divergent file keeps both fragments skipped (manual
+  // merge) and never blocks the rest of the activation. Synthesis
+  // failure of any kind fails safe to that manual path. The user Codex
+  // config (~/.codex/config.toml, which carries project trust) is never
+  // touched: this writes only inside the project.
+  let codexConfig = null;
+  if (host === 'codex' && !gateOnly) {
+    const pair = entries.filter((e) => e.destination === '.codex/config.toml'
+      && MERGE_KINDS.has(e.kind));
+    const agentsEntry = pair.find((e) => e.kind === 'agent-declaration');
+    const mcpEntry = pair.find((e) => e.kind === 'mcp');
+    if (agentsEntry && mcpEntry) {
+      try {
+        const agentsFragment = byRel.get(agentsEntry.source);
+        const { files: mcpFiles } = renderAdapters(config, {
+          projectRoot,
+          configPath: path.join(projectRoot, configRel),
+          serverPath: path.resolve(
+            installRoot ?? INSTALL_ROOT, 'src/mcp/server.mjs'),
+        });
+        const mcpFragment = mcpFiles.find((f) => f.host === 'codex')?.content;
+        const content = agentsFragment !== undefined
+          && mcpFragment !== undefined
+          ? synthesizeCodexProjectConfig(agentsFragment, mcpFragment)
+          : null;
+        if (content !== null) {
+          const dest = resolveInside(
+            projectRoot, '.codex/config.toml', 'codex project config');
+          const st = lstatOrNull(dest);
+          let usable = !st;
+          if (!usable && st.isFile()) {
+            const limited = readFileLimited(
+              dest, Buffer.byteLength(content));
+            usable = !limited.exceeded
+              && limited.content.equals(Buffer.from(content));
+          }
+          if (usable) {
+            codexConfig = {
+              content, source: mcpEntry.source, consumed: new Set(pair),
+            };
+          }
+        }
+      } catch {
+        codexConfig = null;
+        warnings.push('codex project config synthesis unavailable; '
+          + 'the fragments stay manual-merge proposals');
+      }
+    }
+  }
+
   const applyable = [];
   const skipped = [];
   for (const e of entries) {
     if (MERGE_KINDS.has(e.kind)) {
+      if (codexConfig && codexConfig.consumed.has(e)) continue;
       skipped.push({ source: e.source, destination: e.destination,
         reason: 'requires manual merge into shared host configuration' });
       continue;
@@ -237,6 +353,10 @@ export function buildActivation(ctx, {
     applyable.push({ rel, content,
       source: e.source, kind: e.kind, format: e.format,
       ...(e.sharedConfig === true ? { sharedConfig: true } : {}) });
+  }
+  if (codexConfig) {
+    applyable.push({ rel: '.codex/config.toml', content: codexConfig.content,
+      source: codexConfig.source, kind: 'codex-config', sharedConfig: true });
   }
   // Identical proposals claiming one destination are not a conflict —
   // dedupe same rel+content pairs before the collision check. Same rel

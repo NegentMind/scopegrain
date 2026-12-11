@@ -138,8 +138,11 @@ file is ready to apply via
 automatic agent, workflow or MCP installation occurs.
 
 Codex role declarations are collected outside discoverable role files in
-`agents-fragment.toml`; the proposed `.codex/config.toml` destination needs
-a manual merge. Role loading and discovery depend on the installed version.
+`agents-fragment.toml`. Together with the MCP fragment, activation
+synthesizes them into the project's `.codex/config.toml` when that file
+does not exist yet (manual merge if it exists and diverges): see
+[Codex: project trust and project config](#codex-project-trust-and-project-config-verified-on-01250).
+Role loading and discovery depend on the installed version.
 
 The `.agents/` convention is shared by products. A namespaced file there
 can still be discovered by more than one host; it is not product isolation.
@@ -441,7 +444,8 @@ generated native proposals into project-local host destinations:
   lists it in `skipped`, `doctor` never re-renders it as a fragment, and
   the absolute paths the fragment embeds reach the gitignore proposal so
   the merged project file stays unversioned. Nothing is ever written to it.
-  Claude and Codex fragments keep the older, silent arrangement.
+  Claude fragments keep the older, silent arrangement; Codex fragments
+  are the bounded exception in the next section.
 - `surface` selects a variant id (e.g. `app-cli`, `ide`) or one of its
   declared surfaces. Because Antigravity variants emit the same
   destinations with different permissions, omitting a surface there makes
@@ -455,6 +459,70 @@ generated native proposals into project-local host destinations:
   `# generated-by` comment in TOML and the `x-scopegrain-version` key in
   whole-file `mcp_config.json`. Deterministic (no timestamps) — a stale
   or hand-copied file is diagnosable without re-rendering.
+
+### Codex: project trust and project config (verified on 0.125.0)
+
+Verified live against `codex-cli 0.125.0` in a disposable temp project
+(tasks 383 and 537; no experiment touched the real user config beyond
+reading its existing trust state):
+
+- **Create-only synthesized merge.** The two fragments targeting
+  `.codex/config.toml` (the `[agents.*]` declarations from
+  `integrations/native/codex/agents-fragment.toml` and the
+  `[mcp_servers.scopegrain]` block from `integrations/codex-mcp.toml`)
+  are synthesized into ONE project file when the destination does not
+  exist yet or is already byte-identical to the synthesis:
+  `host activate --host codex --apply` creates it as a whole-file
+  `sharedConfig` file (create-only, never overwrites;
+  `update --reconcile` never rewrites a diverged copy). If
+  `.codex/config.toml` already exists with different content, both
+  fragments stay `skipped` (manual merge) and the rest of activation
+  still applies. The file embeds machine-local absolute paths: keep it
+  unversioned and regenerate it after relocating the project or
+  installation.
+- **Trust: an operator step, never Scopegrain's.** Codex only loads
+  project config for trusted directories; trust lives in the USER config
+  (`~/.codex/config.toml`), which Scopegrain never writes. Without
+  trust, `codex mcp list` does not show `scopegrain` at all even when
+  the project TOML is valid. To trust the project, run `codex` inside it
+  and accept the trust prompt, or add by hand to `~/.codex/config.toml`
+  (absolute project-root path; literal-string form as observed in real
+  configs — the basic-string form with escaped backslashes was also
+  verified):
+
+  ```toml
+  [projects.'C:\absolute\path\to\project']
+  trust_level = "trusted"
+  ```
+
+- **Verification.** With cwd at the project root (from a subdirectory
+  Codex resolves via the git root; without git only the exact root
+  counts): `codex mcp list` (or `--json`) must list `scopegrain`, and
+  `codex mcp get scopegrain` shows the generated command/args
+  (`node <abs serverPath> --project <abs root> --config .scopegrain/config.json` in dev mode).
+- **Verified negatives (do not use as substitutes):**
+  `codex -c 'projects."<path>".trust_level="trusted"' mcp list` does NOT
+  make the project config visible (tested in three path forms): a `-c`
+  override does not replace persisted trust in the user file. A direct
+  `-c mcp_servers.scopegrain.command=...` override does list the server
+  (proving the definition is consumable) but is session-only and bypasses
+  the project file: it is not the supported path.
+- **Disposable verification without touching the real config.** To test
+  a temp project without trusting anything in `~/.codex`: create a temp
+  `CODEX_HOME` whose `config.toml` contains only the
+  `[projects.'<temp path>'] trust_level = "trusted"` block above, run
+  `codex mcp list --json` with cwd in the temp project and `CODEX_HOME`
+  pointing there (on 0.125.0 it needs no login for `mcp list/get`), then
+  delete both temps. Never add temp projects to the real user config
+  for an experiment.
+- **Agents.** The `[agents.*]` declarations ride in the same trusted file
+  (15 in the full catalog). On 0.125.0 no listing command was found that
+  exposes custom agents (`codex debug prompt-input` does not name them):
+  interactive-session discovery remains CLI-unverified and must not be
+  assumed.
+- **Never touched:** `~/.codex/config.toml` and its `trust_level`,
+  Codex authentication, and every other global host config. Activation
+  creates at most the project's own `.codex/config.toml`.
 
 Applying activation creates host roots inside the project only
 (`.claude/`, `.codex/`, `.opencode/`, `.devin/`, `.agents/`, `.cursor/`,

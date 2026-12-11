@@ -58,6 +58,10 @@ export function hostParity(ctx, { hosts, installRoot } = {}) {
     for (const plan of plans) {
       warnings.push(...(plan.warnings ?? []));
       for (const f of plan.applyable ?? []) {
+        // Shared host-config whole files (hook configs, the synthesized
+        // Codex project config) are not catalog bridges: they carry no
+        // per-resource source marker by design (task 537 for Codex).
+        if (f.sharedConfig === true) continue;
         const src = fileSource(f.content);
         if (src === null) { nonCatalog += 1; continue; }
         sources.add(src);

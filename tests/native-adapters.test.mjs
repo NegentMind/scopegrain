@@ -119,6 +119,42 @@ test('skill/command bridges prefer the canonical file description', () => {
     .includes(`description: ${JSON.stringify(agentEntry.description)}`));
 });
 
+test('devin agents carry provenance in the body, not metadata frontmatter (CFG005)', () => {
+  // Live evidence (383, rechecked in 538): `devin doctor` loads the 15
+  // .devin/agents profiles but warns CFG005 "unsupported frontmatter
+  // key(s) ignored: metadata" for each. The subagent loader has no
+  // provenance field, so generation, version and source move to an HTML
+  // comment in the body instead of being dropped; other hosts (and Devin
+  // skills, whose loader accepts `metadata`) keep the frontmatter block.
+  const projectRoot = makeTempDir('x');
+  try {
+    const { files } = renderNativeAdapters(cfg(['devin', 'claude']),
+      { configRel: CFG_REL, projectRoot });
+    const devinAgent = files.find((f) => f.rel.endsWith(
+      '/devin/.devin/agents/scopegrain-reviewer.md'));
+    const dtext = devinAgent.content.toString('utf8');
+    const dHeader = dtext.split(/^---$/m)[1];
+    const dBody = dtext.split(/^---$/m).slice(2).join('---');
+    assert.ok(!/^metadata:/m.test(dHeader),
+      'devin agent frontmatter must not carry the unsupported metadata key');
+    assert.ok(dHeader.includes('allowed-tools:\n  - read'),
+      'readonly allowlist stays in the header');
+    assert.match(dBody,
+      /<!-- generated-by: scopegrain v[^;]+; source: "agent\/reviewer" -->/,
+      'provenance survives as a body comment');
+    const claudeAgent = files.find((f) => f.rel.endsWith(
+      '/claude/.claude/agents/scopegrain-reviewer.md'));
+    const cHeader = claudeAgent.content.toString('utf8').split(/^---$/m)[1];
+    assert.ok(cHeader.includes('metadata:\n  generated-by: "scopegrain"'),
+      'non-devin hosts keep the metadata frontmatter');
+    const devinSkill = files.find((f) => f.rel.endsWith(
+      '/devin/.devin/skills/scopegrain-plan-work/SKILL.md'));
+    const sHeader = devinSkill.content.toString('utf8').split(/^---$/m)[1];
+    assert.ok(sHeader.includes('metadata:\n  generated-by: "scopegrain"'),
+      'devin skills keep metadata: their loader accepts it (no CFG005)');
+  } finally { cleanup(projectRoot); }
+});
+
 test('a resource without frontmatter falls back to the manifest text', () => {
   const installRoot = lifecycleInstallRoot(); // fixture files carry none
   const { files } = renderNativeAdapters(
