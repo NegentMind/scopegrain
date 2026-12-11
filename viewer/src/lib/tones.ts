@@ -3,6 +3,7 @@
 // warn→amber, err→rose, info→the single cold accent (primary),
 // neutral→muted. Colors resolve through the --ok/--warn/--err tokens in
 // index.css, so dark/light adaptation is automatic.
+import type { ChecklistItemStatus, StepStatus } from './api';
 
 export type Tone = 'ok' | 'warn' | 'err' | 'info' | 'neutral';
 
@@ -58,3 +59,19 @@ const TONES: Record<Tone, ToneClasses> = {
 export function toneClasses(tone: Tone): ToneClasses {
   return TONES[tone];
 }
+
+// Checklist outcome -> tone (BC-VD-003): the explicit map lives here so
+// every surface agrees; color is reinforcement only — each surface also
+// renders an icon and the status word.
+export const CHECK_TONE: Record<ChecklistItemStatus, Tone> = {
+  pass: 'ok',
+  fail: 'err',
+  pending: 'warn',
+  na: 'neutral',
+};
+
+export const STEP_TONE: Record<StepStatus, Tone> = {
+  done: 'ok',
+  skipped: 'neutral',
+  pending: 'warn',
+};

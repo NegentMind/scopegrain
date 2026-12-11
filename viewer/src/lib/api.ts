@@ -166,7 +166,7 @@ export interface TaskDetail {
     performance?: string; [k: string]: unknown;
   } | null;
   steps?: {
-    name?: string; text?: string; status: string;
+    name?: string; text?: string; status: StepStatus;
     verify?: string; files?: string[]; action?: string;
   }[];
   notes?: ({ text: string; at?: string; by?: string } | string)[];
@@ -724,6 +724,8 @@ export interface GoalRollup {
 }
 
 export type ChecklistItemStatus = 'pending' | 'pass' | 'fail' | 'na';
+
+export type StepStatus = 'done' | 'skipped' | 'pending';
 
 export interface ChecklistItem {
   id: string;

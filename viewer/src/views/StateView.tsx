@@ -14,22 +14,32 @@ import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import { useT, useTEnum } from '@/lib/i18n';
 import { openTask } from '@/lib/nav';
-import { toneClasses, type Tone } from '@/lib/tones';
+import { Check, Circle, Clock, Minus, X, type LucideIcon } from 'lucide-react';
+import { toneClasses, CHECK_TONE } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { TaskLinkRow } from '@/components/TaskLinkRow';
 import {
   EmptyBox, ErrorBox, ListSkeleton,
 } from '@/components/StatusBits';
 
-// Checklist outcomes map onto the semantic triad: pass/fail/pending are
-// results (color), n/a is inert (neutral). Shared via lib/tones, not a
-// per-view palette.
-const ITEM_TONE: Record<ChecklistItemStatus, Tone> = {
-  pass: 'ok',
-  fail: 'err',
-  pending: 'warn',
-  na: 'neutral',
+// Status is never color alone (BC-VD-003 / WCAG 1.4.1): each checklist
+// outcome gets a distinct icon shape plus the status word as sr-only
+// text inside the badge (an aria-label on a generic span is not a
+// reliable accessible name); the tone map lives in lib/tones
+// (pass->ok, fail->err, pending->warn, na->neutral).
+const CHECK_ICON: Record<ChecklistItemStatus, LucideIcon> = {
+  pass: Check,
+  fail: X,
+  pending: Clock,
+  na: Minus,
 };
+
+function CheckStatusIcon({ status }: { status: ChecklistItemStatus }) {
+  // Unknown future statuses fall back to Circle (visually distinct from
+  // na's Minus); the sr-only raw word still announces them.
+  const Icon = CHECK_ICON[status] ?? Circle;
+  return <Icon className="size-3 shrink-0" aria-hidden />;
+}
 
 export function StateView() {
   const t = useT();
@@ -186,7 +196,7 @@ export function StateView() {
                             <Badge
                               key={s}
                               variant="outline"
-                              className={cn('font-mono text-xs', toneClasses(ITEM_TONE[s]).badge)}
+                              className={cn('font-mono text-xs', toneClasses(CHECK_TONE[s]).badge)}
                             >
                               {c.counts[s]} {te('check', s)}
                             </Badge>
@@ -199,9 +209,11 @@ export function StateView() {
                         <li key={it.id} className="flex items-baseline gap-2">
                           <Badge
                             variant="outline"
-                            className={cn('shrink-0 font-mono text-xs', toneClasses(ITEM_TONE[it.status]).badge)}
+                            className={cn('shrink-0 font-mono text-xs', toneClasses(CHECK_TONE[it.status] ?? 'neutral').badge)}
                           >
+                            <CheckStatusIcon status={it.status} />
                             {it.id}
+                            <span className="sr-only">: {te('check', it.status)}</span>
                           </Badge>
                           <span className="min-w-0 flex-1">
                             {it.text}

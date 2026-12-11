@@ -80,4 +80,37 @@ describe('StateView malformed surfacing', () => {
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
   });
+
+  it('announces each checklist item status beyond color (BC-VD-003)', async () => {
+    const checklist = makeChecklist('chk-status', 'Status checklist');
+    checklist.items = [
+      { id: 'item-a', status: 'pass', text: 'Alpha check', textTruncated: false, note: null },
+      { id: 'item-b', status: 'fail', text: 'Beta check', textTruncated: false, note: null },
+      { id: 'item-c', status: 'pending', text: 'Gamma check', textTruncated: false, note: null },
+      { id: 'item-d', status: 'na', text: 'Delta check', textTruncated: false, note: null },
+    ];
+    checklist.counts = { pass: 1, fail: 1, pending: 1, na: 1 };
+    vi.spyOn(api, 'checklists').mockResolvedValue({
+      checklists: [checklist], malformed: [], truncated: false,
+    });
+    render(<StateView />);
+
+    expect(await screen.findByText('Alpha check')).toBeInTheDocument();
+    const iconShapes = new Set<string>();
+    for (const word of ['pass', 'fail', 'pending', 'n/a']) {
+      const srText = screen.getByText(`: ${word}`);
+      expect(srText).toBeInTheDocument();
+      // The sr-only word lives inside the item's badge, beside its icon.
+      const badge = srText.parentElement;
+      const svg = badge?.querySelector('svg');
+      expect(svg).not.toBeNull();
+      iconShapes.add(svg?.innerHTML ?? '');
+    }
+    // Four statuses, four distinguishable shapes (never color alone).
+    expect(iconShapes.size).toBe(4);
+    // Grouped count badges carry the status word as visible text.
+    for (const word of ['pass', 'fail', 'pending', 'n/a']) {
+      expect(screen.getByText(`1 ${word}`)).toBeInTheDocument();
+    }
+  });
 });

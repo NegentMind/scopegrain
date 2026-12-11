@@ -5,15 +5,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { ChevronDown } from 'lucide-react';
-import { api, type TaskDetail } from '@/lib/api';
+import { Check, ChevronDown, Circle, Clock, Minus, type LucideIcon } from 'lucide-react';
+import { api, type StepStatus, type TaskDetail } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { ListSkeleton, StateBadge, TagBadges } from '@/components/StatusBits';
 import { cn } from '@/lib/utils';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { Markdown } from '@/components/Markdown';
 import { fmtDateTime, shortHash } from '@/lib/format';
-import { toneClasses, type Tone } from '@/lib/tones';
+import { toneClasses, STEP_TONE, type Tone } from '@/lib/tones';
 
 // Disposition is an outcome, so it maps onto the shared semantic triad
 // (audit E1): deferred→warn, icebox/future→info, discarded→neutral,
@@ -25,6 +25,26 @@ export const DISPOSITION_TONE: Record<string, Tone> = {
   discarded: 'neutral',
   cancelled: 'err',
 };
+
+// Step status is never color alone (BC-VD-003 / WCAG 1.4.1): a distinct
+// icon shape per status plus the status word in sr-only text preceding
+// the step name; the tone map lives in lib/tones.
+const STEP_ICON: Record<StepStatus, LucideIcon> = {
+  done: Check,
+  skipped: Minus,
+  pending: Clock,
+};
+
+function StepStatusIcon({ status }: { status: string }) {
+  const tone = STEP_TONE[status as StepStatus] ?? 'neutral';
+  const Icon = STEP_ICON[status as StepStatus] ?? Circle;
+  return (
+    <Icon
+      aria-hidden
+      className={cn('size-3.5 shrink-0', toneClasses(tone).text)}
+    />
+  );
+}
 
 export function Field({
   label,
@@ -298,13 +318,9 @@ export function TaskDetailPanel({
             {task.steps!.map((s, i) => (
               <li key={i} className="text-xs">
                 <div className="flex items-center gap-2">
-                  <span className={cn(
-                    'inline-block h-2 w-2 shrink-0 rounded-full',
-                    s.status === 'done' && toneClasses('ok').solid,
-                    s.status === 'skipped' && toneClasses('neutral').solid,
-                    s.status === 'pending' && toneClasses('warn').solid,
-                  )} />
+                  <StepStatusIcon status={s.status} />
                   <span className={cn(s.status === 'skipped' && 'line-through')}>
+                    <span className="sr-only">({te('step', s.status)}) </span>
                     {s.name ?? s.text}
                   </span>
                 </div>
