@@ -16,6 +16,12 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { ChevronDown } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   ToggleGroup,
@@ -320,6 +326,19 @@ function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
   const t = useT();
   const te = useTEnum();
   const data = artifact.data as Record<string, unknown> | null;
+  const dataRecord = data !== null && typeof data === 'object'
+    && !Array.isArray(data) ? data : null;
+  // Generic structured-data view (BC-VD-008): every kind's `data` is
+  // visible, not only design's. Design keeps its specific binding
+  // render above, so its two keys are excluded here to avoid duplication.
+  const genericEntries = dataRecord
+    ? Object.entries(dataRecord).filter(([k]) =>
+        !(artifact.kind === 'design' && (k === 'specId' || k === 'specDigest')))
+    : [];
+  const showGeneric = genericEntries.length > 0
+    || (dataRecord === null && data !== null && data !== undefined)
+    || (dataRecord !== null && artifact.kind !== 'design'
+      && Object.keys(dataRecord).length === 0);
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -340,17 +359,55 @@ function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
           </p>
         ) : null}
       </section>
-      {data && artifact.kind === 'design' ? (
+      {dataRecord && artifact.kind === 'design' ? (
         <section aria-label={t('artifacts.specBinding')} className="text-xs">
           <h4 className="mb-1 font-medium uppercase text-muted-foreground">
             {t('artifacts.specBinding')}
           </h4>
           <p className="break-all font-mono">
-            {t('artifacts.field.specId')} {String(data.specId ?? '—')}
+            {t('artifacts.field.specId')} {String(dataRecord.specId ?? '—')}
           </p>
           <p className="break-all font-mono text-muted-foreground">
-            {t('artifacts.field.specDigest')} {shortHash(String(data.specDigest ?? '—'), 24)}…
+            {t('artifacts.field.specDigest')} {shortHash(String(dataRecord.specDigest ?? '—'), 24)}…
           </p>
+        </section>
+      ) : null}
+      {showGeneric ? (
+        <section aria-label={t('artifacts.data')}>
+          <Collapsible defaultOpen>
+            <CollapsibleTrigger className="group flex items-center gap-1 text-xs font-medium uppercase text-muted-foreground hover:text-foreground">
+              <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90" />
+              {t('artifacts.data')}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              {dataRecord ? (
+                genericEntries.length === 0 ? (
+                  <pre className="mt-2 max-h-64 overflow-auto rounded-md border bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap break-all">{'{}'}</pre>
+                ) : (
+                <dl className="mt-2 max-h-96 space-y-1 overflow-auto text-xs">
+                  {genericEntries.map(([k, v]) => (
+                    <div key={k} className="flex gap-2">
+                      <dt className="max-w-40 shrink-0 font-mono break-all">{k}</dt>
+                      <dd className="min-w-0 break-words">
+                        {v === null || typeof v !== 'object' ? (
+                          String(v ?? '—')
+                        ) : (
+                          <pre className="max-h-64 overflow-auto rounded-md border bg-muted/50 p-2 font-mono whitespace-pre-wrap break-all">
+                            {JSON.stringify(v, null, 2)}
+                          </pre>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                )
+              ) : (
+                <pre className="mt-2 max-h-64 overflow-auto rounded-md border bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap break-all">
+                  {JSON.stringify(data, null, 2)}
+                </pre>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
         </section>
       ) : null}
       {artifact.references.length > 0 ? (

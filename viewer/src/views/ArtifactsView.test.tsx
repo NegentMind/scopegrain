@@ -131,6 +131,149 @@ describe('ArtifactsView malformed surfacing', () => {
   });
 });
 
+describe('ArtifactsView structured data (BC-VD-008)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('shows decision data generically in the detail panel', async () => {
+    const decision: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '33333333-4444-5555-6666-777777777777',
+      kind: 'decision',
+      title: 'Ship it decision',
+      data: {
+        decision: 'ship',
+        rationale: 'fast feedback loop',
+        reversible: true,
+      },
+    };
+    mockArtifacts([decision]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: decision });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Ship it decision'));
+
+    expect(await screen.findByText('Structured data')).toBeInTheDocument();
+    expect(screen.getByText('rationale')).toBeInTheDocument();
+    expect(screen.getByText('fast feedback loop')).toBeInTheDocument();
+    expect(screen.getByText('ship')).toBeInTheDocument();
+  });
+
+  it('shows review data with nested findings as JSON', async () => {
+    const review: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '44444444-5555-6666-7777-888888888888',
+      kind: 'review',
+      title: 'Release review',
+      data: {
+        verdict: 'approve',
+        findings: [{ severity: 'high', note: 'watch flaky test' }],
+      },
+    };
+    mockArtifacts([review]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: review });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Release review'));
+
+    expect(await screen.findByText('Structured data')).toBeInTheDocument();
+    expect(screen.getByText('approve')).toBeInTheDocument();
+    expect(screen.getByText(/"severity": "high"/)).toBeInTheDocument();
+  });
+
+  it('keeps the design binding render without duplicating its keys generically', async () => {
+    const design: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '55555555-6666-7777-8888-999999999999',
+      kind: 'design',
+      title: 'Design doc',
+      data: {
+        specId: 'spec-123',
+        specDigest: 'a'.repeat(64),
+        chosenOption: 'option-b',
+      },
+    };
+    mockArtifacts([design]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: design });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Design doc'));
+
+    // Specific binding stays…
+    expect(await screen.findByText(/Spec binding/)).toBeInTheDocument();
+    expect(screen.getByText(/specId spec-123/)).toBeInTheDocument();
+    // …and the generic section only carries the remaining key: no raw
+    // `specId` term row (the binding paragraph is the only mention).
+    expect(await screen.findByText('Structured data')).toBeInTheDocument();
+    expect(screen.getByText('chosenOption')).toBeInTheDocument();
+    expect(screen.getByText('option-b')).toBeInTheDocument();
+    expect(screen.queryByText('specId')).toBeNull();
+  });
+
+  it('shows no structured-data section when data is null', async () => {
+    mockArtifacts([VALID_ARTIFACT]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: VALID_ARTIFACT });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Valid spec'));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Valid spec' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Structured data')).toBeNull();
+  });
+
+  it('shows non-object data as JSON and starts expanded', async () => {
+    const lesson: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '66666666-7777-8888-9999-000000000000',
+      kind: 'lesson',
+      title: 'Array data lesson',
+      data: ['alpha', 'beta'] as unknown,
+    };
+    mockArtifacts([lesson]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: lesson });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Array data lesson'));
+
+    const trigger = await screen.findByRole('button', { name: 'Structured data' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/"alpha"/)).toBeInTheDocument();
+  });
+
+  it('renders only the binding for a canonical design (no generic section)', async () => {
+    const design: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '77777777-8888-9999-0000-111111111111',
+      kind: 'design',
+      title: 'Canonical design',
+      data: { specId: 'spec-9', specDigest: 'b'.repeat(64) },
+    };
+    mockArtifacts([design]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: design });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Canonical design'));
+
+    expect(await screen.findByText(/Spec binding/)).toBeInTheDocument();
+    expect(screen.queryByText('Structured data')).toBeNull();
+  });
+});
+
 describe('ArtifactsView per-section degradation (BC-VD-001)', () => {
   beforeEach(() => {
     clearApiCache();
