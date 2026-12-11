@@ -48,7 +48,8 @@ participante ni prueba que el estado de origen fuese honesto.
 El exportador copia únicamente:
 
 - seudónimos `project-*`, `workspace-*` y `task-*` derivados con SHA-256
-  truncado; nunca UUID crudos;
+  truncado; nunca UUID crudos (la decisión sobre sal por exportación está en
+  la sección 11);
 - estados del workflow, terminalidad, revisiones, conteos y secuencias;
 - marcas de tiempo truncadas a horas UTC y offsets relativos en minutos;
 - eventos de ciclo de vida acotados a `created`, `transition`, `meta-update`,
@@ -223,3 +224,49 @@ El artefacto de telemetría ya está minimizado; no lo edites porque rompería s
 - [ ] Cualquier ausencia está declarada como `unavailable`; no completé huecos
       por inferencia.
 - [ ] Confirmé el destinatario y el canal de envío con el owner.
+
+## 11. Decisión SEC-09 (tarea 536): sin sal por exportación — riesgo residual aceptado
+
+La auditoría de seguridad 381 (SEC-09, severidad baja) observó que los
+seudónimos se derivan con SHA-256 truncado sin sal (`keyed()` en
+`src/core/journal/telemetry.mjs`): quien ya conozca un UUID candidato puede
+confirmarlo contra el artefacto. El contrato de la tarea 536 permitía dos
+salidas —implementar solo si el coste/beneficio era claro, o documentar la
+decisión de no hacerlo con el riesgo residual—. Se evaluaron tres opciones
+contra el código actual y se elige **(c) no introducir sal ni agregación
+mínima por ahora**, por las razones siguientes.
+
+Precisión sobre la premisa: los únicos valores hasheados son los UUID de
+proyecto, workspace y tarea (alta entropía, ~122 bits). Los estados y conteos
+**no** se hashean: van en claro porque forman parte de la allowlist de la
+sección 2 (métricas M01/M03/M04). No hay, por tanto, un diccionario sobre
+estados o conteos que cerrar; el riesgo real es la *confirmación* de un UUID
+ya conocido y la *vinculación* del mismo seudónimo entre exportaciones.
+
+| Opción | ¿Cierra el riesgo? | Coste real contra el código actual |
+|---|---|---|
+| (a) Sal guardada en el artefacto (campo nuevo) | No: la sal viaja con el artefacto, así que un diccionario sobre una lista candidata sigue funcionando por artefacto. Solo elimina la igualdad entre exportaciones y las tablas precomputadas | Campo nuevo en un formato cerrado: doble contrato en el verificador (bloques v1/v2), decisión sobre si la sal entra en `contentDigest`, versionado explícito. Coste alto, beneficio marginal |
+| (a′) Sal secreta fuera del artefacto (opción/env del operador) | Sí, para quien no posea la sal (el verificador nunca recalcula seudónimos —solo forma y digest—, así que no necesitaría la sal ni cambiaría el formato) | Rompe la garantía central de la sección 1 (revisar el dry-run y aplicar *los mismos bytes*) si la sal falta o difiere entre revisiones; no existe una historia segura de custodia para participantes externos (guardarla junto al envío la anula; perderla hace la exportación no reproducible); un flag CLI la filtraría a historial/procesos. Desproporcionado para un hallazgo bajo en un piloto interno opt-in |
+| (b) Agregación mínima / supresión de celdas pequeñas (k-anonimato) | No cierra la confirmación por seudónimo: `taskKey` seguiría siendo confirmable | Suprimir celdas destruye M01/M03/M04 (sección 3) justo en el n pequeño del piloto y rompería la coherencia de totales que el verificador exige. Complemento futuro si cambia el contexto, no cierre de SEC-09 |
+| (c) Sin cambio de código, decisión documentada | Deja el riesgo residual declarado abajo | Coste cero y riesgo de formato cero: `schemaVersion` sigue en 1, sin campo nuevo. Un artefacto v1 congelado en `tests/fixtures/pilot-telemetry-v1-golden.json` blinda que los artefactos ya exportados sigan verificando offline |
+
+**Riesgo residual aceptado.** Quien posea una lista de UUID candidatos —lo
+que en la práctica exige una copia de `.scopegrain/`, es decir, exactamente
+el material que la sección 6 prohíbe combinar con el artefacto y que las
+`recipientObligations` del propio artefacto vetan— puede confirmar qué filas
+corresponden a esas tareas y enlazar el mismo seudónimo entre exportaciones.
+Sin esa lista previa, el diccionario es inviable por entropía. El secreto
+viajaría además por el mismo canal que el artefacto si se guardara mal, y un
+seudónimo salado mal custodiado daría una falsa sensación de anonimato sobre
+muestras pequeñas, cuyo riesgo de re-identificación por ritmos y calendarios
+ya está declarado en la sección 2.
+
+**Disparadores para reabrir esta decisión** (implementar entonces la sal
+secreta fuera del artefacto, con el flujo dry-run/apply diseñado para ella):
+que la exportación deje de ser un piloto interno y pase a un dataset amplio o
+externo; que los participantes trabajen sobre código público enlazable por
+UUID; que un requisito legal o regulatorio lo exija; o que los seudónimos
+pasen a derivarse de valores de baja entropía. Hasta entonces, la mitigación
+vigente es la existente: revisión humana del artefacto antes de enviarlo, no
+combinarlo con material crudo y tratar las muestras pequeñas como
+re-identificables.

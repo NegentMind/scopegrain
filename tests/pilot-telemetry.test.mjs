@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
@@ -264,4 +265,35 @@ test('pilot telemetry export supports an empty project deterministically and enf
     cleanup(empty.dir);
     cleanup(populated.dir);
   }
+});
+
+// SEC-09 / task 536 decision: no per-export salt (see
+// docs/pilots/telemetry-export.md §11). This frozen v1 artifact was captured
+// from the unsalted exporter; it must keep verifying offline forever. If a
+// future salt format lands, updating this fixture must be a deliberate,
+// documented format-version change — never a silent break of v1 artifacts.
+test('SEC-09 (536): frozen v1 artifact without salt still verifies and pins the unsalted derivation', () => {
+  const golden = JSON.parse(fs.readFileSync(
+    new URL('./fixtures/pilot-telemetry-v1-golden.json', import.meta.url), 'utf8'));
+  assert.equal(golden.schemaVersion, 1);
+  assert.deepEqual(Object.keys(golden).sort(), [
+    'anonymization', 'artifactType', 'contentDigest', 'schema', 'schemaVersion',
+    'source', 'tasks', 'totals', 'verification', 'window',
+  ]);
+  const result = verifyPilotTelemetryArtifact(golden);
+  const failed = result.checks.filter((check) => !check.ok);
+  assert.equal(result.ok, true, `v1 golden failed checks: ${JSON.stringify(failed)}`);
+  assert.equal(result.taskCount, 1);
+  assert.equal(golden.tasks[0].state, 'CLOSE');
+
+  // Characterization of the accepted residual risk: the only hashed values
+  // are UUIDs, and the derivation is the documented unsalted formula. Anyone
+  // already holding a candidate UUID can confirm it — that combination is
+  // prohibited by the artifact's own recipient obligations. If this formula
+  // ever changes (e.g. a salt is adopted), this test must fail loudly so the
+  // decision in docs/pilots/telemetry-export.md §11 is revisited explicitly.
+  const expected = `task-${crypto.createHash('sha256')
+    .update(`scopegrain-pilot-telemetry/task/${TASK_ID}`, 'utf8')
+    .digest('hex').slice(0, 32)}`;
+  assert.equal(golden.tasks[0].taskKey, expected);
 });

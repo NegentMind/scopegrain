@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 1,
+  "artifactType": "scopegrain-pilot-telemetry",
+  "contentDigest": "6563ad30e2207a7fc2df201dade710b1a3fab246ec10afb8b25448ae797c16fc",
+  "source": {
+    "exporter": "scopegrain journal export-telemetry",
+    "projectKey": "project-40f18c7e0848fb706ca44b9836e33f8f",
+    "workspaceKey": "workspace-c17dceefcd106e057a99716e6b3a6bbf",
+    "terminalStates": [
+      "ABANDON",
+      "CLOSE"
+    ],
+    "taskRecords": 1,
+    "malformedTaskRecords": 0,
+    "journalOperations": 1,
+    "journalEvents": 1
+  },
+  "window": {
+    "start": "2026-01-01T10:00:00.000Z",
+    "end": "2026-12-11T21:00:00.000Z",
+    "timestampPrecision": "hour"
+  },
+  "tasks": [
+    {
+      "taskKey": "task-1fd9eda7103abaad0b327d662aa5edb0",
+      "schemaVersion": 1,
+      "state": "CLOSE",
+      "terminal": true,
+      "revision": 8,
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T12:00:00.000Z",
+      "terminalAt": "2026-01-01T12:00:00.000Z",
+      "timeToTerminalMinutes": 135,
+      "historyEvents": 9,
+      "transitionCount": 8,
+      "reworkCount": 1,
+      "eventCounts": {
+        "created": 1,
+        "transition": 8
+      },
+      "transitionsByPair": {
+        "ACCEPT->CLOSE": 1,
+        "ACT->VERIFY": 2,
+        "EVALUATE->REVIEW": 1,
+        "PLAN->ACT": 1,
+        "REVIEW->ACCEPT": 1,
+        "VERIFY->ACT": 1,
+        "VERIFY->EVALUATE": 1
+      },
+      "reworksByOrigin": {
+        "VERIFY": 1
+      },
+      "lifecycle": [
+        {
+          "sequence": 1,
+          "event": "created",
+          "at": "2026-01-01T10:00:00.000Z",
+          "offsetMinutes": 0,
+          "from": null,
+          "to": null,
+          "state": "PLAN",
+          "revision": 0
+        },
+        {
+          "sequence": 2,
+          "event": "transition",
+          "at": "2026-01-01T10:00:00.000Z",
+          "offsetMinutes": 15,
+          "from": "PLAN",
+          "to": "ACT",
+          "state": null,
+          "revision": 1
+        },
+        {
+          "sequence": 3,
+          "event": "transition",
+          "at": "2026-01-01T11:00:00.000Z",
+          "offsetMinutes": 45,
+          "from": "ACT",
+          "to": "VERIFY",
+          "state": null,
+          "revision": 2
+        },
+        {
+          "sequence": 4,
+          "event": "transition",
+          "at": "2026-01-01T11:00:00.000Z",
+          "offsetMinutes": 65,
+          "from": "VERIFY",
+          "to": "ACT",
+          "state": null,
+          "revision": 3
+        },
+        {
+          "sequence": 5,
+          "event": "transition",
+          "at": "2026-01-01T11:00:00.000Z",
+          "offsetMinutes": 85,
+          "from": "ACT",
+          "to": "VERIFY",
+          "state": null,
+          "revision": 4
+        },
+        {
+          "sequence": 6,
+          "event": "transition",
+          "at": "2026-01-01T12:00:00.000Z",
+          "offsetMinutes": 105,
+          "from": "VERIFY",
+          "to": "EVALUATE",
+          "state": null,
+          "revision": 5
+        },
+        {
+          "sequence": 7,
+          "event": "transition",
+          "at": "2026-01-01T12:00:00.000Z",
+          "offsetMinutes": 115,
+          "from": "EVALUATE",
+          "to": "REVIEW",
+          "state": null,
+          "revision": 6
+        },
+        {
+          "sequence": 8,
+          "event": "transition",
+          "at": "2026-01-01T12:00:00.000Z",
+          "offsetMinutes": 125,
+          "from": "REVIEW",
+          "to": "ACCEPT",
+          "state": null,
+          "revision": 7
+        },
+        {
+          "sequence": 9,
+          "event": "transition",
+          "at": "2026-01-01T12:00:00.000Z",
+          "offsetMinutes": 135,
+          "from": "ACCEPT",
+          "to": "CLOSE",
+          "state": null,
+          "revision": 8
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tasks": {
+      "total": 1,
+      "terminal": 1,
+      "nonTerminal": 0,
+      "byState": {
+        "CLOSE": 1
+      }
+    },
+    "lifecycleEvents": {
+      "total": 9,
+      "created": 1,
+      "transition": 8
+    },
+    "transitions": {
+      "total": 8,
+      "byPair": {
+        "ACCEPT->CLOSE": 1,
+        "ACT->VERIFY": 2,
+        "EVALUATE->REVIEW": 1,
+        "PLAN->ACT": 1,
+        "REVIEW->ACCEPT": 1,
+        "VERIFY->ACT": 1,
+        "VERIFY->EVALUATE": 1
+      }
+    },
+    "reworks": {
+      "total": 1,
+      "byOrigin": {
+        "VERIFY": 1
+      }
+    },
+    "journal": {
+      "operations": 1,
+      "operationsByState": {
+        "committed": 1
+      },
+      "events": 1,
+      "eventsByOperation": {
+        "create": 1
+      },
+      "eventsBySourceKind": {
+        "task": 1
+      },
+      "firstSequence": 1,
+      "lastSequence": 1
+    }
+  },
+  "schema": {
+    "closed": true,
+    "artifactType": "scopegrain-pilot-telemetry",
+    "artifactKeys": [
+      "schemaVersion",
+      "artifactType",
+      "contentDigest",
+      "source",
+      "window",
+      "tasks",
+      "totals",
+      "schema",
+      "anonymization",
+      "verification"
+    ],
+    "sourceKeys": [
+      "exporter",
+      "projectKey",
+      "workspaceKey",
+      "terminalStates",
+      "taskRecords",
+      "malformedTaskRecords",
+      "journalOperations",
+      "journalEvents"
+    ],
+    "windowKeys": [
+      "start",
+      "end",
+      "timestampPrecision"
+    ],
+    "taskKeys": [
+      "taskKey",
+      "schemaVersion",
+      "state",
+      "terminal",
+      "revision",
+      "createdAt",
+      "updatedAt",
+      "terminalAt",
+      "timeToTerminalMinutes",
+      "historyEvents",
+      "transitionCount",
+      "reworkCount",
+      "eventCounts",
+      "transitionsByPair",
+      "reworksByOrigin",
+      "lifecycle"
+    ],
+    "lifecycleEventKeys": [
+      "sequence",
+      "event",
+      "at",
+      "offsetMinutes",
+      "from",
+      "to",
+      "state",
+      "revision"
+    ],
+    "totalsKeys": [
+      "tasks",
+      "lifecycleEvents",
+      "transitions",
+      "reworks",
+      "journal"
+    ],
+    "taskTotalsKeys": [
+      "total",
+      "terminal",
+      "nonTerminal",
+      "byState"
+    ],
+    "countTotalsKeys": [
+      "total",
+      "byPair"
+    ],
+    "reworkTotalsKeys": [
+      "total",
+      "byOrigin"
+    ],
+    "journalTotalsKeys": [
+      "operations",
+      "operationsByState",
+      "events",
+      "eventsByOperation",
+      "eventsBySourceKind",
+      "firstSequence",
+      "lastSequence"
+    ],
+    "taskHistoryEvents": [
+      "created",
+      "transition",
+      "meta-update",
+      "authorized",
+      "reassessed",
+      "other"
+    ],
+    "journalOperations": [
+      "create",
+      "update"
+    ]
+  },
+  "anonymization": {
+    "contractVersion": 1,
+    "model": "pseudonymous operational export; aggregation reduces direct exposure but small-n pilot data can remain re-identifiable",
+    "allowlist": {
+      "artifact": [
+        "schemaVersion",
+        "artifactType",
+        "contentDigest",
+        "source",
+        "window",
+        "tasks",
+        "totals",
+        "schema",
+        "anonymization",
+        "verification"
+      ],
+      "source": [
+        "exporter",
+        "projectKey",
+        "workspaceKey",
+        "terminalStates",
+        "taskRecords",
+        "malformedTaskRecords",
+        "journalOperations",
+        "journalEvents"
+      ],
+      "window": [
+        "start",
+        "end",
+        "timestampPrecision"
+      ],
+      "task": [
+        "taskKey",
+        "schemaVersion",
+        "state",
+        "terminal",
+        "revision",
+        "createdAt",
+        "updatedAt",
+        "terminalAt",
+        "timeToTerminalMinutes",
+        "historyEvents",
+        "transitionCount",
+        "reworkCount",
+        "eventCounts",
+        "transitionsByPair",
+        "reworksByOrigin",
+        "lifecycle"
+      ],
+      "lifecycleEvent": [
+        "sequence",
+        "event",
+        "at",
+        "offsetMinutes",
+        "from",
+        "to",
+        "state",
+        "revision"
+      ],
+      "totals": [
+        "tasks",
+        "lifecycleEvents",
+        "transitions",
+        "reworks",
+        "journal"
+      ]
+    },
+    "transformations": [
+      "workspace, project and task UUIDs are replaced by type-prefixed lowercase sha256 hex truncations (32 hex characters); no salt or raw UUID is exported",
+      "timestamps are truncated to UTC hour buckets; lifecycle order is preserved by sequence and relative minute offsets",
+      "durations are relative minute values and do not expose wall-clock precision beyond the hour bucket",
+      "unknown task history event labels are collapsed to other; workflow state names and journal operation types are controlled vocabulary",
+      "only counts, bounded enumerations, revisions, sequences, hashed keys, bucketed timestamps and relative offsets are emitted"
+    ],
+    "excluded": [
+      "task titles, contracts, scope entries, notes, analysis, evidence, review text and methodology text",
+      "file contents, code, prompts, command lines, credentials and journal snapshot bytes",
+      "absolute paths, project-relative source paths, hostnames, machine names, usernames, actors and references",
+      "raw workspace, project, repository, operation, event and task UUIDs",
+      "worklog text, participant identifiers, host/model labels and any free-form journal recovery reason"
+    ],
+    "recipientObligations": [
+      "review the artifact before sharing it",
+      "do not combine it with raw .scopegrain/ backups or task exports",
+      "treat small samples, unusual timings and public project rhythms as residual re-identification risk"
+    ]
+  },
+  "verification": {
+    "canonicalization": "jcs-rfc8785-compatible canonicalJSON",
+    "digestAlgorithm": "sha256",
+    "digestInput": "utf8(canonicalJSON({source,window,tasks,totals}))",
+    "offlineCommand": "scopegrain journal verify-telemetry FILE [--fail-on-error]",
+    "trustModel": "detects malformed or edited artifact content; it does not authenticate the exporter, the participant or the underlying project state",
+    "steps": [
+      "parse the artifact as JSON and reject unknown or missing fields",
+      "require the embedded schema and anonymization blocks to match the exporter contract exactly",
+      "recompute sha256 over utf8(canonicalJSON({source,window,tasks,totals})) and compare contentDigest",
+      "validate controlled vocabularies, hour-bucketed timestamps and closed nested objects before using the data"
+    ]
+  }
+}

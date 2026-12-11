@@ -47,7 +47,7 @@ authenticate the participant or prove that the source state was honest.
 The exporter copies only:
 
 - `project-*`, `workspace-*` and `task-*` pseudonyms derived with truncated
-  SHA-256; never raw UUIDs;
+  SHA-256; never raw UUIDs (the per-export salt decision is in section 11);
 - workflow states, terminality, revisions, counts and sequences;
 - timestamps truncated to UTC hour buckets and relative minute offsets;
 - lifecycle events limited to `created`, `transition`, `meta-update`,
@@ -222,3 +222,47 @@ would break `contentDigest`. Redact only complementary copies inside
 - [ ] `M02` and `M05` come from the human log, not later estimates.
 - [ ] Every absence is declared as `unavailable`; I did not fill gaps by inference.
 - [ ] I confirmed the recipient and delivery channel with the owner.
+
+## 11. SEC-09 decision (task 536): no per-export salt — accepted residual risk
+
+Security audit 381 (SEC-09, low severity) noted that pseudonyms are derived
+with truncated SHA-256 without a salt (`keyed()` in
+`src/core/journal/telemetry.mjs`): anyone who already knows a candidate UUID
+can confirm it against the artifact. Task 536's contract allowed two
+outcomes — implement only if the cost/benefit is clear, or document the
+decision not to do so with the residual risk—. Three options were evaluated
+against the current code and **(c) introducing neither a salt nor minimum
+aggregation for now** is chosen, for the following reasons.
+
+Precision on the premise: the only hashed values are the project, workspace
+and task UUIDs (high entropy, ~122 bits). States and counts are **not**
+hashed: they travel in plaintext because they are part of the section 2
+allowlist (metrics M01/M03/M04). There is therefore no dictionary over states
+or counts to close; the real risk is *confirming* an already-known UUID and
+*linking* the same pseudonym across exports.
+
+| Option | Does it close the risk? | Real cost against the current code |
+|---|---|---|
+| (a) Salt stored in the artifact (new field) | No: the salt travels with the artifact, so a dictionary over a candidate list still works per artifact. It only removes cross-export equality and precomputed tables | New field in a closed format: dual contract in the verifier (v1/v2 blocks), a decision on whether the salt enters `contentDigest`, explicit versioning. High cost, marginal benefit |
+| (a′) Secret salt outside the artifact (operator option/env) | Yes, for anyone who does not hold the salt (the verifier never recomputes pseudonyms —only shape and digest—, so it would need neither the salt nor a format change) | Breaks the central guarantee of section 1 (review the dry run and apply *the same bytes*) if the salt is missing or differs between reviews; there is no safe custody story for external participants (storing it alongside the submission annuls it; losing it makes the export non-reproducible); a CLI flag would leak it to history/processes. Disproportionate for a low finding in an opt-in internal pilot |
+| (b) Minimum aggregation / small-cell suppression (k-anonymity) | It does not close pseudonym confirmation: `taskKey` would remain confirmable | Suppressing cells destroys M01/M03/M04 (section 3) precisely at the pilot's small n and would break the totals coherence the verifier requires. A future complement if the context changes, not a SEC-09 closure |
+| (c) No code change, documented decision | Leaves the residual risk declared below | Zero cost and zero format risk: `schemaVersion` stays 1, no new field. A frozen v1 artifact in `tests/fixtures/pilot-telemetry-v1-golden.json` guarantees already-exported artifacts keep verifying offline |
+
+**Accepted residual risk.** Anyone holding a candidate UUID list —which in
+practice requires a copy of `.scopegrain/`, i.e. exactly the material section
+6 prohibits combining with the artifact and which the artifact's own
+`recipientObligations` forbid— can confirm which rows belong to those tasks
+and link the same pseudonym across exports. Without that prior list, a
+dictionary attack is infeasible by entropy. A badly custodied salted
+pseudonym would also travel through the same channel as the artifact and
+give a false sense of anonymity over small samples, whose re-identification
+risk via rhythms and calendars is already declared in section 2.
+
+**Triggers to reopen this decision** (then implement the secret
+outside-artifact salt, with the dry-run/apply flow designed for it): the
+export stops being an internal pilot and becomes a broad or external
+dataset; participants work on publicly linkable code; a legal or regulatory
+requirement demands it; or pseudonyms start deriving from low-entropy
+values. Until then, the standing mitigation remains the existing one: human
+review of the artifact before sending, never combining it with raw material,
+and treating small samples as re-identifiable.
