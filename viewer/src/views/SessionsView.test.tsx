@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type SessionSummary } from '@/lib/api';
@@ -103,5 +103,112 @@ describe('SessionsView malformed surfacing', () => {
     expect(
       screen.queryByRole('button', { name: /Load more/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows event context, per-event tokens, tokenLimit and measures (BC-VD-011)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        ...SESSION,
+        revision: 4,
+        tokenLimit: 1000,
+        events: [
+          {
+            action: 'start',
+            evidence: 'session opened',
+            context: 'editor opened with unsaved changes',
+            at: '2026-01-01T00:00:00.000Z',
+            tokens: { prompt: 10, completion: 20, total: 30 },
+          },
+          {
+            action: 'checkpoint',
+            evidence: 'halfway',
+            context: 'second phase context',
+            at: '2026-01-01T01:00:00.000Z',
+          },
+        ],
+      },
+      resumeContext: {
+        task: null,
+        budget: { used: 3, limit: 20, remaining: 17, percent: 15 },
+        tokenUsage: {
+          reported: 30,
+          limit: 1000,
+          remaining: 970,
+          percent: 3,
+          measures: 'prompt+completion declared',
+        },
+        lastEvent: null,
+        resumeCommand: 'scopegrain session resume',
+      },
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    // Header meta: token limit chip and revision.
+    expect(await screen.findByText(/Token limit/)).toBeInTheDocument();
+    expect(screen.getByText('1000')).toBeInTheDocument();
+    expect(screen.getByText(/Revision: 4/)).toBeInTheDocument();
+    // Summary measures line.
+    expect(screen.getByText(/measures: prompt\+completion declared/))
+      .toBeInTheDocument();
+    // Per-event context and tokens (declared triple or honest dash).
+    expect(
+      await screen.findByText('editor opened with unsaved changes'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('10/20/30')).toBeInTheDocument();
+    expect(screen.getByText('second phase context')).toBeInTheDocument();
+    // The declared-tokens column is labeled as self-reported, never
+    // observed consumption.
+    expect(screen.getByText('Tokens (declared)')).toBeInTheDocument();
+    // The tokenless event shows the honest dash inside its own row
+    // (never a fabricated 0/0/0).
+    const checkpointRow = screen.getByText('checkpoint').closest('tr');
+    expect(checkpointRow).not.toBeNull();
+    expect(within(checkpointRow as HTMLElement).getByText('—'))
+      .toBeInTheDocument();
+  });
+
+  it('omits tokenLimit chip and measures for a v1-shaped record (BC-VD-011)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        ...SESSION,
+        events: [
+          {
+            action: 'start',
+            evidence: 'opened',
+            context: 'legacy context',
+            at: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      } as unknown as Awaited<ReturnType<typeof api.session>>['session'],
+      resumeContext: {
+        task: null,
+        budget: { used: 3, limit: 20, remaining: 17, percent: 15 },
+        tokenUsage: {
+          reported: 0, limit: null, remaining: null, percent: null,
+          measures: '',
+        },
+        lastEvent: null,
+        resumeCommand: 'scopegrain session resume',
+      },
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    expect(
+      await screen.findByText('legacy context'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Token limit/)).toBeNull();
+    expect(screen.queryByText(/measures:/)).toBeNull();
   });
 });

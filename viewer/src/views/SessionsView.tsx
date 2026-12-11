@@ -19,6 +19,7 @@ import {
 } from '@/components/SelectableRow';
 import { ProgressBar } from '@/components/ProgressBar';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { usePoll } from '@/components/viz';
@@ -41,6 +42,16 @@ function SessionDetail({ id, onClose }: { id: string; onClose: () => void }) {
             {t('sessions.task')}: <span className="font-mono">{shortHash(s.taskId)}</span>
             {ctx?.task ? ` · ${ctx.task.title}` : ''}
           </CardDescription>
+          <p className="text-xs text-muted-foreground">
+            {t('sessions.created')}: {fmtDateTime(s.createdAt, locale)}
+            {' · '}{t('sessions.revision')}: {s.revision}
+            {s.tokenLimit != null ? (
+              <>
+                {' · '}{t('sessions.tokenLimit')}:{' '}
+                <span className="font-mono tabular-nums">{s.tokenLimit}</span>
+              </>
+            ) : null}
+          </p>
         </div>
         <Button variant="outline" size="sm" onClick={onClose}>{t('common.close')}</Button>
       </CardHeader>
@@ -60,6 +71,7 @@ function SessionDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 {ctx.tokenUsage.limit != null ? `/${ctx.tokenUsage.limit}` : ''}
                 {ctx.tokenUsage.remaining != null ? ` (${ctx.tokenUsage.remaining} ${t('sessions.remaining')})` : ''}
                 {' '}— {t('sessions.selfReported')}
+                {ctx.tokenUsage.measures ? ` · ${t('sessions.measures')}: ${ctx.tokenUsage.measures}` : ''}
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
@@ -100,6 +112,8 @@ function SessionDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 <TableHead className="w-40">{t('common.at')}</TableHead>
                 <TableHead className="w-32">{t('sessions.action')}</TableHead>
                 <TableHead>{t('sessions.evidence')}</TableHead>
+                <TableHead className="min-w-44">{t('sessions.context')}</TableHead>
+                <TableHead className="w-36">{t('sessions.eventTokens')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -109,7 +123,18 @@ function SessionDetail({ id, onClose }: { id: string; onClose: () => void }) {
                     {fmtDateTime(ev.at, locale)}
                   </TableCell>
                   <TableCell className="font-mono text-xs">{ev.action}</TableCell>
-                  <TableCell className="text-xs">{ev.evidence}</TableCell>
+                  <TableCell className="break-words text-xs">{ev.evidence}</TableCell>
+                  <TableCell className="text-xs break-words">{ev.context}</TableCell>
+                  <TableCell
+                    className="whitespace-nowrap font-mono tabular-nums text-xs"
+                    title={ev.tokens
+                      ? `${t('metrics.tokensPrompt')}: ${ev.tokens.prompt} · ${t('metrics.tokensCompletion')}: ${ev.tokens.completion} · ${t('metrics.tokensTotal')}: ${ev.tokens.total}`
+                      : undefined}
+                  >
+                    {ev.tokens
+                      ? `${ev.tokens.prompt}/${ev.tokens.completion}/${ev.tokens.total}`
+                      : t('common.none')}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -234,7 +259,14 @@ export function SessionsView() {
           key={openId}
           className="animate-in fade-in-50 slide-in-from-right-1 duration-200"
         >
-          <SessionDetail id={openId} onClose={() => setOpenId(null)} />
+          <ErrorBoundary
+            key={openId}
+            compact
+            region={t('sessions.title')}
+            locale={locale}
+          >
+            <SessionDetail id={openId} onClose={() => setOpenId(null)} />
+          </ErrorBoundary>
         </div>
       )}
     </div>
