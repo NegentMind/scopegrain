@@ -497,7 +497,7 @@ reading its existing trust state):
 
 - **Verification.** With cwd at the project root (from a subdirectory
   Codex resolves via the git root; without git only the exact root
-  counts): `codex mcp list` (or `--json`) must list `scopegrain`, and
+  counts): `codex mcp list` (or its structured output) must list `scopegrain`, and
   `codex mcp get scopegrain` shows the generated command/args
   (`node <abs serverPath> --project <abs root> --config .scopegrain/config.json` in dev mode).
 - **Verified negatives (do not use as substitutes):**
@@ -511,7 +511,7 @@ reading its existing trust state):
   a temp project without trusting anything in `~/.codex`: create a temp
   `CODEX_HOME` whose `config.toml` contains only the
   `[projects.'<temp path>'] trust_level = "trusted"` block above, run
-  `codex mcp list --json` with cwd in the temp project and `CODEX_HOME`
+  `codex mcp list` in JSON format with cwd in the temp project and `CODEX_HOME`
   pointing there (on 0.125.0 it needs no login for `mcp list/get`), then
   delete both temps. Never add temp projects to the real user config
   for an experiment.

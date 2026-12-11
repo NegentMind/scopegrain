@@ -520,7 +520,7 @@ usuario mas alla de leer su estado de trust ya existente):
 
 - **Verificacion.** Con cwd en la raiz del proyecto (desde un subdirectorio
   resuelve por la raiz git; sin git, solo la raiz exacta cuenta):
-  `codex mcp list` (o `--json`) debe listar `scopegrain`, y
+  `codex mcp list` (o su salida estructurada) debe listar `scopegrain`, y
   `codex mcp get scopegrain` muestra el comando/args generados
   (`node <serverPath abs> --project <raiz abs> --config .scopegrain/config.json` en modo dev).
 - **Negativos verificados (no usar como sustitutos):**
@@ -534,7 +534,7 @@ usuario mas alla de leer su estado de trust ya existente):
   proyecto temporal sin confiar nada en `~/.codex`: crear un
   `CODEX_HOME` temporal con un `config.toml` que contiene solo el bloque
   `[projects.'<ruta del temporal>'] trust_level = "trusted"` de arriba,
-  ejecutar `codex mcp list --json` con cwd en el temporal y
+  ejecutar `codex mcp list` en formato JSON con cwd en el temporal y
   `CODEX_HOME` apuntando ahi (en 0.125.0 no exige login para
   `mcp list/get`), y borrar ambos temporales. Nunca anadir temporales a
   la config real del usuario para un experimento.
