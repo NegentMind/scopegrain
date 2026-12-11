@@ -54,7 +54,8 @@ import {
   DISPOSITION_TONE,
   TaskDetailPanel,
 } from '@/components/TaskDetailPanel';
-import { fmtDateTime, fmtRel } from '@/lib/format';
+import { fmtDateTime, fmtRel, normalizeForSearch } from '@/lib/format';
+import { X } from 'lucide-react';
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
@@ -62,12 +63,17 @@ import { usePoll } from '@/components/viz';
 import { consumeTaskRequest } from '@/lib/nav';
 
 const ALL_VALUE = '__all__';
+const NONE_VALUE = '__none__';
 
 function FilterSelect({
-  label, value, options, onChange, i18nPrefix,
+  label, value, options, onChange, i18nPrefix, allLabel, noneLabel,
 }: {
   label: string; value: string; options: string[];
   onChange: (v: string) => void; i18nPrefix?: string;
+  /** Label for the "everything" item; defaults to the field label. */
+  allLabel?: string;
+  /** When set, offers a "(no value)" item filtering null fields. */
+  noneLabel?: string;
 }) {
   const t = useT();
   const label_ = (o: string) => {
@@ -84,7 +90,10 @@ function FilterSelect({
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL_VALUE}>{label}</SelectItem>
+        <SelectItem value={ALL_VALUE}>{allLabel ?? label}</SelectItem>
+        {noneLabel !== undefined ? (
+          <SelectItem value={NONE_VALUE}>{noneLabel}</SelectItem>
+        ) : null}
         {options.map((o) => (
           <SelectItem key={o} value={o}>{label_(o)}</SelectItem>
         ))}
@@ -147,6 +156,8 @@ export function TasksView() {
   const opts = useMemo(() => {
     const uniq = (k: keyof TaskSummary) =>
       [...new Set(all.map((x) => x[k]).filter((v): v is string => typeof v === 'string'))].sort();
+    const hasNull = (k: keyof TaskSummary) =>
+      all.some((x) => x[k] === null || x[k] === undefined);
     return {
       state: uniq('state'), backlog: uniq('backlog'), priority: uniq('priority'),
       type: uniq('type'),
@@ -154,20 +165,62 @@ export function TasksView() {
         all.map((x) => x.disposition?.kind)
           .filter((v): v is string => typeof v === 'string'),
       )].sort(),
+      hasNullState: hasNull('state'),
+      hasNullBacklog: hasNull('backlog'),
+      hasNullPriority: hasNull('priority'),
+      hasNullType: hasNull('type'),
+      hasNullDisposition: all.some((x) => x.disposition == null),
     };
   }, [all]);
 
   const tasks = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = normalizeForSearch(q.trim());
+    const match = (field: string | null | undefined, f: string) =>
+      f === '' || (f === NONE_VALUE ? field == null : field === f);
     return all.filter((x) =>
-      (!fState || x.state === fState)
-      && (!fBacklog || x.backlog === fBacklog)
-      && (!fPriority || x.priority === fPriority)
-      && (!fType || x.type === fType)
-      && (!fDisposition || x.disposition?.kind === fDisposition)
-      && (!needle || (x.title ?? '').toLowerCase().includes(needle)
-        || (x.id ?? '').toLowerCase().includes(needle)));
+      match(x.state, fState)
+      && match(x.backlog, fBacklog)
+      && match(x.priority, fPriority)
+      && match(x.type, fType)
+      && match(x.disposition?.kind, fDisposition)
+      && (!needle || [
+        x.title, x.id, x.planKey, x.source, x.backlog, ...(x.tags ?? []),
+      ].some((v) => typeof v === 'string'
+        && normalizeForSearch(v).includes(needle))));
   }, [all, fState, fBacklog, fPriority, fType, fDisposition, q]);
+
+  const hasActiveFilters = q.trim() !== '' || fState !== '' || fBacklog !== ''
+    || fPriority !== '' || fType !== '' || fDisposition !== '';
+  const clearFilters = () => {
+    setQ('');
+    setFState('');
+    setFBacklog('');
+    setFPriority('');
+    setFType('');
+    setFDisposition('');
+  };
+  const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (q.trim() !== '') {
+    activeChips.push({
+      key: 'q',
+      label: `${t('tasks.filter')}: ${q.trim()}`,
+      clear: () => setQ(''),
+    });
+  }
+  const chipFor = (
+    label: string, value: string, prefix: string | undefined,
+    clear: () => void,
+  ) => {
+    if (value === '') return;
+    const shown = value === NONE_VALUE
+      ? t('tasks.noValue') : prefix ? te(prefix, value) : value;
+    activeChips.push({ key: label, label: `${label}: ${shown}`, clear });
+  };
+  chipFor(t('common.state'), fState, 'state', () => setFState(''));
+  chipFor(t('tasks.backlog'), fBacklog, undefined, () => setFBacklog(''));
+  chipFor(t('tasks.priority'), fPriority, undefined, () => setFPriority(''));
+  chipFor(t('tasks.type'), fType, 'type', () => setFType(''));
+  chipFor(t('tasks.disposition'), fDisposition, 'disp', () => setFDisposition(''));
 
   // No whole-view early returns (BC-VD-001): a failed list query must
   // degrade only the list card — filters, header and the detail panel
@@ -197,16 +250,56 @@ export function TasksView() {
               aria-label={t('tasks.filter')}
             />
             <FilterSelect label={t('common.state')} value={fState}
-              options={opts.state} onChange={setFState} i18nPrefix="state" />
+              options={opts.state} onChange={setFState} i18nPrefix="state"
+              allLabel={t('tasks.allStates')}
+              noneLabel={opts.hasNullState ? t('tasks.noValue') : undefined} />
             <FilterSelect label={t('tasks.backlog')} value={fBacklog}
-              options={opts.backlog} onChange={setFBacklog} />
+              options={opts.backlog} onChange={setFBacklog}
+              allLabel={t('tasks.allBacklogs')}
+              noneLabel={opts.hasNullBacklog ? t('tasks.noValue') : undefined} />
             <FilterSelect label={t('tasks.priority')} value={fPriority}
-              options={opts.priority} onChange={setFPriority} />
+              options={opts.priority} onChange={setFPriority}
+              allLabel={t('tasks.allPriorities')}
+              noneLabel={opts.hasNullPriority ? t('tasks.noValue') : undefined} />
             <FilterSelect label={t('tasks.type')} value={fType}
-              options={opts.type} onChange={setFType} i18nPrefix="type" />
+              options={opts.type} onChange={setFType} i18nPrefix="type"
+              allLabel={t('tasks.allTypes')}
+              noneLabel={opts.hasNullType ? t('tasks.noValue') : undefined} />
             <FilterSelect label={t('tasks.disposition')} value={fDisposition}
-              options={opts.disposition} onChange={setFDisposition} i18nPrefix="disp" />
+              options={opts.disposition} onChange={setFDisposition} i18nPrefix="disp"
+              allLabel={t('tasks.allDispositions')}
+              noneLabel={opts.hasNullDisposition ? t('tasks.noValue') : undefined} />
           </div>
+          {activeChips.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2">
+              {activeChips.map((chip) => (
+                <Badge
+                  key={chip.key}
+                  variant="secondary"
+                  className="gap-1 font-mono text-2xs"
+                >
+                  {chip.label}
+                  <button
+                    type="button"
+                    aria-label={`${t('common.clear')}: ${chip.label}`}
+                    onClick={chip.clear}
+                    className="grid min-h-6 min-w-6 place-items-center rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </Badge>
+              ))}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                onClick={clearFilters}
+              >
+                {t('tasks.clearFilters')}
+              </Button>
+            </div>
+          ) : null}
         </CardHeader>
         <CardContent>
           {list.loading ? (
@@ -214,7 +307,20 @@ export function TasksView() {
           ) : list.error && all.length === 0 ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : tasks.length === 0 ? (
-            <EmptyBox>{t('tasks.empty')}</EmptyBox>
+            hasActiveFilters ? (
+              <EmptyBox title={t('tasks.noMatch')}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={clearFilters}
+                >
+                  {t('tasks.clearFilters')}
+                </Button>
+              </EmptyBox>
+            ) : (
+              <EmptyBox>{t('tasks.empty')}</EmptyBox>
+            )
           ) : (
             <ScrollArea className="w-full">
               <Table>

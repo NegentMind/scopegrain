@@ -143,6 +143,65 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(screen.getByText('approve').className).toContain('text-ok');
   });
 
+  it('shows a distinct no-matches state with clear-all (BC-VI-011)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const input = await screen.findByLabelText('Filter…');
+    await user.type(input, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+    expect(screen.queryByText('No tasks recorded yet.')).toBeNull();
+    // Two clear affordances exist (chips row + empty state); either clears.
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
+
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+    expect(screen.queryByText('No matches')).toBeNull();
+  });
+
+  it('filters by (no value) priority and finds tasks accent-insensitively (BC-VI-011)', async () => {
+    const accented = {
+      ...A,
+      title: 'Revisión semanal',
+      tags: ['backend'],
+      priority: null,
+    };
+    const prioritized = { ...B, priority: 'high' };
+    vi.spyOn(api, 'tasks').mockResolvedValue(
+      listPage([accented, prioritized], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const input = await screen.findByLabelText('Filter…');
+    await user.type(input, 'revision');
+    expect(await screen.findByText('Revisión semanal'))
+      .toBeInTheDocument();
+    expect(screen.queryByText('Beta task')).toBeNull();
+    await user.clear(input);
+    await user.type(input, 'backen');
+    expect(await screen.findByText('Revisión semanal'))
+      .toBeInTheDocument();
+
+    // (no value) priority keeps only the null-priority task.
+    await user.clear(input);
+    // jsdom lacks pointer-capture/scroll APIs Radix Select relies on.
+    if (!Element.prototype.hasPointerCapture) {
+      Element.prototype.hasPointerCapture = () => false;
+    }
+    if (!Element.prototype.releasePointerCapture) {
+      Element.prototype.releasePointerCapture = () => {};
+    }
+    HTMLElement.prototype.scrollIntoView = () => {};
+    const priorityTrigger = screen.getByLabelText('Priority');
+    priorityTrigger.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.click(
+      await screen.findByRole('option', { name: '(no value)' }));
+    expect(screen.queryByText('Beta task')).toBeNull();
+    expect(screen.getByText('Revisión semanal')).toBeInTheDocument();
+  });
+
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {
     vi.spyOn(api, 'tasks').mockRejectedValue(new Error('tasks down'));
     render(<TooltipProvider><TasksView /></TooltipProvider>);

@@ -97,6 +97,48 @@ describe('CatalogView doc editor', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a distinct no-match state and clears the catalog filter (BC-VI-011)', async () => {
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const filter = screen.getByLabelText('Filter by id or description…');
+    await user.type(filter, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches for this filter.'))
+      .toBeInTheDocument();
+    expect(screen.queryByText('No entries in this kind.')).toBeNull();
+    // Icon clear by the input and the empty-state clear both reset.
+    await user.click(screen.getAllByRole('button', { name: 'Clear' })[0]);
+    expect(await screen.findByText('demo-prompt')).toBeInTheDocument();
+  });
+
+  it('counts matches and finds accented descriptions without accents (BC-VI-011)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { prompt: 1 },
+        entries: {
+          prompt: [{
+            id: 'demo-prompt',
+            description: 'Edición especial',
+            path: 'prompts/demo-prompt.md',
+          }],
+        },
+        aliases: [],
+      },
+    });
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const filter = screen.getByLabelText('Filter by id or description…');
+    await user.type(filter, 'edicion');
+
+    expect(await screen.findByText('Edición especial'))
+      .toBeInTheDocument();
+    expect(screen.getByText('1 / 1 matches')).toBeInTheDocument();
+  });
+
   it('hides the edit affordance when the doc is not writable', async () => {
     vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc({ writable: false }));
     render(<CatalogView />);

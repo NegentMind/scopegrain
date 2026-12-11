@@ -30,6 +30,7 @@ import {
 } from '@/lib/api';
 import { navigate } from '@/lib/hashRoute';
 import { focusRowById } from '@/lib/focusDetail';
+import { normalizeForSearch } from '@/lib/format';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { buildDocIndex, resolveDocRef } from '@/lib/docIndex';
@@ -888,15 +889,18 @@ export function CatalogView() {
     return true;
   };
 
+  const kindEntries = useMemo(
+    () => data?.catalog?.entries?.[kind] ?? [],
+    [data, kind],
+  );
   const entries = useMemo(() => {
-    const list = data?.catalog?.entries?.[kind] ?? [];
-    const needle = q.trim().toLowerCase();
-    if (!needle) return list;
-    return list.filter((e) =>
-      e.id.toLowerCase().includes(needle)
-      || desc(e).toLowerCase().includes(needle)
-      || (e.path ?? '').toLowerCase().includes(needle));
-  }, [data, kind, q, desc]);
+    const needle = normalizeForSearch(q.trim());
+    if (!needle) return kindEntries;
+    return kindEntries.filter((e) =>
+      normalizeForSearch(e.id).includes(needle)
+      || normalizeForSearch(desc(e)).includes(needle)
+      || normalizeForSearch(e.path ?? '').includes(needle));
+  }, [kindEntries, q, desc]);
 
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -932,15 +936,47 @@ export function CatalogView() {
             {t('common.truncatedByApi')}
           </p>
         ) : null}
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t('catalog.filter')}
-          className="w-full max-w-sm"
-          aria-label={t('catalog.filter')}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('catalog.filter')}
+            className="w-full max-w-sm"
+            aria-label={t('catalog.filter')}
+          />
+          {q.trim() !== '' ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t('common.clear')}
+                onClick={() => setQ('')}
+              >
+                <X />
+                {t('common.clear')}
+              </Button>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {entries.length} / {kindEntries.length} {t('catalog.matches')}
+              </span>
+            </>
+          ) : null}
+        </div>
         {entries.length === 0 ? (
-          <EmptyBox>{t('catalog.empty')}</EmptyBox>
+          q.trim() !== '' ? (
+            <EmptyBox title={t('catalog.noMatch')}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setQ('')}
+              >
+                {t('common.clear')}
+              </Button>
+            </EmptyBox>
+          ) : (
+            <EmptyBox>{t('catalog.empty')}</EmptyBox>
+          )
         ) : (
           <Table>
             <TableHeader>

@@ -55,3 +55,9 @@ export function clampPct(v: number | null | undefined): number {
   if (v === null || v === undefined || !Number.isFinite(v)) return 0;
   return Math.min(100, Math.max(0, v));
 }
+
+// Accent-insensitive search folding (BC-VI-011): NFD decomposition plus
+// stripping combining marks, so 'revision' finds 'revisión'.
+export function normalizeForSearch(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
