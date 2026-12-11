@@ -108,7 +108,7 @@ unknown paths 404; unknown query parameters 400.
 | --- | --- |
 | `GET /api/health` | `{status, api, schemaVersion, serverTime, startedAt, stamp, stale, reloadMode}` |
 | `GET /api/workspace` | project summary, workspace descriptor (or `null` when not enrolled), store counts, areas |
-| `GET /api/tasks?limit=&offset=` | task summaries + `malformed[]` + `truncated` |
+| `GET /api/tasks?limit=&offset=&order=` | task summaries + `malformed[]` + `truncated` |
 | `GET /api/tasks/:id` | full task record (`contract`/`authorContext` capped) |
 | `GET /api/tasks/link-suggest` | candidate edges the registry lacks (plan-DAG gaps, similar titles): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — read-only, applied via `task link --apply`; the Graph view lists them |
 | `GET /api/tasks/:id/doc` | rendered task document (`<paths.tasks>/<uuid>.md` via `task doc`) or `doc: null` |
@@ -119,11 +119,11 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index; a worklog with invalid UTF-8 answers 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes; `truncated`/`total` when a directory scan exceeds 501 |
 | `GET /api/artifact-docs/:kind/:name` | artifact document contents (`*.md` slug bounded to the kind's dirs) |
-| `GET /api/artifacts?kind=&limit=&offset=` | `kind` required, one of `spec design migration report research decision lesson handoff review` |
+| `GET /api/artifacts?kind=&limit=&offset=&order=` | `kind` required, one of `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | artifact document (`body` capped) |
-| `GET /api/journal/operations?limit=&offset=` | operation summaries: `state`, `eventCount`, `sourceKinds`, `recordIds` |
+| `GET /api/journal/operations?limit=&offset=&order=` | operation summaries: `state`, `eventCount`, `sourceKinds`, `recordIds` |
 | `GET /api/journal/operations/:id` | full intent with events + recovery receipt |
-| `GET /api/captures?limit=&offset=` | per-capture `status` + `ownershipConfirmed` + scoped record or error |
+| `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error |
 | `GET /api/memory` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
@@ -165,6 +165,11 @@ Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 ## Bounds
 
 - `limit` defaults to 200, max 500; `offset` is a non-negative integer.
+  `order` is `asc` or `desc` (default `desc` = most recent first) on the
+  date-ordered paginated lists (`tasks`, `artifacts`,
+  `journal/operations`, `captures`, `checklists`, `reports`, `sessions`,
+  `approvals`): ordering applies before pagination and entries without a
+  known date always sort last.
 - Directory scans cap at 501 entries. In paginated lists and in
   `plan-docs`, `truncated` means a next page is reachable via
   `limit`/`offset` and `scanTruncated` means the scan itself was capped

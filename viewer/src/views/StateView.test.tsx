@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { api, type ChecklistSummary } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -33,6 +34,31 @@ describe('StateView malformed surfacing', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     clearApiCache();
+  });
+
+  it('toggles checklist ordering and keeps focus on the toggle (BC-VI-012)', async () => {
+    const newer = makeChecklist('b', 'Newer checklist');
+    const older = makeChecklist('a', 'Older checklist');
+    const spy = vi.spyOn(api, 'checklists').mockImplementation(
+      async (_limit?: number, _offset?: number, order?: 'asc' | 'desc') => {
+        void _limit; void _offset;
+        return {
+          checklists: order === 'asc' ? [older, newer] : [newer, older],
+          malformed: [], truncated: false,
+        };
+      });
+    const user = userEvent.setup();
+    render(<StateView />);
+
+    expect(await screen.findByText('Newer checklist')).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'desc');
+
+    await user.click(screen.getByRole('button', { name: /Newest first/ }));
+    const toggle = await screen.findByRole('button', { name: /Oldest first/ });
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'asc');
   });
 
   it('shows the empty box plus file: code when no checklist parsed', async () => {

@@ -110,7 +110,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | --- | --- |
 | `GET /api/health` | `{status, api, schemaVersion, serverTime, startedAt, stamp, stale, reloadMode}` |
 | `GET /api/workspace` | resumen del proyecto, descriptor de workspace (o `null` cuando no esta enrolado), conteos de stores, areas |
-| `GET /api/tasks?limit=&offset=` | resumenes de tareas + `malformed[]` + `truncated` |
+| `GET /api/tasks?limit=&offset=&order=` | resumenes de tareas + `malformed[]` + `truncated` |
 | `GET /api/tasks/:id` | registro de tarea completo (`contract`/`authorContext` truncados) |
 | `GET /api/tasks/link-suggest` | aristas candidatas no registradas (huecos del DAG de plan, títulos similares): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — solo lectura, se aplican con `task link --apply`; la vista Grafos las lista |
 | `GET /api/tasks/:id/doc` | documento de tarea renderizado (`<paths.tasks>/<uuid>.md` via `task doc`) o `doc: null` |
@@ -121,11 +121,11 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; un worklog con UTF-8 invalido responde 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes; `truncated`/`total` cuando el escaneo por directorio supera 501 |
 | `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |
-| `GET /api/artifacts?kind=&limit=&offset=` | `kind` requerido, uno de `spec design migration report research decision lesson handoff review` |
+| `GET /api/artifacts?kind=&limit=&offset=&order=` | `kind` requerido, uno de `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | documento de artefacto (`body` truncado) |
-| `GET /api/journal/operations?limit=&offset=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds` |
+| `GET /api/journal/operations?limit=&offset=&order=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds` |
 | `GET /api/journal/operations/:id` | intent completo con eventos + recibo de recuperacion |
-| `GET /api/captures?limit=&offset=` | `status` por captura + `ownershipConfirmed` + registro acotado o error |
+| `GET /api/captures?limit=&offset=&order=` | `status` por captura + `ownershipConfirmed` + registro acotado o error |
 | `GET /api/memory` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
@@ -168,7 +168,11 @@ capturas:
 ## Limites
 
 - `limit` por defecto es 200, maximo 500; `offset` es un entero no
-  negativo.
+  negativo. `order` es `asc` o `desc` (defecto `desc` = mas reciente
+  primero) en las listas paginadas por fecha (`tasks`, `artifacts`,
+  `journal/operations`, `captures`, `checklists`, `reports`, `sessions`,
+  `approvals`): el orden se aplica antes de paginar y las entradas sin
+  fecha conocida quedan siempre al final.
 - Los escaneos de directorio se limitan a 501 entradas. En las listas
   paginadas y en `plan-docs`, `truncated` significa que hay una pagina
   siguiente alcanzable por `limit`/`offset` y `scanTruncated` que el

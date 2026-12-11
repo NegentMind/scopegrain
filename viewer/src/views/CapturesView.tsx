@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import {
   api,
   type CaptureItem,
+  type ListOrder,
   type MalformedEntry,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -30,6 +31,7 @@ import {
   ListSkeleton,
   OwnershipBadge,
   ShortId,
+  SortOrderToggle,
 } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
@@ -149,11 +151,13 @@ function CaptureDetail({ capture, areaNames, onClose }: {
 export function CapturesView() {
   const t = useT();
   const locale = useLocale();
+  const [order, setOrder] = useState<ListOrder>('desc');
   const list = usePagedList<CaptureItem, MalformedEntry>({
     pageSize: 200,
     getKey: (c) => c.id,
+    resetKey: order,
     fetchPage: async (limit, offset) => {
-      const r = await api.captures(limit, offset);
+      const r = await api.captures(limit, offset, order);
       return {
         items: r.captures, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -173,10 +177,6 @@ export function CapturesView() {
   }, [workspace.data]);
 
   const captures = list.items;
-  if (list.loading) return <ListSkeleton />;
-  if (list.error && captures.length === 0) {
-    return <ErrorBox error={list.error} onRetry={list.reload} />;
-  }
   const malformed = list.malformed;
   const selected = captures.find((c) => c.id === openId) ?? null;
   const byStatus = new Map<string, number>();
@@ -193,21 +193,30 @@ export function CapturesView() {
             {t('captures.description')}
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
-          {captures.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-xs font-medium tabular-nums">
-                {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {t('captures.title')}
-              </span>
-              {[...byStatus.entries()].map(([status, count]) => (
-                <Badge key={status} variant="secondary" className="font-mono text-xs">
-                  {status}: {count}{(list.truncated || list.scanTruncated) ? '+' : ''}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
+          {/* The toggle stays mounted even while empty/reloading so
+              flipping order never drops focus (BC-VI-012 review P1). */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <SortOrderToggle order={order} onChange={setOrder} />
+            {captures.length > 0 ? (
+              <>
+                <span className="text-xs font-medium tabular-nums">
+                  {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {t('captures.title')}
+                </span>
+                {[...byStatus.entries()].map(([status, count]) => (
+                  <Badge key={status} variant="secondary" className="font-mono text-xs">
+                    {status}: {count}{(list.truncated || list.scanTruncated) ? '+' : ''}
+                  </Badge>
+                ))}
+              </>
+            ) : null}
+          </div>
         </CardHeader>
         <CardContent>
-          {captures.length === 0 ? (
+          {list.loading && captures.length === 0 ? (
+            <ListSkeleton />
+          ) : list.error && captures.length === 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
+          ) : captures.length === 0 ? (
             <EmptyBox>{t('captures.empty')}</EmptyBox>
           ) : (
             <Table>

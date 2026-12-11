@@ -8,11 +8,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
-import type { MalformedEntry, SessionRecord, SessionSummary } from '@/lib/api';
+import type { ListOrder, MalformedEntry, SessionRecord, SessionSummary } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import { useLocale, useT } from '@/lib/i18n';
-import { EmptyBox, ErrorBox, ListSkeleton, StateBadge } from '@/components/StatusBits';
+import { EmptyBox, ErrorBox, ListSkeleton, SortOrderToggle, StateBadge } from '@/components/StatusBits';
 import {
   SelectableRow,
   useRovingTabindex,
@@ -182,11 +182,13 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
 export function SessionsView() {
   const t = useT();
   const locale = useLocale();
+  const [order, setOrder] = useState<ListOrder>('desc');
   const list = usePagedList<SessionSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (s) => s.id,
+    resetKey: order,
     fetchPage: async (limit, offset) => {
-      const r = await api.sessions(limit, offset);
+      const r = await api.sessions(limit, offset, order);
       return {
         items: r.sessions, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -201,10 +203,6 @@ export function SessionsView() {
   usePoll(list.reload);
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
-  if (list.loading) return <ListSkeleton />;
-  if (list.error && list.items.length === 0) {
-    return <ErrorBox error={list.error} onRetry={list.reload} />;
-  }
   const sessions = list.items;
   const malformed = list.malformed;
 
@@ -214,7 +212,10 @@ export function SessionsView() {
         <CardHeader>
           <CardTitle>{t('sessions.title')}</CardTitle>
           <CardAction>
-            <RefreshDot active={list.refreshing} />
+            <div className="flex items-center gap-2">
+              <SortOrderToggle order={order} onChange={setOrder} />
+              <RefreshDot active={list.refreshing} />
+            </div>
           </CardAction>
           <CardDescription>
             {t('sessions.desc')}
@@ -222,7 +223,13 @@ export function SessionsView() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {sessions.length === 0 ? (
+          {/* Header (incl. the sort toggle) stays mounted across reloads
+              so flipping order never drops focus (BC-VI-012 review P1). */}
+          {list.loading && sessions.length === 0 ? (
+            <ListSkeleton />
+          ) : list.error && sessions.length === 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
+          ) : sessions.length === 0 ? (
             <EmptyBox>{t('sessions.empty')}</EmptyBox>
           ) : (
             <Table>

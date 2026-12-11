@@ -1004,12 +1004,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** Server-side list ordering (BC-VI-012): 'desc' = most recent first. */
+export type ListOrder = 'asc' | 'desc';
+
 export const api = {
   health: () => request<Health>('/api/health'),
   workspace: () => request<WorkspaceSummary>('/api/workspace'),
-  tasks: (limit = 200, offset = 0) =>
+  tasks: (limit = 200, offset = 0, order?: ListOrder) =>
     request<TaskList>(
-      `/api/tasks?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/tasks?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   task: (id: string) =>
     request<{ task: TaskDetail }>(`/api/tasks/${encodeURIComponent(id)}`),
   taskDoc: (id: string) =>
@@ -1045,47 +1049,54 @@ export const api = {
   artifactDoc: (kind: ArtifactKind, name: string) =>
     request<ArtifactDoc>(
       `/api/artifact-docs/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`),
-  artifacts: (kind: ArtifactKind, limit = 200, offset = 0) =>
+  artifacts: (kind: ArtifactKind, limit = 200, offset = 0, order?: ListOrder) =>
     request<ArtifactList>(
-      `/api/artifacts?kind=${encodeURIComponent(kind)}&limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/artifacts?kind=${encodeURIComponent(kind)}&limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   artifact: (kind: ArtifactKind, id: string) =>
     request<{ artifact: ArtifactSummary }>(
       `/api/artifacts/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`),
-  journalOperations: (limit = 200, offset = 0) =>
+  journalOperations: (limit = 200, offset = 0, order?: ListOrder) =>
     request<JournalOperationList>(
-      `/api/journal/operations?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/journal/operations?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   journalOperation: (id: string) =>
     request<JournalOperationDetail>(
       `/api/journal/operations/${encodeURIComponent(id)}`),
-  captures: (limit = 200, offset = 0) =>
+  captures: (limit = 200, offset = 0, order?: ListOrder) =>
     request<CaptureList>(
-      `/api/captures?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/captures?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   memory: (log: MemoryLogName, tail = 200) =>
     request<MemoryLogResult>(
       `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}`),
   goals: () => request<GoalList>('/api/goals'),
   goal: (id: string) =>
     request<GoalRollup>(`/api/goals/${encodeURIComponent(id)}`),
-  checklists: (limit = 200, offset = 0) =>
+  checklists: (limit = 200, offset = 0, order?: ListOrder) =>
     request<ChecklistList>(
-      `/api/checklists?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/checklists?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   constitution: () => request<ConstitutionResponse>('/api/constitution'),
   activeTask: () => request<ActiveTaskResponse>('/api/active-task'),
   metrics: () => request<Metrics>('/api/metrics'),
-  reports: (limit = 200, offset = 0) =>
+  reports: (limit = 200, offset = 0, order?: ListOrder) =>
     request<ReportList>(
-      `/api/reports?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/reports?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   report: (name: string) =>
     request<ReportDetail>(`/api/reports/${encodeURIComponent(name)}`),
-  sessions: (limit = 200, offset = 0) =>
+  sessions: (limit = 200, offset = 0, order?: ListOrder) =>
     request<SessionList>(
-      `/api/sessions?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/sessions?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   session: (id: string) =>
     request<{ session: SessionRecord; resumeContext?: SessionResumeContext }>(
       `/api/sessions/${encodeURIComponent(id)}`),
-  approvals: (limit = 200, offset = 0) =>
+  approvals: (limit = 200, offset = 0, order?: ListOrder) =>
     request<ApprovalList>(
-      `/api/approvals?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
+      `/api/approvals?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
+      (order ? `&order=${encodeURIComponent(order)}` : '')),
   approval: (id: string) =>
     request<{ approval: ApprovalRecord }>(`/api/approvals/${encodeURIComponent(id)}`),
   catalog: () => request<CatalogResponse>('/api/catalog'),

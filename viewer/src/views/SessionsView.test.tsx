@@ -79,6 +79,35 @@ describe('SessionsView malformed surfacing', () => {
       .not.toBeInTheDocument();
   });
 
+  it('toggles server ordering to oldest-first (BC-VI-012)', async () => {
+    const newer: SessionSummary = { ...SESSION, id: 'e'.repeat(64) };
+    const spy = vi.spyOn(api, 'sessions').mockImplementation(
+      async (_limit?: number, _offset?: number, order?: 'asc' | 'desc') => {
+        void _limit; void _offset;
+        return {
+          sessions: order === 'asc' ? [SESSION, newer] : [newer, SESSION],
+          malformed: [], truncated: false,
+        };
+      });
+    const user = userEvent.setup();
+    renderSessions();
+
+    expect(
+      await screen.findByText(SESSION_ID.slice(0, 8)),
+    ).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'desc');
+
+    await user.click(screen.getByRole('button', { name: /Newest first/ }));
+
+    const toggle = await screen.findByRole('button', { name: /Oldest first/ });
+    expect(toggle).toBeInTheDocument();
+    // Flipping order reloads the list but must not drop keyboard focus.
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'asc'));
+  });
+
   it('accumulates the next page on Load more without duplicates', async () => {
     const second: SessionSummary = { ...SESSION, id: 'c'.repeat(64) };
     const third: SessionSummary = { ...SESSION, id: 'd'.repeat(64) };

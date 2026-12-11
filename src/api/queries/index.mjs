@@ -80,11 +80,17 @@ function boundedInt(raw, fallback, { min, max, label }) {
 }
 
 export function parseListOptions(url) {
+  const orderRaw = url.searchParams.get('order');
+  if (orderRaw !== null && orderRaw !== 'asc' && orderRaw !== 'desc') {
+    throw err('INVALID_QUERY', `order must be 'asc' or 'desc'`);
+  }
   return {
     limit: boundedInt(url.searchParams.get('limit'), LIMITS.defaultListLimit,
       { min: 1, max: LIMITS.maxListLimit, label: 'limit' }),
     offset: boundedInt(url.searchParams.get('offset'), 0,
       { min: 0, max: Number.MAX_SAFE_INTEGER - 1, label: 'offset' }),
+    // 'desc' = most recent first (BC-VI-012 default for date-ordered lists).
+    order: orderRaw ?? 'desc',
   };
 }
 
@@ -108,7 +114,26 @@ function truncateString(value, max) {
 // Lists `<dirAbs>` JSON documents boundedly, reading each through `read`.
 // Mirrors listTasks/listArtifacts semantics: malformed entries surface,
 // non-UUID stems are malformed, symlinks/non-files are skipped.
-function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE) {
+// Sort collected summaries by a date key (BC-VI-012): ISO strings compare
+// lexicographically; missing keys ('') sort LAST in both directions (an
+// undated entry is neither newest nor oldest). Ties break by id ascending
+// so paging is stable across requests.
+function sortByDateKey(items, sortKey, order, idOf) {
+  const dir = order === 'asc' ? 1 : -1;
+  items.sort((a, b) => {
+    const ka = sortKey(a) ?? '';
+    const kb = sortKey(b) ?? '';
+    if (ka === '' && kb !== '') return 1;
+    if (kb === '' && ka !== '') return -1;
+    if (ka !== kb) return (ka < kb ? -1 : 1) * dir;
+    const ia = idOf(a) ?? '';
+    const ib = idOf(b) ?? '';
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  });
+}
+
+function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE,
+  options = {}) {
   const out = { items: [], malformed: [], truncated: false, scanTruncated: false };
   const st = lstatOrNull(dirAbs);
   if (!st) return out;
@@ -126,7 +151,7 @@ function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE) {
     .map((entry) => entry.name)
     .sort();
   if (names.length === 0) return out;
-  let collected = 0;
+  const all = [];
   for (const name of names) {
     const stem = name.slice(0, -'.json'.length);
     if (!idPattern.test(stem)) {
@@ -136,28 +161,32 @@ function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE) {
       });
       continue;
     }
-    let item;
     try {
-      item = read(stem);
+      all.push(read(stem));
     } catch (e) {
       out.malformed.push({
         file: name,
         error: toErrorPayload(e),
       });
-      continue;
     }
-    if (collected >= offset && out.items.length < limit) {
-      out.items.push(item);
-    }
-    collected += 1;
   }
-  if (offset + out.items.length < collected) out.truncated = true;
+  // Date order is applied to the whole scanned window before paging so
+  // page 1 holds the most recent entries (BC-VI-012); without a sortKey
+  // the filename order above is kept for legacy consumers.
+  if (options.sortKey) {
+    sortByDateKey(all, options.sortKey, options.order,
+      (x) => x?.id);
+  }
+  const off = offset ?? 0;
+  const lim = limit ?? all.length;
+  out.items = all.slice(off, off + lim);
+  if (off + out.items.length < all.length) out.truncated = true;
   return out;
 }
 
 // Same bounded contract for directories of UUID-named entries (journal
 // operations are folders, not files).
-function listUuidDirs(dirAbs, read, limit, offset) {
+function listUuidDirs(dirAbs, read, limit, offset, options = {}) {
   const out = { items: [], malformed: [], truncated: false, scanTruncated: false };
   const st = lstatOrNull(dirAbs);
   if (!st) return out;
@@ -170,7 +199,7 @@ function listUuidDirs(dirAbs, read, limit, offset) {
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => entry.name)
     .sort();
-  let collected = 0;
+  const all = [];
   for (const name of names) {
     if (!UUID_RE.test(name)) {
       out.malformed.push({
@@ -179,19 +208,20 @@ function listUuidDirs(dirAbs, read, limit, offset) {
       });
       continue;
     }
-    let item;
     try {
-      item = read(name);
+      all.push(read(name));
     } catch (e) {
       out.malformed.push({ file: `${name}/`, error: toErrorPayload(e) });
-      continue;
     }
-    if (collected >= offset && out.items.length < limit) {
-      out.items.push(item);
-    }
-    collected += 1;
   }
-  if (offset + out.items.length < collected) out.truncated = true;
+  if (options.sortKey) {
+    sortByDateKey(all, options.sortKey, options.order,
+      (x) => x?.operationId ?? x?.id);
+  }
+  const off = offset ?? 0;
+  const lim = limit ?? all.length;
+  out.items = all.slice(off, off + lim);
+  if (off + out.items.length < all.length) out.truncated = true;
   return out;
 }
 
@@ -453,11 +483,12 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function tasks({ limit, offset }) {
+  function tasks({ limit, offset, order }) {
     const dir = resolveInside(ctx.projectRoot,
       ctx.config.paths.tasks, 'paths.tasks');
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
-      dir, (id) => taskSummary(getTask(ctx, id)), limit, offset);
+      dir, (id) => taskSummary(getTask(ctx, id)), limit, offset, UUID_RE,
+      { sortKey: (t) => t.updatedAt ?? t.createdAt, order });
     return { tasks: items, malformed, truncated, scanTruncated };
   }
 
@@ -810,7 +841,7 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function artifacts(url, { limit, offset }) {
+  function artifacts(url, { limit, offset, order }) {
     const kind = url.searchParams.get('kind');
     if (kind === null) {
       throw err('INVALID_QUERY',
@@ -823,7 +854,8 @@ export function createApiQueries(ctx, options = {}) {
       'artifact dir');
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
       dir, (id) => artifactSummary(getArtifact(ctx, kind, id)),
-      limit, offset);
+      limit, offset, UUID_RE,
+      { sortKey: (a) => a.updatedAt ?? a.createdAt, order });
     return { kind, artifacts: items, malformed, truncated, scanTruncated };
   }
 
@@ -835,12 +867,12 @@ export function createApiQueries(ctx, options = {}) {
     return { artifact: artifactSummary(a) };
   }
 
-  function journalOperations({ limit, offset }) {
+  function journalOperations({ limit, offset, order }) {
     const boundNow = boundOrThrow();
     const { items, malformed, truncated, scanTruncated } = listUuidDirs(
       journalOpsDirAbs(),
       (id) => operationSummary(getJournalOperation(boundNow, id), id),
-      limit, offset);
+      limit, offset, { sortKey: (o) => o.createdAt, order });
     return { operations: items, malformed, truncated, scanTruncated };
   }
 
@@ -856,7 +888,7 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function captures({ limit, offset }) {
+  function captures({ limit, offset, order }) {
     const store = capturesOrThrow();
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
       capturesDirAbs(), (id) => {
@@ -894,7 +926,8 @@ export function createApiQueries(ctx, options = {}) {
             error: toErrorPayload(e),
           };
         }
-      }, limit, offset);
+      }, limit, offset, UUID_RE,
+      { sortKey: (c) => c.record?.capturedAt, order });
     return { captures: items, malformed, truncated, scanTruncated };
   }
 
@@ -1002,11 +1035,12 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function checklists({ limit, offset }) {
+  function checklists({ limit, offset, order }) {
     const dir = resolveInside(ctx.projectRoot,
       configRel(ctx, 'checklists'), 'checklists');
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
-      dir, (id) => checklistSummary(getChecklist(ctx, id)), limit, offset);
+      dir, (id) => checklistSummary(getChecklist(ctx, id)), limit, offset,
+      UUID_RE, { sortKey: (c) => c.updatedAt ?? c.createdAt, order });
     return { checklists: items, malformed, truncated, scanTruncated };
   }
 
@@ -1026,7 +1060,7 @@ export function createApiQueries(ctx, options = {}) {
   const reportsDirAbs = () =>
     resolveInside(ctx.projectRoot, ctx.config.paths.reports, 'paths.reports');
 
-  function reports({ limit, offset }) {
+  function reports({ limit, offset, order }) {
     const out = { reports: [], malformed: [], truncated: false, scanTruncated: false };
     const dir = reportsDirAbs();
     const st = lstatOrNull(dir);
@@ -1055,7 +1089,10 @@ export function createApiQueries(ctx, options = {}) {
       }
       names.push(entry.name);
     }
-    names.sort().reverse();
+    names.sort();
+    // The stamp prefix is chronological: desc (newest first) is the
+    // declared default now (BC-VI-012); asc reverses it.
+    if (order !== 'asc') names.reverse();
     out.reports = names.slice(offset, offset + limit);
     if (offset + out.reports.length < names.length) out.truncated = true;
     return out;
@@ -1083,7 +1120,7 @@ export function createApiQueries(ctx, options = {}) {
 
   const SHA_RE = /^[0-9a-f]{64}$/;
 
-  function sessions({ limit, offset }) {
+  function sessions({ limit, offset, order }) {
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
       sessionsDirAbs(ctx),
       (id) => {
@@ -1093,7 +1130,8 @@ export function createApiQueries(ctx, options = {}) {
           revision: s.revision, createdAt: s.createdAt,
           updatedAt: s.updatedAt, events: s.events.length,
         };
-      }, limit, offset);
+      }, limit, offset, UUID_RE,
+      { sortKey: (s) => s.updatedAt ?? s.createdAt, order });
     return { sessions: items, malformed, truncated, scanTruncated };
   }
 
@@ -1154,7 +1192,7 @@ export function createApiQueries(ctx, options = {}) {
   const approvalSpecId = (a) => (a.target?.kind === 'artifact'
     && a.target?.artifactKind === 'spec' ? a.target.id : null);
 
-  function approvals({ limit, offset }) {
+  function approvals({ limit, offset, order }) {
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
       approvalsDirAbs(),
       (id) => {
@@ -1171,7 +1209,8 @@ export function createApiQueries(ctx, options = {}) {
           answers: answered.length,
           answersCount: answered.length,
         };
-      }, limit, offset, SHA_RE);
+      }, limit, offset, SHA_RE,
+      { sortKey: (a) => a.updatedAt ?? a.createdAt, order });
     return { approvals: items, malformed, truncated, scanTruncated };
   }
 

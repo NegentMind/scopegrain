@@ -97,13 +97,13 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(await screen.findByText('Alpha task')).toBeInTheDocument();
     expect(screen.getByText('Beta task')).toBeInTheDocument();
     expect(screen.queryByText('Gamma task')).not.toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith(500, 0);
+    expect(spy).toHaveBeenCalledWith(500, 0, 'desc');
 
     await user.click(await screen.findByRole('button', { name: /Load more/ }));
 
     expect(await screen.findByText('Gamma task')).toBeInTheDocument();
     expect(screen.getAllByText('Beta task')).toHaveLength(1);
-    expect(spy).toHaveBeenCalledWith(500, 500);
+    expect(spy).toHaveBeenCalledWith(500, 500, 'desc');
     // Exhausted: the button disappears.
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
@@ -200,6 +200,38 @@ describe('TasksView pagination (BC-VI-007)', () => {
       await screen.findByRole('option', { name: '(no value)' }));
     expect(screen.queryByText('Beta task')).toBeNull();
     expect(screen.getByText('Revisión semanal')).toBeInTheDocument();
+  });
+
+  it('toggles server ordering newest-first/oldest-first (BC-VI-012)', async () => {
+    const spy = vi.spyOn(api, 'tasks').mockImplementation(
+      async (_limit?: number, _offset?: number, order?: 'asc' | 'desc') => {
+        void _limit; void _offset;
+        const items = order === 'asc' ? [B, A] : [A, B];
+        return listPage(items, [], false);
+      });
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    // Default: newest first (server order passthrough), toggle says so.
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+    expect(screen.getByText('Beta task')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Newest first/ }))
+      .toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 'desc');
+
+    await user.click(screen.getByRole('button', { name: /Newest first/ }));
+
+    const toggle = await screen.findByRole('button', { name: /Oldest first/ });
+    expect(toggle).toBeInTheDocument();
+    // Flipping order reloads the list but must not drop keyboard focus.
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'asc'));
+    // Reversed server page renders: Beta now precedes Alpha in the DOM.
+    const alpha = screen.getByText('Alpha task');
+    const beta = screen.getByText('Beta task');
+    expect(beta.compareDocumentPosition(alpha)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {

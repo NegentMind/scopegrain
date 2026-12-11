@@ -51,6 +51,31 @@ describe('JournalView malformed surfacing', () => {
     clearApiCache();
   });
 
+  it('toggles server ordering and keeps focus on the toggle (BC-VI-012)', async () => {
+    const other: JournalOperationSummary = { ...OPERATION, operationId: 'f'.repeat(64) };
+    const spy = vi.spyOn(api, 'journalOperations').mockImplementation(
+      async (_limit?: number, _offset?: number, order?: 'asc' | 'desc') => {
+        void _limit; void _offset;
+        return {
+          operations: order === 'asc' ? [OPERATION, other] : [other, OPERATION],
+          malformed: [], truncated: false,
+        };
+      });
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText(OPERATION_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'desc');
+
+    await user.click(screen.getByRole('button', { name: /Newest first/ }));
+    const toggle = await screen.findByRole('button', { name: /Oldest first/ });
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'asc');
+  });
+
   it('shows the empty state plus the malformed note when only malformed entries exist', async () => {
     vi.spyOn(api, 'journalOperations').mockResolvedValue({
       operations: [], malformed: [MALFORMED], truncated: false,
@@ -97,7 +122,7 @@ describe('JournalView malformed surfacing', () => {
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy.mock.calls[1]).toEqual([200, 200]);
+    expect(spy.mock.calls[1]).toEqual([200, 200, 'desc']);
   });
 
   it('shows valid operations and the malformed note together in the mixed case', async () => {

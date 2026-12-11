@@ -31,6 +31,7 @@ import {
   type MalformedEntry,
   type TaskDetail,
   type TaskSummary,
+  type ListOrder,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
@@ -39,6 +40,7 @@ import {
   ErrorBox,
   ListSkeleton,
   ShortId,
+  SortOrderToggle,
   StateBadge,
   TagBadges,
 } from '@/components/StatusBits';
@@ -113,6 +115,7 @@ export function TasksView() {
   const [fType, setFType] = useState('');
   const [fDisposition, setFDisposition] = useState('');
   const [q, setQ] = useState('');
+  const [order, setOrder] = useState<ListOrder>('desc');
 
   // Cross-view intent (goals/plans link straight into a task detail).
   useEffect(() => {
@@ -122,8 +125,9 @@ export function TasksView() {
   const list = usePagedList<TaskSummary, MalformedEntry>({
     pageSize: 500,
     getKey: (x) => x?.id ?? '',
+    resetKey: order,
     fetchPage: async (limit, offset) => {
-      const r = await api.tasks(limit, offset);
+      const r = await api.tasks(limit, offset, order);
       return {
         items: r.tasks, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -269,6 +273,7 @@ export function TasksView() {
               options={opts.disposition} onChange={setFDisposition} i18nPrefix="disp"
               allLabel={t('tasks.allDispositions')}
               noneLabel={opts.hasNullDisposition ? t('tasks.noValue') : undefined} />
+            <SortOrderToggle order={order} onChange={setOrder} />
           </div>
           {activeChips.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-2">

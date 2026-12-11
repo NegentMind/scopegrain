@@ -20,6 +20,7 @@ import {
   api,
   type JournalOperationDetail,
   type JournalOperationSummary,
+  type ListOrder,
   type MalformedEntry,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -30,6 +31,7 @@ import {
   JournalStateBadge,
   ListSkeleton,
   ShortId,
+  SortOrderToggle,
 } from '@/components/StatusBits';
 import {
   SelectableRow,
@@ -44,11 +46,13 @@ export function JournalView() {
   const t = useT();
   const locale = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
+  const [order, setOrder] = useState<ListOrder>('desc');
   const list = usePagedList<JournalOperationSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (o) => o.operationId,
+    resetKey: order,
     fetchPage: async (limit, offset) => {
-      const r = await api.journalOperations(limit, offset);
+      const r = await api.journalOperations(limit, offset, order);
       return {
         items: r.operations, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -76,10 +80,6 @@ export function JournalView() {
   }, [selected]);
 
   const ops = list.items;
-  if (list.loading) return <ListSkeleton />;
-  if (list.error && ops.length === 0) {
-    return <ErrorBox error={list.error} onRetry={list.reload} />;
-  }
   const malformed = list.malformed;
 
   return (
@@ -91,9 +91,18 @@ export function JournalView() {
             {t('journal.desc')}
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
+          <div className="pt-1">
+            <SortOrderToggle order={order} onChange={setOrder} />
+          </div>
         </CardHeader>
         <CardContent>
-          {ops.length === 0 ? (
+          {/* Header (incl. the sort toggle) stays mounted across reloads
+              so flipping order never drops focus (BC-VI-012 review P1). */}
+          {list.loading && ops.length === 0 ? (
+            <ListSkeleton />
+          ) : list.error && ops.length === 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
+          ) : ops.length === 0 ? (
             <EmptyBox>{t('journal.empty')}</EmptyBox>
           ) : (
             <Table>

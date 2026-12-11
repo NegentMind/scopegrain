@@ -1,4 +1,6 @@
-import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle, ArrowDownWideNarrow, ArrowUpNarrowWide, Inbox, RefreshCw,
+} from 'lucide-react';
 import {
   Alert,
   AlertAction,
@@ -20,7 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import type { CaptureStatus } from '@/lib/api';
+import type { CaptureStatus, ListOrder } from '@/lib/api';
 import { useTEnum } from '@/lib/i18n';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
@@ -176,6 +178,33 @@ export function ErrorBox({
         </AlertAction>
       ) : null}
     </Alert>
+  );
+}
+
+// Sort-order toggle for date-ordered lists (BC-VI-012): the visible
+// label states the criterion currently applied; pressing flips it.
+export function SortOrderToggle({
+  order, onChange,
+}: {
+  order: ListOrder;
+  onChange: (order: ListOrder) => void;
+}) {
+  const t = useT();
+  const desc = order === 'desc';
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-pressed={desc}
+      aria-label={`${t('common.sortOrder')}: ${desc ? t('common.newestFirst') : t('common.oldestFirst')}`}
+      onClick={() => onChange(desc ? 'asc' : 'desc')}
+    >
+      {desc
+        ? <ArrowDownWideNarrow aria-hidden />
+        : <ArrowUpNarrowWide aria-hidden />}
+      {desc ? t('common.newestFirst') : t('common.oldestFirst')}
+    </Button>
   );
 }
 

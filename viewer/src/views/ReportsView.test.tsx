@@ -34,6 +34,37 @@ describe('ReportsView malformed surfacing', () => {
     clearApiCache();
   });
 
+  it('toggles server ordering and keeps focus on the toggle (BC-VI-012)', async () => {
+    const spy = vi.spyOn(api, 'reports').mockImplementation(
+      async (_limit?: number, _offset?: number, order?: 'asc' | 'desc') => {
+        void _limit; void _offset;
+        return {
+          reports: order === 'asc'
+            ? ['2026-01-01-status.json', '2026-02-01-status.json']
+            : ['2026-02-01-status.json', '2026-01-01-status.json'],
+          malformed: [], truncated: false,
+        };
+      });
+    const user = userEvent.setup();
+    renderReports();
+
+    expect(await screen.findByText('2026-01-01-status.json'))
+      .toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'desc');
+
+    await user.click(screen.getByRole('button', { name: /Newest first/ }));
+    const toggle = await screen.findByRole('button', { name: /Oldest first/ });
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'asc');
+    // Ascending server page renders oldest stamp first.
+    const jan = screen.getByText('2026-01-01-status.json');
+    const feb = screen.getByText('2026-02-01-status.json');
+    expect(jan.compareDocumentPosition(feb)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows the empty state plus the malformed note when only malformed reports exist', async () => {
     vi.spyOn(api, 'reports').mockResolvedValue({
       reports: [], malformed: [MALFORMED], truncated: false,

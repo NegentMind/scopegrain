@@ -80,6 +80,30 @@ describe('CapturesView detail rendering', () => {
     clearApiCache();
   });
 
+  it('toggles server ordering and keeps focus on the toggle (BC-VI-012)', async () => {
+    const spy = vi.spyOn(api, 'captures').mockImplementation(
+      async (_limit?: number, _offset?: number, order?: 'asc' | 'desc') => {
+        void _limit; void _offset;
+        return {
+          captures: order === 'asc' ? [BROKEN, PROVED] : [PROVED, BROKEN],
+          malformed: [], truncated: false,
+        };
+      });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    expect(await screen.findByText('Locale preference'))
+      .toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'desc');
+
+    await user.click(screen.getByRole('button', { name: /Newest first/ }));
+    const toggle = await screen.findByRole('button', { name: /Oldest first/ });
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(Number), expect.any(Number), 'asc');
+  });
+
   it('shows summary, provenance, subject, supersedes, named areas and ownership on selection', async () => {
     vi.spyOn(api, 'captures').mockResolvedValue({
       captures: [PROVED, BROKEN], malformed: [], truncated: false,
@@ -191,7 +215,7 @@ describe('CapturesView detail rendering', () => {
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy.mock.calls[1]).toEqual([200, 200]);
+    expect(spy.mock.calls[1]).toEqual([200, 200, 'desc']);
   });
 
   it('marks the loaded counter as a window when more captures exist (BC-VI-008)', async () => {

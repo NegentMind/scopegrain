@@ -16,11 +16,11 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { api, type MalformedEntry } from '@/lib/api';
+import { api, type ListOrder, type MalformedEntry } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import { useT } from '@/lib/i18n';
-import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
+import { EmptyBox, ErrorBox, ListSkeleton, SortOrderToggle } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import {
   SelectableRow,
@@ -44,11 +44,13 @@ const STATUS_TONE: Record<string, Tone> = {
 export function ReportsView() {
   const t = useT();
   const [selected, setSelected] = useState<string | null>(null);
+  const [order, setOrder] = useState<ListOrder>('desc');
   const list = usePagedList<string, MalformedEntry>({
     pageSize: 200,
     getKey: (r) => r,
+    resetKey: order,
     fetchPage: async (limit, offset) => {
-      const r = await api.reports(limit, offset);
+      const r = await api.reports(limit, offset, order);
       return {
         items: r.reports, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -87,10 +89,6 @@ export function ReportsView() {
     if (selected === null) focusPendingForRef.current = null;
   }, [selected, detail.data]);
 
-  if (list.loading) return <ListSkeleton />;
-  if (list.error && list.items.length === 0) {
-    return <ErrorBox error={list.error} onRetry={list.reload} />;
-  }
   const reports = list.items;
   // The reports endpoint surfaces malformed filenames (MALFORMED_NAME /
   // INVALID_PATH) alongside the valid list; render them via MalformedNote.
@@ -105,9 +103,18 @@ export function ReportsView() {
             {t('reports.selectReport')}
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
+          <div className="pt-1">
+            <SortOrderToggle order={order} onChange={setOrder} />
+          </div>
         </CardHeader>
         <CardContent>
-          {reports.length === 0 ? (
+          {/* Header (incl. the sort toggle) stays mounted across reloads
+              so flipping order never drops focus (BC-VI-012 review P1). */}
+          {list.loading && reports.length === 0 ? (
+            <ListSkeleton />
+          ) : list.error && reports.length === 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
+          ) : reports.length === 0 ? (
             <EmptyBox>{t('reports.empty')}</EmptyBox>
           ) : (
             <Table>

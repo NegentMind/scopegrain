@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -8,6 +9,7 @@ import {
   api,
   type ChecklistItemStatus,
   type ChecklistSummary,
+  type ListOrder,
   type MalformedEntry,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -19,7 +21,7 @@ import { toneClasses, CHECK_TONE } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { TaskLinkRow } from '@/components/TaskLinkRow';
 import {
-  EmptyBox, ErrorBox, ListSkeleton,
+  EmptyBox, ErrorBox, ListSkeleton, SortOrderToggle,
 } from '@/components/StatusBits';
 
 // Status is never color alone (BC-VD-003 / WCAG 1.4.1): each checklist
@@ -46,11 +48,13 @@ export function StateView() {
   const te = useTEnum();
   const active = useApi(() => api.activeTask(), [], 'active-task');
   const cons = useApi(() => api.constitution(), [], 'constitution');
+  const [order, setOrder] = useState<ListOrder>('desc');
   const list = usePagedList<ChecklistSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (c) => c.id,
+    resetKey: order,
     fetchPage: async (limit, offset) => {
-      const r = await api.checklists(limit, offset);
+      const r = await api.checklists(limit, offset, order);
       return {
         items: r.checklists, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
@@ -166,6 +170,9 @@ export function StateView() {
             {t('checklists.desc')}
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
+          <div className="pt-1">
+            <SortOrderToggle order={order} onChange={setOrder} />
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           {list.loading ? (
