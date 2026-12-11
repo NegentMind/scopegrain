@@ -201,3 +201,29 @@ concrete digest of the last checkpoint (external anchoring) and
 Verification is recomputable by third parties: the full design is in
 [records-integrity-design](../records-integrity-design.md).
 
+### If you lose the key or it is compromised
+
+- **Rotating is not recovering.** `journal rotate-key` requires the
+  current active key to sign the transition; without it there is no
+  valid rotation. Replacing the key by hand without a signed record
+  breaks `journal verify` instead of silently continuing: that is the
+  intended behaviour, not an error to patch by deleting checkpoints.
+- **Loss of the active key.** Checkpoints already issued remain
+  verifiable against the preserved public keyring, but no new
+  checkpoints can be issued and the chain cannot continue. The way out
+  is to restore key and state from backup (the complete copy of
+  `<paths.state>/integrity/` together with the journal, not only the
+  key) and verify with `journal verify`. Without a backup, the journal
+  continues unsealed: `verify` will report it over new entries and the
+  later history will lack signed checkpoints until a new key is issued
+  as a separate genesis, which does not continue the prior chain for
+  trust purposes.
+- **Compromise.** If you still control the key, rotate immediately, but
+  treat the rotation record signed by the compromised key as suspect
+  and anchor the last known-good digest off this machine as soon as
+  possible. If you do not control it, assume every checkpoint after
+  the compromise date is unreliable.
+- **Prevention.** Export the anchor (`journal export-anchor`) and store
+  the digest and the public key off this machine: it is the only copy
+  that protects you if key and journal are lost at the same time.
+
