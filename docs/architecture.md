@@ -106,7 +106,7 @@ src/core/helpers.mjs      Instalacion de helper scripts: JSON-stdio, copia acota
 src/mcp/server.mjs        Servidor MCP stdio: lectura + mutaciones journaled acotadas
 src/api/server.mjs        API JSON local read-only por defecto: loopback unico; una ruta admite PUT opt-in (--allow-write)
 src/api/queries/index.mjs Fachada de consulta con cotas duras para la API local (shim: queries.mjs)
-viewer/                   Visor local read-only (Vite/React/TS/Tailwind/shadcn), paquete aparte
+viewer/                   Visor local (solo lectura por defecto; edición de catálogo con --allow-write) (Vite/React/TS/Tailwind/shadcn), paquete aparte
 assets/                   Recursos graficos SVG del proyecto
 ```
 

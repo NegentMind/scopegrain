@@ -219,7 +219,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). L
 
 ### Que SI puede hacer el usuario en las 15 vistas
 
-| Vista | Que inspecciona y que acciones de lectura ofrece |
+| Vista | Qué inspecciona y qué acciones ofrece |
 |---|---|
 | **Espacio de trabajo (`Workspace`)** | Identidad del proyecto, metodologia activa, hosts configurados, conteos de stores, tareas por estado, resumen de planes y areas enroladas. |
 | **Tareas (`Work items`)** | Filtrado combinado por texto, estado, backlog, prioridad, tipo y disposicion; detalle completo de contrato, ruta/metodologia (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verificacion, review, pasos, dependencias, notas, historial y documento Markdown. |

@@ -1,4 +1,5 @@
-// Minimal locale store + dictionary for the read-only viewer.
+// Minimal locale store + dictionary for the viewer (read-only unless the
+// API was started with --allow-write, which enables catalog editing).
 // Precedence: explicit user choice (localStorage) > project config locale
 // (api.workspace().project.locale, adopted on first load) > 'en'.
 import { useSyncExternalStore } from 'react';
@@ -395,7 +396,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.rules.title': 'Rules index',
     'catalog.rules.desc':
       'Lifecycle metadata hydrated from each rule file: status, origin, '
-      + 'activation and enforcement. Read-only — proposals are reviewed '
+      + 'activation and enforcement. This index is read-only — proposals are reviewed '
       + 'in the Captures inbox.',
     'catalog.rules.openCaptures': 'Open Captures',
     'catalog.rules.capturesHint': 'Rule proposals awaiting review live in Captures',
@@ -436,13 +437,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnose configuration, journal and store health',
     'system.ownerDiff': 'diff project evidence against recorded decisions',
     'system.ownerStructure': 'build or check the persisted code index',
-    'system.ownerView': 'this read-only dashboard',
+    'system.ownerView': 'this dashboard (read-only unless catalog editing is enabled)',
     'system.ownerVerify': 'whitelist, then run bounded verification commands',
     'system.ownerApproval': 'resolve pending human-in-the-loop approvals',
     'system.ownerBounds':
-      'Nothing writes without --apply; discovered commands never run; '
+      'Nothing else writes without --apply; discovered commands never run; '
       + 'network, git push and host activation require explicit consent; '
-      + 'this dashboard never mutates state.',
+      + 'this dashboard only writes when catalog editing is explicitly enabled with --allow-write.',
     'graph.dag': 'Dependency graph',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
@@ -1091,7 +1092,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.rules.title': 'Índice de reglas',
     'catalog.rules.desc':
       'Metadatos de ciclo de vida hidratados desde cada archivo de regla: '
-      + 'estado, origen, activation y enforcement. Solo lectura — las '
+      + 'estado, origen, activation y enforcement. Este índice es de solo lectura — las '
       + 'propuestas se revisan en la bandeja de Capturas.',
     'catalog.rules.openCaptures': 'Abrir Capturas',
     'catalog.rules.capturesHint':
@@ -1133,13 +1134,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnosticar configuración, journal y stores',
     'system.ownerDiff': 'comparar la evidencia con las decisiones registradas',
     'system.ownerStructure': 'construir o revisar el índice de código',
-    'system.ownerView': 'este panel de solo lectura',
+    'system.ownerView': 'este panel (de solo lectura salvo que se habilite la edición del catálogo)',
     'system.ownerVerify': 'aprobar y ejecutar verificación acotada',
     'system.ownerApproval': 'resolver aprobaciones humanas pendientes',
     'system.ownerBounds':
-      'Nada escribe sin --apply; los comandos descubiertos nunca se '
+      'Nada más escribe sin --apply; los comandos descubiertos nunca se '
       + 'ejecutan; la red, git push y la activación de hosts requieren '
-      + 'consentimiento explícito; este panel nunca muta estado.',
+      + 'consentimiento explícito; este panel solo escribe cuando la edición del catálogo se habilita explícitamente con --allow-write.',
     'graph.dag': 'Grafo de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',

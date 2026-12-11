@@ -199,15 +199,16 @@ node .\bin\scopegrain.mjs verify run <ID> --project .
 `verify discover --project .` infers candidates from the project's real
 manifests (it never runs them without approval).
 
-## 8. Read-only viewer
+## 8. Viewer (read-only by default)
 
 ```powershell
 node .\bin\scopegrain.mjs view --project .
 ```
 
 Local web dashboard (15 views, EN/ES) on loopback: tasks, DAG plans,
-sessions, approvals, journal and system health. It never mutates state;
-mutations go through the CLI or the MCP tools.
+sessions, approvals, journal and system health. It never mutates state
+except catalog editing with --allow-write; other mutations go through
+the CLI or the MCP tools.
 
 ## 9. Further reading
 

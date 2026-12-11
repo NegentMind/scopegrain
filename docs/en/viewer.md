@@ -211,7 +211,7 @@ The viewer is **read-only by design** (loopback-only, no authentication). The si
 
 ### What users CAN do across the 15 views
 
-| View | Inspected data & read-only interactions |
+| View | Inspected data & interactions |
 |---|---|
 | **Workspace** | Project identity, active methodology, configured hosts, store counts, tasks by state, plan readiness and enrolled logical areas. |
 | **Work items (`Tasks`)** | Combined filters (text, state, backlog, priority, type, disposition); full task detail with contract, methodology assessment (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verification, review, steps, dependencies, notes, history and rendered Markdown doc. |

@@ -11,6 +11,39 @@ describe('dictionary parity', () => {
     expect(es.filter((k) => !en.includes(k))).toEqual([]);
     expect(en.filter((k) => !es.includes(k))).toEqual([]);
   });
+
+  // BC-VD-017: no viewer string may claim the panel never writes — the
+  // catalog editor PUTs when the API runs with --allow-write.
+  it('never claims the panel cannot write (the --allow-write exception)', () => {
+    const forbidden = [
+      /never mutat/i,
+      /nunca muta/i,
+      /read-only dashboard/i,
+      /panel de solo lectura/i,
+      /visor de solo lectura/i,
+      /read-only viewer/i,
+      // Subject-anchored variants: any (dashboard|panel|viewer|visor)
+      // followed within the same sentence by a never/no-write claim.
+      // Qualified forms pass: 'read-only unless…', 'solo lectura salvo…',
+      // 'only writes when…', and suggestions-scoped 'never write' (the
+      // subject there is not the panel).
+      /(dashboard|panel|viewer|visor)[^.!?]{0,30}(never|nunca|does not|no escribe|is read-only|es de solo lectura)/i,
+    ];
+    for (const locale of ['en', 'es'] as const) {
+      for (const key of dictKeys(locale)) {
+        const value = t(locale, key);
+        for (const pattern of forbidden) {
+          expect(value, `${locale}:${key} matches ${pattern}`)
+            .not.toMatch(pattern);
+        }
+      }
+    }
+    expect(t('en', 'system.ownerBounds')).toContain('--allow-write');
+    expect(t('es', 'system.ownerBounds')).toContain('--allow-write');
+    // ownerView is qualified too, not an absolute read-only claim.
+    expect(t('en', 'system.ownerView')).toMatch(/unless/);
+    expect(t('es', 'system.ownerView')).toMatch(/salvo/);
+  });
 });
 
 describe('t()', () => {
