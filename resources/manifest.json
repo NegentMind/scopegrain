@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "entries": [
     {
       "kind": "command",
@@ -1733,6 +1733,13 @@
         "decision-request",
         "spec-brief"
       ]
+    },
+    {
+      "kind": "reference",
+      "id": "merge-train",
+      "path": "resources/core/references/merge-train.md",
+      "description": "Merge-train semantics: merge a reviewed task branch into the plan integration branch, run its verification command on the merged tree, and roll back on failure — one explicit step, never autopilot.",
+      "tier": "core"
     }
   ],
   "aliases": [

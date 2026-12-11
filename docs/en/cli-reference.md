@@ -1504,6 +1504,26 @@ existing solver validators; referential integrity of record links
 `delegatedChecks`. Unreadable members surface in `unreadableMembers`
 without invalidating by themselves.
 
+### plan merge-step (integration after review)
+
+```text
+scopegrain plan merge-step --project PATH KEY --task UUID [--branch NAME] [--integration-branch NAME] [--pr] [--apply]
+```
+
+Merges a task branch into the plan integration branch
+(`integration/<KEY>`, created from the merge-base when absent) in a
+disposable temporary worktree — the canonical checkout stays intact —
+and runs the verification command declared in the task record (or the
+verify-store approved ones) on the merged tree. Requires a current
+approved review in the record: without review or verification command
+it refuses to merge (`MERGE_STEP_REQUIRES_REVIEW_APPROVED` /
+`MERGE_STEP_NO_VERIFY_COMMAND`). On test failure it rolls back to the
+exact pre-merge head and leaves the discarded commit in the evidence;
+a conflict aborts the merge. Preview by default, one task per
+invocation, never pushes; `--pr` only opens a PR when the branch is
+already on origin and `gh` is available. Full semantics in
+`references/merge-train`.
+
 ### plan preview (pre-execution x-ray)
 
 ```text

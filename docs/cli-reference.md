@@ -1501,6 +1501,25 @@ de enlaces de registros (`relations`/`goalIds`) se declara delegada a la
 tarea 289 y aparece en `delegatedChecks`. Los miembros ilegibles se exponen
 en `unreadableMembers` sin invalidar por si solos.
 
+### plan merge-step (integracion tras review)
+
+```text
+scopegrain plan merge-step --project PATH KEY --task UUID [--branch NAME] [--integration-branch NAME] [--pr] [--apply]
+```
+
+Mergea la rama de una tarea a la rama de integracion del plan
+(`integration/<KEY>`, creada desde el merge-base si no existe) en un
+worktree temporal desechable —el checkout canonico queda intacto— y
+corre el comando de verificacion declarado en el registro de la tarea
+(o los aprobados del verify-store) sobre el arbol mergeado. Exige
+review aprobado vigente en el registro: sin review o sin comando de
+verificacion no mergea (`MERGE_STEP_REQUIRES_REVIEW_APPROVED` /
+`MERGE_STEP_NO_VERIFY_COMMAND`). Si los tests fallan, revierte al head
+pre-merge exacto y deja el commit descartado en la evidencia; un
+conflicto aborta el merge. Preview por defecto, una tarea por
+invocacion, nunca push; `--pr` solo abre PR si la rama ya esta en
+origin y hay `gh`. Semantica completa en `references/merge-train`.
+
 ### plan preview (radiografia pre-ejecucion)
 
 ```text

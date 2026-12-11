@@ -119,7 +119,7 @@ test('extractCliVerbs reads the real COMMANDS table', () => {
   const src = fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'cli.mjs'), 'utf8');
   const verbs = extractCliVerbs(src);
-  assert.equal(verbs.length, 180);
+  assert.equal(verbs.length, 181);
   for (const v of ['doctor', 'init', 'task create', 'task check-action',
     'catalog legacy-show', 'verify run', 'view', 'mcp']) {
     assert.ok(verbs.includes(v), `missing verb ${v}`);
@@ -184,11 +184,11 @@ test('the real catalog exposes the manifest-derived counts', () => {
   for (const entry of catalog.entries) {
     kinds[entry.kind] = (kinds[entry.kind] || 0) + 1;
   }
-  assert.equal(catalog.entries.length, 152);
+  assert.equal(catalog.entries.length, 153);
   assert.equal(catalog.aliases.length, 36);
   assert.deepEqual(kinds, {
     command: 20, agent: 15, prompt: 11, rule: 25, skill: 44,
-    mcp: 1, reference: 31, profile: 5,
+    mcp: 1, reference: 32, profile: 5,
   });
 });
 
