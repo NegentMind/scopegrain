@@ -47,8 +47,8 @@ import { inspectProject } from '../src/discovery/inspect.mjs';
 import { investigateProject } from '../src/discovery/semantic.mjs';
 import { loadNativePolicy, renderNativeAdapters } from '../src/hosts/native.mjs';
 import { createVantaDBProjector } from '../src/integrations/vantadb.mjs';
-import { VALID_ANSWERS, cleanup, fakeIO, makeTempDir, writeFile, writeJson }
-  from './helpers.mjs';
+import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, fakeIO, makeTempDir,
+  writeFile, writeJson } from './helpers.mjs';
 
 const MAXB = loadLimits().maxDocumentBytes;
 const TOKEN = 'UTF8_INTERNAL_TOKEN';
@@ -165,6 +165,11 @@ function boundFixture() {
   const dir = makeTempDir('ij8-bound');
   writeJson(dir, '.scopegrain/config.json',
     createConfig(dir, VALID_ANSWERS, {}));
+  // Enrolled project (BC-CORE-006): without vantadb.json the journal
+  // writes a no-projection marker instead of an outbox index, so
+  // listJournalPending legitimately returns [] (ack reader never runs)
+  // and capture proposals see no journal events (see tarea 530).
+  enrollVantaDBFixture(dir);
   const ctx = resolveContext({ project: dir });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

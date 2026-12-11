@@ -13,8 +13,8 @@ import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { renderNativeAdapters } from '../src/hosts/native.mjs';
 import {
-  DEFAULT_ANSWERS, cleanup, exists, fakeIO, makeTempDir, readJson,
-  writeJson,
+  DEFAULT_ANSWERS, cleanup, enrollVantaDBFixture, exists, fakeIO, makeTempDir,
+  readJson, writeJson,
 } from './helpers.mjs';
 
 const CONFIG_REL = '.scopegrain/config.json';
@@ -40,6 +40,10 @@ function configFixture({ hosts } = {}) {
 // Config + enrolled two-area workspace (still no generated plan).
 function enrolledFixture() {
   const { dir, ctx } = configFixture();
+  // VantaDB enrollment too (BC-CORE-006): without vantadb.json capture
+  // journal writes carry a no-projection marker and no outbox index, so
+  // `capture proposals` legitimately lists no journal event (tarea 530).
+  enrollVantaDBFixture(dir, CONFIG_REL);
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],
   });
