@@ -762,14 +762,19 @@ Las tareas enlazan via `task.goalIds`. `create` exige `title` y genera el
 UUID; `transition` re-anexa la entrada actual con el nuevo estado.
 
 `goal list` (y `GET /api/goals`, MCP `scopegrain_goal_list`) devuelve
-`{goals, malformed, truncated, tail}`: `tail` es el tamano de la ventana
-leida (1000 entradas) y `truncated` declara que `goals.jsonl` puede tener
-entradas mas antiguas fuera de ella. Las operaciones que necesitan el log
+`{goals, malformed, truncated, tail}`. `goals.jsonl` se lee COMPLETO —
+segmento activo mas todos los segmentos rotados en `archive/` —
+latest-por-id entre segmentos (sin tope de 1000 lineas): `truncated` solo
+declara que un segmento excede la ventana de bytes legible (mas alla de
+cap + una linea maxima) o que el listado de archivo se trunco (`tail` se
+mantiene por compatibilidad). Las operaciones que necesitan el log
 COMPLETO para resolver un id no leen ausencia como inexistencia: con
 `truncated: true` responden `GOAL_LOG_TRUNCATED` (`goal create` con
-`parentGoalId` y `goal transition`), y la accion es archivar `goals.jsonl`
-y reintentar. MCP `scopegrain_goal_transition` acepta los mismos nueve
-estados V2 que el CLI.
+`parentGoalId` y `goal transition`), y la accion es compactar el log por
+debajo de la ventana y reintentar. El paquete de contexto
+(`scopegrain context`) lista las metas no terminales
+(open/proposed/active/at-risk/verifying/stalled) con su estado. MCP
+`scopegrain_goal_transition` acepta los mismos nueve estados V2 que el CLI.
 
 Campos V2 opcionales (forma cerrada, cada uno validado solo si viene):
 `successMetrics` `[{name,operator:lt|lte|eq|gte|gt,target,current?,
@@ -945,6 +950,14 @@ nota auditable `SKILLS_CARGADAS[<fase>]` con la justificacion por skill
 honesto si no). `--phase` es un estado del ciclo de vida de
 policy/workflow.json; por defecto el estado actual de la tarea. Previa
 por defecto; `--apply` persiste.
+
+### task repair
+
+```text
+scopegrain task repair --project PATH ID --revision N --clear verification,review --reason TEXT --actor NAME [--apply]
+```
+
+Ruta de recuperacion acotada para registros atascados por evidencia almacenada invalida (`TASK_MALFORMED` en `verification`/`review`): relee el registro sin validar la evidencia, limpia SOLO los campos de `--clear` que de verdad fallan la validacion (nunca evidencia valida), exige CAS por `--revision` y anexa al historial una entrada `evidence-repair` con `actor` y `reason`. Previa por defecto; `--apply` persiste. No repara titulos ni contratos: el contenido de la tarea es inmutable tras crearla. Si no conoces la revision actual, un `--revision` incorrecto responde `REVISION_MISMATCH` indicando la revision real del registro.
 
 ### plan stories / specification clarify / constitution
 

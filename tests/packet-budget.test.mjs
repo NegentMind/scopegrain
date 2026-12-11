@@ -123,7 +123,7 @@ test('context packet goals window completeness is declared, not assumed', async 
     // A complete window says so instead of staying silent.
     assert.equal(out.goalsTruncated, false);
     assert.deepEqual(out.goals,
-      [{ id: goal.id, title: 'Objective' }]);
+      [{ id: goal.id, title: 'Objective', status: 'open' }]);
   } finally { cleanup(dir); }
 });
 

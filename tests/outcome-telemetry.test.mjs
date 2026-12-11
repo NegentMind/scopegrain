@@ -23,6 +23,7 @@ import { getJournalOperation } from '../src/core/journal.mjs';
 import {
   createGoal, listGoals, transitionGoal,
 } from '../src/core/worklog.mjs';
+import { loadLimits } from '../src/core/policy.mjs';
 import { outcomeMetrics } from '../src/core/metrics.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeJson,
@@ -306,15 +307,18 @@ test('goals: a truncated goals window fails closed, never INVALID_ID', () => {
     const goal = createGoal(f.ctx, { title: 'Buried goal' });
     assert.equal(transitionGoal(f.ctx, goal.id, 'active').status, 'active');
     assert.equal(listGoals(f.ctx).truncated, false);
-    // Push the goal past the readable window: 1000 later entries fill the
-    // line cap, so the oldest goal is no longer visible.
+    // Goals are latest-per-id: neither the 1000-line tail (BC-CORE-005) nor
+    // a normally-rotated archive segment (BC-CORE-004) amputates them; only
+    // a foreign file larger than cap + one maximum line truncates.
     const log = path.join(f.dir,
       ...f.ctx.config.paths.memory.split('/'), 'goals.jsonl');
+    const padLine = JSON.stringify({ at: new Date().toISOString(),
+      id: crypto.randomUUID(), title: 'pad', description: null,
+      status: 'open', horizon: null, metrics: null });
     const pad = [];
-    for (let i = 0; i < 1000; i += 1) {
-      pad.push(JSON.stringify({ at: new Date().toISOString(),
-        id: crypto.randomUUID(), title: `pad ${i}`, description: null,
-        status: 'open', horizon: null, metrics: null }));
+    const cap = loadLimits().maxDocumentBytes + 16 * 1024;
+    for (let i = 0; i < Math.ceil(cap / padLine.length) + 5; i += 1) {
+      pad.push(padLine);
     }
     fs.appendFileSync(log, pad.join('\n') + '\n', 'utf8');
     const listed = listGoals(f.ctx);
@@ -328,5 +332,27 @@ test('goals: a truncated goals window fails closed, never INVALID_ID', () => {
     assert.throws(
       () => createGoal(f.ctx, { title: 'Child', parentGoalId: goal.id }),
       (e) => e.code === 'GOAL_LOG_TRUNCATED');
+  } finally { cleanup(f.dir); }
+});
+
+test('goals: 1000+ lines still resolve and transition (no line cap)', () => {
+  const f = fixture();
+  try {
+    const goal = createGoal(f.ctx, { title: 'Long-lived goal' });
+    const log = path.join(f.dir,
+      ...f.ctx.config.paths.memory.split('/'), 'goals.jsonl');
+    const pad = [];
+    for (let i = 0; i < 1000; i += 1) {
+      pad.push(JSON.stringify({ at: new Date().toISOString(),
+        id: crypto.randomUUID(), title: `pad ${i}`, description: null,
+        status: 'open', horizon: null, metrics: null }));
+    }
+    fs.appendFileSync(log, pad.join('\n') + '\n', 'utf8');
+    const listed = listGoals(f.ctx);
+    // The old reader cut at 1000 lines and reported truncated.
+    assert.equal(listed.truncated, false);
+    assert.equal(listed.tail, 1000);
+    assert.ok(listed.goals.some((g) => g.id === goal.id));
+    assert.equal(transitionGoal(f.ctx, goal.id, 'active').status, 'active');
   } finally { cleanup(f.dir); }
 });

@@ -762,14 +762,18 @@ records in `goals.jsonl`; latest entry per `id` wins. Tasks link via
 `transition` re-appends the current entry with the new status.
 
 `goal list` (and `GET /api/goals`, MCP `scopegrain_goal_list`) returns
-`{goals, malformed, truncated, tail}`: `tail` is the read window size
-(1000 entries) and `truncated` declares that `goals.jsonl` may hold older
-entries outside it. Operations that need the WHOLE log to resolve an id
-never read absence as non-existence: with `truncated: true` they answer
-`GOAL_LOG_TRUNCATED` (`goal create` with `parentGoalId` and
-`goal transition`), and the action is to archive `goals.jsonl` and retry.
-MCP `scopegrain_goal_transition` accepts the same nine V2 states as the
-CLI.
+`{goals, malformed, truncated, tail}`. `goals.jsonl` is read WHOLE — active
+segment plus every rotated archive segment — latest-per-id across segments
+(no 1000-line cap): `truncated` only declares that a segment exceeds the
+readable byte window (past cap + one maximum line) or that the archive
+listing itself was bounded (`tail` is kept for compatibility). Operations
+that need the WHOLE log to resolve an id never read absence as
+non-existence: with `truncated: true` they answer `GOAL_LOG_TRUNCATED`
+(`goal create` with `parentGoalId` and `goal transition`), and the action
+is to compact the log below the window and retry. The context packet
+(`scopegrain context`) lists non-terminal goals
+(open/proposed/active/at-risk/verifying/stalled) with their status. MCP
+`scopegrain_goal_transition` accepts the same nine V2 states as the CLI.
 
 Optional V2 fields (closed shape, each validated only when present):
 `successMetrics` `[{name,operator:lt|lte|eq|gte|gt,target,current?,
@@ -946,6 +950,22 @@ justification (`heuristic: <reasons>` when the ranking scored it, an
 honest `manual-selection` marker otherwise). `--phase` is a lifecycle
 state of policy/workflow.json; it defaults to the task's current state.
 Previews by default; `--apply` persists.
+
+### task repair
+
+```text
+scopegrain task repair --project PATH ID --revision N --clear verification,review --reason TEXT --actor NAME [--apply]
+```
+
+Bounded recovery route for records wedged by invalid stored evidence
+(`TASK_MALFORMED` on `verification`/`review`): re-reads the record without
+validating the evidence, clears ONLY the `--clear` fields that actually fail
+validation (never valid evidence), requires CAS on `--revision` and appends an
+`evidence-repair` history entry with `actor` and `reason`. Previews by
+default; `--apply` persists. It does not repair titles or contracts: task
+content is immutable after creation. If the current revision is unknown, a
+wrong `--revision` answers `REVISION_MISMATCH` reporting the record's real
+revision.
 
 ### plan stories / specification clarify / constitution
 

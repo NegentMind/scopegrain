@@ -385,11 +385,19 @@ export function applyProposeRule(ctx, options) {
 // is normalized to Status:Proposed exactly like `propose`, and commits
 // through the same journaled creation path. Used by the capture review
 // gate when a 'rule'-category proposal is approved.
-export function applyRuleProposalDraft(ctx, { id, content }) {
+// Dry-run half of applyRuleProposalDraft: stem + normalized bytes planned
+// (and existence/collision checked) without writing. Capture review runs
+// this BEFORE creating the capture so a draft conflict cannot strand an
+// approved-but-unrecorded-effect proposal.
+export function prepareRuleProposalDraft(ctx, { id, content }) {
   const stem = typeof id === 'string' && ID_RE.test(id)
     ? id : slugifyTitle(String(id ?? 'imported'));
-  const { stem: s, rel, bytes } = planProposeBytes(ctx, stem,
+  return planProposeBytes(ctx, stem,
     Buffer.from(String(content), 'utf8'), `proposal draft ${id}`);
+}
+
+export function applyRuleProposalDraft(ctx, { id, content }) {
+  const { stem: s, rel, bytes } = prepareRuleProposalDraft(ctx, { id, content });
   const { state, journaled } = commitProposed(ctx, s, rel, bytes);
   appendProposeTrail(ctx, s, rel, bytes, state, journaled);
   return { mode: 'applied', applied: true, id: s, rel,

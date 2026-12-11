@@ -24,7 +24,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const structureDebounceMs = opts.structureDebounceMs;
   const timeoutMs = opts.timeoutMs;
   const { listTasks } = await import('./tasks.mjs');
-  const { readWorklog, listGoals } = await import('./worklog.mjs');
+  const { readWorklog, listGoals, isGoalOpen } = await import('./worklog.mjs');
   const { getSession, sessionsDirAbs } = await import('./sessions.mjs');
   const { bindWorkspace, getWorkspace } = await import('./workspaces.mjs');
   const { countJournalPending } = await import('./journal.mjs');
@@ -88,8 +88,8 @@ export async function assembleContextPacket(ctx, opts = {}) {
   try {
     const listed = listGoals(ctx);
     goalsTruncated = listed.truncated === true;
-    openGoals = listed.goals.filter((g) => g.status === 'open')
-      .map((g) => ({ id: g.id, title: g.title }));
+    openGoals = listed.goals.filter((g) => isGoalOpen(g.status))
+      .map((g) => ({ id: g.id, title: g.title, status: g.status }));
   } catch { /* goals log absent or unreadable — empty list */ }
   // Active-task pointer read once: the packet section and the structure
   // slice both consume it (env SCOPEGRAIN_TASK overrides the persisted
@@ -503,7 +503,7 @@ function explainPacket(ctx, packet, opts) {
             ? [`read error: ${packet.activity.error.code}`] : []);
         break;
       case 'goals':
-        push(k, `${memory}/goals.jsonl`, 'status == open',
+        push(k, `${memory}/goals.jsonl`, 'non-terminal status (isGoalOpen)',
           packet.goals.length === 0 ? ['no open goals'] : []);
         break;
       case 'goalsTruncated':

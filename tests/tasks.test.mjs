@@ -9,10 +9,13 @@ import { resolveContext } from '../src/core/context.mjs';
 import {
   createTask, getTask, listTasks, prepareTask, taskFilePath,
 } from '../src/core/tasks.mjs';
-import { checkAction, transitionTask, updateTaskMeta }
+import { checkAction, repairTaskEvidence, transitionTask, updateTaskMeta }
   from '../src/core/transition.mjs';
-import { createChecklist, markChecklistItem }
+import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
+import { getPlan, nextPlanTasks, preparePlan } from '../src/core/plans.mjs';
+import { createChecklist, getChecklist, markChecklistItem }
   from '../src/core/checklists.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from '../src/core/locks.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, trySymlink, writeJson,
 } from './helpers.mjs';
@@ -311,6 +314,128 @@ test('open or failed checklist items block REVIEW -> ACCEPT', () => {
     assert.equal(step(ctx, task.id, 'ACCEPT', 4, evidence).state, 'ACCEPT');
     // A task without checklists is unaffected (same evidence path as the
     // existing ACCEPT test).
+  } finally { cleanup(dir); }
+});
+
+test('concurrent checklist marks serialize: lock blocks, stale CAS loses nothing', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate',
+      items: [{ text: 'first' }, { text: 'second' }] });
+    const file = path.join(dir, '.scopegrain', 'checklists', `${chk.id}.json`);
+    // A live marker holding the lock: a second reviewer is refused, never
+    // silently overwrites (the lost-update the lock prevents).
+    const held = acquireVerifiedLock(`${file}.lock`, 'CHECKLIST_LOCKED',
+      'held by test');
+    try {
+      assert.throws(
+        () => markChecklistItem(ctx, chk.id, 'CHK001', { status: 'fail' }),
+        (e) => e.code === 'CHECKLIST_LOCKED');
+    } finally { releaseVerifiedLock(held); }
+    assert.equal(getChecklist(ctx, chk.id).items[0].status, 'pending');
+    // Serialized CAS: both reviewers read revision 0; the second's stale
+    // expectation conflicts instead of clobbering the first mark.
+    const first = markChecklistItem(ctx, chk.id, 'CHK001',
+      { status: 'fail', expectedRevision: 0 });
+    assert.equal(first.revision, 1);
+    assert.throws(() => markChecklistItem(ctx, chk.id, 'CHK002',
+      { status: 'pass', expectedRevision: 0 }),
+      (e) => e.code === 'REVISION_MISMATCH');
+    const stored = getChecklist(ctx, chk.id);
+    assert.equal(stored.items[0].status, 'fail'); // first mark preserved
+    assert.equal(stored.items[1].status, 'pending'); // stale mark not applied
+    // Atomic write leaves no temporaries or lock behind.
+    const names = fs.readdirSync(path.dirname(file));
+    assert.deepEqual(names.filter((n) => n.includes('.tmp-')), []);
+    assert.equal(names.includes(`${chk.id}.json.lock`), false);
+  } finally { cleanup(dir); }
+});
+
+test('an unreadable checklist blocks ACCEPT instead of disappearing', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const evidence = { verification: VERIFY_OK, review: FRESH_REVIEW };
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate', items: [{ text: 'must pass' }] });
+    toReview(ctx, task);
+    // A corrupt record used to be swallowed by listChecklists, so the
+    // ACCEPT gate saw no checklist at all and passed.
+    const file = path.join(dir, '.scopegrain', 'checklists', `${chk.id}.json`);
+    fs.writeFileSync(file, '{ not json');
+    assert.throws(() => step(ctx, task.id, 'ACCEPT', 4, evidence),
+      (e) => e.code === 'ACCEPT_CHECKLIST_OPEN'
+        && /MALFORMED/.test(e.message));
+    assert.equal(getTask(ctx, task.id).state, 'REVIEW');
+  } finally { cleanup(dir); }
+});
+
+test('task repair clears only invalid stored evidence with CAS and audit', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const file = taskFilePath(ctx, task.id);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored.verification = { bogus: true };
+    stored.review = FRESH_REVIEW; // valid: repair must preserve it
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    assert.throws(() => getTask(ctx, task.id),
+      (e) => e.code === 'TASK_MALFORMED');
+    const input = (over = {}) => ({
+      id: task.id, expectedRevision: task.revision,
+      clear: ['verification'], reason: 'corrupt evidence',
+      actor: 'owner', ...over,
+    });
+    // CAS: a stale revision never repairs.
+    assert.throws(() => repairTaskEvidence(ctx, input({ expectedRevision: 99 })),
+      (e) => e.code === 'REVISION_MISMATCH');
+    // Valid evidence is never cleared: explicit error, zero bytes written.
+    const before = fs.readFileSync(file);
+    assert.throws(() => repairTaskEvidence(ctx, input({ clear: ['review'] })),
+      (e) => e.code === 'INVALID_VALUE');
+    assert.ok(fs.readFileSync(file).equals(before));
+    const repaired = repairTaskEvidence(ctx, input());
+    assert.equal(repaired.revision, task.revision + 1);
+    assert.equal(repaired.verification, null);
+    assert.deepEqual(repaired.review, FRESH_REVIEW); // partial repair kept it
+    const last = repaired.history.at(-1);
+    assert.equal(last.event, 'evidence-repair');
+    assert.deepEqual(last.fields, ['verification']);
+    assert.equal(last.reason, 'corrupt evidence');
+    assert.equal(last.actor, 'owner');
+    // The record reads again and the repair is audited.
+    const reread = getTask(ctx, task.id);
+    assert.equal(reread.revision, repaired.revision);
+    assert.equal(reread.history.at(-1).event, 'evidence-repair');
+    // Nothing left to clear -> explicit error, never a silent no-op.
+    assert.throws(() => repairTaskEvidence(ctx, input({
+      expectedRevision: repaired.revision })),
+      (e) => e.code === 'INVALID_VALUE');
+  } finally { cleanup(dir); }
+});
+
+test('repair unblocks a plan whose member record is malformed', () => {
+  const { dir, ctx } = setup();
+  try {
+    const prepared = preparePlan(ctx, {
+      key: 'rel-r', title: 'R', authorContext: 'author-ctx',
+      tasks: [{ key: 'm', title: 'M', contract: 'c', scope: [],
+        dependsOn: [] }],
+    });
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const memberId = getPlan(ctx, 'rel-r').tasks[0].id;
+    const file = taskFilePath(ctx, memberId);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored.verification = { bogus: true };
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    // A malformed member blocks reading the whole plan...
+    assert.throws(() => nextPlanTasks(ctx, 'rel-r'),
+      (e) => e.code === 'TASK_MALFORMED');
+    repairTaskEvidence(ctx, {
+      id: memberId, expectedRevision: stored.revision,
+      clear: ['verification'], reason: 'corrupt evidence', actor: 'owner',
+    });
+    // ...and the plan lists again after the repair.
+    assert.equal(nextPlanTasks(ctx, 'rel-r').length, 1);
   } finally { cleanup(dir); }
 });
 

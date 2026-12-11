@@ -11,6 +11,7 @@ import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
 import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { getTask } from './tasks.mjs';
 
 const ITEM_STATUSES = new Set(['pending', 'pass', 'fail', 'na']);
@@ -139,40 +140,78 @@ function requireText(v, label) {
   return v;
 }
 
-// CAS update: expectedRevision guards the rewrite; reviewer-owned means a
-// human marks items, the harness only enforces shape and atomicity.
+// CAS update under a verified per-file lock: expectedRevision guards the
+// rewrite; reviewer-owned means a human marks items, the harness only
+// enforces shape and atomicity. The lock serializes concurrent reviewers
+// so the read-check-write cycle cannot lose a mark (a lost `fail` could
+// let ACCEPT through); the temporal is fsync'd before the rename, like
+// createChecklist.
 export function markChecklistItem(ctx, id, chkId,
     { status, note, expectedRevision }) {
-  const c = getChecklist(ctx, id);
-  if (expectedRevision !== undefined && expectedRevision !== c.revision) {
-    throw err('REVISION_MISMATCH',
-      `checklist revision ${c.revision}, expected ${expectedRevision}`);
-  }
-  const item = c.items.find((i) => i.id === chkId);
-  if (!item) throw err('NOT_FOUND', `no item ${chkId} in checklist ${id}`);
-  if (!ITEM_STATUSES.has(status)) {
-    throw err('INVALID_VALUE', `status must be one of ${[...ITEM_STATUSES]}`);
-  }
-  item.status = status;
-  if (note !== undefined) item.note = note;
-  c.revision += 1;
-  c.updatedAt = new Date().toISOString();
   const abs = resolveInside(ctx.projectRoot, fileRel(ctx, id), 'checklist');
-  const tmp = `${abs}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(c, null, 2) + '\n', { flag: 'wx' });
-  try { renameSyncWithRetry(tmp, abs); }
-  catch (e) {
-    try { fs.unlinkSync(tmp); } catch { /* best effort */ }
-    throw e;
+  const lock = acquireVerifiedLock(`${abs}.lock`, 'CHECKLIST_LOCKED',
+    'checklist is locked by another live marking operation');
+  let result;
+  let failure;
+  let tmp = null;
+  try {
+    const c = getChecklist(ctx, id);
+    if (expectedRevision !== undefined && expectedRevision !== c.revision) {
+      throw err('REVISION_MISMATCH',
+        `checklist revision ${c.revision}, expected ${expectedRevision}`);
+    }
+    const item = c.items.find((i) => i.id === chkId);
+    if (!item) throw err('NOT_FOUND', `no item ${chkId} in checklist ${id}`);
+    if (!ITEM_STATUSES.has(status)) {
+      throw err('INVALID_VALUE', `status must be one of ${[...ITEM_STATUSES]}`);
+    }
+    item.status = status;
+    if (note !== undefined) item.note = note;
+    c.revision += 1;
+    c.updatedAt = new Date().toISOString();
+    tmp = `${abs}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    const fd = fs.openSync(tmp, 'wx');
+    try {
+      fs.writeSync(fd, JSON.stringify(c, null, 2) + '\n');
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    renameSyncWithRetry(tmp, abs);
+    tmp = null;
+    result = c;
+  } catch (e) {
+    failure = e;
+  } finally {
+    if (tmp !== null) {
+      try { fs.unlinkSync(tmp); } catch { /* best effort: our own temp only */ }
+    }
+    try {
+      releaseVerifiedLock(lock);
+    } catch (e) {
+      if (!failure) failure = e;
+    }
   }
-  return c;
+  if (failure) throw failure;
+  return result;
 }
 
 // Gate surface for converge/methodology: open and failed items on any
 // checklist bound to the task. Read-only, never throws on absent dir.
+// An unreadable checklist is a blocking finding, not an absence: a
+// reviewer-owned gate must never disappear because its JSON broke.
 export function checklistFindings(ctx, taskId) {
   const findings = [];
-  for (const c of listChecklists(ctx, taskId)) {
+  const abs = resolveInside(ctx.projectRoot, dirRel(ctx), 'checklists');
+  const st = lstatOrNull(abs);
+  if (!st || !st.isDirectory() || st.isSymbolicLink()) return findings;
+  for (const n of fs.readdirSync(abs).filter((x) => x.endsWith('.json'))) {
+    let c;
+    try { c = getChecklist(ctx, n.slice(0, -5)); }
+    catch (e) {
+      findings.push({ code: 'CHECKLIST_MALFORMED', severity: 'blocking',
+        detail: `${n}: ${e.code ?? 'MALFORMED'} ${e.message ?? String(e)}` });
+      continue;
+    }
+    if (taskId !== null && c.taskId !== taskId) continue;
     for (const it of c.items) {
       if (it.status === 'fail') {
         findings.push({ code: 'CHECKLIST_FAIL', severity: 'blocking',

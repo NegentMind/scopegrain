@@ -582,7 +582,11 @@ function compactDecisionsLog(abs, reserveBytes) {
 // decision never writes), then the decision record is appended.
 // Returns {review, decision} — review is the same outcome reviewProposal
 // produces, decision is the stored record.
-export function persistProposalDecision(target, proposalValue, decision) {
+// assertProposalNotReviewed is the read-only half: callers that must run
+// side effects BEFORE persisting (capture review creating the capture and
+// rule draft first) precheck with it so a duplicate decision never leaves
+// orphan effects behind.
+export function assertProposalNotReviewed(target, proposalValue, decision) {
   const bound = resolveBound(target);
   const p = validateProposal(proposalValue);
   const review = reviewProposal(p, decision);
@@ -608,6 +612,39 @@ export function persistProposalDecision(target, proposalValue, decision) {
       + `${latest.decidedAt}; nothing was written (use a different action `
       + 'or a new proposal revision)');
   }
+  // Deterministic write-feasibility (BC-CORE-007 review): the line bound
+  // and log capacity are checked HERE, in the precheck, so a decision that
+  // persist would reject can never strand already-created effects. Decided
+  // timestamps are fixed-length ISO, so the serialized line is exact.
+  const line = JSON.stringify(record) + '\n';
+  const lineBytes = Buffer.byteLength(line, 'utf8');
+  if (lineBytes > DECISION_LINE_MAX) {
+    throw err(CODE, 'proposal decision record exceeds line bound');
+  }
+  const abs = decisionsAbs(bound);
+  const st = lstatOrNull(abs);
+  if (st && st.isFile() && Number(st.size) + lineBytes > DECISIONS_MAX_BYTES) {
+    // Mirror compactDecisionsLog: only the compacted body plus this line
+    // must fit; if even that overflows, fail before any effect.
+    const latestById = new Map();
+    for (const d of prior) {
+      latestById.delete(d.proposalId);
+      latestById.set(d.proposalId, d);
+    }
+    const body = [...latestById.values()]
+      .map((d) => JSON.stringify(d) + '\n').join('');
+    if (Buffer.byteLength(body, 'utf8') + lineBytes > DECISIONS_MAX_BYTES) {
+      throw err('DOCUMENT_TOO_LARGE',
+        'capture decisions log is full: compaction cannot free room for '
+        + 'another decision');
+    }
+  }
+  return { bound, proposal: p, review, record };
+}
+
+export function persistProposalDecision(target, proposalValue, decision) {
+  const { bound, review, record } = assertProposalNotReviewed(
+    target, proposalValue, decision);
   const line = JSON.stringify(record) + '\n';
   if (Buffer.byteLength(line, 'utf8') > DECISION_LINE_MAX) {
     throw err(CODE, 'proposal decision record exceeds line bound');

@@ -38,6 +38,15 @@ const GOAL_STATUSES = new Set([
   'open', 'achieved', 'dropped',
   'proposed', 'active', 'at-risk', 'verifying', 'stalled', 'abandoned',
 ]);
+// Terminal goal states: the row is closed history. Everything else —
+// legacy `open` plus the V2 lifecycle — is still live work. Unknown
+// statuses are never open (fail toward excluded, never toward included).
+const GOAL_TERMINAL_STATUSES = new Set([
+  'achieved', 'dropped', 'abandoned',
+]);
+export function isGoalOpen(status) {
+  return GOAL_STATUSES.has(status) && !GOAL_TERMINAL_STATUSES.has(status);
+}
 const GOAL_V2_KEYS = new Set([
   'successMetrics', 'guardrails', 'priority', 'deadline', 'modality',
   'parentGoalId', 'linkedPlanKeys', 'notes',
@@ -489,11 +498,11 @@ function readSegmentLines(file, window, cap, label) {
 function archiveSegmentFiles(ctx, name) {
   const archiveDir = path.join(memoryDirAbs(ctx), 'archive');
   const st = lstatOrNull(archiveDir);
-  if (!st) return [];
+  if (!st) return { files: [], truncated: false };
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', 'memory archive is not a real directory');
   }
-  const { entries } = readDirBounded(archiveDir, MAX_TAIL);
+  const { entries, truncated } = readDirBounded(archiveDir, MAX_TAIL);
   const prefix = `${name}-`;
   const files = [];
   for (const entry of entries) {
@@ -506,7 +515,8 @@ function archiveSegmentFiles(ctx, name) {
     }
     files.push(path.join(archiveDir, entry.name));
   }
-  return files.sort((a, b) => path.basename(b).localeCompare(path.basename(a)));
+  files.sort((a, b) => path.basename(b).localeCompare(path.basename(a)));
+  return { files, truncated };
 }
 
 // Bounded tail reader. By default it preserves the historical active-only
@@ -516,13 +526,19 @@ function archiveSegmentFiles(ctx, name) {
 export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
   const file = logPath(ctx, name);
   const active = lstatOrNull(file);
-  const archiveFiles = archives ? archiveSegmentFiles(ctx, name) : [];
-  const out = { entries: [], malformed: [], truncated: false };
+  const archiveInfo = archives
+    ? archiveSegmentFiles(ctx, name) : { files: [], truncated: false };
+  const archiveFiles = archiveInfo.files;
+  const out = { entries: [], malformed: [], truncated: archiveInfo.truncated };
   if (!active && archiveFiles.length === 0) return out;
   if (active && (active.isSymbolicLink() || !active.isFile())) {
     throw err('INVALID_PATH', `${name} log is not a real file`);
   }
-  const take = Math.min(Math.max(0, tail), MAX_TAIL);
+  // `tail: Infinity` is the whole-segment contract: logs whose correctness
+  // depends on older records (goals) must not be amputated by MAX_TAIL; the
+  // byte window still bounds the read.
+  const take = tail === Infinity
+    ? Infinity : Math.min(Math.max(0, tail), MAX_TAIL);
   if (take === 0) return out; // nothing is parsed — skip the read entirely
   const cap = loadLimits().maxDocumentBytes;
   // Bounded read: only the newest `take` lines are parsed and appendWorklog
@@ -542,9 +558,21 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
   for (const segment of segments) {
     if (covered >= take) break;
     const need = take - covered;
-    const window = Math.min(cap, need * (MAX_LINE_BYTES + 1));
+    // Whole-segment contract (tail: Infinity): read each segment fully.
+    // A segment produced by rotateIfNeeded is at most cap + one maximum
+    // line (rotation runs before the crossing append), so the whole-read
+    // bound is cap + MAX_LINE_BYTES; anything larger is foreign and keeps
+    // the tail-window degradation (truncated:true, fail-closed callers).
+    let window = Math.min(cap, need * (MAX_LINE_BYTES + 1));
+    let segCap = cap;
+    if (take === Infinity) {
+      const segStat = lstatOrNull(segment.file);
+      const segSize = segStat ? Number(segStat.size) : cap;
+      segCap = Math.min(segSize, cap + MAX_LINE_BYTES);
+      window = segCap;
+    }
     const read = readSegmentLines(
-      segment.file, window, cap, segment.label);
+      segment.file, window, segCap, segment.label);
     if (read.truncated) out.truncated = true;
     const selected = read.lines.slice(-need);
     chunks.unshift(selected);
@@ -567,24 +595,24 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
 // ---------------------------------------------------------------------------
 
 // `truncated` reports that older goal entries may exist beyond the read
-// window — either the byte window cut the file or the line cap was hit
-// (slice(-tail) drops the oldest lines silently, so a full window is the
-// honest conservative signal). Callers that need the WHOLE log to answer
-// (existence checks) must fail closed on it, never read absence as
-// non-existence.
+// window. Goals read the WHOLE log — active segment plus every rotated
+// archive segment (tail: Infinity, archives: true) — because the log is
+// latest-entry-per-id and correctness depends on older records staying
+// visible across rotation. Truncated now means only: a segment exceeded
+// the byte window, or the archive listing itself was bounded. Callers that
+// need the WHOLE log to answer (existence checks) must fail closed on it,
+// never read absence as non-existence.
 export function listGoals(ctx) {
   const { entries, malformed, truncated } =
-    readWorklog(ctx, 'goals', { tail: MAX_TAIL });
+    readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
   const byId = new Map();
   for (const e of entries) {
     if (e && isUUID(e.id)) byId.set(e.id.toLowerCase(), e);
   }
-  const windowCovers = !truncated
-    && (entries.length + malformed.length) < MAX_TAIL;
   return {
     goals: [...byId.values()],
     malformed,
-    truncated: !windowCovers,
+    truncated,
     tail: MAX_TAIL,
   };
 }
@@ -596,8 +624,8 @@ function completeGoalsWindow(ctx, action) {
   const listed = listGoals(ctx);
   if (listed.truncated) {
     throw err('GOAL_LOG_TRUNCATED',
-      `goals log exceeds the readable window (${listed.tail} entries); `
-      + `${action} cannot resolve goal ids — archive goals.jsonl and retry`);
+      `goals log exceeds the readable window; ${action} cannot resolve `
+      + 'goal ids — compact the goals log below the byte window and retry');
   }
   return listed;
 }

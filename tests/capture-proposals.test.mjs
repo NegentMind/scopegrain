@@ -21,7 +21,7 @@ import {
   validateProposal,
 } from '../src/core/capture-proposals.mjs';
 import {
-  VALID_ANSWERS, cleanup, makeTempDir, writeJson,
+  VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, writeJson,
 } from './helpers.mjs';
 
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
@@ -34,6 +34,7 @@ function fixture({ state = '.scopegrain/state', memory = '.scopegrain/memory',
   const answers = { ...VALID_ANSWERS,
     paths: { ...VALID_ANSWERS.paths, state, memory } };
   writeJson(dir, configRel, createConfig(dir, answers, {}));
+  enrollVantaDBFixture(dir, configRel);
   const ctx = resolveContext({ project: dir, config: configRel });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

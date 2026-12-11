@@ -63,7 +63,7 @@ async function cmdCaptureProposals(project, flags) {
 async function cmdCaptureReview(project, flags) {
   const { getWorkspace } = await import('../core/workspaces.mjs');
   const { createCaptureStore } = await import('../core/captures.mjs');
-  const { persistProposalDecision, reviewProposal } = await import('../core/capture-proposals.mjs');
+  const { assertProposalNotReviewed, persistProposalDecision, reviewProposal } = await import('../core/capture-proposals.mjs');
   const input = readInputFile(
     requireFlag(flags, '--input'), 'capture review input');
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
@@ -82,29 +82,71 @@ async function cmdCaptureReview(project, flags) {
   const review = reviewProposal(input.proposal, decision);
   if (!flags['--apply']) return { mode: 'dry-run', review };
   const ctx = resolveContext({ project, config: flags['--config'] });
-  const persisted = persistProposalDecision(ctx, input.proposal, decision);
-  if (persisted.review.status !== 'approved') {
+  if (review.status !== 'approved') {
+    const persisted = persistProposalDecision(ctx, input.proposal, decision);
     return { mode: 'applied', applied: true,
       review: persisted.review, decision: persisted.decision };
   }
+  // Approved: effects FIRST, decision record LAST (BC-CORE-007). Persisting
+  // the approval before creating the capture stranded the proposal when
+  // creation failed — the identical retry was refused as already reviewed.
+  // Precheck the duplicate decision and (for rule drafts) plan the draft
+  // bytes before any effect, so the named failures (duplicate, draft
+  // conflict) abort with nothing written; then create, then persist.
+  assertProposalNotReviewed(ctx, input.proposal, decision);
   const workspace = getWorkspace(ctx);
   const store = createCaptureStore(ctx, {
     areaIds: workspace.areas.map((area) => area.id), origin: 'local-cli',
   });
+  const cap = review.input.capture;
+  let prepareDraft = null;
+  if (cap.category === 'rule') {
+    const { prepareRuleProposalDraft } =
+      await import('../core/rules.mjs');
+    prepareDraft = prepareRuleProposalDraft(ctx,
+      { id: cap.subjectId ?? cap.title, content: cap.summary });
+  }
   const created = store.create(
-    { ...persisted.review.input.capture, areaIds: persisted.review.input.areaIds });
+    { ...cap, areaIds: review.input.areaIds });
   // A 'rule'-category approval additionally writes the proposed draft
   // into the local overlay — status:proposed, journaled, never active
   // without a separate `rule approve`.
-  if (persisted.review.input.capture.category === 'rule') {
-    const { applyRuleProposalDraft } =
-      await import('../core/rules.mjs');
-    const cap = persisted.review.input.capture;
-    const draft = applyRuleProposalDraft(ctx,
-      { id: cap.subjectId ?? cap.title, content: cap.summary });
-    return { ...created, draft, review: { status: persisted.review.status },
-      decision: persisted.decision };
+  let draft = null;
+  let persisted;
+  try {
+    if (prepareDraft !== null) {
+      const { applyRuleProposalDraft } =
+        await import('../core/rules.mjs');
+      draft = applyRuleProposalDraft(ctx,
+        { id: cap.subjectId ?? cap.title, content: cap.summary });
+    }
+    persisted = persistProposalDecision(ctx, input.proposal, decision);
+  } catch (e) {
+    // The capture already exists but its decision was not recorded: name
+    // it in the error MESSAGE (the CLI renderer only emits code/message
+    // for TaskErrors and a generic 'internal error' otherwise, so a side
+    // property alone would be discarded unseen). Raw errors are wrapped
+    // as TaskErrors preserving their code so the note survives.
+    if (e !== null && typeof e === 'object' && created.record?.id) {
+      const note = ` (capture created: ${created.record.id}; `
+        + 'its proposal decision was not recorded)';
+      if (typeof e.message === 'string' && Object.isExtensible(e)
+          && e.code !== undefined && e instanceof Error
+          && e.name === 'TaskError') {
+        e.message = `${e.message}${note}`;
+        e.captureId = created.record.id;
+        throw e;
+      }
+      const code = typeof e.code === 'string' && e.code ? e.code : 'INTERNAL';
+      const base = typeof e.message === 'string' && e.message
+        ? e.message : String(e);
+      const wrapped = err(code, `${base}${note}`);
+      wrapped.captureId = created.record.id;
+      throw wrapped;
+    }
+    throw e;
   }
-  return { ...created, review: { status: persisted.review.status },
+  return { ...created, ...(draft ? { draft } : {}),
+    review: { status: persisted.review.status },
     decision: persisted.decision };
 }

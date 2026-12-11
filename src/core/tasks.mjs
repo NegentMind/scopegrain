@@ -517,7 +517,7 @@ function requireNonEmpty(value, label) {
   return value;
 }
 
-export function validateTaskShape(task, label = 'task') {
+export function validateTaskShape(task, label = 'task', options = {}) {
   if (task === null || typeof task !== 'object' || Array.isArray(task)) {
     throw err('TASK_MALFORMED', `${label} is not an object`);
   }
@@ -641,16 +641,21 @@ export function validateTaskShape(task, label = 'task') {
     throw err('TASK_MALFORMED', `${label}.history bounds must match created/updated`);
   }
   // Stored evidence is structural data: validate it, never trust it.
-  if (task.verification !== null && task.verification !== undefined) {
-    validateVerification(task.verification);
-  }
-  if (task.review !== null && task.review !== undefined) {
-    validateReview(task.review, task);
+  // The repair path (skipEvidence) is the single exception: it must read a
+  // record whose evidence is exactly what it is going to quarantine, and
+  // every other shape check still applies.
+  if (!options.skipEvidence) {
+    if (task.verification !== null && task.verification !== undefined) {
+      validateVerification(task.verification);
+    }
+    if (task.review !== null && task.review !== undefined) {
+      validateReview(task.review, task);
+    }
   }
   return task;
 }
 
-function readTaskFile(file, id) {
+function readTaskFile(file, id, options = {}) {
   const st = lstatOrNull(file);
   if (!st) throw err('TASK_NOT_FOUND', `task not found: ${id}`);
   if (st.isSymbolicLink()) {
@@ -670,7 +675,7 @@ function readTaskFile(file, id) {
   }
   let task;
   try {
-    task = validateTaskShape(parsed, `task ${id}`);
+    task = validateTaskShape(parsed, `task ${id}`, options);
   } catch (e) {
     // Any structural validation failure on STORED data is malformed data:
     // normalize to TASK_MALFORMED regardless of which check tripped.
@@ -689,6 +694,13 @@ function readTaskFile(file, id) {
 
 export function getTask(ctx, id) {
   return readTaskFile(taskFilePath(ctx, id), id);
+}
+
+// Repair-only reader: same file safety and base shape validation, but the
+// stored evidence is left unvalidated so a wedged record can be inspected
+// and quarantined. Never use it for ordinary reads or gates.
+export function getTaskForRepair(ctx, id) {
+  return readTaskFile(taskFilePath(ctx, id), id, { skipEvidence: true });
 }
 
 // Malformed entries are surfaced, never silently dropped.

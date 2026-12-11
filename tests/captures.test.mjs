@@ -16,7 +16,7 @@ import { applyJournaledCreation, applyJournaledRecordCreation,
   from '../src/core/journal.mjs';
 import { validateCaptureNote, validateCaptureOwnership } from '../src/core/capture-data.mjs';
 import { createCaptureStore } from '../src/core/captures.mjs';
-import { VALID_ANSWERS, cleanup, makeTempDir, readJson, trySymlink, writeFile,
+import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, readJson, trySymlink, writeFile,
   writeJson } from './helpers.mjs';
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -27,6 +27,7 @@ function fixture({ state = '.scopegrain/state', memory = '.scopegrain/memory',
   const dir = makeTempDir('captures');
   const answers = { ...VALID_ANSWERS, paths: { ...VALID_ANSWERS.paths, state, memory } };
   writeJson(dir, configRel, createConfig(dir, answers, {}));
+  enrollVantaDBFixture(dir, configRel);
   const ctx = resolveContext({ project: dir, config: configRel });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

@@ -27,7 +27,7 @@ import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
 import {
-  getTask, prepareTask, taskFilePath, validateTaskShape,
+  getTask, getTaskForRepair, prepareTask, taskFilePath, validateTaskShape,
   normalizeV3Input, V3_DEFAULTS,
 } from './tasks.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
@@ -318,7 +318,8 @@ export function evaluateTaskTransition(ctx, task, input,
     // independent of methodology mode. Tasks without checklists are
     // unaffected; 'na' and 'pass' never block.
     const open = checklistFindings(ctx, id).filter((f) =>
-      f.code === 'CHECKLIST_FAIL' || f.code === 'CHECKLIST_OPEN');
+      f.code === 'CHECKLIST_FAIL' || f.code === 'CHECKLIST_OPEN'
+      || f.code === 'CHECKLIST_MALFORMED');
     if (open.length > 0) {
       throw err('ACCEPT_CHECKLIST_OPEN',
         `ACCEPT blocked by ${open.length} open/failed checklist item(s); ` +
@@ -707,6 +708,130 @@ export function updateTaskMeta(ctx, input) {
   return next;
 }
 
+// --- Evidence repair: the legal recovery path for records wedged by
+// TASK_MALFORMED stored evidence (invalid verification/review). It reads
+// through the repair-only reader, clears ONLY the fields that actually fail
+// validation, CASes on the revision and audits actor+reason in history.
+// It never rewrites valid evidence and never touches other fields.
+const REPAIR_KEYS = new Set([
+  'id', 'expectedRevision', 'clear', 'reason', 'actor',
+]);
+const REPAIRABLE_EVIDENCE = new Set(['verification', 'review']);
+
+export function validateRepairInput(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw err('INVALID_ARGS', 'repairTaskEvidence input must be an object');
+  }
+  for (const key of Object.keys(input)) {
+    if (!REPAIR_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY',
+        `repairTaskEvidence received unknown key '${key}'`);
+    }
+  }
+  if (!Number.isSafeInteger(input.expectedRevision)
+      || input.expectedRevision < 0) {
+    throw err('REVISION_MISMATCH',
+      'expectedRevision must be a non-negative safe integer');
+  }
+  if (!Array.isArray(input.clear) || input.clear.length === 0
+      || !input.clear.every((k) => REPAIRABLE_EVIDENCE.has(k))) {
+    throw err('INVALID_VALUE',
+      "clear must be a non-empty array of 'verification'|'review'");
+  }
+  if (new Set(input.clear).size !== input.clear.length) {
+    throw err('INVALID_VALUE', 'clear contains duplicate entries');
+  }
+  for (const k of ['reason', 'actor']) {
+    if (typeof input[k] !== 'string' || input[k].trim() === '') {
+      throw err('INVALID_VALUE', `${k} must be a non-empty string`);
+    }
+  }
+}
+
+export function evaluateTaskRepair(ctx, task, input,
+    at = new Date().toISOString(), runId = crypto.randomUUID()) {
+  if (task.revision !== input.expectedRevision) {
+    throw err('REVISION_MISMATCH',
+      `task ${task.id} is at revision ${task.revision}, ` +
+      `expected ${input.expectedRevision}`);
+  }
+  // History chronology must stay monotonic even under clock skew.
+  const stamp = Date.parse(at) < Date.parse(task.updatedAt)
+    ? task.updatedAt : at;
+  const cleared = [];
+  const next = { ...task };
+  for (const field of input.clear) {
+    // Defense in depth for direct callers of this exported evaluator: the
+    // public verb already validates, but clearing must never name a
+    // non-evidence field.
+    if (!REPAIRABLE_EVIDENCE.has(field)) {
+      throw err('INVALID_VALUE',
+        'clear may only name verification|review');
+    }
+    const value = task[field];
+    if (value === null || value === undefined) continue; // nothing stored
+    try {
+      if (field === 'verification') validateVerification(value);
+      else validateReview(value, task);
+    } catch {
+      cleared.push(field);
+      next[field] = null;
+      continue;
+    }
+    throw err('INVALID_VALUE',
+      `${field} is valid; repair only clears invalid evidence`);
+  }
+  if (cleared.length === 0) {
+    throw err('INVALID_VALUE',
+      'nothing to repair: the requested evidence fields are empty');
+  }
+  next.revision = task.revision + 1;
+  next.updatedAt = stamp;
+  next.history = [...task.history, {
+    at: stamp, event: 'evidence-repair', fields: cleared,
+    reason: input.reason.trim(), actor: input.actor.trim(),
+    revision: next.revision, runId,
+  }];
+  validateTaskShape(next, `task ${input.id}`);
+  const serialized = JSON.stringify(next, null, 2) + '\n';
+  if (Buffer.byteLength(serialized, 'utf8') > loadLimits().maxDocumentBytes) {
+    throw err('DOCUMENT_TOO_LARGE',
+      'task record would exceed document bytes limit');
+  }
+  return { next, cleared, serialized };
+}
+
+export function repairTaskEvidence(ctx, input) {
+  validateRepairInput(input);
+  const file = taskFilePath(ctx, input.id);
+  const lock = acquireLock(file);
+  let tmpPath = null;
+  let tmpOwned = false;
+  let next;
+  let failure;
+  try {
+    const task = getTaskForRepair(ctx, input.id);
+    const evaluated = evaluateTaskRepair(ctx, task, input);
+    mkdirpSync(path.dirname(file));
+    tmpPath = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    writeFileExclusive(tmpPath, evaluated.serialized);
+    tmpOwned = true;
+    renameSyncWithRetry(tmpPath, file);
+    tmpOwned = false;
+    next = evaluated.next;
+  } catch (e) {
+    failure = e;
+  } finally {
+    if (tmpOwned) removeIfExists(tmpPath);
+    try {
+      releaseVerifiedLock(lock);
+    } catch (e) {
+      if (!failure) failure = e;
+    }
+  }
+  if (failure) throw failure;
+  return next;
+}
 // --- Authorize: the legal post-creation path for records wedged by
 // AUTHORIZATION_MISSING. Only `missing` may become `authorized`; declined
 // and authorized are terminal decisions here (a declined task is reopened

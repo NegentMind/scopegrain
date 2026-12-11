@@ -5,8 +5,12 @@
 // tokenEstimate figures never cover it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
+import { createGoal, isGoalOpen, transitionGoal } from '../src/core/worklog.mjs';
 import { TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
+import { loadLimits } from '../src/core/policy.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { bootstrappedMiniCtx, cleanup, fakeIO, writeFile }
@@ -150,11 +154,18 @@ test('context --explain --fields: explain projects like a normal key', async () 
 test('context --explain: goalsTruncated carries a truncation note', async () => {
   const { dir, ctx } = ctxWithWorkspace();
   try {
-    // 1000 entries fill the bounded goals window: the packet must declare
-    // that open goals may be missing instead of presenting a partial list.
+    // Exceed the BYTE window: goals are latest-per-id and are no longer
+    // amputated by the 1000-line cap (BC-CORE-005) or by a normally
+    // rotated archive segment (BC-CORE-004); only a foreign oversized
+    // file (past cap + one maximum line) leaves open goals possibly
+    // missing, and the packet must declare it instead of presenting a
+    // partial list.
     const mem = ctx.config.paths.memory;
-    const lines = Array.from({ length: 1000 }, (_, i) =>
-      JSON.stringify({ note: `p${i}` }));
+    const padLine = JSON.stringify({ note: 'x'.repeat(1024) });
+    const lines = Array.from(
+      { length: Math.ceil(
+        (loadLimits().maxDocumentBytes + 16 * 1024) / padLine.length) + 5 },
+      () => padLine);
     writeFile(dir, `${mem}/goals.jsonl`, `${lines.join('\n')}\n`);
     const out = await assembleContextPacket(ctx,
       { noVantadb: true, explain: true });
@@ -164,6 +175,67 @@ test('context --explain: goalsTruncated carries a truncation note', async () => 
   } finally {
     cleanup(dir);
   }
+});
+
+test('context packet: non-terminal V2 goals appear with their status', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const mk = (title, to) => {
+      const g = createGoal(ctx, { title });
+      if (to) transitionGoal(ctx, g.id, to);
+      return g;
+    };
+    const expected = [
+      [mk('legacy open', null), 'open'],
+      [mk('proposed one', 'proposed'), 'proposed'],
+      [mk('active one', 'active'), 'active'],
+      [mk('at-risk one', 'at-risk'), 'at-risk'],
+      [mk('verifying one', 'verifying'), 'verifying'],
+      [mk('stalled one', 'stalled'), 'stalled'],
+    ];
+    mk('done one', 'achieved');
+    mk('abandoned one', 'abandoned');
+    mk('dropped one', 'dropped');
+    const out = await assembleContextPacket(ctx, { noVantadb: true });
+    const byId = new Map(out.goals.map((g) => [g.id, g]));
+    for (const [goal, status] of expected) {
+      assert.equal(byId.get(goal.id)?.status, status, `goal in ${status}`);
+    }
+    assert.equal(out.goals.length, expected.length);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('isGoalOpen: unknown/absent statuses are never open; viewer mirror stays in parity', async () => {
+  for (const s of ['open', 'proposed', 'active', 'at-risk', 'verifying',
+    'stalled']) {
+    assert.equal(isGoalOpen(s), true, s);
+  }
+  for (const s of ['achieved', 'dropped', 'abandoned', 'flying',
+    undefined, null, 42]) {
+    assert.equal(isGoalOpen(s), false, String(s));
+  }
+  // Mechanical parity with the viewer mirror (same pattern as the MCP
+  // literal-parity tests): every known status is in the TS set iff the
+  // core predicate accepts it.
+  const tsx = fs.readFileSync(path.join(process.cwd(),
+    'viewer/src/components/WorkspaceDomainGrid.tsx'), 'utf8');
+  const m = tsx.match(/GOAL_OPEN_STATUSES = new Set\(\[([^\]]+)\]\)/s);
+  assert.ok(m, 'viewer GOAL_OPEN_STATUSES mirror present');
+  const mirrored = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  for (const s of ['open', 'achieved', 'dropped', 'proposed', 'active',
+    'at-risk', 'verifying', 'stalled', 'abandoned']) {
+    assert.equal(mirrored.includes(s), isGoalOpen(s), `parity for ${s}`);
+  }
+  // --explain provenance states the real filter, not the legacy rule.
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    createGoal(ctx, { title: 'Explained' });
+    const out = await assembleContextPacket(ctx,
+      { noVantadb: true, explain: true });
+    assert.match(out.explain.sections.goals.basis, /non-terminal/);
+  } finally { cleanup(dir); }
 });
 
 test('context --explain: deterministic across calls', async () => {

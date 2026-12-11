@@ -9,8 +9,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  appendWorklog, memoryRotationThresholds, readWorklog,
-  skillOutcomeStats,
+  appendWorklog, createGoal, listGoals, memoryRotationThresholds, readWorklog,
+  skillOutcomeStats, transitionGoal,
 } from '../src/core/worklog.mjs';
 import { proposeMemoryRules } from '../src/core/memory-rules.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
@@ -139,5 +139,32 @@ test('goals are not line/TTL rotated because latest-entry-per-id resolution need
     appendWorklog(ctx, 'goals', { id: crypto.randomUUID(), title: 'new goal' });
     assert.equal(archives(dir, ctx, 'goals').length, 0);
     assert.equal(linesOf(memoryAbs(dir, ctx, 'goals.jsonl')).length, 1001);
+  } finally { cleanup(dir); }
+});
+
+test('a goal rotated into archive still resolves (never INVALID_ID)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const goal = createGoal(ctx, { title: 'Rotated goal' });
+    // Force the byte rotation: a foreign oversized active segment rotates
+    // whole on the next append, carrying the goal into archive/.
+    const padLine = JSON.stringify({ note: 'x'.repeat(1024) });
+    const pad = Array.from(
+      { length: Math.ceil(
+        loadLimits().maxDocumentBytes / padLine.length) + 5 },
+      () => padLine);
+    fs.appendFileSync(memoryAbs(dir, ctx, 'goals.jsonl'),
+      `${pad.join('\n')}\n`, 'utf8');
+    appendWorklog(ctx, 'goals', { id: crypto.randomUUID(), title: 'trigger' });
+    assert.ok(archives(dir, ctx, 'goals').length >= 1,
+      'the oversized segment rotated into archive');
+    const listed = listGoals(ctx);
+    assert.equal(listed.truncated, false);
+    assert.ok(listed.goals.some((g) => g.id === goal.id),
+      'the rotated goal is still listed');
+    assert.equal(transitionGoal(ctx, goal.id, 'active').status, 'active');
+    // A hierarchy parent living only in the archive still validates.
+    const child = createGoal(ctx, { title: 'Child of rotated', parentGoalId: goal.id });
+    assert.equal(child.parentGoalId, goal.id);
   } finally { cleanup(dir); }
 });

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
+import { listProposalDecisions } from '../src/core/capture-proposals.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
@@ -249,6 +250,132 @@ test('show fails closed on drift or missing files without returning history', as
     shown = await call(['capture', 'show', applied.output.record.id,
       '--project', f.dir, '--config', f.configRel]);
     assert.equal(shown.output.code, 'CAPTURE_NOT_FOUND');
+  } finally { cleanup(f.dir); }
+});
+
+test('a transient capture-creation failure leaves no decision to retry against', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const prefs = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(prefs.length >= 1);
+    const reviewFile = path.join(f.dir, 'review-retry.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal: prefs[0], action: 'approve' }));
+    // Inject a transient failure into the capture creation's journal lock
+    // acquisition (before any reservation): the effect fails cleanly.
+    const open = fs.openSync;
+    let injected = false;
+    fs.openSync = function (file_, flags, ...args) {
+      if (!injected && String(file_).endsWith('.lock')) {
+        injected = true;
+        throw Object.assign(new Error('injected lock failure'),
+          { code: 'EIO' });
+      }
+      return open.call(this, file_, flags, ...args);
+    };
+    let first;
+    try {
+      first = await call(['capture', 'review', '--project', f.dir,
+        '--config', f.configRel, '--input', reviewFile, '--apply']);
+    } finally { fs.openSync = open; }
+    assert.equal(first.code, 1);
+    assert.notEqual(first.output.code, 'PROPOSAL_ALREADY_REVIEWED');
+    // No decision was persisted before the failed effect, and no capture.
+    const afterFailure = listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === prefs[0].proposalId);
+    assert.equal(afterFailure.length, 0);
+    const capturesDir = path.join(f.dir, f.memory, 'captures');
+    const countCaptures = () => (fs.existsSync(capturesDir)
+      ? fs.readdirSync(capturesDir).filter((n) => n.endsWith('.json')).length
+      : 0);
+    assert.equal(countCaptures(), 0);
+    // The identical retry now succeeds end to end.
+    const retry = await call(['capture', 'review', '--project', f.dir,
+      '--config', f.configRel, '--input', reviewFile, '--apply']);
+    assert.equal(retry.code, 0, JSON.stringify(retry.output));
+    assert.equal(retry.output.review.status, 'approved');
+    assert.equal(countCaptures(), 1);
+    const afterRetry = listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === prefs[0].proposalId);
+    assert.equal(afterRetry.length, 1);
+    assert.equal(afterRetry[0].action, 'approve');
+  } finally { cleanup(f.dir); }
+});
+
+test('an oversize decision reason fails before any effect is created', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const prefs = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(prefs.length >= 1);
+    const reviewFile = path.join(f.dir, 'review-long.json');
+    fs.writeFileSync(reviewFile, JSON.stringify({
+      proposal: prefs[0], action: 'approve',
+      reason: 'x'.repeat(17000) }));
+    const failed = await call(['capture', 'review', '--project', f.dir,
+      '--config', f.configRel, '--input', reviewFile, '--apply']);
+    assert.equal(failed.code, 1);
+    assert.equal(failed.output.code, 'INVALID_PROPOSAL');
+    const capturesDir = path.join(f.dir, f.memory, 'captures');
+    assert.equal(fs.existsSync(capturesDir)
+      ? fs.readdirSync(capturesDir).filter((n) => n.endsWith('.json')).length
+      : 0, 0);
+    assert.equal(listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === prefs[0].proposalId).length, 0);
+    // A corrected reason on the same proposal succeeds exactly once.
+    fs.writeFileSync(reviewFile, JSON.stringify({
+      proposal: prefs[0], action: 'approve', reason: 'looks right' }));
+    const retry = await call(['capture', 'review', '--project', f.dir,
+      '--config', f.configRel, '--input', reviewFile, '--apply']);
+    assert.equal(retry.code, 0, JSON.stringify(retry.output));
+    assert.equal(retry.output.review.status, 'approved');
+    assert.equal(fs.readdirSync(capturesDir)
+      .filter((n) => n.endsWith('.json')).length, 1);
+  } finally { cleanup(f.dir); }
+});
+
+test('a failure recording the decision names the created capture in the error', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const prefs = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(prefs.length >= 1);
+    const reviewFile = path.join(f.dir, 'review-orphan.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal: prefs[0], action: 'approve' }));
+    const append = fs.appendFileSync;
+    let injected = false;
+    fs.appendFileSync = function (file_, ...args) {
+      if (!injected && String(file_).includes('capture-proposal-decisions')) {
+        injected = true;
+        throw Object.assign(new Error('injected decisions append failure'),
+          { code: 'EIO' });
+      }
+      return append.call(this, file_, ...args);
+    };
+    let first;
+    try {
+      first = await call(['capture', 'review', '--project', f.dir,
+        '--config', f.configRel, '--input', reviewFile, '--apply']);
+    } finally { fs.appendFileSync = append; }
+    assert.equal(first.code, 1);
+    const capturesDir = path.join(f.dir, f.memory, 'captures');
+    const created = fs.readdirSync(capturesDir)
+      .filter((n) => n.endsWith('.json'));
+    assert.equal(created.length, 1);
+    const orphanId = created[0].replace(/\.json$/, '');
+    // The CLI payload names the orphaned capture so it is discoverable.
+    assert.match(first.output.message,
+      new RegExp(`capture created: ${orphanId}`));
+    assert.equal(listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === prefs[0].proposalId).length, 0);
   } finally { cleanup(f.dir); }
 });
 

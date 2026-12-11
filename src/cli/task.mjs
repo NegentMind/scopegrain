@@ -9,14 +9,15 @@ import { decimalInt, projectFlag, readInputFile, requireFlag, validateEvidenceAr
 import { finishCreation } from './creation.mjs';
 
 export async function cmdTask(sub, positional, flags, io) {
-  const { getTask, listTasks, prepareTask, RELATION_KINDS } =
+  const { getTask, getTaskForRepair, listTasks, prepareTask, RELATION_KINDS } =
     await import('../core/tasks.mjs');
   const {
     transitionTask, updateTaskMeta, checkAction, evaluateTaskMeta,
     evaluateTaskTransition, validateMetaUpdateInput,
     validateTransitionInput, authorizeTask, evaluateTaskAuthorization,
     validateAuthorizeInput, reassessTask, evaluateTaskReassessment,
-    validateReassessInput,
+    validateReassessInput, repairTaskEvidence, evaluateTaskRepair,
+    validateRepairInput,
   } = await import('../core/transition.mjs');
   const { appendWorklog } = await import('../core/worklog.mjs');
   const { writeTaskDoc } = await import('../core/taskdoc.mjs');
@@ -98,6 +99,28 @@ export async function cmdTask(sub, positional, flags, io) {
     };
     return flags['--apply']
       ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+  }
+  // Evidence repair: the bounded recovery path for records wedged by
+  // TASK_MALFORMED stored evidence. Same dry-run convention as meta.
+  if (sub === 'repair') {
+    if (flags['--revision'] === undefined) {
+      throw err('INVALID_ARGS', '--revision N is required');
+    }
+    const repairInput = {
+      id: positional[0],
+      expectedRevision: decimalInt(flags['--revision'], '--revision'),
+      clear: String(requireFlag(flags, '--clear'))
+        .split(',').map((s) => s.trim()).filter(Boolean),
+      reason: requireFlag(flags, '--reason'),
+      actor: requireFlag(flags, '--actor'),
+    };
+    if (!flags['--apply']) {
+      validateRepairInput(repairInput);
+      const evaluated = evaluateTaskRepair(
+        ctx, getTaskForRepair(ctx, repairInput.id), repairInput);
+      return { mode: 'dry-run', applied: false, task: evaluated.next };
+    }
+    return repairTaskEvidence(ctx, repairInput);
   }
   if (sub === 'authorize') {
     if (flags['--revision'] === undefined) {
