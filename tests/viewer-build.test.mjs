@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+// `view` viewer-build staleness warning (task 546): when viewer/dist is
+// missing or older than the viewer/src tree, startup must surface a
+// warning carrying the exact build command (`npm run build:viewer`) in
+// the stdout result — without ever blocking the API. A fresh build
+// carries no warning. Fixtures control mtimes explicitly (dist index vs
+// newest src file) under a temp install root.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { run } from '../src/cli.mjs';
+import {
+  VIEWER_BUILD_COMMAND, viewerBuildStatus,
+} from '../src/api/viewer-build.mjs';
+import {
+  bootstrappedMiniCtx, cleanup, fakeIO, makeTempDir, writeFile,
+} from './helpers.mjs';
+
+const OLD = new Date('2026-12-05T00:00:00.000Z');
+const NEW = new Date('2026-12-11T00:00:00.000Z');
+
+function setMtime(abs, date) {
+  fs.utimesSync(abs, date, date);
+}
+
+// Temp install root mirroring the real layout: viewer/src/... sources
+// and (optionally) viewer/dist/index.html, each with a pinned mtime.
+function installFixture({ dist = null, src = NEW } = {}) {
+  const root = makeTempDir('viewer-build');
+  if (src !== null) {
+    const srcFile = writeFile(root, 'viewer/src/views/Fresh.ts', 'x');
+    setMtime(srcFile, src);
+  }
+  if (dist !== null) {
+    const distFile = writeFile(root, 'viewer/dist/index.html', '<html/>');
+    setMtime(distFile, dist);
+  }
+  return root;
+}
+
+test('missing viewer/dist warns with the exact build command', () => {
+  const root = installFixture({ dist: null });
+  try {
+    const status = viewerBuildStatus(root);
+    assert.equal(status.status, 'missing');
+    assert.equal(status.distIndexMtimeMs, null);
+    assert.equal(status.buildCommand, 'npm run build:viewer');
+    assert.match(status.warning, /npm run build:viewer/);
+  } finally { cleanup(root); }
+});
+
+test('stale viewer/dist (src newer than dist index) warns', () => {
+  const root = installFixture({ dist: OLD, src: NEW });
+  try {
+    const status = viewerBuildStatus(root);
+    assert.equal(status.status, 'stale');
+    assert.ok(status.newestSrcMtimeMs > status.distIndexMtimeMs);
+    assert.equal(status.buildCommand, VIEWER_BUILD_COMMAND);
+    assert.match(status.warning, /npm run build:viewer/);
+  } finally { cleanup(root); }
+});
+
+test('fresh viewer/dist (index newer than every src file) does not warn', () => {
+  const root = installFixture({ dist: NEW, src: OLD });
+  try {
+    const status = viewerBuildStatus(root);
+    assert.equal(status.status, 'fresh');
+    assert.equal(status.warning, null);
+    assert.equal(status.buildCommand, null);
+  } finally { cleanup(root); }
+});
+
+test('equal mtimes count as fresh (strictly-newer src is required)', () => {
+  const root = installFixture({ dist: NEW, src: NEW });
+  try {
+    assert.equal(viewerBuildStatus(root).status, 'fresh');
+  } finally { cleanup(root); }
+});
+
+test('packaged install without viewer/src and with dist is fresh', () => {
+  const root = installFixture({ dist: OLD, src: null });
+  try {
+    const status = viewerBuildStatus(root);
+    assert.equal(status.status, 'fresh');
+    assert.equal(status.newestSrcMtimeMs, null);
+    assert.equal(status.warning, null);
+  } finally { cleanup(root); }
+});
+
+test('empty install root reports missing and never throws', () => {
+  const root = makeTempDir('viewer-build-empty');
+  try {
+    const status = viewerBuildStatus(root);
+    assert.equal(status.status, 'missing');
+    assert.match(status.warning, /npm run build:viewer/);
+  } finally { cleanup(root); }
+});
+
+test('view startup mirrors the build status on stdout and API stays up', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const io = fakeIO();
+  try {
+    const expected = viewerBuildStatus();
+    assert.equal(await run(
+      ['view', '--project', dir, '--port', '0', '--no-reload'], io), 0);
+    const stdout = io.out.stdout.join('\n');
+    const result = JSON.parse(io.out.stdout.at(-1));
+    assert.equal(result.viewerBuild.status, expected.status);
+    if (expected.status === 'fresh') {
+      assert.ok(!('warning' in result),
+        'fresh build must not carry a startup warning');
+      assert.ok(!stdout.includes('npm run build:viewer'),
+        'fresh build must not print the build command');
+    } else {
+      assert.match(result.warning, /npm run build:viewer/);
+      assert.ok(stdout.includes('npm run build:viewer'));
+    }
+    // The warning never blocks the API: health answers regardless.
+    const res = await fetch(`${result.url}api/health`);
+    assert.equal(res.status, 200);
+    await io.viewServer.close();
+  } finally {
+    if (io.viewServer) await io.viewServer.close().catch(() => {});
+    cleanup(dir);
+  }
+});

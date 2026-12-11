@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { decimalInt, projectFlag } from './args.mjs';
+import { viewerBuildStatus } from '../api/viewer-build.mjs';
 
 // Loopback viewer API — read-only unless --allow-write opts in to the
 // bounded catalog-doc edit endpoint. The returned server handle keeps the
@@ -16,6 +17,23 @@ export async function cmdView(flags, io) {
     options.port = decimalInt(flags['--port'], '--port');
   }
   if (flags['--allow-write']) options.allowWrite = true;
+  // Viewer-build staleness (task 546): computed once, before either
+  // startup path, and surfaced in the stdout result as
+  // `viewerBuild.status` plus a top-level `warning` (exact build
+  // command) only when viewer/dist is missing or older than
+  // viewer/src. Advisory only — the check must never block or fail
+  // API startup, and nothing is built automatically.
+  let buildStatus = null;
+  try {
+    buildStatus = viewerBuildStatus();
+  } catch {
+    buildStatus = null;
+  }
+  const buildFields = buildStatus === null ? {} : {
+    viewerBuild: { status: buildStatus.status },
+    ...(buildStatus.warning !== null
+      ? { warning: buildStatus.warning } : {}),
+  };
   if (!flags['--no-reload']) {
     // Supervised mode: the API runs in a Worker thread (fresh module
     // registry per spawn) and respawns when the src tree changes —
@@ -32,7 +50,7 @@ export async function cmdView(flags, io) {
       ? `[${supervised.host}]` : supervised.host;
     return { url: `http://${sh}:${supervised.port}/`,
       host: supervised.host, port: supervised.port,
-      reloadMode: 'supervised' };
+      reloadMode: 'supervised', ...buildFields };
   }
   const attempts = explicitPort ? 1 : 16;
   let api = null;
@@ -52,5 +70,5 @@ export async function cmdView(flags, io) {
   if (io !== null && typeof io === 'object') io.viewServer = api;
   const host = bound.host.includes(':') ? `[${bound.host}]` : bound.host;
   return { url: `http://${host}:${bound.port}/`,
-    host: bound.host, port: bound.port };
+    host: bound.host, port: bound.port, ...buildFields };
 }
