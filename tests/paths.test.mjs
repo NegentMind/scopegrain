@@ -7,9 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {
   assertDestination, assertDistinctPaths, assertNoSymlinkChain,
-  detectProjectRoot, isSameOrAncestor, resolveInside, resolveProjectRoot,
-  toCanonicalRelative,
+  detectProjectRoot, isSameOrAncestor, mkdirpVerified, renameInsideVerified,
+  resolveInside, resolveProjectRoot, toCanonicalRelative,
 } from '../src/core/paths.mjs';
+import { mkdirpSync } from '../src/core/fsx.mjs';
 import { cleanup, makeTempDir, trySymlink, writeFile } from './helpers.mjs';
 
 const REJECTED = [
@@ -92,6 +93,114 @@ test('symlink ancestors are rejected', (t) => {
         () => assertNoSymlinkChain(root, path.join(linked, 'inner.txt')),
         (e) => e.code === 'SYMLINK_REJECTED');
     }
+  } finally { cleanup(dir); }
+});
+
+// SEC-03 TOCTOU: a junction planted between a caller's containment check
+// and directory creation must be refused BEFORE mkdir follows it outside
+// the root — the sentinel outside the tree stays byte-identical and no
+// directory is created through the link.
+test('mkdirpVerified blocks a junction planted before creation', (t) => {
+  const dir = makeTempDir('root-toctou');
+  const sentinel = makeTempDir('sentinel-toctou');
+  try {
+    const root = resolveProjectRoot(dir);
+    writeFile(sentinel, 'marker.txt', 'sentinel');
+    const linked = path.join(dir, 'linked');
+    let made = false;
+    try {
+      fs.symlinkSync(sentinel, linked, 'junction');
+      made = true;
+    } catch (e) {
+      if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(e.code)) {
+        t.skip(`junction creation unavailable: ${e.code}`);
+        return;
+      }
+      throw e;
+    }
+    if (made) {
+      assert.throws(() => mkdirpVerified(root, path.join(root, 'linked', 'sub')),
+        (e) => e.code === 'SYMLINK_REJECTED');
+      assert.equal(fs.existsSync(path.join(sentinel, 'sub')), false);
+      assert.equal(fs.readFileSync(path.join(sentinel, 'marker.txt'), 'utf8'),
+        'sentinel');
+    }
+  } finally { cleanup(dir); cleanup(sentinel); }
+});
+
+test('mkdirpSync blocks a planted junction segment before creating', (t) => {
+  const dir = makeTempDir('mkdirp-toctou');
+  const sentinel = makeTempDir('sentinel-mkdirp');
+  try {
+    writeFile(sentinel, 'marker.txt', 'sentinel');
+    fs.mkdirSync(path.join(dir, 'real'));
+    const linked = path.join(dir, 'real', 'link');
+    let made = false;
+    try {
+      fs.symlinkSync(sentinel, linked, 'junction');
+      made = true;
+    } catch (e) {
+      if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(e.code)) {
+        t.skip(`junction creation unavailable: ${e.code}`);
+        return;
+      }
+      throw e;
+    }
+    if (made) {
+      assert.throws(() => mkdirpSync(path.join(dir, 'real', 'link', 'sub')),
+        (e) => e.code === 'SYMLINK_REJECTED');
+      assert.equal(fs.existsSync(path.join(sentinel, 'sub')), false);
+      assert.equal(fs.readFileSync(path.join(sentinel, 'marker.txt'), 'utf8'),
+        'sentinel');
+    }
+  } finally { cleanup(dir); cleanup(sentinel); }
+});
+
+// SEC-03 pre-rename: a junction in the destination chain planted after
+// the caller's check must block publication before the rename runs.
+test('renameInsideVerified refuses to publish through a planted junction', (t) => {
+  const dir = makeTempDir('root-rename');
+  const sentinel = makeTempDir('sentinel-rename');
+  try {
+    const root = resolveProjectRoot(dir);
+    writeFile(sentinel, 'marker.txt', 'sentinel');
+    const linked = path.join(dir, 'linked');
+    let made = false;
+    try {
+      fs.symlinkSync(sentinel, linked, 'junction');
+      made = true;
+    } catch (e) {
+      if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(e.code)) {
+        t.skip(`junction creation unavailable: ${e.code}`);
+        return;
+      }
+      throw e;
+    }
+    if (made) {
+      const tmp = path.join(root, 'stage.tmp');
+      fs.writeFileSync(tmp, 'payload');
+      assert.throws(
+        () => renameInsideVerified(root, tmp, path.join(root, 'linked', 'file.json')),
+        (e) => e.code === 'SYMLINK_REJECTED');
+      assert.equal(fs.existsSync(path.join(sentinel, 'file.json')), false);
+      assert.equal(fs.readFileSync(path.join(sentinel, 'marker.txt'), 'utf8'),
+        'sentinel');
+      assert.equal(fs.readFileSync(tmp, 'utf8'), 'payload');
+    }
+  } finally { cleanup(dir); cleanup(sentinel); }
+});
+
+test('renameInsideVerified publishes inside the root normally', () => {
+  const dir = makeTempDir('root-rename-ok');
+  try {
+    const root = resolveProjectRoot(dir);
+    const tmp = path.join(root, 'stage.tmp');
+    const dest = path.join(root, 'docs', 'file.json');
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(tmp, 'payload');
+    renameInsideVerified(root, tmp, dest);
+    assert.equal(fs.readFileSync(dest, 'utf8'), 'payload');
+    assert.equal(fs.existsSync(tmp), false);
   } finally { cleanup(dir); }
 });
 

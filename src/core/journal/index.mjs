@@ -6,11 +6,12 @@ import { preflightPlan, applyPlan } from '../bootstrap.mjs';
 import { canonicalDigest } from '../digests.mjs';
 import { err, toErrorPayload } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
-  removeIfExists, renameSyncWithRetry } from '../fsx.mjs';
+  removeIfExists } from '../fsx.mjs';
 import { journalChainFold, maybeEmitCheckpoint, recomputeChainHead }
   from '../integrity/checkpoints.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
-import { assertDestination, isSameOrAncestor, resolveInside } from '../paths.mjs';
+import { assertDestination, isSameOrAncestor, mkdirpVerified,
+  renameInsideVerified, resolveInside } from '../paths.mjs';
 import { loadJournalPolicy, loadLimits } from '../policy.mjs';
 import { isJournalOperation, validateUpdateChange } from '../record-history.mjs';
 import { authorizeScope, resolveWorkspaceState, workspaceProjectionEnrolled }
@@ -99,12 +100,11 @@ function sub(loc, rel) {
 
 function ensureDir(loc, rel) {
   const abs = absolute(loc, rel);
-  fs.mkdirSync(abs, { recursive: true });
-  const checked = absolute(loc, rel);
-  if (!fs.lstatSync(checked).isDirectory()) {
-    throw err('JOURNAL_MALFORMED', `journal path is not a directory: ${rel}`);
-  }
-  return checked;
+  // Segment-wise verified creation (SEC-03 TOCTOU): a junction planted
+  // after the resolveInside check above is rejected by lstat before each
+  // mkdir instead of being followed outside the root.
+  mkdirpVerified(loc.root, abs);
+  return absolute(loc, rel);
 }
 
 function readBytes(loc, rel, missingCode = 'JOURNAL_NOT_FOUND') {
@@ -210,7 +210,8 @@ function atomicHead(loc, head) {
   const targetRel = sub(loc, 'head.json');
   const owner = writeNew(loc, tempRel, jsonBytes(head));
   try {
-    renameSyncWithRetry(absolute(loc, tempRel), absolute(loc, targetRel));
+    renameInsideVerified(loc.root,
+      absolute(loc, tempRel), absolute(loc, targetRel));
   } catch (e) {
     removeOwned(loc, tempRel, owner);
     throw e;
@@ -236,6 +237,10 @@ function writeNewAtomicCreate(loc, rel, content, tempRel) {
   const targetAbs = absolute(loc, rel);
   let linked = false;
   try {
+    // Re-verify both chains immediately before publication (SEC-03):
+    // absolute() re-runs the symlink-chain containment check.
+    absolute(loc, rel);
+    absolute(loc, tempRel);
     try {
       fs.linkSync(tempAbs, targetAbs);
       linked = true;
@@ -266,7 +271,7 @@ function writeNewIntent(loc, operationId, content) {
 // zero-byte locks reclaim only past the staleness TTL.
 function acquire(loc) {
   const abs = absolute(loc, sub(loc, '.lock'));
-  fs.mkdirSync(path.dirname(abs), { recursive: true }); // journal base may not exist yet
+  ensureDir(loc, loc.base); // journal base may not exist yet
   return acquireVerifiedLock(abs, 'JOURNAL_LOCKED', 'journal lock already exists');
 }
 
@@ -1014,7 +1019,8 @@ export function compactJournal(bound, { retirePending = false,
     const retired = [];
     ensureDir(loc, sub(loc, 'archive/operations'));
     for (const { operationId, deindex } of archiveOps) {
-      renameSyncWithRetry(absolute(loc, sub(loc, `operations/${operationId}`)),
+      renameInsideVerified(loc.root,
+        absolute(loc, sub(loc, `operations/${operationId}`)),
         absolute(loc, sub(loc, `archive/operations/${operationId}`)));
       if (deindex) unlinkOutboxIndex(loc, operationId);
       archived.push(operationId);
@@ -1024,7 +1030,7 @@ export function compactJournal(bound, { retirePending = false,
     }
     for (const candidate of retireOps) {
       if (!candidate.fromArchive) {
-        renameSyncWithRetry(
+        renameInsideVerified(loc.root,
           absolute(loc, sub(loc, `operations/${candidate.operationId}`)),
           absolute(loc, sub(loc, `archive/operations/${candidate.operationId}`)));
       }
@@ -1542,7 +1548,7 @@ function applyUpdates(loc, changes) {
     }
     for (const item of staged) readCasSource(loc, item.change);
     for (const item of staged) {
-      renameSyncWithRetry(item.tmp, item.abs);
+      renameInsideVerified(loc.root, item.tmp, item.abs);
       item.tmp = null;
     }
     let updated = 0;

@@ -12,7 +12,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { err } from './errors.mjs';
-import { displayPath, lstatOrNull } from './fsx.mjs';
+import { displayPath, lstatOrNull, renameSyncWithRetry } from './fsx.mjs';
 
 export const RESERVED_PREFIXES = new Set(['.git', 'node_modules', 'legacy', '.opencode']);
 
@@ -182,9 +182,87 @@ export function assertRealDirChain(rootAbs, dirAbs) {
   }
 }
 
+// Segment-wise verified mkdir (SEC-03 TOCTOU): a recursive mkdir follows
+// a symlink/junction planted between the caller's containment check
+// (resolveInside/assertNoSymlinkChain) and creation, creating directories
+// outside the root before the after-the-fact check ever runs. Verify
+// every existing segment BEFORE creating anything, then create one level
+// at a time with an lstat before each mkdir and again right after.
+// Residual window, stated plainly: without openat2/O_NOFOLLOW a segment
+// swapped between the lstat and its mkdir can still be traversed by
+// that mkdir before the post-lstat detects it; the final full-chain
+// verification then raises instead of reporting success.
 export function mkdirpVerified(rootAbs, dirAbs) {
-  fs.mkdirSync(dirAbs, { recursive: true });
+  if (!isInside(rootAbs, dirAbs)) {
+    throw err('OUTSIDE_ROOT',
+      `dir escapes the project root: ${displayPath(dirAbs)}`);
+  }
+  assertNoSymlinkChain(rootAbs, dirAbs);
+  const rel = path.relative(rootAbs, dirAbs);
+  if (rel === '') {
+    if (!lstatOrNull(rootAbs)) fs.mkdirSync(rootAbs, { recursive: true });
+    assertRealDirChain(rootAbs, dirAbs);
+    return;
+  }
+  let current = rootAbs;
+  for (const seg of rel.split(path.sep)) {
+    current = path.join(current, seg);
+    const before = lstatOrNull(current);
+    if (before) {
+      if (before.isSymbolicLink()) {
+        throw err('SYMLINK_REJECTED',
+          `refusing to create through symlink/junction segment: ${displayPath(current)}`);
+      }
+      if (!before.isDirectory()) {
+        throw err('FILE_ANCESTOR',
+          `path crosses a non-directory ancestor: ${displayPath(current)}`);
+      }
+      continue;
+    }
+    // Re-verify the parent chain immediately before creating this
+    // segment: a junction swapped in since the pre-check is caught here,
+    // before mkdir can follow it.
+    assertNoSymlinkChain(rootAbs, current);
+    try {
+      fs.mkdirSync(current);
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      const raced = lstatOrNull(current);
+      if (raced?.isSymbolicLink()) {
+        throw err('SYMLINK_REJECTED',
+          `segment was replaced with a symlink/junction during directory creation: ${displayPath(current)}`);
+      }
+      if (!raced?.isDirectory()) {
+        throw err('FILE_ANCESTOR',
+          `path crosses a non-directory ancestor: ${displayPath(current)}`);
+      }
+      continue;
+    }
+    const after = lstatOrNull(current);
+    if (!after || after.isSymbolicLink() || !after.isDirectory()) {
+      throw err('SYMLINK_REJECTED',
+        `directory segment changed during creation: ${displayPath(current)}`);
+    }
+  }
   assertRealDirChain(rootAbs, dirAbs);
+}
+
+// Publication rename with the destination chain re-verified immediately
+// before the rename — and before every retry inside renameSyncWithRetry.
+// A junction swapped into either chain after the caller's earlier
+// containment check raises SYMLINK_REJECTED instead of publishing outside
+// the root (SEC-03 TOCTOU).
+export function renameInsideVerified(rootAbs, tmpAbs, destAbs) {
+  if (!isInside(rootAbs, tmpAbs) || !isInside(rootAbs, destAbs)) {
+    throw err('OUTSIDE_ROOT',
+      `rename escapes the project root: ${displayPath(destAbs)}`);
+  }
+  const verify = () => {
+    assertNoSymlinkChain(rootAbs, tmpAbs);
+    assertNoSymlinkChain(rootAbs, destAbs);
+  };
+  verify();
+  renameSyncWithRetry(tmpAbs, destAbs, 20, verify);
 }
 
 // Resolve a project-relative path to an absolute path that is verifiably

@@ -157,12 +157,78 @@ export function writeFileExclusive(file, content) {
   }
 }
 
+// Segment-wise mkdir (SEC-03 TOCTOU): a recursive mkdir follows a
+// symlink/junction planted between an earlier containment check and the
+// creation call. Create one level at a time below the deepest existing
+// ancestor instead: lstat every segment before mkdir, and again right
+// after. Residual window: without openat2/O_NOFOLLOW a segment swapped
+// between lstat and mkdir can still be traversed by that mkdir before
+// the post-check rejects it. This helper has no project root,
+// so pre-existing ancestors above the deepest existing one stay the
+// caller's responsibility — rooted callers must use mkdirpVerified,
+// which verifies the whole chain below the root.
 export function mkdirpSync(dir) {
-  fs.mkdirSync(dir, { recursive: true });
-  const st = lstatOrNull(dir);
-  if (!st || !st.isDirectory()) {
-    throw err('FILE_ANCESTOR',
-      `mkdir target is not a real directory: ${displayPath(dir)}`);
+  const abs = path.resolve(dir);
+  let anchor = abs;
+  const missing = [];
+  for (;;) {
+    const st = lstatOrNull(anchor);
+    if (st) {
+      if (st.isSymbolicLink()) {
+        throw err('SYMLINK_REJECTED',
+          `mkdir target crosses a symlink/junction segment: ${displayPath(anchor)}`);
+      }
+      if (!st.isDirectory()) {
+        throw err('FILE_ANCESTOR',
+          `mkdir target is not a real directory: ${displayPath(anchor)}`);
+      }
+      break;
+    }
+    missing.unshift(path.basename(anchor));
+    const parent = path.dirname(anchor);
+    if (parent === anchor) {
+      throw err('FILE_ANCESTOR',
+        `mkdir target has no existing ancestor: ${displayPath(abs)}`);
+    }
+    anchor = parent;
+  }
+  let current = anchor;
+  for (const seg of missing) {
+    current = path.join(current, seg);
+    const before = lstatOrNull(current);
+    if (before) {
+      if (before.isSymbolicLink()) {
+        throw err('SYMLINK_REJECTED',
+          `mkdir segment changed to a symlink/junction before creation: ${displayPath(current)}`);
+      }
+      if (!before.isDirectory()) {
+        throw err('FILE_ANCESTOR',
+          `mkdir segment is not a directory: ${displayPath(current)}`);
+      }
+      continue;
+    }
+    try {
+      fs.mkdirSync(current);
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      // Lost a creation race: accept only a real directory; a planted
+      // junction at this segment is rejected, never traversed.
+      const raced = lstatOrNull(current);
+      if (raced?.isSymbolicLink()) {
+        throw err('SYMLINK_REJECTED',
+          `mkdir segment was replaced with a symlink/junction during creation: ${displayPath(current)}`);
+      }
+      if (!raced?.isDirectory()) {
+        throw err('FILE_ANCESTOR',
+          `mkdir segment is not a directory: ${displayPath(current)}`);
+      }
+      continue;
+    }
+    const after = lstatOrNull(current);
+    if (!after || after.isSymbolicLink() || !after.isDirectory()) {
+      throw err('SYMLINK_REJECTED',
+        `mkdir segment changed during creation: ${displayPath(current)}`);
+    }
   }
 }
 
@@ -178,11 +244,17 @@ export function removeIfExists(p) {
 // scanner, indexer or backup agent holds the destination open (EPERM/EBUSY/
 // EACCES). The tmp is ours and the destination is replaced atomically, so a
 // short bounded retry is safe; every other error propagates unchanged.
+// The optional beforeRename hook runs immediately before EVERY attempt
+// (retries included): rooted publishers pass a verifier that re-checks
+// the destination chain (SEC-03 TOCTOU), and a throw there aborts the
+// rename before anything is published. Default null keeps every existing
+// caller unchanged.
 const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
-export function renameSyncWithRetry(tmp, dest, attempts = 20) {
+export function renameSyncWithRetry(tmp, dest, attempts = 20, beforeRename = null) {
   const sleeper = new Int32Array(new SharedArrayBuffer(4));
   for (let attempt = 0; ; attempt += 1) {
+    if (beforeRename) beforeRename(tmp, dest);
     try {
       fs.renameSync(tmp, dest);
       return;

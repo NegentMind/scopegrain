@@ -48,6 +48,36 @@ test('a non-transient error propagates immediately without retrying', () => {
   assert.equal(calls, 1);
 });
 
+test('the pre-rename hook runs immediately before every attempt', () => {
+  const order = [];
+  let calls = 0;
+  withRename(() => {
+    order.push('rename');
+    calls += 1;
+    if (calls <= 2) {
+      throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+    }
+  }, () => {
+    renameSyncWithRetry('e.tmp', 'e.json', 20, (tmp, dest) => {
+      order.push('hook');
+      assert.equal(tmp, 'e.tmp');
+      assert.equal(dest, 'e.json');
+    });
+  });
+  assert.deepEqual(order,
+    ['hook', 'rename', 'hook', 'rename', 'hook', 'rename']);
+});
+
+test('a throwing pre-rename hook aborts before any rename attempt', () => {
+  let calls = 0;
+  const blocked = Object.assign(new Error('blocked'), { code: 'SYMLINK_REJECTED' });
+  assert.throws(() => withRename(() => {
+    calls += 1;
+  }, () => renameSyncWithRetry('f.tmp', 'f.json', 20, () => { throw blocked; })),
+    (e) => e === blocked);
+  assert.equal(calls, 0);
+});
+
 test('the retry budget is bounded and the last error surfaces unchanged', () => {
   let calls = 0;
   assert.throws(() => withRename(() => {

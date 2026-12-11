@@ -10,9 +10,9 @@ import { canonicalDigest, canonicalJSON } from '../digests.mjs';
 import { err } from '../errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
-  removeIfExists, renameSyncWithRetry, writeFileExclusive,
+  removeIfExists, writeFileExclusive,
 } from '../fsx.mjs';
-import { mkdirpVerified, resolveInside } from '../paths.mjs';
+import { mkdirpVerified, renameInsideVerified, resolveInside } from '../paths.mjs';
 import { loadJournalPolicy, loadLimits, terminalStates } from '../policy.mjs';
 import { isJournalOperation } from '../record-history.mjs';
 import { listTasks } from '../tasks.mjs';
@@ -678,7 +678,7 @@ export function writePilotTelemetryExport(ctx, bound, options = {}) {
         created: false,
       };
     }
-    renameSyncWithRetry(tmp, prepared.abs);
+    renameInsideVerified(projectRoot, tmp, prepared.abs);
     syncDir(path.dirname(prepared.abs));
   } finally {
     removeIfExists(tmp);

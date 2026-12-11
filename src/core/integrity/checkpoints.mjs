@@ -22,10 +22,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { canonicalJSON, canonicalDigest } from '../digests.mjs';
 import { err } from '../errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
-  renameSyncWithRetry } from '../fsx.mjs';
+import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
-import { mkdirpVerified, resolveInside } from '../paths.mjs';
+import { mkdirpVerified, renameInsideVerified, resolveInside } from '../paths.mjs';
 import { loadLimits } from '../policy.mjs';
 import { resolveWorkspaceState } from '../workspaces.mjs';
 
@@ -378,7 +377,7 @@ function appendCheckpointLine(abs, canonicalText) {
 // journal.mjs atomicHead: fsync'd temp in the same directory + rename on
 // the same volume + directory fsync. Unique temp names mean a failed
 // write can only ever remove our own temp.
-function atomicReplace(abs, bytes) {
+function atomicReplace(projectRoot, abs, bytes) {
   const tmp = `${abs}.tmp-${crypto.randomUUID()}`;
   const fd = fs.openSync(tmp, 'wx');
   try {
@@ -392,7 +391,7 @@ function atomicReplace(abs, bytes) {
     }
     fs.fsyncSync(fd);
     fs.closeSync(fd);
-    renameSyncWithRetry(tmp, abs);
+    renameInsideVerified(projectRoot, tmp, abs);
     syncDir(path.dirname(abs));
   } catch (e) {
     try { fs.closeSync(fd); } catch { /* descriptor may be closed */ }
@@ -457,7 +456,7 @@ function headForCheckpoint(p) {
       pendingOperations: 0, chainHead: journalChainSeed(),
     };
     const bytes = Buffer.from(`${JSON.stringify(head, null, 2)}\n`);
-    atomicReplace(p.headAbs, bytes);
+    atomicReplace(p.projectRoot, p.headAbs, bytes);
     return { head, bytes };
   }
   if (!stat.isFile()) throw err('JOURNAL_MALFORMED', 'journal head is not a regular file');
@@ -467,7 +466,7 @@ function headForCheckpoint(p) {
   if (head.chainHead === undefined) {
     const migrated = { ...head, chainHead: recomputeChainHead(p.journalAbs) };
     const bytes = Buffer.from(`${JSON.stringify(migrated, null, 2)}\n`);
-    atomicReplace(p.headAbs, bytes);
+    atomicReplace(p.projectRoot, p.headAbs, bytes);
     return { head: migrated, bytes };
   }
   return { head, bytes: limited.content };
@@ -522,10 +521,10 @@ function samePublicKey(a, b) {
 }
 
 // Create one immutable integrity file through a complete temporary write
-// followed by renameSyncWithRetry. Rotation commits must never expose a
+// followed by a verified publication rename. Rotation commits must never expose a
 // half-written record; unrenamed `.tmp-*` residue is ignored by readers and
 // can only be removed by the owner.
-function atomicCreate(abs, bytes, mode) {
+function atomicCreate(projectRoot, abs, bytes, mode) {
   const tmp = path.join(path.dirname(abs),
     `.tmp-${path.basename(abs)}-${crypto.randomUUID()}`);
   let fd;
@@ -546,7 +545,7 @@ function atomicCreate(abs, bytes, mode) {
     if (lstatOrNull(abs)) {
       throw err('CONFLICT', `integrity destination already exists: ${abs}`);
     }
-    renameSyncWithRetry(tmp, abs);
+    renameInsideVerified(projectRoot, tmp, abs);
     syncDir(path.dirname(abs));
   } catch (e) {
     if (fd !== undefined && !closedFd) {
@@ -1013,16 +1012,16 @@ function loadExistingActiveKeypair(p, rotations) {
 
 function writeGenerationKeypair(p, keyId, privateKey, publicKey) {
   mkdirpVerified(p.projectRoot, p.keysAbs);
-  atomicCreate(generationKeyAbs(p, keyId, 'pub'),
+  atomicCreate(p.projectRoot, generationKeyAbs(p, keyId, 'pub'),
     Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
-  atomicCreate(generationKeyAbs(p, keyId, 'key'),
+  atomicCreate(p.projectRoot, generationKeyAbs(p, keyId, 'key'),
     Buffer.from(privateKey.export({ format: 'pem', type: 'pkcs8' })), 0o600);
 }
 
 function writeRotationRecord(p, rotationSeq, record) {
   mkdirpVerified(p.projectRoot, p.rotationsAbs);
   const abs = path.join(p.rotationsAbs, rotationFileName(rotationSeq));
-  atomicCreate(abs, Buffer.from(`${canonicalJSON(record)}\n`, 'utf8'), 0o644);
+  atomicCreate(p.projectRoot, abs, Buffer.from(`${canonicalJSON(record)}\n`, 'utf8'), 0o644);
   return rotationFileRel(p, rotationSeq);
 }
 
