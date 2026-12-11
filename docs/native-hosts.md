@@ -610,7 +610,10 @@ Antigravity quedan pendientes de piloto de enforcement vivo:
 | OpenCode | `.opencode/plugins/scopegrain-gate.js` + `.opencode/scopegrain-gate-bridge.mjs` | plugin v2 `permission.evaluate`; `execute.before` solo como fallback |
 | Antigravity App/CLI | `.agents/hooks.json` + `.agents/scopegrain-gate-bridge.mjs` | `PreToolUse` command hook |
 
-El bridge invoca `scopegrain task gate` con la accion abstracta `edit`.
+El bridge invoca `scopegrain task gate` con la accion abstracta `edit` y,
+cuando el payload del hook trae la ruta de la edicion, la pasa como
+`--path` para que el gate la contraste contra el scope de la tarea activa
+(tarea 552; ver los limites explicitos mas abajo).
 Solo herramientas de clase edicion (`edit`/`write`/`patch` y equivalentes
 documentados) entran en el gate. Shell, red, herramientas MCP y acciones
 de UI quedan fuera de alcance; esto no es un sandbox. Cuando el bridge puede ejecutarse, su decision es
@@ -654,11 +657,19 @@ Limites explicitos del modelo: el gate usa la tarea activa del proyecto (o
 `SCOPEGRAIN_TASK`) y no esta ligado a sesiones concurrentes del host. Es
 control de workflow no adversarial, no una frontera de seguridad: shell,
 herramientas fuera de la clase edicion y la auto-modificacion de archivos
-del gate quedan fuera de su autoridad. Ademas, verificado en vivo
-(smoke 541): el bridge invoca el gate sin la ruta de la edicion, asi que
-hoy no distingue una edicion dentro del scope de la tarea de una fuera
-de el cuando hay tarea activa; la contencion por ruta es trabajo
-derivado, no una garantia actual. El bridge falla cerrado cuando puede
+del gate quedan fuera de su autoridad. Por ruta (verificado en vivo en el
+smoke 541 y corregido en la 552): cuando el payload del hook trae la ruta
+de la edicion — Devin y Antigravity `PreToolUse` (`tool_input.file_path`
+y variantes conocidas), OpenCode `permission.evaluate` (`resources`) y
+`execute.before` (`input.filePath`) — el bridge la pasa a
+`task gate --path` y el gate deniega fail-closed si la ruta escapa de la
+raiz del proyecto, si la tarea no declara scope escribible o si queda
+fuera del scope declarado de la tarea activa. Cuando el payload no trae
+una ruta reconocible — incluida la propuesta manual de Claude, cuyo
+wrapper de shell no parsea el stdin del hook — la decision degrada al
+comportamiento anterior: solo accion y tarea activa, sin discriminacion
+por ruta. Esa degradacion es el comportamiento declarado para esos
+casos, no una garantia de contencion. El bridge falla cerrado cuando puede
 ejecutarse y el comando incluye un fallback de denegacion para fallos de
 lanzamiento y, en POSIX, para un bridge que no imprime decision; un timeout
 externo del host, hooks deshabilitados o un host que no carga la

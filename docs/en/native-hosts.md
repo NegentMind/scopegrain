@@ -587,13 +587,24 @@ Antigravity still need a live enforcement pilot:
 | Antigravity App/CLI | `.agents/hooks.json` + `.agents/scopegrain-gate-bridge.mjs` | `PreToolUse` command hook |
 
 The bridge invokes `scopegrain task gate` with the abstract `edit`
-action. Only edit-class tools (`edit`/`write`/`patch` and documented
-equivalents) enter the gate. Shell execution, network use, MCP tools and
-host UI actions are out of scope; this is not a sandbox. Verified live
-(smoke 541): the bridge invokes the gate without the edited path, so
-today it cannot tell an in-scope edit from an out-of-scope one while a
-task is active; path-aware containment is derived work, not a current
-guarantee. When the bridge can run, its decision is
+action and, when the hook payload carries the edited path, passes it as
+`--path` so the gate contrasts it against the active task's declared
+scope (task 552). Only edit-class tools (`edit`/`write`/`patch` and
+documented equivalents) enter the gate. Shell execution, network use,
+MCP tools and host UI actions are out of scope; this is not a sandbox.
+By path (verified live in smoke 541 and corrected in 552): when the
+hook payload carries the edited path — Devin and Antigravity
+`PreToolUse` (`tool_input.file_path` and known variants), OpenCode
+`permission.evaluate` (`resources`) and `execute.before`
+(`input.filePath`) — the bridge passes it to `task gate --path` and the
+gate denies fail-closed when the path escapes the project root, when
+the task declares no writable scope, or when it falls outside the
+active task's declared scope. When the payload carries no recognizable
+path — including Claude's manual proposal, whose shell wrapper does not
+parse the hook's stdin — the decision degrades to the previous
+behaviour: action and active task only, with no path discrimination.
+That degradation is the declared behaviour for those cases, not a
+containment guarantee. When the bridge can run, its decision is
 fail-closed: any gate error becomes a native `block`/`deny`. In OpenCode
 a gate `allow` does not weaken a pre-existing host `ask`; the host's
 human approval still applies. Antigravity IDE does not install this hook

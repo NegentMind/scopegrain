@@ -325,8 +325,8 @@ export const COMMAND_SPECS = {
     usage: 'task suggest --project PATH ID|SLUG [--limit N] [--record --skills a,b [--phase STATE] [--apply]]  (suggestive by default — --record requires an explicit --skills selection)',
   },
   'task gate': {
-    flags: ['--project', '--config'], pos: 2,
-    usage: 'task gate --project PATH ID|SLUG|- ACTION  (exit contract: 0 allow, 2 deny, 3 require-gate; any non-zero must block a host hook)',
+    flags: ['--project', '--config', '--path'], pos: 2,
+    usage: 'task gate --project PATH ID|SLUG|- ACTION [--path PATH]  (exit contract: 0 allow, 2 deny, 3 require-gate; any non-zero must block a host hook)',
   },
   'memory add': {
     flags: ['--project', '--config', '--log', '--input', '--apply'], pos: 0,

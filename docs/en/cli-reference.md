@@ -1219,7 +1219,7 @@ Matching entries are traced on `packet.actionHooks.applied` and
 ### task gate / host gate — native interception channel
 
 ```text
-scopegrain task gate --project PATH ID|SLUG|- ACTION
+scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH]
 scopegrain host gate --project PATH --host NAME
 ```
 

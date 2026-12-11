@@ -3,6 +3,7 @@
 // Translates `task gate` into the decision protocol of one native host.
 // This file is generated project configuration, not a hand-edited source file.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const BIN_PATH = "{{binPath}}";
 const PROJECT_ROOT = "{{projectRoot}}";
@@ -23,6 +24,53 @@ function parseJson(text) {
   }
 }
 
+// Path keys hosts use for the edited file inside their hook payloads
+// (Devin/Antigravity PreToolUse tool_input, OpenCode plugin input and
+// permission resources). Unknown shapes simply yield no path: the gate
+// then decides action-only, the declared degraded behaviour.
+const PATH_KEYS = ['file_path', 'filePath', 'path', 'target_path', 'targetPath'];
+
+function extractPaths(payload) {
+  if (payload === null || typeof payload !== 'object') return [];
+  const found = [];
+  const add = (v) => {
+    if (typeof v === 'string' && v.trim() !== '') found.push(v);
+  };
+  const scan = (obj) => {
+    if (obj === null || typeof obj !== 'object') return;
+    for (const key of PATH_KEYS) add(obj[key]);
+  };
+  scan(payload);
+  scan(payload.tool_input);
+  scan(payload.toolInput);
+  scan(payload.input);
+  scan(payload.arguments);
+  scan(payload.tool_call);
+  scan(payload.toolCall);
+  if (payload.input && typeof payload.input === 'object'
+      && Array.isArray(payload.input.files)) {
+    for (const f of payload.input.files) {
+      if (typeof f === 'string') add(f); else scan(f);
+    }
+  }
+  if (Array.isArray(payload.resources)) {
+    for (const r of payload.resources) {
+      if (typeof r === 'string') add(r); else scan(r);
+    }
+  }
+  return [...new Set(found)];
+}
+
+function readPayload() {
+  try {
+    if (process.stdin.isTTY) return null;
+    const text = readFileSync(0, 'utf8');
+    return text.trim() === '' ? null : parseJson(text);
+  } catch {
+    return null;
+  }
+}
+
 function detail(child) {
   const stdout = parseJson(child.stdout || '');
   const stderr = parseJson(child.stderr || '');
@@ -31,8 +79,12 @@ function detail(child) {
     const permitted = Array.isArray(payload.check.permitted)
       ? payload.check.permitted.join(',')
       : 'none';
+    const pc = payload.check.pathCheck;
+    const pathNote = pc
+      ? `; path=${pc.path ?? 'rejected'} (${pc.inScope ? 'in-scope' : 'out-of-scope'})`
+      : '';
     return clip(`decision=${payload.decision}; state=${payload.check.state}; `
-      + `action=${payload.check.action}; permitted=${permitted}`);
+      + `action=${payload.check.action}; permitted=${permitted}${pathNote}`);
   }
   const message = payload?.reason
     ?? payload?.error?.message
@@ -44,11 +96,13 @@ function detail(child) {
   return clip(message);
 }
 
-function evaluate(action) {
-  const child = spawnSync(process.execPath, [
+function evaluate(action, editPath) {
+  const args = [
     BIN_PATH, 'task', 'gate', '--project', PROJECT_ROOT,
     '--config', CONFIG_REL, '-', action,
-  ], {
+  ];
+  if (editPath) args.push('--path', editPath);
+  const child = spawnSync(process.execPath, args, {
     encoding: 'utf8',
     timeout: TIMEOUT_MS,
     windowsHide: true,
@@ -98,11 +152,27 @@ function emit(host, result) {
   });
 }
 
+// Evaluate every extracted path (bounded: an edit-class call carries one;
+// the cap keeps the worst case inside the host hook deadline). The
+// strictest result wins: error/deny over ask over allow. With no path in
+// the payload this stays the single degraded action-only evaluation.
+function evaluateAll(action, paths) {
+  if (paths.length === 0) return evaluate(action, null);
+  let ask = null;
+  for (const editPath of paths.slice(0, 8)) {
+    const result = evaluate(action, editPath);
+    if (result.kind === 'allow') continue;
+    if (result.kind === 'ask') { ask ??= result; continue; }
+    return result;
+  }
+  return ask ?? { kind: 'allow', reason: 'scopegrain task gate: in-scope path(s) approved' };
+}
+
 const host = process.argv[2];
 const action = process.argv[3] || 'edit';
 try {
   if (!HOSTS.has(host)) throw new Error(`unsupported host '${host}'`);
-  emit(host, evaluate(action));
+  emit(host, evaluateAll(action, extractPaths(readPayload())));
 } catch (error) {
   // Devin ignores non-zero exits other than 2 and Antigravity ignores every
   // non-zero exit. The fail-closed path therefore MUST be exit 0 plus a

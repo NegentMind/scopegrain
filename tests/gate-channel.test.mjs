@@ -461,8 +461,10 @@ test('opencode plugin gates permission.evaluate without weakening host ask', asy
   const answers = { ...DEFAULT_ANSWERS, hosts: ['opencode'] };
   const { dir, ctx } = bootstrappedCtx(answers);
   try {
+    // Path-aware gate (552): the evaluate resources are contrasted
+    // against the declared scope, so the allow case names an in-scope path.
     const task = createTask(ctx, {
-      title: 'opencode gate', contract: 'C', authorContext: 'a', scope: [],
+      title: 'opencode gate', contract: 'C', authorContext: 'a', scope: ['src'],
     });
     transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
     setActiveTask(ctx, task.id);
@@ -488,7 +490,7 @@ test('opencode plugin gates permission.evaluate without weakening host ask', asy
 
     // ACT permits edit. The plugin leaves the host's existing ask posture
     // intact instead of converting it into an unconditional allow.
-    const allowed = { action: 'edit', effect: 'ask', resources: ['x'] };
+    const allowed = { action: 'edit', effect: 'ask', resources: ['src/x.txt'] };
     await evaluate(allowed);
     assert.equal(allowed.effect, 'ask');
 

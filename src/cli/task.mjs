@@ -1,12 +1,58 @@
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
+import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { resolveInside } from '../core/paths.mjs';
+import { isInside, isSameOrAncestor, resolveInside } from '../core/paths.mjs';
 import { lstatOrNull } from '../core/fsx.mjs';
 import { decimalInt, projectFlag, readInputFile, requireFlag, validateEvidenceArg } from './args.mjs';
 import { finishCreation } from './creation.mjs';
+
+// Contrast an edited path against the project root and the task's declared
+// scope (stored canonical paths, same-or-ancestor, case-sensitive like the
+// other scope authorizations). Host payloads carry absolute paths; a
+// relative --path resolves against the project root. Any rejection —
+// escape, malformed, symlink chain, empty scope, outside scope — fails
+// closed as inScope:false with the reason attached to the gate decision.
+function gatePathCheck(ctx, task, rawPath) {
+  try {
+    const abs = path.isAbsolute(rawPath)
+      ? path.resolve(rawPath)
+      : path.resolve(ctx.projectRoot, rawPath);
+    if (!isInside(ctx.projectRoot, abs)) {
+      return {
+        path: null, inScope: false,
+        reason: `edited path escapes the project root: ${rawPath}`,
+      };
+    }
+    const relInput = path.relative(ctx.projectRoot, abs)
+      .split(path.sep).join('/');
+    const inside = resolveInside(ctx.projectRoot, relInput, 'gate path');
+    const rel = path.relative(ctx.projectRoot, inside)
+      .split(path.sep).join('/');
+    const scope = Array.isArray(task.scope) ? task.scope : [];
+    if (scope.length === 0) {
+      return {
+        path: rel, inScope: false,
+        reason: `path '${rel}' cannot be in scope: the task declares no writable scope`,
+      };
+    }
+    const inScope = scope.some(
+      (s) => isSameOrAncestor(s, rel, { caseSensitive: true }));
+    return {
+      path: rel, inScope,
+      reason: inScope
+        ? `path '${rel}' is within the task's declared scope`
+        : `path '${rel}' is outside the task's declared scope (${scope.join(', ')})`,
+    };
+  } catch (e) {
+    return {
+      path: null, inScope: false,
+      reason: `edited path rejected: ${e?.message ?? e}`,
+    };
+  }
+}
 
 export async function cmdTask(sub, positional, flags, io) {
   const { getTask, getTaskForRepair, listTasks, prepareTask, RELATION_KINDS } =
@@ -512,8 +558,18 @@ export async function cmdTask(sub, positional, flags, io) {
       })()
       : resolveTaskRef(ctx, positional[0]);
     const check = checkAction(ctx, task.id, positional[1]);
-    const decision = !check.allowed ? 'deny'
+    let decision = !check.allowed ? 'deny'
       : check.gate ? 'gate' : 'allow';
+    if (flags['--path'] !== undefined) {
+      // Path-aware gate (task 552): when the invoking bridge could extract
+      // the edited path from the host payload, contrast it against the
+      // project root and the task's declared scope. An empty declared
+      // scope never silently passes (touchset rule 2). Without --path the
+      // decision stays the degraded action-only check, as before.
+      const pathCheck = gatePathCheck(ctx, task, String(flags['--path']));
+      check.pathCheck = pathCheck;
+      if (!pathCheck.inScope) decision = 'deny';
+    }
     io.exitCode = decision === 'deny' ? 2 : decision === 'gate' ? 3 : 0;
     return {
       decision, exitCode: io.exitCode, check,

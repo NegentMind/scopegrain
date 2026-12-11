@@ -1223,7 +1223,7 @@ exponen `actionHooks` + `gate`.
 ### task gate / host gate — canal de intercepcion nativa
 
 ```text
-scopegrain task gate --project PATH ID|SLUG|- ACTION
+scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH]
 scopegrain host gate --project PATH --host NAME
 ```
 
