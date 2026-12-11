@@ -730,7 +730,7 @@ Presupuesto: la sobrecarga (minimo del CLI menos minimo del baseline
 `node -e 0`) no debe superar 100 ms en la maquina de referencia; por
 encima de 200 ms sostenidos o de 2x el baseline se considera regresion
 a investigar. Es un presupuesto documental medible con este metodo; su
-enforcement como test automatico reside en el backlog.
+enforcement como test automatico: `tests/startup-budget.test.mjs`.
 
 ## Humo de solo lectura (no escribe nada)
 

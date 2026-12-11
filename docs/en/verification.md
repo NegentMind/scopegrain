@@ -719,7 +719,7 @@ Budget: the overhead (CLI minimum minus the `node -e 0` baseline
 minimum) must not exceed 100 ms on the reference machine; sustained
 overhead above 200 ms or 2x the baseline counts as a regression to
 investigate. This is a documented budget measurable with the method
-above; enforcing it as an automated test lives in the backlog.
+above; enforcement as an automated test: `tests/startup-budget.test.mjs`.
 
 ## Read-only smoke (writes nothing)
 
