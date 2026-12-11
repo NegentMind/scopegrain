@@ -10,3 +10,103 @@ and is neither licensed nor distributed. Files under `resources/`,
 `docs/`, `templates/` and other prose/JSON formats carry no per-file
 license header (frontmatter and JSON parsers constrain them); they are
 covered by this NOTICE and the LICENSE file at the repository root.
+
+## Ecosystem provenance (extraction session, 2026-12)
+
+During the 2026-12 ecosystem extraction session, external projects
+informed Scopegrain's own text and code. The rows below are the
+provenance record for that session. License entries were verified
+against the source project's LICENSE file in a local clone (or, for
+opencode-telemetry, in the installed npm package) on 2026-12-11,
+unless a row says otherwise. Under an "adopted" row, no upstream code
+or prose is copied verbatim: the pattern or concept was reimplemented
+and rewritten as Scopegrain's own Apache-2.0 content; the row credits
+the source so reuse stays lawful and auditable.
+
+### Adopted patterns and concepts (own implementation, credited source)
+
+- Fresh-judge primitive and council protocol — pattern inspired by
+  the council mechanism of oh-my-opencode-slim (Slim),
+  github.com/alvinunreal/oh-my-opencode-slim — LICENSE: MIT
+  (Copyright (c) 2025, as in the file). Landed as own text in
+  `resources/core/references/fresh-judge.md` and the council protocol
+  in `resources/core/skills/independent-review/SKILL.md` (session
+  tasks 363 and 398).
+- Candidate-finding validation — the confirm/refute-by-a-second-fresh-
+  context notion from the finding-validator of opencode-swarm,
+  github.com/zaxbysauce/opencode-swarm — LICENSE: MIT
+  (Copyright (c) 2025, as in the file). Landed as own text (the
+  candidate-finding check) in
+  `resources/core/skills/independent-review/SKILL.md` (session
+  task 363).
+- Plan review-gate contract (Crit-style) — data-contract pattern from
+  Crit, github.com/tomasz-tomczyk/crit — LICENSE: MIT
+  (Copyright (c) 2026 Tomasz Tomczyk, as in the file). Landed as own
+  JSON data contract in
+  `resources/core/references/review-gate-contract.md` (session
+  task 354): comment scopes (line/file/review) with quote/anchor,
+  replies by id, `resolved` set only by the human, drift detection,
+  and reviewSessionId/round/planDigest mapped to
+  REVIEW/EVALUATE/ACCEPT.
+- OpenCode telemetry taxonomy and per-chain rollup — concepts from
+  opencode-telemetry (npm `opencode-telemetry@0.3.4`; repository as
+  declared in its package.json:
+  github.com/xrmghost-maintainer/opencode-telemetry) — LICENSE: MIT
+  (Copyright (c) 2026 agostinilabsrl, as in the package LICENSE
+  file). Landed as own implementation in `src/telemetry/opencode.mjs`
+  (session task 361): real/estimated/declared/unavailable postures
+  and recursive parent/root chain rollup; the file carries its own
+  Apache-2.0 header.
+
+### Consulted only — not adopted into this repository
+
+- The Crit `crit-cli` and `crit-story` skills installed on the
+  development machine (`~/.config/opencode/skills/`) were working
+  references only. They are not code of this repository, no text from
+  them is included here, and they are deliberately not listed as
+  adopted above.
+- OpenCode Ensemble (`@hueyexe/opencode-ensemble`) was used as host
+  tooling during session smoke tests only; no Ensemble code or text
+  is incorporated into this repository.
+
+### Not copyable — explicit boundary
+
+Permanent rule: no fragment — code, prose, data shape copied
+verbatim, or configuration — from any external project enters this
+repository without a row in this file first (an adopted row above,
+or an explicit boundary row below). When in doubt, treat the source
+as not copyable and record the doubt here before writing code.
+
+- Subagent Reporter (github.com/raisbecka/opencode-subagent-output,
+  installed locally as the `subagent-reporter` plugin) — GPL-3.0 per
+  its LICENSE file, although its package.json declares MIT: the
+  conflict was verified on 2026-12-11, a contradictory declaration
+  cannot be relied on, and GPL-3.0 terms are incompatible with this
+  product's Apache-2.0 licensing. Concepts only (session task 361
+  record: zero code copied); no fragments.
+- Agent Teams AI (github.com/777genius/agent-teams-ai) — AGPL-3.0
+  (LICENSE file and package.json agree): copyleft and network-use
+  terms incompatible with Apache-2.0 distribution. No fragments.
+- OmO (oh-my-opencode) — SUL-1.0 per the 2026-12 ecosystem audit
+  that originated this section (not cloned or LICENSE-inspected
+  locally in this session): source-available terms restrict copying
+  and redistribution beyond this product's Apache-2.0 grant. No
+  fragments.
+- Heym (github.com/heymrun/heym) — MIT + Commons Clause v1.0: its
+  LICENSE file appends the Commons Clause License Condition to the
+  MIT text (Licensor: Mehmet Burak Akgun), which withdraws the right
+  to Sell the software or functionality deriving its value from it —
+  a restriction Apache-2.0 cannot grant. No fragments.
+- Ivy Tendril (github.com/Ivy-Interactive/Ivy-Tendril) — FSL-1.1
+  (Functional Source License 1.1, ALv2 future license, per its
+  LICENSE file): source-available with delayed conversion to a free
+  license, not Apache-2.0 today. No fragments.
+- Orb / ex-Open Agent (github.com/Th0rgal/openagent, `orb/`
+  subproject) — no license: the local clone carries no project
+  LICENSE file (only an unrelated nested provider-icons LICENSE), so
+  default copyright applies and there is no permission to copy. No
+  fragments.
+
+A future adopted row must name the source repository, the license
+verified in its LICENSE file, exactly what was taken (pattern,
+concept, or fragment), and where it landed in this repository.

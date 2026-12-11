@@ -311,3 +311,6 @@ host gates additionally require adversarial/tampered-input coverage.
   and a `Co-Authored-By` trailer in the commit message.
 - Keep the change scoped. Do not attach unrelated refactors, formatting
   normalization or dependency updates to a behavioral fix.
+- Before importing code, text or data shapes from another project, add
+  its provenance row to `NOTICE` (see "Ecosystem provenance" and the
+  not-copyable boundary there); no fragment enters without a row.
