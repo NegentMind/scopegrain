@@ -15,7 +15,10 @@ Load skills: `unified-review` (review mode), `review-deep`,
 `code-review-and-quality`, `independent-review` when a separate reviewer
 context is available. Brief it with `prompts/review-request`; register
 findings per `prompts/finding-record`. Governing rules: `rules/review`,
-`rules/api-contract`.
+`rules/api-contract`. When the review is a human plan gate, archive
+and gate by the JSON evidence contract in
+`references/review-gate-contract` (session/round/digest, `resolved`
+set only by the human, drift revalidation at EVALUATE).
 
 ## Focus: change review
 

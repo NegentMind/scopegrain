@@ -16,6 +16,10 @@ the change under review nor fabricates a passing receipt.
 Required slots: approved behavior and scope; complete diff location;
 changed boundaries/callers; exact tests and raw logs; known gaps; prior
 findings already resolved; reviewer independence and allowed tools.
+For a human plan gate, also pass `reviewSessionId`, `round` and
+`planDigest` and brief per `references/review-gate-contract`: the
+agent replies by comment id without resolving — `resolved` is set
+only by the human.
 
 Ask for confirmed defects, regressions, security/compatibility risks and
 missing acceptance coverage, ordered by severity with locations.
