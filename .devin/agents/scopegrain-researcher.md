@@ -5,11 +5,9 @@ allowed-tools:
   - read
   - grep
   - glob
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
-  source: "agent/researcher"
 ---
+
+<!-- generated-by: scopegrain v0.1.1; source: "agent/researcher" -->
 
 # Scopegrain Role Bridge
 

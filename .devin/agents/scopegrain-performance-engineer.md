@@ -1,11 +1,9 @@
 ---
 name: "scopegrain-performance-engineer"
 description: "Measure and explain performance without confusing estimates with results."
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
-  source: "agent/performance-engineer"
 ---
+
+<!-- generated-by: scopegrain v0.1.1; source: "agent/performance-engineer" -->
 
 # Scopegrain Role Bridge
 

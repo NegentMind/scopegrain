@@ -1,11 +1,9 @@
 ---
 name: "scopegrain-documentation"
 description: "Document actual behavior, public contracts and limitations."
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
-  source: "agent/documentation"
 ---
+
+<!-- generated-by: scopegrain v0.1.1; source: "agent/documentation" -->
 
 # Scopegrain Role Bridge
 
