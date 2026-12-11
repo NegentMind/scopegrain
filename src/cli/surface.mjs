@@ -591,6 +591,12 @@ export const COMMAND_SPECS = {
     pos: 1,
     usage: 'plan conclude KEY [--partial] [--report] [--apply]',
   },
+  'plan merge-step': {
+    flags: ['--project', '--config', '--task', '--branch',
+      '--integration-branch', '--pr', '--apply'],
+    pos: 1,
+    usage: 'plan merge-step KEY --task UUID --project PATH [--branch NAME] [--integration-branch NAME] [--pr] [--apply]',
+  },
   'artifact add': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 1,
     usage: 'artifact add KIND --input FILE [--apply]',

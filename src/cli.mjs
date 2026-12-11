@@ -203,6 +203,7 @@ export const COMMANDS = {
   'plan validate': COMMAND_SPECS['plan validate'],
   'plan preview': COMMAND_SPECS['plan preview'],
   'plan conclude': COMMAND_SPECS['plan conclude'],
+  'plan merge-step': COMMAND_SPECS['plan merge-step'],
   'artifact add': COMMAND_SPECS['artifact add'],
   'artifact list': COMMAND_SPECS['artifact list'],
   'artifact show': COMMAND_SPECS['artifact show'],
@@ -262,7 +263,7 @@ const VALUE_FLAGS = new Set([
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr',
   '--skills', '--phase', '--token-budget', '--clear',
-  '--branch', '--base', '--path', '--plan',
+  '--branch', '--base', '--path', '--plan', '--integration-branch',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -272,7 +273,7 @@ const BOOL_FLAGS = new Set([
   '--retire-pending',
   '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http',
+  '--install-hooks', '--waves', '--http', '--pr',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
@@ -520,7 +521,7 @@ export async function run(argv, io) {
     } else if (cmdKey.startsWith('resource ')) {
       result = await cmdResource(cmdKey.slice(9), rest, flags);
     } else if (cmdKey.startsWith('plan ')) {
-      result = await cmdPlan(cmdKey.slice(5), rest, flags);
+      result = await cmdPlan(cmdKey.slice(5), rest, flags, io);
     } else if (cmdKey.startsWith('artifact ')) {
       result = await cmdArtifact(cmdKey.slice(9), rest, flags);
     } else if (positional[0] === 'specification' && flags['--owned']) {

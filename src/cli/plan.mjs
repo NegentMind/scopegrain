@@ -3,7 +3,7 @@ import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 
-export async function cmdPlan(sub, positional, flags) {
+export async function cmdPlan(sub, positional, flags, io) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
   const {
     concludePlan, getPlan, listPlansWithDerivedStatus, nextPlanTasks,
@@ -53,6 +53,32 @@ export async function cmdPlan(sub, positional, flags) {
   if (sub === 'doc') {
     const { writePlanDoc } = await import('../core/taskdoc.mjs');
     return writePlanDoc(ctx, positional[0]);
+  }
+  if (sub === 'merge-step') {
+    const { applyMergeStep, planMergeStep } =
+      await import('../core/merge-step.mjs');
+    const options = {
+      planKey: positional[0],
+      taskId: requireFlag(flags, '--task'),
+      pr: !!flags['--pr'],
+    };
+    if (flags['--branch'] !== undefined) options.branch = flags['--branch'];
+    if (flags['--integration-branch'] !== undefined) {
+      options.integrationBranch = flags['--integration-branch'];
+    }
+    if (!flags['--apply']) {
+      return { mode: 'dry-run', applied: false,
+        ...planMergeStep(ctx, options) };
+    }
+    const applied = applyMergeStep(ctx, options);
+    // A rolled-back or conflicted step is a handled outcome reported on
+    // stdout, but it is not a success: propagate a non-zero exit so
+    // supervisors/runners cannot mistake it for a landed merge.
+    if (io && (applied.outcome === 'rolled-back'
+        || applied.outcome === 'conflict')) {
+      io.exitCode = 1;
+    }
+    return { mode: 'applied', applied: true, ...applied };
   }
   throw err('INVALID_ARGS', `unknown plan subcommand '${sub}'`);
 }
