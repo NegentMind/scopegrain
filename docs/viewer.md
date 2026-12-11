@@ -117,7 +117,8 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/plans` | planes + readiness por tarea (o `readinessError`) + `malformed[]`; paginacion opt-in `?limit=&offset=` con `total`/`truncated`/`scanTruncated` (sin params, lista completa legacy) |
 | `GET /api/plan-docs` | listado de archivos de plan (`<paths.plans>/*.md`: nombre, bytes, updatedAt); paginacion opt-in `?limit=&offset=` con `total`/`truncated` (has-next-page) y `scanTruncated` (cap de escaneo, 501) separados; sin params, lista completa escaneada |
 | `GET /api/plan-docs/:name` | contenido de un archivo de plan (slug `*.md` acotado al dir de planes) |
-| `GET /api/plans/:key` | documento de plan + readiness + olas (`waves`) + progreso persistido (`runState`) |
+| `GET /api/plans/:key` | documento de plan + readiness + olas (`waves`) + progreso persistido (`runState`); fallos derivados por seccion en `readinessError`/`wavesError`/`runStateError` (el detalle abre igualmente) |
+| `GET /api/plans/:key/status` | estado derivado del ciclo de vida + `runState` (`runStateError` si el registro de corrida no se puede leer) |
 | `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; un worklog con UTF-8 invalido responde 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes; `truncated`/`total` cuando el escaneo por directorio supera 501 |
 | `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |

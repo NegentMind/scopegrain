@@ -426,6 +426,8 @@ export interface PlanStatusDetail {
   activeTasks: { key: string; id: string; state: string }[];
   members: { key: string; id: string; state: string | null;
     disposition: unknown; error: string | null }[];
+  runState?: PlanRunState | null;
+  runStateError?: { code: string; message: string } | null;
 }
 
 export interface PlanWaveTask extends PlanDirectionFields {
@@ -539,6 +541,25 @@ export interface PlanSummary extends PlanBreakdown {
   taskCount: number;
   readiness: PlanReadiness[] | null;
   readinessError: { code: string; message: string } | null;
+  // V3 ext fields the list endpoint already emits (parity with
+  // PlanDetail.plan); optional because legacy payloads omit them.
+  request?: string | null;
+  planType?: string | null;
+  trigger?: PlanDetail['plan']['trigger'];
+  acceptanceCriteria?: string[] | null;
+  deliverables?: PlanDetail['plan']['deliverables'];
+  synthesisStrategy?: PlanDetail['plan']['synthesisStrategy'];
+  replanPolicy?: PlanDetail['plan']['replanPolicy'];
+  executiveSummary?: string | null;
+  autonomyPolicy?: PlanDetail['plan']['autonomyPolicy'];
+  concurrencyPolicy?: PlanDetail['plan']['concurrencyPolicy'];
+  ttlSeconds?: number | null;
+  supersedes?: string | null;
+  version?: number | null;
+  ioBindings?: unknown;
+  directives?: string[] | null;
+  sharedContext?: Record<string, string> | null;
+  dataClassification?: PlanDetail['plan']['dataClassification'];
 }
 
 export interface PlanList {
@@ -707,9 +728,11 @@ export interface PlanDetail extends PlanBreakdown {
     budget?: PlanBudget | null;
   };
   readiness: PlanReadiness[];
+  readinessError?: { code: string; message: string } | null;
   waves: PlanWaves | null;
   wavesError: { code: string; message: string } | null;
   runState?: PlanRunState | null;
+  runStateError?: { code: string; message: string } | null;
 }
 
 export type ArtifactKind =

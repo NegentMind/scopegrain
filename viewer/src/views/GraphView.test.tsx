@@ -140,6 +140,26 @@ describe('GraphView malformed surfacing', () => {
     expect(screen.getByText(/2\+ tasks linked/)).toBeInTheDocument();
   });
 
+  it('notes plan readiness errors in the DAG context (BC-VI-019)', async () => {
+    mockGraphApis();
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [{
+        key: 'broken-plan',
+        tasks: [], done: 0, total: 0,
+        readinessError: { code: 'TASK_MALFORMED', message: 'member broken' },
+      }, {
+        key: 'broken-two',
+        tasks: [], done: 0, total: 0,
+        readinessError: { code: 'TASK_MALFORMED', message: 'member broken' },
+      }],
+      malformed: [],
+    } as never);
+    renderGraph();
+
+    expect(await screen.findByText(/2 × readiness unavailable: broken-plan TASK_MALFORMED · broken-two TASK_MALFORMED/))
+      .toBeInTheDocument();
+  });
+
   it('counts relations outside the page, plan-key drops, and excludes plan-drawn pairs (BC-VI-017)', async () => {
     mockGraphApis();
     const a = {

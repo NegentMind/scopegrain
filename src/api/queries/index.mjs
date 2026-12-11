@@ -827,16 +827,27 @@ export function createApiQueries(ctx, options = {}) {
     let waves = null;
     let wavesError = null;
     let runState = null;
+    let runStateError = null;
+    // Derived-data failures surface per section instead of failing the
+    // whole detail (BC-VI-019): readiness [] keeps members rendering from
+    // the plan breakdown; runState null only accompanies runStateError.
+    let readiness = [];
+    let readinessError = null;
+    try {
+      readiness = nextPlanTasks(ctx, key);
+    } catch (e) {
+      readinessError = toErrorPayload(e);
+    }
     try { waves = planWaves(ctx, key); } catch (e) {
       wavesError = toErrorPayload(e);
     }
-    try { runState = planRunState(ctx, key); } catch {
-      runState = null;
+    try { runState = planRunState(ctx, key); } catch (e) {
+      runStateError = toErrorPayload(e);
     }
     return {
       plan: p,
-      readiness: nextPlanTasks(ctx, key),
-      waves, wavesError, runState,
+      readiness, readinessError,
+      waves, wavesError, runState, runStateError,
       ...planTaskBreakdown(p),
     };
   }
@@ -1750,8 +1761,13 @@ export function createApiQueries(ctx, options = {}) {
   function planStatusDetail(key) {
     const st = planStatus(ctx, key);
     let runState = null;
-    try { runState = planRunState(ctx, key); } catch { runState = null; }
-    return { ...st, runState };
+    let runStateError = null;
+    try {
+      runState = planRunState(ctx, key);
+    } catch (e) {
+      runStateError = toErrorPayload(e);
+    }
+    return { ...st, runState, runStateError };
   }
 
   return Object.freeze({

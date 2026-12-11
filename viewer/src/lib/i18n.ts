@@ -555,6 +555,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     'plans.statuses.partial': 'Partial',
     'plans.statuses.failed': 'Failed',
     'plans.derivedStatus': 'Derived status',
+    'plans.wavesError': 'Waves unavailable',
+    'plans.runStateError': 'Run tracking unavailable',
+    'plans.runStateBlockedByWaves':
+      'Run tracking unavailable because the wave derivation failed (see above).',
     'plans.document': 'Plan document',
     'plans.remainingTasks': 'Remaining tasks',
     'plans.unscheduled': 'Unscheduled',
@@ -1286,6 +1290,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     'plans.statuses.partial': 'Parcial',
     'plans.statuses.failed': 'Fallida',
     'plans.derivedStatus': 'Estado derivado',
+    'plans.wavesError': 'Olas no disponibles',
+    'plans.runStateError': 'Seguimiento de corrida no disponible',
+    'plans.runStateBlockedByWaves':
+      'Seguimiento de corrida no disponible porque falló la derivación de olas (ver arriba).',
     'plans.document': 'Documento del plan',
     'plans.remainingTasks': 'Tareas restantes',
     'plans.unscheduled': 'Sin programar',

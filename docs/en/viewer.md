@@ -115,7 +115,8 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/plans` | plans + per-task readiness (or `readinessError`) + `malformed[]`; opt-in `?limit=&offset=` pagination with `total`/`truncated`/`scanTruncated` (no params: legacy full list) |
 | `GET /api/plan-docs` | plan file listing (`<paths.plans>/*.md`: name, bytes, updatedAt); opt-in `?limit=&offset=` pagination with `total`, `truncated` (has-next-page) and `scanTruncated` (scan cap, 501) as separate fields; no params: full scanned list |
 | `GET /api/plan-docs/:name` | plan file contents (`*.md` slug resolved inside the plans dir) |
-| `GET /api/plans/:key` | plan document + readiness + execution `waves` + persisted `runState` |
+| `GET /api/plans/:key` | plan document + readiness + execution `waves` + persisted `runState`; per-section derived failures in `readinessError`/`wavesError`/`runStateError` (the detail still opens) |
+| `GET /api/plans/:key/status` | derived lifecycle status + `runState` (`runStateError` when the run record cannot be read) |
 | `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index; a worklog with invalid UTF-8 answers 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes; `truncated`/`total` when a directory scan exceeds 501 |
 | `GET /api/artifact-docs/:kind/:name` | artifact document contents (`*.md` slug bounded to the kind's dirs) |

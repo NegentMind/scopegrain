@@ -307,6 +307,67 @@ describe('PlansView direction metadata', () => {
     expect(screen.getAllByText('owner decision ×1').length).toBeGreaterThan(0);
   });
 
+  it('surfaces readiness/waves/runState errors per section (BC-VI-019)', async () => {
+    const user = userEvent.setup();
+    const detail: PlanDetail = {
+      ...LEGACY_DETAIL,
+      readiness: [],
+      readinessError: { code: 'TASK_MALFORMED', message: 'member record broken' },
+      waves: null,
+      wavesError: { code: 'WAVES_BAD', message: 'wave derivation failed' },
+      runState: null,
+      runStateError: { code: 'RUN_BAD', message: 'run record unreadable' },
+    };
+    mockPlansApis(
+      {
+        ...LEGACY_SUMMARY,
+        readiness: null,
+        readinessError: { code: 'TASK_MALFORMED', message: 'member record broken' },
+      },
+      detail,
+    );
+    renderPlans();
+
+    // List row carries the readiness error instead of silent emptiness.
+    expect(await screen.findByText(/readiness unavailable: TASK_MALFORMED/))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /legacy-plan/i }));
+
+    // Detail stays open with members; each derived failure is visible in
+    // its own section, runState error distinct from not-persisted.
+    expect(await screen.findByText('Legacy task')).toBeInTheDocument();
+    // List row + detail notice both carry it now.
+    expect(screen.getAllByText(/readiness unavailable: TASK_MALFORMED/).length)
+      .toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Waves unavailable')).toBeInTheDocument();
+    expect(screen.getByText(/WAVES_BAD/)).toBeInTheDocument();
+    expect(screen.getByText('Run tracking unavailable')).toBeInTheDocument();
+    expect(screen.getByText(/RUN_BAD/)).toBeInTheDocument();
+    expect(screen.queryByText(/not persisted/i)).toBeNull();
+  });
+
+  it('dedupes runState error when it is the waves failure (BC-VI-019)', async () => {
+    const user = userEvent.setup();
+    const shared = { code: 'TASK_MALFORMED', message: 'member record broken' };
+    mockPlansApis(LEGACY_SUMMARY, {
+      ...LEGACY_DETAIL,
+      waves: null,
+      wavesError: shared,
+      runState: null,
+      runStateError: shared,
+    });
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /legacy-plan/i }));
+
+    expect(await screen.findByText('Waves unavailable')).toBeInTheDocument();
+    expect(screen.getByText(/because the wave derivation failed/))
+      .toBeInTheDocument();
+    // No second, misattributed run-tracking alarm for the same cause.
+    expect(screen.queryByText('Run tracking unavailable')).toBeNull();
+  });
+
   it('keeps legacy plans free of direction-only chrome', async () => {
     const user = userEvent.setup();
     mockPlansApis(LEGACY_SUMMARY, LEGACY_DETAIL);

@@ -226,7 +226,16 @@ function DagSection({
     ...(tasksData?.malformed ?? []),
     ...(plansData?.malformed ?? []),
   ];
+  const plansReadinessErrors = (plansData?.plans ?? [])
+    .filter((p) => p.readinessError);
   const href = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
+  const readinessNote = plansReadinessErrors.length > 0 ? (
+    <p className="font-mono text-xs text-err break-all">
+      {plansReadinessErrors.length} × {t('plans.readinessUnavailable')}{' '}
+      {plansReadinessErrors
+        .map((p) => `${p.key} ${p.readinessError!.code}`).join(' · ')}
+    </p>
+  ) : null;
 
   return (
     <ViewSection
@@ -240,6 +249,7 @@ function DagSection({
       ) : dagError ? (
         <>
           <ErrorBox error={dagError} onRetry={onRetry} />
+          {readinessNote}
           <MalformedNote
             count={dagMalformed.length}
             details={dagMalformed.map(malformedDetail)}
@@ -263,6 +273,7 @@ function DagSection({
               {t('graph.droppedEdges').replace('{n}', String(droppedEdges))}
             </p>
           ) : null}
+          {readinessNote}
           {empty ? (
             <EmptyBox>{t('graph.empty')}</EmptyBox>
           ) : (

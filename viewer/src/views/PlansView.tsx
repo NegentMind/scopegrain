@@ -380,6 +380,11 @@ function PlanRow({
             {fmtDateTime(p.createdAt, locale)}
           </span>
         </div>
+        {p.readinessError ? (
+          <p className="mt-1 font-mono text-2xs text-err break-all">
+            {t('plans.readinessUnavailable')} {p.readinessError.code}
+          </p>
+        ) : null}
         <p className="truncate text-muted-foreground" title={p.title}>
           {p.title}
         </p>
@@ -404,7 +409,7 @@ function PlanDetail({ planKey }: { planKey: string }) {
     return <ErrorBox error={detail.error} onRetry={detail.reload} />;
   }
   if (!detail.data) return null;
-  const { plan, readiness, waves, runState } = detail.data;
+  const { plan, readiness, readinessError, waves, wavesError, runState, runStateError } = detail.data;
   const byId = new Map(readiness.map((r) => [r.id, r]));
   const members = detail.data.tasks;
   const directionByKey = new Map(plan.tasks.map((task) => [task.key, task]));
@@ -529,6 +534,13 @@ function PlanDetail({ planKey }: { planKey: string }) {
       </div>
       <ProgressBar pct={detail.data.progress} label={t('plans.title')} />
 
+      {readinessError ? (
+        <p className="font-mono text-xs text-err break-all">
+          {t('plans.readinessUnavailable')} {readinessError.code}:{' '}
+          {readinessError.message}
+        </p>
+      ) : null}
+
       {docRows.length > 0 ? (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">
@@ -647,6 +659,15 @@ function PlanDetail({ planKey }: { planKey: string }) {
           })}
         </TableBody>
       </Table>
+
+      {wavesError ? (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t('plans.wavesError')}
+          </p>
+          <ErrorBox error={wavesError} onRetry={() => detail.reload()} />
+        </div>
+      ) : null}
 
       {waves && (waves.waves.length > 0
         || (waves.closed?.length ?? 0) > 0
@@ -788,6 +809,24 @@ function PlanDetail({ planKey }: { planKey: string }) {
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {runStateError ? (
+        wavesError && wavesError.code === runStateError.code
+          && wavesError.message === runStateError.message ? (
+          // planRunState derives through planWaves first: identical
+          // payloads are one root cause, not a second failure (BC-VI-019).
+          <p className="font-mono text-xs text-muted-foreground">
+            {t('plans.runStateBlockedByWaves')}
+          </p>
+        ) : (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('plans.runStateError')}
+            </p>
+            <ErrorBox error={runStateError} onRetry={() => detail.reload()} />
+          </div>
+        )
       ) : null}
     </div>
   );
