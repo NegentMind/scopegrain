@@ -252,10 +252,31 @@ export function TasksView() {
                             {task.planKey}
                           </Badge>
                         ) : null}
+                        {task.methodologyRoute ? (
+                          <span className="mt-0.5 block font-mono text-2xs text-muted-foreground">
+                            {task.methodologyRoute}
+                          </span>
+                        ) : null}
                         <TagBadges tags={task.tags} limit={3} className="mt-0.5" />
                       </TableCell>
                       <TableCell>
                         <StateBadge state={task.state} />
+                        {task.reviewVerdict ? (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'ml-1 font-mono text-2xs',
+                              toneClasses(
+                                task.reviewVerdict === 'approve' ? 'ok'
+                                : task.reviewVerdict === 'reject'
+                                  || task.reviewVerdict === 'changes-requested'
+                                  ? 'err' : 'neutral',
+                              ).badge,
+                            )}
+                          >
+                            {task.reviewVerdict}
+                          </Badge>
+                        ) : null}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
                         {task.priority ? (

@@ -97,6 +97,9 @@ export interface TaskSummary {
   designId: string | null;
   planKey: string | null;
   scenarioRefCount: number;
+  // Derived by the summary emitter from verification.status, which the
+  // stored verification record never carries (evidence.mjs closed keys):
+  // always null on valid records today; kept for contract parity.
   verificationStatus: string | null;
   reviewVerdict: string | null;
   createdAt: string;
@@ -112,9 +115,95 @@ export interface TaskSummary {
   goalIds: string[];
   stepsTotal: number;
   stepsDone: number;
-  uncertainty: string | null;
+  uncertainty: { uphill?: number; downhill?: number } | null;
   tags: string[] | null;
   blastRadius: TaskBlastRadius | null;
+  // V3 semantic layer (src/api/queries taskSummary): null/absent on V1/V2.
+  allowedTools: string[] | null;
+  requiredCapabilities: string[] | null;
+  agentRole: string | null;
+  expectedOutputs: TaskExpectedOutput[] | null;
+  sideEffects: 'none' | 'reversible' | 'irreversible' | null;
+  executionType: 'atomic' | 'delegated' | 'hitl' | null;
+  outputContract: string | null;
+  reviewRubric: string | null;
+  fallback: { onFail: 'stall' | 'abandon' | 'needs-human'; note?: string } | null;
+  contextInheritance: 'isolated' | 'summary' | 'full' | null;
+  modelTier: 'fast' | 'standard' | 'reasoning' | null;
+  directives: string[] | null;
+  sharedContext: Record<string, string> | null;
+  dataClassification: 'public' | 'internal' | 'confidential' | 'pii' | null;
+}
+
+export interface TaskExpectedOutput {
+  path: string;
+  mustExist?: boolean;
+  mustBeNonEmpty?: boolean;
+}
+
+export interface TaskCheck {
+  command: string;
+  cwd: string;
+  status: string;
+  evidence: string;
+  verifyRun?: {
+    runId: string;
+    commandId: string;
+    operationId: string;
+    eventId: string;
+    sourceHash: string;
+  };
+}
+
+// Shapes mirror src/core/evidence.mjs validators field by field. The
+// validators also enforce cross-field combinations (fresh vs waived
+// review fields, schemaVersion-gated verifyRun/context ids); those
+// invariants are server-enforced and this read-only view renders
+// conditionally, so mode/verdict stay plain strings here.
+export interface TaskVerification {
+  schemaVersion?: 1 | 2;
+  checks?: TaskCheck[];
+  coverage?: {
+    requirementId: string;
+    scenarioId: string;
+    checkIndexes: number[];
+  }[];
+  outcomeEvidenceId?: string;
+}
+
+export interface TaskReview {
+  schemaVersion?: 1 | 2;
+  mode?: string;
+  verdict?: string;
+  reviewer?: string;
+  authorContext?: string;
+  reviewerContext?: string;
+  authorContextId?: string;
+  reviewerContextId?: string;
+  owner?: string;
+  reference?: string;
+  reason?: string;
+}
+
+export interface TaskMethodology {
+  // Stored form (src/core/methodology-data.mjs validateMethodologyData
+  // with stored=true): every assessment key is required; authorization
+  // actor/reference are null exactly when status is 'missing'.
+  schemaVersion: 1;
+  request: string;
+  intent: 'change' | 'read-only';
+  authorization: {
+    status: 'authorized' | 'missing' | 'declined';
+    actor: string | null;
+    reference: string | null;
+  };
+  understanding: 'sufficient' | 'insufficient';
+  uncertainty: 'resolved' | 'unresolved';
+  risk: 'contained' | 'named' | 'unknown';
+  riskCategories: string[];
+  continuity: 'diff-sufficient' | 'record-required';
+  evidence: string[];
+  preferredRoute: 'auto' | 'sdd';
 }
 
 export interface TaskHistoryEntry {
@@ -127,8 +216,16 @@ export interface TaskHistoryEntry {
 
 export interface TaskDetail {
   id: string;
+  // Human-readable identity slug (NNN-title) when the stored record
+  // carries one; legacy records may omit it. Intentionally untyped
+  // omissions: createKey (creation idempotency key) and
+  // consecutiveStalls (planner bookkeeping) are internal record fields
+  // with no viewer surface by design.
+  slug?: string | null;
   schemaVersion: number;
   title: string;
+  // Defensive skew fields: the summary emitter computes these, the
+  // stored detail record does not carry them; rendered when present.
   titleTruncated?: boolean;
   contract: string;
   contractTruncated: boolean;
@@ -137,12 +234,12 @@ export interface TaskDetail {
   scope: string[];
   state: string;
   revision: number;
-  verification: unknown;
-  review: unknown;
+  verification: TaskVerification | null;
+  review: TaskReview | null;
   createdAt: string;
   updatedAt: string;
   history: TaskHistoryEntry[];
-  methodology?: unknown;
+  methodology?: TaskMethodology | null;
   specId?: string | null;
   designId?: string | null;
   planKey?: string | null;
@@ -160,6 +257,22 @@ export interface TaskDetail {
   goalIds?: string[];
   tags?: string[] | null;
   blastRadius?: TaskBlastRadius | null;
+  // V3 semantic layer, optional on detail (spread of the stored record).
+  allowedTools?: string[] | null;
+  requiredCapabilities?: string[] | null;
+  agentRole?: string | null;
+  expectedOutputs?: TaskExpectedOutput[] | null;
+  sideEffects?: 'none' | 'reversible' | 'irreversible' | null;
+  executionType?: 'atomic' | 'delegated' | 'hitl' | null;
+  outputContract?: string | null;
+  reviewRubric?: string | null;
+  fallback?: { onFail: 'stall' | 'abandon' | 'needs-human'; note?: string } | null;
+  contextInheritance?: 'isolated' | 'summary' | 'full' | null;
+  modelTier?: 'fast' | 'standard' | 'reasoning' | null;
+  directives?: string[] | null;
+  sharedContext?: Record<string, string> | null;
+  dataClassification?: 'public' | 'internal' | 'confidential' | 'pii' | null;
+  budget?: PlanBudget | null;
   analysis?: {
     blastRadius?: string; impact?: string; invariants?: string[];
     debt?: string; debugEvidence?: string; security?: string;
@@ -171,7 +284,11 @@ export interface TaskDetail {
   }[];
   notes?: ({ text: string; at?: string; by?: string } | string)[];
   skills?: string[];
+  // String form is legacy/skew-defensive: the current validator admits
+  // only the object form or null (src/core/tasks.mjs uncertainty check).
   uncertainty?: { uphill?: number; downhill?: number } | string | null;
+  // Defensive skew field (see titleTruncated above): computed by the
+  // summary emitter, not carried by the stored detail record.
   methodologyRoute?: string | null;
 }
 

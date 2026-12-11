@@ -44,6 +44,20 @@ function taskSummary(id: string, title: string): TaskSummary {
     uncertainty: null,
     tags: null,
     blastRadius: null,
+    allowedTools: null,
+    requiredCapabilities: null,
+    agentRole: null,
+    expectedOutputs: null,
+    sideEffects: null,
+    executionType: null,
+    outputContract: null,
+    reviewRubric: null,
+    fallback: null,
+    contextInheritance: null,
+    modelTier: null,
+    directives: null,
+    sharedContext: null,
+    dataClassification: null,
   };
 }
 
@@ -110,6 +124,22 @@ describe('TasksView pagination (BC-VI-007)', () => {
 
     expect(await screen.findByText('Alpha task')).toBeInTheDocument();
     expect(screen.queryByText(/truncated by API/)).toBeNull();
+  });
+
+  it('shows methodology route and review verdict signals (BC-VD-013)', async () => {
+    const signalled = {
+      ...A,
+      methodologyRoute: 'sdd',
+      reviewVerdict: 'approve',
+    };
+    vi.spyOn(api, 'tasks').mockResolvedValue(
+      listPage([signalled], [], false));
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+    expect(screen.getByText('sdd')).toBeInTheDocument();
+    // Verdict badge carries the semantic ok tone for approve.
+    expect(screen.getByText('approve').className).toContain('text-ok');
   });
 
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {

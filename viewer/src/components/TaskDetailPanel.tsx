@@ -6,7 +6,12 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Check, ChevronDown, Circle, Clock, Minus, type LucideIcon } from 'lucide-react';
-import { api, type StepStatus, type TaskDetail } from '@/lib/api';
+import {
+  api,
+  type StepStatus,
+  type TaskDetail,
+  type TaskMethodology,
+} from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { ListSkeleton, StateBadge, TagBadges } from '@/components/StatusBits';
 import { cn } from '@/lib/utils';
@@ -72,17 +77,8 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-interface MethodologyShape {
-  request?: string;
-  intent?: string;
-  authorization?: { status?: string; actor?: string; reference?: string } | null;
-  understanding?: string;
-  uncertainty?: string;
-  risk?: string;
-  riskCategories?: string[];
-  continuity?: string;
-  evidence?: string[];
-  preferredRoute?: string;
+function joinNames(xs: string[] | null | undefined): string | null {
+  return Array.isArray(xs) && xs.length > 0 ? xs.join(', ') : null;
 }
 
 function TaskDocSection({ id }: { id: string }) {
@@ -128,19 +124,34 @@ export function TaskDetailPanel({
     ? (['blastRadius', 'impact', 'debt', 'debugEvidence', 'security',
         'performance'] as const).filter((k) => analysis[k])
     : [];
-  const m = (task.methodology ?? null) as MethodologyShape | null;
-  const verification = task.verification as {
-    status?: string;
-    checks?: { command?: string; cwd?: string; status?: string;
-      evidence?: string }[];
-  } | null;
-  const review = task.review as {
-    verdict?: string; mode?: string; owner?: string;
-    reference?: string; reason?: string;
-  } | null;
+  const m: TaskMethodology | null = task.methodology ?? null;
+  const verification = task.verification;
+  const review = task.review;
   const uncertainty = task.uncertainty;
   const uncertaintyObj = uncertainty !== null && typeof uncertainty === 'object'
     ? uncertainty : null;
+  const hasExecution = task.agentRole != null
+    || joinNames(task.allowedTools) !== null
+    || joinNames(task.requiredCapabilities) !== null
+    || (Array.isArray(task.expectedOutputs) && task.expectedOutputs.length > 0)
+    || joinNames(task.directives) !== null
+    || (task.sharedContext != null
+      && typeof task.sharedContext === 'object'
+      && !Array.isArray(task.sharedContext)
+      && Object.keys(task.sharedContext).length > 0)
+    || task.dataClassification != null
+    || task.sideEffects != null || task.executionType != null
+    || task.outputContract != null || task.reviewRubric != null
+    || task.fallback != null || task.contextInheritance != null
+    || task.modelTier != null
+    || (task.budget != null && Object.keys(task.budget).length > 0);
+  const KNOWN_ANALYSIS_KEYS = [
+    'blastRadius', 'impact', 'invariants', 'debt', 'debugEvidence',
+    'security', 'performance',
+  ];
+  const otherAnalysisEntries = analysis
+    ? Object.entries(analysis).filter(([k]) => !KNOWN_ANALYSIS_KEYS.includes(k))
+    : [];
   return (
     <div className="space-y-4 text-sm">
       <div>
@@ -169,11 +180,18 @@ export function TaskDetailPanel({
               {t('tasks.uncertainty')}: {uncertaintyObj.uphill ?? 0}↑ {uncertaintyObj.downhill ?? 0}↓
             </Badge>
           )}
+          {typeof uncertainty === 'string' && uncertainty && (
+            <Badge variant="outline" className={cn(toneClasses('warn').badge)}>
+              {t('tasks.uncertainty')}: {uncertainty}
+            </Badge>
+          )}
         </div>
       </div>
 
       <Field label={t('tasks.context')}>
         <dl className="space-y-1 text-xs">
+          {task.createdAt ? <KV k={t('tasks.created')} v={fmtDateTime(task.createdAt, locale)} /> : null}
+          {task.slug ? <KV k="slug" v={<span className="font-mono">{task.slug}</span>} /> : null}
           <KV k={t('tasks.route')} v={task.methodologyRoute ?? m?.preferredRoute ?? t('common.none')} />
           {task.planKey ? <KV k={t('tasks.plan')} v={<span className="font-mono">{task.planKey}</span>} /> : null}
           {task.specId ? <KV k={t('tasks.spec')} v={<span className="font-mono">{shortHash(task.specId)}</span>} /> : null}
@@ -234,6 +252,57 @@ export function TaskDetailPanel({
           </p>
         </Field>
       )}
+
+      {hasExecution ? (
+        <Field label={t('tasks.execution')}>
+          <dl className="space-y-1 text-xs">
+            {task.agentRole ? <KV k="agentRole" v={task.agentRole} /> : null}
+            {joinNames(task.allowedTools) ? <KV k="allowedTools" v={<span className="font-mono">{joinNames(task.allowedTools)}</span>} /> : null}
+            {joinNames(task.requiredCapabilities) ? <KV k="requiredCapabilities" v={<span className="font-mono">{joinNames(task.requiredCapabilities)}</span>} /> : null}
+              {task.modelTier ? <KV k="modelTier" v={task.modelTier} /> : null}
+              {task.executionType ? <KV k="executionType" v={task.executionType} /> : null}
+              {task.sideEffects ? <KV k="sideEffects" v={task.sideEffects} /> : null}
+              {task.dataClassification ? <KV k="dataClassification" v={task.dataClassification} /> : null}
+              {task.contextInheritance ? <KV k="contextInheritance" v={task.contextInheritance} /> : null}
+              {(Array.isArray(task.expectedOutputs) && task.expectedOutputs.length > 0) ? (
+                <KV k="expectedOutputs" v={
+                  <ul className="list-inside list-disc font-mono">
+                    {task.expectedOutputs!.map((o, i) => (
+                      <li key={i}>
+                        {o.path}
+                        {o.mustExist ? ' (mustExist)' : ''}
+                        {o.mustBeNonEmpty ? ' (mustBeNonEmpty)' : ''}
+                      </li>
+                    ))}
+                  </ul>
+                } />
+              ) : null}
+              {joinNames(task.directives) ? <KV k="directives" v={joinNames(task.directives)} /> : null}
+              {task.sharedContext && typeof task.sharedContext === 'object'
+                && !Array.isArray(task.sharedContext)
+                && Object.keys(task.sharedContext).length > 0 ? (
+                <KV k="sharedContext" v={
+                  <span className="font-mono">
+                    {Object.entries(task.sharedContext)
+                      .map(([k, v]) => `${k}: ${v}`).join(' · ')}
+                  </span>
+                } />
+              ) : null}
+              {task.outputContract ? <KV k="outputContract" v={task.outputContract} /> : null}
+              {task.reviewRubric ? <KV k="reviewRubric" v={task.reviewRubric} /> : null}
+              {task.fallback ? (
+                <KV k="fallback" v={`${task.fallback.onFail ?? '—'}${task.fallback.note ? ` — ${task.fallback.note}` : ''}`} />
+              ) : null}
+              {task.budget ? (
+                <KV k="budget" v={
+                  <pre className="max-h-64 overflow-auto rounded-md border bg-muted/50 p-2 font-mono text-2xs whitespace-pre-wrap break-all">
+                    {JSON.stringify(task.budget, null, 2)}
+                  </pre>
+                } />
+              ) : null}
+          </dl>
+        </Field>
+      ) : null}
 
       <Field label={t('tasks.contract')}>
         <p className="whitespace-pre-wrap break-words">{task.contract}</p>
@@ -344,10 +413,13 @@ export function TaskDetailPanel({
         </Field>
       )}
 
-      {verification?.checks && verification.checks.length > 0 && (
+      {(verification
+        && ((verification.checks?.length ?? 0) > 0
+          || (verification.coverage?.length ?? 0) > 0
+          || verification.outcomeEvidenceId)) && (
         <Field label={t('tasks.verification')}>
           <ul className="space-y-1.5 text-xs">
-            {verification.checks.map((c, i) => (
+            {(verification.checks ?? []).map((c, i) => (
               <li key={i}>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className={cn(
@@ -357,13 +429,38 @@ export function TaskDetailPanel({
                       : toneClasses('err').badge,
                   )}>{te('check', c.status)}</Badge>
                   <span className="font-mono">{c.command}</span>
+                  {c.cwd && c.cwd !== '.' ? (
+                    <span className="font-mono text-2xs text-muted-foreground">
+                      @{c.cwd}
+                    </span>
+                  ) : null}
                 </div>
                 {c.evidence ? (
                   <p className="ml-1 mt-0.5 text-2xs text-muted-foreground">{c.evidence}</p>
                 ) : null}
+                {c.verifyRun ? (
+                  <p className="ml-1 mt-0.5 font-mono text-2xs break-all text-muted-foreground">
+                    verifyRun: {c.verifyRun.commandId} · {c.verifyRun.runId}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
+          {(verification.coverage?.length ?? 0) > 0 ? (
+            <ul className="mt-1.5 space-y-0.5 text-2xs text-muted-foreground">
+              {verification.coverage!.map((cov, i) => (
+                <li key={i} className="font-mono">
+                  {cov.requirementId}/{cov.scenarioId} → [
+                  {cov.checkIndexes.join(', ')}]
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {verification.outcomeEvidenceId ? (
+            <p className="mt-1 font-mono text-2xs break-all text-muted-foreground">
+              outcomeEvidenceId: {verification.outcomeEvidenceId}
+            </p>
+          ) : null}
         </Field>
       )}
 
@@ -372,6 +469,15 @@ export function TaskDetailPanel({
           <dl className="space-y-1 text-xs">
             {review.verdict ? <KV k={t('tasks.verdict')} v={review.verdict} /> : null}
             {review.mode ? <KV k={t('tasks.mode')} v={review.mode} /> : null}
+            {review.reviewer ? <KV k={t('tasks.reviewer')} v={review.reviewer} /> : null}
+            {review.authorContext ? <KV k={t('tasks.authorContext')} v={review.authorContext} /> : null}
+            {review.reviewerContext ? <KV k={t('tasks.reviewerContext')} v={review.reviewerContext} /> : null}
+            {review.authorContextId ? (
+              <KV k="authorContextId" v={<span className="font-mono break-all">{review.authorContextId}</span>} />
+            ) : null}
+            {review.reviewerContextId ? (
+              <KV k="reviewerContextId" v={<span className="font-mono break-all">{review.reviewerContextId}</span>} />
+            ) : null}
             {review.owner ? <KV k={t('tasks.owner')} v={review.owner} /> : null}
             {review.reference ? <KV k={t('tasks.reference')} v={review.reference} /> : null}
             {review.reason ? <KV k={t('tasks.reason')} v={review.reason} /> : null}
@@ -379,7 +485,8 @@ export function TaskDetailPanel({
         </Field>
       )}
 
-      {analysisFields.length > 0 && (
+      {(analysisFields.length > 0 || otherAnalysisEntries.length > 0
+        || (Array.isArray(analysis?.invariants) && analysis.invariants.length > 0)) && (
         <Field label={t('tasks.analysis')}>
           <dl className="space-y-1 text-xs">
             {analysisFields.map((k) => (
@@ -388,7 +495,7 @@ export function TaskDetailPanel({
                 <dd className="whitespace-pre-wrap break-words">{String(analysis![k])}</dd>
               </div>
             ))}
-            {analysis!.invariants && analysis!.invariants.length > 0 && (
+            {Array.isArray(analysis!.invariants) && analysis!.invariants.length > 0 && (
               <div>
                 <dt className="font-mono text-muted-foreground">invariants</dt>
                 <dd><ul className="list-inside list-disc">
@@ -396,6 +503,14 @@ export function TaskDetailPanel({
                 </ul></dd>
               </div>
             )}
+            {otherAnalysisEntries.map(([k, v]) => (
+              <div key={k}>
+                <dt className="font-mono text-muted-foreground">{k}</dt>
+                <dd className="whitespace-pre-wrap break-words">
+                  {typeof v === 'string' ? v : JSON.stringify(v)}
+                </dd>
+              </div>
+            ))}
           </dl>
         </Field>
       )}
