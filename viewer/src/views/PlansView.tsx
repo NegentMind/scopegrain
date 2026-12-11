@@ -14,7 +14,6 @@ import {
   api,
   type MalformedEntry,
   type PlanDocSummary,
-  type PlanStatus,
   type PlanSummary,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -32,7 +31,9 @@ import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ViewSection } from '@/components/ViewSection';
 import { cn } from '@/lib/utils';
-import { toneClasses, type Tone } from '@/lib/tones';
+import {
+  PLAN_DISPLAY_TONE, planDisplayStatus, toneClasses, type Tone,
+} from '@/lib/tones';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { usePoll } from '@/components/viz';
 import { openTask } from '@/lib/nav';
@@ -56,23 +57,8 @@ const READINESS_TONE: Record<string, Tone> = {
   closed: 'neutral',
 };
 
-const STATUS_TONE: Record<PlanStatus, Tone> = {
-  completed: 'ok',
-  in_progress: 'info',
-  pending: 'warn',
-  empty: 'neutral',
-};
-
-// Derived status (planTaskBreakdown) tones: outcome semantics only.
-const DERIVED_TONE: Record<string, Tone> = {
-  completed: 'ok',
-  active: 'info',
-  blocked: 'err',
-  partial: 'warn',
-  failed: 'err',
-  draft: 'neutral',
-  empty: 'neutral',
-};
+// Plan status tones live in lib/tones (PLAN_DISPLAY_TONE): the display
+// status is derivedStatus with the legacy status only as fallback (545).
 
 type Selection =
   | { kind: 'plan'; key: string }
@@ -351,6 +337,7 @@ function PlanRow({
 }) {
   const t = useT();
   const locale = useLocale();
+  const displayStatus = planDisplayStatus(p);
   return (
     <li>
       <button
@@ -369,8 +356,8 @@ function PlanRow({
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono font-medium">{p.key}</span>
-          <Badge variant="outline" className={toneClasses(STATUS_TONE[p.status]).badge}>
-            {t(`plans.statuses.${p.status}`)}
+          <Badge variant="outline" className={toneClasses(PLAN_DISPLAY_TONE[displayStatus]).badge}>
+            {t(`plans.statuses.${displayStatus}`)}
           </Badge>
           <PlanDirectionOverviewBadges members={p.readiness ?? []} />
           <span
@@ -410,6 +397,7 @@ function PlanDetail({ planKey }: { planKey: string }) {
   }
   if (!detail.data) return null;
   const { plan, readiness, readinessError, waves, wavesError, runState, runStateError } = detail.data;
+  const displayStatus = planDisplayStatus(detail.data);
   const byId = new Map(readiness.map((r) => [r.id, r]));
   const members = detail.data.tasks;
   const directionByKey = new Map(plan.tasks.map((task) => [task.key, task]));
@@ -492,17 +480,13 @@ function PlanDetail({ planKey }: { planKey: string }) {
         <p className="font-mono text-xs text-muted-foreground">{plan.key}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className={toneClasses(STATUS_TONE[detail.data.status]).badge}>
-          {t(`plans.statuses.${detail.data.status}`)}
+        <Badge variant="outline" className={toneClasses(PLAN_DISPLAY_TONE[displayStatus]).badge}>
+          {detail.data.derivedStatus ? (
+            <>{t('plans.derivedStatus')}: {t(`plans.statuses.${displayStatus}`)}</>
+          ) : (
+            t(`plans.statuses.${displayStatus}`)
+          )}
         </Badge>
-        {detail.data.derivedStatus ? (
-          <Badge
-            variant="outline"
-            className={toneClasses(DERIVED_TONE[detail.data.derivedStatus] ?? 'neutral').badge}
-          >
-            {t('plans.derivedStatus')}: {t(`plans.statuses.${detail.data.derivedStatus}`)}
-          </Badge>
-        ) : null}
         <Badge variant="secondary">v{plan.schemaVersion}</Badge>
         <Badge variant="secondary">
           {detail.data.done}/{detail.data.total} {t('plans.tasks')}

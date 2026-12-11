@@ -289,6 +289,50 @@ describe('WorkspaceView', () => {
     expect(screen.getAllByText('T2').length).toBeGreaterThan(0);
   });
 
+  it('shows derived plan status (partial/failed) in workspace cards and domain counts, not legacy pending (545)', async () => {
+    const base = PLANS.plans[0];
+    // Neutral titles: status words can only come from the badges.
+    const plans: PlanList = {
+      malformed: [],
+      plans: [
+        {
+          ...base, key: 'partial-plan', title: 'Alpha rollout',
+          status: 'pending', derivedStatus: 'partial',
+        },
+        {
+          ...base, key: 'failed-plan', title: 'Beta rollout',
+          status: 'pending', derivedStatus: 'failed',
+        },
+        {
+          ...base, key: 'cached-plan', title: 'Gamma rollout',
+          status: 'pending', derivedStatus: undefined,
+        },
+      ],
+    };
+    vi.mocked(api.plans).mockResolvedValue(plans);
+    render(<TooltipProvider><WorkspaceView /></TooltipProvider>);
+
+    await screen.findByText('Alpha rollout');
+
+    const partialCard = screen.getByRole('button', { name: /partial-plan/i });
+    expect(partialCard.textContent).toContain('Partial');
+    expect(partialCard.textContent).not.toContain('Pending');
+
+    const failedCard = screen.getByRole('button', { name: /failed-plan/i });
+    expect(failedCard.textContent).toContain('Failed');
+    expect(failedCard.textContent).not.toContain('Pending');
+
+    // Legacy status is only the visible fallback when derivedStatus is
+    // absent (stale cache payloads), never the preferred source.
+    const cachedCard = screen.getByRole('button', { name: /cached-plan/i });
+    expect(cachedCard.textContent).toContain('Pending');
+
+    // The Workspace domain card aggregates by the same display status.
+    expect(screen.getByText(/1 Partial/)).toBeInTheDocument();
+    expect(screen.getByText(/1 Failed/)).toBeInTheDocument();
+    expect(screen.getByText(/1 Pending/)).toBeInTheDocument();
+  });
+
   it('shows direction metadata in workspace plan rows without changing their collapse flow', async () => {
     const user = userEvent.setup();
     const directed: PlanList = {

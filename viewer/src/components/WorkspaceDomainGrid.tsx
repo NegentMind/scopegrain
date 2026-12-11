@@ -38,7 +38,7 @@ import {
 import { fmtRel, pct } from '@/lib/format';
 import { navigate } from '@/lib/hashRoute';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
-import { toneClasses } from '@/lib/tones';
+import { planDisplayStatus, toneClasses } from '@/lib/tones';
 import { useApi, type ApiState } from '@/lib/useApi';
 import {
   JournalStateBadge,
@@ -242,7 +242,10 @@ function PlansDomainCard({
   const plans = query.data?.plans ?? [];
   const statusCounts = new Map<string, number>();
   for (const plan of plans) {
-    statusCounts.set(plan.status, (statusCounts.get(plan.status) ?? 0) + 1);
+    // Aggregate by the same display status the cards show (545):
+    // derivedStatus first, legacy status only as fallback.
+    const displayStatus = planDisplayStatus(plan);
+    statusCounts.set(displayStatus, (statusCounts.get(displayStatus) ?? 0) + 1);
   }
   return (
     <DomainCard

@@ -545,6 +545,53 @@ describe('PlansView direction metadata', () => {
   });
 });
 
+describe('PlansView derived status in list rows (545)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows derived partial and failed in rows, not the legacy pending status', async () => {
+    // DIRECTION_SUMMARY is the partial fixture: legacy 'pending' with
+    // derivedStatus 'partial' (the product-validation-roadmap divergence).
+    const failed: PlanSummary = {
+      ...LEGACY_SUMMARY, key: 'failed-plan', derivedStatus: 'failed',
+    };
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [DIRECTION_SUMMARY, failed], malformed: [],
+    });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({ docs: [], truncated: false });
+    renderPlans();
+
+    const partialRow = await screen.findByRole(
+      'button', { name: /direction-plan/i });
+    expect(partialRow.textContent).toContain('Partial');
+    expect(partialRow.textContent).not.toContain('Pending');
+
+    const failedRow = screen.getByRole('button', { name: /failed-plan/i });
+    expect(failedRow.textContent).toContain('Failed');
+    expect(failedRow.textContent).not.toContain('Pending');
+  });
+
+  it('falls back to the legacy status only when derivedStatus is absent', async () => {
+    const cached: PlanSummary = {
+      ...LEGACY_SUMMARY, key: 'cached-plan', derivedStatus: undefined,
+    };
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [cached], malformed: [],
+    });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({ docs: [], truncated: false });
+    renderPlans();
+
+    const row = await screen.findByRole('button', { name: /cached-plan/i });
+    expect(row.textContent).toContain('Pending');
+  });
+});
+
 describe('PlansView malformed surfacing', () => {
   const MALFORMED = [
     { file: 'broken-plan.json', error: { code: 'PLAN_INVALID', message: 'bad plan' } },

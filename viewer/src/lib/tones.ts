@@ -3,7 +3,9 @@
 // warn→amber, err→rose, info→the single cold accent (primary),
 // neutral→muted. Colors resolve through the --ok/--warn/--err tokens in
 // index.css, so dark/light adaptation is automatic.
-import type { ChecklistItemStatus, StepStatus } from './api';
+import type {
+  ChecklistItemStatus, PlanDerivedStatus, PlanStatus, StepStatus,
+} from './api';
 
 export type Tone = 'ok' | 'warn' | 'err' | 'info' | 'neutral';
 
@@ -74,4 +76,27 @@ export const STEP_TONE: Record<StepStatus, Tone> = {
   done: 'ok',
   skipped: 'neutral',
   pending: 'warn',
+};
+
+// Plan display status (545): derivedStatus is the single visual source
+// wherever a plan is listed or card-rendered; the legacy coarse status
+// is only the visible fallback for payloads without derivedStatus
+// (stale caches), never the other way around.
+export function planDisplayStatus(plan: {
+  status: PlanStatus;
+  derivedStatus?: PlanDerivedStatus;
+}): PlanStatus | PlanDerivedStatus {
+  return plan.derivedStatus ?? plan.status;
+}
+
+export const PLAN_DISPLAY_TONE: Record<PlanStatus | PlanDerivedStatus, Tone> = {
+  completed: 'ok',
+  in_progress: 'info',
+  pending: 'warn',
+  empty: 'neutral',
+  active: 'info',
+  blocked: 'err',
+  partial: 'warn',
+  failed: 'err',
+  draft: 'neutral',
 };

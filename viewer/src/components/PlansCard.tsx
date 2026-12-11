@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import type { PlanList, PlanStatus, PlanSummary } from '@/lib/api';
+import type { PlanList, PlanSummary } from '@/lib/api';
 import type { ApiState } from '@/lib/useApi';
 import { useT, useTEnum } from '@/lib/i18n';
 import {
@@ -30,7 +30,9 @@ import {
   ListSkeleton,
   StateBadge,
 } from '@/components/StatusBits';
-import { toneClasses, type Tone } from '@/lib/tones';
+import {
+  PLAN_DISPLAY_TONE, planDisplayStatus, toneClasses, type Tone,
+} from '@/lib/tones';
 import { RefreshDot } from '@/components/ViewSection';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import {
@@ -40,13 +42,8 @@ import {
 } from '@/components/PlanDirection';
 import { cn } from '@/lib/utils';
 
-const STATUS_TONE: Record<PlanStatus, Tone> = {
-  completed: 'ok',
-  in_progress: 'info',
-  pending: 'warn',
-  empty: 'neutral',
-};
-
+// Plan status tones live in lib/tones (PLAN_DISPLAY_TONE): the display
+// status is derivedStatus with the legacy status only as fallback (545).
 const READINESS_TONE: Record<string, Tone> = {
   ready: 'ok',
   blocked: 'warn',
@@ -67,13 +64,14 @@ function PlanStatusBadges({ plan }: { plan: PlanSummary }) {
   const t = useT();
   const te = useTEnum();
   const readiness = readinessCounts(plan);
+  const displayStatus = planDisplayStatus(plan);
   return (
     <>
       <Badge
         variant="outline"
-        className={cn('font-mono', toneClasses(STATUS_TONE[plan.status]).badge)}
+        className={cn('font-mono', toneClasses(PLAN_DISPLAY_TONE[displayStatus]).badge)}
       >
-        {te('plans.statuses', plan.status)}
+        {te('plans.statuses', displayStatus)}
       </Badge>
       <Badge variant="secondary" className="font-mono tabular-nums">
         {plan.done}/{plan.total} {t('plans.tasks')}
