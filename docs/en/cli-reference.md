@@ -879,6 +879,32 @@ invalidates the policy cache on write, and records an `activity` line
 (`kind:"policy-halt"`) in the project's worklog as the audit trail.
 Without `--apply` returns `mode:"preview"`.
 
+### worktree create / worktree list / worktree remove / worktree sync
+
+```text
+scopegrain worktree create NAME --project PATH [--branch NAME] [--base REF] [--path DIR] [--task UUID] [--plan KEY] [--apply]
+scopegrain worktree list --project PATH [--config REL]
+scopegrain worktree remove NAME|PATH --project PATH [--apply]
+scopegrain worktree sync NAME|PATH --project PATH [--apply]
+```
+
+Pure-git linked-worktree management: it never creates host sessions.
+`create`/preview adds a new branch (or reuses an existing `--branch`)
+in a sibling directory of the canonical checkout (`<canonical>-<NAME>`
+by default; an explicit `--path` is allowed only outside the repo
+tree). Mutating operations run under a verified lock in the git common
+dir (`scopegrain-worktree.lock`) and preview without `--apply`.
+`remove` refuses (`WORKTREE_BLOCKED`) with uncommitted changes or
+associated active work (`--task` / `--plan` recorded at create; task
+state is re-read from the operational store). The worktree inherits the
+canonical checkout's untracked `.opencode`: symlink on POSIX, copy on
+Windows (documented degradation: symlinks need privilege); a tracked
+`.opencode` arrives with the checkout and is never touched. `sync`
+refreshes that mirror and reports ahead/behind against the recorded
+base branch (local refs, no fetch). Without git on PATH the surface
+degrades with an explicit `GIT_NOT_FOUND`; it is never invoked through
+a shell.
+
 ## SDD cycle (spec-kit extraction waves)
 
 ### task activate / task active / task deactivate
@@ -1402,9 +1428,19 @@ idempotent (`changed:false` when unchanged) and JSON remains authoritative.
 ### declarative agent routing
 
 The project file `.scopegrain/policy/agent-routing.json` has the shape
-`{schemaVersion:1, defaultModelTier?, modelEscalation?, rules:[{id?,
+`{schemaVersion:1, defaultModelTier?, modelEscalation?, modelPresets?,
+agentModels?, tierModels?, rules:[{id?,
 match:{keyPrefix?, backlog?, modelTier?}, agentRole?, requiredCapabilities?,
-modelTier?}]}`. Each rule needs at least one condition and one target; all
+modelTier?}]}`. The model-lane maps are optional and additive:
+`modelPresets:{name:{extends?, model?, variant?, chain?}}` composes by
+inheritance (ancestor < child; cycles and dangling references fail
+closed), `agentModels:{role:{preset?, model?, variant?, chain?}}` and
+`tierModels:{fast|standard|reasoning:{...}}` reference a preset or
+declare the lane inline (never `model` and `chain` together; a
+role/tier lane must resolve to a scalar model or a chain). The
+resolved lane (`effectiveModelLane`, or `null` without configuration)
+follows role > tier and stays declared data: no host executes an
+ordered `chain` by field. Each rule needs at least one condition and one target; all
 declared conditions must match and the first matching rule wins.
 `keyPrefix` is compared with the full task slug, the slug without its
 numeric `NNN-` prefix, `planKey` and id; `backlog` and `modelTier` are
@@ -1448,6 +1484,25 @@ buckets; `activeTasks` lists in-flight members.
 `GET /api/plans/:key/status` exposes the same plus `runState`, and the
 `plans`/`plan` projections now include `derivedStatus` next to the prior
 coarse `status` (unchanged for compatibility).
+
+### plan validate (structural validation, read-only)
+
+```text
+scopegrain plan validate --project PATH KEY
+```
+
+Read-only report in collect mode: a defective plan returns `valid:false`
+with the complete `issues` list instead of throwing (only a malformed key
+is `INVALID_VALUE`). Returns `{valid,
+issues[{code,message,task?,dependency?,cycle?}],
+checks{uniqueKeys,uniqueTaskIds,dependsOnResolvable,acyclic,wavesCoherent},
+topologicalOrder, derivedWaves, declaredWaveOrder, derivedStatus,
+readiness{ready,blocked[{key,blockedBy}]}, unreadableMembers,
+delegatedChecks}`. Cycles and declared-wave coherence delegate to the
+existing solver validators; referential integrity of record links
+(`relations`/`goalIds`) is declared delegated to task 289 and appears in
+`delegatedChecks`. Unreadable members surface in `unreadableMembers`
+without invalidating by themselves.
 
 ### plan preview (pre-execution x-ray)
 

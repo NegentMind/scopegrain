@@ -878,6 +878,32 @@ invalida la cache de politica al escribir, y registra una linea
 `activity` (`kind:"policy-halt"`) en el worklog del proyecto como rastro
 de auditoria. Sin `--apply` devuelve `mode:"preview"`.
 
+### worktree create / worktree list / worktree remove / worktree sync
+
+```text
+scopegrain worktree create NAME --project PATH [--branch NAME] [--base REF] [--path DIR] [--task UUID] [--plan KEY] [--apply]
+scopegrain worktree list --project PATH [--config REL]
+scopegrain worktree remove NAME|PATH --project PATH [--apply]
+scopegrain worktree sync NAME|PATH --project PATH [--apply]
+```
+
+Gestion de worktrees enlazados con git puro: nunca crea sesiones de
+host. `create`/preview crea una rama nueva (o reutiliza `--branch`
+existente) en un directorio hermano del checkout canonico
+(`<canonico>-<NAME>` por defecto; `--path` explicito permitido solo
+fuera del arbol del repo). Las operaciones mutantes corren bajo un lock
+verificado en el git common dir (`scopegrain-worktree.lock`) y
+previewan sin `--apply`. `remove` se niega (`WORKTREE_BLOCKED`) con
+cambios sin commitear o con trabajo asociado activo (`--task` /
+`--plan` registrados en create; se re-lee el estado de las tareas del
+store operativo). El worktree hereda la `.opencode` sin trackear del
+checkout canonico: symlink en POSIX, copia en Windows (degradacion
+documentada: los symlinks exigen privilegio); una `.opencode`
+trackeada llega con el checkout y no se toca. `sync` refresca ese
+espejo y reporta ahead/behind contra la rama base registrada (refs
+locales, sin fetch). Sin git en PATH el surface degrada con
+`GIT_NOT_FOUND` explicito; jamas se invoca via shell.
+
 ## Ciclo SDD (spec-kit extraction waves)
 
 ### task activate / task active / task deactivate
@@ -1400,8 +1426,18 @@ fuente autoritativa. `planDocs` marca estas entradas con `generated:true` y
 
 El archivo de proyecto `.scopegrain/policy/agent-routing.json` tiene la
 forma `{schemaVersion:1, defaultModelTier?, modelEscalation?,
+modelPresets?, agentModels?, tierModels?,
 rules:[{id?, match:{keyPrefix?, backlog?, modelTier?}, agentRole?,
-requiredCapabilities?, modelTier?}]}`. Cada regla exige al menos una
+requiredCapabilities?, modelTier?}]}`. Los mapas de lanes de modelo son
+opcionales y aditivos: `modelPresets:{nombre:{extends?, model?, variant?,
+chain?}}` compone por herencia (ancestro < hijo; ciclos y referencias
+colgantes fallan cerrado), `agentModels:{rol:{preset?, model?, variant?,
+chain?}}` y `tierModels:{fast|standard|reasoning:{...}}` referencian un
+preset o declaran la lane inline (nunca `model` y `chain` a la vez; una
+lane de rol/tier debe resolverse a modelo escalar o cadena). La lane
+resuelta (`effectiveModelLane`, o `null` sin configuracion) sigue
+rol > tier y queda como dato: una `chain` ordenada no la ejecuta ningun
+host por campo. Cada regla exige al menos una
 condición y un destino; todas las condiciones declaradas deben coincidir y
 la primera regla coincidente gana. `keyPrefix` se compara con el slug completo, el slug sin el
 prefijo numérico `NNN-`, `planKey` e id; `backlog` y `modelTier` son igualdad exacta. El paquete de workflow
@@ -1445,6 +1481,25 @@ declarado), `completed` (todos CLOSE o con disposicion terminal
 `GET /api/plans/:key/status` expone lo mismo mas `runState`, y la
 proyeccion `plans`/`plan` incluye `derivedStatus` junto al `status`
 grueso previo (sin cambios para compatibilidad).
+
+### plan validate (validacion estructural read-only)
+
+```text
+scopegrain plan validate --project PATH KEY
+```
+
+Informe read-only en modo collect: un plan con defectos devuelve
+`valid:false` con la lista completa de `issues` en vez de lanzar (solo una
+clave malformada es `INVALID_VALUE`). Devuelve `{valid,
+issues[{code,message,task?,dependency?,cycle?}],
+checks{uniqueKeys,uniqueTaskIds,dependsOnResolvable,acyclic,wavesCoherent},
+topologicalOrder, derivedWaves, declaredWaveOrder, derivedStatus,
+readiness{ready,blocked[{key,blockedBy}]}, unreadableMembers,
+delegatedChecks}`. Los ciclos y la coherencia de waves declaradas se
+delegan a los validadores existentes del solver; la integridad referencial
+de enlaces de registros (`relations`/`goalIds`) se declara delegada a la
+tarea 289 y aparece en `delegatedChecks`. Los miembros ilegibles se exponen
+en `unreadableMembers` sin invalidar por si solos.
 
 ### plan preview (radiografia pre-ejecucion)
 
