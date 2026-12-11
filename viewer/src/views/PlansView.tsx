@@ -8,14 +8,17 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   api,
+  type MalformedEntry,
   type PlanDocSummary,
   type PlanStatus,
   type PlanSummary,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { fmtDateTime } from '@/lib/format';
 import {
   EmptyBox,
@@ -65,8 +68,28 @@ type Selection =
 export function PlansView() {
   const t = useT();
   const [sel, setSel] = useState<Selection>(null);
-  const plans = useApi(() => api.plans(), [], 'plans');
-  const docs = useApi(() => api.planDocs(), [], 'plan-docs');
+  const plans = usePagedList<PlanSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (p) => p.key,
+    fetchPage: async (limit, offset) => {
+      const r = await api.plans(limit, offset);
+      return {
+        items: r.plans, malformed: r.malformed, truncated: r.truncated === true,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
+  const docs = usePagedList<PlanDocSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (d) => d.name,
+    fetchPage: async (limit, offset) => {
+      const r = await api.planDocs(limit, offset);
+      return {
+        items: r.docs, malformed: [], truncated: r.truncated === true,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   usePoll(() => {
     plans.reload();
     docs.reload();
@@ -75,12 +98,19 @@ export function PlansView() {
   if (plans.loading || docs.loading) {
     return <ListSkeleton label={t('common.loading')} />;
   }
-  if (plans.error) return <ErrorBox error={plans.error} onRetry={plans.reload} />;
-  if (docs.error) return <ErrorBox error={docs.error} onRetry={docs.reload} />;
+  // Non-fatal reload failures keep the loaded pages on screen (the hook
+  // preserves items atomically); only an initial failure with nothing
+  // loaded replaces the view (review P2-1).
+  if (plans.error && plans.items.length === 0) {
+    return <ErrorBox error={plans.error} onRetry={plans.reload} />;
+  }
+  if (docs.error && docs.items.length === 0) {
+    return <ErrorBox error={docs.error} onRetry={docs.reload} />;
+  }
 
-  const semantic = plans.data?.plans ?? [];
-  const malformed = plans.data?.malformed ?? [];
-  const docList = docs.data?.docs ?? [];
+  const semantic = plans.items;
+  const malformed = plans.malformed;
+  const docList = docs.items;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -89,6 +119,7 @@ export function PlansView() {
           title={t('plans.semantic')}
           description={t('plans.description')}
           refreshing={plans.refreshing}
+          truncated={plans.truncated || plans.scanTruncated}
         >
           {semantic.length === 0 ? (
             <EmptyBox>{t('plans.empty')}</EmptyBox>
@@ -104,6 +135,25 @@ export function PlansView() {
               ))}
             </ul>
           )}
+          {plans.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={plans.loadMore}
+                disabled={plans.loadingMore}
+              >
+                {plans.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${semantic.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {plans.error && semantic.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={plans.error} onRetry={plans.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}
@@ -114,7 +164,7 @@ export function PlansView() {
           title={t('plans.docs')}
           description={t('nav.plans.desc')}
           refreshing={docs.refreshing}
-          truncated={docs.data?.truncated === true}
+          truncated={docs.truncated || docs.scanTruncated}
         >
           {docList.length === 0 ? (
             <EmptyBox>{t('plans.docEmpty')}</EmptyBox>
@@ -132,6 +182,25 @@ export function PlansView() {
               </ul>
             </ScrollArea>
           )}
+          {docs.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={docs.loadMore}
+                disabled={docs.loadingMore}
+              >
+                {docs.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${docList.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {docs.error && docList.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={docs.error} onRetry={docs.reload} />
+            </div>
+          ) : null}
         </ViewSection>
       </div>
 

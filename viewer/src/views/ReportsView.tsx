@@ -15,8 +15,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { api, type MalformedEntry } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
@@ -35,7 +37,17 @@ const STATUS_TONE: Record<string, Tone> = {
 export function ReportsView() {
   const t = useT();
   const [selected, setSelected] = useState<string | null>(null);
-  const { data, loading, error, reload } = useApi(() => api.reports(), [], 'reports');
+  const list = usePagedList<string, MalformedEntry>({
+    pageSize: 200,
+    getKey: (r) => r,
+    fetchPage: async (limit, offset) => {
+      const r = await api.reports(limit, offset);
+      return {
+        items: r.reports, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const detail = useApi(
     () => (selected ? api.report(selected) : Promise.resolve(null)),
     [selected],
@@ -43,12 +55,14 @@ export function ReportsView() {
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
-  if (loading) return <ListSkeleton />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const reports = data?.reports ?? [];
+  if (list.loading) return <ListSkeleton />;
+  if (list.error && list.items.length === 0) {
+    return <ErrorBox error={list.error} onRetry={list.reload} />;
+  }
+  const reports = list.items;
   // The reports endpoint surfaces malformed filenames (MALFORMED_NAME /
   // INVALID_PATH) alongside the valid list; render them via MalformedNote.
-  const malformed = data?.malformed ?? [];
+  const malformed = list.malformed;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -57,7 +71,7 @@ export function ReportsView() {
           <CardTitle>{t('reports.title')}</CardTitle>
           <CardDescription>
             {t('reports.selectReport')}
-            {data?.truncated ? t('common.truncatedByApi') : ''}
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -84,6 +98,25 @@ export function ReportsView() {
               </TableBody>
             </Table>
           )}
+          {list.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${reports.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && reports.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={list.error} onRetry={list.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}

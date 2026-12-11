@@ -137,6 +137,38 @@ describe('CapturesView detail rendering', () => {
     expect(document.querySelector('table')).toBeNull();
   });
 
+  it('paginates via Load more, dedupes repeated captures, and requests the next offset', async () => {
+    const third: CaptureItem = {
+      ...PROVED,
+      id: '723e4567-e89b-42d3-a456-000000000007',
+      record: PROVED.record
+        ? { ...PROVED.record, title: 'Third capture' }
+        : null,
+    };
+    const spy = vi.spyOn(api, 'captures')
+      .mockImplementation(async (_limit?: number, offset?: number) =>
+        offset === 0
+          ? { captures: [PROVED, BROKEN], malformed: [], truncated: true }
+          : { captures: [third, PROVED], malformed: [], truncated: false });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    expect(await screen.findByText('Locale preference')).toBeInTheDocument();
+    expect(screen.getByText('CAPTURE_DRIFTED')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Load more \(2\)/ }))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Load more/ }));
+
+    expect(await screen.findByText('Third capture')).toBeInTheDocument();
+    // Duplicate PROVED from page 2 must not render twice.
+    expect(screen.getAllByText('Locale preference')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Load more/ }))
+      .not.toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[1]).toEqual([200, 200]);
+  });
+
   it('shows valid captures together with the malformed note', async () => {
     vi.spyOn(api, 'captures').mockResolvedValue({
       captures: [PROVED],

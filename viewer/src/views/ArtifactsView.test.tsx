@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
@@ -20,6 +21,12 @@ const VALID_ARTIFACT: ArtifactSummary = {
   references: [],
   createdAt: '2026-01-01T00:00:00.000Z',
   data: null,
+};
+
+const SECOND_ARTIFACT: ArtifactSummary = {
+  ...VALID_ARTIFACT,
+  id: '22222222-3333-4444-5555-666666666666',
+  title: 'Second spec',
 };
 
 const MALFORMED: ArtifactList['malformed'] = [
@@ -74,6 +81,40 @@ describe('ArtifactsView malformed surfacing', () => {
     expect(
       screen.getByText(/1 malformed entries \(surfaced, not dropped\)/),
     ).toBeInTheDocument();
+  });
+
+  it('loads the next page on Load more without duplicating items', async () => {
+    const artifactsSpy = vi.spyOn(api, 'artifacts').mockImplementation(
+      async (_kind, _limit, offset) => (offset === 0
+        ? {
+          kind: 'spec', artifacts: [VALID_ARTIFACT], malformed: MALFORMED, truncated: true,
+        }
+        : {
+          kind: 'spec',
+          artifacts: [SECOND_ARTIFACT, VALID_ARTIFACT],
+          malformed: MALFORMED,
+          truncated: false,
+        }),
+    );
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec',
+      docs: [],
+    });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    expect(await screen.findByText('Valid spec')).toBeInTheDocument();
+    expect(screen.queryByText('Second spec')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Load more/ }));
+
+    expect(await screen.findByText('Second spec')).toBeInTheDocument();
+    expect(screen.getAllByText('Valid spec')).toHaveLength(1);
+    expect(screen.getAllByText('Second spec')).toHaveLength(1);
+    expect(artifactsSpy.mock.calls.some(([, , offset]) => offset === 200))
+      .toBe(true);
+    expect(screen.queryByRole('button', { name: /Load more/ }))
+      .not.toBeInTheDocument();
   });
 
   it('shows the malformed note below valid artifacts', async () => {

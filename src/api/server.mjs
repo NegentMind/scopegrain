@@ -112,10 +112,16 @@ export const ROUTES = [
     handler: (q, _url, p) => q.task(p.id) },
   { pattern: ['api', 'tasks', ':id', 'doc'], query: [],
     handler: (q, _url, p) => q.taskDoc(p.id) },
-  { pattern: ['api', 'plans'], query: [],
-    handler: (q) => q.plans() },
-  { pattern: ['api', 'plan-docs'], query: [],
-    handler: (q) => q.planDocs() },
+  { pattern: ['api', 'plans'], query: ['limit', 'offset'],
+    // Opt-in pagination: without limit/offset params the legacy full list
+    // is preserved (internal consumers call api.plans() unpaged).
+    handler: (q, url) => q.plans(
+      url.searchParams.has('limit') || url.searchParams.has('offset')
+        ? parseListOptions(url) : {}) },
+  { pattern: ['api', 'plan-docs'], query: ['limit', 'offset'],
+    handler: (q, url) => q.planDocs(
+      url.searchParams.has('limit') || url.searchParams.has('offset')
+        ? parseListOptions(url) : {}) },
   { pattern: ['api', 'plan-docs', ':name'], query: [],
     handler: (q, _url, p) => q.planDoc(p.name) },
   { pattern: ['api', 'plans', ':key'], query: [],

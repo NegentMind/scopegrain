@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   ToggleGroup,
@@ -24,8 +25,10 @@ import {
   api,
   type ArtifactKind,
   type ArtifactSummary,
+  type MalformedEntry,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import {
   EmptyBox,
   ErrorBox,
@@ -65,7 +68,18 @@ export function ArtifactsView() {
   const locale = useLocale();
   const [kind, setKind] = useState<ArtifactKind>('spec');
   const [sel, setSel] = useState<Selection>(null);
-  const list = useApi(() => api.artifacts(kind), [kind], `artifacts:${kind}`);
+  const list = usePagedList<ArtifactSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (a) => a.id,
+    resetKey: kind,
+    fetchPage: async (limit, offset) => {
+      const r = await api.artifacts(kind, limit, offset);
+      return {
+        items: r.artifacts, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const docs = useApi(() => api.artifactDocs(kind), [kind], `artifact-docs:${kind}`);
   const detail = useApi<ArtifactSummary | null>(
     () =>
@@ -76,8 +90,9 @@ export function ArtifactsView() {
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
-  const artifactCount = list.data?.artifacts.length ?? 0;
-  const malformed = list.data?.malformed ?? [];
+  const all = list.items;
+  const artifactCount = all.length;
+  const malformed = list.malformed;
   const docCount = docs.data?.docs.length ?? 0;
 
   return (
@@ -105,7 +120,7 @@ export function ArtifactsView() {
 
       {list.loading || docs.loading ? (
         <ListSkeleton />
-      ) : list.error ? (
+      ) : list.error && all.length === 0 ? (
         <ErrorBox error={list.error} onRetry={list.reload} />
       ) : docs.error ? (
         <ErrorBox error={docs.error} onRetry={docs.reload} />
@@ -120,7 +135,7 @@ export function ArtifactsView() {
                   {kind === 'spec' || kind === 'design' || kind === 'report'
                     ? ' · ' + t('artifacts.chain')
                     : ''}
-                  {list.data?.truncated ? t('common.truncatedByApi') : ''}
+                  {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -137,7 +152,7 @@ export function ArtifactsView() {
                       </TableRow>
                     </TableHeader>
                     <TableBody {...roving}>
-                      {list.data?.artifacts.map((a, i) => (
+                      {list.items.map((a, i) => (
                         <SelectableRow
                           key={a.id}
                           selected={sel?.type === 'artifact' && sel.id === a.id}
@@ -162,6 +177,25 @@ export function ArtifactsView() {
                     </TableBody>
                   </Table>
                 )}
+                {list.truncated ? (
+                  <div className="pt-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={list.loadMore}
+                      disabled={list.loadingMore}
+                    >
+                      {list.loadingMore
+                        ? t('common.loading')
+                        : `${t('common.loadMore')} (${all.length})`}
+                    </Button>
+                  </div>
+                ) : null}
+                {list.error && all.length > 0 ? (
+                  <div className="pt-3">
+                    <ErrorBox error={list.error} onRetry={list.reload} />
+                  </div>
+                ) : null}
                 <MalformedNote
                   count={malformed.length}
                   details={malformed.map(malformedDetail)}

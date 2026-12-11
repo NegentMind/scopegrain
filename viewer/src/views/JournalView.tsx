@@ -15,8 +15,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { api, type JournalOperationDetail } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import {
+  api,
+  type JournalOperationDetail,
+  type JournalOperationSummary,
+  type MalformedEntry,
+} from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import {
   EmptyBox,
   ErrorBox,
@@ -36,7 +43,17 @@ export function JournalView() {
   const t = useT();
   const locale = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
-  const list = useApi(() => api.journalOperations(), [], 'journal-ops');
+  const list = usePagedList<JournalOperationSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (o) => o.operationId,
+    fetchPage: async (limit, offset) => {
+      const r = await api.journalOperations(limit, offset);
+      return {
+        items: r.operations, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const detail = useApi<JournalOperationDetail | null>(
     () =>
       selected
@@ -46,10 +63,12 @@ export function JournalView() {
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
+  const ops = list.items;
   if (list.loading) return <ListSkeleton />;
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />;
-  const ops = list.data?.operations ?? [];
-  const malformed = list.data?.malformed ?? [];
+  if (list.error && ops.length === 0) {
+    return <ErrorBox error={list.error} onRetry={list.reload} />;
+  }
+  const malformed = list.malformed;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -58,7 +77,7 @@ export function JournalView() {
           <CardTitle>{t('journal.operations')}</CardTitle>
           <CardDescription>
             {t('journal.desc')}
-            {list.data?.truncated ? t('common.truncatedByApi') : ''}
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -110,6 +129,25 @@ export function JournalView() {
               </TableBody>
             </Table>
           )}
+          {list.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${ops.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && ops.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={list.error} onRetry={list.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}

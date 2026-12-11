@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
   type PlanDetail,
+  type PlanDocSummary,
   type PlanList,
   type PlanSummary,
 } from '@/lib/api';
@@ -365,5 +366,88 @@ describe('PlansView malformed surfacing', () => {
     expect(
       screen.queryByText('No plans recorded.'),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('PlansView pagination', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('accumulates the next page on Load more without duplicating keys', async () => {
+    const user = userEvent.setup();
+    const plansSpy = vi.spyOn(api, 'plans').mockImplementation(
+      async (_limit?: number, offset = 0) => (offset === 0
+        ? { plans: [LEGACY_SUMMARY], malformed: [], truncated: true, total: 2 }
+        : {
+          // Page 2 repeats legacy-plan on purpose: accumulation must dedupe by key.
+          plans: [LEGACY_SUMMARY, DIRECTION_SUMMARY],
+          malformed: [],
+          truncated: false,
+          total: 2,
+        }),
+    );
+    vi.spyOn(api, 'planDocs').mockResolvedValue({ docs: [], truncated: false });
+    renderPlans();
+
+    expect(await screen.findByText('legacy-plan')).toBeInTheDocument();
+    expect(screen.queryByText('direction-plan')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /load more \(1\)/i }));
+
+    expect(await screen.findByText('direction-plan')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: /legacy-plan/i }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: /direction-plan/i }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: /load more/i }),
+    ).not.toBeInTheDocument();
+    expect(plansSpy).toHaveBeenCalledWith(200, 0);
+    expect(plansSpy).toHaveBeenCalledWith(200, 200);
+  });
+
+  it('accumulates plan-docs pages independently on their own Load more', async () => {
+    const user = userEvent.setup();
+    const doc = (name: string, title: string): PlanDocSummary => ({
+      name, title, bytes: 10, updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [LEGACY_SUMMARY], malformed: [], truncated: false, total: 1,
+    });
+    const docsSpy = vi.spyOn(api, 'planDocs').mockImplementation(
+      async (_limit?: number, offset = 0) => (offset === 0
+        ? {
+          docs: [doc('alpha.md', 'Alpha doc')], truncated: true, total: 2,
+        }
+        : {
+          // Page 2 repeats alpha.md on purpose: dedupe by name.
+          docs: [doc('alpha.md', 'Alpha doc'), doc('beta.md', 'Beta doc')],
+          truncated: false,
+          total: 2,
+        }),
+    );
+    renderPlans();
+
+    expect(await screen.findByText('Alpha doc')).toBeInTheDocument();
+    expect(screen.queryByText('Beta doc')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /load more \(1\)/i }));
+
+    expect(await screen.findByText('Beta doc')).toBeInTheDocument();
+    expect(screen.getAllByText('Alpha doc')).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: /load more/i }),
+    ).not.toBeInTheDocument();
+    expect(docsSpy).toHaveBeenCalledWith(200, 0);
+    expect(docsSpy).toHaveBeenCalledWith(200, 200);
   });
 });

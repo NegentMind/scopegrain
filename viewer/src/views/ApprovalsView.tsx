@@ -7,8 +7,9 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
+import { api, type ApprovalSummary, type MalformedEntry } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { fmtRel } from '@/lib/format';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
@@ -115,14 +116,26 @@ export function ApprovalsView() {
   const t = useT();
   const te = useTEnum();
   const locale = useLocale();
-  const { data, loading, error, reload, refreshing } = useApi(() => api.approvals(), [], 'approvals');
+  const list = usePagedList<ApprovalSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (a) => a.id,
+    fetchPage: async (limit, offset) => {
+      const r = await api.approvals(limit, offset);
+      return {
+        items: r.approvals, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const [openId, setOpenId] = useState<string | null>(null);
-  usePoll(reload);
+  usePoll(list.reload);
 
-  if (loading) return <ListSkeleton label={t('common.loading')} />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const approvals = data?.approvals ?? [];
-  const malformed = data?.malformed ?? [];
+  if (list.loading) return <ListSkeleton label={t('common.loading')} />;
+  if (list.error && list.items.length === 0) {
+    return <ErrorBox error={list.error} onRetry={list.reload} />;
+  }
+  const approvals = list.items;
+  const malformed = list.malformed;
 
   return (
     <div>
@@ -131,8 +144,8 @@ export function ApprovalsView() {
             already shows title + description. */}
         <CardContent>
           <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <RefreshDot active={refreshing} />
-            {data?.truncated ? t('common.truncatedByApi').trim() : null}
+            <RefreshDot active={list.refreshing} />
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi').trim() : null}
           </div>
           {approvals.length === 0 ? (
             <EmptyBox>{t('approvals.empty')}</EmptyBox>
@@ -176,6 +189,25 @@ export function ApprovalsView() {
               </TableBody>
             </Table>
           )}
+          {list.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${approvals.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && approvals.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={list.error} onRetry={list.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}

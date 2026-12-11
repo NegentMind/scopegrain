@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type SessionSummary } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -76,5 +77,31 @@ describe('SessionsView malformed surfacing', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('No sessions recorded.'))
       .not.toBeInTheDocument();
+  });
+
+  it('accumulates the next page on Load more without duplicates', async () => {
+    const second: SessionSummary = { ...SESSION, id: 'c'.repeat(64) };
+    const third: SessionSummary = { ...SESSION, id: 'd'.repeat(64) };
+    vi.spyOn(api, 'sessions').mockImplementation(async (_limit, offset) =>
+      (offset === 0
+        ? { sessions: [SESSION, second], malformed: [], truncated: true }
+        : { sessions: [third], malformed: [], truncated: false }));
+    const user = userEvent.setup();
+    renderSessions();
+
+    expect(await screen.findByText(SESSION_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    expect(screen.getByText('c'.repeat(8))).toBeInTheDocument();
+    expect(screen.queryByText('d'.repeat(8))).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load more (2)' }));
+
+    expect(await screen.findByText('d'.repeat(8))).toBeInTheDocument();
+    expect(screen.getAllByText(SESSION_ID.slice(0, 8))).toHaveLength(1);
+    expect(screen.getAllByText('c'.repeat(8))).toHaveLength(1);
+    expect(screen.getAllByText('d'.repeat(8))).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: /Load more/ }),
+    ).not.toBeInTheDocument();
   });
 });

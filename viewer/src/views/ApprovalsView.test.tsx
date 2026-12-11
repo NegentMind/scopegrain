@@ -177,4 +177,30 @@ describe('ApprovalsView history rendering', () => {
     expect(screen.queryByText('No approvals recorded.'))
       .not.toBeInTheDocument();
   });
+
+  it('accumulates the next page on Load more without duplicates', async () => {
+    const second: ApprovalSummary = { ...SUMMARY, id: 'b'.repeat(64) };
+    const third: ApprovalSummary = { ...SUMMARY, id: 'c'.repeat(64) };
+    vi.spyOn(api, 'approvals').mockImplementation(async (_limit, offset) =>
+      (offset === 0
+        ? { approvals: [SUMMARY, second], malformed: [], truncated: true }
+        : { approvals: [third], malformed: [], truncated: false }));
+    const user = userEvent.setup();
+    renderApprovals();
+
+    expect(await screen.findByText(APPROVAL_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    expect(screen.getByText('b'.repeat(8))).toBeInTheDocument();
+    expect(screen.queryByText('c'.repeat(8))).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load more (2)' }));
+
+    expect(await screen.findByText('c'.repeat(8))).toBeInTheDocument();
+    expect(screen.getAllByText(APPROVAL_ID.slice(0, 8))).toHaveLength(1);
+    expect(screen.getAllByText('b'.repeat(8))).toHaveLength(1);
+    expect(screen.getAllByText('c'.repeat(8))).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: /Load more/ }),
+    ).not.toBeInTheDocument();
+  });
 });

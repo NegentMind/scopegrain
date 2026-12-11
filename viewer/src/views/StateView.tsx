@@ -2,9 +2,16 @@ import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
-import { api, type ChecklistItemStatus } from '@/lib/api';
+import {
+  api,
+  type ChecklistItemStatus,
+  type ChecklistSummary,
+  type MalformedEntry,
+} from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { useT, useTEnum } from '@/lib/i18n';
 import { openTask } from '@/lib/nav';
 import { toneClasses, type Tone } from '@/lib/tones';
@@ -29,12 +36,22 @@ export function StateView() {
   const te = useTEnum();
   const active = useApi(() => api.activeTask(), [], 'active-task');
   const cons = useApi(() => api.constitution(), [], 'constitution');
-  const chk = useApi(() => api.checklists(), [], 'checklists');
+  const list = usePagedList<ChecklistSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (c) => c.id,
+    fetchPage: async (limit, offset) => {
+      const r = await api.checklists(limit, offset);
+      return {
+        items: r.checklists, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
 
   const activeData = active.data;
   const constitution = cons.data?.constitution ?? null;
-  const checklists = chk.data?.checklists ?? [];
-  const malformed = chk.data?.malformed ?? [];
+  const checklists = list.items;
+  const malformed = list.malformed;
 
   // Partial degradation (audit P1-01): a failed endpoint must only blank
   // its own card — a 404 on /api/active-task must not hide the
@@ -137,14 +154,14 @@ export function StateView() {
           <CardTitle>{t('checklists.title')}</CardTitle>
           <CardDescription>
             {t('checklists.desc')}
-            {chk.data?.truncated ? t('common.truncatedByApi') : ''}
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {chk.loading ? (
+          {list.loading ? (
             <ListSkeleton rows={2} label={t('common.loading')} />
-          ) : chk.error ? (
-            <ErrorBox error={chk.error} onRetry={chk.reload} />
+          ) : list.error && checklists.length === 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
           ) : (
             <>
               {checklists.length === 0 ? (
@@ -198,6 +215,25 @@ export function StateView() {
                   </div>
                 ))
               )}
+              {list.truncated ? (
+                <div className="pt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={list.loadMore}
+                    disabled={list.loadingMore}
+                  >
+                    {list.loadingMore
+                      ? t('common.loading')
+                      : `${t('common.loadMore')} (${checklists.length})`}
+                  </Button>
+                </div>
+              ) : null}
+              {list.error && checklists.length > 0 ? (
+                <div className="pt-3">
+                  <ErrorBox error={list.error} onRetry={list.reload} />
+                </div>
+              ) : null}
               <MalformedNote
                 count={malformed.length}
                 details={malformed.map(malformedDetail)}

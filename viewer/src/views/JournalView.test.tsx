@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
@@ -62,6 +63,40 @@ describe('JournalView malformed surfacing', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('No journal operations.')).toBeInTheDocument();
     expect(document.querySelector('table')).toBeNull();
+  });
+
+  it('paginates via Load more, dedupes repeated operations, and requests the next offset', async () => {
+    const op = (operationId: string): JournalOperationSummary => ({
+      ...OPERATION,
+      operationId,
+    });
+    const op2 = op('a'.repeat(64));
+    const op3 = op('b'.repeat(64));
+    const spy = vi.spyOn(api, 'journalOperations')
+      .mockImplementation(async (_limit?: number, offset?: number) =>
+        offset === 0
+          ? { operations: [OPERATION, op2], malformed: [], truncated: true }
+          : { operations: [op3, OPERATION], malformed: [], truncated: false });
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText(OPERATION_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    expect(screen.getByText(op2.operationId.slice(0, 8)))
+      .toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Load more \(2\)/ }))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Load more/ }));
+
+    expect(await screen.findByText(op3.operationId.slice(0, 8)))
+      .toBeInTheDocument();
+    // Duplicate OPERATION from page 2 must not render twice.
+    expect(screen.getAllByText(OPERATION_ID.slice(0, 8))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Load more/ }))
+      .not.toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[1]).toEqual([200, 200]);
   });
 
   it('shows valid operations and the malformed note together in the mixed case', async () => {

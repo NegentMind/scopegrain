@@ -109,14 +109,18 @@ function truncateString(value, max) {
 // Mirrors listTasks/listArtifacts semantics: malformed entries surface,
 // non-UUID stems are malformed, symlinks/non-files are skipped.
 function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE) {
-  const out = { items: [], malformed: [], truncated: false };
+  const out = { items: [], malformed: [], truncated: false, scanTruncated: false };
   const st = lstatOrNull(dirAbs);
   if (!st) return out;
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', `store path is not a real directory`);
   }
   const scanned = readDirBounded(dirAbs, LIMITS.dirScanCap);
-  out.truncated = scanned.truncated;
+  // `truncated` = has-next-page within the scanned window; `scanTruncated`
+  // = the directory scan itself was capped (records beyond dirScanCap are
+  // unreachable by offset). Keeping them separate prevents the paged
+  // client from requesting empty pages forever (BC-VI-007 review P1-1).
+  out.scanTruncated = scanned.truncated;
   const names = scanned.entries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
     .map((entry) => entry.name)
@@ -154,14 +158,14 @@ function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE) {
 // Same bounded contract for directories of UUID-named entries (journal
 // operations are folders, not files).
 function listUuidDirs(dirAbs, read, limit, offset) {
-  const out = { items: [], malformed: [], truncated: false };
+  const out = { items: [], malformed: [], truncated: false, scanTruncated: false };
   const st = lstatOrNull(dirAbs);
   if (!st) return out;
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', 'store path is not a real directory');
   }
   const scanned = readDirBounded(dirAbs, LIMITS.dirScanCap);
-  out.truncated = scanned.truncated;
+  out.scanTruncated = scanned.truncated;
   const names = scanned.entries
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => entry.name)
@@ -452,9 +456,9 @@ export function createApiQueries(ctx, options = {}) {
   function tasks({ limit, offset }) {
     const dir = resolveInside(ctx.projectRoot,
       ctx.config.paths.tasks, 'paths.tasks');
-    const { items, malformed, truncated } = listStoreDir(
+    const { items, malformed, truncated, scanTruncated } = listStoreDir(
       dir, (id) => taskSummary(getTask(ctx, id)), limit, offset);
-    return { tasks: items, malformed, truncated };
+    return { tasks: items, malformed, truncated, scanTruncated };
   }
 
   // `GET /api/tasks/link-suggest`: candidate edges the registry does not
@@ -514,18 +518,21 @@ export function createApiQueries(ctx, options = {}) {
   // resolved inside the plans dir, never arbitrary paths.
   const PLAN_DOC_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,180}\.md$/;
 
-  function planDocs() {
+  function planDocs({ limit, offset } = {}) {
     const dir = resolveInside(ctx.projectRoot,
       ctx.config.paths.plans, 'paths.plans');
     const st = lstatOrNull(dir);
-    const out = { docs: [] };
+    const out = { docs: [], total: 0, truncated: false, scanTruncated: false };
     if (!st) return out;
     if (st.isSymbolicLink() || !st.isDirectory()) {
       throw err('INVALID_PATH', 'plans path is not a real directory');
     }
     const names = fs.readdirSync(dir).sort()
       .filter((n) => PLAN_DOC_RE.test(n));
-    for (const name of names.slice(0, LIMITS.dirScanCap)) {
+    const scannedNames = names.slice(0, LIMITS.dirScanCap);
+    const pageNames = limit === undefined
+      ? scannedNames : scannedNames.slice(offset, offset + limit);
+    for (const name of pageNames) {
       const file = resolveInside(dir, name, 'plan doc');
       const fst = lstatOrNull(file);
       if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
@@ -543,7 +550,10 @@ export function createApiQueries(ctx, options = {}) {
         updatedAt: fst.mtime.toISOString(),
       });
     }
-    out.truncated = names.length > LIMITS.dirScanCap || null;
+    out.scanTruncated = names.length > LIMITS.dirScanCap;
+    out.truncated = limit !== undefined
+      && offset + pageNames.length < scannedNames.length;
+    out.total = names.length;
     return out;
   }
 
@@ -717,10 +727,12 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function plans() {
+  function plans({ limit, offset } = {}) {
     const { plans: found, malformed } = listPlans(ctx);
+    const page = limit === undefined
+      ? found : found.slice(offset, offset + limit);
     return {
-      plans: found.map((p) => {
+      plans: page.map((p) => {
         let readiness = null;
         let readinessError = null;
         try {
@@ -762,6 +774,11 @@ export function createApiQueries(ctx, options = {}) {
         };
       }),
       malformed,
+      total: found.length,
+      truncated: limit !== undefined
+        && offset + page.length < found.length,
+      // listPlans has no scan cap; the field exists for shape parity.
+      scanTruncated: false,
     };
   }
 
@@ -798,10 +815,10 @@ export function createApiQueries(ctx, options = {}) {
     }
     const dir = resolveInside(ctx.projectRoot, artifactDirRel(ctx, kind),
       'artifact dir');
-    const { items, malformed, truncated } = listStoreDir(
+    const { items, malformed, truncated, scanTruncated } = listStoreDir(
       dir, (id) => artifactSummary(getArtifact(ctx, kind, id)),
       limit, offset);
-    return { kind, artifacts: items, malformed, truncated };
+    return { kind, artifacts: items, malformed, truncated, scanTruncated };
   }
 
   function artifact(kind, id) {
@@ -814,11 +831,11 @@ export function createApiQueries(ctx, options = {}) {
 
   function journalOperations({ limit, offset }) {
     const boundNow = boundOrThrow();
-    const { items, malformed, truncated } = listUuidDirs(
+    const { items, malformed, truncated, scanTruncated } = listUuidDirs(
       journalOpsDirAbs(),
       (id) => operationSummary(getJournalOperation(boundNow, id), id),
       limit, offset);
-    return { operations: items, malformed, truncated };
+    return { operations: items, malformed, truncated, scanTruncated };
   }
 
   function journalOperation(id) {
@@ -835,7 +852,7 @@ export function createApiQueries(ctx, options = {}) {
 
   function captures({ limit, offset }) {
     const store = capturesOrThrow();
-    const { items, malformed, truncated } = listStoreDir(
+    const { items, malformed, truncated, scanTruncated } = listStoreDir(
       capturesDirAbs(), (id) => {
         try {
           const got = store.get(id);
@@ -872,7 +889,7 @@ export function createApiQueries(ctx, options = {}) {
           };
         }
       }, limit, offset);
-    return { captures: items, malformed, truncated };
+    return { captures: items, malformed, truncated, scanTruncated };
   }
 
   function memory(url) {
@@ -975,9 +992,9 @@ export function createApiQueries(ctx, options = {}) {
   function checklists({ limit, offset }) {
     const dir = resolveInside(ctx.projectRoot,
       configRel(ctx, 'checklists'), 'checklists');
-    const { items, malformed, truncated } = listStoreDir(
+    const { items, malformed, truncated, scanTruncated } = listStoreDir(
       dir, (id) => checklistSummary(getChecklist(ctx, id)), limit, offset);
-    return { checklists: items, malformed, truncated };
+    return { checklists: items, malformed, truncated, scanTruncated };
   }
 
   function constitution() {
@@ -997,7 +1014,7 @@ export function createApiQueries(ctx, options = {}) {
     resolveInside(ctx.projectRoot, ctx.config.paths.reports, 'paths.reports');
 
   function reports({ limit, offset }) {
-    const out = { reports: [], malformed: [], truncated: false };
+    const out = { reports: [], malformed: [], truncated: false, scanTruncated: false };
     const dir = reportsDirAbs();
     const st = lstatOrNull(dir);
     if (!st) return out;
@@ -1005,7 +1022,7 @@ export function createApiQueries(ctx, options = {}) {
       throw err('INVALID_PATH', 'reports path is not a real directory');
     }
     const scanned = readDirBounded(dir, LIMITS.dirScanCap);
-    out.truncated = scanned.truncated;
+    out.scanTruncated = scanned.truncated;
     const names = [];
     for (const entry of scanned.entries) {
       if (!entry.name.endsWith('.json')) continue;
@@ -1054,7 +1071,7 @@ export function createApiQueries(ctx, options = {}) {
   const SHA_RE = /^[0-9a-f]{64}$/;
 
   function sessions({ limit, offset }) {
-    const { items, malformed, truncated } = listStoreDir(
+    const { items, malformed, truncated, scanTruncated } = listStoreDir(
       sessionsDirAbs(ctx),
       (id) => {
         const s = getSession(ctx, id);
@@ -1064,7 +1081,7 @@ export function createApiQueries(ctx, options = {}) {
           updatedAt: s.updatedAt, events: s.events.length,
         };
       }, limit, offset);
-    return { sessions: items, malformed, truncated };
+    return { sessions: items, malformed, truncated, scanTruncated };
   }
 
   function session(id) {
@@ -1125,7 +1142,7 @@ export function createApiQueries(ctx, options = {}) {
     && a.target?.artifactKind === 'spec' ? a.target.id : null);
 
   function approvals({ limit, offset }) {
-    const { items, malformed, truncated } = listStoreDir(
+    const { items, malformed, truncated, scanTruncated } = listStoreDir(
       approvalsDirAbs(),
       (id) => {
         const a = getApproval(ctx, id);
@@ -1142,7 +1159,7 @@ export function createApiQueries(ctx, options = {}) {
           answersCount: answered.length,
         };
       }, limit, offset, SHA_RE);
-    return { approvals: items, malformed, truncated };
+    return { approvals: items, malformed, truncated, scanTruncated };
   }
 
   function approval(id) {

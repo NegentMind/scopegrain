@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: Apache-2.0
+// API pagination (BC-VI-007): plans and plan-docs accept opt-in limit/offset
+// (no params keeps the legacy full-list behaviour).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createApiServer } from '../src/api/server.mjs';
+import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
+import { preparePlan } from '../src/core/plans.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
+
+const CONFIG_REL = '.scopegrain/config.json';
+
+async function serve(dir) {
+  const api = createApiServer({
+    project: dir, config: CONFIG_REL, port: 0,
+  });
+  const bound = await api.listen();
+  const base = `http://${api.host}:${bound.port}`;
+  return {
+    get: async (rel) => {
+      const res = await fetch(`${base}${rel}`);
+      return { status: res.status, body: await res.json() };
+    },
+    close: () => api.close(),
+  };
+}
+
+function createPlanFixture(dir, ctx, key) {
+  const prepared = preparePlan(ctx, {
+    key,
+    title: `Plan ${key}`,
+    authorContext: 'test',
+    tasks: [
+      { key: 'only', title: 'Only task', contract: 'c', scope: [], dependsOn: [] },
+    ],
+  });
+  applyPlan(dir, preflightPlan(dir, prepared.files));
+}
+
+test('plans paginate with limit/offset and keep legacy behaviour without params', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    createPlanFixture(dir, ctx, 'plan-a');
+    createPlanFixture(dir, ctx, 'plan-b');
+    createPlanFixture(dir, ctx, 'plan-c');
+
+    const all = await srv.get('/api/plans');
+    assert.equal(all.status, 200);
+    assert.equal(all.body.plans.length, 3);
+    assert.equal(all.body.total, 3);
+    assert.equal(all.body.truncated, false);
+
+    const page1 = await srv.get('/api/plans?limit=2&offset=0');
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.plans.length, 2);
+    assert.equal(page1.body.total, 3);
+    assert.equal(page1.body.truncated, true);
+
+    const page2 = await srv.get('/api/plans?limit=2&offset=2');
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.plans.length, 1);
+    assert.equal(page2.body.truncated, false);
+
+    const keys = [...page1.body.plans, ...page2.body.plans]
+      .map((p) => p.key).sort();
+    assert.deepEqual(keys, ['plan-a', 'plan-b', 'plan-c']);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+test('plan-docs paginate with limit/offset and keep legacy behaviour without params', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const plansDir = path.join(dir, ctx.config.paths.plans);
+    fs.mkdirSync(plansDir, { recursive: true });
+    for (const name of ['alpha.md', 'beta.md', 'gamma.md']) {
+      fs.writeFileSync(path.join(plansDir, name), '# Doc\n', 'utf8');
+    }
+
+    const all = await srv.get('/api/plan-docs');
+    assert.equal(all.status, 200);
+    assert.equal(all.body.docs.length, 3);
+    assert.equal(all.body.total, 3);
+
+    const page1 = await srv.get('/api/plan-docs?limit=2&offset=0');
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.docs.length, 2);
+    assert.equal(page1.body.total, 3);
+    assert.equal(page1.body.truncated, true);
+
+    const page2 = await srv.get('/api/plan-docs?limit=2&offset=2');
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.docs.length, 1);
+    assert.ok(!page2.body.truncated);
+
+    const names = [...page1.body.docs, ...page2.body.docs]
+      .map((d) => d.name).sort();
+    assert.deepEqual(names, ['alpha.md', 'beta.md', 'gamma.md']);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+test('plan-docs without params returns the full scanned list beyond the HTTP 200 default', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const plansDir = path.join(dir, ctx.config.paths.plans);
+    fs.mkdirSync(plansDir, { recursive: true });
+    for (let i = 0; i < 205; i += 1) {
+      fs.writeFileSync(path.join(plansDir, `doc-${String(i).padStart(3, '0')}.md`),
+        '# Doc\n', 'utf8');
+    }
+    const all = await srv.get('/api/plan-docs');
+    assert.equal(all.status, 200);
+    // Legacy opt-in contract: no limit/offset params => full scanned list,
+    // not the paged default of 200 (review P1-2).
+    assert.equal(all.body.docs.length, 205);
+    assert.equal(all.body.total, 205);
+    assert.equal(all.body.scanTruncated, false);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+test('plan-docs separates has-next-page from the scan cap', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const plansDir = path.join(dir, ctx.config.paths.plans);
+    fs.mkdirSync(plansDir, { recursive: true });
+    for (let i = 0; i < 505; i += 1) {
+      fs.writeFileSync(path.join(plansDir, `doc-${String(i).padStart(3, '0')}.md`),
+        '# Doc\n', 'utf8');
+    }
+    const page1 = await srv.get('/api/plan-docs?limit=500&offset=0');
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.docs.length, 500);
+    assert.equal(page1.body.total, 505);
+    assert.equal(page1.body.truncated, true);
+    assert.equal(page1.body.scanTruncated, true);
+
+    const page2 = await srv.get('/api/plan-docs?limit=500&offset=500');
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.docs.length, 1);
+    // Exhausted within the scanned window: truncated ends even though the
+    // scan cap hid 4 more names (scanTruncated keeps saying so). A client
+    // keying "load more" off truncated must stop here, not loop (P1-1).
+    assert.equal(page2.body.truncated, false);
+    assert.equal(page2.body.scanTruncated, true);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});

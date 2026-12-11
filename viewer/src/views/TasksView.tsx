@@ -16,6 +16,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -25,8 +26,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { api, type TaskDetail, type TaskSummary } from '@/lib/api';
+import {
+  api,
+  type MalformedEntry,
+  type TaskDetail,
+  type TaskSummary,
+} from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import {
   EmptyBox,
   ErrorBox,
@@ -100,7 +107,17 @@ export function TasksView() {
     const requested = consumeTaskRequest();
     if (requested) setSelected(requested);
   }, []);
-  const list = useApi(() => api.tasks(500), [], 'tasks:500');
+  const list = usePagedList<TaskSummary, MalformedEntry>({
+    pageSize: 500,
+    getKey: (x) => x.id,
+    fetchPage: async (limit, offset) => {
+      const r = await api.tasks(limit, offset);
+      return {
+        items: r.tasks, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   usePoll(list.reload);
   const detail = useApi<TaskDetail | null>(
     () => (selected ? api.task(selected).then((r) => r.task) : Promise.resolve(null)),
@@ -108,7 +125,7 @@ export function TasksView() {
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
-  const all = useMemo(() => list.data?.tasks ?? [], [list.data?.tasks]);
+  const all = list.items;
   const opts = useMemo(() => {
     const uniq = (k: keyof TaskSummary) =>
       [...new Set(all.map((x) => x[k]).filter((v): v is string => typeof v === 'string'))].sort();
@@ -135,8 +152,10 @@ export function TasksView() {
   }, [all, fState, fBacklog, fPriority, fType, fDisposition, q]);
 
   if (list.loading) return <ListSkeleton />;
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />;
-  const malformed = list.data?.malformed ?? [];
+  if (list.error && all.length === 0) {
+    return <ErrorBox error={list.error} onRetry={list.reload} />;
+  }
+  const malformed = list.malformed;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -155,7 +174,7 @@ export function TasksView() {
           </CardAction>
           <CardDescription>
             {tasks.length}/{all.length} {t('tasks.count')}
-            {list.data?.truncated ? t('common.truncatedByApi') : ''}
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <Input
@@ -178,7 +197,7 @@ export function TasksView() {
           </div>
         </CardHeader>
         <CardContent>
-          {tasks.length === 0 && malformed.length === 0 ? (
+          {tasks.length === 0 ? (
             <EmptyBox>{t('tasks.empty')}</EmptyBox>
           ) : (
             <ScrollArea className="w-full">
@@ -267,6 +286,25 @@ export function TasksView() {
               </Table>
             </ScrollArea>
           )}
+          {list.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${all.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && all.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={list.error} onRetry={list.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}

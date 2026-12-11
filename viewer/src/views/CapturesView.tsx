@@ -15,8 +15,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { api, type CaptureItem } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import {
+  api,
+  type CaptureItem,
+  type MalformedEntry,
+} from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { useLocale, useT } from '@/lib/i18n';
 import {
   EmptyBox,
@@ -139,7 +145,17 @@ function CaptureDetail({ capture, areaNames, onClose }: {
 export function CapturesView() {
   const t = useT();
   const locale = useLocale();
-  const { data, loading, error, reload } = useApi(() => api.captures(), [], 'captures');
+  const list = usePagedList<CaptureItem, MalformedEntry>({
+    pageSize: 200,
+    getKey: (c) => c.id,
+    fetchPage: async (limit, offset) => {
+      const r = await api.captures(limit, offset);
+      return {
+        items: r.captures, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const workspace = useApi(() => api.workspace(), [], 'workspace');
   const [openId, setOpenId] = useState<string | null>(null);
   const roving = useRovingTabindex<HTMLTableSectionElement>();
@@ -152,10 +168,12 @@ export function CapturesView() {
     return map;
   }, [workspace.data]);
 
-  if (loading) return <ListSkeleton />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const captures = data?.captures ?? [];
-  const malformed = data?.malformed ?? [];
+  const captures = list.items;
+  if (list.loading) return <ListSkeleton />;
+  if (list.error && captures.length === 0) {
+    return <ErrorBox error={list.error} onRetry={list.reload} />;
+  }
+  const malformed = list.malformed;
   const selected = captures.find((c) => c.id === openId) ?? null;
   const byStatus = new Map<string, number>();
   for (const c of captures) {
@@ -169,7 +187,7 @@ export function CapturesView() {
           <CardTitle>{t('captures.title')}</CardTitle>
           <CardDescription>
             {t('captures.description')}
-            {data?.truncated ? t('common.truncatedByApi') : ''}
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
           {captures.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -248,6 +266,25 @@ export function CapturesView() {
               </TableBody>
             </Table>
           )}
+          {list.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${captures.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && captures.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={list.error} onRetry={list.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
   type GraphFiles,
+  type GraphTaskNode,
   type MalformedEntry,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -24,19 +26,23 @@ function graphFiles(
   progressMalformed = 0,
   activityMalformed = 0,
   malformed: MalformedEntry[] = [],
+  tasks: GraphTaskNode[] = [],
+  truncated = false,
+  goals: GraphFiles['goals'] = [],
+  tasksTotal?: number,
 ): GraphFiles {
   return {
     schemaVersion: 1,
     index: { present: true },
-    goals: [],
+    goals,
     plans: [],
     worklogTail: {
       progress: { tail: 1000, truncated: false, malformed: progressMalformed },
       activity: { tail: 1000, truncated: false, malformed: activityMalformed },
     },
-    tasks: [],
-    tasksTotal: 0,
-    truncated: false,
+    tasks,
+    tasksTotal: tasksTotal ?? tasks.length,
+    truncated,
     malformed,
   };
 }
@@ -133,5 +139,56 @@ describe('GraphView malformed surfacing', () => {
     expect(screen.getAllByText('broken-plan.json: MALFORMED_NAME'))
       .toHaveLength(1);
     expect(screen.getAllByText(/goals\.jsonl: MALFORMED/)).toHaveLength(1);
+  });
+
+  it('paginates file impact task nodes by offset on Load more', async () => {
+    const goalEntry: MalformedEntry = {
+      file: 'goals.jsonl', code: 'MALFORMED', line: '{broken',
+    };
+    const node = (id: string, title: string): GraphTaskNode => ({
+      id,
+      title,
+      state: 'IN_PROGRESS',
+      planKey: null,
+      goalIds: null,
+      scope: [],
+      files: [{ path: `src/${id}.ts`, via: ['progress'], indexed: null }],
+      filesTruncated: false,
+    });
+    const goals: GraphFiles['goals'] = [{
+      id: 'goal-1', title: 'Goal one', status: 'active', linkedPlanKeys: null,
+    }];
+    mockGraphApis();
+    const graphFilesSpy = vi.mocked(api.graphFiles)
+      .mockImplementation(async (_limit, offset) => {
+        if (offset === 0) {
+          return graphFiles(0, 0, [goalEntry],
+            [node('task-1', 'Task one'), node('task-2', 'Task two')],
+            true, goals, 3);
+        }
+        if (offset === 500) {
+          return graphFiles(0, 0, [goalEntry],
+            [node('task-3', 'Task three')], false, goals, 3);
+        }
+        throw new Error(`unexpected graphFiles offset ${offset}`);
+      });
+    const user = userEvent.setup();
+    renderGraph();
+
+    expect(await screen.findByText('Task one')).toBeInTheDocument();
+    expect(screen.getByText('Task two')).toBeInTheDocument();
+    expect(screen.queryByText('Task three')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Load more/ }));
+
+    expect(await screen.findByText('Task three')).toBeInTheDocument();
+    expect(screen.getAllByText('Task one')).toHaveLength(1);
+    expect(screen.getAllByText('Task two')).toHaveLength(1);
+    expect(screen.getAllByText('Task three')).toHaveLength(1);
+    // Combined malformed repeats on every page; rendered once.
+    expect(screen.getAllByText(/goals\.jsonl: MALFORMED/)).toHaveLength(1);
+    expect(graphFilesSpy.mock.calls[1]).toEqual([500, 500]);
+    expect(screen.queryByRole('button', { name: /Load more/ }))
+      .not.toBeInTheDocument();
   });
 });

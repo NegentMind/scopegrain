@@ -8,8 +8,9 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
-import type { SessionRecord } from '@/lib/api';
+import type { MalformedEntry, SessionRecord, SessionSummary } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { useLocale, useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, StateBadge } from '@/components/StatusBits';
 import {
@@ -122,15 +123,27 @@ function SessionDetail({ id, onClose }: { id: string; onClose: () => void }) {
 export function SessionsView() {
   const t = useT();
   const locale = useLocale();
-  const { data, loading, error, refreshing, reload } = useApi(() => api.sessions(), [], 'sessions');
+  const list = usePagedList<SessionSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (s) => s.id,
+    fetchPage: async (limit, offset) => {
+      const r = await api.sessions(limit, offset);
+      return {
+        items: r.sessions, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const [openId, setOpenId] = useState<string | null>(null);
-  usePoll(reload);
+  usePoll(list.reload);
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
-  if (loading) return <ListSkeleton />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const sessions = data?.sessions ?? [];
-  const malformed = data?.malformed ?? [];
+  if (list.loading) return <ListSkeleton />;
+  if (list.error && list.items.length === 0) {
+    return <ErrorBox error={list.error} onRetry={list.reload} />;
+  }
+  const sessions = list.items;
+  const malformed = list.malformed;
 
   return (
     <div>
@@ -143,13 +156,13 @@ export function SessionsView() {
               aria-hidden="true"
               className={cn(
                 'mt-1 block size-1.5 rounded-full bg-primary transition-opacity duration-300',
-                refreshing ? 'animate-pulse opacity-100' : 'opacity-0',
+                list.refreshing ? 'animate-pulse opacity-100' : 'opacity-0',
               )}
             />
           </CardAction>
           <CardDescription>
             {t('sessions.desc')}
-            {data?.truncated ? t('common.truncatedByApi') : ''}
+            {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -191,6 +204,25 @@ export function SessionsView() {
               </TableBody>
             </Table>
           )}
+          {list.truncated ? (
+            <div className="pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${sessions.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && sessions.length > 0 ? (
+            <div className="pt-3">
+              <ErrorBox error={list.error} onRetry={list.reload} />
+            </div>
+          ) : null}
           <MalformedNote
             count={malformed.length}
             details={malformed.map(malformedDetail)}

@@ -1,9 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { api } from '@/lib/api';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { api, type ChecklistSummary } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
 import { StateView } from './StateView';
+
+function makeChecklist(id: string, title: string): ChecklistSummary {
+  return {
+    id,
+    taskId: `task-${id}`,
+    title,
+    titleTruncated: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    items: [],
+    counts: { pass: 0, fail: 0, pending: 0, na: 0 },
+  };
+}
 
 // BC-VI-006: checklist malformed entries surface as file: code via the
 // common MalformedNote; zero valid checklists plus malformed still shows
@@ -43,5 +57,27 @@ describe('StateView malformed surfacing', () => {
     expect(
       screen.getByText('.scopegrain/tasks/T-1/checklist.json: INVALID_JSON'),
     ).toBeInTheDocument();
+  });
+
+  it('loads more checklists by offset without duplicating items', async () => {
+    const first = makeChecklist('chk-1', 'First checklist');
+    const second = makeChecklist('chk-2', 'Second checklist');
+    vi.spyOn(api, 'checklists').mockImplementation(async (_limit, offset) => (
+      offset === 0
+        ? { checklists: [first], malformed: [], truncated: true }
+        : { checklists: [first, second], malformed: [], truncated: false }
+    ));
+    render(<StateView />);
+
+    expect(await screen.findByText('First checklist')).toBeInTheDocument();
+    expect(screen.getAllByText('First checklist')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Load more/ }));
+
+    expect(await screen.findByText('Second checklist')).toBeInTheDocument();
+    expect(screen.getAllByText('First checklist')).toHaveLength(1);
+    expect(screen.getAllByText('Second checklist')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Load more/ }))
+      .not.toBeInTheDocument();
   });
 });

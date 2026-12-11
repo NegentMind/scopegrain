@@ -225,6 +225,7 @@ export interface TaskList {
   tasks: TaskSummary[];
   malformed: MalformedEntry[];
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export type PlanMemberOrigin =
@@ -413,6 +414,10 @@ export interface PlanSummary extends PlanBreakdown {
 export interface PlanList {
   plans: PlanSummary[];
   malformed: MalformedEntry[];
+  /** Present when the list was paged (BC-VI-007); absent on legacy payloads. */
+  total?: number;
+  truncated?: boolean;
+  scanTruncated?: boolean;
 }
 
 // GET /api/graph/files: Meta -> Plan -> Task crossed with the structure
@@ -465,6 +470,7 @@ export interface GraphFiles {
   tasks: GraphTaskNode[];
   tasksTotal: number;
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export interface LinkSuggestion {
@@ -568,6 +574,7 @@ export interface ArtifactList {
   artifacts: ArtifactSummary[];
   malformed: MalformedEntry[];
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export interface JournalEvent {
@@ -605,6 +612,7 @@ export interface JournalOperationList {
   operations: JournalOperationSummary[];
   malformed: MalformedEntry[];
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export interface JournalOperationDetail {
@@ -654,6 +662,7 @@ export interface CaptureList {
   captures: CaptureItem[];
   malformed: MalformedEntry[];
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export type MemoryLogName =
@@ -732,6 +741,7 @@ export interface ChecklistList {
   checklists: ChecklistSummary[];
   malformed: MalformedEntry[];
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export interface ConstitutionPrinciple {
@@ -821,6 +831,7 @@ export interface ReportList {
   reports: string[];
   malformed: MalformedEntry[];
   truncated: boolean;
+  scanTruncated?: boolean;
 }
 
 export interface ReportDetail {
@@ -863,22 +874,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<Health>('/api/health'),
   workspace: () => request<WorkspaceSummary>('/api/workspace'),
-  tasks: (limit = 200) =>
-    request<TaskList>(`/api/tasks?limit=${encodeURIComponent(limit)}`),
+  tasks: (limit = 200, offset = 0) =>
+    request<TaskList>(
+      `/api/tasks?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   task: (id: string) =>
     request<{ task: TaskDetail }>(`/api/tasks/${encodeURIComponent(id)}`),
   taskDoc: (id: string) =>
     request<TaskDoc>(`/api/tasks/${encodeURIComponent(id)}/doc`),
   taskLinkSuggestions: () =>
     request<LinkSuggestions>('/api/tasks/link-suggest'),
-  plans: () => request<PlanList>('/api/plans'),
+  plans: (limit?: number, offset = 0) =>
+    request<PlanList>('/api/plans' + (limit === undefined ? ''
+      : `?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`)),
   graphFiles: (limit = 500, offset = 0) =>
     request<GraphFiles>(
       `/api/graph/files?limit=${encodeURIComponent(limit)}` +
       `&offset=${encodeURIComponent(offset)}`),
-  planDocs: () =>
-    request<{ docs: PlanDocSummary[]; truncated?: boolean | null }>(
-      '/api/plan-docs'),
+  planDocs: (limit?: number, offset = 0) =>
+    request<{ docs: PlanDocSummary[]; truncated?: boolean; total?: number; scanTruncated?: boolean }>(
+      '/api/plan-docs' + (limit === undefined ? ''
+        : `?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`)),
   planDoc: (name: string) =>
     request<PlanDoc>(`/api/plan-docs/${encodeURIComponent(name)}`),
   plan: (key: string) =>
@@ -892,43 +907,47 @@ export const api = {
   artifactDoc: (kind: ArtifactKind, name: string) =>
     request<ArtifactDoc>(
       `/api/artifact-docs/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`),
-  artifacts: (kind: ArtifactKind, limit = 200) =>
+  artifacts: (kind: ArtifactKind, limit = 200, offset = 0) =>
     request<ArtifactList>(
-      `/api/artifacts?kind=${encodeURIComponent(kind)}&limit=${encodeURIComponent(limit)}`),
+      `/api/artifacts?kind=${encodeURIComponent(kind)}&limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   artifact: (kind: ArtifactKind, id: string) =>
     request<{ artifact: ArtifactSummary }>(
       `/api/artifacts/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`),
-  journalOperations: (limit = 200) =>
+  journalOperations: (limit = 200, offset = 0) =>
     request<JournalOperationList>(
-      `/api/journal/operations?limit=${encodeURIComponent(limit)}`),
+      `/api/journal/operations?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   journalOperation: (id: string) =>
     request<JournalOperationDetail>(
       `/api/journal/operations/${encodeURIComponent(id)}`),
-  captures: (limit = 200) =>
-    request<CaptureList>(`/api/captures?limit=${encodeURIComponent(limit)}`),
+  captures: (limit = 200, offset = 0) =>
+    request<CaptureList>(
+      `/api/captures?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   memory: (log: MemoryLogName, tail = 200) =>
     request<MemoryLogResult>(
       `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}`),
   goals: () => request<GoalList>('/api/goals'),
   goal: (id: string) =>
     request<GoalRollup>(`/api/goals/${encodeURIComponent(id)}`),
-  checklists: (limit = 200) =>
+  checklists: (limit = 200, offset = 0) =>
     request<ChecklistList>(
-      `/api/checklists?limit=${encodeURIComponent(limit)}`),
+      `/api/checklists?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   constitution: () => request<ConstitutionResponse>('/api/constitution'),
   activeTask: () => request<ActiveTaskResponse>('/api/active-task'),
   metrics: () => request<Metrics>('/api/metrics'),
-  reports: (limit = 200) =>
-    request<ReportList>(`/api/reports?limit=${encodeURIComponent(limit)}`),
+  reports: (limit = 200, offset = 0) =>
+    request<ReportList>(
+      `/api/reports?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   report: (name: string) =>
     request<ReportDetail>(`/api/reports/${encodeURIComponent(name)}`),
-  sessions: (limit = 200) =>
-    request<SessionList>(`/api/sessions?limit=${encodeURIComponent(limit)}`),
+  sessions: (limit = 200, offset = 0) =>
+    request<SessionList>(
+      `/api/sessions?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   session: (id: string) =>
     request<{ session: SessionRecord; resumeContext?: SessionResumeContext }>(
       `/api/sessions/${encodeURIComponent(id)}`),
-  approvals: (limit = 200) =>
-    request<ApprovalList>(`/api/approvals?limit=${encodeURIComponent(limit)}`),
+  approvals: (limit = 200, offset = 0) =>
+    request<ApprovalList>(
+      `/api/approvals?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`),
   approval: (id: string) =>
     request<{ approval: ApprovalRecord }>(`/api/approvals/${encodeURIComponent(id)}`),
   catalog: () => request<CatalogResponse>('/api/catalog'),
@@ -1004,7 +1023,7 @@ export interface SessionResumeContext {
   lastEvent: SessionEvent | null;
   resumeCommand: string;
 }
-export interface SessionList { sessions: SessionSummary[]; malformed: MalformedEntry[]; truncated: boolean }
+export interface SessionList { sessions: SessionSummary[]; malformed: MalformedEntry[]; truncated: boolean; scanTruncated?: boolean }
 
 export interface ApprovalTarget {
   kind: string;
@@ -1052,7 +1071,7 @@ export interface ApprovalRecord extends Omit<ApprovalSummary, 'answers'> {
   // shape as `history`, including `comment`).
   answers: ApprovalHistoryEntry[];
 }
-export interface ApprovalList { approvals: ApprovalSummary[]; malformed: MalformedEntry[]; truncated: boolean }
+export interface ApprovalList { approvals: ApprovalSummary[]; malformed: MalformedEntry[]; truncated: boolean; scanTruncated?: boolean }
 
 export type CatalogDepKey =
   | 'agents' | 'skills' | 'rules' | 'references' | 'prompts' | 'mcps';

@@ -1,15 +1,19 @@
 import { useMemo, type ReactNode } from 'react';
 import {
   api,
+  type ApiError,
   type GraphFiles,
   type GraphTaskNode,
   type LinkSuggestions,
+  type MalformedEntry,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
 import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ViewSection } from '@/components/ViewSection';
 import { TaskDag, usePoll } from '@/components/viz';
 
@@ -29,12 +33,26 @@ export function GraphView() {
   //    a plan DAG.
   const tasksApi = useApi(() => api.tasks(500), [], 'tasks:500');
   const plansApi = useApi(() => api.plans(), [], 'plans');
-  const impactApi = useApi(() => api.graphFiles(500), [], 'graph-files:500');
+  // graphFiles paginates only the task nodes; goals/plans/index/
+  // worklogTail/malformed ride along complete on every page. The last
+  // committed page's payload is the meta source — committed atomically
+  // with the items by the hook (no setState side effect in fetchPage).
+  const paged = usePagedList<GraphTaskNode, MalformedEntry, GraphFiles>({
+    pageSize: 500,
+    getKey: (n) => n.id,
+    fetchPage: async (limit, offset) => {
+      const r = await api.graphFiles(limit, offset);
+      return {
+        items: r.tasks, malformed: r.malformed, truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true, meta: r,
+      };
+    },
+  });
   const suggestApi = useApi(
     () => api.taskLinkSuggestions(), [], 'link-suggest');
   usePoll(tasksApi.reload);
   usePoll(plansApi.reload);
-  usePoll(impactApi.reload);
+  usePoll(paged.reload);
   usePoll(suggestApi.reload);
 
   const planDags = useMemo(() => {
@@ -107,7 +125,7 @@ export function GraphView() {
     return { nodes, edges };
   }, [tasksApi.data, planDags]);
 
-  if (tasksApi.loading || plansApi.loading || impactApi.loading
+  if (tasksApi.loading || plansApi.loading || paged.loading
     || suggestApi.loading) {
     return <ListSkeleton label={t('common.loading')} />;
   }
@@ -117,8 +135,8 @@ export function GraphView() {
   if (plansApi.error) {
     return <ErrorBox error={plansApi.error} onRetry={plansApi.reload} />;
   }
-  if (impactApi.error) {
-    return <ErrorBox error={impactApi.error} onRetry={impactApi.reload} />;
+  if (paged.error && !paged.meta && paged.items.length === 0) {
+    return <ErrorBox error={paged.error} onRetry={paged.reload} />;
   }
   if (suggestApi.error) {
     return (
@@ -199,8 +217,16 @@ export function GraphView() {
         />
       </ViewSection>
       <FileImpactSection
-        data={impactApi.data ?? undefined}
-        refreshing={impactApi.refreshing}
+        nodes={paged.items}
+        meta={paged.meta}
+        malformed={paged.malformed}
+        truncated={paged.truncated}
+        scanTruncated={paged.scanTruncated}
+        loadingMore={paged.loadingMore}
+        loadMore={paged.loadMore}
+        refreshing={paged.refreshing}
+        error={paged.items.length > 0 ? paged.error : null}
+        onRetry={paged.reload}
       />
       <LinkSuggestSection
         data={suggestApi.data ?? undefined}
@@ -337,50 +363,62 @@ function DagLegend() {
 // never invented metadata. When the index itself is missing the whole
 // section says so instead of implying zero coverage.
 function FileImpactSection({
-  data, refreshing,
+  nodes, meta, malformed, truncated, scanTruncated, loadingMore, loadMore,
+  refreshing, error, onRetry,
 }: {
-  data: GraphFiles | undefined;
+  nodes: GraphTaskNode[];
+  meta: GraphFiles | null;
+  malformed: MalformedEntry[];
+  truncated: boolean;
+  scanTruncated: boolean;
+  loadingMore: boolean;
+  loadMore: () => void;
   refreshing: boolean;
+  error: ApiError | Error | null;
+  onRetry: () => void;
 }) {
   const t = useT();
-  const nodes = useMemo(
-    () => (data?.tasks ?? [])
-      .filter((n) => n.files.length > 0 || n.scope.length > 0),
-    [data],
+  const fileNodes = useMemo(
+    () => nodes.filter((n) => n.files.length > 0 || n.scope.length > 0),
+    [nodes],
   );
-  const indexPresent = data?.index.present === true;
+  const indexPresent = meta?.index.present === true;
   const viaLabel = (v: string) => t(`graph.via.${v}`);
   // worklogTail carries counts only, never the malformed lines: surface
   // the total through MalformedNote with the origin log as the detail,
   // instead of a summed muted paragraph that loses which log failed.
-  const worklogMalformed = data
-    ? data.worklogTail.progress.malformed
-      + data.worklogTail.activity.malformed
+  const worklogMalformed = meta
+    ? meta.worklogTail.progress.malformed
+      + meta.worklogTail.activity.malformed
     : 0;
-  const worklogMalformedDetails = data
+  const worklogMalformedDetails = meta
     ? [
-        ...(data.worklogTail.progress.malformed > 0
-          ? [`progress: ${data.worklogTail.progress.malformed}`]
+        ...(meta.worklogTail.progress.malformed > 0
+          ? [`progress: ${meta.worklogTail.progress.malformed}`]
           : []),
-        ...(data.worklogTail.activity.malformed > 0
-          ? [`activity: ${data.worklogTail.activity.malformed}`]
+        ...(meta.worklogTail.activity.malformed > 0
+          ? [`activity: ${meta.worklogTail.activity.malformed}`]
           : []),
       ]
     : [];
+  // The hook dedupes the combined malformed repeated on every page;
+  // tasks/plans entries are already surfaced in the DAG section.
+  const goalMalformed = malformed.filter(
+    (m) => m.file === 'goals.jsonl');
 
   return (
     <ViewSection
       title={t('graph.impact')}
       description={t('graph.impactDesc')}
       refreshing={refreshing}
-      truncated={data?.truncated === true}
+      truncated={truncated || scanTruncated}
     >
-      {!indexPresent && data !== undefined ? (
+      {!indexPresent && meta !== null ? (
         <EmptyBox>{t('graph.indexAbsent')}</EmptyBox>
       ) : null}
-      {data !== undefined
-      && (data.worklogTail.progress.truncated
-        || data.worklogTail.activity.truncated) ? (
+      {meta !== null
+      && (meta.worklogTail.progress.truncated
+        || meta.worklogTail.activity.truncated) ? (
           <p className="text-xs text-muted-foreground">
             {t('graph.logTruncated')}
           </p>
@@ -392,17 +430,14 @@ function FileImpactSection({
       {/* graphFiles.malformed combines tasks+plans+goals; tasks/plans are
           already surfaced in the DAG section, so only goals render here. */}
       <MalformedNote
-        count={(data?.malformed ?? []).filter(
-          (m) => m.file === 'goals.jsonl').length}
-        details={(data?.malformed ?? [])
-          .filter((m) => m.file === 'goals.jsonl')
-          .map(malformedDetail)}
+        count={goalMalformed.length}
+        details={goalMalformed.map(malformedDetail)}
       />
-      {nodes.length === 0 ? (
+      {fileNodes.length === 0 ? (
         <EmptyBox>{t('graph.impactEmpty')}</EmptyBox>
       ) : (
         <ul className="space-y-3">
-          {nodes.map((n: GraphTaskNode) => (
+          {fileNodes.map((n: GraphTaskNode) => (
             <li key={n.id} className="rounded-md border p-3">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <a
@@ -482,6 +517,25 @@ function FileImpactSection({
           ))}
         </ul>
       )}
+      {truncated ? (
+        <div className="pt-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadMore}
+            disabled={loadingMore}
+          >
+            {loadingMore
+              ? t('common.loading')
+              : t('common.loadMore') + ' (' + nodes.length + ')'}
+          </Button>
+        </div>
+      ) : null}
+      {error ? (
+        <div className="pt-3">
+          <ErrorBox error={error} onRetry={onRetry} />
+        </div>
+      ) : null}
     </ViewSection>
   );
 }
