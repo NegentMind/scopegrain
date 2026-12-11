@@ -320,3 +320,50 @@ describe('PlansView direction metadata', () => {
     expect(screen.queryByText(/owner decision ×/)).not.toBeInTheDocument();
   });
 });
+
+describe('PlansView malformed surfacing', () => {
+  const MALFORMED = [
+    { file: 'broken-plan.json', error: { code: 'PLAN_INVALID', message: 'bad plan' } },
+  ];
+
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  function mockPlansList(plans: PlanSummary[], malformed: PlanList['malformed']) {
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans, malformed });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({ docs: [], truncated: false });
+  }
+
+  it('shows the empty box and the malformed note when only malformed plans exist', async () => {
+    mockPlansList([], MALFORMED);
+    renderPlans();
+
+    expect(await screen.findByText('No plans recorded.')).toBeInTheDocument();
+    expect(
+      screen.getByText('broken-plan.json: PLAN_INVALID'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 malformed entries \(surfaced, not dropped\)/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the malformed note below valid plans', async () => {
+    mockPlansList([LEGACY_SUMMARY], MALFORMED);
+    renderPlans();
+
+    expect(await screen.findByText('legacy-plan')).toBeInTheDocument();
+    expect(
+      screen.getByText('broken-plan.json: PLAN_INVALID'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('No plans recorded.'),
+    ).not.toBeInTheDocument();
+  });
+});

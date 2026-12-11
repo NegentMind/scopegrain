@@ -6,6 +6,7 @@ import {
   api,
   type ApprovalRecord,
   type ApprovalSummary,
+  type MalformedEntry,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -79,6 +80,11 @@ const DETAIL: ApprovalRecord = {
   ],
 };
 
+const MALFORMED: MalformedEntry = {
+  file: 'broken-approval.json',
+  error: { code: 'MALFORMED_NAME', message: 'filename is not a valid id' },
+};
+
 function renderApprovals() {
   return render(
     <TooltipProvider>
@@ -143,5 +149,32 @@ describe('ApprovalsView history rendering', () => {
 
     expect(await screen.findByText('No answers recorded.'))
       .toBeInTheDocument();
+  });
+
+  it('shows the empty state plus the malformed note when only malformed approvals exist', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [], malformed: [MALFORMED], truncated: false,
+    });
+    renderApprovals();
+
+    expect(await screen.findByText('No approvals recorded.'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
+    expect(screen.getByText('broken-approval.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+  });
+
+  it('shows malformed alongside valid approvals without the empty state', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [MALFORMED], truncated: false,
+    });
+    renderApprovals();
+
+    expect((await screen.findAllByText('2')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
+    expect(screen.getByText('broken-approval.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+    expect(screen.queryByText('No approvals recorded.'))
+      .not.toBeInTheDocument();
   });
 });

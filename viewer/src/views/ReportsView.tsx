@@ -19,6 +19,7 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import {
   SelectableRow,
   useRovingTabindex,
@@ -45,6 +46,9 @@ export function ReportsView() {
   if (loading) return <ListSkeleton />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   const reports = data?.reports ?? [];
+  // The reports endpoint surfaces malformed filenames (MALFORMED_NAME /
+  // INVALID_PATH) alongside the valid list; render them via MalformedNote.
+  const malformed = data?.malformed ?? [];
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -80,6 +84,10 @@ export function ReportsView() {
               </TableBody>
             </Table>
           )}
+          <MalformedNote
+            count={malformed.length}
+            details={malformed.map(malformedDetail)}
+          />
         </CardContent>
       </Card>
 

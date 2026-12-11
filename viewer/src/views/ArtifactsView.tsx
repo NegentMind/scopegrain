@@ -37,6 +37,7 @@ import {
   useRovingTabindex,
 } from '@/components/SelectableRow';
 import { DocListItem } from '@/components/DocListItem';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
@@ -76,6 +77,7 @@ export function ArtifactsView() {
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
   const artifactCount = list.data?.artifacts.length ?? 0;
+  const malformed = list.data?.malformed ?? [];
   const docCount = docs.data?.docs.length ?? 0;
 
   return (
@@ -160,6 +162,10 @@ export function ArtifactsView() {
                     </TableBody>
                   </Table>
                 )}
+                <MalformedNote
+                  count={malformed.length}
+                  details={malformed.map(malformedDetail)}
+                />
               </CardContent>
             </Card>
 

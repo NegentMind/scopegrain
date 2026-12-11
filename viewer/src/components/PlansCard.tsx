@@ -32,7 +32,7 @@ import {
 } from '@/components/StatusBits';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { RefreshDot } from '@/components/ViewSection';
-import { MalformedNote } from '@/components/MalformedNote';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import {
   hasVisiblePlanMemberDirection,
   PlanDirectionOverviewBadges,
@@ -246,9 +246,7 @@ export function PlansCard({ query }: { query: ApiState<PlanList> }) {
         )}
         <MalformedNote
           count={data?.malformed.length ?? 0}
-          details={(data?.malformed ?? []).map(
-            (entry) => `${entry.file}: ${entry.error.code}`,
-          )}
+          details={(data?.malformed ?? []).map(malformedDetail)}
         />
       </CardContent>
     </Card>

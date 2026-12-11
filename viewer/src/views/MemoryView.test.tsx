@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { api } from '@/lib/api';
+import { api, type MemoryLogResult } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
 import { MemoryView } from './MemoryView';
@@ -38,5 +38,42 @@ describe('MemoryView log toggle group', () => {
     const items = within(group).getAllByRole('radio');
     expect(items).toHaveLength(5);
     expect(items.map((item) => item.textContent)).toEqual(LOGS);
+  });
+
+  // BC-VI-006: malformed details render defensively — `file: code` when the
+  // (enriched) payload carries file + code, the raw line otherwise; zero
+  // valid entries plus malformed still shows the honest empty box.
+  it('renders the raw line when the entry only carries {line}', async () => {
+    vi.spyOn(api, 'memory').mockResolvedValue({
+      log: 'lessons',
+      entries: [],
+      malformed: [{ line: 'raw-bad-line {' }],
+    });
+    render(<MemoryView />);
+
+    expect(await screen.findByText('No entries yet')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/malformed entries \(surfaced, not dropped\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('raw-bad-line {')).toBeInTheDocument();
+  });
+
+  it('renders file: code when the enriched payload carries it', async () => {
+    const payload = {
+      log: 'lessons',
+      entries: [],
+      malformed: [
+        { file: '.scopegrain/memory/lessons.jsonl', code: 'INVALID_LINE' },
+      ],
+    } as unknown as MemoryLogResult;
+    vi.spyOn(api, 'memory').mockResolvedValue(payload);
+    render(<MemoryView />);
+
+    expect(await screen.findByText('No entries yet')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        '.scopegrain/memory/lessons.jsonl: INVALID_LINE',
+      ),
+    ).toBeInTheDocument();
   });
 });

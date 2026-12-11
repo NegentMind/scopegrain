@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ViewSection } from '@/components/ViewSection';
 import { LifecycleFunnel, usePoll } from '@/components/viz';
 import { toneClasses } from '@/lib/tones';
@@ -30,6 +31,12 @@ export function SystemView() {
   const v = vdb.data?.vantadb;
   const policy = wf.data?.workflow;
   const commands = vc.data?.commands ?? [];
+  const verifyMalformedRaw = (
+    vc.data as unknown as { malformed?: unknown } | undefined
+  )?.malformed;
+  const verifyMalformed: unknown[] = Array.isArray(verifyMalformedRaw)
+    ? verifyMalformedRaw
+    : [];
   const counts = ws.data?.counts.tasksByState ?? {};
 
   const ownerRows: Array<[string, string]> = [
@@ -120,6 +127,7 @@ export function SystemView() {
         refreshing={vc.refreshing}
         truncated={vc.data?.truncated === true}
       >
+        <>
         {commands.length === 0 ? (
           <EmptyBox>{t('system.verifyEmpty')}</EmptyBox>
         ) : (
@@ -148,6 +156,14 @@ export function SystemView() {
             </TableBody>
           </Table>
         )}
+        <MalformedNote
+          count={verifyMalformed.length}
+          details={verifyMalformed
+            .map(malformedDetail)
+            }
+          className="mt-3"
+        />
+        </>
       </ViewSection>
     </div>
   );

@@ -30,7 +30,7 @@ import {
   ErrorBox,
   ListSkeleton,
 } from '@/components/StatusBits';
-import { MalformedNote } from '@/components/MalformedNote';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { fmtDateTime, shortHash } from '@/lib/format';
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
@@ -91,7 +91,7 @@ export function MemoryView() {
         </div>
       </CardHeader>
       <CardContent>
-        {entries.length === 0 && malformed.length === 0 ? (
+        {entries.length === 0 ? (
           <EmptyBox>{t('memory.empty')}</EmptyBox>
         ) : goalsView ? (
           <GoalsTable entries={entries} locale={locale} />
@@ -100,7 +100,9 @@ export function MemoryView() {
         )}
         <MalformedNote
           count={malformed.length}
-          details={malformed.map((m) => m.line)}
+          details={malformed
+            .map(malformedDetail)
+            }
         />
       </CardContent>
     </Card>

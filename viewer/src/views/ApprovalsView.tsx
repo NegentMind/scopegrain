@@ -12,6 +12,7 @@ import { useApi } from '@/lib/useApi';
 import { fmtRel } from '@/lib/format';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { RefreshDot } from '@/components/ViewSection';
 import { usePoll } from '@/components/viz';
 import { toneClasses, type Tone } from '@/lib/tones';
@@ -121,6 +122,7 @@ export function ApprovalsView() {
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   const approvals = data?.approvals ?? [];
+  const malformed = data?.malformed ?? [];
 
   return (
     <div>
@@ -174,6 +176,10 @@ export function ApprovalsView() {
               </TableBody>
             </Table>
           )}
+          <MalformedNote
+            count={malformed.length}
+            details={malformed.map(malformedDetail)}
+          />
         </CardContent>
       </Card>
       {openId && (

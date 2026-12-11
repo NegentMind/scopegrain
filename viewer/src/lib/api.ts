@@ -77,8 +77,11 @@ export interface TaskBlastRadius {
 }
 
 export interface MalformedEntry {
-  file: string;
-  error: { code: string; message: string };
+  file?: string;
+  error?: { code: string; message: string };
+  code?: string;
+  line?: string;
+  id?: string | null;
 }
 
 export interface TaskSummary {
@@ -458,6 +461,7 @@ export interface GraphFiles {
   // older recorded paths exist beyond this view.
   worklogTail: Record<'progress' | 'activity',
     { tail: number; truncated: boolean; malformed: number }>;
+  malformed: MalformedEntry[];
   tasks: GraphTaskNode[];
   tasksTotal: number;
   truncated: boolean;
@@ -658,7 +662,7 @@ export type MemoryLogName =
 export interface MemoryLogResult {
   log: MemoryLogName;
   entries: Record<string, unknown>[];
-  malformed: { line: string }[];
+  malformed: MalformedEntry[];
 }
 
 export interface GoalLinkedTask {
@@ -686,7 +690,7 @@ export interface Goal {
 
 export interface GoalList {
   goals: Goal[];
-  malformed: { line: string }[];
+  malformed: MalformedEntry[];
 }
 
 export interface GoalRollup {
@@ -1146,7 +1150,7 @@ export interface VerifyCommand {
   source: string; approved: boolean; fingerprint: string;
   [k: string]: unknown;
 }
-export interface VerifyResponse { store: string; commands: VerifyCommand[]; truncated: boolean }
+export interface VerifyResponse { store: string; commands: VerifyCommand[]; truncated: boolean; malformed?: MalformedEntry[] }
 
 export interface VantaDBStatus {
   configured: boolean;

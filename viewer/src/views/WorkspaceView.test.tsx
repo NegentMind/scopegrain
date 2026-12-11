@@ -110,6 +110,10 @@ const GRAPH: GraphFiles = {
   tasks: [],
   tasksTotal: 0,
   truncated: false,
+  malformed: [
+    { file: 'tasks/broken.json', error: { code: 'TASK_MALFORMED', message: 'x' } },
+    { file: 'broken-plan.json', error: { code: 'PLAN_INVALID', message: 'y' } },
+  ],
 };
 
 const METRICS: Metrics = {
@@ -132,7 +136,7 @@ const METRICS: Metrics = {
   },
   durationMs: { p50: null, p95: null, p99: null },
   skillOutcomes: {},
-  malformed: [],
+  malformed: [{ file: 'metrics/broken.json', error: { code: 'METRICS_BAD', message: 'x' } }],
 };
 
 function mockWorkspaceApis() {
@@ -222,6 +226,9 @@ describe('WorkspaceView', () => {
     // BC-VI-004: the grid reads checksPassed/checksTotal from the real payload.
     expect(await screen.findByText('75.0%')).toBeInTheDocument();
     expect(screen.getByText('3/4 Checks')).toBeInTheDocument();
+    // BC-VI-006: metrics and graph malformed badges surface on the cards.
+    expect(screen.getByText('1 malformed')).toBeInTheDocument();
+    expect(screen.getByText('2 malformed')).toBeInTheDocument();
   });
 
   it('renders the workspace copy in Spanish', async () => {

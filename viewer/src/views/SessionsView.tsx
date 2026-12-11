@@ -17,6 +17,7 @@ import {
   useRovingTabindex,
 } from '@/components/SelectableRow';
 import { ProgressBar } from '@/components/ProgressBar';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { usePoll } from '@/components/viz';
@@ -129,6 +130,7 @@ export function SessionsView() {
   if (loading) return <ListSkeleton />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   const sessions = data?.sessions ?? [];
+  const malformed = data?.malformed ?? [];
 
   return (
     <div>
@@ -189,6 +191,10 @@ export function SessionsView() {
               </TableBody>
             </Table>
           )}
+          <MalformedNote
+            count={malformed.length}
+            details={malformed.map(malformedDetail)}
+          />
         </CardContent>
       </Card>
       {openId && (

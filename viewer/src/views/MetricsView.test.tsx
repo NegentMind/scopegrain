@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { api, type Metrics, type SessionConsumption } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
+import { clearApiCache } from '@/lib/useApi';
 import { MetricsView } from './MetricsView';
 
 const BASE: Metrics = {
@@ -138,5 +139,55 @@ describe('MetricsView session consumption', () => {
     render(<MetricsView />);
     await screen.findByText('Consumo de sesión');
     expect(screen.getByTestId('posture-badge')).toHaveTextContent('estimado');
+  });
+});
+
+// BC-VI-006: Metrics.malformed must surface (file: code), never drop silently.
+describe('MetricsView malformed surfacing', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders malformed entries as file: code under the content', async () => {
+    mockMetrics({
+      ...BASE,
+      tasks: { ...BASE.tasks, total: 2 },
+      malformed: [
+        {
+          file: '.scopegrain/tasks/T-9/task.json',
+          error: { code: 'INVALID_JSON', message: 'parse failed' },
+        },
+      ],
+    });
+    render(<MetricsView />);
+    expect(
+      await screen.findByText(/malformed entries \(surfaced, not dropped\)/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('.scopegrain/tasks/T-9/task.json: INVALID_JSON'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows an honest empty box plus the note when nothing valid parsed', async () => {
+    mockMetrics({
+      ...BASE,
+      malformed: [
+        {
+          file: '.scopegrain/tasks/T-9/task.json',
+          error: { code: 'INVALID_JSON', message: 'parse failed' },
+        },
+      ],
+    });
+    render(<MetricsView />);
+    expect(await screen.findByText('No entries yet')).toBeInTheDocument();
+    expect(
+      screen.getByText('.scopegrain/tasks/T-9/task.json: INVALID_JSON'),
+    ).toBeInTheDocument();
   });
 });

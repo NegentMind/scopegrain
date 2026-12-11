@@ -35,7 +35,8 @@ import { classifyWork } from '../../core/methodology-data.mjs';
 import { getSession, sessionsDirAbs } from '../../core/sessions.mjs';
 import { getApproval } from '../../core/approvals.mjs';
 import { getResource, loadWorkspaceCatalog } from '../../core/catalog.mjs';
-import { listVerifyCommands } from '../../core/verify-commands.mjs';
+import { listVerifyCommands, validateCommandRecord, verifyStoreRel }
+  from '../../core/verify-commands.mjs';
 import { loadPolicy } from '../../core/policy.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
@@ -883,13 +884,16 @@ export function createApiQueries(ctx, options = {}) {
     const tail = boundedInt(url.searchParams.get('tail'),
       LIMITS.defaultListLimit, { min: 1, max: 1000, label: 'tail' });
     const { entries, malformed } = readWorklog(ctx, log, { tail });
-    return { log, entries, malformed };
+    return { log, entries, malformed: malformed.map((m) => ({
+      file: `${log}.jsonl`, code: 'MALFORMED', line: m.line })) };
   }
 
   // Goals enriched with their linked tasks (task.goalIds -> goal.id)
   // and derived progress: total/done counts and a completion ratio.
   function goals() {
     const base = listGoals(ctx);
+    base.malformed = base.malformed.map((m) => ({
+      file: 'goals.jsonl', code: 'MALFORMED', line: m.line }));
     const taskDir = resolveInside(ctx.projectRoot,
       ctx.config.paths.tasks, 'paths.tasks');
     const linked = new Map();
@@ -1002,11 +1006,26 @@ export function createApiQueries(ctx, options = {}) {
     }
     const scanned = readDirBounded(dir, LIMITS.dirScanCap);
     out.truncated = scanned.truncated;
-    const names = scanned.entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith('-status.json'))
-      .map((entry) => entry.name)
-      .sort()
-      .reverse();
+    const names = [];
+    for (const entry of scanned.entries) {
+      if (!entry.name.endsWith('.json')) continue;
+      if (!entry.isFile() || entry.isSymbolicLink()) {
+        if (entry.name.endsWith('-status.json')) {
+          out.malformed.push({ file: entry.name, error: {
+            code: 'INVALID_PATH',
+            message: 'report entry is not a regular file' } });
+        }
+        continue;
+      }
+      if (!REPORT_NAME_RE.test(entry.name)) {
+        out.malformed.push({ file: entry.name, error: {
+          code: 'MALFORMED_NAME',
+          message: 'report filename does not match <stamp>-status.json' } });
+        continue;
+      }
+      names.push(entry.name);
+    }
+    names.sort().reverse();
     out.reports = names.slice(offset, offset + limit);
     if (offset + out.reports.length < names.length) out.truncated = true;
     return out;
@@ -1444,10 +1463,69 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function verifyCommands() {
-    const { store, commands } = listVerifyCommands(ctx);
-    const page = commands.slice(0, LIMITS.maxListLimit);
-    return { store, commands: page,
-      truncated: commands.length > page.length };
+    try {
+      const { store, commands } = listVerifyCommands(ctx);
+      const page = commands.slice(0, LIMITS.maxListLimit);
+      return { store, commands: page, malformed: [],
+        truncated: commands.length > page.length };
+    } catch (e) {
+      if (!e || e.code !== 'VERIFY_STORE_MALFORMED') throw e;
+      // Salvage pass (BC-VI-006 inverse case): one invalid entry must not
+      // tank the whole section — surface invalid entries as malformed and
+      // keep the valid commands readable.
+      const store = verifyStoreRel(ctx);
+      const malformed = [];
+      const commands = [];
+      try {
+        const raw = JSON.parse(fs.readFileSync(
+          resolveInside(ctx.projectRoot, store, 'verify store'), 'utf8'));
+        if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+            && Array.isArray(raw.commands)) {
+          // Envelope violations surface as their own malformed entry while
+          // per-record salvage continues (schema, unknown keys, oversize).
+          const envelopeIssues = [];
+          if (raw.schemaVersion !== 1) {
+            envelopeIssues.push('schemaVersion is not 1');
+          }
+          for (const k of Object.keys(raw)) {
+            if (k !== 'schemaVersion' && k !== 'commands') {
+              envelopeIssues.push(`unknown key '${k}'`);
+            }
+          }
+          if (raw.commands.length > 128) {
+            envelopeIssues.push(`commands exceeds 128 entries (${raw.commands.length})`);
+          }
+          if (envelopeIssues.length > 0) {
+            malformed.push({ file: store, error: {
+              code: 'VERIFY_STORE_MALFORMED',
+              message: `verify store envelope invalid: ${envelopeIssues.join('; ')}` } });
+          }
+          const seen = new Set();
+          for (const rec of raw.commands) {
+            try {
+              validateCommandRecord(rec);
+              if (seen.has(rec.id)) {
+                throw err('VERIFY_STORE_MALFORMED',
+                  `duplicate command id '${rec.id}'`);
+              }
+              seen.add(rec.id);
+              commands.push({ ...rec, argv: [...rec.argv] });
+            } catch (ex) {
+              malformed.push({ file: store,
+                id: typeof rec?.id === 'string' ? rec.id : null,
+                error: toErrorPayload(ex) });
+            }
+          }
+        } else {
+          malformed.push({ file: store, error: toErrorPayload(e) });
+        }
+      } catch {
+        malformed.push({ file: store, error: toErrorPayload(e) });
+      }
+      const page = commands.slice(0, LIMITS.maxListLimit);
+      return { store, commands: page, malformed,
+        truncated: commands.length > page.length };
+    }
   }
 
   function vantadb() {
@@ -1530,7 +1608,7 @@ export function createApiQueries(ctx, options = {}) {
       }
     }
 
-    const { tasks: all } = listTasks(ctx);
+    const { tasks: all, malformed: taskMalformed } = listTasks(ctx);
     const page = all.slice(offset, offset + limit);
     const nodes = page.map((taskRec) => {
       const via = new Map();
@@ -1568,8 +1646,8 @@ export function createApiQueries(ctx, options = {}) {
       };
     });
 
-    const { goals: goalList } = listGoals(ctx);
-    const { plans: planList } = listPlans(ctx);
+    const { goals: goalList, malformed: goalMalformed } = listGoals(ctx);
+    const { plans: planList, malformed: planMalformed } = listPlans(ctx);
     return {
       schemaVersion: 1,
       index: index === null ? { present: false } : {
@@ -1587,6 +1665,12 @@ export function createApiQueries(ctx, options = {}) {
         members: p.tasks.map((t) => ({ key: t.key, id: t.id })),
       })),
       worklogTail,
+      malformed: [
+        ...taskMalformed,
+        ...planMalformed,
+        ...goalMalformed.map((m) => ({
+          file: 'goals.jsonl', code: 'MALFORMED', line: m.line })),
+      ],
       tasks: nodes,
       tasksTotal: all.length,
       truncated: offset + nodes.length < all.length,

@@ -25,7 +25,7 @@ import {
   OwnershipBadge,
   ShortId,
 } from '@/components/StatusBits';
-import { MalformedNote } from '@/components/MalformedNote';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
 import {
   SelectableRow,
@@ -185,7 +185,7 @@ export function CapturesView() {
           ) : null}
         </CardHeader>
         <CardContent>
-          {captures.length === 0 && malformed.length === 0 ? (
+          {captures.length === 0 ? (
             <EmptyBox>{t('captures.empty')}</EmptyBox>
           ) : (
             <Table>
@@ -248,7 +248,10 @@ export function CapturesView() {
               </TableBody>
             </Table>
           )}
-          <MalformedNote count={malformed.length} />
+          <MalformedNote
+            count={malformed.length}
+            details={malformed.map(malformedDetail)}
+          />
           {captures.length > 0 && !selected ? (
             <p className="pt-3 text-xs text-muted-foreground">
               {t('captures.selectHint')}

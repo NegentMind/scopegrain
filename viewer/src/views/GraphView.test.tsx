@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  api,
+  type GraphFiles,
+  type MalformedEntry,
+} from '@/lib/api';
+import { setLocale } from '@/lib/i18n';
+import { clearApiCache } from '@/lib/useApi';
+import { GraphView } from './GraphView';
+
+const TASK_MALFORMED: MalformedEntry = {
+  file: 'broken-task.json',
+  error: { code: 'MALFORMED_NAME', message: 'filename is not a valid id' },
+};
+
+const PLAN_MALFORMED: MalformedEntry = {
+  file: 'broken-plan.json',
+  error: { code: 'MALFORMED_NAME', message: 'filename is not a valid id' },
+};
+
+function graphFiles(
+  progressMalformed = 0,
+  activityMalformed = 0,
+  malformed: MalformedEntry[] = [],
+): GraphFiles {
+  return {
+    schemaVersion: 1,
+    index: { present: true },
+    goals: [],
+    plans: [],
+    worklogTail: {
+      progress: { tail: 1000, truncated: false, malformed: progressMalformed },
+      activity: { tail: 1000, truncated: false, malformed: activityMalformed },
+    },
+    tasks: [],
+    tasksTotal: 0,
+    truncated: false,
+    malformed,
+  };
+}
+
+function mockGraphApis({
+  tasksMalformed = [],
+  plansMalformed = [],
+  progressMalformed = 0,
+  activityMalformed = 0,
+  graphMalformed = [],
+}: {
+  tasksMalformed?: MalformedEntry[];
+  plansMalformed?: MalformedEntry[];
+  progressMalformed?: number;
+  activityMalformed?: number;
+  graphMalformed?: MalformedEntry[];
+} = {}) {
+  vi.spyOn(api, 'tasks').mockResolvedValue({
+    tasks: [], malformed: tasksMalformed, truncated: false,
+  });
+  vi.spyOn(api, 'plans').mockResolvedValue({
+    plans: [], malformed: plansMalformed,
+  });
+  vi.spyOn(api, 'graphFiles').mockResolvedValue(
+    graphFiles(progressMalformed, activityMalformed, graphMalformed),
+  );
+  vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+    suggestions: [], tasksTotal: 0,
+  });
+}
+
+function renderGraph() {
+  return render(
+    <TooltipProvider>
+      <GraphView />
+    </TooltipProvider>,
+  );
+}
+
+describe('GraphView malformed surfacing', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('surfaces task and plan malformed entries in the DAG section when no valid nodes exist', async () => {
+    mockGraphApis({
+      tasksMalformed: [TASK_MALFORMED],
+      plansMalformed: [PLAN_MALFORMED],
+    });
+    renderGraph();
+
+    expect(await screen.findByText('No dependencies or relations recorded yet.'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/2 malformed entries/)).toBeInTheDocument();
+    expect(screen.getByText('broken-task.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+    expect(screen.getByText('broken-plan.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+  });
+
+  it('surfaces worklog tail malformed counts by origin log in the file impact section', async () => {
+    mockGraphApis({ progressMalformed: 2, activityMalformed: 1 });
+    renderGraph();
+
+    expect(await screen.findByText('progress: 2')).toBeInTheDocument();
+    expect(screen.getByText('activity: 1')).toBeInTheDocument();
+    expect(screen.getByText(/3 malformed entries/)).toBeInTheDocument();
+    // The DAG section itself has nothing malformed in this payload.
+    expect(screen.queryByText(/2 malformed entries/))
+      .not.toBeInTheDocument();
+  });
+
+  it('surfaces each malformed entry exactly once across DAG and file impact', async () => {
+    const goalEntry: MalformedEntry = {
+      file: 'goals.jsonl', code: 'MALFORMED', line: '{broken',
+    };
+    mockGraphApis({
+      tasksMalformed: [TASK_MALFORMED],
+      plansMalformed: [PLAN_MALFORMED],
+      graphMalformed: [TASK_MALFORMED, PLAN_MALFORMED, goalEntry],
+    });
+    renderGraph();
+
+    expect(await screen.findByText('broken-task.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+    expect(screen.getAllByText('broken-task.json: MALFORMED_NAME'))
+      .toHaveLength(1);
+    expect(screen.getAllByText('broken-plan.json: MALFORMED_NAME'))
+      .toHaveLength(1);
+    expect(screen.getAllByText(/goals\.jsonl: MALFORMED/)).toHaveLength(1);
+  });
+});

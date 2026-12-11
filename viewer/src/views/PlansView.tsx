@@ -24,6 +24,7 @@ import {
   StateBadge,
 } from '@/components/StatusBits';
 import { DocPanel } from '@/components/DocPanel';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ViewSection } from '@/components/ViewSection';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,7 @@ export function PlansView() {
   if (docs.error) return <ErrorBox error={docs.error} onRetry={docs.reload} />;
 
   const semantic = plans.data?.plans ?? [];
+  const malformed = plans.data?.malformed ?? [];
   const docList = docs.data?.docs ?? [];
 
   return (
@@ -102,6 +104,10 @@ export function PlansView() {
               ))}
             </ul>
           )}
+          <MalformedNote
+            count={malformed.length}
+            details={malformed.map(malformedDetail)}
+          />
         </ViewSection>
 
         <ViewSection

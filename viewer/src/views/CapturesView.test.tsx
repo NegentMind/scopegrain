@@ -118,4 +118,38 @@ describe('CapturesView detail rendering', () => {
       .toBeInTheDocument();
     expect(screen.getByText('Ownership not confirmed')).toBeInTheDocument();
   });
+
+  it('surfaces malformed entries with file and code, empty-honest when none are valid', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [],
+      malformed: [{
+        file: 'captures/broken.json',
+        error: { code: 'CAPTURE_MALFORMED', message: 'bad note' },
+      }],
+      truncated: false,
+    });
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    expect(await screen.findByText('No captures recorded.'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/captures\/broken\.json: CAPTURE_MALFORMED/))
+      .toBeInTheDocument();
+    expect(document.querySelector('table')).toBeNull();
+  });
+
+  it('shows valid captures together with the malformed note', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED],
+      malformed: [{
+        file: 'captures/broken.json',
+        error: { code: 'CAPTURE_MALFORMED', message: 'bad note' },
+      }],
+      truncated: false,
+    });
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    expect(await screen.findByText('Locale preference')).toBeInTheDocument();
+    expect(screen.getByText(/captures\/broken\.json: CAPTURE_MALFORMED/))
+      .toBeInTheDocument();
+  });
 });

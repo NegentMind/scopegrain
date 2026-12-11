@@ -28,7 +28,7 @@ import {
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
-import { MalformedNote } from '@/components/MalformedNote';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { useLocale, useT } from '@/lib/i18n';
 
@@ -62,7 +62,7 @@ export function JournalView() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {ops.length === 0 && malformed.length === 0 ? (
+          {ops.length === 0 ? (
             <EmptyBox>{t('journal.empty')}</EmptyBox>
           ) : (
             <Table>
@@ -110,7 +110,10 @@ export function JournalView() {
               </TableBody>
             </Table>
           )}
-          <MalformedNote count={malformed.length} />
+          <MalformedNote
+            count={malformed.length}
+            details={malformed.map(malformedDetail)}
+          />
         </CardContent>
       </Card>
 

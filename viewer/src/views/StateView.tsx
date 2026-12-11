@@ -1,11 +1,8 @@
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
-import {
-  Alert, AlertDescription, AlertTitle,
-} from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle } from 'lucide-react';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { api, type ChecklistItemStatus } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useT, useTEnum } from '@/lib/i18n';
@@ -150,7 +147,7 @@ export function StateView() {
             <ErrorBox error={chk.error} onRetry={chk.reload} />
           ) : (
             <>
-              {checklists.length === 0 && malformed.length === 0 ? (
+              {checklists.length === 0 ? (
                 <EmptyBox>{t('checklists.empty')}</EmptyBox>
               ) : (
                 checklists.map((c) => (
@@ -201,23 +198,11 @@ export function StateView() {
                   </div>
                 ))
               )}
-              {malformed.length > 0 ? (
-                <Alert variant="destructive">
-                  <AlertTriangle />
-                  <AlertTitle>
-                    {malformed.length} {t('common.malformedEntries')}
-                  </AlertTitle>
-                  <AlertDescription>
-                    <ul className="space-y-0.5">
-                      {malformed.map((m, i) => (
-                        <li key={i} className="font-mono">
-                          {m.file}: {m.error.code}
-                        </li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              ) : null}
+              <MalformedNote
+                count={malformed.length}
+                details={malformed.map(malformedDetail)}
+                className="mt-0"
+              />
             </>
           )}
         </CardContent>

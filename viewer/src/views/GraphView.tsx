@@ -8,6 +8,7 @@ import {
 import { useApi } from '@/lib/useApi';
 import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { Badge } from '@/components/ui/badge';
 import { ViewSection } from '@/components/ViewSection';
 import { TaskDag, usePoll } from '@/components/viz';
@@ -133,6 +134,14 @@ export function GraphView() {
   const totalEdges =
     planDags.reduce((a, d) => a + d.edges.length, 0) + taskGraph.edges.length;
   const empty = planDags.length === 0 && taskGraph.nodes.length === 0;
+  // Single source per entry: the DAG section surfaces tasks+plans malformed
+  // from the payloads this view already fetches; graphFiles.malformed
+  // (tasks+plans+goals combined) is filtered to goals-only in FileImpact
+  // so no entry renders twice.
+  const dagMalformed = [
+    ...(tasksApi.data?.malformed ?? []),
+    ...(plansApi.data?.malformed ?? []),
+  ];
   const href = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
 
   return (
@@ -184,6 +193,10 @@ export function GraphView() {
             <DagLegend />
           </div>
         )}
+        <MalformedNote
+          count={dagMalformed.length}
+          details={dagMalformed.map(malformedDetail)}
+        />
       </ViewSection>
       <FileImpactSection
         data={impactApi.data ?? undefined}
@@ -337,6 +350,23 @@ function FileImpactSection({
   );
   const indexPresent = data?.index.present === true;
   const viaLabel = (v: string) => t(`graph.via.${v}`);
+  // worklogTail carries counts only, never the malformed lines: surface
+  // the total through MalformedNote with the origin log as the detail,
+  // instead of a summed muted paragraph that loses which log failed.
+  const worklogMalformed = data
+    ? data.worklogTail.progress.malformed
+      + data.worklogTail.activity.malformed
+    : 0;
+  const worklogMalformedDetails = data
+    ? [
+        ...(data.worklogTail.progress.malformed > 0
+          ? [`progress: ${data.worklogTail.progress.malformed}`]
+          : []),
+        ...(data.worklogTail.activity.malformed > 0
+          ? [`activity: ${data.worklogTail.activity.malformed}`]
+          : []),
+      ]
+    : [];
 
   return (
     <ViewSection
@@ -350,19 +380,24 @@ function FileImpactSection({
       ) : null}
       {data !== undefined
       && (data.worklogTail.progress.truncated
-        || data.worklogTail.activity.truncated
-        || data.worklogTail.progress.malformed > 0
-        || data.worklogTail.activity.malformed > 0) ? (
+        || data.worklogTail.activity.truncated) ? (
           <p className="text-xs text-muted-foreground">
             {t('graph.logTruncated')}
-            {(data.worklogTail.progress.malformed
-              + data.worklogTail.activity.malformed) > 0
-              ? ` ${t('graph.logMalformed').replace('{n}', String(
-                  data.worklogTail.progress.malformed
-                  + data.worklogTail.activity.malformed))}`
-              : ''}
           </p>
         ) : null}
+      <MalformedNote
+        count={worklogMalformed}
+        details={worklogMalformedDetails}
+      />
+      {/* graphFiles.malformed combines tasks+plans+goals; tasks/plans are
+          already surfaced in the DAG section, so only goals render here. */}
+      <MalformedNote
+        count={(data?.malformed ?? []).filter(
+          (m) => m.file === 'goals.jsonl').length}
+        details={(data?.malformed ?? [])
+          .filter((m) => m.file === 'goals.jsonl')
+          .map(malformedDetail)}
+      />
       {nodes.length === 0 ? (
         <EmptyBox>{t('graph.impactEmpty')}</EmptyBox>
       ) : (

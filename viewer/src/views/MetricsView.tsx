@@ -18,6 +18,7 @@ import { useApi } from '@/lib/useApi';
 import { pct } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 
 // pct() yields null for a 0 denominator — a 0/0 ratio renders '—', never
 // a fake 100.0% (audit P2-11).
@@ -146,6 +147,7 @@ export function MetricsView() {
     m?.verification.firstTryTotal ?? 0,
   );
 
+  const malformed = m?.malformed ?? [];
   const sorted = (rec: Record<string, number> | undefined) =>
     Object.entries(rec ?? {}).sort((a, b) => b[1] - a[1]);
   const skills = Object.entries(m?.skillOutcomes ?? {}).sort((a, b) =>
@@ -153,7 +155,8 @@ export function MetricsView() {
   );
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2">
       <Card>
         {/* No duplicated CardHeader: the view header already titles this
             card; only the derivation caveat stays, as a muted note. */}
@@ -270,6 +273,12 @@ export function MetricsView() {
           ) : null}
         </CardContent>
       </Card>
+      </div>
+      <MalformedNote
+        count={malformed.length}
+        details={malformed.map(malformedDetail)}
+        className="mt-0"
+      />
     </div>
   );
 }

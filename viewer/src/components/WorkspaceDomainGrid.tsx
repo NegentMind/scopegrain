@@ -480,6 +480,9 @@ function JournalDomainCard({ summary }: { summary: WorkspaceSummary }) {
   );
 }
 
+// No malformed badge here by design: the workspace summary carries only
+// per-kind counts (no malformed source); corrupt artifact entries are
+// surfaced in ArtifactsView, which lists the full malformed[] payload.
 function ArtifactsDomainCard({ summary }: { summary: WorkspaceSummary }) {
   const t = useT();
   const te = useTEnum();
@@ -675,6 +678,7 @@ function GraphDomainCard() {
   const malformedTail = graph
     ? graph.worklogTail.progress.malformed + graph.worklogTail.activity.malformed
     : 0;
+  const malformedGraph = malformedTail + (graph?.malformed?.length ?? 0);
   return (
     <DomainCard
       title={t('nav.graph')}
@@ -700,7 +704,7 @@ function GraphDomainCard() {
             <Badge variant="secondary" className="font-mono text-xs">
               {graph.plans.length} {t('workspace.plansCount')}
             </Badge>
-            <MalformedBadge count={malformedTail} />
+            <MalformedBadge count={malformedGraph} />
           </>
         ) : null}
       </Metric>
@@ -741,6 +745,7 @@ function MetricsDomainCard() {
             </Badge>
           </>
         ) : null}
+        <MalformedBadge count={metrics?.malformed?.length ?? 0} tone="err" />
       </Metric>
     </DomainCard>
   );
@@ -788,6 +793,14 @@ function SystemDomainCard({ summary }: { summary: WorkspaceSummary }) {
   const firstError = vantadb.error ?? verify.error ?? workflow.error;
   const commands = verify.data?.commands ?? [];
   const approved = commands.filter((command) => command.approved).length;
+  // BC-VI-006: VerifyResponse has no typed malformed yet; surface it
+  // defensively when the API attaches it (same cast as SystemView).
+  const verifyMalformedRaw = (
+    verify.data as unknown as { malformed?: unknown } | undefined
+  )?.malformed;
+  const verifyMalformedCount = Array.isArray(verifyMalformedRaw)
+    ? verifyMalformedRaw.length
+    : 0;
   const backend = vantadb.data?.vantadb;
   const transitions = workflow.data?.workflow.transitions ?? null;
   const openTasks = transitions === null
@@ -829,6 +842,7 @@ function SystemDomainCard({ summary }: { summary: WorkspaceSummary }) {
             {t('workspace.truncatedWindow')}
           </Badge>
         ) : null}
+        <MalformedBadge count={verifyMalformedCount} />
         {firstError ? (
           <Badge variant="outline" className={toneClasses('err').badge}>
             {errorCode(firstError) ?? t('common.requestFailed')}

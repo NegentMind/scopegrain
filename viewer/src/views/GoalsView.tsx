@@ -17,7 +17,7 @@ import {
 } from '@/components/StatusBits';
 import { ProgressBar } from '@/components/ProgressBar';
 import { TaskLinkRow } from '@/components/TaskLinkRow';
-import { MalformedNote } from '@/components/MalformedNote';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { shortHash } from '@/lib/format';
 import { toneClasses, type Tone } from '@/lib/tones';
 
@@ -38,7 +38,7 @@ export function GoalsView() {
 
   return (
     <div className="space-y-3">
-      {goals.length === 0 && malformed.length === 0 ? (
+      {goals.length === 0 ? (
         <EmptyBox>{t('goals.empty')}</EmptyBox>
       ) : (
         goals.map((g) => {
@@ -131,7 +131,9 @@ export function GoalsView() {
       )}
       <MalformedNote
         count={malformed.length}
-        details={malformed.map((m) => m.line)}
+        details={malformed
+          .map(malformedDetail)
+          }
         className="mt-0"
       />
     </div>

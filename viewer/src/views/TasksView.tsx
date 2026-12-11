@@ -39,7 +39,7 @@ import {
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
-import { MalformedNote } from '@/components/MalformedNote';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import {
   DISPOSITION_TONE,
   TaskDetailPanel,
@@ -269,7 +269,7 @@ export function TasksView() {
           )}
           <MalformedNote
             count={malformed.length}
-            details={malformed.map((m) => `${m.file}: ${m.error.code}`)}
+            details={malformed.map(malformedDetail)}
           />
         </CardContent>
       </Card>
