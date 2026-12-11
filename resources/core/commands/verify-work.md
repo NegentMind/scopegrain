@@ -7,7 +7,8 @@ description: Execute or prescribe scoped verification and preserve raw evidence.
 Router over `unified-review` — load that skill and run its flow for the
 selected mode; this file owns only mode selection and the output
 contract. If the owner passes a named project profile, use it.
-Role: `verification-engineer`. Governing rule: `rules/evidence`.
+Role: `verification-engineer`. Governing rules: `rules/evidence`,
+`rules/touchset-scope`.
 
 Findings register per `prompts/finding-record`; the verification outcome
 lands in the continuation/state record per `prompts/session-recitation`.
@@ -40,6 +41,13 @@ lands in the continuation/state record per `prompts/session-recitation`.
    first failure ("FAILED at <gate> — aborting" / "CERTIFY PASSED —
    safe to push"). Covers compatibility boundaries; neither mode changes
    the quality floor or authorizes installations or services.
+6. **TouchSet scope (`rules/touchset-scope`):** contrast the diff
+   against its recorded base (including untracked files) with the
+   task's declared path globs; record in the task verification record
+   the base, the declared globs, the per-path match result and the
+   evidence command. Any path outside the globs — or a missing/malformed
+   TouchSet — is a finding, never an auto-fix: it closes only by
+   recorded waiver, correction with fresh re-verification, or relaunch.
 
 ## Authority and verification
 
