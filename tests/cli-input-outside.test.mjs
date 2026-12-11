@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
@@ -188,7 +189,7 @@ test('eval replay --baseline outside warns; inside is silent', async () => {
 
 // ---------- positional FILE family (journal verify-anchor) ----------
 
-test('journal verify-anchor FILE outside warns when --project is bound; inside is silent', async () => {
+test('journal verify-anchor FILE outside warns when --project is bound or only --config binds; inside and unbound are silent', async () => {
   const { dir } = enrolled();
   const outside = `${dir}-anchor.json`;
   try {
@@ -205,6 +206,45 @@ test('journal verify-anchor FILE outside warns when --project is bound; inside i
     assert.equal(await run(
       ['journal', 'verify-anchor', inside, '--project', dir], io2), 0);
     assert.deepEqual(io2.out.stderr, []);
+
+    // Only --config (no --project): the handler still binds a project
+    // (projectFlag() detects the fixture root from cwd), so the same
+    // warning must fire. chdir into the fixture so detection resolves
+    // the same root the handler binds.
+    const prevCwd = process.cwd();
+    process.chdir(dir);
+    try {
+      const ioConfig = fakeIO();
+      assert.equal(await run(
+        ['journal', 'verify-anchor', outside,
+          '--config', '.scopegrain/config.json'], ioConfig), 0);
+      assert.equal(warnings(ioConfig).length, 1);
+      assert.match(warnings(ioConfig)[0].warning.message,
+        /^FILE resolves outside the project root: /);
+
+      const ioConfigInside = fakeIO();
+      assert.equal(await run(
+        ['journal', 'verify-anchor', inside,
+          '--config', '.scopegrain/config.json'], ioConfigInside), 0);
+      assert.deepEqual(ioConfigInside.out.stderr, []);
+    } finally { process.chdir(prevCwd); }
+
+    // --config alone with no resolvable project: the handler cannot
+    // bind (projectFlag() requires --project), so no warning fires.
+    // (os.tmpdir(), not makeTempDir: the latter lives under tests/.tmp,
+    // inside this repo's own project tree, so detection would find it.)
+    const noProj = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'sg-input-outside-noproj-'));
+    try {
+      process.chdir(noProj);
+      const ioUnresolved = fakeIO();
+      assert.equal(await run(
+        ['journal', 'verify-anchor', outside,
+          '--config', '.scopegrain/config.json'], ioUnresolved), 2);
+      assert.equal(warnings(ioUnresolved).length, 0);
+      assert.equal(JSON.parse(ioUnresolved.out.stderr.at(-1)).error.code,
+        'INVALID_ARGS');
+    } finally { process.chdir(prevCwd); cleanup(noProj); }
 
     // No --project: the verb binds no project, so there is no referent
     // for the warning (documented exception).

@@ -141,8 +141,10 @@ and simply stop being silent.
 - `--answers` on `init`, measured against the target `--project`
   directory (the project does not exist yet; `init` never binds by
   detection).
-- The positional `FILE` of `journal verify-anchor` when `--project` is
-  passed explicitly (without `--project`, that verb binds no project).
+- The positional `FILE` of `journal verify-anchor` when the verb binds a
+  project (`--project` explicitly, or `--config` alone with the root
+  detected from cwd via `projectFlag()`; with neither `--project` nor
+  `--config`, that verb binds no project).
 
 **Exceptions without warning, by design** (these are not silent reads of a
 project document from outside):

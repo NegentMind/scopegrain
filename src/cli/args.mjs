@@ -102,9 +102,15 @@ export function warnInputOutsideProject(io, cmdKey, spec, flags, rest) {
     // init names the directory to initialize; it never binds by detection.
     boundProject = flags['--project'] ?? null;
   } else if (cmdKey === 'journal verify-anchor') {
-    // The handler resolves a project only when --project/--config was
-    // passed explicitly; without it the verb is standalone verification.
-    boundProject = flags['--project'] ?? null;
+    // Mirror the handler (src/cli/journal.mjs): it binds a project iff
+    // --project or --config was passed, resolving the root through
+    // projectFlag() (explicit flag, else cwd detection). With neither
+    // flag the verb is standalone verification and binds nothing; with
+    // --config but no detectable root, projectFlag() rejects in the
+    // handler, so there is still no resolved root to warn against.
+    boundProject = flags['--project']
+      ?? (flags['--config'] !== undefined
+        ? detectProjectRoot(process.cwd()) : null);
   } else if (spec.flags.includes('--project')) {
     // Mirror projectFlag(): explicit flag wins, else cwd detection.
     boundProject = flags['--project'] ?? detectProjectRoot(process.cwd());

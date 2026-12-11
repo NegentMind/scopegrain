@@ -85,7 +85,8 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
 - An operator-supplied input document resolving outside the resolved
   project root — `--input`, `--baseline`, `--answers`, `--evidence` or
   `--assessment` on a project-bound verb, or the positional `FILE` of
-  `journal verify-anchor` with `--project` — emits an
+  `journal verify-anchor` when a project is bound (`--project`, or
+  `--config` with a detected root) — emits an
   `INPUT_OUTSIDE_PROJECT` warning on stderr **before dispatch** (also when
   dispatch later fails): advisory defense-in-depth, never a block;
   TEMP inputs from the operator's own tooling keep working. Operator

@@ -136,8 +136,10 @@ típico: funcionan igual y simplemente dejan de ser silenciosos.
 - `--evidence` en `task transition`.
 - `--answers` en `init`, medido contra el directorio destino de
   `--project` (el proyecto aún no existe; `init` nunca liga por detección).
-- El `FILE` posicional de `journal verify-anchor` cuando se pasa
-  `--project` explícito (sin `--project`, ese verbo no liga proyecto).
+- El `FILE` posicional de `journal verify-anchor` cuando el verbo liga
+  proyecto (`--project` explícito, o solo `--config` con el root detectado
+  desde cwd vía `projectFlag()`; sin `--project` ni `--config`, ese verbo
+  no liga proyecto).
 
 **Excepciones sin aviso, por diseño** (no son lecturas silenciosas de un
 documento de proyecto desde fuera):

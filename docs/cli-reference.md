@@ -90,7 +90,8 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
 - Un documento de entrada del operador que resuelve fuera del proyecto
   resuelto — `--input`, `--baseline`, `--answers`, `--evidence` o
   `--assessment` en un verbo ligado a proyecto, o el `FILE` posicional de
-  `journal verify-anchor` con `--project` — emite un aviso
+  `journal verify-anchor` cuando se liga proyecto (`--project`, o solo
+  `--config` con root detectado) — emite un aviso
   `INPUT_OUTSIDE_PROJECT` en stderr **antes del dispatch** (también cuando
   el dispatch luego falla): defensa en profundidad declarativa, nunca un
   bloqueo; los inputs en TEMP del tooling propio siguen funcionando. Las
