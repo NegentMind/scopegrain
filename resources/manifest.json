@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.14",
+  "version": "0.1.15",
   "entries": [
     {
       "kind": "command",
@@ -1688,6 +1688,13 @@
       "id": "model-routing-categories",
       "path": "resources/core/references/model-routing-categories.md",
       "description": "Work-category taxonomy mapped to agent role and abstract model tier, including deep-high escalation without redelegation.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "telemetry-retention",
+      "path": "resources/core/references/telemetry-retention.md",
+      "description": "Retention bands for derived local telemetry: raw -> daily rollup -> purge, declared disk budget, safe default without policy.",
       "tier": "core"
     },
     {
