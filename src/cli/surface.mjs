@@ -580,6 +580,9 @@ export const COMMAND_SPECS = {
   'plan status': {
     flags: ['--project', '--config'], pos: 1, usage: 'plan status KEY',
   },
+  'plan validate': {
+    flags: ['--project', '--config'], pos: 1, usage: 'plan validate KEY',
+  },
   'plan preview': {
     flags: ['--project', '--config'], pos: 1, usage: 'plan preview KEY',
   },
@@ -743,6 +746,23 @@ export const COMMAND_SPECS = {
     pos: 0,
     usage: 'view --project PATH [--config REL] [--port N] [--host ADDR] [--allow-write] [--no-reload]',
   },
+  'worktree create': {
+    flags: ['--project', '--config', '--branch', '--base', '--path',
+      '--task', '--plan', '--apply'], pos: 1,
+    usage: 'worktree create NAME --project PATH [--branch NAME] [--base REF] [--path DIR] [--task UUID] [--plan KEY] [--apply]',
+  },
+  'worktree list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'worktree list --project PATH [--config REL]',
+  },
+  'worktree remove': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'worktree remove NAME|PATH --project PATH [--apply]',
+  },
+  'worktree sync': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'worktree sync NAME|PATH --project PATH [--apply]',
+  },
 };
 
 // Aliases are derived from canonical catalog command ids at dispatch time;
@@ -802,6 +822,7 @@ const FAMILY_DESCRIPTIONS = {
   verify: 'supervised verification commands (approve, run)',
   rule: 'local overlay rule lifecycle (propose, approve, archive, import)',
   eval: 'deterministic eval replay floor (fixture-driven packet regression)',
+  worktree: 'pure-git linked worktrees (create/list/remove/sync, no host sessions)',
 };
 
 export function describeCommand(name) {

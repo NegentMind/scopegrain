@@ -21,6 +21,7 @@ const EXPECTED_HANDLERS = [
   'cmdResource', 'cmdRestore', 'cmdRule', 'cmdSavepoint', 'cmdSession', 'cmdStructure',
   'cmdTask', 'cmdTypedArtifact', 'cmdUninstall', 'cmdUpdate', 'cmdUserConfig',
   'cmdVantaDB', 'cmdVerify', 'cmdView', 'cmdWorkflow', 'cmdWorkspace',
+  'cmdWorktree',
 ];
 
 test('cli.mjs is a thin dispatcher with no command handler definitions', () => {
@@ -38,7 +39,7 @@ test('the dispatcher shim and canonical command specs expose identical verbs', (
   const shimVerbs = extractCliVerbs(source);
   assert.ok(shimVerbs !== null);
   assert.deepEqual(shimVerbs, Object.keys(COMMAND_SPECS));
-  assert.equal(shimVerbs.length, 175);
+  assert.equal(shimVerbs.length, 180);
 });
 
 test('all command handlers are exported from cli modules without a cycle to cli.mjs', () => {

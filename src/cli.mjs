@@ -57,6 +57,7 @@ const cmdInvestigate = lazyCmd('./cli/assess.mjs', 'cmdInvestigate');
 const cmdVerify = lazyCmd('./cli/verify.mjs', 'cmdVerify');
 const cmdRule = lazyCmd('./cli/rule.mjs', 'cmdRule');
 const cmdView = lazyCmd('./cli/view.mjs', 'cmdView');
+const cmdWorktree = lazyCmd('./cli/worktree.mjs', 'cmdWorktree');
 
 // Documented-surface anchor only: docs-cli-drift parses this literal
 // (extractCliVerbs) and tests/cli-modularization asserts it stays in parity
@@ -199,6 +200,7 @@ export const COMMANDS = {
   'plan show': COMMAND_SPECS['plan show'],
   'plan next': COMMAND_SPECS['plan next'],
   'plan status': COMMAND_SPECS['plan status'],
+  'plan validate': COMMAND_SPECS['plan validate'],
   'plan preview': COMMAND_SPECS['plan preview'],
   'plan conclude': COMMAND_SPECS['plan conclude'],
   'artifact add': COMMAND_SPECS['artifact add'],
@@ -239,6 +241,10 @@ export const COMMANDS = {
   'rule archive': COMMAND_SPECS['rule archive'],
   'rule import': COMMAND_SPECS['rule import'],
   view: COMMAND_SPECS['view'],
+  'worktree create': COMMAND_SPECS['worktree create'],
+  'worktree list': COMMAND_SPECS['worktree list'],
+  'worktree remove': COMMAND_SPECS['worktree remove'],
+  'worktree sync': COMMAND_SPECS['worktree sync'],
 };
 
 const VALUE_FLAGS = new Set([
@@ -256,6 +262,7 @@ const VALUE_FLAGS = new Set([
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr',
   '--skills', '--phase', '--token-budget', '--clear',
+  '--branch', '--base', '--path', '--plan',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -583,6 +590,8 @@ export async function run(argv, io) {
       result = await cmdSession(cmdKey.slice(8), rest, flags);
     } else if (cmdKey.startsWith('savepoint ')) {
       result = await cmdSavepoint(cmdKey.slice(10), rest, flags);
+    } else if (cmdKey.startsWith('worktree ')) {
+      result = await cmdWorktree(cmdKey.slice(9), rest, flags);
     } else {
       throw err('INVALID_ARGS', `unknown command '${cmdKey}'`);
     }
