@@ -163,6 +163,44 @@ test('backup records symlinked entries as issues, never follows links', () => {
   } finally { cleanup(dir); }
 });
 
+test('backup ships catalog snapshot and public integrity material, excludes private keys and state cache/tmp', () => {
+  const { dir, ctx } = seeded();
+  try {
+    writeFile(dir, '.scopegrain/catalog.json', '{"entries":[]}');
+    writeFile(dir, '.scopegrain/state/integrity/journal-ed25519.pub', 'PUBLIC');
+    writeFile(dir, '.scopegrain/state/integrity/journal-ed25519.key', 'PRIVATE-DO-NOT-SHIP');
+    writeFile(dir, '.scopegrain/state/integrity/keys/0123456789abcdef.key', 'ROTATED-PRIVATE');
+    writeFile(dir, '.scopegrain/state/integrity/keys/0123456789abcdef.pub', 'ROTATED-PUBLIC');
+    writeFile(dir, '.scopegrain/state/integrity/rotations/000001.json', '{}');
+    writeFile(dir, '.scopegrain/state/cache/warm.json', '{}');
+    writeFile(dir, '.scopegrain/state/tmp/scratch.json', '{}');
+    const preview = prepareBackup(ctx, { destination: 'backups/b1' });
+    const rels = preview.entries.map((e) => e.rel);
+    assert.ok(rels.includes('.scopegrain/catalog.json')); // config sibling
+    assert.ok(rels.includes('.scopegrain/state/integrity/journal-ed25519.pub'));
+    assert.ok(rels.includes('.scopegrain/state/integrity/keys/0123456789abcdef.pub'));
+    assert.ok(rels.includes('.scopegrain/state/integrity/rotations/000001.json'));
+    for (const excluded of [
+      '.scopegrain/state/integrity/journal-ed25519.key',
+      '.scopegrain/state/integrity/keys/0123456789abcdef.key',
+      '.scopegrain/state/cache/warm.json',
+      '.scopegrain/state/tmp/scratch.json',
+    ]) {
+      assert.ok(!rels.includes(excluded), excluded);
+      assert.ok(preview.issues.some((i) =>
+        i.code === 'BACKUP_ENTRY_EXCLUDED' && i.rel === excluded), excluded);
+    }
+    const res = applyBackup(ctx, { destination: 'backups/b1' });
+    assert.equal(res.mode, 'applied');
+    // the private key bytes never land in the bundle on disk
+    assert.ok(!exists(dir,
+      'backups/b1/files/.scopegrain/state/integrity/journal-ed25519.key'));
+    assert.ok(exists(dir,
+      'backups/b1/files/.scopegrain/state/integrity/journal-ed25519.pub'));
+    assert.ok(exists(dir, 'backups/b1/files/.scopegrain/catalog.json'));
+  } finally { cleanup(dir); }
+});
+
 // ---------- restore ----------
 
 test('restore preview classifies create/skip/conflict, apply restores only creates', () => {

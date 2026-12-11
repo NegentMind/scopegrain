@@ -137,11 +137,14 @@ apply).
 ## backup
 
 `prepareBackup(ctx, {destination})` produces the export manifest: the
-config file plus every regular file under the seven declared `paths.*`
-(includes `state/` with `workspace.json`, `journal/` and the ownership
-sidecars). Each entry carries `{rel, sha256, bytes}`. Links and
-non-regular files are skipped and listed in `issues[]`; they are never
-followed.
+config file, its sibling `discovery.json` and `catalog.json` (catalog
+snapshot) files, plus every regular file under the seven declared
+`paths.*` (includes `state/` with `workspace.json`, `journal/` and the
+ownership sidecars), minus the plain-bundle exclusions described in the
+operational state backup/restore procedure (private integrity keys and
+regenerable cache, always reported in `issues[]`). Each entry carries
+`{rel, sha256, bytes}`. Links and non-regular files are skipped and
+listed in `issues[]`; they are never followed.
 
 `destination` is required, project-relative and cannot overlap
 (ancestor in either direction) the config or any `paths.*` — a bundle
@@ -182,6 +185,114 @@ entries, writing the verified payload bytes. Conflicts are reported,
 never merged or overwritten. A destination that appears between
 classification and writing aborts the whole batch with
 `PLAN_CONFLICT`.
+
+### Operational state backup/restore procedure
+
+The `.scopegrain/` state can be a single local gitignored copy (tasks,
+hash-chained journal and plans on one disk). This procedure uses the
+existing `backup`/`restore` verbs with no new format: the bundle is the
+create-only directory with `manifest.json` (`schemaVersion: 1`,
+`kind: 'scopegrain-backup'`, one `{rel, sha256, bytes}` entry per file)
+plus the `files/<rel>` tree. The sibling encrypted-backup task (445)
+will wrap this same bundle (age preferred); the manifest's internal
+format does not change.
+
+What is backed up exactly:
+
+| Yes (in the bundle) | Detail |
+| --- | --- |
+| `config.json`, `discovery.json`, `catalog.json` | the config and its two sibling files next to it |
+| `paths.plans/` | plans (JSON) |
+| `paths.tasks/` | task `*.json` files and their `*.md` mirrors |
+| `paths.state/journal/` | operations, outbox, snapshots, `head.json`, `checkpoints.jsonl` |
+| public `paths.state/integrity/` | `journal-ed25519.pub`, `keys/<keyId>.pub` and `rotations/` — never the private key |
+| remaining declared paths | `reports/`, `research/`, `decisions/`, `memory/`, and in `state/`: `workspace.json`, sessions, verify-runs, record-ownership |
+
+What is NOT backed up (always visible in `issues[]` or out of scope):
+
+- **Private integrity keys** (`<state>/integrity/*.key`,
+  `<state>/integrity/keys/*.key`): excluded from the plain bundle with
+  `BACKUP_ENTRY_EXCLUDED` (`private-integrity-key`). Custody is separate
+  and encrypted (445). Written consequence: a tree restored without the
+  private key **verifies** its journal (verification uses the preserved
+  public keyring: checkpoints, signatures and event chain), but cannot
+  sign new checkpoints or rotate the key until the operator restores
+  the private key from its separate custody; without it, a new key
+  would be a separate genesis and would not continue the previous
+  chain for trust purposes (see [journal recovery](journal-recovery.md)).
+- **Regenerable cache** (`<state>/cache/`, `<state>/tmp/`): excluded
+  with `BACKUP_ENTRY_EXCLUDED` (`regenerable-cache`).
+- **Files over the document limit** (`DOCUMENT_TOO_LARGE`): skipped and
+  listed; the bundle is not a bit-for-bit copy of the declared tree.
+- **Links and non-regular files**: skipped and listed, never followed.
+- **Generated snapshot outside the declared paths** (`agents/`,
+  `commands/`, `skills/`, `rules/`, `references/`, `prompts/`, `mcps/`,
+  `policy/`, `profiles/`, `integrations/`, `instructions.md`,
+  `task-contract.md` and root `AGENTS.md`/`CLAUDE.md`): regenerable via
+  `init`/`update`; it does not travel in the bundle.
+- **Out of the bundle by design**: `verification/` (re-runnable
+  verify-run evidence), top-level `reviews/`, `drafts/`, `tmp*`,
+  `dist-journal.jsonl`, `context.md` (owner session knowledge,
+  per-machine and deliberately gitignored: copy separately if it must
+  be kept) and `vantadb.json` (per-machine binary path).
+
+When and where:
+
+- **Destinations**: the verb requires a project-relative destination
+  (create-only and anti-overlap), so staging is born inside the project:
+  `.scopegrain/backups/<stamp>`. The procedure requires copying that
+  directory **off the project disk (off C:)** immediately and deleting
+  the in-repo staging after verifying the copy; the only copy must
+  never remain solely on C:.
+- **Cadence**: per event, before any massive state change (store
+  migrations, `update --reconcile`, disk cleanups), and periodically in
+  active projects.
+- **Rotation** (by analogy with the disk-hygiene task 382 proposal):
+  keep the 5 most recent bundles and every bundle younger than 90 days,
+  capped at 10 external copies; a bundle is deleted only with an
+  explicit owner-approved list, never by inertia.
+
+Restore drill (recipe; executed 2026-12-11, figures below):
+
+```text
+scopegrain backup --project . --to .scopegrain/backups/<stamp>          # preview: review issues
+scopegrain backup --project . --to .scopegrain/backups/<stamp> --apply  # create-only
+# copy <stamp> off C:, verify, delete the in-repo staging
+scopegrain restore --project <empty-tree> --from bundle --apply
+scopegrain journal verify --project <empty-tree>
+scopegrain doctor --project <empty-tree>
+```
+
+In an empty tree, `doctor` will report missing generated-snapshot
+failures (`generated`, `workspace-catalog`, `host-fragments`): that is
+the regenerable snapshot that does not travel in the bundle, not bundle
+defects; cure it with `update --reconcile --apply` on the restored tree.
+Restoring over the real project does not produce them: `restore` is
+create-only over the gaps and reports conflicts without overwriting.
+
+Literal drill outcome (2026-12-11): preview of 1789 entries /
+17,287,111 bytes, with 7 reported exclusions (1 private key, 2 cache,
+4 tmp) and 5 `DOCUMENT_TOO_LARGE` in `reports/`; apply created 1790
+files (entries + `manifest.json`) with no `skipped`. The bundle copied
+outside the repo occupied 1790 files / 17,638,239 bytes, without the
+private key and with `journal-ed25519.pub` and `catalog.json` present.
+Restore into an empty temp tree outside the repo: `restored` 1789,
+`skipped` 0, `conflicts` 0; independent rehash against the manifest:
+1789 entries, 0 missing, 0 mismatches. Tasks identical before/after:
+611 `*.json` + 268 `*.md`, by state CLOSE 321, PLAN 182, ABANDON 102,
+ACT 4, STALL 2, 0 parse errors. Journal identical: 104 files,
+25 checkpoints; `journal verify` on the restored tree: `ok: true`,
+signed, `headSequence` 26, valid signatures and event chain with the
+public key only. `doctor` before: ok 38 / warnings 4 / failures 0;
+after, in the empty tree: ok 33 / warnings 6 / failures 744, all
+attributed to the missing generated snapshot (742 `generated` missing —
+`integrations/` 578, `skills/` 44, `references/` 33, `rules/` 25,
+`commands/` 20, `agents/` 15, `prompts/` 11 and remaining generated —
+plus `workspace-catalog` and `host-fragments` for the same root cause),
+zero failures attributable to bundle content. The drill's temp
+directories (bundle and restored tree, outside the repo) were deleted
+after verification; the in-repo staging was deleted when copied out and
+no real state was touched.
 
 ## uninstall
 

@@ -858,10 +858,28 @@ function hashEntry(root, rel, issues) {
   return { rel, sha256: sha256(limited.content), bytes: limited.content.length };
 }
 
-// Manifest of everything to export: the config file, the discovery file
-// that sits next to it (fingerprint-verified state a restore must not
-// lose) and every regular file under the seven declared paths (state
-// covers journal/workspace/sidecars). Destination must be inside the
+// Plain-bundle exclusions under the state path (task 426): private
+// integrity keys (`integrity/*.key`, `integrity/keys/*.key`) never ship
+// in a plain bundle -- custody them separately, encrypted (task 445) --
+// and the regenerable `cache/`/`tmp/` trees are left behind. Public keys,
+// rotation records and checkpoints still ship, so a restored tree can
+// verify its journal chain; it just cannot sign new checkpoints until
+// the private key is restored from its separate custody. Every exclusion
+// is reported in issues[] (BACKUP_ENTRY_EXCLUDED), never silent.
+function backupExclusion(rel, stateRel) {
+  const r = rel.toLowerCase();
+  const s = stateRel.toLowerCase();
+  const under = (prefix) => r.startsWith(s === '.' ? prefix : `${s}/${prefix}`);
+  if (under('integrity/') && r.endsWith('.key')) return 'private-integrity-key';
+  if (under('cache/') || under('tmp/')) return 'regenerable-cache';
+  return null;
+}
+
+// Manifest of everything to export: the config file, the discovery and
+// catalog snapshot files that sit next to it (fingerprint-verified state
+// a restore must not lose) and every regular file under the seven
+// declared paths (state covers journal/workspace/sidecars), minus the
+// plain-bundle exclusions above. Destination must be inside the
 // project and must not overlap any source, so a bundle can never
 // include itself.
 export function prepareBackup(ctx, options = {}) {
@@ -876,7 +894,9 @@ export function prepareBackup(ctx, options = {}) {
   const cfgDir = configDirOf(ctx.configPath);
   const discoveryRel = cfgDir === '.'
     ? 'discovery.json' : `${cfgDir}/discovery.json`;
-  const sources = [ctx.configPath, discoveryRel,
+  const catalogRel = cfgDir === '.'
+    ? 'catalog.json' : `${cfgDir}/catalog.json`;
+  const sources = [ctx.configPath, discoveryRel, catalogRel,
     ...PATH_KEYS.map((key) => ctx.config.paths[key])];
   for (const src of sources) {
     if (isSameOrAncestor(destRel, src) || isSameOrAncestor(src, destRel)) {
@@ -899,11 +919,18 @@ export function prepareBackup(ctx, options = {}) {
     const key = rel.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
+    const excluded = backupExclusion(rel, ctx.config.paths.state);
+    if (excluded) {
+      issues.push({ code: 'BACKUP_ENTRY_EXCLUDED', rel,
+        message: `excluded from plain backup (${excluded})` });
+      return;
+    }
     const entry = hashEntry(root, rel, issues);
     if (entry) entries.push(entry);
   };
   addEntry(ctx.configPath);
   addEntry(discoveryRel);
+  addEntry(catalogRel);
   const counter = { count: 0 };
   for (const key of PATH_KEYS) {
     const files = [];
