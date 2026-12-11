@@ -256,6 +256,33 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
       fmtDateTime('2026-01-02T00:00:00.000Z', 'en'));
   });
 
+  it('shows intent.createdAt and copies hashes with one click (BC-VI-026)', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue(
+      detailPayload(true) as Awaited<ReturnType<typeof api.journalOperation>>);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText }, configurable: true,
+    });
+
+    // Operation-level createdAt present (mobile reaches it via detail).
+    expect(await screen.findByText('intent.createdAt')).toBeInTheDocument();
+    expect(document.querySelector('[title="2026-01-01T00:00:00.000Z"]'))
+      .not.toBeNull();
+    // Copy buttons per hash: digest first.
+    await user.click(screen.getByRole('button', { name: /Copy digest/i }));
+    expect(writeText).toHaveBeenCalledWith(OPERATION.intentDigest);
+    // SnapshotRef copy button carries the full ref.
+    await user.click(screen.getByRole('button', { name: /Copy snapshotRef/ }));
+    expect(writeText).toHaveBeenCalledWith('snapshots/op/event-42.json');
+  });
+
   it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
     vi.spyOn(api, 'journalOperations').mockResolvedValue({
       operations: [OPERATION], malformed: [], truncated: false,

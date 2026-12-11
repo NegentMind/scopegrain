@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import {
-  AlertTriangle, ArrowDownWideNarrow, ArrowUpNarrowWide, Inbox, RefreshCw,
+  AlertTriangle, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, Copy, Inbox, RefreshCw,
 } from 'lucide-react';
 import {
   Alert,
@@ -212,6 +213,38 @@ export function SortOrderToggle({
         ? <ArrowDownWideNarrow aria-hidden />
         : <ArrowUpNarrowWide aria-hidden />}
       {desc ? t('common.newestFirst') : t('common.oldestFirst')}
+    </Button>
+  );
+}
+
+// Copy-to-clipboard icon button shared by detail surfaces (BC-VI-022):
+// a failed/denied clipboard never claims success. The accessible name
+// always names the copied object; key by value at the call site so a
+// cached detail switch never inherits another value's copied state.
+export function CopyValue({ value, objectLabel }: { value: string; objectLabel: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const label = copied
+    ? `${t('common.copied')}: ${objectLabel}`
+    : `${t('common.copy')} ${objectLabel}`;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      onClick={onCopy}
+    >
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
     </Button>
   );
 }

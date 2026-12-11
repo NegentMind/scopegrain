@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -14,7 +13,7 @@ import { usePagedList } from '@/lib/usePagedList';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { openTask } from '@/lib/nav';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
-import { EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
+import { CopyValue, EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { RefreshDot } from '@/components/ViewSection';
 import { SelectableRow, useRovingTabindex } from '@/components/SelectableRow';
@@ -33,39 +32,6 @@ const TONE: Record<string, Tone> = {
   'needs-clarification': 'warn',
   revoked: 'neutral',
 };
-
-// Copy-to-clipboard icon button (BC-VI-022): follows the CatalogView
-// pattern — a failed/denied clipboard never claims success. The
-// accessible name always names the copied object; key by value at the
-// call site so a cached detail switch never inherits another value's
-// copied state.
-function CopyValue({ value, objectLabel }: { value: string; objectLabel: string }) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  const onCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-  const label = copied
-    ? `${t('approvals.copied')}: ${objectLabel}`
-    : `${t('common.copy')} ${objectLabel}`;
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      onClick={onCopy}
-    >
-      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-    </Button>
-  );
-}
 
 function ApprovalDetail({
   id,

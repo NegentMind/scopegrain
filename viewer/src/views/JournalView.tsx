@@ -26,6 +26,7 @@ import {
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import {
+  CopyValue,
   EmptyBox,
   ErrorBox,
   JournalStateBadge,
@@ -257,11 +258,19 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
     k: string,
     v: string | number | null | undefined,
     title?: string,
+    copyValue?: string,
   ) => (
     <div key={k} className="flex gap-2">
       <dt className="shrink-0 font-mono text-muted-foreground">{k}</dt>
       <dd className="min-w-0 font-mono break-all" title={title}>
         {v === null || v === undefined || v === '' ? none : String(v)}
+        {copyValue ? (
+          <CopyValue
+            key={copyValue}
+            value={copyValue}
+            objectLabel={k}
+          />
+        ) : null}
       </dd>
     </div>
   );
@@ -272,7 +281,19 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
         <span className="break-all font-mono text-xs text-muted-foreground">
           {t('journal.digest')} {op.intentDigest}
         </span>
+        <CopyValue
+          key={op.intentDigest}
+          value={op.intentDigest}
+          objectLabel={t('journal.digest')}
+        />
       </div>
+      <dl className="space-y-0.5 text-2xs">
+        {metaRow(
+          'intent.createdAt',
+          fmtDateTime(op.intent.createdAt, locale),
+          op.intent.createdAt,
+        )}
+      </dl>
       <ol className="space-y-2">
         {op.intent.events.map((ev) => (
           <li key={ev.eventId} className="rounded-md border p-2 text-xs">
@@ -290,12 +311,17 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
             </p>
             <p className="break-all font-mono text-muted-foreground">
               {t('journal.sha256')} {ev.sourceHash}
+              <CopyValue
+                key={ev.sourceHash}
+                value={ev.sourceHash}
+                objectLabel={t('journal.sha256')}
+              />
             </p>
             <dl className="mt-1.5 space-y-0.5 text-2xs">
               {metaRow('eventId', ev.eventId)}
               {metaRow('operationId', ev.operationId)}
-              {metaRow('previousHash', ev.previousHash)}
-              {metaRow('snapshotRef', ev.snapshotRef)}
+              {metaRow('previousHash', ev.previousHash, undefined, ev.previousHash ?? undefined)}
+              {metaRow('snapshotRef', ev.snapshotRef, undefined, ev.snapshotRef ?? undefined)}
               {metaRow('sourceRevision', ev.sourceRevision)}
               {metaRow('recordId', ev.recordId)}
               {metaRow('areaIds', (ev.areaIds ?? []).length > 0 ? ev.areaIds.join(', ') : null)}
