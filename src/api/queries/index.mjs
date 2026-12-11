@@ -20,6 +20,7 @@ import { getTask, listTasks } from '../../core/tasks.mjs';
 import { suggestTaskLinks } from '../../core/link-suggest.mjs';
 import { readStructureIndex } from '../../discovery/structure.mjs';
 import { srcStamp } from '../stamp.mjs';
+import { createScanCache, fingerprintPaths } from '../scan-cache.mjs';
 import { getChecklist } from '../../core/checklists.mjs';
 import { getConstitution } from '../../core/constitution.mjs';
 import { getActiveTask } from '../../core/active.mjs';
@@ -396,6 +397,28 @@ export function createApiQueries(ctx, options = {}) {
     return captureStore;
   };
 
+  // Scan cache (549): repeated viewer polls of the same endpoint reuse
+  // one coalesced store scan while the directory fingerprint of its
+  // inputs (dir mtimes + entry names, see scan-cache.mjs) is unchanged
+  // and the entry is younger than the TTL. Creating, deleting or
+  // renaming a record in a covered store rescans at once; an in-place
+  // edit surfaces when the TTL expires. `options.cacheTtlMs` overrides
+  // the TTL (0 disables the cache); shapes are unchanged.
+  const scanCache = createScanCache({ ttlMs: options.cacheTtlMs });
+  const fingerprint = (specs) => {
+    try {
+      return fingerprintPaths(specs);
+    } catch {
+      // A fingerprint failure must degrade to periodic rescans (TTL
+      // still applies on the constant key), never fail the read.
+      return '';
+    }
+  };
+  const tasksDirAbs = () =>
+    resolveInside(ctx.projectRoot, ctx.config.paths.tasks, 'paths.tasks');
+  const plansDirAbs = () =>
+    resolveInside(ctx.projectRoot, ctx.config.paths.plans, 'paths.plans');
+
   const stateDirRel = (rel) =>
     `${ctx.config.paths.state}/${rel}`;
 
@@ -434,7 +457,7 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function workspace() {
+  function workspaceScan() {
     const ws = workspaceOrNull();
     const { tasks: taskList, malformed: malformedTasks } = listTasks(ctx);
     const { plans: planList } = listPlans(ctx);
@@ -499,13 +522,49 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
+  // Workspace counts derive from the task/plan stores, every artifact
+  // kind store, the captures and journal-operations directories (only
+  // when enrolled) and the workspace descriptor itself.
+  function workspace() {
+    const specs = [
+      { dir: tasksDirAbs(), exts: ['.json'] },
+      { dir: plansDirAbs(), exts: ['.json'] },
+      ...ARTIFACT_KINDS.map((kind) => ({
+        dir: resolveInside(ctx.projectRoot, artifactDirRel(ctx, kind),
+          'artifact dir'),
+        exts: ['.json'],
+      })),
+      { dir: capturesDirAbs(), exts: ['.json'] },
+      { dir: journalOpsDirAbs() },
+      {
+        file: resolveInside(ctx.projectRoot,
+          `${ctx.config.paths.state}/workspace.json`, 'workspace file'),
+      },
+    ];
+    return scanCache.getOrCompute('workspace', fingerprint(specs),
+      workspaceScan);
+  }
+
   function tasks({ limit, offset, order }) {
-    const dir = resolveInside(ctx.projectRoot,
-      ctx.config.paths.tasks, 'paths.tasks');
-    const { items, malformed, total, truncated, scanTruncated } = listStoreDir(
-      dir, (id) => taskSummary(getTask(ctx, id)), limit, offset, UUID_RE,
-      { sortKey: (t) => t.updatedAt ?? t.createdAt, order });
-    return { tasks: items, malformed, total, truncated, scanTruncated };
+    const dir = tasksDirAbs();
+    // Cache the whole sorted scan (the 543 full-store semantics), then
+    // paginate over the cached copy: every page of a stable store is
+    // served from the one coalesced scan instead of re-reading the
+    // store per page. The response shape is unchanged.
+    const scan = scanCache.getOrCompute(`tasks:${order}`,
+      fingerprint([{ dir, exts: ['.json'] }]), () => listStoreDir(
+        dir, (id) => taskSummary(getTask(ctx, id)), undefined, undefined,
+        UUID_RE, { sortKey: (t) => t.updatedAt ?? t.createdAt, order }));
+    const off = offset ?? 0;
+    const lim = limit ?? scan.items.length;
+    const items = scan.items.slice(off, off + lim);
+    return {
+      tasks: items,
+      malformed: scan.malformed,
+      total: scan.total,
+      truncated: off + items.length < scan.items.length,
+      scanTruncated: scan.scanTruncated,
+    };
   }
 
   // `GET /api/tasks/link-suggest`: candidate edges the registry does not
@@ -1113,7 +1172,7 @@ export function createApiQueries(ctx, options = {}) {
     return base;
   }
 
-  function metrics() {
+  function metricsScan() {
     const listed = sessions({ limit: LIMITS.maxListLimit, offset: 0 });
     const records = [];
     for (const item of listed.sessions) {
@@ -1130,6 +1189,23 @@ export function createApiQueries(ctx, options = {}) {
         sessionsTruncated: listed.truncated || listed.scanTruncated === true,
       },
     };
+  }
+
+  // Metrics inputs: the session store (consumption), the task store
+  // (taskMetrics), the journal operations (outcome snapshots, one level
+  // deep) and the outcomes worklog (live file + archive segments).
+  function metrics() {
+    const memoryDirAbs = resolveInside(ctx.projectRoot,
+      ctx.config.paths.memory, 'paths.memory');
+    const specs = [
+      { dir: tasksDirAbs(), exts: ['.json'] },
+      { dir: sessionsDirAbs(ctx), exts: ['.json'] },
+      { dir: journalOpsDirAbs(), depth: 1 },
+      { dir: journalArchiveOpsDirAbs(), depth: 1 },
+      { dir: memoryDirAbs, namePrefix: 'outcomes' },
+      { dir: path.join(memoryDirAbs, 'archive'), namePrefix: 'outcomes' },
+    ];
+    return scanCache.getOrCompute('metrics', fingerprint(specs), metricsScan);
   }
 
   function checklistSummary(c) {

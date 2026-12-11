@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   BookMarked,
@@ -47,22 +47,28 @@ import {
   useT,
   type Locale,
 } from '@/lib/i18n';
-import { ApprovalsView } from '@/views/ApprovalsView';
-import { ArtifactsView } from '@/views/ArtifactsView';
-import { CapturesView } from '@/views/CapturesView';
-import { CatalogView } from '@/views/CatalogView';
-import { GoalsView } from '@/views/GoalsView';
-import { GraphView } from '@/views/GraphView';
-import { JournalView } from '@/views/JournalView';
-import { MemoryView } from '@/views/MemoryView';
-import { MetricsView } from '@/views/MetricsView';
-import { PlansView } from '@/views/PlansView';
-import { ReportsView } from '@/views/ReportsView';
-import { SessionsView } from '@/views/SessionsView';
-import { StateView } from '@/views/StateView';
-import { SystemView } from '@/views/SystemView';
-import { TasksView } from '@/views/TasksView';
-import { WorkspaceView } from '@/views/WorkspaceView';
+// Route-level code-splitting (549): each view loads as its own chunk on
+// first activation instead of shipping all 16 views in the initial
+// bundle (870 kB single chunk before). Radix Tabs only mounts the active
+// panel, so a lazy view's chunk is fetched when its tab is first opened;
+// the Suspense fallback below covers that fetch. View modules keep their
+// named exports — only these import sites change.
+const WorkspaceView = lazy(() => import('@/views/WorkspaceView').then((m) => ({ default: m.WorkspaceView })));
+const TasksView = lazy(() => import('@/views/TasksView').then((m) => ({ default: m.TasksView })));
+const PlansView = lazy(() => import('@/views/PlansView').then((m) => ({ default: m.PlansView })));
+const GoalsView = lazy(() => import('@/views/GoalsView').then((m) => ({ default: m.GoalsView })));
+const StateView = lazy(() => import('@/views/StateView').then((m) => ({ default: m.StateView })));
+const SessionsView = lazy(() => import('@/views/SessionsView').then((m) => ({ default: m.SessionsView })));
+const ApprovalsView = lazy(() => import('@/views/ApprovalsView').then((m) => ({ default: m.ApprovalsView })));
+const JournalView = lazy(() => import('@/views/JournalView').then((m) => ({ default: m.JournalView })));
+const ArtifactsView = lazy(() => import('@/views/ArtifactsView').then((m) => ({ default: m.ArtifactsView })));
+const CapturesView = lazy(() => import('@/views/CapturesView').then((m) => ({ default: m.CapturesView })));
+const MemoryView = lazy(() => import('@/views/MemoryView').then((m) => ({ default: m.MemoryView })));
+const ReportsView = lazy(() => import('@/views/ReportsView').then((m) => ({ default: m.ReportsView })));
+const GraphView = lazy(() => import('@/views/GraphView').then((m) => ({ default: m.GraphView })));
+const MetricsView = lazy(() => import('@/views/MetricsView').then((m) => ({ default: m.MetricsView })));
+const CatalogView = lazy(() => import('@/views/CatalogView').then((m) => ({ default: m.CatalogView })));
+const SystemView = lazy(() => import('@/views/SystemView').then((m) => ({ default: m.SystemView })));
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { clearRoute, navigate, useHashRoute } from '@/lib/hashRoute';
@@ -444,7 +450,19 @@ export default function App() {
             >
               {NAV.map(({ value, component: View }) => (
                 <TabsContent key={value} value={value}>
-                  <View />
+                  <Suspense
+                    fallback={
+                      <div
+                        role="status"
+                        aria-busy="true"
+                        className="py-6 text-sm text-muted-foreground"
+                      >
+                        {t('common.loading')}
+                      </div>
+                    }
+                  >
+                    <View />
+                  </Suspense>
                 </TabsContent>
               ))}
             </ErrorBoundary>
