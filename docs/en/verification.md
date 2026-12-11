@@ -905,6 +905,25 @@ missing/invalid strict registrations. These identifiers remain declarations of
 operational context, not cryptographic identity or proof that the host really
 used separate reasoning contexts.
 
+### "Green" by context: `ready` versus legacy `needs-attention`
+
+`doctor` summarizes the outcome in `summary` (`ok`/`warnings`/`failures`) and
+publishes `status: 'ready'` only when there are no warnings; any warning
+publishes `status: 'needs-attention'`, but checks with
+`severity: 'warning'` do not count as `failures`. What counts as "green"
+depends on the context, and must be read as follows:
+
+| Context | Expected state ("green") | Exact definition |
+|---|---|---|
+| Freshly initialized, no recorded evidence | Strict `ready` | `status: ready`, `warnings: 0`, `failures: 0`. `verification-evidence` passes with `no verification evidence recorded` (`legacyUnbound: 0`, `bound: 0`, `invalid: []`), and so does `review-independence`, because there are as yet no checks or reviews to classify. |
+| Daily operation with declared evidence (`schemaVersion: 1` and/or label-only `fresh` review; tasks already closed in `CLOSE`) | Normal, non-blocking `needs-attention` | `status: needs-attention`, `failures: 0`, and every non-`ok` check is a legacy warning: `verification-evidence` with `legacyUnbound > 0` and `invalid: []`, and/or `review-independence` with `legacyUnregistered > 0` and `invalid: []`. Its own `detail` says so in the check itself ("expected in daily operation, non-blocking; failures remain 0"). This state does not block the lifecycle: `ACCEPT`/`CLOSE` already validated the attached evidence; `doctor` describes the grandfathered posture, it does not invalidate it. The documented happy path (quickstart with declared evidence) ends here, and that is success for daily operation, not a failure to chase by enrolling a workspace. |
+| Release / strict posture | `ready` required | Before publishing, the operator explicitly requires `status: ready` (zero warnings and zero failures): that requires migrating evidence to enrolled `verify run`-bound `schemaVersion: 2` and reviews to registered (`schemaVersion: 2`) or explicitly `waived`, plus resolving any other warning. The harness does not publish or block a publication by itself: requiring `ready` is the release operator's explicit check. |
+
+In no context is a legacy check with `failures > 0` or a non-empty `invalid`
+expected: an invalid strict check (broken `schemaVersion: 2` binding or
+malformed record) is a real failure at init, in daily operation and at
+release.
+
 ## External journal anchor
 
 `journal export-anchor --project PATH [--config REL] [--apply]` builds a

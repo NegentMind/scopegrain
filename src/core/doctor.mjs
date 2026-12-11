@@ -71,13 +71,17 @@ const CHECK_FIX = {
   'verify-store': 'restore the store from `scopegrain restore --from '
     + '<bundle>` or remove it and re-seed with '
     + '`scopegrain verify discover --project . --apply`',
-  'verification-evidence': 'execute approved checks through '
+  'verification-evidence': 'legacy declared evidence is grandfathered: in '
+    + 'daily operation this warning is expected and non-blocking (failures '
+    + 'stay 0 and task lifecycle is not gated by it); only for a strict or '
+    + 'release posture execute approved checks through '
     + '`scopegrain verify run <id>` in an enrolled workspace and attach '
-    + 'verification schemaVersion 2 with the returned runEvidence.reference; '
-    + 'legacy unbound attestations remain grandfathered warnings',
-  'review-independence': 'register distinct author/reviewer session ids in '
-    + 'review schemaVersion 2, or record an explicit owner waiver; legacy '
-    + 'label-only reviews remain grandfathered warnings',
+    + 'verification schemaVersion 2 with the returned runEvidence.reference',
+  'review-independence': 'legacy label-only reviews are grandfathered: in '
+    + 'daily operation this warning is expected and non-blocking (failures '
+    + 'stay 0 and task lifecycle is not gated by it); only for a strict or '
+    + 'release posture register distinct author/reviewer session ids in '
+    + 'review schemaVersion 2, or record an explicit owner waiver',
   'sessions': 'quarantine or repair the named session record files '
     + '(fail-closed by design)',
   'worklogs': 'quarantine or restore the named JSONL file from '
@@ -1441,7 +1445,9 @@ export function runDoctor(ctx, opts = {}) {
         + [...evidenceScan.verification.invalid, ...evidenceScan.malformed]
           .slice(0, 5).join('; ')
       : legacy > 0
-        ? `${legacy} legacy verification check(s) lack executed verify-run evidence`
+        ? `${legacy} legacy verification check(s) lack executed verify-run evidence `
+          + '(declared evidence grandfathered: expected in daily operation, '
+          + 'non-blocking; failures remain 0)'
         : evidenceScan.verification.bound > 0
           ? `${evidenceScan.verification.bound} check(s) bound to journaled verify-run evidence`
           : 'no verification evidence recorded';
@@ -1462,7 +1468,9 @@ export function runDoctor(ctx, opts = {}) {
       ? `${strictBad} invalid registered review context(s): `
         + evidenceScan.review.invalid.slice(0, 5).join('; ')
       : legacy > 0
-        ? `${legacy} legacy fresh review(s) use unregistered context labels`
+        ? `${legacy} legacy fresh review(s) use unregistered context labels `
+          + '(declared review grandfathered: expected in daily operation, '
+          + 'non-blocking; failures remain 0)'
         : evidenceScan.review.registered > 0 || evidenceScan.review.waived > 0
           ? `${evidenceScan.review.registered} registered independent review(s), `
             + `${evidenceScan.review.waived} waived`

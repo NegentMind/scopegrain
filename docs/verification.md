@@ -916,6 +916,25 @@ fallo para registros estrictos ausentes/invalidos. Los identificadores siguen
 siendo declaraciones de contexto operativo, no identidad criptografica ni
 prueba de que el anfitrion ejecuto procesos mentales separados.
 
+### «Verde» por contexto: `ready` frente a `needs-attention` por legacy
+
+`doctor` resume el resultado en `summary` (`ok`/`warnings`/`failures`) y
+publica `status: 'ready'` solo cuando no hay warnings; cualquier warning
+publica `status: 'needs-attention'`, pero los checks con
+`severity: 'warning'` no cuentan como `failures`. Qué estado es «verde»
+depende del contexto, y hay que leerlo asi:
+
+| Contexto | Estado esperado («verde») | Definicion exacta |
+|---|---|---|
+| Init recien inicializado, sin evidencia registrada | `ready` estricto | `status: ready`, `warnings: 0`, `failures: 0`. `verification-evidence` pasa con `no verification evidence recorded` (`legacyUnbound: 0`, `bound: 0`, `invalid: []`) y `review-independence` igual, porque aun no hay checks ni reviews que clasificar. |
+| Operacion diaria con evidencia declarada (`schemaVersion: 1` y/o review `fresh` por etiquetas; tareas ya cerradas en `CLOSE`) | `needs-attention` normal y no bloqueante | `status: needs-attention`, `failures: 0`, y cada check no-`ok` es un warning legacy: `verification-evidence` con `legacyUnbound > 0` e `invalid: []`, y/o `review-independence` con `legacyUnregistered > 0` e `invalid: []`. Su `detail` lo dice en el propio check («expected in daily operation, non-blocking; failures remain 0»). Este estado no bloquea el ciclo de vida: `ACCEPT`/`CLOSE` ya validaron la evidencia adjunta; `doctor` describe la postura grandfathered, no la invalida. El camino feliz documentado (quickstart con evidencia declarada) termina aqui, y eso es exito en operacion diaria, no un fallo que perseguir enrolando un workspace. |
+| Release / postura estricta | `ready` exigido | Antes de publicar, el operador exige explicitamente `status: ready` (cero warnings y cero failures): eso requiere migrar la evidencia a `schemaVersion: 2` bound a `verify run` enrolado y las reviews a registradas (`schemaVersion: 2`) o `waived` explicito, ademas de resolver cualquier otro warning. El harness no publica ni bloquea una publicacion por si solo: exigir `ready` es la comprobacion explicita del operador de release. |
+
+En ningun contexto es esperado un check legacy con `failures > 0` o con
+`invalid` no vacio: un check estricto invalido (binding `schemaVersion: 2`
+roto o registro malformado) es un fallo real en init, en operacion diaria y
+en release.
+
 ## Ancla externa del journal
 
 `journal export-anchor --project PATH [--config REL] [--apply]` construye un

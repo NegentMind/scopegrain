@@ -166,13 +166,16 @@ The metric is not “init finished”: it is **the first task in `CLOSE`
 with evidence**. The measured result of this version's E2E is stored in
 `.scopegrain/reports/2026-11-30-quickstart-e2e.json`. That path is maintainer-machine local evidence and is Git-ignored; it is not part of the artifact reproducible from a clone.
 
-Note (post-close state): after `CLOSE`, `doctor` may drop to
-`needs-attention` on the `verification-evidence` check for these legacy
-checks without an enrolled verify-run. Defining that post-close state as
-the expected “green” is the scope of task 548 in the
-`ecosistema-orquestacion` backlog; this quickstart does not resolve it.
-Success for this flow is the task in `CLOSE` with evidence, as defined
-above.
+Note (post-close state): after `CLOSE`, `doctor` drops to
+`needs-attention` with `failures: 0` on the legacy warnings from
+`verification-evidence` (and, with a label-only `fresh` review,
+`review-independence`): this is the expected, non-blocking state for
+daily operation with declared evidence, not a failure — each check's
+own `detail` says so. Success for this flow is the task in `CLOSE`
+with evidence, as defined above. The exact definition of "green" by
+context (init: strict `ready`; daily operation: legacy
+`needs-attention`; release: `ready` required) is in
+[verification](verification.md#green-by-context-ready-versus-legacy-needs-attention).
 
 ## If something fails
 

@@ -263,11 +263,31 @@ test('doctor distinguishes bound strict evidence from grandfathered unbound atte
         checks: [{ command: run.command, cwd: run.cwd, status: 'pass',
           evidence: 'legacy attestation' }],
       },
+      review: {
+        mode: 'fresh', reviewer: 'reviewer-label',
+        authorContext: 'author-label', reviewerContext: 'other-label',
+        verdict: 'approve',
+      },
     });
     doctor = runDoctor(ctx);
     check = doctor.checks.find((c) => c.name === 'verification-evidence');
     assert.equal(check.ok, false);
     assert.equal(check.severity, 'warning');
     assert.equal(check.legacyUnbound, 1);
+    // Task 548 (path b): the legacy warning must explain itself in its own
+    // detail/fix — declared evidence is grandfathered and expected in daily
+    // operation, not a remediation order; the enrolled schemaVersion-2 path
+    // is the strict/release posture, not the daily requirement.
+    assert.match(check.detail, /expected in daily operation, non-blocking/);
+    assert.match(check.fix, /grandfathered/);
+    assert.match(check.fix, /daily operation/);
+    assert.match(check.fix, /release/);
+    const reviewCheck = doctor.checks.find(
+      (c) => c.name === 'review-independence');
+    assert.equal(reviewCheck.ok, false);
+    assert.equal(reviewCheck.severity, 'warning');
+    assert.match(reviewCheck.detail, /expected in daily operation, non-blocking/);
+    assert.match(reviewCheck.fix, /grandfathered/);
+    assert.match(reviewCheck.fix, /release/);
   } finally { cleanup(dir); }
 });

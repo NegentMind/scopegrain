@@ -163,12 +163,16 @@ La métrica no es “init terminó”: es **la primera tarea en `CLOSE` con
 evidencia**. El resultado medido del E2E de esta versión está en
 `.scopegrain/reports/2026-11-30-quickstart-e2e.json`. Esa ruta es evidencia local de la máquina de mantenimiento y está ignorada por Git; no forma parte del artefacto reproducible desde un clon.
 
-Nota (estado post-cierre): tras el `CLOSE`, `doctor` puede bajar a
-`needs-attention` por el check `verification-evidence` con estos checks
-legacy sin verify-run enrolado. Definir ese estado post-cierre como el
-«verde» esperado es el alcance de la tarea 548 del backlog
-`ecosistema-orquestacion`; este quickstart no lo resuelve. El éxito de
-este flujo es la tarea en `CLOSE` con evidencia, como se definió arriba.
+Nota (estado post-cierre): tras el `CLOSE`, `doctor` baja a
+`needs-attention` con `failures: 0` por los warnings legacy de
+`verification-evidence` (y, con review `fresh` por etiquetas,
+`review-independence`): es el estado esperado y no bloqueante de la
+operación diaria con evidencia declarada, no un fallo — el propio
+`detail` de cada check lo dice. El éxito de este flujo es la tarea en
+`CLOSE` con evidencia, como se definió arriba. La definición exacta de
+«verde» por contexto (init: `ready` estricto; operación diaria:
+`needs-attention` por legacy; release: `ready` exigido) está en
+[verification](verification.md#verde-por-contexto-ready-frente-a-needs-attention-por-legacy).
 
 ## Si algo falla
 
