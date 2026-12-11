@@ -175,24 +175,149 @@ test('init --defaults applies investigation suggestions non-interactively', asyn
   } finally { cleanup(dir); }
 });
 
-test('init --defaults with no signals uses wizard defaults; --answers conflicts', async () => {
+// Bounded environment for host-CLI detection (task 540): PATH points at a
+// fake bin dir and every home-ish variable at empty dirs, so detection is
+// deterministic on any machine. `binFiles` names the stub CLIs to plant.
+function boundedHostEnv(binDir, homeDir) {
+  return {
+    PATH: binDir,
+    HOME: homeDir,
+    USERPROFILE: homeDir,
+    APPDATA: homeDir,
+    LOCALAPPDATA: homeDir,
+    SCOPEGRAIN_USER_CONFIG: 'none',
+  };
+}
+
+function plantStubClis(binDir, names) {
+  for (const name of names) {
+    fs.writeFileSync(path.join(binDir, name), '@echo off\n');
+    fs.writeFileSync(path.join(binDir, `${name}.cmd`), '@echo off\r\n');
+  }
+}
+
+function countFiles(dir) {
+  let n = 0;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) n += countFiles(path.join(dir, e.name));
+    else if (e.isFile()) n += 1;
+  }
+  return n;
+}
+
+test('init --defaults with no signals and no CLIs seeds only the minimal declared host', async () => {
   const dir = makeTempDir('cli-init-defaults-empty');
+  const binDir = makeTempDir('cli-init-fakebin');
+  const homeDir = makeTempDir('cli-init-fakehome');
   const answersFile = writeAnswers(dir);
   try {
-    const io = fakeIO();
-    assert.equal(await run(['init', '--project', dir, '--defaults'], io), 0);
-    const dry = lastJson(io);
-    // No host signals -> the full interactive default list.
-    assert.deepEqual(dry.answers.hosts, [...KNOWN_HOSTS]);
-    assert.ok(dry.files.some((f) => f.path === 'AGENTS.md'));
-    assert.ok(dry.files.some((f) => f.path === 'CLAUDE.md'));
+    await withEnv(boundedHostEnv(binDir, homeDir), async () => {
+      const io = fakeIO();
+      assert.equal(await run(['init', '--project', dir, '--defaults'], io), 0);
+      const dry = lastJson(io);
+      // No repo signals, no user global, no CLIs on PATH: the declared
+      // minimum is `generic` alone (task 540), never the full host list.
+      assert.deepEqual(dry.answers.hosts, ['generic']);
+      assert.ok(dry.files.some((f) => f.path === 'AGENTS.md'));
+      assert.ok(!dry.files.some((f) => f.path === 'CLAUDE.md'));
+      // Drastically below the pre-540 all-hosts plan (1471 files).
+      assert.ok(dry.files.length < 400,
+        `minimal plan should stay small, got ${dry.files.length}`);
 
-    const both = fakeIO();
-    assert.equal(await run(['init', '--project', dir, '--defaults',
-      '--answers', answersFile], both), 2);
-    assert.equal(JSON.parse(both.out.stderr[0]).error.code, 'INVALID_ARGS');
-    assert.ok(!exists(dir, '.scopegrain/config.json'));
-  } finally { cleanup(dir); cleanup(answersFile); }
+      const both = fakeIO();
+      assert.equal(await run(['init', '--project', dir, '--defaults',
+        '--answers', answersFile], both), 2);
+      assert.equal(JSON.parse(both.out.stderr[0]).error.code, 'INVALID_ARGS');
+      assert.ok(!exists(dir, '.scopegrain/config.json'));
+    });
+  } finally { cleanup(dir); cleanup(binDir); cleanup(homeDir); cleanup(answersFile); }
+});
+
+test('init --defaults seeds only CLI-detected hosts; doctor stays ready', async () => {
+  const dir = makeTempDir('cli-init-detected');
+  const binDir = makeTempDir('cli-init-fakebin2');
+  const homeDir = makeTempDir('cli-init-fakehome2');
+  try {
+    plantStubClis(binDir, ['opencode']);
+    await withEnv(boundedHostEnv(binDir, homeDir), async () => {
+      const io = fakeIO();
+      assert.equal(await run(
+        ['init', '--project', dir, '--defaults', '--apply'], io), 0);
+      const applied = lastJson(io);
+      assert.equal(applied.mode, 'applied');
+      assert.deepEqual(applied.answers.hosts, ['opencode']);
+      // Applied tree: the narrow plan plus the seeded structure index —
+      // hundreds of files below the 1478 of the all-hosts baseline (387).
+      const total = countFiles(dir);
+      assert.ok(total < 500, `detected-only seed should stay small, got ${total}`);
+      const nativeRoot = path.join(dir, '.scopegrain', 'integrations', 'native');
+      assert.deepEqual(fs.readdirSync(nativeRoot).sort(),
+        ['activation-plan.json', 'opencode']);
+      const config = readJson(dir, '.scopegrain/config.json');
+      assert.deepEqual(config.hosts, ['opencode']);
+
+      const ioDoc = fakeIO();
+      assert.equal(await run(['doctor', '--project', dir], ioDoc), 0);
+      const doctor = lastJson(ioDoc);
+      assert.equal(doctor.status, 'ready');
+      assert.equal(doctor.summary.failures, 0);
+    });
+  } finally { cleanup(dir); cleanup(binDir); cleanup(homeDir); }
+});
+
+test('init --defaults --all-hosts restores the broad opt-in seed', async () => {
+  const dir = makeTempDir('cli-init-all-hosts');
+  const binDir = makeTempDir('cli-init-fakebin3');
+  const homeDir = makeTempDir('cli-init-fakehome3');
+  try {
+    await withEnv(boundedHostEnv(binDir, homeDir), async () => {
+      const io = fakeIO();
+      assert.equal(await run(
+        ['init', '--project', dir, '--defaults', '--all-hosts'], io), 0);
+      const dry = lastJson(io);
+      assert.deepEqual(dry.answers.hosts, [...KNOWN_HOSTS]);
+      assert.ok(dry.files.length > 1000,
+        `all-hosts opt-in should restore the broad plan, got ${dry.files.length}`);
+      assert.ok(dry.files.some((f) => f.path === 'CLAUDE.md'));
+
+      // --all-hosts is a --defaults modifier, never a standalone mode.
+      for (const argv of [
+        ['init', '--project', dir, '--all-hosts'],
+        ['init', '--project', dir, '--defaults', '--all-hosts', '--repin'],
+      ]) {
+        const bad = fakeIO();
+        assert.equal(await run(argv, bad), 2);
+        assert.equal(JSON.parse(bad.out.stderr[0]).error.code, 'INVALID_ARGS');
+      }
+      const answersFile = writeAnswers(dir);
+      try {
+        const bad2 = fakeIO();
+        assert.equal(await run(['init', '--project', dir, '--all-hosts',
+          '--answers', answersFile], bad2), 2);
+        assert.equal(JSON.parse(bad2.out.stderr[0]).error.code, 'INVALID_ARGS');
+      } finally { cleanup(answersFile); }
+      assert.ok(!exists(dir, '.scopegrain/config.json'));
+    });
+  } finally { cleanup(dir); cleanup(binDir); cleanup(homeDir); }
+});
+
+test('init --defaults --all-hosts conflicts with a narrower existing config', async () => {
+  const dir = makeTempDir('cli-init-all-hosts-conflict');
+  const binDir = makeTempDir('cli-init-fakebin4');
+  const homeDir = makeTempDir('cli-init-fakehome4');
+  try {
+    plantStubClis(binDir, ['opencode']);
+    await withEnv(boundedHostEnv(binDir, homeDir), async () => {
+      const io = fakeIO();
+      assert.equal(await run(
+        ['init', '--project', dir, '--defaults', '--apply'], io), 0);
+      assert.deepEqual(lastJson(io).answers.hosts, ['opencode']);
+      const io2 = fakeIO();
+      assert.equal(await run(
+        ['init', '--project', dir, '--defaults', '--all-hosts'], io2), 1);
+      assert.equal(JSON.parse(io2.out.stderr[0]).error.code, 'INIT_CONFLICT');
+    });
+  } finally { cleanup(dir); cleanup(binDir); cleanup(homeDir); }
 });
 
 test('init without --answers refuses non-interactive sessions', async () => {

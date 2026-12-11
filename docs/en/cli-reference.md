@@ -596,6 +596,23 @@ nothing; when the fingerprint is already current it reports
 (it re-derives nothing) and requires an initialized project
 (`CONFIG_NOT_FOUND` otherwise).
 
+### init --defaults: narrow hosts by default
+
+`init --project PATH --defaults [--all-hosts] [--apply]`
+
+`--defaults` host selection is narrow by default (task 540): repo host
+signals, then user-global config hosts, then host CLIs detected on
+this machine (the same PATH probe `doctor` reports), and when nothing
+detects anything the declared minimum `generic`. Before, with no
+signals, `--defaults` seeded all 14 known hosts (1471 planned files,
+1304 under `integrations/`); now it seeds only the selected hosts and
+their artifacts. `--all-hosts` is the explicit opt-in that restores
+the broad 14-host set; it requires `--defaults` and, on an already
+initialized narrower project, fails with `INIT_CONFLICT` instead of
+being silently ignored. Interactive mode and `--answers` are
+unchanged: the wizard still proposes its editable list and shows the
+plan before writing.
+
 ### init --install-hooks
 
 `init --project PATH --defaults --install-hooks [--apply]`

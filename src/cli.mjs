@@ -271,7 +271,7 @@ const BOOL_FLAGS = new Set([
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure',
   '--repin',
   '--retire-pending',
-  '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
+  '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
   '--install-hooks', '--waves', '--http', '--pr',
 ]);

@@ -5,6 +5,7 @@ import { DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, PATH_KEYS, VERSIONING_KEYS, config
 import { resolveContext } from '../core/context.mjs';
 import { resolveProjectRoot } from '../core/paths.mjs';
 import { loadMethodologyPolicy } from '../core/policy.mjs';
+import { detectHostClis } from '../core/host-cli.mjs';
 import { readInputFile, requireFlag } from './args.mjs';
 
 // Init-wizard prompt strings: the locale answer is asked FIRST and drives
@@ -221,13 +222,25 @@ async function initStructureIndex(projectRoot) {
   }
 }
 
+// Declared minimum host set for `init --defaults` when nothing detected
+// this machine: `generic` is the MCP-stdio scaffold host (it reads the
+// universal AGENTS.md entrypoint and assumes no vendor CLI), so a fresh
+// project always seeds a valid, doctor-clean host list — but only the
+// declared minimum, never every known host (task 540; measured baseline:
+// all 14 hosts seeded 1471 planned files, 1304 under integrations/).
+const MINIMAL_DEFAULT_HOSTS = ['generic'];
+
 // --defaults: non-interactive answers at the same trust level as
 // accepting every interactive proposal. A valid existing config is the
 // preferred source — its values are replayed so a re-init stays a noop;
 // otherwise the semantic investigation suggests values and the wizard's
-// own defaults fill what detection left unanswered (empty host signals
-// fall back to the full host list, exactly like the interactive default).
-async function defaultAnswers(projectRoot, configRel) {
+// own defaults fill what detection left unanswered. Hosts narrow in this
+// order (task 540): --all-hosts opt-in (every known host), repo host
+// signals, user-global hosts, CLIs detected on this machine
+// (detectHostClis, the same pure PATH probe doctor reports), and finally
+// the declared minimum above. The interactive wizard is unchanged: it
+// still proposes its editable default list and shows the plan.
+async function defaultAnswers(projectRoot, configRel, { allHosts = false } = {}) {
   const { investigateProject, suggestAnswers } = await import('../discovery/semantic.mjs');
   let existing = null;
   try {
@@ -236,6 +249,13 @@ async function defaultAnswers(projectRoot, configRel) {
     if (e.code !== 'CONFIG_NOT_FOUND') throw e;
   }
   if (existing !== null) {
+    if (allHosts
+      && !(existing.hosts.length === KNOWN_HOSTS.length
+        && KNOWN_HOSTS.every((h) => existing.hosts.includes(h)))) {
+      throw err('INIT_CONFLICT',
+        '--all-hosts conflicts with the existing config hosts; '
+        + 'reconcile manually with --answers');
+    }
     return {
       name: existing.project.name,
       locale: existing.locale,
@@ -251,12 +271,22 @@ async function defaultAnswers(projectRoot, configRel) {
     const { loadUserConfig } = await import('../core/user-config.mjs');
     userCfg = loadUserConfig().config;
   } catch { userCfg = null; }
+  let hosts;
+  if (allHosts) {
+    hosts = [...KNOWN_HOSTS];
+  } else if (suggestions.hosts.value.length > 0) {
+    hosts = [...suggestions.hosts.value];
+  } else if (userCfg?.hosts) {
+    hosts = [...userCfg.hosts];
+  } else {
+    const detected = detectHostClis(KNOWN_HOSTS);
+    const cliHosts = KNOWN_HOSTS.filter((h) => detected[h].found);
+    hosts = cliHosts.length > 0 ? cliHosts : [...MINIMAL_DEFAULT_HOSTS];
+  }
   return {
     name: suggestions.name.value,
     locale: userCfg?.locale ?? 'es',
-    hosts: suggestions.hosts.value.length > 0
-      ? [...suggestions.hosts.value]
-      : (userCfg?.hosts ? [...userCfg.hosts] : [...KNOWN_HOSTS]),
+    hosts,
     paths: Object.fromEntries(
       PATH_KEYS.map((key) => [key, suggestions.paths[key].value])),
     versioning: {
@@ -324,6 +354,11 @@ export async function cmdInit(flags, io) {
   if (flags['--answers'] && flags['--defaults']) {
     throw err('INVALID_ARGS',
       '--answers and --defaults are mutually exclusive');
+  }
+  if (flags['--all-hosts'] && !flags['--defaults']) {
+    throw err('INVALID_ARGS',
+      '--all-hosts requires --defaults (it widens the --defaults host '
+      + 'selection; use --answers to choose hosts explicitly)');
   }
   if (flags['--repin'] === true) {
     if (flags['--answers'] || flags['--defaults']) {
@@ -396,7 +431,8 @@ export async function cmdInit(flags, io) {
     answers = got.answers;
     configRel = got.configRel;
   } else if (flags['--defaults']) {
-    answers = await defaultAnswers(projectRoot, configRel);
+    answers = await defaultAnswers(projectRoot, configRel,
+      { allHosts: flags['--all-hosts'] === true });
   } else {
     answers = readInputFile(flags['--answers'], 'answers file');
   }

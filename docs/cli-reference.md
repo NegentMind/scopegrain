@@ -593,6 +593,24 @@ nada; cuando la huella ya es actual reporta `repin: "noop"`.
 Es incompatible con `--answers`/`--defaults` (no re-deriva nada) y
 exige un proyecto ya inicializado (`CONFIG_NOT_FOUND` en caso contrario).
 
+### init --defaults: hosts estrechos por defecto
+
+`init --project PATH --defaults [--all-hosts] [--apply]`
+
+La seleccion de hosts de `--defaults` es estrecha por defecto (tarea
+540): senales de host del repo, luego hosts del config global de
+usuario, luego las CLIs de host detectadas en esta maquina (el mismo
+sondeo PATH que reporta `doctor`), y si nada de eso detecta nada el
+minimo declarado `generic`. Antes, sin senales, `--defaults` sembraba
+los 14 hosts conocidos (1471 ficheros en el plan, 1304 bajo
+`integrations/`); ahora siembra solo los hosts seleccionados y sus
+artefactos. `--all-hosts` es el opt-in explicito que restaura el
+conjunto amplio de los 14 hosts; exige `--defaults` y, sobre un
+proyecto ya inicializado con un conjunto mas estrecho, falla con
+`INIT_CONFLICT` en vez de ignorarse. El modo interactivo y `--answers`
+no cambian: el wizard sigue proponiendo su lista editable y mostrando
+el plan antes de escribir.
+
 ### init --install-hooks
 
 `init --project PATH --defaults --install-hooks [--apply]`

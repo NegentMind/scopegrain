@@ -23,8 +23,11 @@ propuestos, fingerprint, warnings — nada mas). `investigate` ejecuta
 esta capa semantica completa — topologia, plataformas, pruebas,
 anfitriones, i18n — y ademas imprime las propuestas de
 `suggestAnswers`; con `--save` persiste el registro de investigacion.
-`init --defaults` consume `suggestAnswers` como fuente de respuestas no
-interactivas.
+`init --defaults` consume `suggestAnswers` como primera fuente de
+respuestas no interactivas cuando existe investigacion guardada; sin
+ella, la seleccion por defecto es estrecha (hosts senalados en el repo,
+config global del usuario o CLIs detectados, con minimo `generic`; el
+conjunto amplio de 14 hosts requiere `--all-hosts`).
 
 ### investigateProject
 
