@@ -8,6 +8,7 @@ import {
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
+import { fmtDateTime } from '@/lib/format';
 import { JournalView } from './JournalView';
 
 const OPERATION_ID = 'c'.repeat(64);
@@ -112,5 +113,134 @@ describe('JournalView malformed surfacing', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('No journal operations.'))
       .not.toBeInTheDocument();
+  });
+});
+
+describe('JournalView identity and metadata (BC-VD-014)', () => {
+  const EVENT_ID = '11111111-1111-4111-8111-111111111111';
+  const WORKSPACE_ID = '22222222-2222-4222-8222-222222222222';
+  const PROJECT_ID = '33333333-3333-4333-8333-333333333333';
+  const REPOSITORY_ID = '44444444-4444-4444-8444-444444444444';
+  const SOURCE_HASH = 'a'.repeat(64);
+  const PREV_HASH = 'b'.repeat(64);
+
+  function detailPayload(hasRecovery: boolean) {
+    return {
+      operationId: OPERATION_ID,
+      state: 'committed',
+      intentDigest: OPERATION.intentDigest,
+      intent: {
+        schemaVersion: 1,
+        operationId: OPERATION_ID,
+        state: 'committed',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        events: [
+          {
+            schemaVersion: 1,
+            eventId: EVENT_ID,
+            operationId: OPERATION_ID,
+            journalSequence: 42,
+            workspaceId: WORKSPACE_ID,
+            projectId: PROJECT_ID,
+            repositoryId: REPOSITORY_ID,
+            areaIds: ['area-alpha', 'area-beta'],
+            sourceKind: 'task',
+            recordId: 'e'.repeat(64),
+            sourceRevision: 7,
+            sourceRel: '.scopegrain/tasks/x.json',
+            previousHash: PREV_HASH,
+            sourceHash: SOURCE_HASH,
+            snapshotRef: 'snapshots/op/event-42.json',
+            operation: 'transition',
+            createdAt: '2026-01-01T01:00:00.000Z',
+          },
+        ],
+      },
+      recovery: hasRecovery
+        ? {
+            action: 'replay',
+            reason: 'crash during commit',
+            decidedAt: '2026-01-02T00:00:00.000Z',
+          }
+        : null,
+    };
+  }
+
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('flags recovery and record ids in the operations list', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [{
+        ...OPERATION,
+        hasRecovery: true,
+        recordIds: ['e'.repeat(64), 'f'.repeat(64)],
+      }],
+      malformed: [],
+      truncated: false,
+    });
+    renderJournal();
+
+    expect(await screen.findByText('Recovery receipt'))
+      .toBeInTheDocument();
+    expect(screen.getByText('eeeeeeee, ffffffff')).toBeInTheDocument();
+    expect(document.querySelector(`[title="${'e'.repeat(64)}, ${'f'.repeat(64)}"]`))
+      .not.toBeNull();
+  });
+
+  it('shows full event identity, hashes and recovery decision in the detail', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [{ ...OPERATION, hasRecovery: true }],
+      malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue(
+      detailPayload(true) as Awaited<ReturnType<typeof api.journalOperation>>);
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+
+    // Full intent digest, copyable (not the 8-char short form).
+    expect(await screen.findByText(new RegExp('d'.repeat(64))))
+      .toBeInTheDocument();
+    // Full per-event identity and hashes.
+    expect(screen.getByText(EVENT_ID)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(SOURCE_HASH))).toBeInTheDocument();
+    expect(screen.getByText(PREV_HASH)).toBeInTheDocument();
+    expect(screen.getByText('snapshots/op/event-42.json')).toBeInTheDocument();
+    expect(screen.getByText(WORKSPACE_ID)).toBeInTheDocument();
+    expect(screen.getByText(PROJECT_ID)).toBeInTheDocument();
+    expect(screen.getByText(REPOSITORY_ID)).toBeInTheDocument();
+    expect(screen.getByText('area-alpha, area-beta')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText(OPERATION_ID)).toBeInTheDocument();
+    expect(screen.getByText('e'.repeat(64))).toBeInTheDocument();
+    // Recovery decision with its locale-formatted timestamp appended.
+    const recoveryLine = screen.getByText(/replay/);
+    expect(recoveryLine.textContent).toContain(
+      fmtDateTime('2026-01-02T00:00:00.000Z', 'en'));
+  });
+
+  it('shows no recovery marks when the operation has none', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue(
+      detailPayload(false) as Awaited<ReturnType<typeof api.journalOperation>>);
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+
+    expect(await screen.findByText(EVENT_ID)).toBeInTheDocument();
+    // Neither the list badge nor the detail recovery line renders.
+    expect(screen.queryByText(/Recovery receipt/)).toBeNull();
   });
 });

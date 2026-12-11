@@ -91,6 +91,7 @@ export function JournalView() {
                   <TableHead>{t('common.state')}</TableHead>
                   <TableHead>{t('journal.events')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('common.kinds')}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t('journal.records')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('common.created')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -108,6 +109,14 @@ export function JournalView() {
                     </TableCell>
                     <TableCell>
                       <JournalStateBadge state={op.state} />
+                      {op.hasRecovery ? (
+                        <Badge
+                          variant="outline"
+                          className="ml-1 border-warn/30 bg-warn/15 text-warn"
+                        >
+                          {t('journal.recovery')}
+                        </Badge>
+                      ) : null}
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono tabular-nums">
                       {op.eventCount}
@@ -118,6 +127,14 @@ export function JournalView() {
                           {k}
                         </Badge>
                       ))}
+                    </TableCell>
+                    <TableCell
+                      className="hidden font-mono text-xs break-all md:table-cell"
+                      title={(op.recordIds ?? []).join(', ')}
+                    >
+                      {(op.recordIds ?? []).length > 0
+                        ? op.recordIds.map((id) => shortHash(id)).join(', ')
+                        : t('common.none')}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap tabular-nums text-xs text-muted-foreground md:table-cell">
                       <span title={fmtDateTime(op.createdAt, locale)}>
@@ -187,12 +204,26 @@ export function JournalView() {
 
 function OperationPanel({ op }: { op: JournalOperationDetail }) {
   const t = useT();
+  const locale = useLocale();
+  const none = t('common.none');
+  const metaRow = (
+    k: string,
+    v: string | number | null | undefined,
+    title?: string,
+  ) => (
+    <div key={k} className="flex gap-2">
+      <dt className="shrink-0 font-mono text-muted-foreground">{k}</dt>
+      <dd className="min-w-0 font-mono break-all" title={title}>
+        {v === null || v === undefined || v === '' ? none : String(v)}
+      </dd>
+    </div>
+  );
   return (
     <div className="space-y-3 text-sm">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <JournalStateBadge state={op.state} />
         <span className="break-all font-mono text-xs text-muted-foreground">
-          {t('journal.digest')} {shortHash(op.intentDigest)}…
+          {t('journal.digest')} {op.intentDigest}
         </span>
       </div>
       <ol className="space-y-2">
@@ -211,14 +242,31 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
               {ev.sourceRel}
             </p>
             <p className="break-all font-mono text-muted-foreground">
-              {t('journal.sha256')} {shortHash(ev.sourceHash)}…
+              {t('journal.sha256')} {ev.sourceHash}
             </p>
+            <dl className="mt-1.5 space-y-0.5 text-2xs">
+              {metaRow('eventId', ev.eventId)}
+              {metaRow('operationId', ev.operationId)}
+              {metaRow('previousHash', ev.previousHash)}
+              {metaRow('snapshotRef', ev.snapshotRef)}
+              {metaRow('sourceRevision', ev.sourceRevision)}
+              {metaRow('recordId', ev.recordId)}
+              {metaRow('areaIds', (ev.areaIds ?? []).length > 0 ? ev.areaIds.join(', ') : null)}
+              {metaRow('workspaceId', ev.workspaceId)}
+              {metaRow('projectId', ev.projectId)}
+              {metaRow('repositoryId', ev.repositoryId)}
+              {metaRow('createdAt', fmtDateTime(ev.createdAt, locale), ev.createdAt)}
+              {metaRow('schemaVersion', ev.schemaVersion)}
+            </dl>
           </li>
         ))}
       </ol>
       {op.recovery ? (
         <p className="text-xs text-amber-600 dark:text-amber-400">
           {t('journal.recovery')}: {op.recovery.action} — {op.recovery.reason}
+          {op.recovery.decidedAt
+            ? ` · ${fmtDateTime(op.recovery.decidedAt, locale)}`
+            : ''}
         </p>
       ) : null}
     </div>
