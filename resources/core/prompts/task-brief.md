@@ -31,9 +31,31 @@ alternative interfaces and ask the implementer to silently select one.
 
 Require the complete diff, raw evidence and explicit limitations rather than
 only a success summary. A dispatch brief also fixes the return contract:
-the RESULT block per `session-recitation` (plus open questions as
-`BLOCKER:` entries) — a delegate dispatched without a return contract is
-unverifiable.
+the RESULT envelope below (its fields map onto the RESULT block of
+`session-recitation`) — a delegate dispatched without a return contract
+is unverifiable.
+
+## Delegate RESULT envelope (return contract)
+
+The delegate answers with exactly these five sections, in this order:
+
+```
+STATUS: COMPLETE | INCOMPLETE | FAILED | BLOCKED
+SUMMARY: <what was done, per task; deviations taken per rules/deviation>
+ARTIFACTS: <paths changed or produced, or "none">
+VERIFICATION: <exact checks run + real output reference; or "not run — why">
+NEXT: <next pending step, or the BLOCKER question with options for the lead>
+```
+
+`STATUS` is the first line, and the lead routes by it alone
+(`agents/lead.md` §4–§7): `COMPLETE` → post-delegation review, then
+close; `INCOMPLETE` → resume/continue; `FAILED` → the escalation
+ladder; `BLOCKED` → human-decision routing through the lead (a
+delegate without a question interface never assumes GO). A missing
+envelope or missing `STATUS` heading is no valid result (`MALFORMED`
+per `session-recitation`) — re-invoke, never guess. Open questions
+travel in `NEXT` as `BLOCKER:` entries. The delegate returns this
+envelope to the lead; it does not invoke another persona (depth ≤ 1).
 
 ## Phase 1 — Classify the task and select capabilities
 

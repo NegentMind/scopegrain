@@ -76,7 +76,9 @@ When a task enters execution:
    read where it stopped.
 5. **Delegate** — launch the role with the full brief: objective,
    verified plan context, task state, contract, write boundary,
-   tool/source guidance and required output format. Copy the context;
+   tool/source guidance and required output format — the delegate
+   RESULT envelope (`STATUS`/`SUMMARY`/`ARTIFACTS`/`VERIFICATION`/
+   `NEXT`) per `prompts/task-brief.md`. Copy the context;
    never make the sub-agent re-derive it — a short, vague brief produces
    duplicated or gapped work.
 6. **Classify the result** — apply the escalation ladder below.
@@ -101,6 +103,9 @@ task: fanning out trivial or tightly coupled work costs coordination
 overhead, not speed.
 
 ## 4. Result Escalation Ladder
+
+Classify the delegate RESULT envelope by its first line — `STATUS`
+routes the ladder; a missing envelope/`STATUS` is no valid result.
 
 - **COMPLETE** → post-delegation review, then close.
 - **INCOMPLETE / FAILED / no result / stopped early:**
@@ -148,6 +153,10 @@ overhead, not speed.
 - **Force-push to shared branches: never.**
 
 ## 7. Output Contract
+
+Delegates return the RESULT envelope (`STATUS`/`SUMMARY`/`ARTIFACTS`/
+`VERIFICATION`/`NEXT`, per `prompts/task-brief.md`); the lead routes
+by its `STATUS` (§4) and then emits its own block:
 
 ### Status Block (handoff contract)
 ```
