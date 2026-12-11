@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -340,5 +340,87 @@ describe('ArtifactsView per-section degradation (BC-VD-001)', () => {
     expect(
       screen.queryByText('No documents for this kind.'),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('ArtifactsView detail focus (BC-VI-009)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('moves focus to the artifact detail on selection and back to its row on Escape', async () => {
+    mockArtifacts([VALID_ARTIFACT]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: VALID_ARTIFACT });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Valid spec'));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Valid spec' }),
+    ).toBeInTheDocument();
+    const detail = document.getElementById('artifact-detail');
+    expect(detail).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(detail));
+    const row = document.getElementById(`artifact-row-${VALID_ARTIFACT.id}`);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-controls', 'artifact-detail');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Valid spec' }),
+      ).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('moves focus into the doc detail on selection and back to its row on Escape', async () => {
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec',
+      docs: [{
+        name: 'notes.md', dir: 'specs', title: 'Artifact notes',
+        bytes: 20, updatedAt: '2026-01-01T00:00:00.000Z',
+      }],
+    });
+    vi.spyOn(api, 'artifactDoc').mockResolvedValue({
+      kind: 'spec', name: 'notes.md', dir: 'specs',
+      doc: '# Artifact notes body', bytes: 20,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    const row = await screen.findByRole('button', { name: /Artifact notes/ });
+    expect(row).toHaveAttribute('id', 'artifact-doc-row-notes.md');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(row);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Artifact notes body' }),
+    ).toBeInTheDocument();
+    const panel = document.getElementById('artifact-doc-detail');
+    expect(panel).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(panel));
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-controls', 'artifact-doc-detail');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(document.getElementById('artifact-doc-detail')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 });

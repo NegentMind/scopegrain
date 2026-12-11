@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -36,6 +36,7 @@ import {
   useRovingTabindex,
 } from '@/components/SelectableRow';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
+import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { useLocale, useT } from '@/lib/i18n';
 
@@ -62,6 +63,17 @@ export function JournalView() {
     [selected],
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
+  const detailRef = useRef<HTMLDivElement>(null);
+  const prevSelectedRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevSelectedRef.current;
+    prevSelectedRef.current = selected;
+    // The detail card is always mounted: only move focus in on a fresh
+    // open (null -> id), never on mount or when switching operations.
+    if (prev === null && selected !== null) {
+      focusAndScroll(detailRef.current);
+    }
+  }, [selected]);
 
   const ops = list.items;
   if (list.loading) return <ListSkeleton />;
@@ -99,9 +111,12 @@ export function JournalView() {
                 {ops.map((op, i) => (
                   <SelectableRow
                     key={op.operationId}
+                    id={`journal-row-${op.operationId}`}
                     selected={selected === op.operationId}
                     onSelect={() => setSelected(op.operationId)}
                     tabIndex={selected === null && i === 0 ? 0 : undefined}
+                    aria-expanded={selected === op.operationId}
+                    aria-controls="journal-detail"
                     className="animate-in fade-in-50 duration-200"
                   >
                     <TableCell className="whitespace-nowrap">
@@ -172,7 +187,24 @@ export function JournalView() {
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 self-start">
+      <Card
+        id="journal-detail"
+        role="region"
+        aria-label={selected
+          ? `${t('journal.opEvents')}: ${shortHash(selected)}`
+          : t('journal.opEvents')}
+        ref={detailRef}
+        tabIndex={-1}
+        className="min-w-0 self-start outline-none"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && selected) {
+            e.preventDefault();
+            const prevId = selected;
+            setSelected(null);
+            focusRowById(`journal-row-${prevId}`);
+          }
+        }}
+      >
         <CardHeader>
           <CardTitle>{t('journal.opEvents')}</CardTitle>
           <CardDescription>

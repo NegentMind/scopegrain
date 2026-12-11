@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Table,
   TableBody,
@@ -36,6 +36,7 @@ import { toneClasses, type Tone } from '@/lib/tones';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { usePoll } from '@/components/viz';
 import { openTask } from '@/lib/nav';
+import { focusRowById } from '@/lib/focusDetail';
 import { Markdown } from '@/components/Markdown';
 import {
   hasVisiblePlanMemberDirection,
@@ -70,6 +71,13 @@ export function PlansView() {
   const t = useT();
   const locale = useLocale();
   const [sel, setSel] = useState<Selection>(null);
+  const [prevSel, setPrevSel] = useState<Selection>(null);
+  useEffect(() => {
+    setPrevSel(sel);
+  }, [sel]);
+  // Focus the detail only on a fresh open (null -> selection), never
+  // when switching items with the panel already open (BC-VI-009).
+  const focusDetailOnMount = prevSel === null && sel !== null;
   const plans = usePagedList<PlanSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (p) => p.key,
@@ -105,6 +113,16 @@ export function PlansView() {
   const semantic = plans.items;
   const malformed = plans.malformed;
   const docList = docs.items;
+
+  // Closing returns focus to the row that opened the detail (BC-VI-009);
+  // Escape reaches this via DocPanel's onClose handler.
+  const closeDetail = () => {
+    if (sel === null) return;
+    const originId =
+      sel.kind === 'plan' ? `plan-row-${sel.key}` : `doc-row-${sel.name}`;
+    setSel(null);
+    focusRowById(originId);
+  };
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -217,8 +235,12 @@ export function PlansView() {
         locale={locale}
       >
       <DocPanel
+        id="plan-detail"
+        focusOnMount={focusDetailOnMount}
         className="min-w-0 self-start max-h-[36rem]"
-        title={t('plans.title')}
+        title={sel === null
+          ? t('plans.title')
+          : `${t('plans.title')}: ${sel.kind === 'plan' ? sel.key : sel.name}`}
         description={
           sel === null
             ? `${t('plans.selectPlan')} · ${t('plans.selectDoc')}`
@@ -226,7 +248,7 @@ export function PlansView() {
               ? sel.key
               : sel.name
         }
-        onClose={sel !== null ? () => setSel(null) : undefined}
+        onClose={sel !== null ? closeDetail : undefined}
         closeLabel={t('common.close')}
       >
         {sel === null ? (
@@ -257,6 +279,9 @@ function DocRow({
     <li>
       <button
         type="button"
+        id={`doc-row-${d.name}`}
+        aria-expanded={active}
+        aria-controls={active ? 'plan-detail' : undefined}
         onClick={onSelect}
         className={cn(
           'flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-ring',
@@ -299,6 +324,9 @@ function PlanRow({
     <li>
       <button
         type="button"
+        id={`plan-row-${p.key}`}
+        aria-expanded={active}
+        aria-controls={active ? 'plan-detail' : undefined}
         onClick={onSelect}
         className={cn(
           'w-full space-y-1.5 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-ring',

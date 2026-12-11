@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -475,5 +475,45 @@ describe('PlansView per-section degradation (BC-VD-001)', () => {
     // The docs section keeps rendering its own empty state.
     expect(screen.getByText('Plan files')).toBeInTheDocument();
     expect(screen.getByText('No plan files recorded.')).toBeInTheDocument();
+  });
+});
+
+describe('PlansView detail focus (BC-VI-009)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('moves focus into the detail on selection and returns it to the plan row on Escape', async () => {
+    const user = userEvent.setup();
+    mockPlansApis(LEGACY_SUMMARY, LEGACY_DETAIL);
+    renderPlans();
+
+    const row = await screen.findByRole('button', { name: /legacy-plan/i });
+    expect(row).toHaveAttribute('id', 'plan-row-legacy-plan');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(row);
+
+    expect(await screen.findByText('Legacy task')).toBeInTheDocument();
+    const panel = document.getElementById('plan-detail');
+    expect(panel).not.toBeNull();
+    expect(panel?.tagName).toBe('ASIDE');
+    expect(panel).toHaveAttribute('tabindex', '-1');
+    await waitFor(() => expect(document.activeElement).toBe(panel));
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-controls', 'plan-detail');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByText('Legacy task')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 });

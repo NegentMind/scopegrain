@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -226,6 +226,42 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     const recoveryLine = screen.getByText(/replay/);
     expect(recoveryLine.textContent).toContain(
       fmtDateTime('2026-01-02T00:00:00.000Z', 'en'));
+  });
+
+  it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue(
+      detailPayload(false) as Awaited<ReturnType<typeof api.journalOperation>>);
+    const user = userEvent.setup();
+    renderJournal();
+
+    expect(await screen.findByText(OPERATION_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    const detailEl = document.getElementById('journal-detail');
+    expect(detailEl).not.toBeNull();
+    // Always-mounted card must not steal focus on mount.
+    expect(document.activeElement).not.toBe(detailEl);
+    const row = document.getElementById(`journal-row-${OPERATION_ID}`);
+    expect(row).not.toBeNull();
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(row).toHaveAttribute('aria-controls', 'journal-detail');
+
+    await user.click(row as HTMLElement);
+
+    expect(await screen.findByText(EVENT_ID)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(document.getElementById('journal-detail')));
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.getByText('Select an operation from the list.'))
+        .toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('shows no recovery marks when the operation has none', async () => {

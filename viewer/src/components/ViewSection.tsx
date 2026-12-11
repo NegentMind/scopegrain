@@ -14,14 +14,20 @@ import { cn } from '@/lib/utils';
 // a 1.5px accent dot that pulses while a background fetch is in flight.
 // Always rendered (opacity-0 when idle) so it never shifts layout.
 export function RefreshDot({ active }: { active?: boolean }) {
+  const t = useT();
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-block size-1.5 rounded-full bg-primary transition-opacity duration-300',
-        active ? 'animate-pulse opacity-100' : 'opacity-0',
-      )}
-    />
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          'inline-block size-1.5 rounded-full bg-primary transition-opacity duration-300',
+          active ? 'animate-pulse opacity-100' : 'opacity-0',
+        )}
+      />
+      <span role="status" className="sr-only">
+        {active ? t('common.refreshing') : ''}
+      </span>
+    </>
   );
 }
 

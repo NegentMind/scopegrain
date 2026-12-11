@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -20,24 +20,58 @@ import {
 import { ProgressBar } from '@/components/ProgressBar';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { RefreshDot } from '@/components/ViewSection';
+import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { usePoll } from '@/components/viz';
 
-function SessionDetail({ id, onClose }: { id: string; onClose: () => void }) {
+function SessionDetail({ id, onClose, focusOnOpen }: {
+  id: string;
+  onClose: () => void;
+  focusOnOpen?: boolean;
+}) {
   const t = useT();
   const locale = useLocale();
   const { data, loading, error, reload } = useApi(() => api.session(id), [id], `session:${id}`);
-  if (loading) return <ListSkeleton />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
   const s = data?.session as SessionRecord | undefined;
   const ctx = data?.resumeContext;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const focusedRef = useRef(false);
+  // Freeze the parent's fresh-open decision at mount: the parent's
+  // prev-value state flips right after this first render, before the
+  // session payload has loaded.
+  const autoFocusRef = useRef(focusOnOpen === true);
+  useEffect(() => {
+    // Focus once the card first renders (data loaded), not on poll
+    // refetches that hand us a fresh session object. The parent gates
+    // autoFocus to fresh opens (null -> id), so switching sessions
+    // with the detail open never steals focus from the list.
+    if (autoFocusRef.current && s && !focusedRef.current) {
+      focusedRef.current = true;
+      focusAndScroll(cardRef.current);
+    }
+  }, [s]);
+  if (loading) return <ListSkeleton />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!s) return null;
   return (
-    <Card id="session-detail" className="mt-4">
+    <Card
+      id="session-detail"
+      role="region"
+      aria-labelledby="session-detail-title"
+      ref={cardRef}
+      tabIndex={-1}
+      className="mt-4 outline-none"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+    >
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle className="font-mono text-sm">{s.id}</CardTitle>
+          <CardTitle id="session-detail-title" className="font-mono text-sm">{s.id}</CardTitle>
           <CardDescription>
             {t('sessions.task')}: <span className="font-mono">{shortHash(s.taskId)}</span>
             {ctx?.task ? ` · ${ctx.task.title}` : ''}
@@ -160,6 +194,10 @@ export function SessionsView() {
     },
   });
   const [openId, setOpenId] = useState<string | null>(null);
+  const [prevOpenId, setPrevOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    setPrevOpenId(openId);
+  }, [openId]);
   usePoll(list.reload);
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
@@ -176,14 +214,7 @@ export function SessionsView() {
         <CardHeader>
           <CardTitle>{t('sessions.title')}</CardTitle>
           <CardAction>
-            {/* Live revalidate indicator: pulses while a poll is in flight. */}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'mt-1 block size-1.5 rounded-full bg-primary transition-opacity duration-300',
-                list.refreshing ? 'animate-pulse opacity-100' : 'opacity-0',
-              )}
-            />
+            <RefreshDot active={list.refreshing} />
           </CardAction>
           <CardDescription>
             {t('sessions.desc')}
@@ -208,8 +239,16 @@ export function SessionsView() {
                 {sessions.map((s, i) => (
                   <SelectableRow
                     key={s.id}
+                    id={`session-row-${s.id}`}
                     selected={openId === s.id}
-                    onSelect={() => setOpenId(openId === s.id ? null : s.id)}
+                    onSelect={() => {
+                      if (openId === s.id) {
+                        setOpenId(null);
+                        focusRowById(`session-row-${s.id}`);
+                      } else {
+                        setOpenId(s.id);
+                      }
+                    }}
                     tabIndex={openId === null && i === 0 ? 0 : undefined}
                     aria-expanded={openId === s.id}
                     aria-controls={openId === s.id ? 'session-detail' : undefined}
@@ -265,7 +304,15 @@ export function SessionsView() {
             region={t('sessions.title')}
             locale={locale}
           >
-            <SessionDetail id={openId} onClose={() => setOpenId(null)} />
+            <SessionDetail
+              id={openId}
+              focusOnOpen={prevOpenId === null}
+              onClose={() => {
+                const closing = openId;
+                setOpenId(null);
+                focusRowById(`session-row-${closing}`);
+              }}
+            />
           </ErrorBoundary>
         </div>
       )}

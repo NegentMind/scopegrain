@@ -1,4 +1,6 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment, useCallback, useEffect, useMemo, useRef, useState,
+} from 'react';
 import { AlertTriangle, Copy, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import {
   Alert,
@@ -27,6 +29,7 @@ import {
   type RuleIndexItem,
 } from '@/lib/api';
 import { navigate } from '@/lib/hashRoute';
+import { focusRowById } from '@/lib/focusDetail';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { buildDocIndex, resolveDocRef } from '@/lib/docIndex';
@@ -178,6 +181,11 @@ function DocPanel({
   const [confirmReload, setConfirmReload] = useState(false);
   const [copied, setCopied] = useState(false);
   const draftRef = useRef('');
+  // Stable ref callback: focuses the textarea exactly once when the
+  // editor mounts (editing started), never on re-renders.
+  const focusTextareaOnMount = useCallback((el: HTMLTextAreaElement | null) => {
+    if (el) el.focus({ preventScroll: true });
+  }, []);
   // Generation token: a save that resolves after the panel moved to another
   // document must not close or clear the newer edit.
   const saveRun = useRef(0);
@@ -606,7 +614,15 @@ function DocPanel({
             </div>
           ) : null}
           <textarea
+            ref={focusTextareaOnMount}
             value={draft}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !saving) {
+                e.preventDefault();
+                cancelEdit();
+                focusRowById(`catalog-toggle-${id}`);
+              }
+            }}
             onChange={(e) => {
               setDraft(e.target.value);
               // The clipboard holds the copied snapshot; editing makes
@@ -942,6 +958,7 @@ export function CatalogView() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
+                          id={`catalog-toggle-${e.id}`}
                           onClick={() =>
                             setOpen(open === e.id ? null : e.id)}
                           aria-expanded={open === e.id}

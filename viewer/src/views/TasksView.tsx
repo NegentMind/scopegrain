@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Card,
   CardAction,
@@ -48,6 +48,8 @@ import {
 } from '@/components/SelectableRow';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { RefreshDot } from '@/components/ViewSection';
+import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import {
   DISPOSITION_TONE,
   TaskDetailPanel,
@@ -125,6 +127,17 @@ export function TasksView() {
     [selected],
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
+  const detailRef = useRef<HTMLDivElement>(null);
+  const prevSelectedRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevSelectedRef.current;
+    prevSelectedRef.current = selected;
+    // The detail card is always mounted: only move focus in on a fresh
+    // open (null -> id), never on mount or when switching tasks.
+    if (prev === null && selected !== null) {
+      focusAndScroll(detailRef.current);
+    }
+  }, [selected]);
 
   const all = useMemo(
     () => list.items.filter(
@@ -160,6 +173,7 @@ export function TasksView() {
   // degrade only the list card — filters, header and the detail panel
   // (with its own loading/error handling) stay alive.
   const malformed = list.malformed;
+  const selectedTask = selected ? all.find((x) => x.id === selected) : undefined;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -168,14 +182,7 @@ export function TasksView() {
         <CardHeader>
           <CardTitle>{t('tasks.title')}</CardTitle>
           <CardAction>
-            {/* Live revalidate indicator: pulses while a poll is in flight. */}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'mt-1 block size-1.5 rounded-full bg-primary transition-opacity duration-300',
-                list.refreshing ? 'animate-pulse opacity-100' : 'opacity-0',
-              )}
-            />
+            <RefreshDot active={list.refreshing} />
           </CardAction>
           <CardDescription>
             {tasks.length}/{all.length} {t('tasks.count')}
@@ -230,9 +237,12 @@ export function TasksView() {
                   {tasks.map((task, i) => (
                     <SelectableRow
                       key={task.id}
+                      id={`task-row-${task.id}`}
                       selected={selected === task.id}
                       onSelect={() => setSelected(task.id)}
                       tabIndex={selected === null && i === 0 ? 0 : undefined}
+                      aria-expanded={selected === task.id}
+                      aria-controls="task-detail"
                       className="animate-in fade-in-50 duration-200"
                     >
                       <TableCell className="whitespace-nowrap">
@@ -354,7 +364,24 @@ export function TasksView() {
         region={t('tasks.detail')}
         locale={locale}
       >
-      <Card className="min-w-0 self-start">
+      <Card
+        id="task-detail"
+        role="region"
+        aria-label={selectedTask
+          ? `${t('tasks.detail')}: ${selectedTask.title}`
+          : t('tasks.detail')}
+        ref={detailRef}
+        tabIndex={-1}
+        className="min-w-0 self-start outline-none"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && selected) {
+            e.preventDefault();
+            const prevId = selected;
+            setSelected(null);
+            focusRowById(`task-row-${prevId}`);
+          }
+        }}
+      >
         <CardHeader>
           <CardTitle>{t('tasks.detail')}</CardTitle>
           <CardDescription>

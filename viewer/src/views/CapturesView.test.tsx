@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -211,5 +211,33 @@ describe('CapturesView detail rendering', () => {
     expect(await screen.findByText('Locale preference')).toBeInTheDocument();
     expect(screen.getByText(/captures\/broken\.json: CAPTURE_MALFORMED/))
       .toBeInTheDocument();
+  });
+
+  it('moves focus into the detail on selection and returns it to the row on Escape (BC-VI-009)', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    const row = (await screen.findByText('Locale preference'))
+      .closest('tr');
+    expect(row?.id).toBe(`capture-row-${CAPTURE_ID}`);
+    await user.click(screen.getByText('Locale preference'));
+
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+    const detail = document.getElementById('capture-detail');
+    expect(detail).not.toBeNull();
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-controls', 'capture-detail');
+    await waitFor(() => expect(document.activeElement).toBe(detail));
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(document.getElementById('capture-detail')).toBeNull());
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 });

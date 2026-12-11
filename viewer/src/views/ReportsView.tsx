@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -28,6 +28,13 @@ import {
 } from '@/components/SelectableRow';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
+import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
+
+const REPORT_DETAIL_ID = 'report-detail';
+
+function reportRowId(name: string): string {
+  return `report-row-${encodeURI(name)}`;
+}
 
 const STATUS_TONE: Record<string, Tone> = {
   ok: 'ok',
@@ -54,6 +61,31 @@ export function ReportsView() {
     `report:${selected}`,
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
+  const detailCardRef = useRef<HTMLDivElement>(null);
+  const prevSelectedRef = useRef<string | null>(null);
+  const focusPendingForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevSelectedRef.current;
+    prevSelectedRef.current = selected;
+    // A superseded pending focus (selection changed before load) dies.
+    if (focusPendingForRef.current !== null
+      && focusPendingForRef.current !== selected) {
+      focusPendingForRef.current = null;
+    }
+    // Focus only on a fresh open (null -> id), once its data landed —
+    // switching reports with the detail open never steals focus. The
+    // pending flag is bound to the selection id so a switch before
+    // load cannot land the focus on the wrong report.
+    if (prev === null && selected !== null) {
+      focusPendingForRef.current = selected;
+    }
+    if (focusPendingForRef.current !== null
+      && focusPendingForRef.current === selected && detail.data) {
+      focusPendingForRef.current = null;
+      focusAndScroll(detailCardRef.current);
+    }
+    if (selected === null) focusPendingForRef.current = null;
+  }, [selected, detail.data]);
 
   if (list.loading) return <ListSkeleton />;
   if (list.error && list.items.length === 0) {
@@ -88,9 +120,14 @@ export function ReportsView() {
                 {reports.map((name, i) => (
                   <SelectableRow
                     key={name}
+                    id={reportRowId(name)}
                     selected={selected === name}
                     onSelect={() => setSelected(name)}
                     tabIndex={selected === null && i === 0 ? 0 : undefined}
+                    aria-expanded={selected === name}
+                    aria-controls={
+                      selected === name ? REPORT_DETAIL_ID : undefined
+                    }
                   >
                     <TableCell className="font-mono text-xs">{name}</TableCell>
                   </SelectableRow>
@@ -124,7 +161,22 @@ export function ReportsView() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card
+        id={REPORT_DETAIL_ID}
+        role="region"
+        aria-label={selected ?? t('reports.detail')}
+        ref={detailCardRef}
+        tabIndex={-1}
+        className="outline-none"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && selected !== null) {
+            e.preventDefault();
+            const closing = selected;
+            setSelected(null);
+            focusRowById(reportRowId(closing));
+          }
+        }}
+      >
         <CardHeader>
           <CardTitle>{t('reports.detail')}</CardTitle>
         </CardHeader>

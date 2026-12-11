@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
   type MalformedEntry,
+  type TaskDetail,
   type TaskList,
   type TaskSummary,
 } from '@/lib/api';
@@ -163,6 +164,68 @@ describe('TasksView pagination (BC-VI-007)', () => {
     render(<TooltipProvider><TasksView /></TooltipProvider>);
 
     expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+  });
+
+  it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
+    const detail = {
+      ...A,
+      contract: 'contract text',
+      authorContext: 'tester',
+      scope: [],
+      history: [],
+      steps: [],
+    } as unknown as TaskDetail;
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    vi.spyOn(api, 'task').mockResolvedValue({ task: detail });
+    vi.spyOn(api, 'taskDoc').mockResolvedValue(
+      { doc: '' } as unknown as Awaited<ReturnType<typeof api.taskDoc>>,
+    );
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+    const detailEl = document.getElementById('task-detail');
+    expect(detailEl).not.toBeNull();
+    // Always-mounted card must not steal focus on mount.
+    expect(document.activeElement).not.toBe(detailEl);
+    const row = document.getElementById(`task-row-${A.id}`);
+    expect(row).not.toBeNull();
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(row).toHaveAttribute('aria-controls', 'task-detail');
+
+    await user.click(row as HTMLElement);
+
+    expect(await screen.findByText('contract text')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(document.getElementById('task-detail')));
+    // The focused region is named after the concrete task (BC-VI-009).
+    expect(screen.getByRole('region', { name: /Alpha task/ }))
+      .toBe(document.getElementById('task-detail'));
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+
+    // Switching tasks with the detail open must not steal focus again.
+    await user.click(screen.getByText('Beta task'));
+    expect(await screen.findByText('contract text')).toBeInTheDocument();
+    expect(document.activeElement).not.toBe(
+      document.getElementById('task-detail'));
+
+    // Re-enter the panel, then Escape closes and returns focus to the
+    // Beta row (the currently selected one).
+    await user.click(document.getElementById('task-detail') as HTMLElement);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.getByText('Select a task from the list.'))
+        .toBeInTheDocument());
+    expect(screen.getAllByText('Select a task').length).toBeGreaterThan(0);
+    const betaRow = document.getElementById(`task-row-${B.id}`);
+    await waitFor(() => expect(document.activeElement).toBe(betaRow));
+    // Roving tab stop restored to the origin row after the close
+    // commit (not the first row) (BC-VI-009 round 3).
+    await waitFor(() => expect(betaRow?.tabIndex).toBe(0));
+    expect(row?.tabIndex).toBe(-1);
+    expect(betaRow).toHaveAttribute('aria-expanded', 'false');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('shows an honest empty state when only malformed entries exist', async () => {

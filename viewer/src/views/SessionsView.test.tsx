@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type SessionSummary } from '@/lib/api';
@@ -210,5 +210,42 @@ describe('SessionsView malformed surfacing', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Token limit/)).toBeNull();
     expect(screen.queryByText(/measures:/)).toBeNull();
+  });
+
+  it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        ...SESSION,
+        events: [{
+          action: 'start',
+          evidence: 'opened',
+          context: 'ctx',
+          at: '2026-01-01T00:00:00.000Z',
+        }],
+      } as unknown as Awaited<ReturnType<typeof api.session>>['session'],
+      resumeContext: undefined,
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    expect(await screen.findByText('ctx')).toBeInTheDocument();
+    const detail = document.getElementById('session-detail');
+    expect(detail).not.toBeNull();
+    // The focused region is named by the full session id heading.
+    expect(screen.getByRole('region', { name: SESSION_ID }))
+      .toBe(detail);
+    await waitFor(() => expect(document.activeElement).toBe(detail));
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(document.getElementById('session-detail')).toBeNull());
+    const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
+    expect(document.activeElement).toBe(row);
   });
 });

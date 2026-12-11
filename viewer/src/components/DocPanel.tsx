@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { focusAndScroll } from '@/lib/focusDetail';
 import { cn } from '@/lib/utils';
 
 // Right-hand detail panel for master-detail layouts: labelled landmark with
@@ -13,6 +14,8 @@ export function DocPanel({
   actions,
   onClose,
   closeLabel = 'Close',
+  focusOnMount = false,
+  id,
   className,
   children,
 }: {
@@ -21,15 +24,42 @@ export function DocPanel({
   actions?: React.ReactNode;
   onClose?: () => void;
   closeLabel?: string;
+  /** Move focus (and scroll) into the panel when it mounts — pass when
+   * the panel appears as the result of a selection (BC-VI-009). */
+  focusOnMount?: boolean;
+  id?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   const titleId = React.useId();
+  const asideRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (focusOnMount) focusAndScroll(asideRef.current);
+  }, [focusOnMount]);
+  // Escape closes the panel only when it originates inside it (an
+  // Escape meant for an overlay Select must not also close the
+  // detail behind it), and never overrides a handler that already
+  // consumed the event.
+  React.useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const target = e.target as Node | null;
+      if (!target || !asideRef.current?.contains(target)) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <aside
+      id={id}
+      ref={asideRef}
+      tabIndex={-1}
       aria-labelledby={titleId}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card',
+        'flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card outline-none',
         className,
       )}
     >

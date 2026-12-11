@@ -38,6 +38,7 @@ import {
   useRovingTabindex,
 } from '@/components/SelectableRow';
 import { fmtDateTime, fmtRel } from '@/lib/format';
+import { focusRowById } from '@/lib/focusDetail';
 
 function Field({ label, children }: {
   label: string;
@@ -70,8 +71,10 @@ function CaptureDetail({ capture, areaNames, onClose }: {
       }
       onClose={onClose}
       closeLabel={t('common.close')}
+      id="capture-detail"
+      focusOnMount
     >
-      <div id="capture-detail" className="space-y-4">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <OwnershipBadge status={capture.status} />
           <Badge variant="outline">
@@ -222,8 +225,16 @@ export function CapturesView() {
                 {captures.map((c, i) => (
                   <SelectableRow
                     key={c.id}
+                    id={`capture-row-${c.id}`}
                     selected={openId === c.id}
-                    onSelect={() => setOpenId(openId === c.id ? null : c.id)}
+                    onSelect={() => {
+                      if (openId === c.id) {
+                        setOpenId(null);
+                        focusRowById(`capture-row-${c.id}`);
+                      } else {
+                        setOpenId(c.id);
+                      }
+                    }}
                     tabIndex={openId === null && i === 0 ? 0 : undefined}
                     aria-expanded={openId === c.id}
                     aria-controls={openId === c.id ? 'capture-detail' : undefined}
@@ -302,7 +313,11 @@ export function CapturesView() {
           <CaptureDetail
             capture={selected}
             areaNames={areaNames}
-            onClose={() => setOpenId(null)}
+            onClose={() => {
+              const closing = selected.id;
+              setOpenId(null);
+              focusRowById(`capture-row-${closing}`);
+            }}
           />
         </div>
       ) : null}

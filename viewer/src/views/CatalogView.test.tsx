@@ -520,4 +520,33 @@ describe('CatalogView doc editor', () => {
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('hello\nz');
   });
+
+  it('Escape in the editor cancels, keeps the draft and returns focus to the row toggle (BC-VI-009)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await waitFor(() => expect(document.activeElement).toBe(area));
+    await user.clear(area);
+    await user.type(area, 'escape draft');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText('Catalog document editor'),
+      ).not.toBeInTheDocument());
+    const toggle = document.getElementById('catalog-toggle-demo-prompt');
+    expect(toggle).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+
+    // Cancel via Escape keeps the stored draft (BC-VI-005/016): reopening
+    // Edit restores the typed text.
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('escape draft');
+  });
 });

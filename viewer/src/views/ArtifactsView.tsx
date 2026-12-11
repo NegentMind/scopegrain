@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -50,6 +50,7 @@ import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
+import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { Markdown } from '@/components/Markdown';
 
@@ -96,6 +97,39 @@ export function ArtifactsView() {
     [kind, sel],
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
+
+  // Uniform focus gate (BC-VI-009): steal focus only when a selection
+  // appears from nothing — never on mount, never when switching types
+  // or items with a detail already open. prevSel tracks the previous
+  // committed selection (any kind), so artifact<->doc switches behave
+  // identically in both directions.
+  const [prevSel, setPrevSel] = useState<Selection>(null);
+  useEffect(() => {
+    setPrevSel(sel);
+  }, [sel]);
+  const detailCardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (prevSel === null && sel?.type === 'artifact') {
+      focusAndScroll(detailCardRef.current);
+    }
+  }, [sel, prevSel]);
+
+  const closeArtifactDetail = () => {
+    if (sel?.type !== 'artifact') return;
+    const closing = sel.id;
+    setSel(null);
+    focusRowById(`artifact-row-${closing}`);
+  };
+  // DocPanel mounts per doc selection: only steal focus when the
+  // selection came from nothing (BC-VI-009 uniform gate).
+  const focusDocOnMount = prevSel === null && sel?.type === 'doc';
+
+  const closeDocDetail = () => {
+    if (sel?.type !== 'doc') return;
+    const closing = sel.name;
+    setSel(null);
+    focusRowById(`artifact-doc-row-${closing}`);
+  };
 
   const all = list.items;
   const artifactCount = all.length;
@@ -160,6 +194,13 @@ export function ArtifactsView() {
                       {list.items.map((a, i) => (
                         <SelectableRow
                           key={a.id}
+                          id={`artifact-row-${a.id}`}
+                          aria-expanded={sel?.type === 'artifact' && sel.id === a.id}
+                          aria-controls={
+                            sel?.type === 'artifact' && sel.id === a.id
+                              ? 'artifact-detail'
+                              : undefined
+                          }
                           selected={sel?.type === 'artifact' && sel.id === a.id}
                           onSelect={() => setSel({ type: 'artifact', id: a.id })}
                           tabIndex={sel?.type !== 'artifact' && i === 0 ? 0 : undefined}
@@ -231,6 +272,13 @@ export function ArtifactsView() {
                       {docs.data?.docs.map((d) => (
                         <li key={`${d.dir}/${d.name}`}>
                           <DocListItem
+                            id={`artifact-doc-row-${d.name}`}
+                            expanded={sel?.type === 'doc' && sel.name === d.name}
+                            controlsId={
+                              sel?.type === 'doc' && sel.name === d.name
+                                ? 'artifact-doc-detail'
+                                : undefined
+                            }
                             selected={sel?.type === 'doc' && sel.name === d.name}
                             onSelect={() => setSel({ type: 'doc', name: d.name })}
                             title={d.title}
@@ -261,9 +309,30 @@ export function ArtifactsView() {
             locale={locale}
           >
           {sel?.type === 'doc' ? (
-            <ArtifactDocPanel key={sel.name} kind={kind} name={sel.name} />
+            <ArtifactDocPanel
+              key={sel.name}
+              kind={kind}
+              name={sel.name}
+              focusOnMount={focusDocOnMount}
+              onClose={closeDocDetail}
+            />
           ) : (
-            <Card className="min-w-0 self-start">
+            <Card
+              id="artifact-detail"
+              role="region"
+              aria-label={sel?.type === 'artifact'
+                ? `${t('artifacts.detail')}: ${all.find((a) => a.id === sel.id)?.title ?? sel.id}`
+                : t('artifacts.detail')}
+              ref={detailCardRef}
+              tabIndex={-1}
+              className="min-w-0 self-start outline-none"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && sel?.type === 'artifact') {
+                  e.preventDefault();
+                  closeArtifactDetail();
+                }
+              }}
+            >
               <CardHeader>
                 <CardTitle>{t('artifacts.detail')}</CardTitle>
                 <CardDescription>
@@ -298,12 +367,26 @@ export function ArtifactsView() {
   );
 }
 
-function ArtifactDocPanel({ kind, name }: { kind: ArtifactKind; name: string }) {
+function ArtifactDocPanel({
+  kind,
+  name,
+  focusOnMount = false,
+  onClose,
+}: {
+  kind: ArtifactKind;
+  name: string;
+  focusOnMount?: boolean;
+  onClose: () => void;
+}) {
   const t = useT();
   const locale = useLocale();
   const doc = useApi(() => api.artifactDoc(kind, name), [kind, name], `artifact-doc:${kind}:${name}`);
   return (
     <DocPanel
+      id="artifact-doc-detail"
+      focusOnMount={focusOnMount}
+      onClose={onClose}
+      closeLabel={t('common.close')}
       title={name}
       description={
         doc.data

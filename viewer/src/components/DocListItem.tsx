@@ -13,6 +13,9 @@ export function DocListItem({
   badge,
   meta,
   className,
+  id,
+  expanded,
+  controlsId,
 }: {
   selected: boolean;
   onSelect: () => void;
@@ -21,12 +24,18 @@ export function DocListItem({
   badge?: React.ReactNode;
   meta?: React.ReactNode;
   className?: string;
+  id?: string;
+  expanded?: boolean;
+  controlsId?: string;
 }) {
   return (
     <button
       type="button"
+      id={id}
+      aria-expanded={expanded}
+      aria-controls={controlsId}
       data-state={selected ? 'selected' : undefined}
-      aria-pressed={selected}
+      aria-pressed={expanded === undefined ? selected : undefined}
       onClick={onSelect}
       className={cn(
         'flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors',
