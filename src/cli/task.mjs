@@ -66,6 +66,8 @@ export async function cmdTask(sub, positional, flags, io) {
     validateRepairInput,
   } = await import('../core/transition.mjs');
   const { appendWorklog } = await import('../core/worklog.mjs');
+  const { appendGateDecision, gateDecisionsRel } =
+    await import('../core/gate-decisions.mjs');
   const { writeTaskDoc } = await import('../core/taskdoc.mjs');
   const ctx = resolveContext({
     project: projectFlag(flags),
@@ -547,37 +549,99 @@ export async function cmdTask(sub, positional, flags, io) {
     }
     const { resolveTaskRef, getActiveTask }
       = await import('../core/active.mjs');
-    const task = positional[0] === '-'
-      ? (() => {
-        const a = getActiveTask(ctx);
-        if (!a.task) {
-          throw err('INVALID_ARGS',
-            'no active task (set SCOPEGRAIN_TASK or activate one)');
-        }
-        return a.task;
-      })()
-      : resolveTaskRef(ctx, positional[0]);
-    const check = checkAction(ctx, task.id, positional[1]);
-    let decision = !check.allowed ? 'deny'
-      : check.gate ? 'gate' : 'allow';
-    if (flags['--path'] !== undefined) {
-      // Path-aware gate (task 552): when the invoking bridge could extract
-      // the edited path from the host payload, contrast it against the
-      // project root and the task's declared scope. An empty declared
-      // scope never silently passes (touchset rule 2). Without --path the
-      // decision stays the degraded action-only check, as before.
-      const pathCheck = gatePathCheck(ctx, task, String(flags['--path']));
-      check.pathCheck = pathCheck;
-      if (!pathCheck.inScope) decision = 'deny';
-    }
-    io.exitCode = decision === 'deny' ? 2 : decision === 'gate' ? 3 : 0;
-    return {
-      decision, exitCode: io.exitCode, check,
-      exitContract: {
-        0: 'allow', 2: 'deny', 3: 'require-gate',
-        1: 'error — fail-closed: host hooks must block on any non-zero',
-      },
+    // Decision log (task 553): every gate outcome — allow, deny,
+    // require-gate (recorded as ask) and evaluation errors — is appended
+    // to <paths.state>/gate-decisions.jsonl under the verified lock.
+    // Recording is best-effort by contract: a failure is reported in
+    // decisionLog and NEVER alters the decision computed below (the
+    // host bridge fails closed on errors it can observe; a log failure
+    // must not manufacture an allow or a spurious deny).
+    const rawHost = flags['--host'] !== undefined
+      ? String(flags['--host']) : null;
+    const host = rawHost !== null && /^[a-z][a-z0-9-]{0,31}$/.test(rawHost)
+      ? rawHost : null;
+    const recordDecision = (entry) => {
+      try {
+        appendGateDecision(ctx, entry);
+        return { recorded: true, path: gateDecisionsRel(ctx) };
+      } catch (e) {
+        return {
+          recorded: false,
+          error: {
+            code: e?.code ?? 'INTERNAL',
+            message: String(e?.message ?? e),
+          },
+        };
+      }
     };
+    let task = null;
+    try {
+      if (rawHost !== null && host === null) {
+        throw err('INVALID_VALUE',
+          '--host must be a lowercase host token (e.g. devin)');
+      }
+      task = positional[0] === '-'
+        ? (() => {
+          const a = getActiveTask(ctx);
+          if (!a.task) {
+            throw err('INVALID_ARGS',
+              'no active task (set SCOPEGRAIN_TASK or activate one)');
+          }
+          return a.task;
+        })()
+        : resolveTaskRef(ctx, positional[0]);
+      const check = checkAction(ctx, task.id, positional[1]);
+      let decision = !check.allowed ? 'deny'
+        : check.gate ? 'gate' : 'allow';
+      let pathCheck = null;
+      if (flags['--path'] !== undefined) {
+        // Path-aware gate (task 552): when the invoking bridge could
+        // extract the edited path from the host payload, contrast it
+        // against the project root and the task's declared scope. An
+        // empty declared scope never silently passes (touchset rule
+        // 2). Without --path the decision stays the degraded
+        // action-only check, as before.
+        pathCheck = gatePathCheck(ctx, task, String(flags['--path']));
+        check.pathCheck = pathCheck;
+        if (!pathCheck.inScope) decision = 'deny';
+      }
+      const reason = pathCheck !== null ? pathCheck.reason
+        : !check.allowed
+          ? `action '${positional[1]}' is not permitted in state ${check.state}`
+          : decision === 'gate'
+            ? `action '${positional[1]}' requires a gate in state ${check.state}`
+            : null;
+      const evaluatedPath = flags['--path'] === undefined ? []
+        : [pathCheck?.path ?? String(flags['--path'])];
+      const decisionLog = recordDecision({
+        taskId: task.id, taskSlug: task.slug ?? null, host,
+        action: positional[1], paths: evaluatedPath,
+        decision: decision === 'gate' ? 'ask' : decision,
+        reason, error: null,
+      });
+      io.exitCode = decision === 'deny' ? 2 : decision === 'gate' ? 3 : 0;
+      return {
+        decision, exitCode: io.exitCode, check, decisionLog,
+        exitContract: {
+          0: 'allow', 2: 'deny', 3: 'require-gate',
+          1: 'error — fail-closed: host hooks must block on any non-zero',
+        },
+      };
+    } catch (e) {
+      recordDecision({
+        taskId: task?.id ?? null,
+        taskSlug: task?.slug ?? null, host,
+        action: positional[1],
+        paths: flags['--path'] === undefined
+          ? [] : [String(flags['--path'])],
+        decision: 'error', reason: null,
+        error: {
+          code: e?.code ?? 'INTERNAL',
+          message: String(e?.message ?? e),
+        },
+      });
+      throw e;
+    }
   }
   throw err('INVALID_ARGS', `unknown task subcommand '${sub}'`);
 }

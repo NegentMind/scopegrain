@@ -610,6 +610,26 @@ a gate `allow` does not weaken a pre-existing host `ask`; the host's
 human approval still applies. Antigravity IDE does not install this hook
 because that surface remains experimental.
 
+Decision log (task 553): every `task gate` evaluation — allowed,
+denied, require-gate (recorded as `ask`) or evaluation error — is
+appended as one JSON line to `<paths.state>/gate-decisions.jsonl`, with
+the active task (id/slug or `null`), the host (the `--host` the bridge
+passes), the action, the evaluated path when the payload carried one,
+the decision, the reason and a chained hash (`prevHash`/`hash`). Writes
+use the verified lock `gate-decisions.jsonl.lock` with brief retries
+between concurrent bridge processes; when the policy document size or
+1000 lines is crossed, the writer rotates the whole segment under the
+same lock to `gate-decisions/archive/` (immutable segments, never
+deleted by the harness: later archival or deletion is the operator's,
+outside these declared paths). Read it through the existing surface
+`memory list --log gate-decisions [--tail N]`; `doctor` (check
+`gate-decisions`) verifies the closed schema and the full chain,
+including archived segments. A recording failure never inverts the
+decision: the result reports it as `decisionLog.recorded: false` with
+its error and the computed decision still applies; failures where the
+CLI never starts (bridge spawn/timeout) leave no line, because there
+was no gate evaluation to record.
+
 `host gate` separates what actually decides with two fields. `gateKind:
 'executable'` means a hook invokes `task gate` and applies its verdict
 (Devin, OpenCode, Antigravity App/CLI and Claude's manual proposal);

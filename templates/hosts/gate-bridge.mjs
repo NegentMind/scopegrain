@@ -96,12 +96,15 @@ function detail(child) {
   return clip(message);
 }
 
-function evaluate(action, editPath) {
+function evaluate(action, editPath, host) {
   const args = [
     BIN_PATH, 'task', 'gate', '--project', PROJECT_ROOT,
     '--config', CONFIG_REL, '-', action,
   ];
   if (editPath) args.push('--path', editPath);
+  // The gate records every decision in its decision log (task 553);
+  // --host tells that log which native host this evaluation came from.
+  if (host) args.push('--host', host);
   const child = spawnSync(process.execPath, args, {
     encoding: 'utf8',
     timeout: TIMEOUT_MS,
@@ -156,11 +159,11 @@ function emit(host, result) {
 // the cap keeps the worst case inside the host hook deadline). The
 // strictest result wins: error/deny over ask over allow. With no path in
 // the payload this stays the single degraded action-only evaluation.
-function evaluateAll(action, paths) {
-  if (paths.length === 0) return evaluate(action, null);
+function evaluateAll(action, paths, host) {
+  if (paths.length === 0) return evaluate(action, null, host);
   let ask = null;
   for (const editPath of paths.slice(0, 8)) {
-    const result = evaluate(action, editPath);
+    const result = evaluate(action, editPath, host);
     if (result.kind === 'allow') continue;
     if (result.kind === 'ask') { ask ??= result; continue; }
     return result;
@@ -172,7 +175,7 @@ const host = process.argv[2];
 const action = process.argv[3] || 'edit';
 try {
   if (!HOSTS.has(host)) throw new Error(`unsupported host '${host}'`);
-  emit(host, evaluateAll(action, extractPaths(readPayload())));
+  emit(host, evaluateAll(action, extractPaths(readPayload()), host));
 } catch (error) {
   // Devin ignores non-zero exits other than 2 and Antigravity ignores every
   // non-zero exit. The fail-closed path therefore MUST be exit 0 plus a

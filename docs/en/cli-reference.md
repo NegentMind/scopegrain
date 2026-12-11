@@ -732,7 +732,7 @@ Bounded append-only JSONL logs under `paths.memory`; field contract in
 
 ```text
 memory add --project PATH --log lessons|outcomes|progress --input FILE
-memory list --project PATH --log lessons|outcomes|progress|goals|activity [--tail N]
+memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-decisions [--tail N]
 ```
 
 `add` validates the entry against the per-log closed schema (lessons
@@ -1220,7 +1220,7 @@ Matching entries are traced on `packet.actionHooks.applied` and
 ### task gate / host gate — native interception channel
 
 ```text
-scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH]
+scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]
 scopegrain host gate --project PATH --host NAME
 ```
 

@@ -380,7 +380,7 @@ test('--help usages cover the new flags and log names', async () => {
   assert.equal(await run(['--help'], io), 0);
   const usages = lastJson(io).commands.map((c) => c.command);
   for (const u of [
-    'memory list --project PATH --log lessons|outcomes|progress|goals|activity [--tail N]',
+    'memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-decisions [--tail N]',
     'context --project PATH [--tail N] [--no-vantadb] [--no-structure] [--structure-debounce MS] [--timeout MS] [--fields CSV] [--compact] [--token-budget N] [--explain]',
     'dist bundle-uninstall --project PATH ID [--keep-files] [--apply]',
     'dist extension-remove --project PATH ID [--apply]',

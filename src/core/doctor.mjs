@@ -23,6 +23,7 @@ import { validateWorkspace, workspaceFileRel } from './workspaces.mjs';
 import { checkDocsCliDrift } from './docs-cli-drift.mjs';
 import { failureSignatures } from './error-signature.mjs';
 import { readWorklog } from './worklog.mjs';
+import { verifyGateDecisions } from './gate-decisions.mjs';
 import { validateSessionShape } from './sessions.mjs';
 import { validateVerifyStore, verifyStoreRel } from './verify-commands.mjs';
 import { inspectVerifyRunBinding } from './verify-runs.mjs';
@@ -86,6 +87,10 @@ const CHECK_FIX = {
     + '(fail-closed by design)',
   'worklogs': 'quarantine or restore the named JSONL file from '
     + '`scopegrain backup` output',
+  'gate-decisions': 'quarantine or restore '
+    + '`<paths.state>/gate-decisions.jsonl` (and its archive segments) '
+    + 'from `scopegrain backup` output; inspect entries with '
+    + '`scopegrain memory list --log gate-decisions`',
   'error-signatures': 'investigate the recurring failure via '
     + '`scopegrain memory list --log <name>`; resolve the cause instead '
     + 'of retrying',
@@ -862,6 +867,32 @@ export function runDoctor(ctx, opts = {}) {
       push('worklogs', true, `${entries} entries well-formed`);
     } else {
       for (const b of bad) push('worklogs', false, b);
+    }
+  }
+
+  // Gate-decision log (task 553): closed schema per line plus the
+  // per-record hash chain across the active segment and every rotated
+  // archive segment. Absence is fine (no gate evaluation yet);
+  // malformed lines or a broken chain are failures, never skipped.
+  {
+    try {
+      const v = verifyGateDecisions(ctx);
+      if (!v.exists) {
+        push('gate-decisions', true, 'no gate decisions recorded');
+      } else if (v.ok) {
+        push('gate-decisions', true,
+          `${v.count} gate decision(s) recorded; hash chain verified `
+          + `(${v.segments.length} segment(s))`);
+      } else {
+        const bad = v.malformed[0];
+        push('gate-decisions', false,
+          `${v.count} gate decision(s); `
+          + (bad ? `malformed at ${bad.segment}:${bad.line}; ` : '')
+          + (v.truncated ? 'scan truncated; ' : '')
+          + `hash chain ${v.chain.ok ? 'intact' : 'broken'}`);
+      }
+    } catch (e) {
+      push('gate-decisions', false, `${e.code}: ${e.message}`);
     }
   }
 

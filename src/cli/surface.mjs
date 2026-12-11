@@ -325,8 +325,8 @@ export const COMMAND_SPECS = {
     usage: 'task suggest --project PATH ID|SLUG [--limit N] [--record --skills a,b [--phase STATE] [--apply]]  (suggestive by default — --record requires an explicit --skills selection)',
   },
   'task gate': {
-    flags: ['--project', '--config', '--path'], pos: 2,
-    usage: 'task gate --project PATH ID|SLUG|- ACTION [--path PATH]  (exit contract: 0 allow, 2 deny, 3 require-gate; any non-zero must block a host hook)',
+    flags: ['--project', '--config', '--path', '--host'], pos: 2,
+    usage: 'task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]  (exit contract: 0 allow, 2 deny, 3 require-gate; any non-zero must block a host hook)',
   },
   'memory add': {
     flags: ['--project', '--config', '--log', '--input', '--apply'], pos: 0,
@@ -334,7 +334,7 @@ export const COMMAND_SPECS = {
   },
   'memory list': {
     flags: ['--project', '--config', '--log', '--tail'], pos: 0,
-    usage: 'memory list --project PATH --log lessons|outcomes|progress|goals|activity [--tail N]',
+    usage: 'memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-decisions [--tail N]',
   },
   'memory proposals': {
     flags: ['--project', '--config', '--min', '--tail'], pos: 0,

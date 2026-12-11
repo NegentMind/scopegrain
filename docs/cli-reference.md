@@ -741,7 +741,7 @@ en `resources/core/references/backlog-format.md` y verbos de tarea en
 
 ```text
 memory add --project PATH --log lessons|outcomes|progress --input FILE
-memory list --project PATH --log lessons|outcomes|progress|goals|activity [--tail N]
+memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-decisions [--tail N]
 ```
 
 `add` valida la entrada contra el esquema del log (cerrada por tipo:
@@ -1224,7 +1224,7 @@ exponen `actionHooks` + `gate`.
 ### task gate / host gate — canal de intercepcion nativa
 
 ```text
-scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH]
+scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]
 scopegrain host gate --project PATH --host NAME
 ```
 

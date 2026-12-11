@@ -26,7 +26,17 @@ export async function cmdMemory(sub, flags) {
   if (sub === 'list') {
     const tail = flags['--tail'] !== undefined
       ? decimalInt(flags['--tail'], '--tail') : 50;
-    return readWorklog(ctx, requireFlag(flags, '--log'), { tail });
+    const log = requireFlag(flags, '--log');
+    // gate-decisions is the dedicated gate audit log in paths.state
+    // (task 553), read through this existing surface instead of a new
+    // verb; it is system-written only (`memory add` rejects it via the
+    // closed worklog names).
+    if (log === 'gate-decisions') {
+      const { readGateDecisions } =
+        await import('../core/gate-decisions.mjs');
+      return readGateDecisions(ctx, { tail });
+    }
+    return readWorklog(ctx, log, { tail });
   }
   if (sub === 'proposals') {
     const { proposeMemoryRules } =

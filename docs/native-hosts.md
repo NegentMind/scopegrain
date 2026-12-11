@@ -677,6 +677,28 @@ configuracion siguen siendo dependientes del host — el margen entre el
 deadline del hook y el del bridge solo reduce la probabilidad de un kill,
 no puede convertirse en una garantia absoluta desde el cliente.
 
+Registro de decisiones (tarea 553): cada evaluacion de `task gate` —
+permitida, denegada, require-gate (registrada como `ask`) o error de
+evaluacion — se anade como una linea JSON a
+`<paths.state>/gate-decisions.jsonl`, con tarea activa (id/slug o
+`null`), host (el `--host` que pasa el bridge), accion, ruta evaluada
+si el payload la trajo, decision, motivo y hash encadenado
+(`prevHash`/`hash`). La escritura usa el lock verificado
+`gate-decisions.jsonl.lock` con reintentos breves entre procesos
+concurrentes del bridge; al cruzar el tamano de documento del policy o
+las 1000 lineas, el escritor rota el segmento completo a
+`gate-decisions/archive/` bajo el mismo lock (segmentos inmutables,
+nunca borrados por el harness: su archivo o borrado posterior es del
+operador, fuera de estas rutas declaradas). Se lee con la superficie
+existente `memory list --log gate-decisions [--tail N]` y `doctor`
+(check `gate-decisions`) verifica el esquema cerrado y la cadena
+completa, incluidos los segmentos archivados. Un fallo al registrar
+nunca invierte la decision: el resultado la senala como
+`decisionLog.recorded: false` con su error y la decision computada se
+aplica igual; los fallos en los que el CLI ni siquiera arranca
+(spawn/timeout del bridge) no dejan linea, porque no hubo evaluacion
+del gate que registrar.
+
 ## Activacion y recuperacion
 
 Inspeccionar el plan de activacion generado completo, fuente, destino,
