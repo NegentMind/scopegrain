@@ -1178,7 +1178,8 @@ export function createApiQueries(ctx, options = {}) {
     resolveInside(ctx.projectRoot, ctx.config.paths.reports, 'paths.reports');
 
   function reports({ limit, offset, order }) {
-    const out = { reports: [], malformed: [], truncated: false, scanTruncated: false };
+    const out = { reports: [], malformed: [], foreignCount: 0,
+      truncated: false, scanTruncated: false };
     const dir = reportsDirAbs();
     const st = lstatOrNull(dir);
     if (!st) return out;
@@ -1188,20 +1189,44 @@ export function createApiQueries(ctx, options = {}) {
     const scanned = readDirBounded(dir, LIMITS.dirScanCap);
     out.scanTruncated = scanned.truncated;
     const names = [];
+    // The reports dir legitimately co-hosts two writers: `report save`
+    // snapshots (<stamp>-status.json, this endpoint's subject) and
+    // kind=report artifacts (<uuid>.json via artifactDirRel), plus ad-hoc
+    // evidence dumps agents drop there. Only *-status.json candidates are
+    // snapshots; every other .json file is foreign noise counted in
+    // foreignCount, never malformed. Malformed is reserved for real
+    // corruption of an intended snapshot: a *-status.json entry that is
+    // not a regular file, whose name fails REPORT_NAME_RE, or whose JSON
+    // cannot be read. Non-.json entries stay outside the scan entirely.
     for (const entry of scanned.entries) {
       if (!entry.name.endsWith('.json')) continue;
+      const isStatusName = entry.name.endsWith('-status.json');
       if (!entry.isFile() || entry.isSymbolicLink()) {
-        if (entry.name.endsWith('-status.json')) {
+        if (isStatusName) {
           out.malformed.push({ file: entry.name, error: {
             code: 'INVALID_PATH',
             message: 'report entry is not a regular file' } });
+        } else {
+          out.foreignCount += 1;
         }
+        continue;
+      }
+      if (!isStatusName) {
+        out.foreignCount += 1;
         continue;
       }
       if (!REPORT_NAME_RE.test(entry.name)) {
         out.malformed.push({ file: entry.name, error: {
           code: 'MALFORMED_NAME',
           message: 'report filename does not match <stamp>-status.json' } });
+        continue;
+      }
+      try {
+        readJsonFile(path.join(dir, entry.name), 'report file',
+          loadLimits().maxDocumentBytes);
+      } catch (e) {
+        out.malformed.push({ file: entry.name,
+          error: toErrorPayload(e) });
         continue;
       }
       names.push(entry.name);

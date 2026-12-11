@@ -56,7 +56,11 @@ Without the flag, PUT answers 403 `WRITE_DISABLED`.
 package (`viewer/dist`), mounts it same-origin: `/` serves the SPA with
 `index.html` fallback for client paths, hashed assets under `/assets/`
 are cache-immutable, and traversal escapes are rejected. Without a build
-present the API alone still answers under `/api`.
+present the API alone still answers under `/api`. At startup, `view`
+warns in its stdout JSON output (`viewerBuild.status` and, when the
+build is missing or `viewer/src` is newer than `viewer/dist/index.html`,
+a `warning` field with the exact `npm run build:viewer` command); the
+warning never blocks the API and nothing is built automatically.
 
 Started from the module:
 
@@ -129,7 +133,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
-| `GET /api/reports` / `GET /api/reports/:name` | saved status reports from `report save` |
+| `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`; other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, invalid name, or unreadable JSON) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | HITL approval queue and answer/revocation detail |
 | `GET /api/catalog` | workspace resource catalog and hash verification |

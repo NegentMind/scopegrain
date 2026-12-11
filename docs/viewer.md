@@ -57,7 +57,11 @@ distribuye con el paquete (`viewer/dist`), lo monta en el mismo origen:
 `/` sirve la SPA con fallback a `index.html` para rutas de cliente, los
 assets con hash bajo `/assets/` son inmutables en cache y los escapes
 por traversal se rechazan. Sin un build presente, la API sola sigue
-respondiendo bajo `/api`.
+respondiendo bajo `/api`. Al arrancar, `view` avisa en su JSON de salida
+por stdout (`viewerBuild.status` y, si falta el build o `viewer/src` es
+más nuevo que `viewer/dist/index.html`, un campo `warning` con el comando
+exacto `npm run build:viewer`); el aviso nunca bloquea la API ni
+construye nada automáticamente.
 
 Iniciada desde el modulo:
 
@@ -131,7 +135,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/memory?log=&tail=&archives=` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; `archives=1` incluye los segmentos archivados; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
-| `GET /api/reports` / `GET /api/reports/:name` | reportes guardados por `report save` |
+| `GET /api/reports` / `GET /api/reports/:name` | snapshots `<stamp>-status.json` guardados por `report save`; otros `.json` co-residentes en `paths.reports` (artefactos UUID `kind=report`, volcados de evidencia) se cuentan en `foreignCount`, nunca como `malformed`; `malformed` queda para corrupcion real de un snapshot (`*-status.json` no regular, nombre invalido o JSON ilegible) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudacion) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | cola HITL de aprobaciones y detalle con respuestas/scope/digest |
 | `GET /api/catalog` | catalogo de recursos del workspace y verificacion por hash |

@@ -148,7 +148,7 @@ test('verify salvage surfaces envelope violations, duplicates and unparseable st
   }
 });
 
-test('reports surface non-regular entries and non-status json files', async () => {
+test('reports surface non-regular status entries; non-status json is foreign, not malformed', async () => {
   const { dir } = bootstrappedMiniCtx();
   const srv = await serve(dir);
   try {
@@ -165,8 +165,44 @@ test('reports surface non-regular entries and non-status json files', async () =
     assert.ok(res.body.malformed.some(
       (m) => m.file === '2026-01-02T00-00-00-000Z-status.json'
         && m.error.code === 'INVALID_PATH'));
-    assert.ok(res.body.malformed.some(
-      (m) => m.file === 'bad.json' && m.error.code === 'MALFORMED_NAME'));
+    // Non-status .json co-residents (artifact UUIDs, evidence dumps) are
+    // foreign noise counted in foreignCount, never malformed noise.
+    assert.equal(res.body.foreignCount, 1);
+    assert.ok(!res.body.malformed.some((m) => m.file === 'bad.json'));
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+test('reports list only valid snapshots: foreign artifacts counted, corrupt snapshot malformed', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const reportsDir = path.join(dir, '.scopegrain/reports');
+    fs.mkdirSync(reportsDir, { recursive: true });
+    // Valid snapshot.
+    fs.writeFileSync(path.join(reportsDir,
+      '2026-01-01T00-00-00-000Z-status.json'), '{"ok":true}\n');
+    // Foreign co-residents: artifact UUID, dated evidence dump, stray log.
+    fs.writeFileSync(path.join(reportsDir,
+      '046b2bb2-74b4-42b0-bed8-444f7f5e8ca8.json'), '{"kind":"report"}\n');
+    fs.writeFileSync(path.join(reportsDir,
+      '2026-11-26-doctor-reconcile.json'), '{"evidence":true}\n');
+    fs.writeFileSync(path.join(reportsDir, 'run.log'), 'noise\n');
+    // Corrupt snapshot: valid name, unreadable JSON.
+    fs.writeFileSync(path.join(reportsDir,
+      '2026-01-03T00-00-00-000Z-status.json'), '{corrupt\n');
+    const res = await srv.get('/api/reports');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.reports,
+      ['2026-01-01T00-00-00-000Z-status.json']);
+    // Two foreign .json files; the .log is outside the .json scan.
+    assert.equal(res.body.foreignCount, 2);
+    assert.equal(res.body.malformed.length, 1);
+    assert.equal(res.body.malformed[0].file,
+      '2026-01-03T00-00-00-000Z-status.json');
+    assert.equal(res.body.malformed[0].error.code, 'MALFORMED_JSON');
   } finally {
     await srv.close();
     cleanup(dir);
