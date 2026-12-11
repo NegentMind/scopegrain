@@ -63,12 +63,12 @@ function ApprovalDetail({
     <Card id={regionId} className="mt-4">
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle className="font-mono text-sm">
-            <ShortId id={a.id} />
+          <CardTitle className="font-mono text-sm break-all">
+            {a.id}
           </CardTitle>
           <CardDescription>
             {t('approvals.target')}: {a.target?.kind ?? t('common.none')}
-            {a.specId ? ` · ${t('tasks.spec')} ${a.specId.slice(0, 8)}` : ''}
+            {a.specId ? <>{' · '}{t('tasks.spec')} <span className="break-all">{a.specId}</span></> : ''}
           </CardDescription>
         </div>
         <Button variant="outline" size="sm" onClick={onClose}>{t('common.close')}</Button>

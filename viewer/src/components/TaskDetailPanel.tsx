@@ -190,13 +190,14 @@ export function TaskDetailPanel({
 
       <Field label={t('tasks.context')}>
         <dl className="space-y-1 text-xs">
+          <KV k={t('common.id')} v={<span className="font-mono break-all">{task.id}</span>} />
           {task.createdAt ? <KV k={t('tasks.created')} v={fmtDateTime(task.createdAt, locale)} /> : null}
           {task.updatedAt ? <KV k={t('common.updatedAt')} v={fmtDateTime(task.updatedAt, locale)} /> : null}
           {task.slug ? <KV k="slug" v={<span className="font-mono">{task.slug}</span>} /> : null}
           <KV k={t('tasks.route')} v={task.methodologyRoute ?? m?.preferredRoute ?? t('common.none')} />
           {task.planKey ? <KV k={t('tasks.plan')} v={<span className="font-mono">{task.planKey}</span>} /> : null}
-          {task.specId ? <KV k={t('tasks.spec')} v={<span className="font-mono">{shortHash(task.specId)}</span>} /> : null}
-          {task.designId ? <KV k={t('tasks.design')} v={<span className="font-mono">{shortHash(task.designId)}</span>} /> : null}
+          {task.specId ? <KV k={t('tasks.spec')} v={<span className="font-mono break-all">{task.specId}</span>} /> : null}
+          {task.designId ? <KV k={t('tasks.design')} v={<span className="font-mono break-all">{task.designId}</span>} /> : null}
           {task.source ? <KV k={t('tasks.source')} v={task.source} /> : null}
           {task.estimate ? (
             <KV k={t('tasks.estimate')} v={
@@ -348,6 +349,7 @@ export function TaskDetailPanel({
             {task.dependsOn!.map((id) => (
               <Button key={id} variant="outline" size="sm"
                 className="h-6 px-1.5 font-mono text-xs"
+                aria-label={id}
                 onClick={() => onSelect(id)}>
                 {shortHash(id)}
               </Button>
@@ -365,6 +367,7 @@ export function TaskDetailPanel({
                 {ids.map((id) => (
                   <Button key={id} variant="outline" size="sm"
                     className="h-6 px-1.5 font-mono text-xs"
+                    aria-label={id}
                     onClick={() => onSelect(id)}>
                     {shortHash(id)}
                   </Button>
@@ -379,7 +382,7 @@ export function TaskDetailPanel({
         <Field label={t('tasks.goals')}>
           <div className="flex flex-wrap gap-1">
             {task.goalIds!.map((id) => (
-              <Badge key={id} variant="outline" className="font-mono">{shortHash(id)}</Badge>
+              <Badge key={id} variant="outline" className="font-mono h-auto whitespace-normal break-all">{id}</Badge>
             ))}
           </div>
         </Field>

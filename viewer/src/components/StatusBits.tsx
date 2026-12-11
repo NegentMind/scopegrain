@@ -246,13 +246,27 @@ export function ListSkeleton({
   );
 }
 
-export function ShortId({ id }: { id: string }) {
+// Truncated id with the full value reachable (BC-VI-014): the trigger is
+// a plain <span> (asChild) — never an inert focusable <button> — with
+// tabIndex={-1} so it adds no tab stop inside roving tables. Hover or
+// programmatic focus opens the Radix tooltip with the full id; screen
+// readers get the full id as sr-only text (the visible 8 chars are
+// aria-hidden). Sighted keyboard users reach the full id in the detail
+// panel opened from the row.
+export function ShortId({ id, className }: { id: string; className?: string }) {
   return (
     <Tooltip>
-      <TooltipTrigger
-        className="cursor-default font-mono text-xs text-muted-foreground"
-      >
-        {id.slice(0, 8)}
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={-1}
+          className={cn(
+            'cursor-default font-mono text-xs text-muted-foreground',
+            className,
+          )}
+        >
+          <span className="sr-only">{id}</span>
+          <span aria-hidden="true">{id.slice(0, 8)}</span>
+        </span>
       </TooltipTrigger>
       <TooltipContent className="font-mono">{id}</TooltipContent>
     </Tooltip>

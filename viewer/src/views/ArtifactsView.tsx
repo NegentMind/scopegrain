@@ -472,7 +472,13 @@ function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
             {t('artifacts.field.specId')} {String(dataRecord.specId ?? '—')}
           </p>
           <p className="break-all font-mono text-muted-foreground">
-            {t('artifacts.field.specDigest')} {shortHash(String(dataRecord.specDigest ?? '—'), 24)}…
+            {t('artifacts.field.specDigest')}{' '}
+            <span title={String(dataRecord.specDigest ?? '—')}>
+              <span className="sr-only">{String(dataRecord.specDigest ?? '—')}</span>
+              <span aria-hidden="true">
+                {shortHash(String(dataRecord.specDigest ?? '—'), 24)}…
+              </span>
+            </span>
           </p>
         </section>
       ) : null}

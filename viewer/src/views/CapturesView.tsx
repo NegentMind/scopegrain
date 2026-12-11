@@ -114,7 +114,7 @@ function CaptureDetail({ capture, areaNames, onClose }: {
             </Field>
             <Field label={t('captures.supersedes')}>
               {record.supersedes
-                ? <ShortId id={record.supersedes} />
+                ? <span className="font-mono text-xs break-all">{record.supersedes}</span>
                 : t('common.none')}
             </Field>
             <Field label={t('common.areas')}>
@@ -135,9 +135,11 @@ function CaptureDetail({ capture, areaNames, onClose }: {
             </Field>
             {capture.locator ? (
               <Field label={t('captures.locator')}>
-                <span className="font-mono text-xs">
-                  op <ShortId id={capture.locator.operationId} /> · ev{' '}
-                  <ShortId id={capture.locator.eventId} />
+                <span className="block font-mono text-xs break-all">
+                  op {capture.locator.operationId}
+                </span>
+                <span className="block font-mono text-xs break-all">
+                  ev {capture.locator.eventId}
                 </span>
               </Field>
             ) : null}

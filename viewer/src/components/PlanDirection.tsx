@@ -154,16 +154,19 @@ export function PlanMemberDirectionBadges({
       ) : null}
       {residual ? (
         <Tooltip>
-          <TooltipTrigger
-            aria-label={`${t('plans.direction.residual')}: ${residual.cause}`}
-            className="cursor-help rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Badge
-              variant="outline"
-              className={cn('font-mono text-2xs', toneClasses('info').badge)}
+          <TooltipTrigger asChild>
+            <span
+              tabIndex={-1}
+              className="cursor-help rounded-full"
             >
-              {t('plans.direction.residual')}
-            </Badge>
+              <span className="sr-only">{residualDetail}</span>
+              <Badge
+                variant="outline"
+                className={cn('font-mono text-2xs', toneClasses('info').badge)}
+              >
+                {t('plans.direction.residual')}
+              </Badge>
+            </span>
           </TooltipTrigger>
           <TooltipContent>
             <span className="block max-w-64 whitespace-normal">{residualDetail}</span>
@@ -172,19 +175,22 @@ export function PlanMemberDirectionBadges({
       ) : null}
       {blocking ? (
         <Tooltip>
-          <TooltipTrigger
-            aria-label={`${ownerLabel}: ${blocking.reason}`}
-            className="cursor-help rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Badge
-              variant="outline"
-              className={cn(
-                'font-mono text-2xs',
-                toneClasses(blocking.status === 'pending' ? 'warn' : 'neutral').badge,
-              )}
+          <TooltipTrigger asChild>
+            <span
+              tabIndex={-1}
+              className="cursor-help rounded-full"
             >
-              {ownerLabel}
-            </Badge>
+              <span className="sr-only">{ownerDetail}</span>
+              <Badge
+                variant="outline"
+                className={cn(
+                  'font-mono text-2xs',
+                  toneClasses(blocking.status === 'pending' ? 'warn' : 'neutral').badge,
+                )}
+              >
+                {ownerLabel}
+              </Badge>
+            </span>
           </TooltipTrigger>
           <TooltipContent>
             <span className="block max-w-64 whitespace-normal">{ownerDetail}</span>

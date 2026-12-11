@@ -138,6 +138,22 @@ describe('ApprovalsView history rendering', () => {
     expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
   });
 
+  it('renders ids without inert buttons and exposes the full id (BC-VI-014)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    renderApprovals();
+
+    expect(await screen.findByText(APPROVAL_ID.slice(0, 8), { selector: '[aria-hidden="true"]' }))
+      .toBeInTheDocument();
+    // No <button> wraps the truncated id (the old TooltipTrigger did).
+    const visible = screen.getByText(APPROVAL_ID.slice(0, 8), { selector: '[aria-hidden="true"]' });
+    expect(visible.closest('button')).toBeNull();
+    // Full id available to assistive tech as sr-only text.
+    expect(screen.getByText(APPROVAL_ID, { selector: '.sr-only' }))
+      .toBeInTheDocument();
+  });
+
   it('shows the real answers count and renders history answers in the detail', async () => {
     vi.spyOn(api, 'approvals').mockResolvedValue({
       approvals: [SUMMARY], malformed: [], truncated: false,

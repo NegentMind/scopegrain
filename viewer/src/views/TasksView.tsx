@@ -498,8 +498,8 @@ export function TasksView() {
       >
         <CardHeader>
           <CardTitle>{t('tasks.detail')}</CardTitle>
-          <CardDescription>
-            {selected ? <ShortId id={selected} /> : t('tasks.selectTask')}
+          <CardDescription className="break-all">
+            {selected || t('tasks.selectTask')}
           </CardDescription>
         </CardHeader>
         <CardContent>

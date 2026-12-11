@@ -296,6 +296,28 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
   });
 
+  it('keyboard: Enter on the tab stop opens the detail with the full id visible (BC-VI-014)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    vi.spyOn(api, 'task').mockResolvedValue({
+      task: { ...A, contract: 'contract text', contractTruncated: false, authorContext: 'a', authorContextTruncated: false, scope: [], verification: null, review: null, history: [] } as unknown as TaskDetail,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const alphaRow = (await screen.findByText('Alpha task'))
+      .closest('tr') as HTMLElement;
+    // The row is the single tab stop: focusing it is what Tab reaches.
+    expect(alphaRow.tabIndex).toBe(0);
+    alphaRow.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('contract text')).toBeInTheDocument();
+    // Full id rendered as visible (non-sr-only) selectable text.
+    const full = screen.getAllByText(A.id);
+    expect(full.some((el) => !el.className.includes('sr-only')))
+      .toBe(true);
+  });
+
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {
     vi.spyOn(api, 'tasks').mockRejectedValue(new Error('tasks down'));
     render(<TooltipProvider><TasksView /></TooltipProvider>);

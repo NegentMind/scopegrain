@@ -296,12 +296,13 @@ describe('PlansView direction metadata', () => {
     expect(screen.getByText('Direction')).toBeInTheDocument();
     expect(screen.getByText('wave W15')).toBeInTheDocument();
     expect(screen.getAllByText('lane backend').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', {
-      name: 'owner decision pending: Gate D design decision required',
-    })).toBeInTheDocument();
-    expect(screen.getByRole('button', {
-      name: 'residual: corrupt legacy index discovered during execution',
-    })).toBeInTheDocument();
+    // Direction badges are non-interactive spans now (no nested inert
+    // buttons from the tooltip trigger); their full detail text is
+    // present sr-only (BC-VI-014).
+    expect(screen.getAllByText(/Gate D design decision required/).length)
+      .toBeGreaterThan(0);
+    expect(screen.getAllByText(/corrupt legacy index discovered/).length)
+      .toBeGreaterThan(0);
     expect(screen.getByText('W16')).toBeInTheDocument();
     expect(screen.getAllByText('owner decision ×1').length).toBeGreaterThan(0);
   });

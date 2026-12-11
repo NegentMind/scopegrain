@@ -131,7 +131,7 @@ describe('CapturesView detail rendering', () => {
       .toBeInTheDocument();
     expect(screen.getByText('Ownership confirmed')).toBeInTheDocument();
     expect(
-      screen.getAllByText(SUPERSEDED_ID.slice(0, 8)).length,
+      screen.getAllByText(SUPERSEDED_ID).length,
     ).toBeGreaterThan(0);
   });
 

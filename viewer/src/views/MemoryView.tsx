@@ -31,7 +31,7 @@ import {
   ListSkeleton,
 } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
-import { fmtDateTime, shortHash } from '@/lib/format';
+import { fmtDateTime } from '@/lib/format';
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 
@@ -194,8 +194,8 @@ function EntriesTable({
               </>
             ) : log === 'outcomes' ? (
               <>
-                <TableCell className="font-mono text-xs">
-                  {str(e.taskId) ? shortHash(str(e.taskId)!) : ''}
+                <TableCell className="font-mono text-xs break-all">
+                  {str(e.taskId) ?? ''}
                 </TableCell>
                 <TableCell>
                   <Badge

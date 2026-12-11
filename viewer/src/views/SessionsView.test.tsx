@@ -241,6 +241,30 @@ describe('SessionsView malformed surfacing', () => {
     expect(screen.queryByText(/measures:/)).toBeNull();
   });
 
+  it('wraps the full session id in the detail title (BC-VI-014)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        id: SESSION_ID, taskId: TASK_ID, limit: 20, used: 3, revision: 1,
+        createdAt: SESSION.createdAt, updatedAt: SESSION.updatedAt,
+        events: [],
+      } as never,
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+    const title = await screen.findByText(SESSION_ID, {
+      selector: '#session-detail-title',
+    });
+    expect(title.className).toContain('break-all');
+    // Table cells expose full ids sr-only, not as inert buttons.
+    expect(screen.getAllByText(SESSION_ID, { selector: '.sr-only' }).length)
+      .toBeGreaterThan(0);
+  });
+
   it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
     vi.spyOn(api, 'sessions').mockResolvedValue({
       sessions: [SESSION], malformed: [], truncated: false,

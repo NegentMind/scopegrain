@@ -12,7 +12,7 @@ import type { ListOrder, MalformedEntry, SessionRecord, SessionSummary } from '@
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import { useLocale, useT } from '@/lib/i18n';
-import { EmptyBox, ErrorBox, ListSkeleton, SortOrderToggle, StateBadge } from '@/components/StatusBits';
+import { EmptyBox, ErrorBox, ListSkeleton, ShortId, SortOrderToggle, StateBadge } from '@/components/StatusBits';
 import {
   SelectableRow,
   useRovingTabindex,
@@ -22,7 +22,7 @@ import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RefreshDot } from '@/components/ViewSection';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
-import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
+import { fmtDateTime, fmtRel } from '@/lib/format';
 import { usePoll } from '@/components/viz';
 
 function SessionDetail({ id, onClose, focusOnOpen }: {
@@ -71,9 +71,9 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
     >
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle id="session-detail-title" className="font-mono text-sm">{s.id}</CardTitle>
+          <CardTitle id="session-detail-title" className="font-mono text-sm break-all">{s.id}</CardTitle>
           <CardDescription>
-            {t('sessions.task')}: <span className="font-mono">{shortHash(s.taskId)}</span>
+            {t('sessions.task')}: <span className="font-mono break-all">{s.taskId}</span>
             {ctx?.task ? ` · ${ctx.task.title}` : ''}
           </CardDescription>
           <p className="text-xs text-muted-foreground">
@@ -116,8 +116,8 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
                   <span className="font-medium text-foreground">{ctx.task.title}</span>
                   <Badge variant="secondary" className="font-mono">rev {ctx.task.revision}</Badge>
                   {ctx.task.planKey ? <Badge variant="outline" className="font-mono">{t('sessions.ref.plan')}:{ctx.task.planKey}</Badge> : null}
-                  {ctx.task.specId ? <Badge variant="outline" className="font-mono">{t('sessions.ref.spec')}:{shortHash(ctx.task.specId)}</Badge> : null}
-                  {ctx.task.designId ? <Badge variant="outline" className="font-mono">{t('sessions.ref.design')}:{shortHash(ctx.task.designId)}</Badge> : null}
+                  {ctx.task.specId ? <Badge variant="outline" className="font-mono h-auto whitespace-normal break-all">{t('sessions.ref.spec')}:{ctx.task.specId}</Badge> : null}
+                  {ctx.task.designId ? <Badge variant="outline" className="font-mono h-auto whitespace-normal break-all">{t('sessions.ref.design')}:{ctx.task.designId}</Badge> : null}
                 </>
               ) : (
                 <span className="text-muted-foreground">{t('sessions.taskMissing')}</span>
@@ -262,8 +262,8 @@ export function SessionsView() {
                     aria-controls={openId === s.id ? 'session-detail' : undefined}
                     className="animate-in fade-in-50 duration-200"
                   >
-                    <TableCell className="whitespace-nowrap font-mono text-xs">{shortHash(s.id)}</TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">{shortHash(s.taskId)}</TableCell>
+                    <TableCell className="whitespace-nowrap"><ShortId id={s.id} className="text-foreground" /></TableCell>
+                    <TableCell className="whitespace-nowrap"><ShortId id={s.taskId} className="text-foreground" /></TableCell>
                     <TableCell className="tabular-nums">{s.events}</TableCell>
                     <TableCell className="hidden whitespace-nowrap font-mono tabular-nums text-xs md:table-cell">{s.used}/{s.limit}</TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums text-xs text-muted-foreground">

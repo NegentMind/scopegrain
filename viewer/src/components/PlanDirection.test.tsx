@@ -42,24 +42,27 @@ describe('PlanMemberDirectionBadges', () => {
 
     expect(screen.getByText('wave W16')).toBeInTheDocument();
     expect(screen.getByText('lane backend')).toBeInTheDocument();
-    expect(screen.getByRole('button', {
-      name: 'residual: corrupt legacy index discovered during execution',
-    })).toBeInTheDocument();
-    expect(screen.getByRole('button', {
-      name: 'owner decision pending: Gate D design decision required',
-    })).toBeInTheDocument();
+    // Badges are non-interactive spans (BC-VI-014): visible label plus
+    // sr-only full detail instead of inert tooltip <button>s.
+    expect(screen.getByText('residual')).toBeInTheDocument();
+    expect(screen.getAllByText(/corrupt legacy index discovered/).length)
+      .toBeGreaterThan(0);
+    expect(screen.getByText('owner decision pending')).toBeInTheDocument();
+    expect(screen.getAllByText(/Gate D design decision required/).length)
+      .toBeGreaterThan(0);
   });
 
   it('exposes the residual cause and discovery date in the tooltip', async () => {
     const user = userEvent.setup();
     renderDirection(<PlanMemberDirectionBadges member={DIRECTION_MEMBER} />);
 
-    await user.hover(screen.getByRole('button', {
-      name: 'residual: corrupt legacy index discovered during execution',
-    }));
+    await user.hover(screen.getByText('residual'));
 
-    expect(await screen.findByText(/corrupt legacy index/)).toBeInTheDocument();
-    expect(screen.getByText(/discovered: 2026-11-26/)).toBeInTheDocument();
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+    expect(screen.getAllByText(/corrupt legacy index/).length)
+      .toBeGreaterThan(0);
+    expect(screen.getAllByText(/discovered: 2026-11-26/).length)
+      .toBeGreaterThan(0);
   });
 
   it('keeps resolved owner decisions auditable without the pending treatment', () => {
@@ -78,9 +81,9 @@ describe('PlanMemberDirectionBadges', () => {
       />,
     );
 
-    expect(screen.getByRole('button', {
-      name: 'owner decision resolved: Choose migration order',
-    })).toBeInTheDocument();
+    expect(screen.getByText('owner decision resolved')).toBeInTheDocument();
+    expect(screen.getAllByText(/Choose migration order/).length)
+      .toBeGreaterThan(0);
     expect(screen.queryByText('owner decision pending')).not.toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -39,7 +39,7 @@ import {
 } from '@/components/SelectableRow';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
-import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
+import { fmtDateTime, fmtRel } from '@/lib/format';
 import { useLocale, useT } from '@/lib/i18n';
 
 export function JournalView() {
@@ -158,7 +158,12 @@ export function JournalView() {
                       title={(op.recordIds ?? []).join(', ')}
                     >
                       {(op.recordIds ?? []).length > 0
-                        ? op.recordIds.map((id) => shortHash(id)).join(', ')
+                        ? (op.recordIds ?? []).map((id, idx) => (
+                            <Fragment key={id}>
+                              {idx > 0 ? ', ' : ''}
+                              <ShortId id={id} />
+                            </Fragment>
+                          ))
                         : t('common.none')}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap tabular-nums text-xs text-muted-foreground md:table-cell">
@@ -201,7 +206,7 @@ export function JournalView() {
         id="journal-detail"
         role="region"
         aria-label={selected
-          ? `${t('journal.opEvents')}: ${shortHash(selected)}`
+          ? `${t('journal.opEvents')}: ${selected}`
           : t('journal.opEvents')}
         ref={detailRef}
         tabIndex={-1}
@@ -218,7 +223,7 @@ export function JournalView() {
         <CardHeader>
           <CardTitle>{t('journal.opEvents')}</CardTitle>
           <CardDescription>
-            {selected ? <ShortId id={selected} /> : t('journal.selectOperation')}
+            {selected ? <span className="break-all">{selected}</span> : t('journal.selectOperation')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -276,7 +281,7 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
                 {t('journal.seq')} {ev.journalSequence}
               </Badge>
               <span className="font-medium">
-                {ev.sourceKind}/{shortHash(ev.recordId)}
+                {ev.sourceKind}/<ShortId id={ev.recordId} />
               </span>
               <span className="text-muted-foreground">{ev.operation}</span>
             </div>

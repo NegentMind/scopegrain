@@ -415,13 +415,13 @@ function PlanDetail({ planKey }: { planKey: string }) {
           </Badge>
         ) : null}
         {plan.specId ? (
-          <Badge variant="outline" title={plan.specId}>
-            {t('tasks.spec')} {plan.specId.slice(0, 8)}
+          <Badge variant="outline" className="h-auto whitespace-normal break-all">
+            {t('tasks.spec')} {plan.specId}
           </Badge>
         ) : null}
         {plan.designId ? (
-          <Badge variant="outline" title={plan.designId}>
-            {t('tasks.design')} {plan.designId.slice(0, 8)}
+          <Badge variant="outline" className="h-auto whitespace-normal break-all">
+            {t('tasks.design')} {plan.designId}
           </Badge>
         ) : null}
         {plan.appetite ? (

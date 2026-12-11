@@ -215,7 +215,10 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
 
     expect(await screen.findByText('Recovery receipt'))
       .toBeInTheDocument();
-    expect(screen.getByText('eeeeeeee, ffffffff')).toBeInTheDocument();
+    expect(screen.getByText('eeeeeeee', { selector: '[aria-hidden="true"]' }))
+      .toBeInTheDocument();
+    expect(screen.getByText('ffffffff', { selector: '[aria-hidden="true"]' }))
+      .toBeInTheDocument();
     expect(document.querySelector(`[title="${'e'.repeat(64)}, ${'f'.repeat(64)}"]`))
       .not.toBeNull();
   });
@@ -245,8 +248,8 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     expect(screen.getByText(REPOSITORY_ID)).toBeInTheDocument();
     expect(screen.getByText('area-alpha, area-beta')).toBeInTheDocument();
     expect(screen.getByText('7')).toBeInTheDocument();
-    expect(screen.getByText(OPERATION_ID)).toBeInTheDocument();
-    expect(screen.getByText('e'.repeat(64))).toBeInTheDocument();
+    expect(screen.getAllByText(OPERATION_ID).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('e'.repeat(64)).length).toBeGreaterThan(0);
     // Recovery decision with its locale-formatted timestamp appended.
     const recoveryLine = screen.getByText(/replay/);
     expect(recoveryLine.textContent).toContain(

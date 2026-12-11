@@ -17,8 +17,8 @@ import {
 } from '@/components/StatusBits';
 import { ProgressBar } from '@/components/ProgressBar';
 import { TaskLinkRow } from '@/components/TaskLinkRow';
-import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { shortHash } from '@/lib/format';
+import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { toneClasses, type Tone } from '@/lib/tones';
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -83,6 +83,9 @@ export function GoalsView() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
+                <p className="font-mono text-xs break-all text-muted-foreground">
+                  {g.id}
+                </p>
                 {/* Progress bar + counts */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">

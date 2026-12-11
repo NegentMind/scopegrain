@@ -301,11 +301,11 @@ describe('WorkspaceView', () => {
 
     expect(await screen.findByText('wave W15')).toBeInTheDocument();
     expect(screen.getByText('lane backend')).toBeInTheDocument();
-    expect(screen.getByRole('button', {
-      name: 'owner decision pending: Choose rollout gate',
-    })).toBeInTheDocument();
-    expect(screen.getByRole('button', {
-      name: 'residual: late index corruption',
-    })).toBeInTheDocument();
+    expect(screen.getByText('owner decision pending')).toBeInTheDocument();
+    expect(screen.getAllByText(/Choose rollout gate/).length)
+      .toBeGreaterThan(0);
+    expect(screen.getByText('residual')).toBeInTheDocument();
+    expect(screen.getAllByText(/late index corruption/).length)
+      .toBeGreaterThan(0);
   });
 });
