@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -10,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { api, type ApprovalSummary, type MalformedEntry } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
-import { fmtRel } from '@/lib/format';
+import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
+import { openTask } from '@/lib/nav';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
@@ -31,6 +33,39 @@ const TONE: Record<string, Tone> = {
   'needs-clarification': 'warn',
   revoked: 'neutral',
 };
+
+// Copy-to-clipboard icon button (BC-VI-022): follows the CatalogView
+// pattern — a failed/denied clipboard never claims success. The
+// accessible name always names the copied object; key by value at the
+// call site so a cached detail switch never inherits another value's
+// copied state.
+function CopyValue({ value, objectLabel }: { value: string; objectLabel: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const label = copied
+    ? `${t('approvals.copied')}: ${objectLabel}`
+    : `${t('common.copy')} ${objectLabel}`;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      onClick={onCopy}
+    >
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+    </Button>
+  );
+}
 
 function ApprovalDetail({
   id,
@@ -62,18 +97,112 @@ function ApprovalDetail({
   return (
     <Card id={regionId} className="mt-4">
       <CardHeader className="flex-row items-center justify-between space-y-0">
-        <div>
+        <div className="min-w-0">
           <CardTitle className="font-mono text-sm break-all">
             {a.id}
           </CardTitle>
-          <CardDescription>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <Badge
+              variant="outline"
+              className={cn(toneClasses(TONE[a.status] ?? 'neutral').badge)}
+            >
+              {te('appr', a.status)}
+            </Badge>
+            <span className="text-xs text-muted-foreground" title={a.updatedAt}>
+              {fmtDateTime(a.updatedAt, locale)}
+            </span>
+          </div>
+          <CardDescription className="mt-1">
             {t('approvals.target')}: {a.target?.kind ?? t('common.none')}
+            {a.target?.artifactKind ? ` · ${a.target.artifactKind}` : ''}
+            {a.target?.id ? (
+              a.target.kind === 'task' ? (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    onClick={() => openTask(a.target!.id)}
+                    aria-label={`${t('approvals.openTask')}: ${a.target.id}`}
+                    title={a.target.id}
+                    className="font-mono break-all text-primary underline-offset-4 hover:underline"
+                  >
+                    {a.target.id}
+                  </button>
+                </>
+              ) : (
+                <span className="font-mono break-all"> · {a.target.id}</span>
+              )
+            ) : null}
             {a.specId ? <>{' · '}{t('tasks.spec')} <span className="break-all">{a.specId}</span></> : ''}
           </CardDescription>
+          {a.target?.digest ? (
+            <p className="mt-1 flex items-center gap-1 font-mono text-xs text-muted-foreground">
+              <span title={a.target.digest}>
+                {t('approvals.digest')}: {shortHash(a.target.digest, 12)}
+                {a.target.digest.length > 12 ? '…' : ''}
+              </span>
+              <CopyValue
+                key={a.target.digest}
+                value={a.target.digest}
+                objectLabel={t('approvals.digest')}
+              />
+            </p>
+          ) : null}
+          <p className="mt-1 flex items-center gap-1 font-mono text-xs text-muted-foreground">
+            <span className="break-all">
+              scopegrain approval show {a.id}
+            </span>
+            <CopyValue
+              key={a.id}
+              value={`scopegrain approval show ${a.id}`}
+              objectLabel={t('approvals.command')}
+            />
+          </p>
         </div>
         <Button variant="outline" size="sm" onClick={onClose}>{t('common.close')}</Button>
       </CardHeader>
       <CardContent>
+        {a.question ? (
+          <div className="mb-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('approvals.question')}
+            </p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">
+              {a.question}
+            </p>
+          </div>
+        ) : null}
+        {a.notice ? (
+          <p className="mb-3 text-xs text-muted-foreground">
+            {t('approvals.notice')}: {a.notice}
+          </p>
+        ) : null}
+        {a.options && a.options.length > 0 ? (
+          <div className="mb-3 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('approvals.options')}
+            </p>
+            <ul className="space-y-0.5 text-sm">
+              {a.options.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-baseline gap-2">
+                  <Badge variant="outline" className="font-mono text-2xs">
+                    {o.id}
+                  </Badge>
+                  <span className="font-medium">{o.label}</span>
+                  {o.description ? (
+                    <span className="text-xs text-muted-foreground">
+                      {o.description}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p className="mb-3 font-mono text-xs text-muted-foreground">
+          {t('approvals.revision')}: rev {a.revision} ·{' '}
+          {fmtDateTime(a.createdAt, locale)}
+        </p>
         {answers.length === 0 ? (
           <EmptyBox>{t('approvals.noAnswers')}</EmptyBox>
         ) : (
@@ -107,6 +236,14 @@ function ApprovalDetail({
         {a.scope?.paths && a.scope.paths.length > 0 && (
           <div className="mt-3 text-xs text-muted-foreground">
             {t('approvals.scope')}: {a.scope.paths.join(', ')}
+          </div>
+        )}
+        {a.scope?.effects && a.scope.effects.length > 0 && (
+          <div className="mt-1 text-xs text-muted-foreground">
+            {t('approvals.effects')}:{' '}
+            <span className="font-mono break-all">
+              {a.scope.effects.join(', ')}
+            </span>
           </div>
         )}
       </CardContent>

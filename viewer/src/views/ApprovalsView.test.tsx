@@ -128,8 +128,8 @@ describe('ApprovalsView history rendering', () => {
     rows()[0].focus();
     await user.keyboard('{ArrowDown}');
 
-    // The detail region for the second approval mounts (its question
-    // field is not rendered; the region id is the observable).
+    // The detail region for the second approval mounts; the region id
+    // is the observable that selection moved.
     await waitFor(() => expect(rows()[1])
       .toHaveAttribute('aria-expanded', 'true'));
     expect(document.getElementById(`approval-detail-${second.id}`))
@@ -152,6 +152,99 @@ describe('ApprovalsView history rendering', () => {
     // Full id available to assistive tech as sr-only text.
     expect(screen.getByText(APPROVAL_ID, { selector: '.sr-only' }))
       .toBeInTheDocument();
+  });
+
+  it('shows target, question, options, digest, dates and a copyable command (BC-VI-022)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: DETAIL });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    // What is being approved: target kind + artifactKind + full target id.
+    expect(await screen.findByText('Approve this spec?')).toBeInTheDocument();
+    expect(screen.getAllByText(/needs clarification/i).length)
+      .toBeGreaterThan(0);
+    expect(screen.getByText(new RegExp(`${APPROVAL_ID.slice(0, 12)}…`)))
+      .toBeInTheDocument();
+    // Dates render (fmtDateTime omits the year; the raw ISO rides title).
+    expect(document.querySelector('[title="2026-01-03T00:00:00.000Z"]'))
+      .not.toBeNull();
+    expect(screen.getByText('approve')).toBeInTheDocument();
+    expect(screen.getByText('reject')).toBeInTheDocument();
+    expect(screen.getByText(/Notice: Declared answers only\./))
+      .toBeInTheDocument();
+    expect(screen.getByText('Permit the next gate.')).toBeInTheDocument();
+    expect(screen.getByText(/Block the next gate\./)).toBeInTheDocument();
+    expect(screen.getByText(SPEC_ID)).toBeInTheDocument();
+    // Effects + revision + created date.
+    expect(screen.getByText(/permit-next-harness-gate-for-bound-content/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Revision: rev 2/)).toBeInTheDocument();
+    // Copyable command: one click writes the exact CLI invocation.
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText }, configurable: true,
+    });
+    await user.click(screen.getByRole('button', { name: 'Copy Command' }));
+    expect(writeText).toHaveBeenCalledWith(
+      `scopegrain approval show ${APPROVAL_ID}`,
+    );
+    expect(screen.getByRole('button', { name: 'Copied: Command' }))
+      .toBeInTheDocument();
+  });
+
+  it('links a task target to the task view (BC-VI-022)', async () => {
+    const taskTargetId = '99999999-9999-4999-8999-999999999999';
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({
+      approval: {
+        ...DETAIL,
+        target: {
+          kind: 'task', id: taskTargetId, digest: 'e'.repeat(64),
+        },
+        specId: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    const link = await screen.findByRole('button', {
+      name: `Open task: ${taskTargetId}`,
+    });
+    expect(link).toBeInTheDocument();
+    await user.click(link);
+    expect(window.location.hash).toContain(`#/tasks/${taskTargetId}`);
+  });
+
+  it('never claims a copy the clipboard denied (BC-VI-022)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: DETAIL });
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText }, configurable: true,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Copy Command' }));
+
+    expect(writeText).toHaveBeenCalledWith(
+      `scopegrain approval show ${APPROVAL_ID}`,
+    );
+    expect(screen.getByRole('button', { name: 'Copy Command' }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Copied/ })).toBeNull();
   });
 
   it('shows the real answers count and renders history answers in the detail', async () => {
