@@ -397,6 +397,7 @@ export interface PlanMemberTask {
   disposition: TaskDisposition | null;
   triage: string | null;
   triageReason: string | null;
+  rationale?: string | null;
   error?: { code: string; message: string } | null;
 }
 
@@ -669,6 +670,35 @@ export interface PlanDetail extends PlanBreakdown {
     designId?: string | null;
     appetite?: string | null;
     cynefin?: string | null;
+    // V3 keys (PLAN_V3_KEYS required + PLAN_V3_EXT_KEYS additive in
+    // src/core/plans/index.mjs). createKey is deliberately NOT surfaced:
+    // it is the creation idempotency token, not plan content. trigger /
+    // deliverables / policies mirror the closed core validators.
+    triage?: Record<string, { decision: string; reason?: string | null }> | null;
+    premortem?: unknown;
+    riskRegister?: unknown;
+    request?: string | null;
+    planType?: string | null;
+    trigger?: {
+      kind: 'manual' | 'scheduled' | 'event' | 'derived';
+      ref: string | null;
+    } | null;
+    acceptanceCriteria?: string[] | null;
+    deliverables?: {
+      path: string; mustExist?: boolean; mustBeNonEmpty?: boolean;
+    }[] | null;
+    executiveSummary?: string | null;
+    synthesisStrategy?: 'last-task' | 'aggregate' | 'summarizer' | 'manual' | null;
+    replanPolicy?: 'strict-abort' | 'insert-remediation' | 'prune-branch' | 'manual' | null;
+    autonomyPolicy?: 'full-auto' | 'approve-first' | 'gate-on-critical' | null;
+    concurrencyPolicy?: 'allow-parallel' | 'queue' | 'cancel-replace' | null;
+    ioBindings?: unknown;
+    directives?: string[] | null;
+    sharedContext?: Record<string, string> | null;
+    dataClassification?: 'public' | 'internal' | 'confidential' | 'pii' | null;
+    ttlSeconds?: number | null;
+    supersedes?: string | null;
+    version?: number | null;
     stopConditions?: string[] | null;
     waveOrder?: string[] | null;
     aggregateRisk?: PlanAggregateRisk | null;

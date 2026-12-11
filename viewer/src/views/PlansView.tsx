@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Table,
   TableBody,
@@ -60,6 +60,17 @@ const STATUS_TONE: Record<PlanStatus, Tone> = {
   completed: 'ok',
   in_progress: 'info',
   pending: 'warn',
+  empty: 'neutral',
+};
+
+// Derived status (planTaskBreakdown) tones: outcome semantics only.
+const DERIVED_TONE: Record<string, Tone> = {
+  completed: 'ok',
+  active: 'info',
+  blocked: 'err',
+  partial: 'warn',
+  failed: 'err',
+  draft: 'neutral',
   empty: 'neutral',
 };
 
@@ -399,12 +410,94 @@ function PlanDetail({ planKey }: { planKey: string }) {
   const directionByKey = new Map(plan.tasks.map((task) => [task.key, task]));
   const hasDirection = members.some((task) =>
     hasVisiblePlanMemberDirection(directionByKey.get(task.key)));
+  // V3 document fields present on the record (BC-VI-018): rendered only
+  // when declared, never invented for legacy plans.
+  const docRows: Array<[string, ReactNode]> = [];
+  const pushStr = (k: string, v: string | null | undefined) => {
+    if (v) docRows.push([k, <span className="whitespace-pre-wrap break-words">{v}</span>]);
+  };
+  const pushList = (k: string, v: string[] | null | undefined) => {
+    if (v && v.length > 0) {
+      docRows.push([k, (
+        <ul className="list-inside list-disc">
+          {v.map((item, i) => <li key={i}>{item}</li>)}
+        </ul>
+      )]);
+    }
+  };
+  const pushUnknown = (k: string, v: unknown) => {
+    if (v === null || v === undefined) return;
+    if (Array.isArray(v) && v.length === 0) return;
+    if (typeof v === 'string') { pushStr(k, v); return; }
+    docRows.push([k, (
+      <pre className="max-h-48 overflow-auto rounded-md border bg-muted/50 p-2 font-mono text-2xs whitespace-pre-wrap break-all">
+        {JSON.stringify(v, null, 2)}
+      </pre>
+    )]);
+  };
+  pushStr('request', plan.request);
+  pushStr('planType', plan.planType);
+  pushUnknown('trigger', plan.trigger);
+  pushList('acceptanceCriteria', plan.acceptanceCriteria);
+  pushUnknown('deliverables', plan.deliverables);
+  pushStr('executiveSummary', plan.executiveSummary);
+  pushUnknown('synthesisStrategy', plan.synthesisStrategy);
+  pushUnknown('replanPolicy', plan.replanPolicy);
+  pushUnknown('autonomyPolicy', plan.autonomyPolicy);
+  pushUnknown('concurrencyPolicy', plan.concurrencyPolicy);
+  if (plan.ttlSeconds != null) pushStr('ttlSeconds', String(plan.ttlSeconds));
+  if (plan.supersedes) {
+    docRows.push(['supersedes', <span className="font-mono break-all">{plan.supersedes}</span>]);
+  }
+  // version 1 is the server default on every V3 write: showing it would
+  // manufacture a document section for plans that declared nothing.
+  if (plan.version != null && plan.version !== 1) {
+    pushStr('version', String(plan.version));
+  }
+  pushList('stopConditions', plan.stopConditions);
+  pushList('waveOrder', plan.waveOrder);
+  pushUnknown('premortem', plan.premortem);
+  pushUnknown('riskRegister', plan.riskRegister);
+  pushUnknown('ioBindings', plan.ioBindings);
+  pushList('directives', plan.directives);
+  if (plan.sharedContext && Object.keys(plan.sharedContext).length > 0) {
+    docRows.push(['sharedContext', (
+      <span className="font-mono">
+        {Object.entries(plan.sharedContext)
+          .map(([k, v]) => `${k}: ${v}`).join(' · ')}
+      </span>
+    )]);
+  }
+  pushStr('dataClassification', plan.dataClassification);
+  if (plan.triage && Object.keys(plan.triage).length > 0) {
+    docRows.push(['triage', (
+      <ul className="list-inside list-disc">
+        {Object.entries(plan.triage).map(([k, v]) => (
+          <li key={k}>
+            {k}: {v.decision}{v.reason ? ` — ${v.reason}` : ''}
+          </li>
+        ))}
+      </ul>
+    )]);
+  }
   return (
     <div className="space-y-4 text-sm">
+      <div>
+        <h3 className="text-base font-semibold">{plan.title}</h3>
+        <p className="font-mono text-xs text-muted-foreground">{plan.key}</p>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className={toneClasses(STATUS_TONE[detail.data.status]).badge}>
           {t(`plans.statuses.${detail.data.status}`)}
         </Badge>
+        {detail.data.derivedStatus ? (
+          <Badge
+            variant="outline"
+            className={toneClasses(DERIVED_TONE[detail.data.derivedStatus] ?? 'neutral').badge}
+          >
+            {t('plans.derivedStatus')}: {t(`plans.statuses.${detail.data.derivedStatus}`)}
+          </Badge>
+        ) : null}
         <Badge variant="secondary">v{plan.schemaVersion}</Badge>
         <Badge variant="secondary">
           {detail.data.done}/{detail.data.total} {t('plans.tasks')}
@@ -435,6 +528,22 @@ function PlanDetail({ planKey }: { planKey: string }) {
         </span>
       </div>
       <ProgressBar pct={detail.data.progress} label={t('plans.title')} />
+
+      {docRows.length > 0 ? (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t('plans.document')}
+          </p>
+          <dl className="space-y-1 text-xs">
+            {docRows.map(([k, v]) => (
+              <div key={k}>
+                <dt className="font-mono text-muted-foreground">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
 
       <PlanGovernancePanel
         aggregateRisk={plan.aggregateRisk}
@@ -476,6 +585,21 @@ function PlanDetail({ planKey }: { planKey: string }) {
                   ) : (
                     task.title ?? t('common.none')
                   )}
+                  {task.disposition ? (
+                    <Badge variant="outline" className="mt-0.5 ml-1 font-mono text-2xs">
+                      {task.disposition.kind}
+                    </Badge>
+                  ) : null}
+                  {task.error ? (
+                    <span className="mt-0.5 block font-mono text-2xs text-err break-all">
+                      {task.error.code}: {task.error.message}
+                    </span>
+                  ) : null}
+                  {task.rationale ? (
+                    <span className="mt-0.5 block text-2xs text-muted-foreground">
+                      {task.rationale}
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   {task.state ? <StateBadge state={task.state} /> : t('common.none')}
@@ -496,9 +620,16 @@ function PlanDetail({ planKey }: { planKey: string }) {
                       {t(`plans.${r.status}`)}
                     </Badge>
                   ) : task.triage ? (
-                    <Badge variant="outline" className="font-mono">
-                      {task.triage}
-                    </Badge>
+                    <>
+                      <Badge variant="outline" className="font-mono">
+                        {task.triage}
+                      </Badge>
+                      {task.triageReason ? (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          {task.triageReason}
+                        </span>
+                      ) : null}
+                    </>
                   ) : t('common.none')}
                   {r && r.blockedBy.length > 0 ? (
                     <span className="ml-1 text-xs text-muted-foreground">
@@ -517,7 +648,10 @@ function PlanDetail({ planKey }: { planKey: string }) {
         </TableBody>
       </Table>
 
-      {waves && waves.waves.length > 0 ? (
+      {waves && (waves.waves.length > 0
+        || (waves.closed?.length ?? 0) > 0
+        || (waves.unscheduled?.length ?? 0) > 0
+        || (waves.triaged?.length ?? 0) > 0) ? (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">
             {t('plans.waves')}
@@ -531,6 +665,12 @@ function PlanDetail({ planKey }: { planKey: string }) {
                 {t('plans.wave')} {w.wave ?? i}
                 {w.parallel ? ` · ${t('plans.parallel')}` : ''}
               </Badge>
+              {w.lanes && w.lanes.length > 0 ? (
+                <span className="font-mono text-muted-foreground">
+                  {w.lanes.map((l) => l.lane ?? '—').join(', ')}
+                  {w.laneParallelWidth != null ? ` ×${w.laneParallelWidth}` : ''}
+                </span>
+              ) : null}
               <div className="flex flex-wrap items-center gap-1.5">
                 {w.tasks.map((item, idx) => {
                   const key = typeof item === 'string' ? item : item.key;
@@ -546,6 +686,14 @@ function PlanDetail({ planKey }: { planKey: string }) {
                     >
                       <span>{key}</span>
                       {state ? <span className="text-muted-foreground">({state})</span> : null}
+                      {typeof item !== 'string' && item.status ? (
+                        <span className="text-muted-foreground">· {item.status}</span>
+                      ) : null}
+                      {typeof item !== 'string' && item.triage ? (
+                        <Badge variant="outline" className="font-mono text-2xs">
+                          {item.triage}
+                        </Badge>
+                      ) : null}
                     </button>
                   ) : (
                     <Badge key={`${key}-${idx}`} variant="outline" className="font-mono">
@@ -556,6 +704,28 @@ function PlanDetail({ planKey }: { planKey: string }) {
               </div>
             </div>
           ))}
+          {(waves.closed?.length ?? 0) > 0 ? (
+            <p className="font-mono text-xs text-muted-foreground">
+              {t('plans.readiness.closed')}: {waves.closed!.join(', ')}
+            </p>
+          ) : null}
+          {(waves.unscheduled?.length ?? 0) > 0 ? (
+            <p className="font-mono text-xs text-muted-foreground">
+              {t('plans.unscheduled')}:{' '}
+              {waves.unscheduled!
+                .map((u) => (typeof u === 'string' ? u : u.key)).join(', ')}
+            </p>
+          ) : null}
+          {(waves.triaged?.length ?? 0) > 0 ? (
+            <div className="space-y-0.5">
+              {waves.triaged!.map((tr) => (
+                <p key={tr.key} className="font-mono text-xs text-muted-foreground">
+                  {tr.key}: {tr.triage}
+                  {tr.reason ? ` — ${tr.reason}` : ''}
+                </p>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -589,6 +759,17 @@ function PlanDetail({ planKey }: { planKey: string }) {
                   </span>
                 </p>
               ) : null}
+              {runState.run.checkpoints.map((cp, i) => (
+                <p key={i} className="font-mono" title={cp.at}>
+                  {fmtDateTime(cp.at, locale)} · {cp.percent}% ·{' '}
+                  {cp.completedTasks}/{cp.totalTasks} · {t('plans.waves')}{' '}
+                  {cp.waveCount}
+                  {cp.closed.length > 0
+                    ? ` · ${t('plans.checkpointClosed')}: ${cp.closed.join(', ')}` : ''}
+                  {cp.remaining.length > 0
+                    ? ` · ${t('plans.checkpointRemaining')}: ${cp.remaining.join(', ')}` : ''}
+                </p>
+              ))}
             </div>
           ) : (
             <p className="text-muted-foreground">
@@ -598,6 +779,14 @@ function PlanDetail({ planKey }: { planKey: string }) {
               </code>
             </p>
           )}
+          {runState.resume.remainingTasks.length > 0 ? (
+            <p className="text-muted-foreground">
+              {t('plans.remainingTasks')}:{' '}
+              <span className="font-mono text-foreground">
+                {runState.resume.remainingTasks.join(', ')}
+              </span>
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

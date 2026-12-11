@@ -362,6 +362,39 @@ export function PlanGovernancePanel({
       </div>
       <p className="text-muted-foreground">{t('plans.governance.declarative')}</p>
 
+      {authCount > 0 ? (
+        <ul className="space-y-1">
+          {(standingAuthorizations ?? []).map((auth) => (
+            <li
+              key={auth.id}
+              className="rounded-md border bg-background/70 px-2.5 py-1.5"
+            >
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-medium text-foreground">{auth.actor}</span>
+                <span className="font-mono text-2xs text-muted-foreground">
+                  {auth.scope}
+                </span>
+                <span className="font-mono text-2xs text-muted-foreground" title={auth.issuedAt}>
+                  {auth.issuedAt}
+                </span>
+                {auth.expiresAt ? (
+                  <span className="font-mono text-2xs text-muted-foreground" title={auth.expiresAt}>
+                    → {auth.expiresAt}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 break-all font-mono text-2xs text-muted-foreground">
+                {auth.reference}
+                {auth.approvalId ? ` · ${auth.approvalId}` : ''}
+              </p>
+              {auth.note ? (
+                <p className="mt-0.5 text-muted-foreground">{auth.note}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {aggregateRisk ? (
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">

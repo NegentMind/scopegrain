@@ -303,7 +303,7 @@ describe('PlansView direction metadata', () => {
       .toBeGreaterThan(0);
     expect(screen.getAllByText(/corrupt legacy index discovered/).length)
       .toBeGreaterThan(0);
-    expect(screen.getByText('W16')).toBeInTheDocument();
+    expect(screen.getAllByText('W16').length).toBeGreaterThan(0);
     expect(screen.getAllByText('owner decision ×1').length).toBeGreaterThan(0);
   });
 
@@ -320,6 +320,167 @@ describe('PlansView direction metadata', () => {
     expect(screen.queryByText('Declared wave readiness')).not.toBeInTheDocument();
     expect(screen.queryByText(/residual ×/)).not.toBeInTheDocument();
     expect(screen.queryByText(/owner decision ×/)).not.toBeInTheDocument();
+    // V1 policy (BC-VI-018): universal header (title + derived status),
+    // but no V3 document section is invented for legacy plans.
+    expect(screen.getByRole('heading', { name: 'Legacy rollout' }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Derived status: Draft/)).toBeInTheDocument();
+    expect(screen.queryByText('Plan document')).not.toBeInTheDocument();
+  });
+
+  it('shows plan title, derived status, V3 document fields and authorizations (BC-VI-018)', async () => {
+    const user = userEvent.setup();
+    const detail: PlanDetail = {
+      ...DIRECTION_DETAIL,
+      plan: {
+        ...DIRECTION_DETAIL.plan,
+        request: 'Ship the directional release',
+        planType: 'static',
+        executiveSummary: 'Executive summary text',
+        acceptanceCriteria: ['tests green', 'docs updated'],
+        premortem: [{ risk: 'rollback pain', likelihood: 'low' }],
+        riskRegister: [{ risk: 'data loss', impact: 'high' }],
+        triage: { api: { decision: 'do', reason: 'critical path' } },
+        trigger: { kind: 'scheduled', ref: 'weekly' },
+        deliverables: [{ path: 'dist/out', mustExist: true }],
+        synthesisStrategy: 'aggregate',
+        directives: ['ship on Fridays'],
+        sharedContext: { team: 'release' },
+        dataClassification: 'internal' as const,
+        ioBindings: { inputs: ['src'] },
+        version: 1,
+        standingAuthorizations: [{
+          id: 'auth-main', actor: 'owner', reference: 'owner session',
+          approvalId: 'f'.repeat(64), scope: 'plan',
+          issuedAt: '2026-11-26', expiresAt: '2027-01-01',
+          note: 'standing note',
+        }],
+      },
+    };
+    mockPlansApis(DIRECTION_SUMMARY, detail);
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /direction-plan/i }));
+
+    // Readable title as heading + derived status badge (list status is
+    // still 'pending'; derived 'partial' must not hide behind it).
+    expect(screen.getByRole('heading', { name: 'Directional release' }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Derived status: Partial/)).toBeInTheDocument();
+    // V3 document section renders declared fields only.
+    expect(screen.getByText('Plan document')).toBeInTheDocument();
+    expect(screen.getByText('Ship the directional release'))
+      .toBeInTheDocument();
+    expect(screen.getByText('static')).toBeInTheDocument();
+    expect(screen.getByText('Executive summary text')).toBeInTheDocument();
+    expect(screen.getByText('tests green')).toBeInTheDocument();
+    expect(screen.getByText('docs updated')).toBeInTheDocument();
+    expect(screen.getByText('waveOrder')).toBeInTheDocument();
+    // Required V3 keys + ext keys render when declared.
+    expect(screen.getByText(/rollback pain/)).toBeInTheDocument();
+    expect(screen.getByText(/data loss/)).toBeInTheDocument();
+    expect(screen.getByText(/api: do — critical path/)).toBeInTheDocument();
+    expect(screen.getByText(/"kind": "scheduled"/)).toBeInTheDocument();
+    expect(screen.getByText(/dist\/out/)).toBeInTheDocument();
+    expect(screen.getByText('aggregate')).toBeInTheDocument();
+    expect(screen.getByText('ship on Fridays')).toBeInTheDocument();
+    expect(screen.getByText(/team: release/)).toBeInTheDocument();
+    expect(screen.getByText('internal')).toBeInTheDocument();
+    expect(screen.getByText(/"inputs": \[/)).toBeInTheDocument();
+    // version:1 is the server default, not declared content: no row.
+    expect(screen.queryByText('version')).toBeNull();
+    // Standing authorizations listed, not only counted.
+    expect(screen.getByText(/owner session/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp('f'.repeat(64)))).toBeInTheDocument();
+    expect(screen.getByText(/2027-01-01/)).toBeInTheDocument();
+    expect(screen.getByText('standing note')).toBeInTheDocument();
+  });
+
+  it('shows member disposition/error, wave lanes/status and run-state detail (BC-VI-018)', async () => {
+    const user = userEvent.setup();
+    const checkpoint = {
+      at: '2026-01-02T00:00:00.000Z', waveCount: 1,
+      closed: ['base'], remaining: ['api'],
+      completedTasks: 1, totalTasks: 3, percent: 33,
+    };
+    const detail = {
+      ...DIRECTION_DETAIL,
+      readiness: DIRECTION_DETAIL.readiness.filter(
+        (r) => r.key !== 'residual',
+      ),
+      tasks: DIRECTION_DETAIL.tasks.map((task, i) => (i === 0
+        ? {
+          ...task,
+          disposition: { kind: 'deferred' },
+          error: { code: 'TASK_ORPHAN', message: 'record missing' },
+          rationale: 'foundation first',
+        }
+        : i === 2
+          ? { ...task, triage: 'deferred', triageReason: 'waiting on vendor' }
+          : task)),
+      waves: {
+        plan: { key: 'direction-plan', title: 'Directional release' },
+        closed: ['base'],
+        unscheduled: ['residual'],
+        triaged: [{ key: 'residual', triage: 'deferred', reason: 'waiting on vendor' }],
+        waves: [{
+          wave: 1,
+          parallel: true,
+          laneParallelWidth: 2,
+          lanes: [{
+            lane: 'backend', laneMode: 'parallel', tasks: ['base'],
+          }],
+          tasks: [{
+            key: 'base', id: 'task-base', state: 'CLOSE',
+            status: 'closed', triage: 'done-already',
+          }],
+        }],
+        waveReadiness: null,
+        wavesError: null,
+      },
+      runState: {
+        persisted: true,
+        path: '.scopegrain/runs/direction-plan.json',
+        run: {
+          schemaVersion: 1, planKey: 'direction-plan', revision: 2,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+          checkpoints: [checkpoint],
+          latest: checkpoint,
+        },
+        resume: {
+          totalTasks: 3, completedTasks: 1,
+          remainingTasks: ['api', 'residual'],
+          remainingWaves: 2, percent: 33,
+          completedSinceLastCheckpoint: [],
+          complete: false,
+        },
+      },
+    } as unknown as PlanDetail;
+    mockPlansApis(DIRECTION_SUMMARY, detail);
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /direction-plan/i }));
+
+    // Member disposition + error surface in the members table.
+    expect(screen.getAllByText('deferred').length).toBeGreaterThan(0);
+    expect(screen.getByText(/TASK_ORPHAN: record missing/))
+      .toBeInTheDocument();
+    expect(screen.getByText('foundation first')).toBeInTheDocument();
+    // Triaged member without readiness shows triage + reason.
+    expect(screen.getByText('waiting on vendor')).toBeInTheDocument();
+    // Legacy waves: lanes + parallel width + chip status/triage.
+    expect(screen.getByText(/backend.*×2/)).toBeInTheDocument();
+    expect(screen.getAllByText(/· closed/).length).toBeGreaterThan(0);
+    expect(screen.getByText('done-already')).toBeInTheDocument();
+    // runState: remaining task keys + checkpoint lines.
+    expect(screen.getByText(/Remaining tasks/)).toBeInTheDocument();
+    expect(screen.getByText(/api, residual/)).toBeInTheDocument();
+    expect(screen.getByText(/33% · 1\/3/)).toBeInTheDocument();
+    expect(screen.getAllByText(/closed: base/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Unscheduled: residual/)).toBeInTheDocument();
+    expect(screen.getAllByText(/residual: deferred/).length)
+      .toBeGreaterThan(0);
   });
 });
 
