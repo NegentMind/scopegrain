@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 154 entries + 36 aliases (v`0.1.14`); active canonical catalog |
+| `resources/manifest.json` | 155 entries + 36 aliases (v`0.1.16`); active canonical catalog |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |
@@ -290,8 +290,8 @@ active resources. At that time the catalog used flat physical paths
 legacy counterparts, plus 7 new prompts (`plan-brief`, `plan-execution`,
 `iteration-loop`, `finding-record`, `session-recitation`, `spec-brief`,
 `research-brief`) added to the catalog (`manifest.json`, 139 entries at
-the time). The current state is different: 154 entries and manifest
-`0.1.14`.
+the time). The current state is different: 155 entries and manifest
+`0.1.16`.
 
 **Nature of the port (classification b):** the content was adapted, not
 copied verbatim — every reference to VantaDB, OpenCode, concrete MCP
