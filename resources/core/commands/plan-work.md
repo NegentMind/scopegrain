@@ -99,7 +99,10 @@ interpret it directly and state the assumption instead of forcing a parse.
    candidate task has none, agree a technical scenario or regroup it —
    never invent requirements.
 5. Keep parallel writes independent and disjoint; mark unknowns `blocked`
-   instead of guessing parameters.
+   instead of guessing parameters. Apply `references/parallel-scope-guard`:
+   record a predicted write-scope artifact per task in PLAN — empty
+   intersection is parallel-eligible, overlap or Tier-3
+   (auth/security/crypto/secrets) is sequential, fail-closed.
 6. Add checkpoints between phases where an owner decision or an external
    effect gates the next phase.
 7. Do not select paid models, budgets or external effects without

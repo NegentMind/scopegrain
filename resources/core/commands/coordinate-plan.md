@@ -71,7 +71,10 @@ below.
   matches the task/plan key prefix or backlog, use its mapped `agentRole`
   and additive `requiredCapabilities`; when it does not match, preserve the
   task declaration or the orchestrator default. The table never executes or
-  invents a role by itself.
+  invents a role by itself. To propose the declared `agentRole`/`modelTier`
+  when neither rule nor task declaration settles them, classify the work
+  per `references/model-routing-categories` (quick, deep-low, deep-high,
+  visual-engineering, writing, unspecified).
 - Keep decisions, critical policies and final approval with the lead;
   read-only roles return findings for the lead to persist
   (`references/orchestration-patterns`).
@@ -79,7 +82,10 @@ below.
 ## Step 3 — Dispatch per fail mode
 
 Claim each task atomically before dispatching it — a second run must not
-start discovery on the same task (`plan-execution` §A.4). Delegate only
+start discovery on the same task (`plan-execution` §A.4). Before grouping
+a wave, apply `references/parallel-scope-guard` to the predicted write
+scopes: only demonstrably empty intersections share a wave; overlap,
+Tier-3 or unknown scope stays sequential (fail-closed). Delegate only
 through an actually available authorized host capability. Without one,
 run tasks sequentially in this context and say so — never claim fan-out
 that did not happen.
