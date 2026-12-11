@@ -17,12 +17,15 @@ import { usePoll } from '@/components/viz';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 
+// Keyed by the stored record statuses (history entries carry the same
+// status after their answer is mapped), not by the answer verbs.
 const TONE: Record<string, Tone> = {
   pending: 'warn',
-  approve: 'ok',
-  reject: 'err',
-  decline: 'neutral',
-  revoke: 'neutral',
+  approved: 'ok',
+  rejected: 'err',
+  declined: 'neutral',
+  'needs-clarification': 'warn',
+  revoked: 'neutral',
 };
 
 function ApprovalDetail({
@@ -36,13 +39,22 @@ function ApprovalDetail({
   onClose: () => void;
 }) {
   const t = useT();
+  const te = useTEnum();
   const locale = useLocale();
   const { data, loading, error, reload } = useApi(() => api.approval(id), [id], `approval:${id}`);
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   const a = data?.approval;
   if (!a) return null;
-  const answers = Array.isArray(a.answers) ? a.answers : [];
+  // The stored record carries answers in `history`: entry 0 is the
+  // `created` event, the rest are `answered` (actor/answer/comment).
+  // Prefer history so the detail renders even against a payload whose
+  // derived `answers` array is absent.
+  const history = Array.isArray(a.history) ? a.history : [];
+  const answered = history.filter((h) => h.event === 'answered');
+  const answers = answered.length > 0 || history.length === 0
+    ? answered
+    : (Array.isArray(a.answers) ? a.answers : answered);
   return (
     <Card id={regionId} className="mt-4">
       <CardHeader className="flex-row items-center justify-between space-y-0">
@@ -72,13 +84,17 @@ function ApprovalDetail({
             </TableHeader>
             <TableBody>
               {answers.map((an, i) => (
-                <TableRow key={i}>
-                  <TableCell><Badge variant="outline">{an.answer}</Badge></TableCell>
+                <TableRow key={an.revision ?? i}>
+                  <TableCell>
+                    <Badge variant="outline" className={cn(toneClasses(TONE[an.status ?? ''] ?? 'neutral').badge)}>
+                      {an.answer ? te('appr', an.answer) : t('common.none')}
+                    </Badge>
+                  </TableCell>
                   <TableCell className="text-xs">{an.actor ?? t('common.none')}</TableCell>
                   <TableCell className="font-mono text-xs" title={an.at}>
                     {an.at ? fmtRel(an.at, locale) : t('common.none')}
                   </TableCell>
-                  <TableCell className="text-xs">{an.rationale ?? t('common.none')}</TableCell>
+                  <TableCell className="text-xs">{an.comment ?? t('common.none')}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -149,7 +165,7 @@ export function ApprovalsView() {
                     </TableCell>
                     <TableCell><ShortId id={a.id} /></TableCell>
                     <TableCell className="text-xs">{a.target?.kind ?? t('common.none')}</TableCell>
-                    <TableCell className="tabular-nums">{a.answers}</TableCell>
+                    <TableCell className="tabular-nums">{a.answersCount ?? a.answers}</TableCell>
                     <TableCell className="text-xs text-muted-foreground" title={a.updatedAt}>
                       {fmtRel(a.updatedAt, locale)}
                     </TableCell>

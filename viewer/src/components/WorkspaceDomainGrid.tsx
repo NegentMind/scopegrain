@@ -268,11 +268,17 @@ function PlansDomainCard({
   );
 }
 
+// Mirror of the core isGoalOpen predicate (worklog.mjs): legacy open plus
+// the non-terminal V2 lifecycle; achieved/dropped/abandoned are terminal.
+const GOAL_OPEN_STATUSES = new Set([
+  'open', 'proposed', 'active', 'at-risk', 'verifying', 'stalled',
+]);
+
 function GoalsDomainCard() {
   const t = useT();
   const query = useApi(() => api.goals(), [], 'goals');
   const goals = query.data?.goals ?? [];
-  const open = goals.filter((goal) => goal.status === 'open').length;
+  const open = goals.filter((goal) => GOAL_OPEN_STATUSES.has(goal.status)).length;
   return (
     <DomainCard
       title={t('nav.goals')}
@@ -706,11 +712,11 @@ function MetricsDomainCard() {
   const t = useT();
   const query = useApi(() => api.metrics(), [], 'metrics');
   const metrics = query.data;
-  const passRate = metrics
-    ? pct(metrics.verification.passed, metrics.verification.checks)
+  const passPct = metrics
+    ? pct(metrics.verification.checksPassed, metrics.verification.checksTotal)
     : null;
   const empty = (metrics?.tasks.total ?? 0) === 0
-    && (metrics?.verification.checks ?? 0) === 0;
+    && (metrics?.verification.checksTotal ?? 0) === 0;
   return (
     <DomainCard
       title={t('nav.metrics')}
@@ -721,14 +727,14 @@ function MetricsDomainCard() {
       onRetry={query.reload}
     >
       <Metric
-        value={passRate === null ? t('common.none') : `${passRate.toFixed(1)}%`}
+        value={passPct === null ? t('common.none') : `${passPct.toFixed(1)}%`}
         label={t('metrics.passRate')}
         detail={empty ? t('workspace.metricsEmpty') : undefined}
       >
         {metrics && !empty ? (
           <>
             <Badge variant="secondary" className="font-mono tabular-nums">
-              {metrics.verification.passed}/{metrics.verification.checks} {t('tasks.checks')}
+              {metrics.verification.checksPassed}/{metrics.verification.checksTotal} {t('tasks.checks')}
             </Badge>
             <Badge variant="outline" className="font-mono tabular-nums">
               {metrics.tasks.total} {t('workspace.tasks')}

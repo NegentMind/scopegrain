@@ -121,6 +121,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     'captures.title': 'Captures',
     'captures.proof': 'Proof',
     'captures.category': 'Category',
+    'captures.summary': 'Summary',
+    'captures.provenance': 'Provenance',
+    'captures.subject': 'Subject',
+    'captures.supersedes': 'Supersedes',
+    'captures.ownership': 'Ownership',
+    'captures.ownershipConfirmed': 'Ownership confirmed',
+    'captures.ownershipUnconfirmed': 'Ownership not confirmed',
+    'captures.locator': 'Locator',
+    'captures.selectHint': 'Select a capture to inspect it.',
     'memory.title': 'Operational memory',
     'memory.log': 'Log',
     'memory.entries': 'entries',
@@ -319,9 +328,21 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.editArea': 'Catalog document editor',
     'catalog.conflictTitle': 'Edit conflict',
     'catalog.conflictDesc':
-      'The document changed on disk since it was loaded. Reloading '
-      + 'discards your edits and shows the current version.',
+      'The document changed on disk since it was loaded. Keep your draft '
+      + 'and re-base it on the latest version, or reload to discard it.',
+    'catalog.staleTitle': 'Unsaved draft from an older version',
+    'catalog.staleDesc':
+      'The document changed since this draft was written. Use your draft '
+      + 'on the current version, or discard it.',
+    'catalog.useStaleDraft': 'Use my draft on this version',
+    'catalog.discardStaleDraft': 'Discard this draft',
     'catalog.reloadDoc': 'Reload document',
+    'catalog.discardDraft': 'Discard draft',
+    'catalog.draftRestored': 'Unsaved draft restored.',
+    'catalog.draftRebased': 'Draft kept — save to apply it on the latest version.',
+    'catalog.keepDraftReload': 'Reload latest and keep my draft',
+    'catalog.yourDraft': 'Your draft',
+    'catalog.baseVersion': 'Based on',
     'catalog.rules.title': 'Rules index',
     'catalog.rules.desc':
       'Lifecycle metadata hydrated from each rule file: status, origin, '
@@ -750,6 +771,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     'captures.title': 'Capturas',
     'captures.proof': 'Prueba',
     'captures.category': 'Categoría',
+    'captures.summary': 'Resumen',
+    'captures.provenance': 'Procedencia',
+    'captures.subject': 'Sujeto',
+    'captures.supersedes': 'Reemplaza a',
+    'captures.ownership': 'Propiedad',
+    'captures.ownershipConfirmed': 'Propiedad confirmada',
+    'captures.ownershipUnconfirmed': 'Propiedad no confirmada',
+    'captures.locator': 'Localizador',
+    'captures.selectHint': 'Selecciona una captura para inspeccionarla.',
     'memory.title': 'Memoria operativa',
     'memory.log': 'Registro',
     'memory.entries': 'entradas',
@@ -948,9 +978,21 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.editArea': 'Editor del documento del catálogo',
     'catalog.conflictTitle': 'Conflicto de edición',
     'catalog.conflictDesc':
-      'El documento cambió en disco desde que se cargó. Recargar '
-      + 'descarta tus cambios y muestra la versión actual.',
+      'El documento cambió en disco desde que se cargó. Conserva tu '
+      + 'borrador y rebásalo sobre la última versión, o recarga para descartarlo.',
+    'catalog.staleTitle': 'Borrador sin guardar de una versión anterior',
+    'catalog.staleDesc':
+      'El documento cambió desde que se escribió este borrador. Úsalo '
+      + 'sobre la versión actual o descártalo.',
+    'catalog.useStaleDraft': 'Usar mi borrador en esta versión',
+    'catalog.discardStaleDraft': 'Descartar este borrador',
     'catalog.reloadDoc': 'Recargar documento',
+    'catalog.discardDraft': 'Descartar borrador',
+    'catalog.draftRestored': 'Borrador sin guardar restaurado.',
+    'catalog.draftRebased': 'Borrador conservado — guarda para aplicarlo sobre la última versión.',
+    'catalog.keepDraftReload': 'Recargar la última versión y conservar mi borrador',
+    'catalog.yourDraft': 'Tu borrador',
+    'catalog.baseVersion': 'Basado en',
     'catalog.rules.title': 'Índice de reglas',
     'catalog.rules.desc':
       'Metadatos de ciclo de vida hidratados desde cada archivo de regla: '

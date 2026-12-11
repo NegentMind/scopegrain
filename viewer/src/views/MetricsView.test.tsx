@@ -15,8 +15,8 @@ const BASE: Metrics = {
     byDisposition: {},
   },
   verification: {
-    checks: 0,
-    passed: 0,
+    checksTotal: 0,
+    checksPassed: 0,
     passRate: null,
     firstTryTotal: 0,
     firstTryPass: 0,
@@ -111,6 +111,21 @@ describe('MetricsView session consumption', () => {
     await screen.findByText('Session consumption');
     expect(screen.getByTestId('posture-badge')).toHaveTextContent('unavailable');
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('renders the verification rate from checksPassed/checksTotal (contract)', async () => {
+    // Regression for BC-VI-004: the API emits checksPassed/checksTotal; the
+    // old passed/checks reads rendered '-' and 0/0 with real data.
+    mockMetrics({
+      ...BASE,
+      verification: {
+        checksTotal: 4, checksPassed: 3, passRate: 0.75,
+        firstTryTotal: 0, firstTryPass: 0, firstTryRate: null,
+      },
+    });
+    render(<MetricsView />);
+    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect(screen.getByText('3/4')).toBeInTheDocument();
   });
 
   it('localizes posture badges in Spanish', async () => {

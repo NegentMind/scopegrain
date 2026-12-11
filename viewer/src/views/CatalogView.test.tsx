@@ -51,8 +51,24 @@ async function openDocPanel(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByText('demo-prompt'));
 }
 
+function ensureLocalStorage() {
+  if (window.localStorage) return;
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, String(v)); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+    },
+  });
+}
+
 describe('CatalogView doc editor', () => {
   beforeEach(() => {
+    ensureLocalStorage();
+    window.localStorage.clear();
     setLocale('en', { persist: false });
     vi.spyOn(api, 'catalog').mockResolvedValue(CATALOG);
   });
@@ -95,6 +111,98 @@ describe('CatalogView doc editor', () => {
     await screen.findByText('Saved.');
   });
 
+  it('a stale draft is offered explicitly, never discarded or re-based silently', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    const write = vi.spyOn(api, 'catalogDocWrite').mockResolvedValue({
+      kind: 'prompt', id: 'demo-prompt', path: 'prompts/demo-prompt.md',
+      sha256: 'b'.repeat(64), applied: true,
+    });
+    window.localStorage.setItem('sg-catalog-draft:prompt:demo-prompt',
+      JSON.stringify({ draft: 'stale text', sha256: 'f'.repeat(64) }));
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(await screen.findByText(/Unsaved draft from an older version/))
+      .toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('stale text');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(
+      screen.getByRole('button', { name: 'Use my draft on this version' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(write).toHaveBeenCalledWith(
+        'prompt', 'demo-prompt', 'stale text', PIN));
+  });
+
+  it('discarding a stale draft returns to the current body', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    window.localStorage.setItem('sg-catalog-draft:prompt:demo-prompt',
+      JSON.stringify({ draft: 'stale text', sha256: 'f'.repeat(64) }));
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await screen.findByText(/Unsaved draft from an older version/);
+    await user.click(
+      screen.getByRole('button', { name: 'Discard this draft' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\n');
+    expect(window.localStorage.getItem('sg-catalog-draft:prompt:demo-prompt'))
+      .toBeNull();
+  });
+
+  it('survives switching kind away and back', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { command: 1, prompt: 1 },
+        entries: {
+          command: [{
+            id: 'demo-command', description: 'Demo command',
+            path: 'commands/demo-command.md',
+          }],
+          prompt: CATALOG.catalog.entries.prompt,
+        },
+        aliases: [],
+      },
+    } as CatalogResponse);
+    vi.spyOn(api, 'catalogDoc').mockImplementation(
+      async (kind: string, docId: string) =>
+        doc({ kind, id: docId, path: `${kind}s/${docId}.md` }));
+    render(<CatalogView />);
+    await user.click(await screen.findByText('demo-command'));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'command draft text');
+    await user.click(screen.getByRole('radio', { name: /Prompts/ }));
+    await user.click(screen.getByRole('radio', { name: /Commands/ }));
+    // The row stayed open across the kind switch: the panel remounted
+    // (key includes kind) showing the document, ready to edit again.
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('command draft text');
+  });
+
+  it('survives a full remount (reload)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    const first = render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'survives reload');
+    first.unmount();
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('survives reload');
+  });
+
   it('shows a conflict notice with reload on 409', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
@@ -116,5 +224,119 @@ describe('CatalogView doc editor', () => {
       expect(
         screen.queryByLabelText('Catalog document editor'),
       ).not.toBeInTheDocument());
+  });
+
+  it('restores the draft after closing and reopening the document', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'my draft text');
+    // Close the row (panel unmounts), reopen it, edit again: restored.
+    await user.click(screen.getByText('demo-prompt'));
+    await user.click(screen.getByText('demo-prompt'));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('my draft text');
+    expect(screen.getByText('Unsaved draft restored.')).toBeInTheDocument();
+  });
+
+  it('cancel keeps the draft; Discard draft clears it for good', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'keep me');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('keep me');
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\n');
+  });
+
+  it('warns on unload only while the draft is dirty', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const clean = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(clean);
+    expect(clean.defaultPrevented).toBe(false);
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.type(area, 'x');
+    const dirty = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+
+  it('locks the textarea while saving so typed text cannot be lost', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    let resolveWrite!: (v: {
+      kind: string; id: string; path: string; sha256: string; applied: boolean;
+    }) => void;
+    const pending = new Promise<Parameters<typeof resolveWrite>[0]>(
+      (res) => { resolveWrite = res; });
+    vi.spyOn(api, 'catalogDocWrite').mockReturnValue(pending as never);
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor') as HTMLTextAreaElement;
+    await user.type(area, 'x');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(area.readOnly).toBe(true));
+    expect(screen.getByRole('button', { name: 'Saving…' }))
+      .toBeDisabled();
+    resolveWrite({
+      kind: 'prompt', id: 'demo-prompt', path: 'prompts/demo-prompt.md',
+      sha256: 'b'.repeat(64), applied: true,
+    });
+    await screen.findByText('Saved.');
+    expect(window.localStorage.getItem('sg-catalog-draft:prompt:demo-prompt'))
+      .toBeNull();
+  });
+
+  it('on 409 keeps the draft, re-bases on the latest sha and retries', async () => {
+    const user = userEvent.setup();
+    const fresh = doc({ sha256: 'c'.repeat(64), body: 'server v2\n' });
+    vi.spyOn(api, 'catalogDoc')
+      .mockResolvedValueOnce(doc())
+      .mockResolvedValue(fresh);
+    const write = vi.spyOn(api, 'catalogDocWrite')
+      .mockRejectedValueOnce(
+        new ApiError(409, 'WRITE_CONFLICT', 'catalog doc changed'))
+      .mockResolvedValue({
+        kind: 'prompt', id: 'demo-prompt', path: 'prompts/demo-prompt.md',
+        sha256: 'd'.repeat(64), applied: true,
+      });
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'my preserved draft');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Edit conflict');
+    expect(screen.getByText(/Your draft/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('my preserved draft');
+    await user.click(
+      screen.getByRole('button', { name: 'Reload latest and keep my draft' }));
+    await screen.findByText(/Draft kept — save to apply/);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(write).toHaveBeenLastCalledWith(
+        'prompt', 'demo-prompt', 'my preserved draft', 'c'.repeat(64)));
+    await screen.findByText('Saved.');
   });
 });

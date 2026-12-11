@@ -1095,17 +1095,32 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
+  // Stored approval records carry no top-level `specId` or `answers`:
+  // answers live in `history` (history[0] is the `created` event; every
+  // later entry is an `answered` event with actor/answer/comment), and a
+  // spec binding exists only when the target is a spec artifact.
+  const approvalAnswered = (a) => (Array.isArray(a.history)
+    ? a.history.filter((h) => h && h.event === 'answered')
+    : []);
+  const approvalSpecId = (a) => (a.target?.kind === 'artifact'
+    && a.target?.artifactKind === 'spec' ? a.target.id : null);
+
   function approvals({ limit, offset }) {
     const { items, malformed, truncated } = listStoreDir(
       approvalsDirAbs(),
       (id) => {
         const a = getApproval(ctx, id);
+        const answered = approvalAnswered(a);
         return {
           id: a.id, status: a.status,
           target: a.target,
-          specId: a.specId ?? null,
+          specId: approvalSpecId(a),
+          revision: a.revision,
           createdAt: a.createdAt, updatedAt: a.updatedAt,
-          answers: Array.isArray(a.answers) ? a.answers.length : 0,
+          // `answers` stays the numeric count for existing list
+          // consumers; `answersCount` is the same honest derived count.
+          answers: answered.length,
+          answersCount: answered.length,
         };
       }, limit, offset, SHA_RE);
     return { approvals: items, malformed, truncated };
@@ -1115,7 +1130,13 @@ export function createApiQueries(ctx, options = {}) {
     if (!SHA_RE.test(id)) {
       throw err('INVALID_ID', 'approval id must be a sha256 digest');
     }
-    return { approval: getApproval(ctx, id) };
+    const a = getApproval(ctx, id);
+    const answered = approvalAnswered(a);
+    return { approval: { ...a,
+      specId: approvalSpecId(a),
+      answers: answered,
+      answersCount: answered.length,
+    } };
   }
 
   // Manifest dependency keys surfaced verbatim so the viewer can render

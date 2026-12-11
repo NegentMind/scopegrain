@@ -65,8 +65,8 @@ export function MemoryView() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <CardTitle>{t('memory.title')}</CardTitle>
             <CardDescription>
               {entries.length} {t('memory.entries')}
@@ -80,6 +80,7 @@ export function MemoryView() {
             value={log}
             onValueChange={(v) => v && setLog(v as MemoryLogName)}
             aria-label={t('memory.log')}
+            className="flex-wrap justify-start max-w-full min-w-0"
           >
             {LOGS.map((l) => (
               <ToggleGroupItem key={l} value={l}>

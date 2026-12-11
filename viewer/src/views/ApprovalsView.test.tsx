@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  api,
+  type ApprovalRecord,
+  type ApprovalSummary,
+} from '@/lib/api';
+import { setLocale } from '@/lib/i18n';
+import { clearApiCache } from '@/lib/useApi';
+import { ApprovalsView } from './ApprovalsView';
+
+const APPROVAL_ID = 'a'.repeat(64);
+const SPEC_ID = '123e4567-e89b-12d3-a456-426614174000';
+
+const SUMMARY: ApprovalSummary = {
+  id: APPROVAL_ID,
+  status: 'needs-clarification',
+  target: {
+    kind: 'artifact', artifactKind: 'spec', id: SPEC_ID,
+    digest: APPROVAL_ID,
+  },
+  specId: SPEC_ID,
+  revision: 2,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-03T00:00:00.000Z',
+  answers: 2,
+  answersCount: 2,
+};
+
+const DETAIL: ApprovalRecord = {
+  id: APPROVAL_ID,
+  status: 'needs-clarification',
+  target: SUMMARY.target,
+  specId: SPEC_ID,
+  revision: 2,
+  createdAt: SUMMARY.createdAt,
+  updatedAt: SUMMARY.updatedAt,
+  answersCount: 2,
+  schemaVersion: 1,
+  question: 'Approve this spec?',
+  notice: 'Declared answers only.',
+  scope: {
+    paths: ['src/x'],
+    effects: ['permit-next-harness-gate-for-bound-content'],
+  },
+  options: [
+    { id: 'approve', label: 'Approve', description: 'Permit the next gate.' },
+    { id: 'reject', label: 'Reject', description: 'Block the next gate.' },
+  ],
+  history: [
+    {
+      at: '2026-01-01T00:00:00.000Z', event: 'created', revision: 0,
+      status: 'pending', actor: null, answer: null, comment: null,
+    },
+    {
+      at: '2026-01-02T00:00:00.000Z', event: 'answered', revision: 1,
+      status: 'approved', actor: 'owner-ana', answer: 'approve',
+      comment: 'looks good',
+    },
+    {
+      at: '2026-01-03T00:00:00.000Z', event: 'answered', revision: 2,
+      status: 'needs-clarification', actor: 'owner-ana', answer: 'custom',
+      comment: 'needs more detail',
+    },
+  ],
+  answers: [
+    {
+      at: '2026-01-02T00:00:00.000Z', event: 'answered', revision: 1,
+      status: 'approved', actor: 'owner-ana', answer: 'approve',
+      comment: 'looks good',
+    },
+    {
+      at: '2026-01-03T00:00:00.000Z', event: 'answered', revision: 2,
+      status: 'needs-clarification', actor: 'owner-ana', answer: 'custom',
+      comment: 'needs more detail',
+    },
+  ],
+};
+
+function renderApprovals() {
+  return render(
+    <TooltipProvider>
+      <ApprovalsView />
+    </TooltipProvider>,
+  );
+}
+
+describe('ApprovalsView history rendering', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('shows the real answers count and renders history answers in the detail', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: DETAIL });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    // List count comes from the answered history entries, not a zero.
+    expect((await screen.findAllByText('2')).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByText(APPROVAL_ID.slice(0, 8)));
+
+    expect((await screen.findAllByText('owner-ana')).length).toBe(2);
+    expect(screen.getByText('approved')).toBeInTheDocument();
+    expect(screen.getByText('custom')).toBeInTheDocument();
+    expect(screen.getByText('looks good')).toBeInTheDocument();
+    expect(screen.getByText('needs more detail')).toBeInTheDocument();
+    expect(screen.queryByText('No answers recorded.'))
+      .not.toBeInTheDocument();
+  });
+
+  it('shows the empty state when history has only the created event', async () => {
+    const pendingSummary: ApprovalSummary = {
+      ...SUMMARY,
+      status: 'pending', revision: 0, answers: 0, answersCount: 0,
+    };
+    const pendingDetail: ApprovalRecord = {
+      ...DETAIL,
+      status: 'pending', revision: 0, answersCount: 0, answers: [],
+      history: [DETAIL.history[0]],
+    };
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [pendingSummary], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: pendingDetail });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    expect((await screen.findAllByText('0')).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByText(APPROVAL_ID.slice(0, 8)));
+
+    expect(await screen.findByText('No answers recorded.'))
+      .toBeInTheDocument();
+  });
+});

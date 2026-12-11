@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Pencil, RefreshCw, Save, X } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import {
   Alert,
   AlertAction,
@@ -103,6 +103,42 @@ function Bindings({
   );
 }
 
+// Draft persistence (BC-VI-005): the in-progress text survives panel
+// switches, view changes and reloads in localStorage, keyed by kind:id and
+// stamped with the sha256 it was derived from. It is restored only when
+// that sha still matches the loaded document; a stale draft is offered
+// explicitly (re-base onto the current version or discard), never dropped
+// or silently re-based.
+function draftStorageKey(kind: string, id: string): string {
+  return `sg-catalog-draft:${kind}:${id}`;
+}
+
+function readStoredDraft(kind: string, id: string):
+  { draft: string; sha256: string } | null {
+  try {
+    const raw = window.localStorage.getItem(draftStorageKey(kind, id));
+    if (raw === null) return null;
+    const value = JSON.parse(raw) as { draft?: unknown; sha256?: unknown };
+    if (typeof value?.draft !== 'string' || typeof value?.sha256 !== 'string') {
+      return null;
+    }
+    return { draft: value.draft, sha256: value.sha256 };
+  } catch { return null; }
+}
+
+function storeDraft(kind: string, id: string, draft: string, sha256: string) {
+  try {
+    window.localStorage.setItem(draftStorageKey(kind, id),
+      JSON.stringify({ draft, sha256 }));
+  } catch { /* quota/unavailable: draft survives only in memory; closing the panel still loses it (beforeunload is the only guard then) */ }
+}
+
+function clearStoredDraft(kind: string, id: string) {
+  try {
+    window.localStorage.removeItem(draftStorageKey(kind, id));
+  } catch { /* best effort */ }
+}
+
 function DocPanel({
   kind,
   id,
@@ -127,17 +163,81 @@ function DocPanel({
   >(null);
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Anchored base of the active edit: the sha256 of the payload the draft
+  // was derived from. The PUT challenges this sha, not the one of the
+  // latest render.
+  const [editBase, setEditBase] = useState<
+    { sha256: string; body: string } | null
+  >(null);
+  const [restored, setRestored] = useState(false);
+  const [rebased, setRebased] = useState(false);
+  const [rebaseRequested, setRebaseRequested] = useState(false);
+  const [staleDraft, setStaleDraft] = useState(false);
+  const draftRef = useRef('');
+  // Generation token: a save that resolves after the panel moved to another
+  // document must not close or clear the newer edit.
+  const saveRun = useRef(0);
 
   // A different doc drops all local edit state — a draft belongs to the
-  // specific kind/id payload it was started from.
+  // specific kind/id/locale payload it was started from. Locale is part of
+  // the identity: switching EN<->ES swaps the rendered document under an
+  // open draft, so a save could carry text written against another payload.
   useEffect(() => {
+    saveRun.current += 1;
     setEditing(false);
     setDraft('');
     setSaving(false);
     setSaveError(null);
     setConflict(false);
     setSaved(false);
-  }, [kind, id]);
+    setEditBase(null);
+    setRestored(false);
+    setRebased(false);
+    setRebaseRequested(false);
+    setStaleDraft(false);
+  }, [kind, id, locale]);
+
+  // Persist every keystroke of an active edit so switching documents,
+  // kinds or views (and a full reload) can restore it. Cancel keeps the
+  // stored draft; only Discard or a successful save clears it.
+  useEffect(() => {
+    if (editing && editBase !== null) {
+      // A clean draft (== base body) needs no storage: clear any previous
+      // entry so discards/restores never resurrect superseded text.
+      if (draft === editBase.body) clearStoredDraft(kind, id);
+      else storeDraft(kind, id, draft, editBase.sha256);
+    }
+    draftRef.current = draft;
+  }, [kind, id, draft, editing, editBase]);
+
+  // Dirty guard: leaving the page with unsaved changes asks first.
+  const dirty = editing && editBase !== null && draft !== editBase.body;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  // 409 rebase: once the reload lands with a newer sha, re-anchor the
+  // preserved draft on it (the text itself is untouched).
+  useEffect(() => {
+    if (!rebaseRequested) return;
+    const freshSha = data?.doc?.sha256;
+    const freshBody = data?.doc?.body;
+    if (freshSha && editBase && freshSha !== editBase.sha256
+        && typeof freshBody === 'string') {
+      setEditBase({ sha256: freshSha, body: freshBody });
+      setConflict(false);
+      setRebased(true);
+      setRebaseRequested(false);
+    }
+    // Otherwise keep waiting: reload() is still in flight with old data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, rebaseRequested]);
 
   // The save confirmation is a transient status, not a persistent
   // banner: auto-dismiss after ~3 s (audit H9).
@@ -157,32 +257,107 @@ function DocPanel({
   // on + the full body — a truncated render must never round-trip back
   // to disk.
   const canEdit = d.writable === true && d.sha256 !== null && !d.truncated;
+  // While editing, the header must show the sha the PUT will challenge,
+  // not the latest render: a revalidation mid-edit would otherwise show a
+  // version the save is not anchored to.
+  const shownSha = editing && editBase ? editBase.sha256 : d.sha256;
 
   const startEdit = () => {
-    setDraft(d.body);
+    if (d.sha256 === null) return;
+    setRebaseRequested(false);
+    const stored = readStoredDraft(kind, id);
+    if (stored !== null && stored.sha256 === d.sha256) {
+      setDraft(stored.draft);
+      setRestored(stored.draft !== d.body);
+      setStaleDraft(false);
+      setEditBase({ sha256: d.sha256, body: d.body });
+    } else if (stored !== null) {
+      // Stale draft (the file changed since): never discard silently and
+      // never save it against the old anchor. Show the text with an
+      // explicit rebase-or-discard choice; Save stays disabled meanwhile.
+      setDraft(stored.draft);
+      setRestored(false);
+      setStaleDraft(true);
+      setEditBase({ sha256: stored.sha256, body: d.body });
+    } else {
+      setDraft(d.body);
+      setRestored(false);
+      setStaleDraft(false);
+      setEditBase({ sha256: d.sha256, body: d.body });
+    }
     setEditing(true);
     setSaveError(null);
     setConflict(false);
     setSaved(false);
+    setRebased(false);
+  };
+  const useStaleDraft = () => {
+    if (d.sha256 === null) return;
+    setEditBase({ sha256: d.sha256, body: d.body });
+    setStaleDraft(false);
+    setRestored(false);
+    setRebased(true);
+  };
+  const discardStaleDraft = () => {
+    if (d.sha256 === null) return;
+    clearStoredDraft(kind, id);
+    setDraft(d.body);
+    setEditBase({ sha256: d.sha256, body: d.body });
+    setStaleDraft(false);
+    setRestored(false);
   };
   const cancelEdit = () => {
+    // Cancel closes the editor but KEEPS the stored draft for restore.
+    setRebaseRequested(false);
+    setStaleDraft(false);
     setEditing(false);
-    setDraft('');
     setSaveError(null);
     setConflict(false);
+    setEditBase(null);
+    setRestored(false);
+    setRebased(false);
+  };
+  const discardDraft = () => {
+    setRebaseRequested(false);
+    setStaleDraft(false);
+    clearStoredDraft(kind, id);
+    setDraft('');
+    setEditing(false);
+    setSaveError(null);
+    setConflict(false);
+    setEditBase(null);
+    setRestored(false);
+    setRebased(false);
   };
   const saveEdit = async () => {
-    if (d.sha256 === null) return;
+    if (editBase === null || staleDraft) return;
+    const run = ++saveRun.current;
+    const toSave = draft;
+    const baseSha = editBase.sha256;
     setSaving(true);
     setSaveError(null);
     setConflict(false);
     try {
-      await api.catalogDocWrite(kind, id, draft, d.sha256);
-      setEditing(false);
-      setDraft('');
-      setSaved(true);
-      reload();
+      const result = await api.catalogDocWrite(kind, id, toSave, baseSha);
+      if (run !== saveRun.current) return;
+      if (draftRef.current === toSave) {
+        clearStoredDraft(kind, id);
+        setEditing(false);
+        setDraft('');
+        setEditBase(null);
+        setRestored(false);
+        setRebased(false);
+        setStaleDraft(false);
+        setSaved(true);
+        reload();
+      } else {
+        // Typed during the save (should not happen with readOnly): keep
+        // editing, re-anchored on the just-written version.
+        setEditBase({ sha256: result.sha256, body: toSave });
+        setSaved(true);
+      }
     } catch (e) {
+      if (run !== saveRun.current) return;
       if (e instanceof ApiError && e.status === 409) {
         setConflict(true);
       } else {
@@ -192,15 +367,27 @@ function DocPanel({
         });
       }
     } finally {
-      setSaving(false);
+      if (run === saveRun.current) setSaving(false);
     }
   };
   const reloadDoc = () => {
-    // The on-disk version wins a CAS conflict: reload discards the draft.
+    // Explicit discard path: reload the on-disk version, drop the draft.
+    setRebaseRequested(false);
+    setStaleDraft(false);
+    clearStoredDraft(kind, id);
     setEditing(false);
     setDraft('');
     setSaveError(null);
     setConflict(false);
+    setEditBase(null);
+    setRestored(false);
+    setRebased(false);
+    reload();
+  };
+  const reloadKeepingDraft = () => {
+    // Keep the draft text; the rebase effect re-anchors it on the fresh
+    // sha when the reload lands, then the user saves explicitly.
+    setRebaseRequested(true);
     reload();
   };
 
@@ -209,7 +396,7 @@ function DocPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-mono text-xs text-muted-foreground">
           {d.path} · {d.bytes} B
-          {d.sha256 ? ` · sha256:${d.sha256.slice(0, 12)}…` : ''}
+          {shownSha ? ` · sha256:${shownSha.slice(0, 12)}…` : ''}
           {d.truncated ? ` · ${t('catalog.docTruncated')}` : ''}
         </div>
         {locale === 'es' && d.locale === 'en' ? (
@@ -236,14 +423,52 @@ function DocPanel({
       ) : null}
       {editing ? (
         <div className="space-y-2">
+          {staleDraft ? (
+            <Alert>
+              <AlertTriangle />
+              <AlertTitle>{t('catalog.staleTitle')}</AlertTitle>
+              <AlertDescription>
+                <span className="block">{t('catalog.staleDesc')}</span>
+                <span className="mt-1 block font-mono text-xs">
+                  {t('catalog.yourDraft')}: {draft.length} ·{' '}
+                  {t('catalog.baseVersion')}: {editBase?.body.length ?? d.body.length}
+                </span>
+              </AlertDescription>
+              <AlertAction>
+                <Button type="button" size="sm" onClick={useStaleDraft}>
+                  {t('catalog.useStaleDraft')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={discardStaleDraft}
+                >
+                  {t('catalog.discardStaleDraft')}
+                </Button>
+              </AlertAction>
+            </Alert>
+          ) : null}
           {conflict ? (
             <Alert variant="destructive">
               <AlertTriangle />
               <AlertTitle>{t('catalog.conflictTitle')}</AlertTitle>
               <AlertDescription>
-                {t('catalog.conflictDesc')}
+                <span className="block">{t('catalog.conflictDesc')}</span>
+                <span className="mt-1 block font-mono text-xs">
+                  {t('catalog.yourDraft')}: {draft.length} ·{' '}
+                  {t('catalog.baseVersion')}: {editBase?.body.length ?? d.body.length}
+                </span>
               </AlertDescription>
               <AlertAction>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={reloadKeepingDraft}
+                >
+                  <RefreshCw />
+                  {t('catalog.keepDraftReload')}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -257,9 +482,21 @@ function DocPanel({
             </Alert>
           ) : null}
           {saveError ? <ErrorBox error={saveError} /> : null}
+          {restored ? (
+            <div role="status" className="text-xs text-muted-foreground">
+              {t('catalog.draftRestored')}
+            </div>
+          ) : null}
+          {rebased ? (
+            <div role="status" className="text-xs text-ok">
+              {t('catalog.draftRebased')}
+            </div>
+          ) : null}
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            readOnly={saving}
+            aria-busy={saving}
             aria-label={t('catalog.editArea')}
             spellCheck={false}
             className="h-[28rem] w-full rounded-md border bg-muted/30 p-4 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -269,7 +506,7 @@ function DocPanel({
               type="button"
               size="sm"
               onClick={() => void saveEdit()}
-              disabled={saving}
+              disabled={saving || staleDraft}
             >
               <Save />
               {saving ? t('catalog.saving') : t('catalog.save')}
@@ -283,6 +520,16 @@ function DocPanel({
             >
               <X />
               {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={discardDraft}
+              disabled={saving}
+            >
+              <Trash2 />
+              {t('catalog.discardDraft')}
             </Button>
           </div>
         </div>
@@ -597,6 +844,7 @@ export function CatalogView() {
                     <TableRow>
                       <TableCell colSpan={3} id={`catalog-doc-${e.id}`}>
                         <DocPanel
+                          key={`${kind}:${e.id}:${locale}`}
                           kind={kind}
                           id={e.id}
                           onInternalLink={handleInternalLink}

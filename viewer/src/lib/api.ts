@@ -801,8 +801,8 @@ export interface Metrics {
     byDisposition: Record<string, number>;
   };
   verification: {
-    checks: number;
-    passed: number;
+    checksTotal: number;
+    checksPassed: number;
     passRate: number | null;
     firstTryTotal: number;
     firstTryPass: number;
@@ -1002,20 +1002,51 @@ export interface SessionResumeContext {
 }
 export interface SessionList { sessions: SessionSummary[]; malformed: MalformedEntry[]; truncated: boolean }
 
+export interface ApprovalTarget {
+  kind: string;
+  id: string;
+  digest: string;
+  // Present only on artifact targets.
+  artifactKind?: string;
+}
+// One stored history entry (src/core/approvals.mjs). history[0] is the
+// `created` event (actor/answer/comment null); later entries are
+// `answered` events whose `comment` is the answer's rationale.
+export interface ApprovalHistoryEntry {
+  at: string;
+  event: string;
+  revision: number;
+  status: string;
+  actor: string | null;
+  answer: string | null;
+  comment: string | null;
+}
 export interface ApprovalSummary {
   id: string;
   status: string;
-  target: { kind?: string; id?: string; artifactKind?: string; [k: string]: unknown };
+  target: ApprovalTarget;
+  // Derived by the API only for spec artifacts
+  // (target.artifactKind === 'spec' -> target.id); null otherwise. The
+  // stored record has no top-level specId field.
   specId: string | null;
+  revision: number;
   createdAt: string;
   updatedAt: string;
+  // Compat count for list consumers; always equals answersCount, which
+  // counts history entries with event 'answered' (excludes `created`).
   answers: number;
+  answersCount: number;
 }
 export interface ApprovalRecord extends Omit<ApprovalSummary, 'answers'> {
-  answers: { answer: string; actor?: string; at?: string; rationale?: string }[] | number;
-  scope?: { paths?: string[] };
-  digest?: string;
-  [k: string]: unknown;
+  schemaVersion: number;
+  question: string;
+  notice: string;
+  scope: { paths: string[]; effects: string[] };
+  options: { id: string; label: string; description: string }[];
+  history: ApprovalHistoryEntry[];
+  // Derived: the history entries with event 'answered' (same entry
+  // shape as `history`, including `comment`).
+  answers: ApprovalHistoryEntry[];
 }
 export interface ApprovalList { approvals: ApprovalSummary[]; malformed: MalformedEntry[]; truncated: boolean }
 

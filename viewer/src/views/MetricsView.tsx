@@ -138,8 +138,8 @@ export function MetricsView() {
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   const m = data;
   const passPct = pct(
-    m?.verification.passed ?? 0,
-    m?.verification.checks ?? 0,
+    m?.verification.checksPassed ?? 0,
+    m?.verification.checksTotal ?? 0,
   );
   const firstTryPct = pct(
     m?.verification.firstTryPass ?? 0,
@@ -194,7 +194,7 @@ export function MetricsView() {
                 <TableCell className="text-right font-mono tabular-nums">
                   {fmtPct(passPct, t('common.none'))}
                   <span className="ml-2 text-xs text-muted-foreground">
-                    {m?.verification.passed ?? 0}/{m?.verification.checks ?? 0}
+                    {m?.verification.checksPassed ?? 0}/{m?.verification.checksTotal ?? 0}
                   </span>
                 </TableCell>
               </TableRow>

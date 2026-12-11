@@ -123,9 +123,9 @@ const METRICS: Metrics = {
     byDisposition: {},
   },
   verification: {
-    checks: 0,
-    passed: 0,
-    passRate: null,
+    checksTotal: 4,
+    checksPassed: 3,
+    passRate: 0.75,
     firstTryTotal: 0,
     firstTryPass: 0,
     firstTryRate: null,
@@ -219,6 +219,9 @@ describe('WorkspaceView', () => {
     expect(await screen.findByText('No sessions recorded.')).toBeInTheDocument();
     expect(await screen.findByText('No saved reports')).toBeInTheDocument();
     expect(await screen.findByText('1 open tasks')).toBeInTheDocument();
+    // BC-VI-004: the grid reads checksPassed/checksTotal from the real payload.
+    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect(screen.getByText('3/4 Checks')).toBeInTheDocument();
   });
 
   it('renders the workspace copy in Spanish', async () => {

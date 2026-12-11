@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  api,
+  type CaptureItem,
+  type WorkspaceSummary,
+} from '@/lib/api';
+import { setLocale } from '@/lib/i18n';
+import { clearApiCache } from '@/lib/useApi';
+import { CapturesView } from './CapturesView';
+
+const AREA_ID = '123e4567-e89b-42d3-a456-000000000001';
+const CAPTURE_ID = '223e4567-e89b-42d3-a456-000000000002';
+const SUPERSEDED_ID = '323e4567-e89b-42d3-a456-000000000003';
+const OP_ID = '423e4567-e89b-42d3-a456-000000000004';
+const EVENT_ID = '523e4567-e89b-42d3-a456-000000000005';
+const BROKEN_ID = '623e4567-e89b-42d3-a456-000000000006';
+
+const PROVED: CaptureItem = {
+  id: CAPTURE_ID,
+  status: 'proved',
+  ownershipConfirmed: true,
+  record: {
+    kind: 'scopegrain.capture',
+    revision: 0,
+    category: 'preference',
+    title: 'Locale preference',
+    summary: 'Prefer Spanish answers.',
+    summaryTruncated: false,
+    subjectId: 'locale',
+    supersedes: SUPERSEDED_ID,
+    capturedAt: '2026-12-01T10:00:00.000Z',
+    provenance: { basis: 'declared', origin: 'local-cli' },
+  },
+  scope: { areaIds: [AREA_ID] },
+  locator: { operationId: OP_ID, eventId: EVENT_ID },
+};
+
+const BROKEN: CaptureItem = {
+  id: BROKEN_ID,
+  status: 'drifted',
+  ownershipConfirmed: false,
+  record: null,
+  scope: null,
+  locator: null,
+  error: { code: 'CAPTURE_DRIFTED', message: 'source differs from snapshot' },
+};
+
+const WORKSPACE = {
+  project: {
+    name: 'demo', configPath: '.scopegrain/config.json',
+    methodology: 'organic-sdd', locale: 'en', hosts: [], paths: {},
+  },
+  workspace: {
+    workspaceId: 'w',
+    projectId: 'p',
+    repositoryId: 'r',
+    revision: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    areas: [{ id: AREA_ID, key: 'alpha', name: 'Alpha area' }],
+  },
+  counts: {
+    tasks: 0, tasksByState: {}, malformedTasks: 0, plans: 0,
+    artifacts: {}, captures: 2, journalOperations: 0,
+  },
+} as unknown as WorkspaceSummary;
+
+describe('CapturesView detail rendering', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+    vi.spyOn(api, 'workspace').mockResolvedValue(WORKSPACE);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('shows summary, provenance, subject, supersedes, named areas and ownership on selection', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED, BROKEN], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    // Header breakdown by status.
+    expect(await screen.findByText('proved: 1')).toBeInTheDocument();
+    expect(screen.getByText('drifted: 1')).toBeInTheDocument();
+
+    await user.click(await screen.findByText('Locale preference'));
+
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/declared/)).toBeInTheDocument();
+    expect(screen.getByText(/local-cli/)).toBeInTheDocument();
+    expect(screen.getByText('locale')).toBeInTheDocument();
+    expect(screen.getByText('Alpha area')).toBeInTheDocument();
+    expect(screen.getByText('Ownership confirmed')).toBeInTheDocument();
+    expect(
+      screen.getAllByText(SUPERSEDED_ID.slice(0, 8)).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows the full error message for an unreadable capture', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [BROKEN], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('CAPTURE_DRIFTED'));
+
+    expect(await screen.findByText(/source differs from snapshot/))
+      .toBeInTheDocument();
+    expect(screen.getByText('Ownership not confirmed')).toBeInTheDocument();
+  });
+});
