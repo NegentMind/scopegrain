@@ -342,7 +342,12 @@ function StateDomainCard() {
           </Badge>
         ) : null}
         <Badge variant="outline" className="font-mono text-xs">
-          {checklistCount} {t('checklists.title')}
+          {boundedCount(
+            checklistCount,
+            checklists.data?.truncated === true
+              || checklists.data?.scanTruncated === true,
+          )}{' '}
+          {t('checklists.title')}
         </Badge>
         <MalformedBadge count={malformedChecklists} />
         {firstError ? (

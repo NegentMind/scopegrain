@@ -258,7 +258,9 @@ describe('MetricsView outcomes and session tokens (BC-VD-009)', () => {
     render(<MetricsView />);
 
     expect(await screen.findByText(/500/)).toBeInTheDocument();
-    expect(screen.getByText(/truncated by API/)).toBeInTheDocument();
+    // Sessions, ACU and token rows all derive from the capped window.
+    expect(screen.getAllByText(/truncated by API/).length)
+      .toBeGreaterThanOrEqual(3);
   });
 
   it('renders session tokens even without outcomes, and null real tokens honestly', async () => {

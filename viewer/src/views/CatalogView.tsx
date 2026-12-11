@@ -922,14 +922,17 @@ export function CatalogView() {
           aria-label={t('catalog.kindLabel')}
           className="flex-wrap justify-start"
         >
-          {KIND_ORDER.filter((k) => counts[k] !== undefined).map((k) => (
-            <ToggleGroupItem key={k} value={k}>
-              {t(`catalog.kind.${k}`)}
-              <Badge variant="secondary" className="ml-1.5 font-mono">
-                {counts[k]}
-              </Badge>
-            </ToggleGroupItem>
-          ))}
+          {KIND_ORDER.filter((k) => counts[k] !== undefined).map((k) => {
+            const loaded = data?.catalog?.entries?.[k]?.length ?? 0;
+            return (
+              <ToggleGroupItem key={k} value={k}>
+                {t(`catalog.kind.${k}`)}
+                <Badge variant="secondary" className="ml-1.5 font-mono">
+                  {loaded < counts[k] ? `${loaded}+` : counts[k]}
+                </Badge>
+              </ToggleGroupItem>
+            );
+          })}
         </ToggleGroup>
         {data?.catalog?.truncated ? (
           <p className="text-xs text-muted-foreground">

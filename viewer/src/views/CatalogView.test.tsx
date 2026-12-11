@@ -97,6 +97,26 @@ describe('CatalogView doc editor', () => {
     ).toBeInTheDocument();
   });
 
+  it('marks capped kinds with loaded+ in the toggle badge (BC-VI-017)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { prompt: 501 },
+        entries: {
+          prompt: [{
+            id: 'demo-prompt', description: 'Demo', path: 'prompts/demo.md',
+          }],
+        },
+        aliases: [],
+      },
+    } as never);
+    const user = userEvent.setup();
+    render(<CatalogView />);
+
+    const toggle = await screen.findByRole('radio', { name: /Prompts/ });
+    expect(toggle.textContent).toContain('1+');
+    void user;
+  });
+
   it('shows a distinct no-match state and clears the catalog filter (BC-VI-011)', async () => {
     const user = userEvent.setup();
     render(<CatalogView />);

@@ -467,6 +467,9 @@ const DICT: Record<Locale, Record<string, string>> = {
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
     'graph.context':
       '{linked} of {total} tasks linked · {plans} plan DAGs · {edges} edges',
+    'graph.droppedEdges':
+      '{n} dependency edges point to tasks outside the loaded page and are not drawn.',
+    'graph.moreFiles': 'more',
     'graph.taskLinks': 'Declared task links',
     'graph.legend.dep': 'dependsOn (gate-enforced inside plans)',
     'graph.legend.rel': 'typed relation',
@@ -1183,6 +1186,9 @@ const DICT: Record<Locale, Record<string, string>> = {
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',
     'graph.context':
       '{linked} de {total} tareas enlazadas · {plans} DAGs de plan · {edges} aristas',
+    'graph.droppedEdges':
+      '{n} aristas de dependencia apuntan a tareas fuera de la página cargada y no se dibujan.',
+    'graph.moreFiles': 'más',
     'graph.taskLinks': 'Enlaces declarados entre tareas',
     'graph.legend.dep': 'dependsOn (exigido por el gate dentro de planes)',
     'graph.legend.rel': 'relación tipada',

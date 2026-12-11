@@ -98,6 +98,8 @@ function SessionConsumptionSection({
             <TableCell>{t('metrics.acuUsed')}</TableCell>
             <TableCell className="text-right font-mono tabular-nums">
               {unavailable ? dash : num(sc.acu?.used)}
+              {!unavailable && sc.sessionsTruncated
+                ? t('common.truncatedByApi') : ''}
             </TableCell>
           </TableRow>
           <TableRow>
@@ -115,6 +117,8 @@ function SessionConsumptionSection({
               {unavailable || !sc.tokens
                 ? dash
                 : `${sc.tokens.prompt}/${sc.tokens.completion}/${sc.tokens.total}`}
+              {!unavailable && sc.sessionsTruncated
+                ? t('common.truncatedByApi') : ''}
             </TableCell>
           </TableRow>
           {sc.sessions !== undefined ? (

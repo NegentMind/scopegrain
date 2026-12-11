@@ -7,6 +7,7 @@ import {
   type GraphFiles,
   type GraphTaskNode,
   type MalformedEntry,
+  type TaskSummary,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -93,6 +94,87 @@ describe('GraphView malformed surfacing', () => {
     clearApiCache();
   });
 
+  it('marks the DAG total open-ended on scan truncation alone (BC-VI-017)', async () => {
+    mockGraphApis();
+    const a = {
+      id: 'a'.repeat(64), title: 'Alpha', state: 'ACT',
+      dependsOn: ['b'.repeat(64)], relations: {},
+    } as unknown as TaskSummary;
+    const b = {
+      id: 'b'.repeat(64), title: 'Beta', state: 'PLAN',
+      dependsOn: [], relations: {},
+    } as unknown as TaskSummary;
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [a, b], malformed: [], truncated: false, scanTruncated: true,
+    } as never);
+    // Exact total from link-suggest wins over the open-ended page count.
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 7,
+    });
+    renderGraph();
+
+    expect(await screen.findByText(/of 7 tasks linked/))
+      .toBeInTheDocument();
+  });
+
+  it('counts edges dropped outside the loaded page and marks the total (BC-VI-017)', async () => {
+    mockGraphApis();
+    const a = {
+      id: 'a'.repeat(64), title: 'Alpha', state: 'ACT',
+      dependsOn: ['b'.repeat(64), 'c'.repeat(64)], relations: {},
+    } as unknown as TaskSummary;
+    const b = {
+      id: 'b'.repeat(64), title: 'Beta', state: 'PLAN',
+      dependsOn: [], relations: {},
+    } as unknown as TaskSummary;
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [a, b], malformed: [], truncated: true,
+    });
+    renderGraph();
+
+    // Internal edge drawn; the edge to c… (outside the page) is counted.
+    expect(await screen.findByText(/dependency edges point to tasks outside/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/1 dependency edges point/)).toBeInTheDocument();
+    // Total is page-scoped and marked open-ended while truncated.
+    expect(screen.getByText(/2\+ tasks linked/)).toBeInTheDocument();
+  });
+
+  it('counts relations outside the page, plan-key drops, and excludes plan-drawn pairs (BC-VI-017)', async () => {
+    mockGraphApis();
+    const a = {
+      id: 'a'.repeat(64), title: 'Alpha', state: 'ACT',
+      dependsOn: ['b'.repeat(64)], relations: { blocks: ['c'.repeat(64)] },
+    } as unknown as TaskSummary;
+    // b is NOT in the loaded task page: it only exists as a plan member.
+    // a.dependsOn b is drawn by the plan DAG (planPairs), so it must not
+    // count as dropped even though b is outside the page — removing the
+    // plan-pair skip would raise the count to 3 and fail this test.
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [a], malformed: [], truncated: false,
+    });
+    // Plan DAG already draws b->a; a's dependsOn b mirrors it and must
+    // NOT count as dropped. The plan also declares a dep on a missing
+    // key, which counts once.
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [{
+        key: 'p1', title: 'Plan One', done: 0, total: 1,
+        tasks: [
+          { key: 'ta', id: 'a'.repeat(64), dependsOn: ['tb', 'missing'], title: 'Alpha', state: 'ACT', disposition: null, triage: null, triageReason: null },
+          { key: 'tb', id: 'b'.repeat(64), dependsOn: [], title: 'Beta', state: 'PLAN', disposition: null, triage: null, triageReason: null },
+        ],
+        readiness: [],
+      }],
+      malformed: [],
+    } as never);
+    renderGraph();
+
+    // Dropped: 1 relation (a -> outside) + 1 plan dep (missing key) = 2.
+    // The plan-drawn b->a pair is excluded, not dropped.
+    expect(await screen.findByText(/2 dependency edges point to tasks outside/))
+      .toBeInTheDocument();
+  });
+
   it('surfaces task and plan malformed entries in the DAG section when no valid nodes exist', async () => {
     mockGraphApis({
       tasksMalformed: [TASK_MALFORMED],
@@ -139,6 +221,36 @@ describe('GraphView malformed surfacing', () => {
     expect(screen.getAllByText('broken-plan.json: MALFORMED_NAME'))
       .toHaveLength(1);
     expect(screen.getAllByText(/goals\.jsonl: MALFORMED/)).toHaveLength(1);
+  });
+
+  it('labels capped scope samples with +N more (BC-VI-017)', async () => {
+    const node: GraphTaskNode = {
+      id: 'a'.repeat(64),
+      title: 'Scoped task',
+      state: 'ACT',
+      planKey: null,
+      goalIds: null,
+      scope: [{
+        region: 'src',
+        matched: 12,
+        sample: Array.from({ length: 10 }, (_, i) => `src/f${i}.ts`),
+      }],
+      files: [{ path: 'src/f0.ts', via: ['progress'], indexed: null }],
+      filesTruncated: false,
+    };
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans: [], malformed: [] });
+    vi.spyOn(api, 'graphFiles').mockResolvedValue(
+      graphFiles(0, 0, [], [node]),
+    );
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 1,
+    });
+    renderGraph();
+
+    expect(await screen.findByText('+2 more')).toBeInTheDocument();
   });
 
   it('paginates file impact task nodes by offset on Load more', async () => {

@@ -202,6 +202,20 @@ describe('WorkspaceView', () => {
     vi.restoreAllMocks();
   });
 
+  it('qualifies a capped checklist count in the State card (BC-VI-017)', async () => {
+    vi.spyOn(api, 'checklists').mockResolvedValue({
+      checklists: Array.from({ length: 200 }, (_, i) => ({
+        id: `id-${i}`,
+      } as never)),
+      malformed: [],
+      truncated: true,
+      scanTruncated: false,
+    } as never);
+    render(<WorkspaceView />);
+
+    expect(await screen.findByText(/200\+ Checklists/)).toBeInTheDocument();
+  });
+
   it('renders one unified project snapshot and the complete domain overview', async () => {
     render(<WorkspaceView />);
 

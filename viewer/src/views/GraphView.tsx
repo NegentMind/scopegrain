@@ -68,7 +68,9 @@ export function GraphView() {
           loading={tasksApi.loading || plansApi.loading}
           error={tasksApi.error ?? plansApi.error}
           refreshing={tasksApi.refreshing || plansApi.refreshing}
-          truncated={tasksApi.data?.truncated === true}
+          truncated={tasksApi.data?.truncated === true
+            || tasksApi.data?.scanTruncated === true}
+          totalHint={suggestApi.data?.tasksTotal}
           onRetry={() => { tasksApi.reload(); plansApi.reload(); }}
         />
       </ErrorBoundary>
@@ -107,7 +109,7 @@ export function GraphView() {
 // of blanking the whole view.
 function DagSection({
   tasksData, plansData, loading, error: dagError, refreshing, truncated,
-  onRetry,
+  totalHint, onRetry,
 }: {
   tasksData: TaskList | null;
   plansData: PlanList | null;
@@ -115,6 +117,7 @@ function DagSection({
   error: ApiError | Error | null;
   refreshing: boolean;
   truncated: boolean;
+  totalHint?: number;
   onRetry: () => void;
 }) {
   const t = useT();
@@ -155,7 +158,7 @@ function DagSection({
     return out;
   }, [plansData]);
 
-  const taskGraph = useMemo<DagModel>(() => {
+  const taskGraph = useMemo<DagModel & { dropped: number }>(() => {
     const tasks = tasksData?.tasks ?? [];
     const ids = new Set(tasks.map((x) => x.id));
     // dependsOn edges already rendered inside a plan DAG are skipped so
@@ -165,16 +168,21 @@ function DagSection({
     );
     const edges: DagModel['edges'] = [];
     const involved = new Set<string>();
+    // Edges pointing outside the loaded page are counted, not silently
+    // discarded (BC-VI-017): plan-DAG pairs are drawn elsewhere, so they
+    // are not dropped.
+    let dropped = 0;
     for (const task of tasks) {
       for (const dep of task.dependsOn ?? []) {
-        if (!ids.has(dep) || planPairs.has(`${dep}>${task.id}`)) continue;
+        if (planPairs.has(`${dep}>${task.id}`)) continue;
+        if (!ids.has(dep)) { dropped += 1; continue; }
         edges.push({ from: dep, to: task.id, kind: 'dependsOn' });
         involved.add(dep);
         involved.add(task.id);
       }
       for (const [relKind, targets] of Object.entries(task.relations ?? {})) {
         for (const target of targets as string[]) {
-          if (!ids.has(target)) continue;
+          if (!ids.has(target)) { dropped += 1; continue; }
           edges.push({ from: task.id, to: target, kind: relKind });
           involved.add(task.id);
           involved.add(target);
@@ -186,8 +194,20 @@ function DagSection({
       label: x.title || x.id.slice(0, 8),
       state: x.state,
     }));
-    return { nodes, edges };
+    return { nodes, edges, dropped };
   }, [tasksData, planDags]);
+
+  const planDropped = useMemo(() => (plansData?.plans ?? []).reduce(
+    (acc, p) => {
+      const keys = new Set(p.tasks.map((x) => x.key));
+      return acc + p.tasks.reduce(
+        (a, task) => a + task.dependsOn.filter((d) => !keys.has(d)).length,
+        0,
+      );
+    },
+    0,
+  ), [plansData]);
+  const droppedEdges = planDropped + taskGraph.dropped;
 
   const totalTasks = tasksData?.tasks.length ?? 0;
   const linkedIds = new Set([
@@ -230,10 +250,19 @@ function DagSection({
           <p className="text-sm text-muted-foreground">
             {t('graph.context')
               .replace('{linked}', String(linkedIds.size))
-              .replace('{total}', String(totalTasks))
+              .replace('{total}', truncated
+                ? (totalHint != null && totalHint >= totalTasks
+                  ? String(totalHint)
+                  : `${totalTasks}+`)
+                : String(totalTasks))
               .replace('{plans}', String(planDags.length))
               .replace('{edges}', String(totalEdges))}
           </p>
+          {droppedEdges > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t('graph.droppedEdges').replace('{n}', String(droppedEdges))}
+            </p>
+          ) : null}
           {empty ? (
             <EmptyBox>{t('graph.empty')}</EmptyBox>
           ) : (
@@ -555,6 +584,11 @@ function FileImpactSection({
                           {s.sample.map((p) => (
                             <li key={p}>{p}</li>
                           ))}
+                          {s.matched !== null && s.matched > s.sample.length ? (
+                            <li className="text-muted-foreground">
+                              +{s.matched - s.sample.length} {t('graph.moreFiles')}
+                            </li>
+                          ) : null}
                         </ul>
                       ) : null}
                     </li>
