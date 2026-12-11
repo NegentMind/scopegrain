@@ -6,8 +6,8 @@ import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 export async function cmdPlan(sub, positional, flags) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
   const {
-    concludePlan, getPlan, listPlans, nextPlanTasks, planStatus,
-    planWaveReadiness, previewPlan,
+    concludePlan, getPlan, listPlansWithDerivedStatus, nextPlanTasks,
+    planStatus, planWaveReadiness, previewPlan,
     preparePlan, recordPlanRun,
   } = await import('../core/plans.mjs');
   const ctx = resolveContext({
@@ -27,7 +27,7 @@ export async function cmdPlan(sub, positional, flags) {
     const result = applyPlan(ctx.projectRoot, planned);
     return { mode: 'applied', applied: true, plan: prepared.plan, ...result };
   }
-  if (sub === 'list') return listPlans(ctx);
+  if (sub === 'list') return listPlansWithDerivedStatus(ctx);
   if (sub === 'show') return getPlan(ctx, positional[0]);
   if (sub === 'next') {
     if (flags['--waves']) return planWaveReadiness(ctx, positional[0]);

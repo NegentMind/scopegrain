@@ -2362,15 +2362,17 @@ export function derivePlanStatus(members) {
   return 'draft';
 }
 
-// `plan status KEY`: the derived view — status plus a per-state count
-// histogram, the in-flight members and a percent over done work.
-// Disposition-dropped members fold into `dropped`; unreadable members
-// fold into `unreadable` (they count as neither done nor active).
-export function planStatus(ctx, key) {
-  const plan = getPlan(ctx, key);
+// Shared member scan for the derived-status read surfaces (planStatus and
+// listPlansWithDerivedStatus). Per-member reads tolerate unreadable files:
+// they fold into the `unreadable` bucket and count as neither done nor
+// terminal. `terminalMembers` counts provably terminal members — CLOSE,
+// ABANDON or a terminal disposition. Purely computed at read time: callers
+// expose it, nothing persists it on the stored plan record.
+function scanPlanMembers(ctx, plan) {
   const counts = {};
   const activeTasks = [];
   let done = 0;
+  let terminalMembers = 0;
   const members = plan.tasks.map((t) => {
     let state = null;
     let disposition = null;
@@ -2385,17 +2387,60 @@ export function planStatus(ctx, key) {
       : dropped ? 'dropped' : state;
     counts[bucket] = (counts[bucket] ?? 0) + 1;
     if (state === 'CLOSE' || dropped) done += 1;
+    if (state === 'CLOSE' || state === 'ABANDON' || dropped) {
+      terminalMembers += 1;
+    }
     if (PLAN_STATUS_ACTIVE.has(state)) {
       activeTasks.push({ key: t.key, id: t.id, state });
     }
     return { key: t.key, id: t.id, state, disposition, error };
   });
+  return { members, counts, activeTasks, done, terminalMembers };
+}
+
+// `plan status KEY`: the derived view — status plus a per-state count
+// histogram, the in-flight members and a percent over done work.
+// Disposition-dropped members fold into `dropped`; unreadable members
+// fold into `unreadable` (they count as neither done nor active).
+export function planStatus(ctx, key) {
+  const plan = getPlan(ctx, key);
+  const { members, counts, activeTasks, done, terminalMembers } =
+    scanPlanMembers(ctx, plan);
   const total = members.length;
+  const status = derivePlanStatus(members);
   return {
     plan: key,
-    status: derivePlanStatus(members),
+    status,
+    // Canonical derived name (the field `plan preview` and the API already
+    // use): a plan whose members are all terminal reads `completed` here
+    // with terminalMembers === total, never an unexplained live plan.
+    derivedStatus: status,
+    terminalMembers,
     percent: total === 0 ? null : Math.round((done / total) * 100),
     done, total, counts, activeTasks, members,
+  };
+}
+
+// `plan list` view: the stored plan documents enriched with their derived
+// status and terminal-member count, computed at read time. Raw listPlans()
+// stays untouched for governance/internal consumers and no plan record
+// gains a persisted status field. Malformed entries pass through as-is.
+export function listPlansWithDerivedStatus(ctx) {
+  const { plans, malformed } = listPlans(ctx);
+  return {
+    plans: plans.map((plan) => {
+      const { members, done, terminalMembers } = scanPlanMembers(ctx, plan);
+      const total = members.length;
+      return {
+        ...plan,
+        derivedStatus: derivePlanStatus(members),
+        terminalMembers,
+        done,
+        total,
+        percent: total === 0 ? null : Math.round((done / total) * 100),
+      };
+    }),
+    malformed,
   };
 }
 
@@ -2514,6 +2559,9 @@ export function previewPlan(ctx, key) {
     mode: 'preview',
     plan: { key: plan.key, title: plan.title },
     derivedStatus: status.status,
+    terminalMembers: status.terminalMembers,
+    done: status.done,
+    total: status.total,
     percent: status.percent,
     readiness: schedulable ? {
       counts: status.counts,
