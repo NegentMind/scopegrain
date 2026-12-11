@@ -180,6 +180,30 @@ describe('GoalsView malformed surfacing', () => {
     expect(screen.queryByText(/Success metrics/)).toBeNull();
   });
 
+  it('highlights the deep-linked goal card (BC-VI-023)', async () => {
+    const goalId = '22222222-2222-4222-8222-222222222222';
+    window.location.hash = `#/goals/${goalId}`;
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: goalId,
+        title: 'Linked goal',
+        description: null,
+        status: 'open',
+        horizon: null,
+        metrics: null,
+        tasks: [],
+        taskCount: 0, tasksDone: 0, progress: null,
+      }],
+      malformed: [],
+    } as never);
+    render(<GoalsView />);
+
+    const title = await screen.findByText('Linked goal');
+    const card = title.closest('[data-slot="card"]');
+    expect(card?.className).toContain('ring-2');
+    window.location.hash = '#/goals';
+  });
+
   it('warns when the goals read window is truncated (BC-VI-008)', async () => {
     vi.spyOn(api, 'goals').mockResolvedValue({
       goals: [], malformed: [], truncated: true, tail: 1000,

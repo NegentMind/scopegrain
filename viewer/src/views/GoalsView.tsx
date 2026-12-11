@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -17,6 +18,7 @@ import {
 } from '@/components/StatusBits';
 import { ProgressBar } from '@/components/ProgressBar';
 import { TaskLinkRow } from '@/components/TaskLinkRow';
+import { consumeGoalRequest } from '@/lib/nav';
 import { fmtDateTime, shortHash } from '@/lib/format';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { toneClasses, type Tone } from '@/lib/tones';
@@ -45,6 +47,18 @@ function formatGoalMetric(m: {
 export function GoalsView() {
   const t = useT();
   const { data, loading, error, reload } = useApi(() => api.goals(), [], 'goals');
+  // Deep-link/pasted intent (#/goals/<id> or openGoal from Sessions):
+  // highlight the target card and bring it into view (BC-VI-023).
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const cardRefs = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    const requested = consumeGoalRequest();
+    if (requested) setHighlightId(requested);
+  }, []);
+  useEffect(() => {
+    if (!highlightId || loading) return;
+    cardRefs.current.get(highlightId)?.scrollIntoView?.({ block: 'center' });
+  }, [highlightId, loading, data]);
 
   if (loading) return <ListSkeleton />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -120,7 +134,14 @@ export function GoalsView() {
           if (g.notes) v2Rows.push([t('goals.notes'), g.notes]);
           const hasV2 = v2Rows.length > 0 || linkedPlanKeys.length > 0;
           return (
-            <Card key={g.id}>
+            <Card
+              key={g.id}
+              ref={(el: HTMLDivElement | null) => {
+                if (el) cardRefs.current.set(g.id, el);
+                else cardRefs.current.delete(g.id);
+              }}
+              className={highlightId === g.id ? 'ring-2 ring-ring' : undefined}
+            >
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">

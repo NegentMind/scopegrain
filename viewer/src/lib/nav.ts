@@ -19,6 +19,36 @@ export function openTask(id: string) {
   else navigate('tasks', id);
 }
 
+// Goal intent mirrors the task one (BC-VI-023): queued intent wins,
+// deep-link `#/goals/<id>` yields once per route entry.
+let pendingGoal: string | null = null;
+let consumedGoalRouteKey: string | null = null;
+
+export function openGoal(id: string) {
+  pendingGoal = id;
+  if (navigateHandler) navigateHandler('goals');
+  else navigate('goals', id);
+}
+
+export function consumeGoalRequest(): string | null {
+  const route = getRoute();
+  const key = route.view === 'goals' && route.id
+    ? `goals/${route.id}`
+    : null;
+  if (!key) consumedGoalRouteKey = null;
+  const id = pendingGoal;
+  pendingGoal = null;
+  if (id) {
+    if (key) consumedGoalRouteKey = key;
+    return id;
+  }
+  if (key && key !== consumedGoalRouteKey) {
+    consumedGoalRouteKey = key;
+    return route.id ?? null;
+  }
+  return null;
+}
+
 // The route fallback yields an id once per route entry: consuming marks the
 // current key, leaving `#/tasks` resets it, and arriving at `#/tasks/<id>`
 // again (back/forward, remount on a different route) yields it again.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -22,7 +23,24 @@ import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RefreshDot } from '@/components/ViewSection';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
-import { fmtDateTime, fmtRel } from '@/lib/format';
+import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
+import { openGoal } from '@/lib/nav';
+
+// Grapheme-safe preview (BC-VI-023): never split a surrogate pair or a
+// combining/ZWJ cluster the way slice(0, n) by code unit would.
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, {
+  granularity: 'grapheme',
+});
+function truncateGraphemes(s: string, max: number): string {
+  let out = '';
+  let n = 0;
+  for (const part of GRAPHEME_SEGMENTER.segment(s)) {
+    if (n >= max) break;
+    out += part.segment;
+    n += 1;
+  }
+  return out;
+}
 import { usePoll } from '@/components/viz';
 
 function SessionDetail({ id, onClose, focusOnOpen }: {
@@ -37,6 +55,7 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
   const ctx = data?.resumeContext;
   const cardRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef(false);
+  const [expandedCtx, setExpandedCtx] = useState<Set<number>>(new Set());
   // Freeze the parent's fresh-open decision at mount: the parent's
   // prev-value state flips right after this first render, before the
   // session payload has loaded.
@@ -100,13 +119,19 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
             </div>
             <ProgressBar pct={ctx.budget.percent} label={t('sessions.budget')} />
             {ctx.tokenUsage && (ctx.tokenUsage.limit != null || ctx.tokenUsage.reported > 0) ? (
-              <p className="font-mono tabular-nums text-muted-foreground">
-                {t('sessions.tokens')}: {ctx.tokenUsage.reported}
-                {ctx.tokenUsage.limit != null ? `/${ctx.tokenUsage.limit}` : ''}
-                {ctx.tokenUsage.remaining != null ? ` (${ctx.tokenUsage.remaining} ${t('sessions.remaining')})` : ''}
-                {' '}— {t('sessions.selfReported')}
-                {ctx.tokenUsage.measures ? ` · ${t('sessions.measures')}: ${ctx.tokenUsage.measures}` : ''}
-              </p>
+              <>
+                <p className="font-mono tabular-nums text-muted-foreground">
+                  {t('sessions.tokens')}: {ctx.tokenUsage.reported}
+                  {ctx.tokenUsage.limit != null ? `/${ctx.tokenUsage.limit}` : ''}
+                  {ctx.tokenUsage.remaining != null ? ` (${ctx.tokenUsage.remaining} ${t('sessions.remaining')})` : ''}
+                  {ctx.tokenUsage.percent != null ? ` (${ctx.tokenUsage.percent}%)` : ''}
+                  {' '}— {t('sessions.selfReported')}
+                  {ctx.tokenUsage.measures ? ` · ${t('sessions.measures')}: ${ctx.tokenUsage.measures}` : ''}
+                </p>
+                {ctx.tokenUsage.percent != null ? (
+                  <ProgressBar pct={ctx.tokenUsage.percent} label={t('sessions.tokens')} />
+                ) : null}
+              </>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted-foreground">{t('sessions.linkedTask')}:</span>
@@ -123,6 +148,32 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
                 <span className="text-muted-foreground">{t('sessions.taskMissing')}</span>
               )}
             </div>
+            {ctx.task && ctx.task.scope.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted-foreground">{t('tasks.scope')}:</span>
+                {ctx.task.scope.map((s) => (
+                  <Badge key={s} variant="outline" className="font-mono text-2xs">
+                    {s}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+            {ctx.task && ctx.task.goalIds.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted-foreground">{t('tasks.goals')}:</span>
+                {ctx.task.goalIds.map((gid) => (
+                  <button
+                    key={gid}
+                    type="button"
+                    onClick={() => openGoal(gid)}
+                    className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-2xs text-primary hover:bg-muted"
+                  >
+                    <span className="sr-only">{gid}</span>
+                    <span aria-hidden="true">{shortHash(gid)}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {ctx.lastEvent ? (
               <p className="text-muted-foreground">
                 {t('sessions.lastAction')}: <span className="font-mono text-foreground">{ctx.lastEvent.action}</span>{' '}
@@ -158,7 +209,48 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
                   </TableCell>
                   <TableCell className="font-mono text-xs">{ev.action}</TableCell>
                   <TableCell className="break-words text-xs">{ev.evidence}</TableCell>
-                  <TableCell className="text-xs break-words">{ev.context}</TableCell>
+                  <TableCell className="text-xs break-words">
+                    {(() => {
+                      const preview = truncateGraphemes(ev.context, 160);
+                      if (preview === ev.context) return ev.context;
+                      const expanded = expandedCtx.has(i);
+                      const toggle = () => setExpandedCtx((prev) => {
+                        const next = new Set(prev);
+                        if (expanded) next.delete(i);
+                        else next.add(i);
+                        return next;
+                      });
+                      return expanded ? (
+                        <>
+                          {ev.context}{' '}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-expanded={true}
+                            aria-label={t('sessions.collapseContext')}
+                            onClick={toggle}
+                          >
+                            <ChevronUp aria-hidden="true" />
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          {preview}…{' '}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-expanded={false}
+                            aria-label={t('sessions.expandContext')}
+                            onClick={toggle}
+                          >
+                            <ChevronDown aria-hidden="true" />
+                          </Button>
+                        </>
+                      );
+                    })()}
+                  </TableCell>
                   <TableCell
                     className="whitespace-nowrap font-mono tabular-nums text-xs"
                     title={ev.tokens

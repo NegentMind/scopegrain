@@ -202,6 +202,76 @@ describe('SessionsView malformed surfacing', () => {
       .toBeInTheDocument();
   });
 
+  it('shows task scope/goal chips, token percent and truncates long context (BC-VI-023)', async () => {
+    const GOAL_ID = '44444444-4444-4444-8444-444444444444';
+    const longContext = 'x'.repeat(200);
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        ...SESSION,
+        revision: 4,
+        tokenLimit: 1000,
+        events: [
+          {
+            action: 'start', evidence: 'opened', context: longContext,
+            at: '2026-01-01T00:00:00.000Z',
+            tokens: { prompt: 10, completion: 20, total: 30 },
+          },
+          {
+            action: 'checkpoint', evidence: 'halfway',
+            context: 'short context', at: '2026-01-01T01:00:00.000Z',
+          },
+          {
+            action: 'review', evidence: 'done', context: 'final context',
+            at: '2026-01-01T02:00:00.000Z',
+          },
+        ],
+      },
+      resumeContext: {
+        task: {
+          id: TASK_ID, title: 'Linked task', state: 'ACT', revision: 2,
+          scope: ['src/viewer', 'docs'], planKey: 'plan-x',
+          specId: null, designId: null, goalIds: [GOAL_ID],
+        },
+        budget: { used: 3, limit: 20, remaining: 17, percent: 15 },
+        tokenUsage: {
+          reported: 30, limit: 1000, remaining: 970,
+          percent: 3, measures: 'prompt+completion declared',
+        },
+        lastEvent: null,
+        resumeCommand: 'scopegrain session resume',
+      },
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    // Scope chips + goal chip for the linked task.
+    expect(await screen.findByText('src/viewer')).toBeInTheDocument();
+    expect(screen.getByText('docs')).toBeInTheDocument();
+    const goalChip = screen.getByRole('button', { name: GOAL_ID });
+    // Token percent visible in the usage line + progress bar.
+    expect(screen.getByText(/\(3%\)/)).toBeInTheDocument();
+    const tokenBar = screen.getAllByRole('progressbar')
+      .find((el) => el.getAttribute('aria-valuenow') === '3');
+    expect(tokenBar).toBeDefined();
+    // Created timestamp in the header meta line.
+    expect(screen.getByText(/Created/)).toBeInTheDocument();
+    // Long context starts truncated (grapheme-safe) and expands in place.
+    const startRow = screen.getByText('start').closest('tr') as HTMLElement;
+    expect(startRow.textContent).toContain('x'.repeat(160));
+    expect(startRow.textContent).not.toContain(longContext);
+    expect(screen.getByText('short context')).toBeInTheDocument();
+    await user.click(within(startRow).getByRole('button', { name: 'Show full context' }));
+    expect(startRow.textContent).toContain(longContext);
+    // Goal chip navigates to the goals view for that goal.
+    await user.click(goalChip);
+    expect(window.location.hash).toContain(`#/goals/${GOAL_ID}`);
+  });
+
   it('omits tokenLimit chip and measures for a v1-shaped record (BC-VD-011)', async () => {
     vi.spyOn(api, 'sessions').mockResolvedValue({
       sessions: [SESSION], malformed: [], truncated: false,
