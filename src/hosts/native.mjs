@@ -13,6 +13,9 @@ import {
 import { resolveInside, toCanonicalRelative } from '../core/paths.mjs';
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { loadLimits } from '../core/policy.mjs';
+import {
+  loadAgentRouting, resolveRoleModelLane,
+} from '../core/agent-routing.mjs';
 import { renderTemplate } from '../core/bootstrap.mjs';
 import { wrapManaged } from '../core/managed-section.mjs';
 import { renderGateArtifacts } from './gate-proposal.mjs';
@@ -517,11 +520,15 @@ function assertSafeLiteral(value, label) {
 /**
  * @param {any} config
  * @param {{configRel?: string, installRoot?: string, catalog?: any,
- *   projectRoot?: string, serverPath?: string}} options
+ *   projectRoot?: string, serverPath?: string, agentRouting?: any}} options
+ *   agentRouting optionally supplies an already-loaded project routing
+ *   policy (loadAgentRouting shape); when omitted and the opencode host
+ *   is selected, the project policy is loaded from
+ *   <projectRoot>/<configDir>/policy/agent-routing.json.
  */
 export function renderNativeAdapters(config, {
   configRel, installRoot = INSTALL_ROOT, catalog: givenCatalog,
-  projectRoot, serverPath,
+  projectRoot, serverPath, agentRouting: givenAgentRouting,
 } = {}) {
   const policy = loadNativePolicy({ installRoot });
   const catalog = givenCatalog ?? loadCatalog({ installRoot });
@@ -550,6 +557,40 @@ export function renderNativeAdapters(config, {
     }
   }
   const cfgPrefix = configDirPrefix(configRel);
+
+  // Project model lanes (tasks 359/360; single-source decision 397):
+  // the one live routing source is the project
+  // policy/agent-routing.json — there is no parallel models.json.
+  // Lanes resolve per agent role for the OpenCode markdown projection
+  // only. Every other host is a deliberate no-op (documented in
+  // docs/native-hosts.md): those formats carry no per-agent model field
+  // in this projection, so their bytes stay exactly as before, and
+  // activation entries keep modelSelection 'host-policy' untouched.
+  // An absent or lane-free routing policy resolves to no lane per role,
+  // leaving the OpenCode output byte-equivalent to the pre-lane
+  // rendering. A malformed project routing policy fails closed
+  // (POLICY_MALFORMED) instead of silently dropping declared lanes, and
+  // an injected policy is re-validated through the same lane resolver —
+  // the adapter never emits a model the policy did not declare.
+  const roleLanes = new Map();
+  if (config.hosts.includes('opencode')) {
+    let routingPolicy = givenAgentRouting;
+    if (routingPolicy === undefined) {
+      const configDir = cfgPrefix === '' ? '.' : cfgPrefix.slice(0, -1);
+      routingPolicy = loadAgentRouting({ projectRoot, configDir });
+    }
+    if (routingPolicy !== null && routingPolicy !== undefined) {
+      for (const e of catalog.entries.filter((x) => x.kind === 'agent')) {
+        const lane = resolveRoleModelLane(routingPolicy, e.id);
+        if (lane !== null) {
+          const emitted = lane.model ?? lane.chain?.[0]?.model ?? '';
+          assertSafeLiteral(emitted, 'model');
+          roleLanes.set(e.id, lane);
+        }
+      }
+    }
+  }
+
   const tplResource = readTemplate(installRoot, TPL_RESOURCE);
   const tplAgent = readTemplate(installRoot, TPL_AGENT);
   const version = harnessVersion(installRoot);
@@ -729,10 +770,27 @@ export function renderNativeAdapters(config, {
             `${provComment}# source: ${JSON.stringify(`agent/${e.id}`)}\n`
               + toml);
         } else {
+          // OpenCode markdown agents emit the role's resolved project
+          // lane as model/variant frontmatter pairs when the routing
+          // policy declares one. A chain lane emits only its first
+          // entry (model + that entry's variant): the remaining chain
+          // entries stay declared data in the policy — no host executes
+          // a fallback chain by field. Hosts/forms without a documented
+          // per-agent model field are a deliberate no-op: `lane` stays
+          // undefined and the emitted bytes are exactly the pre-lane
+          // ones (modelSelection remains 'host-policy' in the plan).
+          const lane = host === 'opencode' ? roleLanes.get(e.id) : undefined;
+          const pairs = [['name', name], ['description', e.description]];
+          if (lane !== undefined) {
+            const primary = lane.model !== null
+              ? { model: lane.model, variant: lane.variant }
+              : lane.chain[0];
+            pairs.push(['model', primary.model]);
+            if (primary.variant) pairs.push(['variant', primary.variant]);
+          }
           emitV('agent', e.id,
             `${hp.agentRoot}/${name}.md`,
-            frontmatter([['name', name], ['description', e.description]],
-              extras + provFm('agent', e.id)) + body);
+            frontmatter(pairs, extras + provFm('agent', e.id)) + body);
         }
       }
       }

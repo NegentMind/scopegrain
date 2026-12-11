@@ -233,6 +233,47 @@ identificador de modelo, estimacion de costo ni llamada de pago
 universal. La disponibilidad, el comportamiento del router y la
 facturacion dependen del host.
 
+La unica excepcion declarativa son las *lanes* de modelo del proyecto
+(decisiones 359/360, fuente unica 397): los mapas opcionales
+`modelPresets`, `agentModels` y `tierModels` viven dentro de
+`policy/agent-routing.json`, la misma fuente viva de routing — no
+existe un segundo fichero de modelos. Un preset puede componer por
+herencia `extends` (ancestro < hijo) y fija un `model` escalar con
+`variant` opcional, o una `chain` ordenada de entradas
+`{model, variant?}` que queda como dato declarado: ningun host la
+ejecuta por campo. Precedencia de resolucion: campos del preset
+ancestro < preset hijo < override inline de `agentModels[rol]` (o de
+`tierModels[tier]`), y la lane de rol gana a la lane de tier; sin lane
+de tier declarada se usa `defaultModelTier`. Ejemplo minimo (los
+identificadores son marcadores, no entradas del catalogo):
+
+```json
+{
+  "modelPresets": {
+    "base": { "model": "example-provider/base-model", "variant": "low" },
+    "tuned": { "extends": "base", "variant": "high" }
+  },
+  "agentModels": {
+    "implementer": { "preset": "tuned" },
+    "reviewer": { "chain": [
+      { "model": "example-provider/first-model", "variant": "high" },
+      { "model": "example-provider/fallback-model" }
+    ] }
+  }
+}
+```
+
+Solo la proyeccion markdown de agentes de OpenCode emite la lane
+resuelta: `model:` (y `variant:` si aplica) en el frontmatter de
+`.opencode/agents/<rol>.md`; una `chain` emite solo su primera
+entrada. Sin configuracion de lanes la salida es byte-equivalente a
+la anterior y las entradas del plan conservan
+`modelSelection: 'host-policy'`. Los demas hosts (Claude, Codex,
+Devin, Antigravity y el resto) no tienen campo de modelo por agente
+en esta proyeccion: no-op deliberado, bytes intactos. La policy
+versionada del repo no declara lanes: los proyectos nuevos nacen sin
+modelo fijado.
+
 ## Limites de superficie de OpenCode V2
 
 Medido contra una instalacion real de `opencode v2.3.2` (node v26.8.1,
