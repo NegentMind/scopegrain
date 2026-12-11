@@ -2,7 +2,8 @@
 // Host binding parity: canonical source sets across activation plans.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hostParity } from '../src/hosts/parity.mjs';
+import { hostParity, fileSource } from '../src/hosts/parity.mjs';
+import { buildActivation } from '../src/hosts/activation.mjs';
 import { bootstrappedCtx, cleanup, VALID_ANSWERS } from './helpers.mjs';
 
 const HOSTS = VALID_ANSWERS.hosts; // claude, codex, opencode, devin
@@ -25,6 +26,63 @@ test('parity reports coverage, drift and structural absence per host', () => {
       (d) => d.source.startsWith('agent/'));
     assert.equal(unexpectedAgents.length, 0);
   } finally { cleanup(dir); }
+});
+
+test('parity counts Devin agents via the body provenance comment (551)', () => {
+  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  try {
+    const plan = buildActivation(ctx, { host: 'devin' });
+    const agents = plan.applyable.filter(
+      (f) => /\/agents\/[^/]+\.md$/.test(f.rel));
+    // Contract 551: the fixture carries 15 Devin agents, and since 538
+    // their provenance lives in a one-line HTML body comment — never in
+    // a `metadata:` frontmatter key (Devin CFG005).
+    assert.equal(agents.length, 15);
+    for (const f of agents) {
+      const text = String(f.content);
+      assert.match(text,
+        /^<!-- generated-by: scopegrain v[^;]+; source: "agent\/[^"]+" -->$/m,
+        `${f.rel} must carry the HTML provenance comment`);
+      assert.doesNotMatch(text, /^metadata:/m,
+        `${f.rel} must not reintroduce metadata frontmatter (CFG005)`);
+    }
+    const r = hostParity(ctx, { hosts: HOSTS });
+    // Before the fix parity saw no source on those 15 files: devin
+    // reported 15 fewer resources than claude and agents classified as
+    // structurally absent. Counted via the comment, sets are equal.
+    assert.equal(r.coverage.devin.resources, r.coverage.claude.resources,
+      'devin must count the same catalog sources, agents included');
+    assert.ok(r.coverage.devin.nonCatalogFiles < agents.length,
+      'Devin agent files must leave the non-catalog bucket');
+    for (const item of [...r.drift, ...r.structural]) {
+      if (!item.source.startsWith('agent/')) continue;
+      assert.ok(!item.missingFrom.includes('devin'),
+        `agent '${item.source}' must not be reported missing from devin`);
+    }
+  } finally { cleanup(dir); }
+});
+
+test('fileSource accepts the HTML comment only with the exact scopegrain marker', () => {
+  const html = (body) => `---\nname: "x"\n---\n\n${body}\n\n# Body\n`;
+  // Exact native.mjs provBodyComment form (Devin agents, task 538).
+  assert.equal(
+    fileSource(html('<!-- generated-by: scopegrain v0.1.1; source: "agent/reviewer" -->')),
+    'agent/reviewer');
+  // Arbitrary user comments are not provenance: without the exact
+  // `generated-by: scopegrain` marker they must not count.
+  assert.equal(fileSource(html('<!-- source: "agent/reviewer" -->')), null);
+  assert.equal(fileSource(html(
+    '<!-- generated-by: someone-else v1; source: "agent/reviewer" -->')), null);
+  assert.equal(fileSource(html('<!-- just a note -->')), null);
+  // The body-comment form is the Devin-agent stamp only (native.mjs
+  // emits it exclusively for host devin agents): other kinds do not
+  // count through this fallback.
+  assert.equal(fileSource(html(
+    '<!-- generated-by: scopegrain v0.1.1; source: "command/plan-work" -->')), null);
+  // The frontmatter path is unchanged and still preferred.
+  assert.equal(fileSource(
+    '---\nname: "x"\nmetadata:\n  source: "agent/reviewer"\n---\nbody\n'),
+    'agent/reviewer');
 });
 
 test('parity rejects unselected and unknown hosts', () => {

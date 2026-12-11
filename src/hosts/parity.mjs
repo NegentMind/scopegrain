@@ -16,11 +16,26 @@ import { loadNativeVariants } from './native.mjs';
 // TOML projections carry the same marker as a `# source:` comment line.
 const SOURCE_FM = /^[ \t]*(?:#[ \t]*)?source:\s*"?([^\s"']+)"?\s*$/m;
 
-function fileSource(content) {
+// Devin agents are the one projection whose provenance cannot live in
+// frontmatter (their loader rejects `metadata:`, CFG005 — task 538):
+// native.mjs stamps them with a one-line HTML body comment instead,
+// `<!-- generated-by: scopegrain v<version>; source: "agent/<id>" -->`.
+// Accept that exact stamp as an equivalent source, only when no
+// frontmatter source exists. The marker must be ours verbatim
+// (`generated-by: scopegrain`) and the kind `agent` — the only kind
+// native.mjs emits in this form — so arbitrary user comments in a
+// projected body never count as provenance.
+const SOURCE_BODY_HTML =
+  /<!-- generated-by: scopegrain v[^\s;]+; source: "(agent\/[^\s"]+)" -->/;
+
+export function fileSource(content) {
   const text = Buffer.isBuffer(content)
     ? content.toString('utf8') : String(content);
-  const m = SOURCE_FM.exec(text.slice(0, 2000));
-  return m ? m[1] : null;
+  const head = text.slice(0, 2000);
+  const m = SOURCE_FM.exec(head);
+  if (m) return m[1];
+  const html = SOURCE_BODY_HTML.exec(head);
+  return html ? html[1] : null;
 }
 
 export function hostParity(ctx, { hosts, installRoot } = {}) {
