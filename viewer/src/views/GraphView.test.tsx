@@ -191,4 +191,60 @@ describe('GraphView malformed surfacing', () => {
     expect(screen.queryByRole('button', { name: /Load more/ }))
       .not.toBeInTheDocument();
   });
+
+  it('degrades only the DAG section when tasks fails', async () => {
+    mockGraphApis();
+    vi.mocked(api.tasks).mockRejectedValue(new Error('tasks down'));
+    renderGraph();
+
+    expect(await screen.findByText('tasks down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retry/ }))
+      .toBeInTheDocument();
+    expect(screen.getByText('File impact')).toBeInTheDocument();
+  });
+
+  it('degrades only file impact when graphFiles fails', async () => {
+    mockGraphApis();
+    vi.mocked(api.graphFiles)
+      .mockRejectedValue(new Error('graph files down'));
+    renderGraph();
+
+    expect(await screen.findByText('graph files down'))
+      .toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retry/ }))
+      .toBeInTheDocument();
+    expect(screen.getByText('No dependencies or relations recorded yet.'))
+      .toBeInTheDocument();
+  });
+
+  it('contains a broken-shape plans payload in the DAG boundary only', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGraphApis();
+    // The API casts `body as T` without runtime validation, so a 200 with a
+    // null plan entry reaches DagSection and throws on `p.tasks` there.
+    vi.mocked(api.plans).mockResolvedValue({
+      plans: [null], malformed: [],
+    } as unknown as Awaited<ReturnType<typeof api.plans>>);
+    renderGraph();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong');
+    expect(alert).toHaveTextContent('Dependency graph');
+    expect(alert).toHaveTextContent(/tasks/);
+    // The rest of the view survives: file impact renders its empty state.
+    expect(screen.getByText('File impact')).toBeInTheDocument();
+    expect(await screen.findByText('No declared or recorded file paths yet.'))
+      .toBeInTheDocument();
+  });
+
+  it('keeps the malformed note visible in the DAG error branch', async () => {
+    mockGraphApis({ tasksMalformed: [TASK_MALFORMED] });
+    vi.mocked(api.plans).mockRejectedValue(new Error('plans down'));
+    renderGraph();
+
+    expect(await screen.findByText('plans down')).toBeInTheDocument();
+    expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
+    expect(screen.getByText('broken-task.json: MALFORMED_NAME'))
+      .toBeInTheDocument();
+  });
 });

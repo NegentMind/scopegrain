@@ -57,6 +57,11 @@ export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, () => current);
 }
 
+// Snapshot getter for non-hook consumers (class error boundaries).
+export function currentLocale(): Locale {
+  return current;
+}
+
 const DICT: Record<Locale, Record<string, string>> = {
   en: {
     'app.title': 'Scopegrain Viewer',
@@ -233,6 +238,9 @@ const DICT: Record<Locale, Record<string, string>> = {
     'workspace.config': 'configuration',
     'error.retryAria': 'Retry request',
     'error.title': 'Something went wrong',
+    'error.rootTitle': 'The viewer failed to load',
+    'error.rootDesc':
+      'The app shell crashed before it could render. Reload to try again; if it keeps failing, restart the viewer server.',
     'error.viewDesc': 'This view failed to render. The rest of the viewer keeps working.',
     'error.viewDescNamed': 'The “{region}” view failed to render. The rest of the viewer keeps working.',
     'error.details': 'Error details',
@@ -888,6 +896,9 @@ const DICT: Record<Locale, Record<string, string>> = {
     'workspace.config': 'configuración',
     'error.retryAria': 'Reintentar la solicitud',
     'error.title': 'Algo salió mal',
+    'error.rootTitle': 'El visor no pudo cargar',
+    'error.rootDesc':
+      'La carcasa de la aplicación falló antes de renderizar. Recarga para intentarlo de nuevo; si sigue fallando, reinicia el servidor del visor.',
     'error.viewDesc': 'Esta vista falló al renderizarse. El resto del visor sigue funcionando.',
     'error.viewDescNamed': 'La vista “{region}” falló al renderizarse. El resto del visor sigue funcionando.',
     'error.details': 'Detalles del error',

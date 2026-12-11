@@ -451,3 +451,29 @@ describe('PlansView pagination', () => {
     expect(docsSpy).toHaveBeenCalledWith(200, 200);
   });
 });
+
+describe('PlansView per-section degradation (BC-VD-001)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('degrades only the semantic section when the plans endpoint fails', async () => {
+    vi.spyOn(api, 'plans').mockRejectedValue(new Error('plans endpoint down'));
+    vi.spyOn(api, 'planDocs').mockResolvedValue({ docs: [], truncated: false });
+    renderPlans();
+
+    expect(await screen.findByText('plans endpoint down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByText('Semantic plans')).toBeInTheDocument();
+    expect(screen.queryByText('No plans recorded.')).not.toBeInTheDocument();
+    // The docs section keeps rendering its own empty state.
+    expect(screen.getByText('Plan files')).toBeInTheDocument();
+    expect(screen.getByText('No plan files recorded.')).toBeInTheDocument();
+  });
+});

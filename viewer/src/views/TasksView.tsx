@@ -47,6 +47,7 @@ import {
   useRovingTabindex,
 } from '@/components/SelectableRow';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import {
   DISPOSITION_TONE,
   TaskDetailPanel,
@@ -109,7 +110,7 @@ export function TasksView() {
   }, []);
   const list = usePagedList<TaskSummary, MalformedEntry>({
     pageSize: 500,
-    getKey: (x) => x.id,
+    getKey: (x) => x?.id ?? '',
     fetchPage: async (limit, offset) => {
       const r = await api.tasks(limit, offset);
       return {
@@ -125,7 +126,11 @@ export function TasksView() {
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
 
-  const all = list.items;
+  const all = useMemo(
+    () => list.items.filter(
+      (x): x is TaskSummary => x != null && typeof x === 'object'),
+    [list.items],
+  );
   const opts = useMemo(() => {
     const uniq = (k: keyof TaskSummary) =>
       [...new Set(all.map((x) => x[k]).filter((v): v is string => typeof v === 'string'))].sort();
@@ -147,18 +152,18 @@ export function TasksView() {
       && (!fPriority || x.priority === fPriority)
       && (!fType || x.type === fType)
       && (!fDisposition || x.disposition?.kind === fDisposition)
-      && (!needle || x.title.toLowerCase().includes(needle)
-        || x.id.toLowerCase().includes(needle)));
+      && (!needle || (x.title ?? '').toLowerCase().includes(needle)
+        || (x.id ?? '').toLowerCase().includes(needle)));
   }, [all, fState, fBacklog, fPriority, fType, fDisposition, q]);
 
-  if (list.loading) return <ListSkeleton />;
-  if (list.error && all.length === 0) {
-    return <ErrorBox error={list.error} onRetry={list.reload} />;
-  }
+  // No whole-view early returns (BC-VD-001): a failed list query must
+  // degrade only the list card — filters, header and the detail panel
+  // (with its own loading/error handling) stay alive.
   const malformed = list.malformed;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <ErrorBoundary compact region={t('tasks.title')} locale={locale}>
       <Card className="min-w-0">
         <CardHeader>
           <CardTitle>{t('tasks.title')}</CardTitle>
@@ -197,7 +202,11 @@ export function TasksView() {
           </div>
         </CardHeader>
         <CardContent>
-          {tasks.length === 0 ? (
+          {list.loading ? (
+            <ListSkeleton />
+          ) : list.error && all.length === 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
+          ) : tasks.length === 0 ? (
             <EmptyBox>{t('tasks.empty')}</EmptyBox>
           ) : (
             <ScrollArea className="w-full">
@@ -311,7 +320,14 @@ export function TasksView() {
           />
         </CardContent>
       </Card>
+      </ErrorBoundary>
 
+      <ErrorBoundary
+        key={selected ?? 'none'}
+        compact
+        region={t('tasks.detail')}
+        locale={locale}
+      >
       <Card className="min-w-0 self-start">
         <CardHeader>
           <CardTitle>{t('tasks.detail')}</CardTitle>
@@ -338,6 +354,7 @@ export function TasksView() {
           ) : null}
         </CardContent>
       </Card>
+      </ErrorBoundary>
     </div>
   );
 }

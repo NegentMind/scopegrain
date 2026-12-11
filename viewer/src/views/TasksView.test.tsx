@@ -94,6 +94,29 @@ describe('TasksView pagination (BC-VI-007)', () => {
       .not.toBeInTheDocument();
   });
 
+  it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {
+    vi.spyOn(api, 'tasks').mockRejectedValue(new Error('tasks down'));
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText(/tasks down/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retry/ }))
+      .toBeInTheDocument();
+    // The detail card is a separate section: it stays on screen.
+    expect(screen.getByText('Task detail')).toBeInTheDocument();
+    expect(screen.getByText('Select a task from the list.'))
+      .toBeInTheDocument();
+    expect(document.querySelector('table')).toBeNull();
+  });
+
+  it('ignores null entries in a shape-broken payload instead of crashing (BC-VD-001 P3)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [null, A], malformed: [], truncated: false,
+    } as unknown as TaskList);
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('Alpha task')).toBeInTheDocument();
+  });
+
   it('shows an honest empty state when only malformed entries exist', async () => {
     vi.spyOn(api, 'tasks').mockResolvedValue(listPage([], [{
       file: 'broken-task.json',

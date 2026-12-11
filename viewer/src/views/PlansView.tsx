@@ -27,6 +27,7 @@ import {
   StateBadge,
 } from '@/components/StatusBits';
 import { DocPanel } from '@/components/DocPanel';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ViewSection } from '@/components/ViewSection';
@@ -67,6 +68,7 @@ type Selection =
 
 export function PlansView() {
   const t = useT();
+  const locale = useLocale();
   const [sel, setSel] = useState<Selection>(null);
   const plans = usePagedList<PlanSummary, MalformedEntry>({
     pageSize: 200,
@@ -95,18 +97,10 @@ export function PlansView() {
     docs.reload();
   });
 
-  if (plans.loading || docs.loading) {
-    return <ListSkeleton label={t('common.loading')} />;
-  }
-  // Non-fatal reload failures keep the loaded pages on screen (the hook
-  // preserves items atomically); only an initial failure with nothing
-  // loaded replaces the view (review P2-1).
-  if (plans.error && plans.items.length === 0) {
-    return <ErrorBox error={plans.error} onRetry={plans.reload} />;
-  }
-  if (docs.error && docs.items.length === 0) {
-    return <ErrorBox error={docs.error} onRetry={docs.reload} />;
-  }
+  // No whole-view early returns (BC-VD-001): a failed endpoint degrades
+  // only its own section. Non-fatal reload failures keep the loaded pages
+  // on screen (the hook preserves items atomically, review P2-1); an
+  // initial failure with nothing loaded shows its ErrorBox in-section.
 
   const semantic = plans.items;
   const malformed = plans.malformed;
@@ -115,13 +109,18 @@ export function PlansView() {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="min-w-0 space-y-4">
+        <ErrorBoundary compact region={t('plans.semantic')} locale={locale}>
         <ViewSection
           title={t('plans.semantic')}
           description={t('plans.description')}
           refreshing={plans.refreshing}
           truncated={plans.truncated || plans.scanTruncated}
         >
-          {semantic.length === 0 ? (
+          {plans.loading ? (
+            <ListSkeleton label={t('common.loading')} />
+          ) : plans.error && plans.items.length === 0 ? (
+            <ErrorBox error={plans.error} onRetry={plans.reload} />
+          ) : semantic.length === 0 ? (
             <EmptyBox>{t('plans.empty')}</EmptyBox>
           ) : (
             <ul className="space-y-1.5">
@@ -159,14 +158,20 @@ export function PlansView() {
             details={malformed.map(malformedDetail)}
           />
         </ViewSection>
+        </ErrorBoundary>
 
+        <ErrorBoundary compact region={t('plans.docs')} locale={locale}>
         <ViewSection
           title={t('plans.docs')}
           description={t('nav.plans.desc')}
           refreshing={docs.refreshing}
           truncated={docs.truncated || docs.scanTruncated}
         >
-          {docList.length === 0 ? (
+          {docs.loading ? (
+            <ListSkeleton label={t('common.loading')} />
+          ) : docs.error && docs.items.length === 0 ? (
+            <ErrorBox error={docs.error} onRetry={docs.reload} />
+          ) : docList.length === 0 ? (
             <EmptyBox>{t('plans.docEmpty')}</EmptyBox>
           ) : (
             <ScrollArea className="max-h-96">
@@ -202,8 +207,15 @@ export function PlansView() {
             </div>
           ) : null}
         </ViewSection>
+        </ErrorBoundary>
       </div>
 
+      <ErrorBoundary
+        key={sel === null ? 'none' : sel.kind === 'plan' ? `plan:${sel.key}` : `doc:${sel.name}`}
+        compact
+        region={t('plans.title')}
+        locale={locale}
+      >
       <DocPanel
         className="min-w-0 self-start max-h-[36rem]"
         title={t('plans.title')}
@@ -225,6 +237,7 @@ export function PlansView() {
           <PlanDocDetail name={sel.name} />
         )}
       </DocPanel>
+      </ErrorBoundary>
     </div>
   );
 }

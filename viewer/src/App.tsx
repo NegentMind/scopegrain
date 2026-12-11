@@ -266,6 +266,7 @@ export default function App() {
           {t('app.skip')}
         </a>
         <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+          <ErrorBoundary compact locale={locale}>
           <div className="mx-auto flex max-w-[88rem] items-center gap-3 px-4 py-3">
             <div className="flex items-center gap-2.5">
               <div
@@ -284,6 +285,7 @@ export default function App() {
               <HealthBadge healthy={healthy} />
             </div>
           </div>
+          </ErrorBoundary>
         </header>
 
         {stale ? (
@@ -302,6 +304,7 @@ export default function App() {
           className="mx-auto max-w-[88rem] gap-0"
         >
           <aside className="hidden w-52 shrink-0 border-r md:block">
+            <ErrorBoundary compact region={t('nav.views')} locale={locale}>
             <nav
               className="sticky overflow-y-auto"
               style={{
@@ -340,9 +343,11 @@ export default function App() {
                 ))}
               </TabsList>
             </nav>
+            </ErrorBoundary>
           </aside>
 
           <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6">
+            <ErrorBoundary compact locale={locale}>
             <div className="mb-4 md:hidden">
               <Select
                 value={view}
@@ -372,7 +377,9 @@ export default function App() {
                 </SelectContent>
               </Select>
             </div>
+            </ErrorBoundary>
 
+            <ErrorBoundary key={`view-header-${view}`} compact locale={locale}>
             <div
               key={`header-${view}`}
               className="mb-5 flex items-start gap-3 animate-in fade-in-50 slide-in-from-top-1 duration-200"
@@ -392,6 +399,7 @@ export default function App() {
                 </p>
               </div>
             </div>
+            </ErrorBoundary>
 
             <ErrorBoundary
               key={`boundary-${view}`}

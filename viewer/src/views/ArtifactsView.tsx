@@ -42,6 +42,7 @@ import {
 import { DocListItem } from '@/components/DocListItem';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { Markdown } from '@/components/Markdown';
@@ -118,15 +119,9 @@ export function ArtifactsView() {
         ))}
       </ToggleGroup>
 
-      {list.loading || docs.loading ? (
-        <ListSkeleton />
-      ) : list.error && all.length === 0 ? (
-        <ErrorBox error={list.error} onRetry={list.reload} />
-      ) : docs.error ? (
-        <ErrorBox error={docs.error} onRetry={docs.reload} />
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="min-w-0 space-y-4">
+            <ErrorBoundary key={kind} compact region={t('artifacts.title')} locale={locale}>
             <Card>
               <CardHeader>
                 <CardTitle className="font-mono">{kind}</CardTitle>
@@ -139,7 +134,11 @@ export function ArtifactsView() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {artifactCount === 0 ? (
+                {list.loading ? (
+                  <ListSkeleton />
+                ) : list.error && all.length === 0 ? (
+                  <ErrorBox error={list.error} onRetry={list.reload} />
+                ) : artifactCount === 0 ? (
                   <EmptyBox>{t('artifacts.empty')}</EmptyBox>
                 ) : (
                   <Table>
@@ -202,7 +201,9 @@ export function ArtifactsView() {
                 />
               </CardContent>
             </Card>
+            </ErrorBoundary>
 
+            <ErrorBoundary key={kind} compact region={t('artifacts.docs')} locale={locale}>
             <Card>
               <CardHeader>
                 <CardTitle>{t('artifacts.docs')}</CardTitle>
@@ -211,7 +212,11 @@ export function ArtifactsView() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {docCount === 0 ? (
+                {docs.loading ? (
+                  <ListSkeleton />
+                ) : docs.error ? (
+                  <ErrorBox error={docs.error} onRetry={docs.reload} />
+                ) : docCount === 0 ? (
                   <EmptyBox>{t('artifacts.docEmpty')}</EmptyBox>
                 ) : (
                   <ScrollArea className="max-h-80">
@@ -239,8 +244,15 @@ export function ArtifactsView() {
                 )}
               </CardContent>
             </Card>
+            </ErrorBoundary>
           </div>
 
+          <ErrorBoundary
+            key={sel === null ? 'none' : sel.type === 'doc' ? `doc:${sel.name}` : `artifact:${sel.id}`}
+            compact
+            region={t('artifacts.detail')}
+            locale={locale}
+          >
           {sel?.type === 'doc' ? (
             <ArtifactDocPanel key={sel.name} kind={kind} name={sel.name} />
           ) : (
@@ -273,8 +285,8 @@ export function ArtifactsView() {
               </CardContent>
             </Card>
           )}
+          </ErrorBoundary>
         </div>
-      )}
     </div>
   );
 }

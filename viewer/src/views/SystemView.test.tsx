@@ -127,4 +127,44 @@ describe('SystemView malformed surfacing', () => {
     expect(screen.getByText(/more may exist beyond the cap \(500\)/))
       .toBeInTheDocument();
   });
+
+  it('degrades only the VantDB section when its endpoint fails (BC-VD-001)', async () => {
+    vi.spyOn(api, 'vantadb').mockRejectedValue(new Error('vantadb down'));
+    vi.spyOn(api, 'workflow').mockResolvedValue({
+      workflow: {
+        schemaVersion: 1,
+        initial: 'PLAN',
+        transitions: { PLAN: ['ACT'], ACT: ['CLOSE'], CLOSE: [] },
+        actions: {},
+      },
+    });
+    vi.spyOn(api, 'verify').mockResolvedValue({
+      store: 'verify-store.json', commands: [], truncated: false,
+    });
+    vi.spyOn(api, 'workspace').mockResolvedValue({
+      project: {
+        name: 'scopegrain', configPath: '.scopegrain/config.json',
+        methodology: 'organic-sdd', locale: 'en', hosts: ['devin'],
+        paths: {},
+      },
+      workspace: null,
+      counts: {
+        tasks: 0, tasksByState: {}, malformedTasks: 0, plans: 0,
+        artifacts: {}, captures: 0, journalOperations: 0,
+      },
+    } as unknown as WorkspaceSummary);
+
+    render(<SystemView />);
+
+    expect(await screen.findByText('vantadb down')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /retry/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('For the human operator')).toBeInTheDocument();
+    expect(screen.getByText('Lifecycle')).toBeInTheDocument();
+    expect(screen.getByText('Verified commands')).toBeInTheDocument();
+    expect(
+      screen.getByText('No verified commands registered.'),
+    ).toBeInTheDocument();
+  });
 });

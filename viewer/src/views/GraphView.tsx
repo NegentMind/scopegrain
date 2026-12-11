@@ -6,10 +6,13 @@ import {
   type GraphTaskNode,
   type LinkSuggestions,
   type MalformedEntry,
+  type PlanList,
+  type TaskList,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
-import { useT } from '@/lib/i18n';
+import { useLocale, useT } from '@/lib/i18n';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +27,7 @@ interface DagModel {
 
 export function GraphView() {
   const t = useT();
+  const locale = useLocale();
   // Two dependency layers, deliberately kept separate:
   //  - plan DAGs: key-based edges stored on the plan; the ACT gate
   //    enforces them (hard constraint). Materialized plan tasks also
@@ -55,10 +59,70 @@ export function GraphView() {
   usePoll(paged.reload);
   usePoll(suggestApi.reload);
 
+  return (
+    <div className="space-y-6">
+      <ErrorBoundary compact region={t('graph.dag')} locale={locale}>
+        <DagSection
+          tasksData={tasksApi.data}
+          plansData={plansApi.data}
+          loading={tasksApi.loading || plansApi.loading}
+          error={tasksApi.error ?? plansApi.error}
+          refreshing={tasksApi.refreshing || plansApi.refreshing}
+          truncated={tasksApi.data?.truncated === true}
+          onRetry={() => { tasksApi.reload(); plansApi.reload(); }}
+        />
+      </ErrorBoundary>
+      <ErrorBoundary compact region={t('graph.impact')} locale={locale}>
+        <FileImpactSection
+          nodes={paged.items}
+          meta={paged.meta}
+          malformed={paged.malformed}
+          truncated={paged.truncated}
+          scanTruncated={paged.scanTruncated}
+          loading={paged.loading}
+          loadingMore={paged.loadingMore}
+          loadMore={paged.loadMore}
+          refreshing={paged.refreshing}
+          error={paged.error}
+          onRetry={paged.reload}
+        />
+      </ErrorBoundary>
+      <ErrorBoundary
+        compact region={t('graph.suggest.title')} locale={locale}>
+        <LinkSuggestSection
+          data={suggestApi.data ?? undefined}
+          refreshing={suggestApi.refreshing}
+          loading={suggestApi.loading}
+          error={suggestApi.error}
+          onRetry={suggestApi.reload}
+        />
+      </ErrorBoundary>
+    </div>
+  );
+}
+
+// DAG derivation + render (BC-VD-001): a child component so a broken-shape
+// payload throwing in the memos below (the API casts `body as T` and does not
+// validate at runtime) is caught by the compact boundary in GraphView instead
+// of blanking the whole view.
+function DagSection({
+  tasksData, plansData, loading, error: dagError, refreshing, truncated,
+  onRetry,
+}: {
+  tasksData: TaskList | null;
+  plansData: PlanList | null;
+  loading: boolean;
+  error: ApiError | Error | null;
+  refreshing: boolean;
+  truncated: boolean;
+  onRetry: () => void;
+}) {
+  const t = useT();
+
   const planDags = useMemo(() => {
     const out: ({ key: string; title: string; done: number; total: number }
       & DagModel)[] = [];
-    for (const p of plansApi.data?.plans ?? []) {
+    for (const p of plansData?.plans ?? []) {
       const byKey = new Map(p.tasks.map((x) => [x.key, x]));
       const edges: DagModel['edges'] = [];
       const involved = new Set<string>();
@@ -89,10 +153,10 @@ export function GraphView() {
       });
     }
     return out;
-  }, [plansApi.data]);
+  }, [plansData]);
 
   const taskGraph = useMemo<DagModel>(() => {
-    const tasks = tasksApi.data?.tasks ?? [];
+    const tasks = tasksData?.tasks ?? [];
     const ids = new Set(tasks.map((x) => x.id));
     // dependsOn edges already rendered inside a plan DAG are skipped so
     // plan-propagated record deps do not draw the same edge twice.
@@ -123,28 +187,9 @@ export function GraphView() {
       state: x.state,
     }));
     return { nodes, edges };
-  }, [tasksApi.data, planDags]);
+  }, [tasksData, planDags]);
 
-  if (tasksApi.loading || plansApi.loading || paged.loading
-    || suggestApi.loading) {
-    return <ListSkeleton label={t('common.loading')} />;
-  }
-  if (tasksApi.error) {
-    return <ErrorBox error={tasksApi.error} onRetry={tasksApi.reload} />;
-  }
-  if (plansApi.error) {
-    return <ErrorBox error={plansApi.error} onRetry={plansApi.reload} />;
-  }
-  if (paged.error && !paged.meta && paged.items.length === 0) {
-    return <ErrorBox error={paged.error} onRetry={paged.reload} />;
-  }
-  if (suggestApi.error) {
-    return (
-      <ErrorBox error={suggestApi.error} onRetry={suggestApi.reload} />
-    );
-  }
-
-  const totalTasks = tasksApi.data?.tasks.length ?? 0;
+  const totalTasks = tasksData?.tasks.length ?? 0;
   const linkedIds = new Set([
     ...planDags.flatMap((d) => d.nodes.map((n) => n.id)),
     ...taskGraph.nodes.map((n) => n.id),
@@ -155,84 +200,81 @@ export function GraphView() {
   // Single source per entry: the DAG section surfaces tasks+plans malformed
   // from the payloads this view already fetches; graphFiles.malformed
   // (tasks+plans+goals combined) is filtered to goals-only in FileImpact
-  // so no entry renders twice.
+  // so no entry renders twice. Computed defensively so the error branch can
+  // still surface entries from payloads that did resolve (BC-VI-006).
   const dagMalformed = [
-    ...(tasksApi.data?.malformed ?? []),
-    ...(plansApi.data?.malformed ?? []),
+    ...(tasksData?.malformed ?? []),
+    ...(plansData?.malformed ?? []),
   ];
   const href = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
 
   return (
-    <div className="space-y-6">
-      <ViewSection
-        title={t('graph.dag')}
-        description={t('graph.dagDesc')}
-        refreshing={tasksApi.refreshing || plansApi.refreshing}
-        truncated={tasksApi.data?.truncated === true}
-      >
-        <p className="text-sm text-muted-foreground">
-          {t('graph.context')
-            .replace('{linked}', String(linkedIds.size))
-            .replace('{total}', String(totalTasks))
-            .replace('{plans}', String(planDags.length))
-            .replace('{edges}', String(totalEdges))}
-        </p>
-        {empty ? (
-          <EmptyBox>{t('graph.empty')}</EmptyBox>
-        ) : (
-          <div className="space-y-6">
-            {planDags.map((dag) => (
-              <section key={dag.key}>
-                <h4 className="mb-1 text-sm font-medium">{dag.title}</h4>
-                <p className="mb-2 font-mono text-xs text-muted-foreground">
-                  {dag.key} · {dag.done}/{dag.total}
-                </p>
-                <TaskDag
-                  nodes={dag.nodes}
-                  edges={dag.edges}
-                  labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
-                  nodeHref={href}
-                />
-              </section>
-            ))}
-            {taskGraph.nodes.length > 0 ? (
-              <section>
-                <h4 className="mb-2 text-sm font-medium">
-                  {t('graph.taskLinks')}
-                </h4>
-                <TaskDag
-                  nodes={taskGraph.nodes}
-                  edges={taskGraph.edges}
-                  labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
-                  nodeHref={href}
-                />
-              </section>
-            ) : null}
-            <DagLegend />
-          </div>
-        )}
-        <MalformedNote
-          count={dagMalformed.length}
-          details={dagMalformed.map(malformedDetail)}
-        />
-      </ViewSection>
-      <FileImpactSection
-        nodes={paged.items}
-        meta={paged.meta}
-        malformed={paged.malformed}
-        truncated={paged.truncated}
-        scanTruncated={paged.scanTruncated}
-        loadingMore={paged.loadingMore}
-        loadMore={paged.loadMore}
-        refreshing={paged.refreshing}
-        error={paged.items.length > 0 ? paged.error : null}
-        onRetry={paged.reload}
-      />
-      <LinkSuggestSection
-        data={suggestApi.data ?? undefined}
-        refreshing={suggestApi.refreshing}
-      />
-    </div>
+    <ViewSection
+      title={t('graph.dag')}
+      description={t('graph.dagDesc')}
+      refreshing={refreshing}
+      truncated={truncated}
+    >
+      {loading ? (
+        <ListSkeleton label={t('common.loading')} />
+      ) : dagError ? (
+        <>
+          <ErrorBox error={dagError} onRetry={onRetry} />
+          <MalformedNote
+            count={dagMalformed.length}
+            details={dagMalformed.map(malformedDetail)}
+          />
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t('graph.context')
+              .replace('{linked}', String(linkedIds.size))
+              .replace('{total}', String(totalTasks))
+              .replace('{plans}', String(planDags.length))
+              .replace('{edges}', String(totalEdges))}
+          </p>
+          {empty ? (
+            <EmptyBox>{t('graph.empty')}</EmptyBox>
+          ) : (
+            <div className="space-y-6">
+              {planDags.map((dag) => (
+                <section key={dag.key}>
+                  <h4 className="mb-1 text-sm font-medium">{dag.title}</h4>
+                  <p className="mb-2 font-mono text-xs text-muted-foreground">
+                    {dag.key} · {dag.done}/{dag.total}
+                  </p>
+                  <TaskDag
+                    nodes={dag.nodes}
+                    edges={dag.edges}
+                    labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
+                    nodeHref={href}
+                  />
+                </section>
+              ))}
+              {taskGraph.nodes.length > 0 ? (
+                <section>
+                  <h4 className="mb-2 text-sm font-medium">
+                    {t('graph.taskLinks')}
+                  </h4>
+                  <TaskDag
+                    nodes={taskGraph.nodes}
+                    edges={taskGraph.edges}
+                    labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
+                    nodeHref={href}
+                  />
+                </section>
+              ) : null}
+              <DagLegend />
+            </div>
+          )}
+          <MalformedNote
+            count={dagMalformed.length}
+            details={dagMalformed.map(malformedDetail)}
+          />
+        </>
+      )}
+    </ViewSection>
   );
 }
 
@@ -241,10 +283,13 @@ export function GraphView() {
 // nothing here writes; each row renders the exact `task link` command
 // so applying is a paste away, revision included.
 function LinkSuggestSection({
-  data, refreshing,
+  data, refreshing, loading, error, onRetry,
 }: {
   data: LinkSuggestions | undefined;
   refreshing: boolean;
+  loading: boolean;
+  error: ApiError | Error | null;
+  onRetry: () => void;
 }) {
   const t = useT();
   const items = data?.suggestions ?? [];
@@ -260,7 +305,11 @@ function LinkSuggestSection({
       description={t('graph.suggest.desc')}
       refreshing={refreshing}
     >
-      {items.length === 0 ? (
+      {loading && data === undefined ? (
+        <ListSkeleton label={t('common.loading')} />
+      ) : error ? (
+        <ErrorBox error={error} onRetry={onRetry} />
+      ) : items.length === 0 ? (
         <EmptyBox>{t('graph.suggest.empty')}</EmptyBox>
       ) : (
         <ul className="space-y-2">
@@ -363,14 +412,15 @@ function DagLegend() {
 // never invented metadata. When the index itself is missing the whole
 // section says so instead of implying zero coverage.
 function FileImpactSection({
-  nodes, meta, malformed, truncated, scanTruncated, loadingMore, loadMore,
-  refreshing, error, onRetry,
+  nodes, meta, malformed, truncated, scanTruncated, loading, loadingMore,
+  loadMore, refreshing, error, onRetry,
 }: {
   nodes: GraphTaskNode[];
   meta: GraphFiles | null;
   malformed: MalformedEntry[];
   truncated: boolean;
   scanTruncated: boolean;
+  loading: boolean;
   loadingMore: boolean;
   loadMore: () => void;
   refreshing: boolean;
@@ -405,6 +455,31 @@ function FileImpactSection({
   // tasks/plans entries are already surfaced in the DAG section.
   const goalMalformed = malformed.filter(
     (m) => m.file === 'goals.jsonl');
+
+  if (loading && meta === null && nodes.length === 0) {
+    return (
+      <ViewSection
+        title={t('graph.impact')}
+        description={t('graph.impactDesc')}
+        refreshing={refreshing}
+        truncated={truncated || scanTruncated}
+      >
+        <ListSkeleton label={t('common.loading')} />
+      </ViewSection>
+    );
+  }
+  if (error && nodes.length === 0 && meta === null) {
+    return (
+      <ViewSection
+        title={t('graph.impact')}
+        description={t('graph.impactDesc')}
+        refreshing={refreshing}
+        truncated={truncated || scanTruncated}
+      >
+        <ErrorBox error={error} onRetry={onRetry} />
+      </ViewSection>
+    );
+  }
 
   return (
     <ViewSection

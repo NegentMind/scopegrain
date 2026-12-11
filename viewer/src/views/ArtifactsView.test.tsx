@@ -130,3 +130,50 @@ describe('ArtifactsView malformed surfacing', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('ArtifactsView per-section degradation (BC-VD-001)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('degrades only the list card when the artifacts endpoint fails', async () => {
+    vi.spyOn(api, 'artifacts').mockRejectedValue(
+      new Error('artifacts endpoint down'),
+    );
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({ kind: 'spec', docs: [] });
+    renderArtifacts();
+
+    expect(
+      await screen.findByText('artifacts endpoint down'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(
+      screen.queryByText('No artifacts of this kind.'),
+    ).not.toBeInTheDocument();
+    // The docs card keeps rendering its own empty state.
+    expect(screen.getByText('No documents for this kind.')).toBeInTheDocument();
+  });
+
+  it('degrades only the docs card when the artifact-docs endpoint fails', async () => {
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [VALID_ARTIFACT], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'artifactDocs').mockRejectedValue(
+      new Error('docs endpoint down'),
+    );
+    renderArtifacts();
+
+    expect(await screen.findByText('Valid spec')).toBeInTheDocument();
+    expect(await screen.findByText('docs endpoint down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(
+      screen.queryByText('No documents for this kind.'),
+    ).not.toBeInTheDocument();
+  });
+});
