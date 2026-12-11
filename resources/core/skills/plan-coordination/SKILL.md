@@ -119,6 +119,53 @@ A failed probe → pause and ask the owner; do not push through.
    review → record outcome → status ✅ COMPLETED. On exhausted retries →
    ❌ FAILED with the failed-task rules below.
 
+## Deepwork passes for large work
+
+For work too large for one pass, coordinate it as passes of increasing
+fidelity. A pass is a bounded slice of the plan, not permission to leave
+broken intermediate state behind:
+
+| Pass | Fidelity owed at pass end |
+|---|---|
+| `sketch` | A minimal usable path proves the shape within its declared narrow scope. |
+| `structure` | Boundaries, interfaces and dependencies are settled; the sketch behaviour still works. |
+| `detail` | The declared detail and edge cases land within the pass contract. |
+
+- **Each pass ends usable and committable.** The pass contract for that
+  fidelity is verified with a recorded run, and the lead makes the local
+  commit only where the plan/task authorizes it (`work-unit-commits`);
+  committable is never push or publication authority. Do not advance to
+  the next pass on an unusable or unverified result.
+- **End-of-pass gate.** The gate is an instantiation of the shared
+  fresh-judge primitive in `references/fresh-judge.md` — cite that
+  reference; do not redefine fresh review here. The reviewer works in a
+  fresh context with a bounded evidence packet limited to the fidelity
+  of the pass: it judges what this pass promised, and later-pass detail
+  is listed as not-exercised, never implied covered. Allow at most
+  **2 re-reviews** after the initial pass review; if the pass still
+  fails, stop at **STALL** for an owner/lead decision (the
+  `decision-request` / recovery-ladder path) — do not loop further and
+  do not advance the pass.
+- **Never deferred.** Security, and correctness of data and money, are
+  never deferred to a later pass. If a pass touches such a surface, its
+  controls, validation and tests for that surface belong to that pass's
+  contract. Only detail outside the pass fidelity that cannot affect
+  security or data/money correctness may be deferred, recorded as
+  pending debt in the handoff block.
+- **Minimal resumable state.** The brief progress summary lives in the
+  existing plan-record artifacts — no new directory (no `.slim`-style
+  state store): the plan header `Status`, the Summary
+  DO/DEFER/SKIP/BLOCKED table, each task's `Status` and `last-synced`,
+  the continuation/handoff block at the end of the plan record
+  (canonical fields in `session-recitation`), plus the run-state
+  checkpoint under the configured state path that `coordinate-plan`
+  already writes. Refresh them at pass end and resume from them.
+- **Disjoint lanes within a pass.** Use at most **~4 lanes**, and only
+  with interfaces agreed before dispatch (the scaffold/public shapes
+  each lane fills). The predicted-scope, intersection, Tier-3 and
+  scaffold rules are canonical in `references/parallel-scope-guard.md`
+  (task 350) — apply and cite that reference; do not copy it here.
+
 ## The handoff (continuation) block
 
 After every action, write the continuation block at the end of the plan
@@ -157,8 +204,12 @@ Wave 1: tasks depending on Wave 0
 Wave 2: tasks depending on Wave 1
 ```
 
-Cap concurrency low (≤3 per wave); each unit runs its own isolated
-invocation with its own bounded scope.
+Cap concurrency low: at most ~4 lanes per wave (the existing default
+stays ≤3 per wave unless the plan policy explicitly raises it toward
+that ceiling); lane interfaces are agreed before dispatch, per
+`references/parallel-scope-guard.md` cited in the deepwork-passes
+section above. Each unit runs its own isolated invocation with its own
+bounded scope.
 
 ## Failure and escalation
 
@@ -248,6 +299,10 @@ not widen authority; delegated work keeps the parent's authorized scope.
 - Retry loops that rerun identical actions without a strategy change.
 - Parallel units sharing write surfaces or unsettled inputs.
 - Choosing the next task from a stale summary instead of current records.
+- A pass advancing with security or data/money correctness deferred to
+  a later pass, or looping past 2 re-reviews instead of STALL.
+- A wave of more than ~4 lanes, or lanes dispatched before their
+  interfaces were agreed.
 
 ## Verification
 
@@ -263,3 +318,13 @@ not widen authority; delegated work keeps the parent's authorized scope.
       containered, not deleted
 - [ ] Delegations carried exact locators, allowed write surfaces, a return
       contract and a rework bound
+- [ ] Each deepwork pass ended usable and committable, passed its
+      fresh-judge gate bounded to that pass's fidelity (at most 2
+      re-reviews, then STALL for a decision), with no security or
+      data/money correctness item deferred to a later pass
+- [ ] The brief resumable progress summary is in the existing plan
+      record fields/handoff block and the configured-state-path
+      checkpoint; no new state directory was introduced
+- [ ] Parallel lanes stayed at most ~4, disjoint per
+      `references/parallel-scope-guard.md`, with interfaces agreed
+      before dispatch

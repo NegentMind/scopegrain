@@ -34,7 +34,7 @@ The fail mode is recorded on the plan or chosen by the owner:
 |---|---|
 | `stop` | Halt the plan at the first failure. Default when uncertain. |
 | `skip` | Mark the failed task, continue independent tasks, report all failures at the end. |
-| `parallel` | Wave execution: group ready tasks by dependency level; run each wave through the available delegation capability (default concurrency limit 3); a failed task leaves its dependents blocked. Only disjoint scopes with settled inputs may share a wave. |
+| `parallel` | Wave execution: group ready tasks by dependency level; run each wave through the available delegation capability (default concurrency limit 3; plan ceiling at most ~4 lanes); a failed task leaves its dependents blocked. Only disjoint scopes with settled inputs and interfaces agreed before dispatch may share a wave. |
 
 Guided step-through is a separate granularity, not a fail mode — see
 below.
@@ -79,13 +79,44 @@ below.
   read-only roles return findings for the lead to persist
   (`references/orchestration-patterns`).
 
+## Deepwork passes for large work
+
+When the approved plan is too large for one pass, run it as
+`sketch → structure → detail` passes (`plan-coordination` owns the
+pass definitions):
+
+- Each pass ends **usable and committable**: its pass-fidelity contract
+  is verified with a recorded run before the next pass starts, and a
+  local commit is made only where the plan/task authorizes it.
+- At pass end, run the pass gate: a fresh-context reviewer bounded to
+  the fidelity of that pass. The gate is an instantiation of the
+  fresh-judge primitive (`references/fresh-judge.md`) — cite it, do not
+  redefine fresh review here. Allow at most 2 re-reviews after the
+  initial pass review; on continued failure, **STALL** for an
+  owner/lead decision instead of looping or advancing the pass.
+- Security, and correctness of data and money, are **never deferred**
+  to a later pass: a pass that touches such a surface owes its
+  controls, validation and tests in that same pass.
+- Keep only minimal resumable state: a brief progress summary in the
+  existing plan record (header `Status`, Summary
+  DO/DEFER/SKIP/BLOCKED table, per-task `Status` and `last-synced`, and
+  the continuation/handoff block from `prompts/session-recitation`)
+  plus the run-state checkpoint under the configured state path. Do
+  not create a new state directory.
+- Within a pass, dispatch at most ~4 disjoint lanes, with interfaces
+  agreed before dispatch, applying `references/parallel-scope-guard`
+  (task 350) as canonical — cite it, do not copy its rules here.
+
 ## Step 3 — Dispatch per fail mode
 
 Claim each task atomically before dispatching it — a second run must not
 start discovery on the same task (`plan-execution` §A.4). Before grouping
 a wave, apply `references/parallel-scope-guard` to the predicted write
-scopes: only demonstrably empty intersections share a wave; overlap,
-Tier-3 or unknown scope stays sequential (fail-closed). Delegate only
+scopes, with lane interfaces (scaffold/public shapes) agreed before
+dispatch and at most ~4 lanes per wave (default limit 3 unless the plan
+policy raises it toward that ceiling): only demonstrably empty
+intersections share a wave; overlap, Tier-3 or unknown scope stays
+sequential (fail-closed). Delegate only
 through an actually available authorized host capability. Without one,
 run tasks sequentially in this context and say so — never claim fan-out
 that did not happen.
@@ -137,8 +168,11 @@ separate owner decisions.
 
 ## Output contract
 
-- Run-state checkpoint under the configured state path after each task.
-- Per-task RESULT blocks, review payloads and recorded verification.
+- Run-state checkpoint under the configured state path after each task,
+  and the brief resumable progress summary refreshed at each pass end
+  in the existing plan record fields named above — no new directory.
+- Per-task RESULT blocks, review payloads and recorded verification;
+  per-pass gate verdicts with at most 2 re-reviews before STALL.
 - Updated plan record plus the closing retrospective; progress records
   via `session-handoff`.
 
@@ -148,6 +182,10 @@ separate owner decisions.
 - A result marked failed without the recovery ladder; recorded work
   re-executed instead of resumed.
 - Waves mixing overlapping write scopes or unsettled inputs.
+- A wave of more than ~4 lanes, or lanes dispatched before their
+  interfaces were agreed.
+- A pass advancing with security or data/money correctness deferred to
+  a later pass, or looping past 2 re-reviews instead of STALL.
 - Acceptance recorded without a valid review payload.
 - Publication, merge or new work started inside the close.
 
