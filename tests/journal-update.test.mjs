@@ -23,7 +23,7 @@ import {
   validateUpdateChange,
 } from '../src/core/record-history.mjs';
 import { createOwnedSpecificationStore } from '../src/core/owned-specifications.mjs';
-import { VALID_ANSWERS, cleanup, makeTempDir, trySymlink, writeFile, writeJson }
+import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, trySymlink, writeFile, writeJson }
   from './helpers.mjs';
 
 const SHA = (content) =>
@@ -33,6 +33,11 @@ function fixture({ state = '.scopegrain/state', configRel = '.scopegrain/config.
   const dir = makeTempDir('journal-update');
   const answers = { ...VALID_ANSWERS, paths: { ...VALID_ANSWERS.paths, state } };
   writeJson(dir, configRel, createConfig(dir, answers, {}));
+  // Enrolled project (BC-CORE-006): without vantadb.json the journal
+  // writes a no-projection marker instead of an outbox index, so
+  // listJournalPending would legitimately return [] (see the
+  // successful-update case below, which expects pending create+update).
+  enrollVantaDBFixture(dir, configRel);
   const ctx = resolveContext({ project: dir, config: configRel });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],
