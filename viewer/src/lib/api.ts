@@ -809,6 +809,11 @@ export interface OutcomeMetrics {
   estTok: { total: number | null; p50: number | null };
   intervenciones: { total: number; media: number | null };
   tokens: { realTotal: number | null; realCoverage: number | null };
+  // Diagnostic coverage of the skills log behind skillOutcomes: rendered
+  // only as a truncation notice under the skills table (BC-VD-009).
+  skillOutcomeCoverage?: {
+    entries: number; skipped: number; truncated: boolean; malformed: number;
+  };
 }
 
 export interface Metrics {

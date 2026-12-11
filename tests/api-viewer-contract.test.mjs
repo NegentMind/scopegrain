@@ -170,6 +170,23 @@ test('payload samples pin the field names the viewer renders', async () => {
       'legacy metrics field "passed" reappeared');
     assert.ok(!('checks' in metrics.body.verification),
       'legacy metrics field "checks" reappeared');
+    // Nested outcomes shape the Outcomes section dereferences: a rename
+    // here (intervenciones, estTok, ...) must fail this contract.
+    const oc = metrics.body.outcomes;
+    assert.equal(typeof oc.count, 'number');
+    assert.equal(typeof oc.byTerminalState, 'object');
+    for (const k of ['full', 'partial', 'unavailable']) {
+      assert.equal(typeof oc.coverage[k], 'number', `outcomes.coverage.${k}`);
+    }
+    assert.equal(typeof oc.transiciones.total, 'number');
+    assert.ok('media' in oc.transiciones);
+    assert.equal(typeof oc.reworks.total, 'number');
+    assert.ok('tasa' in oc.reworks);
+    assert.ok('p50' in oc.duracionMs && 'p99' in oc.duracionMs);
+    assert.ok('total' in oc.estTok && 'p50' in oc.estTok);
+    assert.equal(typeof oc.intervenciones.total, 'number');
+    assert.ok('realTotal' in oc.tokens && 'realCoverage' in oc.tokens);
+    assert.equal(typeof oc.skillOutcomeCoverage.entries, 'number');
 
     const tasks = await srv.get('/api/tasks');
     assert.equal(tasks.status, 200);

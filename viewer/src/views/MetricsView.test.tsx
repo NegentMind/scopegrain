@@ -191,3 +191,81 @@ describe('MetricsView malformed surfacing', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('MetricsView outcomes and session tokens (BC-VD-009)', () => {
+  beforeEach(() => {
+    setLocale('en', { persist: false });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders outcomes and session tokens when the payload carries them', async () => {
+    mockMetrics({
+      ...BASE,
+      outcomes: {
+        count: 10,
+        byTerminalState: { CLOSE: 7, ABANDON: 3 },
+        coverage: { full: 6, partial: 3, unavailable: 1 },
+        transiciones: { total: 42, media: 4.2 },
+        reworks: { total: 5, tasa: 0.5 },
+        duracionMs: { p50: 60_000, p95: 180_000, p99: null },
+        estTok: { total: 12000, p50: 900 },
+        intervenciones: { total: 8, media: 0.8 },
+        tokens: { realTotal: 3000, realCoverage: 0.4 },
+      },
+      sessionTokens: { prompt: 100, completion: 50, total: 150 },
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Outcomes')).toBeInTheDocument();
+    expect(screen.getByText(/By terminal state: CLOSE/)).toBeInTheDocument();
+    expect(screen.getByText('42 · 4.20')).toBeInTheDocument();
+    expect(screen.getByText('5 · 0.50')).toBeInTheDocument();
+    expect(screen.getByText('12000')).toBeInTheDocument();
+    expect(screen.getByText('3000')).toBeInTheDocument();
+    expect(screen.getByText('40.0%')).toBeInTheDocument();
+    expect(screen.getByText(/not observed consumption/)).toBeInTheDocument();
+    expect(screen.getByText('100/50/150')).toBeInTheDocument();
+  });
+
+  it('hides outcomes when the payload carries none', async () => {
+    mockMetrics(BASE);
+    render(<MetricsView />);
+    await screen.findByText('Durations');
+    expect(screen.queryByText('Outcomes')).toBeNull();
+    expect(screen.queryByText(/Session tokens/)).toBeNull();
+  });
+
+  it('renders session tokens even without outcomes, and null real tokens honestly', async () => {
+    mockMetrics({
+      ...BASE,
+      sessionTokens: { prompt: 1, completion: 2, total: 3 },
+    });
+    const first = render(<MetricsView />);
+    expect(await screen.findByText('1/2/3')).toBeInTheDocument();
+    expect(screen.queryByText('Outcomes')).toBeNull();
+    first.unmount();
+
+    mockMetrics({
+      ...BASE,
+      outcomes: {
+        count: 2,
+        byTerminalState: { CLOSE: 2 },
+        coverage: { full: 0, partial: 0, unavailable: 2 },
+        transiciones: { total: 0, media: null },
+        reworks: { total: 0, tasa: null },
+        duracionMs: { p50: null, p95: null, p99: null },
+        estTok: { total: null, p50: null },
+        intervenciones: { total: 0, media: null },
+        tokens: { realTotal: null, realCoverage: 0 },
+      },
+    });
+    render(<MetricsView />);
+    expect(await screen.findByText('Outcomes')).toBeInTheDocument();
+    // No provider on the HTTP path: real total stays an honest dash.
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+    expect(screen.getByText('0.0%')).toBeInTheDocument();
+    expect(screen.queryByText(/Session tokens/)).toBeNull();
+  });
+});

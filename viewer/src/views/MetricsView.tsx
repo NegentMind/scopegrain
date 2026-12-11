@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { api, type SessionConsumption } from '@/lib/api';
+import { api, type OutcomeMetrics, type SessionConsumption } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { useApi } from '@/lib/useApi';
 import { pct } from '@/lib/format';
@@ -131,6 +131,87 @@ function SessionConsumptionSection({
   );
 }
 
+function avg(v: number | null): string {
+  return v === null ? '—' : v.toFixed(2);
+}
+
+function OutcomesSection({
+  t,
+  outcomes,
+}: {
+  t: (key: string) => string;
+  outcomes: OutcomeMetrics;
+}) {
+  const o = outcomes;
+  const row = (label: string, value: string, key?: string) => (
+    <TableRow key={key}>
+      <TableCell>{label}</TableCell>
+      <TableCell className="text-right font-mono tabular-nums">{value}</TableCell>
+    </TableRow>
+  );
+  const coveragePct = fmtPct(
+    o.tokens.realCoverage === null ? null : o.tokens.realCoverage * 100,
+    '—',
+  );
+  return (
+    <section aria-label={t('metrics.outcomes')} className="space-y-2">
+      <h3 className="text-sm font-medium">{t('metrics.outcomes')}</h3>
+      <Table>
+        <TableBody>
+          {row(t('metrics.outcomesCount'), String(o.count))}
+          {Object.entries(o.byTerminalState)
+            .sort((a, b) => b[1] - a[1])
+            .map(([state, count]) => (
+              <TableRow key={state}>
+                <TableCell className="pl-6 font-mono text-xs">
+                  {t('metrics.byTerminalState')}: {state}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {count}
+                </TableCell>
+              </TableRow>
+            ))}
+          <TableRow>
+            <TableCell colSpan={2} className="text-muted-foreground">
+              {t('metrics.coverage')}
+            </TableCell>
+          </TableRow>
+          {row(t('metrics.covFull'), String(o.coverage.full))}
+          {row(t('metrics.covPartial'), String(o.coverage.partial))}
+          {row(t('metrics.covUnavailable'), String(o.coverage.unavailable))}
+          {row(
+            `${t('metrics.transitions')} (${t('metrics.avgPerOutcome')})`,
+            `${o.transiciones.total} · ${avg(o.transiciones.media)}`,
+          )}
+          {row(
+            `${t('metrics.reworks')} (${t('metrics.ratePerOutcome')})`,
+            `${o.reworks.total} · ${avg(o.reworks.tasa)}`,
+          )}
+          {(['p50', 'p95', 'p99'] as const).map((p) =>
+            row(`${t('metrics.outcomeDuration')} ${p}`, ms(o.duracionMs[p]), p))}
+          {row(
+            `${t('metrics.estTokens')} (total)`,
+            num(o.estTok.total),
+          )}
+          {row(
+            `${t('metrics.estTokens')} (p50)`,
+            num(o.estTok.p50),
+          )}
+          {row(
+            `${t('metrics.interventions')} (${t('metrics.avgPerOutcome')})`,
+            `${o.intervenciones.total} · ${avg(o.intervenciones.media)}`,
+          )}
+          {row(t('metrics.realTokens'), num(o.tokens.realTotal))}
+          {row(t('metrics.realCoverage'), coveragePct)}
+        </TableBody>
+      </Table>
+      <p className="text-xs text-muted-foreground">
+        {t('metrics.estTokensNote')}
+      </p>
+    </section>
+  );
+}
+
 export function MetricsView() {
   const t = useT();
   const { data, loading, error, reload } = useApi(() => api.metrics(), [], 'metrics');
@@ -236,6 +317,8 @@ export function MetricsView() {
           >
             <h3 className="text-sm font-medium">
               {t('metrics.skillOutcomes')}
+              {m?.outcomes?.skillOutcomeCoverage?.truncated
+                ? t('common.truncatedByApi') : ''}
             </h3>
             {skills.length === 0 ? (
               <EmptyBox>{t('memory.empty')}</EmptyBox>
@@ -274,6 +357,41 @@ export function MetricsView() {
         </CardContent>
       </Card>
       </div>
+      {m?.sessionTokens ? (
+        <Card>
+          <CardContent className="pt-6">
+            <section aria-label={t('metrics.sessionTokens')} className="space-y-2">
+              <h3 className="text-sm font-medium">
+                {t('metrics.sessionTokens')}
+              </h3>
+              <Table>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>
+                      {t('metrics.tokensPrompt')}/{t('metrics.tokensCompletion')}/
+                      {t('metrics.tokensTotal')}
+                    </TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {m.sessionTokens.prompt}/{m.sessionTokens.completion}/
+                      {m.sessionTokens.total}
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </section>
+          </CardContent>
+        </Card>
+      ) : null}
+      {m?.outcomes ? (
+        <Card>
+          <CardContent className="pt-6">
+            <OutcomesSection
+              t={t}
+              outcomes={m.outcomes}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
       <MalformedNote
         count={malformed.length}
         details={malformed.map(malformedDetail)}
