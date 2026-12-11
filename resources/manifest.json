@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.11",
+  "version": "0.1.12",
   "entries": [
     {
       "kind": "command",
@@ -1668,6 +1668,71 @@
       "path": "resources/core/references/fresh-judge.md",
       "description": "Shared fresh-judge primitive: fresh session, bounded evidence, typed verdict per check, and a deterministic decision external to the judge (the judge proposes, harness policy disposes).",
       "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "parallel-scope-guard",
+      "path": "resources/core/references/parallel-scope-guard.md",
+      "description": "Predictive parallel-scope guard: predicted write scopes per task, disjoint-scope lanes, Tier-3 fail-closed paths and the scaffold pattern before parallel execution.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "review-gate-contract",
+      "path": "resources/core/references/review-gate-contract.md",
+      "description": "Archivable human review-gate contract for plans (Crit-style JSON with scopes, quote/anchor/drift and human-only resolution) mapped to REVIEW/EVALUATE/ACCEPT.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "model-routing-categories",
+      "path": "resources/core/references/model-routing-categories.md",
+      "description": "Work-category taxonomy mapped to agent role and abstract model tier, including deep-high escalation without redelegation.",
+      "tier": "core"
+    },
+    {
+      "kind": "rule",
+      "id": "touchset-scope",
+      "path": "resources/core/rules/touchset-scope.md",
+      "description": "Per-task TouchSet: declared writable globs; violations are VERIFY findings with waiver/correct/relaunch dispositions, never silent auto-fix.",
+      "tier": "core"
+    },
+    {
+      "kind": "rule",
+      "id": "deviation",
+      "path": "resources/core/rules/deviation.md",
+      "description": "Deviation handling 1-4: fix in scope, add required, bounded unblock, or stop-and-ask (default under doubt), always logged.",
+      "tier": "core"
+    },
+    {
+      "kind": "command",
+      "id": "amend-spec",
+      "path": "resources/core/commands/amend-spec.md",
+      "description": "Amend a locked specification only via a recorded impact analysis (changed sections, affected tasks, required re-verification) as a new superseding artifact.",
+      "tier": "core",
+      "modes": [
+        "default"
+      ],
+      "agents": [
+        "architect",
+        "requirements-analyst"
+      ],
+      "skills": [
+        "clarify-intent",
+        "spec-driven-development",
+        "systematic-debugging"
+      ],
+      "rules": [
+        "methodology"
+      ],
+      "references": [
+        "architecture",
+        "definition-of-done"
+      ],
+      "prompts": [
+        "decision-request",
+        "spec-brief"
+      ]
     }
   ],
   "aliases": [

@@ -184,11 +184,11 @@ test('the real catalog exposes the manifest-derived counts', () => {
   for (const entry of catalog.entries) {
     kinds[entry.kind] = (kinds[entry.kind] || 0) + 1;
   }
-  assert.equal(catalog.entries.length, 146);
+  assert.equal(catalog.entries.length, 152);
   assert.equal(catalog.aliases.length, 36);
   assert.deepEqual(kinds, {
-    command: 19, agent: 15, prompt: 11, rule: 23, skill: 44,
-    mcp: 1, reference: 28, profile: 5,
+    command: 20, agent: 15, prompt: 11, rule: 25, skill: 44,
+    mcp: 1, reference: 31, profile: 5,
   });
 });
 
