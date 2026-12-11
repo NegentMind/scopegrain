@@ -192,11 +192,11 @@ export function CapturesView() {
           {captures.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-xs font-medium tabular-nums">
-                {captures.length} {t('captures.title')}
+                {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {t('captures.title')}
               </span>
               {[...byStatus.entries()].map(([status, count]) => (
                 <Badge key={status} variant="secondary" className="font-mono text-xs">
-                  {status}: {count}
+                  {status}: {count}{(list.truncated || list.scanTruncated) ? '+' : ''}
                 </Badge>
               ))}
             </div>

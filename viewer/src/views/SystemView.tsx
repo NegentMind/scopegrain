@@ -101,9 +101,16 @@ export function SystemView() {
                 {v.storagePresent ? t('system.storageOk') : t('system.storageMissing')}
               </Badge>
               <Badge variant="outline">
-                {t('system.pending')}: {v.pendingCommittedEvents ?? t('common.none')}
+                {t('system.pending')}: {v.pendingCommittedEvents ?? t('common.none')}{v.pendingTruncated ? '+' : ''}
               </Badge>
             </div>
+            {v.pendingTruncated ? (
+              <div className="text-xs text-muted-foreground">
+                {t('system.pendingTruncated')}
+                {v.pendingCommittedEventsCap != null
+                  ? ` (${v.pendingCommittedEventsCap})` : ''}
+              </div>
+            ) : null}
             <div className="font-mono text-xs text-muted-foreground">
               {v.config?.binaryPath}
             </div>

@@ -169,6 +169,15 @@ describe('CapturesView detail rendering', () => {
     expect(spy.mock.calls[1]).toEqual([200, 200]);
   });
 
+  it('marks the loaded counter as a window when more captures exist (BC-VI-008)', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED, BROKEN], malformed: [], truncated: true,
+    });
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    expect(await screen.findByText(/2\+ Captures/)).toBeInTheDocument();
+  });
+
   it('shows valid captures together with the malformed note', async () => {
     vi.spyOn(api, 'captures').mockResolvedValue({
       captures: [PROVED],

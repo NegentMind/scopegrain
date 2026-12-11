@@ -38,6 +38,11 @@ export function GoalsView() {
 
   return (
     <div className="space-y-3">
+      {data?.truncated ? (
+        <p className="text-xs text-muted-foreground">
+          {t('goals.windowTruncated')}
+        </p>
+      ) : null}
       {goals.length === 0 ? (
         <EmptyBox>{t('goals.empty')}</EmptyBox>
       ) : (

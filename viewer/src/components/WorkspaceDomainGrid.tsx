@@ -290,7 +290,9 @@ function GoalsDomainCard() {
     >
       <Metric
         value={goals.length}
-        detail={goals.length === 0 ? t('goals.empty') : undefined}
+        detail={query.data?.truncated
+          ? t('goals.windowTruncated')
+          : goals.length === 0 ? t('goals.empty') : undefined}
       >
         {goals.length > 0 ? (
           <Badge variant="outline" className={toneClasses('info').badge}>

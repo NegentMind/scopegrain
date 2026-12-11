@@ -529,7 +529,13 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
   const archiveInfo = archives
     ? archiveSegmentFiles(ctx, name) : { files: [], truncated: false };
   const archiveFiles = archiveInfo.files;
-  const out = { entries: [], malformed: [], truncated: archiveInfo.truncated };
+  const out = {
+    entries: [], malformed: [], truncated: archiveInfo.truncated,
+    // Effective window size (Infinity for whole-log reads); present even on
+    // the early returns so API layers can always echo it (BC-VI-008).
+    tail: tail === Infinity ? Infinity
+      : Math.min(Math.max(0, tail), MAX_TAIL),
+  };
   if (!active && archiveFiles.length === 0) return out;
   if (active && (active.isSymbolicLink() || !active.isFile())) {
     throw err('INVALID_PATH', `${name} log is not a real file`);
@@ -539,24 +545,38 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
   // byte window still bounds the read.
   const take = tail === Infinity
     ? Infinity : Math.min(Math.max(0, tail), MAX_TAIL);
+  out.tail = take;
   if (take === 0) return out; // nothing is parsed — skip the read entirely
   const cap = loadLimits().maxDocumentBytes;
   // Bounded read: only the newest `take` lines are parsed and appendWorklog
   // caps each line at MAX_LINE_BYTES, so need*(MAX_LINE_BYTES+1) bytes of
   // tail provably cover the lines still missing from each segment.
-  // `truncated` means "the read window did not
-  // cover a segment it examined" — true both for over-cap logs and for
-  // smaller logs served from a bounded window. A foreign-written log with
-  // lines longer than MAX_LINE_BYTES may surface fewer than `take`
-  // entries, same degradation class as the over-cap path.
+  // `truncated` means "the returned window may not be the whole log": the
+  // byte window cut a segment, the archive listing was bounded, OR older
+  // lines fell outside the finite tail (see droppedOlder below). A
+  // foreign-written log with lines longer than MAX_LINE_BYTES may surface
+  // fewer than `take` entries, same degradation class as the over-cap path.
   const segments = [
     ...(active ? [{ file, label: `${name} log` }] : []),
     ...archiveFiles.map((f) => ({ file: f, label: `${name} archive segment` })),
   ];
   const chunks = [];
   let covered = 0;
-  for (const segment of segments) {
-    if (covered >= take) break;
+  // Window honesty (BC-VI-008): a finite tail that drops older lines must
+  // say so. `truncated` previously only flagged byte-window/archive
+  // degradation, so a 500-line log read with tail=200 silently presented
+  // the newest 200 as the whole log. Dropped older lines — within a
+  // segment (`read.lines` longer than what was taken) or in segments the
+  // loop never reached because the tail filled up — now also flag it.
+  // tail:Infinity never drops by count, so whole-log callers (goals) are
+  // unaffected.
+  let droppedOlder = false;
+  for (let i = 0; i < segments.length; i += 1) {
+    const segment = segments[i];
+    if (covered >= take) {
+      droppedOlder = true;
+      break;
+    }
     const need = take - covered;
     // Whole-segment contract (tail: Infinity): read each segment fully.
     // A segment produced by rotateIfNeeded is at most cap + one maximum
@@ -575,9 +595,11 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
       segment.file, window, segCap, segment.label);
     if (read.truncated) out.truncated = true;
     const selected = read.lines.slice(-need);
+    if (read.lines.length > selected.length) droppedOlder = true;
     chunks.unshift(selected);
     covered += selected.length;
   }
+  if (droppedOlder) out.truncated = true;
   const slice = chunks.flat().slice(-take);
   for (const l of slice) {
     try {

@@ -49,10 +49,11 @@ export function MemoryView() {
   const t = useT();
   const locale = useLocale();
   const [log, setLog] = useState<MemoryLogName>('lessons');
+  const [tail, setTail] = useState(200);
   const { data, loading, error, reload } = useApi(
-    () => api.memory(log),
-    [log],
-    `memory:${log}`,
+    () => api.memory(log, tail),
+    [log, tail],
+    `memory:${log}:${tail}`,
   );
 
   if (loading) return <ListSkeleton />;
@@ -70,8 +71,11 @@ export function MemoryView() {
             <CardTitle>{t('memory.title')}</CardTitle>
             <CardDescription>
               {entries.length} {t('memory.entries')}
+              {' · '}{t('memory.windowLines')} {data?.tail ?? tail}
+              {data?.truncated ? t('common.truncatedByApi') : ''}
             </CardDescription>
           </div>
+          <div className="flex flex-wrap flex-col items-end gap-1.5 max-w-full min-w-0">
           <ToggleGroup
             type="single"
             variant="outline"
@@ -88,6 +92,23 @@ export function MemoryView() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={0}
+            size="sm"
+            value={String(tail)}
+            onValueChange={(v) => v && setTail(Number(v))}
+            aria-label={t('memory.window')}
+            className="flex-wrap justify-start max-w-full min-w-0"
+          >
+            {[50, 100, 200, 500, 1000].map((n) => (
+              <ToggleGroupItem key={n} value={String(n)}>
+                {n}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          </div>
         </div>
       </CardHeader>
       <CardContent>

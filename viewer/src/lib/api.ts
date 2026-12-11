@@ -672,6 +672,10 @@ export interface MemoryLogResult {
   log: MemoryLogName;
   entries: Record<string, unknown>[];
   malformed: MalformedEntry[];
+  /** True when older entries exist beyond the returned tail window. */
+  truncated?: boolean;
+  /** Effective window size served (the requested tail, clamped). */
+  tail?: number;
 }
 
 export interface GoalLinkedTask {
@@ -700,6 +704,10 @@ export interface Goal {
 export interface GoalList {
   goals: Goal[];
   malformed: MalformedEntry[];
+  /** Byte/archive degradation only: goals are read whole-log, so this
+   * means older goal records may exist beyond the byte window. */
+  truncated?: boolean;
+  tail?: number;
 }
 
 export interface GoalRollup {
@@ -1177,6 +1185,10 @@ export interface VantaDBStatus {
   binaryPresent?: boolean;
   storagePresent?: boolean;
   pendingCommittedEvents?: number | null;
+  /** Page cap behind pendingCommittedEvents (single bounded page). */
+  pendingCommittedEventsCap?: number;
+  /** True when more unacked events exist beyond that page. */
+  pendingTruncated?: boolean;
   warnings?: { signal: string; detail?: string }[];
   error?: { code: string; message: string };
 }

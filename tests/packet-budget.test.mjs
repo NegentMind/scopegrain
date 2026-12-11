@@ -286,7 +286,8 @@ test('readWorklog serves a bounded tail window instead of the whole file', () =>
     assert.equal(bounded.entries.at(-1).title, 'e39');
     // tail:0 consumes nothing and never opens the file window.
     const none = readWorklog(ctx, 'progress', { tail: 0 });
-    assert.deepEqual(none, { entries: [], malformed: [], truncated: false });
+    assert.deepEqual(none,
+      { entries: [], malformed: [], truncated: false, tail: 0 });
     // A small log still reads fully and reports truncated:false.
     const { dir: dir2, ctx: ctx2 } = ctxWithWorkspace();
     try {

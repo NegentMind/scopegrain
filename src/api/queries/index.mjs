@@ -900,9 +900,13 @@ export function createApiQueries(ctx, options = {}) {
     }
     const tail = boundedInt(url.searchParams.get('tail'),
       LIMITS.defaultListLimit, { min: 1, max: 1000, label: 'tail' });
-    const { entries, malformed } = readWorklog(ctx, log, { tail });
-    return { log, entries, malformed: malformed.map((m) => ({
-      file: `${log}.jsonl`, code: 'MALFORMED', line: m.line })) };
+    const { entries, malformed, truncated, tail: servedTail } =
+      readWorklog(ctx, log, { tail });
+    return {
+      log, entries, truncated, tail: servedTail,
+      malformed: malformed.map((m) => ({
+        file: `${log}.jsonl`, code: 'MALFORMED', line: m.line })),
+    };
   }
 
   // Goals enriched with their linked tasks (task.goalIds -> goal.id)
@@ -1595,11 +1599,9 @@ export function createApiQueries(ctx, options = {}) {
 
     // taskId -> path -> via set, from the recorded logs. The tail
     // bound is surfaced: `worklogTail[log].truncated:true` means older
-    // recorded paths exist that this view did not read. readWorklog's
-    // `truncated` only flags a byte-window overflow; a log that fits
-    // the window but holds >tail lines is dropped by slice(-take)
-    // silently — a full tail of parsed+malformed lines is the honest
-    // conservative signal (upstream gap deliberately not fixed here).
+    // recorded paths exist that this view did not read. Since BC-VI-008
+    // readWorklog flags that directly (older lines outside the finite
+    // tail), the full-tail check below is a redundant-but-harmless guard.
     const WORKLOG_TAIL = 1000;
     const recorded = new Map();
     const worklogTail = {};

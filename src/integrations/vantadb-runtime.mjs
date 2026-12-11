@@ -912,9 +912,11 @@ export async function getVantaDBRecord({ cfg, namespace, key, timeoutMs, spawnIm
 
 export function vantaDBStatus({ ctx, bound }) {
   const cfg = loadVantaDBConfig(ctx);
-  const pending = listJournalPending(bound, {
-    afterSequence: 0, limit: loadJournalPolicy().maxPageSize,
-  }).items.filter((item) => item.state === 'committed');
+  const cap = loadJournalPolicy().maxPageSize;
+  const page = listJournalPending(bound, {
+    afterSequence: 0, limit: cap,
+  });
+  const pending = page.items.filter((item) => item.state === 'committed');
   return {
     configured: cfg !== null,
     // Absolute paths decide which binary runs and where memory lives,
@@ -930,6 +932,12 @@ export function vantaDBStatus({ ctx, bound }) {
     binaryPresent: cfg ? fs.existsSync(cfg.binaryPath) : false,
     storagePresent: cfg ? fs.existsSync(cfg.storagePath) : false,
     pendingCommittedEvents: pending.length,
+    // The count above comes from a single bounded page: when more unacked
+    // events exist beyond it, the true pending total is unknown here —
+    // surface the cap and the truncation instead of presenting the page
+    // size as the total (BC-VI-008).
+    pendingCommittedEventsCap: cap,
+    pendingTruncated: page.nextAfterSequence !== null,
   };
 }
 

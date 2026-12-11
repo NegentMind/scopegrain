@@ -58,8 +58,12 @@ test('line-count rotation archives the full segment and archive-aware reads keep
 
     const activeOnly = readWorklog(ctx, 'lessons', { tail: 1000 });
     assert.equal(activeOnly.entries.length, 1);
+    assert.equal(activeOnly.truncated, false);
     const across = readWorklog(ctx, 'lessons', { tail: 1000, archives: true });
     assert.equal(across.entries.length, 1000);
+    // BC-VI-008: the 1001st (oldest) line fell outside the tail window
+    // across segments, so the read must say so.
+    assert.equal(across.truncated, true);
     assert.equal(across.entries[0].text, 'lesson 1',
       'the newest 1000 of 1001 entries drop exactly the oldest line');
     assert.equal(across.entries.at(-1).text, 'new lesson');

@@ -79,4 +79,52 @@ describe('SystemView malformed surfacing', () => {
       screen.getByText('verify-store.json: INVALID_ENTRY'),
     ).toBeInTheDocument();
   });
+
+  it('annotates the pending count when it is one bounded page (BC-VI-008)', async () => {
+    vi.spyOn(api, 'vantadb').mockResolvedValue({
+      vantadb: {
+        configured: true,
+        config: {
+          backendId: 'vantadb', version: '1.2.3',
+          binaryPath: '/bin/vantadb', storagePath: '/data/vantadb',
+        },
+        binaryPresent: true,
+        storagePresent: true,
+        pendingCommittedEvents: 500,
+        pendingCommittedEventsCap: 500,
+        pendingTruncated: true,
+      },
+    });
+    vi.spyOn(api, 'workflow').mockResolvedValue({
+      workflow: {
+        schemaVersion: 1,
+        initial: 'PLAN',
+        transitions: { PLAN: ['ACT'], ACT: ['CLOSE'], CLOSE: [] },
+        actions: {},
+      },
+    });
+    vi.spyOn(api, 'verify').mockResolvedValue({
+      store: 'verify-store.json', commands: [], truncated: false,
+      malformed: [],
+    });
+    vi.spyOn(api, 'workspace').mockResolvedValue({
+      project: {
+        name: 'scopegrain', configPath: '.scopegrain/config.json',
+        methodology: 'organic-sdd', locale: 'en', hosts: ['devin'],
+        paths: {},
+      },
+      workspace: null,
+      counts: {
+        tasks: 0, tasksByState: {}, malformedTasks: 0, plans: 0,
+        artifacts: {}, captures: 0, journalOperations: 0,
+      },
+    } as unknown as WorkspaceSummary);
+
+    render(<SystemView />);
+
+    expect(await screen.findByText(/pending events: 500\+/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/more may exist beyond the cap \(500\)/))
+      .toBeInTheDocument();
+  });
 });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { api, type MemoryLogResult } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -75,5 +76,29 @@ describe('MemoryView log toggle group', () => {
         '.scopegrain/memory/lessons.jsonl: INVALID_LINE',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('labels the count as a tail window, flags truncation, and refetches on window change', async () => {
+    const spy = vi.spyOn(api, 'memory').mockImplementation(
+      async (_log, tail) => ({
+        log: 'lessons',
+        entries: [{ text: `tail-${tail}` }],
+        malformed: [],
+        truncated: tail === 200,
+        tail,
+      }),
+    );
+    const user = userEvent.setup();
+    render(<MemoryView />);
+
+    expect(await screen.findByText(/window: last 200/)).toBeInTheDocument();
+    expect(screen.getByText(/\(truncated by API\)/)).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith('lessons', 200);
+
+    await user.click(screen.getByRole('radio', { name: '500' }));
+
+    expect(await screen.findByText(/window: last 500/)).toBeInTheDocument();
+    expect(screen.queryByText(/\(truncated by API\)/)).not.toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith('lessons', 500);
   });
 });

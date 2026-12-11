@@ -51,4 +51,14 @@ describe('GoalsView malformed surfacing', () => {
       await screen.findByText('.scopegrain/goals.jsonl: PARSE_ERROR'),
     ).toBeInTheDocument();
   });
+
+  it('warns when the goals read window is truncated (BC-VI-008)', async () => {
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [], malformed: [], truncated: true, tail: 1000,
+    });
+    render(<GoalsView />);
+
+    expect(await screen.findByText(/Read window truncated/))
+      .toBeInTheDocument();
+  });
 });
