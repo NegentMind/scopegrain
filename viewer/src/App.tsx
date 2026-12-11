@@ -222,6 +222,37 @@ export default function App() {
   // stays untouched so a typo does not silently rewrite the URL.
   const view: NavValue = isNavValue(route.view) ? route.view : 'workspace';
   const setView = (v: NavValue) => navigate(v);
+  const viewTitleRef = useRef<HTMLHeadingElement>(null);
+
+  // Move focus to the view heading after every route change (tab
+  // activation or deep-link entry): the tab trigger that held focus is
+  // left behind in a list whose panel unmounted, dropping keyboard and
+  // screen-reader users at <body> (BC-VD-002). Deferred by one frame so
+  // the tab primitive's own post-activation focus management settles
+  // first; the heading then wins deterministically. On the very first
+  // mount focus only moves when the entry was an explicit deep link —
+  // a plain load keeps focus at the document start (skip-link path).
+  const firstRunRef = useRef(true);
+  useEffect(() => {
+    const isFirstRun = firstRunRef.current;
+    firstRunRef.current = false;
+    if (isFirstRun && !isNavValue(route.view)) return;
+    const focusHeading = () => {
+      const active = document.activeElement;
+      // Don't steal focus from wherever the user deliberately put it in
+      // the same frame; only follow <body> (focus lost) or the tab
+      // trigger (the activation source itself).
+      if (active === document.body || active?.getAttribute('role') === 'tab') {
+        viewTitleRef.current?.focus({ preventScroll: true });
+      }
+    };
+    if (typeof requestAnimationFrame !== 'function') {
+      focusHeading();
+      return;
+    }
+    const raf = requestAnimationFrame(focusHeading);
+    return () => cancelAnimationFrame(raf);
+  }, [view, route.view]);
 
   // Adopt the project-configured locale once, unless the user already chose.
   useEffect(() => {
@@ -332,6 +363,7 @@ export default function App() {
                         <TabsTrigger
                           key={value}
                           value={value}
+                          aria-current={value === view ? 'page' : undefined}
                           className="justify-start gap-2.5 rounded-md px-3 py-2 text-sm transition-colors duration-200 data-active:text-primary group-data-[variant=line]/tabs-list:data-active:after:bg-primary"
                         >
                           <Icon className="h-4 w-4" aria-hidden />
@@ -391,7 +423,11 @@ export default function App() {
                 <CurrentIcon className="size-4.5" />
               </div>
               <div>
-                <h2 className="text-base font-semibold leading-tight tracking-tight">
+                <h2
+                  ref={viewTitleRef}
+                  tabIndex={-1}
+                  className="text-base font-semibold leading-tight tracking-tight outline-none"
+                >
                   {t(current.labelKey)}
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">

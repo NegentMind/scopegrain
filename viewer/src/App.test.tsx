@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, type Health, type WorkspaceSummary } from './lib/api';
 import { setLocale } from './lib/i18n';
@@ -91,6 +91,56 @@ describe('App shell navigation', () => {
       args.some((a: unknown) => typeof a === 'string' && a.includes('same key')),
     );
     expect(dupKeyErrors).toHaveLength(0);
+  });
+
+  it('moves focus to the view heading after activating a tab (BC-VD-002)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('api ok');
+
+    await user.click(screen.getByRole('tab', { name: 'Plans' }));
+
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading).toHaveTextContent('Plans');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(screen.getByRole('tab', { name: 'Plans' }))
+      .toHaveAttribute('aria-current', 'page');
+  });
+
+  it('moves focus to the view heading after keyboard tab activation (BC-VD-002)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('api ok');
+
+    screen.getByRole('tab', { name: 'Work items' }).focus();
+    await user.keyboard('{ArrowDown}');
+
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading).toHaveTextContent('Plans');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
+  it('does not move focus on a plain initial load without a route (BC-VD-002)', async () => {
+    render(<App />);
+    await screen.findByText('api ok');
+
+    const heading = screen.getByRole('heading', { level: 2 });
+    await waitFor(() => expect(heading).toBeInTheDocument());
+    expect(document.activeElement).not.toBe(heading);
+  });
+
+  it('focuses the view heading on deep-link entry (BC-VD-002)', async () => {
+    window.location.hash = '#/plans';
+    try {
+      render(<App />);
+      await screen.findByText('api ok');
+
+      const heading = await screen.findByRole('heading', { level: 2 });
+      expect(heading).toHaveTextContent('Plans');
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+    } finally {
+      window.location.hash = '';
+    }
   });
 
   it('resets ErrorBoundary when switching to another sidebar tab', async () => {
