@@ -19,6 +19,7 @@ import {
 import { renderTemplate } from '../core/bootstrap.mjs';
 import { wrapManaged } from '../core/managed-section.mjs';
 import { renderGateArtifacts } from './gate-proposal.mjs';
+import { deriveLaunch } from './render.mjs';
 
 const POLICY_REL = 'policy/native-adapters.json';
 const TPL_RESOURCE = 'templates/hosts/native-resource.md';
@@ -520,15 +521,24 @@ function assertSafeLiteral(value, label) {
 /**
  * @param {any} config
  * @param {{configRel?: string, installRoot?: string, catalog?: any,
- *   projectRoot?: string, serverPath?: string, agentRouting?: any}} options
+ *   projectRoot?: string, serverPath?: string, agentRouting?: any,
+ *   launch?: any, resolveScopegrainShim?: any, useScopegrainShim?: any,
+ *   env?: any, platform?: any}} options
  *   agentRouting optionally supplies an already-loaded project routing
  *   policy (loadAgentRouting shape); when omitted and the opencode host
  *   is selected, the project policy is loaded from
  *   <projectRoot>/<configDir>/policy/agent-routing.json.
+ *   launch/resolveScopegrainShim (and its resolver aliases)/
+ *   useScopegrainShim/env/platform are the render.mjs launch options,
+ *   forwarded verbatim to deriveLaunch for
+ *   the Devin/Antigravity whole-file MCP descriptors (task 529 parity
+ *   with task 404): only keys the caller actually passed are forwarded,
+ *   so omitting them keeps the default PATH-shim derivation.
  */
 export function renderNativeAdapters(config, {
   configRel, installRoot = INSTALL_ROOT, catalog: givenCatalog,
   projectRoot, serverPath, agentRouting: givenAgentRouting,
+  ...launchOpts
 } = {}) {
   const policy = loadNativePolicy({ installRoot });
   const catalog = givenCatalog ?? loadCatalog({ installRoot });
@@ -536,12 +546,39 @@ export function renderNativeAdapters(config, {
   // embed real machine-local paths — never placeholders.
   const pathHost = config.hosts.find(
     (h) => h === 'devin' || h === 'antigravity' || h === 'opencode');
+  // Whole-file launch derivation (task 529, parity with task 404 in
+  // render.mjs): the Devin/Antigravity descriptors reuse deriveLaunch
+  // verbatim — injected resolver / explicit launch / useScopegrainShim
+  // win, otherwise the default PATH resolver decides. Global (shim)
+  // mode emits the bare `scopegrain` token with machineLocal:false and
+  // ignores serverPath entirely; dev mode (launch null) stays
+  // byte-identical to the pre-529 descriptors (node + effective
+  // serverPath, machineLocal:true) and still requires an absolute
+  // serverPath. An omitted serverPath defaults to the install-root
+  // server, exactly as the descriptor blocks did before; any other
+  // provided value (relative string, null, non-string) is validated
+  // only on the dev path, mirroring renderAdapters.
+  const wholeFileHost = config.hosts.find(
+    (h) => h === 'devin' || h === 'antigravity');
+  let effectiveServerPath;
+  let wholeFileLaunch = null;
   if (pathHost !== undefined) {
     if (typeof projectRoot !== 'string' || !path.isAbsolute(projectRoot)) {
       throw err('INVALID_ADAPTER_INPUT',
         `${pathHost} requires an absolute projectRoot`);
     }
-    if (serverPath !== undefined
+    if (wholeFileHost !== undefined) {
+      effectiveServerPath = serverPath === undefined
+        ? path.resolve(installRoot, 'src/mcp/server.mjs')
+        : serverPath;
+      wholeFileLaunch = deriveLaunch(launchOpts, effectiveServerPath);
+      if (!wholeFileLaunch.shim && wholeFileLaunch.launch === null
+          && (typeof effectiveServerPath !== 'string'
+            || !path.isAbsolute(effectiveServerPath))) {
+        throw err('INVALID_ADAPTER_INPUT',
+          'serverPath must be an absolute path string');
+      }
+    } else if (serverPath !== undefined
         && (typeof serverPath !== 'string' || !path.isAbsolute(serverPath))) {
       throw err('INVALID_ADAPTER_INPUT',
         `${pathHost} requires an absolute serverPath when provided`);
@@ -1130,12 +1167,15 @@ export function renderNativeAdapters(config, {
 
   // Antigravity project-scope MCP (.agents/mcp_config.json): dedicated whole
   // file under the .agents harness root — create-only applyable with the same
-  // conflict semantics as every projected file. Embeds absolute machine-local
-  // paths: regenerate per machine with
-  // `host activate --host antigravity --surface <app-cli|ide> --apply` after
-  // relocating the project or installation. The fragment in
+  // conflict semantics as every projected file. Launch parity with
+  // render.mjs (task 529): dev mode embeds node + absolute serverPath
+  // (regenerate per machine after relocating project/installation);
+  // global mode emits the bare `scopegrain` shim with no absolute server
+  // path embedded. The fragment in
   // `integrations/antigravity-mcp.json` stays a disabled manual-merge proposal.
   if (config.hosts.includes('antigravity')) {
+    const launch = wholeFileLaunch.launch
+      ?? ['node', effectiveServerPath];
     const rel = `${cfgPrefix}integrations/native/antigravity/.agents/mcp_config.json`;
     files.push({
       rel,
@@ -1143,9 +1183,8 @@ export function renderNativeAdapters(config, {
         'x-scopegrain-version': version,
         mcpServers: {
           scopegrain: {
-            command: 'node',
-            args: [serverPath
-                ?? path.resolve(installRoot, 'src/mcp/server.mjs'),
+            command: launch[0],
+            args: [...launch.slice(1),
               '--project', projectRoot,
               '--config', configRel],
           },
@@ -1157,10 +1196,17 @@ export function renderNativeAdapters(config, {
       compatibility: 'documented-only', modelSelection: 'host-policy',
       permissionScope: policy.hosts.antigravity.permissionScope,
       source: rel, destination: '.agents/mcp_config.json',
-      manualMerge: true, activationMode: 'apply', machineLocal: true,
-      note: 'machine-local absolute paths; regenerate per machine with '
-        + 'host activate --host antigravity --surface <app-cli|ide> --apply '
-        + 'after relocating the project or installation',
+      manualMerge: true, activationMode: 'apply',
+      machineLocal: !wholeFileLaunch.shim,
+      note: wholeFileLaunch.shim
+        ? 'launch via the bare `scopegrain` shim found on PATH (no '
+          + 'absolute server path embedded); regenerate with host '
+          + 'activate --host antigravity --surface <app-cli|ide> --apply '
+          + 'after relocating the project or uninstalling the global '
+          + 'scopegrain installation'
+        : 'machine-local absolute paths; regenerate per machine with '
+          + 'host activate --host antigravity --surface <app-cli|ide> --apply '
+          + 'after relocating the project or installation',
     });
   }
 
@@ -1169,19 +1215,21 @@ export function renderNativeAdapters(config, {
   // shared `.devin/config.json` and migrate it automatically on startup.
   // The dedicated file is a WHOLE new file — create-only applyable with
   // the same conflict semantics as every projected file — while the
-  // legacy destination stays a manual-merge proposal (kind 'mcp'). Both
-  // embed absolute machine-local paths: regenerate per machine with
-  // `host activate --host devin --apply` after relocating the project or
-  // the installation. Devin does not expand env vars in this file, so no
-  // templating is possible.
+  // legacy destination stays a manual-merge proposal (kind 'mcp'). Launch
+  // parity with render.mjs (task 529): dev mode embeds node + absolute
+  // serverPath in both files (regenerate per machine after relocating the
+  // project or installation); global mode emits the bare `scopegrain`
+  // shim with no absolute server path embedded. Devin does not expand env
+  // vars in this file, so no templating is possible.
   if (config.hosts.includes('devin')) {
+    const launch = wholeFileLaunch.launch
+      ?? ['node', effectiveServerPath];
     const mcpContent = JSON.stringify({
       'x-scopegrain-version': version,
       mcpServers: {
         scopegrain: {
-          command: 'node',
-          args: [serverPath
-              ?? path.resolve(installRoot, 'src/mcp/server.mjs'),
+          command: launch[0],
+          args: [...launch.slice(1),
             '--project', projectRoot,
             '--config', configRel],
         },
@@ -1197,10 +1245,16 @@ export function renderNativeAdapters(config, {
     entries.push({
       host: 'devin', kind: 'mcp-config', id: 'scopegrain', ...meta,
       source: mcpRel, destination: '.devin/mcp_config.json',
-      manualMerge: true, activationMode: 'apply', machineLocal: true,
-      note: 'machine-local absolute paths; regenerate per machine with '
-        + 'host activate --host devin --apply after relocating the '
-        + 'project or installation',
+      manualMerge: true, activationMode: 'apply',
+      machineLocal: !wholeFileLaunch.shim,
+      note: wholeFileLaunch.shim
+        ? 'launch via the bare `scopegrain` shim found on PATH (no '
+          + 'absolute server path embedded); regenerate with host '
+          + 'activate --host devin --apply after relocating the project '
+          + 'or uninstalling the global scopegrain installation'
+        : 'machine-local absolute paths; regenerate per machine with '
+          + 'host activate --host devin --apply after relocating the '
+          + 'project or installation',
     });
     const legacyRel =
       `${cfgPrefix}integrations/native/devin/.devin/config.json`;
@@ -1208,7 +1262,8 @@ export function renderNativeAdapters(config, {
     entries.push({
       host: 'devin', kind: 'mcp', id: 'scopegrain', ...meta,
       source: legacyRel, destination: '.devin/config.json',
-      manualMerge: true, activationMode: 'merge', machineLocal: true,
+      manualMerge: true, activationMode: 'merge',
+      machineLocal: !wholeFileLaunch.shim,
       note: 'legacy pre-v3000.3 path: manually merge the mcpServers '
         + 'subtree into the shared Devin config file',
     });

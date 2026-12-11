@@ -112,11 +112,19 @@ function shimPackageRoots(candidateAbs) {
 // Default PATH scan: find `scopegrain` on PATH (accepting the Windows
 // .cmd/.ps1/.exe/.bat candidates npm generates) and return the absolute
 // candidate only when it belongs to the same installed package that owns
-// serverPath, or when serverPath itself lives in an installed
-// node_modules/scopegrain layout. A development checkout therefore keeps
-// the absolute dev launch even if an unrelated global copy is on PATH, and
-// existing dev-checkout rendering stays byte-identical. Returns the
-// absolute candidate path or null.
+// serverPath. When serverPath itself lives in an installed
+// node_modules/scopegrain layout that layout identifies the OWNER
+// package — it never proves a PATH candidate belongs to it: the former
+// installedLayout shortcut returned found[0] unverified (task 529
+// hardening), so a foreign `scopegrain` earlier on PATH would have won
+// and the bare token would launch that foreign copy at runtime. Every
+// candidate must now prove same-package ownership via shimPackageRoots
+// (npm-global Windows/POSIX and local-.bin layouts included); when none
+// matches, the caller falls back to the dev launch instead of guessing.
+// A development checkout therefore keeps the absolute dev launch even
+// if an unrelated global copy is on PATH, and existing dev-checkout
+// rendering stays byte-identical. Returns the absolute candidate path
+// or null.
 /**
  * @param {{ serverPath?: string, env?: Record<string, string>, platform?: string }} [options]
  * @returns {string | null}
@@ -145,16 +153,17 @@ export function resolveScopegrainShimOnPath({
   if (serverPath === undefined) return found[0];
   const root = serverInstallRoot(serverPath);
   if (root === null) return null;
-  const installedLayout = path.basename(root) === 'scopegrain'
-    && path.basename(path.dirname(root)) === 'node_modules';
-  if (installedLayout) return found[0];
+  // Every candidate — including when root is an installed
+  // node_modules/scopegrain layout — must prove it belongs to the
+  // package that owns serverPath. There is deliberately no
+  // installed-layout shortcut and no root-embedded shortcut: both
+  // accepted found[0] merely because the OWNER layout looked installed,
+  // regardless of which package the candidate came from.
   for (const candidate of found) {
     if (shimPackageRoots(candidate)
       .some((r) => samePath(r, root, platform))) {
       return candidate;
     }
-    const embedded = packageRootEmbedded(root, platform);
-    if (embedded && samePath(embedded, root, platform)) return candidate;
   }
   return null;
 }
@@ -192,8 +201,15 @@ const RESOLVER_KEYS = [
 // result itself — null/false forces dev mode without a PATH scan), then
 // the boolean opts.useScopegrainShim, then the default PATH resolver
 // (opts.env / opts.platform may be injected for tests). Returns
-// {launch|null, shim} where launch null means the dev launch.
-function deriveLaunch(opts, serverPath) {
+// {launch|null, shim} where launch null means the dev launch. Exported
+// so the whole-file native descriptors (src/hosts/native.mjs, task 529)
+// reuse this exact derivation instead of duplicating package detection.
+/**
+ * @param {any} opts launch options (launch/resolver/useScopegrainShim/env/platform)
+ * @param {any} serverPath effective absolute server path for the default resolver
+ * @returns {{launch: string[] | null, shim: boolean}}
+ */
+export function deriveLaunch(opts, serverPath) {
   if ('launch' in opts && opts.launch !== undefined) {
     return normalizeShimResult(opts.launch) ?? { launch: null, shim: false };
   }
