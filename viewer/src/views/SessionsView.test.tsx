@@ -272,6 +272,39 @@ describe('SessionsView malformed surfacing', () => {
     expect(window.location.hash).toContain(`#/goals/${GOAL_ID}`);
   });
 
+  it('bounds rendered event rows and expands on demand (BC-VI-024)', async () => {
+    const events = Array.from({ length: 250 }, (_, i) => ({
+      action: `act-${i}`,
+      evidence: 'e',
+      context: 'ctx',
+      at: `2026-01-01T00:${String(i % 60).padStart(2, '0')}:00.000Z`,
+    }));
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: { ...SESSION, events } as never,
+      resumeContext: {
+        task: null,
+        budget: { used: 3, limit: 20, remaining: 17, percent: 15 },
+        lastEvent: null,
+        resumeCommand: 'scopegrain session resume',
+      },
+    } as never);
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+    const detail = document.getElementById('session-detail') as HTMLElement;
+    expect(
+      detail.querySelectorAll('tbody tr').length,
+    ).toBe(100);
+    expect(screen.getByText(/100\/250 Events/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Show more \(150\)/ }));
+    expect(detail.querySelectorAll('tbody tr').length).toBe(200);
+  });
+
   it('omits tokenLimit chip and measures for a v1-shaped record (BC-VD-011)', async () => {
     vi.spyOn(api, 'sessions').mockResolvedValue({
       sessions: [SESSION], malformed: [], truncated: false,

@@ -50,6 +50,14 @@ export function GoalsView() {
   // Deep-link/pasted intent (#/goals/<id> or openGoal from Sessions):
   // highlight the target card and bring it into view (BC-VI-023).
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // Linked tasks start collapsed to 8 per goal (BC-VI-024).
+  const [expandedGoals, setExpandedGoals] = useState<Set<string>>(new Set());
+  const toggleGoalTasks = (gid: string) => setExpandedGoals((prev) => {
+    const next = new Set(prev);
+    if (next.has(gid)) next.delete(gid);
+    else next.add(gid);
+    return next;
+  });
   const cardRefs = useRef(new Map<string, HTMLElement>());
   useEffect(() => {
     const requested = consumeGoalRequest();
@@ -231,10 +239,12 @@ export function GoalsView() {
                   <ProgressBar pct={progress} label={g.title} />
                 </div>
 
-                {/* Linked tasks */}
+                {/* Linked tasks: first 8, the rest behind expand (BC-VI-024) */}
                 {g.tasks.length > 0 ? (
                   <div className="space-y-1">
-                    {g.tasks.map((tk) => (
+                    {(expandedGoals.has(g.id)
+                      ? g.tasks
+                      : g.tasks.slice(0, 8)).map((tk) => (
                       <TaskLinkRow
                         key={tk.id}
                         id={tk.id}
@@ -266,6 +276,18 @@ export function GoalsView() {
                         }
                       />
                     ))}
+                    {g.tasks.length > 8 ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleGoalTasks(g.id)}
+                        aria-expanded={expandedGoals.has(g.id)}
+                        className="text-xs text-primary underline-offset-4 hover:underline"
+                      >
+                        {expandedGoals.has(g.id)
+                          ? t('goals.showFewerTasks')
+                          : `${t('goals.showAllTasks')} (+${g.tasks.length - 8})`}
+                      </button>
+                    ) : null}
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">

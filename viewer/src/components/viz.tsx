@@ -167,29 +167,69 @@ export function TaskDag({
     return <div className="text-sm text-muted-foreground">{labels.empty}</div>;
   }
   const idSet = new Set(nodes.map((n) => n.id));
+  // Adjacency precomputed once, then Kahn layering in O(V+E) instead of
+  // rescanning every edge per node per pass (BC-VI-024).
+  const preds = new Map<string, string[]>();
+  const succs = new Map<string, string[]>();
+  const pushTo = (m: Map<string, string[]>, k: string, v: string) => {
+    const list = m.get(k);
+    if (list) list.push(v);
+    else m.set(k, [v]);
+  };
+  for (const e of edges) {
+    if (!idSet.has(e.from) || !idSet.has(e.to)) continue;
+    pushTo(preds, e.to, e.from);
+    pushTo(succs, e.from, e.to);
+  }
   const depth = new Map<string, number>();
-  const remaining = new Set(idSet);
-  const guard = nodes.length * 2;
-  let it = 0;
-  while (remaining.size && it < guard) {
-    it += 1;
-    for (const id of [...remaining]) {
-      const deps = edges.filter((e) => e.to === id && idSet.has(e.from));
-      if (deps.every((e) => depth.has(e.from))) {
-        depth.set(id, deps.length
-          ? Math.max(...deps.map((e) => depth.get(e.from)!)) + 1 : 0);
-        remaining.delete(id);
-      }
+  const indeg = new Map<string, number>(
+    nodes.map((n) => [n.id, (preds.get(n.id) ?? []).length]),
+  );
+  const queue = nodes
+    .filter((n) => indeg.get(n.id) === 0)
+    .map((n) => n.id);
+  const processed = new Set<string>();
+  for (let head = 0; head < queue.length; head += 1) {
+    const id = queue[head];
+    processed.add(id);
+    const d = depth.get(id) ?? 0;
+    for (const succ of succs.get(id) ?? []) {
+      depth.set(succ, Math.max(depth.get(succ) ?? 0, d + 1));
+      const left = (indeg.get(succ) ?? 0) - 1;
+      indeg.set(succ, left);
+      if (left === 0) queue.push(succ);
     }
   }
-  for (const id of remaining) depth.set(id, 0); // cycles land at layer 0
+  // Unprocessed (cyclic) nodes land at layer 0 — including ones that
+  // received a tentative depth from an acyclic predecessor.
+  for (const n of nodes) {
+    if (!processed.has(n.id)) depth.set(n.id, 0);
+  }
   const layers = new Map<number, string[]>();
-  for (const [id, d] of depth) {
+  for (const n of nodes) {
+    const d = depth.get(n.id) ?? 0;
     const l = layers.get(d) ?? [];
-    l.push(id);
+    l.push(n.id);
     layers.set(d, l);
   }
   const maxLayer = Math.max(...depth.values());
+  // Barycenter ordering within each layer (one forward sweep): order by
+  // the mean position of predecessors in the previous layer, ties keep
+  // input order — deterministic and crossing-reducing.
+  for (let d = 1; d <= maxLayer; d += 1) {
+    const layer = layers.get(d);
+    const prev = layers.get(d - 1);
+    if (!layer || !prev) continue;
+    const prevIndex = new Map(prev.map((id, i) => [id, i] as const));
+    const bary = (id: string): number => {
+      const ps = (preds.get(id) ?? []).filter((p) => prevIndex.has(p));
+      if (ps.length === 0) return Number.POSITIVE_INFINITY;
+      return ps.reduce((a, p) => a + prevIndex.get(p)!, 0) / ps.length;
+    };
+    const decorated = layer.map((id, i) => ({ id, i, b: bary(id) }));
+    decorated.sort((x, y) => (x.b === y.b ? x.i - y.i : x.b - y.b));
+    layers.set(d, decorated.map((x) => x.id));
+  }
   const W = 150;
   const H = 40;
   const GX = 40;

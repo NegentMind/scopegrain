@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { api, type GoalList } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -202,6 +203,43 @@ describe('GoalsView malformed surfacing', () => {
     const card = title.closest('[data-slot="card"]');
     expect(card?.className).toContain('ring-2');
     window.location.hash = '#/goals';
+  });
+
+  it('collapses linked tasks to 8 with show-all (BC-VI-024)', async () => {
+    const tasks = Array.from({ length: 20 }, (_, i) => ({
+      id: `task-${i}`,
+      title: `Task ${i}`,
+      state: 'ACT',
+      disposition: null,
+      priority: null,
+      type: null,
+      planKey: null,
+    }));
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: '22222222-2222-4222-8222-222222222222',
+        title: 'Many tasks',
+        description: null,
+        status: 'open',
+        horizon: null,
+        metrics: null,
+        tasks,
+        taskCount: 20, tasksDone: 0, progress: 0,
+      }],
+      malformed: [],
+    } as never);
+    const user = userEvent.setup();
+    render(<GoalsView />);
+
+    expect(await screen.findByText('Task 0')).toBeInTheDocument();
+    expect(screen.getByText('Task 7')).toBeInTheDocument();
+    expect(screen.queryByText('Task 8')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Show all tasks \(\+12\)/ }));
+    expect(screen.getByText('Task 19')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(screen.queryByText('Task 19')).toBeNull();
   });
 
   it('warns when the goals read window is truncated (BC-VI-008)', async () => {

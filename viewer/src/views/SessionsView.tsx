@@ -56,6 +56,13 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
   const cardRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef(false);
   const [expandedCtx, setExpandedCtx] = useState<Set<number>>(new Set());
+  // Bounded DOM for long sessions (BC-VI-024): newest 100 events first,
+  // more on demand; reset when switching sessions.
+  const [visibleEvents, setVisibleEvents] = useState(100);
+  useEffect(() => {
+    setVisibleEvents(100);
+    setExpandedCtx(new Set());
+  }, [id]);
   // Freeze the parent's fresh-open decision at mount: the parent's
   // prev-value state flips right after this first render, before the
   // session payload has loaded.
@@ -202,7 +209,7 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {[...s.events].reverse().map((ev, i) => (
+              {[...s.events].reverse().slice(0, visibleEvents).map((ev, i) => (
                 <TableRow key={i}>
                   <TableCell className="whitespace-nowrap font-mono tabular-nums text-xs">
                     {fmtDateTime(ev.at, locale)}
@@ -266,6 +273,22 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
             </TableBody>
           </Table>
         )}
+        {s.events.length > visibleEvents ? (
+          <div className="flex items-center gap-3 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setVisibleEvents((n) => n + 100)}
+            >
+              {t('sessions.showMore')} ({s.events.length - visibleEvents})
+            </Button>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {Math.min(visibleEvents, s.events.length)}/{s.events.length}{' '}
+              {t('sessions.events')}
+            </span>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );
