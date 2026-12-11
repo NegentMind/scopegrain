@@ -133,6 +133,13 @@ export function ArtifactsView() {
 
   const all = list.items;
   const artifactCount = all.length;
+  // Single tab stop on the visible selection, else the first row, so
+  // filtering/reloading never orphans the table (BC-VI-013).
+  const stopIdx = Math.max(0, all.findIndex(
+    (x) => sel?.type === 'artifact' && x.id === sel.id));
+  const docStopIdx = Math.max(0, (docs.data?.docs ?? []).findIndex(
+    (d) => sel?.type === 'doc' && d.name === sel.name));
+  const docsRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
   const malformed = list.malformed;
   const docCount = docs.data?.docs.length ?? 0;
 
@@ -203,7 +210,7 @@ export function ArtifactsView() {
                           }
                           selected={sel?.type === 'artifact' && sel.id === a.id}
                           onSelect={() => setSel({ type: 'artifact', id: a.id })}
-                          tabIndex={sel?.type !== 'artifact' && i === 0 ? 0 : undefined}
+                          tabIndex={i === stopIdx ? 0 : -1}
                           className="animate-in fade-in-50 duration-200"
                         >
                           <TableCell className="whitespace-nowrap">
@@ -268,10 +275,11 @@ export function ArtifactsView() {
                   <EmptyBox>{t('artifacts.docEmpty')}</EmptyBox>
                 ) : (
                   <ScrollArea className="max-h-80">
-                    <ul className="space-y-1.5">
-                      {docs.data?.docs.map((d) => (
+                    <ul className="space-y-1.5" {...docsRoving}>
+                      {(docs.data?.docs ?? []).map((d, i) => (
                         <li key={`${d.dir}/${d.name}`}>
                           <DocListItem
+                            tabIndex={i === docStopIdx ? 0 : -1}
                             id={`artifact-doc-row-${d.name}`}
                             expanded={sel?.type === 'doc' && sel.name === d.name}
                             controlsId={

@@ -178,6 +178,7 @@ export function CapturesView() {
 
   const captures = list.items;
   const malformed = list.malformed;
+  const stopIdx = Math.max(0, captures.findIndex((c) => c.id === openId));
   const selected = captures.find((c) => c.id === openId) ?? null;
   const byStatus = new Map<string, number>();
   for (const c of captures) {
@@ -244,7 +245,7 @@ export function CapturesView() {
                         setOpenId(c.id);
                       }
                     }}
-                    tabIndex={openId === null && i === 0 ? 0 : undefined}
+                    tabIndex={i === stopIdx ? 0 : -1}
                     aria-expanded={openId === c.id}
                     aria-controls={openId === c.id ? 'capture-detail' : undefined}
                   >

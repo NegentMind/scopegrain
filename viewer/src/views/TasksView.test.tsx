@@ -234,6 +234,68 @@ describe('TasksView pagination (BC-VI-007)', () => {
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('arrows move focus and selection with a single tab stop (BC-VI-013)', async () => {
+    const C: TaskSummary = { ...B, id: 'c'.repeat(64), title: 'Gamma task' };
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B, C], [], false));
+    vi.spyOn(api, 'task').mockImplementation(async (id: string) => ({
+      task: {
+        ...(id === A.id ? A : id === B.id ? B : C),
+        contract: `contract-for-${id === A.id ? 'A' : id === B.id ? 'B' : 'C'}`,
+        contractTruncated: false, authorContext: 'a',
+        authorContextTruncated: false, scope: [], verification: null,
+        review: null, history: [],
+      } as unknown as TaskDetail,
+    }));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const alphaRow = (await screen.findByText('Alpha task'))
+      .closest('tr') as HTMLElement;
+    expect(alphaRow).not.toBeNull();
+    const rows = () => Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
+
+    alphaRow.focus();
+    await user.keyboard('{ArrowDown}');
+    // First arrow from no selection opens the detail (like Enter).
+    expect(await screen.findByText('contract-for-B')).toBeInTheDocument();
+
+    // Escape returns focus to the Beta row (BC-VI-009); the next arrow
+    // moves selection+focus without stealing to the detail.
+    await user.keyboard('{Escape}');
+    const betaRow = screen.getByText('Beta task').closest('tr') as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(betaRow));
+    // Escape reset the selection to null, so the next arrow is a fresh
+    // open: detail focuses again (BC-VI-009 gate). Selection + the
+    // single tab stop still land on Gamma.
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByText('contract-for-C')).toBeInTheDocument();
+    const gammaRow = screen.getAllByText('Gamma task')[0]
+      .closest('tr') as HTMLElement;
+    expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(gammaRow.tabIndex).toBe(0);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(gammaRow));
+  });
+
+  it('keeps a tab stop when the selected task is filtered out (BC-VI-013)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Beta task'));
+    const input = await screen.findByLabelText('Filter…');
+    await user.type(input, 'Alpha');
+
+    const alphaRow = await screen.findByText('Alpha task');
+    void alphaRow;
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows).toHaveLength(1);
+    expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+  });
+
   it('keeps the detail panel alive when the list query fails (BC-VD-001)', async () => {
     vi.spyOn(api, 'tasks').mockRejectedValue(new Error('tasks down'));
     render(<TooltipProvider><TasksView /></TooltipProvider>);

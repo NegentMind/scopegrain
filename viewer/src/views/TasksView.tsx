@@ -192,6 +192,9 @@ export function TasksView() {
       ].some((v) => typeof v === 'string'
         && normalizeForSearch(v).includes(needle))));
   }, [all, fState, fBacklog, fPriority, fType, fDisposition, q]);
+  // Single tab stop on the visible selection, else the first row, so
+  // filtering the selected task out never orphans the table (BC-VI-013).
+  const stopIdx = Math.max(0, tasks.findIndex((x) => x.id === selected));
 
   const hasActiveFilters = q.trim() !== '' || fState !== '' || fBacklog !== ''
     || fPriority !== '' || fType !== '' || fDisposition !== '';
@@ -351,7 +354,7 @@ export function TasksView() {
                       id={`task-row-${task.id}`}
                       selected={selected === task.id}
                       onSelect={() => setSelected(task.id)}
-                      tabIndex={selected === null && i === 0 ? 0 : undefined}
+                      tabIndex={i === stopIdx ? 0 : -1}
                       aria-expanded={selected === task.id}
                       aria-controls="task-detail"
                       className="animate-in fade-in-50 duration-200"

@@ -367,6 +367,36 @@ describe('PlansView malformed surfacing', () => {
       screen.queryByText('No plans recorded.'),
     ).not.toBeInTheDocument();
   });
+
+  it('arrows move selection between plan buttons with one tab stop (BC-VI-013)', async () => {
+    const second: PlanSummary = { ...LEGACY_SUMMARY, key: 'second-plan' };
+    mockPlansList([LEGACY_SUMMARY, second], []);
+    vi.spyOn(api, 'plan').mockResolvedValue(LEGACY_DETAIL);
+    const user = userEvent.setup();
+    renderPlans();
+
+    const first = await screen.findByRole('button', { name: /legacy-plan/i });
+    const secondBtn = await screen.findByRole('button', { name: /second-plan/i });
+    const stops = () => Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="roving-row"]'),
+    ).filter((el) => el.tabIndex === 0);
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toBe(first);
+
+    first.focus();
+    await user.keyboard('{ArrowDown}');
+
+    await waitFor(() =>
+      expect(secondBtn).toHaveAttribute('aria-expanded', 'true'));
+    // Detail focus gate (BC-VI-009) may move focus into the panel on the
+    // first open; Escape returns it to the row, then focus is the row.
+    if (document.activeElement !== secondBtn) {
+      await user.keyboard('{Escape}');
+    }
+    await waitFor(() => expect(document.activeElement).toBe(secondBtn));
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toBe(secondBtn);
+  });
 });
 
 describe('PlansView pagination', () => {

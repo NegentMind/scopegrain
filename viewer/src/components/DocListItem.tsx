@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { handleRovingKeys } from '@/components/SelectableRow';
 import { cn } from '@/lib/utils';
 
 // Selectable list-row button for document lists (plan docs, artifact docs):
@@ -16,6 +17,7 @@ export function DocListItem({
   id,
   expanded,
   controlsId,
+  tabIndex,
 }: {
   selected: boolean;
   onSelect: () => void;
@@ -27,10 +29,15 @@ export function DocListItem({
   id?: string;
   expanded?: boolean;
   controlsId?: string;
+  /** Roving tab stop managed by the parent list (BC-VI-013). */
+  tabIndex?: number;
 }) {
   return (
     <button
       type="button"
+      data-slot="roving-row"
+      tabIndex={tabIndex}
+      onKeyDown={(e) => handleRovingKeys(e, '[data-slot="roving-row"]')}
       id={id}
       aria-expanded={expanded}
       aria-controls={controlsId}

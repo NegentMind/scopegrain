@@ -15,6 +15,8 @@ import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { RefreshDot } from '@/components/ViewSection';
+import { SelectableRow, useRovingTabindex } from '@/components/SelectableRow';
+import { focusRowById } from '@/lib/focusDetail';
 import { usePoll } from '@/components/viz';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
@@ -128,6 +130,7 @@ export function ApprovalsView() {
     },
   });
   const [openId, setOpenId] = useState<string | null>(null);
+  const roving = useRovingTabindex<HTMLTableSectionElement>();
   usePoll(list.reload);
 
   if (list.loading) return <ListSkeleton label={t('common.loading')} />;
@@ -136,6 +139,7 @@ export function ApprovalsView() {
   }
   const approvals = list.items;
   const malformed = list.malformed;
+  const stopIdx = Math.max(0, approvals.findIndex((a) => a.id === openId));
 
   return (
     <div>
@@ -160,19 +164,24 @@ export function ApprovalsView() {
                   <TableHead>{t('common.updatedAt')}</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
-                {approvals.map((a) => (
-                  <TableRow key={a.id} className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-                    tabIndex={0}
+              <TableBody {...roving}>
+                {approvals.map((a, i) => (
+                  <SelectableRow
+                    key={a.id}
+                    id={`approval-row-${a.id}`}
+                    selected={openId === a.id}
+                    tabIndex={i === stopIdx ? 0 : -1}
                     aria-expanded={openId === a.id}
                     aria-controls={openId === a.id ? `approval-detail-${a.id}` : undefined}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault(); // Space must not scroll the page
-                        setOpenId(openId === a.id ? null : a.id);
+                    onSelect={() => {
+                      if (openId === a.id) {
+                        setOpenId(null);
+                        focusRowById(`approval-row-${a.id}`);
+                      } else {
+                        setOpenId(a.id);
                       }
                     }}
-                    onClick={() => setOpenId(openId === a.id ? null : a.id)}>
+                  >
                     <TableCell>
                       <Badge variant="outline" className={cn(toneClasses(TONE[a.status] ?? 'neutral').badge)}>
                         {te('appr', a.status)}
@@ -184,7 +193,7 @@ export function ApprovalsView() {
                     <TableCell className="text-xs text-muted-foreground" title={a.updatedAt}>
                       {fmtRel(a.updatedAt, locale)}
                     </TableCell>
-                  </TableRow>
+                  </SelectableRow>
                 ))}
               </TableBody>
             </Table>
@@ -218,7 +227,11 @@ export function ApprovalsView() {
         <ApprovalDetail
           id={openId}
           regionId={`approval-detail-${openId}`}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            const closing = openId;
+            setOpenId(null);
+            focusRowById(`approval-row-${closing}`);
+          }}
         />
       )}
     </div>

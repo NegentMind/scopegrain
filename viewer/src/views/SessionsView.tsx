@@ -205,6 +205,7 @@ export function SessionsView() {
 
   const sessions = list.items;
   const malformed = list.malformed;
+  const stopIdx = Math.max(0, sessions.findIndex((s) => s.id === openId));
 
   return (
     <div>
@@ -256,7 +257,7 @@ export function SessionsView() {
                         setOpenId(s.id);
                       }
                     }}
-                    tabIndex={openId === null && i === 0 ? 0 : undefined}
+                    tabIndex={i === stopIdx ? 0 : -1}
                     aria-expanded={openId === s.id}
                     aria-controls={openId === s.id ? 'session-detail' : undefined}
                     className="animate-in fade-in-50 duration-200"

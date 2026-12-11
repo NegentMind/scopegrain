@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -102,6 +102,40 @@ describe('ApprovalsView history rendering', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     clearApiCache();
+  });
+
+  it('keeps a single tab stop and arrows move selection (BC-VI-013)', async () => {
+    const second: ApprovalSummary = { ...SUMMARY, id: 'b'.repeat(64) };
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY, second], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockImplementation(async (id: string) => ({
+      approval: {
+        ...DETAIL, id,
+        question: id === APPROVAL_ID ? 'First question?' : 'Second question?',
+      },
+    }));
+    const user = userEvent.setup();
+    renderApprovals();
+
+    expect(await screen.findByText(APPROVAL_ID.slice(0, 8)))
+      .toBeInTheDocument();
+    const rows = () => Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows()).toHaveLength(2);
+    expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
+
+    rows()[0].focus();
+    await user.keyboard('{ArrowDown}');
+
+    // The detail region for the second approval mounts (its question
+    // field is not rendered; the region id is the observable).
+    await waitFor(() => expect(rows()[1])
+      .toHaveAttribute('aria-expanded', 'true'));
+    expect(document.getElementById(`approval-detail-${second.id}`))
+      .not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(rows()[1]));
+    expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
   });
 
   it('shows the real answers count and renders history answers in the detail', async () => {

@@ -90,6 +90,7 @@ export function ReportsView() {
   }, [selected, detail.data]);
 
   const reports = list.items;
+  const stopIdx = Math.max(0, reports.findIndex((r) => r === selected));
   // The reports endpoint surfaces malformed filenames (MALFORMED_NAME /
   // INVALID_PATH) alongside the valid list; render them via MalformedNote.
   const malformed = list.malformed;
@@ -130,7 +131,7 @@ export function ReportsView() {
                     id={reportRowId(name)}
                     selected={selected === name}
                     onSelect={() => setSelected(name)}
-                    tabIndex={selected === null && i === 0 ? 0 : undefined}
+                    tabIndex={i === stopIdx ? 0 : -1}
                     aria-expanded={selected === name}
                     aria-controls={
                       selected === name ? REPORT_DETAIL_ID : undefined

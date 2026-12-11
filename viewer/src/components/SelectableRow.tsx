@@ -2,13 +2,55 @@ import * as React from 'react';
 import { TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
-// Selectable table row with the roving-tabindex contract: only the selected
-// row is a tab stop (tabIndex={selected ? 0 : -1}), selection is announced
-// via aria-selected + data-state="selected" (which also paints the selected
-// background through TableRow's own styles), and Enter/Space activate.
-// Pass tabIndex explicitly when nothing is selected but the list must stay
-// keyboard-reachable (e.g. first row), and combine with useRovingTabindex
-// on the <tbody> for ArrowUp/ArrowDown navigation.
+// Shared roving-tabindex keyboard handling for selectable rows (table
+// rows and button rows alike, BC-VI-013): ArrowDown/ArrowUp move focus
+// AND selection to the neighbouring item, Home/End jump to the first/
+// last. Selection follows focus by clicking the target item, whose own
+// onSelect/onClick then runs the view's selection logic (including
+// toggle-close semantics for a different row). Returns true when the
+// key was handled. The current item is found via `selector` inside the
+// closest tbody/ul (falling back to the parent).
+export function handleRovingKeys(
+  e: React.KeyboardEvent,
+  selector = '[data-slot="selectable-row"]',
+): boolean {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp'
+    && e.key !== 'Home' && e.key !== 'End') {
+    return false;
+  }
+  const current = e.currentTarget as HTMLElement;
+  const container = current.closest('tbody, ul') ?? current.parentElement;
+  if (!container) return false;
+  const items = Array.from(
+    container.querySelectorAll<HTMLElement>(selector),
+  );
+  const index = items.indexOf(current);
+  if (index === -1 || items.length === 0) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  const target = e.key === 'Home'
+    ? items[0]
+    : e.key === 'End'
+      ? items[items.length - 1]
+      : items[index + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (target && target !== current) {
+    target.focus();
+    target.click();
+  }
+  return true;
+}
+
+// Selectable table row with the roving-tabindex contract: exactly one
+// row carries the tab stop (tabIndex={0}) — the selected row when it is
+// present in the rendered list, otherwise the first row, so the table
+// stays keyboard-reachable when the selection is filtered out (views
+// compute that stop index; see BC-VI-013). Selection state is announced
+// via data-state="selected" (which also paints the selected background
+// through TableRow's own styles) plus aria-expanded/aria-controls from
+// the view; aria-selected is deliberately NOT used because a bare <tr>
+// outside a grid has no row-selection semantics to attach it to.
+// Enter/Space activate; arrows move focus and selection together (see
+// handleRovingKeys) and are handled here so button rows can share them.
 export function SelectableRow({
   selected,
   onSelect,
@@ -25,7 +67,6 @@ export function SelectableRow({
     <TableRow
       data-slot="selectable-row"
       data-state={selected ? 'selected' : undefined}
-      aria-selected={selected}
       tabIndex={tabIndex ?? (selected ? 0 : -1)}
       onClick={(e) => {
         onClick?.(e);
@@ -34,6 +75,7 @@ export function SelectableRow({
       onKeyDown={(e) => {
         onKeyDown?.(e);
         if (e.defaultPrevented) return;
+        if (handleRovingKeys(e)) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault(); // Space must not scroll the page
           onSelect();
@@ -48,34 +90,26 @@ export function SelectableRow({
   );
 }
 
-// Roving tabindex for a list of SelectableRow children. Attach to the
-// <tbody>/<div> wrapper: arrows move focus between rows and the last-focused
-// row keeps the tab stop, so Tab returns to it instead of restarting.
-export function useRovingTabindex<T extends HTMLElement>() {
+// Roving-tabindex stop management for a list of selectable items
+// (SelectableRow <tr>s or button rows marked with the same selector).
+// Attach to the <tbody>/<ul> container: when an item takes focus it
+// becomes the single tab stop and the others drop to -1, so Tab returns
+// to the last-focused item instead of restarting at the first. Arrow
+// navigation itself lives in handleRovingKeys on each item.
+export function useRovingTabindex<T extends HTMLElement>(
+  selector = '[data-slot="selectable-row"]',
+) {
   const ref = React.useRef<T>(null);
 
   const onFocus = React.useCallback((e: React.FocusEvent<T>) => {
     const target = e.target as HTMLElement;
-    if (target.dataset.slot !== 'selectable-row') return;
+    if (!target.matches(selector)) return;
     ref.current
-      ?.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]')
+      ?.querySelectorAll<HTMLElement>(selector)
       .forEach((row) => {
         row.tabIndex = row === target ? 0 : -1;
       });
-  }, []);
+  }, [selector]);
 
-  const onKeyDown = React.useCallback((e: React.KeyboardEvent<T>) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const rows = Array.from(
-      ref.current?.querySelectorAll<HTMLElement>(
-        '[data-slot="selectable-row"]',
-      ) ?? [],
-    );
-    const index = rows.indexOf(e.target as HTMLElement);
-    if (index === -1) return;
-    e.preventDefault();
-    rows[e.key === 'ArrowDown' ? index + 1 : index - 1]?.focus();
-  }, []);
-
-  return { ref, onFocus, onKeyDown };
+  return { ref, onFocus };
 }

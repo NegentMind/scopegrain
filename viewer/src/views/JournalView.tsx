@@ -81,6 +81,7 @@ export function JournalView() {
 
   const ops = list.items;
   const malformed = list.malformed;
+  const stopIdx = Math.max(0, ops.findIndex((o) => o.operationId === selected));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -123,7 +124,7 @@ export function JournalView() {
                     id={`journal-row-${op.operationId}`}
                     selected={selected === op.operationId}
                     onSelect={() => setSelected(op.operationId)}
-                    tabIndex={selected === null && i === 0 ? 0 : undefined}
+                    tabIndex={i === stopIdx ? 0 : -1}
                     aria-expanded={selected === op.operationId}
                     aria-controls="journal-detail"
                     className="animate-in fade-in-50 duration-200"

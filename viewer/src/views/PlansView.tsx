@@ -37,6 +37,7 @@ import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { usePoll } from '@/components/viz';
 import { openTask } from '@/lib/nav';
 import { focusRowById } from '@/lib/focusDetail';
+import { handleRovingKeys, useRovingTabindex } from '@/components/SelectableRow';
 import { Markdown } from '@/components/Markdown';
 import {
   hasVisiblePlanMemberDirection,
@@ -104,6 +105,10 @@ export function PlansView() {
     plans.reload();
     docs.reload();
   });
+  // Roving tab stops for the button rows (BC-VI-013): one stop per list,
+  // arrows move focus+selection via handleRovingKeys on each button.
+  const plansRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
+  const docsRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
 
   // No whole-view early returns (BC-VD-001): a failed endpoint degrades
   // only its own section. Non-fatal reload failures keep the loaded pages
@@ -113,6 +118,10 @@ export function PlansView() {
   const semantic = plans.items;
   const malformed = plans.malformed;
   const docList = docs.items;
+  const planStopIdx = Math.max(0, semantic.findIndex(
+    (p) => sel?.kind === 'plan' && p.key === sel.key));
+  const docStopIdx = Math.max(0, docList.findIndex(
+    (d) => sel?.kind === 'doc' && d.name === sel.name));
 
   // Closing returns focus to the row that opened the detail (BC-VI-009);
   // Escape reaches this via DocPanel's onClose handler.
@@ -141,12 +150,13 @@ export function PlansView() {
           ) : semantic.length === 0 ? (
             <EmptyBox>{t('plans.empty')}</EmptyBox>
           ) : (
-            <ul className="space-y-1.5">
-              {semantic.map((p) => (
+            <ul className="space-y-1.5" {...plansRoving}>
+              {semantic.map((p, i) => (
                 <PlanRow
                   key={p.key}
                   plan={p}
                   active={sel?.kind === 'plan' && sel.key === p.key}
+                  tabIndex={i === planStopIdx ? 0 : -1}
                   onSelect={() => setSel({ kind: 'plan', key: p.key })}
                 />
               ))}
@@ -193,12 +203,13 @@ export function PlansView() {
             <EmptyBox>{t('plans.docEmpty')}</EmptyBox>
           ) : (
             <ScrollArea className="max-h-96">
-              <ul className="space-y-1.5">
-                {docList.map((d) => (
+              <ul className="space-y-1.5" {...docsRoving}>
+                {docList.map((d, i) => (
                   <DocRow
                     key={d.name}
                     doc={d}
                     active={sel?.kind === 'doc' && sel.name === d.name}
+                    tabIndex={i === docStopIdx ? 0 : -1}
                     onSelect={() => setSel({ kind: 'doc', name: d.name })}
                   />
                 ))}
@@ -269,10 +280,12 @@ export function PlansView() {
 function DocRow({
   doc: d,
   active,
+  tabIndex,
   onSelect,
 }: {
   doc: PlanDocSummary;
   active: boolean;
+  tabIndex: number;
   onSelect: () => void;
 }) {
   const te = useTEnum();
@@ -281,6 +294,9 @@ function DocRow({
     <li>
       <button
         type="button"
+        data-slot="roving-row"
+        tabIndex={tabIndex}
+        onKeyDown={(e) => handleRovingKeys(e, '[data-slot="roving-row"]')}
         id={`doc-row-${d.name}`}
         aria-expanded={active}
         aria-controls={active ? 'plan-detail' : undefined}
@@ -314,10 +330,12 @@ function DocRow({
 function PlanRow({
   plan: p,
   active,
+  tabIndex,
   onSelect,
 }: {
   plan: PlanSummary;
   active: boolean;
+  tabIndex: number;
   onSelect: () => void;
 }) {
   const t = useT();
@@ -326,6 +344,9 @@ function PlanRow({
     <li>
       <button
         type="button"
+        data-slot="roving-row"
+        tabIndex={tabIndex}
+        onKeyDown={(e) => handleRovingKeys(e, '[data-slot="roving-row"]')}
         id={`plan-row-${p.key}`}
         aria-expanded={active}
         aria-controls={active ? 'plan-detail' : undefined}
