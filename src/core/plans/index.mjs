@@ -1306,10 +1306,30 @@ export function preparePlan(ctx, input) {
   };
   validatePlanShape(plan, 'prepared plan');
   const planRel = `${ctx.config.paths.plans}/${clean.key}.json`;
+  const planContent = assertDoc(JSON.stringify(plan, null, 2) + '\n', 'plan');
   files.push({
     rel: planRel,
     abs: planFileAbs(ctx, clean.key),
-    content: assertDoc(JSON.stringify(plan, null, 2) + '\n', 'plan'),
+    content: planContent,
+  });
+  // Membership mirror: the plan document is the only source of plan
+  // governance (DAG, owner-decision, closeContract). If it is deleted or
+  // renamed, planMembershipsForTask must fail closed instead of silently
+  // returning no memberships; the mirror proves a plan once governed this
+  // key. It lives in a subdirectory so plan listings never see it, and it
+  // is retired by hand (documented) when a plan is decommissioned.
+  const mirrorRel = `${ctx.config.paths.plans}/.members/${clean.key}.json`;
+  files.push({
+    rel: mirrorRel,
+    abs: resolveInside(ctx.projectRoot, mirrorRel, 'plan mirror'),
+    content: assertDoc(JSON.stringify({
+      schemaVersion: 1,
+      planKey: clean.key,
+      members: tasks.map((t) => ({
+        key: t.key, id: t.id, dependsOn: t.dependsOn,
+      })),
+      writtenAt: at,
+    }, null, 2) + '\n', 'plan mirror'),
   });
   return { plan, files };
 }
@@ -1518,6 +1538,65 @@ export function planMembershipsForTask(ctx, taskId) {
       + `(${first.error.code}: ${first.error.message}); repair or remove it before lifecycle transitions`);
     /** @type {any} */ (e).malformed = listed.malformed;
     throw e;
+  }
+  const planKeys = new Set(listed.plans.map((p) => p.key));
+  // Membership mirrors: a plan that once governed members must never vanish
+  // silently. A mirror without its source plan means the document was
+  // deleted or renamed under the members' feet, so the governance gate fails
+  // closed for the tasks the mirror lists. Blocking every task would let one
+  // stray file stop the whole project; the mirror names its members, so the
+  // block is exact.
+  const mirrorDir = path.join(plansDirAbs(ctx), '.members');
+  const mst = lstatOrNull(mirrorDir);
+  if (mst) {
+    if (mst.isSymbolicLink() || !mst.isDirectory()) {
+      throw err('PLAN_GOVERNANCE_UNREADABLE',
+        `plan membership mirror path '${mirrorDir}' is not a real directory`);
+    }
+    const needle0 = taskId.toLowerCase();
+    for (const name of fs.readdirSync(mirrorDir).sort()) {
+      if (!name.endsWith('.json')) continue;
+      const abs = path.join(mirrorDir, name);
+      const st = lstatOrNull(abs);
+      if (!st || st.isSymbolicLink() || !st.isFile()) {
+        throw err('PLAN_GOVERNANCE_UNREADABLE',
+          `plan membership mirror '${name}' is not a regular file; `
+          + 'repair or remove it before lifecycle transitions');
+      }
+      const key = name.slice(0, -'.json'.length);
+      let mirror;
+      try {
+        const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+        if (limited.exceeded) throw err('DOCUMENT_TOO_LARGE', name);
+        mirror = JSON.parse(decodeUtf8Strict(limited.content, 'MALFORMED', name));
+      } catch (e) {
+        throw err('PLAN_GOVERNANCE_UNREADABLE',
+          `cannot read plan membership mirror '${name}': `
+          + `${e.code ?? 'MALFORMED'}: ${e.message}`);
+      }
+      if (mirror === null || typeof mirror !== 'object'
+          || mirror.planKey !== key || !Array.isArray(mirror.members)
+          || !mirror.members.every((m) => m !== null && typeof m === 'object'
+            && typeof m.id === 'string')) {
+        throw err('PLAN_GOVERNANCE_UNREADABLE',
+          `plan membership mirror '${name}' is malformed; `
+          + 'repair or remove it before lifecycle transitions');
+      }
+      if (!planKeys.has(key)
+          && mirror.members.some((m) => m.id.toLowerCase() === needle0)) {
+        throw err('PLAN_GOVERNANCE_MISSING',
+          `plan '${key}' governed this task but its source file is gone; `
+          + `restore ${key}.json or retire ${path.join('.members', name)} deliberately`);
+      }
+    }
+  }
+  // A task naming a plan that does not exist is the same silent relaxation:
+  // the plan's gates would apply to nobody.
+  const task = getTask(ctx, taskId);
+  if (typeof task.planKey === 'string' && !planKeys.has(task.planKey)) {
+    throw err('PLAN_GOVERNANCE_MISSING',
+      `task ${taskId} declares planKey '${task.planKey}' but that plan does not exist; `
+      + 'restore the plan file before transitions');
   }
   const needle = taskId.toLowerCase();
   const out = [];
@@ -1912,8 +1991,8 @@ export function createOwnedPlanStore(ctx, options) {
     const { projectRoot } = resolveWorkspaceState(bound);
     resolveInside(projectRoot, planRel, 'plan source');
     resolveInside(projectRoot, ownershipRel, 'plan ownership');
-    const planFile = prepared.files.at(-1);
-    if (planFile.rel !== planRel) {
+    const planFile = prepared.files.find((f) => f.rel === planRel);
+    if (!planFile) {
       throw err('INTERNAL', 'prepared plan file does not match its path');
     }
     const planBytes = Buffer.from(planFile.content, 'utf8');
@@ -1954,14 +2033,25 @@ export function createOwnedPlanStore(ctx, options) {
       }
     }
     // Member task files stay in the task domain: legacy all-or-nothing
-    // writer, byte-identical. A failed journal op afterwards can leave
-    // inert unreferenced task files - never a committed plan missing
-    // them (the reverse ordering is strictly worse).
-    const taskFiles = prepared.files.filter((f) => f.rel !== planRel);
+    // writer, byte-identical. The membership mirror is not a task file: it
+    // is written around the journaled plan create so a failed create never
+    // leaves an orphan mirror. A failed journal op afterwards can leave
+    // inert unreferenced task files - never a committed plan missing them
+    // (the reverse ordering is strictly worse).
+    const mirrorPrefix = `${privateCtx.config.paths.plans}/.members/`;
+    const mirrorFile = prepared.files.find(
+      (f) => f.rel.startsWith(mirrorPrefix));
+    const taskFiles = prepared.files.filter((f) =>
+      f.rel !== planRel && !f.rel.startsWith(mirrorPrefix));
     const appliedTasks = applyExclusiveFiles(projectRoot, taskFiles);
     let built = null;
-    const journal = applyJournaledRecordCreation(bound, (identity) => {
-      const planFile = prepared.files.at(-1);
+    if (mirrorFile) {
+      applyExclusiveFiles(projectRoot, [mirrorFile]);
+    }
+    let journal;
+    try {
+      journal = applyJournaledRecordCreation(bound, (identity) => {
+        const planFile = prepared.files.find((f) => f.rel === planRel);
       const sourceBytes = Buffer.from(planFile.content, 'utf8');
       const owned = validatePlanOwnership(buildPlanOwnership({
         recordId: record.key, sourceRevision: 0, sourceRel: planRel,
@@ -1982,6 +2072,12 @@ export function createOwnedPlanStore(ctx, options) {
           file: { rel: ownershipRel, content: sidecarBytes } },
       ];
     });
+    } catch (e) {
+      if (mirrorFile) {
+        removeIfExists(resolveInside(projectRoot, mirrorFile.rel, 'plan mirror'));
+      }
+      throw e;
+    }
     return { mode: 'applied', record: built.record,
       sourceRel: built.sourceRel, ownershipRel: built.ownershipRel,
       taskFiles: appliedTasks.files,
@@ -2481,8 +2577,8 @@ export function goalRollup(ctx, goalId) {
   const listed = listGoals(ctx);
   if (listed.truncated) {
     throw err('GOAL_LOG_TRUNCATED',
-      `goals log exceeds the readable window (${listed.tail} entries); `
-      + 'goal rollup cannot resolve goal ids — archive goals.jsonl and retry');
+      'goals log exceeds the readable window; '
+      + 'goal rollup cannot resolve goal ids — compact the goals log below the byte window and retry');
   }
   const goal = listed.goals.find(
     (g) => g.id.toLowerCase() === goalId.toLowerCase());

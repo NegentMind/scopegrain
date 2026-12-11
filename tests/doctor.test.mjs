@@ -191,6 +191,28 @@ test('operational checks: malformed journal outbox entry fails', () => {
   } finally { cleanup(dir); }
 });
 
+test('operational checks: legacy head without pendingOperations still reports pendings and age', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    writeJson(dir, '.scopegrain/state/journal/head.json',
+      { schemaVersion: 1, lastSequence: 1, activeOperation: null });
+    const idxName = '123e4567-e89b-42d3-a456-000000000001.json';
+    writeJson(dir, `.scopegrain/state/journal/outbox/${idxName}`, {
+      schemaVersion: 1,
+      operationId: '123e4567-e89b-42d3-a456-000000000001',
+      intentDigest: 'a'.repeat(64),
+    });
+    const idxAbs = path.join(dir, '.scopegrain/state/journal/outbox', idxName);
+    const old = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+    fs.utimesSync(idxAbs, old, old);
+    const report = doctor(ctx);
+    const check = report.checks.find((c) => c.name === 'journal');
+    assert.ok(check, 'journal check present');
+    assert.match(check.detail, /1 pending projection\(s\)/);
+    assert.match(check.detail, /oldest index \d{4}-\d{2}-\d{2}T/);
+  } finally { cleanup(dir); }
+});
+
 test('operational checks: malformed vantadb enrollment fails', () => {
   const { dir, ctx } = bootstrapped();
   try {

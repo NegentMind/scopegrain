@@ -10,17 +10,24 @@ import { resolveContext } from '../src/core/context.mjs';
 import { canonicalDigest } from '../src/core/digests.mjs';
 import { loadJournalPolicy, loadLimits } from '../src/core/policy.mjs';
 import {
-  ackJournalEvent, applyJournaledCreation, compactJournal, getJournalEvent, getJournalOperation,
-  listJournalAcked, listJournalPending, prepareJournalRecovery, recoverJournalOperation,
+  ackJournalEvent, applyJournaledCreation, buildRetirementReceipts, compactJournal, countJournalPending,
+  getJournalEvent, getJournalOperation,
+  listJournalAcked, listJournalPending, prepareJournalRecovery, previewJournalCompaction,
+  recoverJournalOperation,
 } from '../src/core/journal.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import { createVantaDBProjector } from '../src/integrations/vantadb.mjs';
 import { VALID_ANSWERS, cleanup, makeTempDir, trySymlink, writeFile, writeJson }
   from './helpers.mjs';
 
-function fixture() {
+function fixture(enrolled = true) {
   const dir = makeTempDir('journal-recovery');
   writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+  // Enrolled project: without vantadb.json the journal enqueues no
+  // projection (BC-CORE-006), and these cases exercise the pending/ack flows.
+  if (enrolled) {
+    writeJson(dir, '.scopegrain/vantadb.json', { schemaVersion: 1 });
+  }
   const ctx = resolveContext({ project: dir, config: '.scopegrain/config.json' });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],
@@ -604,6 +611,158 @@ test('an intent-less operation residue never wedges acked listing or compaction'
       { action: 'abandon-prepared', expectedIntentDigest: r.intentDigest,
         reason: 'operator decision' }).state, 'abandoned');
     assert.deepEqual(fs.readFileSync(operationFile(f, r, 'recovery.json')), receipt);
+  } finally { cleanup(f.dir); }
+});
+
+test('retire-pending archives unprojected operations with a receipt', () => {
+  const f = fixture();
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'item')]);
+    assert.equal(countJournalPending(f.bound), 1);
+    // Default compaction keeps unacked operations (owner decision 2026-11-20).
+    assert.deepEqual(compactJournal(f.bound).retired, []);
+    assert.equal(countJournalPending(f.bound), 1);
+    const out = compactJournal(f.bound, {
+      retirePending: true, reason: 'no VantaDB in this project' });
+    assert.deepEqual(out.retired, [r.operationId]);
+    assert.equal(countJournalPending(f.bound), 0);
+    // Evidence is archived whole, never deleted.
+    assert.ok(fs.existsSync(
+      path.join(f.journal, 'archive/operations', r.operationId)));
+    assert.equal(fs.existsSync(
+      path.join(f.journal, 'operations', r.operationId)), false);
+    // Receipt records what was retired, why and the before/after counts.
+    const receipts = fs.readdirSync(
+      path.join(f.journal, 'archive/retirements'));
+    assert.equal(receipts.length, 1);
+    const receipt = JSON.parse(fs.readFileSync(
+      path.join(f.journal, 'archive/retirements', receipts[0]), 'utf8'));
+    assert.deepEqual(receipt.operations.map((o) => o.operationId),
+      [r.operationId]);
+    assert.match(receipt.operations[0].intentDigest, /^[0-9a-f]{64}$/);
+    assert.equal(receipt.reason, 'no VantaDB in this project');
+    assert.equal(receipt.pendingBefore, 1);
+    assert.equal(receipt.pendingAfter, 0);
+    // Readers still resolve the archived operation.
+    assert.doesNotThrow(() => getJournalOperation(f.bound, r.operationId));
+  } finally { cleanup(f.dir); }
+});
+
+test('without enrollment nothing is enqueued and compaction archives it', () => {
+  const f = fixture(false);
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'local-only')]);
+    assert.equal(countJournalPending(f.bound), 0);
+    assert.equal(fs.existsSync(index(f, r)), false);
+    // The no-projection marker records the design decision on disk.
+    assert.ok(fs.existsSync(
+      path.join(f.journal, 'operations', r.operationId, 'no-projection.json')));
+    const out = compactJournal(f.bound);
+    assert.deepEqual(out.archived, [r.operationId]);
+    assert.deepEqual(out.retired, []);
+    assert.ok(fs.existsSync(
+      path.join(f.journal, 'archive/operations', r.operationId)));
+  } finally { cleanup(f.dir); }
+});
+
+test('retirement requires a reason and reconciles a partial earlier pass', () => {
+  const f = fixture();
+  try {
+    assert.throws(
+      () => compactJournal(f.bound, { retirePending: true }),
+      (e) => e.code === 'INVALID_JOURNAL_INPUT');
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'partial')]);
+    assert.equal(countJournalPending(f.bound), 1);
+    // Simulate a crashed first pass: operation archived, index left behind.
+    fs.mkdirSync(path.join(f.journal, 'archive/operations'),
+      { recursive: true });
+    fs.renameSync(
+      path.join(f.journal, 'operations', r.operationId),
+      path.join(f.journal, 'archive/operations', r.operationId));
+    const out = compactJournal(f.bound, {
+      retirePending: true, reason: 'resume after crash' });
+    assert.deepEqual(out.retired, [r.operationId]);
+    assert.equal(countJournalPending(f.bound), 0);
+    const receipts = fs.readdirSync(
+      path.join(f.journal, 'archive/retirements'));
+    assert.equal(receipts.length, 1);
+  } finally { cleanup(f.dir); }
+});
+
+test('retirement receipts batch under the document limit at any scale', () => {
+  const ops = Array.from({ length: 500 }, (_, i) => ({
+    operationId: crypto.randomUUID(), intentDigest: 'a'.repeat(64) }));
+  const receipts = buildRetirementReceipts({
+    at: '2026-12-11T00:00:00.000Z', operations: ops, reason: 'full outbox',
+    pendingBefore: 500, pendingAfter: 0, maxBytes: 4096 });
+  assert.ok(receipts.length > 1);
+  for (const receipt of receipts) {
+    assert.ok(Buffer.byteLength(JSON.stringify(receipt, null, 2) + '\n') <= 4096,
+      `batch ${receipt.batch} fits the limit`);
+  }
+  assert.deepEqual(
+    receipts.flatMap((r) => r.operations.map((o) => o.operationId)),
+    ops.map((o) => o.operationId));
+  assert.equal(receipts[0].batches, receipts.length);
+});
+
+test('a present but invalid vantadb config still enqueues (presence seam)', () => {
+  const f = fixture(false);
+  try {
+    writeFile(f.dir, '.scopegrain/vantadb.json', 'not json at all');
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'invalid-enroll')]);
+    assert.equal(countJournalPending(f.bound), 1);
+    assert.ok(fs.existsSync(index(f, r)));
+  } finally { cleanup(f.dir); }
+});
+
+test('retirement receipts batch under the REAL document limit at scale', () => {
+  const ops = Array.from({ length: 7000 }, () => ({
+    operationId: crypto.randomUUID(), intentDigest: 'b'.repeat(64) }));
+  const receipts = buildRetirementReceipts({
+    at: '2026-12-11T00:00:00.000Z', operations: ops, reason: 'full outbox',
+    pendingBefore: 7000, pendingAfter: 0,
+    maxBytes: loadLimits().maxDocumentBytes });
+  assert.ok(receipts.length > 1);
+  for (const receipt of receipts) {
+    assert.ok(Buffer.byteLength(
+      JSON.stringify(receipt, null, 2) + '\n')
+      <= loadLimits().maxDocumentBytes, `batch ${receipt.batch} fits`);
+  }
+  assert.equal(
+    receipts.flatMap((r) => r.operations).length, 7000);
+});
+
+test('recovery finalizes a marked operation without rebuilding its index', () => {
+  const f = fixture(false);
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'marked-active')]);
+    const digest = getJournalOperation(f.bound, r.operationId).intentDigest;
+    // Simulate a crash in finalize: head still points at the operation.
+    const headPath = head(f);
+    const headNow = JSON.parse(fs.readFileSync(headPath, 'utf8'));
+    headNow.activeOperation = { operationId: r.operationId, intentDigest: digest };
+    fs.writeFileSync(headPath, JSON.stringify(headNow, null, 2) + '\n');
+    const out = recoverJournalOperation(f.bound, r.operationId,
+      options(f, r, 'finalize-committed'));
+    assert.equal(out.mode, 'applied');
+    assert.equal(fs.existsSync(index(f, r)), false);
+    const after = JSON.parse(fs.readFileSync(headPath, 'utf8'));
+    assert.equal(after.activeOperation, null);
+  } finally { cleanup(f.dir); }
+});
+
+test('compaction preview matches the apply selection', () => {
+  const f = fixture();
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'previewed')]);
+    const preview = previewJournalCompaction(f.bound, { retirePending: true });
+    assert.equal(preview.eligiblePending, 1);
+    assert.equal(preview.pendingOperations, 1);
+    const out = compactJournal(f.bound,
+      { retirePending: true, reason: 'preview equivalence' });
+    assert.deepEqual(out.retired, [r.operationId]);
+    assert.equal(out.receiptsWritten, 1);
   } finally { cleanup(f.dir); }
 });
 

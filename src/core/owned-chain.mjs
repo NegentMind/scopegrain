@@ -119,6 +119,7 @@ export function bindOwnedStore(ctx, options, code, label) {
     `${label} options`);
   const areaIds = recordAreaIds(options.areaIds, code, `${label} options`);
   const privateCtx = { projectRoot: ctx.projectRoot,
+    configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
   const bound = bindWorkspace(privateCtx, { areaIds });
   return { privateCtx, bound, areaIds };

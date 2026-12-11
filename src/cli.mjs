@@ -106,6 +106,7 @@ export const COMMANDS = {
   'task create': COMMAND_SPECS['task create'],
   'task list': COMMAND_SPECS['task list'],
   'task meta': COMMAND_SPECS['task meta'],
+  'task repair': COMMAND_SPECS['task repair'],
   'task authorize': COMMAND_SPECS['task authorize'],
   'task reassess': COMMAND_SPECS['task reassess'],
   'task link-suggest': COMMAND_SPECS['task link-suggest'],
@@ -254,13 +255,14 @@ const VALUE_FLAGS = new Set([
   '--token-limit', '--hosts', '--structure-debounce', '--fields',
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr',
-  '--skills', '--phase', '--token-budget',
+  '--skills', '--phase', '--token-budget', '--clear',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure',
   '--repin',
+  '--retire-pending',
   '--all', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
   '--install-hooks', '--waves', '--http',

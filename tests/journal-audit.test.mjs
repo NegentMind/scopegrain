@@ -26,7 +26,7 @@ import {
   prepareSession, recordSession, sessionFileAbs,
 } from '../src/core/sessions.mjs';
 import {
-  VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, writeFile, writeJson,
+  VALID_ANSWERS, bootstrappedCtx, cleanup, enrollVantaDBFixture, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
 import {
   bootstrappedMiniCtx, configuredCtx, destroyLifecycleInstall,
@@ -37,6 +37,7 @@ after(() => destroyLifecycleInstall());
 function fixture() {
   const dir = makeTempDir('journal-audit');
   writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+  enrollVantaDBFixture(dir);
   const ctx = resolveContext({ project: dir });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

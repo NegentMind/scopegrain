@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
-import { assertDestination, portableKey, resolveInside, resolveProjectRoot }
+import { assertDestination, configRel, portableKey, resolveInside, resolveProjectRoot }
   from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { canonicalDigest, canonicalJSON } from './digests.mjs';
@@ -262,7 +262,9 @@ function revalidate(state) {
 export function bindWorkspace(ctx, options) {
   object(options, ['areaIds'], ['areaIds'], 'SCOPE_DENIED', 'workspace grants');
   const granted = areaIds(options.areaIds);
-  const boundCtx = { projectRoot: ctx.projectRoot, config: structuredClone(ctx.config) };
+  const boundCtx = { projectRoot: ctx.projectRoot,
+    configDir: ctx.configDir ?? '.',
+    config: structuredClone(ctx.config) };
   const root = rootIdentity(boundCtx.projectRoot);
   const workspace = getWorkspace(boundCtx);
   const known = new Set(workspace.areas.map((area) => area.id));
@@ -294,6 +296,23 @@ export function authorizeScope(bound, request) {
     workspaceId: bound.workspaceId, projectId: bound.projectId,
     repositoryId: bound.repositoryId, areaIds: Object.freeze(requested),
   });
+}
+
+// Projection enrollment seam for the journal: a project projects to
+// VantaDB only while a vantadb.json enrollment sits in its config dir.
+// PRESENCE is the signal: absence (lstat null) is the only not-enrolled
+// answer. A present-but-invalid config counts as enrolled (fail toward
+// enqueueing) so a later repair/sync can still project those events —
+// doctor and vantadb status surface the config error. The check is one
+// lstat per journaled operation, dominated by the journal's own fsyncs.
+export function workspaceProjectionEnrolled(bound) {
+  const state = binding(bound);
+  revalidate(state);
+  const abs = resolveInside(state.ctx.projectRoot,
+    configRel(state.ctx, 'vantadb.json'), 'vantadb config');
+  const st = lstatOrNull(abs);
+  if (!st) return false;
+  return true;
 }
 
 export function resolveWorkspaceRepository(bound, repositoryId) {
@@ -443,6 +462,7 @@ export function createOwnedWorkspaceStore(ctx, options) {
   const opts = { areaIds: recordAreaIds(options.areaIds, OWNED_INPUT,
     'owned workspace store options').sort() };
   const privateCtx = { projectRoot: ctx.projectRoot,
+    configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
   // Eager bind: WORKSPACE_NOT_FOUND / SCOPE_DENIED surface at
   // construction instead of the first method call.

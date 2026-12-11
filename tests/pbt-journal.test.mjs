@@ -28,11 +28,14 @@ import {
   readJournalSnapshot,
 } from '../src/core/journal.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
-import { VALID_ANSWERS, cleanup, makeTempDir, writeJson } from './helpers.mjs';
+import {
+  VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, writeJson,
+} from './helpers.mjs';
 
 function fixture() {
   const dir = makeTempDir('pbt-journal');
   writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+  enrollVantaDBFixture(dir);
   const ctx = resolveContext({ project: dir, config: '.scopegrain/config.json' });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

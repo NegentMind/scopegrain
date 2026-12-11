@@ -16,6 +16,10 @@ import { VALID_ANSWERS, cleanup, makeTempDir, writeJson } from './helpers.mjs';
 function fixture() {
   const dir = makeTempDir('vantadb-projection');
   writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+  // Enrolled: the journal only enqueues projection when a schema-v1
+  // vantadb.json sits in the config dir (workspaceProjectionEnrolled).
+  // This suite never loads the strict config (injected backend only).
+  writeJson(dir, '.scopegrain/vantadb.json', { schemaVersion: 1 });
   const ctx = resolveContext({ project: dir, config: '.scopegrain/config.json' });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

@@ -18,7 +18,7 @@ import {
   getResource, validateProfile, resolveCatalogEntry,
 } from './catalog.mjs';
 import { lintRules } from './rule-meta.mjs';
-import { GATE_COVERAGE_DEFAULT, loadLimits } from './policy.mjs';
+import { GATE_COVERAGE_DEFAULT, loadJournalPolicy, loadLimits } from './policy.mjs';
 import { validateWorkspace, workspaceFileRel } from './workspaces.mjs';
 import { checkDocsCliDrift } from './docs-cli-drift.mjs';
 import { failureSignatures } from './error-signature.mjs';
@@ -588,7 +588,47 @@ export function runDoctor(ctx, opts = {}) {
               push('journal', false,
                 'journal has an active operation; explicit recovery required');
             } else {
-              push('journal', true, 'journal idle');
+              // Pending visibility: trust the maintained counter when
+              // present; legacy heads without it fall back to a bounded
+              // outbox count, exactly like countJournalPending. The age
+              // scan is capped and lstat-based (never follows links).
+              let pending = Number.isSafeInteger(head.pendingOperations)
+                ? head.pendingOperations : null;
+              let oldest = null;
+              const oAbs = path.join(jAbs, 'outbox');
+              const ost = lstatOrNull(oAbs);
+              if (ost && ost.isDirectory() && !ost.isSymbolicLink()) {
+                const capped = readDirBounded(
+                  oAbs, loadJournalPolicy().maxPendingOperations).entries
+                  .filter((e) => e.name.endsWith('.json')
+                    && e.isFile() && !e.isSymbolicLink());
+                if (pending === null) pending = capped.length;
+                if (pending > 0) {
+                  let min = null;
+                  for (const entry of capped) {
+                    try {
+                      const s = fs.lstatSync(path.join(oAbs, entry.name));
+                      if (min === null || s.mtimeMs < min) min = s.mtimeMs;
+                    } catch { /* raced away under the scan */ }
+                  }
+                  if (min !== null) oldest = new Date(min).toISOString();
+                }
+              } else if (pending === null) {
+                pending = 0;
+              }
+              const detail = pending
+                ? `journal idle; ${pending} pending projection(s)`
+                  + (oldest ? `, oldest index ${oldest}` : '')
+                : 'journal idle';
+              if (pending !== null
+                  && pending >= loadJournalPolicy().maxPendingOperations) {
+                push('journal', false,
+                  `${detail}; at pending capacity — projections cannot drain `
+                  + 'further until acked or retired (journal compact)',
+                  { severity: 'warning' });
+              } else {
+                push('journal', true, detail);
+              }
             }
           }
         } catch (e) {

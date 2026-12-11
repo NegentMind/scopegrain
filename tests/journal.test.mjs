@@ -17,13 +17,14 @@ import {
   readJournalSnapshot, prepareJournalRecovery, recoverJournalOperation,
   compactJournal, countJournalPending,
 } from '../src/core/journal.mjs';
-import { VALID_ANSWERS, cleanup, makeTempDir, trySymlink, writeFile, writeJson }
+import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, trySymlink, writeFile, writeJson }
   from './helpers.mjs';
 
 function fixture({ state = '.scopegrain/state', configRel = '.scopegrain/config.json' } = {}) {
   const dir = makeTempDir('journal');
   const answers = { ...VALID_ANSWERS, paths: { ...VALID_ANSWERS.paths, state } };
   writeJson(dir, configRel, createConfig(dir, answers, {}));
+  enrollVantaDBFixture(dir, configRel);
   const ctx = resolveContext({ project: dir, config: configRel });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

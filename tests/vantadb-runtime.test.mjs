@@ -472,6 +472,9 @@ test('vantaDBDistill writes curated L1 records recallable via memory_recall', as
     const c = cfg(f.dir);
     fs.writeFileSync(c.binaryPath, 'placeholder');
     const sp = fakeSpawn();
+    // Enroll on disk first: the journal only enqueues projection for a
+    // project with a vantadb.json in its config dir.
+    saveVantaDBConfig(f.ctx, c);
     // Seed a committed+projected journal event via the real drain path.
     await applyJournaledCreation(f.bound, [change([f.a], 'rec-1')]);
     const synced = await syncVantaDB({ ctx: f.ctx, bound: f.bound, cfg: c,

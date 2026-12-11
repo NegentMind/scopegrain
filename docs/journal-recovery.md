@@ -116,11 +116,43 @@ scopegrain journal compact --project PATH [--config REL]
 
 El comando mueve `operations/<id>` a `archive/operations/<id>` bajo el lock
 del journal. Las operaciones pendientes, activas, `prepared` o con eventos
-sin reconocer se conservan. Los snapshots son direccionados por contenido y
-compartidos, por lo que permanecen donde estan; la procedencia se preserva
-byte a byte y las lecturas (`journal show`, listados acked) resuelven ambas
-ubicaciones. `head.json` mantiene `pendingOperations`, el contador que el
-arranque de sesion consulta en lugar de escanear el journal.
+sin reconocer se conservan, salvo las marcadas como sin proyeccion (ver
+abajo). Los snapshots son direccionados por contenido y compartidos, por lo
+que permanecen donde estan; la procedencia se preserva byte a byte y las
+lecturas (`journal show`, listados acked) resuelven ambas ubicaciones.
+`head.json` mantiene `pendingOperations`, el contador que el arranque de
+sesion consulta en lugar de escanear el journal.
+
+## Proyeccion opcional y retiro local
+
+El unico `ack` normal lo produce la proyeccion a VantaDB. Si el proyecto no
+esta enrolado (sin `vantadb.json` en el config dir), el journal NO encola
+proyeccion: no escribe indice en `outbox/`, las escrituras no consumen
+capacidad de pendientes y la operacion lleva un marcador
+`no-projection.json` validado por contenido. Esas operaciones se archivan en
+la compactacion normal como terminales. Un `vantadb.json` presente aunque
+invalido cuenta como enrolado (se encola; doctor/sync surfacean el error).
+Con enrolamiento pero sin `sync`, el outbox no se drena solo y al llegar a
+`maxPendingOperations` las escrituras journaled fallan con
+`JOURNAL_CAPACITY` — de ahi el retiro local explicito:
+
+```text
+scopegrain journal compact --project PATH [--retire-pending --reason TEXT] [--apply]
+```
+
+`--retire-pending` (con `--reason` obligatorio) archiva tambien las
+operaciones `committed` sin todos sus eventos reconocidos: antes de mutar
+valida indice, alcance y snapshots de cada candidata; las mueve intactas a
+`archive/operations/` (la evidencia no se borra), elimina su indice de
+`outbox/`, actualiza `head.json` y deja recibos troceados por lote en
+`archive/retirements/` con `operationId`+`intentDigest`, motivo y
+pendientes antes/despues. La proyeccion de esas operaciones a VantaDB se
+descarta deliberadamente: un `sync` posterior no las vera. La operacion
+activa y las `prepared` nunca se retiran; la recuperacion de una operacion
+marcada no reconstruye indice ni aplica el gate de capacidad. Un pase
+interrumpido por crash se reconcilia en el siguiente `--retire-pending`
+(archiva el resto y completa los indices vivos). `doctor` reporta el numero
+de pendientes, la antiguedad del indice mas viejo y avisa a capacidad plena.
 
 Una reserva activa sin indice se detecta al listar pendientes. Si el puntero
 activo es nulo, el listado acotado no puede detectar un indice historico

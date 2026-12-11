@@ -212,6 +212,18 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   dominio corren dentro del callback del kernel. Son factorias del core:
   nada esta cableado a CLI ni MCP. Contrato completo en la
   [guia de ownership](record-ownership.md#ownership-mutable-con-historial-journal).
+- La gobernanza de un plan (DAG, owner-decision, closeContract) vive en su
+  JSON bajo `<paths.plans>/`. Al aplicar un plan (`applyPlan`) se escribe
+  junto a el un espejo de membresias en `<paths.plans>/.members/<key>.json`
+  (subdirectorio, invisible a los listados). Si el plan fuente desaparece o
+  se renombra, `planMembershipsForTask` falla cerrado con
+  `PLAN_GOVERNANCE_MISSING` para las tareas que el espejo lista; una tarea con
+  `planKey` colgante bloquea igual. El espejo se retira a mano,
+  deliberadamente, al desmantelar un plan (cerrando antes sus miembros), y no
+  se refresca en updates owned: es evidencia por clave, no un snapshot vivo.
+  Como `.scopegrain/` puede estar ignorado por git, se recomienda backup
+  explicito o versionado de `<paths.plans>/`; los planes creados a mano o
+  restaurados sin espejo no tienen esta proteccion.
 - El CLI `specification create|show --owned` adapta el store sin cambiar el
   modo legacy por defecto ni su nota de ayuda. `design create` y
   `outcome create` aceptan `--owned` opcional; los nuevos `design show` y

@@ -3,11 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import {
-  getPlan, listPlans, nextPlanTasks, preparePlan,
+  getPlan, listPlans, nextPlanTasks, planMembershipsForTask, preparePlan,
 } from '../src/core/plans.mjs';
 import { getTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
@@ -39,12 +40,12 @@ test('preparePlan is read-only; apply creates plan+tasks atomically', () => {
   const { dir, ctx } = ctxFixture();
   try {
     const prepared = preparePlan(ctx, GOOD);
-    assert.equal(prepared.files.length, 4); // 3 tasks + plan doc
+    assert.equal(prepared.files.length, 5); // 3 tasks + plan doc + membership mirror
     assert.ok(!exists(dir, 'docs/agent/plans/rel-1.json'));
     assert.ok(!exists(dir, 'docs/agent/tasks'));
     const planned = preflightPlan(dir, prepared.files);
     const result = applyPlan(dir, planned);
-    assert.equal(result.created, 4);
+    assert.equal(result.created, 5);
     const plan = getPlan(ctx, 'rel-1');
     assert.equal(plan.tasks.length, 3);
     for (const t of plan.tasks) {
@@ -233,5 +234,26 @@ test('manual-mode plan task may carry an assessment (V2 record)', () => {
     const task = getTask(ctx, prepared.plan.tasks[0].id);
     assert.equal(task.schemaVersion, 2);
     assert.equal(task.methodology.request, 'declared D2 fixture change');
+  } finally { cleanup(dir); }
+});
+
+test('deleting a plan file fails closed instead of dropping its governance', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const prepared = preparePlan(ctx, GOOD);
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const memberId = getPlan(ctx, 'rel-1').tasks[0].id;
+    // Intact plan: membership resolves.
+    assert.equal(planMembershipsForTask(ctx, memberId).length, 1);
+    // The plan document is the only source of its gates: deleting it must
+    // block, not silently return no memberships.
+    const planPath = path.join(dir, 'docs/agent/plans/rel-1.json');
+    const bytes = fs.readFileSync(planPath);
+    fs.rmSync(planPath);
+    assert.throws(() => planMembershipsForTask(ctx, memberId),
+      (e) => e.code === 'PLAN_GOVERNANCE_MISSING');
+    // Restoring the plan unblocks: the mirror is evidence, not a tombstone.
+    fs.writeFileSync(planPath, bytes);
+    assert.equal(planMembershipsForTask(ctx, memberId).length, 1);
   } finally { cleanup(dir); }
 });

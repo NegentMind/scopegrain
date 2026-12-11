@@ -221,6 +221,18 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   callback. They are core factories: nothing is wired to CLI or MCP.
   Full contract in the
   [ownership guide](record-ownership.md#mutable-ownership-with-journal-history).
+- A plan's governance (DAG, owner-decision, closeContract) lives in its
+  JSON under `<paths.plans>/`. Applying a plan (`applyPlan`) also writes a
+  membership mirror at `<paths.plans>/.members/<key>.json` (a subdirectory,
+  invisible to listings). If the source plan disappears or is renamed,
+  `planMembershipsForTask` fails closed with `PLAN_GOVERNANCE_MISSING` for
+  the tasks the mirror lists; a task with a dangling `planKey` blocks the
+  same way. The mirror is retired by hand, deliberately, when a plan is
+  decommissioned (closing its members first), and it is not refreshed on
+  owned updates: it is per-key evidence, not a live snapshot. Because
+  `.scopegrain/` may be git-ignored, explicit backup or versioning of
+  `<paths.plans>/` is recommended; plans written by hand or restored
+  without a mirror do not get this protection.
 - The `specification create|show --owned` CLI adapts the store without
   changing the default legacy mode or its help note. `design create`
   and `outcome create` accept optional `--owned`; the new `design show`

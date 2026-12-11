@@ -194,6 +194,16 @@ export function bootstrappedMiniCtx(answers) {
   return { dir, ctx: resolveContext({ project: dir }) };
 }
 
+// Minimal VantaDB enrollment marker for journal fixtures: the journal
+// enqueues projections only while a schema-v1 vantadb.json sits in the
+// config dir (BC-CORE-006), so pending/ack flows need one.
+export function enrollVantaDBFixture(dir, configRelPath = '.scopegrain/config.json') {
+  const slash = configRelPath.lastIndexOf('/');
+  const rel = slash === -1 ? 'vantadb.json'
+    : `${configRelPath.slice(0, slash)}/vantadb.json`;
+  writeJson(dir, rel, { schemaVersion: 1 });
+}
+
 // Parameterized contract assertions shared across all owned-* record stores:
 // frozen public API, explicit areaIds requirement, unenrolled workspace reject.
 export function assertOwnedStoreContract(assert, factory, { expectedMethods }) {

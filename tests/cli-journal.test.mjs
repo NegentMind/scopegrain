@@ -11,7 +11,7 @@ import { resolveContext } from '../src/core/context.mjs';
 import { applyJournaledCreation, getJournalOperation } from '../src/core/journal.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
-import { VALID_ANSWERS, cleanup, fakeIO, makeTempDir, writeJson } from './helpers.mjs';
+import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, fakeIO, makeTempDir, writeJson } from './helpers.mjs';
 
 function fixture() {
   const dir = makeTempDir('cli-journal');
@@ -19,6 +19,7 @@ function fixture() {
   const answers = { ...VALID_ANSWERS,
     paths: { ...VALID_ANSWERS.paths, state: 'custom/state' } };
   writeJson(dir, configRel, createConfig(dir, answers, {}));
+  enrollVantaDBFixture(dir, configRel);
   const ctx = resolveContext({ project: dir, config: configRel });
   const workspace = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],

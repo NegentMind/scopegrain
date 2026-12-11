@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { resolveContext } from '../core/context.mjs';
+import { err } from '../core/errors.mjs';
 import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 export async function cmdJournal(sub, positional, flags, io) {
@@ -48,7 +49,7 @@ export async function cmdJournal(sub, positional, flags, io) {
     return result;
   }
   const { bindWorkspace, getWorkspace } = await import('../core/workspaces.mjs');
-  const { getJournalOperation, listJournalPending, prepareJournalRecovery, recoverJournalOperation, compactJournal, countJournalPending } = await import('../core/journal.mjs');
+  const { getJournalOperation, listJournalPending, prepareJournalRecovery, recoverJournalOperation, compactJournal, countJournalPending, previewJournalCompaction } = await import('../core/journal.mjs');
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
@@ -147,14 +148,27 @@ export async function cmdJournal(sub, positional, flags, io) {
   }
   if (sub === 'show') return getJournalOperation(bound, positional[0]);
   if (sub === 'compact') {
+    const retirePending = flags['--retire-pending'] === true;
+    const reason = flags['--reason'];
+    if (reason !== undefined && !retirePending) {
+      throw err('INVALID_ARGS', '--reason requires --retire-pending');
+    }
+    if (retirePending && (typeof reason !== 'string' || reason.trim() === '')) {
+      throw err('INVALID_ARGS', '--reason TEXT is required with --retire-pending');
+    }
     if (!flags['--apply']) {
+      const preview = previewJournalCompaction(bound, { retirePending });
       return {
         mode: 'dry-run', applied: false,
         plan: { verb: 'journal compact',
-          pendingOperations: countJournalPending(bound) },
+          pendingOperations: preview.pendingOperations,
+          retirePending,
+          eligiblePending: retirePending ? preview.eligiblePending : null,
+          archivable: preview.archivable },
       };
     }
-    return { mode: 'applied', applied: true, ...compactJournal(bound) };
+    return { mode: 'applied', applied: true,
+      ...compactJournal(bound, { retirePending, reason: reason ?? null }) };
   }
   const input = readInputFile(requireFlag(flags, '--input'), 'journal recovery input');
   return flags['--apply']

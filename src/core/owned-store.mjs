@@ -59,6 +59,7 @@ export function createOwnedRecordStore(ctx, options, spec) {
     ? spec.validateOptions(options)
     : defaultOptions(options, spec);
   const privateCtx = { projectRoot: ctx.projectRoot,
+    configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
   const bound = bindWorkspace(privateCtx, { areaIds: opts.areaIds });
   const sourceDirRel = spec.sourceDirRel(privateCtx);

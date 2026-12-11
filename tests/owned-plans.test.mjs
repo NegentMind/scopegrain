@@ -10,6 +10,7 @@ import path from 'node:path';
 import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
+import { loadLimits } from '../src/core/policy.mjs';
 import {
   concludePlan, createOwnedPlanStore, getPlan, goalRollup, nextPlanTasks,
   preparePlan,
@@ -26,8 +27,8 @@ import {
 import { validateRecordTransition } from '../src/core/record-history.mjs';
 import { createGoal, readWorklog } from '../src/core/worklog.mjs';
 import {
-  VALID_ANSWERS, cleanup, exists, makeTempDir, readJson, writeFile,
-  writeJson,
+  VALID_ANSWERS, cleanup, enrollVantaDBFixture, exists, makeTempDir,
+  readJson, writeFile, writeJson,
 } from './helpers.mjs';
 import { seedState } from './methodology-fixtures.mjs';
 
@@ -55,6 +56,7 @@ function fixture() {
   const dir = makeTempDir('owned-plans');
   writeJson(dir, '.scopegrain/config.json',
     createConfig(dir, VALID_ANSWERS, {}));
+  enrollVantaDBFixture(dir);
   const ctx = resolveContext({ project: dir });
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],
@@ -123,8 +125,8 @@ test('prepare is a read-only dry-run with provisional identity', () => {
     assert.equal(out.sourceRel, 'docs/agent/plans/rel-1.json');
     assert.equal(out.ownershipRel,
       '.scopegrain/state/plan-ownership/rel-1.json');
-    // 2 task files + plan + sidecar.
-    assert.equal(out.files.length, 4);
+    // 2 task files + plan + sidecar + membership mirror.
+    assert.equal(out.files.length, 5);
     assert.ok(out.files.every((file) => file.action === 'create'));
     assert.ok(!exists(f.dir, 'docs/agent/plans/rel-1.json'));
     assert.ok(!exists(f.dir, '.scopegrain/state/plan-ownership'));
@@ -702,10 +704,17 @@ test('goalRollup fails closed on a truncated goals window', () => {
   try {
     const goal = createGoal(f.ctx, { title: 'Objective' });
     const mem = f.ctx.config.paths.memory;
-    const lines = Array.from({ length: 999 }, (_, i) =>
-      JSON.stringify({ note: `pad-${i}` }));
-    lines.push(JSON.stringify(goal));
-    writeFile(f.dir, `${mem}/goals.jsonl`, `${lines.join('\n')}\n`);
+    // Goals are latest-per-id: the 1000-line cap no longer amputates them
+    // (BC-CORE-005) and a normally rotated archive segment does not either
+    // (BC-CORE-004); only a foreign file past cap + one maximum line
+    // truncates. The goal goes first so the padding pushes it out.
+    const padLine = JSON.stringify({ note: 'x'.repeat(1024) });
+    const pad = Array.from(
+      { length: Math.ceil(
+        (loadLimits().maxDocumentBytes + 16 * 1024) / padLine.length) + 5 },
+      () => padLine);
+    writeFile(f.dir, `${mem}/goals.jsonl`,
+      `${[JSON.stringify(goal), ...pad].join('\n')}\n`);
     assert.throws(() => goalRollup(f.ctx, goal.id),
       (e) => e.code === 'GOAL_LOG_TRUNCATED');
   } finally { cleanup(f.dir); }

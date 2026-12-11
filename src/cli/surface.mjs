@@ -68,8 +68,9 @@ export const COMMAND_SPECS = {
     usage: 'journal verify-telemetry FILE [--fail-on-error]',
   },
   'journal compact': {
-    flags: ['--project', '--config', '--apply'], pos: 0,
-    usage: 'journal compact --project PATH [--config REL] [--apply]',
+    flags: ['--project', '--config', '--apply', '--retire-pending', '--reason'],
+    pos: 0,
+    usage: 'journal compact --project PATH [--config REL] [--retire-pending --reason TEXT] [--apply]',
   },
   'migration create': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,
@@ -182,6 +183,11 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--revision', '--input', '--apply'],
     pos: 1,
     usage: 'task meta --project PATH ID --revision N --input FILE [--apply]',
+  },
+  'task repair': {
+    flags: ['--project', '--config', '--revision', '--clear', '--reason',
+      '--actor', '--apply'], pos: 1,
+    usage: 'task repair --project PATH ID --revision N --clear verification,review --reason TEXT --actor NAME [--apply]',
   },
   'task authorize': {
     flags: ['--project', '--config', '--revision', '--actor', '--reference',

@@ -119,11 +119,42 @@ scopegrain journal compact --project PATH [--config REL]
 
 The command moves `operations/<id>` to `archive/operations/<id>` under
 the journal lock. Pending, active, `prepared` and unacknowledged
-operations are kept. Snapshots are content-addressed and shared, so
-they stay in place; provenance is preserved byte for byte and readers
-(`journal show`, acked listings) resolve both locations. `head.json`
-maintains `pendingOperations`, the counter session start reads instead
-of scanning the journal.
+operations are kept, except no-projection-marked ones (below). Snapshots
+are content-addressed and shared, so they stay in place; provenance is
+preserved byte for byte and readers (`journal show`, acked listings)
+resolve both locations. `head.json` maintains `pendingOperations`, the
+counter session start reads instead of scanning the journal.
+
+## Optional projection and local retirement
+
+The only normal `ack` comes from the VantaDB projection. When the project
+is not enrolled (no `vantadb.json` in the config dir), the journal does NOT
+enqueue a projection: no `outbox/` index is written, writes do not consume
+pending capacity and the operation carries a content-validated
+`no-projection.json` marker. Those operations archive in normal compaction
+as terminals. A present-but-invalid `vantadb.json` counts as enrolled
+(it enqueues; doctor/sync surface the error). With enrollment but no
+`sync`, the outbox never drains on its own and at `maxPendingOperations`
+journaled writes fail with `JOURNAL_CAPACITY` — hence the explicit local
+retirement:
+
+```text
+scopegrain journal compact --project PATH [--retire-pending --reason TEXT] [--apply]
+```
+
+`--retire-pending` (with a mandatory `--reason`) also archives `committed`
+operations without every event acknowledged: before mutating it validates
+each candidate's index, scope authorization and snapshots; they move
+intact to `archive/operations/` (evidence is never deleted), their
+`outbox/` index is removed, `head.json` is updated and batched receipts
+land in `archive/retirements/` with `operationId`+`intentDigest`, the
+reason and pending counts before/after. Their VantaDB projection is
+deliberately dropped: a later `sync` will not see them. The active
+operation and `prepared` ones are never retired; recovering a marked
+operation rebuilds no index and applies no capacity gate. A pass
+interrupted by a crash is reconciled by the next `--retire-pending`.
+`doctor` reports the pending count, the oldest index age and warns at
+full capacity.
 
 An active reservation without an index is detected when listing
 pending operations. If the active pointer is null, the bounded listing

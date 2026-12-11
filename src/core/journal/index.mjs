@@ -13,7 +13,8 @@ import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
 import { assertDestination, isSameOrAncestor, resolveInside } from '../paths.mjs';
 import { loadJournalPolicy, loadLimits } from '../policy.mjs';
 import { isJournalOperation, validateUpdateChange } from '../record-history.mjs';
-import { authorizeScope, resolveWorkspaceState } from '../workspaces.mjs';
+import { authorizeScope, resolveWorkspaceState, workspaceProjectionEnrolled }
+  from '../workspaces.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HASH = /^[0-9a-f]{64}$/;
@@ -740,44 +741,330 @@ export function countJournalPending(bound) {
   return outbox(loc, loadJournalPolicy(), { failAtCapacity: false }).length;
 }
 
+// A no-projection marker counts only when its contents bind it to this
+// exact operation; a stray or forged file is treated as absent (the
+// conservative keep/retire path then applies).
+function hasValidNoProjectionMarker(loc, operationId, loaded) {
+  const rel = `${operationBase(loc, operationId)}/no-projection.json`;
+  const abs = absolute(loc, sub(loc, rel));
+  const st = lstatOrNull(abs);
+  if (!st || st.isSymbolicLink() || !st.isFile()) return false;
+  try {
+    const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+    if (limited.exceeded) return false;
+    const value = JSON.parse(decodeUtf8Strict(limited.content, 'MALFORMED', rel));
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      && value.schemaVersion === 1 && value.operationId === operationId
+      && value.intentDigest === loaded.intentDigest
+      && value.reason === 'not-enrolled';
+  } catch { return false; }
+}
+
+// Outbox unlink that tolerates only ENOENT: a transient EPERM must surface
+// (and stay resumable) instead of silently leaving a live index behind a
+// receipt that claims retirement.
+function unlinkOutboxIndex(loc, operationId) {
+  try {
+    fs.unlinkSync(absolute(loc, sub(loc, `outbox/${operationId}.json`)));
+  } catch (e) {
+    if (!e || e.code !== 'ENOENT') throw e;
+  }
+}
+
+// Pure receipt batching: split operations into batches whose serialized
+// receipts each fit maxBytes, so retiring a full outbox (10k operations,
+// ~157 bytes each with digests) never strandes behind one oversized
+// receipt. Sizing measures with raw JSON.stringify against maxBytes —
+// never jsonBytes, whose global document cap would throw exactly when the
+// batch first crosses the production limit. Batch counters are reserved
+// at worst-case width while measuring, costs are accounted incrementally
+// (O(n)), and each finished batch is verified exactly, splitting in half
+// if the estimate was optimistic. Exported for frontier testing.
+export function buildRetirementReceipts({ at, operations, reason,
+    pendingBefore, pendingAfter, maxBytes }) {
+  const make = (ops, batch, batches) => ({ schemaVersion: 1, at, batch,
+    batches, operations: ops, reason, pendingBefore, pendingAfter });
+  const rawBytes = (value) => Buffer.byteLength(
+    JSON.stringify(value, null, 2) + '\n', 'utf8');
+  const skeleton = rawBytes(make([], 999999, 999999));
+  const entryCost = (op) => Buffer.byteLength(
+    JSON.stringify(op, null, 2), 'utf8') + 16;
+  const rough = [];
+  let current = [];
+  let currentCost = skeleton;
+  for (const op of operations) {
+    const cost = entryCost(op);
+    if (current.length > 0 && currentCost + cost > maxBytes) {
+      rough.push(current);
+      current = [op];
+      currentCost = skeleton + cost;
+    } else {
+      current.push(op);
+      currentCost += cost;
+    }
+  }
+  if (current.length > 0 || operations.length === 0) rough.push(current);
+  const batches = [];
+  const emit = (ops) => {
+    if (ops.length <= 1
+        || rawBytes(make(ops, batches.length + 1, 999999)) <= maxBytes) {
+      batches.push(ops);
+      return;
+    }
+    const mid = Math.ceil(ops.length / 2);
+    emit(ops.slice(0, mid));
+    emit(ops.slice(mid));
+  };
+  rough.forEach(emit);
+  return batches.map((ops, i) => make(ops, i + 1, batches.length));
+}
+
+// Candidate selection shared by compaction (under lock, then validated and
+// mutated) and the CLI dry-run preview (read-only). Nothing here mutates.
+function selectCompactionCandidates(loc, policy, { retirePending }) {
+  const head = readHead(loc);
+  const pendingIds = outbox(loc, policy, { failAtCapacity: false });
+  const pending = new Set(pendingIds);
+  const archiveOps = []; // {operationId, deindex}
+  const retireOps = []; // {operationId, loaded, fromArchive, indexed}
+  const deindexed = []; // fully acked but already archived; index only
+  const kept = [];
+  const seen = new Set();
+  const isFullyAcked = (loaded, operationId) => loaded.state === 'committed'
+    && loaded.intent.events.every((event) => readAck(loc, operationId, event));
+  const consider = (operationId, fromArchive) => {
+    if (seen.has(operationId)) return;
+    seen.add(operationId);
+    const loaded = operationOrResidue(loc, operationId, policy);
+    if (!loaded) return;
+    const active = !fromArchive
+      && head.activeOperation?.operationId === operationId;
+    if (active || loaded.state === 'prepared') {
+      if (!fromArchive) kept.push(operationId);
+      return;
+    }
+    if (loaded.state === 'abandoned') {
+      if (!fromArchive) {
+        archiveOps.push({ operationId, deindex: pending.has(operationId) });
+      }
+      return;
+    }
+    if (loaded.state !== 'committed') {
+      if (!fromArchive) kept.push(operationId);
+      return;
+    }
+    if (isFullyAcked(loaded, operationId)) {
+      if (pending.has(operationId)) {
+        // Crash between ack and deindex: complete the ack's own cleanup.
+        if (fromArchive) deindexed.push(operationId);
+        else archiveOps.push({ operationId, deindex: true });
+      } else if (!fromArchive) {
+        archiveOps.push({ operationId, deindex: false });
+      }
+      return;
+    }
+    // Committed but not fully projected. A live outbox index outranks the
+    // no-projection marker: indexed operations follow keep/retire.
+    if (pending.has(operationId)) {
+      if (retirePending) {
+        retireOps.push({ operationId, loaded, fromArchive, indexed: true });
+      } else if (!fromArchive) {
+        kept.push(operationId);
+      }
+      return;
+    }
+    if (hasValidNoProjectionMarker(loc, operationId, loaded)) {
+      if (!fromArchive) archiveOps.push({ operationId, deindex: false });
+      return;
+    }
+    if (!fromArchive) {
+      if (retirePending) {
+        retireOps.push({ operationId, loaded, fromArchive: false,
+          indexed: false });
+      } else {
+        kept.push(operationId);
+      }
+      return;
+    }
+    // Reconciliation: an archived committed operation that was neither
+    // acked nor marked was put there by an interrupted retirement (its
+    // index survived, or the crash landed between unlink and receipt).
+    if (retirePending) {
+      retireOps.push({ operationId, loaded, fromArchive: true,
+        indexed: false });
+    }
+  };
+  for (const entry of directory(loc, sub(loc, 'operations'),
+    policy.maxPendingOperations, { failAtCapacity: false })) {
+    if (!entry.isDirectory() || !uuid(entry.name)) continue;
+    consider(entry.name, false);
+  }
+  // Archive scan always runs: fully-acked operations whose index survived
+  // a crash are deindexed even without an explicit retirement pass.
+  for (const entry of directory(loc, sub(loc, 'archive/operations'),
+    policy.maxPendingOperations, { failAtCapacity: false })) {
+    if (!entry.isDirectory() || !uuid(entry.name)) continue;
+    consider(entry.name, true);
+  }
+  return { archiveOps, retireOps, deindexed, kept,
+    pendingBefore: pending.size };
+}
+
+// Read-only preview of a compaction pass: same single-scan selection the
+// apply path uses, without the lock or any mutation.
+export function previewJournalCompaction(bound, { retirePending = false } = {}) {
+  const loc = location(bound);
+  const policy = loadJournalPolicy();
+  resolveWorkspaceState(bound);
+  const sel = selectCompactionCandidates(loc, policy, { retirePending });
+  return {
+    pendingOperations: sel.pendingBefore,
+    archivable: sel.archiveOps.length,
+    eligiblePending: sel.retireOps.length,
+    deindexOnly: sel.deindexed.length,
+    kept: sel.kept.length,
+  };
+}
+
 // Compaction with full archival (owner decision 2026-11-20): terminal
 // operations — committed with every event acked, or abandoned after
 // recovery — move intact to archive/operations/ so operations/ stays
 // bounded and provenance is never deleted. Pending, active, prepared
 // and unacked operations are kept. Atomic rename keeps the move inside
 // the same volume; snapshots stay shared and content-addressed.
-export function compactJournal(bound) {
+// `retirePending` (owner decision 2026-12-11) is the explicit local
+// retirement for committed-but-unprojected operations: they are archived
+// whole (evidence kept) and their outbox entries removed, with receipts
+// under archive/retirements/. Their VantaDB projection is deliberately
+// dropped; a later sync cannot see them. Selection and validation happen
+// BEFORE any mutation under the lock, and a later retire pass reconciles
+// a partial earlier one (archived operations whose index survived, or
+// whose receipt was lost), so the retirement is resumable after a crash.
+// Operations committed while the project was not enrolled carry a
+// validated no-projection marker instead of an outbox index and archive
+// as ordinary terminals.
+export function compactJournal(bound, { retirePending = false,
+    reason = null } = {}) {
   const loc = location(bound);
   const policy = loadJournalPolicy();
+  if (retirePending
+      && (typeof reason !== 'string' || reason.trim() === '')) {
+    throw err('INVALID_JOURNAL_INPUT',
+      'reason must be a non-empty string when retiring pending operations');
+  }
+  if (!retirePending && reason !== null) {
+    throw err('INVALID_JOURNAL_INPUT', 'reason requires retirePending');
+  }
   resolveWorkspaceState(bound);
   const lock = acquire(loc);
   try {
     resolveWorkspaceState(bound);
-    const head = readHead(loc);
-    const pending = new Set(outbox(loc, policy, { failAtCapacity: false }));
-    const archived = [];
-    const kept = [];
-    for (const entry of directory(loc, sub(loc, 'operations'),
-      policy.maxPendingOperations, { failAtCapacity: false })) {
-      if (!entry.isDirectory() || !uuid(entry.name)) continue;
-      const operationId = entry.name;
-      const active = head.activeOperation?.operationId === operationId;
-      if (active || pending.has(operationId)) { kept.push(operationId); continue; }
-      const loaded = operationOrResidue(loc, operationId, policy);
-      if (!loaded) continue;
-      const fullyAcked = loaded.state === 'committed'
-        && loaded.intent.events.every((event) => readAck(loc, operationId, event));
-      if (loaded.state === 'prepared'
-          || (loaded.state === 'committed' && !fullyAcked)) {
-        kept.push(operationId);
-        continue;
+    const { archiveOps, retireOps, deindexed, kept, pendingBefore } =
+      selectCompactionCandidates(loc, policy, { retirePending });
+
+    // Validate every retirement and deindex candidate before mutating:
+    // index digest against the intent, scope authorization of every
+    // event, and snapshot integrity — the same checks ack performs.
+    const validateCandidate = (operationId, loaded, indexed) => {
+      if (indexed) indexedOperation(loc, operationId, policy);
+      for (const event of loaded.intent.events) {
+        authorizeEvent(bound, event);
+        verifiedSnapshot(loc, event);
       }
-      ensureDir(loc, sub(loc, 'archive/operations'));
+    };
+    for (const candidate of retireOps) {
+      validateCandidate(candidate.operationId, candidate.loaded,
+        candidate.indexed);
+    }
+    for (const { operationId, deindex } of archiveOps) {
+      if (deindex) {
+        const loaded = operationOrResidue(loc, operationId, policy);
+        if (loaded) validateCandidate(operationId, loaded, true);
+      }
+    }
+    for (const operationId of deindexed) {
+      const loaded = operationOrResidue(loc, operationId, policy);
+      if (loaded) validateCandidate(operationId, loaded, true);
+    }
+    // Receipts are prevalidated: a single operation whose own receipt
+    // entry cannot fit the document limit fails before any mutation.
+    const maxBytes = loadLimits().maxDocumentBytes;
+    const receiptOps = retireOps.map((c) => ({
+      operationId: c.operationId, intentDigest: c.loaded.intentDigest }));
+    const estimateAfter = pendingBefore
+      - retireOps.filter((c) => c.indexed).length
+      - archiveOps.filter((o) => o.deindex).length
+      - deindexed.length;
+    if (receiptOps.length > 0) {
+      const probe = buildRetirementReceipts({
+        at: new Date().toISOString(), operations: receiptOps,
+        reason: reason.trim(), pendingBefore,
+        pendingAfter: estimateAfter, maxBytes });
+      for (const receipt of probe) {
+        if (Buffer.byteLength(jsonBytes(receipt), 'utf8') > maxBytes) {
+          throw err('DOCUMENT_TOO_LARGE',
+            'a single retirement receipt entry exceeds the document limit');
+        }
+      }
+    }
+
+    // Mutate. A crash here is resumable by the next retire pass (the
+    // selection reconciles archived operations), never by hand.
+    const archived = [];
+    const retired = [];
+    ensureDir(loc, sub(loc, 'archive/operations'));
+    for (const { operationId, deindex } of archiveOps) {
       renameSyncWithRetry(absolute(loc, sub(loc, `operations/${operationId}`)),
         absolute(loc, sub(loc, `archive/operations/${operationId}`)));
-      syncDir(absolute(loc, sub(loc, 'operations')));
-      syncDir(absolute(loc, sub(loc, 'archive/operations')));
+      if (deindex) unlinkOutboxIndex(loc, operationId);
       archived.push(operationId);
+    }
+    for (const operationId of deindexed) {
+      unlinkOutboxIndex(loc, operationId);
+    }
+    for (const candidate of retireOps) {
+      if (!candidate.fromArchive) {
+        renameSyncWithRetry(
+          absolute(loc, sub(loc, `operations/${candidate.operationId}`)),
+          absolute(loc, sub(loc, `archive/operations/${candidate.operationId}`)));
+      }
+      if (candidate.indexed) {
+        unlinkOutboxIndex(loc, candidate.operationId);
+      }
+      retired.push(candidate.operationId);
+    }
+    syncDir(absolute(loc, sub(loc, 'operations')));
+    syncDir(absolute(loc, sub(loc, 'archive/operations')));
+    syncDir(absolute(loc, sub(loc, 'outbox')));
+
+    let receiptsWritten = 0;
+    if (receiptOps.length > 0) {
+      const pendingAfter = outbox(loc, policy,
+        { failAtCapacity: false }).length;
+      const receipts = buildRetirementReceipts({
+        at: new Date().toISOString(), operations: receiptOps,
+        reason: reason.trim(), pendingBefore, pendingAfter, maxBytes });
+      ensureDir(loc, sub(loc, 'archive/retirements'));
+      for (const receipt of receipts) {
+        const bytes = jsonBytes(receipt);
+        let written = false;
+        for (let attempt = 0; attempt < 8 && !written; attempt += 1) {
+          const name = `${receipt.at.replace(/[:.]/g, '-')}`
+            + `-b${receipt.batch}of${receipt.batches}`
+            + `-${crypto.randomBytes(4).toString('hex')}.json`;
+          try {
+            writeNew(loc, sub(loc, `archive/retirements/${name}`), bytes);
+            written = true;
+          } catch (e) {
+            if (!e || e.code !== 'EEXIST') throw e;
+          }
+        }
+        if (!written) {
+          throw err('JOURNAL_INTERNAL',
+            'could not allocate a retirement receipt name');
+        }
+        receiptsWritten += 1;
+      }
     }
     // Self-heals any counter drift; the pending set itself is unchanged.
     const current = readHead(loc);
@@ -785,7 +1072,8 @@ export function compactJournal(bound) {
       activeOperation: current.activeOperation,
       pendingOperations: outbox(loc, policy, { failAtCapacity: false }).length,
       chainHead: chainBase(loc, current) });
-    return { archived, kept, archivedCount: archived.length };
+    return { archived, kept, retired, deindexed, receiptsWritten,
+      archivedCount: archived.length };
   } finally {
     release(loc, lock);
   }
@@ -932,12 +1220,15 @@ function pendingResult(intent, cause) {
 // Shared pre-condition for any journaled write under the lock: an
 // inactive head, a pending outbox of only committed operations and no
 // event sequence beyond the head.
-function writableJournal(loc, policy) {
+function writableJournal(loc, policy, { enqueue = true } = {}) {
   const head = readHead(loc);
   if (head.activeOperation !== null) {
     throw err('JOURNAL_RECOVERY_REQUIRED', 'journal has an active operation');
   }
-  const pending = outbox(loc, policy);
+  // Without projection enrollment there is nothing new to enqueue, so a
+  // legacy-full outbox must not wedge local journaled writes; the pending
+  // set is still validated below.
+  const pending = outbox(loc, policy, { failAtCapacity: enqueue });
   for (const operationId of pending) {
     const loaded = indexedOperation(loc, operationId, policy);
     if (loaded.state !== 'committed') {
@@ -968,7 +1259,8 @@ function writableJournal(loc, policy) {
 // is JOURNAL_MALFORMED). The remaining crash window - head reserved,
 // intent absent - is resolved by missingIntentOperation on the
 // 'abandon-prepared' recovery path, not by reordering.
-function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = []) {
+function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = [],
+    enqueue = true) {
   const intentBytes = jsonBytes(intent);
   const intentDigest = canonicalDigest(intent);
   const activeOperation = { operationId: intent.operationId, intentDigest };
@@ -984,9 +1276,10 @@ function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = 
   }
   const reserved = { schemaVersion: 1,
     lastSequence: head.lastSequence + candidates.length, activeOperation,
-    // The outbox index for this operation is written below; the counter
-    // anticipates it so a crash mid-window only ever overcounts.
-    pendingOperations: pendingBase + 1, chainHead };
+    // The outbox index for this operation is written below (only when the
+    // project projects to VantaDB); the counter anticipates it so a crash
+    // mid-window only ever overcounts.
+    pendingOperations: pendingBase + (enqueue ? 1 : 0), chainHead };
   atomicHead(loc, reserved);
   for (let i = 0; i < candidates.length; i += 1) {
     saveSnapshot(loc, intent.events[i], candidates[i].file.content);
@@ -995,8 +1288,17 @@ function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = 
     saveBlob(loc, blob.hash, blob.bytes);
   }
   writeNewIntent(loc, intent.operationId, intentBytes);
-  writeNew(loc, sub(loc, `outbox/${intent.operationId}.json`),
-    jsonBytes({ schemaVersion: 1, operationId: intent.operationId, intentDigest }));
+  if (enqueue) {
+    writeNew(loc, sub(loc, `outbox/${intent.operationId}.json`),
+      jsonBytes({ schemaVersion: 1, operationId: intent.operationId, intentDigest }));
+  } else {
+    // No-projection marker: distinguishes "never enqueued by design" from a
+    // lost outbox index, so compaction can archive these operations as
+    // ordinary terminals instead of preserving them forever.
+    writeNew(loc, sub(loc, `operations/${intent.operationId}/no-projection.json`),
+      jsonBytes({ schemaVersion: 1, operationId: intent.operationId,
+        intentDigest, reason: 'not-enrolled' }));
+  }
   return { intentDigest, reserved };
 }
 
@@ -1046,14 +1348,15 @@ function finalizeOperation(bound, loc, intent, intentDigest, reserved, result) {
 
 function lockedCreation(bound, changes, loc, policy, identity = null) {
   resolveWorkspaceState(bound);
-  const { head, pending } = writableJournal(loc, policy);
+  const enqueue = workspaceProjectionEnrolled(bound);
+  const { head, pending } = writableJournal(loc, policy, { enqueue });
   const planned = preflightPlan(loc.root, changes.map((change) => change.file));
   const candidates = changes.filter((_, index) => planned[index].action === 'create');
   if (identity && candidates.length !== changes.length) {
     throw err('JOURNAL_SOURCE_CONFLICT', 'record creation requires all-new sources');
   }
   if (!candidates.length) return unchanged(planned);
-  if (pending.length >= policy.maxPendingOperations) {
+  if (enqueue && pending.length >= policy.maxPendingOperations) {
     throw err('JOURNAL_CAPACITY', 'journal pending capacity reached');
   }
   if (head.lastSequence > Number.MAX_SAFE_INTEGER - candidates.length) {
@@ -1062,7 +1365,7 @@ function lockedCreation(bound, changes, loc, policy, identity = null) {
   const intent = prepareIntent(bound, loc, candidates, head, identity);
   validateIntent(intent, intent.operationId, loc, policy);
   const { intentDigest, reserved } = persistIntent(loc, intent, candidates, head,
-    pending.length);
+    pending.length, [], enqueue);
   resolveWorkspaceState(bound);
   let applied;
   try {
@@ -1259,11 +1562,12 @@ function applyUpdates(loc, changes) {
 
 function lockedUpdate(bound, changes, loc, policy, identity) {
   resolveWorkspaceState(bound);
-  const { head, pending } = writableJournal(loc, policy);
+  const enqueue = workspaceProjectionEnrolled(bound);
+  const { head, pending } = writableJournal(loc, policy, { enqueue });
   // Authoritative CAS under the journal lock, BEFORE any sequence is
   // reserved: a stale view is a clean conflict, never a consumed intent.
   const preimages = changes.map((change) => readCasSource(loc, change));
-  if (pending.length >= policy.maxPendingOperations) {
+  if (enqueue && pending.length >= policy.maxPendingOperations) {
     throw err('JOURNAL_CAPACITY', 'journal pending capacity reached');
   }
   if (head.lastSequence > Number.MAX_SAFE_INTEGER - changes.length) {
@@ -1274,7 +1578,7 @@ function lockedUpdate(bound, changes, loc, policy, identity) {
   const { intentDigest, reserved } = persistIntent(loc, intent, changes, head,
     pending.length, changes.map((change, index) => ({
       hash: change.previousHash, bytes: preimages[index],
-    })));
+    })), enqueue);
   resolveWorkspaceState(bound);
   let applied;
   try {
@@ -1476,15 +1780,20 @@ function recoveryData(bound, operationId, input) {
   const indexRel = sub(loc, `outbox/${operationId}.json`);
   const hasIndex = Boolean(lstatOrNull(absolute(loc, indexRel)));
   if (hasIndex) indexedOperation(loc, operationId, policy);
+  // A validated no-projection marker means this operation was never meant
+  // to be projected: recovery finalizes it without (re)building an index
+  // and without the pending-capacity gate.
+  const noProjection = hasValidNoProjectionMarker(loc, operationId, loaded);
   if ((input.action === 'finalize-committed' && loaded.state !== 'committed')
       || (input.action === 'abandon-prepared' && loaded.state === 'committed')) {
     throw err('JOURNAL_RECOVERY_CONFLICT', 'recovery action does not match operation state');
   }
   if (input.action === 'finalize-committed' && pendingEventIds.length && !hasIndex
+      && !noProjection
       && outbox(loc, policy).length >= policy.maxPendingOperations) {
     throw err('JOURNAL_CAPACITY', 'journal pending capacity reached');
   }
-  return { loc, loaded, head, pendingEventIds, indexRel, hasIndex, policy };
+  return { loc, loaded, head, pendingEventIds, indexRel, hasIndex, noProjection, policy };
 }
 
 function recoveryResult(operationId, input, data, mode, recovery = data.loaded.recovery) {
@@ -1525,7 +1834,8 @@ export function recoverJournalOperation(bound, operationId, options) {
       writeNew(data.loc, sub(data.loc, `${receiptBase}/recovery.json`),
         jsonBytes(receipt));
     }
-    if (input.action === 'finalize-committed' && data.pendingEventIds.length && !data.hasIndex) {
+    if (input.action === 'finalize-committed' && data.pendingEventIds.length && !data.hasIndex
+        && !data.noProjection) {
       resolveWorkspaceState(bound);
       writeNew(data.loc, data.indexRel, jsonBytes({
         schemaVersion: 1, operationId, intentDigest: data.loaded.intentDigest,
