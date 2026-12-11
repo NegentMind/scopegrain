@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.10",
+  "version": "0.1.11",
   "entries": [
     {
       "kind": "command",
@@ -1660,6 +1660,13 @@
       "id": "workflow-profiles",
       "path": "resources/core/references/workflow-profiles.md",
       "description": "Per-type phase guides (bug/feature/refactor/research) consumed by iteration-loop; advisory only — enforcement stays with policy/workflow.json.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "fresh-judge",
+      "path": "resources/core/references/fresh-judge.md",
+      "description": "Shared fresh-judge primitive: fresh session, bounded evidence, typed verdict per check, and a deterministic decision external to the judge (the judge proposes, harness policy disposes).",
       "tier": "core"
     }
   ],

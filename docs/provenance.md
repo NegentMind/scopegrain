@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 145 entradas + 36 aliases (v`0.1.10`); catalogo canonico activo |
+| `resources/manifest.json` | 146 entradas + 36 aliases (v`0.1.11`); catalogo canonico activo |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |
@@ -290,8 +290,8 @@ esas mismas familias viven bajo `resources/core/`, `resources/advanced/` o
 de sus contrapartes legacy, más 7 prompts nuevos (`plan-brief`,
 `plan-execution`, `iteration-loop`, `finding-record`, `session-recitation`,
 `spec-brief`, `research-brief`) añadidos al catálogo (`manifest.json`, 139
-entradas en ese momento). El estado actual es distinto: 145 entradas y
-manifest `0.1.10`.
+entradas en ese momento). El estado actual es distinto: 146 entradas y
+manifest `0.1.11`.
 
 **Naturaleza del port (clasificación b):** el contenido fue adaptado, no
 copiado literalmente — se eliminaron o generalizaron todas las referencias

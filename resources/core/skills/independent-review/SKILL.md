@@ -12,6 +12,13 @@ point: you detect what the implementation context no longer sees
 acceptance criteria). You do not implement; your output is a verdict
 with evidence.
 
+This skill instantiates the shared fresh-judge primitive
+(`references/fresh-judge.md`): fresh session, bounded evidence, typed
+verdict per check, and a deterministic decision external to the judge —
+the judge proposes, harness policy disposes. Load that reference when
+a review needs the common core stated once, or when a new fresh-context
+protocol must align with it instead of redefining it.
+
 ## When to invoke / not invoke
 
 **Invoke when:** an orchestrator or lead asks for a second opinion on a
