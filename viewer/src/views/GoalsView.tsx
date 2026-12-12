@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/card';
 import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { api } from '@/lib/api';
+import { api, type GoalStatus } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -23,10 +23,23 @@ import { fmtDateTime, shortHash } from '@/lib/format';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { toneClasses, type Tone } from '@/lib/tones';
 
-const STATUS_TONE: Record<string, Tone> = {
+// Deliberate tone per goal status (342): Record<GoalStatus, Tone>
+// makes the map exhaustive — a future core status fails typecheck
+// until it gets a tone instead of silently taking the ? fallback.
+// Legacy tones unchanged; V2 follows house precedents (lib/tones.ts,
+// StatusBits): proposed/active join the live info set (rule-proposed
+// and plan-active render info), at-risk/verifying/stalled are
+// warn (risk, pending outcome, STALL), abandoned is err (ABANDON).
+const STATUS_TONE: Record<GoalStatus, Tone> = {
   open: 'info',
   achieved: 'ok',
   dropped: 'neutral',
+  proposed: 'info',
+  active: 'info',
+  'at-risk': 'warn',
+  verifying: 'warn',
+  stalled: 'warn',
+  abandoned: 'err',
 };
 
 const PRIORITY_TONE: Record<string, Tone> = {

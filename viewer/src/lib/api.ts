@@ -899,14 +899,19 @@ export interface GoalMetric {
   source?: string | null;
 }
 
+// The nine goal-status literals of the core GOAL_STATUSES universe
+// (src/core/worklog.mjs): legacy open|achieved|dropped coexist with
+// the V2 lifecycle, and listGoals returns them unfiltered.
+export type GoalStatus =
+  | 'open' | 'achieved' | 'dropped'
+  | 'proposed' | 'active' | 'at-risk' | 'verifying' | 'stalled'
+  | 'abandoned';
+
 export interface Goal {
   id: string;
   title: string;
   description: string | null;
-  status:
-    | 'open' | 'achieved' | 'dropped'
-    | 'proposed' | 'active' | 'at-risk' | 'verifying' | 'stalled'
-    | 'abandoned';
+  status: GoalStatus;
   horizon: string | null;
   metrics: string | null;
   // V2 optional fields (validateGoalV2Fields in worklog.mjs): emitted

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { api, type GoalList } from '@/lib/api';
+import { api, type Goal, type GoalList } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
 import { GoalsView } from './GoalsView';
@@ -254,5 +254,75 @@ describe('GoalsView malformed surfacing', () => {
 
     expect(await screen.findByText(/Read window truncated/))
       .toBeInTheDocument();
+  });
+
+  // 342: Goal.status carries the nine core GOAL_STATUSES literals
+  // (src/core/worklog.mjs) and every visible status has a deliberate
+  // STATUS_TONE — the six V2 statuses must not fall through to the
+  // neutral fallback. Expected tone per status (house vocabulary in
+  // lib/tones.ts): legacy open=info/achieved=ok/dropped=neutral stay;
+  // proposed/active=info (live set, cf. rule proposed / plan active),
+  // at-risk/verifying/stalled=warn (risk / pending outcome / STALL),
+  // abandoned=err (ABANDON precedent). Typed as Goal[] so the nine
+  // literals are checked against Goal['status'] by tsc, not cast away.
+  it('tones all nine goal statuses deliberately (342)', async () => {
+    const statuses = [
+      'open', 'achieved', 'dropped', 'proposed', 'active', 'at-risk',
+      'verifying', 'stalled', 'abandoned',
+    ] as const;
+    const goals: Goal[] = statuses.map((status, i) => ({
+      id: `00000000-0000-4000-8000-00000000000${i}`,
+      title: `Goal ${status}`,
+      description: null,
+      status,
+      horizon: null,
+      metrics: null,
+      tasks: [],
+      taskCount: 0,
+      tasksDone: 0,
+      progress: null,
+    }));
+    vi.spyOn(api, 'goals').mockResolvedValue({ goals, malformed: [] });
+    render(<GoalsView />);
+
+    const label: Record<(typeof statuses)[number], string> = {
+      open: 'Open',
+      achieved: 'Achieved',
+      dropped: 'Dropped',
+      proposed: 'Proposed',
+      active: 'Active',
+      'at-risk': 'At risk',
+      verifying: 'Verifying',
+      stalled: 'Stalled',
+      abandoned: 'Abandoned',
+    };
+    // Badge-class fragment per deliberate tone (tones.ts TONES[*].badge).
+    const fragment: Record<(typeof statuses)[number], string> = {
+      open: 'text-primary',
+      achieved: 'text-ok',
+      dropped: 'text-muted-foreground',
+      proposed: 'text-primary',
+      active: 'text-primary',
+      'at-risk': 'text-warn',
+      verifying: 'text-warn',
+      stalled: 'text-warn',
+      abandoned: 'text-err',
+    };
+    const toned: Record<string, boolean> = {};
+    for (const status of statuses) {
+      const badge = await screen.findByText(label[status]);
+      toned[status] = badge.className.includes(fragment[status]);
+    }
+    expect(toned).toEqual({
+      open: true,
+      achieved: true,
+      dropped: true,
+      proposed: true,
+      active: true,
+      'at-risk': true,
+      verifying: true,
+      stalled: true,
+      abandoned: true,
+    });
   });
 });
