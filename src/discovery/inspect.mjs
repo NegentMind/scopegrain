@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited }
   from '../core/fsx.mjs';
+import { err } from '../core/errors.mjs';
 import { resolveProjectRoot } from '../core/paths.mjs';
 import { loadLimits, validateDiscoveryScanPolicy }
   from '../core/policy.mjs';
@@ -168,8 +169,31 @@ function inspectPackageJson(dirAbs, relDir, content, out) {
   }
 }
 
-export function inspectProject(projectInput) {
+export function inspectProject(projectInput, options = {}) {
   const root = resolveProjectRoot(projectInput);
+  // Task 709: init projects the planned root entrypoints (the exact
+  // bytes bootstrap will write, via options.projectedInstructions —
+  // a Map or plain object keyed by 'AGENTS.md' / 'CLAUDE.md') so the
+  // fingerprint pinned at init describes the POST-init tree, not the
+  // pre-init one. A projected destination absent on disk fingerprints
+  // by its planned content, with the same cap and part shape as a
+  // disk-read instruction file; a destination already on disk always
+  // fingerprints by its disk bytes, projected or not.
+  const projected = new Map();
+  const projectedInput = options?.projectedInstructions;
+  if (projectedInput !== undefined && projectedInput !== null) {
+    const entries = projectedInput instanceof Map
+      ? projectedInput.entries() : Object.entries(projectedInput);
+    for (const [rel, content] of entries) {
+      if (rel !== 'AGENTS.md' && rel !== 'CLAUDE.md') continue;
+      if (typeof content !== 'string' && !Buffer.isBuffer(content)) {
+        throw err('INVALID_VALUE',
+          `projected instruction content must be string or Buffer: ${rel}`);
+      }
+      projected.set(rel,
+        Buffer.isBuffer(content) ? content : Buffer.from(content));
+    }
+  }
   // Declared scan bounds (task 274): validated before any traversal,
   // so a malformed discoveryScan block fails closed typed
   // (POLICY_MALFORMED) and produces no scan result at all.
@@ -184,6 +208,8 @@ export function inspectProject(projectInput) {
   };
   const stacksByName = new Map();
   const fingerprintParts = [];
+  const rootInstructionsSeen = new Set();
+  let rootTruncated = false;
   let visited = 0;
   let truncated = false;
   let depthLimited = false;
@@ -207,11 +233,17 @@ export function inspectProject(projectInput) {
       });
       continue;
     }
-    if (listing.truncated) truncated = true;
+    if (listing.truncated) {
+      truncated = true;
+      if (rel === '') rootTruncated = true;
+    }
     const dirents = listing.entries
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const dirent of dirents) {
       visited += 1;
+      if (rel === '' && INSTRUCTION_FILES.has(dirent.name)) {
+        rootInstructionsSeen.add(dirent.name);
+      }
       if (dirent.isSymbolicLink()) continue; // never follow links/junctions
       const relPath = rel ? `${rel}/${dirent.name}` : dirent.name;
       if (dirent.isDirectory()) {
@@ -236,20 +268,16 @@ export function inspectProject(projectInput) {
         // back to a size/null marker mirroring the manifest paths, so
         // a size change still moves the fingerprint within the cap.
         //
-        // Exclusion: root AGENTS.md / CLAUDE.md. Those two names are
-        // harness-managed entrypoints — init writes them (and update
-        // refreshes their managed region) AFTER the discovery
-        // fingerprint is pinned, so any fingerprint part for them
-        // (presence or content) would make every freshly initialized
-        // project report changed discovery and break no-op re-init.
-        // Tracking them correctly requires projecting planned file
-        // contents at init time (bootstrap), which is outside this
-        // task's registered scope; until then they stay
-        // evidence-presence only. Root README.md is never
-        // harness-written, and nested instruction files are
-        // owner-authored, so all of those are content-tracked below.
+        // Root AGENTS.md / CLAUDE.md are content-tracked exactly
+        // like every other instruction file (task 709, closing the
+        // task-279 declared exclusion): init writes them AFTER the
+        // pre-init scan, so prepareInit projects the planned bytes
+        // through options.projectedInstructions and a destination
+        // absent on disk fingerprints by that planned content below
+        // — the same bytes applyPlan then writes. Presence on disk
+        // always wins over projection, so the post-init plain scan
+        // reproduces the pinned fingerprint byte for byte.
         out.evidence.push({ type: 'instructions', path: relPath });
-        if (rel === '' && dirent.name !== 'README.md') continue;
         const instructionAbs = path.join(dir, dirent.name);
         let limited;
         try {
@@ -354,6 +382,33 @@ export function inspectProject(projectInput) {
       code: 'SCAN_PARTIAL_DEPTH',
       message: `directories deeper than ${scan.maxDepth} were omitted; scan is partial`,
     });
+  }
+
+  // Projected root entrypoints absent on disk (init writes them after
+  // pinning): fingerprint by planned content with the same cap and
+  // part shape as the disk-read path above. Skipped when the root
+  // listing itself was truncated — absence cannot be proven then, and
+  // the scan already reports partial coverage.
+  if (!rootTruncated) {
+    for (const relPath of [...projected.keys()].sort()) {
+      if (rootInstructionsSeen.has(relPath)) continue;
+      const content = projected.get(relPath);
+      out.evidence.push({ type: 'instructions', path: relPath });
+      if (content.length > MAX_MANIFEST_BYTES) {
+        out.warnings.push({
+          code: 'INSTRUCTIONS_TOO_LARGE',
+          message: `instruction file exceeds ${MAX_MANIFEST_BYTES} bytes; content skipped`,
+          path: relPath,
+        });
+        fingerprintParts.push(
+          JSON.stringify([relPath, 'instructions', content.length, null]));
+        continue;
+      }
+      const digest = crypto.createHash('sha256')
+        .update(content).digest('hex');
+      fingerprintParts.push(
+        JSON.stringify([relPath, 'instructions', content.length, digest]));
+    }
   }
 
   out.stacks = [...stacksByName.values()]

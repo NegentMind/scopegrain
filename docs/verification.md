@@ -1011,9 +1011,9 @@ en release.
 ### Migracion de una sola vez del fingerprint de descubrimiento (tareas 274/279, 2026-12-12)
 
 `fingerprintParts` incluye ahora el contenido hasheado acotado de los
-ficheros de instrucciones (`README.md` raiz y toda instruccion anidada;
-quedan fuera solo los `AGENTS.md`/`CLAUDE.md` raiz, que init escribe tras
-pinnear —ver la derivada de proyeccion en bootstrap—). En proyectos ya
+ficheros de instrucciones (`README.md` raiz, toda instruccion anidada y —
+desde la tarea 709— tambien los `AGENTS.md`/`CLAUDE.md` raiz, cuya
+proyeccion post-init comparte el mismo render que init escribe). En proyectos ya
 enrolados, la primera pasada tras actualizar mostrara `changedDiscovery`
 una sola vez: es la migracion esperada, no un drift real; se resuelve
 repineando con el comando que el propio check indica y la pasada

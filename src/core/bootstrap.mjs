@@ -66,6 +66,36 @@ function planFile(projectRoot, rel, content) {
   return { rel, abs, content };
 }
 
+// The root entrypoint(s) init plans to write, rendered from the single
+// entrypoint template source. buildInitPlan plans exactly these bytes
+// and prepareInit projects exactly these bytes into the discovery
+// fingerprint (task 709), so the pinned fingerprint describes the
+// post-init tree with no second render source to diverge: the same
+// string is hashed, planned and written. The render is a pure function
+// of the resolved config path (no dates, no project name), so the
+// projection is stable across the pre-init scan and the write.
+export function plannedRootEntrypoints({
+  hosts, configRel, templatesDir = TEMPLATES_DIR,
+}) {
+  const cfgRel = resolveConfigPath(null, configRel);
+  const configDir = configDirOf(cfgRel);
+  const prefix = configDir === '.' ? '' : configDir + '/';
+  const instructionsRel = `${prefix}instructions.md`;
+  const entry = wrapManaged(renderTemplate(
+    readTemplate('entrypoint.md', templatesDir), {
+      instructionsPath: instructionsRel,
+      configPath: cfgRel,
+    }));
+  const entrypoints = {};
+  if (hosts.some((h) => AGENTS_HOSTS.has(h)) || hosts.includes('claude')) {
+    entrypoints['AGENTS.md'] = entry;
+  }
+  if (hosts.includes('claude')) {
+    entrypoints['CLAUDE.md'] = entry;
+  }
+  return entrypoints;
+}
+
 function shellDisplayArg(value) {
   const text = String(value);
   return /^[A-Za-z0-9_./\\:-]+$/.test(text) ? text : JSON.stringify(text);
@@ -125,7 +155,7 @@ function buildNativeGateOffers(activationPlan, projectRoot, configRel) {
 // discoveryContent may supply preserved bytes for re-init no-ops.
 export function buildInitPlan({
   projectRoot, configRel, config, configContent, discovery, discoveryContent,
-  templatesDir = TEMPLATES_DIR, installRoot = null,
+  templatesDir = TEMPLATES_DIR, installRoot = null, rootEntrypoints = null,
 }) {
   const cfgRel = resolveConfigPath(projectRoot, configRel);
   assertNoCollisions(config.paths, cfgRel, config.hosts);
@@ -158,17 +188,13 @@ export function buildInitPlan({
   // Distinct filenames: no duplicates inside a single plan. The entrypoint
   // is wrapped in managed markers: bytes outside the markers belong to the
   // user, so update can refresh the section without a whole-file conflict.
-  const entry = wrapManaged(renderTemplate(
-    readTemplate('entrypoint.md', templatesDir), {
-      instructionsPath: instructionsRel,
-      configPath: cfgRel,
-    }));
-  if (config.hosts.some((h) => AGENTS_HOSTS.has(h))
-      || config.hosts.includes('claude')) {
-    files.push(planFile(projectRoot, 'AGENTS.md', entry));
-  }
-  if (config.hosts.includes('claude')) {
-    files.push(planFile(projectRoot, 'CLAUDE.md', entry));
+  // Planned through plannedRootEntrypoints (the single render source);
+  // prepareInit passes the map it already projected into discovery, so
+  // the hashed bytes and the written bytes are the same strings.
+  const entrypoints = rootEntrypoints ?? plannedRootEntrypoints({
+    hosts: config.hosts, configRel: cfgRel, templatesDir });
+  for (const [rel, content] of Object.entries(entrypoints)) {
+    files.push(planFile(projectRoot, rel, content));
   }
 
   const rendered = renderAdapters(config, {
@@ -412,10 +438,21 @@ export function applyPlan(projectRoot, files) {
 }
 
 export function prepareInit({ projectRoot, configRel, answers }) {
-  validateAnswers(answers); // early validation before any plan work
+  const checkedAnswers = validateAnswers(answers); // early validation
   const cfgRel = resolveConfigPath(projectRoot, configRel);
   const existing = checkExistingConfig(projectRoot, cfgRel, answers);
-  const discovery = inspectProject(projectRoot);
+  // Task 709: pin the POST-init fingerprint. The root entrypoints are
+  // rendered once by plannedRootEntrypoints (the same bytes
+  // buildInitPlan plans and applyPlan writes below) and projected into
+  // discovery for destinations not yet on disk, so AGENTS.md/CLAUDE.md
+  // are content-tracked like every other instruction file: an
+  // untouched re-init reproduces the pinned fingerprint from disk and
+  // stays a byte noop, while editing a root entrypoint after init
+  // moves the fingerprint and marks discovery changed.
+  const rootEntrypoints = plannedRootEntrypoints({
+    hosts: (existing ?? checkedAnswers).hosts, configRel: cfgRel });
+  const discovery = inspectProject(projectRoot,
+    { projectedInstructions: rootEntrypoints });
 
   let config;
   let configContent;
@@ -440,7 +477,7 @@ export function prepareInit({ projectRoot, configRel, answers }) {
   }
   const plan = buildInitPlan({
     projectRoot, configRel: cfgRel, config,
-    configContent, discovery, discoveryContent,
+    configContent, discovery, discoveryContent, rootEntrypoints,
   });
   const planned = preflightPlan(projectRoot, plan.files);
   return { ...plan, discovery, files: planned };
@@ -470,7 +507,9 @@ function overwriteAtomic(abs, buf) {
 // embedded in config.json and discovery.json itself — preserving every
 // other byte of the owner configuration (verification.commands, hosts,
 // paths, versioning, custom settings) exactly as stored. Dry-run by
-// default; --apply writes.
+// default; --apply writes. Plain inspection is correct here: repin
+// runs on the post-init tree, so root entrypoints already on disk are
+// content-tracked like every other instruction file (task 709).
 export function repinDiscovery({ projectRoot, configRel, apply = false }) {
   const cfgRel = resolveConfigPath(projectRoot, configRel);
   const { config } = loadConfig(projectRoot, cfgRel);

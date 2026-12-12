@@ -997,9 +997,9 @@ release.
 ### One-time discovery fingerprint migration (tasks 274/279, 2026-12-12)
 
 `fingerprintParts` now includes the bounded hashed content of instruction
-files (root `README.md` and every nested instruction; excluded only root
-`AGENTS.md`/`CLAUDE.md`, which init writes after pinning —see the
-bootstrap-projection follow-up—). In already-enrolled projects, the first
+files (root `README.md`, every nested instruction and —since task 709—
+also root `AGENTS.md`/`CLAUDE.md`, whose post-init projection shares the
+same render init writes). In already-enrolled projects, the first
 pass after updating shows `changedDiscovery` exactly once: that is the
 expected migration, not real drift; it resolves by re-pinning with the
 command the check itself indicates, and the next pass returns to the

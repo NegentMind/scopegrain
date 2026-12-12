@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyPlan, prepareInit as prepareLegacyInit, repinDiscovery } from '../src/core/bootstrap.mjs';
+import { inspectProject } from '../src/discovery/inspect.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, readJson, trySymlink,
   writeFile, writeJson,
@@ -62,6 +63,43 @@ test('apply creates all files; re-run on empty project is a true no-op', () => {
     assert.equal(r2.created, 0);
     assert.ok(fs.readFileSync(`${dir}/.scopegrain/discovery.json`).equals(before));
     assert.ok(fs.readFileSync(`${dir}/.scopegrain/config.json`).equals(cfgBefore));
+  } finally { cleanup(dir); }
+});
+
+test('pinned fingerprint is the post-init tree: root entrypoints content-tracked (709)', () => {
+  const dir = makeTempDir('init-fp709');
+  try {
+    const prepared = prepareInit({ projectRoot: dir, answers: VALID_ANSWERS });
+    applyPlan(dir, prepared.files);
+    const stored = readJson(dir, '.scopegrain/config.json');
+    // init-ready at the fingerprint level: the plain post-init scan
+    // over the written tree reproduces the pinned fingerprint exactly,
+    // and the planned/projected discovery reported by prepareInit is
+    // the fingerprint that was stored.
+    assert.equal(inspectProject(dir).fingerprint,
+      stored.discovery.fingerprint);
+    assert.equal(prepared.discovery.fingerprint,
+      stored.discovery.fingerprint);
+    for (const rel of ['AGENTS.md', 'CLAUDE.md']) {
+      assert.ok(stored.discovery.evidence.some((e) => e.type === 'instructions'
+        && e.path === rel), `${rel} recorded as instruction evidence`);
+    }
+    // Re-init stays a true byte noop with the roots now hashed.
+    const second = prepareInit({ projectRoot: dir, answers: VALID_ANSWERS });
+    assert.ok(second.files.every((f) => f.action === 'noop'));
+    // Editing a root entrypoint after init marks discovery changed
+    // (same-size edit); restoring the bytes clears it again.
+    const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+    writeFile(dir, 'AGENTS.md', agents.replace('Scopegrain', 'Scopegraim'));
+    assert.notEqual(inspectProject(dir).fingerprint,
+      stored.discovery.fingerprint);
+    writeFile(dir, 'AGENTS.md', agents);
+    assert.equal(inspectProject(dir).fingerprint,
+      stored.discovery.fingerprint);
+    const claude = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
+    writeFile(dir, 'CLAUDE.md', claude.replace('Scopegrain', 'Scopegraim'));
+    assert.notEqual(inspectProject(dir).fingerprint,
+      stored.discovery.fingerprint);
   } finally { cleanup(dir); }
 });
 
