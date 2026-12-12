@@ -1,10 +1,19 @@
 # LLM-as-judge layer for Scopegrain agent-facing artifacts.
 # Scores context packet / workflow packet / task-suggest outputs with an
 # absolute rubric (G-Eval style). Judge pinned + temperature 0 for
-# determinism. Nightly/sampled only — NEVER a PR gate.
+# determinism. Manual/sampled only — NEVER a PR gate. There is no
+# nightly workflow for this layer in this repository; none is declared.
 #
-# Run: npx promptfoo@latest eval -c eval/llm-judge/promptfooconfig.yaml
-# Requires: judge provider key (e.g. ANTHROPIC_API_KEY or OPENAI_API_KEY).
+# OPTIONAL real-model path. The executable local path is the
+# deterministic-simulated runner in run.mjs (see README.md), which needs
+# no credentials and no network. This promptfoo config is the single
+# declared external provider path and pins exactly one provider.
+#
+# Run (from the repository root, requires promptfoo and the one key):
+#   npx promptfoo@latest eval -c eval/llm-judge/promptfooconfig.yaml
+# Requires: ANTHROPIC_API_KEY (the only provider key; no other provider
+# is configured or promised). Paths below are relative to this config
+# file's directory.
 
 description: Scopegrain packet quality eval (absolute rubric, sampled)
 
@@ -19,7 +28,7 @@ defaultTest:
     provider: anthropic:claude-sonnet-4-5
 
 prompts:
-  - eval/llm-judge/prompts/judge.txt
+  - prompts/judge.txt
 
 tests:
   - vars:

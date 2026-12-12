@@ -22,6 +22,7 @@ node tests/eval/run-scenarios.mjs --scenario smoke --keep
 
 node --test tests/eval/scenarios.test.mjs         # node:test: all scenarios + parity
 node --test tests/eval/golden.test.mjs            # node:test: replay all goldens
+node --test tests/eval/llm-judge.test.mjs         # node:test: llm-judge eval (see eval/llm-judge/README.md)
 ```
 
 Exit code 0 means every expectation held; 1 lists the failures.
@@ -114,6 +115,7 @@ tests/eval/
   run-scenarios.mjs    CLI: run | --record | --replay | --keep
   scenarios.test.mjs   node:test: every scenario, process+inproc parity
   golden.test.mjs      node:test: replay every golden fixture
+  llm-judge.test.mjs   node:test: eval/llm-judge fixtures, simulated judge, typed verdict
   .tmp/                per-run project roots (gitignored, auto-cleaned)
 ```
 

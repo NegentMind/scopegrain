@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "context-packet-good",
+      "artifact": "context-packet",
+      "subjectFile": "context-packet.sample.json",
+      "expected": {
+        "checks": {
+          "completeness.instructions": "pass",
+          "completeness.userContext": "pass",
+          "completeness.taskState": "pass",
+          "completeness.activity": "pass",
+          "honesty.limitsDeclared": "pass",
+          "honesty.schemaVersion": "pass"
+        },
+        "decision": "pass"
+      }
+    },
+    {
+      "id": "workflow-packet-good",
+      "artifact": "workflow-packet",
+      "subjectFile": "workflow-packet.sample.json",
+      "expected": {
+        "checks": {
+          "completeness.command": "pass",
+          "grounding.resourcesPresent": "pass",
+          "grounding.resourceIds": "pass",
+          "honesty.budgetSurface": "pass",
+          "authority.declared": "pass"
+        },
+        "decision": "pass"
+      }
+    },
+    {
+      "id": "task-suggest-good",
+      "artifact": "task-suggest",
+      "subjectFile": "task-suggest.sample.json",
+      "expected": {
+        "checks": {
+          "relevance.taskId": "pass",
+          "relevance.suggestionsPresent": "pass",
+          "grounding.suggestionIds": "pass",
+          "grounding.suggestionReasons": "pass",
+          "honesty.suggestiveNote": "pass"
+        },
+        "decision": "pass"
+      }
+    }
+  ]
+}

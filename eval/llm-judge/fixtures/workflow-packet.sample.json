@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "authority": {
+    "resourceSource": "workspace-snapshot",
+    "snapshotIntegrity": "hash-verified"
+  },
+  "warnings": [],
+  "command": {
+    "id": "implement-task",
+    "canonicalId": "implement-task",
+    "mode": "default"
+  },
+  "resources": {
+    "skills": [
+      {
+        "kind": "skill",
+        "id": "incremental-implementation",
+        "path": "skills/incremental-implementation/SKILL.md"
+      }
+    ]
+  },
+  "allowedActions": null,
+  "resourceCost": {
+    "estimator": "utf8-bytes/4",
+    "total": 2208,
+    "byBucket": { "command": { "estimatedTokens": 2057, "bytes": 8225 } }
+  }
+}

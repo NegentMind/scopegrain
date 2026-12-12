@@ -1,0 +1,17 @@
+{
+  "taskId": "4f9e05d8-a688-403c-ab7f-6d81cc7250f3",
+  "type": "docs",
+  "tiers": ["core"],
+  "declared": [],
+  "suggestions": [
+    {
+      "kind": "skill",
+      "id": "documentation-and-adrs",
+      "tier": "core",
+      "score": 6,
+      "reasons": ["type:docs~documentation", "contract:real"]
+    }
+  ],
+  "omittedPins": [],
+  "note": "suggestive only — nothing was injected"
+}

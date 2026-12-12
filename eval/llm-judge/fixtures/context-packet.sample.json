@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "instructions": ".scopegrain/instructions.md",
+  "config": ".scopegrain/config.json",
+  "methodology": "organic-sdd",
+  "locale": "es",
+  "userContext": {
+    "path": ".scopegrain/context.md",
+    "bytes": 128,
+    "truncated": false,
+    "content": "# User session knowledge (minimal excerpt)"
+  },
+  "activeTask": {
+    "id": "4f9e05d8-a688-403c-ab7f-6d81cc7250f3",
+    "slug": "460-hacer-ejecutable-eval-llm-judge-fixtures",
+    "title": "Hacer ejecutable eval/llm-judge: fixtures versionados",
+    "state": "ACT",
+    "source": "backlog"
+  },
+  "tasks": {
+    "total": 1,
+    "open": 1,
+    "byState": { "ACT": 1 },
+    "ready": [],
+    "blocked": []
+  },
+  "progress": { "truncated": false, "entries": [] },
+  "goals": [{ "id": "goal-example", "title": "Example goal", "status": "open" }],
+  "warnings": [],
+  "pendingJournalOperations": 0
+}
