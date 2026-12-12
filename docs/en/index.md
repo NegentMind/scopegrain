@@ -169,3 +169,7 @@ before adopting it or drawing conclusions from it.
 - [Pre-registered validation and refutation protocol (pilot v1)](pilots/validation-criteria.md)
   — protocol that fixes hypothesis, metrics, thresholds and sample size in
   advance to validate or refute the pilot.
+- [Paired benchmark protocol by host (688, v1)](pilots/paired-benchmark-protocol.md)
+  — one simple and one high-risk task with/without Scopegrain per host, with
+  metrics mapped to the telemetry form and a template for publishing
+  anonymized results; design without results.

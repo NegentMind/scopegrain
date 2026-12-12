@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scopegrain paired benchmark report (688 protocol v1)",
+  "description": "Declarative mirror of the 688 report shape. Cross-field posture rules (unavailable stays null, real tokens need a runner/provider source, Devin-only ACU, rework = attempts - 1, success consistency) are enforced by validate-report.mjs, which is the executable authority; this schema cannot express them.",
+  "type": "object",
+  "required": [
+    "protocolId",
+    "protocolVersion",
+    "executionStatus",
+    "host",
+    "model",
+    "startedAt",
+    "finishedAt",
+    "anonymization",
+    "pairs"
+  ],
+  "properties": {
+    "protocolId": { "const": "scopegrain-paired-benchmark" },
+    "protocolVersion": { "const": 1 },
+    "executionStatus": { "enum": ["not-executed", "completed", "blocked"] },
+    "host": {
+      "type": ["string", "null"],
+      "enum": ["devin", "antigravity", "opencode", "claude", "codex", "cursor", "otro", null]
+    },
+    "model": { "type": ["string", "null"] },
+    "scopegrainVersion": { "type": ["string", "null"] },
+    "executorKind": {
+      "type": ["string", "null"],
+      "enum": ["runner-executor", "host-session", "deterministic-simulated", null]
+    },
+    "startedAt": { "type": ["string", "null"], "format": "date-time" },
+    "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+    "anonymization": {
+      "type": "object",
+      "required": ["participantPseudonym", "consentReference", "sensitiveContentIncluded"],
+      "properties": {
+        "participantPseudonym": { "type": ["string", "null"] },
+        "consentReference": { "type": ["string", "null"] },
+        "sensitiveContentIncluded": { "const": false }
+      }
+    },
+    "pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["taskId", "risk", "arms"],
+        "properties": {
+          "taskId": { "enum": ["m01-clamp-range", "p08-path-traversal"] },
+          "risk": { "enum": ["simple", "high"] },
+          "arms": {
+            "type": "object",
+            "required": ["baseline", "harness"],
+            "additionalProperties": false,
+            "properties": {
+              "baseline": { "$ref": "#/$defs/run" },
+              "harness": { "$ref": "#/$defs/run" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "run": {
+      "type": "object",
+      "required": [
+        "arm",
+        "executionStatus",
+        "success",
+        "durationMs",
+        "setup",
+        "context",
+        "tokens",
+        "acu_M09",
+        "friction",
+        "workflowFinalState_M01",
+        "verification",
+        "quality"
+      ],
+      "properties": {
+        "arm": { "enum": ["baseline", "harness"] },
+        "executionStatus": { "enum": ["not-executed", "completed", "blocked"] },
+        "success": { "type": ["boolean", "null"] },
+        "durationMs": { "type": ["integer", "null"], "minimum": 0 },
+        "setup": {
+          "type": "object",
+          "required": ["initDurationMs", "quickstartMinutes_M15", "ownerHelp_M16"],
+          "properties": {
+            "initDurationMs": { "type": ["integer", "null"], "minimum": 0 },
+            "quickstartMinutes_M15": { "type": ["number", "null"], "minimum": 0 },
+            "ownerHelp_M16": { "type": ["boolean", "null"] }
+          }
+        },
+        "context": {
+          "type": "object",
+          "required": ["presentedBytes", "contextTokensEstimate"],
+          "properties": {
+            "presentedBytes": { "type": ["integer", "null"], "minimum": 0 },
+            "contextTokensEstimate": {
+              "type": "object",
+              "required": ["value", "estimator", "posture"],
+              "properties": {
+                "value": { "type": ["integer", "null"], "minimum": 0 },
+                "estimator": { "const": "utf8-bytes/4" },
+                "posture": { "enum": ["estimated", "unavailable"] }
+              }
+            }
+          }
+        },
+        "tokens": {
+          "type": "object",
+          "required": ["prompt_M06", "completion_M07", "total_M08", "posture", "source"],
+          "properties": {
+            "prompt_M06": { "type": ["integer", "null"], "minimum": 0 },
+            "completion_M07": { "type": ["integer", "null"], "minimum": 0 },
+            "total_M08": { "type": ["integer", "null"], "minimum": 0 },
+            "posture": { "enum": ["declared", "estimated", "real", "unavailable"] },
+            "source": { "enum": ["runner", "provider", "ejecutor", "humano", null] }
+          }
+        },
+        "acu_M09": {
+          "type": "object",
+          "required": ["value", "posture"],
+          "properties": {
+            "value": { "type": ["number", "null"], "minimum": 0 },
+            "posture": { "enum": ["declared", "estimated", "real", "unavailable"] }
+          }
+        },
+        "friction": {
+          "type": "object",
+          "required": [
+            "humanInterventions_M05",
+            "attempts",
+            "rework",
+            "workflowTransitions_M03",
+            "workflowReworks_M04"
+          ],
+          "properties": {
+            "humanInterventions_M05": { "type": ["integer", "null"], "minimum": 0 },
+            "attempts": { "type": ["integer", "null"], "minimum": 0 },
+            "rework": { "type": ["integer", "null"], "minimum": 0 },
+            "workflowTransitions_M03": { "type": ["integer", "null"], "minimum": 0 },
+            "workflowReworks_M04": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        },
+        "workflowFinalState_M01": { "type": ["string", "null"] },
+        "verification": {
+          "type": "object",
+          "required": [
+            "initiallyFails",
+            "acceptance",
+            "protectedFilesChanged_M13",
+            "doctorFailures_M11"
+          ],
+          "properties": {
+            "initiallyFails": { "type": ["boolean", "null"] },
+            "acceptance": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["command", "exitCode"],
+                "properties": {
+                  "command": { "type": "string" },
+                  "exitCode": { "type": ["integer", "null"] }
+                }
+              }
+            },
+            "protectedFilesChanged_M13": { "type": ["integer", "null"], "minimum": 0 },
+            "doctorFailures_M11": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        },
+        "quality": {
+          "type": "object",
+          "required": ["securityIncidents_M12"],
+          "properties": {
+            "securityIncidents_M12": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -166,3 +166,7 @@ adoptarlo o de retirar conclusiones de él.
 - [Protocolo pre-registrado de validación y refutación (piloto v1)](pilots/validation-criteria.md)
   — protocolo que fija de antemano hipótesis, métricas, umbrales y tamaño
   muestral para validar o refutar el piloto.
+- [Protocolo de benchmark pareado por host (688, v1)](pilots/paired-benchmark-protocol.md)
+  — una tarea simple y una de alto riesgo con/sin Scopegrain por host, con
+  métricas mapeadas al formulario de telemetría y plantilla de publicación
+  de resultados anonimizados; diseño sin resultados.

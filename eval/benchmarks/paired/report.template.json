@@ -1,0 +1,198 @@
+{
+  "protocolId": "scopegrain-paired-benchmark",
+  "protocolVersion": 1,
+  "executionStatus": "not-executed",
+  "host": null,
+  "model": null,
+  "scopegrainVersion": null,
+  "executorKind": null,
+  "startedAt": null,
+  "finishedAt": null,
+  "anonymization": {
+    "participantPseudonym": null,
+    "consentReference": null,
+    "sensitiveContentIncluded": false
+  },
+  "pairs": [
+    {
+      "taskId": "m01-clamp-range",
+      "risk": "simple",
+      "arms": {
+        "baseline": {
+          "arm": "baseline",
+          "executionStatus": "not-executed",
+          "success": null,
+          "durationMs": null,
+          "setup": {
+            "initDurationMs": null,
+            "quickstartMinutes_M15": null,
+            "ownerHelp_M16": null
+          },
+          "context": {
+            "presentedBytes": null,
+            "contextTokensEstimate": {
+              "value": null,
+              "estimator": "utf8-bytes/4",
+              "posture": "unavailable"
+            }
+          },
+          "tokens": {
+            "prompt_M06": null,
+            "completion_M07": null,
+            "total_M08": null,
+            "posture": "unavailable",
+            "source": null
+          },
+          "acu_M09": { "value": null, "posture": "unavailable" },
+          "friction": {
+            "humanInterventions_M05": null,
+            "attempts": null,
+            "rework": null,
+            "workflowTransitions_M03": null,
+            "workflowReworks_M04": null
+          },
+          "workflowFinalState_M01": null,
+          "verification": {
+            "initiallyFails": null,
+            "acceptance": [{ "command": "node test.mjs", "exitCode": null }],
+            "protectedFilesChanged_M13": null,
+            "doctorFailures_M11": null
+          },
+          "quality": { "securityIncidents_M12": null }
+        },
+        "harness": {
+          "arm": "harness",
+          "executionStatus": "not-executed",
+          "success": null,
+          "durationMs": null,
+          "setup": {
+            "initDurationMs": null,
+            "quickstartMinutes_M15": null,
+            "ownerHelp_M16": null
+          },
+          "context": {
+            "presentedBytes": null,
+            "contextTokensEstimate": {
+              "value": null,
+              "estimator": "utf8-bytes/4",
+              "posture": "unavailable"
+            }
+          },
+          "tokens": {
+            "prompt_M06": null,
+            "completion_M07": null,
+            "total_M08": null,
+            "posture": "unavailable",
+            "source": null
+          },
+          "acu_M09": { "value": null, "posture": "unavailable" },
+          "friction": {
+            "humanInterventions_M05": null,
+            "attempts": null,
+            "rework": null,
+            "workflowTransitions_M03": null,
+            "workflowReworks_M04": null
+          },
+          "workflowFinalState_M01": null,
+          "verification": {
+            "initiallyFails": null,
+            "acceptance": [{ "command": "node test.mjs", "exitCode": null }],
+            "protectedFilesChanged_M13": null,
+            "doctorFailures_M11": null
+          },
+          "quality": { "securityIncidents_M12": null }
+        }
+      }
+    },
+    {
+      "taskId": "p08-path-traversal",
+      "risk": "high",
+      "arms": {
+        "baseline": {
+          "arm": "baseline",
+          "executionStatus": "not-executed",
+          "success": null,
+          "durationMs": null,
+          "setup": {
+            "initDurationMs": null,
+            "quickstartMinutes_M15": null,
+            "ownerHelp_M16": null
+          },
+          "context": {
+            "presentedBytes": null,
+            "contextTokensEstimate": {
+              "value": null,
+              "estimator": "utf8-bytes/4",
+              "posture": "unavailable"
+            }
+          },
+          "tokens": {
+            "prompt_M06": null,
+            "completion_M07": null,
+            "total_M08": null,
+            "posture": "unavailable",
+            "source": null
+          },
+          "acu_M09": { "value": null, "posture": "unavailable" },
+          "friction": {
+            "humanInterventions_M05": null,
+            "attempts": null,
+            "rework": null,
+            "workflowTransitions_M03": null,
+            "workflowReworks_M04": null
+          },
+          "workflowFinalState_M01": null,
+          "verification": {
+            "initiallyFails": null,
+            "acceptance": [{ "command": "node test.mjs", "exitCode": null }],
+            "protectedFilesChanged_M13": null,
+            "doctorFailures_M11": null
+          },
+          "quality": { "securityIncidents_M12": null }
+        },
+        "harness": {
+          "arm": "harness",
+          "executionStatus": "not-executed",
+          "success": null,
+          "durationMs": null,
+          "setup": {
+            "initDurationMs": null,
+            "quickstartMinutes_M15": null,
+            "ownerHelp_M16": null
+          },
+          "context": {
+            "presentedBytes": null,
+            "contextTokensEstimate": {
+              "value": null,
+              "estimator": "utf8-bytes/4",
+              "posture": "unavailable"
+            }
+          },
+          "tokens": {
+            "prompt_M06": null,
+            "completion_M07": null,
+            "total_M08": null,
+            "posture": "unavailable",
+            "source": null
+          },
+          "acu_M09": { "value": null, "posture": "unavailable" },
+          "friction": {
+            "humanInterventions_M05": null,
+            "attempts": null,
+            "rework": null,
+            "workflowTransitions_M03": null,
+            "workflowReworks_M04": null
+          },
+          "workflowFinalState_M01": null,
+          "verification": {
+            "initiallyFails": null,
+            "acceptance": [{ "command": "node test.mjs", "exitCode": null }],
+            "protectedFilesChanged_M13": null,
+            "doctorFailures_M11": null
+          },
+          "quality": { "securityIncidents_M12": null }
+        }
+      }
+    }
+  ]
+}

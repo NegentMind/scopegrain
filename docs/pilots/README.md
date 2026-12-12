@@ -14,6 +14,7 @@ concluyente.
 |---|---|
 | [`validation-criteria.md`](validation-criteria.md) | **Protocolo pre-registrado**: hipótesis falsables, métricas primarias y secundarias, umbrales, tamaño de muestra, exclusiones y plan de análisis. Fijado antes de ver resultados. |
 | [`telemetry-form.md`](telemetry-form.md) | **Instrumento de recogida**: cada métrica con tipo, unidad y fuente (`runner` / `ejecutor` / `humano`), más las reglas de integridad. |
+| [`paired-benchmark-protocol.md`](paired-benchmark-protocol.md) | **Protocolo pareado por host (688, v1)**: una tarea simple y una de alto riesgo con/sin Scopegrain, métricas mapeadas a `M01`–`M16` y plantilla de publicación; diseño sin resultados (ejecución: tarea 689). |
 | [`recruitment-kit.md`](recruitment-kit.md) | **Kit enviable a candidatos**: qué se mide, compromiso, instalación, privacidad y marco de falsación. |
 | [`participant-log-template.md`](participant-log-template.md) | **Plantilla de registro longitudinal**: sesiones, tareas, reworks, defectos escapados, fricción y citas redactadas. |
 | [`telemetry-export.md`](telemetry-export.md) | **Exportación opt-in**: `journal export-telemetry`, verificación del artefacto, inclusión/exclusión de `.scopegrain/` y checklist. |

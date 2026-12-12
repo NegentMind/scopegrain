@@ -14,6 +14,7 @@ in advance what counts as validation, refutation or an inconclusive result.
 |---|---|
 | [`validation-criteria.md`](validation-criteria.md) | **Pre-registered protocol**: falsifiable hypotheses, primary/secondary metrics, thresholds, sample size, exclusions and analysis plan. Fixed before seeing results. |
 | [`telemetry-form.md`](telemetry-form.md) | **Collection instrument**: every metric with type, unit and source (`runner` / `executor` / `human`), plus integrity rules. |
+| [`paired-benchmark-protocol.md`](paired-benchmark-protocol.md) | **Paired protocol by host (688, v1)**: one simple and one high-risk task with/without Scopegrain, metrics mapped to `M01`–`M16` and a publication template; design without results (execution: task 689). |
 | [`recruitment-kit.md`](recruitment-kit.md) | **Candidate-facing kit**: what is measured, time commitment, installation, privacy and falsification frame. |
 | [`participant-log-template.md`](participant-log-template.md) | **Longitudinal log template**: sessions, tasks, reworks, escaped defects, friction and redacted quotes. |
 | [`telemetry-export.md`](telemetry-export.md) | **Opt-in export**: `journal export-telemetry`, artifact verification, `.scopegrain/` inclusion/exclusion rules and checklist. |
