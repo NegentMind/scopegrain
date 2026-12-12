@@ -158,4 +158,6 @@ export const CATALOG_DESC_ES: Record<string, string> = {
   'command:amend-spec': 'Enmienda una especificación bloqueada solo mediante un análisis de impacto registrado (secciones cambiadas, tareas afectadas, re-verificación requerida) como nuevo artefacto que la reemplaza.',
   'rule:deviation': 'Manejo de desviaciones 1-4: corregir dentro del alcance, añadir lo requerido, desbloqueo acotado o parar-y-preguntar (default ante la duda), siempre registrado.',
   'rule:touchset-scope': 'TouchSet por tarea: globs escribibles declarados; las violaciones son hallazgos de VERIFY con disposiciones waiver/correct/relaunch, nunca arreglo automático silencioso.',
+  'reference:wave-gate': 'Puerta de cierre por oleada: una oleada solo se completa con su paquete de evidencia registrado (comandos del contrato por tarea con salida real, diffs revisados, revisión fresca, taxonomía de comprobaciones, doctor/journal verify de oleada, baseline declarada y derivadas registradas) y remediación acotada hasta STALL; sin autocompletado.',
+  'reference:opencode-backend-executor': 'Spike del ejecutor backend (parcial): sustrato de procesos verificado en win32 (spawn/wait/kill, taskkill cross-proceso, códigos de salida verbatim) con el núcleo HTTP mapeado y abierto para las probes de capacidad; contrato incompleto hasta autorizar servicio y cliente.',
 };

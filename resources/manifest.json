@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.16",
+  "version": "0.1.17",
   "entries": [
     {
       "kind": "command",
@@ -190,7 +190,8 @@
         "graph-investigation",
         "orchestration-patterns",
         "research-modules",
-        "task-domain"
+        "task-domain",
+        "wave-gate"
       ],
       "prompts": [
         "decision-request",
@@ -325,7 +326,8 @@
         "build-system",
         "quality-floor",
         "test-suite",
-        "testing-patterns"
+        "testing-patterns",
+        "wave-gate"
       ],
       "prompts": [
         "finding-record",
@@ -1753,6 +1755,20 @@
       "id": "acp-subagent-contract",
       "path": "resources/experimental/references/acp-subagent-contract.md",
       "description": "Experimental ACP-as-subagent contract: outer model vs inner selector, permissionMode vs permission, and the LLM-mediated selector risk; contract-only until a bounded pilot.",
+      "tier": "experimental"
+    },
+    {
+      "kind": "reference",
+      "id": "wave-gate",
+      "path": "resources/core/references/wave-gate.md",
+      "description": "Wave closing gate: a wave completes only with its recorded evidence package (per-task contract commands with real output, reviewed diffs, fresh-context review, check taxonomy, wave doctor/journal verify, declared baseline, registered derivatives) and bounded remediation to STALL; no auto-complete.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "opencode-backend-executor",
+      "path": "resources/experimental/references/opencode-backend-executor.md",
+      "description": "Backend executor spike (partial): process substrate verified on win32 (spawn/wait/kill, cross-process taskkill, verbatim exit codes) with the HTTP core mapped open for the capability probes; contract incomplete until service and client are authorized.",
       "tier": "experimental"
     }
   ],
