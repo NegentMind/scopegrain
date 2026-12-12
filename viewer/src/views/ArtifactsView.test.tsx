@@ -579,3 +579,152 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 });
+
+// 484: fixtures below mirror the production typed-data shapes pinned
+// server-side in tests/api-viewer-contract.test.mjs (prepareSpecification
+// / prepareOutcomeEvidence / prepareMigrationArtifact). The generic
+// ArtifactPanel render must surface every top-level key: a server-side
+// key rename breaks the contract test there and this view test here.
+describe('ArtifactsView real production shapes (484)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders every production spec data key generically', async () => {
+    const spec: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '88888888-9999-0000-1111-222222222222',
+      kind: 'spec',
+      schemaVersion: 2,
+      title: 'Production spec',
+      data: {
+        schemaVersion: 1,
+        originalRequest: 'verbatim production request',
+        outcome: { statement: 'o', evidencePlan: 'e' },
+        requirements: [{
+          id: 'REQ-1', statement: 's',
+          scenarios: [{ id: 'SC-1', given: 'g', when: 'w', then: 't' }],
+        }],
+        scope: ['src/a'],
+        constraints: ['no new deps'],
+        nonGoals: ['redesign'],
+        openQuestions: [],
+      },
+    };
+    mockArtifacts([spec]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: spec });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Production spec'));
+
+    expect(await screen.findByText('Structured data')).toBeInTheDocument();
+    for (const key of ['schemaVersion', 'originalRequest', 'outcome',
+      'requirements', 'scope', 'constraints', 'nonGoals', 'openQuestions']) {
+      expect(screen.getByText(key)).toBeInTheDocument();
+    }
+    expect(screen.getByText('verbatim production request'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/"statement": "o"/)).toBeInTheDocument();
+    expect(screen.getByText(/"id": "REQ-1"/)).toBeInTheDocument();
+  });
+
+  it('renders every production report data key generically', async () => {
+    const report: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '99999999-0000-1111-2222-333333333333',
+      kind: 'report',
+      schemaVersion: 2,
+      title: 'Production report',
+      data: {
+        schemaVersion: 1,
+        taskId: '11111111-1111-4111-8111-111111111111',
+        taskRevision: 3,
+        taskDigest: 'a'.repeat(64),
+        specId: '22222222-2222-4222-8222-222222222222',
+        specDigest: 'b'.repeat(64),
+        designDigest: 'c'.repeat(64),
+        planDigest: null,
+        verificationDigest: 'd'.repeat(64),
+      },
+    };
+    mockArtifacts([report]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: report });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Production report'));
+
+    expect(await screen.findByText('Structured data')).toBeInTheDocument();
+    for (const key of ['taskId', 'taskRevision', 'taskDigest', 'specId',
+      'specDigest', 'designDigest', 'planDigest', 'verificationDigest']) {
+      expect(screen.getByText(key)).toBeInTheDocument();
+    }
+    expect(screen.getByText('a'.repeat(64))).toBeInTheDocument();
+  });
+
+  it('renders every production migration data key generically', async () => {
+    const assessmentShape = {
+      schemaVersion: 1, request: 'r', intent: 'change',
+      authorization: { status: 'authorized', actor: 'a', reference: 'ref' },
+      understanding: 'sufficient', uncertainty: 'resolved',
+      risk: 'contained', riskCategories: [],
+      continuity: 'diff-sufficient', evidence: ['e'],
+      preferredRoute: 'sdd',
+    };
+    const migration: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '00000000-1111-2222-3333-444444444444',
+      kind: 'migration',
+      schemaVersion: 2,
+      title: 'Production migration',
+      data: {
+        schemaVersion: 1,
+        operation: 'bind-formal-task',
+        migrationKey: 'e'.repeat(64),
+        task: {
+          id: '11111111-1111-4111-8111-111111111111', title: 't',
+          contract: 'c', authorContext: 'a', scope: ['src/a'],
+          createdAt: '2026-01-01T00:00:00.000Z', observedRevision: 0,
+          beforeStaticDigest: 'f'.repeat(64),
+        },
+        binding: {
+          specId: '22222222-2222-4222-8222-222222222222',
+          specDigest: 'a'.repeat(64),
+          designId: '33333333-3333-4333-8333-333333333333',
+          designDigest: 'b'.repeat(64),
+          planKey: null,
+          scenarioRefs: [{ requirementId: 'R1', scenarioId: 'S1' }],
+        },
+        methodology: {
+          change: 'replace', before: assessmentShape,
+          after: assessmentShape,
+        },
+        areaIds: ['44444444-4444-4444-8444-444444444444'],
+        afterStaticDigest: 'c'.repeat(64),
+        reason: 'contract fixture migration',
+      },
+    };
+    mockArtifacts([migration]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: migration });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Production migration'));
+
+    expect(await screen.findByText('Structured data')).toBeInTheDocument();
+    for (const key of ['operation', 'migrationKey', 'task', 'binding',
+      'methodology', 'areaIds', 'afterStaticDigest', 'reason']) {
+      expect(screen.getByText(key)).toBeInTheDocument();
+    }
+    expect(screen.getByText('bind-formal-task')).toBeInTheDocument();
+    expect(screen.getByText(/"beforeStaticDigest"/)).toBeInTheDocument();
+    expect(screen.getByText(/"scenarioRefs"/)).toBeInTheDocument();
+  });
+});
