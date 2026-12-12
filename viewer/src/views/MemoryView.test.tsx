@@ -5,6 +5,10 @@ import { api, type MemoryLogResult } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
 import { MemoryView } from './MemoryView';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@/components/ui/toggle-group';
 
 const LOGS = ['lessons', 'outcomes', 'progress', 'activity', 'goals'];
 
@@ -34,11 +38,35 @@ describe('MemoryView log toggle group', () => {
     // phone widths and near 768px in ES.
     expect(group).toHaveClass('flex-wrap');
     expect(group).toHaveClass('max-w-full');
+    // 337: pin the full class contract of the wrapping groups — the
+    // parent and both groups must be able to shrink inside the flex
+    // header (min-w-0) so flex-wrap can actually wrap instead of
+    // overflowing, and both groups are joined segmented (spacing 0).
+    expect(group).toHaveClass('min-w-0');
+    expect(group).toHaveClass('justify-start');
+    expect(group).toHaveAttribute('data-spacing', '0');
     expect(group.parentElement).toHaveClass('flex-wrap');
+    expect(group.parentElement).toHaveClass('min-w-0');
+    expect(group.parentElement).toHaveClass('max-w-full');
 
     const items = within(group).getAllByRole('radio');
     expect(items).toHaveLength(5);
     expect(items.map((item) => item.textContent)).toEqual(LOGS);
+
+    // The window-size group carries the same wrapping contract.
+    const windowGroup = await screen.findByRole('radiogroup', {
+      name: 'Window size',
+    });
+    expect(windowGroup).toHaveClass('flex-wrap');
+    expect(windowGroup).toHaveClass('max-w-full');
+    expect(windowGroup).toHaveClass('min-w-0');
+    expect(windowGroup).toHaveClass('justify-start');
+    expect(windowGroup).toHaveAttribute('data-spacing', '0');
+    expect(
+      within(windowGroup)
+        .getAllByRole('radio')
+        .map((item) => item.textContent),
+    ).toEqual(['50', '100', '200', '500', '1000']);
   });
 
   // BC-VI-006: malformed details render defensively — `file: code` when the
@@ -124,5 +152,171 @@ describe('MemoryView log toggle group', () => {
     expect(await screen.findByText('archived-entry')).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(spy).toHaveBeenCalledWith('lessons', 200, true);
+  });
+
+  // 337 (BC-VD-015 P3): with spacing=0 the primitive's
+  // :first/:last/border-l-0 rules assumed a single row. On wrap the
+  // first item of the 2nd row lost its left border and corners, and
+  // rows touched with no gap. jsdom has no layout, so row positions
+  // are stubbed through getBoundingClientRect keyed by item text.
+  describe('ToggleGroup primitive wrap (337)', () => {
+    const LABELS = ['one', 'two', 'three', 'four', 'five'];
+
+    function mockLayout(rows: Record<string, { top: number; left: number }>) {
+      const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+      spy.mockImplementation(
+        function (this: HTMLElement) {
+          const pos = rows[this.textContent ?? ''] ?? { top: 0, left: 0 };
+          return {
+            x: pos.left,
+            y: pos.top,
+            width: 80,
+            height: 28,
+            top: pos.top,
+            bottom: pos.top + 28,
+            left: pos.left,
+            right: pos.left + 80,
+            toJSON: () => ({}),
+          } as DOMRect;
+        } as unknown as () => DOMRect,
+      );
+    }
+
+    function renderGroup(
+      spacing = 0,
+      orientation: 'horizontal' | 'vertical' = 'horizontal',
+    ) {
+      return render(
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={spacing}
+          orientation={orientation}
+          defaultValue="one"
+          aria-label="Probe"
+        >
+          {LABELS.map((label) => (
+            <ToggleGroupItem key={label} value={label}>
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>,
+      );
+    }
+
+    function probeItems() {
+      const group = screen.getByRole('radiogroup', { name: 'Probe' });
+      const byLabel = new Map(
+        within(group)
+          .getAllByRole('radio')
+          .map((item) => [item.textContent, item]),
+      );
+      return { group, byLabel };
+    }
+
+    it('separates wrapped rows and marks row edges (horizontal, spacing=0)', async () => {
+      mockLayout({
+        one: { top: 0, left: 0 },
+        two: { top: 0, left: 80 },
+        three: { top: 0, left: 160 },
+        four: { top: 32, left: 0 },
+        five: { top: 32, left: 80 },
+      });
+      renderGroup(0);
+
+      const { group, byLabel } = probeItems();
+      expect(await screen.findByRole('radiogroup', { name: 'Probe' })).toBe(group);
+
+      // Row gap lives on the cross axis only: single-row (desktop)
+      // keeps the joined look, wrapped rows no longer touch.
+      const rootTokens = group.className.split(' ');
+      expect(rootTokens).toContain('gap-y-[--spacing(1)]');
+      expect(rootTokens).toContain('gap-x-[--spacing(var(--gap))]');
+      expect(rootTokens).not.toContain('gap-[--spacing(var(--gap))]');
+
+      // Visual row edges: first of each row starts, last of each ends.
+      expect(byLabel.get('one')).toHaveAttribute('data-row-start');
+      expect(byLabel.get('four')).toHaveAttribute('data-row-start');
+      expect(byLabel.get('three')).toHaveAttribute('data-row-end');
+      expect(byLabel.get('five')).toHaveAttribute('data-row-end');
+      expect(byLabel.get('two')).not.toHaveAttribute('data-row-start');
+      expect(byLabel.get('two')).not.toHaveAttribute('data-row-end');
+
+      // Borders overlap (-ml-px) instead of dropping border-l-0, so a
+      // wrapped row-start item keeps its left border; row-start items
+      // sit flush (ml-0) instead of being pulled 1px out of the row.
+      for (const item of byLabel.values()) {
+        expect(item.className).not.toContain('border-l-0');
+        expect(item.className).toContain(':-ml-px');
+        expect(item.className).toContain(':first:ml-0');
+        expect(item.className).toContain('[&[data-row-start]]:ml-0');
+        expect(item.className).toContain('[&[data-row-start]]:rounded-l-lg');
+        expect(item.className).toContain('[&[data-row-end]]:rounded-r-lg');
+      }
+    });
+
+    it('marks only the DOM edges on a single row (spacing=0)', async () => {
+      mockLayout({
+        one: { top: 0, left: 0 },
+        two: { top: 0, left: 80 },
+        three: { top: 0, left: 160 },
+        four: { top: 0, left: 240 },
+        five: { top: 0, left: 320 },
+      });
+      renderGroup(0);
+
+      const { byLabel } = probeItems();
+      expect(await screen.findByRole('radiogroup', { name: 'Probe' })).toBeInTheDocument();
+      expect(byLabel.get('one')).toHaveAttribute('data-row-start');
+      expect(byLabel.get('five')).toHaveAttribute('data-row-end');
+      expect(byLabel.get('four')).not.toHaveAttribute('data-row-start');
+      expect(byLabel.get('four')).not.toHaveAttribute('data-row-end');
+    });
+
+    it('mirrors the wrap contract for vertical spacing=0', async () => {
+      mockLayout({
+        one: { top: 0, left: 0 },
+        two: { top: 28, left: 0 },
+        three: { top: 56, left: 0 },
+        four: { top: 0, left: 84 },
+        five: { top: 28, left: 84 },
+      });
+      renderGroup(0, 'vertical');
+
+      const { group, byLabel } = probeItems();
+      expect(await screen.findByRole('radiogroup', { name: 'Probe' })).toBe(group);
+      const rootTokens = group.className.split(' ');
+      expect(rootTokens).toContain('gap-x-[--spacing(1)]');
+      expect(rootTokens).toContain('gap-y-[--spacing(var(--gap))]');
+      expect(byLabel.get('four')).toHaveAttribute('data-row-start');
+      expect(byLabel.get('three')).toHaveAttribute('data-row-end');
+      for (const item of byLabel.values()) {
+        expect(item.className).not.toContain('border-t-0');
+        expect(item.className).toContain(':-mt-px');
+        expect(item.className).toContain(':first:mt-0');
+        expect(item.className).toContain('[&[data-row-start]]:rounded-t-lg');
+        expect(item.className).toContain('[&[data-row-end]]:rounded-b-lg');
+      }
+    });
+
+    it('leaves spacing>0 untouched: single gap token, no row marking', async () => {
+      mockLayout({
+        one: { top: 0, left: 0 },
+        two: { top: 0, left: 80 },
+        three: { top: 0, left: 160 },
+        four: { top: 32, left: 0 },
+        five: { top: 32, left: 80 },
+      });
+      renderGroup(2);
+
+      const { group, byLabel } = probeItems();
+      expect(await screen.findByRole('radiogroup', { name: 'Probe' })).toBe(group);
+      expect(group.className.split(' ')).toContain(
+        'gap-[--spacing(var(--gap))]',
+      );
+      expect(group.className).not.toContain('gap-y-[--spacing(1)]');
+      expect(byLabel.get('four')).not.toHaveAttribute('data-row-start');
+      expect(byLabel.get('four')).not.toHaveAttribute('data-row-end');
+    });
   });
 });
