@@ -98,10 +98,12 @@ export interface TaskSummary {
   designId: string | null;
   planKey: string | null;
   scenarioRefCount: number;
-  // Derived by the summary emitter from verification.status, which the
-  // stored verification record never carries (evidence.mjs closed keys):
-  // always null on valid records today; kept for contract parity.
-  verificationStatus: string | null;
+  // Derived by the summary emitter from verification.checks (the stored
+  // verification record never carries a status key): 'pass' when every
+  // declared check is pass, 'fail' when any check is not (fail|error
+  // collapse here; task detail keeps exact per-check statuses), null
+  // when the task carries no checks.
+  verificationStatus: 'pass' | 'fail' | null;
   reviewVerdict: string | null;
   createdAt: string;
   updatedAt: string;

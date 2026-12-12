@@ -251,6 +251,20 @@ function taskRoute(task) {
   }
 }
 
+// verificationStatus is derived, never stored: the stored verification
+// record has no status key (src/core/evidence.mjs VERIFICATION_KEYS).
+// Rule (492): null when the task carries no checks; 'pass' when every
+// declared check is 'pass'; 'fail' when any check is not 'pass'
+// (fail|error collapse in this coarse summary — task detail keeps the
+// exact per-check statuses). Schema-2 verify-run binding resolution
+// stays an ACCEPT/CLOSE gate; derivation reads the declared statuses
+// alike for legacy (grandfathered) and bound checks.
+function derivedVerificationStatus(task) {
+  const checks = task.verification?.checks;
+  if (!Array.isArray(checks) || checks.length === 0) return null;
+  return checks.every((c) => c?.status === 'pass') ? 'pass' : 'fail';
+}
+
 function taskSummary(task) {
   const title = truncateString(task.title, LIMITS.maxFieldChars);
   return {
@@ -267,7 +281,7 @@ function taskSummary(task) {
     planKey: task.planKey ?? null,
     scenarioRefCount: Array.isArray(task.scenarioRefs)
       ? task.scenarioRefs.length : 0,
-    verificationStatus: task.verification?.status ?? null,
+    verificationStatus: derivedVerificationStatus(task),
     reviewVerdict: task.review?.verdict ?? null,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
