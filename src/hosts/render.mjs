@@ -91,7 +91,7 @@ function packageRootEmbedded(absPath, platform) {
 // layouts (<prefix>/node_modules/scopegrain on Windows, <prefix>/bin ->
 // ../lib/node_modules/scopegrain on POSIX) and the local-.bin layout
 // (<root>/node_modules/.bin/scopegrain -> ../scopegrain).
-function shimPackageRoots(candidateAbs) {
+function shimPackageRoots(candidateAbs, platform) {
   const dir = path.dirname(path.resolve(candidateAbs));
   const roots = [
     path.join(dir, 'node_modules', 'scopegrain'),
@@ -100,10 +100,14 @@ function shimPackageRoots(candidateAbs) {
   if (path.basename(dir) === '.bin') {
     roots.push(path.resolve(dir, '..', 'scopegrain'));
   }
-  const embedded = packageRootEmbedded(candidateAbs);
+  // The platform must reach the embedded-root segment comparison: on
+  // win32, Node_Modules/Scopegrain spellings are the same directories,
+  // and a case-sensitive miss silently drops the only root that can
+  // prove ownership for a shim inside the package (task 429).
+  const embedded = packageRootEmbedded(candidateAbs, platform);
   if (embedded) roots.push(embedded);
   try {
-    const real = packageRootEmbedded(fs.realpathSync(candidateAbs));
+    const real = packageRootEmbedded(fs.realpathSync(candidateAbs), platform);
     if (real) roots.push(real);
   } catch { /* dangling shim: roots above still apply */ }
   return roots;
@@ -160,7 +164,7 @@ export function resolveScopegrainShimOnPath({
   // accepted found[0] merely because the OWNER layout looked installed,
   // regardless of which package the candidate came from.
   for (const candidate of found) {
-    if (shimPackageRoots(candidate)
+    if (shimPackageRoots(candidate, platform)
       .some((r) => samePath(r, root, platform))) {
       return candidate;
     }
