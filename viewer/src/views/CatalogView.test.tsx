@@ -180,6 +180,54 @@ describe('CatalogView doc editor', () => {
     expect(screen.getByRole('button', { name: 'a5' })).toBeInTheDocument();
   });
 
+  // 509 (3)+(6): binding overflow ids become visible text via keyboard
+  // expansion of the +n button (never title/hover-only), and long-id
+  // badges (entry + binding chips) carry the reflow classes so a full
+  // id wraps at 320px instead of clipping under the badge base
+  // h-5/overflow-hidden/whitespace-nowrap.
+  it('reveals overflow binding ids by keyboard with reflowing long-id badges (509)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { prompt: 1 },
+        entries: {
+          prompt: [{
+            id: 'demo-prompt-with-a-rather-long-identifier',
+            description: 'Demo',
+            path: 'prompts/demo.md',
+            agents: [
+              'agent-one-overflow-binding',
+              'agent-two-overflow-binding',
+              'agent-three-overflow-binding',
+              'agent-four-overflow-binding',
+              'agent-five-overflow-binding',
+            ],
+          }],
+        },
+        aliases: [],
+      },
+    } as never);
+    const user = userEvent.setup();
+    render(<CatalogView />);
+
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+    const overflow = await screen.findByRole('button', { name: /\+2 agents/ });
+    expect(screen.queryByText('agent-four-overflow-binding')).toBeNull();
+
+    overflow.focus();
+    await user.keyboard('{Enter}');
+    expect(overflow).toHaveAttribute('aria-expanded', 'true');
+
+    const revealed = await screen.findByText('agent-four-overflow-binding');
+    expect(revealed).toBeInTheDocument();
+    for (const cls of ['break-all', 'h-auto', 'whitespace-normal']) {
+      expect(revealed.className).toContain(cls);
+    }
+    const entryBadge = screen.getByText('demo-prompt-with-a-rather-long-identifier');
+    for (const cls of ['break-all', 'h-auto', 'whitespace-normal']) {
+      expect(entryBadge.className).toContain(cls);
+    }
+  });
+
   it('shows a distinct no-match state and clears the catalog filter (BC-VI-011)', async () => {
     const user = userEvent.setup();
     render(<CatalogView />);

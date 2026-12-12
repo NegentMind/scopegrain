@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { PlanWaveReadiness } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -42,8 +41,9 @@ describe('PlanMemberDirectionBadges', () => {
 
     expect(screen.getByText('wave W16')).toBeInTheDocument();
     expect(screen.getByText('lane backend')).toBeInTheDocument();
-    // Badges are non-interactive spans (BC-VI-014): visible label plus
-    // sr-only full detail instead of inert tooltip <button>s.
+    // Badges are non-interactive spans (BC-VI-014); the full residual /
+    // owner-decision detail is visible text in the member row (509-4),
+    // not sr-only + hover-only tooltip.
     expect(screen.getByText('residual')).toBeInTheDocument();
     expect(screen.getAllByText(/corrupt legacy index discovered/).length)
       .toBeGreaterThan(0);
@@ -52,17 +52,25 @@ describe('PlanMemberDirectionBadges', () => {
       .toBeGreaterThan(0);
   });
 
-  it('exposes the residual cause and discovery date in the tooltip', async () => {
-    const user = userEvent.setup();
+  // 509 (4): residual cause/discoveredAt and owner-decision detail
+  // (reason/since/decisionRef) must be visible text in the member row —
+  // reachable by sighted keyboard users without hover, not sr-only +
+  // tooltip-only with a tabIndex={-1} trigger.
+  it('shows residual and owner-decision detail visibly in the member row (509)', () => {
     renderDirection(<PlanMemberDirectionBadges member={DIRECTION_MEMBER} />);
 
-    await user.hover(screen.getByText('residual'));
-
-    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
-    expect(screen.getAllByText(/corrupt legacy index/).length)
-      .toBeGreaterThan(0);
-    expect(screen.getAllByText(/discovered: 2026-11-26/).length)
-      .toBeGreaterThan(0);
+    const residual = screen.getByText(
+      /cause: corrupt legacy index discovered during execution/,
+    );
+    expect(residual.closest('.sr-only')).toBeNull();
+    expect(screen.getByText(/discovered: 2026-11-26/)).toBeInTheDocument();
+    const owner = screen.getByText(/decision ref: decision-gate-d/);
+    expect(owner.closest('.sr-only')).toBeNull();
+    expect(screen.getByText(/resolution|since: 2026-11-26/)).toBeInTheDocument();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // 509 (6): long-token badges reflow instead of clipping at 320px.
+    expect(screen.getByText('wave W16').className).toContain('break-all');
+    expect(screen.getByText('wave W16').className).toContain('h-auto');
   });
 
   it('keeps resolved owner decisions auditable without the pending treatment', () => {

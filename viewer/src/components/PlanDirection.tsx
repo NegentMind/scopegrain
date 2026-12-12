@@ -1,9 +1,4 @@
 import { Badge } from '@/components/ui/badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import type {
   PlanAggregateRisk,
   PlanBudget,
@@ -137,8 +132,7 @@ export function PlanMemberDirectionBadges({
       {member?.wave ? (
         <Badge
           variant="outline"
-          title={`${t('plans.direction.wave')} ${member.wave}`}
-          className="max-w-40 font-mono text-2xs"
+          className="h-auto max-w-40 whitespace-normal break-all font-mono text-2xs"
         >
           {t('plans.direction.wave')} {member.wave}
         </Badge>
@@ -146,56 +140,43 @@ export function PlanMemberDirectionBadges({
       {member?.lane ? (
         <Badge
           variant="outline"
-          title={`${t('plans.direction.lane')} ${member.lane}`}
-          className="max-w-40 font-mono text-2xs"
+          className="h-auto max-w-40 whitespace-normal break-all font-mono text-2xs"
         >
           {t('plans.direction.lane')} {member.lane}
         </Badge>
       ) : null}
       {residual ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              tabIndex={-1}
-              className="cursor-help rounded-full"
-            >
-              <span className="sr-only">{residualDetail}</span>
-              <Badge
-                variant="outline"
-                className={cn('font-mono text-2xs', toneClasses('info').badge)}
-              >
-                {t('plans.direction.residual')}
-              </Badge>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <span className="block max-w-64 whitespace-normal">{residualDetail}</span>
-          </TooltipContent>
-        </Tooltip>
+        <Badge
+          variant="outline"
+          className={cn('font-mono text-2xs', toneClasses('info').badge)}
+        >
+          {t('plans.direction.residual')}
+        </Badge>
       ) : null}
       {blocking ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              tabIndex={-1}
-              className="cursor-help rounded-full"
-            >
-              <span className="sr-only">{ownerDetail}</span>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'font-mono text-2xs',
-                  toneClasses(blocking.status === 'pending' ? 'warn' : 'neutral').badge,
-                )}
-              >
-                {ownerLabel}
-              </Badge>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <span className="block max-w-64 whitespace-normal">{ownerDetail}</span>
-          </TooltipContent>
-        </Tooltip>
+        <Badge
+          variant="outline"
+          className={cn(
+            'font-mono text-2xs',
+            toneClasses(blocking.status === 'pending' ? 'warn' : 'neutral').badge,
+          )}
+        >
+          {ownerLabel}
+        </Badge>
+      ) : null}
+      {/* 509 (4): the full residual/owner detail is visible text in the
+          member row (basis-full wraps under the badges) — sighted
+          keyboard users reach it by reading the row, not by hover or a
+          tabIndex={-1} tooltip trigger. */}
+      {residualDetail ? (
+        <span className="basis-full whitespace-normal break-all text-2xs text-muted-foreground">
+          {residualDetail}
+        </span>
+      ) : null}
+      {ownerDetail ? (
+        <span className="basis-full whitespace-normal break-all text-2xs text-muted-foreground">
+          {ownerDetail}
+        </span>
       ) : null}
     </span>
   );

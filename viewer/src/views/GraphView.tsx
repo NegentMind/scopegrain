@@ -299,6 +299,7 @@ function DagSection({
                     labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
                     nodeHref={href}
                   />
+                  <DagNodeDetailList nodes={dag.nodes} nodeHref={href} />
                 </section>
               ))}
               {taskGraph.nodes.length > 0 ? (
@@ -312,6 +313,7 @@ function DagSection({
                     labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
                     nodeHref={href}
                   />
+                  <DagNodeDetailList nodes={taskGraph.nodes} nodeHref={href} />
                 </section>
               ) : null}
               <DagLegend />
@@ -324,6 +326,46 @@ function DagSection({
         </>
       )}
     </ViewSection>
+  );
+}
+
+// 509 (2): TaskDag draws labels truncated at 18 chars (full label only
+// in the SVG <title>/aria-label and the full id only in the href). When
+// any node in a DAG is truncated, render the full labels and ids as
+// visible, keyboard-reachable links under the diagram — the node detail
+// surface for sighted keyboard users. Short-label DAGs render nothing
+// extra (nothing is truncated there).
+function DagNodeDetailList({
+  nodes, nodeHref,
+}: {
+  nodes: DagModel['nodes'];
+  nodeHref: (id: string) => string;
+}) {
+  if (!nodes.some((n) => n.label.length > 18)) return null;
+  return (
+    <ul className="mt-2 space-y-1 text-sm">
+      {nodes.map((n) => {
+        const meta = [n.state, n.status].filter(Boolean).join(' · ');
+        return (
+          <li key={n.id} className="flex flex-wrap items-baseline gap-x-2">
+            <a
+              href={nodeHref(n.id)}
+              className="break-words font-medium hover:text-primary hover:underline"
+            >
+              {n.label}
+            </a>
+            <span className="break-all font-mono text-xs text-muted-foreground">
+              {n.id}
+            </span>
+            {meta ? (
+              <span className="font-mono text-xs text-muted-foreground">
+                {meta}
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -367,22 +409,22 @@ function LinkSuggestSection({
               key={`${s.sourceId}${s.targetId}${s.kind}`}
               className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
             >
+              {/* 509 (2): full title/id as visible wrapping text — no
+                  truncate + title-attr-only complete label. */}
               <a
                 href={href(s.sourceId)}
-                className="max-w-48 truncate font-medium hover:text-primary hover:underline"
-                title={s.sourceTitle ?? s.sourceId}
+                className="min-w-0 break-all font-medium hover:text-primary hover:underline"
               >
-                {s.sourceTitle ?? s.sourceId.slice(0, 8)}
+                {s.sourceTitle ?? s.sourceId}
               </a>
               <Badge variant="outline" className="font-mono text-2xs">
                 {s.kind}
               </Badge>
               <a
                 href={href(s.targetId)}
-                className="max-w-48 truncate font-medium hover:text-primary hover:underline"
-                title={s.targetTitle ?? s.targetId}
+                className="min-w-0 break-all font-medium hover:text-primary hover:underline"
               >
-                {s.targetTitle ?? s.targetId.slice(0, 8)}
+                {s.targetTitle ?? s.targetId}
               </a>
               <span className="font-mono text-2xs text-muted-foreground">
                 {t(`graph.suggest.reason.${s.reason}`)}

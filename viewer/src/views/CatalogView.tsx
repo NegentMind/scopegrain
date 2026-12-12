@@ -88,9 +88,12 @@ function BindingsGroup({
       className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
       onClick={() => onNavigate?.(dk.slice(0, -1), id)}
     >
+      {/* 509 (3)+(6): the binding id is visible text (expanded from the
+          +n overflow by keyboard); long ids reflow under the badge base
+          h-5/overflow-hidden/whitespace-nowrap instead of clipping. */}
       <Badge
         variant="secondary"
-        className="font-mono text-xs hover:bg-accent"
+        className="h-auto max-w-full whitespace-normal break-all font-mono text-xs hover:bg-accent"
       >
         {id}
       </Badge>
@@ -1306,7 +1309,10 @@ export function CatalogView() {
                           }
                           title={t('catalog.viewDoc')}
                         >
-                          <Badge variant="outline" className="font-mono">
+                          <Badge
+                            variant="outline"
+                            className="h-auto max-w-full whitespace-normal break-all font-mono"
+                          >
                             {e.id}
                           </Badge>
                         </button>

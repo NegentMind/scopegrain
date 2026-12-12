@@ -50,7 +50,7 @@ import { DocListItem } from '@/components/DocListItem';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
+import { fmtDateTime, fmtRel } from '@/lib/format';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { Markdown } from '@/components/Markdown';
@@ -498,14 +498,11 @@ function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
           <p className="break-all font-mono">
             {t('artifacts.field.specId')} {String(dataRecord.specId ?? '—')}
           </p>
+          {/* 509 (5): full digest as visible text (break-all wraps it
+              at narrow widths) — never sr-only + title-attr only. */}
           <p className="break-all font-mono text-muted-foreground">
             {t('artifacts.field.specDigest')}{' '}
-            <span title={String(dataRecord.specDigest ?? '—')}>
-              <span className="sr-only">{String(dataRecord.specDigest ?? '—')}</span>
-              <span aria-hidden="true">
-                {shortHash(String(dataRecord.specDigest ?? '—'), 24)}…
-              </span>
-            </span>
+            <span>{String(dataRecord.specDigest ?? '—')}</span>
           </p>
         </section>
       ) : null}

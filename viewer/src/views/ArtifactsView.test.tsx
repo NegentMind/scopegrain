@@ -274,6 +274,28 @@ describe('ArtifactsView structured data (BC-VD-008)', () => {
     expect(await screen.findByText(/Spec binding/)).toBeInTheDocument();
     expect(screen.queryByText('Structured data')).toBeNull();
   });
+
+  // 509 (5): the full specDigest is visible text in the binding —
+  // not sr-only + title-attr only with the visible part aria-hidden.
+  it('shows the full specDigest visibly in the design binding (509)', async () => {
+    const design: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      id: '88888888-9999-0000-1111-222222222222',
+      kind: 'design',
+      title: 'Digest design',
+      data: { specId: 'spec-9', specDigest: 'a'.repeat(64) },
+    };
+    mockArtifacts([design]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: design });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Digest design'));
+
+    const digest = await screen.findByText('a'.repeat(64));
+    expect(digest.closest('.sr-only')).toBeNull();
+    expect(digest.closest('[aria-hidden="true"]')).toBeNull();
+  });
 });
 
 describe('ArtifactsView per-section degradation (BC-VD-001)', () => {

@@ -524,6 +524,33 @@ describe('GraphView malformed surfacing', () => {
     expect(screen.queryByText(/javascript: relative-path/)).toBeNull();
   });
 
+  // 509 (2): DAG node labels are truncated in the SVG (18 chars); the
+  // full label must be visible text reachable by keyboard in the graph
+  // surface, not only in the linked href / SVG <title> / aria-label.
+  it('shows full DAG node labels and ids visibly beyond the truncated SVG label (509)', async () => {
+    mockGraphApis();
+    const a = {
+      id: 'a'.repeat(64), title: 'Alpha long dependency title', state: 'ACT',
+      dependsOn: ['b'.repeat(64)], relations: {},
+    } as unknown as TaskSummary;
+    const b = {
+      id: 'b'.repeat(64), title: '', state: 'PLAN',
+      dependsOn: [], relations: {},
+    } as unknown as TaskSummary;
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [a, b], malformed: [], truncated: false,
+    } as never);
+    renderGraph();
+
+    // Full long title as visible link text (the DAG link's accessible
+    // name carries the state suffix; the detail list link does not).
+    expect(await screen.findByRole('link', { name: 'Alpha long dependency title' }))
+      .toBeInTheDocument();
+    // Untitled node: its full 64-char id is visible text, not only the
+    // href target / 8-char slice drawn in the SVG.
+    expect(screen.getByText('b'.repeat(64))).toBeInTheDocument();
+  });
+
   it('notes a capped structure index in file impact (BC-VD-006)', async () => {
     mockGraphApis();
     vi.mocked(api.graphFiles).mockImplementation(async () => {
