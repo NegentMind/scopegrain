@@ -2,11 +2,11 @@
 
 Portable proportional engineering harness for AI agents.
 
-> Canonical README in English. Spanish translation: `README.es.md`.
-> Docs pairing: `docs/*.md` is the Spanish-canonical set; `docs/en/*.md`
-> carries the English translations (ADRs under `docs/adr/` are
-> Spanish-only for now). Internal/canonical instructions stay
-> English; generated operational records follow `config.locale`.
+Version documented by this README: Scopegrain 0.1.1 (`package.json` version; Node.js 22 or later).
+
+## What Scopegrain is
+
+Scopegrain is a local, project-neutral engineering harness for coding agents: it turns requests into work with a contract, scope, state, evidence, review and continuity, stored locally under `.scopegrain/`. The core does not execute models or agents: the host agent investigates and executes the authorized work, and the owner decides limits, locations, permissions and exceptions. See the [product contract](docs/en/product-contract.md) and the [capability map](docs/en/capability-map.md).
 
 Scopegrain helps teams and operators who use coding agents to organize
 work across projects and sessions without depending on a single host. It
@@ -14,7 +14,150 @@ separates work context and contracts from each tool's conventions, and
 offers a lightweight or formal route according to the declared facts and
 risks.
 
-### Why Scopegrain
+## Who it is for — and who it is not for
+
+- **For:** teams and operators who use coding agents across projects and sessions and want host-neutral contracts, local state, and explicit evidence/review gates.
+- **Not for:** anyone expecting Scopegrain itself to run models or agents autonomously or to act as a sandbox; there is no model executor, and no product evaluation claims that Scopegrain improves agent outputs (see [hosts and trust boundaries](#hosts-and-trust-boundaries) and [Verification](#verification)).
+
+## Getting started
+
+Node.js 22 or later is required. The CLI uses native modules; the
+optional MCP server requires the dependencies declared in
+`package.json`.
+
+### Install globally (from a local clone) — origin vs destination
+
+Two directories, with distinct roles:
+
+- **Origin** = your local clone of the Scopegrain harness. The CLI is
+  installed and linked there, once.
+- **Destination** = the user's project you will work in (where `init`
+  runs below). Nothing of Scopegrain is installed there: do **not** run
+  `npm install` or `npm link` in the destination — in an empty directory
+  `npm install` audits packages and creates no Scopegrain files, and
+  `npm link` fails without a manifest.
+
+```powershell
+# ORIGIN directory (the harness clone; first time only for clone)
+git clone https://github.com/NegentMind/scopegrain.git
+cd scopegrain
+node --version                                            # expected: v22 or later
+npm install
+npm --prefix viewer install
+npm run build:viewer
+npm link
+scopegrain --version                                      # expected: version 0.1.1
+```
+
+On Unix (bash/zsh) the origin sequence is identical:
+
+```bash
+# ORIGIN directory (the harness clone; first time only for clone)
+git clone https://github.com/NegentMind/scopegrain.git
+cd scopegrain
+node --version                                            # expected: v22 or later
+npm install
+npm --prefix viewer install
+npm run build:viewer
+npm link
+scopegrain --version                                      # expected: version 0.1.1
+```
+
+The viewer build is required for `view` to serve the UI (without it,
+only the API responds). The package is not yet published to npm:
+install from a clone until a release is published (see the
+[release runbook](docs/en/release-runbook.md)).
+
+### Quickstart on any project (3 commands, destination directory)
+
+```powershell
+scopegrain init --project "C:\path\my-project" --defaults --install-hooks --apply
+scopegrain doctor --project "C:\path\my-project"
+scopegrain view --project "C:\path\my-project"
+```
+
+On Unix (bash/zsh), from the destination project:
+
+```bash
+scopegrain init --project "path/to/my-project" --defaults --install-hooks --apply
+scopegrain doctor --project "path/to/my-project"
+scopegrain view --project "path/to/my-project"
+```
+
+Expected result in a clean destination: `scopegrain --version` reports `0.1.1`, and the `doctor` run right after `init` finishes with summary `"status": "ready"` and `"failures": 0`. Later, `doctor` can report `needs-attention` with `"failures": 0` for legacy warnings — that state is non-blocking in daily operation, not a failure. The exact green-by-context definition is in [Verification](docs/en/verification.md#green-by-context-ready-versus-legacy-needs-attention), and the executed `evidence.json` example for the first closed task is in [Quickstart](docs/en/quickstart.md).
+
+`--install-hooks` is explicit consent for gate-only host hook artifacts;
+it never installs MCP, skills or global host configuration. See
+[Quickstart](docs/en/quickstart.md) for the first closed task and the
+under-10-minute success metric.
+
+Without a global link, invoke `node ./bin/scopegrain.mjs ...` from the
+repository root. Optional user-level onboarding defaults can be saved at
+`~/.config/scopegrain/config.json` with `scopegrain config set --input FILE --apply`
+(`locale`, `hosts`, `methodology`, `versioning` only); **workspace config
+always takes strict precedence** at runtime and re-init. See
+[Onboarding and customization](docs/en/onboarding.md).
+
+`inspect` neither writes nor executes the commands it discovers: it is
+the bounded manifest snapshot `init` stores as `discovery.json`.
+`investigate` is the deeper semantic analysis (topology, platforms,
+tests, host signals) that additionally proposes init answers.
+Interactive `init` asks for the configuration, shows the proposed files
+and requests explicit confirmation; the default answer is no. `doctor`
+checks the state of the configuration and the generated files.
+
+An answers file can also be used:
+
+```powershell
+node ./bin/scopegrain.mjs init --project "C:\path\my-project" --answers "C:\path\answers.json"
+```
+
+With `--answers` and without `--apply`, `init` only presents the plan.
+Adding `--apply` authorizes the creation of the proposed files, not the
+execution of commands nor the replacement of existing content. `--yes`
+and `--force` are not bypass options. Artifact paths must remain inside
+the project; an alternative configuration is indicated with `--config`.
+The default config is `.scopegrain/config.json`; if only
+`.scopegrain/config.json` exists, it is used without migrating it. If
+both entries exist, an explicit `--config` is required; an explicit path
+has no fallback.
+See the [answers example](examples/answers.json) and its
+[schema](schemas/answers.schema.json).
+
+For journal operations, see the
+[explicit recovery guide](docs/en/journal-recovery.md). For typed capture
+notes with proven ownership, see
+[selective captures](docs/en/captures.md). For the shared ownership proof
+of creations (`capture`, `spec`, `design` and `report`, all revision 0),
+see
+[creation with proven ownership](docs/en/record-ownership.md).
+The `specification create|show --owned` CLI is explicit opt-in and keeps
+the legacy mode by default. `design create` and `outcome create` also
+accept optional `--owned`; `design show` and `outcome show` require it.
+Without that flag, creations keep their legacy inputs and results, with
+no auto-detection or implicit enrollment. The generic reads
+`artifact show design UUID` and `artifact show report UUID` remain
+structural, not ownership proofs.
+
+The typed stores `createOwnedDesignStore(ctx, { areaIds })` and
+`createOwnedOutcomeStore(ctx, { areaIds })` respectively receive
+`{ areaIds, design }` and `{ areaIds, outcome }` and expose `prepare`,
+`create` and `get`. They require an enrolled workspace and explicitly
+requested areas; local grants for all areas do not substitute the
+all-of authorization. The design requires a structured V2 spec with a
+valid hash binding, not parent ownership. Creating an outcome requires
+a real formal task in REVIEW, a verification and healthy bindings;
+reading its proven report does not revalidate current eligibility for
+ACCEPT. The gates keep evaluating validity. No producers, hooks or
+native integrations are activated.
+
+> Canonical README in English. Spanish translation: `README.es.md`.
+> Docs pairing: `docs/*.md` is the Spanish-canonical set; `docs/en/*.md`
+> carries the English translations (ADRs under `docs/adr/` are
+> Spanish-only for now). Internal/canonical instructions stay
+> English; generated operational records follow `config.locale`.
+
+## Why Scopegrain
 
 - **Portable across coding agents:** keep project rules, task history and
   verification contracts host-neutral; actual host integrations are bounded
@@ -111,114 +254,6 @@ person or agent must investigate and decide which verifications are
 appropriate. The project rules and the owner's permissions prevail over
 the harness's suggestions.
 
-## Getting started
-
-Node.js 22 or later is required. The CLI uses native modules; the
-optional MCP server requires the dependencies declared in
-`package.json`.
-
-### Install globally (from a local clone) — origin vs destination
-
-Two directories, with distinct roles:
-
-- **Origin** = your local clone of the Scopegrain harness. The CLI is
-  installed and linked there, once.
-- **Destination** = the user's project you will work in (where `init`
-  runs below). Nothing of Scopegrain is installed there: do **not** run
-  `npm install` or `npm link` in the destination — in an empty directory
-  `npm install` audits packages and creates no Scopegrain files, and
-  `npm link` fails without a manifest.
-
-```powershell
-# ORIGIN directory (the harness clone; first time only for clone)
-git clone https://github.com/NegentMind/scopegrain.git
-cd scopegrain
-node --version                                            # expected: v22 or later
-npm install
-npm --prefix viewer install
-npm run build:viewer
-npm link
-scopegrain --version                                      # expected: version 0.1.1
-```
-
-The viewer build is required for `view` to serve the UI (without it,
-only the API responds). The package is not yet published to npm:
-install from a clone until a release is published (see the
-[release runbook](docs/en/release-runbook.md)).
-
-### Quickstart on any project (3 commands, destination directory)
-
-```powershell
-scopegrain init --project "C:\path\my-project" --defaults --install-hooks --apply
-scopegrain doctor --project "C:\path\my-project"
-scopegrain view --project "C:\path\my-project"
-```
-
-`--install-hooks` is explicit consent for gate-only host hook artifacts;
-it never installs MCP, skills or global host configuration. See
-[Quickstart](docs/en/quickstart.md) for the first closed task and the
-under-10-minute success metric.
-
-Without a global link, invoke `node ./bin/scopegrain.mjs ...` from the
-repository root. Optional user-level onboarding defaults can be saved at
-`~/.config/scopegrain/config.json` with `scopegrain config set --input FILE --apply`
-(`locale`, `hosts`, `methodology`, `versioning` only); **workspace config
-always takes strict precedence** at runtime and re-init. See
-[Onboarding and customization](docs/en/onboarding.md).
-
-`inspect` neither writes nor executes the commands it discovers: it is
-the bounded manifest snapshot `init` stores as `discovery.json`.
-`investigate` is the deeper semantic analysis (topology, platforms,
-tests, host signals) that additionally proposes init answers.
-Interactive `init` asks for the configuration, shows the proposed files
-and requests explicit confirmation; the default answer is no. `doctor`
-checks the state of the configuration and the generated files.
-
-An answers file can also be used:
-
-```powershell
-node ./bin/scopegrain.mjs init --project "C:\path\my-project" --answers "C:\path\answers.json"
-```
-
-With `--answers` and without `--apply`, `init` only presents the plan.
-Adding `--apply` authorizes the creation of the proposed files, not the
-execution of commands nor the replacement of existing content. `--yes`
-and `--force` are not bypass options. Artifact paths must remain inside
-the project; an alternative configuration is indicated with `--config`.
-The default config is `.scopegrain/config.json`; if only
-`.scopegrain/config.json` exists, it is used without migrating it. If
-both entries exist, an explicit `--config` is required; an explicit path
-has no fallback.
-See the [answers example](examples/answers.json) and its
-[schema](schemas/answers.schema.json).
-
-For journal operations, see the
-[explicit recovery guide](docs/en/journal-recovery.md). For typed capture
-notes with proven ownership, see
-[selective captures](docs/en/captures.md). For the shared ownership proof
-of creations (`capture`, `spec`, `design` and `report`, all revision 0),
-see
-[creation with proven ownership](docs/en/record-ownership.md).
-The `specification create|show --owned` CLI is explicit opt-in and keeps
-the legacy mode by default. `design create` and `outcome create` also
-accept optional `--owned`; `design show` and `outcome show` require it.
-Without that flag, creations keep their legacy inputs and results, with
-no auto-detection or implicit enrollment. The generic reads
-`artifact show design UUID` and `artifact show report UUID` remain
-structural, not ownership proofs.
-
-The typed stores `createOwnedDesignStore(ctx, { areaIds })` and
-`createOwnedOutcomeStore(ctx, { areaIds })` respectively receive
-`{ areaIds, design }` and `{ areaIds, outcome }` and expose `prepare`,
-`create` and `get`. They require an enrolled workspace and explicitly
-requested areas; local grants for all areas do not substitute the
-all-of authorization. The design requires a structured V2 spec with a
-valid hash binding, not parent ownership. Creating an outcome requires
-a real formal task in REVIEW, a verification and healthy bindings;
-reading its proven report does not revalidate current eligibility for
-ACCEPT. The gates keep evaluating validity. No producers, hooks or
-native integrations are activated.
-
 ## Organic and SDD
 
 The methodology is selected when onboarding the project:
@@ -255,6 +290,15 @@ node ./bin/scopegrain.mjs catalog list command
 node ./bin/scopegrain.mjs pipeline --project "C:\path\my-project" --mode plan
 node ./bin/scopegrain.mjs plan create --project "C:\path\my-project" --input plan.json
 node ./bin/scopegrain.mjs plan next entrega --project "C:\path\my-project"
+```
+
+The same sequence on Unix (bash/zsh):
+
+```bash
+node ./bin/scopegrain.mjs catalog list command
+node ./bin/scopegrain.mjs pipeline --project "path/to/my-project" --mode plan
+node ./bin/scopegrain.mjs plan create --project "path/to/my-project" --input plan.json
+node ./bin/scopegrain.mjs plan next entrega --project "path/to/my-project"
 ```
 
 Workflow aliases, such as `pipeline`, `spec`, `audit` or `research`,
@@ -412,6 +456,7 @@ pending per-piece license review.
 ## Documentation
 
 - [Architecture](docs/en/architecture.md)
+- [Capability map](docs/en/capability-map.md)
 - [Getting started: end-to-end tutorial](docs/en/getting-started.md)
 - [Onboarding and customization](docs/en/onboarding.md)
 - [Compatibility and official sources](docs/en/compatibility.md)

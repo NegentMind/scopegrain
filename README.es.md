@@ -1,13 +1,12 @@
 # Scopegrain
 
-> Traduccion al espanol del README canonico en ingles (`README.md`). La
-> version en ingles prevalece.
-> Pareja de docs: `docs/*.md` es el conjunto canonico en espanol;
-> `docs/en/*.md` lleva las traducciones al ingles. Las instrucciones
-> internas/canonicas se mantienen en ingles; los registros operacionales
-> generados siguen `config.locale`.
-
 Harness portable de ingenieria proporcional para agentes de IA.
+
+Version documentada por este README: Scopegrain 0.1.1 (`package.json`; Node.js 22 o posterior).
+
+## Que es Scopegrain
+
+Scopegrain es un harness local de ingenieria, neutral respecto del proyecto, para agentes de codigo: convierte solicitudes en trabajo con contrato, alcance, estado, evidencias, revision y continuidad, guardado localmente bajo `.scopegrain/`. El nucleo no ejecuta modelos ni agentes: el agente anfitrion investiga y ejecuta el trabajo autorizado, y el propietario decide limites, ubicaciones, permisos y excepciones. Ver el [contrato del producto](docs/product-contract.md) y el [mapa de capacidades](docs/capability-map.md).
 
 Scopegrain ayuda a equipos y operadores que usan agentes de codigo a
 organizar trabajo entre proyectos y sesiones sin depender de un unico
@@ -15,7 +14,149 @@ anfitrion. Separa el contexto y los contratos de trabajo de las
 convenciones de cada herramienta, y ofrece una ruta ligera o formal segun
 los hechos y riesgos declarados.
 
-### Por que Scopegrain
+## Para quien es y para quien no es
+
+- **Para:** equipos y operadores que usan agentes de codigo en varios proyectos y sesiones y quieren contratos neutrales respecto del anfitrion, estado local y gates explicitos de evidencia/revision.
+- **No para:** quien espere que Scopegrain ejecute modelos o agentes de forma autonoma o actue como sandbox; no hay ejecutor de modelos y ninguna evaluacion de producto afirma que Scopegrain mejore los outputs de los agentes (ver [anfitriones y limites de confianza](#anfitriones-y-limites-de-confianza) y [Verificacion](#verificacion)).
+
+## Inicio
+
+Se requiere Node.js 22 o posterior. El CLI usa modulos nativos; el servidor
+MCP opcional requiere las dependencias declaradas en `package.json`.
+
+### Instalacion global (desde un clon local) — origen vs destino
+
+Dos directorios, con roles distintos:
+
+- **Origen** = tu clon local del harness Scopegrain. Ahi se instala y se
+  enlaza el CLI, una sola vez.
+- **Destino** = el proyecto del usuario donde vas a trabajar (donde
+  correra `init` mas abajo). Ahi no se instala nada de Scopegrain: **no**
+  ejecutes `npm install` ni `npm link` en el destino — en un directorio
+  vacio `npm install` audita paquetes y no crea ningun archivo de
+  Scopegrain, y `npm link` falla sin manifiesto.
+
+```powershell
+# Directorio de ORIGEN (el clon del harness; clone solo la primera vez)
+git clone https://github.com/NegentMind/scopegrain.git
+cd scopegrain
+node --version                                            # esperado: v22 o superior
+npm install
+npm --prefix viewer install
+npm run build:viewer
+npm link
+scopegrain --version                                      # esperado: version 0.1.1
+```
+
+En Unix (bash/zsh) la secuencia de origen es identica:
+
+```bash
+# Directorio de ORIGEN (el clon del harness; clone solo la primera vez)
+git clone https://github.com/NegentMind/scopegrain.git
+cd scopegrain
+node --version                                            # esperado: v22 o superior
+npm install
+npm --prefix viewer install
+npm run build:viewer
+npm link
+scopegrain --version                                      # esperado: version 0.1.1
+```
+
+El build del visor es necesario para que `view` sirva la interfaz
+(sin el, solo responde la API). El paquete aun no esta publicado en
+npm: instala desde un clon hasta que haya una release publicada (ver
+el [runbook de release](docs/release-runbook.md)).
+
+### Inicio rapido en cualquier proyecto (3 comandos, directorio de destino)
+
+```powershell
+scopegrain init --project "C:\ruta\mi-proyecto" --defaults --install-hooks --apply
+scopegrain doctor --project "C:\ruta\mi-proyecto"
+scopegrain view --project "C:\ruta\mi-proyecto"
+```
+
+En Unix (bash/zsh), desde el proyecto de destino:
+
+```bash
+scopegrain init --project "path/to/my-project" --defaults --install-hooks --apply
+scopegrain doctor --project "path/to/my-project"
+scopegrain view --project "path/to/my-project"
+```
+
+Resultado esperado en un destino limpio: `scopegrain --version` reporta `0.1.1`, y el `doctor` ejecutado justo despues de `init` termina con resumen `"status": "ready"` y `"failures": 0`. Despues, `doctor` puede reportar `needs-attention` con `"failures": 0` por warnings legacy: ese estado no bloquea la operacion diaria, no es un fallo. La definicion exacta de verde por contexto esta en [Verificacion](docs/verification.md#verde-por-contexto-ready-frente-a-needs-attention-por-legacy), y el ejemplo ejecutado de `evidence.json` para la primera tarea cerrada esta en [Quickstart](docs/quickstart.md).
+
+`--install-hooks` es consentimiento explicito para artefactos hook-gate de
+anfitrion; nunca instala MCP, skills ni configuracion global del anfitrion.
+Ver [Quickstart](docs/quickstart.md) para la primera tarea cerrada y la
+metrica de exito de menos de 10 minutos.
+
+Sin enlace global, invoca `node ./bin/scopegrain.mjs ...` desde la raiz del
+repositorio. Puedes guardar defaults globales opcionales de onboarding en
+`~/.config/scopegrain/config.json` con `scopegrain config set --input FILE --apply`
+(solo `locale`, `hosts`, `methodology`, `versioning`); **la configuracion del
+workspace siempre prevalece** en runtime y re-init. Ver
+[Incorporacion y personalizacion](docs/onboarding.md).
+
+`inspect` no escribe ni ejecuta los comandos que descubre: es la
+instantanea acotada de manifiestos que `init` guarda como
+`discovery.json`. `investigate` es el analisis semantico profundo
+(topologia, plataformas, pruebas, senales de anfitrion) que ademas
+propone respuestas de init. `init` interactivo
+pregunta por la configuracion, muestra los archivos propuestos y solicita
+confirmacion explicita; la respuesta por defecto es no. `doctor` revisa el
+estado de la configuracion y los archivos generados.
+
+Tambien se puede usar un archivo de respuestas:
+
+```powershell
+node ./bin/scopegrain.mjs init --project "C:\ruta\mi-proyecto" --answers "C:\ruta\respuestas.json"
+```
+
+Con `--answers` y sin `--apply`, `init` solo presenta el plan. Agregar
+`--apply` autoriza la creacion de los archivos propuestos, no la ejecucion
+de comandos ni el reemplazo de contenido existente. `--yes` y `--force` no
+son opciones de bypass. Las rutas de artefactos deben permanecer dentro del
+proyecto; una configuracion alternativa se indica con `--config`.
+La config predeterminada es `.scopegrain/config.json`; si solo existe
+`.scopegrain/config.json`, se usa sin migrarla. Si existen ambas entradas,
+se requiere `--config` explicito; una ruta explicita no tiene fallback.
+Consultar el [ejemplo de respuestas](examples/answers.json) y su
+[esquema](schemas/answers.schema.json).
+
+Para operaciones del journal, consulte la
+[guia de recuperacion explicita](docs/journal-recovery.md). Para notas de
+captura tipadas con ownership probado, consulte
+[capturas selectivas](docs/captures.md). Para la prueba de ownership
+compartida de creaciones (`capture`, `spec`, `design` y `report`, todos
+revision 0), consulte
+[creacion con ownership probado](docs/record-ownership.md).
+El CLI `specification create|show --owned` es opt-in explicito y conserva
+el modo legacy por defecto. `design create` y `outcome create` tambien
+aceptan `--owned` opcional; `design show` y `outcome show` lo requieren.
+Sin ese flag, las creaciones conservan sus entradas y resultados legacy,
+sin autodeteccion ni enrolamiento implicito. Las lecturas genericas
+`artifact show design UUID` y `artifact show report UUID` siguen siendo
+estructurales, no pruebas de ownership.
+
+Los stores tipados `createOwnedDesignStore(ctx, { areaIds })` y
+`createOwnedOutcomeStore(ctx, { areaIds })` reciben respectivamente
+`{ areaIds, design }` y `{ areaIds, outcome }` y exponen `prepare`, `create`
+y `get`. Requieren workspace enrolado y areas solicitadas explicitamente;
+los grants locales para todas las areas no sustituyen la autorizacion
+all-of. El design exige una spec V2 estructurada con binding de hash
+valido, no ownership del padre. Crear un outcome exige una tarea formal
+real en REVIEW, verification y bindings sanos; leer su report probado no
+revalida la elegibilidad actual para ACCEPT. Los gates siguen evaluando
+vigencia. No se activan productores, hooks ni integraciones nativas.
+
+> Traduccion al espanol del README canonico en ingles (`README.md`). La
+> version en ingles prevalece.
+> Pareja de docs: `docs/*.md` es el conjunto canonico en espanol;
+> `docs/en/*.md` lleva las traducciones al ingles. Las instrucciones
+> internas/canonicas se mantienen en ingles; los registros operacionales
+> generados siguen `config.locale`.
+
+## Por que Scopegrain
 
 - **Portable entre agentes de codigo:** mantiene reglas del proyecto,
   historial de tareas y contratos de verificacion neutrales respecto del
@@ -116,112 +257,6 @@ o el agente debe investigar y decidir que verificaciones son apropiadas.
 Las reglas del proyecto y los permisos del propietario prevalecen sobre las
 sugerencias del harness.
 
-## Inicio
-
-Se requiere Node.js 22 o posterior. El CLI usa modulos nativos; el servidor
-MCP opcional requiere las dependencias declaradas en `package.json`.
-
-### Instalacion global (desde un clon local) — origen vs destino
-
-Dos directorios, con roles distintos:
-
-- **Origen** = tu clon local del harness Scopegrain. Ahi se instala y se
-  enlaza el CLI, una sola vez.
-- **Destino** = el proyecto del usuario donde vas a trabajar (donde
-  correra `init` mas abajo). Ahi no se instala nada de Scopegrain: **no**
-  ejecutes `npm install` ni `npm link` en el destino — en un directorio
-  vacio `npm install` audita paquetes y no crea ningun archivo de
-  Scopegrain, y `npm link` falla sin manifiesto.
-
-```powershell
-# Directorio de ORIGEN (el clon del harness; clone solo la primera vez)
-git clone https://github.com/NegentMind/scopegrain.git
-cd scopegrain
-node --version                                            # esperado: v22 o superior
-npm install
-npm --prefix viewer install
-npm run build:viewer
-npm link
-scopegrain --version                                      # esperado: version 0.1.1
-```
-
-El build del visor es necesario para que `view` sirva la interfaz
-(sin el, solo responde la API). El paquete aun no esta publicado en
-npm: instala desde un clon hasta que haya una release publicada (ver
-el [runbook de release](docs/release-runbook.md)).
-
-### Inicio rapido en cualquier proyecto (3 comandos, directorio de destino)
-
-```powershell
-scopegrain init --project "C:\ruta\mi-proyecto" --defaults --install-hooks --apply
-scopegrain doctor --project "C:\ruta\mi-proyecto"
-scopegrain view --project "C:\ruta\mi-proyecto"
-```
-
-`--install-hooks` es consentimiento explicito para artefactos hook-gate de
-anfitrion; nunca instala MCP, skills ni configuracion global del anfitrion.
-Ver [Quickstart](docs/quickstart.md) para la primera tarea cerrada y la
-metrica de exito de menos de 10 minutos.
-
-Sin enlace global, invoca `node ./bin/scopegrain.mjs ...` desde la raiz del
-repositorio. Puedes guardar defaults globales opcionales de onboarding en
-`~/.config/scopegrain/config.json` con `scopegrain config set --input FILE --apply`
-(solo `locale`, `hosts`, `methodology`, `versioning`); **la configuracion del
-workspace siempre prevalece** en runtime y re-init. Ver
-[Incorporacion y personalizacion](docs/onboarding.md).
-
-`inspect` no escribe ni ejecuta los comandos que descubre: es la
-instantanea acotada de manifiestos que `init` guarda como
-`discovery.json`. `investigate` es el analisis semantico profundo
-(topologia, plataformas, pruebas, senales de anfitrion) que ademas
-propone respuestas de init. `init` interactivo
-pregunta por la configuracion, muestra los archivos propuestos y solicita
-confirmacion explicita; la respuesta por defecto es no. `doctor` revisa el
-estado de la configuracion y los archivos generados.
-
-Tambien se puede usar un archivo de respuestas:
-
-```powershell
-node ./bin/scopegrain.mjs init --project "C:\ruta\mi-proyecto" --answers "C:\ruta\respuestas.json"
-```
-
-Con `--answers` y sin `--apply`, `init` solo presenta el plan. Agregar
-`--apply` autoriza la creacion de los archivos propuestos, no la ejecucion
-de comandos ni el reemplazo de contenido existente. `--yes` y `--force` no
-son opciones de bypass. Las rutas de artefactos deben permanecer dentro del
-proyecto; una configuracion alternativa se indica con `--config`.
-La config predeterminada es `.scopegrain/config.json`; si solo existe
-`.scopegrain/config.json`, se usa sin migrarla. Si existen ambas entradas,
-se requiere `--config` explicito; una ruta explicita no tiene fallback.
-Consultar el [ejemplo de respuestas](examples/answers.json) y su
-[esquema](schemas/answers.schema.json).
-
-Para operaciones del journal, consulte la
-[guia de recuperacion explicita](docs/journal-recovery.md). Para notas de
-captura tipadas con ownership probado, consulte
-[capturas selectivas](docs/captures.md). Para la prueba de ownership
-compartida de creaciones (`capture`, `spec`, `design` y `report`, todos
-revision 0), consulte
-[creacion con ownership probado](docs/record-ownership.md).
-El CLI `specification create|show --owned` es opt-in explicito y conserva
-el modo legacy por defecto. `design create` y `outcome create` tambien
-aceptan `--owned` opcional; `design show` y `outcome show` lo requieren.
-Sin ese flag, las creaciones conservan sus entradas y resultados legacy,
-sin autodeteccion ni enrolamiento implicito. Las lecturas genericas
-`artifact show design UUID` y `artifact show report UUID` siguen siendo
-estructurales, no pruebas de ownership.
-
-Los stores tipados `createOwnedDesignStore(ctx, { areaIds })` y
-`createOwnedOutcomeStore(ctx, { areaIds })` reciben respectivamente
-`{ areaIds, design }` y `{ areaIds, outcome }` y exponen `prepare`, `create`
-y `get`. Requieren workspace enrolado y areas solicitadas explicitamente;
-los grants locales para todas las areas no sustituyen la autorizacion
-all-of. El design exige una spec V2 estructurada con binding de hash
-valido, no ownership del padre. Crear un outcome exige una tarea formal
-real en REVIEW, verification y bindings sanos; leer su report probado no
-revalida la elegibilidad actual para ACCEPT. Los gates siguen evaluando
-vigencia. No se activan productores, hooks ni integraciones nativas.
-
 ## Organic y SDD
 
 La metodologia se selecciona al incorporar el proyecto:
@@ -258,6 +293,15 @@ node ./bin/scopegrain.mjs catalog list command
 node ./bin/scopegrain.mjs pipeline --project "C:\ruta\mi-proyecto" --mode plan
 node ./bin/scopegrain.mjs plan create --project "C:\ruta\mi-proyecto" --input plan.json
 node ./bin/scopegrain.mjs plan next entrega --project "C:\ruta\mi-proyecto"
+```
+
+La misma secuencia en Unix (bash/zsh):
+
+```bash
+node ./bin/scopegrain.mjs catalog list command
+node ./bin/scopegrain.mjs pipeline --project "path/to/my-project" --mode plan
+node ./bin/scopegrain.mjs plan create --project "path/to/my-project" --input plan.json
+node ./bin/scopegrain.mjs plan next entrega --project "path/to/my-project"
 ```
 
 Los aliases de workflow, como `pipeline`, `spec`, `audit` o `research`,
@@ -420,6 +464,7 @@ distribucion a la espera de una revision de licencias por pieza.
 ## Documentacion
 
 - [Arquitectura](docs/architecture.md)
+- [Mapa de capacidades](docs/capability-map.md)
 - [Primeros pasos: tutorial de punta a punta](docs/getting-started.md)
 - [Incorporacion y personalizacion](docs/onboarding.md)
 - [Compatibilidad y fuentes oficiales](docs/compatibility.md)
