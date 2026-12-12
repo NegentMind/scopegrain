@@ -5,8 +5,9 @@ description: Prepare a dependency graph for settled formal work without executin
 # Plan Work
 
 Entry condition: an authorized input — the recorded backlog source, a
-settled specification, or an explicit owner request for a formal plan.
-With no argument, use the project's recorded backlog.
+settled specification, a source document (PRD/note) the owner explicitly
+asks to decompose into tasks, or an explicit owner request for a formal
+plan. With no argument, use the project's recorded backlog.
 
 Load skills: `select-capabilities`, `planning-and-task-breakdown`,
 `writing-plans`, `brainstorming`, `plan-design-review`. When backlog items
@@ -28,7 +29,7 @@ candidates use `prompts/spec-brief`.
 | Invocation | Behavior |
 |---|---|
 | `plan-work` | Build a plan from the project's recorded backlog |
-| `plan-work <input>` | Build a plan from the named backlog/spec input |
+| `plan-work <input>` | Build a plan from the named backlog/spec/PRD input |
 
 ## Step 0 — Specification gate
 
@@ -37,6 +38,52 @@ spec artifact. If one exists, use it as context. If none exists and the
 backlog contains substantial feature work, run `specify-change` first —
 context derivation, open-decision table, one decision round, written spec.
 Do not triage past unresolved product decisions.
+
+## PRD decomposition (long-document input)
+
+When the authorized input is a source document (PRD/note) rather than a
+backlog or a settled specification, decompose it before triage. The deep
+procedure — ingestion coverage, candidate table, lazy expansion — lives
+in `prompts/plan-brief` (§"PRD / long-document decomposition"); this
+command owns only the routing:
+
+1. **Source -> analysis.** Record the document reference exactly as the
+   owner gave it and analyse it section by section, recording coverage
+   in the plan. Sections never read cannot ground a `do`. Preserve
+   source anchors (heading/requirement identifiers as written) verbatim
+   — never paraphrase an anchor into a new requirement.
+2. **Candidates with dependencies.** Each candidate carries its source
+   anchor, bounded scope and exclusions, a mechanically verifiable
+   acceptance contract derived from the source wording, and dependencies
+   expressed as candidate plan keys. Candidates then run the Step 0
+   reality check and the triage gate below like any other input —
+   decomposition invents no `do`.
+3. **Human review -> plan.** Present the candidate table, the coverage
+   and any source contradictions to the owner for confirmation or edit
+   (merge, split, drop, re-scope) BEFORE anything is persisted as `do`
+   (Gate P, `prompts/decision-request`). Only confirmed `do` tasks enter
+   the plan record.
+4. **Verifiable link.** The plan record's `Source` header names the
+   document and its traceability rows link source anchor -> task key ->
+   verification, so `document -> plan -> tasks` can be checked without
+   trusting the decomposition narrative. Dependencies stay plan keys
+   over an acyclic DAG; execution waves are the derived Kahn levels
+   (`derivedWaves` in plan validation), never a hand-authored order in
+   the candidate table.
+5. **Lazy expansion.** Splitting a candidate later into finer tasks is a
+   `plan-adjust` re-plan (see `plan-brief`), never a silent edit inside
+   ACT: new members keep the same source anchor, name their parent key,
+   and have their dependencies rewired and re-validated in the plan
+   record. Expanded tasks are ordinary plan members thereafter.
+
+Downstream gates are unchanged: execution still goes through
+`coordinate-plan`, per-wave close still requires the evidence package
+in `references/wave-gate`, and review still follows the fresh-judge
+primitive in `references/fresh-judge` — cite both, do not redefine or
+waive them because a task came from a PRD. The external
+decomposition pattern behind this flow is reproduced as flow only, in
+this project's own wording; no external text is copied (its licence was
+not verified when this flow was registered).
 
 ## Step 1 — Inspect before planning
 
@@ -114,9 +161,9 @@ Present the complete plan — summary table (do/defer/skip/blocked counts),
 task table, operational destinations — for owner confirmation, including
 the complete defer/skip set (Gate P). Persist only `do` tasks, only
 through available approved harness operations, into the configured plans
-path (`plan-brief` plan record format). Record the backlog source of every
-task. Creation leaves tasks in PLAN; a persisted plan is not authorization
-to implement it.
+path (`plan-brief` plan record format). Record the source of every task
+(backlog item, or PRD anchor for decomposed documents). Creation leaves
+tasks in PLAN; a persisted plan is not authorization to implement it.
 
 ## Authority and verification
 
@@ -130,6 +177,9 @@ preserved verbatim into task records.
 - Plan record in `plan-brief` format under the configured plans path:
   summary counts, per-task verified evidence, gate justifications,
   contracts, risk registers, DAG dependencies.
+- When the input was a PRD/long document: the `Source` header naming it,
+  the ingestion coverage, and one traceability row (anchor -> task ->
+  verification) per `do` task.
 - Owner decision recorded for the defer/skip set.
 - Tasks remain in PLAN state; downstream commands create task records on
   demand.
@@ -142,6 +192,8 @@ preserved verbatim into task records.
   named-risk work.
 - `do` fixed before the Step-0 reality check ran.
 - Execution started inside this command — `plan-work` never implements.
+- A PRD candidate persisted as `do` before human review, or traced to a
+  section that was never read or a requirement the source does not state.
 
 ## Handoff
 

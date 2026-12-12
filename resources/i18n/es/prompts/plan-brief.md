@@ -12,7 +12,10 @@ candidata. Persistir el registro de plan bajo la ruta de planes
 configurada (`.scopegrain/plans`) conteniendo solo tareas `do`. Terminar
 confirmando el conjunto defer/skip con el propietario y mostrando el
 siguiente comando recomendado. La salida es el registro de plan persistido
-más el resumen de triage confirmado por el propietario.
+más el resumen de triage confirmado por el propietario. Cuando la
+entrada es un PRD/documento largo, ejecuta primero la §Descomposición
+de PRD / documento largo; sus candidatas entran luego en el Paso 0 como
+cualquier otra candidata.
 
 Cargar primero las capacidades relevantes (`planning-and-task-breakdown`,
 `writing-plans`, `brainstorming`/`clarify-intent`, `session-handoff`; añadir
@@ -165,6 +168,96 @@ triage identificado no puede estar ausente de él.
 - **Dependencias** (claves de tarea del plan — el DAG); estado inicial
   PLAN; registro de tarea bajo `.scopegrain/tasks` creado bajo demanda
 
+## Descomposición de PRD / documento largo
+
+Aplica solo cuando la entrada es un documento fuente (PRD/nota) que el
+propietario pidió descomponer; las entradas de backlog y de
+especificación resuelta se saltan esta sección. Flujo: documento fuente
+-> análisis -> tareas candidatas con dependencias -> revisión humana
+-> plan. El flujo se reproduce con redacción propia de este proyecto;
+no se copia texto externo.
+
+### 1. Ingesta con cobertura
+
+- Registra la referencia fuente tal como la dio el propietario (ruta,
+  URL o id) — nunca inventes una. La cabecera `Source` del registro del
+  plan la repite verbatim (formato del registro del plan, abajo).
+- Lee el documento sección a sección (los encabezados son los trozos
+  naturales de un documento largo) y registra la cobertura en el plan:
+  `sección | leída | anclas extraídas`. Extrae las anclas
+  (identificadores de encabezado o requisito) tal como están escritas.
+- Las secciones nunca leídas, o no parseables, son incógnitas uphill
+  listadas en el plan; no pueden motivar un `do`. Un formato no
+  reconocido se interpreta conservadoramente declarando la suposición
+  (véase Ingesta de backlog).
+- Contradicciones o duplicados dentro de la fuente: marca ambas anclas
+  al propietario y clasifica la candidata afectada `blocked` hasta que
+  el propietario lo resuelva — nunca elijas silenciosamente una
+  lectura.
+
+### 2. Descomposición en candidatas (por candidata)
+
+| Clave candidata | Ancla fuente | Ámbito | Contrato de aceptación | Depende de |
+|---|---|---|---|---|
+| <clave candidata> | <§/requisito del PRD, verbatim> | in: … · out: … | <mecánicamente verificable> | <claves candidatas> |
+
+- **Ancla:** cada candidata traza a al menos un ancla leída durante la
+  ingesta. Parafrasear la fuente hasta reforzar un requisito es
+  inventar ámbito.
+- **Aceptación:** el contrato mecánicamente verificable (el campo
+  `Contract` de §Registrar cada tarea `do`), derivado de la redacción
+  fuente. Si la fuente no da ningún criterio verificable, la candidata
+  queda `blocked` a la espera de un escenario acordado con el
+  propietario — nunca uno inventado.
+- **Dependencias:** solo claves candidatas, sobre un DAG acíclico. Ni
+  el orden ni la prioridad de la fuente son un orden de ejecución: las
+  oleadas de ejecución se derivan después (niveles de Kahn —
+  `derivedWaves` en la validación del plan), así que no fijes orden de
+  oleada en esta tabla.
+- La comprobación de realidad del Paso 0, la puerta de triaje, "¿es
+  AHORA?" y Cynefin se aplican luego por candidata, sin cambios.
+
+### 3. Revisión humana antes de persistir
+
+Presenta la tabla de candidatas, la cobertura de ingesta y cualquier
+contradicción de la fuente al propietario, que confirma o edita
+(fusionar, dividir, descartar, re-acotar) — las candidatas críticas o
+ambiguas usan `decision-request` (Gate P) como en las reglas de
+puerta. Solo se persisten las candidatas `do` confirmadas, y la
+persistencia sigue dejando cada tarea en PLAN.
+
+### 4. Enlace verificable documento -> plan -> tareas
+
+Antes de persistir, comprueba (cualquier fallo clasifica la candidata
+`blocked`/`defer` con la razón, nunca `do`):
+
+1. La cabecera `Source` del plan resuelve al documento registrado en §1.
+2. Cada candidata `do` tiene una fila de trazabilidad (ancla -> clave
+   de tarea -> verificación); cada ancla citada existe en el documento
+   y fue leída (cobertura, §1).
+3. El contrato de aceptación de cada candidata `do` no está vacío y
+   sus claves `dependsOn` resuelven dentro del plan sobre un DAG
+   acíclico (la validación del plan reporta las oleadas derivadas/el
+   orden topológico).
+4. Las contradicciones y secciones no leídas están registradas — ninguna
+   resuelta o descartada en silencio.
+
+### 5. Expansión perezosa de una candidata/tarea
+
+Cuando una candidata resulta demasiado gruesa más tarde, expándela
+replanificando, no editando dentro de ACT: registra un evento
+`plan-adjust` (§Evento `plan-adjust`) que la divide en claves de
+miembro nuevas; cada miembro nuevo conserva la misma ancla fuente y
+registra su clave padre junto a esa ancla en su fila de trazabilidad;
+recablea `dependsOn` en el registro del plan y revalida el DAG y las
+oleadas derivadas. Una tarea ya en ACT nunca se expande en el sitio —
+detente y replanifica con visibilidad del propietario cuando cambian el
+ámbito o la puerta. Los miembros expandidos son miembros ordinarios en
+adelante: cierre por tarea según su propio contrato, cierre por oleada
+según `references/wave-gate` y revisión según la primitiva de juez
+fresco (`references/fresh-judge`) — cita ambas, la expansión no exime
+de ninguna.
+
 ## Definition of Done — por nivel (puerta, no ocurrencia tardía)
 
 | Nivel | Mínimo |
@@ -216,7 +309,7 @@ marcar los ítems no parseables.
 
 ```markdown
 # Execution Plan: <name>
-> Started: YYYY-MM-DD · State: in-progress · Source: <backlog ref>
+> Started: YYYY-MM-DD · State: in-progress · Source: <backlog/PRD ref>
 > Autonomous: false   # true = only Gate V + Gate C safety cases apply
 
 ## Summary

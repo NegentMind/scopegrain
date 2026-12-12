@@ -11,7 +11,9 @@ explicit owner request). Apply the triage gate
 record under the configured plans path (`.scopegrain/plans`) containing only
 `do` tasks. Finish by confirming the defer/skip set with the owner and
 showing the recommended next command. The output is the persisted plan
-record plus the owner-confirmed triage summary.
+record plus the owner-confirmed triage summary. When the input is a
+PRD/long document, run §PRD / long-document decomposition first; its
+candidates then enter Step 0 like any other candidate.
 
 Load relevant capabilities first (`planning-and-task-breakdown`,
 `writing-plans`, `brainstorming`/`clarify-intent`, `session-handoff`; add
@@ -173,6 +175,88 @@ uncertainty, then one member section with contract, verified evidence,
 risk register and iterations (`steps`). JSON remains authoritative; the
 markdown is a regenerated view, never a second plan format.
 
+## PRD / long-document decomposition
+
+Applies only when the input is a source document (PRD/note) the owner
+asked to decompose; backlog and settled-specification inputs skip this
+section. Flow: source document -> analysis -> candidate tasks with
+dependencies -> human review -> plan. The flow is reproduced in this
+project's own wording; no external text is copied.
+
+### 1. Ingest with coverage
+
+- Record the source reference exactly as the owner gave it (path, URL
+  or id) — never invent one. The plan record's `Source` header repeats
+  it verbatim (plan record format below).
+- Read the document section by section (headings are the natural chunks
+  of a long document) and record coverage in the plan:
+  `section | read | anchors extracted`. Extract anchors (heading or
+  requirement identifiers) exactly as written.
+- Sections never read, or unparseable, are uphill unknowns listed in
+  the plan; they cannot ground a `do`. An unrecognized format is
+  interpreted conservatively with the assumption stated (see Backlog
+  intake).
+- Contradictions or duplicates inside the source: flag both anchors to
+  the owner and gate the affected candidate `blocked` until the owner
+  resolves it — never silently pick one reading.
+
+### 2. Candidate decomposition (per candidate)
+
+| Candidate key | Source anchor | Scope | Acceptance contract | Depends on |
+|---|---|---|---|---|
+| <candidate key> | <PRD §/requirement, verbatim> | in: … · out: … | <mechanically verifiable> | <candidate keys> |
+
+- **Anchor:** every candidate traces to at least one anchor read during
+  ingestion. Paraphrasing the source into a stronger requirement is
+  inventing scope.
+- **Acceptance:** the mechanically verifiable contract (the `Contract`
+  field of §Register every `do` task), derived from the source wording.
+  If the source gives no verifiable criterion, the candidate is
+  `blocked` pending an owner-agreed scenario — never an invented one.
+- **Dependencies:** candidate keys only, over an acyclic DAG. Neither
+  source order nor source priority is an execution order: execution
+  waves are derived later (Kahn levels — `derivedWaves` in plan
+  validation), so do not author wave order in this table.
+- Step 0 reality check, the triage gate, "is it NOW" and Cynefin then
+  apply per candidate, unchanged.
+
+### 3. Human review before persisting
+
+Present the candidate table, the ingestion coverage and any source
+contradictions to the owner, who confirms or edits (merge, split, drop,
+re-scope) — critical or ambiguous candidates use `decision-request`
+(Gate P) as in the gate rules. Only confirmed `do` candidates are
+persisted, and persistence still leaves every task in PLAN.
+
+### 4. Verifiable document -> plan -> tasks link
+
+Before persisting, check (any failure gates the candidate
+`blocked`/`defer` with the reason, never `do`):
+
+1. The plan `Source` header resolves to the document recorded in §1.
+2. Every `do` candidate has a traceability row (anchor -> task key ->
+   verification); every cited anchor exists in the document and was
+   read (coverage, §1).
+3. Every `do` candidate's acceptance contract is non-empty and its
+   `dependsOn` keys resolve inside the plan over an acyclic DAG (plan
+   validation reports the derived waves/topological order).
+4. Contradictions and unread sections are recorded — none silently
+   resolved or dropped.
+
+### 5. Lazy expansion of a candidate/task
+
+When a candidate proves too coarse later, expand it by re-planning, not
+by editing inside ACT: record a `plan-adjust` event (§plan-adjust) that
+splits it into new member keys; each new member keeps the same source
+anchor and records its parent key beside that anchor in its
+traceability row; rewire `dependsOn` in the plan record and re-validate
+the DAG and derived waves. A task already in ACT is never expanded in
+place — stop and re-plan with owner visibility when scope or gate
+changes. Expanded members are ordinary members thereafter: per-task
+close by their own contract, wave close by `references/wave-gate`, and
+review by the fresh-judge primitive (`references/fresh-judge`) — cite
+both, expansion waives neither.
+
 ## Requirement -> task traceability matrix (contract lock)
 
 When the plan consumes a locked specification (`specify-change` +
@@ -194,6 +278,10 @@ Rules:
   spec lock gate enforces populated sections + current approval).
 - Light tasks record `n/a (light: <classification evidence>)` in the
   matrix instead of fabricating a requirement link.
+- PRD-decomposed plans without a locked spec put the source anchor
+  (§PRD / long-document decomposition) in the Requirement column; the
+  light-task `n/a` does not apply there — a `do` without an anchor is a
+  plan gap.
 - Amending the spec (`amend-spec`) requires updating this matrix in the
   same change: changed scenarios re-map to tasks and list the
   re-verification they owe.
@@ -247,7 +335,7 @@ unrecognized, interpret conservatively and mark unparseable items.
 
 ```markdown
 # Execution Plan: <name>
-> Started: YYYY-MM-DD · State: in-progress · Source: <backlog ref>
+> Started: YYYY-MM-DD · State: in-progress · Source: <backlog/PRD ref>
 > Autonomous: false   # true = only Gate V + Gate C safety cases apply
 
 ## Summary
