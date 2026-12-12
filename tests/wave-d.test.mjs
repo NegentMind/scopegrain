@@ -546,6 +546,7 @@ test('native bridges: mounted resource materializes in activation plan', async (
       '---\ndescription: bridge target\n---\nbody');
     writeJson(dir, 'cats/pack-cat.json', {
       entries: [{ id: 'bridge-cmd', kind: 'command', modes: ['default'],
+        description: 'bridge target',
         source: { uri: 'file://pack/cmd.md' } }] });
     installBundle(ctx, { id: 'pkgb', version: '1.0.0',
       requires: [{ id: 'bridge-cmd' }] },

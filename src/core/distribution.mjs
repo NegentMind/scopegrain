@@ -825,7 +825,9 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
             ? reqFiles.find((f) => f.rel === `${r.id}/${main}`) : null);
         return { id: r.id, kind: e?.kind ?? null,
           file: mainFile?.rel ?? null, sha256: mainFile?.sha256 ?? null,
-          ...(Array.isArray(e?.modes) ? { modes: e.modes } : {}) };
+          ...(Array.isArray(e?.modes) ? { modes: e.modes } : {}),
+          ...(typeof e?.description === 'string'
+            ? { description: e.description } : {}) };
       }),
       files: plan.map((p) => ({ rel: p.rel, sha256: p.sha256 })),
     };
@@ -971,7 +973,9 @@ export function mountBundle(ctx, bundleId) {
       const entry = { kind: e.kind, id: e.id,
         path: `bundles/${bundleId}/${e.file}`, sha256: sha,
         bundle: bundleId,
-        ...(Array.isArray(e.modes) ? { modes: e.modes } : {}) };
+        ...(Array.isArray(e.modes) ? { modes: e.modes } : {}),
+        ...(typeof e.description === 'string'
+          ? { description: e.description } : {}) };
       if (i >= 0) mounted.entries[i] = entry;
       else mounted.entries.push(entry);
     }
