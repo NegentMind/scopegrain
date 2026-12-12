@@ -19,8 +19,8 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 184 subcomandos registrados en 47 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 43 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 10 de escritura (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| CLI `bin/scopegrain.mjs` | 185 subcomandos registrados en 47 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| MCP `src/mcp/server.mjs` | 44 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 11 de escritura (9 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 40 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 160 entradas + 36 aliases | Proyectable al proyecto |
@@ -202,7 +202,7 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->43<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->44<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
 ### Read-only locales (<!-- GENERATED:mcp-readonly-count -->27<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
@@ -224,7 +224,7 @@ enrolado y envía datos al backend de memoria configurado:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (<!-- GENERATED:mcp-write-count -->10<!-- /GENERATED:mcp-write-count -->)
+### Escritura local (<!-- GENERATED:mcp-write-count -->11<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|
@@ -238,6 +238,7 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_goal_transition` | Transición de goal; acepta los 9 estados V2 (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` descartan el goal) |
 | `scopegrain_migration_create` | Prepara un artefacto de migración formal-binding gobernado para una tarea legada pristine (dry-run por defecto; `apply: true` escribe el artefacto create-only) | `WRITE_LOCAL` |
 | `scopegrain_migration_apply` | Aplica la migración formal-binding preparada | `WRITE_LOCAL` |
+| `scopegrain_plan_update` | Parche de gobernanza sobre un plan owned probado: resuelve o declara blockings owner-decision y/o fija el `closeContract` (dry-run por defecto; `apply: true` commitea con CAS) | `WRITE_LOCAL` |
 
 Ver `resources/advanced/references/mcp-tools.md` para la clasificación canónica por tool.
 

@@ -6,7 +6,8 @@ import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 export async function cmdPlan(sub, positional, flags, io) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
   const {
-    concludePlan, getPlan, listPlansWithDerivedStatus, nextPlanTasks,
+    concludePlan, createOwnedPlanStore, getPlan,
+    listPlansWithDerivedStatus, nextPlanTasks,
     planStatus, planWaveReadiness, previewPlan,
     preparePlan, recordPlanRun, validatePlan,
   } = await import('../core/plans.mjs');
@@ -36,6 +37,31 @@ export async function cmdPlan(sub, positional, flags, io) {
   if (sub === 'status') return planStatus(ctx, positional[0]);
   if (sub === 'validate') return validatePlan(ctx, positional[0]);
   if (sub === 'preview') return previewPlan(ctx, positional[0]);
+  if (sub === 'update') {
+    // Owned-plan governance patch (task 254): resolve/declare
+    // owner-decision blockings and/or set closeContract. Dry-run by
+    // default; --apply commits through the same CAS the MCP tool runs.
+    // The key stays positional — a patch file carrying its own key is
+    // rejected, never silently overridden. Legacy plans are never
+    // adopted: the owned store proves its chain or fails closed.
+    const input = readInputFile(requireFlag(flags, '--input'),
+      'plan governance update input');
+    if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+      throw err('INVALID_ARGS', 'plan update input must be an object');
+    }
+    if (Object.hasOwn(input, 'key')) {
+      throw err('INVALID_ARGS',
+        "plan update input must not carry 'key'; the plan key is the "
+        + 'positional argument');
+    }
+    const { getWorkspace } = await import('../core/workspaces.mjs');
+    const workspace = getWorkspace(ctx);
+    const store = createOwnedPlanStore(ctx, {
+      areaIds: workspace.areas.map((area) => area.id),
+    });
+    return store.updateGovernance({ ...input, key: positional[0] },
+      { dryRun: !flags['--apply'] });
+  }
   if (sub === 'conclude') {
     return concludePlan(ctx, positional[0], {
       apply: !!flags['--apply'],

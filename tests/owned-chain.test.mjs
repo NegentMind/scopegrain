@@ -352,7 +352,8 @@ test('parameterized owned-* store contract holds across all owned stores', async
     ['owned-task', createOwnedTaskStore, ['prepare', 'create', 'get', 'transition']],
     ['owned-approval', createOwnedApprovalStore, ['prepare', 'create', 'get', 'answer']],
     ['owned-session', createOwnedSessionStore, ['prepare', 'create', 'get', 'record']],
-    ['owned-plan', createOwnedPlanStore, ['prepare', 'create', 'get', 'update']],
+    ['owned-plan', createOwnedPlanStore,
+      ['prepare', 'create', 'get', 'update', 'updateGovernance']],
   ];
   for (const [, factory, expectedMethods] of factories) {
     assertOwnedStoreContract(assert, factory, { expectedMethods });

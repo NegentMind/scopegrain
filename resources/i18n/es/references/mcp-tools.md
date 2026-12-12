@@ -1,7 +1,7 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 43 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 44 herramientas `scopegrain_*` en cuatro clases de anotación:
 
 - **Solo lectura local (27)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
@@ -25,11 +25,12 @@ registra 43 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (8)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
+- **Escritura local (9)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
   `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
   `task_create` (creación de registros de tarea), `memory_add`,
-  `migration_create`, `migration_apply`, `goal_create`. Todas son mutaciones
+  `migration_create`, `migration_apply`, `goal_create`, `plan_update`
+  (parche de gobernanza sobre un plan owned probado). Todas son mutaciones
   acotadas registradas en journal o escrituras create-only.
 - **Escritura de descarte (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Semántica de descarte — una
@@ -121,6 +122,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `migration_apply` | write | Aplica un artefacto de migración aprobado por la ruta CAS registrada en journal; dry-run salvo `apply:true` |
 | `migration_create` | write | Crea un artefacto gobernado de migración de primer vínculo formal; dry-run salvo `apply:true` |
 | `next_task` | write | Selecciona la siguiente tarea lista (PLAN + activa + deps cumplidas) y opcionalmente la reclama con una nota |
+| `plan_update` | write | Parche de gobernanza dirigido sobre un plan owned probado: resuelve o declara blockings owner-decision y/o fija el closeContract; dry-run salvo `apply:true` |
 | `task_create` | write | Crea un registro de tarea en el estado inicial del workflow; dry-run salvo `apply:true` |
 | `task_meta` | write | Patch de metadatos CAS sobre una tarea: fija campos semánticos, añade una nota o actualiza el estado de un paso |
 | `task_transition` | write | Conduce la FSM de tareas con la misma transición CAS que el CLI; dry-run salvo `apply:true` |

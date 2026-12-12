@@ -818,7 +818,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   and invalidated by any `structure scan|refresh`.
 - The MCP tool `scopegrain_session_resume` applies the same
   record-level rehydration. The MCP surface is mostly read-only
-  (33 of 43 tools); its 10 local write tools mutate only project
+  (33 of 44 tools); its 11 local write tools mutate only project
   records, dry-run by default with explicit `--apply`, and never
   run shell (see capability map).
 
@@ -1695,6 +1695,39 @@ member cannot be read, `readiness` degrades to `{degraded, counts}` and
 `waves`/`unscheduled` come out `null` instead of failing — the
 `unreadable` risk records it.
 `scopegrain_plan_preview` exposes the same result via MCP.
+
+### plan update (owned-plan governance)
+
+```text
+scopegrain plan update --project PATH KEY --input FILE [--apply]
+```
+
+A targeted governance patch on a **proven owned** plan (with a
+`plan-ownership` chain): the surface that unblocks the hard governance
+gates without hand-rewriting the whole document. The input file
+declares `{expectedRevision, resolveBlocking?, declareBlocking?,
+closeContract?}`; the plan key is always the positional `KEY` argument
+(a file carrying its own `key` is rejected).
+`resolveBlocking:[{memberKey,resolution}]` moves a pending
+owner-decision blocking to `resolved` (resolution required);
+`declareBlocking:[{memberKey,blocking:{reason,decisionRef?,since?}}]`
+declares a new pending blocking on a free member; `closeContract`
+(object or `null`) replaces the plan close posture. Without `--apply`
+it returns the exact document that would be stored
+(`mode:"dry-run"`) and writes nothing; with `--apply` it commits
+through the same journaled CAS as `update` (revision +1, membership
+mirror refreshed). Validation is typed and shared with the core and
+MCP: a rejected patch (`INVALID_OWNED_PLAN_INPUT`,
+`REVISION_MISMATCH`) leaves the plan byte-identical, with no journal
+op. Governance monotonicity rules, also applied to the store's
+generic `update`: a blocking is never erased (it is resolved), a
+resolved blocking is never reopened or rewritten, and the
+machine-checkable `closeContract` postures (`verification`/`outcome`
+set to `required`, `review` set to `independent-required`) may not be
+weakened — declaring or tightening them is allowed. Legacy unproven
+plans are never adopted (`OWNED_PLAN_NOT_FOUND`).
+`scopegrain_plan_update` exposes the same surface via MCP
+(`apply:true` commits; dry-run by default).
 
 ### plan conclude (closing retrospective)
 

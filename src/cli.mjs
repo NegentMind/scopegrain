@@ -206,6 +206,7 @@ export const COMMANDS = {
   'plan status': COMMAND_SPECS['plan status'],
   'plan validate': COMMAND_SPECS['plan validate'],
   'plan preview': COMMAND_SPECS['plan preview'],
+  'plan update': COMMAND_SPECS['plan update'],
   'plan conclude': COMMAND_SPECS['plan conclude'],
   'plan merge-step': COMMAND_SPECS['plan merge-step'],
   'artifact add': COMMAND_SPECS['artifact add'],

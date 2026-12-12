@@ -600,6 +600,10 @@ export const COMMAND_SPECS = {
   'plan preview': {
     flags: ['--project', '--config'], pos: 1, usage: 'plan preview KEY',
   },
+  'plan update': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 1,
+    usage: 'plan update --project PATH KEY --input FILE [--apply]',
+  },
   'plan conclude': {
     flags: ['--project', '--config', '--partial', '--report', '--apply'],
     pos: 1,

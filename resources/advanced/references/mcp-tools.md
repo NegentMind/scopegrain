@@ -1,6 +1,6 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 43
+MCP queries are bound to the selected project. The server registers 44
 `scopegrain_*` tools in four annotation classes:
 
 - **Read-only local (27)** — `readOnlyHint:true, openWorldHint:false`:
@@ -23,11 +23,12 @@ MCP queries are bound to the selected project. The server registers 43
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (8)** — `WRITE_LOCAL`: `next_task` (writes only when
+- **Local write (9)** — `WRITE_LOCAL`: `next_task` (writes only when
   `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
   patch), `task_transition` (task FSM CAS transition), `task_create`
   (task record creation), `memory_add`, `migration_create`,
-  `migration_apply`, `goal_create`. All bounded journaled or create-only
+  `migration_apply`, `goal_create`, `plan_update` (governance patch on a
+  proven owned plan). All bounded journaled or create-only
   mutations.
 - **Discard write (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Discard semantics — a
@@ -115,6 +116,7 @@ same set derived from the live descriptors.
 | `migration_apply` | write | Apply an approved migration artifact through the journaled CAS path; dry-run unless `apply:true` |
 | `migration_create` | write | Create a governed first-time formal-binding migration artifact; dry-run unless `apply:true` |
 | `next_task` | write | Select the next ready task (PLAN + active + deps met), optionally claiming it with a note |
+| `plan_update` | write | Targeted governance patch on a proven owned plan: resolve or declare owner-decision blockings and/or set the closeContract; dry-run unless `apply:true` |
 | `task_create` | write | Create a task record in the initial workflow state; dry-run unless `apply:true` |
 | `task_meta` | write | CAS metadata patch on a task: set semantic fields, append a note or update a step status |
 | `task_transition` | write | Drive the task FSM with the same CAS transition the CLI runs; dry-run unless `apply:true` |

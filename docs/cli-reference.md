@@ -827,7 +827,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
   rehidratacion por record. La superficie MCP es mayoritariamente de
-  lectura (33 de 43 tools); sus 10 tools de escritura locales mutan
+  lectura (33 de 44 tools); sus 11 tools de escritura locales mutan
   solo records del proyecto, con dry-run por defecto y `--apply`
   explicito, y nunca ejecutan shell (ver capability-map).
 
@@ -1703,6 +1703,38 @@ miembro legible). Si algun miembro no se puede
 leer, `readiness` degrada a `{degraded, counts}` y `waves`/`unscheduled`
 salen `null` en vez de fallar — el riesgo `unreadable` lo registra.
 `scopegrain_plan_preview` expone el mismo resultado via MCP.
+
+### plan update (gobernanza de planes owned)
+
+```text
+scopegrain plan update --project PATH KEY --input FILE [--apply]
+```
+
+Parche de gobernanza dirigido sobre un plan **owned** probado (con
+cadena `plan-ownership`): es la superficie que desbloquea los bloqueos
+duros de gobernanza sin reescribir el documento completo a mano. El
+fichero de entrada declara `{expectedRevision, resolveBlocking?,
+declareBlocking?, closeContract?}`; la clave del plan es siempre el
+argumento posicional `KEY` (un fichero con `key` propia se rechaza).
+`resolveBlocking:[{memberKey,resolution}]` pasa un blocking
+owner-decision pendiente a `resolved` (resolucion obligatoria);
+`declareBlocking:[{memberKey,blocking:{reason,decisionRef?,since?}}]`
+declara un blocking pendiente nuevo sobre un miembro libre;
+`closeContract` (objeto o `null`) reemplaza la postura de cierre del
+plan. Sin `--apply` devuelve el documento exacto que se almacenaria
+(`mode:"dry-run"`) sin escribir nada; con `--apply` commitea por el
+mismo CAS journalizado de `update` (revision +1, espejo de membresias
+refrescado). La validacion es tipada y compartida con el core y MCP:
+un parche rechazado (`INVALID_OWNED_PLAN_INPUT`, `REVISION_MISMATCH`)
+deja el plan byte-identico, sin op de journal. Reglas de monotonicidad
+de gobernanza, aplicadas tambien al `update` generico del store: un
+blocking no se borra (se resuelve), un blocking resuelto no se reabre
+ni se reescribe, y las posturas machine-checkable del `closeContract`
+(`verification`/`outcome` en `required`, `review` en
+`independent-required`) no pueden debilitarse — declararlas o
+endurecerlas si esta permitido. Los planes legacy sin probar nunca se
+adoptan (`OWNED_PLAN_NOT_FOUND`). `scopegrain_plan_update` expone la
+misma superficie via MCP (`apply:true` commitea; por defecto dry-run).
 
 ### plan conclude (retrospectiva de cierre)
 

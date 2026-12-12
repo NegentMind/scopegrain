@@ -1792,6 +1792,8 @@ export function nextPlanTasks(ctx, key) {
 
 const OWNED_PLAN_INPUT = 'INVALID_OWNED_PLAN_INPUT';
 const OWNED_PLAN_UPDATE_KEYS = ['key', 'expectedRevision', 'plan'];
+const GOVERNANCE_UPDATE_KEYS = ['key', 'expectedRevision',
+  'resolveBlocking', 'declareBlocking', 'closeContract'];
 const OWNED_PLAN_KIND = 'plan-ownership';
 
 function ownedPlanMalformed(message) {
@@ -2054,6 +2056,61 @@ export function createOwnedPlanStore(ctx, options) {
         }
       }
     }
+    // Governance monotonicity (task 254): an owned update may declare a
+    // blocking, resolve a pending one, edit a still-pending record, or
+    // tighten closeContract — but it may never erase a blocking record,
+    // reopen or rewrite a resolved one, or weaken a machine-checkable
+    // closeContract posture. Without this the generic full-document
+    // update could dodge the very owner-decision/close gates the plan
+    // declares (ACT entry and ACCEPT/CLOSE evidence), and the targeted
+    // governance surface below inherits the same rule for free. The rule
+    // binds the PREVIOUS document's members too: a key that disappears
+    // from the next document — the member deleted, or renamed away —
+    // may not carry a blocking record, or the erasure above would be
+    // dodged by removing the member instead of nulling its blocking.
+    const normalizeBlocking = (value) => (value == null ? null
+      : validateMemberBlocking(structuredClone(value),
+        'member blocking', 'PLAN_MALFORMED'));
+    const newKeys = new Set(doc.tasks.map((t) => t.key));
+    for (const t of current.tasks) {
+      if (!newKeys.has(t.key)
+          && normalizeBlocking(t.blocking ?? null) !== null) {
+        throw err(OWNED_PLAN_INPUT,
+          `member '${t.key}' blocking record may not be erased `
+          + 'by removing the member');
+      }
+    }
+    for (const t of doc.tasks) {
+      const prev = oldByKey.get(t.key);
+      if (!prev) continue;
+      const prevBlocking = normalizeBlocking(prev.blocking ?? null);
+      const nextBlocking = normalizeBlocking(t.blocking ?? null);
+      if (prevBlocking !== null && nextBlocking === null) {
+        throw err(OWNED_PLAN_INPUT,
+          `member '${t.key}' blocking record may not be erased; `
+          + 'resolve it with a resolution instead');
+      }
+      if (prevBlocking?.status === 'resolved'
+          && (nextBlocking?.status !== 'resolved'
+            || canonicalJSON(nextBlocking) !== canonicalJSON(prevBlocking))) {
+        throw err(OWNED_PLAN_INPUT,
+          `member '${t.key}' resolved blocking may not be reopened `
+          + 'or rewritten');
+      }
+    }
+    const prevContract = current.closeContract ?? null;
+    const nextContract = doc.closeContract ?? null;
+    if (prevContract !== null) {
+      const weakened = (dim, strong) => prevContract[dim] === strong
+        && nextContract?.[dim] !== strong;
+      if (weakened('verification', 'required')
+          || weakened('outcome', 'required')
+          || weakened('review', 'independent-required')) {
+        throw err(OWNED_PLAN_INPUT,
+          'plan update may not weaken closeContract '
+          + 'machine-checkable postures');
+      }
+    }
     // Re-emit in the canonical stored field order (same shape the create
     // serializer produces) so byte identity is stable across updates.
     // V3 documents keep their plan-level keys AND per-member triage keys —
@@ -2311,6 +2368,166 @@ export function createOwnedPlanStore(ctx, options) {
       journal };
   }
 
+  // Targeted governance patch (task 254): resolve or declare
+  // owner-decision blockings and/or replace closeContract on a proven
+  // owned plan — the minimum surface the hard ACT/close gates need to
+  // unblock, without exposing arbitrary full-document edits. The patch
+  // is built on the proven current document and committed through the
+  // same CAS update() path, so validateNextPlanDoc's governance
+  // monotonicity (no erased/reopened blockings, no weakened
+  // closeContract postures), immutable provenance, member-id stability
+  // and formal coverage all apply unchanged. Every rejection happens
+  // before the journal write: the stored plan stays byte-identical.
+  // Legacy (unproven) plans are never adopted here.
+  function updateGovernance(input, options = {}) {
+    assertRecordObject(input, GOVERNANCE_UPDATE_KEYS,
+      ['key', 'expectedRevision'], OWNED_PLAN_INPUT,
+      'owned plan governance update input');
+    assertRecordObject(options, ['dryRun'], [], OWNED_PLAN_INPUT,
+      'owned plan governance update options');
+    if (options.dryRun !== undefined && typeof options.dryRun !== 'boolean') {
+      throw err(OWNED_PLAN_INPUT,
+        'owned plan governance update options.dryRun must be a boolean');
+    }
+    const key = requirePlanKey(input.key,
+      'owned plan governance update key');
+    if (!Number.isSafeInteger(input.expectedRevision)
+        || input.expectedRevision < 0) {
+      throw err(OWNED_PLAN_INPUT,
+        'owned plan governance update expectedRevision '
+        + 'must be an integer >= 0');
+    }
+    const hasResolve = input.resolveBlocking !== undefined;
+    const hasDeclare = input.declareBlocking !== undefined;
+    const hasContract = Object.hasOwn(input, 'closeContract');
+    if (!hasResolve && !hasDeclare && !hasContract) {
+      throw err(OWNED_PLAN_INPUT,
+        'owned plan governance update requires at least one of '
+        + 'resolveBlocking, declareBlocking, closeContract');
+    }
+    const entries = (value, allowed, required, label) => {
+      if (!Array.isArray(value) || value.length === 0) {
+        throw err(OWNED_PLAN_INPUT, `${label} must be a non-empty array`);
+      }
+      for (const [i, entry] of value.entries()) {
+        assertRecordObject(entry, allowed, required, OWNED_PLAN_INPUT,
+          `${label}[${i}]`);
+      }
+      return value;
+    };
+    const claimed = new Set();
+    const claimMember = (memberKey, label) => {
+      const mk = requirePlanKey(memberKey, `${label} memberKey`);
+      if (claimed.has(mk)) {
+        throw err(OWNED_PLAN_INPUT,
+          `${label} duplicates member '${mk}'`);
+      }
+      claimed.add(mk);
+      return mk;
+    };
+    if (hasResolve) {
+      for (const e of entries(input.resolveBlocking,
+        ['memberKey', 'resolution'], ['memberKey', 'resolution'],
+        'resolveBlocking')) {
+        claimMember(e.memberKey, 'resolveBlocking');
+        if (typeof e.resolution !== 'string' || e.resolution.trim() === '') {
+          throw err(OWNED_PLAN_INPUT,
+            `resolveBlocking member '${e.memberKey}' resolution `
+            + 'must be a non-empty string');
+        }
+      }
+    }
+    if (hasDeclare) {
+      for (const e of entries(input.declareBlocking,
+        ['memberKey', 'blocking'], ['memberKey', 'blocking'],
+        'declareBlocking')) {
+        claimMember(e.memberKey, 'declareBlocking');
+        assertRecordObject(e.blocking, ['reason', 'decisionRef', 'since'],
+          ['reason'], OWNED_PLAN_INPUT,
+          `declareBlocking member '${e.memberKey}'.blocking`);
+      }
+    }
+    let nextContract;
+    if (hasContract) {
+      if (input.closeContract === undefined) {
+        throw err(OWNED_PLAN_INPUT,
+          'closeContract must be an object or null');
+      }
+      nextContract = input.closeContract === null ? null
+        : validateCloseContract(cloneRecordJSON(input.closeContract),
+          'closeContract', OWNED_PLAN_INPUT);
+    }
+    // Prove the current chain first (same as update): only a proven
+    // owned document is ever patched.
+    const proven = proveOwnership(key);
+    if (input.expectedRevision !== proven.ownership.sourceRevision) {
+      throw err('REVISION_MISMATCH',
+        `expected revision ${input.expectedRevision} but stored `
+        + proven.ownership.sourceRevision);
+    }
+    if (proven.record.schemaVersion !== 3) {
+      throw err(OWNED_PLAN_INPUT,
+        'plan governance update requires a schemaVersion 3 plan '
+        + 'document (blocking and closeContract are V3 data)');
+    }
+    const doc = structuredClone(proven.record);
+    const byKey = new Map(doc.tasks.map((t) => [t.key, t]));
+    const memberOf = (memberKey, label) => {
+      const member = byKey.get(memberKey);
+      if (!member) {
+        throw err(OWNED_PLAN_INPUT,
+          `${label} references unknown member '${memberKey}'`);
+      }
+      return member;
+    };
+    if (hasResolve) {
+      for (const e of input.resolveBlocking) {
+        const member = memberOf(e.memberKey, 'resolveBlocking');
+        const currentBlocking = member.blocking == null ? null
+          : validateMemberBlocking(member.blocking,
+            `tasks.${e.memberKey}.blocking`, OWNED_PLAN_INPUT);
+        if (currentBlocking?.status !== 'pending') {
+          throw err(OWNED_PLAN_INPUT,
+            `member '${e.memberKey}' has no pending blocking to resolve`);
+        }
+        member.blocking = {
+          ...currentBlocking, status: 'resolved',
+          resolution: e.resolution,
+        };
+      }
+    }
+    if (hasDeclare) {
+      for (const e of input.declareBlocking) {
+        const member = memberOf(e.memberKey, 'declareBlocking');
+        if (member.blocking != null) {
+          throw err(OWNED_PLAN_INPUT,
+            `member '${e.memberKey}' already carries a blocking record`);
+        }
+        member.blocking = validateMemberBlocking({
+          class: OWNER_DECISION_BLOCKING_CLASS,
+          reason: e.blocking.reason,
+          since: e.blocking.since ?? null,
+          decisionRef: e.blocking.decisionRef ?? null,
+          status: 'pending', resolution: null,
+        }, `tasks.${e.memberKey}.blocking`, OWNED_PLAN_INPUT);
+      }
+    }
+    if (hasContract) doc.closeContract = nextContract;
+    // Full next-document validation (shape, DAG, provenance, membership,
+    // formal coverage, governance monotonicity) before any write.
+    const validated = validateNextPlanDoc(key, doc, proven.record);
+    if (options.dryRun === true) {
+      return { mode: 'dry-run', applied: false, record: validated,
+        sourceRel: planRelFor(key), ownershipRel: ownershipRelFor(key),
+        sourceRevision: input.expectedRevision };
+    }
+    // Committed through the ordinary CAS update, which re-proves the
+    // chain and re-validates: a concurrent write since the prove above
+    // surfaces as REVISION_MISMATCH / source-changed, never a lost update.
+    return update({ key, expectedRevision: input.expectedRevision,
+      plan: validated });
+  }
+
   function get(key) {
     requirePlanKey(key, 'owned plan key');
     const proven = proveOwnership(key);
@@ -2321,7 +2538,7 @@ export function createOwnedPlanStore(ctx, options) {
       isCurrentSource: true, memoryConsulted: false };
   }
 
-  return Object.freeze({ prepare, create, get, update });
+  return Object.freeze({ prepare, create, get, update, updateGovernance });
 }
 
 function emptyWaveCounts() {

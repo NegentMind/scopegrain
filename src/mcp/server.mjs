@@ -30,8 +30,9 @@ import { catalogDestRel, getResource, loadWorkspaceCatalog } from '../core/catal
 import { diagnoseResource, findResources } from '../core/resource-recovery.mjs';
 import { err } from '../core/errors.mjs';
 import { buildWorkflowPacket } from '../core/workflows.mjs';
-import { getPlan, listPlans, nextPlanTasks, previewPlan }
-  from '../core/plans.mjs';
+import {
+  createOwnedPlanStore, getPlan, listPlans, nextPlanTasks, previewPlan,
+} from '../core/plans.mjs';
 import { suggestTaskLinks } from '../core/link-suggest.mjs';
 import { proposeMemoryRules } from '../core/memory-rules.mjs';
 import { getArtifact } from '../core/artifacts.mjs';
@@ -265,6 +266,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
     }).passthrough(),
     scopegrain_plan_next: z.object({
       tasks: z.array(z.record(z.unknown())),
+    }).passthrough(),
+    scopegrain_plan_update: z.object({
+      mode: z.enum(['dry-run', 'applied', 'unchanged']),
+      record: z.record(z.unknown()),
     }).passthrough(),
     scopegrain_methodology_check: z.object({
       allowed: z.boolean(), issues: z.array(z.record(z.unknown())),
@@ -573,6 +578,70 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
         annotations: READ_ONLY,
       },
       handler: wrap(async ({ key }) => previewPlan(ctx, key)),
+    },
+    {
+      name: 'scopegrain_plan_update',
+      config: {
+        title: 'Update Plan Governance',
+        description: 'Targeted governance patch on a proven owned plan: '
+          + 'resolve or declare owner-decision blockings and/or set the '
+          + 'closeContract posture (task 254) — the same CAS surface as '
+          + 'CLI `plan update`. Dry-run by default (returns the exact '
+          + 'document the write would store); apply:true commits. '
+          + 'Blockings cannot be erased or reopened and closeContract '
+          + 'machine-checkable postures cannot be weakened; a rejected '
+          + 'patch leaves the plan byte-identical. Legacy (unproven) '
+          + 'plans are never adopted.',
+        inputSchema: {
+          key: z.string().max(MAX_ARG_CHARS).describe('owned plan key'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER)
+            .describe('CAS revision of the proven owned plan'),
+          resolveBlocking: z.array(z.object({
+            memberKey: z.string().max(MAX_ARG_CHARS),
+            resolution: z.string().max(MAX_ARG_CHARS),
+          }).passthrough()).max(1000).optional()
+            .describe('pending blockings to resolve (resolution required)'),
+          declareBlocking: z.array(z.object({
+            memberKey: z.string().max(MAX_ARG_CHARS),
+            blocking: z.record(z.unknown()),
+          }).passthrough()).max(1000).optional()
+            .describe('new pending blockings to declare on free members'),
+          closeContract: z.object({
+            appliesTo: z.enum(['all-members']).optional(),
+            verification: z.enum(['required', 'optional']).nullable()
+              .optional(),
+            review: z.enum(['independent-required', 'owner-waiver-allowed'])
+              .nullable().optional(),
+            outcome: z.enum(['required', 'optional']).nullable().optional(),
+            requirements: z.array(z.string().max(MAX_ARG_CHARS)).max(1000)
+              .nullable().optional(),
+            notes: z.string().max(MAX_ARG_CHARS).nullable().optional(),
+          }).passthrough().optional()
+            .describe('replacement closeContract posture object (omit to '
+              + 'leave unchanged)'),
+          apply: z.boolean().optional()
+            .describe('commit the update; omitted/false previews'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const workspace = getWorkspace(ctx);
+        const store = createOwnedPlanStore(ctx, {
+          areaIds: workspace.areas.map((area) => area.id),
+        });
+        const input = { key: a.key, expectedRevision: a.expectedRevision };
+        if (a.resolveBlocking !== undefined) {
+          input.resolveBlocking = a.resolveBlocking;
+        }
+        if (a.declareBlocking !== undefined) {
+          input.declareBlocking = a.declareBlocking;
+        }
+        if (Object.hasOwn(a, 'closeContract')) {
+          input.closeContract = a.closeContract;
+        }
+        return store.updateGovernance(input, { dryRun: a.apply !== true });
+      }),
     },
     {
       name: 'scopegrain_memory_proposals',
