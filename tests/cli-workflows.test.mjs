@@ -16,7 +16,12 @@ import {
 } from './helpers.mjs';
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
-const errCode = (io) => JSON.parse(io.out.stderr[0]).error.code;
+// Pre-dispatch warnings (e.g. INPUT_OUTSIDE_PROJECT) may precede the
+// terminal error on stderr; select the entry carrying error.code instead
+// of assuming it sits at index 0.
+const errCode = (io) => io.out.stderr
+  .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+  .find((parsed) => parsed?.error?.code)?.error.code;
 
 function bootstrapped() {
   const dir = makeTempDir('cliw');
