@@ -52,6 +52,35 @@ acciones destructivas y la publicación siguen necesitando autorización
 explícita. `auto` automatiza la clasificación y la creación del
 registro; nunca automatiza la implementación ni la aprobación.
 
+## Paso 2a — Disparadores externos/automáticos: paquete de procedencia
+
+Cuando la solicitud llega desde un disparador no directo —comando
+loop, delegación, horario, evento (chat de proyecto, issue, webhook)
+o un registro derivado de otro registro—, ensambla el paquete de
+procedencia de disparadores definido en
+`references/backlog-format` (§ Paquete de procedencia de disparadores)
+**antes** de crear cualquier registro, y transcríbelo a los campos
+existentes: `context` a `authorContext`, `authorization` a
+`methodology.authorization` (organic-sdd), `channelRef` a `source`
+(tarea) o `trigger.ref` (plan), y `createKey` a la entrada de creación
+siempre que el mismo disparador pueda repetirse, para que una
+repetición conflicte en vez de duplicar la tarea. Un paquete
+malformado (origen ausente o fuera de vocabulario, actor/contexto
+vacíos, autorización `missing`/`declined` para un disparador
+automático, referencia de canal vacía para un origen no humano,
+`occurredAt` no canónico, id de sesión no registrado o petición de
+nacer fuera de `PLAN`) no se convierte: no ejecutes `create --apply`;
+pide los campos que faltan (Paso 1, Ask first), o en modo `capture`
+deja una nota de bandeja `basis: declared`. Un paquete bien formado
+sigue produciendo solo un registro en `PLAN` bajo las puertas
+habituales —el paquete es contabilidad y procedencia declarada, no
+autorización de implementación, y hoy ningún validador de código lo
+impone: este paso es el requisito que el operador/host aplica
+procedimentalmente, a imagen del resto de intake—. Tras la creación,
+completa el bloque `target` del paquete desde el resultado y contrasta
+`context`/createKey contra el registro almacenado antes de plantear
+nunca el paso a ACT.
+
 ## Paso 3 — Plantillas de entrada
 
 Persiste los registros a través del CLI (las escrituras se mantienen
@@ -161,6 +190,8 @@ scopegrain capture create --project . --input <file>.json --apply
 - Una evaluación `methodology` inflada usada para mantener trabajo de
   riesgo nombrado en la ruta light — `risk: "named"` o `sdd` enruta de
   vuelta al trabajo formal.
+- Un disparador automático/delegado convertido en tarea sin un paquete
+  de procedencia completo, o nacido directamente en `ACT`.
 
 ## Entrega
 

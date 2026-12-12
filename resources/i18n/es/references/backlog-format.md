@@ -35,6 +35,113 @@ válidos para siempre; la capa es ortogonal al ciclo de vida
 | `skills` | `[string]` o null | Nombres de capacidades ejercitadas. |
 | `uncertainty` | `{uphill: int, downhill: int}` o null | División entre trabajo known-unknown y trabajo resuelto. |
 
+## Paquete de procedencia de disparadores (registros nacidos en intake)
+
+Cuando una solicitud llega a intake desde un disparador automático o
+delegado y no desde un prompt humano directo en la sesión —un comando
+loop, una delegación, un horario, un evento (chat de proyecto, issue,
+webhook) o un registro derivado de otro—, intake ensambla un paquete
+de procedencia antes de crear cualquier registro. El paquete es un
+sobre en tiempo de intake, **no un campo almacenado ni un esquema
+nuevo**: cada elemento se transcribe a mecanismos que ya existen (las
+anclas de la tabla siguiente), y hoy no existe ningún registro con un
+campo almacenado `provenancePacket`. El paquete convierte la solicitud
+en un registro normal en `PLAN` bajo las mismas puertas que cualquier
+otra tarea; ningún disparador, por bien formado que esté, crea trabajo
+directamente en `ACT`.
+
+```json
+{
+  "packetVersion": 1,
+  "originKind": "human|loop-command|delegation|scheduled|event|derived",
+  "actor": "<quién originó la solicitud, etiqueta no vacía>",
+  "actorSessionId": "<UUID de sesión registrada o null>",
+  "context": "<authorContext que se almacenará en el registro destino>",
+  "channelRef": "<ref enlazable a issue/PR/mensaje/horario/padre, o null>",
+  "occurredAt": "<timestamp ISO canónico del disparador, declarado>",
+  "authorization": {
+    "status": "authorized|missing|declined",
+    "actor": "<actor autorizante declarado, o null si missing>",
+    "reference": "<ref de decisión/sesión/mensaje, o null si missing>"
+  },
+  "target": {
+    "kind": "task|plan",
+    "id": null,
+    "slugOrKey": null,
+    "createKey": null,
+    "state": "PLAN"
+  }
+}
+```
+
+`originKind` es un vocabulario del paquete, mapeado al enum existente
+del plan `trigger.kind` (`manual|scheduled|event|derived`) cuando el
+destino es un plan: `human` mapea a `manual`, `scheduled` a
+`scheduled`, `event` a `event`, y `loop-command`, `delegation` y
+`derived` a `derived` con `trigger.ref` nombrando la invocación del
+loop, la tarea padre o el registro fuente. En una tarea no hay hoy
+ningún campo almacenado de disparador: el origen sobrevive solo como
+texto transcrito (ver anclas), así que a nivel de tarea el tipo es
+declarado, no comprobado por máquina.
+
+Cada campo se ancla a un mecanismo que hoy existe. «Verificable»
+significa que el valor puede contrastarse contra el registro vivo o el
+journal en lectura; nunca significa que la identidad o el consentimiento
+subyacentes estén autenticados —los contextos y las referencias siguen
+siendo declaraciones—.
+
+| Campo del paquete | Ancla almacenada hoy | Clase |
+|---|---|---|
+| `originKind` | Plan: enum `trigger.kind` más `trigger.ref` anulable, validados en `plan create`. Tarea: ninguno —solo texto en `source` y `methodology.request`—. | Verificable en planes; declarado en tareas |
+| `actor` | `methodology.authorization.actor` (texto no vacío salvo status `missing`, donde actor/reference deben ser null); plan `standingAuthorizations[].actor`. Distinto de `authorContext`, que es una etiqueta de contexto, no una identidad. | Forma e igualdad almacenada verificables; verdad declarada |
+| `actorSessionId` | Registro de sesión registrada bajo la ruta de sesiones del estado; la revisión schemaVersion 2 resuelve los ids de contexto de autor/revisor contra sesiones registradas y vincula la sesión del autor a la tarea revisada. | Existencia (y luego vínculo a la tarea) verificable; identidad declarada, nunca autenticada |
+| `context` | `authorContext` almacenado y requerido en tarea y plan; la evidencia de revisión fresh debe igualarlo exactamente. | Igualdad verificable |
+| `channelRef` | Tarea: `source`, `methodology.request`, `authorization.reference` (texto libre no vacío). Plan: `trigger.ref` (string o null) y `standingAuthorizations[].reference`. Bandeja capture: slug `provenance.origin` con `provenance.basis` `declared|inferred`. | Forma verificable; existencia y contenido del destino externo declarados —el harness nunca lo descarga— |
+| `occurredAt` | `createdAt` / `history[0].at` de la tarea son timestamps ISO canónicos, pero sellan la persistencia en intake, no el instante del disparador. | Declarado (instante distinto del `createdAt` verificable) |
+| `authorization` | `methodology.authorization`, forma cerrada validada al escribir y fijable vía `task authorize`; las `standingAuthorizations` del plan portan `actor`/`reference` más un enlace opcional `approvalId` sha256. El `owner`/`reference`/`reason` de la revisión waived son una puerta posterior de revisión, no la autorización del disparador. | Forma e igualdad almacenada verificables; verdad del consentimiento declarada |
+| `target.id`, `target.slugOrKey`, `target.state` | Identidad del registro almacenado: `id` UUID, slug `NNN-slug` o clave de plan, `state`, `revision`, devueltos por `task show`/`task list`/`plan show`. | Verificable |
+| `target.createKey` | Clave de idempotencia solo de entrada de creación, almacenada cuando se suministra (`task create`/`plan create`); una segunda creación con una clave activa falla (`TASK_CONFLICT`/`PLAN_CONFLICT`). Nunca fijable por meta tras la creación. | Verificable cuando está presente; `null` significa no suministrada, no un mismatch |
+| Correlación de creación | `history[0].runId`: en escrituras journaled (owned) ES el `operationId` del journal, resoluble vía `journal show`; las escrituras legacy portan un UUID fresco por llamada sin contrapartida en el journal. | Verificable en escrituras journaled; declarado en legacy |
+
+El bloque `target` se completa desde el resultado de la creación tras
+persistir: un paquete que aún declara `id: null` nunca se persistió, y
+`target.state` debe leerse `PLAN` al nacer. Tras la creación,
+`context` debe igualar al `authorContext` almacenado,
+`target.createKey` debe igualar al `createKey` almacenado cuando se
+suministró uno, y `occurredAt` no debe ser posterior al `createdAt`
+almacenado; cualquier mismatch vuelve malformado el paquete (el
+registro almacenado es la verdad —`createKey` no puede repararse en
+sitio—, así que se corrige o se descarta el paquete, no el registro).
+
+Un paquete es **malformado** —y intake debe negarse a convertirlo en
+tarea o plan— cuando ocurre cualquiera de estas cosas: falta
+`originKind` o está fuera del vocabulario anterior; `actor` o
+`context` están vacíos; `authorization.status` es `missing` o
+`declined` para un disparador automático o delegado (la autorización
+poco clara se pregunta, nunca se adivina —ver intake Paso 1—), o
+`authorized` con actor o referencia vacíos; `channelRef` está vacío o
+es `null` para un origen distinto de `human` (un horario nombra su
+horario/job, una delegación su tarea padre o sesión de spawn, un
+comando loop su invocación o registro padre, un evento su
+issue/PR/mensaje); falta `occurredAt` o no es un timestamp ISO
+canónico; `actorSessionId` no es null pero no es un UUID ni una sesión
+registrada; el paquete pide creación directa en `ACT` o en cualquier
+estado distinto de `PLAN`; o el paquete incrusta secretos (las refs y
+solicitudes se persisten, así que deben redactarse primero). Un
+paquete malformado no crea nada —en modo `capture` puede dejarse como
+nota de bandeja `capture create` (`basis: declared`) para que un
+humano lo complete—, lo cual es un registro de bandeja, no una tarea.
+
+Propuestas, deliberadamente **no** campos actuales: (FP1) un campo
+almacenado de disparador/procedencia a nivel de tarea con su validador,
+a imagen del `trigger` del plan, para que `originKind` sea comprobable
+por máquina en tareas; (FP2) un validador CLI del paquete de intake
+con tests que alimenten disparadores ficticios malformados —hoy el
+rechazo es procedimental (intake Paso 2a abajo), porque no existe
+ninguna entrada de paquete que el código pueda rechazar—; (FP3)
+resolver `channelRef` contra el sistema externo. Nada de esto lo
+implementa este documento.
+
 ## Capa semántica de planes (schemaVersion 3)
 
 Los registros de plan pueden llevar la semántica heredada del archivo de

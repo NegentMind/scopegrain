@@ -49,6 +49,32 @@ installs, destructive actions and publication still need explicit
 authorization. `auto` automates classification and record creation;
 it never automates implementation or approval.
 
+## Step 2a — External/automatic triggers: provenance packet
+
+When the request arrives from a non-direct trigger — loop command,
+delegation, schedule, event (project chat, issue, webhook), or a
+record derived from another record — assemble the trigger provenance
+packet defined in `references/backlog-format` (§ Trigger provenance
+packet) **before** creating any record, and transcribe it into the
+existing fields: `context` into `authorContext`, `authorization` into
+`methodology.authorization` (organic-sdd), `channelRef` into `source`
+(task) or `trigger.ref` (plan), and `createKey` into the create input
+whenever the same trigger may re-fire, so a re-fire conflicts instead
+of duplicating the task. A malformed packet (missing or out-of-
+vocabulary origin, empty actor/context, `missing`/`declined`
+authorization for an automatic trigger, empty channel reference for a
+non-human origin, non-canonical `occurredAt`, unregistered session id,
+or a request to be born outside `PLAN`) is not converted: do not run
+`create --apply`; ask for the missing fields (Step 1, Ask first), or
+in `capture` mode leave a `basis: declared` inbox note. A well-formed
+packet still yields only a `PLAN` record under the usual gates — the
+packet is bookkeeping and declared provenance, not implementation
+authorization, and no code validator enforces it today: this step is
+the requirement the operator/host applies procedurally, mirroring the
+rest of intake. After creation, complete the packet's `target` block
+from the result and check `context`/createKey against the stored
+record before ACT is ever considered.
+
 ## Step 3 — Input templates
 
 Persist records through the CLI (writes stay out of the MCP boundary).
@@ -155,6 +181,8 @@ scopegrain capture create --project . --input <file>.json --apply
   bookkeeping, not authorization.
 - An inflated `methodology` assessment used to keep named-risk work on
   the light route — `risk: "named"` or `sdd` routes back to formal work.
+- An automatic/delegated trigger converted into a task without a
+  complete provenance packet, or born directly in `ACT`.
 
 ## Handoff
 

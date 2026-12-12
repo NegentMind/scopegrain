@@ -67,6 +67,107 @@ delivered; a new task needs a new key). An explicit conflict is returned
 rather than silently returning the existing record, so retries cannot
 hide a real collision.
 
+## Trigger provenance packet (intake-born records)
+
+When a request reaches intake from an automatic or delegated trigger
+rather than a direct human prompt in the session — a loop command, a
+delegation, a schedule, an event (project chat, issue, webhook), or a
+record derived from another record — intake assembles a provenance
+packet before any record is created. The packet is an intake-time
+envelope, **not a new stored field or schema**: every element is
+transcribed into mechanisms that already exist (the anchors in the
+table below), and a record carrying a stored `provenancePacket` field
+does not exist today. The packet converts the request into a normal
+`PLAN` record under the same gates as any other task; no trigger,
+however well-formed, creates work directly in `ACT`.
+
+```json
+{
+  "packetVersion": 1,
+  "originKind": "human|loop-command|delegation|scheduled|event|derived",
+  "actor": "<who originated the request, non-empty label>",
+  "actorSessionId": "<registered session UUID or null>",
+  "context": "<authorContext string stored on the target record>",
+  "channelRef": "<linkable issue/PR/message/schedule/parent ref, or null>",
+  "occurredAt": "<canonical ISO timestamp of the trigger, declared>",
+  "authorization": {
+    "status": "authorized|missing|declined",
+    "actor": "<declared authorizing actor, or null when missing>",
+    "reference": "<decision/session/message reference, or null when missing>"
+  },
+  "target": {
+    "kind": "task|plan",
+    "id": null,
+    "slugOrKey": null,
+    "createKey": null,
+    "state": "PLAN"
+  }
+}
+```
+
+`originKind` is a packet vocabulary, mapped onto the existing plan
+`trigger.kind` enum (`manual|scheduled|event|derived`) when the target
+is a plan: `human` maps to `manual`, `scheduled` to `scheduled`,
+`event` to `event`, and `loop-command`, `delegation` and `derived` to
+`derived` with `trigger.ref` naming the loop invocation, parent task,
+or source record. On a task there is no stored trigger field today:
+the origin survives only as transcribed text (see anchors), so at task
+level the kind is declared, not machine-checked.
+
+Each field anchors to a mechanism that exists today. "Verifiable"
+means the value can be checked against the live record or journal at
+read time; it never means the underlying identity or consent is
+authenticated — contexts and references remain declarations.
+
+| Packet field | Stored anchor today | Class |
+|---|---|---|
+| `originKind` | Plan: `trigger.kind` enum plus nullable `trigger.ref`, validated at `plan create`. Task: none — `source` and `methodology.request` text only. | Verifiable on plans; declared on tasks |
+| `actor` | `methodology.authorization.actor` (non-empty text unless status is `missing`, where actor/reference must be null); plan `standingAuthorizations[].actor`. Distinct from `authorContext`, which is a context label, not an identity. | Shape and stored equality verifiable; truth declared |
+| `actorSessionId` | Registered session record under the state sessions path; review schemaVersion 2 resolves author/reviewer context ids against registered sessions and binds the author session to the reviewed task. | Existence (and later task binding) verifiable; identity declared, never authenticated |
+| `context` | Required stored `authorContext` on task and plan; fresh review evidence must match the stored task author exactly. | Equality verifiable |
+| `channelRef` | Task: `source`, `methodology.request`, `authorization.reference` (free non-empty text). Plan: `trigger.ref` (string or null) and `standingAuthorizations[].reference`. Capture inbox: `provenance.origin` slug with `provenance.basis` `declared|inferred`. | Shape verifiable; existence and content of the external target declared — the harness never fetches it |
+| `occurredAt` | Task `createdAt` / `history[0].at` are canonical ISO timestamps, but they stamp persistence at intake, not the trigger instant. | Declared (different instant from the verifiable `createdAt`) |
+| `authorization` | `methodology.authorization`, a closed shape validated on write and settable via `task authorize`; plan `standingAuthorizations` carry `actor`/`reference` plus an optional sha256 `approvalId` digest link. Waived-review `owner`/`reference`/`reason` are a later review gate, not trigger authorization. | Shape and stored equality verifiable; consent truth declared |
+| `target.id`, `target.slugOrKey`, `target.state` | Stored record identity: UUID `id`, `NNN-slug` slug or plan key, `state`, `revision`, returned by `task show`/`task list`/`plan show`. | Verifiable |
+| `target.createKey` | Create-input-only idempotency key, stored when supplied (`task create`/`plan create`); a second create holding an active key fails (`TASK_CONFLICT`/`PLAN_CONFLICT`). Never meta-settable after creation. | Verifiable when present; `null` means not supplied, not a mismatch |
+| Creation correlation | `history[0].runId`: for journaled (owned) writes it IS the journal `operationId`, resolvable via `journal show`; legacy writes carry a fresh UUID per call with no journal counterpart. | Verifiable for journaled writes; declared for legacy writes |
+
+The `target` block is completed from the create result after
+persistence: a packet that still claims `id: null` was never persisted,
+and `target.state` must read `PLAN` at birth. Post-create, `context`
+must equal the stored `authorContext`, `target.createKey` must equal
+the stored `createKey` when one was supplied, and `occurredAt` must
+not postdate the stored `createdAt`; any mismatch makes the packet
+malformed (the stored record is truth — `createKey` cannot be repaired
+in place, so the packet, not the record, is corrected or discarded).
+
+A packet is **malformed** — and intake must refuse to convert it into
+a task or plan — when any of these holds: `originKind` is missing or
+outside the vocabulary above; `actor` or `context` is empty;
+`authorization.status` is `missing` or `declined` for an automatic or
+delegated trigger (unclear authorization is asked, never guessed —
+see intake Step 1), or `authorized` with an empty actor or reference;
+`channelRef` is empty, or `null` for a non-`human` origin (a schedule
+names its schedule/job, a delegation its parent task or spawn session,
+a loop command its invocation or parent record, an event its
+issue/PR/message); `occurredAt` is missing or not a canonical ISO
+timestamp; `actorSessionId` is non-null but not a UUID or not a
+registered session; the packet requests creation directly in `ACT` or
+any state other than `PLAN`; or the packet embeds secrets (refs and
+requests are persisted, so they must be redacted first). A malformed
+packet creates nothing — in `capture` mode it may be left as a
+`capture create` inbox note (`basis: declared`) for a human to
+complete, which is an inbox record, not a task.
+
+Proposals, deliberately **not** current fields: (FP1) a stored
+task-level trigger/provenance field with a validator, mirroring the
+plan `trigger` shape, so `originKind` becomes machine-checked on
+tasks; (FP2) a CLI intake-packet validator with tests feeding
+fictional malformed triggers — today rejection is procedural (intake
+Step 2a below), because no packet input exists for code to reject;
+(FP3) resolving `channelRef` against the external system. None of
+these is implemented by this document.
+
 ## Plan semantic layer (schemaVersion 3)
 
 Plan records may carry the legacy plan-file semantics. Any semantic key
