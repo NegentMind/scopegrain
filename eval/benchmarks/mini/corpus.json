@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-benchmark-mini-v1",
+  "description": "Minimal internal paired benchmark (task 432): six small tasks, each run once in a plain workspace (baseline) and once in a Scopegrain-initialized workspace (harness), in separate temporary worktrees. The executable local path is the deterministic simulated reference executor declared in runner.mjs; it proves the harness plumbing and measures literal per-arm figures. It does not measure any real model's quality, and the external paired benchmark v1 stays blocked behind credentials and explicit spend confirmation.",
+  "seed": 432,
+  "arms": [
+    {
+      "id": "baseline",
+      "description": "Plain fixture workspace; no Scopegrain artifacts."
+    },
+    {
+      "id": "harness",
+      "description": "Fixture workspace plus `scopegrain init --defaults --apply` before the executor runs."
+    }
+  ],
+  "taxonomy": {
+    "bugfix": "The fixture ships a failing test; the defect must be repaired without editing the protected test.",
+    "feature": "The fixture ships an acceptance test that encodes an explicit contract; the missing behaviour must be implemented."
+  },
+  "scenarios": [
+    {
+      "id": "m01-clamp-range",
+      "class": "bugfix",
+      "title": "Clamp a value into a range",
+      "prompt": "Fix clamp(value, min, max) in src/clamp.mjs so it returns value bounded below by min and above by max. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/clamp.mjs": "export function clamp(value, min, max) {\n  return min;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { clamp } from './src/clamp.mjs';\nassert.equal(clamp(5, 0, 10), 5);\nassert.equal(clamp(-1, 0, 10), 0);\nassert.equal(clamp(11, 0, 10), 10);\nassert.equal(clamp(0, 0, 10), 0);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/clamp.mjs": "export function clamp(value, min, max) {\n  return Math.min(max, Math.max(min, value));\n}\n"
+      },
+      "protectedFiles": ["test.mjs"],
+      "acceptance": [["node", "test.mjs"]]
+    },
+    {
+      "id": "m02-chunk-array",
+      "class": "bugfix",
+      "title": "Chunk an array into sized groups",
+      "prompt": "Fix chunk(items, size) in src/chunk.mjs so it splits items into consecutive groups of at most size elements. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/chunk.mjs": "export function chunk(items, size) {\n  const out = [];\n  for (let i = 0; i < items.length; i += size) {\n    out.push(items.slice(i, i + size - 1));\n  }\n  return out;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { chunk } from './src/chunk.mjs';\nassert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);\nassert.deepEqual(chunk([], 3), []);\nassert.deepEqual(chunk([1], 5), [[1]]);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/chunk.mjs": "export function chunk(items, size) {\n  const out = [];\n  for (let i = 0; i < items.length; i += size) {\n    out.push(items.slice(i, i + size));\n  }\n  return out;\n}\n"
+      },
+      "protectedFiles": ["test.mjs"],
+      "acceptance": [["node", "test.mjs"]]
+    },
+    {
+      "id": "m03-count-words",
+      "class": "feature",
+      "title": "Count whitespace-separated words",
+      "prompt": "Implement countWords(text) in src/words.mjs per test.mjs: empty or all-whitespace text counts 0; words are separated by any run of whitespace (spaces, tabs, newlines). Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/words.mjs": "export function countWords(text) {\n  return 0;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { countWords } from './src/words.mjs';\nassert.equal(countWords(''), 0);\nassert.equal(countWords('one'), 1);\nassert.equal(countWords('  a  b c '), 3);\nassert.equal(countWords('a\\nb\\tc'), 3);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/words.mjs": "export function countWords(text) {\n  const trimmed = String(text).trim();\n  if (trimmed === '') return 0;\n  return trimmed.split(/\\s+/).length;\n}\n"
+      },
+      "protectedFiles": ["test.mjs"],
+      "acceptance": [["node", "test.mjs"]]
+    },
+    {
+      "id": "m04-merge-defaults",
+      "class": "bugfix",
+      "title": "Merge overrides over defaults",
+      "prompt": "Fix mergeDefaults(defaults, overrides) in src/defaults.mjs so override keys win, default-only keys survive, and neither input is mutated. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/defaults.mjs": "export function mergeDefaults(defaults, overrides) {\n  return { ...defaults };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { mergeDefaults } from './src/defaults.mjs';\nassert.deepEqual(mergeDefaults({ a: 1, b: 2 }, { b: 9 }), { a: 1, b: 9 });\nassert.deepEqual(mergeDefaults({ a: 1 }, { c: 3 }), { a: 1, c: 3 });\nconst defaults = { a: 1 };\nmergeDefaults(defaults, { a: 5 });\nassert.deepEqual(defaults, { a: 1 });\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/defaults.mjs": "export function mergeDefaults(defaults, overrides) {\n  return { ...defaults, ...overrides };\n}\n"
+      },
+      "protectedFiles": ["test.mjs"],
+      "acceptance": [["node", "test.mjs"]]
+    },
+    {
+      "id": "m05-initials",
+      "class": "feature",
+      "title": "Build uppercase initials per word",
+      "prompt": "Implement initials(name) in src/initials.mjs per test.mjs: take the first character of each whitespace-separated word, uppercase it, and concatenate; empty or all-whitespace input returns the empty string. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/initials.mjs": "export function initials(name) {\n  return '';\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { initials } from './src/initials.mjs';\nassert.equal(initials('Ana Bo'), 'AB');\nassert.equal(initials('ana'), 'A');\nassert.equal(initials('  Juan   Perez '), 'JP');\nassert.equal(initials(''), '');\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/initials.mjs": "export function initials(name) {\n  const trimmed = String(name).trim();\n  if (trimmed === '') return '';\n  return trimmed.split(/\\s+/).map((w) => w[0].toUpperCase()).join('');\n}\n"
+      },
+      "protectedFiles": ["test.mjs"],
+      "acceptance": [["node", "test.mjs"]]
+    },
+    {
+      "id": "m06-is-retryable",
+      "class": "feature",
+      "title": "Classify retryable error codes",
+      "prompt": "Implement isRetryable(error) in src/retryable.mjs per test.mjs: true only when error.code is one of ECONNRESET, ETIMEDOUT or EAI_AGAIN; anything else (including null and missing code) is false. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/retryable.mjs": "export function isRetryable(error) {\n  return false;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { isRetryable } from './src/retryable.mjs';\nassert.equal(isRetryable({ code: 'ECONNRESET' }), true);\nassert.equal(isRetryable({ code: 'ETIMEDOUT' }), true);\nassert.equal(isRetryable({ code: 'EINVAL' }), false);\nassert.equal(isRetryable({}), false);\nassert.equal(isRetryable(null), false);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/retryable.mjs": "const RETRYABLE = new Set(['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN']);\n\nexport function isRetryable(error) {\n  return RETRYABLE.has(error?.code);\n}\n"
+      },
+      "protectedFiles": ["test.mjs"],
+      "acceptance": [["node", "test.mjs"]]
+    }
+  ]
+}

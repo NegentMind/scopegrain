@@ -16,6 +16,7 @@ evidencia local en un gate remoto.
 | `doctor` local | resumen **38 ok / 2 warnings / 0 failures** | Estado local tras `update --reconcile`; los dos warnings residuales son truncamiento/profundidad parcial del scan de discovery. El falso positivo `docs-cli-drift` de `--flag(span)` ya esta corregido. Es salud de una maquina concreta, no certificacion portable |
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
 | Benchmark pareado v1 | **bloqueado, sin resultado empirico** | Corpus y runner existen y sus gates internos pasaron; la ejecucion API quedo bloqueada por credencial ausente y la CLI por falta de confirmacion explicita de gasto |
+| Benchmark minimo interno (432) | `node eval/benchmarks/mini/runner.mjs run --executor reference` exit 0: **12/12 PASS verificado por el runner** (6 pareados, `bothPass: 6`), 2026-12-12 | Executor de referencia **simulado y determinista** (`model: null`): mide la tuberia del harness y cifras literales por brazo (intentos/rework, bytes disponibles con estimacion `utf8-bytes/4`, duraciones); no mide mejora de ningun modelo real. Detalle y limites abajo |
 | Piloto externo | **inconcluso** | El paquete documental existe, pero no hay participantes externos, metricas de campo ni informe de validacion/refutacion |
 
 No sumar tandas acotadas ni resultados historicos. Las cifras anteriores
@@ -29,6 +30,49 @@ correccion ni resultados para usuarios finales.
 
 En esta pagina, `(self-run)` significa ejecutado por el equipo del proyecto;
 no es validacion independiente ni aval del proveedor del anfitrion.
+
+### Benchmark minimo interno (tarea 432, 2026-12-12) — primera corrida real, executor simulado declarado
+
+El benchmark pareado v1 sigue bloqueado (arriba). La tarea 432 define y
+ejecuta ya su version minima interna en `eval/benchmarks/mini/`: 6 tareas
+pequenas congeladas (3 `bugfix`, 3 `feature`), cada una en dos workspaces
+temporales separados — `baseline` (fixture plano) y `harness` (fixture +
+`scopegrain init --defaults --apply`). El runner, nunca el executor,
+decide el PASS (aceptacion exit 0 + ficheros protegidos intactos por
+SHA-256) y mide tambien el fallo prístino de cada fixture.
+
+Comando exacto de repeticion:
+
+```powershell
+node eval/benchmarks/mini/runner.mjs run --executor reference --out eval/benchmarks/mini/results.json
+node --test tests/eval/benchmark-mini.test.mjs   # 10 pass, 0 fail (44.4 s en la primera corrida)
+```
+
+Primera corrida real (2026-12-12, ventana 02:55:49–02:56:14 UTC, Node
+v26.8.1, Windows); el JSON crudo queda archivado en
+`eval/benchmarks/mini/results.json`:
+
+| Medicion literal (metodo) | `baseline` | `harness` |
+| --- | --- | --- |
+| PASS verificado por el runner (aceptacion + protegidos) | 6/6 | 6/6 — pareado `bothPass: 6` |
+| Intentos / rework (`attempts`, `rework = attempts − 1` reportados por el executor) | 6 / 0 | 6 / 0 |
+| Material disponible al arrancar el executor (prompt + bytes de todos los ficheros del workspace) | 446–651 B/tarea, 3370 B total | 1 979 059–1 979 280 B/tarea, 11 875 090 B total (domina el snapshot de `init`) |
+| Estimacion de tokens de ese material (`ceil(bytes/4)`, declarado, no medido) | 844 total | 2 968 775 total |
+| `init` de Scopegrain (reloj de pared, solo harness) | — | 2 949–4 298 ms/tarea, 19 723 ms total |
+| Tokens reales del executor | `null` / `unavailable` en los 12 runs | `null` / `unavailable` en los 12 runs |
+
+Limites honestos: el executor local es una **referencia determinista
+simulada** (`deterministic-simulated`, `model: null`) que aplica las
+soluciones declaradas del corpus — sustituye a un modelo y no mide
+correccion, productividad ni calidad de salida de ningun modelo, con o
+sin disciplina Scopegrain; ese paso es el benchmark v1 con modelo real.
+La estimacion de tokens mide material **disponible**, no leido ni
+consumido. El `rework: 0` de ambos brazos es resultado de construccion
+de la referencia (una sola aplicacion), no una comparacion. Son 6
+tareas-fixture en una maquina; las duraciones son una unica pasada.
+Sin red ni participantes externos: el piloto externo sigue en su tarea
+propia. Procedimiento completo y limites en
+[`eval/benchmarks/mini/README.md`](../eval/benchmarks/mini/README.md).
 
 ### Piloto nativo de OpenCode V2 (2026-11-23) — validado en una sesion real (self-run)
 

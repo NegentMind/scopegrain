@@ -23,6 +23,7 @@ node tests/eval/run-scenarios.mjs --scenario smoke --keep
 node --test tests/eval/scenarios.test.mjs         # node:test: all scenarios + parity
 node --test tests/eval/golden.test.mjs            # node:test: replay all goldens
 node --test tests/eval/llm-judge.test.mjs         # node:test: llm-judge eval (see eval/llm-judge/README.md)
+node --test tests/eval/benchmark-mini.test.mjs    # node:test: minimal internal paired benchmark (see eval/benchmarks/mini/README.md)
 ```
 
 Exit code 0 means every expectation held; 1 lists the failures.
@@ -116,6 +117,7 @@ tests/eval/
   scenarios.test.mjs   node:test: every scenario, process+inproc parity
   golden.test.mjs      node:test: replay every golden fixture
   llm-judge.test.mjs   node:test: eval/llm-judge fixtures, simulated judge, typed verdict
+  benchmark-mini.test.mjs node:test: eval/benchmarks/mini paired corpus, simulated reference executor, literal metrics
   .tmp/                per-run project roots (gitignored, auto-cleaned)
 ```
 

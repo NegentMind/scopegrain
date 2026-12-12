@@ -20,6 +20,7 @@ that local evidence into a remote gate.
 | Local `doctor` | summary **38 ok / 2 warnings / 0 failures** | Local state after `update --reconcile`; the two residual warnings are discovery-scan truncation/partial depth. The former `docs-cli-drift` false positive for `--flag(span)` is fixed. This is one machine's health, not portable certification |
 | Scripted quickstart E2E | `elapsedMs` **8170** (**8.17 s**), init applied, Devin/OpenCode hook-gates installed (2 files per host) and final task in `CLOSE` revision 6 | Scripted measurement in a disposable fixture; neither human onboarding time nor external validation |
 | Paired benchmark v1 | **blocked, no empirical result** | Corpus and runner exist and their internal gates passed; API execution stayed blocked by an absent credential and CLI execution by the missing explicit spend confirmation |
+| Minimal internal benchmark (432) | `node eval/benchmarks/mini/runner.mjs run --executor reference` exit 0: **12/12 runner-verified PASS** (6 pairs, `bothPass: 6`), 2026-12-12 | **Simulated deterministic** reference executor (`model: null`): it measures harness plumbing and literal per-arm figures (attempts/rework, available bytes with a declared `utf8-bytes/4` estimate, durations); it measures no real model's improvement. Detail and limits below |
 | External pilot | **inconclusive** | The documentation package exists, but there are no external participants, field metrics or validation/refutation report |
 
 Do not sum scoped runs or historic results. The figures above are dated
@@ -33,6 +34,48 @@ correctness or end-user outcomes.
 
 On this page, `(self-run)` means executed by the project team; it is not
 independent validation or an endorsement by the host vendor.
+
+### Minimal internal benchmark (task 432, 2026-12-12) — first real run, declared simulated executor
+
+The v1 paired benchmark is still blocked (above). Task 432 defines and
+already executes its minimal internal version in `eval/benchmarks/mini/`:
+six frozen small tasks (3 `bugfix`, 3 `feature`), each in two separate
+temporary workspaces — `baseline` (plain fixture) and `harness` (fixture
+plus `scopegrain init --defaults --apply`). The runner, never the
+executor, decides PASS (acceptance exit 0 plus protected files intact by
+SHA-256) and also measures each fixture's pristine failure.
+
+Exact repeat command:
+
+```powershell
+node eval/benchmarks/mini/runner.mjs run --executor reference --out eval/benchmarks/mini/results.json
+node --test tests/eval/benchmark-mini.test.mjs   # 10 pass, 0 fail (44.4 s on the first run)
+```
+
+First real run (2026-12-12, window 02:55:49–02:56:14 UTC, Node v26.8.1,
+Windows); the raw JSON is archived at `eval/benchmarks/mini/results.json`:
+
+| Literal measurement (method) | `baseline` | `harness` |
+| --- | --- | --- |
+| Runner-verified PASS (acceptance + protected files) | 6/6 | 6/6 — paired `bothPass: 6` |
+| Attempts / rework (`attempts`, `rework = attempts − 1` as reported by the executor) | 6 / 0 | 6 / 0 |
+| Material available at executor start (prompt + bytes of every workspace file) | 446–651 B/task, 3370 B total | 1,979,059–1,979,280 B/task, 11,875,090 B total (dominated by the `init` snapshot) |
+| Token estimate for that material (`ceil(bytes/4)`, declared, not measured) | 844 total | 2,968,775 total |
+| Scopegrain `init` (wall clock, harness only) | — | 2,949–4,298 ms/task, 19,723 ms total |
+| Real executor tokens | `null` / `unavailable` in all 12 runs | `null` / `unavailable` in all 12 runs |
+
+Honest limits: the local executor is a **simulated deterministic
+reference** (`deterministic-simulated`, `model: null`) that applies the
+corpus-declared solutions — it substitutes a model and measures no
+model's correctness, productivity or output quality, with or without
+Scopegrain discipline; that step is the real-model v1 benchmark. The
+token estimate measures **available** material, not material read or
+consumed. Both arms' `rework: 0` is a construction property of the
+reference (a single application), not a comparison. Six fixture tasks
+on one machine; durations are a single pass. No network and no external
+participants: the external pilot remains its own task. Full procedure
+and limits in
+[`eval/benchmarks/mini/README.md`](../../eval/benchmarks/mini/README.md).
 
 ### OpenCode V2 native pilot (2026-11-23) — validated in a real session (self-run)
 

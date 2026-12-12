@@ -1,0 +1,588 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-benchmark-mini-v1",
+  "status": "completed",
+  "startedAt": "2026-12-12T02:55:49.247Z",
+  "finishedAt": "2026-12-12T02:56:14.154Z",
+  "executor": {
+    "id": "deterministic-reference",
+    "kind": "deterministic-simulated",
+    "model": null,
+    "declaration": "Deterministic simulated executor: applies the corpus-declared reference solution files; it substitutes a model and is never a pass against a real model (no es un modelo real)."
+  },
+  "declaration": "Deterministic simulated executor: applies the corpus-declared reference solution files; it substitutes a model and is never a pass against a real model (no es un modelo real).",
+  "limits": [
+    "The reference executor is deterministic and simulated: both arms pass by construction, so PASS parity here measures harness plumbing, not any model quality improvement from Scopegrain discipline.",
+    "Context tokens are an estimate (utf8 bytes / 4, ceil) of the material available at executor start (prompt bytes plus every workspace file byte), not material actually read and not measured model consumption; executor tokens stay unavailable unless an external executor reports them.",
+    "Six fixture tasks on one machine/OS; durations are single-run wall clock, not distributions.",
+    "The real-model paired comparison remains eval/benchmarks/v1, blocked without credentials and explicit spend confirmation; the external pilot is a separate task."
+  ],
+  "runs": [
+    {
+      "runId": "m01-clamp-range--baseline",
+      "scenarioId": "m01-clamp-range",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": null,
+      "harnessInitialized": false,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 149,
+        "workspaceBytes": 297,
+        "presentedBytes": 446,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 112,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m01-clamp-range--harness",
+      "scenarioId": "m01-clamp-range",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": 4298,
+      "harnessInitialized": true,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 149,
+        "workspaceBytes": 1978910,
+        "presentedBytes": 1979059,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 494765,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m02-chunk-array--baseline",
+      "scenarioId": "m02-chunk-array",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": null,
+      "harnessInitialized": false,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 155,
+        "workspaceBytes": 413,
+        "presentedBytes": 568,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 142,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m02-chunk-array--harness",
+      "scenarioId": "m02-chunk-array",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 2,
+      "initDurationMs": 2949,
+      "harnessInitialized": true,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 155,
+        "workspaceBytes": 1979028,
+        "presentedBytes": 1979183,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 494796,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m03-count-words--baseline",
+      "scenarioId": "m03-count-words",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": null,
+      "harnessInitialized": false,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 214,
+        "workspaceBytes": 306,
+        "presentedBytes": 520,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 130,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m03-count-words--harness",
+      "scenarioId": "m03-count-words",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": 3190,
+      "harnessInitialized": true,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 214,
+        "workspaceBytes": 1978919,
+        "presentedBytes": 1979133,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 494784,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m04-merge-defaults--baseline",
+      "scenarioId": "m04-merge-defaults",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": null,
+      "harnessInitialized": false,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 184,
+        "workspaceBytes": 437,
+        "presentedBytes": 621,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 156,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m04-merge-defaults--harness",
+      "scenarioId": "m04-merge-defaults",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": 3085,
+      "harnessInitialized": true,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 184,
+        "workspaceBytes": 1979062,
+        "presentedBytes": 1979246,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 494812,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m05-initials--baseline",
+      "scenarioId": "m05-initials",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": null,
+      "harnessInitialized": false,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 252,
+        "workspaceBytes": 312,
+        "presentedBytes": 564,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 141,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m05-initials--harness",
+      "scenarioId": "m05-initials",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": 3026,
+      "harnessInitialized": true,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 252,
+        "workspaceBytes": 1978937,
+        "presentedBytes": 1979189,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 494798,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m06-is-retryable--baseline",
+      "scenarioId": "m06-is-retryable",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initDurationMs": null,
+      "harnessInitialized": false,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 240,
+        "workspaceBytes": 411,
+        "presentedBytes": 651,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 163,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    },
+    {
+      "runId": "m06-is-retryable--harness",
+      "scenarioId": "m06-is-retryable",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 2,
+      "initDurationMs": 3175,
+      "harnessInitialized": true,
+      "initiallyFails": true,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "interventions": null,
+      "reason": null,
+      "context": {
+        "promptBytes": 240,
+        "workspaceBytes": 1979040,
+        "presentedBytes": 1979280,
+        "estimator": "utf8-bytes/4"
+      },
+      "contextTokensEstimate": {
+        "value": 494820,
+        "estimator": "utf8-bytes/4",
+        "posture": "estimated"
+      }
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "success": 12,
+    "blocked": 0,
+    "failed": 0,
+    "byArm": {
+      "baseline": {
+        "total": 6,
+        "success": 6,
+        "attempts": 6,
+        "rework": 0
+      },
+      "harness": {
+        "total": 6,
+        "success": 6,
+        "attempts": 6,
+        "rework": 0
+      }
+    },
+    "paired": {
+      "bothPass": 6,
+      "baselineOnly": 0,
+      "harnessOnly": 0,
+      "neither": 0
+    }
+  }
+}
