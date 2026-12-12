@@ -246,6 +246,58 @@ vocabulary above.
 
 ---
 
+## Patrol and continuous-maintenance duties (named responsibilities, not personas)
+
+Metaphor borrowed as vocabulary only (task 423, Gas Town wording; licence
+unverified) — no runtime is adopted and no text is copied. These are
+*named responsibilities of the pattern*, not catalog personas: a patrol
+duty does not invoke another persona (anti-pattern B) and does not deepen
+orchestration beyond hierarchical (depth-1) — the lead/external runner owns
+activation, merge and the decision; the duty only inspects and reports
+inside one declared iteration, then stops. The mapping below anchors each
+duty to mechanisms already in this repo and uses the qualified vocabulary
+above without redefining it.
+
+| Duty | Watches | Entry signal | Actual actor | Without new approval (read / report only) | Qualified pre-action gate / owner decision required | Stops when |
+|---|---|---|---|---|---|---|
+| Stalled-work inspector (inspects paused/stuck work) | `ACT` members with no recorded progress; the run's declared stall/timeout thresholds; terminal `JobResult` checks `worker_stuck` / `meaningful_progress` = fail | Runner iteration or declared host tick; context load; a recorded verifier decision (`STEER`/`RETRY`/`STOP`/`ESCALATE`) consumed by the lead/runner — evaluation, never a callback (`references/verifier-policy.md`) | Lead at fan-in; external runner per iteration. The policy disposes, the fresh verifier only proposes typed checks | Re-read the live record and report a *suspect* stall with evidence pointers; never retry silently | Any steering, retry or resume stays inside the recorded `ACT` scope and attempts/`maxTurns` bound; `ESCALATE` (`needs_human` high) is advanced only by the human gate; `STOP` advances nothing; a stalled member goes to `STALL` + Gate V owner decision (`prompts/decision-request.md`) before any resume | Attempts exhausted → `STOP`; stall threshold fires → `STALL`; `hooks halt` set; member reaches a terminal state |
+| Orphan and divergence sweeper ("cleaning" = reporting, never auto-cleaning) | Expired claims past TTL with no progress; uncommitted work in a claimed scope with no RESULT/checkpoint; orphaned sessions; checkpoint divergence; held or denied risk hold entries and their TTL; `doctor` / `journal verify` findings recorded as wave-integrity evidence (`references/wave-gate.md`) | Every context load (session start, `plan run` read, runner start) before any dispatch; also a declared host tick | Lead/runner at load. `doctor` is health evidence input, not a cleaner | List each finding as *suspect*; pause the resume while findings are unresolved | Resolution only through the normal lifecycle (explicit transition or note with evidence), plus an owner decision whenever work may be in flight. Never releases a claim, commits, stashes, discards or retries (external-runner contract, orphan sweep). A risk hold is released only with a desk credential separate from the raising token — the raiser never releases its own hold; critical stays denied | The load/tick iteration ends; unresolved findings keep the resume paused until the owner decision above is recorded |
+| Context rotator (rotation = bounded handoff, never new authority) | Session boundaries (new session, agent or machine); checkpoint revisions at task/wave boundaries; the discard predicate over recorded counters (stall threshold; same failure signature ≥ 2 with no new evidence; material receipt-validation failure) | Handoff boundary; task/wave checkpoint; the discard predicate fires on recorded counters, not on recalled memory | Sending lead/runner prepares the handoff; the fresh receiver validates it against the live record (`references/fresh-judge.md`). Both contexts are declared, not authenticated | Prepare the bounded handoff (default 4096 bytes UTF-8, `none` stated explicitly, unpointed claims labelled `unverified`, no clear secrets, no raw dumps, no volatile state as fact); discard context only, never the ledger, replaced by one compact failure note | Resume only on recorded `pass` / `pass-with-downgrades`; `stale` / `oversize` / `secret-present` are reissued, never accepted; a looser size bound needs a recorded owner decision; a task in `STALL` resumes only via the `blocked` path (Gate V decision recorded as evidence) | Validation outcome is recorded as evidence/note on the task, or reissue is requested — the rotation ends there, with no silent resume |
+
+Universal limits — these bind every duty above and are the exact opposite
+of autonomous execution without a qualified pre-action gate:
+
+- **A duty is not a job and grants no execution.** If a duty runs a
+  command, that command is a job (`JobSpec` in the sandbox, task 372)
+  whose terminal `JobResult` the independent verifier policy evaluates
+  (task 369: evaluation, not a post-task/pre-action callback). The
+  verifier never emits FINISH — its best outcome is `PROPOSE_REVIEW`;
+  acceptance, merge and publication stay lead/owner decisions outside
+  the duty. Likewise a duty never grants itself `ACT`, scope expansion,
+  a fresh review, a wave-gate waiver or a commit (the lead commits).
+- **Qualified pre-action gate and wave gate, never bare approval.** A
+  state-touching step passes the pre-action gate (`task gate`,
+  edit-class tools only on devin/opencode/antigravity hosts) where the
+  host invokes it, and the wave gate at a wave boundary: evidence
+  package with typed statuses (`not-exercised` never counts as pass),
+  at most two feedback retries, third failure → `STALL`; a waiver is an
+  explicit recorded owner decision, never self-granted.
+- **Every activation is bounded by declared data.** The run declares
+  owner, `FAIL_MODE`, stall/timeout thresholds, attempts/`maxTurns` and
+  the `hooks halt` check. With no declared repetition bound, a duty runs
+  once, on demand (context load, tick, wave boundary) and stops — there
+  is no unbounded patrol loop and no harness scheduler; the host owns
+  scheduling and a harness tick is a declared proposal, not machinery
+  (see the external-runner contract's suggested scheduler mapping).
+- **No self-approval, no self-release.** The executor never declares its
+  own session goal fulfilled; the raiser of a risk hold never releases
+  it; a patrol duty never releases its own findings, reviews its own
+  sweep or waives its own missing evidence. Reports travel as
+  `suspect`/`unverified` until the qualified pre-action gate, the
+  verifier or the owner decides — exactly as for any other job.
+
+---
+
 ## Anti-patterns
 
 ### A. Router persona ("meta-orchestrator")

@@ -285,6 +285,69 @@ If the task stands in `STALL`, the fresh session does not resume it
 silently: the `blocked` path (Gate V owner decision recorded as
 evidence) applies first (§Report states → lifecycle transitions).
 
+## Patrol duties in the runner loop (named responsibilities, task 423)
+
+The canonical responsibility → actual-actor mapping is the patrol-duties
+section of `references/orchestration-patterns.md` (stalled-work
+inspector, orphan and divergence sweeper, context rotator). This section
+binds only how a runner/host activates and stops those duties. It creates
+no scheduler, no daemon and no persona: the harness still never
+dispatches, and a duty is a responsibility inside one runner iteration,
+not a job and not autonomous execution.
+
+Activation order inside one iteration (before any dispatch):
+
+1. **Context load** — orphan and divergence sweep (§Orphan sweep):
+   read-only, findings reported as *suspect*, never auto-resolved.
+2. **Stalled-work read** — members against the declared stall/timeout
+   thresholds (§Declared stall/timeout thresholds), plus the latest
+   recorded verifier decisions over terminal `JobResult`s
+   (`references/verifier-policy.md`: `STEER`/`RETRY`/`STOP`/`ESCALATE`
+   are consumed evaluations, never callbacks; `ESCALATE` is advanced
+   only by the human gate, `STOP` advances nothing).
+3. **Wave boundary** — checkpoint appended and the wave gate evidence
+   package assembled (`references/wave-gate.md`: `doctor` and
+   `journal verify` recorded or `not-exercised` with reason; at most
+   two feedback retries, third failure → `STALL`).
+4. **Session boundary** — handoff rotation and the discard-and-reopen
+   predicate (§Session handoff), over recorded counters only.
+
+Minimum declared tick (proposal, not a new scheduler): a host mechanism
+from §Suggested scheduler mapping (chat turn, scheduled session/cron
+tick, CI trigger) plus, recorded with the run, the owner, the cadence,
+`FAIL_MODE`, the stall/timeout thresholds, an attempts bound and a
+`hooks halt` check on every iteration. Without a declared repetition
+bound, patrol runs once on demand — at a context load, a tick the host
+already had, or a wave boundary checkpoint — and stops. The harness
+stores and evaluates these declared values; the host owns the clock.
+
+Autonomy limits (binding on every patrol activation):
+
+- A runner MAY, inside the run/task authorization already recorded:
+  read records, run the sweep, report suspect stalls and divergences,
+  present the checkpoint summary for confirmation, prepare a bounded
+  handoff, and consume a `STEER`/`RETRY` decision as the next bounded
+  step within the member's `ACT` scope and attempts bound.
+- A runner MUST NEVER, from a patrol duty: release a claim or a risk
+  hold (a risk hold releases only with a desk credential separate from
+  the raising token — never its own); commit, stash, discard or retry
+  sweep findings; advance an `ESCALATE`, `STOP` or `STALL` member
+  without the human gate / Gate V owner decision recorded as evidence;
+  grant a review, a wave-gate waiver or a commit; resume from a `stale`,
+  `oversize` or `secret-present` handoff; or loop past the declared
+  attempts, stall/timeout thresholds, terminal states or `hooks halt`.
+- If a patrol step runs a command, that command is a job (`JobSpec` in
+  the sandbox) evaluated like any other: the verifier's best outcome is
+  `PROPOSE_REVIEW`, never a finish, and the wave gate still decides at
+  the wave boundary. State touched by any patrol step goes through the
+  pre-action gate (`task gate`) where the host invokes it and the
+  normal lifecycle — a patrol duty grants itself neither `ACT` nor
+  scope.
+
+Each activation ends at the first terminal condition (§Terminal
+states); unresolved sweep findings pause the resume instead of being
+worked around.
+
 ## Terminal states
 
 Stop the loop when any holds:

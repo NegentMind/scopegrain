@@ -264,6 +264,66 @@ del lead y la wave gate, arriba.
 
 ---
 
+## Responsabilidades de patrulla y mantenimiento continuo (responsabilidades nombrables, no personas)
+
+Metáfora tomada solo como vocabulario (tarea 423, redacción de Gas Town;
+licencia por verificar) — no se adopta ningún runtime ni se copia texto.
+Son *responsabilidades nombrables del patrón*, no personas del catálogo:
+una responsabilidad de patrulla no invoca a otra persona (anti-patrón B)
+ni profundiza la orquestación más allá de la hierarchical (depth-1) — el
+lead/runner externo es dueño de la activación, el merge y la decisión; la
+responsabilidad solo inspecciona e informa dentro de una iteración
+declarada y después se detiene. El mapeo siguiente ancla cada
+responsabilidad a mecanismos ya existentes en este repo y usa el
+vocabulario calificado de arriba sin redefinirlo.
+
+| Responsabilidad | Qué vigila | Señal de entrada | Actor actual | Sin aprobación nueva (solo lectura / informe) | Requiere pre-action gate calificado / decisión del propietario | Se detiene cuando |
+|---|---|---|---|---|---|---|
+| Inspector de trabajo parado (inspecciona trabajo detenido/atascado) | Miembros en `ACT` sin progreso registrado; los umbrales stall/timeout declarados de la ejecución; checks `worker_stuck` / `meaningful_progress` = fail sobre el `JobResult` terminal | Iteración del runner o tick declarado del host; carga de contexto; una decisión registrada del verificador (`STEER`/`RETRY`/`STOP`/`ESCALATE`) consumida por el lead/runner — evaluación, nunca un callback (`references/verifier-policy.md`) | El lead en el fan-in; el runner externo por iteración. La política dispone; el verificador fresco solo propone checks tipados | Releer el registro vivo e informar un stall *sospechoso* con punteros de evidencia; nunca reintentar en silencio | Todo steering, reintento o reanudación permanece dentro del alcance `ACT` registrado y de la cota de intentos/`maxTurns`; `ESCALATE` (`needs_human` high) solo lo avanza el human gate; `STOP` no avanza nada; un miembro atascado va a `STALL` + decisión Gate V del propietario (`prompts/decision-request.md`) antes de cualquier reanudación | Intentos agotados → `STOP`; dispara el umbral de stall → `STALL`; `hooks halt` activo; el miembro llega a un estado terminal |
+| Barredor de huérfanos y divergencias («limpiar» = informar, nunca auto-limpiar) | Claims expirados tras su TTL sin progreso; trabajo sin commitear en el alcance de un claim sin RESULT/checkpoint; sesiones huérfanas; divergencia de checkpoint; entradas held/denied de risk hold y su TTL; hallazgos `doctor` / `journal verify` registrados como evidencia de integridad de la oleada (`references/wave-gate.md`) | Cada carga de contexto (inicio de sesión, lectura de `plan run`, inicio del runner) antes de cualquier despacho; también un tick declarado del host | El lead/runner en la carga. `doctor` es insumo de evidencia de salud, no un limpiador | Listar cada hallazgo como *sospechoso*; pausar la reanudación mientras haya hallazgos sin resolver | La resolución es solo por el ciclo de vida normal (transición explícita o nota con evidencia), más decisión del propietario siempre que pueda haber trabajo genuinamente en curso. Nunca libera un claim, commitea, stash, descarta ni reintenta (contrato del runner externo, barrido de huérfanos). Un risk hold solo se libera con una credencial de desk separada del token que lo levantó — quien lo levanta nunca libera el suyo; critical permanece denegado | Termina la iteración de carga/tick; los hallazgos sin resolver mantienen la reanudación pausada hasta registrar la decisión del propietario anterior |
+| Rotador de contexto (rotar = handoff acotado, nunca autoridad nueva) | Fronteras de sesión (sesión, agente o máquina nueva); revisiones de checkpoint en fronteras de tarea/oleada; el predicado de descarte sobre contadores registrados (umbral de stall; misma firma de fallo ≥ 2 sin evidencia nueva; fallo material de la validación al recibir) | Frontera de handoff; checkpoint de tarea/oleada; el predicado de descarte dispara sobre contadores registrados, no sobre memoria recordada | El lead/runner remitente prepara el handoff; el receptor fresco lo valida contra el registro vivo (`references/fresh-judge.md`). Ambos contextos son declarados, no autenticados | Preparar el handoff acotado (4096 bytes UTF-8 por defecto, `none` explícito, afirmaciones sin puntero etiquetadas `unverified`, sin secretos en claro, sin volcados crudos, sin estado volátil como hecho); descartar solo el contexto, nunca el ledger, sustituido por una nota compacta de fallo | Reanudar solo con `pass` / `pass-with-downgrades` registrados; `stale` / `oversize` / `secret-present` se reemiten, nunca se aceptan; un límite de tamaño más laxo exige decisión registrada del propietario; una tarea en `STALL` solo se reanuda por la ruta `blocked` (decisión Gate V registrada como evidencia) | El resultado de la validación queda registrado como evidencia/nota en la tarea, o se pide reemisión — la rotación termina ahí, sin reanudación silenciosa |
+
+Límites universales — atan a cada responsabilidad anterior y son justo lo
+contrario de una ejecución autónoma sin pre-action gate calificado:
+
+- **Una responsabilidad no es un job y no concede ejecución.** Si una
+  responsabilidad ejecuta un comando, ese comando es un job (`JobSpec`
+  en el sandbox, tarea 372) cuyo `JobResult` terminal evalúa la política
+  del verificador independiente (tarea 369: evaluación, no un callback
+  post-task/pre-action). El verificador nunca emite FINISH — su mejor
+  resultado es `PROPOSE_REVIEW`; la aceptación, el merge y la publicación
+  siguen siendo decisiones del lead/propietario fuera de la
+  responsabilidad. Igualmente, una responsabilidad nunca se concede a sí
+  misma `ACT`, ampliación de alcance, una revisión fresca, una waiver de
+  la wave gate ni un commit (commitea el lead).
+- **Pre-action gate y wave gate calificados, nunca aprobación a secas.**
+  Todo paso que toca estado pasa por el pre-action gate (`task gate`,
+  solo herramientas de clase edición en hosts devin/opencode/antigravity)
+  donde el host lo invoque, y por la wave gate en la frontera de la
+  oleada: paquete de evidencia con estados tipados (`not-exercised`
+  nunca cuenta como pass), como máximo dos reintentos con feedback, al
+  tercer fallo → `STALL`; una waiver es una decisión explícita y
+  registrada del propietario, nunca auto-concedida.
+- **Toda activación está acotada por datos declarados.** La ejecución
+  declara propietario, `FAIL_MODE`, umbrales stall/timeout,
+  intentos/`maxTurns` y la comprobación de `hooks halt`. Sin cota de
+  repetición declarada, una responsabilidad corre una sola vez, on-demand
+  (carga de contexto, tick, frontera de oleada) y se detiene — no hay
+  bucle de patrulla sin cota ni scheduler del harness; el host es dueño
+  de la programación y un tick del harness sería una propuesta declarada,
+  no maquinaria (véase el mapeo sugerido de schedulers del contrato del
+  runner externo).
+- **Sin auto-aprobación ni auto-liberación.** El ejecutor nunca declara
+  cumplido su propio objetivo de sesión; quien levanta un risk hold nunca
+  lo libera; una responsabilidad de patrulla nunca libera sus propios
+  hallazgos, revisa su propio barrido ni se auto-concede una waiver por
+  su evidencia ausente.
+  Los informes viajan como `suspect`/`unverified` hasta que decida el
+  pre-action gate calificado, el verificador o el propietario — igual que
+  para cualquier otro job.
+
+---
+
 ## Anti-patrones
 
 ### A. Persona router ("meta-orquestador")

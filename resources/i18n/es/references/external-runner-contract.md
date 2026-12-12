@@ -201,6 +201,77 @@ siguiente paso verificable. Si la tarea está en `STALL`, la sesión fresca
 no la reanuda en silencio: se aplica primero la ruta `blocked` (decisión
 Gate V del propietario registrada como evidencia).
 
+## Responsabilidades de patrulla en el bucle del runner (responsabilidades nombrables, tarea 423)
+
+El mapeo canónico responsabilidad → actor actual está en la sección de
+responsabilidades de patrulla de `references/orchestration-patterns.md`
+(inspector de trabajo parado, barredor de huérfanos y divergencias,
+rotador de contexto). Esta sección solo ata cómo un runner/host activa y
+detiene esas responsabilidades. No crea scheduler, demonio ni persona:
+el harness sigue sin despachar nunca, y una responsabilidad es una
+responsabilidad dentro de una iteración del runner, no un job ni una
+ejecución autónoma.
+
+Orden de activación dentro de una iteración (antes de cualquier despacho):
+
+1. **Carga de contexto** — barrido de huérfanos y divergencias:
+   solo lectura, hallazgos informados como *sospechosos*, nunca
+   auto-resueltos.
+2. **Lectura de trabajo parado** — miembros contra los umbrales
+   stall/timeout declarados de la ejecución, más las últimas decisiones
+   registradas del verificador sobre `JobResult`s terminales
+   (`references/verifier-policy.md`: `STEER`/`RETRY`/`STOP`/`ESCALATE`
+   son evaluaciones consumidas, nunca callbacks; `ESCALATE` solo lo
+   avanza el human gate, `STOP` no avanza nada).
+3. **Frontera de oleada** — checkpoint añadido y paquete de evidencia de
+   la wave gate ensamblado (`references/wave-gate.md`: `doctor` y
+   `journal verify` registrados o `not-exercised` con motivo; como
+   máximo dos reintentos con feedback, al tercer fallo → `STALL`).
+4. **Frontera de sesión** — rotación por handoff y el predicado de
+   descarte y reapertura, solo sobre contadores registrados.
+
+Tick mínimo declarado (propuesta, no un scheduler nuevo): un mecanismo
+del host del mapeo sugerido de schedulers (turno de chat, sesión
+programada/tick de cron, trigger de CI) más, registrados con la
+ejecución, el propietario, la cadencia, `FAIL_MODE`, los umbrales
+stall/timeout, una cota de intentos y una comprobación de `hooks halt`
+en cada iteración. Sin cota de repetición declarada, la patrulla corre
+una sola vez on-demand — en una carga de contexto, en un tick que el
+host ya tenía, o en un checkpoint de frontera de oleada — y se detiene.
+El harness almacena y evalúa esos valores declarados; el host es dueño
+del reloj.
+
+Límites de autonomía (atan a cada activación de patrulla):
+
+- Un runner PUEDE, dentro de la autorización de ejecución/tarea ya
+  registrada: leer registros, correr el barrido, informar stalls y
+  divergencias sospechosos, presentar el resumen del checkpoint para
+  confirmación, preparar un handoff acotado y consumir una decisión
+  `STEER`/`RETRY` como siguiente paso acotado dentro del alcance `ACT`
+  del miembro y su cota de intentos.
+- Un runner NUNCA DEBE, desde una responsabilidad de patrulla: liberar
+  un claim o un risk hold (un risk hold solo se libera con una credencial
+  de desk separada del token que lo levantó — nunca la propia);
+  commitear, stash, descartar ni reintentar hallazgos del barrido;
+  avanzar un miembro `ESCALATE`, `STOP` o `STALL` sin el human gate /
+  la decisión Gate V del propietario registrada como evidencia; conceder
+  una revisión, una waiver de la wave gate o un commit; reanudar desde
+  un handoff `stale`, `oversize` o `secret-present`; ni entrar en bucle
+  más allá de los intentos declarados, los umbrales stall/timeout, los
+  estados terminales o `hooks halt`.
+- Si un paso de patrulla ejecuta un comando, ese comando es un job
+  (`JobSpec` en el sandbox) evaluado como cualquier otro: el mejor
+  resultado del verificador es `PROPOSE_REVIEW`, nunca un finish, y la
+  wave gate sigue decidiendo en la frontera de la oleada. El estado que
+  toca cualquier paso de patrulla pasa por el pre-action gate
+  (`task gate`) donde el host lo invoque y por el ciclo de vida normal —
+  una responsabilidad de patrulla nunca se concede a sí misma `ACT` ni
+  alcance.
+
+Cada activación termina en la primera condición terminal (estados
+terminales); los hallazgos sin resolver del barrido pausan la
+reanudación en lugar de rodearse.
+
 ## Estados terminales
 
 Detener el bucle cuando se cumpla cualquiera de estas condiciones:
