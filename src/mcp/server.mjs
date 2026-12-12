@@ -1199,7 +1199,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_add',
       config: {
         title: 'Append Memory Entry',
-        description: 'Append an entry to an operational memory log (lessons|outcomes|progress)',
+        description: 'Append an entry to an operational memory log (lessons|outcomes|progress|activity)',
         inputSchema: {
           log: z.enum(WORKLOG_APPEND),
           entry: z.record(z.unknown())

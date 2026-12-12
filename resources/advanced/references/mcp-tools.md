@@ -113,7 +113,7 @@ same set derived from the live descriptors.
 | `memory_search` | backend | Hybrid search over one namespace of the enrolled VantaDB backend |
 | `session_resume` | backend | Restore operational session state (usage, task state, guidance, record-level rehydration) — not conversation history |
 | `goal_create` | write | Create a goal/objective record tasks can link to via goalIds, Goals V2 fields included |
-| `memory_add` | write | Append an entry to an operational memory log (lessons\|outcomes\|progress) |
+| `memory_add` | write | Append an entry to an operational memory log (lessons\|outcomes\|progress\|activity) |
 | `migration_apply` | write | Apply an approved migration artifact through the journaled CAS path; dry-run unless `apply:true` |
 | `migration_create` | write | Create a governed first-time formal-binding migration artifact; dry-run unless `apply:true` |
 | `next_task` | write | Select the next ready task (PLAN + active + deps met), optionally claiming it with a note |

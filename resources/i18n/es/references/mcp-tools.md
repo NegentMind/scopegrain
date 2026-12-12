@@ -119,7 +119,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `memory_search` | backend | Búsqueda híbrida sobre un namespace del backend VantaDB enrolado |
 | `session_resume` | backend | Restaura el estado operativo de la sesión (uso, estado de tareas, guía, rehidratación por registro), no el historial de conversación |
 | `goal_create` | write | Crea un registro de goal/objetivo al que las tareas se vinculan vía goalIds, con los campos de Goals V2 |
-| `memory_add` | write | Añade una entrada a un log de memoria operativa (lessons\|outcomes\|progress) |
+| `memory_add` | write | Añade una entrada a un log de memoria operativa (lessons\|outcomes\|progress\|activity) |
 | `migration_apply` | write | Aplica un artefacto de migración aprobado por la ruta CAS registrada en journal; dry-run salvo `apply:true` |
 | `migration_create` | write | Crea un artefacto gobernado de migración de primer vínculo formal; dry-run salvo `apply:true` |
 | `next_task` | write | Selecciona la siguiente tarea lista (PLAN + activa + deps cumplidas) y opcionalmente la reclama con una nota |
