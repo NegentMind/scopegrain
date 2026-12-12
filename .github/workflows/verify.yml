@@ -140,7 +140,7 @@ jobs:
         run: node --test tests/eval/scenarios.test.mjs
 
   audit:
-    name: Dependency audit (informational)
+    name: Dependency audit (blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -153,15 +153,21 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      # Deliberately non-blocking. Advisories are published against code
-      # that has not changed, so a blocking audit converts an upstream
-      # transitive finding into a merge block for every unrelated PR and
-      # pushes contributors towards blanket overrides. The findings stay
-      # visible in the job log; flip continue-on-error to false once the
-      # tree is audited clean and a renovation cadence exists.
-      - name: Audit locked dependency tree
-        continue-on-error: true
+      # Blocking gate (task 440): a moderate-or-higher advisory in either
+      # locked tree — root package-lock.json or viewer/package-lock.json —
+      # fails this job and therefore the workflow check. There are no
+      # active exceptions. An exception, if ever needed, must be
+      # documented in this comment before merging, with the
+      # package/advisory id, the reason, an expiry date and the removal
+      # condition; a blanket continue-on-error or a dependency override
+      # is not an exception. These two steps mirror `npm run audit:ci`
+      # in package.json (the exact local equivalent) — keep them in sync:
+      # splitting them here keeps a root failure attributable to the root
+      # tree in the job log instead of hiding it behind a combined run.
+      - name: Audit root locked dependency tree (moderate+)
         run: npm audit --audit-level=moderate
+      - name: Audit viewer locked dependency tree (moderate+)
+        run: npm --prefix viewer audit --audit-level=moderate
 
   package:
     name: Package tarball gate
