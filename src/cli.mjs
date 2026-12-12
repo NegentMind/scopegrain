@@ -272,7 +272,7 @@ const VALUE_FLAGS = new Set([
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest',
-  '--format', '--from-sequence', '--to-sequence',
+  '--format', '--from-sequence', '--to-sequence', '--shell',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',

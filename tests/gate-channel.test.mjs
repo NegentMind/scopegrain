@@ -346,6 +346,46 @@ test('host gate CLI output carries the gateKind distinction', async () => {
   } finally { cleanup(dir); }
 });
 
+test('host gate CLI --shell wires explicit grammars and rejects unknown shells (706)', async () => {
+  const { dir } = bootstrappedCtx();
+  try {
+    const claudeCommand = (p) => p.fragment.hooks.PreToolUse[0].hooks[0].command;
+    for (const [shell, expected, pattern] of [
+      ['posix', 'posix', /; s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/],
+      ['cmd', 'cmd', /- edit \|\| exit \/b 2$/],
+      ['powershell', 'powershell', /if \(\$LASTEXITCODE -ne 0\) \{ exit 2 \}$/],
+      ['pwsh', 'powershell', /if \(\$LASTEXITCODE -ne 0\) \{ exit 2 \}$/],
+    ]) {
+      const io = fakeIO();
+      assert.equal(await run(
+        ['host', 'gate', '--project', dir, '--host', 'claude',
+          '--shell', shell], io), 0, shell);
+      const p = lastJson(io);
+      assert.equal(p.shell, expected, shell);
+      assert.match(claudeCommand(p), pattern, shell);
+      if (expected === 'powershell') {
+        assert.ok(!/No PowerShell variant/.test(p.note), p.note);
+        assert.ok(!claudeCommand(p).includes('exit /b'), shell);
+      }
+    }
+    // No flag keeps the historical platform inference unchanged.
+    const ioDefault = fakeIO();
+    assert.equal(await run(
+      ['host', 'gate', '--project', dir, '--host', 'claude'], ioDefault), 0);
+    assert.equal(lastJson(ioDefault).shell, IS_WIN ? 'cmd' : 'posix');
+    // An unknown shell is a typed usage error and emits no proposal.
+    const ioBad = fakeIO();
+    assert.equal(await run(
+      ['host', 'gate', '--project', dir, '--host', 'claude',
+        '--shell', 'fish'], ioBad), 2);
+    assert.equal(ioBad.out.stdout.length, 0);
+    const bad = JSON.parse(ioBad.out.stderr.at(-1));
+    assert.equal(bad.error.code, 'INVALID_ARGS');
+    assert.match(bad.error.message, /--shell/);
+    assert.match(bad.error.message, /powershell/);
+  } finally { cleanup(dir); }
+});
+
 test('host gate without a verified surface reports documented-only', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {

@@ -1342,7 +1342,7 @@ exponen `actionHooks` + `gate`.
 
 ```text
 scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]
-scopegrain host gate --project PATH --host NAME
+scopegrain host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh]
 ```
 
 `task gate` es el endpoint de decision que un hook de host puede llamar
@@ -1391,7 +1391,11 @@ significa que no hay superficie verificada y no se emite fragmento.
 `shell` (`'posix'` | `'cmd'` | `'powershell'` | `null`) identifica la
 gramatica con la que se genero el comando: es machine-local, no portable
 entre sistemas; por defecto no se emite variante PowerShell (solo con
-`shell` explicita). Detalle por host en
+`shell` explicita). `--shell cmd|posix|powershell` fuerza esa gramatica
+en la propuesta (`pwsh` es alias aceptado de `powershell`); sin el flag se
+mantiene la inferencia por plataforma de la maquina que renderiza, y un
+valor desconocido es un error de uso (`INVALID_ARGS`) que no emite
+propuesta. Detalle por host en
 [native-hosts](native-hosts.md).
 
 El alcance es solo clase edicion; shell, red, MCP y UI nativa quedan

@@ -698,8 +698,8 @@ export const COMMAND_SPECS = {
     usage: 'host parity --project PATH [--hosts CSV]',
   },
   'host gate': {
-    flags: ['--project', '--config', '--host'], pos: 0,
-    usage: 'host gate --project PATH --host NAME  (read-only merge proposal for the native gate channel)',
+    flags: ['--project', '--config', '--host', '--shell'], pos: 0,
+    usage: 'host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh]  (read-only merge proposal for the native gate channel)',
   },
   'helper install': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,

@@ -1346,7 +1346,7 @@ Matching entries are traced on `packet.actionHooks.applied` and
 
 ```text
 scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]
-scopegrain host gate --project PATH --host NAME
+scopegrain host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh]
 ```
 
 `task gate` is the decision endpoint a host hook can call before an
@@ -1391,7 +1391,11 @@ the gate is never consulted; `gateKind: null` means no verified surface
 exists and no fragment is emitted. `shell` (`'posix'` | `'cmd'` |
 `'powershell'` | `null`) identifies the grammar the command was generated
 in: it is machine-local, not portable across systems; by default no
-PowerShell variant is emitted (only with an explicit `shell`). Per-host
+PowerShell variant is emitted (only with an explicit `shell`).
+`--shell cmd|posix|powershell` forces that grammar in the proposal
+(`pwsh` is an accepted alias of `powershell`); without the flag the
+rendering machine's platform inference is unchanged, and an unknown
+value is a usage error (`INVALID_ARGS`) that emits no proposal. Per-host
 detail in [native-hosts](../native-hosts.md).
 
 The scope is edit-class only; shell, network, MCP and native UI actions

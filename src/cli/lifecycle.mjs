@@ -402,8 +402,17 @@ export async function cmdHelper(sub, flags) {
 export async function cmdHost(sub, flags) {
   if (sub === 'gate') {
     const { gateProposal } = await import('../hosts/gate-proposal.mjs');
+    const options = { host: requireFlag(flags, '--host') };
+    if (Object.hasOwn(flags, '--shell')) {
+      const shell = flags['--shell'];
+      if (!['cmd', 'posix', 'powershell', 'pwsh'].includes(shell)) {
+        throw err('INVALID_ARGS',
+          `--shell must be cmd|posix|powershell|pwsh; got '${shell}'`);
+      }
+      options.shell = shell;
+    }
     const ctx = lifecycleCtx(flags);
-    return gateProposal(ctx, { host: requireFlag(flags, '--host') });
+    return gateProposal(ctx, options);
   }
   if (sub === 'parity') {
     const { hostParity } = await import('../hosts/parity.mjs');
