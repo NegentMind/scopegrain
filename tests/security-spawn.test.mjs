@@ -15,8 +15,12 @@ import { fileURLToPath } from 'node:url';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
-import { applyJournaledCreation } from '../src/core/journal.mjs';
-import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
+import {
+  applyJournaledCreation, readJournalSnapshot,
+} from '../src/core/journal.mjs';
+import {
+  bindWorkspace, prepareWorkspace, resolveWorkspaceState,
+} from '../src/core/workspaces.mjs';
 import {
   DEFAULT_VANTADB_VERSION, VANTADB_BACKEND_ID, callVantaDBTool,
   loadVantaDBConfig, saveVantaDBConfig, vantaDBSyncWorklogs,
@@ -30,8 +34,8 @@ import {
 } from '../src/core/verify-commands.mjs';
 import { appendWorklog } from '../src/core/worklog.mjs';
 import {
-  VALID_ANSWERS, bootstrappedMiniCtx, cleanup, makeTempDir,
-  trySymlink, withEnv, writeFile, writeJson,
+  VALID_ANSWERS, bootstrappedMiniCtx, cleanup, enrollVantaDBFixture,
+  makeTempDir, trySymlink, withEnv, writeFile, writeJson,
 } from './helpers.mjs';
 
 const FAKE_SERVER = fileURLToPath(
@@ -192,12 +196,43 @@ test('secretEgressCheck tags credential shapes and stays quiet on clean text', (
 test('projector blocks secret-bearing events and never transmits them', async () => {
   const f = fixture();
   try {
+    // Legacy reseed (task 657, after the 446 ingest gate): post-446 the
+    // only way secret bytes can enter the journal is a registered
+    // waiver, whose receipt (secret-waivers/<operationId>.json, bound
+    // to eventId+sourceHash+sourceRel) the projector honors. A pre-446
+    // journal has the secret bytes committed but no such receipt, so
+    // create through the waiver, then remove the receipt: the on-disk
+    // shape is exactly the legacy one, and the drain below must block
+    // at egress because the waiver lookup fails closed on absence.
+    // (Hand-writing intent/head/snapshot would duplicate journal
+    // internals and could trip drain's non-committed short-circuit
+    // instead of the egress check.)
+    // Enrollment is part of the faithful seeding too: the journal only
+    // enqueues projections into the outbox while a vantadb.json sits in
+    // the config dir (BC-CORE-006); without it both creations land as
+    // no-projection operations and drain() would see no pending event
+    // at all — neither blocked nor acknowledged.
+    enrollVantaDBFixture(f.dir, '.scopegrain/config.json');
     const secret = applyJournaledCreation(f.bound, [{
       sourceKind: 'task', recordId: 'sec-1', sourceRevision: 0,
       areaIds: [f.a],
       file: { rel: 'records/sec-1',
         content: '"api_key": "0123456789abcdef"' },
-    }]);
+    }], { secretWaiver: {
+      owner: 'security-spawn-fixture', reference: 'find-029-legacy-reseed',
+      reason: 'synthetic legacy specimen for the egress guard',
+    } });
+    const receiptPath = path.join(f.dir,
+      resolveWorkspaceState(f.bound).stateRel, 'journal',
+      'secret-waivers', `${secret.operationId}.json`);
+    assert.equal(fs.existsSync(receiptPath), true);
+    fs.unlinkSync(receiptPath);
+    assert.equal(fs.existsSync(receiptPath), false);
+    // The secret bytes really are committed in the journal snapshot:
+    // the block asserted below can only come from egress screening.
+    assert.deepEqual(
+      readJournalSnapshot(f.bound, secret.operationId, secret.eventIds[0]),
+      Buffer.from('"api_key": "0123456789abcdef"'));
     const clean = applyJournaledCreation(f.bound, [{
       sourceKind: 'task', recordId: 'ok-1', sourceRevision: 0,
       areaIds: [f.a], file: { rel: 'records/ok-1', content: 'fine' },
