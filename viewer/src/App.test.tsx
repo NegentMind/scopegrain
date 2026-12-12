@@ -20,6 +20,9 @@ vi.mock('@/views/TasksView', () => ({
 vi.mock('@/views/PlansView', () => ({
   PlansView: () => <div>plans-content</div>,
 }));
+vi.mock('@/views/BoardView', () => ({
+  BoardView: () => <div>board-content</div>,
+}));
 vi.mock('@/views/SystemView', () => ({
   SystemView: () => <div>system-content</div>,
 }));
@@ -116,8 +119,10 @@ describe('App shell navigation', () => {
     screen.getByRole('tab', { name: 'Work items' }).focus();
     await user.keyboard('{ArrowDown}');
 
+    // 420: Board sits between Work items and Plans in the Work section,
+    // so the first ArrowDown from Work items now activates Board.
     const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading).toHaveTextContent('Plans');
+    expect(heading).toHaveTextContent('Board');
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 
@@ -157,6 +162,17 @@ describe('App shell navigation', () => {
     await user.click(screen.getByRole('tab', { name: 'Plans' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('plans-content')).toBeInTheDocument();
+  });
+
+  it('registers the derived kanban board as a work view (420)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('api ok');
+
+    await user.click(screen.getByRole('tab', { name: 'Board' }));
+    expect(await screen.findByText('board-content')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2 }))
+      .toHaveTextContent('Board');
   });
 });
 

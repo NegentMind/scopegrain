@@ -81,6 +81,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.section.system': 'System',
     'nav.workspace': 'Workspace',
     'nav.tasks': 'Work items',
+    'nav.board': 'Board',
     'nav.journal': 'Journal',
     'nav.artifacts': 'Artifacts',
     'nav.captures': 'Captures',
@@ -548,6 +549,24 @@ const DICT: Record<Locale, Record<string, string>> = {
       'Quick overview of every Scopegrain domain, enrollment state and plan execution.',
     'nav.tasks.desc':
       'Work contracts with C0 lifecycle, semantic metadata and history.',
+    'nav.board.desc':
+      'Kanban board derived from task records, one column per lifecycle state.',
+    'board.title': 'Board',
+    'board.dragHint': 'Drag a card onto a column to propose a state change',
+    'board.renderNote':
+      'At most {cap} cards per column are rendered at once; expand a column to see more — counts always cover every loaded task.',
+    'board.proposalTitle': 'Proposed move (not applied)',
+    'board.proposalWritesNothing':
+      'Dropping a card writes nothing here. Apply the proposal through the workflow, preview first:',
+    'board.proposalAllowed': 'This transition is a permitted workflow edge.',
+    'board.proposalNotAllowed':
+      'This is not a permitted transition — the workflow will reject it as drawn.',
+    'board.proposalUnknown': 'Workflow policy unavailable — validity unknown.',
+    'board.dismiss': 'Dismiss proposal',
+    'board.showMoreColumn': 'Show more in this column ({n} more)',
+    'board.emptyColumn': 'No tasks',
+    'board.loadedOnly':
+      'The board derives from loaded tasks; more may exist beyond this page.',
     'nav.graph.desc':
       'Dependency graph between recorded tasks.',
     'nav.journal.desc':
@@ -874,6 +893,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.section.system': 'Sistema',
     'nav.workspace': 'Espacio de trabajo',
     'nav.tasks': 'Tareas',
+    'nav.board': 'Tablero kanban',
     'nav.journal': 'Diario',
     'nav.artifacts': 'Artefactos',
     'nav.captures': 'Capturas',
@@ -1343,6 +1363,24 @@ const DICT: Record<Locale, Record<string, string>> = {
       'Resumen rápido de todos los dominios de Scopegrain, inscripción y ejecución de planes.',
     'nav.tasks.desc':
       'Contratos de trabajo con ciclo de vida C0, metadatos semánticos e historial.',
+    'nav.board.desc':
+      'Tablero kanban derivado de los registros de tareas, una columna por estado.',
+    'board.title': 'Tablero kanban',
+    'board.dragHint': 'Arrastra una tarjeta a una columna para proponer un cambio de estado',
+    'board.renderNote':
+      'Como máximo {cap} tarjetas por columna se renderizan a la vez; amplía una columna para ver más — los conteos siempre cubren todas las tareas cargadas.',
+    'board.proposalTitle': 'Movimiento propuesto (sin aplicar)',
+    'board.proposalWritesNothing':
+      'Soltar una tarjeta no escribe nada aquí. Aplica la propuesta con el workflow, primero en vista previa:',
+    'board.proposalAllowed': 'Esta transición es una arista permitida del workflow.',
+    'board.proposalNotAllowed':
+      'Esta no es una transición permitida: el workflow la rechazará tal cual.',
+    'board.proposalUnknown': 'Política del workflow no disponible: validez desconocida.',
+    'board.dismiss': 'Descartar propuesta',
+    'board.showMoreColumn': 'Mostrar más en esta columna ({n} más)',
+    'board.emptyColumn': 'Sin tareas',
+    'board.loadedOnly':
+      'El tablero se deriva de las tareas cargadas; puede haber más fuera de esta página.',
     'nav.graph.desc':
       'Grafo de dependencias entre tareas registradas.',
     'nav.journal.desc':
