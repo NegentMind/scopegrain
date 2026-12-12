@@ -193,9 +193,9 @@ hash-chained journal and plans on one disk). This procedure uses the
 existing `backup`/`restore` verbs with no new format: the bundle is the
 create-only directory with `manifest.json` (`schemaVersion: 1`,
 `kind: 'scopegrain-backup'`, one `{rel, sha256, bytes}` entry per file)
-plus the `files/<rel>` tree. The sibling encrypted-backup task (445)
-will wrap this same bundle (age preferred); the manifest's internal
-format does not change.
+plus the `files/<rel>` tree. The encrypted-backup layer (445, below)
+wraps this same bundle without changing the manifest's internal format,
+and the plain bundle still restores exactly as before.
 
 What is backed up exactly:
 
@@ -294,6 +294,126 @@ directories (bundle and restored tree, outside the repo) were deleted
 after verification; the in-repo staging was deleted when copied out and
 no real state was touched.
 
+### Encrypted backups and encrypted custody (445)
+
+The plain bundle above neither encrypts nor authenticates the package
+(internal hashes only). The 445 layer wraps that same bundle in an
+encrypted, authenticated `*.sgbackup` artifact without touching the v1
+cleartext format: a previous plain backup still restores exactly as
+before.
+
+Format and mechanism. The contract asked for age as the preferred format,
+but `age` is not installed on the reference machine and this task could
+not download binaries, so the artifact is `SGBACKUP1` built on the crypto
+already present via `node:crypto` (no new dependencies): a random 256-bit
+file key, AES-256-GCM over the bundle archive, and per recipient X25519
+(ephemeral ECDH) + HKDF-SHA256 (RFC 5869) + AES-256-GCM wrapping the file
+key. The header carries a format version and is bound as AAD: editing it
+(recipients, timestamps, digests) breaks authentication. The properties
+are the requested ones —confidentiality, authentication of header and
+ciphertext, and a key per recipient— but the format is NOT
+interchangeable with age: only `scopegrain restore --key` opens an
+`SGBACKUP1` artifact. Migrating to real age would be a separate task if
+the owner installs `age`.
+
+What exactly is encrypted:
+
+| Mode | What travels |
+| --- | --- |
+| `backup --encrypt` | the full v1 bundle (same manifest + `files/` tree, same 426 exclusions: the private integrity key still stays OUT of the bundle) |
+| `backup --encrypt-file SRC` | a single loose file — the encrypted custody of the private integrity key excluded in 426 — in its own artifact |
+
+Recipients and keys:
+
+- The operator generates their X25519 pair once (example with
+  `node:crypto`, no dependencies) and custodies the private key outside
+  the project with restrictive permissions:
+  `node -e "const c=require('crypto'),fs=require('fs');const {publicKey,privateKey}=c.generateKeyPairSync('x25519');fs.writeFileSync('recipient.pub.pem',publicKey.export({type:'spki',format:'pem'}));fs.writeFileSync('recipient.key.pem',privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600})"`
+  (on Windows, restrict the private key file's ACL as doctor's
+  `integrity-key` check requires).
+- Only the **public** key is passed with `--recipient PUB[,PUB2...]`. The
+  artifact names each recipient only by fingerprint
+  `sha256(SPKI DER of the public key)` in the header. The recipient's
+  private key never enters an artifact, a result or a log: encryption
+  never reads it, and restore uses it only to unwrap the file key in
+  memory.
+- On restore, if the private key's fingerprint is not among the artifact's
+  recipients, the command rejects with `BACKUP_RECIPIENT_MISMATCH` and
+  writes nothing.
+
+Commands (preview first, create-only, like every other verb):
+
+```text
+scopegrain backup --project . --to .scopegrain/backups/<stamp>.sgbackup --encrypt --recipient <pub.pem>          # preview
+scopegrain backup --project . --to .scopegrain/backups/<stamp>.sgbackup --encrypt --recipient <pub.pem> --apply  # create-only
+scopegrain restore --project <tree> --from backups/<stamp>.sgbackup --key <priv.pem>          # classification preview
+scopegrain restore --project <tree> --from backups/<stamp>.sgbackup --key <priv.pem> --apply  # restores the creates
+# custody of the private integrity key (separately, its own artifact):
+scopegrain backup --project . --to .scopegrain/backups/integrity-custody.sgbackup --encrypt-file .scopegrain/state/integrity/journal-ed25519.key --recipient <pub.pem> --apply
+scopegrain restore --project . --from .scopegrain/backups/integrity-custody.sgbackup --key <priv.pem> --decrypt-file <safe-destination> --apply
+```
+
+Encrypted restore verifies **before writing anything**: GCM
+authentication of header and ciphertext, the plaintext digest, and the
+sha256 of every entry in the inner manifest; afterwards core `restore`
+re-verifies each payload against the bundle manifest in staging. A
+tampered artifact is rejected with `BACKUP_TAMPERED` and writes not a
+single file. The transient staging bundle (cleartext bundle inside the
+target tree while the command runs) is always deleted when the command
+ends, in preview and apply alike.
+
+Recovering the integrity key from its custody: decrypt with
+`--decrypt-file` to a safe destination inside the project, place the file
+at its original path (`<state>/integrity/journal-ed25519.key` or
+`keys/<keyId>.key`), restrict its ACL, delete the temporary cleartext
+copy and check `journal verify`. Until then the written consequence from
+426 stands: the restored tree verifies with the public key but cannot
+sign new checkpoints. This project's real custody was NOT created in this
+task: the mechanism was proven with a fake key in a temp dir, and creating
+the real custody (with the command above, copying the `.sgbackup` off
+disk and deleting the in-repo copy) remains the owner's procedure.
+
+Doctor: the `backup-encryption` check (warning level, never a failure)
+looks at the newest artifact under `<configDir>/backups/` — a plain
+bundle there warns that the newest backup is plain; a `.sgbackup` whose
+header does not validate warns that it is unreadable; a valid encrypted
+artifact passes. With no artifacts in that folder it adds no check.
+
+Rotation: artifact rotation follows 426 (5 most recent, everything under
+90 days, cap of 10 external copies, tied to the 382 disk-hygiene
+proposal). Recipient rotation: generate a new pair, verify the old
+private key decrypts a preview, re-encrypt the current backup with the
+new public key (restore into a temp tree and `backup --encrypt
+--recipient <new-pub>` again; to add a second recipient, re-encrypt
+listing both public keys), verify the new key decrypts, and only then
+securely destroy the old private key. Never keep an artifact whose only
+private key has been destroyed before verifying the re-encrypted copy.
+
+Literal drill (2026-12-12, test recipient key in a temp dir outside the
+repo): encrypted preview of 1932 entries / 18,339,628 bytes (12 issues,
+the 426 exclusions); apply with 0 `skipped`, an 18,653,000-byte artifact
+(sha256
+`7898676e87b3593459b6e510300fd12ced762f912031206fd279e787f48fa4f4`) and no
+staging left behind. Literal non-legibility check: the artifact contains
+none of `.scopegrain/tasks/`, this task's slug, `Hoy la documentacion
+admite`, `catalog.json` or `journal-ed25519` in cleartext. Wrong private
+key: `BACKUP_RECIPIENT_MISMATCH` and an empty target tree. One flipped
+byte at the end of the ciphertext: `BACKUP_TAMPERED` and an empty target
+tree. Restore into an empty temp tree: preview `create` 1932 / `skip` 0 /
+`conflict` 0 (nothing written to the target), apply `restored` 1932 /
+`skipped` 0 / `conflicts` 0, and a second preview over the restored tree
+classifies all 1932 entries `skip` (identical: restored bytes match the
+manifest). Restored tree: 1932 files, 719 task `*.json` + 288 `*.md` with
+0 parse errors (CLOSE 370, PLAN 241, ABANDON 102, VERIFY 2, STALL 3, ACT
+1), `catalog.json` and `journal-ed25519.pub` present, no `.key` file.
+Custody proven with a fake key: a 761-byte artifact without the marker in
+cleartext, recovered byte for byte. The real private integrity key was
+never read (stat before/after: same size and mtime). All temp dirs
+(outside the repo) and the drill's in-repo leftovers (artifact, staging,
+fake files) were deleted; no real state was touched. Counts grew versus
+426 (1789 then) because the state keeps growing; what is verified is the
+internal consistency entries == restored == re-verified.
+
 ## uninstall
 
 `prepareUninstall(ctx, {installRoot?}?)` enumerates only files
@@ -363,7 +483,9 @@ warnings exist).
   responsibility.
 - Hashes prove bytes, not provenance or identity; a file with content
   identical to the generated one is considered the harness's.
-- Backups do not encrypt or authenticate the bundle: the manifest
-  allows verifying internal integrity, not authorship.
+- The plain bundle does not encrypt or authenticate the package: the
+  manifest allows verifying internal integrity, not authorship. The
+  encrypted layer (445) adds confidentiality and authentication over that
+  same bundle; see "Encrypted backups and encrypted custody" above.
 - Uninstall does not touch the project's Git, branches, tags or
   history; nor files outside the enumerated set.

@@ -184,9 +184,9 @@ journal con hash-chain y planes en un solo disco). Este procedimiento usa
 los verbos `backup`/`restore` existentes, sin formato nuevo: el bundle es
 el directorio create-only con `manifest.json` (`schemaVersion: 1`,
 `kind: 'scopegrain-backup'`, una entrada `{rel, sha256, bytes}` por
-fichero) mas el arbol `files/<rel>`. La tarea hermana de backups cifrados
-(445) envolvera este mismo bundle (age preferido); el formato interno del
-manifiesto no cambia.
+fichero) mas el arbol `files/<rel>`. La capa de backups cifrados (445, mas abajo)
+envuelve este mismo bundle sin cambiar el formato interno del manifiesto,
+y el bundle plano sigue restaurando igual.
 
 Que respalda exactamente:
 
@@ -284,6 +284,129 @@ contenido del bundle. Los directorios temporales del drill (bundle y
 arbol restaurado, fuera del repo) se borraron tras la verificacion; el
 staging in-repo se borro al copiar fuera y nada del estado real se toco.
 
+### Backups cifrados y custodia cifrada (445)
+
+El bundle plano de arriba no cifra ni autentica el paquete (solo hashes
+internos). La capa 445 envuelve ese mismo bundle en un artefacto cifrado
+y autenticado `*.sgbackup`, sin tocar el formato v1 en claro: un backup
+plano anterior sigue restaurando exactamente igual.
+
+Formato y mecanismo. El contrato pedia age como formato preferido, pero
+`age` no esta instalado en la maquina de referencia y esta tarea no podia
+descargar binarios, asi que el artefacto usa `SGBACKUP1` con la criptografia
+ya presente via `node:crypto` (sin dependencias nuevas): clave de fichero
+aleatoria de 256 bits, AES-256-GCM sobre el archivo del bundle, y por
+destinatario X25519 (ECDH efimero) + HKDF-SHA256 (RFC 5869) + AES-256-GCM
+para envolver la clave de fichero. La cabecera lleva una version de formato
+y va ligada como AAD: editarla (destinatarios, fechas, digests) rompe la
+autenticacion. Las propiedades son las pedidas —confidencialidad,
+autenticacion de cabecera y ciphertext, y clave por destinatario—, pero el
+formato NO es intercambiable con age: un artefacto `SGBACKUP1` solo lo abre
+`scopegrain restore --key`. Migrar a age real seria otra tarea si el owner
+instala `age`.
+
+Que se cifra exactamente:
+
+| Modo | Que viaja |
+| --- | --- |
+| `backup --encrypt` | el bundle v1 completo (mismo manifest + arbol `files/`, mismas exclusiones de la 426: la clave privada de integridad sigue FUERA del bundle) |
+| `backup --encrypt-file SRC` | un solo fichero suelto — la custodia cifrada de la clave privada de integridad excluida en la 426 — en su propio artefacto |
+
+Destinatarios y claves:
+
+- El operador genera su par X25519 una vez (ejemplo con `node:crypto`, sin
+  dependencias) y custodia la privada fuera del proyecto, con permisos
+  restrictivos:
+  `node -e "const c=require('crypto'),fs=require('fs');const {publicKey,privateKey}=c.generateKeyPairSync('x25519');fs.writeFileSync('recipient.pub.pem',publicKey.export({type:'spki',format:'pem'}));fs.writeFileSync('recipient.key.pem',privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600})"`
+  (en Windows, restringir la ACL del fichero de clave privada igual que
+  pide el chequeo `integrity-key` de `doctor`).
+- Solo la clave **publica** se pasa con `--recipient PUB[,PUB2...]`. El
+  artefacto nombra a cada destinatario solo por su huella
+  `sha256(SPKI DER de la publica)` en la cabecera. La clave privada del
+  destinatario nunca entra en un artefacto, un resultado ni un log: al
+  cifrar no se lee, y al restaurar solo se usa para desenvolver la clave
+  de fichero en memoria.
+- Al restaurar, si la huella de la privada no esta entre los destinatarios
+  del artefacto, el comando rechaza con `BACKUP_RECIPIENT_MISMATCH` sin
+  escribir nada.
+
+Comandos (preview primero, create-only, igual que el resto de verbos):
+
+```text
+scopegrain backup --project . --to .scopegrain/backups/<stamp>.sgbackup --encrypt --recipient <pub.pem>          # preview
+scopegrain backup --project . --to .scopegrain/backups/<stamp>.sgbackup --encrypt --recipient <pub.pem> --apply  # create-only
+scopegrain restore --project <arbol> --from backups/<stamp>.sgbackup --key <priv.pem>          # preview de clasificacion
+scopegrain restore --project <arbol> --from backups/<stamp>.sgbackup --key <priv.pem> --apply  # restaura lo create
+# custodia de la clave privada de integridad (por separado, su propio artefacto):
+scopegrain backup --project . --to .scopegrain/backups/integrity-custody.sgbackup --encrypt-file .scopegrain/state/integrity/journal-ed25519.key --recipient <pub.pem> --apply
+scopegrain restore --project . --from .scopegrain/backups/integrity-custody.sgbackup --key <priv.pem> --decrypt-file <destino-seguro> --apply
+```
+
+La restauracion cifrada verifica **antes de escribir nada**: autenticacion
+GCM de cabecera y ciphertext, digest del plaintext, y el sha256 de cada
+entrada del manifest interno; despues, el `restore` del core vuelve a
+verificar cada payload contra el manifest del bundle en staging. Un
+artefacto manipulado se rechaza con `BACKUP_TAMPERED` y no escribe ni un
+fichero. Un bundle manipulado tambien se rechaza en el staging si un hash
+no coincide. El staging transitorio (bundle en claro dentro del arbol
+destino mientras dura el comando) se borra siempre al terminar, tambien en
+preview.
+
+Recuperar la clave de integridad desde su custodia: descifrar con
+`--decrypt-file` a un destino seguro dentro del proyecto, colocar el
+fichero en su ruta original (`<state>/integrity/journal-ed25519.key` o
+`keys/<keyId>.key`), restringir su ACL, borrar la copia temporal en claro
+y comprobar `journal verify`. Hasta ese momento rige la consecuencia
+escrita en la 426: el arbol restaurado verifica con la publica pero no
+firma checkpoints nuevos. La custodia real de este proyecto NO se creo en
+esta tarea: el mecanismo se probo con una clave falsa en temporal, y crear
+la custodia verdadera (con el comando de arriba, copiando el `.sgbackup`
+fuera del disco y borrando la copia in-repo) queda como procedimiento del
+owner.
+
+Doctor: el chequeo `backup-encryption` (nivel aviso, nunca fallo) mira el
+artefacto mas reciente bajo `<configDir>/backups/` — si es un bundle plano,
+avisa de que el backup mas reciente es plano; si es un `.sgbackup` cuya
+cabecera no valida, avisa de que es ilegible; si es cifrado valido, pasa.
+Sin artefactos en esa carpeta no anade chequeo.
+
+Rotacion: la de artefactos sigue la de la 426 (5 mas recientes, todo lo de
+menos de 90 dias, techo de 10 copias externas, enlaces con la propuesta de
+higiene de disco de la 382). La de **destinatarios**: generar un par nuevo,
+verificar que la privada vieja descifra una preview, recifrar el backup
+vigente con la nueva publica (restaurar a un arbol temporal y volver a
+`backup --encrypt --recipient <nueva-pub>`; para anadir un segundo
+destinatario, recifrar listando ambas publicas), verificar que la nueva
+descifra, y solo entonces destruir la privada vieja de forma segura.
+Nunca se conserva un artefacto cuya unica privada se haya destruido sin
+haber verificado antes la copia recifrada.
+
+Drill literal (2026-12-12, clave de destinatario de test en temporal,
+fuera del repo): preview cifrado de 1932 entradas / 18.339.628 bytes (12
+issues, las exclusiones de la 426); apply con 0 `skipped`, artefacto de
+18.653.000 bytes (sha256
+`7898676e87b3593459b6e510300fd12ced762f912031206fd279e787f48fa4f4`), sin
+staging residual. Comprobacion literal de no-legibilidad: el artefacto no
+contiene en claro `.scopegrain/tasks/`, el slug de esta tarea,
+`Hoy la documentacion admite`, `catalog.json` ni `journal-ed25519`.
+Clave privada equivocada: `BACKUP_RECIPIENT_MISMATCH` y arbol destino
+vacio. Un byte alterado al final del ciphertext: `BACKUP_TAMPERED` y arbol
+destino vacio. Restore en arbol temporal vacio: preview `create` 1932 /
+`skip` 0 / `conflict` 0 (sin escribir en destino), apply `restored` 1932 /
+`skipped` 0 / `conflicts` 0, y una segunda preview sobre el arbol restaurado
+clasifica las 1932 entradas `skip` (identicas: los bytes restaurados
+coinciden con el manifest). Arbol restaurado: 1932 ficheros, 719 tareas
+`*.json` + 288 `*.md` con 0 errores de parseo (CLOSE 370, PLAN 241, ABANDON
+102, VERIFY 2, STALL 3, ACT 1), `catalog.json` y `journal-ed25519.pub`
+presentes, ningun `.key`. Custodia probada con una clave falsa: artefacto
+de 761 bytes sin el marcador en claro y recuperada byte a byte. La clave
+privada de integridad real no se leyo (solo stat antes/despues: mismo
+tamano y mtime). Todos los temporales (fuera del repo) y los restos
+in-repo del drill (artefacto, staging y ficheros falsos) se borraron; el
+estado real no se toco. Las cifras crecen respecto a la 426 (1789
+entonces) porque el estado sigue creciendo; lo que se verifica es la
+consistencia interna entradas == restaurados == reverificados.
+
 ## uninstall
 
 `prepareUninstall(ctx, {installRoot?}?)` enumera solo archivos
@@ -352,7 +475,9 @@ existan warnings).
   concurrentes sigue siendo responsabilidad del operador.
 - Los hashes prueban bytes, no procedencia ni identidad; un archivo con
   contenido identico al generado se considera del harness.
-- Los respaldos no cifran ni autentican el paquete: el manifesto permite
-  verificar integridad interna, no autoria.
+- El bundle plano no cifra ni autentica el paquete: el manifesto permite
+  verificar integridad interna, no autoria. La capa cifrada (445) anade
+  confidencialidad y autenticacion sobre ese mismo bundle; ver «Backups
+  cifrados y custodia cifrada» mas arriba.
 - La desinstalacion no toca el Git del proyecto, ramas, tags ni historial;
   tampoco archivos fuera del conjunto enumerado.

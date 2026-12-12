@@ -6,6 +6,7 @@ import { resolveContext } from '../core/context.mjs';
 import { resolveInside } from '../core/paths.mjs';
 import { mkdirpSync, writeFileExclusive } from '../core/fsx.mjs';
 import { decimalInt, projectFlag } from './args.mjs';
+import { withBackupDoctorCheck } from './backup-crypto.mjs';
 
 // Persisted reports: `report save` snapshots the live doctor report
 // under paths.reports (create-only timestamped file); `report list`
@@ -20,7 +21,7 @@ export async function cmdReport(sub, flags) {
   const dir = resolveInside(
     ctx.projectRoot, ctx.config.paths.reports, 'paths.reports');
   if (sub === 'save') {
-    const report = runDoctor(ctx);
+    const report = withBackupDoctorCheck(runDoctor(ctx), ctx);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const rel = `${ctx.config.paths.reports}/${stamp}-status.json`;
     const abs = resolveInside(ctx.projectRoot, rel, 'report file');

@@ -641,12 +641,13 @@ export const COMMAND_SPECS = {
     usage: 'update --project PATH [--config REL] [--reconcile] [--diff] [--apply]',
   },
   backup: {
-    flags: ['--project', '--config', '--to', '--apply'], pos: 0,
-    usage: 'backup --project PATH --to REL [--config REL] [--apply]',
+    flags: ['--project', '--config', '--to', '--encrypt', '--recipient',
+      '--encrypt-file', '--apply'], pos: 0,
+    usage: 'backup --project PATH --to REL [--config REL] [--encrypt --recipient PUB[,PUB]] [--encrypt-file SRC] [--apply]',
   },
   restore: {
-    flags: ['--project', '--from', '--apply'], pos: 0,
-    usage: 'restore --project PATH --from REL [--apply]',
+    flags: ['--project', '--from', '--key', '--decrypt-file', '--apply'], pos: 0,
+    usage: 'restore --project PATH --from REL [--key PRIV] [--decrypt-file REL] [--apply]',
   },
   uninstall: {
     flags: ['--project', '--config', '--apply'], pos: 0,

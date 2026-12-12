@@ -265,6 +265,7 @@ const VALUE_FLAGS = new Set([
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr',
   '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
+  '--recipient', '--encrypt-file', '--decrypt-file',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -274,7 +275,7 @@ const BOOL_FLAGS = new Set([
   '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http', '--pr',
+  '--install-hooks', '--waves', '--http', '--pr', '--encrypt',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
@@ -489,10 +490,13 @@ export async function run(argv, io) {
     } else if (cmdKey === 'init') {
       result = await cmdInit(flags, io);
     } else if (cmdKey === 'doctor') {
-      result = (await import('./core/doctor.mjs')).runDoctor(resolveContext({
+      const doctorCtx = resolveContext({
         project: projectFlag(flags),
         config: flags['--config'],
-      }));
+      });
+      const { runDoctor } = await import('./core/doctor.mjs');
+      const { withBackupDoctorCheck } = await import('./cli/backup-crypto.mjs');
+      result = withBackupDoctorCheck(runDoctor(doctorCtx), doctorCtx);
     } else if (cmdKey === 'mcp') {
       const { startMCPServer } = await import('./mcp/server.mjs');
       await startMCPServer({

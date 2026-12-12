@@ -4,9 +4,11 @@
 // review, view server and the readInputFile ENOENT taxonomy fix.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
+import { buildArchive, parseArchive } from '../src/cli/backup-crypto.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
@@ -78,8 +80,8 @@ test('help lists the new wave-2 commands with exact usages', async () => {
   for (const usage of [
     'adopt --project PATH [--config REL] [--apply]',
     'update --project PATH [--config REL] [--reconcile] [--diff] [--apply]',
-    'backup --project PATH --to REL [--config REL] [--apply]',
-    'restore --project PATH --from REL [--apply]',
+    'backup --project PATH --to REL [--config REL] [--encrypt --recipient PUB[,PUB]] [--encrypt-file SRC] [--apply]',
+    'restore --project PATH --from REL [--key PRIV] [--decrypt-file REL] [--apply]',
     'uninstall --project PATH [--config REL] [--apply]',
     'investigate --project PATH [--config REL] [--save] [--diff]',
     'host activate --project PATH --host NAME [--surface X] [--gate-only] [--apply]',
@@ -314,6 +316,150 @@ test('backup --apply exports a manifest bundle; restore recreates only missing f
     assert.ok(rapplied.output.restored.includes('.scopegrain/plans/p1.json'));
     assert.deepEqual(readJson(f.dir, '.scopegrain/plans/p1.json'), { key: 'p1' });
   } finally { cleanup(f.dir); }
+});
+
+// ---------- encrypted backup -> restore (task 445) ----------
+
+const SECRET_MARKER = 'SECRET-MARKER-445-do-not-leak-in-cleartext';
+
+function recipientKeys(tag) {
+  const dir = makeTempDir(`cli-enc445-${tag}`);
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('x25519');
+  const pub = publicKey.export({ type: 'spki', format: 'pem' });
+  const priv = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const pubPath = path.join(dir, 'recipient.pub.pem');
+  const privPath = path.join(dir, 'recipient.key.pem');
+  fs.writeFileSync(pubPath, pub);
+  fs.writeFileSync(privPath, priv, { mode: 0o600 });
+  const fingerprint = crypto.createHash('sha256')
+    .update(publicKey.export({ type: 'spki', format: 'der' })).digest('hex');
+  return { dir, pubPath, privPath, fingerprint };
+}
+
+test('encrypted backup round-trips, rejects wrong key + tamper, custody file works', async () => {
+  const f = configFixture();
+  const k = recipientKeys('main');
+  const wrong = recipientKeys('wrong');
+  try {
+    writeJson(f.dir, '.scopegrain/plans/p1.json', { key: 'p1', note: SECRET_MARKER });
+
+    // Preview: declares recipients by fingerprint, writes nothing.
+    const dry = await call(['backup', '--project', f.dir, '--to', 'backups/enc.sgbackup',
+      '--encrypt', '--recipient', k.pubPath]);
+    assert.equal(dry.code, 0, JSON.stringify(dry.output));
+    assert.equal(dry.output.mode, 'dry-run');
+    assert.equal(dry.output.encrypted, true);
+    assert.deepEqual(dry.output.recipients, [k.fingerprint]);
+    assert.ok(dry.output.counts.entries > 0);
+    assert.ok(!exists(f.dir, 'backups/enc.sgbackup'));
+
+    const applied = await call(['backup', '--project', f.dir, '--to', 'backups/enc.sgbackup',
+      '--encrypt', '--recipient', k.pubPath, '--apply']);
+    assert.equal(applied.code, 0, JSON.stringify(applied.output));
+    assert.equal(applied.output.mode, 'applied');
+    assert.equal(applied.output.encrypted, true);
+    const artifact = fs.readFileSync(path.join(f.dir, 'backups/enc.sgbackup'));
+    const artifactText = artifact.toString('latin1');
+    assert.ok(!artifactText.includes(SECRET_MARKER), 'cleartext value leaked');
+    assert.ok(!artifactText.includes('.scopegrain/plans/p1.json'), 'cleartext path leaked');
+    assert.ok(!exists(f.dir, 'backups/enc.sgbackup.staging')); // staging cleaned
+
+    // Wrong recipient key: rejected, nothing written.
+    fs.unlinkSync(path.join(f.dir, '.scopegrain/plans/p1.json'));
+    const wrongKey = await call(['restore', '--project', f.dir,
+      '--from', 'backups/enc.sgbackup', '--key', wrong.privPath, '--apply']);
+    assert.equal(wrongKey.code, 1);
+    assert.equal(wrongKey.output.code, 'BACKUP_RECIPIENT_MISMATCH');
+    assert.ok(!exists(f.dir, '.scopegrain/plans/p1.json'));
+
+    // Tampered ciphertext: rejected before any write.
+    const tampered = Buffer.from(artifact);
+    tampered[tampered.length - 1] ^= 0xff;
+    fs.writeFileSync(path.join(f.dir, 'backups/tampered.sgbackup'), tampered);
+    const bad = await call(['restore', '--project', f.dir,
+      '--from', 'backups/tampered.sgbackup', '--key', k.privPath, '--apply']);
+    assert.equal(bad.code, 1);
+    assert.ok(['BACKUP_TAMPERED', 'BACKUP_DECRYPT_FAILED', 'BACKUP_ARTIFACT_MALFORMED']
+      .includes(bad.output.code), bad.output.code);
+    assert.ok(!exists(f.dir, '.scopegrain/plans/p1.json'));
+
+    // Correct key: preview classifies, apply restores identical bytes.
+    const rdry = await call(['restore', '--project', f.dir,
+      '--from', 'backups/enc.sgbackup', '--key', k.privPath]);
+    assert.equal(rdry.code, 0, JSON.stringify(rdry.output));
+    assert.equal(rdry.output.encrypted, true);
+    assert.ok(rdry.output.counts.create >= 1);
+    assert.ok(!exists(f.dir, '.scopegrain/plans/p1.json'));
+    const rapplied = await call(['restore', '--project', f.dir,
+      '--from', 'backups/enc.sgbackup', '--key', k.privPath, '--apply']);
+    assert.equal(rapplied.code, 0, JSON.stringify(rapplied.output));
+    assert.deepEqual(readJson(f.dir, '.scopegrain/plans/p1.json'),
+      { key: 'p1', note: SECRET_MARKER });
+
+    // Standalone custody: encrypt one file, decrypt it back byte-identical.
+    writeJson(f.dir, '.scopegrain/state/integrity-fake.key', { fake: SECRET_MARKER });
+    const custody = await call(['backup', '--project', f.dir,
+      '--to', 'backups/custody.sgbackup', '--encrypt', '--encrypt-file',
+      '.scopegrain/state/integrity-fake.key', '--recipient', k.pubPath, '--apply']);
+    assert.equal(custody.code, 0, JSON.stringify(custody.output));
+    const custodyBytes = fs.readFileSync(path.join(f.dir, 'backups/custody.sgbackup'));
+    assert.ok(!custodyBytes.toString('latin1').includes(SECRET_MARKER));
+    const recovered = await call(['restore', '--project', f.dir,
+      '--from', 'backups/custody.sgbackup', '--key', k.privPath,
+      '--decrypt-file', 'recovered/fake.key', '--apply']);
+    assert.equal(recovered.code, 0, JSON.stringify(recovered.output));
+    assert.deepEqual(readJson(f.dir, 'recovered/fake.key'), { fake: SECRET_MARKER });
+  } finally {
+    cleanup(f.dir); cleanup(k.dir); cleanup(wrong.dir);
+  }
+});
+
+test('bundle archive header bound admits a full-size manifest (task 445 drill regression)', () => {
+  // The drill on the real state (~1790 entries) produced a manifest header
+  // larger than the artifact-header bound; the archive bound must admit it.
+  const emptySha = crypto.createHash('sha256').update('').digest('hex');
+  const entries = Array.from({ length: 3000 }, (_, i) => ({
+    rel: `dir/file-${i}.txt`, sha256: emptySha, bytes: 0,
+  }));
+  const manifest = {
+    schemaVersion: 1, kind: 'scopegrain-backup',
+    createdAt: '2026-12-12T00:00:00.000Z', source: { configRel: '.scopegrain/config.json' },
+    entries,
+  };
+  const headerJsonBytes = Buffer.byteLength(JSON.stringify({ kind: 'bundle', manifest }));
+  assert.ok(headerJsonBytes > 128 * 1024, `header unexpectedly small: ${headerJsonBytes}`);
+  const archive = buildArchive({ kind: 'bundle', manifest }, entries.map(() => Buffer.alloc(0)));
+  const parsed = parseArchive(archive);
+  assert.equal(parsed.kind, 'bundle');
+  assert.equal(parsed.files.length, 3000);
+});
+
+test('doctor warns when the most recent backup artifact is plain (task 445)', async () => {
+  const f = configFixture();
+  const k = recipientKeys('doctor');
+  try {
+    const enc = await call(['backup', '--project', f.dir, '--to', '.scopegrain/backups/enc.sgbackup',
+      '--encrypt', '--recipient', k.pubPath, '--apply']);
+    assert.equal(enc.code, 0, JSON.stringify(enc.output));
+    let doc = await call(['doctor', '--project', f.dir]);
+    assert.equal(doc.code, 0);
+    let check = doc.output.checks.find((c) => c.name === 'backup-encryption');
+    assert.ok(check, 'backup-encryption check present');
+    assert.equal(check.ok, true);
+    assert.equal(check.kind, 'encrypted');
+
+    const plain = await call(['backup', '--project', f.dir, '--to', '.scopegrain/backups/plain1', '--apply']);
+    assert.equal(plain.code, 0, JSON.stringify(plain.output));
+    // Make the plain bundle deterministically the most recent artifact.
+    const future = new Date(Date.now() + 60_000);
+    fs.utimesSync(path.join(f.dir, '.scopegrain/backups/plain1/manifest.json'), future, future);
+    doc = await call(['doctor', '--project', f.dir]);
+    check = doc.output.checks.find((c) => c.name === 'backup-encryption');
+    assert.ok(check, 'backup-encryption check present');
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, 'warning');
+    assert.equal(check.kind, 'plain');
+  } finally { cleanup(f.dir); cleanup(k.dir); }
 });
 
 // ---------- uninstall ----------
