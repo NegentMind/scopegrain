@@ -165,7 +165,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/memory?log=&tail=&archives=` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; `archives=1` incluye los segmentos archivados; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
-| `GET /api/reports` / `GET /api/reports/:name` | snapshots `<stamp>-status.json` guardados por `report save`; otros `.json` co-residentes en `paths.reports` (artefactos UUID `kind=report`, volcados de evidencia) se cuentan en `foreignCount`, nunca como `malformed`; `malformed` queda para corrupcion real de un snapshot (`*-status.json` no regular, nombre invalido o JSON ilegible) |
+| `GET /api/reports` / `GET /api/reports/:name` | snapshots `<stamp>-status.json` guardados por `report save`, donde `<stamp>` es el instante ISO canonico con `:`/`.` → `-` de ancho fijo (`AAAA-MM-DDTHH-MM-SS-SSS-Z`); solo los stamps que son fechas reales son snapshots, asi que el orden por nombre es cronologico por construccion. Otros `.json` co-residentes en `paths.reports` (artefactos UUID `kind=report`, volcados de evidencia) se cuentan en `foreignCount`, nunca como `malformed`; `malformed` queda para corrupcion real de un snapshot (`*-status.json` no regular, nombre que no es un stamp CLI valido — p. ej. `zzz-status.json` — o JSON ilegible) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudacion) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | cola HITL de aprobaciones y detalle con respuestas/scope/digest |
 | `GET /api/catalog` | catalogo de recursos del workspace y verificacion por hash |
@@ -209,7 +209,11 @@ capturas:
   primero) en las listas paginadas por fecha (`tasks`, `artifacts`,
   `journal/operations`, `captures`, `checklists`, `reports`, `sessions`,
   `approvals`): el orden se aplica antes de paginar y las entradas sin
-  fecha conocida quedan siempre al final.
+  fecha conocida quedan siempre al final. Los checklists exigen
+  timestamps canonicos (`...sssZ`, el mismo round-trip que tasks y
+  sessions): un registro con timestamp no canonico (offset `+02:00`,
+  sin milisegundos) cae en `malformed[]` en vez de ordenarse por fecha
+  en silencio.
 - Los escaneos de `plan-docs`, `journal/operations` y `reports` se
   limitan a 501 entradas: en ellas, `truncated` significa que hay una
   pagina siguiente alcanzable por `limit`/`offset` y `scanTruncated` que

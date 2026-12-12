@@ -16,6 +16,7 @@ import {
 import { loadLimits } from './policy.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { getTask } from './tasks.mjs';
+import { isCanonicalTime } from './artifacts.mjs';
 
 const ITEM_STATUSES = new Set(['pending', 'pass', 'fail', 'na']);
 const CHK_RE = /^CHK[0-9]{3}$/;
@@ -55,6 +56,17 @@ function validateChecklist(c, label) {
   }
   if (!Array.isArray(c.items)) {
     throw err('MALFORMED', `${label}.items must be an array`);
+  }
+  // Date-ordered lists compare timestamps lexicographically, which is
+  // chronological only for the canonical ...sssZ form tasks/sessions
+  // already demand (same round-trip primitive). A hand-edited offset
+  // stamp (+02:00) must fall to malformed[] instead of sorting by its
+  // local-time digits in silence (504).
+  for (const ts of ['createdAt', 'updatedAt']) {
+    if (!isCanonicalTime(c[ts])) {
+      throw err('MALFORMED',
+        `${label}.${ts} must be a canonical ISO timestamp`);
+    }
   }
   const seen = new Set();
   c.items.forEach((it, i) => {

@@ -161,7 +161,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
-| `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`; other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, invalid name, or unreadable JSON) |
+| `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`, where `<stamp>` is the canonical ISO instant with `:`/`.` → `-` in fixed width (`YYYY-MM-DDTHH-MM-SS-SSS-Z`); only stamps that are real dates are snapshots, so name order is chronological by construction. Other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, a name that is not a valid CLI stamp — e.g. `zzz-status.json` — or unreadable JSON) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | HITL approval queue and answer/revocation detail |
 | `GET /api/catalog` | workspace resource catalog and hash verification |
@@ -204,7 +204,10 @@ Journal operation `state` values: `committed`, `prepared` (unconfirmed),
   date-ordered paginated lists (`tasks`, `artifacts`,
   `journal/operations`, `captures`, `checklists`, `reports`, `sessions`,
   `approvals`): ordering applies before pagination and entries without a
-  known date always sort last.
+  known date always sort last. Checklists require canonical timestamps
+  (`...sssZ`, the same round-trip as tasks and sessions): a record with
+  a non-canonical timestamp (a `+02:00` offset, missing milliseconds)
+  lands in `malformed[]` instead of being silently date-ordered.
 - `plan-docs`, `journal/operations` and `reports` scans cap at 501
   entries: there, `truncated` means a next page is reachable via
   `limit`/`offset` and `scanTruncated` means the scan itself was capped

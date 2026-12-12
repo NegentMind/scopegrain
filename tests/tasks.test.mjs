@@ -536,6 +536,51 @@ test('a parseable checklist without a valid taskId blocks ACCEPT as MALFORMED (3
   } finally { cleanup(dir); }
 });
 
+test('checklist with a non-canonical timestamp is MALFORMED, never date-ordered (504)', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate', items: [{ text: 'must pass' }] });
+    const dirChk = path.join(dir, '.scopegrain', 'checklists');
+    const file = path.join(dirChk, `${chk.id}.json`);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    // Canonical ...sssZ is the only form date-ordered lists may compare
+    // lexicographically (the tasks/sessions round-trip rule). An offset
+    // or millis-less stamp parses fine but is not canonical: it must
+    // fall to malformed[] instead of sorting by its local-time digits —
+    // e.g. 2026-01-01T13:00:00.000+02:00 is 11:00Z, yet its digits sort
+    // AFTER a true 12:00Z record (504).
+    for (const mutate of [
+      (r) => { r.createdAt = '2026-01-01T13:00:00.000+02:00'; },
+      (r) => { r.updatedAt = '2026-01-01T13:00:00.000+02:00'; },
+      (r) => { r.updatedAt = '2026-01-01T00:00:00Z'; },
+      (r) => { delete r.updatedAt; },
+    ]) {
+      const variant = structuredClone(stored);
+      mutate(variant);
+      fs.writeFileSync(file, JSON.stringify(variant, null, 2) + '\n');
+      assert.throws(() => getChecklist(ctx, chk.id),
+        (e) => e.code === 'MALFORMED');
+    }
+    // Routing: the detailed listing surfaces it as malformed and the
+    // findings gate blocks on it; the valid-only list never carries it.
+    const offset = structuredClone(stored);
+    offset.updatedAt = '2026-01-01T13:00:00.000+02:00';
+    fs.writeFileSync(file, JSON.stringify(offset, null, 2) + '\n');
+    const detailed = listChecklistsDetailed(ctx);
+    assert.deepEqual(detailed.checklists, []);
+    assert.deepEqual(detailed.malformed.map((m) => m.file),
+      [`${chk.id}.json`]);
+    assert.ok(checklistFindings(ctx, task.id).some(
+      (fd) => fd.code === 'CHECKLIST_MALFORMED'
+        && fd.severity === 'blocking'));
+    // Control: the untouched canonical record loads and lists.
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    assert.equal(getChecklist(ctx, chk.id).id, chk.id);
+    assert.deepEqual(listChecklists(ctx).map((c) => c.id), [chk.id]);
+  } finally { cleanup(dir); }
+});
+
 test('CLI checklist listing shows malformed files in deterministic order (317)', async () => {
   const { dir, ctx, task } = setup();
   try {

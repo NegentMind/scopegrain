@@ -108,8 +108,8 @@ test('corrupt UTF-8 in stored docs returns 422 MALFORMED, not 500', async () => 
   writeFile(f.dir, `${p.tasks}/${task.id}.md`, BAD_UTF8);
   writeFile(f.dir, `${p.plans}/broken-plan.md`, BAD_UTF8);
   writeFile(f.dir, `${p.decisions}/broken-doc.md`, BAD_UTF8);
-  writeFile(f.dir, `${p.reports}/broken-status.json`, BAD_UTF8);
-  writeFile(f.dir, `${p.reports}/syntax-status.json`, 'not json\n');
+  writeFile(f.dir, `${p.reports}/2026-01-01T00-00-00-000Z-status.json`, BAD_UTF8);
+  writeFile(f.dir, `${p.reports}/2026-01-02T00-00-00-000Z-status.json`, 'not json\n');
   writeFile(f.dir, '.scopegrain/prompts/bad.md', BAD_UTF8);
   writeJson(f.dir, '.scopegrain/catalog.json', {
     schemaVersion: 2,
@@ -129,7 +129,7 @@ test('corrupt UTF-8 in stored docs returns 422 MALFORMED, not 500', async () => 
       `/api/tasks/${task.id}/doc`,
       '/api/plan-docs/broken-plan.md',
       '/api/artifact-docs/decision/broken-doc.md',
-      '/api/reports/broken-status.json',
+      '/api/reports/2026-01-01T00-00-00-000Z-status.json',
       '/api/catalog/prompt/bad',
     ];
     for (const rel of cases) {
@@ -139,7 +139,7 @@ test('corrupt UTF-8 in stored docs returns 422 MALFORMED, not 500', async () => 
       assert.ok(String(body.error.code).includes('MALFORMED'),
         `${rel} code ${body.error.code}`);
     }
-    const badJson = await fetch(`${base}/api/reports/syntax-status.json`);
+    const badJson = await fetch(`${base}/api/reports/2026-01-02T00-00-00-000Z-status.json`);
     assert.equal(badJson.status, 422);
     assert.equal((await badJson.json()).error.code, 'MALFORMED_JSON');
   } finally {

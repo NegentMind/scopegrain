@@ -90,24 +90,36 @@ test('reports order by stamp desc by default and asc on request', async () => {
   const srv = await serve(dir);
   try {
     const p = ctx.config.paths.reports;
-    writeFile(dir, `${p}/2026-01-01-status.json`, '{"ok":true}\n');
-    writeFile(dir, `${p}/2026-03-01-status.json`, '{"ok":true}\n');
-    writeFile(dir, `${p}/2026-02-01-status.json`, '{"ok":true}\n');
+    // Only the exact `report save` stamp (canonical ISO instant with
+    // ':'/'.' replaced by '-') is a snapshot: fixed-width fields make
+    // name order chronological by construction (504). A non-date stamp
+    // (zzz) or an impossible calendar date is malformed, never ordered
+    // — before 504 zzz-status.json sorted first under desc.
+    writeFile(dir, `${p}/2026-01-01T00-00-00-000Z-status.json`, '{"ok":true}\n');
+    writeFile(dir, `${p}/2026-03-01T00-00-00-000Z-status.json`, '{"ok":true}\n');
+    writeFile(dir, `${p}/2026-02-01T00-00-00-000Z-status.json`, '{"ok":true}\n');
+    writeFile(dir, `${p}/zzz-status.json`, '{"ok":true}\n');
+    writeFile(dir, `${p}/2026-02-31T00-00-00-000Z-status.json`, '{"ok":true}\n');
 
     const desc = await srv.get('/api/reports');
     assert.equal(desc.status, 200);
     assert.deepEqual(desc.body.reports, [
-      '2026-03-01-status.json',
-      '2026-02-01-status.json',
-      '2026-01-01-status.json',
+      '2026-03-01T00-00-00-000Z-status.json',
+      '2026-02-01T00-00-00-000Z-status.json',
+      '2026-01-01T00-00-00-000Z-status.json',
     ]);
+    assert.deepEqual(
+      desc.body.malformed.map((m) => m.file).sort(),
+      ['2026-02-31T00-00-00-000Z-status.json', 'zzz-status.json']);
+    assert.ok(desc.body.malformed.every(
+      (m) => m.error.code === 'MALFORMED_NAME'));
 
     const asc = await srv.get('/api/reports?order=asc');
     assert.equal(asc.status, 200);
     assert.deepEqual(asc.body.reports, [
-      '2026-01-01-status.json',
-      '2026-02-01-status.json',
-      '2026-03-01-status.json',
+      '2026-01-01T00-00-00-000Z-status.json',
+      '2026-02-01T00-00-00-000Z-status.json',
+      '2026-03-01T00-00-00-000Z-status.json',
     ]);
   } finally {
     await srv.close();

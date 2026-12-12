@@ -30,7 +30,9 @@ import {
   derivePlanStatus, getPlan, goalRollup, listPlans, nextPlanTasks,
   planRunState, planStatus, planWaves,
 } from '../../core/plans.mjs';
-import { artifactDirRel, getArtifact, listArtifacts } from '../../core/artifacts.mjs';
+import {
+  artifactDirRel, getArtifact, isCanonicalTime, listArtifacts,
+} from '../../core/artifacts.mjs';
 import { getJournalOperation, listJournalPending } from '../../core/journal.mjs';
 import { bindWorkspace, getWorkspace } from '../../core/workspaces.mjs';
 import { createCaptureStore } from '../../core/captures.mjs';
@@ -69,7 +71,21 @@ const TRUNCATED_MARKER = '\n[truncated by api]';
 
 const MEMORY_LOGS = new Set(['lessons', 'outcomes', 'progress', 'goals',
   'activity']);
-const REPORT_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,120}-status\.json$/;
+// `report save` stamps are canonical ISO instants with ':'/'.' → '-'
+// (src/cli/report.mjs), e.g. 2026-01-01T00-00-00-000Z-status.json.
+// Only that exact fixed-width shape — and only stamps that round-trip
+// to a real canonical instant — is a snapshot (504): name order is
+// then chronological by construction, and any other *-status.json
+// name is malformed, never ordered.
+const REPORT_NAME_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z-status\.json$/;
+
+function isReportName(name) {
+  const m = REPORT_NAME_RE.exec(name);
+  if (!m) return false;
+  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}Z`;
+  return isCanonicalTime(iso);
+}
 
 function boundedInt(raw, fallback, { min, max, label }) {
   if (raw === null) return fallback;
@@ -1324,7 +1340,7 @@ export function createApiQueries(ctx, options = {}) {
         out.foreignCount += 1;
         continue;
       }
-      if (!REPORT_NAME_RE.test(entry.name)) {
+      if (!isReportName(entry.name)) {
         out.malformed.push({ file: entry.name, error: {
           code: 'MALFORMED_NAME',
           message: 'report filename does not match <stamp>-status.json' } });
@@ -1341,8 +1357,9 @@ export function createApiQueries(ctx, options = {}) {
       names.push(entry.name);
     }
     names.sort();
-    // The stamp prefix is chronological: desc (newest first) is the
-    // declared default now (BC-VI-012); asc reverses it.
+    // The stamp prefix is a canonical instant in fixed-width form, so
+    // name order IS chronological by construction (504): desc (newest
+    // first) is the declared default (BC-VI-012); asc reverses it.
     if (order !== 'asc') names.reverse();
     out.reports = names.slice(offset, offset + limit);
     if (offset + out.reports.length < names.length) out.truncated = true;
@@ -1350,7 +1367,7 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function report(name) {
-    if (!REPORT_NAME_RE.test(name)) {
+    if (!isReportName(name)) {
       throw err('INVALID_VALUE',
         'report name must match <stamp>-status.json');
     }

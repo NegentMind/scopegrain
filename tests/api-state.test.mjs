@@ -84,6 +84,37 @@ test('checklists list is empty then carries items and verdict counts', async () 
   }
 });
 
+test('checklist with an offset timestamp lands in malformed, never in date order (504)', async () => {
+  const f = baseFixture();
+  const srv = await serve(f);
+  try {
+    const task = mkTask(f.ctx, 'audited task');
+    const mkRec = (id, at) => ({
+      schemaVersion: 1, id, taskId: task.id, title: `Rec ${id.slice(0, 4)}`,
+      items: [{ id: 'CHK001', text: 'must pass', status: 'pending',
+        note: null }],
+      revision: 0, createdAt: at, updatedAt: at,
+    });
+    const validId = '88888888-8888-4888-8888-888888888888';
+    const offsetId = '99999999-9999-4999-8999-999999999999';
+    writeJson(f.dir, `.scopegrain/checklists/${validId}.json`,
+      mkRec(validId, '2026-01-01T12:00:00.000Z'));
+    // 13:00+02:00 is 11:00Z — older than the valid 12:00Z record, yet
+    // its digits sort after it. Before 504 it headed the desc list.
+    writeJson(f.dir, `.scopegrain/checklists/${offsetId}.json`,
+      mkRec(offsetId, '2026-01-01T13:00:00.000+02:00'));
+    const res = await srv.get('/api/checklists');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.checklists.map((c) => c.id), [validId]);
+    assert.deepEqual(res.body.malformed.map((m) => m.file),
+      [`${offsetId}.json`]);
+    assert.equal(res.body.malformed[0].error.code, 'MALFORMED');
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
 test('constitution is null until recorded, then returns the doc', async () => {
   const f = baseFixture();
   const srv = await serve(f);
