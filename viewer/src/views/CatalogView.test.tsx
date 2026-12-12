@@ -672,7 +672,7 @@ describe('CatalogView raw-button focus and toggle name (660)', () => {
     expect(toggle.className).toContain('focus-visible:outline-ring');
   });
 
-  it('gives the rules-index doc button the outline-2 focus pattern', async () => {
+  it('names the rules-index doc button by its action and gives it the outline-2 focus (681)', async () => {
     clearApiCache();
     vi.spyOn(api, 'rulesIndex').mockResolvedValue({
       rules: {
@@ -689,9 +689,14 @@ describe('CatalogView raw-button focus and toggle name (660)', () => {
     });
     render(<CatalogView />);
 
-    const button = (await screen.findByText('demo-rule')).closest('button');
-    expect(button).not.toBeNull();
-    expect(button?.className).toContain('focus-visible:outline-2');
-    expect(button?.className).toContain('focus-visible:outline-ring');
+    // 681: accessible name carries the action (catalog.viewDoc, same
+    // pattern as the entry toggle above), not the bare id; the title
+    // hint is retained.
+    const button = await screen.findByRole('button', {
+      name: 'Toggle resource document: demo-rule',
+    });
+    expect(button).toHaveAttribute('title', 'Toggle resource document');
+    expect(button.className).toContain('focus-visible:outline-2');
+    expect(button.className).toContain('focus-visible:outline-ring');
   });
 });

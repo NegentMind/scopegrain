@@ -163,8 +163,11 @@ const edgeStroke = (kind: string) =>
 // misdescribe them. Instead exactly one link carries the Tab stop and
 // arrows move focus spatially, mirroring the drawn positions:
 //   ArrowDown/ArrowUp    next/previous node in the same layer (row ±1)
-//   ArrowRight/ArrowLeft adjacent layer at the nearest y (ties: the
-//                        visually first candidate)
+//   ArrowRight/ArrowLeft adjacent layer at the nearest y. (Layers
+//                        share the row pitch from y=0, so an exact tie
+//                        cannot occur — the origin's own row is always
+//                        a candidate at distance 0; the strict-<
+//                        first-visual scan is a defensive tie-break.)
 //   Home/End             first/last node in visual order (x, then y)
 // Boundaries stop instead of wrapping, as in the house roving rows
 // (handleRovingKeys, BC-VI-013). Enter/Space open the focused node

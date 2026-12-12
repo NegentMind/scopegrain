@@ -788,6 +788,7 @@ function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
                       <button
                         type="button"
                         onClick={() => onOpenDoc(r.id)}
+                        aria-label={`${t('catalog.viewDoc')}: ${r.id}`}
                         title={t('catalog.viewDoc')}
                         className="focus-visible:outline-2 focus-visible:outline-ring"
                       >

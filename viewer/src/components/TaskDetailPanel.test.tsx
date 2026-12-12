@@ -307,5 +307,9 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     const trigger = await screen.findByRole('button', { name: 'Task file' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger.textContent).toContain('1677 B');
+    // 681: visible focus of the house pattern (DocListItem / raw buttons
+    // unified in 660), without disturbing the name or aria-expanded.
+    expect(trigger.className).toContain('focus-visible:outline-2');
+    expect(trigger.className).toContain('focus-visible:outline-ring');
   });
 });

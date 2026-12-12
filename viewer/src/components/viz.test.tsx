@@ -170,6 +170,51 @@ describe('TaskDag keyboard navigation (659)', () => {
     expect(document.activeElement).toBe(linkFor('Alpha'));
   });
 
+  it('prefers the exact-y candidate over the equidistant pair around it (681)', async () => {
+    // 681 finding (declared reframe, not a silent expectation change):
+    // the literal tie case — two adjacent-layer candidates equidistant
+    // in y from the origin, first visual winning via strict `<` — is
+    // unreachable on this layout. Both layers share the row pitch
+    // (H+GY) starting at y=0, so rows are contiguous integers in both
+    // layers: equidistant above/below candidates bracket the candidate
+    // on the origin's own row, which is always strictly nearer (dist
+    // 0). The strict-`<` first-visual tie-break in viz.tsx is thus
+    // defensive only. This test pins the reachable behavior in that
+    // exact geometry instead of asserting the dead branch: Upper and
+    // Lower sit 62px either side of Middle, Center shares Middle's y.
+    const user = userEvent.setup();
+    const nodes = [
+      { id: 'A', label: 'Alpha' },
+      { id: 'M', label: 'Middle' },
+      { id: 'B', label: 'Beta' },
+      { id: 'U', label: 'Upper' },
+      { id: 'C', label: 'Center' },
+      { id: 'L', label: 'Lower' },
+    ];
+    const edges = [
+      { from: 'M', to: 'U', kind: 'dependsOn' },
+      { from: 'M', to: 'C', kind: 'dependsOn' },
+      { from: 'M', to: 'L', kind: 'dependsOn' },
+    ];
+    const rendered = render(
+      <TaskDag nodes={nodes} edges={edges} labels={{ empty: 'empty', dag: 'dag' }} nodeHref={href} />,
+    );
+    const linkFor = (label: string) => {
+      const link = Array.from(rendered.container.querySelectorAll('a'))
+        .find((el) => el.textContent?.includes(label));
+      if (!link) throw new Error(`no DAG link for ${label}`);
+      return link;
+    };
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(linkFor('Middle'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(linkFor('Center'));
+    // Symmetric: back left, the exact-y origin beats Alpha/Beta again.
+    await user.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(linkFor('Middle'));
+  });
+
   it('opens the focused node with Enter', async () => {
     const user = userEvent.setup();
     const { linkFor } = renderLinked();
