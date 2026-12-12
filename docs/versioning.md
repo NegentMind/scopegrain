@@ -26,7 +26,7 @@ bump coordinado de las tres ocurre solo al preparar una release
 
 `resources/manifest.json` lleva su propia `version`, **independiente**
 de la versión de paquete. No hay lockstep: que el paquete vaya en
-`0.1.1` y el catálogo en `0.1.18` (verificado a 2026-12-11) es el
+`0.1.1` y el catálogo en `0.1.19` (verificado a 2026-12-11) es el
 diseño correcto, no una inconsistencia.
 
 La versión de catálogo solo sube cuando cambia el contenido de

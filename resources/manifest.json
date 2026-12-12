@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.18",
+  "version": "0.1.19",
   "entries": [
     {
       "kind": "command",
@@ -1777,6 +1777,13 @@
       "path": "resources/experimental/references/tool-risk-gate.md",
       "description": "Experimental tool-risk gate for OpenCode: deterministic surface scoring (rm -rf, force-push, sudo, credential files, exfiltration), min_risk hold rule, persisted append-only hold queue with separate desk credential; opt-in, non-adversarial workflow control, not a sandbox.",
       "tier": "experimental"
+    },
+    {
+      "kind": "reference",
+      "id": "verifier-policy",
+      "path": "resources/core/references/verifier-policy.md",
+      "description": "Independent verifier policy: fresh verification-only session over bounded job evidence (terminal JobResult, declared artifacts observed in-workspace, declared tests), five typed checks (requirements_satisfied, tests_sufficient, worker_stuck, meaningful_progress, needs_human) and a deterministic security-first decision (CONTINUE/STEER/STOP/RETRY/ESCALATE, pass only PROPOSE_REVIEW — never FINISH); narrative is a claim, artifacts are evidence.",
+      "tier": "core"
     }
   ],
   "aliases": [

@@ -80,8 +80,8 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.1.18`)
-contains **158 entries**:
+The active manifest inventory (`resources/manifest.json` v`0.1.19`)
+contains **159 entries**:
 
 | Type | Count |
 | --- | ---: |
@@ -90,7 +90,7 @@ contains **158 entries**:
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 11 |
-| `reference` | 37 |
+| `reference` | 38 |
 | `rule` | 25 |
 | `skill` | 44 |
 
