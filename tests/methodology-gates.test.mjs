@@ -15,6 +15,7 @@ import {
   lightFixture, outcome, reanswer, saveApproval, savePlan, saveTask, seedState,
   snapshot, verification, waiver,
 } from './methodology-fixtures.mjs';
+import { canonicalDigest, taskStaticProjection } from '../src/core/digests.mjs';
 import { bootstrappedCtx, cleanup } from './helpers.mjs';
 
 function query(f, input = {}) {
@@ -80,6 +81,50 @@ for (const mode of ['manual', 'organic-sdd']) {
     } finally { cleanup(f.dir); }
   });
 }
+
+// H-12: a light ACCEPT does not require outcome evidence, but when a
+// locator is present it must be a typed report bound to THIS task (same
+// task-bound subset of checkOutcome as the closeContract layer), never
+// mere existence of a resolvable report. Spec/design/plan digests and
+// scenario coverage stay formal-only: light tasks have no such bindings
+// and typed outcome data always carries non-null spec fields, so those
+// are declared not-validated for light rather than faked as checked.
+test('light ACCEPT validates a present outcomeEvidenceId task-bound, without requiring one', () => {
+  const f = lightFixture({ mode: 'organic-sdd' });
+  try {
+    f.task = seedState(f, f.task, 'REVIEW', { checks: verification().checks });
+    assertAllowed(f, { to: 'ACCEPT' }); // no locator: light does not require outcome
+    const documentary = prepareArtifact(f.ctx, 'report', {
+      title: 'Old report', body: 'legacy documentary report' });
+    applyPlan(f.dir, [documentary.file]);
+    has(query(f, { to: 'ACCEPT', outcomeEvidenceId: documentary.artifact.id }),
+      'OUTCOME_BINDING_MISMATCH', 'typed V2');
+    const base = getTask(f.ctx, f.task.id);
+    const typed = (taskId) => prepareArtifact(f.ctx, 'report', {
+      title: 'Light outcome', body: 'typed task-bound outcome evidence',
+    }, { data: {
+      schemaVersion: 1, taskId, taskRevision: base.revision,
+      taskDigest: canonicalDigest(taskStaticProjection(base)),
+      specId: crypto.randomUUID(),
+      specDigest: 'a'.repeat(64), designDigest: 'b'.repeat(64),
+      planDigest: null,
+      verificationDigest: canonicalDigest({
+        checks: base.verification.checks,
+        coverage: base.verification.coverage ?? [],
+      }),
+    } });
+    const wrongTask = typed(crypto.randomUUID());
+    applyPlan(f.dir, [wrongTask.file]);
+    has(query(f, { to: 'ACCEPT', outcomeEvidenceId: wrongTask.artifact.id }),
+      'OUTCOME_BINDING_MISMATCH', 'taskId');
+    const bound = typed(base.id);
+    applyPlan(f.dir, [bound.file]);
+    has(query(f, { to: 'ACCEPT', outcomeEvidenceId: bound.artifact.id }),
+      'APPROVAL_NOT_FOUND', 'report');
+    approve(f, 'report', bound.artifact.id);
+    assertAllowed(f, { to: 'ACCEPT', outcomeEvidenceId: bound.artifact.id });
+  } finally { cleanup(f.dir); }
+});
 
 for (const status of ['missing', 'declined']) {
   test(`formal refs never override all ${status} authorization/classifier blockers`, () => {

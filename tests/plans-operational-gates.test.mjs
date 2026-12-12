@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
+import { canonicalDigest, taskStaticProjection } from '../src/core/digests.mjs';
 import { prepareArtifact } from '../src/core/artifacts.mjs';
 import {
   createOwnedPlanStore, getPlan, preparePlan,
@@ -18,6 +19,7 @@ import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeJson,
 } from './helpers.mjs';
+import { approve } from './methodology-fixtures.mjs';
 
 function fixture(name = 'plans-operational-gates') {
   const dir = makeTempDir(name);
@@ -221,7 +223,7 @@ test('closeContract review=independent-required rejects owner waiver at ACCEPT b
   } finally { cleanup(dir); }
 });
 
-test('closeContract outcome=required requires a resolvable report artifact at ACCEPT', () => {
+test('closeContract outcome=required requires a typed task-bound report at ACCEPT (not mere existence)', () => {
   const { dir, ctx } = fixture();
   try {
     const input = oneMemberPlan('close-outcome', {
@@ -252,10 +254,45 @@ test('closeContract outcome=required requires a resolvable report artifact at AC
         (i) => i.code === 'CLOSE_CONTRACT_OUTCOME_INVALID'));
       return true;
     });
-    const report = prepareArtifact(ctx, 'report', {
-      title: 'Member outcome', body: 'documentary close outcome',
+    // H-12 red case: a resolvable documentary (V1, untyped, unapproved)
+    // report must no longer satisfy outcome=required by mere existence.
+    const documentary = prepareArtifact(ctx, 'report', {
+      title: 'Documentary outcome', body: 'exists but is not typed outcome evidence',
     });
+    applyPlan(dir, [documentary.file]);
+    assert.throws(() => move(ctx, id, 'ACCEPT', {
+      verification: {
+        ...current.verification, outcomeEvidenceId: documentary.artifact.id,
+      },
+      review: fresh(current),
+    }), (e) => {
+      assert.equal(e.code, 'CLOSE_CONTRACT_BLOCKED');
+      assert.ok(e.issues.some(
+        (i) => i.code === 'CLOSE_CONTRACT_OUTCOME_INVALID'));
+      assert.match(e.message, /typed V2/);
+      return true;
+    });
+    assert.equal(getTask(ctx, id).state, 'REVIEW');
+    // Typed report bound to this (light) task at its REVIEW revision,
+    // with matching task/verification digests and a current approval:
+    // spec/design digest fields are present (typed shape requires them)
+    // but a light task has no spec bindings to validate them against.
+    const base = getTask(ctx, id);
+    const report = prepareArtifact(ctx, 'report', {
+      title: 'Member outcome', body: 'typed task-bound close outcome',
+    }, { data: {
+      schemaVersion: 1, taskId: base.id, taskRevision: base.revision,
+      taskDigest: canonicalDigest(taskStaticProjection(base)),
+      specId: crypto.randomUUID(),
+      specDigest: 'a'.repeat(64), designDigest: 'b'.repeat(64),
+      planDigest: null,
+      verificationDigest: canonicalDigest({
+        checks: base.verification.checks,
+        coverage: base.verification.coverage ?? [],
+      }),
+    } });
     applyPlan(dir, [report.file]);
+    approve({ dir, ctx }, 'report', report.artifact.id);
     const accepted = move(ctx, id, 'ACCEPT', {
       verification: {
         ...current.verification, outcomeEvidenceId: report.artifact.id,

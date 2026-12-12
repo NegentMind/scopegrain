@@ -7,7 +7,9 @@ import { validateMethodologyMode } from './config.mjs';
 import { classifyWork, allScenarioRefs } from './methodology-data.mjs';
 import { collectFormalBindings } from './formal-bindings.mjs';
 import { describeApprovalTarget, getApproval } from './approvals.mjs';
-import { canonicalDigest, canonicalJSON } from './digests.mjs';
+import {
+  canonicalDigest, canonicalJSON, taskStaticProjection,
+} from './digests.mjs';
 import { getArtifact } from './artifacts.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
 import { getTask, listTasks } from './tasks.mjs';
@@ -250,6 +252,60 @@ function checkOutcome(ctx, task, b, verification, previousRevision, issues) {
     canonicalDigest(report), issues);
 }
 
+// Task-bound subset of checkOutcome shared by the plan closeContract
+// layer and the light ACCEPT route (task 260, H-12). The formal ACCEPT
+// route keeps the full checkOutcome above untouched (spec/design/plan
+// digests and scenario coverage). Light tasks have no spec/design
+// bindings and typed outcome data always carries non-null spec fields
+// (outcome-data.mjs), so specDigest/designDigest/planDigest and
+// scenario coverage CANNOT be validated for light members: they are
+// deliberately not evaluated here, and callers must declare them not
+// validated rather than report this subset as the full formal check.
+// `report` is already loaded by the caller, so resolution failures keep
+// the caller's own wording/code.
+function checkOutcomeTaskBinding(ctx, task, report, verification,
+    expectedRevision, { checkRevision = true } = {}) {
+  const issues = [];
+  const id = report.id;
+  if (report.schemaVersion !== 2 || !report.data) {
+    issues.push(issue('OUTCOME_BINDING_MISMATCH',
+      `outcome report ${id} must be a typed V2 report bound to this task; `
+      + 'existence alone is not outcome evidence'));
+  } else {
+    const expected = {
+      taskId: task.id,
+      taskDigest: canonicalDigest(taskStaticProjection(task)),
+      verificationDigest: Array.isArray(verification?.checks)
+        ? canonicalDigest({
+          checks: verification.checks, coverage: verification.coverage ?? [],
+        })
+        : null,
+    };
+    if (checkRevision) expected.taskRevision = expectedRevision;
+    if (typeof task.specId === 'string') expected.specId = task.specId;
+    for (const [key, value] of Object.entries(expected)) {
+      const equal = key === 'taskId' || key === 'specId'
+        ? sameId(report.data[key], value) : report.data[key] === value;
+      if (!equal) {
+        issues.push(issue('OUTCOME_BINDING_MISMATCH',
+          `outcome report ${id} ${key} does not match current task/bindings`));
+      }
+    }
+  }
+  checkApproval(ctx, { kind: 'artifact', artifactKind: 'report', id },
+    canonicalDigest(report), issues);
+  return issues;
+}
+
+// Declared remainder of the closeContract outcome bar (task 260): this
+// layer enforces typed form plus task/verification binding for every
+// member alike, but never the spec-level digests or scenario coverage.
+// Formal ACCEPT enforces those via checkOutcome; light members have no
+// such bindings to validate against.
+const OUTCOME_NOT_ENFORCED_BY_CLOSE_CONTRACT = [
+  'specDigest', 'designDigest', 'planDigest', 'scenarioCoverage',
+];
+
 const CLOSE_CONTRACT_VERIFICATION_TARGETS = new Set(
   ['EVALUATE', 'REVIEW', 'ACCEPT', 'CLOSE']);
 const CLOSE_CONTRACT_ACCEPTANCE_TARGETS = new Set(['ACCEPT', 'CLOSE']);
@@ -266,13 +322,15 @@ const CLOSE_CONTRACT_ANY_TARGETS = new Set([
 /**
  * @param {any} ctx
  * @param {any} task
- * @param {{to?: string, verification?: any, review?: any}} [options]
+ * @param {{to?: string, verification?: any, review?: any,
+ *   previousRevision?: number}} [options]
  */
 export function evaluateCloseContract(ctx, task, options = {}) {
   const {
     to = 'ACT',
     verification = task.verification,
     review = task.review,
+    previousRevision = task.revision,
   } = options;
   const issues = [];
   const applicable = [];
@@ -280,6 +338,8 @@ export function evaluateCloseContract(ctx, task, options = {}) {
     return {
       allowed: true, issues, appliesTo: 'all-members',
       contracts: applicable, requirementsEnforced: false,
+      outcomeEnforced: 'typed-task-binding',
+      outcomeNotEnforced: OUTCOME_NOT_ENFORCED_BY_CLOSE_CONTRACT,
     };
   }
   for (const { plan, member } of planMembershipsForTask(ctx, task.id)) {
@@ -312,11 +372,24 @@ export function evaluateCloseContract(ctx, task, options = {}) {
         issues.push(issue('CLOSE_CONTRACT_OUTCOME_REQUIRED',
           `${subject} requires verification.outcomeEvidenceId before ${to}${freeText}`));
       } else {
-        try {
-          getArtifact(ctx, 'report', outcomeId);
-        } catch (e) {
+        let report;
+        try { report = getArtifact(ctx, 'report', outcomeId); }
+        catch (e) {
           issues.push(issue('CLOSE_CONTRACT_OUTCOME_INVALID',
             `${subject} outcomeEvidenceId ${outcomeId} does not resolve to a current report artifact: ${e.message}${freeText}`));
+        }
+        if (report) {
+          // Same task-bound bar for every member (task 260, H-12): mere
+          // resolution no longer satisfies outcome=required. taskRevision
+          // is bound at REVIEW -> ACCEPT, so only ACCEPT re-checks it;
+          // by CLOSE the stored revision has already advanced past it
+          // (the same boundary checkOutcome uses).
+          for (const found of checkOutcomeTaskBinding(ctx, task, report,
+              verification, previousRevision,
+              { checkRevision: to === 'ACCEPT' })) {
+            issues.push(issue('CLOSE_CONTRACT_OUTCOME_INVALID',
+              `${subject} outcomeEvidenceId ${outcomeId}: ${found.message}${freeText}`));
+          }
         }
       }
     }
@@ -333,6 +406,8 @@ export function evaluateCloseContract(ctx, task, options = {}) {
     appliesTo: 'all-members',
     contracts: applicable,
     requirementsEnforced: false,
+    outcomeEnforced: 'typed-task-binding',
+    outcomeNotEnforced: OUTCOME_NOT_ENFORCED_BY_CLOSE_CONTRACT,
   };
 }
 
@@ -363,7 +438,10 @@ export function evaluateMethodology(ctx, task,
   // A plan closeContract is not a methodology mode and never depends on the
   // manual/light/formal route. Surface the same machine-checkable issues in
   // methodology probes that transition.mjs enforces for the prospective move.
-  issues.push(...evaluateCloseContract(ctx, task, { to }).issues);
+  const closeResult = evaluateCloseContract(ctx, task, { to, previousRevision });
+  issues.push(...closeResult.issues);
+  const closeOutcomeChecked = closeResult.contracts
+    .some((c) => c.outcome === 'required');
   const result = (route) => ({
     mode, enforced, allowed: issues.length === 0, route,
     classificationBasis: 'operator-attestation', issues,
@@ -462,7 +540,27 @@ export function evaluateMethodology(ctx, task,
       }
     }
     if (to === 'ACCEPT') {
-      checkAcceptance(ctx, task, issues);
+      const verification = checkAcceptance(ctx, task, issues);
+      // Light ACCEPT does not require outcome evidence, but a present
+      // locator gets the same task-bound checks as the closeContract
+      // layer (task 260, H-12) instead of passing on mere existence.
+      // Spec-level bindings stay formal-only and are not claimed here
+      // (see checkOutcomeTaskBinding). Skipped when a closeContract
+      // already validated this locator above, so probes do not
+      // double-report the same failure.
+      if (verification?.outcomeEvidenceId && !closeOutcomeChecked) {
+        let report;
+        try {
+          report = getArtifact(ctx, 'report', verification.outcomeEvidenceId);
+        } catch (e) {
+          issues.push(issue(e.code,
+            `outcome report ${verification.outcomeEvidenceId}: ${e.message}`));
+        }
+        if (report) {
+          issues.push(...checkOutcomeTaskBinding(ctx, task, report,
+            verification, previousRevision));
+        }
+      }
       checkChecklist(ctx, task, issues);
     }
     return result(route);
