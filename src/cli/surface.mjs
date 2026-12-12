@@ -891,7 +891,7 @@ export function helpResult() {
     })),
     notes: [
       '--yes and --force are not supported; confirmation is always explicit',
-      'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code',
+      'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code, journal verify|verify-anchor|verify-telemetry --fail-on-error exits 1 when the result is not ok, and plan merge-step --apply exits 1 when the step rolls back or conflicts (success-path io.exitCode)',
       'GNU forms: --flag=value equals --flag value; a bare -- ends flag parsing and everything after it is positional; -h is --help',
       'scopegrain <command> --help prints {command, usage, flags, description} for that verb',
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize; a mutating verb that binds its project this way adds top-level projectRoot + projectRootSource:"ancestor" to its preview and applied JSON (explicit --project and read-only verbs add nothing)',
