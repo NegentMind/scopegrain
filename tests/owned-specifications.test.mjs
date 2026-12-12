@@ -20,8 +20,8 @@ import { createOwnedSpecificationStore }
 import { renderSpecification } from '../src/core/artifacts.mjs';
 import { validateRecordOwnership }
   from '../src/core/record-ownership-data.mjs';
-import { VALID_ANSWERS, cleanup, makeTempDir, trySymlink, writeFile,
-  writeJson } from './helpers.mjs';
+import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir,
+  trySymlink, writeFile, writeJson } from './helpers.mjs';
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
@@ -690,6 +690,12 @@ test('a sidecar write failure mid-apply stays unconfirmed and adopts nothing', (
 test('unconfirmed source and commit failures preserve receipts and deny reads', () => {
   const f = fixture();
   try {
+    // BC-CORE-006 (b038b43): persistIntent writes the outbox index only
+    // while the project is VantaDB-enrolled; unenrolled it writes a
+    // no-projection marker instead, the outbox-close fault below never
+    // fires, and the source apply succeeds and commits. Enrolling
+    // restores the original anchor/timing; assertions are unchanged.
+    enrollVantaDBFixture(f.dir);
     const store = f.make();
     const open = fs.openSync;
     const close = fs.closeSync;
