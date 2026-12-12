@@ -54,7 +54,9 @@ function closed(value, keys, label) {
 }
 
 function requireCtx(ctx) {
-  closed(ctx, ['projectRoot', 'projectName', 'configPath', 'configDir', 'config'], 'ctx');
+  closed(ctx, ['projectRoot', 'projectName', 'configPath', 'configDir', 'config',
+    'globalStateRoot', 'globalStateSource', 'globalProjectRel', 'globalStateAbs',
+    'operationalState'], 'ctx');
   if (typeof ctx.projectRoot !== 'string' || typeof ctx.configPath !== 'string'
       || typeof ctx.configDir !== 'string'
       || ctx.config === null || typeof ctx.config !== 'object'
