@@ -146,6 +146,12 @@ function fixFor(name, detail) {
         + 'file; malformed bytes need a manual restore';
   }
   if (name === 'journal') {
+    if (detail.includes('pending capacity')) {
+      return 'drain or retire pending projections: ack them via sync, or '
+        + 'explicitly `scopegrain journal compact --project . '
+        + '--retire-pending --reason TEXT --apply`; doctor is read-only '
+        + 'and does not compact';
+    }
     return detail.includes('active operation')
       ? 'inspect it with `scopegrain journal show <op>`, then '
         + '`scopegrain journal recover <op> --input FILE --apply`'

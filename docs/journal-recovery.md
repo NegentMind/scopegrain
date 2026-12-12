@@ -207,7 +207,20 @@ activa y las `prepared` nunca se retiran; la recuperacion de una operacion
 marcada no reconstruye indice ni aplica el gate de capacidad. Un pase
 interrumpido por crash se reconcilia en el siguiente `--retire-pending`
 (archiva el resto y completa los indices vivos). `doctor` reporta el numero
-de pendientes, la antiguedad del indice mas viejo y avisa a capacidad plena.
+de pendientes, la antiguedad del indice mas viejo y avisa a capacidad plena
+(esa señal es un warning no bloqueante: suma a `summary.warnings`, nunca a
+`summary.failures`, y su `fix` apunta a drenar o retirar vía
+`journal compact --retire-pending`).
+
+La vista previa sin `--apply` (`journal compact` sin `--apply`) es solo
+selección (`validation: 'selection-only'` en el plan): cuenta candidatas
+con la misma selección del apply, sin la fase 2 de validación —digest del
+índice, autorización de alcance e integridad de snapshots por candidata—.
+Una candidata con snapshot ausente o alcance denegado puede figurar elegible
+en la vista previa; el apply la revalida bajo lock antes de mutar y aborta
+tipado (p. ej. `JOURNAL_SNAPSHOT_MISSING`, `SCOPE_DENIED`) sin archivar,
+retirar, desindexar ni escribir recibos. El conteo de la vista previa no
+promete que el apply tenga éxito.
 
 Una reserva activa sin indice se detecta al listar pendientes. Si el puntero
 activo es nulo, el listado acotado no puede detectar un indice historico

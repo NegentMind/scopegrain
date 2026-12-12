@@ -311,6 +311,7 @@ test('journal legal-hold place/list/release gate compact through the CLI (task 6
     // Compact preview reports held > 0 and applied compact leaves it intact.
     const preview = await call(['journal', 'compact', ...base]);
     assert.equal(preview.code, 0);
+    assert.equal(preview.output.plan.validation, 'selection-only');
     assert.equal(preview.output.plan.held, 1);
     const compacted = await call(['journal', 'compact', ...base,
       '--retire-pending', '--reason', 'drain outbox', '--apply']);

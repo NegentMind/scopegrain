@@ -199,6 +199,7 @@ export async function cmdJournal(sub, positional, flags, io) {
       return {
         mode: 'dry-run', applied: false,
         plan: { verb: 'journal compact',
+          validation: preview.validation,
           pendingOperations: preview.pendingOperations,
           retirePending,
           eligiblePending: retirePending ? preview.eligiblePending : null,

@@ -206,7 +206,20 @@ operation and `prepared` ones are never retired; recovering a marked
 operation rebuilds no index and applies no capacity gate. A pass
 interrupted by a crash is reconciled by the next `--retire-pending`.
 `doctor` reports the pending count, the oldest index age and warns at
-full capacity.
+full capacity (that signal is a non-blocking warning: it counts under
+`summary.warnings`, never `summary.failures`, and its `fix` points at
+draining or retiring via `journal compact --retire-pending`).
+
+The preview without `--apply` (`journal compact` without `--apply`) is
+selection only (`validation: 'selection-only'` in the plan): it counts
+candidates with the same selection the apply pass uses, without phase-2
+validation — per-candidate index digest, scope authorization and snapshot
+integrity. A candidate with an absent snapshot or a denied scope can
+figure as eligible in the preview; the apply pass revalidates it under
+the lock before mutating and aborts typed (e.g.
+`JOURNAL_SNAPSHOT_MISSING`, `SCOPE_DENIED`) without archiving, retiring,
+deindexing or writing receipts. The preview count does not promise that
+the apply pass will succeed.
 
 An active reservation without an index is detected when listing
 pending operations. If the active pointer is null, the bounded listing

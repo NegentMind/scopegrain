@@ -706,6 +706,59 @@ test('retirement receipts batch under the document limit at any scale', () => {
   assert.equal(receipts[0].batches, receipts.length);
 });
 
+test('buildRetirementReceipts fails closed when a single operation cannot fit maxBytes', () => {
+  const base = {
+    at: '2026-12-11T00:00:00.000Z',
+    operations: [{ operationId: crypto.randomUUID(),
+      intentDigest: 'a'.repeat(64) }],
+    reason: 'full outbox', pendingBefore: 1, pendingAfter: 0,
+  };
+  // A single entry that can never fit (reason alone blows the budget) must
+  // throw typed at construction instead of returning an oversized batch.
+  assert.throws(() => buildRetirementReceipts({
+    ...base, reason: 'x'.repeat(5000), maxBytes: 4096 }),
+  (e) => e.code === 'DOCUMENT_TOO_LARGE');
+  assert.throws(() => buildRetirementReceipts({ ...base, maxBytes: 200 }),
+    (e) => e.code === 'DOCUMENT_TOO_LARGE');
+});
+
+test('buildRetirementReceipts validates the receipt shape at construction', () => {
+  const validOp = { operationId: crypto.randomUUID(),
+    intentDigest: 'b'.repeat(64) };
+  const base = {
+    at: '2026-12-11T00:00:00.000Z', operations: [validOp],
+    reason: 'full outbox', pendingBefore: 1, pendingAfter: 0, maxBytes: 4096,
+  };
+  const invalid = [
+    null, undefined, [],
+    { ...base, at: 'not-a-time' },
+    { ...base, at: 123 },
+    { ...base, reason: '   ' },
+    { ...base, reason: 7 },
+    { ...base, pendingBefore: -1 },
+    { ...base, pendingAfter: 1.5 },
+    { ...base, maxBytes: 0 },
+    { ...base, maxBytes: -1 },
+    { ...base, operations: 'nope' },
+    { ...base, operations: [{ operationId: 'nope',
+      intentDigest: 'b'.repeat(64) }] },
+    { ...base, operations: [{ operationId: validOp.operationId,
+      intentDigest: 'z'.repeat(64) }] },
+    { ...base, operations: [{ ...validOp, extra: 1 }] },
+    { ...base, operations: [{ operationId: validOp.operationId }] },
+    { ...base, extra: true },
+  ];
+  for (const input of invalid) {
+    assert.throws(() => buildRetirementReceipts(input),
+      (e) => e.code === 'INVALID_JOURNAL_INPUT');
+  }
+  // The valid form still builds exactly one fitting receipt.
+  const receipts = buildRetirementReceipts(base);
+  assert.equal(receipts.length, 1);
+  assert.ok(Buffer.byteLength(
+    JSON.stringify(receipts[0], null, 2) + '\n') <= 4096);
+});
+
 test('a present but invalid vantadb config still enqueues (presence seam)', () => {
   const f = fixture(false);
   try {
@@ -749,6 +802,65 @@ test('recovery finalizes a marked operation without rebuilding its index', () =>
     assert.equal(fs.existsSync(index(f, r)), false);
     const after = JSON.parse(fs.readFileSync(headPath, 'utf8'));
     assert.equal(after.activeOperation, null);
+  } finally { cleanup(f.dir); }
+});
+
+test('recovery capacity branch: marked operation finalizes at full outbox without index or gate', () => {
+  const f = fixture(false);
+  const opendir = fs.opendirSync;
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'marked-full')]);
+    assert.equal(fs.existsSync(index(f, r)), false);
+    const o = options(f, r, 'finalize-committed');
+    const max = loadJournalPolicy().maxPendingOperations;
+    const outbox = path.join(f.journal, 'outbox');
+    // Present a full outbox to any capacity scan (same seam as the
+    // unmarked capacity test): the marked branch must bypass the gate
+    // entirely — no JOURNAL_CAPACITY, no rebuilt index.
+    fs.opendirSync = function (dir, ...args) {
+      if (dir !== outbox) return opendir.call(this, dir, ...args);
+      let count = 0;
+      return {
+        readSync() {
+          if (count++ >= max) return null;
+          return { name: '00000000-0000-0000-0000-000000000000.json',
+            isFile: () => true };
+        },
+        closeSync() {},
+      };
+    };
+    const preview = prepareJournalRecovery(f.bound, r.operationId, o);
+    assert.deepEqual(preview.pendingEventIds, r.eventIds);
+    const out = recoverJournalOperation(f.bound, r.operationId, o);
+    assert.equal(out.mode, 'applied');
+    assert.deepEqual(out.pendingEventIds, r.eventIds);
+    fs.opendirSync = opendir;
+    assert.equal(fs.existsSync(index(f, r)), false);
+    assert.ok(fs.existsSync(operationFile(f, r, 'recovery.json')));
+  } finally { fs.opendirSync = opendir; cleanup(f.dir); }
+});
+
+test('compaction preview is selection-only: missing snapshot counts eligible, apply aborts without mutation', () => {
+  const f = fixture();
+  try {
+    const r = applyJournaledCreation(f.bound, [change([f.a], 'preview-gap')]);
+    const event = getJournalEvent(f.bound, r.operationId, r.eventIds[0]).event;
+    fs.unlinkSync(path.join(f.dir, event.snapshotRef));
+    const preview = previewJournalCompaction(f.bound, { retirePending: true });
+    assert.equal(preview.validation, 'selection-only');
+    assert.equal(preview.eligiblePending, 1);
+    const before = tree(f.dir);
+    assert.throws(() => compactJournal(f.bound,
+      { retirePending: true, reason: 'drain outbox' }),
+      (e) => e.code === 'JOURNAL_SNAPSHOT_MISSING');
+    assert.deepEqual(tree(f.dir), before);
+    assert.ok(fs.existsSync(
+      path.join(f.journal, 'operations', r.operationId)));
+    assert.ok(fs.existsSync(index(f, r)));
+    assert.equal(fs.existsSync(
+      path.join(f.journal, 'archive/operations', r.operationId)), false);
+    assert.equal(fs.existsSync(
+      path.join(f.journal, 'archive/retirements')), false);
   } finally { cleanup(f.dir); }
 });
 

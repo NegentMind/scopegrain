@@ -789,17 +789,57 @@ function unlinkOutboxIndex(loc, operationId) {
   }
 }
 
-// Pure receipt batching: split operations into batches whose serialized
-// receipts each fit maxBytes, so retiring a full outbox (10k operations,
-// ~157 bytes each with digests) never strandes behind one oversized
-// receipt. Sizing measures with raw JSON.stringify against maxBytes —
-// never jsonBytes, whose global document cap would throw exactly when the
-// batch first crosses the production limit. Batch counters are reserved
-// at worst-case width while measuring, costs are accounted incrementally
-// (O(n)), and each finished batch is verified exactly, splitting in half
-// if the estimate was optimistic. Exported for frontier testing.
-export function buildRetirementReceipts({ at, operations, reason,
-    pendingBefore, pendingAfter, maxBytes }) {
+// Pure receipt batching (task 330 contract): split operations into
+// batches whose serialized receipts each fit maxBytes, so retiring a full
+// outbox (10k operations, ~157 bytes each with digests) never strands
+// behind one oversized receipt. Sizing measures with raw JSON.stringify
+// against maxBytes — never jsonBytes, whose global document cap would
+// throw exactly when the batch first crosses the production limit. Batch
+// counters are reserved at worst-case width while measuring, costs are
+// accounted incrementally (O(n)), and each finished batch is verified
+// exactly, splitting in half if the estimate was optimistic. Exported
+// for frontier testing.
+//
+// Precise contract — fail-closed at construction, nothing written:
+// - Input must be a plain object with exactly {at, operations, reason,
+//   pendingBefore, pendingAfter, maxBytes}; `at` a canonical timestamp,
+//   `reason` a non-blank string, both pending counts non-negative safe
+//   integers and `maxBytes` a positive safe integer. Shape violations
+//   throw INVALID_JOURNAL_INPUT before any receipt is produced.
+// - `operations` is a dense array (empty allowed: one empty receipt) of
+//   plain {operationId, intentDigest} entries only — UUID operation and
+//   sha256 digest. Anything else throws INVALID_JOURNAL_INPUT.
+// - Every returned receipt serializes (JSON.stringify(…, null, 2) + '\n')
+//   to at most maxBytes bytes. There is no oversized exception: an
+//   operation (or the empty skeleton) whose own single-entry receipt
+//   exceeds maxBytes cannot be split further, so the builder throws
+//   DOCUMENT_TOO_LARGE instead of returning a batch that jsonBytes /
+//   the document limit would later reject. Callers that must fail
+//   before mutating probe with this builder first (compactJournal does).
+export function buildRetirementReceipts(input) {
+  plain(input, ['at', 'operations', 'reason', 'pendingBefore',
+    'pendingAfter', 'maxBytes'],
+  ['at', 'operations', 'reason', 'pendingBefore', 'pendingAfter',
+    'maxBytes'], 'INVALID_JOURNAL_INPUT', 'retirement receipts');
+  const { at, operations, reason, pendingBefore, pendingAfter, maxBytes } = input;
+  if (!time(at) || typeof reason !== 'string' || reason.trim() === ''
+      || !Number.isSafeInteger(pendingBefore) || pendingBefore < 0
+      || !Number.isSafeInteger(pendingAfter) || pendingAfter < 0
+      || !Number.isSafeInteger(maxBytes) || maxBytes <= 0
+      || !Array.isArray(operations)) {
+    throw err('INVALID_JOURNAL_INPUT', 'retirement receipts have invalid fields');
+  }
+  if (operations.length > 0) {
+    dense(operations, 'INVALID_JOURNAL_INPUT', 'retirement receipt operations');
+  }
+  for (const op of operations) {
+    plain(op, ['operationId', 'intentDigest'], ['operationId', 'intentDigest'],
+      'INVALID_JOURNAL_INPUT', 'retirement receipt operation');
+    if (!uuid(op.operationId) || !hash(op.intentDigest)) {
+      throw err('INVALID_JOURNAL_INPUT',
+        'retirement receipt operation has invalid fields');
+    }
+  }
   const make = (ops, batch, batches) => ({ schemaVersion: 1, at, batch,
     batches, operations: ops, reason, pendingBefore, pendingAfter });
   const rawBytes = (value) => Buffer.byteLength(
@@ -834,7 +874,20 @@ export function buildRetirementReceipts({ at, operations, reason,
     emit(ops.slice(mid));
   };
   rough.forEach(emit);
-  return batches.map((ops, i) => make(ops, i + 1, batches.length));
+  const receipts = batches.map((ops, i) => make(ops, i + 1, batches.length));
+  // Exact final guarantee (see contract above): no returned receipt may
+  // exceed maxBytes. Splitting already shrank every multi-entry batch
+  // that could shrink; a survivor over the limit is a single entry (or
+  // the empty skeleton) that can never fit, so fail closed typed here —
+  // at construction, before the caller writes anything.
+  for (const receipt of receipts) {
+    if (rawBytes(receipt) > maxBytes) {
+      throw err('DOCUMENT_TOO_LARGE', receipt.operations.length <= 1
+        ? 'a single retirement receipt entry exceeds maxBytes'
+        : 'a retirement receipt batch exceeds maxBytes');
+    }
+  }
+  return receipts;
 }
 
 // --- Legal hold + retention policy (task 444) -------------------------
@@ -1157,7 +1210,15 @@ function selectCompactionCandidates(loc, policy, { retirePending, retention, now
 }
 
 // Read-only preview of a compaction pass: same single-scan selection the
-// apply path uses, without the lock or any mutation.
+// apply path uses, without the lock or any mutation. Selection only
+// (task 330): `validation: 'selection-only'` states that phase-2
+// validation — outbox index digest, scope authorization and snapshot
+// integrity per candidate — is NOT run here. A candidate with an absent
+// snapshot or a denied scope therefore still counts as eligible in the
+// preview, while compactJournal revalidates under the lock before
+// mutating and aborts typed (e.g. JOURNAL_SNAPSHOT_MISSING, SCOPE_DENIED)
+// with zero journal effects. The count is a selection, never a promise
+// that the apply pass will succeed.
 export function previewJournalCompaction(bound,
     { retirePending = false, now = undefined } = {}) {
   // Retention policy first: a malformed block must surface typed
@@ -1171,6 +1232,7 @@ export function previewJournalCompaction(bound,
   const sel = selectCompactionCandidates(loc, policy,
     { retirePending, retention, now: at });
   return {
+    validation: 'selection-only',
     pendingOperations: sel.pendingBefore,
     archivable: sel.archiveOps.length,
     eligiblePending: sel.retireOps.length,
@@ -1253,8 +1315,10 @@ export function compactJournal(bound, { retirePending = false,
       const loaded = operationOrResidue(loc, operationId, policy);
       if (loaded) validateCandidate(operationId, loaded, true);
     }
-    // Receipts are prevalidated: a single operation whose own receipt
-    // entry cannot fit the document limit fails before any mutation.
+    // Receipts are prevalidated: the builder itself now throws
+    // DOCUMENT_TOO_LARGE for a single entry that cannot fit maxBytes
+    // (task 330 contract), and this probe additionally remeasures with
+    // jsonBytes — either way the failure lands before any mutation.
     const maxBytes = loadLimits().maxDocumentBytes;
     const receiptOps = retireOps.map((c) => ({
       operationId: c.operationId, intentDigest: c.loaded.intentDigest }));

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { runDoctor as runDoctorImpl } from '../src/core/doctor.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
-import { resetPolicyCaches } from '../src/core/policy.mjs';
+import { loadJournalPolicy, resetPolicyCaches } from '../src/core/policy.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
@@ -210,6 +210,32 @@ test('operational checks: legacy head without pendingOperations still reports pe
     assert.ok(check, 'journal check present');
     assert.match(check.detail, /1 pending projection\(s\)/);
     assert.match(check.detail, /oldest index \d{4}-\d{2}-\d{2}T/);
+  } finally { cleanup(dir); }
+});
+
+test('operational checks: journal at pending capacity is a non-blocking warning', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    const max = loadJournalPolicy().maxPendingOperations;
+    writeJson(dir, '.scopegrain/state/journal/head.json', {
+      schemaVersion: 1, lastSequence: 1, activeOperation: null,
+      pendingOperations: max,
+    });
+    const report = doctor(ctx);
+    const check = report.checks.find((c) => c.name === 'journal');
+    assert.ok(check, 'journal check present');
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, 'warning');
+    assert.match(check.detail, new RegExp(`${max} pending projection`));
+    assert.match(check.detail, /at pending capacity/);
+    assert.match(check.detail, /journal compact/);
+    assert.match(check.fix, /compact/);
+    assert.ok(report.warnings.some(
+      (w) => w.startsWith('journal:') && w.includes('at pending capacity')));
+    // Non-blocking: failures count only non-warning failing checks.
+    assert.equal(report.summary.failures,
+      report.checks.filter((c) => !c.ok && c.severity !== 'warning').length);
+    assert.ok(report.summary.warnings >= 1);
   } finally { cleanup(dir); }
 });
 
