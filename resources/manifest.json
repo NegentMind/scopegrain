@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.20",
+  "version": "0.1.21",
   "entries": [
     {
       "kind": "command",
@@ -1783,6 +1783,13 @@
       "id": "verifier-policy",
       "path": "resources/core/references/verifier-policy.md",
       "description": "Independent verifier policy: fresh verification-only session over bounded job evidence (terminal JobResult, declared artifacts observed in-workspace, declared tests), five typed checks (requirements_satisfied, tests_sufficient, worker_stuck, meaningful_progress, needs_human) and a deterministic security-first decision (CONTINUE/STEER/STOP/RETRY/ESCALATE, pass only PROPOSE_REVIEW — never FINISH); narrative is a claim, artifacts are evidence.",
+      "tier": "core"
+    },
+    {
+      "kind": "rule",
+      "id": "constitution",
+      "path": "resources/core/rules/constitution.md",
+      "description": "Project constitution: one owner-adopted document of governing principles that catalog rules map to without duplicating authority; versioned amendments, contradictions stop at STALL or a recorded owner waiver.",
       "tier": "core"
     }
   ],

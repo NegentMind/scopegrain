@@ -80,8 +80,8 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.1.20`)
-contains **159 entries**:
+The active manifest inventory (`resources/manifest.json` v`0.1.21`)
+contains **160 entries**:
 
 | Type | Count |
 | --- | ---: |
@@ -91,7 +91,7 @@ contains **159 entries**:
 | `profile` | 5 |
 | `prompt` | 11 |
 | `reference` | 38 |
-| `rule` | 25 |
+| `rule` | 26 |
 | `skill` | 44 |
 
 There are **36 aliases** declared in the manifest. The entry count and the

@@ -73,8 +73,8 @@ otra maquina de estados.
 ## 5. Inventario del catalogo
 
 <!-- GENERATED:catalog-inventory -->
-El inventario del manifest activo (`resources/manifest.json` v`0.1.20`)
-contiene **159 entradas**:
+El inventario del manifest activo (`resources/manifest.json` v`0.1.21`)
+contiene **160 entradas**:
 
 | Tipo | Cantidad |
 | --- | ---: |
@@ -84,7 +84,7 @@ contiene **159 entradas**:
 | `profile` | 5 |
 | `prompt` | 11 |
 | `reference` | 38 |
-| `rule` | 25 |
+| `rule` | 26 |
 | `skill` | 44 |
 
 Hay **36 aliases** declarados en el manifest. El conteo de entradas y el de
