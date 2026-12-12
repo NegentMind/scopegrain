@@ -165,7 +165,7 @@ del plan puede llevar además `triage` (`do|defer|skip|blocked`) +
 | `riskRegister` | `[{risk, likelihood?, impact?, mitigation?}]` o null | likelihood/impact: `low|medium|high`. |
 | `premortem` | string o null | Análisis pre-mortem registrado. |
 | `stopConditions` | `[string]` o null | Condiciones que detienen la ejecución. |
-| `budget` | `{turns?: int>=0, notes?: string}` o null | Techo de turnos + notas. |
+| `budget` | `{turns?: int>=0, notes?: string}` o null | Techo de turnos + notas. Precedencia tarea/plan: el techo efectivo es la declaracion mas restrictiva entre tarea y plan (loader `effectiveBudgetLimits`); la tarea no puede auto-elevarse por meta update (`BUDGET_SELF_ELEVATION`), y la configuracion invalida falla cerrada (`BUDGET_CONFIG_INVALID`). |
 
 `plan next` es consciente del triage: las entradas triadas
 `defer|skip|blocked` reportan estado `triaged` en lugar de

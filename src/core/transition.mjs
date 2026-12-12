@@ -40,7 +40,10 @@ import {
 import {
   OWNER_DECISION_BLOCKING_CLASS, planMembershipsForTask,
 } from './plans.mjs';
-import { prepareComposedBudgetConsumption } from './budgets.mjs';
+import {
+  prepareComposedBudgetConsumption,
+  assertTaskBudgetChangeNotElevating,
+} from './budgets.mjs';
 import {
   classifyWork, validateMethodologyData,
 } from './methodology-data.mjs';
@@ -632,6 +635,13 @@ export function evaluateTaskMeta(ctx, task, input,
     const patch = Object.keys(rest).length ? normalizeV3Input(rest) : null;
     if (patch === null && Object.keys(content).length === 0) {
       throw err('INVALID_VALUE', 'set produced no normalized fields');
+    }
+    // No self-elevation (task 259): the executing task's own meta path may
+    // tighten its budget but never raise the effective ceiling. Checked
+    // on the normalized patch here so preview, legacy apply and every
+    // other evaluateTaskMeta caller share the same guard.
+    if (patch && Object.hasOwn(patch, 'budget')) {
+      assertTaskBudgetChangeNotElevating(ctx, task, patch.budget);
     }
     next = { ...next, ...content, ...(patch ?? {}) };
     fields.push(...Object.keys(content), ...Object.keys(patch ?? {}));

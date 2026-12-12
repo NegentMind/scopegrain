@@ -157,6 +157,24 @@ no behavior change. Because the ledger is journaled, automatic consumption
 also requires an enrolled workspace; without one the operation keeps the
 unmeasured legacy path rather than pretending to account for it.
 
+Task/plan precedence (resolved once in the loader,
+`effectiveBudgetLimits`, not per consumer): `budgetDefaults` are
+fallbacks only. When the task and/or its plan declare a limit, the
+effective ceiling is the MOST RESTRICTIVE declaration across both
+layers (the numeric minimum; an explicit `null` is unbounded for its
+own layer only and never erases the other layer's cap). A lax plan
+cannot widen a strict task, nor a lax task override a strict plan.
+Invalid declared configuration in any layer fails closed with
+`BUDGET_CONFIG_INVALID` at the loader, never silently ignored. No path
+of the executing task itself can raise its ceiling: a task `meta`
+update may tighten (or keep) its budget, but raising a limit,
+disabling a measure with `null`, or de-enrolling (`budget: null`)
+raises the effective ceiling and is refused with
+`BUDGET_SELF_ELEVATION`, with no effects. Legitimate elevation flows
+through the layers above the task: the plan `budget` (honored by the
+loader where the task declares no stricter cap) and the budget
+declared at task creation.
+
 Counts cover recorded operations only — never native tool calls
 (`budgetMeasures: explicitly-recorded-operations-only`). Automatic
 consumption currently exists in two real operation paths:

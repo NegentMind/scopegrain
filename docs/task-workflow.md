@@ -151,6 +151,24 @@ comportamiento. Como el ledger es journalizado, el consumo automatico
 requiere ademas un workspace enrolado; sin workspace la operacion conserva
 la via legacy no medida en lugar de fingir contabilidad.
 
+Precedencia tarea/plan (resuelta una sola vez en el loader,
+`effectiveBudgetLimits`, no por consumidor): los `budgetDefaults` son
+solo fallback. Cuando la tarea y/o su plan declaran un limite, el techo
+efectivo es la declaracion MAS RESTRICTIVA entre ambas capas (el minimo
+numerico; un `null` explicito es ilimitado solo para su propia capa y
+nunca borra el techo de la otra). Un plan laxo no amplia una tarea
+estricta, ni una tarea laxa ignora un plan estricto. Una configuracion
+declarada invalida en cualquier capa falla cerrada con
+`BUDGET_CONFIG_INVALID` en el loader, nunca se ignora en silencio.
+Ningun camino de la propia tarea en ejecucion puede elevar su cota: el
+`meta update` de la tarea puede endurecer (o mantener) su presupuesto,
+pero subir un limite, desactivar una medida con `null` o desenrolarse
+(`budget: null`) sube el techo efectivo y se rechaza con
+`BUDGET_SELF_ELEVATION`, sin efectos. La elevacion legitima fluye por
+las capas superiores: el `budget` del plan (aplicado por el loader donde
+la tarea no declara un techo mas estricto) y el presupuesto declarado
+al crear la tarea.
+
 Las medidas cuentan solo operaciones registradas — nunca tool calls
 nativos (`budgetMeasures: explicitly-recorded-operations-only`). El
 consumo automatico existe hoy en dos operaciones reales:

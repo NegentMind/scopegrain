@@ -169,23 +169,88 @@ function readVerifiedLedger(ctx, bound, taskId) {
   return { ledger, bytes, rel };
 }
 
-function overlayBudget(base, override) {
-  const out = { ...base };
-  for (const key of BUDGET_LIMIT_KEYS) {
-    if (override && Object.hasOwn(override, key)) out[key] = override[key];
+// Budget precedence (task 259, H-11), resolved HERE once for every
+// consumer — budgetStatus, consumption and the transition composition all
+// read limits through effectiveBudgetLimits:
+//
+// - Policy budgetDefaults are fallbacks for a measure nobody declared.
+// - When the task and/or its plan declare a limit, the effective ceiling
+//   is the MOST RESTRICTIVE declared value: the numeric minimum across
+//   layers. An explicit null is unbounded for its own layer only; it never
+//   erases the other layer's cap. Neither a lax plan nor a lax task can
+//   widen the other's stricter declaration.
+// - A present-but-invalid declaration fails closed with
+//   BUDGET_CONFIG_INVALID instead of being silently ignored at enforcement
+//   time (which would read as "no cap"). Stored records are shape-checked
+//   on write and on read; this loader check covers every raw consumer.
+function validateBudgetLimitsConfig(value, label) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw err('BUDGET_CONFIG_INVALID',
+      `${label} must be an object or null`);
   }
-  return out;
+  for (const k of Object.keys(value)) {
+    if (!BUDGET_LIMIT_KEYS.includes(k) && k !== 'turns' && k !== 'notes') {
+      throw err('BUDGET_CONFIG_INVALID',
+        `${label} received unknown key '${k}'`);
+    }
+  }
+  for (const k of BUDGET_LIMIT_KEYS) {
+    if (Object.hasOwn(value, k) && value[k] !== null
+        && (!Number.isSafeInteger(value[k]) || value[k] <= 0)) {
+      throw err('BUDGET_CONFIG_INVALID',
+        `${label}.${k} must be a positive integer or null`);
+    }
+  }
+  return value;
 }
 
 export function effectiveBudgetLimits(task, { plan = null, sessionLimit = null } = {}) {
-  let limits = overlayBudget(loadLimits().budgetDefaults ?? {}, task?.budget);
-  limits = overlayBudget(limits, plan?.budget);
+  const taskBudget = validateBudgetLimitsConfig(task?.budget, 'task budget');
+  const planBudget = validateBudgetLimitsConfig(plan?.budget, 'plan budget');
+  let limits = { ...(loadLimits().budgetDefaults ?? {}) };
+  for (const key of BUDGET_LIMIT_KEYS) {
+    const declared = [];
+    let anyDeclared = false;
+    for (const layer of [taskBudget, planBudget]) {
+      if (layer && Object.hasOwn(layer, key)) {
+        anyDeclared = true;
+        if (layer[key] !== null) declared.push(layer[key]);
+      }
+    }
+    if (declared.length > 0) limits[key] = Math.min(...declared);
+    else if (anyDeclared) limits[key] = null;
+  }
   if (Number.isInteger(sessionLimit) && sessionLimit > 0) {
     const current = limits.maxRecordedOperations;
     limits.maxRecordedOperations = current === null || current === undefined
       ? sessionLimit : Math.min(current, sessionLimit);
   }
   return limits;
+}
+
+// No self-elevation (task 259, H-11): a task's own meta path may tighten
+// or keep its effective ceilings but never raise any of them. Raising a
+// limit, disabling a measure with null, or de-enrolling (budget: null)
+// all raise the EFFECTIVE ceiling computed by the loader, so each is
+// refused with BUDGET_SELF_ELEVATION and no effects. Legitimate elevation
+// flows through the layers above the task executing the work: the plan
+// budget (which the loader honors where the task declares no stricter
+// cap) and the budget declared at creation/recreation time. Callers must
+// invoke this BEFORE applying a task-record budget change.
+export function assertTaskBudgetChangeNotElevating(ctx, currentTask, nextBudget) {
+  const { plan } = resolveBudgetEnrollment(ctx, currentTask, null);
+  const before = effectiveBudgetLimits(currentTask, { plan });
+  const after = effectiveBudgetLimits({ budget: nextBudget }, { plan });
+  const ceiling = (v) => (Number.isSafeInteger(v) ? v : Infinity);
+  const raised = BUDGET_LIMIT_KEYS.filter((key) =>
+    ceiling(after[key]) > ceiling(before[key]));
+  if (raised.length > 0) {
+    throw err('BUDGET_SELF_ELEVATION',
+      'a task cannot raise its own effective budget limits via meta update '
+      + `(${raised.join(', ')}); elevation requires the plan layer or a `
+      + 'budget declared at creation');
+  }
 }
 
 export function budgetUsage(ledger, now = new Date().toISOString()) {
