@@ -181,8 +181,10 @@ under a different key declares `supersedesKeyId`; `journal verify`
 authenticates that rotation chain and uses the complete keyring rather than
 only the active key. A manual key replacement without a signed rotation
 breaks verification instead of silently continuing.
-The rotation primitive exists in core; its CLI verb remains an additive
-command-surface registration.
+The CLI verb already exists on the surface: `journal rotate-key` (see the
+[CLI reference](../cli-reference.md)). Rotation requires the current
+active key to sign the transition; without it there is no valid rotation
+(see the next subsection).
 
 ```text
 scopegrain journal checkpoint --project PATH [--config REL] [--apply]
@@ -201,29 +203,262 @@ concrete digest of the last checkpoint (external anchoring) and
 Verification is recomputable by third parties: the full design is in
 [records-integrity-design](../records-integrity-design.md).
 
-### If you lose the key or it is compromised
+### Runbook 1: lost or compromised integrity key
 
-- **Rotating is not recovering.** `journal rotate-key` requires the
-  current active key to sign the transition; without it there is no
-  valid rotation. Replacing the key by hand without a signed record
-  breaks `journal verify` instead of silently continuing: that is the
-  intended behaviour, not an error to patch by deleting checkpoints.
-- **Loss of the active key.** Checkpoints already issued remain
-  verifiable against the preserved public keyring, but no new
-  checkpoints can be issued and the chain cannot continue. The way out
-  is to restore key and state from backup (the complete copy of
-  `<paths.state>/integrity/` together with the journal, not only the
-  key) and verify with `journal verify`. Without a backup, the journal
-  continues unsealed: `verify` will report it over new entries and the
-  later history will lack signed checkpoints until a new key is issued
-  as a separate genesis, which does not continue the prior chain for
-  trust purposes.
-- **Compromise.** If you still control the key, rotate immediately, but
-  treat the rotation record signed by the compromised key as suspect
-  and anchor the last known-good digest off this machine as soon as
-  possible. If you do not control it, assume every checkpoint after
-  the compromise date is unreliable.
-- **Prevention.** Export the anchor (`journal export-anchor`) and store
-  the digest and the public key off this machine: it is the only copy
-  that protects you if key and journal are lost at the same time.
+Symptoms distinguishing each case (verified against the current CLI on a
+fixture with a sealed journal; hashes and `keyId`s vary per project).
+First coordinate writer inactivity: without it, a checkpoint mid-write
+can mix this runbook's symptoms with runbook 3's. Run
+`journal verify --project PATH --fail-on-error` and read the whole
+`checks` list, not just the aggregate: `ok: false` with
+`--fail-on-error` propagates exit 1 on stderr; without the flag the
+process exits 0 even when `ok` is `false`.
+
+| Case | `journal verify` | Additional signal |
+| --- | --- | --- |
+| Private key lost, public present (includes a tree restored from the plain bundle, which excludes the private key by design) | `ok: true`, `signed: true`: sealed history verifies against the public keyring alone | New writes go unsealed: `head-sequence.headSequence` > `checkpointSequence` in `lastCheckpoint` and `head-anchor.detail.sealed: false`. `journal rotate-key` (preview) fails exit 1 `INTEGRITY_KEY_NOT_FOUND` |
+| Both keys absent, or only the public key absent | `ok: false`, `signed: false`, sole failing check `checkpoint-signatures` with `detail.reason: "public key missing"`; every other layer green | `doctor`'s `integrity-key` check absent or false depending on ACL; it cannot by itself tell private from public loss |
+| Key compromised, still under your control | `ok: true` (the signature is still cryptographically valid) | No symptom in `verify`: this is a custody fact, not a verification fact |
+
+> **Verified trap — do not use `journal checkpoint --apply` to
+> "regenerate" a lost key.** With the private key absent and the public
+> one present, the command fails exit 1 with `INTERNAL` and, before
+> failing, writes a new private key to `integrity/journal-ed25519.key`
+> that no longer matches the preserved public key (a later `rotate-key`
+> answers `INTEGRITY_KEY_MISMATCH`). With both absent and prior
+> checkpoints present, it fails `INTEGRITY_KEY_ROTATION_INVALID`
+> ("checkpoint signing key changed without a valid rotation chain") and
+> leaves the new pair fully written, which does not verify the history
+> either (`keyId differs from the local public key`). In both cases the
+> partial output mutates state: any pair generated after the loss is
+> junk to remove before restoring the real custody (step 2). No product
+> verb re-issues a fresh genesis over an existing
+> `checkpoints.jsonl`.
+
+Procedure:
+
+1. **Classify the case** with the table above and record the good
+   `keyId`: `lastCheckpoint.keyId` from `journal verify`, or the
+   exported anchor's `publicKey.keyId` (prevention step below). That
+   `keyId` is the reference every key file appearing afterwards is
+   checked against.
+2. **Remove any spurious pair** generated after the loss: if
+   `integrity/journal-ed25519.key` exists but `journal rotate-key`
+   answers `INTEGRITY_KEY_MISMATCH`, or the files' `keyId` is not step
+   1's, set them aside outside the tree (evidence copy, never deleted
+   outright yet) and restore only material whose `keyId` matches.
+   Rotating is not recovering: `journal rotate-key` requires the
+   current active key to sign the transition; without it there is no
+   valid rotation, and replacing the key by hand without a signed
+   record breaks `journal verify` by design.
+3. **With the private key in separate custody** (the plain bundle never
+   contains it: it is excluded as `BACKUP_ENTRY_EXCLUDED` /
+   `private-integrity-key`): restore the complete
+   `<paths.state>/integrity/` tree —private, public and `rotations/`—
+   together with the journal, not only the `.key` file, and verify:
+
+   ```text
+   scopegrain journal verify --project PATH --fail-on-error
+   scopegrain journal checkpoint --project PATH --apply
+   scopegrain journal verify --project PATH --fail-on-error
+   ```
+
+   After each step you may literally assert: after the first `verify`,
+   `ok: true` and `signed: true` against the restored keyring; after
+   `checkpoint --apply`, a new checkpoint under the same `keyId`
+   (previous sequence + 1); after the second `verify`, additionally
+   `headSequence == checkpointSequence` and
+   `head-anchor.detail.sealed: true` (no unsealed tail remains). There
+   is no verb to copy the key: copying the custody file is a manual
+   operator action (procedure in [lifecycle](../lifecycle.md)).
+4. **Only the public key missing** (private present): the only
+   self-repairing case without external custody —
+   `journal checkpoint --apply` regenerates the `.pub` from the
+   private key (same `keyId`) and issues the next checkpoint;
+   `journal verify --fail-on-error` must return to `ok: true`,
+   `signed: true`. Verified this way on a fixture.
+5. **Compromise with control of the key:** first anchor the last known
+   good digest off this machine (`journal export-anchor --apply`
+   leaves the artifact under `<paths.state>/integrity/`; copy it out),
+   then rotate: `journal rotate-key` preview (plan fields:
+   `previousKeyId`, `rotationSeq`, `rotationPath`, `createOnly: true`,
+   `checkpointChain: "continues"`), `--apply`, a
+   `journal checkpoint --apply`, and
+   `journal verify --fail-on-error` (the `checkpoint-signatures` check
+   then reports the new `activeKeyId`, `keyIds` with old and new keys,
+   and `rotationCount >= 1`). Treat the rotation record signed by the
+   compromised key as suspect —it authenticates the transition, but
+   the doubtful key signed it— and destroy the compromised custody
+   copy yourself: rotation does not erase the old key. If you do not
+   control the key, assume every checkpoint after the compromise date
+   is unreliable, even though `verify` says `ok: true`.
+6. **Ongoing prevention:** export the anchor and store the digest and
+   public key off this machine; cross-check at every audit with
+   `journal verify --expect-digest HEX` (a false `expect-digest` check
+   with `{expected, actual}` exposes rollback or substitution against
+   the external anchor) and with `journal verify-anchor FILE` over the
+   exported artifact.
+
+**Irrecoverable, stated plainly:** without a copy of the private key in
+any custody, this journal never seals again: there is no product path
+to continue the chain or to re-issue a genesis over the existing
+history. What does survive, if the public key is preserved (do not
+delete it "to start over": without it not even past history verifies
+locally), is the verifiability of already-issued checkpoints; new
+writes continue unsealed (normal commit, auto-seal silently skipped
+and, if a seal attempt fails, the error lands as a warning on the
+writing operation). The unsealed tail is always read by comparing
+`head-sequence.detail.headSequence` against
+`lastCheckpoint.headSequence`: an `ok: true` with a larger tail is
+intact history without a fresh signature. Declaring the chain closed
+at the last anchored checkpoint is an owner decision; substituting a
+fresh state (or deleting `checkpoints.jsonl` to force a genesis)
+destroys the signed evidence and is outside this runbook: stop and
+escalate to the owner before any deletion.
+
+### Runbook 2: corrupt journal or malformed `head.json`
+
+Diagnosis: run `journal verify --project PATH --fail-on-error` and map
+the failing check; a check absent from the output is not a `true`
+(verified on a deliberately damaged fixture):
+
+| Failing check in `journal verify` | Meaning |
+| --- | --- |
+| `checkpoints-file` with `detail.status: "malformed"` and `reason: "checkpoints file has unterminated tail"` | Checkpoint append truncated (crash or ENOSPC mid-write). It is the only check in the output: `verify` returns early with `ok: false`, `signed: false` |
+| `checkpoint-format` with `{line, code, message}` | A complete line does not parse or is not canonical JSON |
+| `checkpoint-chain` with `{line, field}` | `checkpointSeq`, `prevCheckpointDigest` or `headSequence` break the chain between checkpoints |
+| `checkpoint-signatures` (`public key missing`, `keyId differs from the local public key`, `invalid signature`, `no signed rotation chain connects the checkpoint keys`) | See runbook 1 |
+| `journal-head` with `reason: "head.json missing"` | History exists (`operations/`, `outbox/` or archive) without a head: `signed: true` may still hold, but `ok: false` and the head/chain checks are skipped |
+| `journal-head` with `JOURNAL_MALFORMED` ("malformed journal head" / "journal head has invalid fields") | Unreadable JSON or fields outside the contract (`schemaVersion`, `lastSequence`, `activeOperation` shape, non-hash `chainHead`). `journal list` and `journal checkpoint --apply` fail with the same code, exit 1 |
+| `journal-quiescent` false with `activeOperation` | Valid head but an operation in flight: explicit recovery (sections above), not corruption |
+| `event-chain` false and `checkpoint-anchor` true | Only the head's `chainHead` diverges from the persisted intents; the sealed prefix still matches |
+| `event-chain` and `checkpoint-anchor` both false, with the same `actual` | The persisted intent history diverges from the signed prefix: rewritten or altered history. `signed: true` means checkpoint-to-checkpoint signatures are valid, not that current events are the sealed ones |
+| `head-anchor` with `sealed: false` (always `ok: true`) | Informational: writes after the last checkpoint. Compare `headSequence` against `checkpointSequence`; alone it is not damage |
+| `expect-digest` false with `{expected, actual}` | The last checkpoint is not the digest anchored off-machine (rollback or substitution) |
+
+Cross-check with `doctor --project PATH`: its `journal` check reports
+the same states in text ("journal head unreadable: ...", "journal head
+is missing while history exists", invalid fields, active operation)
+and carries a `fix` field pointing at restoring the head from the
+`backup`. Note: `doctor`'s `integrity-key` check only speaks about the
+`.key` file's ACL, not about whether the pair matches.
+
+Repair order (there is no repair verb and no automatic rebuild;
+corrupt histories fail closed):
+
+1. **Stop writers and workers** and copy the evidence as-is:
+   `<paths.state>/journal/` and `<paths.state>/integrity/` to a
+   destination outside the tree, before touching anything. Every later
+   repair is checked against that copy.
+2. **Restore only the damaged artifact from a verified bundle**
+   (backup/restore procedure in [lifecycle](../lifecycle.md)): the
+   bundle holds `head.json`, `checkpoints.jsonl`, operations,
+   snapshots and the public keyring with a per-file sha256 in its
+   manifest. The `restore --apply` verb is create-only (it fills gaps,
+   never overwrites the live tree), so putting one file back into the
+   live tree is a manual operator copy from the verified bundle copy,
+   re-hashing against the manifest before copying.
+3. **Verify in this order, without skipping steps:**
+
+   ```text
+   scopegrain journal verify --project PATH --fail-on-error
+   scopegrain doctor --project PATH
+   ```
+
+   You may assert the repair only if the first command yields
+   `ok: true` and `signed: true` with the usual nine checks green
+   (`checkpoints-file`, `checkpoint-format`, `checkpoint-chain`,
+   `checkpoint-signatures`, `journal-head`, `head-sequence`,
+   `head-anchor`, `event-chain`, `checkpoint-anchor`) and `doctor`'s
+   `journal` check passes. `head-anchor.detail.sealed: false` with
+   `headSequence > checkpointSequence` means a complete repair with a
+   new unsealed tail: issue `journal checkpoint --apply` (requires a
+   journal with no active operation) and repeat the `verify`.
+4. **Never seal over corruption to "fix" it:** with a malformed head,
+   `journal checkpoint --apply` fails `JOURNAL_MALFORMED`; with a
+   well-formed but altered head `chainHead`, it would seal the false
+   value into a new checkpoint and `event-chain` would stay false
+   against it. Do not hand-edit complete `checkpoints.jsonl` lines or
+   head fields either: the result is state no check has signed.
+
+**When to declare the loss** (and stop, escalating to the owner): there
+is no bundle with an intact copy of the damaged artifact (or its sha256
+does not match the manifest), the head is missing or malformed with no
+head backup, or `event-chain` and `checkpoint-anchor` both come out
+false with the same `actual`. The only admissible manual exception
+without a bundle is the truncated append (`unterminated tail`):
+removing only the partial, unterminated tail —never a complete line—
+returns the file to its last signed state, and even then it requires
+owner approval and a green step-3 `verify` before proceeding.
+Declaring the loss means recording the last anchored
+`lastCheckpoint.digest`, keeping the step-1 evidence copy, and deciding
+with the owner whether the journal continues unsealed or the state is
+substituted; the product does not rebuild heads or histories on its
+own.
+
+### Runbook 3: ENOSPC during writing
+
+The failure belongs to the host (disk full), not the journal: the
+honest cursor is that the real host ENOSPC root cause is still
+unestablished and the automated coverage is injection of the error
+code at `fs.writeSync`, not a truly exhausted filesystem (the ENOSPC
+section of [verification](../verification.md) and the declared
+limitation in [known-limitations](../known-limitations.md)). What the
+tests do pin (`tests/enospc.test.mjs`) is the fail-closed behaviour
+across the four windows, which is what the operator observes:
+
+| Write window | Observable state after the failure |
+| --- | --- |
+| Head reservation | Nothing persists: no new head, intent, outbox, published source or temp files. With space freed, the retry commits exactly one operation |
+| Intent write | Readable head with a reserved `activeOperation` and a consumed sequence; no commit, outbox or source. Every new write fails `JOURNAL_RECOVERY_REQUIRED` until the operation is resolved |
+| Source publication | `unconfirmed`/`prepared` operation, absent source, head with active pointer: recovery admits only `abandon-prepared` |
+| Commit marker | Source applied but no `commit.json`; `finalize-committed` is refused (`JOURNAL_RECOVERY_CONFLICT`). Only `abandon-prepared`, which preserves already-applied bytes without reverting them |
+
+Procedure:
+
+1. **Free space on the host** (an operating-system action, outside the
+   product; in this repo the historical `tests/.tmp` accumulation is
+   bounded by the sweep documented in
+   [verification](../verification.md)). Do not blindly retry the
+   write: if windows 2–4 left an active operation, the retry is
+   refused and state does not advance on its own.
+2. **Identify the blocked operation** and its digest:
+
+   ```text
+   scopegrain journal list --project PATH
+   scopegrain journal show OPERATION --project PATH
+   ```
+
+   If `journal list` fails with `JOURNAL_MALFORMED` on the head, the
+   damage is no longer just ENOSPC: switch to runbook 2.
+3. **Resolve with the explicit recovery of the sections above** (JSON
+   file with `action`, `expectedIntentDigest` from `journal show` and
+   `reason`; preview without `--apply`, application with `--apply`).
+   In windows 2–4 the honest action is `abandon-prepared`: it consumes
+   the reserved sequence (never rewinds), preserves any
+   already-applied bytes and leaves the source for separate manual
+   review. `finalize-committed` only with a valid commit marker
+   present.
+4. **Verify the exit:**
+
+   ```text
+   scopegrain journal verify --project PATH --fail-on-error
+   scopegrain doctor --project PATH
+   ```
+
+   Assertable after the step: head with no active operation, green
+   `verify` (with runbook 1's unsealed-tail caveat if auto-seal failed
+   on the same ENOSPC) and `doctor`'s `journal` check with no pending
+   recovery failure. If `checkpoints.jsonl` was left with a truncated
+   tail (`unterminated tail` under `checkpoints-file`), the append hit
+   a full disk in the wrong window: follow runbook 2 from its step 1.
+
+**Honest limits:** a real write against an exhausted filesystem can
+split bytes in ways `fs.writeSync` injection does not simulate
+(partial OS writes, filesystem journaling); therefore, after any real
+ENOSPC the order is `verify` + `doctor` before declaring the journal
+healthy, and restoration from bundle (runbook 2) if any check comes
+out false. The journal does not free space, rotate foreign temp files
+or turn an `abandon-prepared` into a commit: the unconfirmed is kept
+as evidence and resolved outside, by hand.
 

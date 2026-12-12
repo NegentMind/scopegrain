@@ -712,6 +712,24 @@ commit). No reproduce el ENOSPC real del host: simula el codigo de error en
 el punto exacto de fallo, sin privilegios. La causa raiz sigue sin
 establecerse.
 
+Runbook operativo ENOSPC (sintesis; el procedimiento completo es el
+canonico en [journal-recovery](journal-recovery.md)): ante un
+`ENOSPC` real durante una escritura journaled, el journal falla
+cerrado en una de las cuatro ventanas fijadas por
+`tests/enospc.test.mjs` —reserva de head (no persiste nada), intent
+(head con operacion activa reservada), publicacion de fuente
+(`unconfirmed`/`prepared` sin fuente) y marcador de commit (fuente
+aplicada sin `commit.json`)— y las ventanas 2-4 bloquean escrituras
+nuevas con `JOURNAL_RECOVERY_REQUIRED` hasta resolver la operacion
+con `journal recover` (`abandon-prepared`; la secuencia consumida no
+retrocede y los bytes ya aplicados se preservan). Si el append de
+`checkpoints.jsonl` quedo truncado, `journal verify` lo reporta como
+`checkpoints-file` malformado (`unterminated tail`) y aplica el
+runbook de corrupcion. Secuencia de salida siempre:
+`journal verify --fail-on-error` + `doctor` antes de declarar el
+journal sano (la cobertura es inyeccion en `fs.writeSync`, no un
+filesystem real agotado: ver `docs/known-limitations.md` n.º 16).
+
 ## Latencia de arranque del CLI
 
 Metodo: `hyperfine` (o el minimo de N corridas temporizadas si no esta

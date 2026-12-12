@@ -701,6 +701,23 @@ reservation, intent, source publication and commit marker). It does not
 reproduce the host's real ENOSPC: it simulates the error code at the exact
 failure point, without privileges. The root cause remains unestablished.
 
+Operational ENOSPC runbook (summary; the full procedure is canonical in
+[journal-recovery](journal-recovery.md)): on a real `ENOSPC` during a
+journaled write, the journal fails closed in one of the four windows
+pinned by `tests/enospc.test.mjs` —head reservation (nothing persists),
+intent (readable head with a reserved active operation), source
+publication (`unconfirmed`/`prepared` with no source) and commit marker
+(source applied without `commit.json`)— and windows 2–4 block new writes
+with `JOURNAL_RECOVERY_REQUIRED` until the operation is resolved via
+`journal recover` (`abandon-prepared`; the consumed sequence never
+rewinds and already-applied bytes are preserved). If the
+`checkpoints.jsonl` append was left truncated, `journal verify` reports
+it as a malformed `checkpoints-file` (`unterminated tail`) and the
+corruption runbook applies. Exit sequence is always
+`journal verify --fail-on-error` + `doctor` before declaring the journal
+healthy (the coverage is injection at `fs.writeSync`, not a truly
+exhausted filesystem: see `docs/known-limitations.md` no. 16).
+
 ## CLI startup latency
 
 Method: `hyperfine` (or the minimum of N timed runs when unavailable)

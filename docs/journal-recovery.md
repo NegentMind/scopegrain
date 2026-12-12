@@ -201,29 +201,267 @@ digest concreto del ultimo checkpoint (anclaje externo) y
 La verificacion es recomputable por terceros: el diseno completo esta en
 [records-integrity-design](records-integrity-design.md).
 
-### Si pierdes la clave o se ve comprometida
+### Runbook 1: perdida o compromiso de la clave de integridad
 
-- **Rotar no es recuperar.** `journal rotate-key` exige la clave activa
-  vigente para firmar la transicion; sin ella no existe rotacion valida.
-  Reemplazar la clave a mano sin registro firmado rompe `journal verify`
-  en vez de continuar en silencio: es el comportamiento buscado, no un
-  error a parchear borrando checkpoints.
-- **Perdida de la clave activa.** Los checkpoints ya emitidos siguen
-  siendo verificables contra el keyring publico conservado, pero no se
-  pueden emitir checkpoints nuevos ni continuar la cadena. La salida es
-  restaurar clave y estado desde backup (la copia completa de
-  `<paths.state>/integrity/` junto con el journal, no solo la clave) y
-  verificar con `journal verify`. Sin backup, el journal continua sin
-  sellar: `verify` lo reportara sobre lo nuevo y la historia posterior
-  carecera de checkpoints firmados hasta re-emitir una clave nueva como
-  genesis separada, que no continua la cadena anterior a efectos de
-  confianza.
-- **Compromiso.** Si aun controlas la clave, rota de inmediato, pero
-  trata el registro de rotacion firmado por la clave comprometida como
-  sospechoso y ancla el ultimo digest conocido bueno fuera de la
-  maquina cuanto antes. Si no la controlas, asume que todo checkpoint
-  posterior a la fecha de compromiso no es fiable.
-- **Prevencion.** Exporta el anchor (`journal export-anchor`) y guarda
-  el digest y la clave publica fuera de esta maquina: es la unica
-  copia que protege si se pierden clave y journal a la vez.
+Sintomas que distinguen cada caso (verificados contra el CLI actual en un
+fixture con un journal sellado; los hashes y `keyId` varian por proyecto).
+Primero coordine la inactividad de escritores: sin ella, un checkpoint a
+media escritura puede mezclar sintomas de este runbook con el runbook 3.
+Ejecute `journal verify --project PATH --fail-on-error` y lea la lista
+`checks` entera, no solo el agregado: `ok: false` con `--fail-on-error`
+propaga exit 1 por stderr; sin el flag, el proceso sale 0 aunque `ok`
+sea `false`.
+
+| Caso | `journal verify` | Senal adicional |
+| --- | --- | --- |
+| Privada perdida, publica presente (incluye arbol restaurado desde el bundle plano, que excluye la privada por diseno) | `ok: true`, `signed: true`: la historia sellada verifica solo con el keyring publico | Escrituras nuevas sin sellar: `head-sequence.headSequence` > `checkpointSequence` en `lastCheckpoint` y `head-anchor.detail.sealed: false`. `journal rotate-key` (preview) falla exit 1 `INTEGRITY_KEY_NOT_FOUND` |
+| Ambas claves ausentes, o solo la publica ausente | `ok: false`, `signed: false`, unico check falso `checkpoint-signatures` con `detail.reason: "public key missing"`; el resto de capas en verde | `doctor` check `integrity-key` ausente o en falso segun ACL; no distingue por si solo privada de publica |
+| Clave comprometida, aun bajo tu control | `ok: true` (la firma sigue siendo criptograficamente valida) | Sin sintoma en `verify`: es un hecho de custodia, no de verificacion |
+
+> **Trampa verificada — no use `journal checkpoint --apply` para
+> "regenerar" una clave perdida.** Con la privada ausente y la publica
+> presente, el comando falla exit 1 con `INTERNAL` y, antes de fallar,
+> escribe una clave privada nueva en `integrity/journal-ed25519.key`
+> que ya no corresponde a la publica conservada (un `rotate-key`
+> posterior responde `INTEGRITY_KEY_MISMATCH`). Con ambas ausentes y
+> checkpoints previos, falla `INTEGRITY_KEY_ROTATION_INVALID`
+> ("checkpoint signing key changed without a valid rotation chain")
+> y deja escrito el par nuevo completo, que tampoco verifica la
+> historia (`keyId differs from the local public key`). En ambos casos
+> la salida parcial muta el estado: cualquier par generado despues de
+> la perdida es basura a retirar antes de restaurar la custodia real
+> (paso 2). No existe un verbo de producto que re-emita una genesis
+> nueva sobre un `checkpoints.jsonl` existente.
+
+Procedimiento:
+
+1. **Clasifique el caso** con la tabla de arriba y anote el `keyId`
+   bueno: `lastCheckpoint.keyId` de `journal verify`, o el
+   `publicKey.keyId` del anchor exportado (paso de prevencion). Ese
+   `keyId` es la referencia contra la que se contrasta cada fichero de
+   clave que aparezca despues.
+2. **Retire cualquier par espurio** generado tras la perdida: si
+   `integrity/journal-ed25519.key` existe pero `journal rotate-key`
+   responde `INTEGRITY_KEY_MISMATCH`, o el `keyId` de los ficheros no
+   es el del paso 1, apartelos fuera del arbol (copia de evidencia,
+   nunca borrado directo todavia) y restaure solo material cuyo
+   `keyId` coincida. Rotar no es recuperar: `journal rotate-key`
+   exige la clave activa vigente para firmar la transicion; sin ella
+   no existe rotacion valida, y reemplazar la clave a mano sin
+   registro firmado rompe `journal verify` por diseno.
+3. **Con custodia separada de la privada** (el bundle plano nunca la
+   contiene: sale excluida como `BACKUP_ENTRY_EXCLUDED` /
+   `private-integrity-key`): restaure el arbol completo de
+   `<paths.state>/integrity/` —privada, publica y `rotations/`— junto
+   con el journal, no solo el fichero `.key`, y verifique:
+
+   ```text
+   scopegrain journal verify --project PATH --fail-on-error
+   scopegrain journal checkpoint --project PATH --apply
+   scopegrain journal verify --project PATH --fail-on-error
+   ```
+
+   Tras cada paso puede afirmar, literalmente: tras el primer
+   `verify`, `ok: true` y `signed: true` contra el keyring restaurado;
+   tras `checkpoint --apply`, un checkpoint nuevo con el mismo
+   `keyId` (secuencia anterior + 1); tras el segundo `verify`,
+   ademas, `headSequence == checkpointSequence` y
+   `head-anchor.detail.sealed: true` (no queda cola sin sellar).
+   No hay verbo para copiar la clave: la copia del fichero de
+   custodia es manual y del operador (procedimiento en
+   [lifecycle](lifecycle.md)).
+4. **Solo falta la publica** (privada presente): es el unico caso
+   auto-reparable sin custodia externa: `journal checkpoint --apply`
+   regenera el `.pub` desde la privada (mismo `keyId`) y emite el
+   siguiente checkpoint; `journal verify --fail-on-error` debe volver
+   a `ok: true`, `signed: true`. Verificado asi en fixture.
+5. **Compromiso con control de la clave:** ancle primero el ultimo
+   digest bueno fuera de la maquina (`journal export-anchor --apply`
+   deja el artefacto en `<paths.state>/integrity/`; copielo fuera) y
+   despues rote: preview de `journal rotate-key` (campos `plan`:
+   `previousKeyId`, `rotationSeq`, `rotationPath`, `createOnly: true`,
+   `checkpointChain: "continues"`), `--apply`, un
+   `journal checkpoint --apply` y `journal verify --fail-on-error`
+   (el check `checkpoint-signatures` reporta entonces `activeKeyId`
+   nuevo, `keyIds` con la clave vieja y la nueva, y
+   `rotationCount >= 1`). Trate el registro de rotacion firmado por la
+   clave comprometida como sospechoso —autentica la transicion, pero
+   lo firma la clave en duda— y destruya usted mismo la copia
+   comprometida en custodia: la rotacion no borra la clave vieja.
+   Si no controlas la clave, asuma que todo checkpoint posterior a la
+   fecha de compromiso no es fiable, aunque `verify` diga `ok: true`.
+6. **Prevencion continua:** exporte el anchor y guarde el digest y la
+   clave publica fuera de esta maquina; contraste en cada auditoria
+   con `journal verify --expect-digest HEX` (un `expect-digest` falso
+   en `checks` con `{expected, actual}` delata rollback o sustitucion
+   frente al ancla externa) y con `journal verify-anchor FILE` sobre
+   el artefacto exportado.
+
+**Irrecuperable, declarado:** sin copia de la clave privada en
+ninguna custodia, este journal no vuelve a sellarse: no hay camino de
+producto para continuar la cadena ni para re-emitir una genesis sobre
+la historia existente. Lo que si sobrevive, si la publica se conserva
+(no la borre "para empezar de cero": sin publica, ni siquiera la
+historia pasada verifica localmente), es la verificabilidad de los
+checkpoints ya emitidos; las escrituras nuevas continuan sin sellar
+(commit normal, auto-sello omitido en silencio y, si un intento de
+sello falla, el error queda como warning de la operacion que
+escribio). La cola sin sellar se lee siempre comparando
+`head-sequence.detail.headSequence` contra
+`lastCheckpoint.headSequence`: un `ok: true` con cola mayor es
+historia integra pero sin firma nueva. Declarar la cadena cerrada en
+el ultimo checkpoint anclado es una decision del owner; sustituir el
+estado por uno nuevo (o borrar `checkpoints.jsonl` para forzar una
+genesis) destruye la evidencia firmada y queda fuera de este runbook:
+pare y escale al owner antes de cualquier borrado.
+
+### Runbook 2: journal corrupto o `head.json` malformado
+
+Diagnostico: ejecute `journal verify --project PATH --fail-on-error` y
+mapee el check falso; la ausencia de un check en la salida no es un
+`true` (verificado en fixture danado a proposito):
+
+| Check falso en `journal verify` | Significado |
+| --- | --- |
+| `checkpoints-file` con `detail.status: "malformed"` y `reason: "checkpoints file has unterminated tail"` | Append de checkpoint truncado (crash o ENOSPC a mitad de escritura). Es el unico check de la salida: `verify` retorna temprano con `ok: false`, `signed: false` |
+| `checkpoint-format` con `{line, code, message}` | Una linea completa no parsea o no es JSON canonico |
+| `checkpoint-chain` con `{line, field}` | `checkpointSeq`, `prevCheckpointDigest` o `headSequence` rompen la cadena entre checkpoints |
+| `checkpoint-signatures` (`public key missing`, `keyId differs from the local public key`, `invalid signature`, `no signed rotation chain connects the checkpoint keys`) | Ver runbook 1 |
+| `journal-head` con `reason: "head.json missing"` | Hay historia (`operations/`, `outbox/` o archivo) sin head: `signed: true` puede seguir presente, pero `ok: false` y los checks de head/cadena se omiten |
+| `journal-head` con `JOURNAL_MALFORMED` ("malformed journal head" / "journal head has invalid fields") | JSON ilegible o campos fuera de contrato (`schemaVersion`, `lastSequence`, forma de `activeOperation`, `chainHead` no hash). `journal list` y `journal checkpoint --apply` fallan con el mismo codigo, exit 1 |
+| `journal-quiescent` falso con `activeOperation` | Head valido pero operacion en curso: recuperacion explicita (secciones superiores), no corrupcion |
+| `event-chain` falso y `checkpoint-anchor` verdadero | Solo diverge el `chainHead` del head frente a los intents persistidos; el prefijo sellado sigue coincidiendo |
+| `event-chain` y `checkpoint-anchor` falsos, con el mismo `actual` | La historia de intents persistida diverge del prefijo firmado: historia reescrita o alterada. `signed: true` describe que las firmas entre checkpoints son validas, no que los eventos actuales sean los sellados |
+| `head-anchor` con `sealed: false` (siempre `ok: true`) | Informativo: escrituras posteriores al ultimo checkpoint. Comparar `headSequence` contra `checkpointSequence`; por si solo no es dano |
+| `expect-digest` falso con `{expected, actual}` | El ultimo checkpoint no es el digest anclado fuera de la maquina (rollback o sustitucion) |
+
+Contraste cruzado con `doctor --project PATH`: el check `journal`
+reporta en texto los mismos estados ("journal head unreadable: ...",
+"journal head is missing while history exists", campos invalidos,
+operacion activa) y trae un campo `fix` que apunta a restaurar el
+head desde el `backup`. Ojo: el check `integrity-key` de `doctor`
+solo habla de ACL del fichero `.key`, no de si el par casa.
+
+Orden de reparacion (no existe verbo de reparacion ni reconstruccion
+automatica; los historiales corruptos fallan cerrados):
+
+1. **Pare escritores y trabajadores** y copie tal cual la evidencia:
+   `<paths.state>/journal/` y `<paths.state>/integrity/` a un destino
+   fuera del arbol, antes de tocar nada. Toda reparacion posterior se
+   contrasta contra esa copia.
+2. **Restaure solo el artefacto danado desde un bundle verificado**
+   (procedimiento de backup/restore en [lifecycle](lifecycle.md)):
+   el bundle guarda `head.json`, `checkpoints.jsonl`, operaciones,
+   snapshots y el keyring publico con sha256 por fichero en su
+   manifiesto. El verbo `restore --apply` es create-only (rellena
+   huecos, nunca sobrescribe el arbol vivo), asi que la reposicion de
+   un fichero concreto en el arbol real es una copia manual del
+   operador desde la copia verificada del bundle, rehaciendo el hash
+   contra el manifiesto antes de copiar.
+3. **Verifique en este orden, sin saltarse pasos:**
+
+   ```text
+   scopegrain journal verify --project PATH --fail-on-error
+   scopegrain doctor --project PATH
+   ```
+
+   Puede afirmar la reparacion solo si el primer comando da
+   `ok: true` y `signed: true` con los nueve checks habituales en
+   verde (`checkpoints-file`, `checkpoint-format`,
+   `checkpoint-chain`, `checkpoint-signatures`, `journal-head`,
+   `head-sequence`, `head-anchor`, `event-chain`,
+   `checkpoint-anchor`) y el check `journal` de `doctor` pasa.
+   `head-anchor.detail.sealed: false` con
+   `headSequence > checkpointSequence` significa reparacion completa
+   pero cola nueva sin sellar: emita `journal checkpoint --apply`
+   (exige journal sin operacion activa) y repita el `verify`.
+4. **Nunca selle sobre corrupcion para "arreglarla":** con el head
+   malformado, `journal checkpoint --apply` falla
+   `JOURNAL_MALFORMED`; con un `chainHead` de head alterado pero con
+   formato valido, sellaria el valor falso en un checkpoint nuevo y
+   `event-chain` seguiria falso contra el. Tampoco edite a mano
+   lineas completas de `checkpoints.jsonl` ni campos del head: el
+   resultado es un estado que ningun check ha firmado.
+
+**Cuando declarar la perdida** (y parar, escalando al owner): no hay
+bundle con copia intacta del artefacto danado (o su sha256 no casa
+con el manifiesto), el head falta o es malformado sin backup del
+head, o `event-chain` y `checkpoint-anchor` salen ambos falsos con el
+mismo `actual`. La unica excepcion manual admisible sin bundle es el
+append truncado (`unterminated tail`): retirar solo la cola parcial
+sin terminar —nunca una linea completa— devuelve el fichero a su
+ultimo estado firmado, y aun asi exige aprobacion del owner y el
+`verify` del paso 3 en verde antes de seguir. Declarar la perdida
+significa fijar por escrito el ultimo `lastCheckpoint.digest`
+anclado, conservar la copia de evidencia del paso 1 y decidir con el
+owner si el journal sigue sin sellar o se sustituye el estado; el
+producto no reconstruye heads ni historias por su cuenta.
+
+### Runbook 3: ENOSPC durante la escritura
+
+El fallo es del host (disco lleno), no del journal: el cursor de
+verdad es que causa raiz del ENOSPC real del host sigue sin
+establecerse y la cobertura automatica es inyeccion del codigo de
+error en `fs.writeSync`, no un disco real agotado (seccion ENOSPC de
+[verification](verification.md) y limitacion declarada en
+[known-limitations](known-limitations.md)). Lo que si esta fijado
+por tests (`tests/enospc.test.mjs`) es el comportamiento fail-closed
+en las cuatro ventanas, que es lo que el operador observa:
+
+| Ventana de escritura | Estado observable tras el fallo |
+| --- | --- |
+| Reserva del head | No persiste nada: sin head nuevo, sin intent, sin outbox, sin fuente publicada ni temporales. Liberado el espacio, el reintento commitea exactamente una operacion |
+| Escritura del intent | Head legible con `activeOperation` reservado y secuencia consumida; sin commit, sin outbox ni fuente. Toda escritura nueva falla `JOURNAL_RECOVERY_REQUIRED` hasta resolver la operacion |
+| Publicacion de la fuente | Operacion `unconfirmed`/`prepared`, fuente ausente, head con puntero activo: la recuperacion solo admite `abandon-prepared` |
+| Marcador de commit | Fuente aplicada pero sin `commit.json`; `finalize-committed` se rechaza (`JOURNAL_RECOVERY_CONFLICT`). Solo `abandon-prepared`, que preserva los bytes ya aplicados sin revertirlos |
+
+Procedimiento:
+
+1. **Libere espacio en el host** (accion del sistema operativo,
+   fuera del producto; en este repo la acumulacion historica de
+   `tests/.tmp` esta acotada por el barrido documentado en
+   [verification](verification.md)). No reintente la escritura a
+   ciegas: si la ventana 2, 3 o 4 dejo una operacion activa, el
+   reintento sera rechazado y el estado no avanza solo.
+2. **Identifique la operacion** bloqueada y su digest:
+
+   ```text
+   scopegrain journal list --project PATH
+   scopegrain journal show OPERATION --project PATH
+   ```
+
+   Si `journal list` falla con `JOURNAL_MALFORMED` sobre el head, el
+   dano ya no es solo ENOSPC: cambie al runbook 2.
+3. **Resuelva con la recuperacion explicita de las secciones
+   superiores** (fichero JSON con `action`, `expectedIntentDigest`
+   de `journal show` y `reason`; preview sin `--apply`, aplicacion
+   con `--apply`). En las ventanas 2-4 la accion honesta es
+   `abandon-prepared`: consume la secuencia reservada (nunca
+   retrocede), preserva cualquier byte ya aplicado y deja la fuente
+   pendiente de revision manual por separado. `finalize-committed`
+   solo con marcador de commit valido presente.
+4. **Verifique la salida:**
+
+   ```text
+   scopegrain journal verify --project PATH --fail-on-error
+   scopegrain doctor --project PATH
+   ```
+
+   Afirmable tras el paso: head sin operacion activa, `verify` en
+   verde (con la advertencia de cola sin sellar del runbook 1 si el
+   auto-sello fallo por el mismo ENOSPC) y check `journal` de
+   `doctor` sin fallo de recuperacion pendiente. Si
+   `checkpoints.jsonl` quedo con la cola truncada (`unterminated
+   tail` en `checkpoints-file`), el append toco disco lleno en la
+   ventana equivocada: siga el runbook 2 desde su paso 1.
+
+**Limites honestos:** una escritura real contra un filesystem
+agotado puede partir bytes de formas que la inyeccion en
+`fs.writeSync` no simula (escrituras parciales del SO, journaling del
+filesystem); por eso, tras cualquier ENOSPC real, el orden es
+`verify` + `doctor` antes de declarar el journal sano, y la
+restauracion desde bundle (runbook 2) si algun check sale falso. El
+journal no libera espacio, no rota temporales ajenos ni convierte un
+`abandon-prepared` en un commit: lo no confirmado se conserva como
+evidencia y se resuelve fuera, a mano.
 
