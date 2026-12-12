@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorBoundary } from './ErrorBoundary';
 import { setLocale } from '@/lib/i18n';
@@ -156,6 +156,100 @@ describe('ErrorBoundary', () => {
     } finally {
       Object.defineProperty(window, 'location', {
         value: originalLocation, configurable: true,
+      });
+    }
+  });
+
+  it('ties the alert to its heading and the named region via aria-labelledby (475-2)', () => {
+    shouldThrow = true;
+    render(
+      <ErrorBoundary locale="en" region="Tasks">
+        <Fragile />
+      </ErrorBoundary>,
+    );
+    const alert = screen.getByRole('alert');
+    const labelledBy = alert.getAttribute('aria-labelledby');
+    expect(labelledBy).toBeTruthy();
+    const labelText = labelledBy!
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(labelText).toContain('Something went wrong');
+    expect(labelText).toContain('Tasks');
+  });
+
+  it('ties the alert to an existing section heading when one is supplied (475-2)', () => {
+    shouldThrow = true;
+    render(
+      <>
+        <h2 id="dag-section-heading">Dependency graph</h2>
+        <ErrorBoundary locale="en" region="Dependency graph" labelledBy="dag-section-heading">
+          <Fragile />
+        </ErrorBoundary>
+      </>,
+    );
+    const alert = screen.getByRole('alert');
+    expect(alert.getAttribute('aria-labelledby')).toContain('dag-section-heading');
+    expect(document.getElementById('dag-section-heading')?.textContent)
+      .toBe('Dependency graph');
+  });
+
+  it('re-enables Retry in the same mount when the reload window expires (475-3)', () => {
+    vi.useFakeTimers();
+    try {
+      shouldThrow = true;
+      sessionStorage.setItem('sg-root-reloads', JSON.stringify({
+        count: 3, firstAt: Date.now(),
+      }));
+      render(
+        <ErrorBoundary locale="en" reloadOnRetry>
+          <Fragile />
+        </ErrorBoundary>,
+      );
+      const button = screen.getByRole('button', { name: 'Retry' });
+      expect(button).toBeDisabled();
+      act(() => { vi.advanceTimersByTime(61_000); });
+      expect(button).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('caps reloads with an in-memory counter when storage is unavailable (475-4)', async () => {
+    shouldThrow = true;
+    const reload = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...originalLocation, reload }, configurable: true,
+    });
+    const originalStorage = window.sessionStorage;
+    Object.defineProperty(window, 'sessionStorage', {
+      value: {
+        getItem() { throw new Error('storage unavailable'); },
+        setItem() { throw new Error('storage unavailable'); },
+        removeItem() { throw new Error('storage unavailable'); },
+      },
+      configurable: true,
+    });
+    try {
+      render(
+        <ErrorBoundary locale="en" reloadOnRetry>
+          <Fragile />
+        </ErrorBoundary>,
+      );
+      const user = userEvent.setup();
+      const button = screen.getByRole('button', { name: 'Retry' });
+      await user.click(button);
+      await user.click(button);
+      await user.click(button);
+      expect(reload).toHaveBeenCalledTimes(3);
+      expect(button).toBeDisabled();
+    } finally {
+      Object.defineProperty(window, 'location', {
+        value: originalLocation, configurable: true,
+      });
+      Object.defineProperty(window, 'sessionStorage', {
+        value: originalStorage, configurable: true,
       });
     }
   });

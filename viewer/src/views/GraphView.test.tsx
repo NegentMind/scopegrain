@@ -382,6 +382,39 @@ describe('GraphView malformed surfacing', () => {
       .toBeInTheDocument();
   });
 
+  it('shows both DAG layer errors when tasks and plans both fail (475-1)', async () => {
+    mockGraphApis();
+    vi.mocked(api.tasks).mockRejectedValue(new Error('tasks down'));
+    vi.mocked(api.plans).mockRejectedValue(new Error('plans down'));
+    renderGraph();
+
+    expect(await screen.findByText('tasks down')).toBeInTheDocument();
+    expect(await screen.findByText('plans down')).toBeInTheDocument();
+  });
+
+  it('keeps the rendered task layer when plans fails (475-1)', async () => {
+    mockGraphApis();
+    const a = {
+      id: 'a'.repeat(64), title: 'Alpha', state: 'ACT',
+      dependsOn: ['b'.repeat(64)], relations: {},
+    } as unknown as TaskSummary;
+    const b = {
+      id: 'b'.repeat(64), title: 'Beta', state: 'PLAN',
+      dependsOn: [], relations: {},
+    } as unknown as TaskSummary;
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [a, b], malformed: [], truncated: false,
+    });
+    vi.mocked(api.plans).mockRejectedValue(new Error('plans down'));
+    renderGraph();
+
+    expect(await screen.findByText('plans down')).toBeInTheDocument();
+    // Per-layer degradation: the tasks layer still draws inside the DAG
+    // section instead of being discarded by the plans failure.
+    expect(await screen.findByText('Declared task links'))
+      .toBeInTheDocument();
+  });
+
   it('shows the external-only resolution bias in file impact (707)', async () => {
     mockGraphApis();
     vi.mocked(api.graphFiles).mockImplementation(async () => {

@@ -66,7 +66,8 @@ export function GraphView() {
           tasksData={tasksApi.data}
           plansData={plansApi.data}
           loading={tasksApi.loading || plansApi.loading}
-          error={tasksApi.error ?? plansApi.error}
+          tasksError={tasksApi.error}
+          plansError={plansApi.error}
           refreshing={tasksApi.refreshing || plansApi.refreshing}
           truncated={tasksApi.data?.truncated === true
             || tasksApi.data?.scanTruncated === true}
@@ -108,13 +109,14 @@ export function GraphView() {
 // validate at runtime) is caught by the compact boundary in GraphView instead
 // of blanking the whole view.
 function DagSection({
-  tasksData, plansData, loading, error: dagError, refreshing, truncated,
+  tasksData, plansData, loading, tasksError, plansError, refreshing, truncated,
   totalHint, onRetry,
 }: {
   tasksData: TaskList | null;
   plansData: PlanList | null;
   loading: boolean;
-  error: ApiError | Error | null;
+  tasksError: ApiError | Error | null;
+  plansError: ApiError | Error | null;
   refreshing: boolean;
   truncated: boolean;
   totalHint?: number;
@@ -236,6 +238,11 @@ function DagSection({
         .map((p) => `${p.key} ${p.readinessError!.code}`).join(' · ')}
     </p>
   ) : null;
+  // Per-layer degradation (475): each layer's error surfaces on its own
+  // and the surviving layer still renders; the combined context counts
+  // and the empty state only claim completeness when both layers loaded.
+  // onRetry reloads both layers, so either Retry button recovers both.
+  const hasDagError = tasksError !== null || plansError !== null;
 
   return (
     <ViewSection
@@ -246,36 +253,37 @@ function DagSection({
     >
       {loading ? (
         <ListSkeleton label={t('common.loading')} />
-      ) : dagError ? (
-        <>
-          <ErrorBox error={dagError} onRetry={onRetry} />
-          {readinessNote}
-          <MalformedNote
-            count={dagMalformed.length}
-            details={dagMalformed.map(malformedDetail)}
-          />
-        </>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            {t('graph.context')
-              .replace('{linked}', String(linkedIds.size))
-              .replace('{total}', truncated
-                ? (totalHint != null && totalHint >= totalTasks
-                  ? String(totalHint)
-                  : `${totalTasks}+`)
-                : String(totalTasks))
-              .replace('{plans}', String(planDags.length))
-              .replace('{edges}', String(totalEdges))}
-          </p>
-          {droppedEdges > 0 ? (
-            <p className="text-xs text-muted-foreground">
-              {t('graph.droppedEdges').replace('{n}', String(droppedEdges))}
-            </p>
+          {tasksError ? (
+            <ErrorBox error={tasksError} onRetry={onRetry} />
+          ) : null}
+          {plansError ? (
+            <ErrorBox error={plansError} onRetry={onRetry} />
+          ) : null}
+          {!hasDagError ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t('graph.context')
+                  .replace('{linked}', String(linkedIds.size))
+                  .replace('{total}', truncated
+                    ? (totalHint != null && totalHint >= totalTasks
+                      ? String(totalHint)
+                      : `${totalTasks}+`)
+                    : String(totalTasks))
+                  .replace('{plans}', String(planDags.length))
+                  .replace('{edges}', String(totalEdges))}
+              </p>
+              {droppedEdges > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('graph.droppedEdges').replace('{n}', String(droppedEdges))}
+                </p>
+              ) : null}
+            </>
           ) : null}
           {readinessNote}
           {empty ? (
-            <EmptyBox>{t('graph.empty')}</EmptyBox>
+            !hasDagError ? <EmptyBox>{t('graph.empty')}</EmptyBox> : null
           ) : (
             <div className="space-y-6">
               {planDags.map((dag) => (
