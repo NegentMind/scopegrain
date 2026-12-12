@@ -1006,16 +1006,21 @@ Reads `FILE` under a size bound, writes
 nothing and requires no project context. It validates the closed shape,
 `sha256(canonicalJSON(checkpoint))`, the public-key `keyId` fingerprint and the
 signature over the canonical checkpoint bytes. When `--project` is passed, it
-adds a match check against the current local public key. It does not prove the
+adds the `external-anchor` prefix cross-check against the bound local
+journal: the local line carrying the anchor's `checkpointSeq` must keep the
+anchored `checkpointDigest`, `chainHead`, `headSequence` and `keyId`
+(legitimate advancement after the anchor does not break the cross-check;
+history rewrite does). It does not prove the
 copy's provenance or that the key is authentic; that trust comes from
 preserving the exported copy outside the attacker's reach or from
 authenticating the key through an independent channel.
 
 `checkpointDigest` is the external reference. If the journal was not supposed
 to advance, compare it with `journal verify --expect-digest HEX`. When later
-legitimate checkpoints exist, that flag is not a prefix comparison: require
-the line carrying the anchor's `checkpointSeq` to keep the exported digest and
-require `journal verify` to validate the complete chain.
+legitimate checkpoints exist, that flag is not a prefix comparison:
+`journal verify-anchor --project` already performs the `external-anchor`
+prefix cross-check against the anchor's `checkpointSeq` line, and
+`journal verify` validates the complete chain.
 
 ## Pilot telemetry artifact
 

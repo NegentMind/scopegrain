@@ -304,7 +304,10 @@ media to have external evidentiary value.
 `journal verify-anchor` validates `FILE` offline: closed shape,
 `checkpointDigest`, the public-key `keyId` fingerprint and the signature over
 `canonicalJSON(checkpoint)`. It does not require a project; when `--project`
-is passed it adds a comparison against the current local public key.
+is passed it adds the prefix cross-check against the bound local journal
+(`external-anchor`: the local checkpoint at the anchor's seq must keep the
+anchored digest/chainHead/headSequence/keyId; legitimate advancement after
+the anchor does not break the cross-check).
 `--fail-on-error` turns an invalid artifact into exit 1. The full contract
 and trust boundary are in [verification](verification.md#external-journal-anchor).
 

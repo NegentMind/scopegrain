@@ -12,7 +12,7 @@ export async function cmdJournal(sub, positional, flags, io) {
     if (flags['--project'] !== undefined || flags['--config'] !== undefined) {
       const { bindWorkspace: bindAnchorWorkspace, getWorkspace: getAnchorWorkspace } =
         await import('../core/workspaces.mjs');
-      const { journalCheckpointPublicKey } =
+      const { journalCheckpointPublicKey, verifyJournalIntegrity } =
         await import('../core/integrity/checkpoints.mjs');
       const anchorCtx = resolveContext({
         project: projectFlag(flags), config: flags['--config'],
@@ -33,8 +33,46 @@ export async function cmdJournal(sub, positional, flags, io) {
         && typeof input.publicKey.pem === 'string' ? input.publicKey.pem : null;
       const matches = local !== null && embeddedPem !== null
         && local.pem === embeddedPem;
+      const artifactOk = result.ok;
       result.checks.push({ name: 'local-public-key', ok: matches,
         detail: { keyId: local === null ? null : local.keyId } });
+      // Task 442: cross-check the bound local journal against the anchor
+      // (prefix comparison at the anchor's checkpointSeq). A rewrite
+      // that keeps the same keypair passes local-public-key and every
+      // local signature check; only the anchored digest/chainHead
+      // exposes it. An invalid artifact never reaches the cross-check
+      // and fails closed here too.
+      let crossOk = false;
+      let crossDetail = { reason: 'anchor artifact invalid; cross-check not run' };
+      if (artifactOk) {
+        const ref = {
+          checkpointDigest: input.checkpointDigest,
+          checkpointSeq: input.checkpoint.checkpointSeq,
+          chainHead: input.checkpoint.chainHead,
+          headSequence: input.checkpoint.headSequence,
+          keyId: input.publicKey.keyId,
+        };
+        try {
+          const localIntegrity = verifyJournalIntegrity(anchorBound, {
+            externalAnchor: ref, skipChainScan: true,
+          });
+          const cross = localIntegrity.checks.find(
+            (check) => check.name === 'external-anchor');
+          crossOk = cross !== undefined && cross.ok === true;
+          crossDetail = cross === undefined
+            ? { checkpointSeq: ref.checkpointSeq, expected: ref, actual: null }
+            : cross.detail;
+        } catch {
+          crossDetail = {
+            checkpointSeq: ref.checkpointSeq,
+            expected: ref,
+            actual: null,
+            reason: 'local journal could not be cross-checked',
+          };
+        }
+      }
+      result.checks.push({ name: 'external-anchor', ok: crossOk,
+        detail: crossDetail });
       result.ok = result.checks.every((check) => check.ok);
     }
     if (flags['--fail-on-error'] === true && !result.ok) io.exitCode = 1;

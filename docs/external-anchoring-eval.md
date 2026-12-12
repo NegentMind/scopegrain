@@ -6,7 +6,11 @@
 > del perímetro local; su hueco declarado es el borrado o la
 > sustitución total de `checkpoints.jsonl` cuando el verificador no
 > conoce el último digest por vía externa. El anclaje externo cierra
-> ese hueco. Esto evalúa opciones; no hay implementación.
+> ese hueco. Esto evalúa opciones; el estado implementado tras la
+> tarea 442 se fija en la sección 5: el harness implementa la capa de
+> export/verificación cruzada **sin red**; ningún anclaje de red se
+> activa desde el harness (las capas con red son herramientas
+> externas del operador, por operación explícita).
 
 ## 1. Qué se ancla
 
@@ -20,7 +24,7 @@ perímetro).
 
 | Opción | Qué prueba | Coste | Beneficio de auditoría | Encaje local-first |
 |---|---|---|---|---|
-| **Copia exportada manual** (`journal verify --export` → copia fuera del árbol) | Existencia previa contra una copia que el atacante quizá no alcanza | 0 deps, ~0 LOC (ya diseñado en el bundle exportable) | Media: sólo tan fuerte como la separación del segundo medio | Excelente: sin red, sin servicios |
+| **Copia exportada** (`journal export-anchor --apply` → copia fuera del árbol; implementada) | Existencia previa contra una copia que el atacante quizá no alcanza | 0 deps (verbo existente) | Media: sólo tan fuerte como la separación del segundo medio | Excelente: sin red, sin servicios |
 | **`git tag -s` firmado** (digest en el mensaje del tag, o `checkpoints.jsonl` exportado commiteado a un repo de auditoría) | Estado en el instante del tag + binding a identidad GPG/SSH del release | ~0 extra: ya se propone tag firmado en [release-runbook.md](release-runbook.md) | Buena: git history + hosting remoto (GitHub) dan tercera copia y sellado temporal débil | Bueno: git ya es el flujo; la firma de tag requiere clave existente |
 | **RFC 3161 TSA** (p. ej. freetsa) | Timestamp cualificado del digest por una autoridad externa | Bajo: una petición HTTPS + fichero `.tsr` | Media-buena: prueba temporal externa sin identidad | Regular: red puntual opt-in |
 | **OpenTimestamps** (`ots stamp` sobre el digest) | Inclusión del digest en un árbol anclado a Bitcoin | Bajo: CLI o lib; gratis, sin cuenta; confirmación asíncrona | Buena: anclaje público permanente sin depender de una autoridad | Bueno: red opt-in, sin identidad |
@@ -69,3 +73,115 @@ La decisión final: el diseño de `records-integrity-design.md` es
 suficiente sin anclaje para el uso local; el anclaje es una mejora
 incremental que se activa donde ya hay un canal de confianza (git
 remoto, release firmada), no una dependencia nueva.
+
+## 5. Estado implementado y default fijado (tarea 442)
+
+El contrato de la 442 pedía implementar la opción elegida: anclaje
+periódico fuera de la máquina, verificación que cruza el ancla
+externa y custodia documentada, con la red en modo `ask`. La
+evaluación anterior ya acotaba esa opción: **ningún anclaje
+automático en el commit path** y ninguna llamada de red del harness
+(sección 3). El default fijado es, por tanto, por capas y sin red
+desde el harness:
+
+1. **Default periódico (procedimiento del operador, sin daemon del
+   harness):** el operador programa — su propio planificador/cron,
+   o el paso de release — la secuencia `journal checkpoint --apply`
+   + `journal export-anchor --apply` y copia el artefacto resultante
+   fuera del árbol del proyecto a un destino **aprobado por el
+   operador** (otro disco, repo privado, custodia de equipo). El
+   harness nunca inicia esa copia ni conoce el destino: el
+   transporte (copia manual, sincronización, `git push` del repo de
+   auditoría) es una acción separada del operador, fuera del
+   harness y por tanto bajo su aprobación explícita por operación.
+   Cadencia sugerida, no obligatoria: en cada release y con una
+   periodicidad de operador entre releases; la ventana sin cubrir
+   es la edad del último ancla exportada.
+2. **En cada release:** `git tag -s` con la línea
+   `journal-checkpoint: <checkpointDigest>` en el mensaje (o el
+   artefacto `anchor-*.json` adjunto al release), con las
+   herramientas git/GPG/SSH que el operador ya usa. El harness no
+   firma tags ni toca la red git.
+3. **Opcional, auditoría pública:** RFC 3161, OpenTimestamps o
+   Rekor/Sigstore sobre el `checkpointDigest` (o el artefacto
+   exportado) con la herramienta externa correspondiente
+   (`cosign sign-blob`, `ots stamp`, cliente TSA del operador).
+   Cada envío es una operación explícita del operador a un destino
+   que él elige; el harness no implementa esos transportes ni
+   acepta destinos configurados, así que no existe llamada de red
+   por defecto ni hacia destinos no aprobados.
+
+```text
+scopegrain journal checkpoint --project PATH --apply
+scopegrain journal export-anchor --project PATH --apply
+# copiar <paths.state>/integrity/anchor-<checkpointSeq>-<ts>.json
+# FUERA del arbol del proyecto (destino aprobado por el operador)
+scopegrain journal verify-anchor <copia-externa> --project PATH \
+  --config REL --fail-on-error
+```
+
+### 5.1 Verificación cruzada contra el ancla
+
+`journal verify-anchor FILE --project PATH` (con proyecto ligado)
+añade ahora, además de la comparación de clave pública local, un
+cruce de prefijo: el checkpoint local en el `checkpointSeq` del
+ancla debe conservar el `checkpointDigest`, el `chainHead`, el
+`headSequence` y el `keyId` anclados (check `external-anchor` en
+`verifyJournalIntegrity`, opción `externalAnchor`). Es una
+comparación de **prefijo**, distinta de
+`journal verify --expect-digest`, que exige igualdad con el último
+checkpoint: avanzar legítimamente tras el ancla no rompe el cruce,
+pero reescribir cualquier checkpoint en o antes del ancla — aunque
+se conserven la clave privada y firmas válidas locales — sí lo
+detecta (rewrite completo simulado en
+`tests/journal-anchor.test.mjs`, tarea 442). Un artefacto inválido
+nunca llega al cruce y también falla cerrado.
+
+### 5.2 Qué lleva el ancla exportada (privacidad, verificado en código)
+
+El artefacto (`scopegrain-journal-anchor`) contiene sólo:
+`schemaVersion`, `artifactType`, `createdAt`, `checkpointDigest`,
+`chainHead`, el checkpoint (`schemaVersion`, `checkpointSeq`,
+`createdAt`, `headSequence`, `headSha256`, `chainHead`,
+`prevCheckpointDigest` y, tras una rotación, `supersedesKeyId`),
+la firma (`alg`, `keyId`, `sig`), la clave **pública**
+(`format`, `keyId`, `pem` SPKI) y las instrucciones cerradas de
+verificación. No lleva contenido de tareas ni de ningún registro:
+ni títulos, ni rutas, ni `recordId`, ni snapshots, ni texto libre,
+y nunca la clave privada. Lo que sí revela un ancla publicada es
+metadato de actividad: marcas de tiempo, secuencias/contadores y
+digests (incluido el ritmo si se publican anclas con cadencia).
+Los tests de la 442 fijan esa lista cerrada de campos.
+
+### 5.3 Custodia de la clave: deja de ser la única raíz
+
+La clave privada sigue local
+(`<paths.state>/integrity/journal-ed25519.key`, con ACL restrictiva
+al crearla y check `doctor integrity-key`; nunca sale en el
+ancla). Pasa a ser una raíz entre dos **sólo si** el operador
+preserva fuera de la máquina el ancla (o al menos su
+`checkpointDigest` + `keyId` por un canal independiente): el
+verificador conoce entonces el digest esperado desde fuera del
+alcance del atacante, y ni la clave comprometida puede reescribir
+el prefijo anclado sin romper el cruce. Si la copia externa se
+pierde o queda dentro del mismo árbol/máquina alcanzable por el
+atacante, la protección vuelve a ser sólo local y se declara así.
+Pérdida de clave, compromiso y rotación se tratan en el runbook de
+[journal-recovery.md](journal-recovery.md) (tarea 459), que es la
+referencia operativa; aquí no se duplica.
+
+### 5.4 Qué prueba y qué no (amenaza honesta)
+
+| Escenario | ¿Detectado? |
+|---|---|
+| Rewrite completo conservando la pareja de claves (clave comprometida) reescribiendo en/anterior al ancla | Sí, contra la copia externa preservada (cruce de prefijo) |
+| Rewrite completo con clave nueva | Sí, por `keyId`/clave pública anclada y por el cruce (y `journal verify` local por sí solo seguiría diciendo `ok`) |
+| Rollback/truncamiento por debajo del último ancla | Sí, si el ancla externa se conserva |
+| Historia reescrita **después** del último ancla exportada | No hasta el siguiente export: la ventana es la cadencia elegida (§5.1) |
+| Atacante que también alcanza/destruye la copia externa | No: no hay garantía sin un destino fuera de su control |
+| Procedencia/honestidad del artefacto por sí solo | No lo prueba: `verify-anchor` prueba consistencia interna; la confianza viene de la custodia externa de la copia/clave pública |
+
+Sin copia externa, un rewrite completo con la clave en la misma
+máquina sigue siendo indistinguible localmente: el ancla externa
+no vende garantías, traslada la raíz de confianza al medio que el
+operador mantiene fuera del alcance del atacante.

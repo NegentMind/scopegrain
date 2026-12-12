@@ -1020,16 +1020,20 @@ Lee `FILE` con cota de tamano, no escribe y
 no exige contexto de proyecto. Prueba la forma cerrada,
 `sha256(canonicalJSON(checkpoint))`, el fingerprint `keyId` de la clave publica
 y la firma sobre los bytes canonicos del checkpoint. Si se pasa `--project`,
-añade una comprobacion de coincidencia con la clave publica local actual. No
-prueba la procedencia de la copia ni que la clave sea autentica; esa confianza
+añade el cruce de prefijo `external-anchor` contra el journal local ligado:
+la linea local con el `checkpointSeq` del ancla debe conservar el
+`checkpointDigest`, `chainHead`, `headSequence` y `keyId` anclados (avanzar
+legitimamente tras el ancla no rompe el cruce; reescribir la historia si).
+No prueba la procedencia de la copia ni que la clave sea autentica; esa confianza
 viene de preservar la copia exportada fuera del alcance del atacante o de
 autenticar la clave por un canal independiente.
 
 `checkpointDigest` es la referencia externa. Si el journal no debia avanzar,
 puede contrastarse con `journal verify --expect-digest HEX`. Si existen
 checkpoints posteriores legitimos, ese flag no es una comparacion de prefijo:
-hay que exigir que la linea con el `checkpointSeq` del ancla conserve el digest
-exportado y que `journal verify` valide la cadena completa.
+`journal verify-anchor --project` ya hace el cruce de prefijo
+(`external-anchor`) contra la linea del `checkpointSeq` del ancla, y
+`journal verify` valida la cadena completa.
 
 ## Artefacto de telemetria piloto
 

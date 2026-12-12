@@ -1657,11 +1657,46 @@ function verifySignatures(p, records, push) {
 // unsigned journal is reported explicitly (ok:false, signed:false),
 // never silently accepted — the opt-in posture is fail-visible.
 export function verifyJournalIntegrity(bound, opts = {}) {
-  closed(opts, ['expectDigest', 'skipChainScan'], [],
+  closed(opts, ['expectDigest', 'skipChainScan', 'externalAnchor'], [],
     'INVALID_JOURNAL_INPUT', 'verify options');
   if (opts.expectDigest !== undefined && !hash(opts.expectDigest)) {
     throw err('INVALID_JOURNAL_INPUT', 'expectDigest must be a sha256 hex digest');
   }
+  // External anchor reference (task 442): the digest-level identity of
+  // one checkpoint as exported off-machine (`journal export-anchor`).
+  // Unlike expectDigest — which names the LAST checkpoint — this is a
+  // prefix comparison: the record at checkpointSeq must still carry the
+  // anchored digest/chainHead/headSequence/keyId, while legitimate
+  // checkpoints after it may follow. A complete rewrite that keeps the
+  // signing keypair (so every local signature still verifies) fails
+  // here because its seq-N digest/chainHead differ from the anchor.
+  let externalExpected = null;
+  if (opts.externalAnchor !== undefined) {
+    const anchorKeys = ['checkpointDigest', 'checkpointSeq', 'chainHead',
+      'headSequence', 'keyId'];
+    closed(opts.externalAnchor, anchorKeys, anchorKeys,
+      'INVALID_JOURNAL_INPUT', 'external anchor reference');
+    const a = opts.externalAnchor;
+    if (!hash(a.checkpointDigest) || !hash(a.chainHead)
+        || !KEY_ID.test(a.keyId)
+        || !Number.isSafeInteger(a.checkpointSeq) || a.checkpointSeq < 0
+        || !Number.isSafeInteger(a.headSequence) || a.headSequence < 0) {
+      throw err('INVALID_JOURNAL_INPUT',
+        'external anchor reference has invalid fields');
+    }
+    externalExpected = {
+      checkpointDigest: a.checkpointDigest,
+      chainHead: a.chainHead,
+      headSequence: a.headSequence,
+      keyId: a.keyId,
+    };
+  }
+  const anchorSummary = (flat) => (flat === null ? null : {
+    checkpointDigest: flat.digest,
+    chainHead: flat.chainHead,
+    headSequence: flat.headSequence,
+    keyId: flat.keyId,
+  });
   const p = projectPaths(bound);
   const checks = [];
   const push = (name, ok, detail) => {
@@ -1677,6 +1712,13 @@ export function verifyJournalIntegrity(bound, opts = {}) {
       status: listing.status === 'ok' ? 'empty' : listing.status,
       reason: listing.reason ?? null,
     });
+    if (externalExpected !== null) {
+      push('external-anchor', false, {
+        checkpointSeq: opts.externalAnchor.checkpointSeq,
+        expected: externalExpected,
+        actual: null,
+      });
+    }
     return { ok: false, signed: false, checks, lastCheckpoint: null };
   }
   push('checkpoints-file', true, { count: listing.lines.length });
@@ -1801,6 +1843,23 @@ export function verifyJournalIntegrity(bound, opts = {}) {
         expected: opts.expectDigest,
         actual: lastCheckpoint === null ? null : lastCheckpoint.digest,
       });
+  }
+
+  if (externalExpected !== null) {
+    const a = opts.externalAnchor;
+    const record = a.checkpointSeq < records.length
+      ? flatRecord(records[a.checkpointSeq]) : null;
+    const matches = record !== null
+      && record.checkpointSeq === a.checkpointSeq
+      && record.digest === a.checkpointDigest
+      && record.chainHead === a.chainHead
+      && record.headSequence === a.headSequence
+      && record.keyId === a.keyId;
+    push('external-anchor', matches, {
+      checkpointSeq: a.checkpointSeq,
+      expected: externalExpected,
+      actual: anchorSummary(record),
+    });
   }
 
   return { ok: checks.every((check) => check.ok), signed, checks, lastCheckpoint };

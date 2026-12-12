@@ -310,7 +310,10 @@ independiente para tener valor probatorio externo.
 `journal verify-anchor` valida `FILE` offline: forma cerrada,
 `checkpointDigest`, huella `keyId` de la clave y firma sobre
 `canonicalJSON(checkpoint)`. No requiere proyecto; si se pasa `--project`
-añade la comparacion con la clave publica local actual. `--fail-on-error`
+añade el cruce de prefijo contra el journal local ligado
+(`external-anchor`: el checkpoint local en el seq del ancla debe conservar
+digest/chainHead/headSequence/keyId anclados; avanzar legitimo tras el
+ancla no rompe el cruce). `--fail-on-error`
 convierte un artefacto invalido en exit 1. Contrato completo y limite de
 confianza en [verification](verification.md#ancla-externa-del-journal).
 
