@@ -760,8 +760,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
         description: 'Recurrent or duplicated lessons mapped to rule '
           + 'promotion/merge proposals; suggestive only, read-only',
         inputSchema: {
-          minCount: z.number().int().min(1).optional()
-            .describe('minimum lesson count per group (default 2)'),
+          minCount: z.number().int().min(1).max(1000).optional()
+            .describe('minimum lesson count per group (default 2, max 1000)'),
           tail: z.number().int().min(0).max(1000).optional()
             .describe('lessons log tail size (default 1000)'),
         },

@@ -66,6 +66,12 @@ test('advertised input schemas bound every string argument', async (t) => {
           Array.isArray(prop.enum)
             || (typeof prop.maxLength === 'number'
               && prop.maxLength <= MAX_ARG_CHARS)
+            // scopegrain_note_create.body is the one deliberate
+            // long-form field: bounded at 16000 chars, still far
+            // under the serialized-args ceiling strictify enforces.
+            || (tool.name === 'scopegrain_note_create' && name === 'body'
+              && typeof prop.maxLength === 'number'
+              && prop.maxLength <= 16000)
             || ((prop.type === 'number' || prop.type === 'integer')
               && typeof prop.maximum === 'number')
             // Structured object args (meta patches, log entries) carry no
@@ -94,6 +100,18 @@ test('advertised input schemas bound every string argument', async (t) => {
       arguments: { id: 'x'.repeat(MAX_ARG_CHARS + 1) },
     });
     assert.equal(res.isError, true);
+    // An over-ceiling numeric argument is rejected through the wire,
+    // and the ceiling value itself still reaches the handler.
+    const over = await client.callTool({
+      name: 'scopegrain_memory_proposals',
+      arguments: { minCount: 1001 },
+    });
+    assert.equal(over.isError, true);
+    const atCeiling = await client.callTool({
+      name: 'scopegrain_memory_proposals',
+      arguments: { minCount: 1000 },
+    });
+    assert.notEqual(atCeiling.isError, true);
   } finally {
     try { if (client) await client.close(); }
     finally {
