@@ -40,6 +40,7 @@ import {
   useRovingTabindex,
 } from '@/components/SelectableRow';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { fmtDateTime, fmtRel } from '@/lib/format';
 import { useLocale, useT } from '@/lib/i18n';
@@ -88,6 +89,7 @@ export function JournalView() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <ErrorBoundary compact region={t('journal.operations')} locale={locale}>
       <Card className="min-w-0">
         <CardHeader>
           <CardTitle>{t('journal.operations')}</CardTitle>
@@ -219,9 +221,16 @@ export function JournalView() {
           />
         </CardContent>
       </Card>
+      </ErrorBoundary>
 
       <PendingSection />
 
+      <ErrorBoundary
+        key={selected ?? 'none'}
+        compact
+        region={t('journal.opEvents')}
+        locale={locale}
+      >
       <Card
         id="journal-detail"
         role="region"
@@ -265,6 +274,7 @@ export function JournalView() {
           ) : null}
         </CardContent>
       </Card>
+      </ErrorBoundary>
     </div>
   );
 }

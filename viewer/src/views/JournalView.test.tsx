@@ -357,6 +357,48 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     }
   });
 
+  it('contains a broken OperationPanel in the detail card only (494)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const other: JournalOperationSummary = { ...OPERATION, operationId: 'f'.repeat(64) };
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION, other], malformed: [], truncated: false,
+    });
+    const detailSpy = vi.spyOn(api, 'journalOperation').mockImplementation(async (id: string) => {
+      const payload = detailPayload(false);
+      if (id === OPERATION_ID) {
+        // Semantically malformed: areaIds is a string, not an array. The
+        // `?? []` guard does not save `.join` on a non-array, so
+        // OperationPanel throws during render.
+        (payload.intent.events[0] as { areaIds: unknown }).areaIds = 'area-alpha';
+      }
+      return payload as Awaited<ReturnType<typeof api.journalOperation>>;
+    });
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong');
+    expect(alert).toHaveTextContent('Operation events');
+    expect(alert).toHaveTextContent(/join/);
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    // The list card survives: both rows and the list heading stay mounted.
+    expect(screen.getByText('Journal operations')).toBeInTheDocument();
+    expect(screen.getByText(OPERATION_ID.slice(0, 8))).toBeInTheDocument();
+    expect(screen.getByText(other.operationId.slice(0, 8))).toBeInTheDocument();
+
+    // Recovery: selecting another operation refetches its payload; the
+    // remounted boundary first re-renders the stale broken payload, so
+    // recovery completes on Retry once the new payload has landed.
+    await user.click(screen.getByText(other.operationId.slice(0, 8)));
+    await waitFor(() =>
+      expect(detailSpy).toHaveBeenCalledWith(other.operationId));
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(EVENT_ID)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows no recovery marks when the operation has none', async () => {
     vi.spyOn(api, 'journalOperations').mockResolvedValue({
       operations: [OPERATION], malformed: [], truncated: false,
