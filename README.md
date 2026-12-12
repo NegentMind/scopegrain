@@ -449,9 +449,10 @@ installable CLI binary (`scopegrain`) and bounded file
 list (`viewer/dist` included; `docs/assets` excluded from the npm tarball to
 keep the package lean — the documentation images render on GitHub, not on
 npmjs). Publication to any external registry requires
-explicit owner authorization. The inherited material under `legacy/` is
-not part of the tracked repository and remains outside the distribution
-pending per-piece license review.
+explicit owner authorization. The inherited copy under `legacy/opencode/`
+is not tracked and remains outside the distribution pending per-piece
+license review (only the provenance stubs `legacy/README.md` and
+`legacy/provenance/` are tracked).
 
 ## Documentation
 

@@ -457,9 +457,10 @@ CLI instalable (`scopegrain`) y una lista acotada de archivos
 (incluye `viewer/dist`; excluye `docs/assets` del tarball npm para mantener
 el paquete ligero — las imagenes de la documentacion se renderizan en
 GitHub, no en npmjs). Cualquier publicacion en registros externos
-requiere autorizacion explicita del propietario. El material heredado bajo
-`legacy/` no forma parte del repositorio rastreado y permanece fuera de la
-distribucion a la espera de una revision de licencias por pieza.
+requiere autorizacion explicita del propietario. La copia heredada bajo
+`legacy/opencode/` no esta rastreada y permanece fuera de la distribucion
+a la espera de una revision de licencias por pieza (solo estan rastreados
+los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 
 ## Documentacion
 

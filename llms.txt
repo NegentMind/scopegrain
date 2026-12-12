@@ -70,6 +70,7 @@ generated blocks (capability map, system report) are regenerated with
 - [Scopegrain system report](docs/en/system-report.md)
 - [Scopegrain full audit — 2026-11-24](docs/en/audit-2026-11-24.md)
 - [Verification](docs/en/verification.md)
+- [Public claims: claim → evidence matrix](docs/en/public-claims-evidence.md)
 - [Tier-2 Host Adapter Evaluation](docs/en/host-adapters-tier2.md)
 - [Evaluation: Streamable HTTP transport for the MCP server](docs/en/mcp-http-eval.md)
 - [Evaluation: external anchoring of journal checkpoints](docs/en/external-anchoring-eval.md)

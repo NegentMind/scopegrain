@@ -136,6 +136,9 @@ adoptarlo o de retirar conclusiones de él.
   auditoría integral de 2026-11-24: fotografía histórica, no estado vigente.
 - [Verificacion](verification.md) — evidencia operativa local registrada con
   sus límites declarados; esas cifras no son un gate remoto.
+- [Afirmaciones públicas: matriz claim → evidencia](public-claims-evidence.md) —
+  cada afirmación pública material del README/docs mapeada a evidencia en el
+  repo o etiquetada como hipótesis/pendiente (697).
 - [Evaluacion de adaptadores de host tier 2](host-adapters-tier2.md) —
   evaluación de candidatos a adaptadores tier-2: ningún formato está
   certificado y no es un plan de implementación.

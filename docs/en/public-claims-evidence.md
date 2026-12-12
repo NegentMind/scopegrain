@@ -1,0 +1,75 @@
+<!-- translated-from: docs/public-claims-evidence.md @ 2026-12-12 -->
+# Public claims: claim → evidence matrix
+
+Matrix of the material public claims in `README.md`/`README.es.md` and
+`docs/` (the `docs/en/` mirrors count once: same claim, second language).
+A claim is *material* when a reader/evaluator would take it as a product
+fact: identity, version, capabilities and counts, host support, process
+guarantees, measured results, distribution and pricing. Inventory over
+HEAD `9b174fb` (2026-12-12), with no network: the cited evidence is only
+the repository itself (code, tests, docs, manifests).
+
+Statuses:
+
+- **Evidence in repo** — cited code/test/manifest supports the claim today.
+- **Generated evidence** — `scripts/generate-docs.mjs` derives the statement
+  from the live source and `tests/docs-cli-drift.test.mjs` watches it.
+- **Locally declared / pending** — the repo records the fact, but the
+  original artefact is not in the repo (git-ignored local evidence or a
+  remote record): pending reproduction for an external reader.
+- **Hypothesis / goal** — declared target, not a measured achievement.
+- **No claim** — no public statement on the topic at HEAD.
+
+## Matrix
+
+| ID | Claim (citation) | Evidence in the repo | Status |
+|---|---|---|---|
+| C-01 | Scopegrain 0.1.1; Node.js ≥22 — `README.md:5` (ES `README.es.md:5`) | `package.json:3` (`"version": "0.1.1"`), `engines.node >=22` | Evidence in repo |
+| C-02 | Apache-2.0 license — `README.md:446-447` | `LICENSE`, `NOTICE`, `AUTHORS`; `package.json` `license: Apache-2.0` | Evidence in repo |
+| C-03 | The core executes no models or agents; Scopegrain is not a sandbox — `README.md:9,20,374-376` | `docs/en/product-contract.md` (contract); no executor in `src/`; edit-class-only gates (C-12) | Evidence in repo |
+| C-04 | Local state under `.scopegrain/`; config at `.scopegrain/config.json` — `README.md:9,181-182` | `src/core/config*.mjs`, tests `tests/config.test.mjs`, `tests/paths.test.mjs` | Evidence in repo |
+| C-05 | Web viewer: 16 views EN/ES, read-only by default — `README.md:175-177,198` (GENERATED block) | Derived from `viewer/src/App.tsx:68-83` (16 lazy imports) + i18n labels in `viewer/src/lib/i18n.ts` via `scripts/generate-docs.mjs` (derive `viewer.views`); read-only/`--allow-write`: `src/api/server.mjs`, `tests/api-server.test.mjs` | Generated evidence |
+| C-06 | 50-tool `scopegrain_*` MCP server (read-mostly, no shell) — `README.md:176,381-386` | 50 `name: 'scopegrain_` literals in `src/mcp/server.mjs`; derived by `scripts/generate-docs.mjs:146-159`; inventory `src/core/mcp-inventory.mjs`; `tests/mcp.test.mjs` | Generated evidence |
+| C-07 | Catalog, role, profile, API-route and CLI-verb counts in `capability-map`/`system-report` — `docs/en/capability-map.md` (GENERATED blocks) | `resources/manifest.json` + derivation in `scripts/generate-docs.mjs:160-221`; drift watched by `tests/docs-cli-drift.test.mjs` | Generated evidence |
+| C-08 | CLI surface by area (verb table) — `README.md:317-326` | `docs/en/cli-reference.md` + `src/cli/surface.mjs`; `tests/docs-cli-drift.test.mjs`; `tests/cli.test.mjs` | Evidence in repo |
+| C-09 | Nothing writes without `--apply` or explicit confirmation; no `--yes`/`--force` bypass — `README.md:168-169,219-220,309-312` | ADR 0002 `docs/adr/0002-preview-first-apply-writes.md`; preview-first CLI surface in `src/cli/surface.mjs` | Evidence in repo |
+| C-10 | Commands discovered in manifests are never executed — `README.md:221,233-235` | Read-only `inspect`/`discovery` (`src/core/discovery*.mjs`); discovery tests | Evidence in repo |
+| C-11 | Locks/CAS + local journal with an auditable mutation trail — `README.md:169-171` | ADRs 0001/0007 (`docs/adr/0001-*.md`, `0007-*.md`); `tests/journal.test.mjs`. Scope: tested mechanism, not absolute impossibility | Evidence in repo (scoped) |
+| C-12 | Host gates cover edit-class tools only; shell/network/MCP/UI stay outside — `README.md:171-173,377-380` | ADR 0004 `docs/adr/0004-edit-class-only-gate.md`; `policy/operation-limits.json` (`gateCoverage`); `docs/en/known-limitations.md:1` | Evidence in repo |
+| C-13 | Hashes bind declared records/evidence; they prove neither real execution nor actor/reviewer identity — `README.md:387-389` | `docs/en/security.md` ("Attestations, not identity"); `docs/en/known-limitations.md:3-4` | Evidence in repo (declared, consistent negation) |
+| C-14 | Host support matrix: Devin Local/CLI, Antigravity App/CLI and OpenCode V2 `supported`; everything else `experimental` — `README.md:351-367` | Machine-readable classification: `HOST_SUPPORT_TIERS` in `src/hosts/native.mjs:78`, `supportTier` in `src/hosts/activation.mjs:390`, `host-fragments` check in `src/core/doctor.mjs:1438-1487`; generated block in `capability-map`. The pilots are self-run (see C-16) | Evidence in repo (classification); pilot event: see C-16 |
+| C-15 | Devin Cloud is not equivalent to Devin Local/CLI — `README.md:353,370-372` | Scope statement consistent with C-14 (`docs/en/native-hosts.md`) | Evidence in repo (declared scope) |
+| C-16 | Self-run native pilot details: Devin 2026-11-17 (42 skills, 15 subagents), Antigravity 2026-11-19 (72/15), OpenCode V2 2026-11-23 against `opencode v2.3.2` (15/15, 74 de-duplicated IDs) — `README.md:417-439` | Recorded in `docs/en/verification.md:158-165`; the original sessions are not repo artefacts | Locally declared / pending (declared history, not reproducible from the repo) |
+| C-17 | No product evaluation claims that Scopegrain improves outputs — `README.md:20,400-403` | Explicit negation, consistently backed: `docs/en/pilots/README.md` (no results), `docs/en/pilots/paired-benchmark-protocol.md` (design, no results), `docs/en/pilots/validation-criteria.md` | Evidence in repo (the negation is backed) |
+| C-18 | Quickstart goal: under 10 minutes to a first task in `CLOSE` — `docs/en/quickstart.md:4`, `docs/en/index.md` (Operator) | Declared goal; the 8.17 s measurement is scripted, not human (`README.md:412-413`) | Hypothesis / goal |
+| C-19 | Local post-roadmap figures: `test:fast` 1995/1995, `doctor` 38 ok/2 warnings/0 failures, quickstart E2E 8.17 s — `README.md:405-414` | Same figures in `docs/en/verification.md:16-21` and `docs/en/release-runbook.md` §0; the README itself states the originals live under git-ignored `.scopegrain/reports/` and are not distributed | Locally declared / pending (not reproducible from a clone) |
+| C-20 | GitHub Actions: first successful remote run on 2026-11-18 — `README.md:440-442` | The workflow exists (`.github/workflows/verify.yml`, cited triggers); the remote result is not a repo artefact | Locally declared / pending (requires the remote record) |
+| C-21 | The package is not yet published to npm; install from a clone — `README.md:66-69` | `docs/en/release-runbook.md` §0: `npm view scopegrain` returned 404 on 2026-11-24 and must be re-verified at every release; not checkable offline without registry access | Locally declared / pending |
+| C-22 | `package.json` declares the `scopegrain` binary and a bounded `files[]` list (`viewer/dist` included; `docs/assets` excluded) — `README.md:448-451` | `package.json` (`bin`, `files[]`) | Evidence in repo |
+| C-23 | Inherited material under `legacy/` is not part of the tracked repository and stays outside the distribution — `README.md:452-454`, `README.es.md:460-462` | Partially false at HEAD: `legacy/opencode/` is git-ignored (`.gitignore:2`) and outside `files[]`, but `legacy/README.md` and `legacy/provenance/copied-git-pointer.txt` are tracked (`git ls-files legacy`) | **Corrected** in both READMEs (qualified: tracked provenance stubs; inherited copy untracked) |
+| C-24 | Pricing / free-core vs Pro boundary | No claim: no price figure anywhere in `README*`/`docs/` at HEAD (the external figure that motivated the task is not in the repo). The core/Pro boundary is a pending decision (task 698), not a published fact | No claim |
+| C-25 | The viewer build is required to serve the UI (`view`); without it, only the API responds — `README.md:66-67` | `src/api/server.mjs` / `view` command; `tests/api-server.test.mjs` | Evidence in repo |
+| C-26 | `dist bundle-install`: 256-file / 16 MiB cap, `file://` sources only — `docs/en/distribution.md:53` | `src/core/distribution.mjs:656` (`MAX_BUNDLE_TOTAL = 16 * 1024 * 1024`) and bundle validation in the same module | Evidence in repo |
+| C-27 | Known limitations: register of residuals the system does not guarantee — `docs/en/index.md` (Evaluator), `docs/en/known-limitations.md` | Register with per-entry nature and code reference (`docs/en/known-limitations.md:1-10` and following) | Evidence in repo (declared register) |
+| C-28 | Evaluation documents (`host-adapters-tier2`, `mcp-http-eval`, `external-anchoring-eval`, `skills-distribution-eval`) are not implemented plans — `docs/en/index.md` (Evaluator) | Self-declared in each document and in the index ("not an authorized implementation plan") | Evidence in repo (self-declared scope) |
+
+## Summary
+
+- **28 material claims mapped.**
+- With evidence in repo (including generated): C-01–C-15, C-17, C-22,
+  C-25–C-28 (21 rows; C-14 splits the classification, with evidence, from
+  the pilot event, C-16).
+- Locally declared / pending reproduction from the repo: C-16, C-19, C-20,
+  C-21 (4).
+- Hypothesis / goal: C-18 (1). No claim: C-24 (1). Corrected: C-23 (1).
+- Outcome improvement (C-17): the public surface explicitly denies it; no
+  benchmark with results exists at HEAD. Stars/downloads are used as
+  adoption evidence in no mapped statement.
+- Pricing (C-24): no public claim at HEAD; none is invented here.
+
+## Maintenance
+
+Update this matrix in the same change that introduces or modifies a
+material public claim. Derived counts (C-05–C-08, C-14) are watched by
+`tests/docs-cli-drift.test.mjs`; this matrix does not restate those figures
+as independent facts, it cites their derivation.

@@ -140,6 +140,9 @@ before adopting it or drawing conclusions from it.
   2026-11-24: a historical snapshot, not current state.
 - [Verification](verification.md) — recorded local operational evidence with
   its declared limits; those figures are not a remote gate.
+- [Public claims: claim → evidence matrix](public-claims-evidence.md) — every
+  material public claim in the README/docs mapped to in-repo evidence or
+  labelled hypothesis/pending (697).
 - [Tier-2 Host Adapter Evaluation](host-adapters-tier2.md) — evaluation of
   tier-2 adapter candidates: no format is certified and it is not an
   implementation plan.
