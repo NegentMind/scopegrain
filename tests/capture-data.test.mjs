@@ -5,8 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  normalizeCaptureInput, validateCaptureNote, validateCaptureOwnership,
-  validateCaptureStoreOptions,
+  captureInputsFromUserPreferences, normalizeCaptureInput, validateCaptureNote,
+  validateCaptureOwnership, validateCaptureStoreOptions,
+  USER_PREFERENCE_KEYS,
 } from '../src/core/capture-data.mjs';
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -201,6 +202,39 @@ test('stored ownership rejects malformed fields and non-canonical paths', () => 
   ]) {
     assert.throws(() => validateCaptureOwnership(value),
       (e) => e.code === 'CAPTURE_MALFORMED');
+  }
+});
+
+test('user preferences project to preference captures once, not per project (285)', () => {
+  assert.deepEqual(USER_PREFERENCE_KEYS, ['style', 'model']);
+  const prefs = { style: 'concise', model: 'some-model-1' };
+  const inputs = captureInputsFromUserPreferences(prefs, { areaIds: [A] });
+  assert.equal(inputs.length, 2);
+  assert.deepEqual(inputs.map((i) => i.subjectId), ['user:style', 'user:model']);
+  for (const input of inputs) {
+    assert.equal(input.category, 'preference');
+    assert.equal(input.basis, 'declared');
+    // Outputs are valid capture inputs (same stored-note shape, no new format).
+    assert.deepEqual(normalizeCaptureInput(input), input);
+  }
+  assert.equal(inputs[0].summary, 'concise');
+  assert.equal(inputs[1].summary, 'some-model-1');
+  assert.deepEqual(prefs, { style: 'concise', model: 'some-model-1' });
+
+  // Partial and empty preferences: only present keys project.
+  assert.equal(captureInputsFromUserPreferences({ model: 'm' }, { areaIds: [A] }).length, 1);
+  assert.deepEqual(captureInputsFromUserPreferences({}, { areaIds: [A] }), []);
+
+  for (const bad of [
+    () => captureInputsFromUserPreferences(null, { areaIds: [A] }),
+    () => captureInputsFromUserPreferences({ style: ' ' }, { areaIds: [A] }),
+    () => captureInputsFromUserPreferences({ model: 3 }, { areaIds: [A] }),
+    () => captureInputsFromUserPreferences({ theme: 'dark' }, { areaIds: [A] }),
+    () => captureInputsFromUserPreferences({ style: 'x' }, {}),
+    () => captureInputsFromUserPreferences({ style: 'x' }, { areaIds: [] }),
+    () => captureInputsFromUserPreferences({}, { areaIds: ['x'] }),
+  ]) {
+    assert.throws(bad, (e) => e.code === 'INVALID_CAPTURE_INPUT');
   }
 });
 

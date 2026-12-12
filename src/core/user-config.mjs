@@ -8,8 +8,18 @@
 //   > repo investigation signals > user global config > policy defaults.
 //
 // Global config NEVER carries execution permissions, verification commands,
-// approvals, project roots or bypass flags, and NEVER overrides an existing
-// workspace config at runtime.
+// approvals, project roots as authority or bypass flags, and NEVER overrides
+// an existing workspace config at runtime.
+//
+// Two user-level namespaces live beside the onboarding defaults:
+// - preferences {style, model}: idioma/hosts were already global (locale,
+//   hosts); style/model complete the set a user otherwise repeats as a
+//   per-project capture in every project (285). effectiveUserPreferences
+//   is the single read surface.
+// - analytics {projects:[{label, root}]}: a read-only registry of projects
+//   the user wants compared (284). Entries carry no authority — they never
+//   override a workspace config or grant execution — they only name roots
+//   a caller may resolve into contexts for multi-project metrics.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +33,30 @@ import { loadLimits } from './policy.mjs';
 
 const ALLOWED_KEYS = new Set([
   'schemaVersion', 'locale', 'hosts', 'methodology', 'versioning',
+  'preferences', 'analytics',
 ]);
+
+// User preferences beyond locale/hosts (285): the closed set a project
+// capture would otherwise repeat. Mirrored by USER_PREFERENCE_KEYS in
+// capture-data.mjs (which projects these values into preference captures).
+const PREFERENCE_KEYS = ['style', 'model'];
+const MAX_PREFERENCE_VALUE = 256;
+const MAX_ANALYTICS_PROJECTS = 32;
+const MAX_ANALYTICS_LABEL = 128;
+const MAX_ANALYTICS_ROOT = 1024;
+const ANALYTICS_PROJECT_KEYS = new Set(['label', 'root']);
+
+function trimmedBounded(value, label, max) {
+  if (typeof value !== 'string') {
+    throw err('USER_CONFIG_INVALID', `${label} must be a non-empty string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed === '' || trimmed.length > max) {
+    throw err('USER_CONFIG_INVALID',
+      `${label} must be a non-empty string of at most ${max} characters`);
+  }
+  return trimmed;
+}
 
 export function resolveUserConfigPath(env = process.env) {
   if (Object.prototype.hasOwnProperty.call(env, 'SCOPEGRAIN_USER_CONFIG')) {
@@ -55,7 +88,7 @@ export function validateUserConfig(raw, label = 'userConfig') {
       throw err('UNKNOWN_KEY',
         `${label} contains disallowed or unknown key '${key}' `
         + '(global config only holds onboarding defaults: '
-        + 'locale, hosts, methodology, versioning)');
+        + 'locale, hosts, methodology, versioning, preferences, analytics)');
     }
   }
   if (raw.schemaVersion !== 1) {
@@ -113,7 +146,88 @@ export function validateUserConfig(raw, label = 'userConfig') {
     }
     out.versioning = v;
   }
+  if (raw.preferences !== undefined) {
+    if (raw.preferences === null || typeof raw.preferences !== 'object'
+        || Array.isArray(raw.preferences)) {
+      throw err('USER_CONFIG_INVALID', `${label}.preferences must be an object`);
+    }
+    const prefs = {};
+    for (const [k, val] of Object.entries(raw.preferences)) {
+      if (!PREFERENCE_KEYS.includes(k)) {
+        throw err('UNKNOWN_KEY',
+          `${label}.preferences contains unknown key '${k}'`);
+      }
+      prefs[k] = trimmedBounded(val, `${label}.preferences.${k}`,
+        MAX_PREFERENCE_VALUE);
+    }
+    out.preferences = prefs;
+  }
+  if (raw.analytics !== undefined) {
+    if (raw.analytics === null || typeof raw.analytics !== 'object'
+        || Array.isArray(raw.analytics)) {
+      throw err('USER_CONFIG_INVALID', `${label}.analytics must be an object`);
+    }
+    for (const k of Object.keys(raw.analytics)) {
+      if (k !== 'projects') {
+        throw err('UNKNOWN_KEY',
+          `${label}.analytics contains unknown key '${k}'`);
+      }
+    }
+    if (!Array.isArray(raw.analytics.projects)
+        || raw.analytics.projects.length > MAX_ANALYTICS_PROJECTS) {
+      throw err('USER_CONFIG_INVALID',
+        `${label}.analytics.projects must be an array of at most `
+        + `${MAX_ANALYTICS_PROJECTS} entries`);
+    }
+    const labels = new Set();
+    const roots = new Set();
+    const projects = raw.analytics.projects.map((p, i) => {
+      const pLabel = `${label}.analytics.projects[${i}]`;
+      if (p === null || typeof p !== 'object' || Array.isArray(p)) {
+        throw err('USER_CONFIG_INVALID', `${pLabel} must be an object`);
+      }
+      for (const k of Object.keys(p)) {
+        if (!ANALYTICS_PROJECT_KEYS.has(k)) {
+          throw err('UNKNOWN_KEY', `${pLabel} contains unknown key '${k}'`);
+        }
+      }
+      const labelValue = trimmedBounded(p.label, `${pLabel}.label`,
+        MAX_ANALYTICS_LABEL);
+      const root = trimmedBounded(p.root, `${pLabel}.root`,
+        MAX_ANALYTICS_ROOT);
+      if (labels.has(labelValue)) {
+        throw err('USER_CONFIG_INVALID',
+          `${label}.analytics.projects repeats label '${labelValue}'`);
+      }
+      if (roots.has(root)) {
+        throw err('USER_CONFIG_INVALID',
+          `${label}.analytics.projects repeats root '${root}'`);
+      }
+      labels.add(labelValue);
+      roots.add(root);
+      return { label: labelValue, root };
+    });
+    out.analytics = { projects };
+  }
   return out;
+}
+
+// The one read surface for user-level preferences (285): idioma and hosts
+// ride the pre-existing locale/hosts globals; style/model come from the
+// preferences namespace. Absent config or fields stay explicit nulls (or
+// an empty hosts list) — never invented defaults.
+export function effectiveUserPreferences(config) {
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    return { locale: null, hosts: [], style: null, model: null };
+  }
+  return {
+    locale: typeof config.locale === 'string' ? config.locale : null,
+    hosts: Array.isArray(config.hosts) ? [...config.hosts] : [],
+    style: typeof config.preferences?.style === 'string'
+      ? config.preferences.style : null,
+    model: typeof config.preferences?.model === 'string'
+      ? config.preferences.model : null,
+  };
 }
 
 // Read-only loader. Returns { path, source, exists, config }.

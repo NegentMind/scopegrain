@@ -17,20 +17,24 @@ import { listTasks } from './tasks.mjs';
 import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
+import {
+  SIGNATURE_RECORD_KEYS, validateSignatureRecord,
+} from './error-signature.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUUID = (v) => typeof v === 'string' && UUID_RE.test(v);
 
 const LOG_NAMES = new Set(['lessons', 'outcomes', 'progress', 'goals',
-  'activity']);
+  'activity', 'error-signatures']);
 const MAX_LINE_BYTES = 16 * 1024;
 const MAX_TAIL = 1000;
 // Lessons/outcomes/progress/activity are episodic evidence streams: their
 // newest tail is the operational surface. goals is deliberately excluded —
 // it is a latest-entry-per-id store whose correctness depends on older
 // records staying visible to the bounded reader.
-const EPISODIC_LOGS = new Set(['lessons', 'outcomes', 'progress', 'activity']);
+const EPISODIC_LOGS = new Set(['lessons', 'outcomes', 'progress', 'activity',
+  'error-signatures']);
 // Goals V2: the lifecycle widened to proposed|active|at-risk|verifying|
 // stalled|abandoned while legacy open|achieved|dropped stay valid — no
 // migration, both spellings coexist in the log.
@@ -323,6 +327,14 @@ export function appendWorklog(ctx, name, fields) {
       author: fields.author ?? null,
       linked: fields.linked ?? null,
     };
+  } else if (name === 'error-signatures') {
+    // Persisted failure-signature index (286): one cumulative record per
+    // signature, latest per signature wins on read (like goals). The
+    // closed record shape is owned by error-signature.mjs so the stored
+    // index and the pure merge helpers never drift apart.
+    validateEntryFields(fields,
+      new Set(SIGNATURE_RECORD_KEYS), 'error-signature record');
+    entry = validateSignatureRecord(fields, 'error-signature record');
   } else if (name === 'goals') {
     validateEntryFields(fields,
       new Set(['id', 'title', 'description', 'status', 'horizon', 'metrics',
@@ -778,6 +790,59 @@ export function transitionGoal(ctx, id, status) {
   }
   if (failure) throw failure;
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Persisted failure-signature index (286). Records are cumulative
+// snapshots produced by error-signature.mjs merge helpers; appending a
+// merged record supersedes the same signature's earlier snapshots. The
+// log is episodic (it rotates like the other evidence logs) but readers
+// use the whole-log contract — active segment plus every archive — so
+// rotation never erases the baseline the way a bounded tail read does.
+// ---------------------------------------------------------------------------
+
+export function appendFailureSignatureIndex(ctx, records) {
+  if (!Array.isArray(records)) {
+    throw err('INVALID_ARGS',
+      'failure signature index records must be an array');
+  }
+  const appended = [];
+  for (const record of records) {
+    appended.push(appendWorklog(ctx, 'error-signatures', record));
+  }
+  return appended;
+}
+
+export function readFailureSignatureIndex(ctx) {
+  const { entries, malformed, truncated } = readWorklog(
+    ctx, 'error-signatures', { tail: Infinity, archives: true });
+  const bySig = new Map();
+  let skipped = 0;
+  for (const e of entries) {
+    if (e === null || typeof e !== 'object' || Array.isArray(e)) {
+      skipped += 1;
+      continue;
+    }
+    // Stored entries also carry the append `at`; pick only record fields
+    // so the shared validator sees exactly the index shape.
+    const candidate = {
+      signature: e.signature, count: e.count, sample: e.sample,
+      firstSeen: e.firstSeen, lastSeen: e.lastSeen,
+    };
+    let rec;
+    try {
+      rec = validateSignatureRecord(candidate, 'stored signature record');
+    } catch {
+      skipped += 1;
+      continue;
+    }
+    bySig.set(rec.signature, rec); // latest snapshot per signature wins
+  }
+  const records = [...bySig.values()].sort((a, b) => (a.signature < b.signature
+    ? -1 : a.signature > b.signature ? 1 : 0));
+  return {
+    records, entries: entries.length, skipped, malformed, truncated,
+  };
 }
 
 // ---------------------------------------------------------------------------

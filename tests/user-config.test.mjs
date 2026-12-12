@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  loadUserConfig, resolveUserConfigPath, saveUserConfig, validateUserConfig,
+  effectiveUserPreferences, loadUserConfig, resolveUserConfigPath,
+  saveUserConfig, validateUserConfig,
 } from '../src/core/user-config.mjs';
 import { run } from '../src/cli.mjs';
 import { runDoctor } from '../src/core/doctor.mjs';
@@ -136,6 +137,83 @@ test('workspace config strictly beats global user config; new projects inherit u
       assert.equal(plan.methodology, 'sdd');
       assert.equal(readJson(freshProj, '.scopegrain/config.json').locale, 'en');
     });
+  } finally { cleanup(dir); }
+});
+
+test('validateUserConfig holds user preferences and the analytics registry (284/285)', () => {
+  const valid = validateUserConfig({
+    schemaVersion: 1,
+    locale: 'es',
+    hosts: ['claude'],
+    preferences: { style: '  concise  ', model: 'some-model-1' },
+    analytics: {
+      projects: [
+        { label: 'scopegrain', root: 'C:\\work\\scopegrain' },
+        { label: 'other', root: '/work/other' },
+      ],
+    },
+  });
+  assert.deepEqual(valid.preferences, { style: 'concise', model: 'some-model-1' });
+  assert.equal(valid.analytics.projects.length, 2);
+  assert.equal(valid.analytics.projects[0].label, 'scopegrain');
+
+  // Preferences are onboarding defaults only: no authority keys sneak in.
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1, preferences: { verification: { commands: [] } },
+  }), { code: 'UNKNOWN_KEY' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1, preferences: { style: '   ' },
+  }), { code: 'USER_CONFIG_INVALID' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1, preferences: { model: 7 },
+  }), { code: 'USER_CONFIG_INVALID' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1, preferences: 'concise',
+  }), { code: 'USER_CONFIG_INVALID' });
+
+  // Analytics registry: closed shape, unique labels and roots.
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1, analytics: { projects: [], extra: true },
+  }), { code: 'UNKNOWN_KEY' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1,
+    analytics: { projects: [{ label: 'a', root: '/a' }, { label: 'a', root: '/b' }] },
+  }), { code: 'USER_CONFIG_INVALID' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1,
+    analytics: { projects: [{ label: 'a', root: '/a' }, { label: 'b', root: '/a' }] },
+  }), { code: 'USER_CONFIG_INVALID' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1,
+    analytics: { projects: [{ label: ' ', root: '/a' }] },
+  }), { code: 'USER_CONFIG_INVALID' });
+  assert.throws(() => validateUserConfig({
+    schemaVersion: 1,
+    analytics: { projects: [{ label: 'a', root: '/a', commands: [] }] },
+  }), { code: 'UNKNOWN_KEY' });
+});
+
+test('user preferences and analytics registry round-trip through save/load (284/285)', () => {
+  const dir = makeTempDir('usercfg-prefs');
+  const cfgFile = path.join(dir, 'global.json');
+  try {
+    saveUserConfig({
+      locale: 'en',
+      hosts: ['devin'],
+      preferences: { style: 'detailed', model: 'model-x' },
+      analytics: { projects: [{ label: 'sg', root: '/work/sg' }] },
+    }, { apply: true, env: { SCOPEGRAIN_USER_CONFIG: cfgFile } });
+    const loaded = loadUserConfig({ env: { SCOPEGRAIN_USER_CONFIG: cfgFile } });
+    assert.equal(loaded.exists, true);
+    assert.deepEqual(effectiveUserPreferences(loaded.config), {
+      locale: 'en', hosts: ['devin'], style: 'detailed', model: 'model-x',
+    });
+    assert.equal(loaded.config.analytics.projects[0].root, '/work/sg');
+    // Absent global config -> explicit empty preferences, never invented ones.
+    assert.deepEqual(effectiveUserPreferences(null), {
+      locale: null, hosts: [], style: null, model: null,
+    });
+    assert.deepEqual(effectiveUserPreferences(loaded.config).hosts, ['devin']);
   } finally { cleanup(dir); }
 });
 

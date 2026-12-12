@@ -24,7 +24,9 @@ import {
   createGoal, listGoals, transitionGoal,
 } from '../src/core/worklog.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
-import { outcomeMetrics } from '../src/core/metrics.mjs';
+import {
+  multiProjectOutcomeMetrics, outcomeMetrics,
+} from '../src/core/metrics.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeJson,
 } from './helpers.mjs';
@@ -275,6 +277,55 @@ test('outcomeMetrics is deterministic and aggregates the population', () => {
       assert.equal(empty.tokens.realCoverage, null);
     } finally { cleanup(g.dir); }
   } finally { cleanup(f.dir); }
+});
+
+test('multiProjectOutcomeMetrics compares projects without manual export (284)', () => {
+  const f = fixture();
+  const g = fixture();
+  try {
+    terminalOwned(f);
+    const legacy = createTask(g.ctx, {
+      title: 'legacy-g', contract: 'c', authorContext: 'a', scope: ['src/x'],
+    });
+    legacyTransition(g.ctx, {
+      id: legacy.id, to: 'ABANDON', expectedRevision: 0,
+    });
+
+    const cmp = multiProjectOutcomeMetrics([
+      { label: 'alpha', ctx: f.ctx },
+      { label: 'beta', ctx: g.ctx },
+    ]);
+    assert.deepEqual(cmp.projects.map((p) => p.label), ['alpha', 'beta']);
+    assert.equal(cmp.projects[0].methodology, f.ctx.config.methodology);
+    assert.equal(cmp.projects[0].metrics.count, 1);
+    assert.equal(cmp.projects[1].metrics.count, 1);
+    // Totals pool the population: counts, rates and coverage add up.
+    assert.equal(cmp.totals.count, 2);
+    assert.equal(cmp.totals.reworks.total, 1);
+    assert.equal(cmp.totals.reworks.tasa, 0.5);
+    assert.equal(
+      cmp.totals.transiciones.total,
+      cmp.projects[0].metrics.transiciones.total
+        + cmp.projects[1].metrics.transiciones.total);
+    assert.equal(cmp.totals.coverage.full + cmp.totals.coverage.partial, 2);
+    assert.deepEqual(cmp.totals.byTerminalState, { ABANDON: 2 });
+
+    // Bare ctx entries are accepted, labelled from the project config.
+    const bare = multiProjectOutcomeMetrics([f.ctx]);
+    assert.equal(bare.projects[0].label, 'fixture-project');
+    assert.equal(bare.totals.count, 1);
+
+    // Empty comparison: same null discipline as a single empty project.
+    const empty = multiProjectOutcomeMetrics([]);
+    assert.deepEqual(empty.projects, []);
+    assert.equal(empty.totals.count, 0);
+    assert.equal(empty.totals.duracionMs.p50, null);
+    assert.equal(empty.totals.reworks.tasa, null);
+
+    assert.throws(() => multiProjectOutcomeMetrics('nope'), { code: 'INVALID_ARGS' });
+    assert.throws(() => multiProjectOutcomeMetrics([{ label: 'x' }]), { code: 'INVALID_ARGS' });
+    assert.throws(() => multiProjectOutcomeMetrics([null]), { code: 'INVALID_ARGS' });
+  } finally { cleanup(f.dir); cleanup(g.dir); }
 });
 
 test('estTok covers each document once: N commits never inflate it N times', () => {

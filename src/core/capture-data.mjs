@@ -23,6 +23,55 @@ const PROVENANCE_KEYS = ['basis', 'origin'];
 
 function nonblank(value) { return typeof value === 'string' && value.trim() !== ''; }
 
+// User-level preference keys (285): idioma/hosts already live as globals in
+// user-config (locale/hosts); style/model are the preferences a project
+// capture would otherwise repeat in every project. The persisted shape is
+// owned by user-config.mjs; this module only projects validated values into
+// ordinary preference capture inputs (subjectId `user:<key>`), so callers
+// seed a project once from the global values instead of re-asking per
+// project. Stored note format is unchanged.
+export const USER_PREFERENCE_KEYS = ['style', 'model'];
+const MAX_PREFERENCE_VALUE_LENGTH = 256;
+const PROJECTION_OPTION_KEYS = ['areaIds', 'basis'];
+
+export function captureInputsFromUserPreferences(preferences, options) {
+  const code = 'INVALID_CAPTURE_INPUT';
+  assertRecordObject(preferences, USER_PREFERENCE_KEYS, [], code,
+    'user preferences');
+  assertRecordObject(options, PROJECTION_OPTION_KEYS, ['areaIds'], code,
+    'user preference projection options');
+  // Validated even when no preference projects: a malformed call must fail
+  // closed instead of silently returning [].
+  recordAreaIds(options.areaIds, code, 'user preference projection options');
+  let basis = 'declared';
+  if (Object.hasOwn(options, 'basis')) {
+    if (!['declared', 'inferred'].includes(options.basis)) {
+      throw err(code,
+        'user preference projection options basis must be declared or inferred');
+    }
+    basis = options.basis;
+  }
+  const inputs = [];
+  for (const key of USER_PREFERENCE_KEYS) {
+    if (!Object.hasOwn(preferences, key)) continue;
+    const value = preferences[key];
+    if (!nonblank(value) || value.trim().length > MAX_PREFERENCE_VALUE_LENGTH) {
+      throw err(code,
+        `user preferences.${key} must be a nonblank string of at most `
+        + `${MAX_PREFERENCE_VALUE_LENGTH} characters`);
+    }
+    inputs.push(normalizeCaptureInput({
+      category: 'preference',
+      title: `User preference: ${key}`,
+      summary: value.trim(),
+      areaIds: options.areaIds,
+      basis,
+      subjectId: `user:${key}`,
+    }));
+  }
+  return inputs;
+}
+
 export function normalizeCaptureInput(input) {
   const code = 'INVALID_CAPTURE_INPUT';
   assertRecordObject(input, INPUT_KEYS, ['category', 'title', 'summary', 'areaIds'],
