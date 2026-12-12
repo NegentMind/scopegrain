@@ -10,6 +10,94 @@ undocumented. The full command table comes from `scopegrain --help`;
 this document covers lifecycle, owned records, catalog resource
 recovery and the catalog aliases resolved at dispatch.
 
+## Derivation: verb → home document
+
+The table below covers every surface verb without its own section in
+this document. Each verb spelling derives from the canonical table
+`src/cli/surface.mjs` (`COMMAND_SPECS`), the same source that feeds
+`scopegrain --help`; the destination is the document that documents it
+and where the operator finds its syntax and contract. Verbs with their
+own section keep that section in this document.
+
+| Verb | Home document |
+|---|---|
+| `inspect` | [capability-map](../capability-map.md) |
+| `workspace show` | [onboarding](../onboarding.md) |
+| `workspace init` | [onboarding](../onboarding.md) |
+| `journal list` | [journal-recovery](../journal-recovery.md) |
+| `journal show` | [journal-recovery](../journal-recovery.md) |
+| `journal recover` | [journal-recovery](../journal-recovery.md) |
+| `journal compact` | [journal-recovery](../journal-recovery.md) |
+| `vantadb status` | [vantadb](../vantadb.md) |
+| `vantadb get` | [vantadb](../vantadb.md) |
+| `vantadb search` | [vantadb](../vantadb.md) |
+| `vantadb list` | [vantadb](../vantadb.md) |
+| `vantadb reinforce` | [vantadb](../vantadb.md) |
+| `vantadb recall` | [vantadb](../vantadb.md) |
+| `vantadb context` | [vantadb](../vantadb.md) |
+| `vantadb distill` | [vantadb](../vantadb.md) |
+| `vantadb sync-memory` | [vantadb](../vantadb.md) |
+| `capture create` | [captures](../captures.md) (minimal section below) |
+| `capture show` | [captures](../captures.md) (minimal section below) |
+| `task create` | [task-workflow](../task-workflow.md) |
+| `task authorize` | [task-workflow](../task-workflow.md) |
+| `task reassess` | [task-workflow](../task-workflow.md) |
+| `task link-suggest` | [task-workflow](../task-workflow.md) |
+| `task link` | [task-workflow](../task-workflow.md) |
+| `task unlink` | [task-workflow](../task-workflow.md) |
+| `task disposition` | [task-workflow](../task-workflow.md) |
+| `task note` | [task-workflow](../task-workflow.md) |
+| `task step` | [task-workflow](../task-workflow.md) |
+| `task transition` | [task-workflow](../task-workflow.md) |
+| `specification create` | [record-ownership](../record-ownership.md) |
+| `specification show` | [record-ownership](../record-ownership.md) |
+| `design create` | [record-ownership](../record-ownership.md) |
+| `design show` | [record-ownership](../record-ownership.md) |
+| `outcome create` | [record-ownership](../record-ownership.md) |
+| `outcome show` | [record-ownership](../record-ownership.md) |
+| `methodology check` | [methodology](../methodology.md) |
+| `catalog list` | [workflows](../workflows.md) |
+| `catalog check` | [workflows](../workflows.md) |
+| `catalog legacy` | [workflows](../workflows.md) |
+| `catalog legacy-show` | [workflows](../workflows.md) |
+| `dist extension-deactivate` | [distribution](../distribution.md) |
+| `plan list` | [workflows](../workflows.md) |
+| `plan show` | [workflows](../workflows.md) |
+| `artifact add` | [workflows](../workflows.md) (minimal section below) |
+| `artifact list` | [workflows](../workflows.md) (minimal section below) |
+| `artifact show` | [workflows](../workflows.md) (minimal section below) |
+| `host manifest` | [native-hosts](../native-hosts.md) (minimal section below) |
+| `capture proposals` | [captures](../captures.md) |
+| `capture review` | [captures](../captures.md) (minimal section below) |
+
+### capture create / capture show / capture review — minimal section
+
+Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
+
+- `capture create --project PATH [--config REL] --input FILE [--apply]`
+- `capture show UUID --project PATH [--config REL]`
+- `capture review --project PATH --input FILE [--apply]`
+
+Full contract and examples in [captures](../captures.md).
+
+### artifact add / artifact list / artifact show — minimal section
+
+Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
+
+- `artifact add KIND --input FILE [--apply]`
+- `artifact list KIND`
+- `artifact show KIND UUID`
+
+Full contract and examples in [workflows](../workflows.md).
+
+### host manifest — minimal section
+
+Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
+
+- `host manifest --project PATH --host NAME [--surface X]`
+
+Full contract and examples in [native-hosts](../native-hosts.md).
+
 ## Surface stability
 
 - **Stable:** every verb documented in this document (and in the

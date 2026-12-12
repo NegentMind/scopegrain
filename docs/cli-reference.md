@@ -7,6 +7,94 @@ no documentados. La tabla completa de comandos sale de
 owned, recuperacion de recursos del catalogo y los alias de catalogo
 resueltos en dispatch.
 
+## Derivación: verbo → documento hogar
+
+La tabla siguiente cubre cada verbo de la superficie sin sección
+propia en este documento. La grafía de cada verbo deriva de la tabla
+canónica `src/cli/surface.mjs` (`COMMAND_SPECS`), la misma fuente que
+alimenta `scopegrain --help`; el destino es el documento que lo
+documenta y donde el operador encuentra su sintaxis y su contrato. Los
+verbos con sección propia conservan esa sección en este documento.
+
+| Verbo | Documento hogar |
+|---|---|
+| `inspect` | [capability-map](capability-map.md) |
+| `workspace show` | [onboarding](onboarding.md) |
+| `workspace init` | [onboarding](onboarding.md) |
+| `journal list` | [journal-recovery](journal-recovery.md) |
+| `journal show` | [journal-recovery](journal-recovery.md) |
+| `journal recover` | [journal-recovery](journal-recovery.md) |
+| `journal compact` | [journal-recovery](journal-recovery.md) |
+| `vantadb status` | [vantadb](vantadb.md) |
+| `vantadb get` | [vantadb](vantadb.md) |
+| `vantadb search` | [vantadb](vantadb.md) |
+| `vantadb list` | [vantadb](vantadb.md) |
+| `vantadb reinforce` | [vantadb](vantadb.md) |
+| `vantadb recall` | [vantadb](vantadb.md) |
+| `vantadb context` | [vantadb](vantadb.md) |
+| `vantadb distill` | [vantadb](vantadb.md) |
+| `vantadb sync-memory` | [vantadb](vantadb.md) |
+| `capture create` | [captures](captures.md) (sección mínima abajo) |
+| `capture show` | [captures](captures.md) (sección mínima abajo) |
+| `task create` | [task-workflow](task-workflow.md) |
+| `task authorize` | [task-workflow](task-workflow.md) |
+| `task reassess` | [task-workflow](task-workflow.md) |
+| `task link-suggest` | [task-workflow](task-workflow.md) |
+| `task link` | [task-workflow](task-workflow.md) |
+| `task unlink` | [task-workflow](task-workflow.md) |
+| `task disposition` | [task-workflow](task-workflow.md) |
+| `task note` | [task-workflow](task-workflow.md) |
+| `task step` | [task-workflow](task-workflow.md) |
+| `task transition` | [task-workflow](task-workflow.md) |
+| `specification create` | [record-ownership](record-ownership.md) |
+| `specification show` | [record-ownership](record-ownership.md) |
+| `design create` | [record-ownership](record-ownership.md) |
+| `design show` | [record-ownership](record-ownership.md) |
+| `outcome create` | [record-ownership](record-ownership.md) |
+| `outcome show` | [record-ownership](record-ownership.md) |
+| `methodology check` | [methodology](methodology.md) |
+| `catalog list` | [workflows](workflows.md) |
+| `catalog check` | [workflows](workflows.md) |
+| `catalog legacy` | [workflows](workflows.md) |
+| `catalog legacy-show` | [workflows](workflows.md) |
+| `dist extension-deactivate` | [distribution](distribution.md) |
+| `plan list` | [workflows](workflows.md) |
+| `plan show` | [workflows](workflows.md) |
+| `artifact add` | [workflows](workflows.md) (sección mínima abajo) |
+| `artifact list` | [workflows](workflows.md) (sección mínima abajo) |
+| `artifact show` | [workflows](workflows.md) (sección mínima abajo) |
+| `host manifest` | [native-hosts](native-hosts.md) (sección mínima abajo) |
+| `capture proposals` | [captures](captures.md) |
+| `capture review` | [captures](captures.md) (sección mínima abajo) |
+
+### capture create / capture show / capture review — sección mínima
+
+Sintaxis (desde `COMMAND_SPECS` en `src/cli/surface.mjs`):
+
+- `capture create --project PATH [--config REL] --input FILE [--apply]`
+- `capture show UUID --project PATH [--config REL]`
+- `capture review --project PATH --input FILE [--apply]`
+
+Contrato completo y ejemplos en [captures](captures.md).
+
+### artifact add / artifact list / artifact show — sección mínima
+
+Sintaxis (desde `COMMAND_SPECS` en `src/cli/surface.mjs`):
+
+- `artifact add KIND --input FILE [--apply]`
+- `artifact list KIND`
+- `artifact show KIND UUID`
+
+Contrato completo y ejemplos en [workflows](workflows.md).
+
+### host manifest — sección mínima
+
+Sintaxis (desde `COMMAND_SPECS` en `src/cli/surface.mjs`):
+
+- `host manifest --project PATH --host NAME [--surface X]`
+
+Contrato completo y ejemplos en [native-hosts](native-hosts.md).
+
 ## Estabilidad de la superficie
 
 - **Estable:** todo verbo documentado en este documento (y en la tabla de
