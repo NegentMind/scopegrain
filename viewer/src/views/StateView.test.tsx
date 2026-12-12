@@ -142,14 +142,27 @@ describe('StateView malformed surfacing', () => {
     render(<StateView />);
 
     expect(await screen.findByText(/Alpha check/)).toBeInTheDocument();
+    // 478: anchor shape->state per badge, not just distinctness in the
+    // set — the expected first-path `d` (Lucide Check/X/Clock/Minus)
+    // and the badge's full textContent for each status word, so
+    // permuting two CHECK_ICON entries breaks this test.
+    const expected: Array<[string, string, string]> = [
+      ['pass', 'item-a: pass', 'M20 6 9 17l-5-5'],
+      ['fail', 'item-b: fail', 'M18 6 6 18'],
+      ['pending', 'item-c: pending', 'M12 6v6l4 2'],
+      ['n/a', 'item-d: n/a', 'M5 12h14'],
+    ];
     const iconShapes = new Set<string>();
-    for (const word of ['pass', 'fail', 'pending', 'n/a']) {
+    for (const [word, badgeText, firstPathD] of expected) {
       const srText = screen.getByText(`: ${word}`);
       expect(srText).toBeInTheDocument();
       // The sr-only word lives inside the item's badge, beside its icon.
       const badge = srText.parentElement;
+      expect(badge?.textContent).toBe(badgeText);
       const svg = badge?.querySelector('svg');
       expect(svg).not.toBeNull();
+      expect(svg?.querySelector('path')?.getAttribute('d'))
+        .toBe(firstPathD);
       iconShapes.add(svg?.innerHTML ?? '');
     }
     // Four statuses, four distinguishable shapes (never color alone).

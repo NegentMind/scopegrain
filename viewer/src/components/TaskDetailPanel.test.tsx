@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type TaskDetail } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
+import { RefreshDot } from '@/components/ViewSection';
 import { TaskDetailPanel } from './TaskDetailPanel';
 
 const DETAIL = {
@@ -127,19 +128,30 @@ describe('TaskDetailPanel step status (not color alone)', () => {
 
     // SR-only status word is bound to its own row, before the step name;
     // an unknown status falls back to the raw word instead of silence.
-    const expected: Array<[string, string]> = [
-      ['First step', '(done)'],
-      ['Second step', '(skipped)'],
-      ['Third step', '(pending)'],
-      ['Mystery step', '(blocked)'],
+    // 478: anchor shape->state per row — the expected first-path `d`
+    // (Lucide Check/Minus/Clock; null = Circle fallback, pathless) so
+    // permuting two STEP_ICON entries breaks this test.
+    const expected: Array<[string, string, string | null]> = [
+      ['First step', '(done)', 'M20 6 9 17l-5-5'],
+      ['Second step', '(skipped)', 'M5 12h14'],
+      ['Third step', '(pending)', 'M12 6v6l4 2'],
+      ['Mystery step', '(blocked)', null],
     ];
     const iconShapes = new Set<string>();
-    for (const [name, word] of expected) {
+    for (const [name, word, firstPathD] of expected) {
       const row = screen.getByText(name).closest('li');
       expect(row).not.toBeNull();
       expect(within(row as HTMLElement).getByText(word)).toBeInTheDocument();
       const svg = row?.querySelector('svg');
       expect(svg).not.toBeNull();
+      if (firstPathD === null) {
+        // Unknown-status fallback: Circle (a lone <circle>, no path).
+        expect(svg?.querySelector('path')).toBeNull();
+        expect(svg?.querySelector('circle')).not.toBeNull();
+      } else {
+        expect(svg?.querySelector('path')?.getAttribute('d'))
+          .toBe(firstPathD);
+      }
       iconShapes.add(svg?.innerHTML ?? '');
     }
     // done/skipped/pending have distinct shapes; the unknown-status
@@ -364,5 +376,159 @@ describe('TaskDetailPanel methodology title locale (519)', () => {
       container.querySelector('section[aria-label="Task context — methodology"]'),
     ).not.toBeNull();
     expect(screen.getByText('Task context — methodology')).toBeInTheDocument();
+  });
+});
+
+// 478 point (2): the pulsing dot TasksView renders for list.refreshing
+// (via RefreshDot) is decorative — aria-hidden — because the same
+// component announces the state to AT with sr-only role="status" text
+// (common.refreshing) while active. This pins that announceable
+// carrier so the pulse cannot silently become the only signal.
+describe('RefreshDot refreshing announcement (478)', () => {
+  beforeEach(() => {
+    setLocale('en', { persist: false });
+  });
+
+  it('announces Refreshing… via sr-only status while the dot pulses', () => {
+    const { container } = render(<RefreshDot active />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('Refreshing…');
+    expect(status.className).toContain('sr-only');
+    const pulse = container.querySelector('span[aria-hidden="true"]');
+    expect(pulse).not.toBeNull();
+    expect(pulse?.className).toContain('animate-pulse');
+  });
+
+  it('stays silent and unpulsed when not refreshing', () => {
+    const { container } = render(<RefreshDot active={false} />);
+    expect(screen.getByRole('status').textContent).toBe('');
+    const pulse = container.querySelector('span[aria-hidden="true"]');
+    expect(pulse).not.toBeNull();
+    expect(pulse?.className).not.toContain('animate-pulse');
+    expect(pulse?.className).toContain('opacity-0');
+  });
+});
+
+// 512 (BC-VI-016 residuales P3): every core history entry type keeps its
+// substantive fields in the generic render — authorized.reference,
+// reassessed route (from/to are methodology routes, not lifecycle states)
+// + riskFrom/riskTo, formal-binding-migration metadata — and no ev.* key
+// falls back raw in ES.
+describe('TaskDetailPanel history substantive fields (512)', () => {
+  const HISTORY_512 = [
+    {
+      at: '2026-02-01T00:00:00.000Z', event: 'authorized',
+      actor: 'owner-ana', reference: 'ref-512-auth',
+      revision: 5, runId: 'run-auth-512',
+    },
+    {
+      at: '2026-02-02T00:00:00.000Z', event: 'reassessed',
+      from: 'sdd', to: 'light', riskFrom: 'named', riskTo: 'contained',
+      revision: 6, runId: 'run-reassess-512',
+    },
+    {
+      at: '2026-02-03T00:00:00.000Z', event: 'reassessed',
+      from: null, to: 'light', riskFrom: null, riskTo: 'unknown',
+      revision: 7, runId: 'run-reassess-null-512',
+    },
+    {
+      at: '2026-02-04T00:00:00.000Z', event: 'formal-binding-migration',
+      revision: 8, runId: 'op-512',
+      journalOperationId: 'op-512',
+      migrationKey: 'mk-512',
+      artifactId: 'artifact-512',
+      artifactDigest: 'artifact-digest-512',
+      approvalId: 'approval-512',
+      methodologyChange: 'preserve',
+      beforeStaticDigest: 'before-digest-512',
+      afterStaticDigest: 'after-digest-512',
+    },
+    {
+      at: '2026-02-05T00:00:00.000Z', event: 'evidence-repair',
+      fields: ['verification'], actor: 'owner-ana',
+      reason: 'stale evidence', revision: 9, runId: 'run-repair-512',
+    },
+  ];
+  const WITH_HISTORY_512 = {
+    ...DETAIL,
+    history: HISTORY_512,
+  } as unknown as TaskDetail;
+
+  beforeEach(() => {
+    clearApiCache();
+    vi.spyOn(api, 'taskDoc').mockResolvedValue(
+      { doc: '' } as unknown as Awaited<ReturnType<typeof api.taskDoc>>,
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  it('shows the authorized reference next to the actor', () => {
+    setLocale('en', { persist: false });
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={WITH_HISTORY_512} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(screen.getByText(/ref-512-auth/)).toBeInTheDocument();
+    expect(screen.getAllByText(/owner-ana/).length).toBeGreaterThan(0);
+  });
+
+  it('renders reassessed from/to as a labelled methodology route, not a state badge, with risk pair', () => {
+    setLocale('en', { persist: false });
+    const { container } = render(
+      <TooltipProvider>
+        <TaskDetailPanel task={WITH_HISTORY_512} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    // Labelled route pair (not two bare StateBadges titled by raw route).
+    expect(screen.getByText(/Route: sdd → light/)).toBeInTheDocument();
+    expect(container.querySelector('[title="sdd"]')).toBeNull();
+    expect(container.querySelector('[title="light"]')).toBeNull();
+    // Risk pair recorded since H-22 survives the render.
+    expect(screen.getByText(/Risk: named → contained/)).toBeInTheDocument();
+    // Null-from predecessors (V1 records) render an explicit dash pair.
+    expect(screen.getByText(/Route: — → light/)).toBeInTheDocument();
+    expect(screen.getByText(/Risk: — → unknown/)).toBeInTheDocument();
+  });
+
+  it('keeps every formal-binding-migration metadata field', () => {
+    setLocale('en', { persist: false });
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={WITH_HISTORY_512} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    for (const value of [
+      'mk-512', 'artifact-512', 'artifact-digest-512', 'approval-512',
+      'preserve', 'before-digest-512', 'after-digest-512',
+    ]) {
+      expect(screen.getByText(new RegExp(value)), value).toBeInTheDocument();
+    }
+  });
+
+  it('localizes every history event in Spanish without raw ev.* keys', () => {
+    setLocale('es', { persist: false });
+    const { container } = render(
+      <TooltipProvider>
+        <TaskDetailPanel task={WITH_HISTORY_512} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(
+      /ev\.(authorized|reassessed|evidence-repair|formal-binding-migration)/,
+    );
+    expect(screen.getByText(/autorizada/)).toBeInTheDocument();
+    expect(screen.getAllByText(/revaluada/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/reparación de evidencia/)).toBeInTheDocument();
+    expect(screen.getByText(/migración de vinculación formal/))
+      .toBeInTheDocument();
+    // Route/risk labels follow the locale too.
+    expect(screen.getByText(/Ruta: sdd → light/)).toBeInTheDocument();
+    expect(screen.getByText(/Riesgo: named → contained/)).toBeInTheDocument();
   });
 });

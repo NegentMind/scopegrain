@@ -269,6 +269,11 @@ export function TasksView() {
         <CardHeader>
           <CardTitle>{t('tasks.title')}</CardTitle>
           <CardAction>
+            {/* 478: RefreshDot's pulsing dot is decorative (aria-hidden
+                inside the component, ViewSection.tsx); the same
+                component announces the state to AT via its sr-only
+                role="status" text (common.refreshing) while active.
+                No second live region here — it would double-announce. */}
             <RefreshDot active={list.refreshing} />
           </CardAction>
           <CardDescription>
