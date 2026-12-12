@@ -20,6 +20,7 @@ import {
 import { validateSpecificationItemId } from './specification-data.mjs';
 import { validateMethodologyMode } from './config.mjs';
 import { validateTriggerProvenancePacket } from './trigger-provenance.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1492,25 +1493,50 @@ export function buildTaskRecord(input, { id, at, initial, slug }) {
   return base;
 }
 
+// Idempotent creation: a createKey held by an active record conflicts.
+// Active = not ABANDON and not cancelled/discarded disposition — a
+// CLOSED record still conflicts (the intent was delivered; a new task
+// needs a new key). Scanning listTasks is acceptable at registry scale.
+// Exported so writers that apply a previously prepared record (CLI
+// finishCreation) can re-run the check under the creation lock instead
+// of trusting a check made before a concurrent writer could commit.
+export function assertTaskCreateKeyAvailable(ctx, createKey, exceptId = null) {
+  if (createKey === undefined) return;
+  const dup = listTasks(ctx).tasks.find((t) =>
+    t.createKey === createKey
+    && t.id !== exceptId
+    && t.state !== 'ABANDON'
+    && !(t.disposition && (t.disposition.kind === 'cancelled'
+      || t.disposition.kind === 'discarded')));
+  if (dup) {
+    throw err('TASK_CONFLICT',
+      `createKey '${createKey}' already held by task ${dup.id}`);
+  }
+}
+
+// Bounded creation lock (task 261, following the approvals pattern):
+// one verified token lock per tasks directory serializes the
+// createKey check + exclusive write across processes. A live holder
+// is never reclaimed; contenders fail fast with the typed TASK_LOCKED
+// and write nothing (stale locks with a dead pid are reclaimed by the
+// shared lock layer). The lock file is not a .json record, so listings
+// never see it; a kill mid-create can only strand it until its pid is
+// provably dead, after which the next acquire reclaims it.
+export function taskCreationLockPath(ctx) {
+  return path.join(tasksDirAbs(ctx), '.create.lock');
+}
+
+export function acquireTaskCreationLock(ctx) {
+  mkdirpSync(tasksDirAbs(ctx));
+  return acquireVerifiedLock(taskCreationLockPath(ctx), 'TASK_LOCKED',
+    'another live task creation holds the creation lock');
+}
+
 // Read-only prospective creation: returns the record and its file plan
 // without writing. Shared factory with createTask.
 export function prepareTask(ctx, input) {
   const clean = normalizeTaskInput(ctx, input);
-  // Idempotent creation: a createKey held by an active record conflicts.
-  // Active = not ABANDON and not cancelled/discarded disposition — a
-  // CLOSED record still conflicts (the intent was delivered; a new task
-  // needs a new key). Scanning listTasks is acceptable at registry scale.
-  if (clean.createKey !== undefined) {
-    const dup = listTasks(ctx).tasks.find((t) =>
-      t.createKey === clean.createKey
-      && t.state !== 'ABANDON'
-      && !(t.disposition && (t.disposition.kind === 'cancelled'
-        || t.disposition.kind === 'discarded')));
-    if (dup) {
-      throw err('TASK_CONFLICT',
-        `createKey '${clean.createKey}' already held by task ${dup.id}`);
-    }
-  }
+  assertTaskCreateKeyAvailable(ctx, clean.createKey);
   const policy = loadPolicy();
   const id = crypto.randomUUID();
   const at = nowIso();
@@ -1529,15 +1555,35 @@ export function prepareTask(ctx, input) {
 }
 
 export function createTask(ctx, input) {
-  const { task, file } = prepareTask(ctx, input);
-  mkdirpSync(path.dirname(file.abs));
+  // Preflight outside the lock (read-only validation, zero writes on a
+  // bad input), then reprepare INSIDE the creation lock so the createKey
+  // check and the exclusive write are atomic against concurrent creators
+  // (task 261). A domain failure is never masked by a release failure.
+  prepareTask(ctx, input);
+  const lock = acquireTaskCreationLock(ctx);
+  let task;
+  let failure;
   try {
-    writeFileExclusive(file.abs, file.content); // own-file cleanup on fail
-  } catch (e) {
-    if (e && e.code === 'EEXIST') {
-      throw err('TASK_CONFLICT', `task id collision: ${task.id}`);
+    const prepared = prepareTask(ctx, input);
+    mkdirpSync(path.dirname(prepared.file.abs));
+    try {
+      writeFileExclusive(prepared.file.abs, prepared.file.content);
+    } catch (e) {
+      if (e && e.code === 'EEXIST') {
+        throw err('TASK_CONFLICT', `task id collision: ${prepared.task.id}`);
+      }
+      throw e;
     }
-    throw e;
+    task = prepared.task;
+  } catch (e) {
+    failure = e;
+  } finally {
+    try {
+      releaseVerifiedLock(lock); // unlinks only the lock proven ours
+    } catch (e) {
+      if (!failure) failure = e;
+    }
   }
+  if (failure) throw failure;
   return task;
 }

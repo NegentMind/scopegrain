@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '../core/errors.mjs';
+import { releaseVerifiedLock } from '../core/locks.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 export async function cmdPlan(sub, positional, flags, io) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
   const {
-    concludePlan, createOwnedPlanStore, getPlan,
+    acquirePlanCreationLock, concludePlan, createOwnedPlanStore, getPlan,
     listPlansWithDerivedStatus, nextPlanTasks,
     planStatus, planWaveReadiness, previewPlan,
     preparePlan, recordPlanRun, validatePlan,
@@ -17,16 +18,38 @@ export async function cmdPlan(sub, positional, flags, io) {
   });
   if (sub === 'create') {
     const input = readInputFile(requireFlag(flags, '--input'), 'plan input');
-    const prepared = preparePlan(ctx, input);
-    const planned = preflightPlan(ctx.projectRoot, prepared.files);
     if (!flags['--apply']) {
+      const prepared = preparePlan(ctx, input);
+      const planned = preflightPlan(ctx.projectRoot, prepared.files);
       return {
         mode: 'dry-run', applied: false, plan: prepared.plan,
         files: planned.map((f) => ({ path: f.rel, action: f.action })),
       };
     }
-    const result = applyPlan(ctx.projectRoot, planned);
-    return { mode: 'applied', applied: true, plan: prepared.plan, ...result };
+    // Task 261: validate before the lock (read-only preflight), then
+    // reprepare + preflight + apply INSIDE the plan creation lock, so a
+    // concurrent creator cannot commit the same createKey between check
+    // and write. Dry-runs stay lock-free.
+    preparePlan(ctx, input);
+    const lock = acquirePlanCreationLock(ctx);
+    let result;
+    let failure;
+    try {
+      const prepared = preparePlan(ctx, input);
+      const planned = preflightPlan(ctx.projectRoot, prepared.files);
+      const applied = applyPlan(ctx.projectRoot, planned);
+      result = { mode: 'applied', applied: true, plan: prepared.plan, ...applied };
+    } catch (e) {
+      failure = e;
+    } finally {
+      try {
+        releaseVerifiedLock(lock);
+      } catch (e) {
+        if (!failure) failure = e;
+      }
+    }
+    if (failure) throw failure;
+    return result;
   }
   if (sub === 'list') return listPlansWithDerivedStatus(ctx);
   if (sub === 'show') return getPlan(ctx, positional[0]);

@@ -913,6 +913,21 @@ export function planFileAbs(ctx, key) {
   return path.join(plansDirAbs(ctx), `${key}.json`);
 }
 
+// Bounded creation lock (task 261): one verified token lock per plans
+// directory serializes plan createKey check + file writes across
+// processes (legacy CLI apply and the owned store alike). Live holders
+// are never reclaimed; contenders fail fast with typed PLAN_LOCKED and
+// write nothing. Not a .json record, so listings never see it.
+export function planCreationLockPath(ctx) {
+  return path.join(plansDirAbs(ctx), '.create.lock');
+}
+
+export function acquirePlanCreationLock(ctx) {
+  mkdirpSync(plansDirAbs(ctx));
+  return acquireVerifiedLock(planCreationLockPath(ctx), 'PLAN_LOCKED',
+    'another live plan creation holds the creation lock');
+}
+
 function requireKey(value, label) {
   if (typeof value !== 'string' || !KEY_RE.test(value)) {
     throw err('INVALID_VALUE',
@@ -1224,6 +1239,11 @@ function planDigest(input) {
 
 // Read-only plan build: returns {plan, files} where files covers the plan
 // document plus every task document, each preflighted by the caller.
+// File order is the apply order (task 261): the plan document and its
+// membership mirror come FIRST, member task files after. A kill
+// mid-apply then leaves at most an incomplete plan whose missing
+// members are named by the plan itself — never member tasks orphaned
+// without any plan referencing them (the previous tasks-first order).
 export function preparePlan(ctx, input) {
   const clean = validatePlanInput(ctx, input);
   const policy = loadPolicy();
@@ -1307,11 +1327,11 @@ export function preparePlan(ctx, input) {
   validatePlanShape(plan, 'prepared plan');
   const planRel = `${ctx.config.paths.plans}/${clean.key}.json`;
   const planContent = assertDoc(JSON.stringify(plan, null, 2) + '\n', 'plan');
-  files.push({
+  const planFileEntry = {
     rel: planRel,
     abs: planFileAbs(ctx, clean.key),
     content: planContent,
-  });
+  };
   // Membership mirror: the plan document is the only source of plan
   // governance (DAG, owner-decision, closeContract). If it is deleted or
   // renamed, planMembershipsForTask must fail closed instead of silently
@@ -1319,7 +1339,7 @@ export function preparePlan(ctx, input) {
   // key. It lives in a subdirectory so plan listings never see it, and it
   // is retired by hand (documented) when a plan is decommissioned.
   const mirrorRel = `${ctx.config.paths.plans}/.members/${clean.key}.json`;
-  files.push({
+  const mirrorFileEntry = {
     rel: mirrorRel,
     abs: resolveInside(ctx.projectRoot, mirrorRel, 'plan mirror'),
     content: assertDoc(JSON.stringify({
@@ -1330,8 +1350,9 @@ export function preparePlan(ctx, input) {
       })),
       writtenAt: at,
     }, null, 2) + '\n', 'plan mirror'),
-  });
-  return { plan, files };
+  };
+  // Apply order (task 261): plan root, mirror, then member tasks.
+  return { plan, files: [planFileEntry, mirrorFileEntry, ...files] };
 }
 
 export function validatePlanShape(plan, label = 'plan') {
@@ -2189,6 +2210,30 @@ export function createOwnedPlanStore(ctx, options) {
   function create(input) {
     const normalized = normalizeCreateInput(input);
     authorizeScope(bound, scope(normalized.areaIds));
+    // Task 261: the plan creation lock serializes prepare (createKey
+    // check) + task writes + journaled plan commit against concurrent
+    // creators. Read-only validation runs first (approvals pattern), so
+    // basic input failures surface before contention or any write.
+    preparePlan(privateCtx, normalized.plan);
+    const lock = acquirePlanCreationLock(privateCtx);
+    let result;
+    let failure;
+    try {
+      result = createLocked(normalized);
+    } catch (e) {
+      failure = e;
+    } finally {
+      try {
+        releaseVerifiedLock(lock);
+      } catch (e) {
+        if (!failure) failure = e;
+      }
+    }
+    if (failure) throw failure;
+    return result;
+  }
+
+  function createLocked(normalized) {
     const { projectRoot } = resolveWorkspaceState(bound);
     const prepared = preparePlan(privateCtx, normalized.plan);
     const record = prepared.plan;
@@ -2204,7 +2249,11 @@ export function createOwnedPlanStore(ctx, options) {
       }
     }
     // Member task files stay in the task domain: legacy all-or-nothing
-    // writer, byte-identical. The membership mirror is not a task file: it
+    // writer, byte-identical. (The legacy applyPlan order is plan-first
+    // since task 261; here the journaled commit is the plan's existence
+    // point, so member files precede that commit by design — a failed
+    // journal op leaves inert unreferenced tasks, never a committed
+    // plan missing its members.) The membership mirror is not a task file: it
     // is written around the journaled plan create so a failed create never
     // leaves an orphan mirror. The mirror is bound to the CONFIRMED
     // receipt: a create that throws OR returns unconfirmed (journal left

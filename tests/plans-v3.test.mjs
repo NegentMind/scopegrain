@@ -331,14 +331,19 @@ test('V3 ext: request, planType and trigger persist with defaults', () => {
     assert.equal(prepared.plan.dataClassification, 'confidential');
     // plan-level fields forward into member task records: directives
     // inherit whole-field; sharedContext merges with member winning per key
-    const files = JSON.parse(prepared.files[0].content);
+    // Task 261: prepared.files is apply-ordered (plan, mirror, tasks),
+    // so member files are located by their plan member id, not index.
+    const byMember = (i) => JSON.parse(prepared.files.find(
+      (f) => f.rel
+        === `docs/agent/tasks/${prepared.plan.tasks[i].id}.json`).content);
+    const files = byMember(0);
     assert.deepEqual(files.directives,
       ['strict TS', 'answer in Spanish']);
-    const apiFile = JSON.parse(prepared.files[1].content);
+    const apiFile = byMember(1);
     assert.deepEqual(apiFile.directives, ['strict TS', 'answer in Spanish']);
     assert.deepEqual(apiFile.sharedContext,
       { repo_url: 'https://x', brand_tone: 'cool', extra: 'y' });
-    const docsFile = JSON.parse(prepared.files[2].content);
+    const docsFile = byMember(2);
     assert.deepEqual(docsFile.directives, ['only mine']);
     assert.deepEqual(docsFile.sharedContext,
       { repo_url: 'https://x', brand_tone: 'warm' });

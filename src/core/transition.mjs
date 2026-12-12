@@ -27,8 +27,8 @@ import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
 import {
-  getTask, getTaskForRepair, prepareTask, taskFilePath, validateTaskShape,
-  normalizeV3Input, V3_DEFAULTS,
+  acquireTaskCreationLock, getTask, getTaskForRepair, prepareTask,
+  taskFilePath, validateTaskShape, normalizeV3Input, V3_DEFAULTS,
 } from './tasks.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
@@ -1342,6 +1342,31 @@ export function createOwnedTaskStore(ctx, options) {
   function create(input) {
     const normalized = normalizeCreate(input);
     authorizeScope(bound, scope(normalized.areaIds));
+    // Task 261: the task creation lock serializes the journal callback's
+    // prepareTask (createKey check) + journaled write against concurrent
+    // creators (creation lock -> journal lock ordering, everywhere).
+    // Read-only validation first (approvals pattern), reprepared inside
+    // the journal callback under the lock.
+    prepareTask(privateCtx, normalized.task);
+    const lock = acquireTaskCreationLock(privateCtx);
+    let result;
+    let failure;
+    try {
+      result = createLocked(normalized);
+    } catch (e) {
+      failure = e;
+    } finally {
+      try {
+        releaseVerifiedLock(lock);
+      } catch (e) {
+        if (!failure) failure = e;
+      }
+    }
+    if (failure) throw failure;
+    return result;
+  }
+
+  function createLocked(normalized) {
     let built = null;
     const journal = applyJournaledRecordCreation(bound, (identity) => {
       // prepareTask generates the task UUID once, inside the strict
