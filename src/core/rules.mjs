@@ -318,7 +318,8 @@ function proposeStem(options) {
 // propose: stage a draft as rules/local/<id>.md with Status:Proposed.
 // The id comes from --id or the input filename stem; lifecycle markers
 // are normalized to proposed so the draft never enters packets.
-function planProposeBytes(ctx, stem, input, label) {
+function planProposeBytes(ctx, stem, input, label,
+    { adoptIdentical = false } = {}) {
   const rel = localRuleRel(ctx, stem);
   const bytes = setRuleStatus(input, 'proposed');
   // The product must parse as a rule AND land proposed: a malformed
@@ -328,7 +329,19 @@ function planProposeBytes(ctx, stem, input, label) {
     throw err('RULE_META_MALFORMED',
       `input cannot be normalized to Status:Proposed: ${label}`);
   }
-  if (lstatOrNull(resolveInside(ctx.projectRoot, rel, 'local rule'))) {
+  const abs = resolveInside(ctx.projectRoot, rel, 'local rule');
+  const existing = lstatOrNull(abs);
+  if (existing) {
+    // Review-gated drafts only (task 334): a retry whose first attempt
+    // already wrote this exact draft adopts it when the on-disk bytes
+    // are byte-identical to the planned normalization. Anything else —
+    // different bytes, a non-regular file, a symlink — stays the
+    // creation conflict it always was, never an overwrite or adoption
+    // of plausible content.
+    if (adoptIdentical && existing.isFile() && !existing.isSymbolicLink()
+        && readBounded(abs, `rule ${stem}`).equals(bytes)) {
+      return { stem, rel, bytes, adopted: true };
+    }
     throw err('RULE_ALREADY_EXISTS', `local rule exists: ${rel}`);
   }
   assertNoCatalogCollision(loadWorkspaceCatalog(ctx), stem);
@@ -393,11 +406,48 @@ export function prepareRuleProposalDraft(ctx, { id, content }) {
   const stem = typeof id === 'string' && ID_RE.test(id)
     ? id : slugifyTitle(String(id ?? 'imported'));
   return planProposeBytes(ctx, stem,
-    Buffer.from(String(content), 'utf8'), `proposal draft ${id}`);
+    Buffer.from(String(content), 'utf8'), `proposal draft ${id}`,
+    { adoptIdentical: true });
+}
+
+// The recorded propose trail entry for one exact draft byte content, if
+// the append-only trail still holds it. Reports the adopted draft's
+// revision/journaled receipt without fabricating a second entry.
+function latestProposeTrail(ctx, stem, newSha256) {
+  const abs = rulesJournalPath(ctx);
+  const st = lstatOrNull(abs);
+  if (!st || !st.isFile() || st.isSymbolicLink()) return null;
+  const l = readFileLimited(abs, RULES_JOURNAL_MAX * 2);
+  if (l.exceeded) return null;
+  let found = null;
+  for (const line of decodeUtf8Strict(l.content, 'MALFORMED',
+    RULES_JOURNAL_REL).split('\n')) {
+    if (!line.trim()) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e?.id === stem && e?.op === 'propose'
+        && e?.newSha256 === newSha256
+        && Number.isSafeInteger(e?.perRule)) {
+      found = { perRule: e.perRule, journaled: e.journaled === true };
+    }
+  }
+  return found;
 }
 
 export function applyRuleProposalDraft(ctx, { id, content }) {
-  const { stem: s, rel, bytes } = prepareRuleProposalDraft(ctx, { id, content });
+  const plan = prepareRuleProposalDraft(ctx, { id, content });
+  if (plan.adopted) {
+    // Byte-identical draft already committed by the failed first
+    // attempt (task 334): adopt it in place — no second commit, no
+    // second trail entry, no byte change.
+    const trail = latestProposeTrail(ctx, plan.stem, sha256Buf(plan.bytes))
+      ?? { perRule: rulesJournalState(ctx, plan.stem).perRule,
+        journaled: false };
+    return { mode: 'applied', applied: true, id: plan.stem, rel: plan.rel,
+      status: 'proposed', revision: trail.perRule,
+      journaled: trail.journaled, adopted: true };
+  }
+  const { stem: s, rel, bytes } = plan;
   const { state, journaled } = commitProposed(ctx, s, rel, bytes);
   appendProposeTrail(ctx, s, rel, bytes, state, journaled);
   return { mode: 'applied', applied: true, id: s, rel,

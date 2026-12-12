@@ -92,6 +92,39 @@ test('store is frozen with only prepare/create/get; options and ctx mutations ca
   } finally { cleanup(f.dir); }
 });
 
+test('a deterministic recordId option pins prepare/create identity; '
+    + 'non-UUID and accessor recordIds are rejected', () => {
+  const f = fixture();
+  try {
+    const recordId = '123e4567-e89b-42d3-a456-426614174000';
+    const det = f.make({ recordId });
+    const first = det.prepare(input({ areaIds: [f.a] }));
+    const second = det.prepare(input({ areaIds: [f.a] }));
+    assert.equal(first.record.id, recordId);
+    assert.equal(second.record.id, recordId);
+    assert.equal(first.reservesIds, false);
+    const created = det.create(input({ areaIds: [f.a] }));
+    assert.equal(created.record.id, recordId);
+    assert.equal(created.sourceRel, `${f.memory}/captures/${recordId}.json`);
+    assert.equal(det.get(recordId).record.id, recordId);
+    // A second create at the same deterministic identity cannot silently
+    // duplicate the record: the journal creation preflight refuses the
+    // already-existing destination (PLAN_CONFLICT). Adoption is the
+    // review layer's proven-get decision, never a blind second create.
+    assert.throws(() => det.create(input({ areaIds: [f.a] })),
+      (e) => e.code === 'PLAN_CONFLICT');
+    for (const bad of ['x', 7, null]) {
+      assert.throws(() => f.make({ recordId: bad }),
+        (e) => e.code === 'INVALID_CAPTURE_INPUT');
+    }
+    const accessor = { areaIds: [f.a], origin: 'local-cli' };
+    Object.defineProperty(accessor, 'recordId', { enumerable: true,
+      get() { return recordId; } });
+    assert.throws(() => createCaptureStore(f.ctx, accessor),
+      (e) => e.code === 'INVALID_CAPTURE_INPUT');
+  } finally { cleanup(f.dir); }
+});
+
 test('all ten categories create exact two-event proof and get returns the proven current record', () => {
   const f = fixture();
   try {

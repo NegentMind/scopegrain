@@ -17,8 +17,8 @@ import {
 import { createCaptureStore } from '../src/core/captures.mjs';
 import {
   filterRejectedProposals, listProposalDecisions, persistProposalDecision,
-  proposeFromInitAnswers, proposeFromJournal, reviewProposal,
-  validateProposal,
+  proposalCaptureRecordId, proposeFromInitAnswers, proposeFromJournal,
+  reviewProposal, validateProposal,
 } from '../src/core/capture-proposals.mjs';
 import {
   VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, writeJson,
@@ -518,6 +518,27 @@ test('decisions log compacts before the size bound and keeps the store '
     persistProposalDecision(f.bound, p, { action: 'approve' });
     assert.equal(proposeFromJournal(f.bound)
       .some((x) => x.proposalId === p.proposalId), true);
+  } finally { cleanup(f.dir); }
+});
+
+test('the deterministic capture recordId is stable for the identical '
+    + 'retry and changes with action, reason or edited content', () => {
+  const f = fixture();
+  try {
+    const [p] = proposeFromInitAnswers(
+      { ...VALID_ANSWERS }, { areaIds: [f.a, f.b] });
+    const approve = { action: 'approve' };
+    const id = proposalCaptureRecordId(p, approve);
+    assert.match(id, UUID);
+    assert.equal(proposalCaptureRecordId(p, approve), id);
+    assert.equal(proposalCaptureRecordId(
+      validateProposal(p), { action: 'approve' }), id);
+    assert.notEqual(proposalCaptureRecordId(p,
+      { action: 'approve', reason: 'because' }), id);
+    assert.notEqual(proposalCaptureRecordId(p,
+      { action: 'edit', changes: { title: 'Edited title' } }), id);
+    assert.throws(() => proposalCaptureRecordId(p, { action: 'reject' }),
+      (e) => e.code === 'INVALID_PROPOSAL');
   } finally { cleanup(f.dir); }
 });
 

@@ -8,13 +8,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
+import { cmdCapture } from '../src/cli/capture.mjs';
+import { err, isTaskError } from '../src/core/errors.mjs';
 import { listProposalDecisions } from '../src/core/capture-proposals.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
-import { VALID_ANSWERS, cleanup, fakeIO, makeTempDir, writeJson }
+import { VALID_ANSWERS, bootstrappedCtx, cleanup, fakeIO, makeTempDir, writeJson }
   from './helpers.mjs';
 
 function fixture({ memory = '.scopegrain/memory', state = '.scopegrain/state',
@@ -436,5 +438,219 @@ test('a commit-marker failure preserves the full uncertain receipt at exit 0', a
       '--project', f.dir, '--config', f.configRel]);
     assert.equal(shown.code, 1);
     assert.equal(shown.output.code, 'CAPTURE_NOT_COMMITTED');
+  } finally { cleanup(f.dir); }
+});
+
+function failDecisionsAppendOnce(makeError) {
+  const append = fs.appendFileSync;
+  let injected = false;
+  fs.appendFileSync = function (file_, ...args) {
+    if (!injected && String(file_).includes('capture-proposal-decisions')) {
+      injected = true;
+      throw makeError();
+    }
+    return append.call(this, file_, ...args);
+  };
+  return () => { fs.appendFileSync = append; };
+}
+
+function captureFiles(f) {
+  const capturesDir = path.join(f.dir, f.memory, 'captures');
+  return fs.existsSync(capturesDir)
+    ? fs.readdirSync(capturesDir).filter((n) => n.endsWith('.json')).sort()
+    : [];
+}
+
+test('retry after a post-capture decision failure adopts the orphan '
+    + 'capture instead of creating a second one', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const [proposal] = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(proposal);
+    const reviewFile = path.join(f.dir, 'review-retry-adopt.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal, action: 'approve' }));
+    const restore = failDecisionsAppendOnce(() =>
+      Object.assign(new Error('injected decisions append failure'),
+        { code: 'EIO' }));
+    let first;
+    try {
+      first = await call(['capture', 'review', '--project', f.dir,
+        '--config', f.configRel, '--input', reviewFile, '--apply']);
+    } finally { restore(); }
+    assert.equal(first.code, 1);
+    assert.deepEqual(captureFiles(f).length, 1);
+    const orphanId = captureFiles(f)[0].replace(/\.json$/, '');
+    assert.match(first.output.message,
+      new RegExp(`capture created: ${orphanId}`));
+    assert.equal(listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === proposal.proposalId).length, 0);
+    // The identical retry names and adopts the proven orphan: still
+    // exactly one capture, now with the decision recorded.
+    const retry = await call(['capture', 'review', '--project', f.dir,
+      '--config', f.configRel, '--input', reviewFile, '--apply']);
+    assert.equal(retry.code, 0, JSON.stringify(retry.output));
+    assert.equal(retry.output.record.id, orphanId);
+    assert.equal(retry.output.adopted, true);
+    assert.equal(retry.output.review.status, 'approved');
+    assert.deepEqual(captureFiles(f), [`${orphanId}.json`]);
+    const decisions = listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === proposal.proposalId);
+    assert.equal(decisions.length, 1);
+    assert.equal(decisions[0].action, 'approve');
+  } finally { cleanup(f.dir); }
+});
+
+test('retry after a post-capture decision failure adopts an identical '
+    + 'rule draft instead of failing on its existence', async () => {
+  // The draft precheck loads the workspace catalog, so this scenario
+  // needs the fully bootstrapped fixture (the bare cli-captures fixture
+  // has no catalog.json and fails WORKSPACE_CATALOG_MISSING first).
+  const { dir, ctx } = bootstrappedCtx();
+  const prepared = prepareWorkspace(ctx, {
+    areas: [{ key: 'alpha', name: 'Alpha' }],
+  });
+  applyPlan(dir, [prepared.file]);
+  const [a] = prepared.workspace.areas.map((area) => area.id);
+  const f = { dir, ctx, configRel: '.scopegrain/config.json',
+    memory: ctx.config.paths.memory, a };
+  try {
+    const proposal = {
+      schemaVersion: 1, proposalId: crypto.randomUUID(), category: 'rule',
+      statement: { kind: 'declared', title: 'rule candidate: orphan-rule',
+        text: '# Orphan rule\n\nAlways adopt identical drafts.\n',
+        inference: null },
+      provenance: { producer: 'journal', operationId: null, eventId: null,
+        sourceKind: null, recordId: null },
+      suggestedAreaIds: [f.a], suggestedSubjectId: 'orphan-rule',
+      evidence: ['test:orphan-rule'],
+    };
+    const reviewFile = path.join(f.dir, 'review-rule-adopt.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal, action: 'approve' }));
+    const draftAbs = path.join(f.dir, '.scopegrain', 'rules', 'local',
+      'orphan-rule.md');
+    const restore = failDecisionsAppendOnce(() =>
+      Object.assign(new Error('injected decisions append failure'),
+        { code: 'EIO' }));
+    let first;
+    try {
+      first = await call(['capture', 'review', '--project', f.dir,
+        '--config', f.configRel, '--input', reviewFile, '--apply']);
+    } finally { restore(); }
+    assert.equal(first.code, 1, JSON.stringify(first.output));
+    assert.equal(captureFiles(f).length, 1, JSON.stringify(first.output));
+    const orphanId = captureFiles(f)[0].replace(/\.json$/, '');
+    assert.match(first.output.message,
+      new RegExp(`capture created: ${orphanId}`));
+    assert.equal(fs.existsSync(draftAbs), true);
+    const draftBytes = fs.readFileSync(draftAbs);
+    const retry = await call(['capture', 'review', '--project', f.dir,
+      '--config', f.configRel, '--input', reviewFile, '--apply']);
+    assert.equal(retry.code, 0, JSON.stringify(retry.output));
+    assert.equal(retry.output.record.id, orphanId);
+    assert.equal(retry.output.adopted, true);
+    assert.equal(retry.output.draft.adopted, true);
+    assert.equal(retry.output.draft.id, 'orphan-rule');
+    assert.deepEqual(captureFiles(f), [`${orphanId}.json`]);
+    assert.deepEqual(fs.readFileSync(draftAbs), draftBytes);
+    assert.equal(listProposalDecisions(f.ctx).decisions
+      .filter((d) => d.proposalId === proposal.proposalId).length, 1);
+  } finally { cleanup(f.dir); }
+});
+
+test('a TaskError thrown after capture creation is rethrown as the same '
+    + 'domain error naming the capture', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const [proposal] = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(proposal);
+    const reviewFile = path.join(f.dir, 'review-taskerror.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal, action: 'approve' }));
+    const sentinel = err('DOCUMENT_TOO_LARGE', 'sentinel task failure');
+    const restore = failDecisionsAppendOnce(() => sentinel);
+    let thrown;
+    try {
+      await cmdCapture('review', [], { '--project': f.dir,
+        '--config': f.configRel, '--input': reviewFile, '--apply': true });
+    } catch (e) { thrown = e; } finally { restore(); }
+    assert.equal(thrown, sentinel);
+    assert.equal(isTaskError(thrown), true);
+    assert.equal(thrown.code, 'DOCUMENT_TOO_LARGE');
+    assert.equal(captureFiles(f).length, 1);
+    const orphanId = captureFiles(f)[0].replace(/\.json$/, '');
+    assert.match(thrown.message,
+      new RegExp(`sentinel task failure \\(capture created: ${orphanId}`));
+    assert.equal(thrown.captureId, orphanId);
+  } finally { cleanup(f.dir); }
+});
+
+test('a raw error after capture creation is wrapped as a TaskError with '
+    + 'cause chained to the original', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const [proposal] = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(proposal);
+    const reviewFile = path.join(f.dir, 'review-rawcause.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal, action: 'approve' }));
+    const sentinel = Object.assign(new Error('raw boom'), { code: 'EIO' });
+    const restore = failDecisionsAppendOnce(() => sentinel);
+    let thrown;
+    try {
+      await cmdCapture('review', [], { '--project': f.dir,
+        '--config': f.configRel, '--input': reviewFile, '--apply': true });
+    } catch (e) { thrown = e; } finally { restore(); }
+    assert.notEqual(thrown, sentinel);
+    assert.equal(isTaskError(thrown), true);
+    assert.equal(thrown.code, 'EIO');
+    assert.equal(thrown.cause, sentinel);
+    assert.equal(captureFiles(f).length, 1);
+    const orphanId = captureFiles(f)[0].replace(/\.json$/, '');
+    assert.match(thrown.message,
+      new RegExp(`raw boom \\(capture created: ${orphanId}`));
+    assert.equal(thrown.captureId, orphanId);
+  } finally { cleanup(f.dir); }
+});
+
+test('an error merely named TaskError is not a domain error: it is '
+    + 'wrapped with cause instead of rethrown as-is', async () => {
+  const f = fixture();
+  try {
+    const listed = await call(['capture', 'proposals', '--project', f.dir,
+      '--config', f.configRel]);
+    const [proposal] = listed.output.proposals.filter(
+      (p) => p.provenance.producer === 'init-answers');
+    assert.ok(proposal);
+    const reviewFile = path.join(f.dir, 'review-fake-taskerror.json');
+    fs.writeFileSync(reviewFile,
+      JSON.stringify({ proposal, action: 'approve' }));
+    const fake = Object.assign(new Error('spoofed boom'),
+      { name: 'TaskError', code: 'EIO' });
+    const restore = failDecisionsAppendOnce(() => fake);
+    let thrown;
+    try {
+      await cmdCapture('review', [], { '--project': f.dir,
+        '--config': f.configRel, '--input': reviewFile, '--apply': true });
+    } catch (e) { thrown = e; } finally { restore(); }
+    assert.notEqual(thrown, fake);
+    assert.equal(isTaskError(thrown), true);
+    assert.equal(thrown.code, 'EIO');
+    assert.equal(thrown.cause, fake);
+    assert.equal(captureFiles(f).length, 1);
+    const orphanId = captureFiles(f)[0].replace(/\.json$/, '');
+    assert.match(thrown.message,
+      new RegExp(`spoofed boom \\(capture created: ${orphanId}`));
+    assert.equal(thrown.captureId, orphanId);
   } finally { cleanup(f.dir); }
 });

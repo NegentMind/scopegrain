@@ -13,6 +13,7 @@ import {
   normalizeCaptureInput, validateCaptureNote, validateCaptureOwnership,
   validateCaptureStoreOptions,
 } from './capture-data.mjs';
+import { isRecordUUID } from './record-ownership-data.mjs';
 import { createOwnedRecordStore } from './owned-store.mjs';
 
 const PROOF_CODES = { missing: 'CAPTURE_NOT_FOUND',
@@ -23,6 +24,34 @@ function malformed(message) {
   throw err('CAPTURE_MALFORMED', message);
 }
 
+// Capture review needs a retry-safe identity (task 334): an explicit
+// deterministic `recordId` store option names the record a retry must
+// adopt instead of creating a second one. Only an enumerable plain value
+// is peeled off — accessors, sparse or decorated options keep the closed
+// validation's original rejection, and the peeled copy preserves every
+// other descriptor so the base validator judges it exactly as before.
+function validateCaptureStoreOptionsWithRecordId(options) {
+  const recordIdDesc = options !== null && typeof options === 'object'
+    && !Array.isArray(options)
+    ? Object.getOwnPropertyDescriptor(options, 'recordId') : undefined;
+  if (!recordIdDesc || !recordIdDesc.enumerable
+      || !Object.hasOwn(recordIdDesc, 'value')) {
+    return validateCaptureStoreOptions(options);
+  }
+  if (!isRecordUUID(recordIdDesc.value)) {
+    throw err('INVALID_CAPTURE_INPUT',
+      'capture store options recordId must be a UUID');
+  }
+  const rest = {};
+  for (const key of Reflect.ownKeys(options)) {
+    if (key === 'recordId') continue;
+    Object.defineProperty(rest, key,
+      Object.getOwnPropertyDescriptor(options, key));
+  }
+  return { ...validateCaptureStoreOptions(rest),
+    recordId: recordIdDesc.value };
+}
+
 const SPEC = {
   storeLabel: 'capture',
   inputCode: 'INVALID_CAPTURE_INPUT',
@@ -31,7 +60,7 @@ const SPEC = {
   sourceKind: 'capture',
   sourceLabel: 'capture',
   idLabel: 'capture recordId',
-  validateOptions: validateCaptureStoreOptions,
+  validateOptions: validateCaptureStoreOptionsWithRecordId,
   normalizeInput: normalizeCaptureInput,
   sourceDirRel: (ctx) =>
     `${assertDestination(ctx.config.paths.memory, 'paths.memory')}/captures`,
@@ -63,7 +92,13 @@ const SPEC = {
     }
   },
   buildSource(_ctx, normalized, identity, h) {
-    const recordId = crypto.randomUUID();
+    // A store built with a deterministic recordId (capture review retry
+    // identity) always builds that exact id; every other store keeps
+    // the randomUUID identity. Adoption of an already-proven record at
+    // that id is the caller's decision (a proven get + content match),
+    // never this builder's: a blind second create still fails closed in
+    // the journal creation preflight (existing destination).
+    const recordId = h.opts.recordId ?? crypto.randomUUID();
     const record = validateCaptureNote({
       schemaVersion: 1, kind: 'scopegrain.capture', id: recordId, revision: 0,
       category: normalized.category, title: normalized.title,

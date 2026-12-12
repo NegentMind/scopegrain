@@ -10,7 +10,7 @@ import path from 'node:path';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { proposeMemoryRules } from '../src/core/memory-rules.mjs';
-import { applyRuleProposalDraft, showRule }
+import { applyRuleProposalDraft, prepareRuleProposalDraft, showRule }
   from '../src/core/rules.mjs';
 import {
   filterRejectedProposals, listProposalDecisions,
@@ -99,6 +99,40 @@ test('approve persists the decision and writes a proposed draft', () => {
     // The draft is dormant: `rule show` reports proposed, never
     // active without a separate `rule approve`.
     assert.equal(showRule(ctx, 'gate-rule').status, 'proposed');
+  } finally { cleanup(dir); }
+});
+
+test('re-applying an identical proposal draft adopts it without a '
+    + 'second file, trail entry or bytes change', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    enrolled(ctx, dir);
+    const input = { id: 'adopt-me',
+      content: '# Adopt me\n\nIdentical bytes adopt.\n' };
+    const first = applyRuleProposalDraft(ctx, input);
+    assert.equal(first.adopted, undefined);
+    const abs = path.join(dir, first.rel);
+    const bytes = fs.readFileSync(abs);
+    const trailAbs = path.join(dir,
+      ...ctx.config.paths.state.split('/'), 'rules-journal.jsonl');
+    const proposeEntries = () => fs.readFileSync(trailAbs, 'utf8')
+      .trim().split('\n').map((line) => JSON.parse(line))
+      .filter((e) => e.id === 'adopt-me' && e.op === 'propose');
+    assert.equal(proposeEntries().length, 1);
+    const prepared = prepareRuleProposalDraft(ctx, input);
+    assert.equal(prepared.adopted, true);
+    const second = applyRuleProposalDraft(ctx, input);
+    assert.equal(second.adopted, true);
+    assert.equal(second.id, first.id);
+    assert.equal(second.rel, first.rel);
+    assert.equal(second.revision, first.revision);
+    assert.deepEqual(fs.readFileSync(abs), bytes);
+    assert.equal(proposeEntries().length, 1);
+    // Different bytes at the same id are a conflict, never an adoption.
+    assert.throws(() => applyRuleProposalDraft(ctx,
+      { id: 'adopt-me', content: '# Adopt me\n\nDifferent body.\n' }),
+      (e) => e.code === 'RULE_ALREADY_EXISTS');
+    assert.deepEqual(fs.readFileSync(abs), bytes);
   } finally { cleanup(dir); }
 });
 

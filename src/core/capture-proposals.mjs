@@ -478,6 +478,31 @@ export function reviewProposal(proposalValue, decision) {
   };
 }
 
+// Deterministic capture identity for an approved review (task 334).
+// The seed binds the proposal hash, the action and reason, and the
+// RESOLVED capture DTO (so an edit with different changes never collides
+// with a plain approve). Capture review creates the capture under this
+// id: a retry after a post-capture failure (rule draft or decision
+// append) proves and adopts that exact record instead of minting a
+// second, unlinked one. Name-based UUID like proposal ids — an
+// identifier derived from reviewed content, never a random identity.
+export function proposalCaptureRecordId(proposalValue, decision) {
+  const p = validateProposal(proposalValue);
+  const review = reviewProposal(p, decision);
+  if (review.status !== 'approved') {
+    throw err(CODE,
+      'deterministic capture recordId requires an approved review');
+  }
+  const seed = 'capture-review:' + canonicalDigest({
+    proposalHash: canonicalDigest(p),
+    action: decision.action,
+    reason: Object.hasOwn(decision, 'reason') ? decision.reason : null,
+    areaIds: review.input.areaIds,
+    capture: review.input.capture,
+  });
+  return digestUUID(seed);
+}
+
 // --- Review-decision store ---------------------------------------------------
 //
 // Persisted decisions live in an append-only JSONL log owned by the

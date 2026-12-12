@@ -33,11 +33,18 @@ const current = store.get(result.record.id);
   `{areaIds, origin}` validated at construction. The store is frozen
   with exactly `prepare`, `create` and `get`.
 - Input `areaIds` require all-of grants from the binding; `origin` is
-  fixed at the factory, not per note.
+  fixed at the factory, not per note. Bounded exception (task 334):
+  `create` also accepts an explicit `recordId` (plain enumerable UUID)
+  only for the review-gated path, which derives a deterministic id from
+  `proposalHash + action + reason + resolved DTO` to adopt on retry the
+  already-proven orphan capture (`adopted:true` with a proven locator;
+  different content under that id -> `JOURNAL_SOURCE_CONFLICT`). Without
+  that option, identity remains random.
 
 ## Record and ownership
 
-Each creation generates a `crypto.randomUUID()` and a strict two-event
+Except for the review-gated path with a deterministic `recordId`, each
+creation generates a `crypto.randomUUID()` and a strict two-event
 journal operation: the note at `<paths.memory>/captures/<id>.json` and
 the ownership sidecar at
 `<paths.state>/record-ownership/capture/<id>.json`. The two journal

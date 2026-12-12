@@ -28,11 +28,18 @@ const current = store.get(result.record.id);
   `{areaIds, origin}` validado en construccion. El store queda congelado con
   exactamente `prepare`, `create` y `get`.
 - `areaIds` del input exigen grants all-of del binding; `origin` queda fijo
-  en la factoria, no por nota.
+  en la factoria, no por nota. Excepcion acotada (tarea 334): `create`
+  acepta ademas `recordId` explicitito (UUID enumerable plano) solo para la
+  via review-gated, que deriva un id determinista de
+  `proposalHash + accion + reason + DTO resuelto` para adoptar en reintento
+  la captura huerfana ya probada (`adopted:true` con locator probado;
+  contenido distinto en ese id -> `JOURNAL_SOURCE_CONFLICT`). Sin esa
+  opcion, la identidad sigue siendo aleatoria.
 
 ## Registro y ownership
 
-Cada creacion genera `crypto.randomUUID()` y una operacion journal estricta
+Salvo la via review-gated con `recordId` determinista, cada creacion genera
+`crypto.randomUUID()` y una operacion journal estricta
 de dos eventos: la nota en `<paths.memory>/captures/<id>.json` y el sidecar
 de ownership en `<paths.state>/record-ownership/capture/<id>.json`. Los dos
 eventos del journal comparten `operationId`, `createdAt` y scope; la nota
