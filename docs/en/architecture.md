@@ -228,8 +228,18 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   `planMembershipsForTask` fails closed with `PLAN_GOVERNANCE_MISSING` for
   the tasks the mirror lists; a task with a dangling `planKey` blocks the
   same way. The mirror is retired by hand, deliberately, when a plan is
-  decommissioned (closing its members first), and it is not refreshed on
-  owned updates: it is per-key evidence, not a live snapshot. Because
+  decommissioned (closing its members first). In the owned store, a
+  confirmed update refreshes the mirror from the confirmed document — a
+  member added later stays protected — and an uncertain create receipt
+  (`ownershipConfirmed:false`) retires it: the mirror is bound to the
+  confirmed state, so an `abandon-prepared` never strands an orphan mirror
+  blocking its members (if recovery later finalizes the operation, the
+  plan has no mirror until the next confirmed update). A failed retire or
+  refresh is declared (`mirrorCleanupFailed`/`mirrorRefreshFailed` plus a
+  journal warning) instead of being swallowed. Reads validate strictly:
+  `members` non-empty and every `id` a UUID; a symlink/non-regular,
+  malformed, or unlistable-`.members` mirror is
+  `PLAN_GOVERNANCE_UNREADABLE`. Because
   `.scopegrain/` may be git-ignored, explicit backup or versioning of
   `<paths.plans>/` is recommended; plans written by hand or restored
   without a mirror do not get this protection.

@@ -221,8 +221,18 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   se renombra, `planMembershipsForTask` falla cerrado con
   `PLAN_GOVERNANCE_MISSING` para las tareas que el espejo lista; una tarea con
   `planKey` colgante bloquea igual. El espejo se retira a mano,
-  deliberadamente, al desmantelar un plan (cerrando antes sus miembros), y no
-  se refresca en updates owned: es evidencia por clave, no un snapshot vivo.
+  deliberadamente, al desmantelar un plan (cerrando antes sus miembros). En
+  el store owned, un update confirmado refresca el espejo desde el documento
+  confirmado — un miembro añadido después queda protegido igual — y un
+  recibo incierto de create (`ownershipConfirmed:false`) lo retira: el
+  espejo queda ligado al estado confirmado, así un `abandon-prepared` nunca
+  deja un espejo huérfano bloqueando a sus miembros (si la recuperación
+  luego finaliza la operación, el plan queda sin espejo hasta el próximo
+  update confirmado). Si el retiro o el refresco fallan, la degradación se
+  declara (`mirrorCleanupFailed`/`mirrorRefreshFailed` y warning en el
+  journal) en vez de tragársela. La lectura valida estricto: `members` no
+  vacío y cada `id` UUID; un espejo symlink/no regular, malformado o con
+  `.members` ilegible es `PLAN_GOVERNANCE_UNREADABLE`.
   Como `.scopegrain/` puede estar ignorado por git, se recomienda backup
   explicito o versionado de `<paths.plans>/`; los planes creados a mano o
   restaurados sin espejo no tienen esta proteccion.

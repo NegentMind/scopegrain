@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { err } from '../errors.mjs';
+import { err, toErrorPayload } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   removeIfExists, renameSyncWithRetry } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
@@ -1554,7 +1554,15 @@ export function planMembershipsForTask(ctx, taskId) {
         `plan membership mirror path '${mirrorDir}' is not a real directory`);
     }
     const needle0 = taskId.toLowerCase();
-    for (const name of fs.readdirSync(mirrorDir).sort()) {
+    let mirrorNames;
+    try {
+      mirrorNames = fs.readdirSync(mirrorDir);
+    } catch (e) {
+      throw err('PLAN_GOVERNANCE_UNREADABLE',
+        `cannot list plan membership mirrors in '${mirrorDir}': `
+        + `${e.code ?? 'READ_FAILED'}: ${e.message}`);
+    }
+    for (const name of mirrorNames.sort()) {
       if (!name.endsWith('.json')) continue;
       const abs = path.join(mirrorDir, name);
       const st = lstatOrNull(abs);
@@ -1576,8 +1584,9 @@ export function planMembershipsForTask(ctx, taskId) {
       }
       if (mirror === null || typeof mirror !== 'object'
           || mirror.planKey !== key || !Array.isArray(mirror.members)
+          || mirror.members.length === 0
           || !mirror.members.every((m) => m !== null && typeof m === 'object'
-            && typeof m.id === 'string')) {
+            && isUUID(m.id))) {
         throw err('PLAN_GOVERNANCE_UNREADABLE',
           `plan membership mirror '${name}' is malformed; `
           + 'repair or remove it before lifecycle transitions');
@@ -1830,6 +1839,64 @@ export function createOwnedPlanStore(ctx, options) {
   const planRelFor = (key) => `${plansRel}/${key}.json`;
   const ownershipRelFor = (key) =>
     `${stateRel}/plan-ownership/${key}.json`;
+  const mirrorRelFor = (key) => `${plansRel}/.members/${key}.json`;
+
+  // Retire a membership mirror and REPORT failure instead of swallowing
+  // it (removeIfExists is best-effort): a stranded mirror keeps blocking
+  // its members, so callers declare the degradation on their result.
+  // Returns null when the mirror is gone, the cause error otherwise.
+  function tryRetireMirror(abs) {
+    try {
+      fs.rmSync(abs, { force: true });
+    } catch (e) {
+      return e;
+    }
+    return lstatOrNull(abs)
+      ? err('PLAN_MIRROR_CLEANUP_FAILED',
+        `membership mirror still present after removal: ${abs}`)
+      : null;
+  }
+
+  function mirrorCleanupWarning(rel, cause) {
+    return toErrorPayload(err('PLAN_MIRROR_CLEANUP_FAILED',
+      `could not retire membership mirror '${rel}': `
+      + `${cause.code ?? 'REMOVE_FAILED'}: ${cause.message}; `
+      + `retire ${rel} deliberately`));
+  }
+
+  // Rewrite the membership mirror from a confirmed plan document, in the
+  // exact shape preparePlan writes at create. Published via an exclusive
+  // temp + rename in the same directory (create-or-overwrite; a rename
+  // over a symlink replaces the link, never its target). Only ever
+  // called after a confirmed journal update, so the mirror always
+  // reflects the last CONFIRMED membership, never a prepared one.
+  function refreshMirror(key, doc) {
+    const { projectRoot } = resolveWorkspaceState(bound);
+    const rel = mirrorRelFor(key);
+    const abs = resolveInside(projectRoot, rel, 'plan mirror');
+    const content = JSON.stringify({
+      schemaVersion: 1,
+      planKey: key,
+      members: doc.tasks.map((t) => ({
+        key: t.key, id: t.id, dependsOn: [...t.dependsOn],
+      })),
+      writtenAt: new Date().toISOString(),
+    }, null, 2) + '\n';
+    if (Buffer.byteLength(content, 'utf8')
+        > loadLimits().maxDocumentBytes) {
+      throw err('DOCUMENT_TOO_LARGE',
+        `plan mirror for '${key}' exceeds document limit`);
+    }
+    mkdirpSync(path.dirname(abs));
+    const tmpAbs = `${abs}.tmp.${crypto.randomBytes(8).toString('hex')}`;
+    try {
+      fs.writeFileSync(tmpAbs, content, { flag: 'wx' });
+      renameSyncWithRetry(tmpAbs, abs);
+    } catch (e) {
+      try { fs.rmSync(tmpAbs, { force: true }); } catch { /* tmp is ours; best-effort */ }
+      throw e;
+    }
+  }
 
   function scope(areaIds) {
     return ownedScope(bound, areaIds);
@@ -2082,9 +2149,15 @@ export function createOwnedPlanStore(ctx, options) {
     // Member task files stay in the task domain: legacy all-or-nothing
     // writer, byte-identical. The membership mirror is not a task file: it
     // is written around the journaled plan create so a failed create never
-    // leaves an orphan mirror. A failed journal op afterwards can leave
-    // inert unreferenced task files - never a committed plan missing them
-    // (the reverse ordering is strictly worse).
+    // leaves an orphan mirror. The mirror is bound to the CONFIRMED
+    // receipt: a create that throws OR returns unconfirmed (journal left
+    // prepared, ownershipConfirmed:false) retires it, so an
+    // abandon-prepared recovery can never strand a mirror blocking its
+    // members. A later finalize-committed recovery therefore leaves the
+    // plan without a mirror until the next confirmed update refreshes it
+    // — degraded protection, never a false block. A failed journal op
+    // afterwards can leave inert unreferenced task files - never a
+    // committed plan missing them (the reverse ordering is worse).
     const mirrorPrefix = `${privateCtx.config.paths.plans}/.members/`;
     const mirrorFile = prepared.files.find(
       (f) => f.rel.startsWith(mirrorPrefix));
@@ -2099,7 +2172,10 @@ export function createOwnedPlanStore(ctx, options) {
     try {
       journal = applyJournaledRecordCreation(bound, (identity) => {
         const planFile = prepared.files.find((f) => f.rel === planRel);
-      const sourceBytes = Buffer.from(planFile.content, 'utf8');
+        if (!planFile) {
+          throw err('INTERNAL', 'prepared plan file does not match its path');
+        }
+        const sourceBytes = Buffer.from(planFile.content, 'utf8');
       const owned = validatePlanOwnership(buildPlanOwnership({
         recordId: record.key, sourceRevision: 0, sourceRel: planRel,
         sourceHash: ownedPlanSha(sourceBytes),
@@ -2121,15 +2197,33 @@ export function createOwnedPlanStore(ctx, options) {
     });
     } catch (e) {
       if (mirrorFile) {
-        removeIfExists(resolveInside(projectRoot, mirrorFile.rel, 'plan mirror'));
+        const cause = tryRetireMirror(
+          resolveInside(projectRoot, mirrorFile.rel, 'plan mirror'));
+        if (cause) {
+          // Declared, not swallowed: the stranded mirror keeps blocking
+          // its members until it is retired deliberately.
+          e.mirrorCleanupFailed = true;
+          e.mirrorCleanupWarning = mirrorCleanupWarning(mirrorFile.rel, cause);
+        }
       }
       throw e;
+    }
+    const confirmed = journal.status === 'committed'
+      && journal.journalState === 'confirmed';
+    let mirrorCleanupFailed = false;
+    if (!confirmed && mirrorFile) {
+      const cause = tryRetireMirror(
+        resolveInside(projectRoot, mirrorFile.rel, 'plan mirror'));
+      if (cause) {
+        mirrorCleanupFailed = true;
+        journal.warnings.push(mirrorCleanupWarning(mirrorFile.rel, cause));
+      }
     }
     return { mode: 'applied', record: built.record,
       sourceRel: built.sourceRel, ownershipRel: built.ownershipRel,
       taskFiles: appliedTasks.files,
-      ownershipConfirmed: journal.status === 'committed'
-        && journal.journalState === 'confirmed',
+      ownershipConfirmed: confirmed,
+      ...(mirrorCleanupFailed ? { mirrorCleanupFailed: true } : {}),
       journal };
   }
 
@@ -2188,11 +2282,32 @@ export function createOwnedPlanStore(ctx, options) {
           file: { rel: ownershipRel, content: sidecarBytes } },
       ];
     });
+    const confirmed = journal.status === 'committed'
+      && journal.journalState === 'confirmed';
+    // Refresh the membership mirror from the confirmed document, so a
+    // member added (or a dependency changed) by this update stays
+    // protected if the plan document later disappears. An unconfirmed
+    // receipt leaves the mirror at the last confirmed membership. A
+    // refresh failure never fails the committed update: it is declared
+    // on the result and in the journal warnings instead.
+    let mirrorRefreshFailed = false;
+    if (confirmed) {
+      try {
+        refreshMirror(key, doc);
+      } catch (e) {
+        mirrorRefreshFailed = true;
+        journal.warnings.push(toErrorPayload(
+          err('PLAN_MIRROR_REFRESH_FAILED',
+            `confirmed plan update for '${key}' did not refresh its `
+            + `membership mirror '${mirrorRelFor(key)}': `
+            + `${e.code ?? 'WRITE_FAILED'}: ${e.message}`)));
+      }
+    }
     return { mode: 'applied', record: built.record,
       sourceRel: planRel, ownershipRel,
       sourceRevision: previousRevision + 1,
-      updateConfirmed: journal.status === 'committed'
-        && journal.journalState === 'confirmed',
+      updateConfirmed: confirmed,
+      ...(mirrorRefreshFailed ? { mirrorRefreshFailed: true } : {}),
       journal };
   }
 

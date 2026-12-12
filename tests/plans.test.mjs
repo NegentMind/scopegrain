@@ -10,11 +10,11 @@ import { resolveContext } from '../src/core/context.mjs';
 import {
   getPlan, listPlans, nextPlanTasks, planMembershipsForTask, preparePlan,
 } from '../src/core/plans.mjs';
-import { getTask } from '../src/core/tasks.mjs';
+import { createTask, getTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { assessment, seedState } from './methodology-fixtures.mjs';
 import {
-  VALID_ANSWERS, cleanup, exists, makeTempDir, writeJson,
+  VALID_ANSWERS, cleanup, exists, makeTempDir, trySymlink, writeJson,
 } from './helpers.mjs';
 
 const GOOD = {
@@ -256,4 +256,98 @@ test('deleting a plan file fails closed instead of dropping its governance', () 
     fs.writeFileSync(planPath, bytes);
     assert.equal(planMembershipsForTask(ctx, memberId).length, 1);
   } finally { cleanup(dir); }
+});
+
+// Task 324 (6): the missing-plan block is selective — a task the mirror
+// does not list is not blocked by another plan's disappearance.
+test('deleted plan blocks only the tasks its mirror lists', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const prepared = preparePlan(ctx, GOOD);
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const outsider = createTask(ctx, {
+      title: 'Outsider', contract: 'c', authorContext: 'ctx-a', scope: [] });
+    const memberId = getPlan(ctx, 'rel-1').tasks[0].id;
+    fs.rmSync(path.join(dir, 'docs/agent/plans/rel-1.json'));
+    assert.throws(() => planMembershipsForTask(ctx, memberId),
+      (e) => e.code === 'PLAN_GOVERNANCE_MISSING');
+    // Not listed in the mirror: no membership, no block.
+    assert.deepEqual(planMembershipsForTask(ctx, outsider.id), []);
+  } finally { cleanup(dir); }
+});
+
+// Task 324 (6): a mirror that is a symlink or not a regular file is
+// unreadable governance, never silently skipped.
+test('mirror symlink or non-regular entry fails closed', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const prepared = preparePlan(ctx, GOOD);
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const memberId = getPlan(ctx, 'rel-1').tasks[0].id;
+    const mirrorAbs = path.join(
+      dir, 'docs/agent/plans/.members/rel-1.json');
+    // Non-regular: a directory wearing the mirror's name.
+    fs.rmSync(mirrorAbs);
+    fs.mkdirSync(mirrorAbs);
+    assert.throws(() => planMembershipsForTask(ctx, memberId),
+      (e) => e.code === 'PLAN_GOVERNANCE_UNREADABLE');
+    // Symlink/junction: evidence through a link is not evidence.
+    fs.rmSync(mirrorAbs, { recursive: true });
+    const target = path.join(dir, 'mirror-target');
+    fs.mkdirSync(target);
+    if (trySymlink(target, mirrorAbs)) {
+      assert.throws(() => planMembershipsForTask(ctx, memberId),
+        (e) => e.code === 'PLAN_GOVERNANCE_UNREADABLE');
+    }
+  } finally { cleanup(dir); }
+});
+
+// Task 324 (3): mirror validation is strict — members must be non-empty
+// and every member id a UUID; anything else is unreadable governance.
+test('malformed mirrors fail closed: empty members, non-UUID ids', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    const prepared = preparePlan(ctx, GOOD);
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const memberId = getPlan(ctx, 'rel-1').tasks[0].id;
+    const mirrorRel = 'docs/agent/plans/.members/rel-1.json';
+    writeJson(dir, mirrorRel,
+      { schemaVersion: 1, planKey: 'rel-1', members: [], writtenAt: 'x' });
+    assert.throws(() => planMembershipsForTask(ctx, memberId),
+      (e) => e.code === 'PLAN_GOVERNANCE_UNREADABLE');
+    writeJson(dir, mirrorRel, { schemaVersion: 1, planKey: 'rel-1',
+      members: [{ key: 'base', id: 'not-a-uuid', dependsOn: [] }],
+      writtenAt: 'x' });
+    assert.throws(() => planMembershipsForTask(ctx, memberId),
+      (e) => e.code === 'PLAN_GOVERNANCE_UNREADABLE');
+    // A well-formed mirror resolves membership again.
+    writeJson(dir, mirrorRel, { schemaVersion: 1, planKey: 'rel-1',
+      members: [{ key: 'base', id: memberId, dependsOn: [] }],
+      writtenAt: 'x' });
+    assert.equal(planMembershipsForTask(ctx, memberId).length, 1);
+  } finally { cleanup(dir); }
+});
+
+// Task 324 (5): a failing readdir of .members is governance-unreadable,
+// not a raw filesystem error escaping the gate.
+test('members readdir failure is PLAN_GOVERNANCE_UNREADABLE', () => {
+  const { dir, ctx } = ctxFixture();
+  const readdirSync = fs.readdirSync;
+  try {
+    const prepared = preparePlan(ctx, GOOD);
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const memberId = getPlan(ctx, 'rel-1').tasks[0].id;
+    fs.readdirSync = function (file, ...args) {
+      if (String(file).includes('.members')) {
+        const error = new Error('fixture readdir failure');
+        error.code = 'ENOENT';
+        throw error;
+      }
+      return readdirSync.call(this, file, ...args);
+    };
+    try {
+      assert.throws(() => planMembershipsForTask(ctx, memberId),
+        (e) => e.code === 'PLAN_GOVERNANCE_UNREADABLE');
+    } finally { fs.readdirSync = readdirSync; }
+  } finally { fs.readdirSync = readdirSync; cleanup(dir); }
 });

@@ -13,7 +13,7 @@ import { resolveContext } from '../src/core/context.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import {
   concludePlan, createOwnedPlanStore, getPlan, goalRollup, nextPlanTasks,
-  preparePlan,
+  planMembershipsForTask, preparePlan,
 } from '../src/core/plans.mjs';
 import { createTask, getTask } from '../src/core/tasks.mjs';
 import {
@@ -463,6 +463,149 @@ test('uncertain receipt: apply failure preserves the prepared operation', () => 
       plan: { ...GOOD, key: 'rel-2' } });
     assert.equal(retry.ownershipConfirmed, true);
   } finally { fs.openSync = open; cleanup(f.dir); }
+});
+
+const MIRROR_REL = 'docs/agent/plans/.members/rel-1.json';
+
+// Task 324 (1)/(6): an uncertain create receipt (apply failure, journal
+// left prepared) must retire the membership mirror WITH the attempt: after
+// abandon-prepared no orphan mirror may keep blocking the member tasks.
+test('uncertain create cleans the mirror; abandon unblocks its members', () => {
+  const f = fixture();
+  const open = fs.openSync;
+  const planAbs = path.join(f.dir, 'docs', 'agent', 'plans', 'rel-1.json');
+  try {
+    fs.openSync = function (file, flags, ...args) {
+      if ((String(file) === planAbs
+          || String(file).startsWith(`${planAbs}.`)) && flags === 'wx') {
+        const error = new Error('fixture apply failure');
+        error.code = 'EIO';
+        throw error;
+      }
+      return open.call(this, file, flags, ...args);
+    };
+    const created = f.store.create({ areaIds: [f.a], plan: GOOD });
+    fs.openSync = open;
+    assert.equal(created.ownershipConfirmed, false);
+    assert.equal(created.journal.journalState, 'prepared');
+    // The mirror is bound to the confirmed state: unconfirmed receipt,
+    // no mirror left behind.
+    assert.ok(!exists(f.dir, MIRROR_REL));
+    const loaded = getJournalOperation(f.bound, created.journal.operationId);
+    const done = recoverJournalOperation(f.bound, created.journal.operationId, {
+      action: 'abandon-prepared',
+      expectedIntentDigest: loaded.intentDigest,
+      reason: 'fixture cleanup decision',
+    });
+    assert.equal(done.state, 'abandoned');
+    // No plan, no mirror: the would-be members resolve to no membership
+    // instead of a permanent PLAN_GOVERNANCE_MISSING block.
+    const memberId = created.record.tasks[0].id;
+    assert.deepEqual(planMembershipsForTask(f.ctx, memberId), []);
+  } finally { fs.openSync = open; cleanup(f.dir); }
+});
+
+// Task 324 (5): if retiring the mirror on an uncertain receipt fails, the
+// degradation is declared on the result instead of swallowed silently.
+test('failed mirror cleanup on uncertain create is declared', () => {
+  const f = fixture();
+  const open = fs.openSync;
+  const rmSync = fs.rmSync;
+  const planAbs = path.join(f.dir, 'docs', 'agent', 'plans', 'rel-1.json');
+  try {
+    fs.openSync = function (file, flags, ...args) {
+      if ((String(file) === planAbs
+          || String(file).startsWith(`${planAbs}.`)) && flags === 'wx') {
+        const error = new Error('fixture apply failure');
+        error.code = 'EIO';
+        throw error;
+      }
+      return open.call(this, file, flags, ...args);
+    };
+    fs.rmSync = function (file, ...args) {
+      if (String(file).includes('.members')) {
+        const error = new Error('fixture mirror rm failure');
+        error.code = 'EIO';
+        throw error;
+      }
+      return rmSync.call(this, file, ...args);
+    };
+    const created = f.store.create({ areaIds: [f.a], plan: GOOD });
+    fs.openSync = open;
+    fs.rmSync = rmSync;
+    assert.equal(created.ownershipConfirmed, false);
+    assert.equal(created.mirrorCleanupFailed, true);
+    assert.ok(created.journal.warnings.some(
+      (w) => w.code === 'PLAN_MIRROR_CLEANUP_FAILED'));
+    // The orphan mirror is still there: the declaration is the signal,
+    // the operator retires it deliberately.
+    assert.ok(exists(f.dir, MIRROR_REL));
+  } finally {
+    fs.openSync = open; fs.rmSync = rmSync; cleanup(f.dir);
+  }
+});
+
+// Task 324 (2): update refreshes the mirror, so a member added after
+// creation stays protected if the plan document later disappears.
+test('update refreshes the mirror: added member stays protected', () => {
+  const f = fixture();
+  try {
+    f.store.create({ areaIds: [f.a], plan: GOOD });
+    const extra = createTask(f.ctx, {
+      title: 'Extra', contract: 'c', authorContext: 'ctx-a', scope: [] });
+    const doc = getPlan(f.ctx, 'rel-1');
+    const grown = { ...doc, title: 'Release 1.1',
+      tasks: [...doc.tasks.map((t) => t.key === 'api'
+        ? { ...t, dependsOn: [] } : t),
+        { key: 'extra', id: extra.id, dependsOn: ['base'] }] };
+    const upd = f.store.update({
+      key: 'rel-1', expectedRevision: 0, plan: grown });
+    assert.equal(upd.mode, 'applied');
+    assert.equal(upd.updateConfirmed, true);
+    const mirror = readJson(f.dir, MIRROR_REL);
+    assert.deepEqual(mirror.members.map((m) => m.key),
+      ['base', 'api', 'extra']);
+    assert.equal(mirror.members.find((m) => m.key === 'extra').id, extra.id);
+    assert.deepEqual(mirror.members.find((m) => m.key === 'api').dependsOn,
+      []);
+    // Deleting the plan document now fails closed for the LATE member too.
+    fs.rmSync(path.join(f.dir, 'docs/agent/plans/rel-1.json'));
+    assert.throws(() => planMembershipsForTask(f.ctx, extra.id),
+      (e) => e.code === 'PLAN_GOVERNANCE_MISSING');
+  } finally { cleanup(f.dir); }
+});
+
+// Task 324 (2)/(5): a failed mirror refresh after a confirmed update does
+// not fail the committed update; it is declared as degradation.
+test('failed mirror refresh on confirmed update is declared, update stands', () => {
+  const f = fixture();
+  const writeFileSync = fs.writeFileSync;
+  try {
+    f.store.create({ areaIds: [f.a], plan: GOOD });
+    const doc = getPlan(f.ctx, 'rel-1');
+    fs.writeFileSync = function (file, ...args) {
+      if (String(file).includes('.members')) {
+        const error = new Error('fixture mirror write failure');
+        error.code = 'EIO';
+        throw error;
+      }
+      return writeFileSync.call(this, file, ...args);
+    };
+    let upd;
+    try {
+      upd = f.store.update({ key: 'rel-1', expectedRevision: 0,
+        plan: { ...doc, title: 'Release 1.1' } });
+    } finally { fs.writeFileSync = writeFileSync; }
+    assert.equal(upd.mode, 'applied');
+    assert.equal(upd.updateConfirmed, true);
+    assert.equal(upd.mirrorRefreshFailed, true);
+    assert.ok(upd.journal.warnings.some(
+      (w) => w.code === 'PLAN_MIRROR_REFRESH_FAILED'));
+    // The committed update stands; the mirror keeps its previous content.
+    assert.equal(f.store.get('rel-1').record.title, 'Release 1.1');
+    const mirror = readJson(f.dir, MIRROR_REL);
+    assert.deepEqual(mirror.members.map((m) => m.key), ['base', 'api']);
+  } finally { fs.writeFileSync = writeFileSync; cleanup(f.dir); }
 });
 
 test('V2 formal plan: coverage and member refs enforced on update', () => {
