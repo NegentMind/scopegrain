@@ -740,6 +740,188 @@ export function listTasks(ctx) {
   return out;
 }
 
+// Referential-existence collector for V3 links (task 289): the shape
+// checks above prove a link is a non-empty string or a slug; they cannot
+// prove the named record exists, and must not try — a historical record
+// stays readable after its target disappears. This pure collector is the
+// existence layer reader surfaces consume instead: given the live task
+// records and the id/key sets that exist, it reports every link that
+// names nothing, is malformed, points at itself, or closes a dependsOn
+// cycle. Collect mode: dangling data is an issue entry, never a throw;
+// only a malformed collector argument throws (INVALID_ARGS). No I/O and
+// no mutation of the input records.
+//   taskIds   ids that exist; defaults to the ids in `tasks`
+//   goalIds   goal ids that exist; existence skipped when omitted
+//   planKeys  plan keys that exist; existence skipped when omitted
+// Id comparison folds case (UUIDs are case-insensitive throughout the
+// store); plan keys are slugs and stay case-sensitive. Format checks
+// (UUID/slug shape) always apply. A relations entry that is not
+// UUID-shaped is an external reference ('ext:doc-42') by design — only
+// UUID-shaped refs assert task linkage and must resolve.
+export function collectTaskReferenceIssues(tasks,
+    { taskIds, goalIds, planKeys } = {}) {
+  if (!Array.isArray(tasks)) {
+    throw err('INVALID_ARGS',
+      'collectTaskReferenceIssues requires an array of task records');
+  }
+  const foldSet = (values, label) => {
+    if (values === undefined) return null;
+    if (values === null || typeof values === 'string'
+        || typeof values[Symbol.iterator] !== 'function') {
+      throw err('INVALID_ARGS',
+        `${label} must be an iterable of ids or omitted`);
+    }
+    return new Set([...values].map((v) => String(v).toLowerCase()));
+  };
+  const keySet = (values, label) => {
+    if (values === undefined) return null;
+    if (values === null || typeof values === 'string'
+        || typeof values[Symbol.iterator] !== 'function') {
+      throw err('INVALID_ARGS',
+        `${label} must be an iterable of keys or omitted`);
+    }
+    return new Set([...values]);
+  };
+  const taskSet = foldSet(taskIds, 'taskIds') ?? new Set(
+    tasks.filter((t) => t !== null && typeof t === 'object'
+      && typeof t.id === 'string').map((t) => t.id.toLowerCase()));
+  const goalSet = foldSet(goalIds, 'goalIds');
+  const planKeySet = keySet(planKeys, 'planKeys');
+  const issues = [];
+  const seen = new Set();
+  const push = (issue) => {
+    const k = JSON.stringify(issue);
+    if (!seen.has(k)) {
+      seen.add(k);
+      issues.push(issue);
+    }
+  };
+  const valueOf = (v) => (typeof v === 'string' ? v : null);
+  const ownFold = (t) => (typeof t.id === 'string'
+    ? t.id.toLowerCase() : null);
+  const checkIdList = (t, field, codes, knownSet, { self = false } = {}) => {
+    const values = t[field];
+    if (values === null || values === undefined) return;
+    const base = { taskId: valueOf(t.id), field };
+    if (!Array.isArray(values)) {
+      push({ ...base, code: 'INVALID_LINK_ID', value: null });
+      return;
+    }
+    for (const entry of values) {
+      if (typeof entry !== 'string' || entry.trim() === '') {
+        push({ ...base, code: 'INVALID_LINK_ID', value: valueOf(entry) });
+      } else if (self && ownFold(t) !== null
+          && entry.toLowerCase() === ownFold(t)) {
+        push({ ...base, code: 'SELF_REFERENCE', value: entry });
+      } else if (!isUUID(entry)) {
+        push({ ...base, code: 'INVALID_LINK_ID', value: entry });
+      } else if (knownSet !== null
+          && !knownSet.has(entry.toLowerCase())) {
+        push({ ...base, code: codes.dangling, value: entry });
+      }
+    }
+  };
+  for (const t of tasks) {
+    if (t === null || typeof t !== 'object' || Array.isArray(t)) continue;
+    checkIdList(t, 'dependsOn', { dangling: 'DANGLING_DEPENDS_ON' }, taskSet,
+      { self: true });
+    checkIdList(t, 'goalIds', { dangling: 'DANGLING_GOAL_ID' }, goalSet);
+    const relations = t.relations;
+    if (relations !== null && relations !== undefined) {
+      const base = { taskId: valueOf(t.id), field: 'relations' };
+      if (typeof relations !== 'object' || Array.isArray(relations)) {
+        push({ ...base, code: 'INVALID_LINK_ID', value: null });
+      } else {
+        for (const [kind, refs] of Object.entries(relations)) {
+          if (!Array.isArray(refs)) {
+            push({ ...base, kind, code: 'INVALID_LINK_ID', value: null });
+            continue;
+          }
+          for (const entry of refs) {
+            if (typeof entry !== 'string' || entry.trim() === '') {
+              push({ ...base, kind, code: 'INVALID_LINK_ID',
+                value: valueOf(entry) });
+            } else if (ownFold(t) !== null
+                && entry.toLowerCase() === ownFold(t)) {
+              push({ ...base, kind, code: 'SELF_REFERENCE', value: entry });
+            } else if (isUUID(entry)
+                && !taskSet.has(entry.toLowerCase())) {
+              push({ ...base, kind, code: 'DANGLING_RELATION',
+                value: entry });
+            }
+            // Non-UUID relation entries are external references: allowed.
+          }
+        }
+      }
+    }
+    const planKey = t.planKey;
+    if (planKey !== null && planKey !== undefined) {
+      const base = { taskId: valueOf(t.id), field: 'planKey' };
+      if (typeof planKey !== 'string' || !PLAN_KEY_RE.test(planKey)) {
+        push({ ...base, code: 'INVALID_LINK_ID', value: valueOf(planKey) });
+      } else if (planKeySet !== null && !planKeySet.has(planKey)) {
+        push({ ...base, code: 'DANGLING_PLAN_KEY', value: planKey });
+      }
+    }
+  }
+  // dependsOn cycles: edges only between records in the input, self-edges
+  // excluded (already SELF_REFERENCE). One issue per distinct cycle set.
+  const idByFold = new Map();
+  const edges = new Map();
+  for (const t of tasks) {
+    if (t === null || typeof t !== 'object' || Array.isArray(t)
+        || typeof t.id !== 'string' || !isUUID(t.id)) continue;
+    const fold = t.id.toLowerCase();
+    if (idByFold.has(fold)) continue;
+    idByFold.set(fold, t.id);
+    const deps = Array.isArray(t.dependsOn) ? t.dependsOn : [];
+    edges.set(fold, [...new Set(deps.filter((d) => typeof d === 'string')
+      .map((d) => d.toLowerCase())
+      .filter((d) => d !== fold && isUUID(d)))]);
+  }
+  const color = new Map(); // fold -> 'gray' | 'black'
+  const stack = [];
+  const cycleKeys = new Set();
+  const visit = (fold) => {
+    color.set(fold, 'gray');
+    stack.push(fold);
+    for (const dep of edges.get(fold) ?? []) {
+      if (!idByFold.has(dep)) continue;
+      if (color.get(dep) === 'gray') {
+        const members = stack.slice(stack.indexOf(dep));
+        const key = [...new Set(members)].sort().join('\n');
+        if (!cycleKeys.has(key)) {
+          cycleKeys.add(key);
+          push({
+            code: 'DEPENDENCY_CYCLE',
+            taskId: idByFold.get(members[0]),
+            field: 'dependsOn',
+            value: null,
+            cycle: [...members, dep].map((f) => idByFold.get(f)),
+          });
+        }
+      } else if (!color.has(dep)) {
+        visit(dep);
+      }
+    }
+    stack.pop();
+    color.set(fold, 'black');
+  };
+  for (const fold of edges.keys()) {
+    if (!color.has(fold)) visit(fold);
+  }
+  issues.sort((a, b) => {
+    for (const k of ['taskId', 'field', 'kind', 'code', 'value']) {
+      const av = a[k] ?? '';
+      const bv = b[k] ?? '';
+      if (av < bv) return -1;
+      if (av > bv) return 1;
+    }
+    return 0;
+  });
+  return issues;
+}
+
 // Stored V2 field coherence — OWN record shape only, no live foreign-key
 // lookups (a historical task stays readable if its spec disappears).
 function validateV2Fields(task, label) {

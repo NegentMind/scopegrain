@@ -721,6 +721,102 @@ export function listGoals(ctx) {
   };
 }
 
+// Referential-existence collector for goal links (task 289): the mirror
+// of collectTaskReferenceIssues for the goals log. parentGoalId is
+// existence-checked at createGoal time, but a stored entry can still name
+// a parent or a plan that does not exist (hand-edited log, plan deleted
+// after the link) — and linkedPlanKeys were format-checked only. This
+// pure collector reports those defects without touching the log or the
+// read path. Collect mode: dangling data is an issue entry, never a
+// throw; only a malformed collector argument throws (INVALID_ARGS).
+//   goalIds   goal ids that exist; defaults to the ids in `goals`
+//   planKeys  plan keys that exist; existence skipped when omitted
+// Format checks (UUID/slug shape) always apply; id comparison folds case.
+export function collectGoalReferenceIssues(goals,
+    { goalIds, planKeys } = {}) {
+  if (!Array.isArray(goals)) {
+    throw err('INVALID_ARGS',
+      'collectGoalReferenceIssues requires an array of goal records');
+  }
+  const foldSet = (values, label) => {
+    if (values === undefined) return null;
+    if (values === null || typeof values === 'string'
+        || typeof values[Symbol.iterator] !== 'function') {
+      throw err('INVALID_ARGS',
+        `${label} must be an iterable of ids or omitted`);
+    }
+    return new Set([...values].map((v) => String(v).toLowerCase()));
+  };
+  const planKeySet = (() => {
+    if (planKeys === undefined) return null;
+    if (planKeys === null || typeof planKeys === 'string'
+        || typeof planKeys[Symbol.iterator] !== 'function') {
+      throw err('INVALID_ARGS',
+        'planKeys must be an iterable of keys or omitted');
+    }
+    return new Set([...planKeys]);
+  })();
+  const goalSet = foldSet(goalIds, 'goalIds') ?? new Set(
+    goals.filter((g) => g !== null && typeof g === 'object'
+      && typeof g.id === 'string').map((g) => g.id.toLowerCase()));
+  const issues = [];
+  const seen = new Set();
+  const push = (issue) => {
+    const k = JSON.stringify(issue);
+    if (!seen.has(k)) {
+      seen.add(k);
+      issues.push(issue);
+    }
+  };
+  const valueOf = (v) => (typeof v === 'string' ? v : null);
+  for (const g of goals) {
+    if (g === null || typeof g !== 'object' || Array.isArray(g)) continue;
+    const base = { goalId: valueOf(g.id) };
+    const ownFold = typeof g.id === 'string' ? g.id.toLowerCase() : null;
+    const parent = g.parentGoalId;
+    if (parent !== null && parent !== undefined) {
+      if (typeof parent === 'string' && ownFold !== null
+          && parent.toLowerCase() === ownFold) {
+        push({ ...base, field: 'parentGoalId', code: 'SELF_REFERENCE',
+          value: parent });
+      } else if (typeof parent !== 'string' || !isUUID(parent)) {
+        push({ ...base, field: 'parentGoalId', code: 'INVALID_LINK_ID',
+          value: valueOf(parent) });
+      } else if (!goalSet.has(parent.toLowerCase())) {
+        push({ ...base, field: 'parentGoalId',
+          code: 'DANGLING_PARENT_GOAL', value: parent });
+      }
+    }
+    const linked = g.linkedPlanKeys;
+    if (linked !== null && linked !== undefined) {
+      if (!Array.isArray(linked)) {
+        push({ ...base, field: 'linkedPlanKeys', code: 'INVALID_LINK_ID',
+          value: null });
+      } else {
+        for (const entry of linked) {
+          if (typeof entry !== 'string' || !GOAL_PLAN_KEY_RE.test(entry)) {
+            push({ ...base, field: 'linkedPlanKeys',
+              code: 'INVALID_LINK_ID', value: valueOf(entry) });
+          } else if (planKeySet !== null && !planKeySet.has(entry)) {
+            push({ ...base, field: 'linkedPlanKeys',
+              code: 'DANGLING_LINKED_PLAN', value: entry });
+          }
+        }
+      }
+    }
+  }
+  issues.sort((a, b) => {
+    for (const k of ['goalId', 'field', 'code', 'value']) {
+      const av = a[k] ?? '';
+      const bv = b[k] ?? '';
+      if (av < bv) return -1;
+      if (av > bv) return 1;
+    }
+    return 0;
+  });
+  return issues;
+}
+
 // Resolving a goal id against a truncated window would answer INVALID_ID
 // for a goal that exists, and would let a dangling parentGoalId through:
 // fail closed with an explicit store error instead.
