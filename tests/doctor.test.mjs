@@ -446,3 +446,149 @@ test('operational checks: mcp-deps, viewer-build, and user-artifacts', async () 
     }
   } finally { cleanup(dir); }
 });
+
+// --- constitution.json (source of truth) vs constitution.md (companion) ---
+// Only the declared Version line of the template is mechanically
+// comparable: the companion carries principle prose (statement plus
+// reason, no ids), so doctor never parses statements. Divergence is a
+// warning-level, read-only aviso pointing at constitution.json.
+const CONSTITUTION_JSON = {
+  schemaVersion: 1,
+  version: '1.2.3',
+  principles: [{
+    id: 'P1', title: 'Honest evidence',
+    statement: 'Nothing unexecuted is claimed done.',
+  }],
+  history: [{
+    version: '1.2.3', bump: 'minor', at: '2026-12-12T00:00:00.000Z',
+    summary: 'fixture genesis',
+  }],
+};
+
+function constitutionMd(versionLine) {
+  return [
+    '# Project Constitution',
+    '',
+    ...(versionLine === null ? [] : [versionLine]),
+    '',
+    '## Principles',
+    '',
+    // Prose paraphrase of the JSON statement (plus its reason): the
+    // companion is not expected to copy statements verbatim.
+    '1. Honest evidence — Nothing unexecuted is claimed done, ever.',
+    '   Because trust.',
+    '',
+  ].join('\n');
+}
+
+function constitutionCheck(report) {
+  return report.checks.find((c) => c.name === 'constitution');
+}
+
+test('constitution: divergent md/json versions warn read-only, fix names the JSON source', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    writeJson(dir, '.scopegrain/constitution.json', CONSTITUTION_JSON);
+    writeFile(dir, '.scopegrain/constitution.md',
+      constitutionMd('> **Version:** 1.0.0'));
+    const jsonBefore = fs.readFileSync(
+      path.join(dir, '.scopegrain/constitution.json'), 'utf8');
+    const mdBefore = fs.readFileSync(
+      path.join(dir, '.scopegrain/constitution.md'), 'utf8');
+    const report = doctor(ctx);
+    const check = constitutionCheck(report);
+    assert.ok(check, 'constitution check present');
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, 'warning');
+    assert.equal(check.jsonVersion, '1.2.3');
+    assert.equal(check.mdVersion, '1.0.0');
+    assert.match(check.detail, /1\.0\.0/);
+    assert.match(check.detail, /1\.2\.3/);
+    assert.match(check.detail, /constitution\.json/);
+    assert.match(check.fix, /constitution\.json/);
+    assert.match(check.fix, /source of truth|prevails/i);
+    assert.match(check.fix, /constitution\.md/);
+    assert.ok(report.warnings.some((w) => w.startsWith('constitution:')));
+    // Doctor is read-only: neither file was merged or rewritten.
+    assert.equal(fs.readFileSync(
+      path.join(dir, '.scopegrain/constitution.json'), 'utf8'), jsonBefore);
+    assert.equal(fs.readFileSync(
+      path.join(dir, '.scopegrain/constitution.md'), 'utf8'), mdBefore);
+  } finally { cleanup(dir); }
+});
+
+test('constitution: aligned versions stay green even when md prose paraphrases statements', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    writeJson(dir, '.scopegrain/constitution.json', CONSTITUTION_JSON);
+    writeFile(dir, '.scopegrain/constitution.md',
+      constitutionMd('> **Version:** 1.2.3'));
+    const report = doctor(ctx);
+    const check = constitutionCheck(report);
+    assert.ok(check && check.ok, check && check.detail);
+    assert.equal(check.jsonVersion, '1.2.3');
+    assert.equal(check.mdVersion, '1.2.3');
+    assert.ok(!report.warnings.some((w) => w.startsWith('constitution:')));
+  } finally { cleanup(dir); }
+});
+
+test('constitution: companion without a legible Version warns only about that absence', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    writeJson(dir, '.scopegrain/constitution.json', CONSTITUTION_JSON);
+    writeFile(dir, '.scopegrain/constitution.md', constitutionMd(null));
+    const report = doctor(ctx);
+    const check = constitutionCheck(report);
+    assert.ok(check && !check.ok, 'expected constitution aviso');
+    assert.equal(check.severity, 'warning');
+    assert.equal(check.jsonVersion, '1.2.3');
+    assert.equal(check.mdVersion, null);
+    assert.match(check.detail, /no legible Version/);
+    assert.match(check.detail, /1\.2\.3/);
+    assert.match(check.fix, /Version/);
+    assert.match(check.fix, /constitution\.json/);
+  } finally { cleanup(dir); }
+});
+
+test('constitution: malformed constitution.json with companion present warns, never crashes', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    writeFile(dir, '.scopegrain/constitution.json', '{corrupt');
+    writeFile(dir, '.scopegrain/constitution.md',
+      constitutionMd('> **Version:** 1.2.3'));
+    const report = doctor(ctx);
+    const check = constitutionCheck(report);
+    assert.ok(check && !check.ok, 'expected constitution aviso');
+    assert.equal(check.severity, 'warning');
+    assert.equal(check.jsonVersion, null);
+    assert.match(check.detail, /no legible semver version/);
+    assert.match(check.fix, /constitution\.json/);
+    assert.equal(fs.readFileSync(
+      path.join(dir, '.scopegrain/constitution.json'), 'utf8'), '{corrupt');
+  } finally { cleanup(dir); }
+});
+
+test('constitution: absent, md-only and json-only stay green (current behavior intact)', () => {
+  const { dir, ctx } = bootstrapped();
+  try {
+    const mdAbs = path.join(dir, '.scopegrain/constitution.md');
+    const jsonAbs = path.join(dir, '.scopegrain/constitution.json');
+    let check = constitutionCheck(doctor(ctx));
+    assert.ok(check && check.ok, 'neither present');
+    assert.match(check.detail, /no constitution/);
+
+    writeFile(dir, '.scopegrain/constitution.md',
+      constitutionMd('> **Version:** 9.9.9'));
+    check = constitutionCheck(doctor(ctx));
+    assert.ok(check && check.ok, 'md only');
+    assert.ok(!doctor(ctx).warnings.some((w) => w.startsWith('constitution:')));
+    fs.rmSync(mdAbs);
+
+    writeJson(dir, '.scopegrain/constitution.json', CONSTITUTION_JSON);
+    check = constitutionCheck(doctor(ctx));
+    assert.ok(check && check.ok, 'json only');
+    assert.ok(!doctor(ctx).warnings.some((w) => w.startsWith('constitution:')));
+    assert.ok(exists(dir, '.scopegrain/constitution.json'));
+    assert.ok(fs.existsSync(jsonAbs));
+  } finally { cleanup(dir); }
+});

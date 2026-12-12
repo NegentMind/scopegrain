@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
 } from './fsx.mjs';
-import { isInside, resolveInside } from './paths.mjs';
+import { configRel, isInside, resolveInside } from './paths.mjs';
 import { PATH_KEYS, configDirOf } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
@@ -39,6 +39,7 @@ import {
   hasManagedSection, managedBody, managedEquals,
 } from './managed-section.mjs';
 import { loadUserConfig } from './user-config.mjs';
+import { getConstitution } from './constitution.mjs';
 
 const MAX_LIST = 100000;
 const WORKLOG_NAMES = ['lessons', 'outcomes', 'progress', 'goals',
@@ -126,6 +127,11 @@ const CHECK_FIX = {
   'rule-lint': 'advisory: narrow the overlapping activation.globs, '
     + 'align conflicting status/enforcement.level, fix the unreadable '
     + 'rule meta, or drop the stale manifest dep',
+  'constitution': 'warning only: constitution.json is the single '
+    + 'machine source of truth (JSON prevails) — correct the companion '
+    + 'constitution.md to match it; amend the JSON itself only through '
+    + '`scopegrain constitution set`; doctor never merges or rewrites '
+    + 'either file',
 };
 
 function fixFor(name, detail) {
@@ -1071,6 +1077,148 @@ export function runDoctor(ctx, opts = {}) {
         }
       } catch (e) {
         push('vantadb', false, `${e.code}: ${e.message}`);
+      }
+    }
+  }
+
+  // Constitution companion divergence (task 665): constitution.json is
+  // the single machine source of truth; constitution.md is its human
+  // companion (templates/project-constitution.md). The only slice both
+  // files declare in closed, mechanically comparable form is the
+  // version — the template carries `> **Version:** x.y.z` and the
+  // constitution rule requires keeping it equal to the JSON `version`.
+  // Principle statements are deliberately NOT compared: the companion
+  // states them as free prose with reasons and carries no principle
+  // ids, so matching them against the JSON would mean inventing a
+  // prose parser (paraphrases and reasons make substring checks
+  // false-positive). Absence of either file is valid and stays green;
+  // a version mismatch or a missing legible md Version warns with a
+  // fix pointing at constitution.json. Read-only: neither file is
+  // ever merged or rewritten here.
+  {
+    const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+$/;
+    const jsonRel = configRel(ctx, 'constitution.json');
+    const mdRel = configRel(ctx, 'constitution.md');
+    const jsonAbs = resolveInside(projectRoot, jsonRel, 'constitution');
+    const mdAbs = resolveInside(
+      projectRoot, mdRel, 'constitution companion');
+    const jsonSt = lstatOrNull(jsonAbs);
+    const mdSt = lstatOrNull(mdAbs);
+    const present = {
+      jsonPresent: Boolean(jsonSt), mdPresent: Boolean(mdSt),
+    };
+    if (!jsonSt && !mdSt) {
+      push('constitution', true, 'no constitution adopted', present);
+    } else if (!jsonSt || !mdSt) {
+      push('constitution', true,
+        `${!jsonSt ? mdRel : jsonRel} present alone `
+        + '(no companion divergence to compare)', present);
+    } else if (jsonSt.isSymbolicLink() || !jsonSt.isFile()
+        || mdSt.isSymbolicLink() || !mdSt.isFile()) {
+      push('constitution', false,
+        `${jsonRel} and ${mdRel} coexist but at least one is not a `
+        + 'regular file; versions cannot be compared safely',
+        {
+          severity: 'warning', ...present,
+          fix: 'replace the non-regular constitution file(s) with '
+            + 'regular files in the config directory; '
+            + 'constitution.json is the single machine source of '
+            + 'truth — doctor never rewrites either file',
+        });
+    } else {
+      let jsonVersion = null;
+      let jsonError = null;
+      try {
+        const doc = getConstitution(ctx);
+        if (typeof doc?.version === 'string' && SEMVER.test(doc.version)) {
+          jsonVersion = doc.version;
+        }
+      } catch (e) {
+        jsonError = `${e.code ?? 'ERROR'}: ${e.message}`;
+      }
+      if (jsonVersion === null) {
+        push('constitution', false,
+          `${jsonRel} and ${mdRel} coexist but ${jsonRel} has no `
+          + 'legible semver version'
+          + (jsonError ? ` (${jsonError})` : '')
+          + '; version alignment cannot be verified',
+          {
+            severity: 'warning', ...present,
+            jsonVersion: null, mdVersion: null,
+            fix: 'restore a valid constitution.json (the single '
+              + 'machine source of truth), e.g. through '
+              + '`scopegrain constitution set`; doctor is read-only '
+              + 'and never rewrites it',
+          });
+      } else {
+        let mdText = null;
+        let mdError = null;
+        try {
+          const l = readFileLimited(mdAbs, loadLimits().maxDocumentBytes);
+          if (l.exceeded) {
+            mdError = 'exceeds document limit';
+          } else {
+            mdText = decodeUtf8Strict(l.content, 'MALFORMED', mdRel)
+              .replace(/\r\n/g, '\n');
+          }
+        } catch (e) {
+          mdError = `${e.code ?? 'ERROR'}: ${e.message}`;
+        }
+        if (mdText === null) {
+          push('constitution', false,
+            `${mdRel} is unreadable (${mdError}); its declared `
+            + `version cannot be compared with ${jsonRel} ${jsonVersion}`,
+            {
+              severity: 'warning', ...present,
+              jsonVersion, mdVersion: null,
+              fix: 'repair constitution.md or restore it as a regular '
+                + 'UTF-8 file; constitution.json remains the single '
+                + 'machine source of truth — doctor is read-only',
+            });
+        } else {
+          // Template shape only (`> **Version:** x.y.z`): never scan
+          // the prose/amendment log for any stray semver token.
+          const m = mdText.match(
+            /^[ \t]*(?:>[ \t]*)?\*\*Version:\*\*[ \t]*(\S+)[ \t]*$/m);
+          const mdVersion = m && SEMVER.test(m[1]) ? m[1] : null;
+          if (mdVersion === null) {
+            push('constitution', false,
+              `${mdRel} declares no legible Version; alignment with `
+              + `${jsonRel} version ${jsonVersion} cannot be verified `
+              + '(principle statements are prose and are not compared)',
+              {
+                severity: 'warning', ...present,
+                jsonVersion, mdVersion: null,
+                fix: 'add a legible `> **Version:** <version>` line to '
+                  + 'constitution.md matching constitution.json '
+                  + '(the single machine source of truth; read it '
+                  + 'with `scopegrain constitution show`) — doctor '
+                  + 'never merges or rewrites either file',
+              });
+          } else if (mdVersion !== jsonVersion) {
+            push('constitution', false,
+              `${mdRel} declares version ${mdVersion} but ${jsonRel} `
+              + `declares ${jsonVersion}; constitution.json prevails `
+              + '(single machine source of truth)',
+              {
+                severity: 'warning', ...present,
+                jsonVersion, mdVersion,
+                fix: 'constitution.json is the single machine source '
+                  + 'of truth and prevails: update the Version line '
+                  + 'in constitution.md to match constitution.json '
+                  + '(read it with `scopegrain constitution show`); '
+                  + 'change the JSON itself only through '
+                  + '`scopegrain constitution set` — doctor never '
+                  + 'merges or rewrites either file',
+              });
+          } else {
+            push('constitution', true,
+              `${jsonRel} and ${mdRel} both declare version `
+              + `${jsonVersion} (principle statements are prose and `
+              + 'are not compared)',
+              { ...present, jsonVersion, mdVersion });
+          }
+        }
       }
     }
   }
