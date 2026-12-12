@@ -36,6 +36,7 @@ import {
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import {
+  DebouncedLiveRegion,
   EmptyBox,
   ErrorBox,
   ListSkeleton,
@@ -234,6 +235,21 @@ export function TasksView() {
   chipFor(t('tasks.type'), fType, 'type', () => setFType(''));
   chipFor(t('tasks.disposition'), fDisposition, 'disp', () => setFDisposition(''));
 
+  // 502 P2-2: filters/search run over the loaded pages only (TaskList
+  // carries no store total), so while more pages are pending a zero
+  // count is page-scoped, not store-scoped — declare it next to the
+  // filters/counter instead of letting 'No matches' claim the store.
+  const loadedOnlyNote = (list.truncated || list.scanTruncated) && hasActiveFilters
+    ? t('tasks.filterLoadedOnly')
+    : null;
+  // 502 P2-1: the counter result is announced to assistive technology
+  // through the debounced live region (no per-keystroke chatter, no
+  // focus theft); the visible counter stays immediate for sighted users.
+  const filterAnnouncement = !hasActiveFilters
+    ? null
+    : `${tasks.length}/${all.length} ${t('tasks.count')}`
+      + (loadedOnlyNote ? `. ${loadedOnlyNote}` : '');
+
   // No whole-view early returns (BC-VD-001): a failed list query must
   // degrade only the list card — filters, header and the detail panel
   // (with its own loading/error handling) stay alive.
@@ -253,6 +269,7 @@ export function TasksView() {
             {tasks.length}/{all.length} {t('tasks.count')}
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi') : ''}
           </CardDescription>
+          <DebouncedLiveRegion message={filterAnnouncement} />
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <Input
               value={q}
@@ -313,6 +330,11 @@ export function TasksView() {
               </Button>
             </div>
           ) : null}
+          {loadedOnlyNote ? (
+            <p className="pt-2 text-xs text-muted-foreground">
+              {loadedOnlyNote}
+            </p>
+          ) : null}
         </CardHeader>
         <CardContent>
           {list.loading ? (
@@ -321,7 +343,7 @@ export function TasksView() {
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : tasks.length === 0 ? (
             hasActiveFilters ? (
-              <EmptyBox title={t('tasks.noMatch')}>
+              <EmptyBox title={t('tasks.noMatch')} announce>
                 <Button
                   type="button"
                   variant="outline"

@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
 import { setLocale } from '@/lib/i18n';
-import { ListSkeleton } from './StatusBits';
+import { DebouncedLiveRegion, EmptyBox, ListSkeleton } from './StatusBits';
 import { ProgressBar } from './ProgressBar';
 
 // BC-VI-021: the default skeleton label follows the active locale
@@ -28,6 +28,57 @@ describe('ListSkeleton default label locale', () => {
     setLocale('es', { persist: false });
     const { container } = render(<ListSkeleton label="Custom" />);
     expect(container.querySelector('[aria-label="Custom"]')).not.toBeNull();
+  });
+});
+
+// 502 P2-1: filter counters announce through a polite live region that
+// settles instead of speaking every keystroke (WCAG 4.1.3).
+describe('DebouncedLiveRegion', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('stays silent until the message settles, then speaks the final text', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(
+      <DebouncedLiveRegion message="5 tasks" />);
+    const region = container.querySelector('[role="status"]');
+    expect(region).not.toBeNull();
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region?.textContent).toBe('');
+
+    act(() => { vi.advanceTimersByTime(299); });
+    expect(region?.textContent).toBe('');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(region?.textContent).toBe('5 tasks');
+
+    // A new message replaces the old one only after it settles too.
+    rerender(<DebouncedLiveRegion message="4 tasks" />);
+    act(() => { vi.advanceTimersByTime(299); });
+    expect(region?.textContent).toBe('5 tasks');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(region?.textContent).toBe('4 tasks');
+
+    // Clearing the message silences the region after the same debounce.
+    rerender(<DebouncedLiveRegion message={null} />);
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(region?.textContent).toBe('');
+  });
+});
+
+// 502 P2-1: only filtered-empty states opt into announcing; a plain
+// titled prompt (select-a-task hints) stays silent.
+describe('EmptyBox announce opt-in', () => {
+  it('renders a polite live region only when announce is set', () => {
+    const { container, rerender } = render(
+      <EmptyBox title="No matches" announce>body</EmptyBox>);
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+
+    rerender(<EmptyBox title="Select a task">body</EmptyBox>);
+    expect(container.querySelector('[role="status"]')).toBeNull();
+
+    rerender(<EmptyBox>body</EmptyBox>);
+    expect(container.querySelector('[role="status"]')).toBeNull();
   });
 });
 

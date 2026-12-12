@@ -57,7 +57,10 @@ export function clampPct(v: number | null | undefined): number {
 }
 
 // Accent-insensitive search folding (BC-VI-011): NFD decomposition plus
-// stripping combining marks, so 'revision' finds 'revisión'.
-export function normalizeForSearch(s: string): string {
+// stripping combining marks, so 'revision' finds 'revisión' and 'Ñandú'
+// folds to 'nandu'. Nullish input folds to '' (502 P3-3) so search
+// fields over sparse records never throw.
+export function normalizeForSearch(s: string | null | undefined): string {
+  if (typeof s !== 'string') return '';
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }

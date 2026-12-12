@@ -464,6 +464,121 @@ describe('TasksView pagination (BC-VI-007)', () => {
     }
   });
 
+  it('announces zero filter results to assistive technology without stealing focus (502 P2-1)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const input = await screen.findByLabelText('Filter…');
+    await user.type(input, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+    // The filtered-empty state speaks, and the debounced counter region
+    // settles on the 0/N count (WCAG 4.1.3).
+    await waitFor(() => {
+      const texts = screen.getAllByRole('status')
+        .map((s) => s.textContent ?? '');
+      expect(texts.some((x) => x.includes('No matches'))).toBe(true);
+      expect(texts.some((x) => x.includes('0/2'))).toBe(true);
+    });
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('declares loaded-only filter scope while more pages are pending (502 P2-2)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A], [], true));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const input = await screen.findByLabelText('Filter…');
+    await user.type(input, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+    // Visible note next to the filters + the same scope sentence inside
+    // the sr-only live announcement: at least one carrier must match.
+    const carriers = await screen.findAllByText(/only to loaded tasks/);
+    expect(carriers.length).toBeGreaterThan(0);
+  });
+
+  it('does not declare loaded-only scope when the list is whole (502 P2-2 negative)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const input = await screen.findByLabelText('Filter…');
+    await user.type(input, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+    expect(screen.queryByText(/only to loaded tasks/)).toBeNull();
+  });
+
+  it('clears only its own filter when a chip X is clicked (502 P3-3)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    await screen.findByText('Alpha task');
+    // No chips (and no chip buttons) without active filters.
+    expect(screen.queryByRole('button', { name: /Clear:/ })).toBeNull();
+
+    const input = screen.getByLabelText('Filter…');
+    await user.type(input, 'Alpha');
+    expect(screen.queryByText('Beta task')).toBeNull();
+
+    await user.click(
+      await screen.findByRole('button', { name: /Clear: Filter/ }));
+    expect(await screen.findByText('Beta task')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Clear:/ })).toBeNull();
+    expect(input).toHaveValue('');
+  });
+
+  it('shows the localized (no value) label inside the priority chip (502 P3-3)', async () => {
+    const prioritized = { ...B, priority: 'high' };
+    vi.spyOn(api, 'tasks').mockResolvedValue(
+      listPage([A, prioritized], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    await screen.findByText('Alpha task');
+    if (!Element.prototype.hasPointerCapture) {
+      Element.prototype.hasPointerCapture = () => false;
+    }
+    if (!Element.prototype.releasePointerCapture) {
+      Element.prototype.releasePointerCapture = () => {};
+    }
+    HTMLElement.prototype.scrollIntoView = () => {};
+    const priorityTrigger = screen.getByLabelText('Priority');
+    priorityTrigger.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.click(
+      await screen.findByRole('option', { name: '(no value)' }));
+
+    expect(screen.getByText('Priority: (no value)')).toBeInTheDocument();
+    expect(screen.queryByText('Beta task')).toBeNull();
+  });
+
+  it('shows the localized state label inside the chip, not the raw value (502 P3-3)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    await screen.findByText('Alpha task');
+    if (!Element.prototype.hasPointerCapture) {
+      Element.prototype.hasPointerCapture = () => false;
+    }
+    if (!Element.prototype.releasePointerCapture) {
+      Element.prototype.releasePointerCapture = () => {};
+    }
+    HTMLElement.prototype.scrollIntoView = () => {};
+    const stateTrigger = screen.getByLabelText('State');
+    stateTrigger.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.click(await screen.findByRole('option', { name: 'To do' }));
+
+    // en state.PLAN is 'To do': the chip speaks the localized label.
+    expect(screen.getByText('State: To do')).toBeInTheDocument();
+    expect(screen.queryByText('State: PLAN')).toBeNull();
+  });
+
   it('shows an honest empty state when only malformed entries exist', async () => {
     vi.spyOn(api, 'tasks').mockResolvedValue(listPage([], [{
       file: 'broken-task.json',

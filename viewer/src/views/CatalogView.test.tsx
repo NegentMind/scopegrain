@@ -190,6 +190,70 @@ describe('CatalogView doc editor', () => {
     expect(screen.getByText('1 / 1 matches')).toBeInTheDocument();
   });
 
+  it('announces zero catalog matches to assistive technology (502 P2-1)', async () => {
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const filter = screen.getByLabelText('Filter by id or description…');
+    await user.type(filter, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches for this filter.'))
+      .toBeInTheDocument();
+    await waitFor(() => {
+      const texts = screen.getAllByRole('status')
+        .map((s) => s.textContent ?? '');
+      expect(texts.some((x) => x.includes('No matches for this filter.')))
+        .toBe(true);
+      expect(texts.some((x) => x.includes('0 / 1'))).toBe(true);
+    });
+    expect(document.activeElement).toBe(filter);
+  });
+
+  it('declares loaded-only filter scope when the catalog is capped (502 P2-2)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: { ...CATALOG.catalog, truncated: true },
+    });
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const filter = screen.getByLabelText('Filter by id or description…');
+    await user.type(filter, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches for this filter.'))
+      .toBeInTheDocument();
+    // Visible note next to the filter + the same scope sentence inside
+    // the sr-only live announcement: at least one carrier must match.
+    const carriers = await screen.findAllByText(/only to loaded entries/);
+    expect(carriers.length).toBeGreaterThan(0);
+  });
+
+  it('does not declare loaded-only scope when the catalog is whole (502 P2-2 negative)', async () => {
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const filter = screen.getByLabelText('Filter by id or description…');
+    await user.type(filter, 'zzzz-no-match');
+
+    expect(await screen.findByText('No matches for this filter.'))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/only to loaded entries/)).toBeNull();
+  });
+
+  it('hides the matches counter until a filter is typed (502 P3-3)', async () => {
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    expect(screen.queryByText('1 / 1 matches')).toBeNull();
+
+    const filter = screen.getByLabelText('Filter by id or description…');
+    await user.type(filter, 'demo');
+    expect(await screen.findByText('1 / 1 matches')).toBeInTheDocument();
+  });
+
   it('hides the edit affordance when the doc is not writable', async () => {
     vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc({ writable: false }));
     render(<CatalogView />);

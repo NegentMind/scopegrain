@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, Copy, Inbox, RefreshCw,
 } from 'lucide-react';
@@ -249,17 +249,43 @@ export function CopyValue({ value, objectLabel }: { value: string; objectLabel: 
   );
 }
 
+// Polite live region for filter counters (502 P2-1, WCAG 4.1.3): the
+// message only replaces the announced text once it has settled for
+// 300 ms, so typing through a search box does not speak every keystroke.
+// The region stays mounted (message null clears it) and never takes
+// focus; sighted users keep the visible counter next to the filters.
+export function DebouncedLiveRegion({ message }: { message: string | null }) {
+  const [announced, setAnnounced] = useState('');
+  useEffect(() => {
+    const next = message ?? '';
+    const id = setTimeout(() => setAnnounced(next), 300);
+    return () => clearTimeout(id);
+  }, [message]);
+  return (
+    <span role="status" aria-live="polite" className="sr-only">
+      {announced}
+    </span>
+  );
+}
+
 export function EmptyBox({
   title,
   icon,
+  announce = false,
   children,
 }: {
   title?: React.ReactNode;
   icon?: React.ReactNode;
+  /** Opt-in polite announcement for filtered-empty states (502 P2-1);
+   * plain prompts (select-a-task hints) stay silent by default. */
+  announce?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Empty>
+    <Empty
+      role={announce ? 'status' : undefined}
+      aria-live={announce ? 'polite' : undefined}
+    >
       <EmptyHeader>
         <EmptyMedia variant="icon">
           {icon ?? <Inbox aria-hidden="true" />}

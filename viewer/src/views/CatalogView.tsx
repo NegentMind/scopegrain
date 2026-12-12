@@ -38,7 +38,12 @@ import { Markdown } from '@/components/Markdown';
 import { useApi } from '@/lib/useApi';
 import { useT, useLocale } from '@/lib/i18n';
 import { CATALOG_DESC_ES } from '@/lib/catalogEs';
-import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
+import {
+  DebouncedLiveRegion,
+  EmptyBox,
+  ErrorBox,
+  ListSkeleton,
+} from '@/components/StatusBits';
 
 const KIND_ORDER = [
   'command', 'agent', 'skill', 'prompt', 'rule', 'reference', 'profile', 'mcp',
@@ -937,6 +942,18 @@ export function CatalogView() {
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   const counts = data?.catalog?.counts ?? {};
+  // 502 P2-2: the filter runs over the loaded entries of the kind only;
+  // while the catalog listing is capped, a zero count is loaded-scoped,
+  // not store-scoped — declare it next to the filter/counter.
+  const loadedOnlyNote = data?.catalog?.truncated === true && q.trim() !== ''
+    ? t('catalog.filterLoadedOnly')
+    : null;
+  // 502 P2-1: announce the match counter through the debounced live
+  // region (no per-keystroke chatter, no focus theft).
+  const filterAnnouncement = q.trim() === ''
+    ? null
+    : `${entries.length} / ${kindEntries.length} ${t('catalog.matches')}`
+      + (loadedOnlyNote ? `. ${loadedOnlyNote}` : '');
 
   return (
     <div className="space-y-4">
@@ -996,10 +1013,14 @@ export function CatalogView() {
               </span>
             </>
           ) : null}
+          <DebouncedLiveRegion message={filterAnnouncement} />
         </div>
+        {loadedOnlyNote ? (
+          <p className="text-xs text-muted-foreground">{loadedOnlyNote}</p>
+        ) : null}
         {entries.length === 0 ? (
           q.trim() !== '' ? (
-            <EmptyBox title={t('catalog.noMatch')}>
+            <EmptyBox title={t('catalog.noMatch')} announce>
               <Button
                 type="button"
                 variant="outline"
