@@ -307,6 +307,67 @@ test('unsigned journal reports the missing seal explicitly', () => {
   }
 });
 
+// 661: recursive rel-path -> sha256 snapshot of a state tree, so a test can
+// assert byte-identical trees (no new, removed, or rewritten files).
+function snapshotTree(rootAbs) {
+  const snapshot = {};
+  const walk = (abs, rel) => {
+    const entries = fs.readdirSync(abs, { withFileTypes: true })
+      .sort((x, y) => x.name.localeCompare(y.name));
+    for (const entry of entries) {
+      const childAbs = path.join(abs, entry.name);
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        snapshot[`${childRel}/`] = 'directory';
+        walk(childAbs, childRel);
+      } else if (entry.isFile()) {
+        snapshot[childRel] = crypto.createHash('sha256')
+          .update(fs.readFileSync(childAbs)).digest('hex');
+      } else {
+        snapshot[childRel] = 'other';
+      }
+    }
+  };
+  walk(rootAbs, '');
+  return snapshot;
+}
+
+test('661: checkpoint without the private key fails closed before writing anything', () => {
+  for (const variant of ['private-only', 'both-keys']) {
+    const f = fixture();
+    try {
+      applyJournaledCreation(f.bound, [change([f.a], 'records/one')]);
+      createJournalCheckpoint(f.bound);
+      const keyAbs = path.join(f.integrity, 'journal-ed25519.key');
+      const pubAbs = path.join(f.integrity, 'journal-ed25519.pub');
+      const savedKey = fs.readFileSync(keyAbs);
+      const savedPub = fs.readFileSync(pubAbs);
+      fs.unlinkSync(keyAbs); // simulate custody loss in the temp fixture only
+      if (variant === 'both-keys') fs.unlinkSync(pubAbs);
+
+      const stateRoot = path.dirname(f.journal);
+      const before = snapshotTree(stateRoot);
+      assert.throws(() => createJournalCheckpoint(f.bound),
+        (e) => e.code === 'INTEGRITY_KEY_NOT_FOUND' && /custody/.test(e.message)
+          && !/checkpoint --apply first/.test(e.message),
+        variant);
+      // Zero mutation: the failed seal left no spurious keypair (or any
+      // other new/changed file) behind.
+      assert.deepEqual(snapshotTree(stateRoot), before, variant);
+      assert.equal(fs.existsSync(keyAbs), false, variant);
+
+      // Restoring custody makes the same checkpoint succeed again.
+      fs.writeFileSync(keyAbs, savedKey);
+      if (variant === 'both-keys') fs.writeFileSync(pubAbs, savedPub);
+      const sealed = createJournalCheckpoint(f.bound);
+      assert.equal(sealed.checkpointSeq, 1, variant);
+      assert.equal(verifyJournalIntegrity(f.bound).ok, true, variant);
+    } finally {
+      cleanup(f.dir);
+    }
+  }
+});
+
 test('checkpoint refuses a non-quiescent head; a tampered signature key fails', () => {
   const f = fixture();
   try {

@@ -1133,6 +1133,32 @@ function assertActiveContinuesCheckpointChain(p, rotations, activeKeyId) {
   }
 }
 
+// Signed-history evidence for the fail-closed key guards (661): committed
+// rotations, a stored genesis public key, or a non-empty checkpoints file.
+// Unsigned journal events alone are NOT signed history — the first explicit
+// checkpoint legitimately generates the pair. Presence is checked with lstat
+// only: no checkpoint parsing and no secret probing.
+function hasSignedHistory(p, rotations) {
+  if (rotations.length > 0) return true;
+  if (lstatOrNull(p.pubAbs)?.isFile()) return true;
+  const checkpoints = lstatOrNull(p.checkpointsAbs);
+  return Boolean(checkpoints?.isFile() && checkpoints.size > 0);
+}
+
+const PRIVATE_KEY_CUSTODY_HINT =
+  'journal signing history exists but the private signing key is missing; '
+  + 'restore the private key from custody instead of generating a replacement';
+
+// Fail closed when a checkpoint (or other generation) would have to invent
+// a private key over existing signed history. First use — no rotations, no
+// stored public key, no checkpoints — passes so generation stays legitimate.
+function assertPrivateKeyOrFirstUse(p, rotations) {
+  const active = activeKeyLocation(p, rotations);
+  if (lstatOrNull(active.keyAbs)) return;
+  if (!hasSignedHistory(p, rotations)) return;
+  throw err('INTEGRITY_KEY_NOT_FOUND', PRIVATE_KEY_CUSTODY_HINT);
+}
+
 // Key loading under the journal lock. generate:true (the explicit
 // checkpoint command) creates the legacy pair on first use; the auto-emit path
 // passes generate:false and stays disarmed until then. After a rotation the
@@ -1153,6 +1179,12 @@ function loadKeys(p, { generate }) {
       throw err('INTEGRITY_KEY_NOT_FOUND', 'active journal signing key is missing');
     }
     if (!generate) return null;
+    // 661 fail-closed: with signed history a missing private key is custody
+    // loss, not first use. Throwing here — before any write — replaces the
+    // old generate-then-fail path that left a spurious .key (public key
+    // present, failing the later exclusive .pub write) or a spurious pair
+    // (both absent, failing ROTATION_INVALID downstream).
+    assertPrivateKeyOrFirstUse(p, rotations);
     mkdirpVerified(p.projectRoot, p.integrityAbs);
     const pair = crypto.generateKeyPairSync('ed25519');
     privateKey = pair.privateKey;
@@ -1197,6 +1229,15 @@ function loadKeys(p, { generate }) {
  * @param {{generate: boolean, at?: string}} options
  */
 function appendCheckpointLocked(p, { generate, at }) {
+  if (generate) {
+    // 661: validate private-key availability before ANY write on this path
+    // — including the head materialization/migration headForCheckpoint may
+    // perform — so a custody-loss checkpoint attempt mutates nothing. The
+    // same guard inside loadKeys stays as defense in depth.
+    const rotations = readRotationRecords(p);
+    validateRotationStorage(p, rotations);
+    assertPrivateKeyOrFirstUse(p, rotations);
+  }
   const { head, bytes } = headForCheckpoint(p);
   if (head.activeOperation !== null) {
     throw err('JOURNAL_RECOVERY_REQUIRED', 'journal has an active operation');
@@ -1287,6 +1328,15 @@ function loadExistingActiveKeypair(p, rotations) {
   const active = activeKeyLocation(p, rotations);
   const privateKey = readPrivateKeyFile(active.keyAbs, 'journal signing key');
   if (privateKey === null) {
+    // 661: the hint must follow the state. Without signed history this is
+    // first use and checkpoint --apply is correct; with signed history the
+    // private key was lost, checkpoint --apply cannot regenerate it (it
+    // now fails closed), and rotation itself requires the active private
+    // key — custody restoration is the only correct next step.
+    if (hasSignedHistory(p, rotations)) {
+      throw err('INTEGRITY_KEY_NOT_FOUND',
+        `${PRIVATE_KEY_CUSTODY_HINT}; rotating requires the active private key`);
+    }
     throw err('INTEGRITY_KEY_NOT_FOUND',
       'no journal signing key exists; run journal checkpoint --apply first');
   }

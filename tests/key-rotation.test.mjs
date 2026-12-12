@@ -277,6 +277,40 @@ test('a manual key swap without a signed rotation cannot continue the checkpoint
   }
 });
 
+test('661: rotate-key hint distinguishes first use from private-key loss', () => {
+  // First use: no checkpoints, no keys — checkpoint --apply is the right hint.
+  const firstUse = fixture();
+  try {
+    assert.throws(() => prepareJournalKeyRotation(firstUse.bound),
+      (e) => e.code === 'INTEGRITY_KEY_NOT_FOUND'
+        && /run journal checkpoint --apply first/.test(e.message));
+  } finally {
+    cleanup(firstUse.dir);
+  }
+
+  // Key loss: sealed history present, private key gone — the hint must not
+  // send the operator into the checkpoint trap; it must point at custody.
+  const f = fixture();
+  try {
+    sealedChain(f);
+    const keyAbs = path.join(f.integrity, 'journal-ed25519.key');
+    fs.unlinkSync(keyAbs);
+    for (const attempt of [
+      () => prepareJournalKeyRotation(f.bound),
+      () => rotateJournalSigningKey(f.bound),
+    ]) {
+      assert.throws(attempt,
+        (e) => e.code === 'INTEGRITY_KEY_NOT_FOUND'
+          && /custody/.test(e.message)
+          && !/run journal checkpoint --apply first/.test(e.message));
+    }
+    // Neither attempt regenerated a spurious private key.
+    assert.equal(fs.existsSync(keyAbs), false);
+  } finally {
+    cleanup(f.dir);
+  }
+});
+
 test('anchor export after rotation remains self-contained and verifies offline', () => {
   const f = fixture();
   try {

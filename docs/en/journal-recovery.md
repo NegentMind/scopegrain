@@ -220,20 +220,21 @@ process exits 0 even when `ok` is `false`.
 | Both keys absent, or only the public key absent | `ok: false`, `signed: false`, sole failing check `checkpoint-signatures` with `detail.reason: "public key missing"`; every other layer green | `doctor`'s `integrity-key` check absent or false depending on ACL; it cannot by itself tell private from public loss |
 | Key compromised, still under your control | `ok: true` (the signature is still cryptographically valid) | No symptom in `verify`: this is a custody fact, not a verification fact |
 
-> **Verified trap — do not use `journal checkpoint --apply` to
-> "regenerate" a lost key.** With the private key absent and the public
-> one present, the command fails exit 1 with `INTERNAL` and, before
-> failing, writes a new private key to `integrity/journal-ed25519.key`
-> that no longer matches the preserved public key (a later `rotate-key`
-> answers `INTEGRITY_KEY_MISMATCH`). With both absent and prior
-> checkpoints present, it fails `INTEGRITY_KEY_ROTATION_INVALID`
-> ("checkpoint signing key changed without a valid rotation chain") and
-> leaves the new pair fully written, which does not verify the history
-> either (`keyId differs from the local public key`). In both cases the
-> partial output mutates state: any pair generated after the loss is
-> junk to remove before restoring the real custody (step 2). No product
-> verb re-issues a fresh genesis over an existing
-> `checkpoints.jsonl`.
+> **Do not use `journal checkpoint --apply` to "regenerate" a lost
+> key, and the old trap no longer applies.** Since the fix in task
+> 661, with signed history present (checkpoints, rotations or the
+> genesis public key) and the private key absent, the command fails
+> closed BEFORE writing any file with `INTEGRITY_KEY_NOT_FOUND`
+> ("journal signing history exists but the private signing key is
+> missing; restore the private key from custody instead of generating
+> a replacement"): zero mutation verified by tree snapshot. In that
+> state `journal rotate-key` answers the same custody error without
+> suggesting `checkpoint --apply`. Only versions before that fix could
+> leave a spurious pair after a loss (a new private key that no longer
+> matches the preserved public key, and a later `rotate-key` answering
+> `INTEGRITY_KEY_MISMATCH`): if that origin is suspected, apply step 2
+> before restoring custody. No product verb re-issues a fresh genesis
+> over an existing `checkpoints.jsonl`.
 
 Procedure:
 
@@ -242,7 +243,8 @@ Procedure:
    exported anchor's `publicKey.keyId` (prevention step below). That
    `keyId` is the reference every key file appearing afterwards is
    checked against.
-2. **Remove any spurious pair** generated after the loss: if
+2. **Remove any spurious pair** from before the 661 fix, generated
+   after the loss: if
    `integrity/journal-ed25519.key` exists but `journal rotate-key`
    answers `INTEGRITY_KEY_MISMATCH`, or the files' `keyId` is not step
    1's, set them aside outside the tree (evidence copy, never deleted

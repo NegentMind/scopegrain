@@ -218,20 +218,22 @@ sea `false`.
 | Ambas claves ausentes, o solo la publica ausente | `ok: false`, `signed: false`, unico check falso `checkpoint-signatures` con `detail.reason: "public key missing"`; el resto de capas en verde | `doctor` check `integrity-key` ausente o en falso segun ACL; no distingue por si solo privada de publica |
 | Clave comprometida, aun bajo tu control | `ok: true` (la firma sigue siendo criptograficamente valida) | Sin sintoma en `verify`: es un hecho de custodia, no de verificacion |
 
-> **Trampa verificada — no use `journal checkpoint --apply` para
-> "regenerar" una clave perdida.** Con la privada ausente y la publica
-> presente, el comando falla exit 1 con `INTERNAL` y, antes de fallar,
-> escribe una clave privada nueva en `integrity/journal-ed25519.key`
-> que ya no corresponde a la publica conservada (un `rotate-key`
-> posterior responde `INTEGRITY_KEY_MISMATCH`). Con ambas ausentes y
-> checkpoints previos, falla `INTEGRITY_KEY_ROTATION_INVALID`
-> ("checkpoint signing key changed without a valid rotation chain")
-> y deja escrito el par nuevo completo, que tampoco verifica la
-> historia (`keyId differs from the local public key`). En ambos casos
-> la salida parcial muta el estado: cualquier par generado despues de
-> la perdida es basura a retirar antes de restaurar la custodia real
-> (paso 2). No existe un verbo de producto que re-emita una genesis
-> nueva sobre un `checkpoints.jsonl` existente.
+> **No use `journal checkpoint --apply` para "regenerar" una clave
+> perdida, y ya no hace falta temer la trampa antigua.** Desde el fix
+> de la tarea 661, con historia firmada presente (checkpoints,
+> rotaciones o publica de genesis) y la privada ausente, el comando
+> falla cerrado ANTES de escribir fichero alguno con
+> `INTEGRITY_KEY_NOT_FOUND` ("journal signing history exists but the
+> private signing key is missing; restore the private key from custody
+> instead of generating a replacement"): cero mutacion verificada por
+> snapshot del arbol. `journal rotate-key` en ese estado responde el
+> mismo error de custodia sin sugerir `checkpoint --apply`. Solo las
+> versiones anteriores a ese fix podian dejar un par espurio tras la
+> perdida (una privada nueva que ya no corresponde a la publica
+> conservada, y un `rotate-key` posterior con
+> `INTEGRITY_KEY_MISMATCH`): si sospecha ese origen, aplique el paso 2
+> antes de restaurar la custodia. No existe un verbo de producto que
+> re-emita una genesis nueva sobre un `checkpoints.jsonl` existente.
 
 Procedimiento:
 
@@ -240,7 +242,8 @@ Procedimiento:
    `publicKey.keyId` del anchor exportado (paso de prevencion). Ese
    `keyId` es la referencia contra la que se contrasta cada fichero de
    clave que aparezca despues.
-2. **Retire cualquier par espurio** generado tras la perdida: si
+2. **Retire cualquier par espurio** de versiones anteriores al fix
+   de la 661, generado tras la perdida: si
    `integrity/journal-ed25519.key` existe pero `journal rotate-key`
    responde `INTEGRITY_KEY_MISMATCH`, o el `keyId` de los ficheros no
    es el del paso 1, apartelos fuera del arbol (copia de evidencia,
