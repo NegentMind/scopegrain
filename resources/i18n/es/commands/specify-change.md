@@ -8,7 +8,7 @@ Invoca `spec-driven-development`, `outcome-driven-development` y
 `clarify-intent`. Si los requisitos son ambiguos, invoca también
 `resolve-ambiguity` para extraer lo que el propietario realmente
 necesita. Haz preguntas consecuentes con `prompts/decision-request`.
-Reglas rectoras: `rules/api-contract`, `rules/methodology`.
+Reglas rectoras: `rules/api-contract`, `rules/constitution`, `rules/methodology`.
 Roles: `requirements-analyst` redacta, `architect` revisa los límites.
 
 Este comando produce la spec independiente de feature/cambio. La

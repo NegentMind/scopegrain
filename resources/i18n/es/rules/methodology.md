@@ -7,7 +7,8 @@
 > **No aquí:** carga de reglas y mecánica de workflow (`workflow.md`), qué
 > cuenta como prueba (`evidence.md`), cuándo preguntar al owner
 > (`human-decisions.md`), fronteras de autorización (`safety.md`), política
-> de reintentos y escalado (`research-escalation.md`).
+> de reintentos y escalado (`research-escalation.md`), adopción de la
+> constitution del proyecto y mapeo de principios (`constitution.md`).
 > **Estado:** Active
 > **Fuentes:** contrato de workflow de scopegrain (`policy/workflow.json`).
 

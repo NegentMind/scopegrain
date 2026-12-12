@@ -6,7 +6,8 @@
 > **Not here:** rule loading and workflow mechanics (`workflow.md`), what
 > counts as proof (`evidence.md`), when to ask the owner
 > (`human-decisions.md`), authorization boundaries (`safety.md`), retry and
-> escalation policy (`research-escalation.md`).
+> escalation policy (`research-escalation.md`), project constitution
+> adoption and principle mapping (`constitution.md`).
 > **Status:** Active
 > **Sources:** scopegrain workflow contract (`policy/workflow.json`).
 

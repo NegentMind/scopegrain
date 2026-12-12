@@ -8,7 +8,7 @@ Invoke `spec-driven-development`, `outcome-driven-development` and
 `clarify-intent`. If requirements are ambiguous, also invoke
 `resolve-ambiguity` to extract what the owner actually needs.
 Ask consequential questions with `prompts/decision-request`.
-Governing rules: `rules/api-contract`, `rules/methodology`.
+Governing rules: `rules/api-contract`, `rules/constitution`, `rules/methodology`.
 Roles: `requirements-analyst` drafts, `architect` reviews boundaries.
 
 This command produces the standalone feature/change spec. The lighter
