@@ -360,6 +360,36 @@ test('tail:Infinity order is chronological across two archived segments and the 
   } finally { cleanup(dir); }
 });
 
+test('finite tail does not mark droppedOlder for empty unexamined segments, but does for non-empty ones', () => {
+  // BC-VI-008 residual (464): droppedOlder used to mark truncated:true
+  // whenever segments remained unexamined after the tail filled, even if
+  // every remaining segment was empty — a bounded fail-closed false
+  // positive. A size check before marking keeps the honesty (non-empty
+  // unexamined segments still flag) without crying truncation over zero
+  // bytes.
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    appendWorklog(ctx, 'lessons', { topic: 't', text: 'one' });
+    appendWorklog(ctx, 'lessons', { topic: 't', text: 'two' });
+    writeFile(dir,
+      '.scopegrain/memory/archive/lessons-2026-01-01T00-00-00-000-000001.jsonl',
+      '');
+    const empty = readWorklog(ctx, 'lessons', { tail: 2, archives: true });
+    assert.deepEqual(empty.entries.map((e) => e.text), ['one', 'two']);
+    assert.equal(empty.truncated, false,
+      'an empty unexamined segment holds no older entries to drop');
+
+    writeFile(dir,
+      '.scopegrain/memory/archive/lessons-2026-01-02T00-00-00-000-000002.jsonl',
+      `${JSON.stringify({ at: new Date().toISOString(), topic: 't', text: 'older', ref: null, taskId: null })}\n`);
+    const nonEmpty = readWorklog(ctx, 'lessons',
+      { tail: 2, archives: true });
+    assert.deepEqual(nonEmpty.entries.map((e) => e.text), ['one', 'two']);
+    assert.equal(nonEmpty.truncated, true,
+      'a non-empty unexamined segment still flags dropped older entries');
+  } finally { cleanup(dir); }
+});
+
 test('archived listing beyond MAX_TAIL entries propagates truncated to listGoals', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {

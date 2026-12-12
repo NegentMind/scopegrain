@@ -493,15 +493,21 @@ function explainPacket(ctx, packet, opts) {
             + `(${packet.tasks.ready.length} ready)`);
         break;
       case 'progress':
-        push(k, `${memory}/progress.jsonl`, `tail ${tail}`,
-          packet.progress.error
-            ? [`read error: ${packet.progress.error.code}`] : []);
+      case 'activity': {
+        // BC-VI-008 residual (464): truncated:true is the NORMAL case for
+        // any log exceeding the tail, not a degradation. Say so in words
+        // ('older entries beyond tail') so a host does not misread it,
+        // and keep it distinct from a genuine read error.
+        const section = packet[k];
+        const notes = section?.error
+          ? [`read error: ${section.error.code}`]
+          : section?.truncated === true
+            ? ['older entries beyond tail — tail window only, '
+              + 'not a read degradation']
+            : [];
+        push(k, `${memory}/${k}.jsonl`, `tail ${tail}`, notes);
         break;
-      case 'activity':
-        push(k, `${memory}/activity.jsonl`, `tail ${tail}`,
-          packet.activity.error
-            ? [`read error: ${packet.activity.error.code}`] : []);
-        break;
+      }
       case 'goals':
         push(k, `${memory}/goals.jsonl`, 'non-terminal status (isGoalOpen)',
           packet.goals.length === 0 ? ['no open goals'] : []);

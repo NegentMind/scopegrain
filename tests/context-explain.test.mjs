@@ -5,9 +5,12 @@
 // tokenEstimate figures never cover it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
-import { createGoal, isGoalOpen, transitionGoal } from '../src/core/worklog.mjs';
+import {
+  appendWorklog, createGoal, isGoalOpen, transitionGoal,
+} from '../src/core/worklog.mjs';
 import { TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
@@ -171,6 +174,41 @@ test('context --explain: goalsTruncated carries a truncation note', async () => 
     assert.equal(out.goalsTruncated, true);
     assert.ok(out.explain.sections.goalsTruncated.notes.some(
       (n) => n.includes('truncated')));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('context --explain: tail-truncated progress/activity note older entries, distinct from read error', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    // BC-VI-008 residual (464): truncated:true is the NORMAL case for any
+    // log exceeding the tail. The packet section already carries
+    // truncated:true, but explain must say so in words a host cannot
+    // misread as a read degradation — and must not label it a read error.
+    const taskId = crypto.randomUUID();
+    for (let i = 0; i < 3; i += 1) {
+      appendWorklog(ctx, 'progress', { taskId, title: `p${i}` });
+      appendWorklog(ctx, 'activity', { taskId, title: `a${i}` });
+    }
+    const out = await assembleContextPacket(ctx,
+      { noVantadb: true, explain: true, tail: 2 });
+    for (const key of ['progress', 'activity']) {
+      assert.equal(out[key].truncated, true, `${key} section truncated`);
+      assert.equal(out[key].entries.length, 2, `${key} tail window`);
+      assert.equal(out[key].error, undefined, `${key} is not an error`);
+      const notes = out.explain.sections[key].notes ?? [];
+      assert.ok(notes.some((n) => n.includes('older entries beyond tail')),
+        `${key} explain notes older entries beyond tail, got ${JSON.stringify(notes)}`);
+      assert.ok(!notes.some((n) => n.includes('read error')),
+        `${key} truncation must not be labelled a read error`);
+    }
+    // Control: a window covering the whole log carries no such note.
+    const full = await assembleContextPacket(ctx,
+      { noVantadb: true, explain: true, tail: 50 });
+    assert.equal(full.progress.truncated, false);
+    assert.equal(full.explain.sections.progress.notes, undefined);
+    assert.equal(full.explain.sections.activity.notes, undefined);
   } finally {
     cleanup(dir);
   }

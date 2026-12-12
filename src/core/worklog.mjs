@@ -591,7 +591,19 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
   for (let i = 0; i < segments.length; i += 1) {
     const segment = segments[i];
     if (covered >= take) {
-      droppedOlder = true;
+      // BC-VI-008 residual (464): size-check the unexamined segments
+      // before claiming dropped older entries. An empty (zero-byte)
+      // regular segment holds nothing to drop, so it must not flag
+      // truncated; any segment with bytes — or not provably a regular
+      // file — still flags, fail-closed. A whitespace-only segment
+      // (size > 0, no lines) still flags: proving it empty would need
+      // the read this break exists to skip.
+      droppedOlder = segments.slice(i).some((seg) => {
+        try {
+          const st = lstatOrNull(seg.file);
+          return st !== null && (st.size > 0 || !st.isFile());
+        } catch { return true; }
+      });
       break;
     }
     const need = take - covered;

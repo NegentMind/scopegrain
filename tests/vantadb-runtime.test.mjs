@@ -20,6 +20,7 @@ import {
   vantaDBReinforce, vantaDBStatus, vantaDBSyncPersona, vantaDBSyncWorklogs,
 } from '../src/integrations/vantadb-runtime.mjs';
 import { createCaptureStore } from '../src/core/captures.mjs';
+import { loadJournalPolicy } from '../src/core/policy.mjs';
 import { appendWorklog } from '../src/core/worklog.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeJson, withEnv,
@@ -353,6 +354,47 @@ test('status never returns absolute binary or storage paths', () => {
     assert.equal(status.binaryPresent, true);
     // The enrolled digest stays visible: it is a pin, not a machine path.
     assert.equal(status.config.binarySha256, c.binarySha256);
+  } finally {
+    cleanup(f.dir);
+  }
+});
+
+test('vantaDBStatus pendingTruncated activates on real page overflow beyond maxPageSize', () => {
+  // BC-VI-008 residual (464): no test exercised the real overflow path
+  // (pendingCommittedEventsCap/pendingTruncated) outside a viewer mock.
+  // The harness allows it: enroll first (the journal only enqueues
+  // pending projection for an enrolled project), then commit
+  // maxPageSize+1 events through the real journal — chunked by
+  // maxOperationEvents so the fixture does not hard-code today's policy
+  // numbers — and read the status back.
+  const f = fixture();
+  try {
+    const c = cfg(f.dir);
+    fs.writeFileSync(c.binaryPath, 'placeholder');
+    saveVantaDBConfig(f.ctx, c);
+    const policy = loadJournalPolicy();
+
+    const before = vantaDBStatus({ ctx: f.ctx, bound: f.bound });
+    assert.equal(before.pendingCommittedEventsCap, policy.maxPageSize);
+    assert.equal(before.pendingCommittedEvents, 0);
+    assert.equal(before.pendingTruncated, false);
+
+    const wanted = policy.maxPageSize + 1;
+    let created = 0;
+    while (created < wanted) {
+      const n = Math.min(policy.maxOperationEvents, wanted - created);
+      applyJournaledCreation(f.bound, Array.from(
+        { length: n },
+        (_, i) => change([f.a], `overflow-${created + i}`)));
+      created += n;
+    }
+
+    const status = vantaDBStatus({ ctx: f.ctx, bound: f.bound });
+    assert.equal(status.pendingCommittedEventsCap, policy.maxPageSize);
+    assert.equal(status.pendingTruncated, true,
+      'one committed event beyond the page must flag pendingTruncated');
+    assert.equal(status.pendingCommittedEvents, policy.maxPageSize,
+      'the count stays page-capped, never presented as the true total');
   } finally {
     cleanup(f.dir);
   }
