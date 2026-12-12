@@ -66,6 +66,35 @@ function ensureLocalStorage() {
   });
 }
 
+function installWorkingLocalStorage() {
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, String(v)); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+    },
+  });
+}
+
+// 496: quota/permissions/private mode — every write throws, so a draft
+// can only live in memory. Reads/removes stay harmless no-ops over an
+// empty store, matching the "storage unavailable" failure mode.
+function installFailingLocalStorageWrites() {
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: () => { throw new Error('QuotaExceededError'); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+    },
+  });
+}
+
 describe('CatalogView doc editor', () => {
   beforeEach(() => {
     ensureLocalStorage();
@@ -76,6 +105,9 @@ describe('CatalogView doc editor', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    // A 496 test may have replaced window.localStorage with a throwing
+    // stub; always hand the next test a working in-memory storage.
+    installWorkingLocalStorage();
   });
 
   it('shows no capped-listing note when the catalog is whole (BC-VD-010 negative)', async () => {
@@ -709,6 +741,122 @@ describe('CatalogView doc editor', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('escape draft');
+  });
+
+  // 496 (BC-VD-016 P3 follow-up): when localStorage writes fail, the
+  // draft lives only in memory. The editor must say so persistently and
+  // folding the row / switching kind must not silently drop the text —
+  // the leave is armed first and only the explicit confirmation folds.
+  it('without storage, folding the row arms a discard confirmation instead of losing the draft (496)', async () => {
+    installFailingLocalStorageWrites();
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'memory-only draft');
+    // Persistent visible warning while editing dirty without storage.
+    expect(await screen.findByText(/kept only in memory/))
+      .toBeInTheDocument();
+
+    const toggle = document.getElementById('catalog-toggle-demo-prompt');
+    await user.click(screen.getByText('demo-prompt'));
+    // First fold attempt only arms: panel stays open, text intact.
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('memory-only draft');
+    expect(screen.getByText(/leaving this panel will lose it|will lose it/))
+      .toBeInTheDocument();
+
+    // Keeping editing cancels the armed leave; the draft survives.
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('memory-only draft');
+    expect(screen.getByText(/kept only in memory/)).toBeInTheDocument();
+
+    // Folding again re-arms; only the explicit confirmation folds, and
+    // the discarded text really is gone when reopening the editor.
+    await user.click(screen.getByText('demo-prompt'));
+    await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText('Catalog document editor'),
+      ).not.toBeInTheDocument());
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(screen.getByText('demo-prompt'));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\n');
+  });
+
+  it('without storage, switching kind arms a discard confirmation instead of losing the draft (496)', async () => {
+    installFailingLocalStorageWrites();
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { command: 1, prompt: 1 },
+        entries: {
+          command: [{
+            id: 'demo-command', description: 'Demo command',
+            path: 'commands/demo-command.md',
+          }],
+          prompt: CATALOG.catalog.entries.prompt,
+        },
+        aliases: [],
+      },
+    } as CatalogResponse);
+    vi.spyOn(api, 'catalogDoc').mockImplementation(
+      async (kind: string, docId: string) =>
+        doc({ kind, id: docId, path: `${kind}s/${docId}.md` }));
+    render(<CatalogView />);
+    await user.click(await screen.findByText('demo-command'));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'command memory-only draft');
+    expect(await screen.findByText(/kept only in memory/))
+      .toBeInTheDocument();
+
+    // Switching kind first only arms: still on Commands, text intact.
+    await user.click(screen.getByRole('radio', { name: /Prompts/ }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('command memory-only draft');
+    expect(screen.getByText('demo-command')).toBeInTheDocument();
+
+    // Confirming the discard performs the switch for real.
+    await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
+    expect(await screen.findByText('demo-prompt')).toBeInTheDocument();
+    expect(screen.queryByText('demo-command')).toBeNull();
+    expect(
+      screen.queryByLabelText('Catalog document editor'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('with storage available, folding stays immediate and restores without any warning (496 healthy path)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'stored draft text');
+    expect(screen.queryByText(/kept only in memory/)).toBeNull();
+
+    // One click folds immediately — no arming, no banner.
+    await user.click(screen.getByText('demo-prompt'));
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText('Catalog document editor'),
+      ).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Keep editing' })).toBeNull();
+
+    await user.click(screen.getByText('demo-prompt'));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('stored draft text');
   });
 });
 

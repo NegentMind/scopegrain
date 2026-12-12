@@ -178,11 +178,17 @@ function readStoredDraft(kind: string, id: string):
   } catch { return null; }
 }
 
-function storeDraft(kind: string, id: string, draft: string, sha256: string) {
+// Returns true when the draft was persisted. False means storage is
+// unavailable (quota/permissions/private mode): the draft survives only
+// in memory, and the caller must arm/warn before any action that would
+// unmount the panel (496, BC-VD-016 P3 follow-up) — beforeunload alone
+// covered only page unload.
+function storeDraft(kind: string, id: string, draft: string, sha256: string): boolean {
   try {
     window.localStorage.setItem(draftStorageKey(kind, id),
       JSON.stringify({ draft, sha256 }));
-  } catch { /* quota/unavailable: draft survives only in memory; closing the panel still loses it (beforeunload is the only guard then) */ }
+    return true;
+  } catch { return false; }
 }
 
 function clearStoredDraft(kind: string, id: string) {
@@ -195,10 +201,15 @@ function DocPanel({
   kind,
   id,
   onInternalLink,
+  onUnpersistedDirtyChange,
 }: {
   kind: string;
   id: string;
   onInternalLink?: (href: string) => boolean;
+  // 496: reported true only while editing a dirty draft that storage
+  // refused to persist, so the parent can arm a discard confirmation
+  // before folding the row, switching kind or navigating away.
+  onUnpersistedDirtyChange?: (risky: boolean) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -229,6 +240,8 @@ function DocPanel({
   const [confirmStaleDiscard, setConfirmStaleDiscard] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
   const [copied, setCopied] = useState(false);
+  // 496: last persist attempt failed — the dirty draft is memory-only.
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const draftRef = useRef('');
   // Stable ref callback: focuses the textarea exactly once when the
   // editor mounts (editing started), never on re-renders.
@@ -260,6 +273,7 @@ function DocPanel({
     setConfirmStaleDiscard(false);
     setConfirmReload(false);
     setCopied(false);
+    setStorageUnavailable(false);
   }, [kind, id, locale]);
 
   // Persist every keystroke of an active edit so switching documents,
@@ -269,14 +283,31 @@ function DocPanel({
     if (editing && editBase !== null) {
       // A clean draft (== base body) needs no storage: clear any previous
       // entry so discards/restores never resurrect superseded text.
-      if (draft === editBase.body) clearStoredDraft(kind, id);
-      else storeDraft(kind, id, draft, editBase.sha256);
+      if (draft === editBase.body) {
+        clearStoredDraft(kind, id);
+        setStorageUnavailable(false);
+      } else {
+        // 496: a refused persist marks the draft memory-only so the
+        // warning and the parent's leave-arming can engage.
+        setStorageUnavailable(!storeDraft(kind, id, draft, editBase.sha256));
+      }
     }
     draftRef.current = draft;
   }, [kind, id, draft, editing, editBase]);
 
   // Dirty guard: leaving the page with unsaved changes asks first.
   const dirty = editing && editBase !== null && draft !== editBase.body;
+  // 496: the risky state is exactly editing && dirty && !storageAvailable
+  // (inverted storage flag). Report it so panel-unmounting actions in
+  // the parent (fold, kind switch, navigate) arm instead of losing text.
+  const unpersistedDirty = editing && dirty && storageUnavailable;
+  useEffect(() => {
+    onUnpersistedDirtyChange?.(unpersistedDirty);
+  }, [unpersistedDirty, onUnpersistedDirtyChange]);
+  useEffect(
+    () => () => onUnpersistedDirtyChange?.(false),
+    [onUnpersistedDirtyChange],
+  );
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -662,6 +693,11 @@ function DocPanel({
               {t('catalog.draftRebased')}
             </div>
           ) : null}
+          {unpersistedDirty ? (
+            <div role="status" className="text-xs text-warn">
+              {t('catalog.draftStorageUnavailable')}
+            </div>
+          ) : null}
           <textarea
             ref={focusTextareaOnMount}
             value={draft}
@@ -907,6 +943,13 @@ function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
   );
 }
 
+// 496: a panel-unmounting action deferred until the user confirms
+// discarding a draft that storage could not persist.
+type PendingLeave =
+  | { type: 'toggle'; id: string }
+  | { type: 'kind'; kind: string }
+  | { type: 'navigate'; kind: string; id: string };
+
 export function CatalogView() {
   const t = useT();
   const locale = useLocale();
@@ -919,6 +962,16 @@ export function CatalogView() {
   }, [locale, kind]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // 496: the open panel reports a dirty draft storage refused to
+  // persist; panel-unmounting actions then arm pendingLeave instead of
+  // executing, and clearing the risk (save/discard/cancel in the
+  // editor, or unmount) disarms it.
+  const [unpersistedDirty, setUnpersistedDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
+  const handleUnpersistedDirtyChange = useCallback((risky: boolean) => {
+    setUnpersistedDirty(risky);
+    if (!risky) setPendingLeave(null);
+  }, []);
   // 506 P2-2: one roving stop for the entry-toggle column (see the
   // CATALOG_TOGGLE_SELECTOR note); attached to the entries TableBody.
   const entriesRoving = useRovingTabindex<HTMLTableSectionElement>(
@@ -929,7 +982,7 @@ export function CatalogView() {
     [data],
   );
 
-  const navigateDoc = (targetKind: string, id: string) => {
+  const navigateDocDirect = (targetKind: string, id: string) => {
     setKind(targetKind);
     setQ('');
     setOpen(id);
@@ -941,6 +994,49 @@ export function CatalogView() {
         .getElementById(`catalog-row-${id}`)
         ?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
     });
+  };
+
+  // 496: any action that would unmount the panel holding a memory-only
+  // dirty draft (fold/open another row, switch kind, navigate to a doc)
+  // arms a two-step confirmation instead of executing silently; the
+  // banner's Confirm discard is the second step, Keep editing disarms.
+  const navigateDoc = (targetKind: string, id: string) => {
+    if (unpersistedDirty) {
+      setPendingLeave({ type: 'navigate', kind: targetKind, id });
+      return;
+    }
+    navigateDocDirect(targetKind, id);
+  };
+
+  const handleRowToggle = (id: string) => {
+    if (unpersistedDirty && open !== null) {
+      setPendingLeave({ type: 'toggle', id });
+      return;
+    }
+    setOpen(open === id ? null : id);
+  };
+
+  const handleKindChange = (v: string) => {
+    if (!v) return;
+    if (unpersistedDirty && v !== kind) {
+      setPendingLeave({ type: 'kind', kind: v });
+      return;
+    }
+    setKind(v);
+  };
+
+  const executePendingLeave = () => {
+    if (pendingLeave === null) return;
+    const pending = pendingLeave;
+    setPendingLeave(null);
+    setUnpersistedDirty(false);
+    if (pending.type === 'toggle') {
+      setOpen(open === pending.id ? null : pending.id);
+    } else if (pending.type === 'kind') {
+      setKind(pending.kind);
+    } else {
+      navigateDocDirect(pending.kind, pending.id);
+    }
   };
 
   const handleInternalLink = (href: string): boolean => {
@@ -989,13 +1085,38 @@ export function CatalogView() {
       {/* No duplicated CardHeader (audit P2-07): the view header above
           already shows title + description. */}
       <CardContent className="space-y-4">
+        {pendingLeave ? (
+          <Alert variant="destructive">
+            <AlertTriangle />
+            <AlertTitle>{t('catalog.leaveDiscardTitle')}</AlertTitle>
+            <AlertDescription>{t('catalog.leaveDiscardDesc')}</AlertDescription>
+            <AlertAction>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={executePendingLeave}
+              >
+                {t('catalog.confirmDiscard')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPendingLeave(null)}
+              >
+                {t('catalog.keepEditing')}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : null}
         <ToggleGroup
           type="single"
           variant="outline"
           spacing={2}
           size="sm"
           value={kind}
-          onValueChange={(v) => v && setKind(v)}
+          onValueChange={handleKindChange}
           aria-label={t('catalog.kindLabel')}
           className="flex-wrap justify-start"
         >
@@ -1085,8 +1206,7 @@ export function CatalogView() {
                           id={`catalog-toggle-${e.id}`}
                           aria-label={`${t('catalog.viewDoc')}: ${e.id}`}
                           className="focus-visible:outline-2 focus-visible:outline-ring"
-                          onClick={() =>
-                            setOpen(open === e.id ? null : e.id)}
+                          onClick={() => handleRowToggle(e.id)}
                           aria-expanded={open === e.id}
                           aria-controls={
                             open === e.id ? `catalog-doc-${e.id}` : undefined
@@ -1128,6 +1248,7 @@ export function CatalogView() {
                           kind={kind}
                           id={e.id}
                           onInternalLink={handleInternalLink}
+                          onUnpersistedDirtyChange={handleUnpersistedDirtyChange}
                         />
                       </TableCell>
                     </TableRow>
