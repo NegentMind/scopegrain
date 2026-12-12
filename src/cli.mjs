@@ -73,6 +73,7 @@ export const COMMANDS = {
   mcp: COMMAND_SPECS['mcp'],
   'workspace show': COMMAND_SPECS['workspace show'],
   'workspace init': COMMAND_SPECS['workspace init'],
+  'workspace register': COMMAND_SPECS['workspace register'],
   'journal list': COMMAND_SPECS['journal list'],
   'journal show': COMMAND_SPECS['journal show'],
   'journal recover': COMMAND_SPECS['journal recover'],

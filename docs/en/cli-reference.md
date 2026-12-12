@@ -24,6 +24,7 @@ own section keep that section in this document.
 | `inspect` | [capability-map](../capability-map.md) |
 | `workspace show` | [onboarding](../onboarding.md) |
 | `workspace init` | [onboarding](../onboarding.md) |
+| `workspace register` | [onboarding](../onboarding.md) |
 | `journal list` | [journal-recovery](../journal-recovery.md) |
 | `journal show` | [journal-recovery](../journal-recovery.md) |
 | `journal recover` | [journal-recovery](../journal-recovery.md) |

@@ -27,7 +27,7 @@ const EXPECTED_HANDLERS = [
 
 test('cli.mjs is a thin dispatcher with no command handler definitions', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src', 'cli.mjs'), 'utf8');
-  assert.ok(source.split('\n').length <= 700);
+  assert.ok(source.split('\n').length <= 701);
   assert.equal(/^(?:export\s+)?(?:async\s+)?function\s+cmd\w+/m.test(source), false);
   for (const marker of ['const VALUE_FLAGS', 'const BOOL_FLAGS',
     'const REJECTED_FLAGS', 'function parseArgs']) {
@@ -40,7 +40,7 @@ test('the dispatcher shim and canonical command specs expose identical verbs', (
   const shimVerbs = extractCliVerbs(source);
   assert.ok(shimVerbs !== null);
   assert.deepEqual(shimVerbs, Object.keys(COMMAND_SPECS));
-  assert.equal(shimVerbs.length, 191);
+  assert.equal(shimVerbs.length, 192);
 });
 
 test('all command handlers are exported from cli modules without a cycle to cli.mjs', () => {

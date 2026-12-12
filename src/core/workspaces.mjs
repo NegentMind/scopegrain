@@ -265,6 +265,13 @@ export function bindWorkspace(ctx, options) {
   const boundCtx = { projectRoot: ctx.projectRoot,
     configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
+  // Thread the additive global-home fields (task 293) when the source
+  // context carries them; the local resolution below is unchanged.
+  if (typeof ctx.globalStateRoot === 'string'
+      && typeof ctx.globalProjectRel === 'string') {
+    boundCtx.globalStateRoot = ctx.globalStateRoot;
+    boundCtx.globalProjectRel = ctx.globalProjectRel;
+  }
   const root = rootIdentity(boundCtx.projectRoot);
   const workspace = getWorkspace(boundCtx);
   const known = new Set(workspace.areas.map((area) => area.id));
@@ -330,6 +337,25 @@ export function resolveWorkspaceState(bound) {
   const stateRel = assertDestination(state.ctx.config.paths.state, 'paths.state');
   resolveInside(state.ctx.projectRoot, stateRel, 'paths.state');
   return Object.freeze({ projectRoot: state.ctx.projectRoot, stateRel });
+}
+
+// Global counterpart (task 293): the isolated per-project subtree under
+// the second containment root. Local state stays authoritative — this
+// only LOCATES the global mirror; it never redirects journal/state
+// writes. Unconfigured contexts fail closed instead of inventing a root.
+export function resolveGlobalWorkspaceState(bound) {
+  const state = binding(bound);
+  if (typeof state.ctx.globalStateRoot !== 'string'
+      || typeof state.ctx.globalProjectRel !== 'string') {
+    throw err('GLOBAL_STATE_NOT_CONFIGURED',
+      'no global state home is configured for this workspace');
+  }
+  revalidate(state);
+  const globalAbs = resolveInside(state.ctx.globalStateRoot,
+    state.ctx.globalProjectRel, 'global project state');
+  return Object.freeze({ projectRoot: state.ctx.projectRoot,
+    globalRootAbs: state.ctx.globalStateRoot,
+    globalRel: state.ctx.globalProjectRel, globalAbs });
 }
 
 // ==== Owned workspace store: journal-backed mutable descriptor updates ====

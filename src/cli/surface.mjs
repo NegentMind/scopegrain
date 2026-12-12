@@ -26,6 +26,10 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,
     usage: 'workspace init --project PATH [--config REL] [--input FILE] [--apply]',
   },
+  'workspace register': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'workspace register --project PATH [--config REL] [--apply]',
+  },
   'journal list': {
     flags: ['--project', '--config', '--since-sequence', '--limit'], pos: 0,
     usage: 'journal list --project PATH [--config REL] [--since-sequence N] [--limit N]',

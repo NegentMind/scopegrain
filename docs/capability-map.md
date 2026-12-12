@@ -19,10 +19,10 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 191 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 192 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 50 tools `scopegrain_*`: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 13 de escritura (11 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 41 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
-| Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
+| Visor `viewer/` (`scopegrain view`) | 17 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 160 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -274,11 +274,12 @@ con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
 método inexistente. La superficie estática del visor sigue siendo GET-only
 en todos los modos.
 
-## 5. Visor — <!-- GENERATED:viewer-count -->16<!-- /GENERATED:viewer-count --> vistas
+## 5. Visor — <!-- GENERATED:viewer-count -->17<!-- /GENERATED:viewer-count --> vistas
 
 <!-- GENERATED:viewer-list -->
-Espacio de trabajo · Tareas · Planes · Metas · Estado · Sesiones · Aprobaciones · Diario ·
-Artefactos · Capturas · Memoria · Informes · Grafo · Métricas · Catálogo · Sistema
+Espacio de trabajo · Tareas · Tablero kanban · Planes · Metas · Estado · Sesiones ·
+Aprobaciones · Diario · Artefactos · Capturas · Memoria · Informes · Grafo · Métricas ·
+Catálogo · Sistema
 <!-- /GENERATED:viewer-list -->
 (Grafo = DAG de dependencias + funnel de lifecycle).
 

@@ -26,8 +26,14 @@
 // portableKey leniency never widens what may be stored or resolved.
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
+import os from 'node:os';
 import { err } from './errors.mjs';
-import { displayPath, lstatOrNull, renameSyncWithRetry } from './fsx.mjs';
+import {
+  decodeUtf8Strict, displayPath, lstatOrNull, readFileLimited,
+  renameSyncWithRetry, writeFileExclusive,
+} from './fsx.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 
 export const RESERVED_PREFIXES = new Set(['.git', 'node_modules', 'legacy', '.opencode']);
 
@@ -348,6 +354,528 @@ export function detectProjectRoot(startDir, { maxLevels = 10 } = {}) {
     dir = parent;
   }
   return null;
+}
+
+// ==== Global state home (task 293) ====
+//
+// SCOPEGRAIN_HOME names an optional machine-global state root (default
+// ~/.local/share/scopegrain, or $XDG_DATA_HOME/scopegrain). It is ADDITIVE:
+// the local .scopegrain tree stays authoritative for operational state
+// (config paths.state and every consumer keep resolving locally, byte-
+// identical when SCOPEGRAIN_HOME is unset). The global root only carries a
+// projects.json registry of known projects and an isolated per-project
+// subtree (projects/<sha256>) that an explicit registration mirrors a COPY
+// of the local state tree into — copy-and-keep: local bytes are never
+// moved, rewritten or deleted. Sync updates are driven by a per-file
+// sha256 baseline (mirror-baseline.json in the subtree, written under the
+// same lock): a local-only change updates the mirror and refreshes the
+// baseline, a local deletion deletes the mirror copy, and any global-side
+// divergence from baseline is a declared conflict that aborts the whole
+// plan with zero writes. Registry entries carry no authority over any
+// workspace config (same posture as the user-config analytics registry).
+// All registry/mirror writes run under the existing verified lock
+// (projects.json.lock via locks.mjs): one writer per machine, no second
+// locking system. The global root is the approved SECOND containment
+// root: resolveInside applies unchanged with the global root as rootAbs.
+const GLOBAL_REGISTRY_NAME = 'projects.json';
+const GLOBAL_REGISTRY_MAX_BYTES = 1048576;
+const GLOBAL_REGISTRY_MAX_PROJECTS = 1024;
+const GLOBAL_REGISTRY_KEYS = ['schemaVersion', 'projects'];
+const GLOBAL_PROJECT_KEYS = ['root', 'rel', 'registeredAt'];
+const GLOBAL_BASELINE_NAME = 'mirror-baseline.json';
+const GLOBAL_BASELINE_MAX_BYTES = 8 * 1024 * 1024;
+const GLOBAL_BASELINE_MAX_FILES = 32768;
+const GLOBAL_BASELINE_KEYS = ['schemaVersion', 'stateRel', 'syncedAt', 'files'];
+const GLOBAL_HASH_RE = /^[0-9a-f]{64}$/;
+
+// Precedence mirrors resolveUserConfigPath: explicit SCOPEGRAIN_HOME
+// (''/'none' disables) > XDG_DATA_HOME > ~/.local/share. `explicit` is
+// true only for the env branch: derived defaults never silently claim a
+// global home, which is what keeps default behaviour byte-identical.
+export function resolveGlobalStateRoot(env = process.env) {
+  if (Object.prototype.hasOwnProperty.call(env, 'SCOPEGRAIN_HOME')) {
+    const raw = String(env.SCOPEGRAIN_HOME ?? '').trim();
+    if (raw === '' || raw.toLowerCase() === 'none') {
+      return { path: null, source: 'disabled', explicit: false };
+    }
+    return { path: path.resolve(raw), source: 'env', explicit: true };
+  }
+  const xdg = env.XDG_DATA_HOME && String(env.XDG_DATA_HOME).trim();
+  if (xdg) {
+    return {
+      path: path.join(path.resolve(xdg), 'scopegrain'),
+      source: 'xdg-data', explicit: false,
+    };
+  }
+  return {
+    path: path.join(os.homedir(), '.local', 'share', 'scopegrain'),
+    source: 'default', explicit: false,
+  };
+}
+
+// Isolated subtree per project: deterministic from the portable key of
+// the absolute root, so the same project (any casing) lands in the same
+// subtree on every machine and no root bytes ever enter a stored path.
+export function projectGlobalRel(projectRootAbs) {
+  if (typeof projectRootAbs !== 'string' || !path.isAbsolute(projectRootAbs)) {
+    throw err('INVALID_PATH',
+      `project root must be an absolute path: ${projectRootAbs}`);
+  }
+  const hex = crypto.createHash('sha256')
+    .update(portableKey(path.resolve(projectRootAbs)), 'utf8').digest('hex');
+  return `projects/${hex}`;
+}
+
+// Second containment root resolution: same resolveInside discipline,
+// global root as rootAbs. Purely lexical when the root does not exist
+// yet (assertNoSymlinkChain tolerates missing segments).
+export function resolveGlobalProjectState(globalRootAbs, projectRootAbs) {
+  if (typeof globalRootAbs !== 'string' || !path.isAbsolute(globalRootAbs)) {
+    throw err('INVALID_PATH',
+      `global state root must be an absolute path: ${globalRootAbs}`);
+  }
+  return resolveInside(path.resolve(globalRootAbs),
+    projectGlobalRel(projectRootAbs), 'global project state');
+}
+
+function globalRegistryAbs(rootAbs) {
+  return path.join(rootAbs, GLOBAL_REGISTRY_NAME);
+}
+
+function isCanonicalGlobalTime(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+    && new Date(Date.parse(value)).toISOString() === value;
+}
+
+function validateProjectsRegistry(value) {
+  const code = 'GLOBAL_STATE_MALFORMED';
+  const malformed = (msg) => err(code, `projects registry: ${msg}`);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw malformed('must be a plain object');
+  }
+  for (const key of Object.keys(value)) {
+    if (!GLOBAL_REGISTRY_KEYS.includes(key)) {
+      throw malformed(`unknown key '${key}'`);
+    }
+  }
+  if (value.schemaVersion !== 1 || !Array.isArray(value.projects)
+      || value.projects.length > GLOBAL_REGISTRY_MAX_PROJECTS) {
+    throw malformed('has invalid fields');
+  }
+  const roots = new Set();
+  for (const entry of value.projects) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)
+        || Object.getPrototypeOf(entry) !== Object.prototype) {
+      throw malformed('project entry must be a plain object');
+    }
+    for (const key of Object.keys(entry)) {
+      if (!GLOBAL_PROJECT_KEYS.includes(key)) {
+        throw malformed(`project entry contains unknown key '${key}'`);
+      }
+    }
+    if (typeof entry.root !== 'string' || !path.isAbsolute(entry.root)
+        || typeof entry.rel !== 'string'
+        || entry.rel !== projectGlobalRel(entry.root)
+        || !isCanonicalGlobalTime(entry.registeredAt)) {
+      throw malformed('project entry has invalid fields');
+    }
+    const key = portableKey(entry.root);
+    if (roots.has(key)) throw malformed(`duplicate project root '${entry.root}'`);
+    roots.add(key);
+  }
+  return value;
+}
+
+// Absent registry reads as empty; a present-but-invalid one fails closed
+// and is never repaired or overwritten silently.
+export function readProjectsRegistry(globalRootAbs) {
+  const abs = globalRegistryAbs(path.resolve(globalRootAbs));
+  const st = lstatOrNull(abs);
+  if (!st) return { schemaVersion: 1, projects: [] };
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('GLOBAL_STATE_MALFORMED',
+      `projects registry is not a regular file: ${displayPath(abs)}`);
+  }
+  const limited = readFileLimited(abs, GLOBAL_REGISTRY_MAX_BYTES);
+  if (limited.exceeded) {
+    throw err('GLOBAL_STATE_MALFORMED',
+      `projects registry exceeds ${GLOBAL_REGISTRY_MAX_BYTES} bytes`);
+  }
+  const text = decodeUtf8Strict(limited.content, 'GLOBAL_STATE_MALFORMED',
+    'projects registry');
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw err('GLOBAL_STATE_MALFORMED', 'projects registry is not valid JSON');
+  }
+  return validateProjectsRegistry(value);
+}
+
+function ensureGlobalRoot(globalRootAbs) {
+  const root = path.resolve(globalRootAbs);
+  const st = lstatOrNull(root);
+  if (st) {
+    if (st.isSymbolicLink() || !st.isDirectory()) {
+      throw err('GLOBAL_STATE_ROOT_INVALID',
+        `global state root is not a real directory: ${displayPath(root)}`);
+    }
+    return root;
+  }
+  fs.mkdirSync(root, { recursive: true });
+  const after = lstatOrNull(root);
+  if (!after || after.isSymbolicLink() || !after.isDirectory()) {
+    throw err('GLOBAL_STATE_ROOT_INVALID',
+      `global state root is not a real directory: ${displayPath(root)}`);
+  }
+  return root;
+}
+
+function writeProjectsRegistry(rootAbs, registry) {
+  const dest = globalRegistryAbs(rootAbs);
+  const tmp = `${dest}.tmp-${crypto.randomBytes(8).toString('hex')}`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(registry, null, 2) + '\n',
+      { flag: 'wx' });
+    renameSyncWithRetry(tmp, dest);
+  } finally {
+    try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
+  }
+}
+
+function upsertGlobalProjectLocked(rootAbs, projectRoot, rel, now) {
+  const registry = readProjectsRegistry(rootAbs);
+  const key = portableKey(projectRoot);
+  const existing = registry.projects.find((p) => portableKey(p.root) === key);
+  if (existing && existing.rel === rel) return existing;
+  const entry = { root: projectRoot, rel, registeredAt: now };
+  const projects = [...registry.projects.filter(
+    (p) => portableKey(p.root) !== key), entry]
+    .sort((a, b) => {
+      const ka = portableKey(a.root);
+      const kb = portableKey(b.root);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+  writeProjectsRegistry(rootAbs, validateProjectsRegistry(
+    { schemaVersion: 1, projects }));
+  return entry;
+}
+
+function acquireGlobalRegistryLock(rootAbs) {
+  return acquireVerifiedLock(
+    path.join(rootAbs, `${GLOBAL_REGISTRY_NAME}.lock`),
+    'GLOBAL_STATE_LOCKED',
+    'global project registry is locked by another writer');
+}
+
+// Register a known project (idempotent: re-registering the same root is
+// a no-op that returns the stored entry without rewriting the file).
+export function registerGlobalProject(globalRootAbs, projectRootAbs,
+    { now = new Date().toISOString() } = {}) {
+  const root = ensureGlobalRoot(globalRootAbs);
+  const projectRoot = resolveProjectRoot(projectRootAbs);
+  const rel = projectGlobalRel(projectRoot);
+  const lock = acquireGlobalRegistryLock(root);
+  try {
+    return upsertGlobalProjectLocked(root, projectRoot, rel, now);
+  } finally {
+    releaseVerifiedLock(lock);
+  }
+}
+
+function collectMirrorFiles(dirAbs, out) {
+  const entries = fs.readdirSync(dirAbs, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const entry of entries) {
+    const abs = path.join(dirAbs, entry.name);
+    const st = lstatOrNull(abs);
+    if (!st || st.isSymbolicLink()) continue;
+    if (st.isDirectory()) collectMirrorFiles(abs, out);
+    else if (st.isFile() && !entry.name.endsWith('.lock')) out.push(abs);
+  }
+}
+
+function sha256HexOf(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+// Map of inside-relative POSIX path -> sha256 for every regular file in a
+// tree (symlinks and *.lock files excluded: locks are never mirrored).
+// A missing tree hashes as empty; a present non-directory is malformed.
+function hashMirrorTree(treeAbs, label) {
+  const out = new Map();
+  const st = lstatOrNull(treeAbs);
+  if (!st) return out;
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw err('GLOBAL_STATE_MALFORMED',
+      `${label} is not a real directory: ${displayPath(treeAbs)}`);
+  }
+  const files = [];
+  collectMirrorFiles(treeAbs, files);
+  for (const fileAbs of files) {
+    const inside = path.relative(treeAbs, fileAbs).split(path.sep).join('/');
+    out.set(inside, sha256HexOf(fs.readFileSync(fileAbs)));
+  }
+  return out;
+}
+
+function validateGlobalBaseline(value) {
+  const malformed = (msg) => err('GLOBAL_STATE_MALFORMED',
+    `mirror baseline: ${msg}`);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw malformed('must be a plain object');
+  }
+  for (const key of Object.keys(value)) {
+    if (!GLOBAL_BASELINE_KEYS.includes(key)) {
+      throw malformed(`unknown key '${key}'`);
+    }
+  }
+  if (value.schemaVersion !== 1
+      || !isCanonicalGlobalTime(value.syncedAt)
+      || value.files === null || typeof value.files !== 'object'
+      || Array.isArray(value.files)
+      || Object.getPrototypeOf(value.files) !== Object.prototype) {
+    throw malformed('has invalid fields');
+  }
+  assertDestination(value.stateRel, 'paths.state');
+  const names = Object.keys(value.files);
+  if (names.length > GLOBAL_BASELINE_MAX_FILES) {
+    throw malformed('exceeds the file entry bound');
+  }
+  for (const name of names) {
+    let canonical;
+    try {
+      canonical = toCanonicalRelative(name, 'baseline file');
+    } catch {
+      throw malformed(`file key is not a canonical relative path: ${name}`);
+    }
+    if (canonical !== name || name.endsWith('.lock')
+        || typeof value.files[name] !== 'string'
+        || !GLOBAL_HASH_RE.test(value.files[name])) {
+      throw malformed(`file entry is invalid: ${name}`);
+    }
+  }
+  return value;
+}
+
+// The sync baseline lives at the subtree root, OUTSIDE the mirrored tree,
+// so it can never collide with mirrored content. Absent reads as null
+// (never synced); present-but-invalid fails closed like the registry.
+function readGlobalBaseline(subtreeAbs) {
+  const abs = path.join(subtreeAbs, GLOBAL_BASELINE_NAME);
+  const st = lstatOrNull(abs);
+  if (!st) return null;
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('GLOBAL_STATE_MALFORMED',
+      `mirror baseline is not a regular file: ${displayPath(abs)}`);
+  }
+  const limited = readFileLimited(abs, GLOBAL_BASELINE_MAX_BYTES);
+  if (limited.exceeded) {
+    throw err('GLOBAL_STATE_MALFORMED',
+      `mirror baseline exceeds ${GLOBAL_BASELINE_MAX_BYTES} bytes`);
+  }
+  const text = decodeUtf8Strict(limited.content, 'GLOBAL_STATE_MALFORMED',
+    'mirror baseline');
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw err('GLOBAL_STATE_MALFORMED', 'mirror baseline is not valid JSON');
+  }
+  return validateGlobalBaseline(value);
+}
+
+function writeGlobalBaseline(rootAbs, subtreeAbs, stateRel, syncedAt, files) {
+  mkdirpVerified(rootAbs, subtreeAbs);
+  const sorted = {};
+  for (const name of Object.keys(files).sort()) sorted[name] = files[name];
+  const dest = path.join(subtreeAbs, GLOBAL_BASELINE_NAME);
+  const tmp = `${dest}.tmp-${crypto.randomBytes(8).toString('hex')}`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(
+      { schemaVersion: 1, stateRel, syncedAt, files: sorted }, null, 2) + '\n',
+    { flag: 'wx' });
+    renameInsideVerified(rootAbs, tmp, dest);
+  } finally {
+    try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
+  }
+}
+
+function baselineFilesEqual(a, b) {
+  const aKeys = Object.keys(a);
+  if (aKeys.length !== Object.keys(b).length) return false;
+  return aKeys.every((k) => a[k] === b[k]);
+}
+
+function globalConflict(conflicts) {
+  const e = err('GLOBAL_STATE_CONFLICT',
+    `global mirror conflicts: ${conflicts.join(', ')}`);
+  e.conflicts = [...conflicts];
+  return e;
+}
+
+// Pure planning: hashes local, global and baseline, then classifies every
+// path WITHOUT writing anything. Rule table per inside-relative path
+// (L=local hash, G=global hash, B=baseline hash; absent = no entry):
+//   no B: L-only -> copy; L+G equal -> adopt; L+G differ -> conflict;
+//         G-only -> conflict (orphan global file)
+//   B present, L absent: G==B or G absent -> delete; else conflict
+//   B present, L present, G==B: L==B -> unchanged; else update
+//   B present, L present, G!=B: L==G -> adopt (convergent); else conflict
+// A baseline written for a different stateRel conflicts as a whole.
+// Declared atomicity: callers abort on any conflict BEFORE applying, so a
+// conflicted sync writes nothing at all (no partial mirror, no baseline
+// refresh, no registry entry).
+function computeMirrorPlan(rootAbs, projectRoot, stateRel) {
+  const srcAbs = resolveInside(projectRoot, stateRel, 'paths.state');
+  const subtreeAbs = resolveGlobalProjectState(rootAbs, projectRoot);
+  const mirrorTreeAbs = path.join(subtreeAbs, ...stateRel.split('/'));
+  const baseline = readGlobalBaseline(subtreeAbs);
+  const plan = {
+    copied: [], updated: [], deleted: [], adopted: [], unchanged: [],
+    conflicts: [],
+  };
+  const local = hashMirrorTree(srcAbs, 'local state tree');
+  const global = hashMirrorTree(mirrorTreeAbs, 'global mirror tree');
+  let baseFiles = {};
+  if (baseline) {
+    if (baseline.stateRel !== stateRel) plan.conflicts.push(stateRel);
+    else baseFiles = baseline.files;
+  }
+  if (plan.conflicts.length === 0) {
+    const keys = [...new Set(
+      [...local.keys(), ...global.keys(), ...Object.keys(baseFiles)])].sort();
+    for (const inside of keys) {
+      const pub = `${stateRel}/${inside}`;
+      const L = local.get(inside);
+      const G = global.get(inside);
+      const B = baseFiles[inside];
+      if (B === undefined) {
+        if (L !== undefined && G === undefined) plan.copied.push(pub);
+        else if (L !== undefined && G === L) plan.adopted.push(pub);
+        else plan.conflicts.push(pub);
+      } else if (L === undefined) {
+        if (G === undefined || G === B) plan.deleted.push(pub);
+        else plan.conflicts.push(pub);
+      } else if (G === B) {
+        if (L === B) plan.unchanged.push(pub);
+        else plan.updated.push(pub);
+      } else if (L === G) {
+        plan.adopted.push(pub);
+      } else {
+        plan.conflicts.push(pub);
+      }
+    }
+  }
+  // Inside-relative lookup for the apply phase (pub paths re-derive it).
+  return { plan, baseline, srcAbs, subtreeAbs, mirrorTreeAbs, local };
+}
+
+function putGlobalFile(rootAbs, destAbs, bytes) {
+  mkdirpVerified(rootAbs, path.dirname(destAbs));
+  if (!lstatOrNull(destAbs)) {
+    writeFileExclusive(destAbs, bytes);
+    return;
+  }
+  const tmp = `${destAbs}.tmp-${crypto.randomBytes(8).toString('hex')}`;
+  try {
+    fs.writeFileSync(tmp, bytes, { flag: 'wx' });
+    renameInsideVerified(rootAbs, tmp, destAbs);
+  } finally {
+    try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
+  }
+}
+
+function pruneMirrorEmptyDirs(mirrorTreeAbs, startDirAbs) {
+  let dir = startDirAbs;
+  while (dir !== mirrorTreeAbs && dir.startsWith(mirrorTreeAbs + path.sep)) {
+    try {
+      fs.rmdirSync(dir);
+    } catch {
+      break;
+    }
+    dir = path.dirname(dir);
+  }
+}
+
+// Apply a conflict-free plan. Snapshot semantics, declared: the baseline
+// records the hash of the bytes actually read-and-copied at apply time.
+// A local writer racing the sync therefore produces a baseline of the
+// COPIED bytes; the next sync sees the newer local bytes as a local-side
+// divergence from baseline and updates the mirror iff the global side is
+// still at baseline — exactly the rule table above. Local files are only
+// ever read here. The baseline file is rewritten only when the file map
+// actually changes (an unchanged re-sync leaves its bytes identical).
+function applyMirrorPlan(rootAbs, stateRel, computed, now) {
+  const { plan, baseline, srcAbs, subtreeAbs, mirrorTreeAbs } = computed;
+  const baseFiles = baseline && baseline.stateRel === stateRel
+    ? baseline.files : {};
+  const nextFiles = {};
+  const insideOf = (pub) => pub.slice(stateRel.length + 1);
+  for (const pub of plan.unchanged) nextFiles[insideOf(pub)] = baseFiles[insideOf(pub)];
+  for (const pub of plan.adopted) {
+    nextFiles[insideOf(pub)] = computed.local.get(insideOf(pub));
+  }
+  for (const pub of [...plan.copied, ...plan.updated]) {
+    const inside = insideOf(pub);
+    const srcFile = path.join(srcAbs, ...inside.split('/'));
+    const destAbs = path.join(mirrorTreeAbs, ...inside.split('/'));
+    const bytes = fs.readFileSync(srcFile);
+    putGlobalFile(rootAbs, destAbs, bytes);
+    nextFiles[inside] = sha256HexOf(bytes);
+  }
+  for (const pub of plan.deleted) {
+    const inside = insideOf(pub);
+    const destAbs = path.join(mirrorTreeAbs, ...inside.split('/'));
+    if (lstatOrNull(destAbs)) fs.unlinkSync(destAbs);
+    pruneMirrorEmptyDirs(mirrorTreeAbs, path.dirname(destAbs));
+  }
+  if (!baseline || baseline.stateRel !== stateRel
+      || !baselineFilesEqual(nextFiles, baseFiles)) {
+    writeGlobalBaseline(rootAbs, subtreeAbs, stateRel, now, nextFiles);
+  }
+  return {
+    copied: [...plan.copied], updated: [...plan.updated],
+    deleted: [...plan.deleted], adopted: [...plan.adopted],
+    unchanged: [...plan.unchanged],
+  };
+}
+
+// Read-only mirror plan (zero writes, no lock, no root creation): the
+// preview surface for callers that must disclose the sync outcome before
+// applying. The apply path recomputes the plan under the lock.
+export function planGlobalMirror(globalRootAbs, projectRootAbs,
+    { stateRel = '.scopegrain/state' } = {}) {
+  const state = assertDestination(stateRel, 'paths.state');
+  const root = path.resolve(globalRootAbs);
+  const projectRoot = resolveProjectRoot(projectRootAbs);
+  return computeMirrorPlan(root, projectRoot, state).plan;
+}
+
+// Register + mirror under one lock acquisition (single writer). The full
+// plan is computed under the lock and any conflict aborts BEFORE the
+// first write (registry included), then mirror applies and the registry
+// entry is upserted last.
+export function registerAndMirrorGlobalProject(globalRootAbs, projectRootAbs,
+    { now = new Date().toISOString(), stateRel = '.scopegrain/state' } = {}) {
+  const state = assertDestination(stateRel, 'paths.state');
+  const root = ensureGlobalRoot(globalRootAbs);
+  const projectRoot = resolveProjectRoot(projectRootAbs);
+  const rel = projectGlobalRel(projectRoot);
+  const lock = acquireGlobalRegistryLock(root);
+  try {
+    const computed = computeMirrorPlan(root, projectRoot, state);
+    if (computed.plan.conflicts.length > 0) {
+      throw globalConflict(computed.plan.conflicts);
+    }
+    const mirror = applyMirrorPlan(root, state, computed, now);
+    const entry = upsertGlobalProjectLocked(root, projectRoot, rel, now);
+    return { entry, mirror };
+  } finally {
+    releaseVerifiedLock(lock);
+  }
 }
 
 // The explicitly chosen project root must exist and be a real directory.
