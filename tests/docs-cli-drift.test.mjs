@@ -119,7 +119,7 @@ test('extractCliVerbs reads the real COMMANDS table', () => {
   const src = fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'cli.mjs'), 'utf8');
   const verbs = extractCliVerbs(src);
-  assert.equal(verbs.length, 184);
+  assert.equal(verbs.length, 185);
   for (const v of ['doctor', 'init', 'task create', 'task check-action',
     'catalog legacy-show', 'verify run', 'view', 'mcp']) {
     assert.ok(verbs.includes(v), `missing verb ${v}`);
@@ -528,6 +528,63 @@ test('a dated paragraph without a marker still reports count drift', () => {
     assert.deepEqual(r.counts, [
       'README.md: claimed 33 tools, code has 2',
     ]);
+  } finally {
+    cleanup(inst);
+    cleanup(proj);
+  }
+});
+
+// --- foreign argv vocabulary + scan cap declaration (309) ----------------
+
+test('bare mentions of flags documented as foreign argv are not Scopegrain flag claims (309)', () => {
+  const s = scanDocSurface([
+    'Threshold: `--test-coverage-lines=79`, applied in the CI step.',
+    '',
+    '| CI | `node --test --experimental-test-coverage --test-coverage-lines=79 tests/*.test.mjs` |',
+    '',
+    '`scopegrain init --test-coverage-lines` claims a Scopegrain flag.',
+    '',
+    '`node ./bin/scopegrain.mjs init --spectral` is the Scopegrain entrypoint.',
+    '',
+    'Use `--phantom` for nothing.',
+    'Use `--spectral` bare too.',
+  ].join('\n'));
+  // The bare threshold mention documents the Node test runner flag that
+  // the table row invokes; it is not a claim about the Scopegrain CLI.
+  assert.ok(!s.flags.get('--test-coverage-lines')?.has('span'),
+    `flags: ${JSON.stringify([...s.flags].map(([f, v]) => [f, [...v]]))}`);
+  // A Scopegrain invocation still claims its argv, even when the same flag
+  // is foreign vocabulary elsewhere in the document.
+  assert.ok(s.flags.get('--test-coverage-lines')?.has('invoke'));
+  assert.ok(s.flags.get('--phantom')?.has('span'));
+  // The `node bin/scopegrain.mjs` entrypoint is Scopegrain, not foreign:
+  // its argv stays claimed by both the invocation and the bare mention.
+  assert.ok(s.flags.get('--spectral')?.has('invoke'));
+  assert.ok(s.flags.get('--spectral')?.has('span'));
+});
+
+test('checkDocsCliDrift declares when the 64-doc scan cap truncates candidates (309)', () => {
+  const inst = capabilityInstall();
+  const proj = makeTempDir('drift-doc-cap-declared');
+  try {
+    writeFile(proj, 'README.md', [
+      '`scopegrain init --project PATH`',
+      '`scopegrain doctor --project PATH`',
+      '`scopegrain verify run ID --project PATH`',
+    ].join('\n'));
+    for (let i = 0; i < 33; i += 1) {
+      const name = `doc-${String(i).padStart(2, '0')}.md`;
+      writeFile(proj, `docs/${name}`, '# Guia\n');
+      writeFile(proj, `docs/en/${name}`, '# Guide\n');
+    }
+    const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
+    // 67 candidates (README + 33 ES/EN pairs); the scan stays capped.
+    assert.equal(r.scannedDocs, 64);
+    assert.equal(r.docCandidates, 67);
+    assert.equal(r.docScanTruncated, true);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.match(r.detail,
+      /64 docs scanned \(cap 64 of 67 candidates; 3 not scanned\); no drift/);
   } finally {
     cleanup(inst);
     cleanup(proj);

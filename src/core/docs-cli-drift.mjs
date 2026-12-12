@@ -32,6 +32,17 @@
 // "2026-11-24 inventory"). A bare ISO date no longer exempts a paragraph:
 // a dated note may still state a wrong current-surface number.
 //
+// The scanned set is capped at MAX_DOC_FILES documents (priority order
+// above). The cap bounds content reads, never silence: checkDocsCliDrift
+// declares how many candidates existed and were not scanned whenever the
+// cap truncates the set, in both the detail text and structured fields.
+//
+// A flag documented as argv of a foreign command (node/npm/...) anywhere
+// in a document is that command's vocabulary in that document: a bare
+// span mentioning it (e.g. `--test-coverage-lines=79` in a bullet about
+// the Node test runner) is not a Scopegrain flag claim. Scopegrain
+// invocations still claim their argv unconditionally.
+//
 // Relative markdown links in the scanned documents are resolved against
 // the project root; a target that does not exist is reported as a broken
 // internal link. Fenced blocks, external schemes, protocol-relative
@@ -426,8 +437,10 @@ function byName(a, b) {
 //   5. docs/en/*.md
 // Regular non-symlink files only. Missing/unreadable directories
 // contribute nothing (the check degrades to a graceful skip), and the
-// total is bounded.
-export function docFilesFor(projectRoot) {
+// total is bounded. collectDocFiles enumerates every candidate (names
+// only, depth/listing bounded); docFilesFor caps the set the doctor
+// actually reads, and checkDocsCliDrift declares the truncation.
+function collectDocFiles(projectRoot) {
   const files = [];
   const collect = (dirAbs, filter) => {
     const st = lstatOrNull(dirAbs);
@@ -451,11 +464,10 @@ export function docFilesFor(projectRoot) {
   }
   collect(projectRoot, (n) => /^readme.*\.md$/i.test(n));
   // resources/**/README.md: the bundle documents its own contract next to
-  // the manifest it describes. Walk is depth-bounded and stops as soon as
-  // the doc cap is already satisfied, so a pathological tree cannot make
-  // the doctor scan unbounded.
+  // the manifest it describes. Walk is depth-bounded and only enumerates
+  // names; content reads stay capped by docFilesFor below.
   const walkResources = (dirAbs, depth) => {
-    if (depth > RESOURCE_README_MAX_DEPTH || files.length >= MAX_DOC_FILES) return;
+    if (depth > RESOURCE_README_MAX_DEPTH) return;
     const st = lstatOrNull(dirAbs);
     if (!st || !st.isDirectory() || st.isSymbolicLink()) return;
     let listing;
@@ -487,7 +499,11 @@ export function docFilesFor(projectRoot) {
       // A linked or invalid docs directory is skipped, never fatal.
     }
   }
-  return files.slice(0, MAX_DOC_FILES);
+  return files;
+}
+
+export function docFilesFor(projectRoot) {
+  return collectDocFiles(projectRoot).slice(0, MAX_DOC_FILES);
 }
 
 // Surface documentation owns the coverage gate: only these files may
@@ -507,6 +523,9 @@ const NODE_BIN_RE = /\bnode[ \t]+\S*bin[\\/]scopegrain\.mjs\b[ \t]+([^\n`]*)/g;
 // Used only to suppress the generic foreign-`node` classification when the
 // node process is the Scopegrain entrypoint itself.
 const NODE_BIN_COMMAND_RE = /\bnode[ \t]+\S*bin[\\/]scopegrain\.mjs\b/g;
+// Non-global twin for `.test()` call sites (a /g regex's lastIndex would
+// otherwise leak between spans).
+const NODE_BIN_COMMAND_TEST_RE = /\bnode[ \t]+\S*bin[\\/]scopegrain\.mjs\b/;
 const DOT_BIN_RE = /^\.[\\/]bin[\\/]scopegrain\.mjs\b[ \t]+(.*)$/;
 const SPAN_RE = /`([^`\n]+)`/g;
 const SPAN_INVOKE_RE = /^scopegrain\s+(\S.*)$/;
@@ -807,6 +826,37 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
     if (paraStart < 0) paraStart = i;
   });
   closeParagraph(lines.length);
+  // Foreign argv vocabulary of this document: flags actually documented
+  // as argv of a foreign command (an inline span or a fenced line whose
+  // first token is a foreign CLI, excluding the Scopegrain entrypoint
+  // itself). A bare `--flag` span naming one of these flags documents
+  // that foreign command, not the Scopegrain CLI — even when the foreign
+  // invocation sits in another bullet or table row of the same document.
+  // Scopegrain invocations are learned never and claimed always below.
+  const foreignFlags = new Set();
+  {
+    let fence = false;
+    const learn = (cmdText) => {
+      for (const t of tokens(cmdText)) {
+        const flag = flagNameOf(t);
+        if (flag !== null) foreignFlags.add(flag);
+      }
+    };
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('```')) { fence = !fence; continue; }
+      for (const m of line.matchAll(SPAN_RE)) {
+        const span = m[1].trim();
+        if (NODE_BIN_COMMAND_TEST_RE.test(span)) continue;
+        const first = tokens(span)[0] || '';
+        if (FOREIGN_CLI_RE.test(first)) learn(span);
+      }
+      if (fence && !NODE_BIN_COMMAND_TEST_RE.test(trimmed)) {
+        const first = tokens(trimmed)[0] || '';
+        if (FOREIGN_CLI_RE.test(first)) learn(trimmed);
+      }
+    }
+  }
   let inFence = false;
   let foreignOwnedBlock = false;
   let lineIndex = -1;
@@ -833,7 +883,8 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
       if (invoke) { invocations.push(invoke[1]); continue; }
       const first = span.split(/\s+/)[0] || '';
       if (first.startsWith('--') && !foreignLine && !foreignOwnedBlock) {
-        noteFlag(flagNameOf(first), 'span');
+        const flag = flagNameOf(first);
+        if (flag !== null && !foreignFlags.has(flag)) noteFlag(flag, 'span');
       }
     }
     if (inFence) {
@@ -1072,14 +1123,22 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
   }
   const skipped = (detail) => ({
     ok: true, skipped: true, detail, stale: [], undocumented: [],
-    scannedDocs: 0, flags: [], counts: [], parity: [], links: [],
+    scannedDocs: 0, docCandidates: 0, docScanTruncated: false,
+    flags: [], counts: [], parity: [], links: [],
   });
   if (verbs === null || verbs.length === 0) {
     return skipped('skipped: CLI verb table unavailable');
   }
   const verbSet = new Set(verbs);
   for (const v of catalogCommandVerbs(catalog)) verbSet.add(v);
-  const docs = docFilesFor(projectRoot);
+  const allDocs = collectDocFiles(projectRoot);
+  const docs = allDocs.slice(0, MAX_DOC_FILES);
+  const docCandidates = allDocs.length;
+  const docScanTruncated = docCandidates > docs.length;
+  const capNote = docScanTruncated
+    ? `${docs.length} of ${docCandidates} docs scanned (cap ${MAX_DOC_FILES}; `
+      + `${docCandidates - docs.length} not scanned)`
+    : null;
   if (docs.length === 0) {
     return skipped('skipped: no README/docs markdown found');
   }
@@ -1195,7 +1254,10 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
   const ok = staleList.length === 0 && undocumented.length === 0
     && flagList.length === 0 && countFindings.length === 0
     && parity.length === 0 && links.length === 0;
-  const detail = ok ? `${docs.length} docs scanned; no drift` : [
+  const detail = ok ? (docScanTruncated
+    ? `${docs.length} docs scanned (cap ${MAX_DOC_FILES} of ${docCandidates} `
+      + `candidates; ${docCandidates - docs.length} not scanned); no drift`
+    : `${docs.length} docs scanned; no drift`) : [
     staleList.length > 0
       ? `documented-but-nonexistent: ${staleList.join(', ')}` : null,
     undocumented.length > 0
@@ -1208,9 +1270,11 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
       ? `es/en gaps: ${parity.join('; ')}` : null,
     links.length > 0
       ? `broken links: ${links.join('; ')}` : null,
+    capNote,
   ].filter(Boolean).join('; ');
   return {
     ok, detail, stale: staleList, undocumented, scannedDocs: docs.length,
+    docCandidates, docScanTruncated,
     flags: flagList, counts: countFindings.sort(), parity: parity.sort(),
     links,
   };
