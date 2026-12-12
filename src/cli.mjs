@@ -499,6 +499,7 @@ export async function run(argv, io) {
         project: projectFlag(flags),
         config: flags['--config'],
         http: flags['--http'] === true,
+        allowWrite: flags['--allow-write'] === true,
       });
       return 0;
     } else if (isAlias) {

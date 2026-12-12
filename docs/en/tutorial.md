@@ -85,7 +85,14 @@ scopegrain mcp --project "C:\path\demo"          # stdio (default)
 scopegrain mcp --project "C:\path\demo" --http    # HTTP on 127.0.0.1:7732
 ```
 
-HTTP is opt-in, loopback only, and refuses a non-loopback `Host`.
+HTTP is opt-in and loopback only: it refuses a non-loopback `Host` or a
+foreign `Origin` with `421 MISDIRECTED_REQUEST` (the same anti-rebinding
+guard as the `view` server; a loopback `Origin` passes). Over HTTP, write
+tools start disabled (`WRITE_DISABLED`): they only run when the start
+carries the explicit opt-in, e.g.
+`scopegrain mcp --project "C:\path\demo" --http --allow-write`. Read tools
+work without the opt-in, and the default stdio transport is unchanged:
+writes there stay available with no extra flag.
 
 ## Common errors
 

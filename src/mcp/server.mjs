@@ -215,7 +215,12 @@ function strictify(tools) {
 
 // Tool descriptors shared by the real server and tests. Every handler closes
 // over the bound ctx; no tool argument can redirect to another path.
-export function createMCPTools(ctx, z) {
+// `allowWrite: false` (the HTTP transport without its opt-in) replaces every
+// write handler (readOnlyHint:false — WRITE_LOCAL/WRITE_DISCARD) with a typed
+// WRITE_DISABLED refusal before any backend call; read tools are untouched.
+// Default (stdio and direct handler probes) keeps writes enabled, so the
+// stdio transport's behavior is unchanged.
+export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
   const OBJECT = z.object({}).passthrough();
   const TASK = z.object({
     id: z.string(), title: z.string(), state: z.string(),
@@ -1201,6 +1206,15 @@ export function createMCPTools(ctx, z) {
   for (const t of tools) {
     t.config.outputSchema = OUTPUT[t.name] ?? OBJECT;
   }
+  if (allowWrite === false) {
+    for (const t of tools) {
+      if (t.config.annotations?.readOnlyHint === false) {
+        t.handler = async () => errorResult(err('WRITE_DISABLED',
+          'writes over MCP HTTP are disabled without the --allow-write '
+          + 'opt-in (mcp --http --allow-write)'));
+      }
+    }
+  }
   return strictify(tools);
 }
 
@@ -1211,12 +1225,12 @@ const PKG_VERSION = JSON.parse(fs.readFileSync(
 
 // Constructs the MCP server and registers all tools WITHOUT connecting a
 // transport. Returns {server, ctx} so callers/tests can inspect registration.
-export async function createMCPServer({ project, config }) {
+export async function createMCPServer({ project, config, allowWrite }) {
   const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
   const { z } = await import('zod');
   const ctx = resolveContext({ project, config });
   const server = new McpServer({ name: 'scopegrain', version: PKG_VERSION });
-  for (const tool of createMCPTools(ctx, z)) {
+  for (const tool of createMCPTools(ctx, z, { allowWrite })) {
     // Explicit strict object schema: the SDK preserves it, so unknown wire
     // args are rejected BEFORE the handler (raw shape would strip them).
     server.registerTool(tool.name, {
@@ -1261,16 +1275,54 @@ export async function createMCPServer({ project, config }) {
 }
 
 // Fixed loopback port for the opt-in HTTP transport (the local API owns
-// 7731). Loopback-only by bind address AND Host check, the same anti-DNS-
-// rebinding posture as the local API: a request whose Host is not a loopback
-// literal is refused before it reaches the transport.
+// 7731). Loopback-only by bind address AND the same anti-DNS-rebinding
+// guard as the local API (task 650, audit 425 MEDIA-1): every request must
+// be addressed to the loopback socket itself — Host hostname loopback (or
+// 'localhost'), and when a browser Origin rides along it must be loopback
+// as well. Foreign Host/Origin are refused with the view server's typed
+// 421 before the request reaches the transport.
+const TRUSTED_HOSTNAMES = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
+
+function isTrustedHostname(name) {
+  return TRUSTED_HOSTNAMES.has(String(name).toLowerCase());
+}
+
+function requestOriginAllowed(req) {
+  const host = req.headers.host;
+  if (typeof host !== 'string' || host === '') return false;
+  let parsed;
+  try {
+    parsed = new URL(`http://${host}`);
+  } catch {
+    return false;
+  }
+  if (!isTrustedHostname(parsed.hostname)) return false;
+  const origin = req.headers.origin;
+  if (origin !== undefined) {
+    let o;
+    try {
+      o = new URL(origin);
+    } catch {
+      return false;
+    }
+    if (!isTrustedHostname(o.hostname)) return false;
+  }
+  return true;
+}
+
 export const MCP_HTTP_PORT = 7732;
 
-export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT }) {
+// Write tools over HTTP require the explicit `allowWrite: true` opt-in
+// (`mcp --http --allow-write`); without it they answer WRITE_DISABLED and
+// never reach a backend, while read tools keep working. The stdio
+// transport does not take this gate (see startMCPServer).
+export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT, allowWrite = false }) {
   const { StreamableHTTPServerTransport } =
     await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
   const http = await import('node:http');
-  const { server } = await createMCPServer({ project, config });
+  const { server } = await createMCPServer({
+    project, config, allowWrite: allowWrite === true,
+  });
   // Stateless: one transport serves every request; no session id needed for
   // a single local operator. enableJsonResponse keeps replies plain JSON
   // (no SSE stream to hold open), which also makes the endpoint testable.
@@ -1278,13 +1330,17 @@ export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT
     sessionIdGenerator: undefined, enableJsonResponse: true,
   });
   await server.connect(transport);
-  const trusted = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
   const httpServer = http.createServer((req, res) => {
-    const host = String(req.headers.host ?? '')
-      .replace(/:\d+$/, '').toLowerCase();
-    if (!trusted.has(host)) {
-      res.writeHead(403, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'forbidden host' }));
+    if (!requestOriginAllowed(req)) {
+      req.resume();
+      res.writeHead(421, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        error: {
+          code: 'MISDIRECTED_REQUEST',
+          message: 'this MCP endpoint only answers requests addressed '
+            + 'to its loopback socket',
+        },
+      }));
       return;
     }
     transport.handleRequest(req, res).catch((e) => {
@@ -1306,8 +1362,9 @@ export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT
   return httpServer;
 }
 
-export async function startMCPServer({ project, config, http: useHttp = false }) {
-  if (useHttp) return startMCPHttpServer({ project, config });
+export async function startMCPServer({ project, config, http: useHttp = false, allowWrite = false }) {
+  // The write opt-in gates HTTP only; stdio keeps its existing behavior.
+  if (useHttp) return startMCPHttpServer({ project, config, allowWrite });
   const { StdioServerTransport } =
     await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { server } = await createMCPServer({ project, config });
@@ -1336,7 +1393,11 @@ if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
     process.exitCode = 1;
   } else {
     const config = flagValue('--config');
-    startMCPServer({ project, config }).catch((e) => {
+    startMCPServer({
+      project, config,
+      http: argv.includes('--http'),
+      allowWrite: argv.includes('--allow-write'),
+    }).catch((e) => {
       const payload = toErrorPayload(e);
       process.stderr.write(JSON.stringify({ error: payload }) + '\n');
       process.exitCode = 1;
