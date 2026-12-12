@@ -455,6 +455,8 @@ pending per-piece license review.
 
 ## Documentation
 
+- [Documentation index](docs/en/index.md) — every public document under
+  `docs/`, organized by audience (operator, contributor, evaluator).
 - [Architecture](docs/en/architecture.md)
 - [Capability map](docs/en/capability-map.md)
 - [Getting started: end-to-end tutorial](docs/en/getting-started.md)

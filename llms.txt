@@ -1,0 +1,81 @@
+# Scopegrain
+
+> Scopegrain is a local, project-neutral harness that turns requests into
+> contracted work with scope, state, evidence, review and continuity for
+> coding agents, across hosts.
+
+Scopegrain is a Node.js ESM package (Node >=22) under the Apache-2.0 license.
+The canonical documentation is in Spanish under `docs/`; English documents
+under `docs/en/` are translations of the canonical Spanish documents, except
+the Architecture Decision Records, which are canonical in Spanish under
+`docs/adr/` with no English mirror by declared design. Documents with
+generated blocks (capability map, system report) are regenerated with
+`scripts/generate-docs.mjs`; do not hand-edit those blocks.
+
+## Documentation indexes
+
+- [README](README.md): what Scopegrain is, who it is for, getting started, workflow, hosts, verification and documentation links.
+- [README (español)](README.es.md): Spanish version of the README.
+- [Índice documental (ES)](docs/index.md): full documentation index in Spanish, organized by audience (operator, contributor, evaluator).
+- [Documentation index (EN)](docs/en/index.md): full documentation index in English, organized by audience (operator, contributor, evaluator).
+
+## Operator documentation
+
+- [Quickstart: from zero to the first closed task](docs/en/quickstart.md)
+- [Getting started: end-to-end tutorial](docs/en/getting-started.md)
+- [Tutorial: from zero to a working project](docs/en/tutorial.md)
+- [Onboarding and customization](docs/en/onboarding.md)
+- [CLI surface reference](docs/en/cli-reference.md)
+- [Task workflow and evidence](docs/en/task-workflow.md)
+- [Workflows and continuity](docs/en/workflows.md)
+- [Organic and SDD](docs/en/methodology.md)
+- [Viewer (block G)](docs/en/viewer.md)
+- [Product lifecycle](docs/en/lifecycle.md)
+- [Explicit journal recovery](docs/en/journal-recovery.md)
+- [Error codes and exit codes](docs/en/error-codes.md)
+- [VantaDB as the memory backend](docs/en/vantadb.md)
+- [Native Host Projections](docs/en/native-hosts.md)
+- [Compatibility and official sources](docs/en/compatibility.md)
+- [Security and trust model](docs/en/security.md)
+
+## Contributor documentation
+
+- [Architecture](docs/en/architecture.md)
+- [Scopegrain: implementation contract](docs/en/implementation.md)
+- [Selective captures (core)](docs/en/captures.md)
+- [Creation with proven ownership](docs/en/record-ownership.md)
+- [Design: signed journal checkpoint (records integrity)](docs/en/records-integrity-design.md)
+- [Bounded semantic investigation](docs/en/semantic-discovery.md)
+- [Declarative distribution (`dist`)](docs/en/distribution.md)
+- [Resource provenance and attestation](docs/en/provenance.md)
+- [Legacy components and migration destination](docs/en/component-migration.md)
+- [Migration and known limitations](docs/en/migration.md)
+- [Versioning policy](docs/en/versioning.md)
+- [npm release runbook](docs/en/release-runbook.md)
+- [Architecture Decision Records (ADR)](docs/en/adr.md)
+- [ADR 0001: Journal mutations as write-ahead intents with fail-closed recovery](docs/adr/0001-journal-write-ahead-intent.md)
+- [ADR 0002: Preview-first mutation with explicit `--apply`](docs/adr/0002-preview-first-apply-writes.md)
+- [ADR 0003: Dependency-free core with optional MCP dependencies isolated](docs/adr/0003-core-dependency-boundary.md)
+- [ADR 0004: Native gates limited to edit-class tools; no shell mediation](docs/adr/0004-edit-class-only-gate.md)
+- [ADR 0005: Generate public-surface documentation and check it in CI](docs/adr/0005-generated-surface-documentation.md)
+- [ADR 0006: Ed25519 journal checkpoint signing is opt-in](docs/adr/0006-opt-in-checkpoint-signing.md)
+- [ADR 0007: Atomic create-only writes with bounded Windows rename retries](docs/adr/0007-atomic-writes-platform-retry.md)
+
+## Evaluator documentation
+
+- [Scopegrain — Complete capability map](docs/en/capability-map.md)
+- [Known limitations (consolidated register)](docs/en/known-limitations.md)
+- [Product contract](docs/en/product-contract.md)
+- [Scopegrain system report](docs/en/system-report.md)
+- [Scopegrain full audit — 2026-11-24](docs/en/audit-2026-11-24.md)
+- [Verification](docs/en/verification.md)
+- [Tier-2 Host Adapter Evaluation](docs/en/host-adapters-tier2.md)
+- [Evaluation: Streamable HTTP transport for the MCP server](docs/en/mcp-http-eval.md)
+- [Evaluation: external anchoring of journal checkpoints](docs/en/external-anchoring-eval.md)
+- [Evaluation: distributing the skills catalog via skills.sh / `npx skills add`](docs/en/skills-distribution-eval.md)
+- [External pilot v1](docs/en/pilots/README.md)
+- [Participant log — template v1](docs/en/pilots/participant-log-template.md)
+- [Recruitment kit — Scopegrain external pilot v1](docs/en/pilots/recruitment-kit.md)
+- [Opt-in telemetry export — pilot v1](docs/en/pilots/telemetry-export.md)
+- [Opt-in telemetry form (v1)](docs/en/pilots/telemetry-form.md)
+- [Pre-registered validation and refutation protocol (pilot v1)](docs/en/pilots/validation-criteria.md)

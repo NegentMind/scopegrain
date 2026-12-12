@@ -1,0 +1,158 @@
+# Documentation index
+
+This index links the public documents under `docs/` in English, organized by
+audience: operator, contributor and evaluator. Each document appears once, in
+its primary audience. The Spanish version of this index is
+[`docs/index.md`](../index.md).
+
+Documents with generated blocks —the capability map and the system
+report— are regenerated with `scripts/generate-docs.mjs`; those blocks are
+not hand-edited.
+
+## Operator
+
+For those who use Scopegrain in a project: installation, day-to-day task
+work and recovery when something is left halfway.
+
+- [Quickstart: from zero to the first closed task](quickstart.md) — measurable
+  goal: under 10 minutes from installation to a first task in `CLOSE` with
+  verifiable evidence.
+- [Getting started: end-to-end tutorial](getting-started.md) — walkthrough of
+  a task lifecycle: inspection, init, context, creation, transitions, bounded
+  verification, close and viewer.
+- [Tutorial: from zero to a working project](tutorial.md) — complete,
+  verified walkthrough; every command ran in a temporary directory with a
+  minimal `package.json`.
+- [Onboarding and customization](onboarding.md) — guide to bring a project
+  into Scopegrain; the harness proposes, the owner decides.
+- [CLI surface reference](cli-reference.md) — reference for the verbs of the
+  `scopegrain` binary.
+- [Task workflow and evidence](task-workflow.md) — task commands, revision
+  progression and evidence format.
+- [Workflows and continuity](workflows.md) — `--project`/`--config` parameters
+  for commands over a project and continuity across sessions.
+- [Organic and SDD](methodology.md) — Organic Driven Development: observable
+  outcomes are the acceptance criteria; this is not the same as
+  Observability-Driven Development, a distinct opt-in capability.
+- [Viewer (block G)](viewer.md) — local, read-only-by-default viewer for the
+  Scopegrain stores, with its localhost-only JSON API.
+- [Product lifecycle](lifecycle.md) — adopt, update, backup, restore and
+  uninstall join init and doctor, with read-only previews and create-only
+  operations.
+- [Explicit journal recovery](journal-recovery.md) — recovery over a known
+  operation, in an already-enrolled project and workspace.
+- [Error codes and exit codes](error-codes.md) — default proposal pending
+  owner approval; the currently implemented contract is at the end of the
+  document.
+- [VantaDB as the memory backend](vantadb.md) — opt-in projection of committed
+  internal-journal events to VantaDB; nothing downloads, installs or syncs
+  without an explicit command.
+- [Native Host Projections](native-hosts.md) — canonical procedures and
+  project snapshots shared across documented hosts; native files are thin bridges.
+- [Compatibility and official sources](compatibility.md) — scope of documented
+  compatibility across hosts; it does not certify equivalent behavior between products.
+- [Security and trust model](security.md) — what Scopegrain is and is not,
+  against the declared operational limits.
+
+## Contributor
+
+For those who develop or maintain the harness: architecture, internals,
+distribution, provenance and publication.
+
+- [Architecture](architecture.md) — Node.js ESM package (Node >=22) with a
+  synchronous core, no external dependencies or sockets, and explicit bounded
+  exceptions.
+- [Scopegrain: implementation contract](implementation.md) — contract approved
+  as the working basis: product technical identity and the initial core with
+  its invariants.
+- [Selective captures (core)](captures.md) — typed store of immutable capture
+  notes with journal-proven ownership; it does not enable automatic collection.
+- [Creation with proven ownership](record-ownership.md) — shared ownership
+  semantics for immutable records and its internal recoverable-creation seam.
+- [Design: signed journal checkpoint (records integrity)](records-integrity-design.md)
+  — design of the signed journal checkpoint: implemented and opt-in.
+- [Bounded semantic investigation](semantic-discovery.md) — read-only semantic
+  layer over manifests: it does not write, execute or use the network.
+- [Declarative distribution (`dist`)](distribution.md) — catalog distribution
+  machinery: multi-source stacks, bundles, extensions and presets, without
+  downloading or executing remote content.
+- [Resource provenance and attestation](provenance.md) — per-ID attestation
+  register for the canonical catalog; it grants no licenses.
+- [Legacy components and migration destination](component-migration.md) —
+  per-component destination of the inherited material: a new core, not a full
+  conversion; `legacy/` stays intact and inactive.
+- [Migration and known limitations](migration.md) — repository provenance from
+  a local copy kept in `legacy/opencode/`, and what was migrated and what was not.
+- [Versioning policy](versioning.md) — single repository versioning policy:
+  what is versioned and where each version lives.
+- [npm release runbook](release-runbook.md) — operating procedure to publish
+  the `scopegrain` package to npm and, optionally, to the MCP Registry.
+- [Architecture Decision Records (ADR)](adr.md) — the ADRs are canonical in
+  Spanish under `../adr/` and intentionally have no English mirror.
+
+### Architecture Decision Records (ADR)
+
+- [Architecture Decision Records](../adr/README.md) — why Scopegrain's
+  load-bearing decisions exist; not a substitute for the current contracts in
+  `docs/`, `policy/` and the code. Canonical text in Spanish.
+- [ADR 0001: Journal mutations as write-ahead intents with fail-closed recovery](../adr/0001-journal-write-ahead-intent.md)
+  — journal mutations as write-ahead intents with fail-closed recovery.
+- [ADR 0002: Preview-first mutation with explicit `--apply`](../adr/0002-preview-first-apply-writes.md)
+  — preview-first mutation: dry-run by default, writes only with explicit `--apply`.
+- [ADR 0003: Dependency-free core with optional MCP dependencies isolated](../adr/0003-core-dependency-boundary.md)
+  — dependency-free core with the optional MCP dependencies isolated.
+- [ADR 0004: Native gates limited to edit-class tools; no shell mediation](../adr/0004-edit-class-only-gate.md)
+  — native gates limited to edit-class tools, with no shell mediation.
+- [ADR 0005: Generate public-surface documentation and check it in CI](../adr/0005-generated-surface-documentation.md)
+  — generate public-surface documentation and check it in CI.
+- [ADR 0006: Ed25519 journal checkpoint signing is opt-in](../adr/0006-opt-in-checkpoint-signing.md)
+  — Ed25519 journal checkpoint signing is opt-in.
+- [ADR 0007: Atomic create-only writes with bounded Windows rename retries](../adr/0007-atomic-writes-platform-retry.md)
+  — atomic create-only writes with bounded Windows rename retries.
+
+## Evaluator
+
+For those who must judge what the product does —and does not— guarantee
+before adopting it or drawing conclusions from it.
+
+- [Scopegrain — Complete capability map](capability-map.md) — detailed catalog
+  of the harness surfaces, subsystems, commands and guarantees.
+- [Known limitations (consolidated register)](known-limitations.md) — declared
+  residuals of the harness: what the system knowingly does not guarantee.
+- [Product contract](product-contract.md) — definition of Scopegrain as a
+  local agent-engineering harness and the requirements of its first base.
+- [Scopegrain system report](system-report.md) — identity, purpose and
+  audiences of the system; it is not an autonomous executor of agents or models.
+- [Scopegrain full audit — 2026-11-24](audit-2026-11-24.md) — full audit of
+  2026-11-24: a historical snapshot, not current state.
+- [Verification](verification.md) — recorded local operational evidence with
+  its declared limits; those figures are not a remote gate.
+- [Tier-2 Host Adapter Evaluation](host-adapters-tier2.md) — evaluation of
+  tier-2 adapter candidates: no format is certified and it is not an
+  implementation plan.
+- [Evaluation: Streamable HTTP transport for the MCP server](mcp-http-eval.md)
+  — design evaluation: the MCP server is currently stdio-only; it is not an
+  authorized implementation plan.
+- [Evaluation: external anchoring of journal checkpoints](external-anchoring-eval.md)
+  — evaluation of the gap left by full local deletion or replacement of
+  checkpoints when the digest is not known externally.
+- [Evaluation: distributing the skills catalog via skills.sh / `npx skills add`](skills-distribution-eval.md)
+  — evaluation of whether publishing the skills catalog as a consumable
+  package via skills.sh is worthwhile.
+
+### External pilot
+
+- [External pilot v1](pilots/README.md) — pilot package ready for real users
+  to run; no empirical results yet.
+- [Participant log — template v1](pilots/participant-log-template.md) — template
+  to fill in continuously per pilot project, without pasting code, paths or secrets.
+- [Recruitment kit — Scopegrain external pilot v1](pilots/recruitment-kit.md) —
+  document for pilot candidates; not marketing material.
+- [Opt-in telemetry export — pilot v1](pilots/telemetry-export.md) — pilot
+  telemetry export: offline, aggregated and create-only.
+- [Opt-in telemetry form (v1)](pilots/telemetry-form.md) — form to fill in only
+  what can be verified; it feeds the pre-registered protocol without changing
+  its thresholds.
+- [Pre-registered validation and refutation protocol (pilot v1)](pilots/validation-criteria.md)
+  — protocol that fixes hypothesis, metrics, thresholds and sample size in
+  advance to validate or refute the pilot.

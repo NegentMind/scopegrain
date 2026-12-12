@@ -463,6 +463,8 @@ distribucion a la espera de una revision de licencias por pieza.
 
 ## Documentacion
 
+- [Índice documental](docs/index.md) — todos los documentos públicos de
+  `docs/`, organizados por audiencia (operador, contribuidor, evaluador).
 - [Arquitectura](docs/architecture.md)
 - [Mapa de capacidades](docs/capability-map.md)
 - [Primeros pasos: tutorial de punta a punta](docs/getting-started.md)
