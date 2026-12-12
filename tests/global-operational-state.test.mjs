@@ -30,6 +30,10 @@ import {
   bindWorkspace, getWorkspace, prepareWorkspace,
 } from '../src/core/workspaces.mjs';
 import {
+  createJournalCheckpoint, journalSigningPublicKey,
+  rotateJournalSigningKey, verifyJournalIntegrity,
+} from '../src/core/integrity/checkpoints.mjs';
+import {
   VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, trySymlink,
   writeFile, writeJson,
 } from './helpers.mjs';
@@ -509,5 +513,160 @@ test('716 doctor: malformed global-state fix prescribes restoration, not registr
     assert.equal(check.errorCode, 'GLOBAL_STATE_MALFORMED');
     assert.match(check.fix, /restore|repair/i);
     assert.doesNotMatch(check.fix, /register/);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+// Task 718: checkpoints.mjs (sealing/keys/rotation/verify) resolves under
+// the operational root, not always under projectRoot. The logical rels
+// stay identical; only the containment root switches with the env.
+function statePaths(rootAbs) {
+  const state = path.join(rootAbs, ...STATE_REL.split('/'));
+  return {
+    state,
+    journal: path.join(state, 'journal'),
+    checkpoints: path.join(state, 'journal', 'checkpoints.jsonl'),
+    head: path.join(state, 'journal', 'head.json'),
+    integrity: path.join(state, 'integrity'),
+    key: path.join(state, 'integrity', 'journal-ed25519.key'),
+    pub: path.join(state, 'integrity', 'journal-ed25519.pub'),
+  };
+}
+
+test('718 checkpoints: with explicit home seal/keys/rotation/auto-seal write under the global root only', () => {
+  const f = setup('718-checkpoint-global');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const created = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'sealed-718', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source718/sealed.json', content: 'sealed-bytes' },
+    }]);
+    assert.equal(created.status, 'committed');
+    const global = statePaths(f.globalAbs);
+    const local = statePaths(f.dir);
+    const first = createJournalCheckpoint(bound,
+      { at: '2026-12-12T00:00:00.000Z' });
+    assert.equal(first.checkpointSeq, 0);
+    assert.equal(fs.existsSync(global.checkpoints), true);
+    assert.equal(fs.existsSync(global.key), true);
+    assert.equal(fs.existsSync(global.pub), true);
+    assert.equal(fs.existsSync(local.checkpoints), false);
+    assert.equal(fs.existsSync(local.integrity), false);
+    assert.equal(fs.existsSync(local.head), false);
+    const verified = verifyJournalIntegrity(bound);
+    assert.equal(verified.ok, true);
+    assert.equal(verified.signed, true);
+    assert.equal(verified.lastCheckpoint.digest, first.digest);
+    const signing = journalSigningPublicKey(bound);
+    assert.equal(signing.keyId, first.keyId);
+    assert.equal(signing.rel, `${STATE_REL}/integrity/journal-ed25519.pub`);
+
+    const rotation = rotateJournalSigningKey(bound,
+      { at: '2026-12-12T01:00:00.000Z' });
+    assert.equal(rotation.rotationPath,
+      `${STATE_REL}/integrity/rotations/rotation-0000000000000000.json`);
+    assert.equal(fs.existsSync(path.join(f.globalAbs,
+      ...rotation.rotationPath.split('/'))), true);
+    assert.equal(fs.existsSync(path.join(f.dir,
+      ...rotation.rotationPath.split('/'))), false);
+    assert.equal(fs.existsSync(path.join(global.integrity, 'keys',
+      `${rotation.keyId}.key`)), true);
+    assert.equal(fs.existsSync(path.join(local.integrity, 'keys',
+      `${rotation.keyId}.key`)), false);
+    assert.equal(verifyJournalIntegrity(bound).ok, true);
+    const active = journalSigningPublicKey(bound);
+    assert.equal(active.keyId, rotation.keyId);
+    assert.equal(active.rel,
+      `${STATE_REL}/integrity/keys/${rotation.keyId}.pub`);
+
+    // Armed auto-seal: the next committed head seals under the global
+    // root too (maybeEmitCheckpoint goes through the same resolution).
+    const linesBefore = fs.readFileSync(global.checkpoints, 'utf8')
+      .split('\n').filter(Boolean).length;
+    const again = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'sealed-718-b', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source718/sealed-b.json', content: 'sealed-b' },
+    }]);
+    assert.equal(again.status, 'committed');
+    const linesAfter = fs.readFileSync(global.checkpoints, 'utf8')
+      .split('\n').filter(Boolean).length;
+    assert.equal(linesAfter, linesBefore + 1);
+    assert.equal(fs.existsSync(local.checkpoints), false);
+    assert.equal(verifyJournalIntegrity(bound).ok, true);
+    assert.equal(verifyJournalIntegrity(bound).signed, true);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('718 checkpoints compat: without explicit home seal/keys stay local and the mirror is untouched', () => {
+  const f = setup('718-checkpoint-compat');
+  try {
+    const bound = bindWorkspace(f.ctxLocal,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const globalBefore = treeHashes(f.globalAbs);
+    const first = createJournalCheckpoint(bound,
+      { at: '2026-12-12T00:00:00.000Z' });
+    const local = statePaths(f.dir);
+    const global = statePaths(f.globalAbs);
+    assert.equal(fs.existsSync(local.checkpoints), true);
+    assert.equal(fs.existsSync(local.key), true);
+    assert.equal(fs.existsSync(local.pub), true);
+    assert.equal(fs.existsSync(global.checkpoints), false);
+    assert.equal(fs.existsSync(global.integrity), false);
+    const verified = verifyJournalIntegrity(bound);
+    assert.equal(verified.ok, true);
+    assert.equal(verified.signed, true);
+    assert.equal(verified.lastCheckpoint.digest, first.digest);
+    assert.deepEqual(treeHashes(f.globalAbs), globalBefore);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('718 checkpoints divergence: both-sides divergence fails closed before any write, reads stay local', () => {
+  const f = setup('718-checkpoint-diverged');
+  try {
+    mutateLocalWorkspace(f, (doc) => { doc.areas[0].name = 'Local side'; });
+    mutateGlobalWorkspace(f, (doc) => { doc.areas[0].name = 'Global side'; });
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const localState = path.join(f.dir, ...STATE_REL.split('/'));
+    const globalState = path.join(f.globalAbs, ...STATE_REL.split('/'));
+    const beforeLocal = treeHashes(localState);
+    const beforeGlobal = treeHashes(globalState);
+    const diverged = (e) => e.code === 'GLOBAL_STATE_DIVERGED';
+    assert.throws(() => createJournalCheckpoint(bound), diverged);
+    assert.throws(() => rotateJournalSigningKey(bound), diverged);
+    // Reads keep the declared local fallback (716): verify reports the
+    // local (empty) checkpoint state instead of throwing.
+    const verified = verifyJournalIntegrity(bound);
+    assert.equal(verified.ok, false);
+    assert.equal(verified.signed, false);
+    assert.deepEqual(treeHashes(localState), beforeLocal);
+    assert.deepEqual(treeHashes(globalState), beforeGlobal);
+    assert.equal(fs.existsSync(statePaths(f.dir).checkpoints), false);
+    assert.equal(fs.existsSync(statePaths(f.globalAbs).checkpoints), false);
+    assert.equal(fs.existsSync(statePaths(f.dir).integrity), false);
+    assert.equal(fs.existsSync(statePaths(f.globalAbs).integrity), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('718 checkpoints malformed: malformed global home fails closed before writing', () => {
+  const f = setup('718-checkpoint-malformed');
+  try {
+    fs.writeFileSync(path.join(f.globalAbs, 'mirror-baseline.json'),
+      '{not json\n');
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'global-state-malformed');
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    assert.throws(() => createJournalCheckpoint(bound),
+      (e) => e.code === 'GLOBAL_STATE_MALFORMED');
+    assert.equal(fs.existsSync(statePaths(f.dir).checkpoints), false);
+    assert.equal(fs.existsSync(statePaths(f.globalAbs).checkpoints), false);
+    assert.equal(fs.existsSync(statePaths(f.dir).integrity), false);
+    assert.equal(fs.existsSync(statePaths(f.globalAbs).integrity), false);
   } finally { cleanup(f.dir); cleanup(f.home); }
 });

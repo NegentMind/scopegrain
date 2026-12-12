@@ -13,9 +13,14 @@
 // matches a chain fully derivable from on-disk intents.
 //
 // Keys live at <paths.state>/integrity/journal-ed25519.{key,pub}: outside
-// the journal tree, inside the owner-configured state root, inside the
-// project. Signing is opt-in: createJournalCheckpoint generates the pair
-// on first use; committed operations then seal automatically through
+// the journal tree, inside the owner-configured state root. Since task
+// 718 that state root is the OPERATIONAL root (resolveWorkspaceState's
+// operationalRootAbs, arbitrated by task 716): with an explicit
+// SCOPEGRAIN_HOME + registration + mirror the seal, keys and rotations
+// live under the global subtree; without env the resolution is the
+// project root, byte-identical to the pre-716 behaviour. Signing is
+// opt-in: createJournalCheckpoint generates the pair on first use;
+// committed operations then seal automatically through
 // maybeEmitCheckpoint (armed only when the key file already exists).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,15 +89,28 @@ function syncDir(dirAbs) {
   }
 }
 
-// Project paths derived from the bound workspace's state root. The
-// integrity directory sits next to journal/ inside paths.state: outside
-// the journaled tree, never outside the project.
+// Project paths derived from the bound workspace's OPERATIONAL state
+// root (task 718, primitive from task 716): the integrity directory sits
+// next to journal/ inside paths.state, resolved under
+// operationalRootAbs with the same resolveInside containment as the
+// local root — global subtree when arbitrated global, project root
+// otherwise (no env = project root, byte-identical). `projectRoot` is
+// kept in the shape for callers that need the real project root; every
+// containment root below (mkdirpVerified/renameInsideVerified bases)
+// must be stateRootAbs, never projectRoot.
 function projectPaths(bound) {
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
-  const journalAbs = resolveInside(projectRoot, `${stateRel}/journal`, 'journal path');
-  const integrityAbs = resolveInside(projectRoot, `${stateRel}/integrity`, 'integrity path');
+  const ws = resolveWorkspaceState(bound);
+  const { projectRoot, stateRel } = ws;
+  const stateRootAbs = typeof ws.operationalRootAbs === 'string'
+    ? ws.operationalRootAbs : projectRoot;
+  const journalAbs = resolveInside(stateRootAbs, `${stateRel}/journal`, 'journal path');
+  const integrityAbs = resolveInside(stateRootAbs, `${stateRel}/integrity`, 'integrity path');
   return {
-    projectRoot, stateRel, journalAbs, integrityAbs,
+    projectRoot, stateRel, stateRootAbs,
+    operationalSource: ws.operationalSource,
+    operationalReason: ws.operationalReason,
+    divergence: ws.divergence,
+    journalAbs, integrityAbs,
     checkpointsAbs: path.join(journalAbs, 'checkpoints.jsonl'),
     lockAbs: path.join(journalAbs, '.lock'),
     headAbs: path.join(journalAbs, 'head.json'),
@@ -101,6 +119,36 @@ function projectPaths(bound) {
     keysAbs: path.join(integrityAbs, 'keys'),
     rotationsAbs: path.join(integrityAbs, 'rotations'),
   };
+}
+
+// Write guard for checkpoint sealing/keys/rotation (task 718), mirroring
+// the journal kernel's assertOperationalWritable (716): reads keep the
+// declared local fallback under diverged/malformed arbitration, but a
+// checkpoint WRITE must never silently pick a side under the local root
+// while the journal head lives under the global one (or vice versa).
+// Callers invoke this before any write — create/rotate before the
+// journal-dir mkdir, again fresh under the lock, and at the top of
+// appendCheckpointLocked (covers the maybeEmitCheckpoint auto-seal,
+// whose caller in finalizeOperation already degrades failures to
+// warnings rather than failing the commit).
+function assertCheckpointWritable(p) {
+  if (p.operationalReason === 'diverged-fallback-local') {
+    const conflicts = p.divergence?.conflicts ?? [];
+    const named = conflicts.length > 0 ? conflicts
+      : [...(p.divergence?.localDiverged ?? []),
+        ...(p.divergence?.globalDiverged ?? [])];
+    throw err('GLOBAL_STATE_DIVERGED',
+      'local and global operational state have diverged from the mirror '
+      + `baseline (${named.join(', ') || 'stateRel'}); checkpoint writes `
+      + 'are suspended until the divergence is reconciled (reads still '
+      + 'resolve locally, declared in the context operationalState)');
+  }
+  if (p.operationalReason === 'global-state-malformed') {
+    throw err('GLOBAL_STATE_MALFORMED',
+      'global operational state is malformed '
+      + `(${p.operationalSource ?? 'unknown'}); checkpoint writes are `
+      + 'suspended until the global home registry/baseline is repaired');
+  }
 }
 
 export function journalChainSeed() {
@@ -378,7 +426,7 @@ function appendCheckpointLine(abs, canonicalText) {
 // journal.mjs atomicHead: fsync'd temp in the same directory + rename on
 // the same volume + directory fsync. Unique temp names mean a failed
 // write can only ever remove our own temp.
-function atomicReplace(projectRoot, abs, bytes) {
+function atomicReplace(containmentRoot, abs, bytes) {
   const tmp = `${abs}.tmp-${crypto.randomUUID()}`;
   const fd = fs.openSync(tmp, 'wx');
   try {
@@ -392,7 +440,7 @@ function atomicReplace(projectRoot, abs, bytes) {
     }
     fs.fsyncSync(fd);
     fs.closeSync(fd);
-    renameInsideVerified(projectRoot, tmp, abs);
+    renameInsideVerified(containmentRoot, tmp, abs);
     syncDir(path.dirname(abs));
   } catch (e) {
     try { fs.closeSync(fd); } catch { /* descriptor may be closed */ }
@@ -457,7 +505,7 @@ function headForCheckpoint(p) {
       pendingOperations: 0, chainHead: journalChainSeed(),
     };
     const bytes = Buffer.from(`${JSON.stringify(head, null, 2)}\n`);
-    atomicReplace(p.projectRoot, p.headAbs, bytes);
+    atomicReplace(p.stateRootAbs, p.headAbs, bytes);
     return { head, bytes };
   }
   if (!stat.isFile()) throw err('JOURNAL_MALFORMED', 'journal head is not a regular file');
@@ -467,7 +515,7 @@ function headForCheckpoint(p) {
   if (head.chainHead === undefined) {
     const migrated = { ...head, chainHead: recomputeChainHead(p.journalAbs) };
     const bytes = Buffer.from(`${JSON.stringify(migrated, null, 2)}\n`);
-    atomicReplace(p.projectRoot, p.headAbs, bytes);
+    atomicReplace(p.stateRootAbs, p.headAbs, bytes);
     return { head: migrated, bytes };
   }
   return { head, bytes: limited.content };
@@ -525,7 +573,7 @@ function samePublicKey(a, b) {
 // followed by a verified publication rename. Rotation commits must never expose a
 // half-written record; unrenamed `.tmp-*` residue is ignored by readers and
 // can only be removed by the owner.
-function atomicCreate(projectRoot, abs, bytes, mode) {
+function atomicCreate(containmentRoot, abs, bytes, mode) {
   const tmp = path.join(path.dirname(abs),
     `.tmp-${path.basename(abs)}-${crypto.randomUUID()}`);
   let fd;
@@ -546,7 +594,7 @@ function atomicCreate(projectRoot, abs, bytes, mode) {
     if (lstatOrNull(abs)) {
       throw err('CONFLICT', `integrity destination already exists: ${abs}`);
     }
-    renameInsideVerified(projectRoot, tmp, abs);
+    renameInsideVerified(containmentRoot, tmp, abs);
     syncDir(path.dirname(abs));
   } catch (e) {
     if (fd !== undefined && !closedFd) {
@@ -1185,7 +1233,7 @@ function loadKeys(p, { generate }) {
     // present, failing the later exclusive .pub write) or a spurious pair
     // (both absent, failing ROTATION_INVALID downstream).
     assertPrivateKeyOrFirstUse(p, rotations);
-    mkdirpVerified(p.projectRoot, p.integrityAbs);
+    mkdirpVerified(p.stateRootAbs, p.integrityAbs);
     const pair = crypto.generateKeyPairSync('ed25519');
     privateKey = pair.privateKey;
     publicKey = pair.publicKey;
@@ -1229,6 +1277,10 @@ function loadKeys(p, { generate }) {
  * @param {{generate: boolean, at?: string}} options
  */
 function appendCheckpointLocked(p, { generate, at }) {
+  // Before headForCheckpoint: that helper can write (materialize/migrate
+  // the head), and a diverged/malformed arbitration must fail closed
+  // before ANY checkpoint-side write lands in either root.
+  assertCheckpointWritable(p);
   if (generate) {
     // 661: validate private-key availability before ANY write on this path
     // — including the head materialization/migration headForCheckpoint may
@@ -1292,7 +1344,10 @@ function appendCheckpointLocked(p, { generate, at }) {
 // Auto-seal hook called from journal.mjs finalizeOperation while the
 // journal lock is held. Opt-in posture: nothing is emitted and no keys
 // are generated until an explicit createJournalCheckpoint (or a
-// provisioned keypair) arms the journal.
+// provisioned keypair) arms the journal. The seal resolves under the
+// operational root like every checkpoint path (718); under a diverged
+// or malformed arbitration appendCheckpointLocked's guard throws before
+// writing and finalizeOperation degrades it to a warning.
 export function maybeEmitCheckpoint(bound) {
   const p = projectPaths(bound);
   const rotations = readRotationRecords(p);
@@ -1311,12 +1366,14 @@ export function createJournalCheckpoint(bound, opts = {}) {
   if (opts.at !== undefined && !isoTime(opts.at)) {
     throw err('INVALID_JOURNAL_INPUT', 'checkpoint timestamp must be canonical ISO');
   }
-  const p = projectPaths(bound);
+  let p = projectPaths(bound);
+  assertCheckpointWritable(p);
   fs.mkdirSync(p.journalAbs, { recursive: true });
   const lock = acquireVerifiedLock(
     p.lockAbs, 'JOURNAL_LOCKED', 'journal lock already exists');
   try {
-    resolveWorkspaceState(bound);
+    p = projectPaths(bound);
+    assertCheckpointWritable(p);
     return appendCheckpointLocked(p, { generate: true, at: opts.at });
   } finally {
     releaseVerifiedLock(lock);
@@ -1357,19 +1414,19 @@ function loadExistingActiveKeypair(p, rotations) {
 }
 
 function writeGenerationKeypair(p, keyId, privateKey, publicKey) {
-  mkdirpVerified(p.projectRoot, p.keysAbs);
-  atomicCreate(p.projectRoot, generationKeyAbs(p, keyId, 'pub'),
+  mkdirpVerified(p.stateRootAbs, p.keysAbs);
+  atomicCreate(p.stateRootAbs, generationKeyAbs(p, keyId, 'pub'),
     Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
-  atomicCreate(p.projectRoot, generationKeyAbs(p, keyId, 'key'),
+  atomicCreate(p.stateRootAbs, generationKeyAbs(p, keyId, 'key'),
     Buffer.from(privateKey.export({ format: 'pem', type: 'pkcs8' })), 0o600);
   // Task 454: same post-creation restriction for rotated generations.
   return restrictCreatedPrivateKey(generationKeyAbs(p, keyId, 'key'));
 }
 
 function writeRotationRecord(p, rotationSeq, record) {
-  mkdirpVerified(p.projectRoot, p.rotationsAbs);
+  mkdirpVerified(p.stateRootAbs, p.rotationsAbs);
   const abs = path.join(p.rotationsAbs, rotationFileName(rotationSeq));
-  atomicCreate(p.projectRoot, abs, Buffer.from(`${canonicalJSON(record)}\n`, 'utf8'), 0o644);
+  atomicCreate(p.stateRootAbs, abs, Buffer.from(`${canonicalJSON(record)}\n`, 'utf8'), 0o644);
   return rotationFileRel(p, rotationSeq);
 }
 
@@ -1412,12 +1469,14 @@ export function rotateJournalSigningKey(bound, opts = {}) {
   if (opts.at !== undefined && !isoTime(opts.at)) {
     throw err('INVALID_JOURNAL_INPUT', 'key rotation timestamp must be canonical ISO');
   }
-  const p = projectPaths(bound);
+  let p = projectPaths(bound);
+  assertCheckpointWritable(p);
   fs.mkdirSync(p.journalAbs, { recursive: true });
   const lock = acquireVerifiedLock(
     p.lockAbs, 'JOURNAL_LOCKED', 'journal lock already exists');
   try {
-    resolveWorkspaceState(bound);
+    p = projectPaths(bound);
+    assertCheckpointWritable(p);
     const rotations = readRotationRecords(p);
     const previous = loadExistingActiveKeypair(p, rotations);
     assertActiveContinuesCheckpointChain(p, rotations, previous.keyId);

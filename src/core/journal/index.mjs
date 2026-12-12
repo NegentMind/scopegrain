@@ -2021,8 +2021,14 @@ function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = 
 // create and update application tails. When the journal is armed (a
 // signing key exists under <paths.state>/integrity) each committed head
 // is also sealed into checkpoints.jsonl — the design's per-commit
-// checkpoint cadence. A failed seal never fails the commit: it lands in
-// warnings like any other post-commit degradation.
+// checkpoint cadence. The seal itself resolves under the operational
+// root (task 718: checkpoints.mjs projectPaths follows
+// operationalRootAbs, so an armed journal sealed from here writes keys,
+// checkpoints and rotations under the global subtree when arbitrated
+// global, exactly where this head was committed); under a diverged or
+// malformed arbitration its write guard throws before writing. A failed
+// seal never fails the commit: it lands in warnings like any other
+// post-commit degradation.
 function finalizeOperation(bound, loc, intent, intentDigest, reserved, result) {
   try {
     writeNew(loc, sub(loc, `operations/${intent.operationId}/commit.json`),
