@@ -168,6 +168,25 @@ triage identificado no puede estar ausente de él.
 - **Dependencias** (claves de tarea del plan — el DAG); estado inicial
   PLAN; registro de tarea bajo `.scopegrain/tasks` creado bajo demanda
 
+En el registro de plan en JSON, esas respuestas de planificación por
+miembro viven en la propia entrada del miembro, no en el registro de tarea
+generado: `premortem` (string), `stopConditions` (array de strings no
+vacío), `cynefin`, `riskRegister` (`risk` más los opcionales `likelihood`,
+`impact`, `mitigation`, `trigger`), `gateJustification`, `verifiedEvidence`
+e `isItNow` (strings de forma libre — el harness conserva la respuesta a
+las tres preguntas NOW sin inventar una estructura booleana).
+`estimate.appetite` debe ser mayor o igual que el bucket `effort` del
+miembro cuando ambos están declarados.
+
+La proyección derivada en markdown (`scopegrain plan doc`, almacenada como
+`<key>.plan.md` para no sobrescribir los archivos `<key>.md` escritos a
+mano) usa la misma forma de planificación: identidad en el frontmatter, un
+resumen con el número de miembros, los conteos de triage
+(`do/defer/skip/blocked`) y la incertidumbre uphill/downhill agregada, y
+luego una sección por miembro con contrato, evidencia verificada, registro
+de riesgos e iteraciones (`steps`). El JSON sigue siendo autoritativo; el
+markdown es una vista regenerada, nunca un segundo formato de plan.
+
 ## Descomposición de PRD / documento largo
 
 Aplica solo cuando la entrada es un documento fuente (PRD/nota) que el
@@ -258,6 +277,37 @@ según `references/wave-gate` y revisión según la primitiva de juez
 fresco (`references/fresh-judge`) — cita ambas, la expansión no exime
 de ninguna.
 
+## Matriz de trazabilidad requisito -> tarea (bloqueo de contrato)
+
+Cuando el plan consume una especificación bloqueada (`specify-change` +
+aprobación vinculada a digest; véase `amend-spec` para los cambios
+posteriores al bloqueo), persiste esta matriz en el registro del plan
+antes de fijar cualquier puerta `do`:
+
+| Requisito (spec) | Escenario(s) | Clave/id de tarea | Verificación (evidencia) |
+|---|---|---|---|
+| R1 | S1, S2 | <clave de tarea> | <comprobación/resultado que prueba el escenario> |
+
+Reglas:
+
+- Cada requisito y escenario de la spec bloqueada se asigna a al menos
+  una tarea `do` (los `scenarioRefs` de la tarea son la asignación); un
+  escenario sin asignar es un hueco del plan — clasifica el trabajo
+  afectado `blocked` o `defer` con la razón, nunca `do` en silencio.
+- Cada tarea formal `do` traza a al menos un requisito/escenario; una
+  tarea formal sin fila de trazabilidad no está lista para PLAN -> ACT
+  (la puerta de bloqueo de la spec exige secciones pobladas + aprobación
+  vigente).
+- Las tareas ligeras registran `n/a (light: <classification evidence>)`
+  en la matriz en lugar de fabricar un enlace de requisito.
+- Los planes descompuestos desde un PRD sin spec bloqueada ponen el
+  ancla fuente (§Descomposición de PRD / documento largo) en la columna
+  Requisito; el `n/a` de tarea ligera no aplica ahí — un `do` sin ancla
+  es un hueco del plan.
+- Enmendar la spec (`amend-spec`) exige actualizar esta matriz en el
+  mismo cambio: los escenarios modificados se reasignan a las tareas y
+  enumeran la reverificación que adeudan.
+
 ## Definition of Done — por nivel (puerta, no ocurrencia tardía)
 
 | Nivel | Mínimo |
@@ -316,6 +366,9 @@ marcar los ítems no parseables.
 | Result | Count |
 | do | N |  defer | N |  skip | N |  blocked | N |
 Status: ⬆ uphill = <open unknowns> · ⬇ downhill = <pending steps>
+
+## Traceability (locked spec)
+| Requirement | Scenario(s) | Task | Verification |
 
 ## Tasks
 ### Task 1: <key> — <description>
