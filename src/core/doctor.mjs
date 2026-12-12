@@ -28,6 +28,7 @@ import { validateSessionShape } from './sessions.mjs';
 import { validateVerifyStore, verifyStoreRel } from './verify-commands.mjs';
 import { inspectVerifyRunBinding } from './verify-runs.mjs';
 import { validateVerification, validateReview } from './evidence.mjs';
+import { inspectIntegrityKeyAcl } from './integrity/checkpoints.mjs';
 import { inspectReviewIndependence } from './review-independence.mjs';
 import { validateTaskShape } from './tasks.mjs';
 import { gitHooksDir } from './hooks.mjs';
@@ -69,6 +70,10 @@ const CHECK_FIX = {
     + '(`npm install -g <installRoot>`)',
   'journal-internals': 'inspect the named outbox entries; quarantine or '
     + 'repair the malformed JSON manually',
+  'integrity-key': 'owner action only (doctor is read-only and never '
+    + 'changes ACLs): restrict the key to the current user, e.g. '
+    + '`icacls "<key>" /inheritance:r /grant:r "<DOMAIN\\user>:(F)"` '
+    + 'on Windows or `chmod 0600 "<key>"` on POSIX',
   'verify-store': 'restore the store from `scopegrain restore --from '
     + '<bundle>` or remove it and re-seed with '
     + '`scopegrain verify discover --project . --apply`',
@@ -755,6 +760,83 @@ export function runDoctor(ctx, opts = {}) {
           : `${tmp.length} orphan temp file(s), interrupted journal write: `
             + `${tmp.slice(0, 5).join(', ')}`,
         tmp.length === 0 ? null : { severity: 'warning' });
+    }
+  }
+
+  // Integrity-key permissions (task 454): read-only classification of
+  // every private Ed25519 key under <state>/integrity/ (legacy name
+  // plus rotated generations). The ACL reader lives in
+  // integrity/checkpoints.mjs — doctor only maps its typed verdict to
+  // a check and NEVER modifies an ACL: hardening an existing key is
+  // the owner's explicit action named in `fix`. Lax (readable by
+  // others) fails; an unreadable ACL warns because restriction could
+  // not be verified, which is weaker than proving it absent.
+  // opts.keyAclReader is the test seam for the same verdict shape.
+  {
+    const reader = typeof opts.keyAclReader === 'function'
+      ? opts.keyAclReader
+      : (abs) => inspectIntegrityKeyAcl(abs);
+    const integrityRel = `${config.paths.state}/integrity`;
+    const integrityAbs = resolveInside(
+      projectRoot, integrityRel, 'integrity');
+    const keyFiles = [];
+    const legacyAbs = path.join(integrityAbs, 'journal-ed25519.key');
+    const legacyStat = lstatOrNull(legacyAbs);
+    if (legacyStat?.isFile() && !legacyStat.isSymbolicLink()) {
+      keyFiles.push({
+        abs: legacyAbs, rel: `${integrityRel}/journal-ed25519.key`,
+      });
+    }
+    const keysAbs = path.join(integrityAbs, 'keys');
+    const keysStat = lstatOrNull(keysAbs);
+    if (keysStat?.isDirectory() && !keysStat.isSymbolicLink()) {
+      for (const e of readDirBounded(keysAbs, MAX_LIST).entries) {
+        if (e.isFile() && /^[0-9a-f]{16}\.key$/.test(e.name)) {
+          keyFiles.push({
+            abs: path.join(keysAbs, e.name),
+            rel: `${integrityRel}/keys/${e.name}`,
+          });
+        }
+      }
+    }
+    if (keyFiles.length === 0) {
+      push('integrity-key', true, 'no integrity key present');
+    }
+    for (const { abs, rel } of keyFiles) {
+      let acl;
+      try {
+        acl = reader(abs);
+      } catch (e) {
+        acl = {
+          status: 'unreadable',
+          reason: `${e.code ?? 'ERROR'}: ${e.message}`,
+        };
+      }
+      const fix = acl?.platform === 'win32' || process.platform === 'win32'
+        ? 'owner action only (doctor never changes ACLs): '
+          + `icacls "${abs}" /inheritance:r /grant:r `
+          + `"${acl?.currentUser ?? '<DOMAIN\\user>'}:(F)"`
+        : `owner action only (doctor never changes modes): chmod 0600 "${abs}"`;
+      if (acl?.status === 'restricted') {
+        push('integrity-key', true,
+          `${rel} restricted to the current user`
+          + (acl.inherited ? ' (inherited ACEs present)' : ''),
+          { key: rel, inherited: Boolean(acl.inherited) });
+      } else if (acl?.status === 'lax') {
+        const others = Array.isArray(acl.readableByOthers)
+          ? acl.readableByOthers : [];
+        push('integrity-key', false,
+          `${rel} readable by others `
+          + `(${others.join(', ') || 'lax permissions'}); `
+          + 'ACL was not changed (doctor is read-only)',
+          { key: rel, readableByOthers: others, fix });
+      } else {
+        push('integrity-key', false,
+          `${rel} ACL unreadable `
+          + `(${acl?.reason ?? acl?.status ?? 'unknown verdict'}); `
+          + 'restriction could not be verified',
+          { severity: 'warning', key: rel, fix });
+      }
     }
   }
 

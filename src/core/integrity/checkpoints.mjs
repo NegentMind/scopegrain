@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { canonicalJSON, canonicalDigest } from '../digests.mjs';
 import { err } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited } from '../fsx.mjs';
@@ -605,6 +606,293 @@ function readPrivateKeyFile(abs, label) {
   return privateKey;
 }
 
+// ==== Windows ACL restriction for created private keys (task 454) ====
+// POSIX creation already passes mode 0o600. On Windows the Node mode is
+// decorative (666), so a freshly created private key inherits the state
+// directory ACL instead. Creation therefore applies, best-effort, the
+// icacls equivalent of 0600 to the NEW key file only:
+// `/inheritance:r` drops every inherited ACE, then `/grant:r` re-grants
+// Full control to the current user alone. Administrators/SYSTEM can
+// still take ownership by OS privilege; that is not ACL readability and
+// is not what this restriction promises to remove.
+//
+// Failure is typed degradation, never a broken key generation: callers
+// receive {applied:false, status:'degraded', reason} and the key stays
+// usable. Doctor re-reads the ACL read-only and reports lax keys as a
+// failure (unreadable ACLs as a warning), so the degradation stays
+// visible instead of being faked. Neither creation of a NEW key nor
+// doctor ever rewrites the ACL of an EXISTING key: reflow of a
+// pre-existing key is an explicit owner action (see doctor's fix).
+//
+// Spawn discipline mirrors the repo's typed-spawn pattern: argv array,
+// shell:false (paths and principals are never shell-interpreted),
+// bounded timeout/output, and an env allowlist built locally instead of
+// importing verify-commands (whose import graph already reaches this
+// module through workspaces/journal; a direct edge would deepen the
+// cycle for one helper).
+
+const ACL_TIMEOUT_MS = 15000;
+const ACL_MAX_OUTPUT_BYTES = 64 * 1024;
+const ACL_ENV_ALLOWLIST = [
+  'PATH', 'PATHEXT', 'SystemRoot', 'SystemDrive', 'windir', 'ComSpec',
+  'OS', 'TEMP', 'TMP', 'TMPDIR', 'USERDOMAIN', 'USERNAME', 'COMPUTERNAME',
+];
+const ACL_PRINCIPAL_RE = /^[A-Za-z0-9_.$-]+\\[A-Za-z0-9_.$-]+$/;
+const ACL_BARE_USER_RE = /^[A-Za-z0-9_.$-]+$/;
+const ACL_SID_RE = /^S-1-\d+(?:-\d+)+$/i;
+const ACL_PRIVILEGED = new Set([
+  'nt authority\\system', 'system',
+  'builtin\\administrators', 'builtin\\administradores',
+  'administrators', 'administradores',
+]);
+
+function aclSpawnEnv() {
+  const env = {};
+  for (const name of ACL_ENV_ALLOWLIST) {
+    const value = process.env[name];
+    if (typeof value === 'string') env[name] = value;
+  }
+  return env;
+}
+
+function summarizeAclOutput(r) {
+  const text = String(r.stderr || r.stdout || r.error?.message || '');
+  const summarized = text.split('\n').map((s) => s.trim()).filter(Boolean)
+    .slice(0, 3).join(' | ').slice(0, 300);
+  return summarized || `exit ${r.status ?? 'unknown'}`;
+}
+
+function runAclTool(spawnImpl, file, args) {
+  try {
+    const r = spawnImpl(file, args, {
+      shell: false, windowsHide: true, encoding: 'utf8',
+      timeout: ACL_TIMEOUT_MS, maxBuffer: ACL_MAX_OUTPUT_BYTES,
+      env: aclSpawnEnv(),
+    });
+    return {
+      status: r?.status ?? null,
+      stdout: String(r?.stdout || ''),
+      stderr: String(r?.stderr || ''),
+      error: r?.error || null,
+    };
+  } catch (e) {
+    return { status: null, stdout: '', stderr: '', error: e };
+  }
+}
+
+// Resolve the current Windows principal once per ACL operation.
+// `whoami /user` prints `DOMAIN\user  S-1-...`; the SID is retained
+// because icacls may render the user as a raw SID. An injected
+// currentUser (tests) skips the spawn entirely.
+function resolveAclUser(spawnImpl, injected) {
+  if (injected !== undefined) {
+    const principal = String(injected).trim();
+    if (ACL_SID_RE.test(principal)) {
+      return { principal: principal.toUpperCase(), sid: principal.toUpperCase(), usernameOnly: false };
+    }
+    if (ACL_PRINCIPAL_RE.test(principal)) {
+      return { principal, sid: null, usernameOnly: false };
+    }
+    if (ACL_BARE_USER_RE.test(principal)) {
+      return { principal, sid: null, usernameOnly: true };
+    }
+    return null;
+  }
+  const r = runAclTool(spawnImpl, 'whoami', ['/user']);
+  if (r.error || r.status !== 0) return null;
+  for (const line of r.stdout.split(/\r?\n/)) {
+    const sidMatch = line.match(/S-1-\d+(?:-\d+)+/i);
+    if (!sidMatch) continue;
+    const sid = sidMatch[0].toUpperCase();
+    const before = line.slice(0, sidMatch.index).trim().split(/\s+/).filter(Boolean);
+    const principal = before.at(-1) || '';
+    if (ACL_PRINCIPAL_RE.test(principal)) {
+      return { principal, sid, usernameOnly: false };
+    }
+    return { principal: sid, sid, usernameOnly: false };
+  }
+  return null;
+}
+
+function aclOptions(opts, label) {
+  closed(opts, ['spawnImpl', 'platform', 'currentUser'], [],
+    'INVALID_JOURNAL_INPUT', label);
+  if (opts.spawnImpl !== undefined && typeof opts.spawnImpl !== 'function') {
+    throw err('INVALID_JOURNAL_INPUT', `${label} spawnImpl must be a function`);
+  }
+  if (opts.platform !== undefined && typeof opts.platform !== 'string') {
+    throw err('INVALID_JOURNAL_INPUT', `${label} platform must be a string`);
+  }
+  return {
+    spawnImpl: opts.spawnImpl ?? spawnSync,
+    platform: opts.platform ?? process.platform,
+    currentUser: opts.currentUser,
+  };
+}
+
+function parseIcaclsOutput(stdout, abs) {
+  const entries = [];
+  // icacls prints the first ACE on the same line as the path
+  // (`<abs> PRINCIPAL:(rights)`); stripping the known argv path leaves
+  // every entry as a leading-space line of its own shape.
+  let text = String(stdout);
+  if (typeof abs === 'string' && abs !== '' && text.startsWith(abs)) {
+    text = text.slice(abs.length);
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s+(.+?):((?:\([^()]+\)\s*)+)$/);
+    if (!m) continue;
+    const groups = [...m[2].matchAll(/\(([^()]*)\)/g)]
+      .map((g) => g[1].trim());
+    const flags = new Set(groups.filter(
+      (g) => /^(deny|i|oi|ci|np|io|id)$/i.test(g)).map((g) => g.toLowerCase()));
+    const rightsGroups = groups.filter(
+      (g) => !/^(deny|i|oi|ci|np|io|id)$/i.test(g));
+    entries.push({
+      principal: m[1].trim(),
+      rights: rightsGroups.at(-1) ?? '',
+      inherited: flags.has('i'),
+      deny: flags.has('deny'),
+    });
+  }
+  return entries;
+}
+
+function aclPrincipalAllowed(principal, user) {
+  const p = principal.toLowerCase();
+  if (ACL_PRIVILEGED.has(p)) return true;
+  if (p === user.principal.toLowerCase()) return true;
+  if (user.sid && p === user.sid.toLowerCase()) return true;
+  if (user.usernameOnly) {
+    if (p === user.principal.toLowerCase()) return true;
+    if (p.endsWith(`\\${user.principal.toLowerCase()}`)) return true;
+  }
+  return false;
+}
+
+function unreadableAcl(platform, reason, extra = {}) {
+  return {
+    status: 'unreadable', platform,
+    entries: [], readableByOthers: [], inherited: false,
+    reason, ...extra,
+  };
+}
+
+// Read-only ACL inspection for one private key file. Windows parses
+// `icacls` output (entries only; the path header and the localized
+// success trailer are ignored); other platforms judge the POSIX mode
+// bits the file was created with. `readableByOthers` lists allow-ACE
+// principals that are neither the current user (name or SID) nor the
+// privileged SYSTEM/Administrators principals. A deny ACE grants
+// nothing and never counts.
+export function inspectIntegrityKeyAcl(abs, opts = {}) {
+  const { spawnImpl, platform, currentUser } =
+    aclOptions(opts, 'integrity key ACL inspection');
+  if (typeof abs !== 'string' || abs === '') {
+    throw err('INVALID_JOURNAL_INPUT', 'integrity key ACL inspection needs a path');
+  }
+  const stat = lstatOrNull(abs);
+  if (!stat || !stat.isFile() || stat.isSymbolicLink()) {
+    return unreadableAcl(platform,
+      'integrity key file missing or not a regular file');
+  }
+  if (platform !== 'win32') {
+    const mode = stat.mode & 0o777;
+    const octal = `0o${mode.toString(8).padStart(3, '0')}`;
+    const lax = (mode & 0o077) !== 0;
+    return {
+      status: lax ? 'lax' : 'restricted', platform,
+      mode: octal, entries: [],
+      readableByOthers: lax ? [`other (mode ${octal})`] : [],
+      inherited: false,
+    };
+  }
+  const user = resolveAclUser(spawnImpl, currentUser);
+  if (!user) {
+    return unreadableAcl(platform,
+      'could not resolve current user (whoami); ACL left unverified');
+  }
+  const r = runAclTool(spawnImpl, 'icacls', [abs]);
+  if (r.error || r.status !== 0) {
+    return unreadableAcl(platform, summarizeAclOutput(r),
+      { currentUser: user.principal });
+  }
+  const entries = parseIcaclsOutput(r.stdout, abs);
+  if (entries.length === 0) {
+    return unreadableAcl(platform,
+      'icacls output contained no ACL entries; restriction unverified',
+      { currentUser: user.principal });
+  }
+  const readableByOthers = entries
+    .filter((e) => !e.deny && e.rights !== '' && !/^(n|none)$/i.test(e.rights)
+      && !aclPrincipalAllowed(e.principal, user))
+    .map((e) => e.principal);
+  return {
+    status: readableByOthers.length > 0 ? 'lax' : 'restricted',
+    platform, currentUser: user.principal, entries, readableByOthers,
+    inherited: entries.some((e) => e.inherited),
+  };
+}
+
+// Apply the owner-only ACL to a NEWLY created private key file. Never
+// throws for tool failures: any spawn/principal failure returns a typed
+// degradation and leaves the file (and its generation) untouched apart
+// from the bytes already written.
+export function restrictIntegrityKeyAcl(abs, opts = {}) {
+  const { spawnImpl, platform, currentUser } =
+    aclOptions(opts, 'integrity key ACL restriction');
+  if (typeof abs !== 'string' || abs === '') {
+    throw err('INVALID_JOURNAL_INPUT', 'integrity key ACL restriction needs a path');
+  }
+  if (platform !== 'win32') {
+    return {
+      applied: false, status: 'unsupported', platform,
+      reason: 'Windows ACL restriction not applicable; '
+        + 'POSIX key creation uses mode 0o600',
+    };
+  }
+  const stat = lstatOrNull(abs);
+  if (!stat || !stat.isFile() || stat.isSymbolicLink()) {
+    return {
+      applied: false, status: 'degraded', platform,
+      reason: 'integrity key file missing or not a regular file; ACL left unchanged',
+    };
+  }
+  const user = resolveAclUser(spawnImpl, currentUser);
+  if (!user) {
+    return {
+      applied: false, status: 'degraded', platform,
+      reason: 'could not resolve current user (whoami); ACL left unchanged',
+    };
+  }
+  const grant = ACL_SID_RE.test(user.principal)
+    ? `*${user.principal}:(F)` : `${user.principal}:(F)`;
+  const r = runAclTool(spawnImpl, 'icacls',
+    [abs, '/inheritance:r', '/grant:r', grant]);
+  if (r.error || r.status !== 0) {
+    return {
+      applied: false, status: 'degraded', platform,
+      currentUser: user.principal,
+      reason: summarizeAclOutput(r),
+    };
+  }
+  return {
+    applied: true, status: 'restricted', platform,
+    currentUser: user.principal,
+  };
+}
+
+function restrictCreatedPrivateKey(abs) {
+  try {
+    return restrictIntegrityKeyAcl(abs);
+  } catch (e) {
+    return {
+      applied: false, status: 'degraded', platform: process.platform,
+      reason: `${e.code ?? 'ERROR'}: ${e.message}`.slice(0, 300),
+    };
+  }
+}
+
 // ==== key rotation lineage ====
 // A rotation is an immutable, canonical JSON record under integrity/rotations/.
 // The record carries both public keys and is signed by the PREVIOUS private
@@ -871,9 +1159,12 @@ function loadKeys(p, { generate }) {
     publicKey = pair.publicKey;
     writeExclusive(p.keyAbs,
       Buffer.from(privateKey.export({ format: 'pem', type: 'pkcs8' })), 0o600);
+    // Task 454: restrict the just-created private key (win32 ACL;
+    // typed degradation otherwise — generation already succeeded).
+    const keyAcl = restrictCreatedPrivateKey(p.keyAbs);
     writeExclusive(p.pubAbs,
       Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
-    return { privateKey, publicKey, rotations };
+    return { privateKey, publicKey, rotations, keyAcl };
   }
   privateKey = readPrivateKeyFile(active.keyAbs, 'journal signing key');
   if (privateKey === null) {
@@ -949,7 +1240,12 @@ function appendCheckpointLocked(p, { generate, at }) {
       keys.privateKey).toString('base64'),
   };
   appendCheckpointLine(p.checkpointsAbs, canonicalJSON({ checkpoint, signature }));
-  return flatRecord({ checkpoint, signature });
+  const flat = flatRecord({ checkpoint, signature });
+  // Only a checkpoint that generated the key declares the ACL outcome:
+  // the stored line and later seals under an existing key keep their
+  // historical shape.
+  if (keys.keyAcl) flat.keyAcl = keys.keyAcl;
+  return flat;
 }
 
 // Auto-seal hook called from journal.mjs finalizeOperation while the
@@ -1016,6 +1312,8 @@ function writeGenerationKeypair(p, keyId, privateKey, publicKey) {
     Buffer.from(publicKey.export({ format: 'pem', type: 'spki' })), 0o644);
   atomicCreate(p.projectRoot, generationKeyAbs(p, keyId, 'key'),
     Buffer.from(privateKey.export({ format: 'pem', type: 'pkcs8' })), 0o600);
+  // Task 454: same post-creation restriction for rotated generations.
+  return restrictCreatedPrivateKey(generationKeyAbs(p, keyId, 'key'));
 }
 
 function writeRotationRecord(p, rotationSeq, record) {
@@ -1085,7 +1383,8 @@ export function rotateJournalSigningKey(bound, opts = {}) {
       throw err('INTEGRITY_KEY_ROTATION_INVALID',
         'generated key collides with the existing rotation lineage');
     }
-    writeGenerationKeypair(p, nextKeyId, pair.privateKey, pair.publicKey);
+    const keyAcl = writeGenerationKeypair(
+      p, nextKeyId, pair.privateKey, pair.publicKey);
     const rotation = {
       schemaVersion: 1,
       rotationSeq: rotations.length,
@@ -1116,6 +1415,7 @@ export function rotateJournalSigningKey(bound, opts = {}) {
       supersedesKeyId: previous.keyId,
       rotationPath,
       publicKeyPath: generationKeyRel(p, nextKeyId, 'pub'),
+      keyAcl,
       checkpointChain: 'continues',
     };
   } finally {
