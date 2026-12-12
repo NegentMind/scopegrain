@@ -444,6 +444,16 @@ generated native proposals into project-local host destinations:
   lists it in `skipped`, `doctor` never re-renders it as a fragment, and
   the absolute paths the fragment embeds reach the gitignore proposal so
   the merged project file stays unversioned. Nothing is ever written to it.
+  The generated fragment is born with `disabled: true`
+  (`integrations/opencode-mcp.json`), while the block already merged into
+  the destination only connects once the operator clears that `disabled`
+  while merging (see
+  [OpenCode V2 surface limits](#opencode-v2-surface-limits)): a literal
+  merge of the fragment leaves the Scopegrain MCP server disabled in the
+  project, and regenerating the fragment after a relocation emits
+  `disabled: true` again, so every re-merge must repeat the clearing. No
+  render installs the block active: activation never writes
+  `opencode.jsonc`.
   Claude fragments keep the older, silent arrangement; Codex fragments
   are the bounded exception in the next section.
 - `surface` selects a variant id (e.g. `app-cli`, `ide`) or one of its
@@ -609,6 +619,43 @@ fail-closed: any gate error becomes a native `block`/`deny`. In OpenCode
 a gate `allow` does not weaken a pre-existing host `ask`; the host's
 human approval still applies. Antigravity IDE does not install this hook
 because that surface remains experimental.
+
+### OpenCode: `permission.evaluate`, the `execute.before` fallback and the plugin API source
+
+`permission.evaluate` is the primary surface the generated plugin tries
+to register (`ctx.permission.hook('evaluate', …)`) and
+`execute.before` is the compatibility fallback
+(`ctx.tool.hook('execute.before', …)`) when the first does not exist or
+its registration rejects. This repository cites no documented official
+source for either surface: the [Sources](#sources) section lists, for
+OpenCode, commands, agents, MCP and the V1/V2 migration source, but no
+host plugins/permissions page, and the generated plugin carries no
+citation of that API. What this repository does prove is our plugin's
+behaviour against fabricated events in the gate suites — with the field
+shapes observed in the pilot/smoke for `resources` and `input.filePath` —
+and, for concrete surfaces such as the 2.3.2 `bash` event shape, the risk
+reference states expressly that it was not verified against a live host
+session. Treat the stability of hook names and event fields as a host
+surface not guaranteed by any source cited here: if a host build exposes
+neither surface, the plugin fails at registration instead of degrading
+to running without a gate.
+
+On the primary surface, the handler translates the bridge decision
+without losing `ask`: a `deny` sets `effect: 'deny'`, a gate `ask` sets
+`effect: 'ask'` (require-gate tightens an `allow`, never weakens an
+already-resolved host `deny`) and an `allow` leaves the host effect
+untouched. On the `execute.before` fallback that translation does not
+exist: the handler only lets an `allow` decision through and throws on
+any other decision, `ask` included. That is, on the fallback an `ask`
+(require-gate: "the operator needs to review") becomes a blocked call,
+not a prompt: it fails closed, at the cost of contradicting the primary
+surface's `ask` contract and of taking away the operator's chance to
+approve that edit at the host prompt. Bridge errors reach that same
+point as `deny` (the plugin's decision function converts a failed spawn
+or an invalid output into `deny`), so on the fallback `ask`, `deny` and
+evaluation error are indistinguishable to the operator: the edit does
+not run. The recorded decision for this behaviour is to document it as
+is, without changing the fallback code.
 
 Decision log (task 553): every `task gate` evaluation — allowed,
 denied, require-gate (recorded as `ask`) or evaluation error — is

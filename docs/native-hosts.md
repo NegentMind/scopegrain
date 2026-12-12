@@ -467,6 +467,16 @@ del proyecto:
   re-renderiza como fragmento, y las rutas absolutas que el fragmento
   embebe llegan a la propuesta de gitignore para que el archivo de
   proyecto fusionado quede sin versionar. Nunca se escribe nada en el.
+  El fragmento generado nace con `disabled: true`
+  (`integrations/opencode-mcp.json`), mientras que el bloque ya fusionado
+  en el destino solo conecta cuando el operador limpia ese `disabled` al
+  fusionarlo (ver
+  [Limites de superficie de OpenCode V2](#limites-de-superficie-de-opencode-v2)):
+  una fusion literal del fragmento deja el servidor MCP de Scopegrain
+  deshabilitado en el proyecto, y regenerar el fragmento tras una
+  reubicacion vuelve a emitir `disabled: true`, asi que cada re-fusion
+  debe repetir la limpieza. No hay ningun render que instale el bloque
+  activo: la activacion nunca escribe `opencode.jsonc`.
   Los fragmentos de Claude conservan el arreglo silencioso anterior; los
   de Codex son la excepcion acotada de la seccion siguiente.
 - `surface` selecciona un id de variante (p. ej. `app-cli`, `ide`) o una
@@ -621,6 +631,45 @@ fail-closed: cualquier error del gate se traduce a `block`/`deny` nativo.
 En OpenCode un `allow` del gate no degrada un `ask` preexistente del host;
 la aprobacion humana del host sigue aplicando. Antigravity IDE no instala
 este hook porque esa superficie sigue experimental.
+
+### OpenCode: `permission.evaluate`, fallback `execute.before` y fuente de la API del plugin
+
+`permission.evaluate` es la superficie primaria que el plugin generado
+intenta registrar (`ctx.permission.hook('evaluate', …)`) y
+`execute.before` es el fallback de compatibilidad
+(`ctx.tool.hook('execute.before', …)`) cuando la primera no existe o su
+registro rechaza. Este repositorio no cita una fuente oficial documentada
+para ninguna de las dos superficies: la seccion [Fuentes](#fuentes)
+enumera para OpenCode commands, agents, MCP y la fuente de migracion
+V1/V2, pero ninguna pagina de plugins/permisos del host, y el plugin
+generado no lleva cita de esa API. Lo probado en este repositorio es el
+comportamiento de nuestro plugin contra eventos fabricados en las suites
+del gate —con la forma de campos observada en el piloto/smoke para
+`resources` e `input.filePath`— y, para superficies concretas como la
+forma del evento `bash` en 2.3.2, la referencia del riesgo declara
+expresamente que no se verifico contra una sesion viva del host. Trata
+por tanto la estabilidad de los nombres de hooks y de los campos del
+evento como superficie del host no garantizada por una fuente citada
+aqui: si un build del host no expone ninguna de las dos superficies, el
+plugin falla al registrarse en vez de degradar a funcionar sin gate.
+
+En la superficie primaria, el handler traduce la decision del bridge sin
+perder el `ask`: un `deny` fija `effect: 'deny'`, un `ask` del gate fija
+`effect: 'ask'` (require-gate endurece un `allow`, nunca debilita un
+`deny` ya resuelto del host) y un `allow` no toca el efecto del host. En
+el fallback `execute.before` esa traduccion no existe: el handler solo
+deja pasar una decision `allow` y lanza un error ante cualquier otra
+decision, incluida `ask`. Es decir, en el fallback un `ask`
+(require-gate: «hace falta revision del operador») se convierte en
+bloqueo de la llamada, no en un prompt: falla cerrado, a costa de
+contradecir el contrato `ask` de la superficie primaria y de retirar al
+operador la oportunidad de aprobar esa edicion en el prompt del host.
+Los errores del bridge llegan a ese mismo punto como `deny` (la funcion
+de decision del plugin convierte un spawn fallido o una salida invalida
+en `deny`), asi que en el fallback `ask`, `deny` y error de evaluacion
+resultan indistinguibles para el operador: la edicion no se ejecuta. La
+decision registrada para este comportamiento es documentarlo tal cual,
+sin cambiar el codigo del fallback.
 
 `host gate` distingue lo que de verdad decide con dos campos. `gateKind:
 'executable'` significa que un hook invoca `task gate` y aplica su veredicto
