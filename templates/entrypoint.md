@@ -43,8 +43,10 @@ When the harness itself misbehaves, work this list before guessing:
   runs through that equivalent invocation.
 - Node older than 22: upgrade the runtime; the CLI requires >=22.
 - Config or path errors on first use: the project is not initialized —
-  run `scopegrain init --project .` (dry-run) and review before
-  applying.
+  run `scopegrain init --project . --defaults` (or `--answers <file>`
+  with explicit answers) as a dry-run, review the plan, and only then
+  apply with `--apply`. Never run bare `init --project .` unattended:
+  it opens an interactive wizard prompt and requires a terminal.
 - Project-level problems: `scopegrain doctor --project .`. Every
   failing check carries a `fix` field with the repair command or
   action; propose it to the owner instead of executing writes

@@ -56,7 +56,7 @@
       "agentFrontmatter": "",
       "readOnlyAgentFrontmatter": "",
       "invocation": "/scopegrain-NAME",
-      "permissionScope": "Variant-specific permission proposals; choose V1 or V2 after checking the host version. No runtime enforcement is certified.",
+      "permissionScope": "Only OpenCode V2 permission proposals are generated; do not assume a V2 proposal works on V1. No runtime enforcement is certified.",
       "sources": [
         "https://opencode.ai/docs/commands/",
         "https://opencode.ai/docs/agents/",
