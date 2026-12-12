@@ -886,6 +886,24 @@ export interface JournalOperationDetail {
   commitConfirmedAt?: string | null;
 }
 
+// Bounded journal snapshot content (527): hash-verified bytes resolved
+// inside the journal by (operationId, eventId); `truncated`/`bytes`/
+// `servedBytes`/`maxBytes` declare the cap honestly, and `contentType`/
+// `encoding` describe the served bytes (utf8 text, or base64 binary).
+export interface JournalSnapshotContent {
+  operationId: string;
+  eventId: string;
+  snapshotRef: string;
+  sourceHash: string;
+  contentType: string;
+  encoding: 'utf8' | 'base64' | string;
+  content: string;
+  truncated: boolean;
+  bytes: number;
+  servedBytes: number;
+  maxBytes: number;
+}
+
 // Unacknowledged journal events awaiting remote ack (BC-VI-027).
 export interface JournalPendingItem {
   operationId: string;
@@ -1249,6 +1267,9 @@ export const api = {
   journalOperation: (id: string) =>
     request<JournalOperationDetail>(
       `/api/journal/operations/${encodeURIComponent(id)}`),
+  journalSnapshot: (operationId: string, eventId: string) =>
+    request<JournalSnapshotContent>(
+      `/api/journal/operations/${encodeURIComponent(operationId)}/events/${encodeURIComponent(eventId)}/snapshot`),
   journalPending: (limit = 50, afterSequence = 0) =>
     request<JournalPendingList>(
       `/api/journal/pending?limit=${encodeURIComponent(limit)}&afterSequence=${encodeURIComponent(afterSequence)}`),

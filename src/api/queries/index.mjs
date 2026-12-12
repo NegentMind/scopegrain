@@ -33,7 +33,9 @@ import {
 import {
   artifactDirRel, getArtifact, isCanonicalTime, listArtifacts,
 } from '../../core/artifacts.mjs';
-import { getJournalOperation, listJournalPending } from '../../core/journal.mjs';
+import {
+  getJournalEvent, getJournalOperation, listJournalPending, readJournalSnapshot,
+} from '../../core/journal.mjs';
 import { bindWorkspace, getWorkspace } from '../../core/workspaces.mjs';
 import { createCaptureStore } from '../../core/captures.mjs';
 import { classifyWork } from '../../core/methodology-data.mjs';
@@ -65,6 +67,10 @@ export const LIMITS = Object.freeze({
   maxBodyChars: 16384,
   maxSummaryChars: 4096,
   maxFieldChars: 2048,
+  // 527: declared byte cap for journal snapshot content. Past it the
+  // endpoint serves a prefix with truncated:true and the real totals —
+  // never a silent cut.
+  maxSnapshotBytes: 262144,
 });
 
 const TRUNCATED_MARKER = '\n[truncated by api]';
@@ -1091,6 +1097,82 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
+  // 527: bounded journal snapshot content. Addressing is only
+  // (operationId, eventId) — never a caller-supplied path or snapshotRef —
+  // and resolution stays inside the journal through the core primitive
+  // (readJournalSnapshot: scope-authorized, hash-verified). The event's
+  // stored ref must still carry the canonical
+  // `/journal/snapshots/<sourceHash>.blob` suffix (the same rule the core
+  // validates on intent load); anything else is a typed rejection, not a
+  // filesystem lookup. Responses declare the byte cap, the real totals
+  // and whether truncation happened, plus the honest content-type and
+  // encoding of the served bytes: JSON documents and other roundtrippable
+  // UTF-8 serve as utf8 text (a truncated prefix always degrades to
+  // text/plain, never application/json); binary serves base64 octet-stream.
+  function journalSnapshot(operationIdRaw, eventIdRaw) {
+    const operationId = requireUuid(operationIdRaw, 'operation id');
+    const eventId = requireUuid(eventIdRaw, 'event id');
+    const boundNow = boundOrThrow();
+    const { event } = getJournalEvent(boundNow, operationId, eventId);
+    if (typeof event.snapshotRef !== 'string'
+      || !event.snapshotRef.endsWith(
+        `/journal/snapshots/${event.sourceHash}.blob`)
+      || event.snapshotRef.split('/').includes('..')) {
+      throw err('JOURNAL_SNAPSHOT_REF_INVALID',
+        'journal snapshot ref is outside the journal snapshots');
+    }
+    const bytes = readJournalSnapshot(boundNow, operationId, eventId);
+    const maxBytes = LIMITS.maxSnapshotBytes;
+    const truncated = bytes.length > maxBytes;
+    const served = truncated ? bytes.subarray(0, maxBytes) : bytes;
+    let text = null;
+    try {
+      text = decodeUtf8Strict(served, 'MALFORMED', 'journal snapshot');
+    } catch {
+      try {
+        // A byte cut through a multibyte character fails strict decode of
+        // the prefix even when the full snapshot is text: classify from
+        // the full bytes, then serve the prefix lossily (the truncated
+        // flag already declares the cut).
+        decodeUtf8Strict(bytes, 'MALFORMED', 'journal snapshot');
+        text = new TextDecoder().decode(served);
+      } catch { text = null; }
+    }
+    const base = {
+      operationId,
+      eventId,
+      snapshotRef: event.snapshotRef,
+      sourceHash: event.sourceHash,
+      truncated,
+      bytes: bytes.length,
+      servedBytes: served.length,
+      maxBytes,
+    };
+    if (text === null) {
+      return {
+        ...base,
+        contentType: 'application/octet-stream',
+        encoding: 'base64',
+        content: served.toString('base64'),
+      };
+    }
+    // A truncated prefix is never served as JSON: cut mid-token it is not
+    // parseable, whatever its first character suggests. Only an
+    // untruncated document that actually parses earns application/json.
+    let isJson = false;
+    if (!truncated) {
+      try { JSON.parse(text); isJson = true; } catch { isJson = false; }
+    }
+    return {
+      ...base,
+      contentType: isJson
+        ? 'application/json; charset=utf-8'
+        : 'text/plain; charset=utf-8',
+      encoding: 'utf8',
+      content: text,
+    };
+  }
+
   function captures({ limit, offset, order }) {
     const store = capturesOrThrow();
     const { items, malformed, truncated, scanTruncated } = listStoreDir(
@@ -2078,7 +2160,8 @@ export function createApiQueries(ctx, options = {}) {
     health, workspace, tasks, task, taskDoc, plans, plan,
     planStatus: planStatusDetail,
     planDocs, planDoc, artifactDocs, artifactDoc,
-    artifacts, artifact, journalOperations, journalOperation, journalPending, captures,
+    artifacts, artifact, journalOperations, journalOperation, journalPending,
+    journalSnapshot, captures,
     memory, goals, goal: (id) => goalRollup(ctx, id), metrics, reports,
     report,
     sessions, session, approvals, approval, catalog, catalogDoc,

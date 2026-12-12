@@ -191,6 +191,8 @@ export const ROUTES = [
     }) },
   { pattern: ['api', 'journal', 'operations', ':id'], query: [],
     handler: (q, _url, p) => q.journalOperation(p.id) },
+  { pattern: ['api', 'journal', 'operations', ':id', 'events', ':eventId', 'snapshot'], query: [],
+    handler: (q, _url, p) => q.journalSnapshot(p.id, p.eventId) },
   { pattern: ['api', 'journal', 'pending'], query: ['limit', 'afterSequence'],
     handler: (q, url) => q.journalPending({
       ...parseListOptions(url),

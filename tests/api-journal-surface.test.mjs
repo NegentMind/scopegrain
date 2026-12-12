@@ -10,7 +10,9 @@ import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { createCaptureStore } from '../src/core/captures.mjs';
-import { applyJournaledCreation } from '../src/core/journal.mjs';
+import {
+  applyJournaledCreation, getJournalOperation, readJournalSnapshot,
+} from '../src/core/journal.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import { createGoal } from '../src/core/worklog.mjs';
 import {
@@ -227,6 +229,203 @@ test('memory archives flag includes archived segments only when asked', async ()
     const bad = await srv.get('/api/memory?log=goals&archives=yes');
     assert.equal(bad.status, 400);
     assert.equal(bad.body.error.code, 'INVALID_QUERY');
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+// --- 527: bounded journal snapshot content ---------------------------------
+// The core reads hash-verified snapshot blobs (readJournalSnapshot) but the
+// API never exposed their content — Diario only showed snapshotRef. The
+// endpoint resolves ONLY (operationId, eventId) inside the journal (never
+// a caller-supplied path/ref), declares its byte cap in every response,
+// truncates explicitly past it, and declares the honest content-type of
+// the served bytes (`application/json` for JSON documents,
+// `text/plain` for other UTF-8, `application/octet-stream` + base64 for
+// binary). Refs outside the journal — malformed ids, traversal segments,
+// an event of another operation, a tampered blob — are typed errors.
+
+test('snapshot endpoint serves hash-verified JSON content with declared bounds', async () => {
+  const f = enrolledFixture();
+  const bound = bindWorkspace(f.ctx, { areaIds: [f.areaId] });
+  const loaded = getJournalOperation(bound, f.operationId);
+  const event = loaded.intent.events[0];
+  const expected = readJournalSnapshot(bound, f.operationId, event.eventId);
+  const srv = await serve(f.dir);
+  try {
+    const res = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/${event.eventId}/snapshot`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.operationId, f.operationId);
+    assert.equal(res.body.eventId, event.eventId);
+    assert.equal(res.body.snapshotRef, event.snapshotRef);
+    assert.equal(res.body.sourceHash, event.sourceHash);
+    assert.equal(res.body.contentType, 'application/json; charset=utf-8');
+    assert.equal(res.body.encoding, 'utf8');
+    assert.equal(res.body.truncated, false);
+    assert.equal(res.body.bytes, expected.length);
+    assert.equal(res.body.servedBytes, expected.length);
+    assert.equal(res.body.maxBytes, 262144);
+    assert.equal(res.body.content, expected.toString('utf8'));
+    assert.deepEqual(JSON.parse(res.body.content),
+      JSON.parse(expected.toString('utf8')));
+
+    // A second fixture operation: cross-operation event ids must not
+    // resolve here — addressing is (operation, event) inside the journal.
+    const other = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'other-item', sourceRevision: 0,
+      areaIds: [f.areaId],
+      file: { rel: 'records/other-item', content: 'other-content' },
+    }]);
+    const cross = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/${other.eventIds[0]}/snapshot`);
+    assert.equal(cross.status, 404);
+    assert.equal(cross.body.error.code, 'JOURNAL_NOT_FOUND');
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+test('snapshot endpoint truncates past the declared cap and serves binary as base64', async () => {
+  const f = enrolledFixture();
+  const bound = bindWorkspace(f.ctx, { areaIds: [f.areaId] });
+  const bigContent = 'x'.repeat(400000);
+  const big = applyJournaledCreation(bound, [{
+    sourceKind: 'task', recordId: 'big-item', sourceRevision: 0,
+    areaIds: [f.areaId],
+    file: { rel: 'records/big-item', content: bigContent },
+  }]);
+  const binBytes = Buffer.from([0x00, 0xff, 0xfe, 0x41, 0x80]);
+  const bin = applyJournaledCreation(bound, [{
+    sourceKind: 'task', recordId: 'bin-item', sourceRevision: 0,
+    areaIds: [f.areaId],
+    file: { rel: 'records/bin-item', content: binBytes },
+  }]);
+  const srv = await serve(f.dir);
+  try {
+    const bigRes = await srv.get(
+      `/api/journal/operations/${big.operationId}/events/${big.eventIds[0]}/snapshot`);
+    assert.equal(bigRes.status, 200);
+    assert.equal(bigRes.body.truncated, true);
+    assert.equal(bigRes.body.bytes, 400000);
+    assert.equal(bigRes.body.maxBytes, 262144);
+    assert.equal(bigRes.body.servedBytes, 262144);
+    assert.equal(bigRes.body.content.length, 262144);
+    assert.equal(bigRes.body.contentType, 'text/plain; charset=utf-8');
+    assert.equal(bigRes.body.encoding, 'utf8');
+
+    const binRes = await srv.get(
+      `/api/journal/operations/${bin.operationId}/events/${bin.eventIds[0]}/snapshot`);
+    assert.equal(binRes.status, 200);
+    assert.equal(binRes.body.contentType, 'application/octet-stream');
+    assert.equal(binRes.body.encoding, 'base64');
+    assert.equal(binRes.body.truncated, false);
+    assert.deepEqual(Buffer.from(binRes.body.content, 'base64'), binBytes);
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+test('snapshot endpoint degrades truncated JSON to text/plain, never application/json', async () => {
+  const f = enrolledFixture();
+  const bound = bindWorkspace(f.ctx, { areaIds: [f.areaId] });
+  // JSON document well past the cap: the served prefix is cut mid-string,
+  // so it is not parseable JSON and must never be served as application/json.
+  const bigJson = JSON.stringify({ data: 'x'.repeat(400000) });
+  const bigJsonOp = applyJournaledCreation(bound, [{
+    sourceKind: 'task', recordId: 'big-json-item', sourceRevision: 0,
+    areaIds: [f.areaId],
+    file: { rel: 'records/big-json-item', content: bigJson },
+  }]);
+  // Binary past the cap stays base64 octet-stream, decoding to exactly
+  // servedBytes bytes.
+  const binBig = Buffer.alloc(400000, 0xff);
+  const binBigOp = applyJournaledCreation(bound, [{
+    sourceKind: 'task', recordId: 'bin-big-item', sourceRevision: 0,
+    areaIds: [f.areaId],
+    file: { rel: 'records/bin-big-item', content: binBig },
+  }]);
+  const srv = await serve(f.dir);
+  try {
+    const res = await srv.get(
+      `/api/journal/operations/${bigJsonOp.operationId}/events/${bigJsonOp.eventIds[0]}/snapshot`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.truncated, true);
+    assert.equal(res.body.bytes, Buffer.byteLength(bigJson));
+    assert.equal(res.body.maxBytes, 262144);
+    assert.equal(res.body.servedBytes, 262144);
+    assert.equal(res.body.contentType, 'text/plain; charset=utf-8');
+    assert.equal(res.body.encoding, 'utf8');
+    assert.equal(res.body.content.length, 262144);
+    assert.ok(res.body.content.startsWith('{"data":"'));
+    assert.throws(() => JSON.parse(res.body.content));
+
+    const binRes = await srv.get(
+      `/api/journal/operations/${binBigOp.operationId}/events/${binBigOp.eventIds[0]}/snapshot`);
+    assert.equal(binRes.status, 200);
+    assert.equal(binRes.body.contentType, 'application/octet-stream');
+    assert.equal(binRes.body.encoding, 'base64');
+    assert.equal(binRes.body.truncated, true);
+    assert.equal(binRes.body.servedBytes, 262144);
+    const decoded = Buffer.from(binRes.body.content, 'base64');
+    assert.equal(decoded.length, binRes.body.servedBytes);
+    assert.deepEqual(decoded, binBig.subarray(0, 262144));
+
+    // Untruncated JSON still serves as application/json.
+    const event = getJournalOperation(bound, f.operationId).intent.events[0];
+    const okRes = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/${event.eventId}/snapshot`);
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.body.truncated, false);
+    assert.equal(okRes.body.contentType, 'application/json; charset=utf-8');
+    assert.equal(okRes.body.encoding, 'utf8');
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+test('snapshot endpoint rejects malformed/outside refs and tampered blobs with typed errors', async () => {
+  const f = enrolledFixture();
+  const bound = bindWorkspace(f.ctx, { areaIds: [f.areaId] });
+  const event = getJournalOperation(bound, f.operationId).intent.events[0];
+  const srv = await serve(f.dir);
+  try {
+    // Malformed (non-UUID) ids never reach the filesystem.
+    const badEvent = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/not-a-uuid/snapshot`);
+    assert.equal(badEvent.status, 400);
+    assert.equal(badEvent.body.error.code, 'INVALID_ID');
+
+    // Traversal-shaped segment decodes to one segment, still not a UUID.
+    const traversal = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/..%2F..%2Fsecret/snapshot`);
+    assert.equal(traversal.status, 400);
+    assert.equal(traversal.body.error.code, 'INVALID_ID');
+
+    // Unknown event inside a real operation.
+    const unknownEvent = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/00000000-0000-4000-8000-000000000000/snapshot`);
+    assert.equal(unknownEvent.status, 404);
+    assert.equal(unknownEvent.body.error.code, 'JOURNAL_NOT_FOUND');
+
+    // Unknown operation.
+    const unknownOp = await srv.get(
+      `/api/journal/operations/00000000-0000-4000-8000-000000000000/events/${event.eventId}/snapshot`);
+    assert.equal(unknownOp.status, 404);
+    assert.ok(unknownOp.body.error.code.endsWith('_NOT_FOUND'),
+      `expected a typed NOT_FOUND, got ${unknownOp.body.error.code}`);
+
+    // Tampered blob: hash verification inside the journal fails closed.
+    const blobAbs = path.join(f.dir, ...event.snapshotRef.split('/'));
+    fs.writeFileSync(blobAbs, 'tampered-content');
+    const tampered = await srv.get(
+      `/api/journal/operations/${f.operationId}/events/${event.eventId}/snapshot`);
+    assert.equal(tampered.status, 422);
+    assert.equal(tampered.body.error.code, 'JOURNAL_SNAPSHOT_MISMATCH');
   } finally {
     await srv.close();
     cleanup(f.dir);

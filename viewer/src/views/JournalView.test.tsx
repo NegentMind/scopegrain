@@ -290,6 +290,44 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     expect(writeText).toHaveBeenCalledWith('snapshots/op/event-42.json');
   });
 
+  it('loads snapshot content on demand in the operation detail (527)', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue(
+      detailPayload(false) as Awaited<ReturnType<typeof api.journalOperation>>);
+    const spy = vi.spyOn(api, 'journalSnapshot').mockResolvedValue({
+      operationId: OPERATION_ID,
+      eventId: EVENT_ID,
+      snapshotRef: 'snapshots/op/event-42.json',
+      sourceHash: SOURCE_HASH,
+      contentType: 'application/json; charset=utf-8',
+      encoding: 'utf8',
+      content: '{"hello":"snapshot-content"}',
+      truncated: true,
+      bytes: 999999,
+      servedBytes: 262144,
+      maxBytes: 262144,
+    });
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+
+    // Content is not fetched until asked: the detail only shows the ref.
+    expect(screen.getByText('snapshots/op/event-42.json')).toBeInTheDocument();
+    expect(screen.queryByText(/snapshot-content/)).not.toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /View snapshot/ }));
+
+    expect(await screen.findByText(/snapshot-content/)).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(OPERATION_ID, EVENT_ID);
+    // Declared truncation stays visible with the real byte counts.
+    expect(screen.getByText(/truncat/i).textContent).toContain('999999');
+    expect(screen.getByText(/truncat/i).textContent).toContain('262144');
+  });
+
   it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
     vi.spyOn(api, 'journalOperations').mockResolvedValue({
       operations: [OPERATION], malformed: [], truncated: false,

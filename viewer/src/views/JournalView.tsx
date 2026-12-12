@@ -20,6 +20,7 @@ import {
   api,
   type JournalOperationDetail,
   type JournalOperationSummary,
+  type JournalSnapshotContent,
   type JournalPendingItem,
   type ListOrder,
   type MalformedEntry,
@@ -472,6 +473,7 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
               {metaRow('createdAt', fmtDateTime(ev.createdAt, locale), ev.createdAt)}
               {metaRow('schemaVersion', ev.schemaVersion)}
             </dl>
+            <SnapshotContent operationId={ev.operationId} eventId={ev.eventId} />
           </li>
         ))}
       </ol>
@@ -482,6 +484,68 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
             ? ` · ${fmtDateTime(op.recovery.decidedAt, locale)}`
             : ''}
         </p>
+      ) : null}
+    </div>
+  );
+}
+
+// 527: on-demand snapshot content for one event. Nothing is fetched while
+// the detail renders — the button asks the bounded endpoint, and the
+// declared totals (served/total/max bytes) stay visible when truncated.
+function SnapshotContent({ operationId, eventId }: {
+  operationId: string;
+  eventId: string;
+}) {
+  const t = useT();
+  const [data, setData] = useState<JournalSnapshotContent | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = async () => {
+    if (data) {
+      setData(null);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await api.journalSnapshot(operationId, eventId));
+    } catch (e) {
+      setError((e as Error)?.message ?? 'request failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className="mt-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-expanded={data !== null}
+        disabled={loading}
+        onClick={() => void load()}
+      >
+        {loading
+          ? t('common.loading')
+          : data ? t('journal.snapshotHide') : t('journal.snapshotShow')}
+      </Button>
+      {error ? (
+        <p role="alert" className="mt-1 text-xs text-destructive">
+          {t('journal.snapshotFailed')} {error}
+        </p>
+      ) : null}
+      {data ? (
+        <div className="mt-1">
+          <p className="font-mono text-2xs text-muted-foreground">
+            {data.contentType} · {data.encoding} · {data.bytes} bytes
+            {data.truncated
+              ? ` — ${t('journal.snapshotTruncated')}: `
+                + `${data.servedBytes}/${data.bytes} bytes `
+                + `(max ${data.maxBytes})`
+              : ''}
+          </p>
+          <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-muted p-2 font-mono break-all whitespace-pre-wrap text-2xs">{data.content}</pre>
+        </div>
       ) : null}
     </div>
   );
