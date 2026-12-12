@@ -5,11 +5,14 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { inspectProject } from '../src/discovery/inspect.mjs';
-import { loadLimits, resetPolicyCaches, validateDiscoveryScanPolicy }
-  from '../src/core/policy.mjs';
+import {
+  loadLimits, resetPolicyCaches, validateDiscoveryScanPolicy,
+  validateExtraContractPathsPolicy,
+} from '../src/core/policy.mjs';
 import { investigateProject } from '../src/discovery/semantic.mjs';
 import { classifyRisk, parseUnifiedDiff }
   from '../src/discovery/risk-assess.mjs';
+import { cmdAssess } from '../src/cli/assess.mjs';
 import {
   cleanup, makeTempDir, trySymlink, writeFile, writeJson,
 } from './helpers.mjs';
@@ -208,20 +211,71 @@ test('editing instruction files changes the fingerprint (content, not presence)'
     assert.notEqual(inspectProject(a).fingerprint, fa);
     writeFile(a, 'sub/AGENTS.md', 'alpha\n');
     assert.equal(inspectProject(a).fingerprint, fa);
-    // Declared exclusion (task 279): root AGENTS.md is a harness-managed
-    // entrypoint written by init after pinning, so its content stays
-    // evidence-presence only and edits do not move the fingerprint.
+    // Task 709: root AGENTS.md is content-tracked like every other
+    // instruction file (init projects the planned entrypoint bytes
+    // into the pinned fingerprint, closing the task-279 exclusion),
+    // so a same-size edit moves the fingerprint and restoring the
+    // bytes returns it.
     writeFile(a, 'AGENTS.md', 'omega\n');
     const edited = inspectProject(a);
-    assert.equal(edited.fingerprint, fa);
+    assert.notEqual(edited.fingerprint, fa);
     assert.ok(edited.evidence.some((e) => e.type === 'instructions'
       && e.path === 'AGENTS.md'));
+    writeFile(a, 'AGENTS.md', 'alpha\n');
+    assert.equal(inspectProject(a).fingerprint, fa);
+    // Root CLAUDE.md is tracked the same way.
+    writeFile(a, 'CLAUDE.md', 'alpha\n');
+    assert.notEqual(inspectProject(a).fingerprint, fa);
+    fs.rmSync(path.join(a, 'CLAUDE.md'));
+    assert.equal(inspectProject(a).fingerprint, fa);
     // Removing a content-tracked README changes the fingerprint.
     fs.rmSync(path.join(a, 'README.md'));
     const r = inspectProject(a);
     assert.ok(!r.evidence.some((e) => e.path === 'README.md'));
     assert.notEqual(r.fingerprint, fa);
   } finally { cleanup(a); cleanup(b); }
+});
+
+test('projected root entrypoints fingerprint absent files by planned content (709)', () => {
+  const dir = makeTempDir('fp-projected');
+  try {
+    writeJson(dir, 'package.json', { name: 'x', scripts: { test: 't' } });
+    const planned = {
+      'AGENTS.md': '# planned agents\n',
+      'CLAUDE.md': '# planned claude\n',
+    };
+    const projectedScan = inspectProject(dir,
+      { projectedInstructions: planned });
+    for (const rel of ['AGENTS.md', 'CLAUDE.md']) {
+      assert.ok(projectedScan.evidence.some((e) => e.type === 'instructions'
+        && e.path === rel), `${rel} projected as evidence`);
+    }
+    // Writing the planned bytes makes the plain post-init scan
+    // reproduce the projected fingerprint exactly.
+    writeFile(dir, 'AGENTS.md', planned['AGENTS.md']);
+    writeFile(dir, 'CLAUDE.md', planned['CLAUDE.md']);
+    assert.equal(inspectProject(dir).fingerprint,
+      projectedScan.fingerprint);
+    // Disk wins over projection: an on-disk entrypoint fingerprints
+    // by its disk bytes whether or not a projection is supplied.
+    writeFile(dir, 'AGENTS.md', '# different on disk\n');
+    assert.equal(
+      inspectProject(dir, { projectedInstructions: planned }).fingerprint,
+      inspectProject(dir).fingerprint);
+    assert.notEqual(inspectProject(dir).fingerprint,
+      projectedScan.fingerprint);
+    // Oversized projection follows the same cap and part shape as a
+    // disk read: size/null part plus INSTRUCTIONS_TOO_LARGE, equal to
+    // the fingerprint of the same oversized file on disk.
+    const big = `# ${'x'.repeat(140 * 1024)}`;
+    fs.rmSync(path.join(dir, 'CLAUDE.md'));
+    const bigProjected = inspectProject(dir,
+      { projectedInstructions: { 'CLAUDE.md': big } });
+    assert.ok(bigProjected.warnings.some((w) => w.code === 'INSTRUCTIONS_TOO_LARGE'
+      && w.path === 'CLAUDE.md'));
+    writeFile(dir, 'CLAUDE.md', big);
+    assert.equal(inspectProject(dir).fingerprint, bigProjected.fingerprint);
+  } finally { cleanup(dir); }
 });
 
 test('oversized instruction file fingerprints by size with a warning', () => {
@@ -294,6 +348,144 @@ test('ambiguous or absent pm signals produce command:null and warnings', () => {
     assert.ok(codes.includes('UNKNOWN_PACKAGE_MANAGER'));
     assert.ok(r.commands.length > 0);
     assert.ok(r.commands.every((c) => c.command === null));
+  } finally { cleanup(dir); }
+});
+
+// Async twin of withLimitsOverride: cmdAssess awaits before it reads
+// policy, so the fixture seam must stay installed until the promise
+// settles instead of being restored when the sync prefix returns.
+async function withLimitsOverrideAsync(mutate, fn) {
+  const dir = makeTempDir('discovery-limits-async');
+  const fixtureFile = path.join(dir, 'operation-limits.json');
+  const doc = JSON.parse(fs.readFileSync(REAL_LIMITS, 'utf8'));
+  mutate(doc);
+  fs.writeFileSync(fixtureFile, JSON.stringify(doc));
+  const open = fs.openSync;
+  try {
+    fs.openSync = function (file, flags, ...args) {
+      return open.call(this,
+        String(file).endsWith(`${path.sep}policy${path.sep}operation-limits.json`)
+          ? fixtureFile : file,
+        flags, ...args);
+    };
+    resetPolicyCaches();
+    return await fn();
+  } finally {
+    fs.openSync = open;
+    resetPolicyCaches();
+    cleanup(dir);
+  }
+}
+
+function manifestDiffFile(dir) {
+  const file = path.join(dir, 'change.patch');
+  fs.writeFileSync(file, [
+    'diff --git a/resources/manifest.json b/resources/manifest.json',
+    '--- a/resources/manifest.json',
+    '+++ b/resources/manifest.json',
+    '@@ -1,1 +1,2 @@',
+    ' ctx',
+    '+{}',
+  ].join('\n') + '\n');
+  return file;
+}
+
+// Task 708: closed additive policy lane for caller-declared contract
+// paths, wired into cmdAssess. Absence keeps the historical empty
+// default; a present-but-invalid value fails closed POLICY_MALFORMED
+// at the loader (and again at the assess caller frontier) — a typo
+// must never silently downgrade public-contract/high to medium.
+test('canonical extraContractPaths declares resources/manifest.json; absent tolerated, invalid fails closed', () => {
+  resetPolicyCaches();
+  assert.deepEqual(loadLimits().extraContractPaths,
+    ['resources/manifest.json']);
+  assert.deepEqual(validateExtraContractPathsPolicy(undefined), [],
+    'absent extraContractPaths yields the historical empty default');
+  assert.deepEqual(
+    validateExtraContractPathsPolicy(['a.json', 'b/c.json']),
+    ['a.json', 'b/c.json']);
+  assert.throws(() => validateExtraContractPathsPolicy('a.json'),
+    (e) => e.code === 'POLICY_MALFORMED');
+  const dir = makeTempDir('extraContractPaths-policy');
+  const policyDir = path.join(dir, 'policy');
+  fs.mkdirSync(policyDir, { recursive: true });
+  const doc = JSON.parse(fs.readFileSync(REAL_LIMITS, 'utf8'));
+  const write = (mut) => {
+    const d = JSON.parse(JSON.stringify(doc));
+    mut(d);
+    fs.writeFileSync(path.join(policyDir, 'operation-limits.json'),
+      JSON.stringify(d));
+    resetPolicyCaches();
+  };
+  try {
+    write((d) => { delete d.extraContractPaths; });
+    assert.equal(loadLimits({ policyDir }).extraContractPaths, undefined,
+      'absent extraContractPaths stays a supported legacy shape (empty default)');
+    write((d) => { d.extraContractPaths = ['a/b.json', 'c.json']; });
+    assert.deepEqual(loadLimits({ policyDir }).extraContractPaths,
+      ['a/b.json', 'c.json']);
+    write((d) => { d.extraContractPaths = []; });
+    assert.deepEqual(loadLimits({ policyDir }).extraContractPaths, []);
+    for (const bad of [
+      'resources/manifest.json', 42, null, {}, true,
+      [''], ['   '], [' a.json'], ['a.json '], [42], [null], [['a.json']],
+      ['a.json', 'a.json'],
+    ]) {
+      write((d) => { d.extraContractPaths = bad; });
+      assert.throws(() => loadLimits({ policyDir }),
+        (e) => e.code === 'POLICY_MALFORMED',
+        `extraContractPaths ${JSON.stringify(bad)} must fail closed`);
+    }
+    resetPolicyCaches();
+    assert.deepEqual(loadLimits().extraContractPaths,
+      ['resources/manifest.json']);
+  } finally {
+    resetPolicyCaches();
+    cleanup(dir);
+  }
+});
+
+test('cmdAssess classifies resources/manifest.json public-contract/high via canonical policy', async () => {
+  const dir = makeTempDir('assess-contract-paths');
+  try {
+    const r = await cmdAssess({ '--input': manifestDiffFile(dir) });
+    assert.equal(r.risk, 'high');
+    assert.ok(r.reasons.some((x) => x.signal === 'public-contract'
+      && x.path === 'resources/manifest.json'));
+    assert.equal(r.discrepancy, null);
+  } finally { cleanup(dir); }
+});
+
+test('cmdAssess without extraContractPaths key stays medium (generic project)', async () => {
+  const dir = makeTempDir('assess-no-contract-paths');
+  try {
+    const file = manifestDiffFile(dir);
+    await withLimitsOverrideAsync(
+      (d) => { delete d.extraContractPaths; },
+      async () => {
+        const r = await cmdAssess({ '--input': file });
+        assert.equal(r.risk, 'medium');
+        assert.ok(!r.reasons.some((x) => x.signal === 'public-contract'));
+      });
+  } finally { cleanup(dir); }
+});
+
+test('cmdAssess with malformed extraContractPaths fails POLICY_MALFORMED, never medium', async () => {
+  const dir = makeTempDir('assess-bad-contract-paths');
+  try {
+    const file = manifestDiffFile(dir);
+    for (const bad of [
+      'resources/manifest.json', ['resources/manifest.json', 'resources/manifest.json'],
+      [''], [42], null,
+    ]) {
+      await withLimitsOverrideAsync(
+        (d) => { d.extraContractPaths = bad; },
+        async () => {
+          await assert.rejects(cmdAssess({ '--input': file }),
+            (e) => e.code === 'POLICY_MALFORMED',
+            `extraContractPaths ${JSON.stringify(bad)} must fail closed at assess`);
+        });
+    }
   } finally { cleanup(dir); }
 });
 

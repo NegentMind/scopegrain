@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { decodeUtf8Strict, readFileLimited } from '../core/fsx.mjs';
+import { loadLimits, validateExtraContractPathsPolicy }
+  from '../core/policy.mjs';
 import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 // Read-only diff risk classification. The core spawns no git: the
@@ -34,7 +36,16 @@ export async function cmdAssess(flags) {
   }
   const text = decodeUtf8Strict(
     limited.content, 'MALFORMED_DIFF', `diff file: ${abs}`);
-  const envelope = classifyRisk(parseUnifiedDiff(text));
+  // Caller-declared contract paths (task 708): validated at this
+  // frontier, like inspectProject re-validates discoveryScan, so a
+  // malformed declaration fails closed typed (POLICY_MALFORMED from
+  // the policy loader) instead of silently downgrading a
+  // public-contract change to medium. Absence yields the historical
+  // empty default — projects without the key are unchanged.
+  const extraContractPaths = validateExtraContractPathsPolicy(
+    loadLimits().extraContractPaths);
+  const envelope = classifyRisk(parseUnifiedDiff(text),
+    { extraContractPaths });
   // The key is always present: null when no declaration was supplied or
   // when the declaration matches the derived tier.
   envelope.discrepancy = null;

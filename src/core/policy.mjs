@@ -364,6 +364,51 @@ export function validateDiscoveryScanPolicy(value) {
   return result;
 }
 
+// Caller-declared contract paths (task 708): same closed loader lane
+// as discoveryScan above. classifyRisk (task 280) already accepts
+// exact extraContractPaths and stays generic — it never hardcodes a
+// product's catalog path — but until now no caller passed the option
+// and no closed policy key declared the paths, so the CLI classified
+// this installation's own resources/manifest.json as medium instead
+// of public-contract/high. The declaration lives here beside the
+// other operation-limit validators: an array of exact path strings,
+// no empties, no duplicates. Absence yields the historical empty
+// default (generic projects are unchanged, pinned copies authored
+// before the field keep loading); a present-but-invalid value throws
+// POLICY_MALFORMED here, and the assess caller re-validates at its
+// frontier — so a typo can never silently downgrade high to medium.
+export const EXTRA_CONTRACT_PATHS_DEFAULT = Object.freeze([]);
+
+/**
+ * Validate and normalize the declared extraContractPaths list.
+ * Absence (undefined) yields the empty default; any other malformed
+ * shape — non-array, non-string or blank entries, surrounding
+ * whitespace (which could never match an exact diff path), or
+ * duplicates — throws POLICY_MALFORMED (fail closed, never a silent
+ * fallback). Returns a fresh copy the caller may not mutate back
+ * into the frozen policy.
+ */
+export function validateExtraContractPathsPolicy(value) {
+  const malformed = (message) => err('POLICY_MALFORMED',
+    `operation-limits.extraContractPaths: ${message}`);
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw malformed('must be an array of path strings');
+  }
+  const seen = new Set();
+  for (const p of value) {
+    if (typeof p !== 'string' || p.trim() === '' || p !== p.trim()) {
+      throw malformed('entries must be non-empty path strings '
+        + 'without surrounding whitespace');
+    }
+    if (seen.has(p)) {
+      throw malformed(`duplicate entry '${p}'`);
+    }
+    seen.add(p);
+  }
+  return [...value];
+}
+
 // Authored operation limits (policy/operation-limits.json): document size
 // bounds, plan/session caps, capability flags (including the declared
 // gateCoverage scope above) and operational budget defaults applied when a
@@ -447,6 +492,14 @@ export function loadLimits(opts = {}) {
   // tighter reading than the installation declared.
   if (d.discoveryScan !== undefined) {
     validateDiscoveryScanPolicy(d.discoveryScan);
+  }
+  // Caller-declared contract paths (task 708) are likewise closed:
+  // absence keeps the historical empty default at the consumer
+  // (validateExtraContractPathsPolicy), while a present-but-invalid
+  // list fails closed here so no assess caller can silently fall
+  // back to classifying a declared public-contract path as medium.
+  if (d.extraContractPaths !== undefined) {
+    validateExtraContractPathsPolicy(d.extraContractPaths);
   }
   if (d.budgetDefaults !== undefined) {
     const b = d.budgetDefaults;

@@ -31,6 +31,9 @@
     "maxDepth": 4,
     "maxEntries": 1000
   },
+  "extraContractPaths": [
+    "resources/manifest.json"
+  ],
   "budgetMeasures": "explicitly-recorded-operations-only",
   "tokenMeasures": "self-reported-unverified",
   "executesProjectCommands": false,
