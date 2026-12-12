@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -17,7 +17,7 @@ import { CopyValue, EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/componen
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { RefreshDot } from '@/components/ViewSection';
 import { SelectableRow, useRovingTabindex } from '@/components/SelectableRow';
-import { focusRowById } from '@/lib/focusDetail';
+import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { usePoll } from '@/components/viz';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
@@ -36,20 +36,37 @@ const TONE: Record<string, Tone> = {
 function ApprovalDetail({
   id,
   regionId,
+  focusOnOpen,
   onClose,
 }: {
   id: string;
   /** DOM id wired to the row's aria-controls. */
   regionId: string;
+  /** Fresh-open gate (BC-VI-009, as in Sessions): focus the region
+   * only when the detail opened from closed, never when switching
+   * approvals with the detail already open. */
+  focusOnOpen?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
   const te = useTEnum();
   const locale = useLocale();
   const { data, loading, error, reload } = useApi(() => api.approval(id), [id], `approval:${id}`);
+  const a = data?.approval;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const focusedRef = useRef(false);
+  // Freeze the parent's fresh-open decision at mount: the parent's
+  // prev-value state flips right after this first render, before the
+  // approval payload has loaded.
+  const autoFocusRef = useRef(focusOnOpen === true);
+  useEffect(() => {
+    if (autoFocusRef.current && a && !focusedRef.current) {
+      focusedRef.current = true;
+      focusAndScroll(cardRef.current);
+    }
+  }, [a]);
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const a = data?.approval;
   if (!a) return null;
   // The stored record carries answers in `history`: entry 0 is the
   // `created` event, the rest are `answered` (actor/answer/comment).
@@ -61,10 +78,23 @@ function ApprovalDetail({
     ? answered
     : (Array.isArray(a.answers) ? a.answers : answered);
   return (
-    <Card id={regionId} className="mt-4">
+    <Card
+      id={regionId}
+      role="region"
+      aria-labelledby={`${regionId}-title`}
+      ref={cardRef}
+      tabIndex={-1}
+      className="mt-4 outline-none"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+    >
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div className="min-w-0">
-          <CardTitle className="font-mono text-sm break-all">
+          <CardTitle id={`${regionId}-title`} className="font-mono text-sm break-all">
             {a.id}
           </CardTitle>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -233,6 +263,10 @@ export function ApprovalsView() {
     },
   });
   const [openId, setOpenId] = useState<string | null>(null);
+  const [prevOpenId, setPrevOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    setPrevOpenId(openId);
+  }, [openId]);
   const roving = useRovingTabindex<HTMLTableSectionElement>();
   usePoll(list.reload);
 
@@ -330,6 +364,7 @@ export function ApprovalsView() {
         <ApprovalDetail
           id={openId}
           regionId={`approval-detail-${openId}`}
+          focusOnOpen={prevOpenId === null}
           onClose={() => {
             const closing = openId;
             setOpenId(null);

@@ -134,8 +134,38 @@ describe('ApprovalsView history rendering', () => {
       .toHaveAttribute('aria-expanded', 'true'));
     expect(document.getElementById(`approval-detail-${second.id}`))
       .not.toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(rows()[1]));
+    // Fresh open (BC-VI-009, smoke 434): focus moves into the detail
+    // region, exactly as in Tasks/Sessions/Journal — the row keeps the
+    // single tab stop but no longer holds focus. (Previously this
+    // asserted focus stayed on the row, encoding the missing-gate bug.)
+    const detail = document.getElementById(`approval-detail-${second.id}`);
+    await waitFor(() => expect(document.activeElement).toBe(detail));
     expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it('moves focus into the detail on open and returns it to the row on Escape (BC-VI-009)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: DETAIL });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+    expect(await screen.findByText('Approve this spec?')).toBeInTheDocument();
+
+    const detail = document.getElementById(`approval-detail-${APPROVAL_ID}`);
+    expect(detail).not.toBeNull();
+    // The focused region is named by the approval id heading.
+    expect(screen.getByRole('region', { name: APPROVAL_ID })).toBe(detail);
+    await waitFor(() => expect(document.activeElement).toBe(detail));
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(document.getElementById(`approval-detail-${APPROVAL_ID}`)).toBeNull());
+    const row = screen.getByText(APPROVAL_ID.slice(0, 8)).closest('tr');
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it('renders ids without inert buttons and exposes the full id (BC-VI-014)', async () => {

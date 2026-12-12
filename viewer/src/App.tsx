@@ -75,7 +75,9 @@ import { clearRoute, navigate, useHashRoute } from '@/lib/hashRoute';
 
 // Pixel height of the sticky header below: py-3 (24) + logo h-8 (32) +
 // 1px border = 57. The sidebar's sticky offset and max-height are bound
-// to this constant; keep them in sync if the header layout changes.
+// to this constant; keep them in sync if the header layout changes. The
+// header row wraps below md (434 reflow at 320px); the sidebar is hidden
+// below md, so this offset only ever applies to the unwrapped header.
 const HEADER_H_PX = 57;
 
 // Sidebar sections (ux-structure N2): 16 flat items exceed comfortable
@@ -304,7 +306,7 @@ export default function App() {
         </a>
         <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
           <ErrorBoundary compact locale={locale}>
-          <div className="mx-auto flex max-w-[88rem] items-center gap-3 px-4 py-3">
+          <div className="mx-auto flex flex-wrap max-w-[88rem] items-center gap-3 px-4 py-3">
             <div className="flex items-center gap-2.5">
               <div
                 className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-sm"
