@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Dependabot version updates (task 435): npm (root + viewer) and
+# GitHub Actions, weekly. Actions in this repository are pinned by
+# full commit SHA, so the github-actions ecosystem proposes bump PRs
+# that move both the SHA and its trailing version comment.
+#
+# target-branch is pinned to `develop` because that is the branch all
+# development and CI gate on (see .github/workflows/verify.yml);
+# `main` currently carries no recent development. Revisit this pin
+# when the default-branch governance decision (task 436: promote
+# develop or change the default branch) is taken.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    target-branch: "develop"
+  - package-ecosystem: "npm"
+    directory: "/viewer"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    target-branch: "develop"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    target-branch: "develop"
