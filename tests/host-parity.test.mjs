@@ -85,6 +85,31 @@ test('fileSource accepts the HTML comment only with the exact scopegrain marker'
     'agent/reviewer');
 });
 
+test('parity with a single host declares the vacuous comparison (270)', () => {
+  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  try {
+    const r = hostParity(ctx, { hosts: ['claude'] });
+    // Drift is only computed between selected hosts: with one host there
+    // is nothing to compare against, so ok:true must not certify parity
+    // silently — the output declares the vacuity.
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.drift, []);
+    assert.deepEqual(r.hosts, ['claude']);
+    assert.equal(r.vacuous, true);
+    assert.deepEqual(r.comparedHosts, []);
+  } finally { cleanup(dir); }
+});
+
+test('parity with two hosts is not vacuous (270)', () => {
+  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  try {
+    const r = hostParity(ctx, { hosts: ['claude', 'codex'] });
+    assert.equal(r.vacuous, false);
+    assert.deepEqual(r.comparedHosts, ['claude', 'codex']);
+    assert.deepEqual(r.hosts, ['claude', 'codex']);
+  } finally { cleanup(dir); }
+});
+
 test('parity rejects unselected and unknown hosts', () => {
   const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
   try {

@@ -103,8 +103,18 @@ export function hostParity(ctx, { hosts, installRoot } = {}) {
       drift.push(item);
     }
   }
+  // Drift is only computed between the selected hosts: with fewer than
+  // two distinct hosts there is nothing to compare against, so `drift`
+  // is empty by construction and `ok: true` certifies no parity. Declare
+  // that vacuity in the output instead of asserting parity silently
+  // (task 270); the catalog is not a comparison basis here, since a
+  // host's documented structural absences are not drift.
+  const distinctHosts = [...new Set(selected)];
+  const vacuous = distinctHosts.length < 2;
   return {
     ok: drift.length === 0,
+    vacuous,
+    comparedHosts: vacuous ? [] : distinctHosts,
     hosts: selected,
     coverage: Object.fromEntries(selected.map(
       (h) => [h, { resources: perHost[h].sources.size,
