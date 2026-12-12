@@ -36,6 +36,12 @@ import { err } from '../errors.mjs';
 export {
   JOURNAL_RETENTION_DEFAULTS, JOURNAL_RETENTION_KEYS,
   validateJournalRetentionPolicy,
+  // Derived-artifact GC policy (task 290): validated by the same loader
+  // lane; consumed by the GC pass in index.mjs. Re-exported here so
+  // journal consumers keep one import surface for retention-shaped
+  // policy. It governs regenerable derived artifacts only — never
+  // records, snapshots, worklogs or checkpoints (see policy.mjs).
+  DERIVED_GC_DEFAULTS, DERIVED_GC_KEYS, validateDerivedGcPolicy,
 } from '../policy.mjs';
 
 const DAY_MS = 86400000;

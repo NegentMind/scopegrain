@@ -176,6 +176,41 @@ scopegrain journal legal-hold list --project PATH [--config REL]
 scopegrain journal legal-hold release OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT --expected-hold-digest HEX [--apply]
 ```
 
+### GC de derivados (tarea 290)
+
+El journal de records no tiene GC: nada de lo anterior borra evidencia.
+Lo que si se acumula sin politica es estado local derivado, y solo eso
+es lo que el GC de derivados puede eliminar, bajo el bloque cerrado
+`derivedGc` de `policy/operation-limits.json` (mismo loader que valida
+`journalRetention`; una clave desconocida o un TTL invalido fallan
+tipados `POLICY_MALFORMED` antes de enumerar o borrar nada):
+
+- `structureCacheTtlDays`: `<paths.state>/cache/{structure-index,
+  structure-status,catalog-fingerprint}.json` — caches regenerables;
+  borrarlos solo cuesta re-derivar.
+- `siemExportTtlDays`: copias de exportacion
+  `<paths.state>/integrity/siem-<from>-<to>-<digest16>.jsonl|.cef` —
+  re-emitibles desde el journal intacto en cualquier momento.
+- `orphanTempTtlDays`: temporales huerfanos de staging del propio
+  harness (`.head-*.tmp` / `.intent-*.tmp` del journal, `*.upd-*.tmp`,
+  `.scopegrain-tmp-*`, `<fichero>.tmp-<pid>`, `<fichero>.compacting`)
+  como hijos directos de la base del journal, `cache/` o `integrity/`.
+
+Cada clave admite `null` (por defecto: clase deshabilitada, nada se
+borra jamas — el comportamiento historico) o un entero `>= 0`: solo
+son elegibles los artefactos cuyo `mtime` supera esa edad; un `mtime`
+futuro (reloj desajustado) nunca es elegible. La superficie es API
+core: `previewDerivedGc(bound, {now})` enumera el conjunto candidato
+sin mutar nada, y `gcDerivedArtifacts(bound, {now, apply})` es dry-run
+por defecto; con `apply` re-planifica bajo el lock del journal y
+revalida cada fichero (regular, mismo `mtime`/tamano) inmediatamente
+antes de unlinkear, reportando en `failed` lo que cambio tras el plan.
+Nunca enumerable por construccion: `operations/`, `archive/`,
+`snapshots/`, `outbox/`, `legal-holds/`, checkpoints, claves de firma,
+records, sesiones ni verify-runs; ningun directorio se elimina. Un
+temporal `.intent-<operationId>-*.tmp` de una operacion con legal hold
+presente se salta siempre: el GC no toca nada de una operacion retenida.
+
 ## Proyeccion opcional y retiro local
 
 El unico `ack` normal lo produce la proyeccion a VantaDB. Si el proyecto no

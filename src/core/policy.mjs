@@ -256,6 +256,62 @@ export function validateJournalRetentionPolicy(value) {
   };
 }
 
+// Derived-artifact GC block (task 290): same closed loader lane as
+// journalRetention above, deliberately NOT inside that block — the 444
+// keys govern records-journal eligibility and must stay null-only for
+// evidence, while these keys govern only DERIVED local artifacts that
+// are regenerable by construction: the state cache files
+// (structure/catalog), SIEM export copies under integrity/, and
+// orphaned harness staging temps. A null TTL (the default) disables a
+// class entirely: nothing ages out, exactly the historical behaviour.
+// A non-negative integer only makes artifacts OLDER than the TTL
+// eligible for the journal GC pass (journal/index.mjs); it can never
+// reach records, snapshots, worklogs, checkpoints or signing keys —
+// those paths are simply never enumerated by the GC.
+export const DERIVED_GC_KEYS = Object.freeze([
+  'structureCacheTtlDays',
+  'siemExportTtlDays',
+  'orphanTempTtlDays',
+]);
+export const DERIVED_GC_DEFAULTS = Object.freeze({
+  structureCacheTtlDays: null,
+  siemExportTtlDays: null,
+  orphanTempTtlDays: null,
+});
+
+/**
+ * Validate and normalize the declared derivedGc block. Absence
+ * (undefined) yields the disabled defaults — pinned project copies
+ * authored before the field keep loading. A present-but-invalid block
+ * throws POLICY_MALFORMED (fail closed, never a silent fallback), so
+ * the GC pass refuses typed before enumerating or deleting anything.
+ */
+export function validateDerivedGcPolicy(value) {
+  const malformed = (message) => err('POLICY_MALFORMED',
+    `operation-limits.derivedGc: ${message}`);
+  if (value === undefined) return { ...DERIVED_GC_DEFAULTS };
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || (Object.getPrototypeOf(value) !== Object.prototype
+        && Object.getPrototypeOf(value) !== null)) {
+    throw malformed('must be a plain object');
+  }
+  for (const key of Object.keys(value)) {
+    if (!DERIVED_GC_KEYS.includes(key)) {
+      throw malformed(`unknown key '${key}'`);
+    }
+  }
+  const result = {};
+  for (const key of DERIVED_GC_KEYS) {
+    const ttl = value[key];
+    if (ttl !== undefined && ttl !== null
+        && (!Number.isSafeInteger(ttl) || ttl < 0)) {
+      throw malformed(`${key} must be a non-negative integer or null`);
+    }
+    result[key] = ttl ?? null;
+  }
+  return result;
+}
+
 // Authored operation limits (policy/operation-limits.json): document size
 // bounds, plan/session caps, capability flags (including the declared
 // gateCoverage scope above) and operational budget defaults applied when a
@@ -322,6 +378,15 @@ export function loadLimits(opts = {}) {
   // consumer can silently fall back to a laxer reading.
   if (d.journalRetention !== undefined) {
     validateJournalRetentionPolicy(d.journalRetention);
+  }
+  // Derived-artifact GC (task 290) is likewise a closed declarative
+  // block: absence keeps every class disabled (null TTLs), while a
+  // present-but-invalid block — unknown keys or malformed TTLs — fails
+  // closed here so no GC caller can silently fall back to a laxer
+  // reading. It can only ever schedule deletion of regenerable derived
+  // artifacts; records are never in its reach (see the validator).
+  if (d.derivedGc !== undefined) {
+    validateDerivedGcPolicy(d.derivedGc);
   }
   if (d.budgetDefaults !== undefined) {
     const b = d.budgetDefaults;

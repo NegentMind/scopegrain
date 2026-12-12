@@ -177,6 +177,42 @@ scopegrain journal legal-hold list --project PATH [--config REL]
 scopegrain journal legal-hold release OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT --expected-hold-digest HEX [--apply]
 ```
 
+### Derived GC (task 290)
+
+The records journal has no GC: nothing above deletes evidence. What
+does accumulate without a written policy is derived local state, and
+only that is what the derived GC may delete, under the closed
+`derivedGc` block of `policy/operation-limits.json` (same loader that
+validates `journalRetention`; an unknown key or an invalid TTL fails
+typed `POLICY_MALFORMED` before anything is enumerated or deleted):
+
+- `structureCacheTtlDays`: `<paths.state>/cache/{structure-index,
+  structure-status,catalog-fingerprint}.json` — regenerable caches;
+  deleting them only costs a re-derivation.
+- `siemExportTtlDays`: export copies under
+  `<paths.state>/integrity/siem-<from>-<to>-<digest16>.jsonl|.cef` —
+  re-emittable from the intact journal at any time.
+- `orphanTempTtlDays`: orphaned staging temps of the harness itself
+  (journal `.head-*.tmp` / `.intent-*.tmp`, `*.upd-*.tmp`,
+  `.scopegrain-tmp-*`, `<file>.tmp-<pid>`, `<file>.compacting`) as
+  direct children of the journal base, `cache/` or `integrity/`.
+
+Each key admits `null` (the default: class disabled, nothing is ever
+deleted — the historical behaviour) or a non-negative integer: only
+artifacts whose `mtime` is older than that age are eligible; a future
+`mtime` (clock skew) is never eligible. The surface is core API:
+`previewDerivedGc(bound, {now})` enumerates the candidate set without
+mutating anything, and `gcDerivedArtifacts(bound, {now, apply})` is a
+dry run by default; with `apply` it re-plans under the journal lock
+and revalidates each file (regular file, same `mtime`/size) right
+before unlinking, reporting in `failed` whatever changed after the
+plan. Never enumerable by construction: `operations/`, `archive/`,
+`snapshots/`, `outbox/`, `legal-holds/`, checkpoints, signing keys,
+records, sessions or verify-runs; no directory is ever removed. An
+`.intent-<operationId>-*.tmp` temp of an operation with a legal hold
+present is always skipped: GC never touches anything belonging to a
+held operation.
+
 ## Optional projection and local retirement
 
 The only normal `ack` comes from the VantaDB projection. When the project

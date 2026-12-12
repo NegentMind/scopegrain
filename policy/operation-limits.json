@@ -22,6 +22,11 @@
     "snapshotTtlDays": null,
     "worklogTtlDays": null
   },
+  "derivedGc": {
+    "structureCacheTtlDays": null,
+    "siemExportTtlDays": null,
+    "orphanTempTtlDays": null
+  },
   "budgetMeasures": "explicitly-recorded-operations-only",
   "tokenMeasures": "self-reported-unverified",
   "executesProjectCommands": false,

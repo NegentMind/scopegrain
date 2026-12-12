@@ -14,7 +14,8 @@ import { assertDestination, isSameOrAncestor, mkdirpVerified,
   renameInsideVerified, resolveInside } from '../paths.mjs';
 import { loadJournalPolicy, loadLimits } from '../policy.mjs';
 import {
-  journalOperationRetentionEligible, validateJournalRetentionPolicy,
+  journalOperationRetentionEligible, validateDerivedGcPolicy,
+  validateJournalRetentionPolicy,
 } from './retention.mjs';
 import { isJournalOperation, validateUpdateChange } from '../record-history.mjs';
 import { SECRET_INGEST_CODE, secretPatternTag } from '../secret-patterns.mjs';
@@ -1240,6 +1241,176 @@ export function previewJournalCompaction(bound,
     held: sel.held.length,
     kept: sel.kept.length,
   };
+}
+
+// --- Derived-artifact GC (task 290) -----------------------------------
+// The records journal itself has NO garbage collection: retention can
+// only delay intact archival (task 444) and the purge bands govern
+// derived plugin telemetry only (task 427). What DOES accumulate without
+// a written policy is derived local state, and that — only that — is
+// what this pass may delete, under the closed `derivedGc` block of
+// operation-limits.json (policy.mjs, same loader lane as 444):
+//   structureCache — <state>/cache/{structure-index,structure-status,
+//     catalog-fingerprint}.json: regenerable caches (a miss re-derives).
+//   siemExport — <state>/integrity/siem-<from>-<to>-<digest16>.jsonl|cef:
+//     export copies re-emittable from the intact journal at any time.
+//   orphanTemp — harness staging temps left by interrupted writes
+//     (journal `.head-*.tmp` / `.intent-*.tmp`, `*.upd-*.tmp`,
+//     `.scopegrain-tmp-*`, `<file>.tmp-<pid>`, `<file>.compacting`) as
+//     direct children of the journal base, cache or integrity dirs.
+// A null TTL disables its class entirely (the default: nothing is ever
+// deleted). Eligibility is mtime age against the injected `now`; a
+// future-dated mtime (clock skew) is never eligible — hardening only.
+// Records are unreachable by construction: operations/, archive/,
+// snapshots/, outbox/, legal-holds/, checkpoints and signing keys are
+// never enumerated, and no directory is ever removed. An orphan intent
+// temp naming an operation with a legal-hold file present is skipped
+// outright: GC never touches anything belonging to a held operation.
+// The policy is validated BEFORE the workspace read, the lock or any
+// enumeration, so a malformed block fails typed (POLICY_MALFORMED)
+// with zero effects. Apply re-plans under the journal lock and
+// revalidates each file (regular file, unchanged mtime/size) right
+// before unlinking; a file that changed since the plan is reported in
+// `failed`, never half-deleted.
+const GC_DAY_MS = 86400000;
+const DERIVED_CACHE_NAMES = new Set([
+  'structure-index.json', 'structure-status.json', 'catalog-fingerprint.json',
+]);
+const SIEM_EXPORT_NAME = /^siem-\d+-\d+-[0-9a-f]{16}\.(?:jsonl|cef)$/;
+const ORPHAN_TEMP_NAME = new RegExp('^(?:'
+  + '\\.(?:head|intent)-[^/]+\\.tmp'
+  + '|.*\\.upd-[0-9a-f-]+\\.tmp'
+  + '|.*\\.scopegrain-tmp-\\d+-[0-9a-f-]+\\.tmp'
+  + '|.*\\.tmp-\\d+(?:-[0-9a-f]+)?'
+  + '|.*\\.compacting)$');
+const INTENT_TEMP_OPERATION = /^\.intent-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/;
+
+function derivedGcPolicy() {
+  return validateDerivedGcPolicy(loadLimits().derivedGc);
+}
+
+function gcEligible(stat, ttlDays, nowMs) {
+  if (ttlDays === null) return false;
+  return stat.mtimeMs <= nowMs - ttlDays * GC_DAY_MS;
+}
+
+function gcScan(root, relDir, ttlDays, nowMs, nameEligible) {
+  if (ttlDays === null) return [];
+  const absDir = resolveInside(root, relDir, 'derived GC path');
+  const dirStat = lstatOrNull(absDir);
+  if (!dirStat || !dirStat.isDirectory()) return [];
+  const found = [];
+  for (const entry of readDirBounded(absDir, 10000).entries) {
+    if (!nameEligible(entry.name)) continue;
+    const stat = lstatOrNull(path.join(absDir, entry.name));
+    // Regular files only: symlinks, directories and special files are
+    // foreign territory for GC, never followed or removed.
+    if (!stat || !stat.isFile()) continue;
+    if (!gcEligible(stat, ttlDays, nowMs)) continue;
+    found.push({ rel: `${relDir}/${entry.name}`, bytes: stat.size,
+      mtimeMs: stat.mtimeMs });
+  }
+  found.sort((x, y) => (x.rel < y.rel ? -1 : x.rel > y.rel ? 1 : 0));
+  return found;
+}
+
+function derivedGcPlan(root, stateRel, policy, nowMs) {
+  const cacheRel = `${stateRel}/cache`;
+  const integrityRel = `${stateRel}/integrity`;
+  const journalRel = `${stateRel}/journal`;
+  // An orphan intent temp of an operation with a legal-hold file
+  // present is never eligible, whatever its age: the hold freezes
+  // everything belonging to that operation. Presence of the file is
+  // enough to skip (a malformed hold still freezes — fail closed).
+  const holdFrozenTemp = (name) => {
+    const match = INTENT_TEMP_OPERATION.exec(name);
+    if (!match) return false;
+    const holdAbs = resolveInside(root,
+      `${journalRel}/legal-holds/${match[1]}.json`, 'derived GC path');
+    return lstatOrNull(holdAbs) !== null;
+  };
+  const tempName = (name) => ORPHAN_TEMP_NAME.test(name) && !holdFrozenTemp(name);
+  return {
+    structureCache: gcScan(root, cacheRel, policy.structureCacheTtlDays,
+      nowMs, (name) => DERIVED_CACHE_NAMES.has(name)),
+    siemExport: gcScan(root, integrityRel, policy.siemExportTtlDays,
+      nowMs, (name) => SIEM_EXPORT_NAME.test(name)),
+    orphanTemp: [
+      ...gcScan(root, journalRel, policy.orphanTempTtlDays, nowMs, tempName),
+      ...gcScan(root, cacheRel, policy.orphanTempTtlDays, nowMs, tempName),
+      ...gcScan(root, integrityRel, policy.orphanTempTtlDays, nowMs, tempName),
+    ].sort((x, y) => (x.rel < y.rel ? -1 : x.rel > y.rel ? 1 : 0)),
+  };
+}
+
+function deleteDerivedFile(root, item) {
+  const abs = resolveInside(root, item.rel, 'derived GC path');
+  const stat = lstatOrNull(abs);
+  if (!stat || !stat.isFile() || stat.mtimeMs !== item.mtimeMs
+      || stat.size !== item.bytes) {
+    return { rel: item.rel, code: 'GC_RACE' };
+  }
+  try {
+    fs.unlinkSync(abs);
+  } catch (e) {
+    return { rel: item.rel, code: (e && e.code) || 'GC_FAILED' };
+  }
+  return null;
+}
+
+function emptyGcLists() {
+  return { structureCache: [], siemExport: [], orphanTemp: [] };
+}
+
+// Read-only preview of a derived GC pass: the exact candidate set the
+// apply path would delete at the same `now`, without the lock and
+// without mutating anything. Counts are selections over current
+// mtimes; apply re-plans under the lock before deleting.
+export function previewDerivedGc(bound, { now = undefined } = {}) {
+  const policy = derivedGcPolicy();
+  const at = retentionNow(now);
+  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  return { applied: false,
+    eligible: derivedGcPlan(projectRoot, stateRel, policy, Date.parse(at)) };
+}
+
+// Derived GC apply (dry by default): without `apply` it returns the
+// preview plan and deletes nothing. With `apply`, after re-validating
+// the policy and re-planning under the journal lock, it unlinks only
+// the listed regular files, each revalidated immediately before
+// deletion. Deletions already performed are reported in `deleted`;
+// per-file failures (changed since plan, unlink errors) are reported
+// in `failed` with their code — never silently swallowed.
+export function gcDerivedArtifacts(bound, { now = undefined,
+    apply = false } = {}) {
+  // Policy first: a malformed derivedGc block surfaces typed
+  // (POLICY_MALFORMED) before the workspace read, the lock or any
+  // deletion — invalid config has zero effects by construction.
+  const policy = derivedGcPolicy();
+  const at = retentionNow(now);
+  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  if (!apply) {
+    return { applied: false,
+      eligible: derivedGcPlan(projectRoot, stateRel, policy, Date.parse(at)),
+      deleted: emptyGcLists(), failed: [] };
+  }
+  const loc = location(bound);
+  const lock = acquire(loc);
+  try {
+    const plan = derivedGcPlan(projectRoot, stateRel, policy, Date.parse(at));
+    const deleted = emptyGcLists();
+    const failed = [];
+    for (const cls of ['structureCache', 'siemExport', 'orphanTemp']) {
+      for (const item of plan[cls]) {
+        const failure = deleteDerivedFile(projectRoot, item);
+        if (failure) failed.push(failure);
+        else deleted[cls].push(item.rel);
+      }
+    }
+    return { applied: true, eligible: plan, deleted, failed };
+  } finally {
+    release(loc, lock);
+  }
 }
 
 // Compaction with full archival (owner decision 2026-11-20): terminal
