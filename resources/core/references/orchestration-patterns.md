@@ -192,6 +192,60 @@ lifecycle (Pattern 4), read-heavy research with a small digest (Pattern 5).
 
 ---
 
+## Topology and lifecycle vocabulary
+
+Brief glossary fixing the words for the topologies and lifecycle points
+above. The topology names are borrowed as vocabulary only (task 424,
+claude-flow/Ruflo wording; licence unverified) — no runtime or memory is
+adopted. The canonical term wins in new docs and briefs; the "avoid"
+column lists synonyms that already collide or imply a mechanism this
+repo does not have. **Status** is literal: *implemented* names a mechanism
+in `src/` or a normative reference here; *host/experimental* is provided
+by some hosts, not by harness core; *not implemented* must not be claimed.
+
+### Topologies
+
+| Canonical term | Definition (anchored to this repo) | Maps to | Status; avoid |
+|---|---|---|---|
+| hierarchical (depth-1) | A lead/command dispatches personas or subagents that only report back, and the merge stays in the lead's context — orchestration depth at most 1. | Patterns 2–3; anti-pattern D bounds it | Implemented as discipline (`parallel-scope-guard`: dispatch depth ≤ 1), not as a runtime. Avoid "hierarchical swarm" or "coordinator tree" for multi-layer routing — that is anti-patterns A/D. |
+| fan-out with barrier | Independent, write-disjoint lanes run in one wave and fan-in waits for every member result, inspects the actual artifacts, and the wave gate decides before the next wave starts. | Pattern 3 + `references/parallel-scope-guard.md` (empty write intersection) + `references/wave-gate.md` | Implemented procedurally (lead fan-in + wave gate over `derivedWaves`). Avoid bare "parallel batch"/"swarm run" when the barrier is required, and avoid implying a sandbox barrier primitive — the runner has none. |
+| pipeline | Dependent steps run in a defined order, each consuming the previous step's output, with the user carrying context (or commit history) between steps. | Pattern 4; `pipeline` command modes `plan`/`task`/`run` | Implemented as user-driven commands. Avoid "automated pipeline" or "lifecycle orchestrator" as endorsed — that is anti-pattern C. Avoid "chain" unqualified: it also names a model-lane fallback chain. |
+| mesh (teammate mesh) | Peers share a task list and message each other, challenging each other's hypotheses until a consensus cause survives. | Worked example above (host teammate mode); no numbered pattern | Host/experimental only: harness core provides no peer-messaging runtime, and subagents cannot message each other. Avoid "mesh" for Pattern 3 fan-out and avoid implying a core mesh topology exists. |
+
+Patterns 1–2 are the degenerate depth-1 cases (no fan-out, no barrier):
+direct invocation and the single-persona command. Research isolation
+(Pattern 5) is a depth-1 hierarchical dispatch whose payload is a digest.
+
+### Fixed terms already in use
+
+| Canonical term | Definition (anchored to this repo) | Avoid |
+|---|---|---|
+| wave (ES: oleada) | The set of plan tasks at one Kahn dependency level (`derivedWaves` in `src/core/plans`), dispatched together only when their predicted write scopes are disjoint; waves are sequential by construction. | "Sprint"/"round" as synonyms in plan records; "batch" is generic prose only. |
+| lane — always qualify | (a) *write lane*: one wave member's disjoint predicted write scope (`parallel-scope-guard`). (b) *model lane*: the scalar model/variant or ordered fallback chain resolved per role/tier (`src/core/agent-routing.mjs`, tasks 359/360/397). The bare word names both mechanisms. | Unqualified "lane" in new briefs and docs — say "write lane" or "model lane". |
+| job | One declared command execution inside a sandbox (`JobSpec`: command, argv, cwd, env, timeout and capture bounds) ending in a terminal `JobResult` (`exited`/`timeout`/`spawn-error`); `runJobForTask` resolves, creates, execs and destroys around it (task 372, `src/runner/sandbox.mjs`). | Calling a task, a subagent session or a worker a "job" — a job is the sandbox unit, not the task unit. |
+| gate — always qualify | (a) *pre-action gate* (`task gate`): the machine decision asked before an edit-class tool runs — exit 0 allow, 2 deny, 3 require-gate, 1 error fail-closed; gate hosts are devin/opencode/antigravity (`src/hosts/gate-proposal.mjs`). (b) *wave gate*: the evidence-package close contract at a wave boundary (`references/wave-gate.md`). | Bare "gate" for any checkpoint or approval; name which gate, or it is ambiguous. |
+| risk hold | A persisted entry in the opt-in tool-risk queue (task 370): at/above the declared `minRisk`, medium/high is held (ask) and critical is denied, with a TTL; release requires a desk credential separate from the raising token — the raiser can never release its own hold. | Generic "hold"/"pause"/"lock"/"block" interchangeably. `STALL` is a lifecycle state, not a risk hold. |
+| stencil | Not a term of this repo (no occurrence in `src/` or `resources/` at the task-424 audit): do not import it as a synonym. | Using "stencil" for the nearest real mechanisms: a *scaffold* task that creates file boundaries before parallel lanes (`parallel-scope-guard`), or a catalog profile/template where one is actually named. |
+
+### Lifecycle hook points and runner primitives
+
+| Canonical point | What exists in this repo | Status; avoid |
+|---|---|---|
+| pre-task | Before dispatch: the predicted-scope/wave-formation check in PLAN (`parallel-scope-guard`) and methodology gates, plus declarative `before` hooks from `policy/hooks.json` projected into the packet (`hooksFor` in `src/core/workflows.mjs`). | The guard is a lead procedure; `before` hooks are advisory data the harness never executes (`src/core/hooks-policy.mjs`). Avoid "a pre-task hook runs…" for core. |
+| post-task | Declarative `after` hooks (same advisory projection, never executed by the harness); the real closing path is per-task contract commands, fresh review, and — on the runner path — the independent verifier policy over the terminal `JobResult` and observed artifacts, then the lead's close/STALL ladder. | The verifier (task 369, `src/runner/verifier-policy.mjs`) is evaluation, not a hook callback. Avoid "post-task hook" for any core execution. |
+| pre-tool / pre-action | Two distinct mechanisms: (1) `preAction`, the bounded executable layer in `hooks-policy` — closed `when` conditions over task metadata (`action`, `stateIn`, `scopeOverlapIn`, `dataClassificationIn`, `budgetExhausted`, …) mapped to `block`/`require-gate`/`record`, never argv or scripts; (2) the `task gate` host bridge asked *before* an edit-class tool runs on gate hosts. | Conflating `preAction` with the generic declarative `before` hook. `task gate` covers edit-class tools only — shell, network and MCP calls are not intercepted by it. |
+| post-tool | No executable post-tool hook exists in core (no `postAction` counterpart in `src/` at the task-424 audit). The nearest post-execution records are the verifier policy over the `JobResult` (task 369) and the gate-decision log of `task gate` outcomes — neither is a post-tool callback. | Claiming post-tool hooks fire in the harness. Mark the term foreign/experimental when an external vocabulary uses it. |
+
+Runner primitives behind "job" and the barrier vocabulary are the sandbox
+provider contract in `src/runner/sandbox.mjs` — `create → exec → destroy`,
+with `pause`/`checkpoint`/`restore`/`sync` declared on the same contract —
+and its realised path `runJobForTask` (resolve → create → exec → destroy,
+destroy failure never masks the job outcome). That lifecycle is per-job:
+it contains no wave, lane or barrier concept; those stay lead/wave-gate
+vocabulary above.
+
+---
+
 ## Anti-patterns
 
 ### A. Router persona ("meta-orchestrator")

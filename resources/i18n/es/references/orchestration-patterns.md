@@ -167,6 +167,7 @@ aplican:
 | Frontmatter por persona | Campos como `tools`, `model`, `disallowedTools`, `maxTurns` pueden honrarse solo en modo subagente — verifica el host. Si una persona depende de una skill o herramienta cargada, configúrala a nivel de sesión para que funcione en ambos modos. |
 | Agentes de solo lectura incorporados | Muchos hosts traen agentes explore/plan/general-purpose. No los redefinas; apila personas especialistas encima. |
 | Perillas de coste | Si el host permite selección de modelo por persona, modelos baratos para escaneos de cobertura y modelos fuertes para revisión de seguridad es una optimización legítima. |
+| Enrutamiento declarativo | Una tabla de routing del proyecto (`.scopegrain/policy/agent-routing.json`) puede mapear prefijos de clave de tarea/plan o dominios de backlog a `agentRole` y `requiredCapabilities` base. Es un dato consumido cuando el orquestador construye un brief, no una persona router ni un mecanismo de ejecución. Gana la primera regla coincidente; sin coincidencias se conserva el rol declarado/default. |
 
 ### Ejemplo desarrollado: modo teammate para depuración de hipótesis en competencia
 
@@ -202,6 +203,64 @@ como un snippet en su lugar.
 diff conocido (fan-out), una perspectiva sobre un artefacto (invocación
 directa), ciclo de vida secuencial (Patrón 4), investigación de mucha
 lectura con un digest pequeño (Patrón 5).
+
+---
+
+## Vocabulario de topologías y ciclo de vida
+
+Glosario breve que fija los términos para las topologías y los puntos de
+ciclo de vida anteriores. Los nombres de topología se toman solo como
+vocabulario (tarea 424, redacción de claude-flow/Ruflo; licencia por
+verificar) — no se adopta ningún runtime ni memoria. El término canónico
+prevalece en documentos y briefs nuevos; la columna «evitar» recoge
+sinónimos que ya colisionan o insinúan un mecanismo que este repo no
+tiene. El **estado** es literal: *implementado* nombra un mecanismo en
+`src/` o una referencia normativa aquí; *host/experimental* lo provee
+algún host, no el núcleo del harness; *no implementado* no debe
+reclamarse.
+
+### Topologías
+
+| Término canónico | Definición (anclada a este repo) | Corresponde a | Estado; evitar |
+|---|---|---|---|
+| hierarchical (depth-1) (jerárquica, profundidad 1) | Un lead/comando despacha personas o subagentes que solo reportan de vuelta, y el merge queda en el contexto del lead — profundidad de orquestación como máximo 1. | Patrones 2–3; lo acota el anti-patrón D | Implementado como disciplina (`parallel-scope-guard`: profundidad de despacho ≤ 1), no como runtime. Evitar «jerarquía swarm» o «árbol de coordinadores» para routing multicapa — eso es el anti-patrón A/D. |
+| fan-out with barrier (fan-out con barrera) | Lanes independientes con escrituras disjuntas corren en una misma oleada y el fan-in espera el resultado de cada miembro, inspecciona los artefactos reales y la wave gate decide antes de que empiece la siguiente oleada. | Patrón 3 + `references/parallel-scope-guard.md` (intersección de escrituras vacía) + `references/wave-gate.md` | Implementado procedimentalmente (fan-in del lead + wave gate sobre `derivedWaves`). Evitar «batch paralelo»/«corrida swarm» a secas cuando se exige la barrera, y evitar insinuar una primitiva de barrera del sandbox — el runner no tiene ninguna. |
+| pipeline | Pasos dependientes en un orden definido, cada uno consumiendo la salida del anterior, con el usuario transportando el contexto (o el historial de commits) entre pasos. | Patrón 4; modos `plan`/`task`/`run` del comando `pipeline` | Implementado como comandos dirigidos por el usuario. Evitar «pipeline automatizado» u «orquestador de ciclo de vida» como endosado — eso es el anti-patrón C. Evitar «chain» sin calificar: también nombra la cadena fallback de un model lane. |
+| mesh (teammate mesh) | Pares que comparten una lista de tareas y se mensajean entre sí, desafiando las hipótesis ajenas hasta que sobrevive una causa de consenso. | Ejemplo desarrollado arriba (modo teammate del host); ningún patrón numerado | Solo host/experimental: el núcleo del harness no provee runtime de mensajería entre pares, y los subagentes no pueden mensajearse entre sí. Evitar «mesh» para el fan-out del Patrón 3 y evitar insinuar que existe una topología mesh del núcleo. |
+
+Los Patrones 1–2 son los casos degenerados de profundidad 1 (sin fan-out,
+sin barrera): invocación directa y comando de persona única. El
+aislamiento de investigación (Patrón 5) es un despacho jerárquico de
+profundidad 1 cuya carga útil es un digest.
+
+### Términos fijos ya en uso
+
+| Término canónico | Definición (anclada a este repo) | Evitar |
+|---|---|---|
+| wave (oleada) | El conjunto de tareas del plan en un nivel de Kahn (`derivedWaves` en `src/core/plans`), despachadas juntas solo cuando sus ámbitos de escritura predichos son disjuntos; las oleadas son secuenciales por construcción. | «Sprint»/«ronda» como sinónimos en los registros del plan; «batch» es solo prosa genérica. |
+| lane — siempre calificar | (a) *write lane*: el ámbito de escritura predicho y disjunto de un miembro de la oleada (`parallel-scope-guard`). (b) *model lane*: el modelo/variante escalar o la cadena fallback ordenada resuelta por rol/nivel (`src/core/agent-routing.mjs`, tareas 359/360/397). La palabra a secas nombra ambos mecanismos. | «Lane» sin calificar en briefs y documentos nuevos — decir «write lane» o «model lane». |
+| job | Una ejecución declarada de un comando dentro de un sandbox (`JobSpec`: comando, argv, cwd, env, timeout y cotas de captura) que termina en un `JobResult` terminal (`exited`/`timeout`/`spawn-error`); `runJobForTask` lo resuelve, crea, ejecuta y destruye (tarea 372, `src/runner/sandbox.mjs`). | Llamar «job» a una tarea, una sesión de subagente o un worker — un job es la unidad del sandbox, no la unidad de tarea. |
+| gate — siempre calificar | (a) *pre-action gate* (`task gate`): la decisión de máquina consultada antes de que corra una herramienta de clase edición — salida 0 permitir, 2 denegar, 3 require-gate, 1 error fail-closed; los hosts gate son devin/opencode/antigravity (`src/hosts/gate-proposal.mjs`). (b) *wave gate*: el contrato de cierre con paquete de evidencia en la frontera de la oleada (`references/wave-gate.md`). | «Gate» a secas para cualquier checkpoint o aprobación; nombrar qué gate, o es ambiguo. |
+| risk hold | Una entrada persistida en la cola opt-in de riesgo de herramienta (tarea 370): al superar el `minRisk` declarado, medium/high queda held (preguntar) y critical se deniega, con TTL; la liberación exige una credencial de desk separada del token que levantó el hold — quien lo levanta nunca puede liberarlo. | «Hold»/«pausa»/«lock»/«block» genéricos e intercambiables. `STALL` es un estado del ciclo de vida, no un risk hold. |
+| stencil | No es un término de este repo (sin ocurrencias en `src/` ni `resources/` en la auditoría de la tarea 424): no importarlo como sinónimo. | Usar «stencil» para los mecanismos reales más cercanos: una tarea *scaffold* que crea las fronteras de fichero antes de las lanes paralelas (`parallel-scope-guard`), o un perfil/plantilla de catálogo donde exista uno nombrado. |
+
+### Puntos de lifecycle de hooks y primitivas del runner
+
+| Punto canónico | Qué existe en este repo | Estado; evitar |
+|---|---|---|
+| pre-task | Antes del despacho: la comprobación de ámbito predicho/formación de oleada en PLAN (`parallel-scope-guard`) y los gates de metodología, más los hooks declarativos `before` de `policy/hooks.json` proyectados en el paquete (`hooksFor` en `src/core/workflows.mjs`). | La comprobación es un procedimiento del lead; los hooks `before` son datos asesores que el harness nunca ejecuta (`src/core/hooks-policy.mjs`). Evitar «un hook pre-task ejecuta…» para el núcleo. |
+| post-task | Hooks declarativos `after` (misma proyección asesora, nunca ejecutados por el harness); la vía real de cierre es comandos de contrato por tarea, revisión fresca y — en la ruta del runner — la política de verificador independiente sobre el `JobResult` terminal y los artefactos observados, y luego el cierre/STALL del lead. | El verificador (tarea 369, `src/runner/verifier-policy.mjs`) es evaluación, no un callback de hook. Evitar «hook post-task» para cualquier ejecución del núcleo. |
+| pre-tool / pre-action | Dos mecanismos distintos: (1) `preAction`, la capa ejecutable acotada de `hooks-policy` — condiciones `when` cerradas sobre metadatos de la tarea (`action`, `stateIn`, `scopeOverlapIn`, `dataClassificationIn`, `budgetExhausted`, …) mapeadas a `block`/`require-gate`/`record`, nunca argv ni scripts; (2) el puente host de `task gate` consultado *antes* de que corra una herramienta de clase edición en los hosts gate. | Confundir `preAction` con el hook declarativo genérico `before`. `task gate` cubre solo herramientas de clase edición — no intercepta shell, red ni llamadas MCP. |
+| post-tool | No existe ningún hook post-tool ejecutable en el núcleo (sin contraparte `postAction` en `src/` en la auditoría de la tarea 424). Los registros posteriores a la ejecución más cercanos son la política de verificador sobre el `JobResult` (tarea 369) y el log de decisiones gate de los resultados de `task gate` — ninguno es un callback post-tool. | Reclamar que hooks post-tool se disparan en el harness. Marcar el término como ajeno/experimental cuando un vocabulario externo lo use. |
+
+Las primitivas del runner detrás de «job» y del vocabulario de barrera
+son el contrato de proveedor sandbox en `src/runner/sandbox.mjs` —
+`create → exec → destroy`, con `pause`/`checkpoint`/`restore`/`sync`
+declarados en el mismo contrato — y su ruta realizada `runJobForTask`
+(resolver → crear → ejecutar → destruir, sin que un fallo de destroy
+enmascare el resultado del job). Ese ciclo es por job: no contiene
+ningún concepto de oleada, lane o barrera; esos quedan como vocabulario
+del lead y la wave gate, arriba.
 
 ---
 
