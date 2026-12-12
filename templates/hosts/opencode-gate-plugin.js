@@ -7,6 +7,13 @@ const BRIDGE_PATH = "{{bridgePath}}";
 const NODE_PATH = "{{nodePath}}";
 const TIMEOUT_MS = 12000;
 const EDIT_TOOLS = new Set(['edit', 'write', 'patch']);
+// Task 370 (opt-in, rendered per machine): when true, bash-class surfaces
+// are additionally forwarded to the bridge for deterministic risk scoring.
+// When false (the default render) this plugin behaves exactly as before:
+// edit-class tools only, shell execution out of scope.
+const RISK_HOLD_ENABLED = {{riskHoldEnabled}};
+const RISK_SHELL_TOOLS = new Set(['bash', 'shell']);
+const RISK_EVALUATE_ACTIONS = new Set(['bash']);
 
 function fail(reason) {
   return { decision: 'deny', reason: `scopegrain gate: ${reason}` };
@@ -52,10 +59,14 @@ export default {
       try {
         await permissionHook.call(ctx.permission, 'evaluate', (event) => {
           try {
-            if (event.action !== 'edit') return;
+            if (event.action !== 'edit'
+                && !(RISK_HOLD_ENABLED && RISK_EVALUATE_ACTIONS.has(event.action))) return;
             const decision = bridgeDecision({
               action: event.action,
+              tool: event.tool ?? event.action,
               resources: event.resources ?? [],
+              input: event.input ?? null,
+              command: event.command ?? null,
               sessionID: event.sessionID,
             });
           // A gate denial/error is absolute. A gate allow does not weaken the
@@ -87,7 +98,8 @@ export default {
     if (typeof toolHook === 'function') {
       try {
         await toolHook.call(ctx.tool, 'execute.before', (event) => {
-          if (!EDIT_TOOLS.has(event.tool)) return;
+          if (!EDIT_TOOLS.has(event.tool)
+              && !(RISK_HOLD_ENABLED && RISK_SHELL_TOOLS.has(event.tool))) return;
           const decision = bridgeDecision({ tool: event.tool, input: event.input });
           if (decision.decision !== 'allow') {
             throw new Error(decision.reason || 'scopegrain task gate denied the edit');

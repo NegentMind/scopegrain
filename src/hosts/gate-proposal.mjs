@@ -6,9 +6,12 @@
 // installation happens only through the explicit `host activate --apply`
 // consent path. Nothing here writes a host root directly.
 import path from 'node:path';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { err } from '../core/errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../core/fsx.mjs';
-import { resolveInside, toCanonicalRelative } from '../core/paths.mjs';
+import { acquireVerifiedLock, releaseVerifiedLock } from '../core/locks.mjs';
+import { mkdirpVerified, resolveInside, toCanonicalRelative } from '../core/paths.mjs';
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
 import { loadLimits } from '../core/policy.mjs';
@@ -23,6 +26,511 @@ const GATE_EXIT = {
   0: 'allow', 2: 'deny', 3: 'require-gate (advisory: host should ask the user)',
   1: 'error — fail-closed: a hook must treat non-zero as block',
 };
+
+// ---------------------------------------------------------------------------
+// Tool-risk scoring (task 370): typed, deterministic, pattern-based. No LLM
+// in the hot path. `scoreToolRisk` and `riskThresholdDecision` are written
+// self-contained (no module-scope references) because their source text is
+// injected into the generated OpenCode gate bridge at render time — one
+// implementation, no drifted copy in the template. Levels are closed:
+// low < medium < high < critical. Inputs are host payload fragments:
+// { tool?, action?, resources?, paths?, input?, command?, commands? }.
+// ---------------------------------------------------------------------------
+export const TOOL_RISK_LEVELS = Object.freeze(['low', 'medium', 'high', 'critical']);
+
+export function scoreToolRisk(input) {
+  const levels = ['low', 'medium', 'high', 'critical'];
+  const scores = { low: 10, medium: 40, high: 70, critical: 100 };
+  const rank = (level) => levels.indexOf(level);
+  const reasons = [];
+  let level = 'low';
+  const raise = (next, code) => {
+    if (rank(next) > rank(level)) level = next;
+    if (code && !reasons.includes(code)) reasons.push(code);
+  };
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    return { level: 'medium', score: 40, reasons: ['unclassified-surface'], tool: null };
+  }
+  const tool = String(input.tool ?? input.action ?? '').toLowerCase();
+  const paths = [];
+  for (const list of [input.resources, input.paths]) {
+    if (Array.isArray(list)) {
+      for (const item of list) if (typeof item === 'string') paths.push(item);
+    }
+  }
+  const commands = [];
+  const rawCommands = [input.command,
+    ...(Array.isArray(input.commands) ? input.commands : [])];
+  for (const text of rawCommands) {
+    if (typeof text === 'string') commands.push(text);
+  }
+  const inner = input.input && typeof input.input === 'object' && !Array.isArray(input.input)
+    ? input.input : null;
+  if (inner && typeof inner.command === 'string') commands.push(inner.command);
+
+  const editClass = /(edit|write|patch)/.test(tool);
+  const shellClass = ['bash', 'shell', 'sh', 'zsh', 'powershell', 'pwsh', 'exec'].includes(tool);
+  if (editClass) {
+    if (!reasons.includes('edit-class')) reasons.push('edit-class');
+  } else if (shellClass) {
+    raise('medium', 'shell-class');
+  } else if (tool !== '') {
+    // R2a (fresh review): an unknown non-empty tool class is an
+    // unclassifiable surface and scores medium — never low by default.
+    // A wholly absent tool keeps the low baseline below (only pattern
+    // floors raise it); that asymmetry is deliberate and pinned by test.
+    raise('medium', 'other-tool-class');
+  }
+  if (tool === '' && paths.length === 0 && commands.length === 0) {
+    raise('medium', 'unclassified-surface');
+  }
+
+  for (const rawPath of paths) {
+    const norm = rawPath.replace(/\\/g, '/').toLowerCase();
+    const segments = norm.split('/').filter((s) => s !== '');
+    const base = segments.at(-1) ?? '';
+    const keyMaterial = segments.includes('.ssh') || segments.includes('.aws')
+      || /^id_(rsa|dsa|ecdsa|ed25519)/.test(base)
+      || base === '.env' || base.startsWith('.env.')
+      || /\.(pem|key|p12|pfx|keystore|kdbx)$/.test(base);
+    if (keyMaterial) raise('critical', 'credential-file');
+    else if (/credential|secret|token/.test(base)) raise('high', 'credential-file');
+    if (segments.includes('..')) raise('medium', 'path-traversal');
+    const gh = segments.indexOf('.github');
+    if (gh !== -1 && segments[gh + 1] === 'workflows') raise('medium', 'ci-workflow');
+  }
+  if (paths.length >= 25) raise('high', 'mass-surface');
+  else if (paths.length >= 8) raise('medium', 'multi-surface');
+
+  for (const command of commands) {
+    const lc = command.toLowerCase();
+    const network = /\b(curl|wget|nc|ncat|socat|scp|sftp|ftp|invoke-webrequest|invoke-restmethod)\b/.test(lc);
+    const credentialAccess = /(\.env\b|credentials?|id_rsa|id_ed25519|\.pem\b|secret)/.test(lc);
+    if (/\brm\b/.test(lc)) {
+      if (/--recursive|-[a-z]*r/.test(lc)) {
+        const broad = /(\s\/(\s|$)|~(\/|$)|(\s|^)~($|\s)|\$home|\/\*|\.\.|\*)/.test(lc)
+          || /^[a-z]:\\(\s|$)/.test(lc.trim());
+        if (broad) raise('critical', 'rm-recursive-broad');
+        else raise('high', 'rm-recursive');
+      } else {
+        raise('medium', 'rm-file');
+      }
+    }
+    if (/\bsudo\b/.test(lc)) {
+      if (/\bsudo\s+(rm|sh|bash|chmod|chown|dd|mv|cp)\b/.test(lc)) {
+        raise('critical', 'sudo-destructive');
+      } else {
+        raise('high', 'sudo');
+      }
+    }
+    const push = /git\s+push\b([^|;&]*)/.exec(lc);
+    if (push && /(--force\b|--force-with-lease|\s-f\b)/.test(push[1])) {
+      const refs = push[1].split(/\s+/).filter((t) => t !== '' && !t.startsWith('-')
+        && t !== 'origin' && t !== 'upstream');
+      if (refs.includes('main') || refs.includes('master') || refs.length === 0) {
+        raise('critical', 'force-push-unscoped');
+      } else {
+        raise('high', 'force-push');
+      }
+    }
+    if (/\b(curl|wget)\b/.test(lc) && /\|\s*(sh|bash|zsh|pwsh|powershell)\b/.test(lc)) {
+      raise('critical', 'download-exec');
+    }
+    if (credentialAccess && network) raise('critical', 'credential-exfiltration');
+    else if (credentialAccess) raise('high', 'credential-access');
+    else if (network && /\s(-d|--data|--data-binary|--upload-file|--form|-f)\b/.test(lc)) {
+      raise('high', 'network-upload');
+    }
+    if (/\bmkfs\b|\bdd\s+if=|\bformat\s+[a-z]:/.test(lc)) raise('critical', 'disk-destroy');
+    if (/\b(chmod|icacls)\b[^|;&]*\b777\b/.test(lc)) raise('high', 'permissive-mode');
+    else if (/\b(chmod|chown)\b/.test(lc)) raise('medium', 'permission-change');
+    if (/\b(shutdown|reboot|halt|poweroff)\b/.test(lc)) raise('high', 'power-control');
+    if (/git\s+reset\s+--hard|git\s+clean\b[^|;&]*-[a-z]*f|git\s+(checkout|restore)\s+\./.test(lc)) {
+      raise('medium', 'git-destructive');
+    }
+  }
+  return {
+    level,
+    score: scores[level],
+    reasons,
+    tool: tool === '' ? null : tool,
+  };
+}
+
+// min_risk rule: below the threshold the risk gate does not interfere
+// ('none' — the existing task-gate decision stands); at/above it the call
+// is held ('hold' -> ask); critical is always 'deny' when the opt-in is on.
+// A null min_risk means the extension is disabled.
+export function riskThresholdDecision(level, minRisk) {
+  const levels = ['low', 'medium', 'high', 'critical'];
+  const bad = (message) => {
+    const error = new Error(message);
+    error.code = 'INVALID_VALUE';
+    throw error;
+  };
+  if (!levels.includes(level)) bad("unknown risk level '" + String(level) + "'");
+  if (minRisk === null || minRisk === undefined) return 'none';
+  if (!levels.includes(minRisk)) bad("unknown min_risk '" + String(minRisk) + "'");
+  if (levels.indexOf(level) < levels.indexOf(minRisk)) return 'none';
+  return level === 'critical' ? 'deny' : 'hold';
+}
+
+const TOOL_RISK_SCORER_SOURCE =
+  `${scoreToolRisk.toString()}\n${riskThresholdDecision.toString()}\n`;
+
+// ---------------------------------------------------------------------------
+// Persisted risk-hold queue (task 370): append-only JSONL at
+// <paths.state>/gate-holds.jsonl. One line per transition (held / released
+// / expired); the effective entry is the last line per id. Stateless by
+// design: any process death (including a kill) leaves the held line on
+// disk, and a fresh reader derives ask/deny — never allow — until a
+// release carrying a credential separate from the hold token is appended.
+// This queue is deliberately NOT the 553 gate-decision log: that log (with
+// its hash chain, read via `memory list --log gate-decisions`) records
+// `task gate` outcomes, while this file records risk holds and their desk
+// releases, each with its actor.
+// ---------------------------------------------------------------------------
+export const RISK_HOLD_TTL_MS = Object.freeze({
+  medium: 30 * 60 * 1000,
+  high: 15 * 60 * 1000,
+  critical: 5 * 60 * 1000,
+});
+
+const HOLD_LINE_KEYS = [
+  'schemaVersion', 'kind', 'id', 'at', 'actor', 'host', 'tool', 'level',
+  'reasons', 'paths', 'status', 'expiresAt', 'holdDigest', 'releaseDigest',
+];
+const HOLD_STATUSES = new Set(['held', 'released', 'expired']);
+const HOLD_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HOLD_SHA256_RE = /^[0-9a-f]{64}$/;
+const HOLD_ACTOR_RE = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
+const HOLD_HOST_RE = /^[a-z][a-z0-9-]{0,31}$/;
+const HOLD_TOKEN_RE = /^[^\s]{1,64}$/;
+const HOLD_CODE_RE = /^[a-z][a-z0-9-]{0,63}$/;
+
+export function riskHoldQueueRel(ctx) {
+  return `${ctx.config.paths.state}/gate-holds.jsonl`;
+}
+
+function riskHoldQueueAbs(ctx) {
+  return resolveInside(ctx.projectRoot, riskHoldQueueRel(ctx), 'risk hold queue');
+}
+
+function sha256Hex(text) {
+  return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function canonicalIso(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+    && new Date(Date.parse(value)).toISOString() === value;
+}
+
+function validateHoldActor(actor) {
+  if (typeof actor !== 'string' || !HOLD_ACTOR_RE.test(actor)) {
+    throw err('INVALID_VALUE',
+      'risk hold actor must be a token like host:<name> or desk:<name>');
+  }
+}
+
+function validateHoldLine(record, label) {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    throw err('RISK_HOLD_MALFORMED', `${label} is not an object`);
+  }
+  for (const key of Object.keys(record)) {
+    if (!HOLD_LINE_KEYS.includes(key)) {
+      throw err('RISK_HOLD_MALFORMED', `${label} has unknown key '${key}'`);
+    }
+  }
+  for (const key of HOLD_LINE_KEYS) {
+    if (!Object.hasOwn(record, key)) {
+      throw err('RISK_HOLD_MALFORMED', `${label} is missing '${key}'`);
+    }
+  }
+  if (record.schemaVersion !== 1 || record.kind !== 'risk-hold') {
+    throw err('RISK_HOLD_MALFORMED', `${label} has wrong schemaVersion/kind`);
+  }
+  if (!HOLD_UUID_RE.test(record.id ?? '') || !canonicalIso(record.at)
+      || !canonicalIso(record.expiresAt)) {
+    throw err('RISK_HOLD_MALFORMED', `${label} has invalid id/at/expiresAt`);
+  }
+  if (typeof record.actor !== 'string' || !HOLD_ACTOR_RE.test(record.actor)) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.actor is invalid`);
+  }
+  if (record.host !== null
+      && (typeof record.host !== 'string' || !HOLD_HOST_RE.test(record.host))) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.host is invalid`);
+  }
+  if (record.tool !== null
+      && (typeof record.tool !== 'string' || !HOLD_TOKEN_RE.test(record.tool))) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.tool is invalid`);
+  }
+  if (!TOOL_RISK_LEVELS.includes(record.level)) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.level is invalid`);
+  }
+  if (!Array.isArray(record.reasons) || record.reasons.length > 16
+      || !record.reasons.every((r) => typeof r === 'string' && HOLD_CODE_RE.test(r))) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.reasons are invalid`);
+  }
+  if (!Array.isArray(record.paths) || record.paths.length > 64
+      || !record.paths.every((p) => typeof p === 'string' && p !== ''
+        && p.length <= 1024 && !/[\r\n\u0000]/.test(p))) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.paths are invalid`);
+  }
+  if (!HOLD_STATUSES.has(record.status)) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.status is invalid`);
+  }
+  if (!HOLD_SHA256_RE.test(record.holdDigest ?? '')) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.holdDigest is invalid`);
+  }
+  if (record.releaseDigest !== null
+      && !HOLD_SHA256_RE.test(record.releaseDigest ?? '')) {
+    throw err('RISK_HOLD_MALFORMED', `${label}.releaseDigest is invalid`);
+  }
+}
+
+function sleepHoldMs(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function appendHoldLine(ctx, record) {
+  validateHoldLine(record, 'risk hold line');
+  const stateAbs = resolveInside(
+    ctx.projectRoot, ctx.config.paths.state, 'paths.state');
+  mkdirpVerified(ctx.projectRoot, stateAbs);
+  const abs = riskHoldQueueAbs(ctx);
+  const lockAbs = `${abs}.lock`;
+  const deadline = Date.now() + 3000;
+  let lock;
+  for (;;) {
+    try {
+      lock = acquireVerifiedLock(lockAbs, 'RISK_HOLD_LOCKED',
+        'risk-hold queue is locked by another live writer');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'RISK_HOLD_LOCKED' || Date.now() >= deadline) throw e;
+      sleepHoldMs(25);
+    }
+  }
+  let failure;
+  try {
+    resolveInside(ctx.projectRoot, riskHoldQueueRel(ctx), 'risk hold queue');
+    const line = `${JSON.stringify(record)}\n`;
+    const bytes = Buffer.from(line, 'utf8');
+    const fd = fs.openSync(abs, 'a');
+    try {
+      let offset = 0;
+      while (offset < bytes.length) {
+        const count = fs.writeSync(fd, bytes, offset, bytes.length - offset);
+        if (count <= 0) throw err('WRITE_FAILED', 'risk hold append made no progress');
+        offset += count;
+      }
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (e) {
+    failure = e;
+  } finally {
+    try { releaseVerifiedLock(lock); } catch (e) { if (!failure) failure = e; }
+  }
+  if (failure) throw failure;
+  return record;
+}
+
+export function appendRiskHold(ctx, fields) {
+  if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) {
+    throw err('INVALID_VALUE', 'risk hold must be an object');
+  }
+  const allowed = ['actor', 'host', 'tool', 'level', 'reasons', 'paths',
+    'holdToken', 'expiresAt', 'id'];
+  for (const key of Object.keys(fields)) {
+    if (!allowed.includes(key)) {
+      throw err('INVALID_VALUE', `risk hold received unknown key '${key}'`);
+    }
+  }
+  validateHoldActor(fields.actor);
+  const level = fields.level;
+  if (!['medium', 'high', 'critical'].includes(level)) {
+    throw err('INVALID_VALUE',
+      'risk hold level must be medium|high|critical (low is never held)');
+  }
+  if (fields.host !== undefined && fields.host !== null
+      && (typeof fields.host !== 'string' || !HOLD_HOST_RE.test(fields.host))) {
+    throw err('INVALID_VALUE', 'risk hold host must be a host token or null');
+  }
+  if (fields.tool !== undefined && fields.tool !== null
+      && (typeof fields.tool !== 'string' || !HOLD_TOKEN_RE.test(fields.tool))) {
+    throw err('INVALID_VALUE', 'risk hold tool must be a single token or null');
+  }
+  const reasons = fields.reasons ?? [];
+  if (!Array.isArray(reasons) || reasons.length > 16
+      || !reasons.every((r) => typeof r === 'string' && HOLD_CODE_RE.test(r))) {
+    throw err('INVALID_VALUE', 'risk hold reasons must be reason codes');
+  }
+  const paths = fields.paths ?? [];
+  if (!Array.isArray(paths) || paths.length > 64
+      || !paths.every((p) => typeof p === 'string' && p !== ''
+        && p.length <= 1024 && !/[\r\n\u0000]/.test(p))) {
+    throw err('INVALID_VALUE', 'risk hold paths must be short path strings');
+  }
+  if (typeof fields.holdToken !== 'string' || fields.holdToken === ''
+      || fields.holdToken.length > 256) {
+    throw err('INVALID_VALUE',
+      'risk hold requires the raising process token (holdToken); only its digest is stored');
+  }
+  const id = fields.id ?? crypto.randomUUID();
+  if (!HOLD_UUID_RE.test(id ?? '')) {
+    throw err('INVALID_VALUE', 'risk hold id must be a UUID');
+  }
+  const now = new Date();
+  const expiresAt = fields.expiresAt ?? new Date(
+    now.getTime() + RISK_HOLD_TTL_MS[level]).toISOString();
+  if (!canonicalIso(expiresAt)) {
+    throw err('INVALID_VALUE', 'risk hold expiresAt must be canonical ISO');
+  }
+  return appendHoldLine(ctx, {
+    schemaVersion: 1,
+    kind: 'risk-hold',
+    id,
+    at: now.toISOString(),
+    actor: fields.actor,
+    host: fields.host ?? null,
+    tool: fields.tool ?? null,
+    level,
+    reasons: [...reasons],
+    paths: [...paths],
+    status: 'held',
+    expiresAt,
+    holdDigest: sha256Hex(fields.holdToken),
+    releaseDigest: null,
+  });
+}
+
+export function listRiskHolds(ctx) {
+  const abs = riskHoldQueueAbs(ctx);
+  const out = { path: riskHoldQueueRel(ctx), entries: [], count: 0 };
+  const stat = lstatOrNull(abs);
+  if (!stat) return out;
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw err('RISK_HOLD_MALFORMED', 'risk-hold queue is not a regular file');
+  }
+  const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('DOCUMENT_TOO_LARGE', 'risk-hold queue exceeds document limit');
+  }
+  const text = decodeUtf8Strict(
+    limited.content, 'RISK_HOLD_MALFORMED', 'risk-hold queue');
+  const byId = new Map();
+  for (const [index, raw] of text.split('\n').entries()) {
+    if (raw.trim() === '') continue;
+    let record;
+    try {
+      record = JSON.parse(raw);
+    } catch {
+      throw err('RISK_HOLD_MALFORMED',
+        `risk-hold queue line ${index + 1} is malformed JSON`);
+    }
+    validateHoldLine(record, `risk-hold queue line ${index + 1}`);
+    byId.set(record.id, record); // append-only: last transition wins
+  }
+  out.entries = [...byId.values()];
+  out.count = out.entries.length;
+  return out;
+}
+
+// Derive the effective decision for a stored hold. A held or expired hold
+// NEVER derives allow on its own — only an explicit released transition
+// (appended by a separate desk credential) does. Expiry is fail-closed for
+// every level (critical included): past expiresAt the answer is deny.
+export function deriveRiskHoldDecision(entry, nowMs = Date.now()) {
+  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+    throw err('INVALID_VALUE', 'risk hold entry must be an object');
+  }
+  if (!HOLD_STATUSES.has(entry.status)
+      || !TOOL_RISK_LEVELS.includes(entry.level)
+      || !canonicalIso(entry.expiresAt)) {
+    throw err('INVALID_VALUE', 'risk hold entry is malformed');
+  }
+  if (entry.status === 'released') return 'allow';
+  if (entry.status === 'expired') return 'deny';
+  if (nowMs > Date.parse(entry.expiresAt)) return 'deny';
+  return entry.level === 'critical' ? 'deny' : 'ask';
+}
+
+export function releaseRiskHold(ctx, fields) {
+  if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) {
+    throw err('INVALID_VALUE', 'risk hold release must be an object');
+  }
+  for (const key of Object.keys(fields)) {
+    if (!['id', 'actor', 'credential', 'now'].includes(key)) {
+      throw err('INVALID_VALUE', `risk hold release received unknown key '${key}'`);
+    }
+  }
+  if (!HOLD_UUID_RE.test(fields.id ?? '')) {
+    throw err('INVALID_VALUE', 'risk hold release id must be a UUID');
+  }
+  validateHoldActor(fields.actor);
+  if (typeof fields.credential !== 'string' || fields.credential === ''
+      || fields.credential.length > 256) {
+    throw err('INVALID_VALUE', 'risk hold release requires a desk credential');
+  }
+  const nowMs = fields.now === undefined ? Date.now() : Number(fields.now);
+  if (!Number.isFinite(nowMs)) {
+    throw err('INVALID_VALUE', 'risk hold release now must be a timestamp');
+  }
+  const entry = listRiskHolds(ctx).entries.find((e) => e.id === fields.id);
+  if (!entry) {
+    throw err('RISK_HOLD_NOT_FOUND', `no risk hold with id ${fields.id}`);
+  }
+  if (entry.status !== 'held') {
+    throw err('RISK_HOLD_NOT_HELD',
+      `risk hold ${fields.id} is ${entry.status}, not held`);
+  }
+  const credentialDigest = sha256Hex(fields.credential);
+  const same = credentialDigest.length === entry.holdDigest.length
+    && crypto.timingSafeEqual(
+      Buffer.from(credentialDigest, 'hex'), Buffer.from(entry.holdDigest, 'hex'));
+  if (same) {
+    throw err('RISK_HOLD_CREDENTIAL_NOT_SEPARATE',
+      'the credential that raised the hold can never release it; '
+      + 'release requires a separate desk/answer credential');
+  }
+  const at = new Date(nowMs).toISOString();
+  if (nowMs > Date.parse(entry.expiresAt)) {
+    appendHoldLine(ctx, {
+      ...entry, at, actor: fields.actor, status: 'expired', releaseDigest: null,
+    });
+    throw err('RISK_HOLD_EXPIRED',
+      `risk hold ${fields.id} expired at ${entry.expiresAt}; failing closed`);
+  }
+  return appendHoldLine(ctx, {
+    ...entry,
+    at,
+    actor: fields.actor,
+    status: 'released',
+    releaseDigest: credentialDigest,
+  });
+}
+
+function normalizeToolRisk(toolRisk) {
+  if (toolRisk === undefined || toolRisk === null) {
+    return { enabled: false, minRisk: null };
+  }
+  if (typeof toolRisk !== 'object' || Array.isArray(toolRisk)) {
+    throw err('INVALID_VALUE', 'toolRisk must be an object { minRisk }');
+  }
+  for (const key of Object.keys(toolRisk)) {
+    if (key !== 'minRisk') {
+      throw err('INVALID_VALUE', `toolRisk received unknown key '${key}'`);
+    }
+  }
+  if (!['medium', 'high', 'critical'].includes(toolRisk.minRisk)) {
+    throw err('INVALID_VALUE',
+      'toolRisk.minRisk must be one of medium|high|critical');
+  }
+  return { enabled: true, minRisk: toolRisk.minRisk };
+}
 
 const DEVIN_EDIT_MATCHER = '^(edit|write|multi_edit|notebook_edit)$';
 const ANTIGRAVITY_EDIT_MATCHER =
@@ -140,7 +648,7 @@ function bridgeCommand(bridgeAbs, host) {
   return bridgeHookCommand(bridgeAbs, host, process.platform);
 }
 
-function renderBridge({ installRoot, projectRoot, configRel }) {
+function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
   const template = readGateTemplate(
     installRoot, 'templates/hosts/gate-bridge.mjs');
   const binPath = path.resolve(installRoot, 'bin/scopegrain.mjs');
@@ -148,15 +656,21 @@ function renderBridge({ installRoot, projectRoot, configRel }) {
     binPath: jsStringContent(binPath),
     projectRoot: jsStringContent(projectRoot),
     configRel: jsStringContent(configRel),
+    // Task 370 opt-in: the scorer source is this module's own function text
+    // (single source of truth, injected — never a hand-copied template copy).
+    // minRisk is null unless the caller explicitly opted in for this host.
+    riskMinRisk: JSON.stringify(toolRisk?.minRisk ?? null),
+    riskScorerSource: TOOL_RISK_SCORER_SOURCE,
   }, 'gate bridge');
 }
 
-function renderOpencodePlugin({ bridgeAbs, installRoot }) {
+function renderOpencodePlugin({ bridgeAbs, installRoot, toolRisk }) {
   const template = readGateTemplate(
     installRoot, 'templates/hosts/opencode-gate-plugin.js');
   return fillTemplate(template, {
     bridgePath: jsStringContent(bridgeAbs),
     nodePath: jsStringContent(process.execPath),
+    riskHoldEnabled: toolRisk?.enabled ? 'true' : 'false',
   }, 'opencode gate plugin');
 }
 
@@ -264,8 +778,12 @@ function gateEntry({
 // the proposal source inside the harness-owned integrations tree. Both are
 // whole new project-local files and fit the create-only activation contract.
 export function renderGateArtifacts({
-  configRel, projectRoot, installRoot = INSTALL_ROOT, hosts = [],
+  configRel, projectRoot, installRoot = INSTALL_ROOT, hosts = [], toolRisk,
 }) {
+  // Task 370: the risk hold is an explicit opt-in (`toolRisk: { minRisk }`)
+  // and this slice wires it for OpenCode only. Absent/invalid input either
+  // disables it silently or fails rendering — never a half-enabled gate.
+  const risk = normalizeToolRisk(toolRisk);
   const selected = GATE_HOSTS.filter((host) => hosts.includes(host));
   if (selected.length === 0) return { files: [], entries: [] };
   assertMachineRoot(projectRoot);
@@ -288,7 +806,10 @@ export function renderGateArtifacts({
     const destination = RUNTIME_BRIDGE_DEST[host];
     files.push({
       rel,
-      content: renderBridge({ installRoot, projectRoot, configRel }),
+      content: renderBridge({
+        installRoot, projectRoot, configRel,
+        toolRisk: host === 'opencode' ? risk : undefined,
+      }),
     });
     entries.push(gateEntry({
       host, source: rel, destination, variant, surfaces, selectionRequired,
@@ -335,13 +856,18 @@ export function renderGateArtifacts({
     const rel = `${prefix}integrations/native/opencode/.opencode/plugins/scopegrain-gate.js`;
     files.push({
       rel,
-      content: renderOpencodePlugin({ bridgeAbs, installRoot }),
+      content: renderOpencodePlugin({ bridgeAbs, installRoot, toolRisk: risk }),
     });
     entries.push(gateEntry({
       host: 'opencode', source: rel, variant: 'v2', selectionRequired: false,
       destination: '.opencode/plugins/scopegrain-gate.js',
       note: regen + '; OpenCode permission.evaluate enforces edit-class tools '
-        + 'and never weakens an existing host ask posture',
+        + 'and never weakens an existing host ask posture'
+        + (risk.enabled
+          ? `; opt-in tool-risk hold enabled (min_risk ${risk.minRisk}): `
+            + 'high surfaces are held as ask, critical denied, recorded in '
+            + 'the persisted risk-hold queue'
+          : ''),
     }));
   }
 
@@ -419,11 +945,12 @@ function codexProposal() {
   };
 }
 
-function nativeHookProposal(ctx, host) {
+function nativeHookProposal(ctx, host, toolRisk) {
   const { files } = renderGateArtifacts({
     configRel: ctx.configPath,
     projectRoot: ctx.projectRoot,
     hosts: [host],
+    ...(toolRisk === undefined ? {} : { toolRisk }),
   });
   const mergeTarget = host === 'devin' ? '.devin/hooks.v1.json'
     : host === 'antigravity' ? '.agents/hooks.json'
@@ -441,6 +968,9 @@ function nativeHookProposal(ctx, host) {
     gateKind: 'executable',
     // The plugin spawns node directly; the command hooks go through a shell.
     shell: host === 'opencode' ? null : shellKind(),
+    // Task 370: disclosed only where it can take effect (OpenCode). The
+    // proposal stays installable only through explicit activation either way.
+    ...(host === 'opencode' ? { toolRisk: normalizeToolRisk(toolRisk) } : {}),
     fragment,
     note: 'installable only through explicit `host activate --apply`; '
       + 'the bridge fails closed when it can run and gates edit-class tools '
@@ -479,7 +1009,7 @@ function gateInstalled(ctx, host) {
 // proposals; every other host remains documented-only with no fabrication.
 // `gateKind` keeps an executable hook apart from a declarative host policy:
 // only the first one actually asks `task gate` for a decision.
-export function gateProposal(ctx, { host }) {
+export function gateProposal(ctx, { host, toolRisk }) {
   if (!KNOWN_HOSTS.includes(host)) {
     throw err('UNKNOWN_HOST',
       `unknown host '${host}'; known: ${KNOWN_HOSTS.join(', ')}`);
@@ -509,7 +1039,7 @@ export function gateProposal(ctx, { host }) {
   }
   const proposal = host === 'claude' ? claudeProposal(ctx)
     : host === 'codex' ? codexProposal()
-    : nativeHookProposal(ctx, host);
+    : nativeHookProposal(ctx, host, toolRisk);
   return {
     ...base,
     status: 'proposal',

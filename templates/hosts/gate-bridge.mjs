@@ -3,7 +3,8 @@
 // Translates `task gate` into the decision protocol of one native host.
 // This file is generated project configuration, not a hand-edited source file.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import crypto from 'node:crypto';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -12,6 +13,15 @@ const PROJECT_ROOT = "{{projectRoot}}";
 const CONFIG_REL = "{{configRel}}";
 const TIMEOUT_MS = 8000;
 const HOSTS = new Set(['devin', 'antigravity', 'opencode']);
+
+// Task 370 opt-in tool-risk hold (rendered per machine; OpenCode only):
+// RISK_MIN_RISK is null unless the rendering caller opted in with an
+// explicit min_risk. The two functions below are injected verbatim from
+// src/hosts/gate-proposal.mjs at render time (single source of truth).
+const RISK_MIN_RISK = {{riskMinRisk}};
+{{riskScorerSource}}
+const RISK_HOLD_TTL_MS = { medium: 1800000, high: 900000, critical: 300000 };
+const RISK_SHELL_TOOLS = new Set(['bash', 'shell', 'sh', 'zsh', 'powershell', 'pwsh', 'exec']);
 
 function clip(value, max = 500) {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -102,6 +112,91 @@ function readPayload() {
   } catch {
     return { payload: null, illegible: true };
   }
+}
+
+// --- Task 370 risk-hold helpers (no-ops unless RISK_MIN_RISK is set) ---
+function riskStateRel() {
+  try {
+    const cfg = JSON.parse(
+      readFileSync(path.join(PROJECT_ROOT, CONFIG_REL), 'utf8'));
+    const state = cfg?.paths?.state;
+    if (typeof state === 'string' && state !== '' && !path.isAbsolute(state)
+        && !state.split(/[\\/]/).includes('..')) {
+      return state.replace(/\\/g, '/') + '/gate-holds.jsonl';
+    }
+  } catch { /* fall through to the config-directory default */ }
+  const idx = CONFIG_REL.lastIndexOf('/');
+  const dir = idx === -1 ? '' : CONFIG_REL.slice(0, idx + 1);
+  return dir + 'state/gate-holds.jsonl';
+}
+
+function payloadCommands(payload) {
+  const found = [];
+  const add = (v) => { if (typeof v === 'string' && v !== '') found.push(v); };
+  if (payload === null || typeof payload !== 'object') return found;
+  add(payload.command);
+  for (const key of ['input', 'tool_input', 'toolInput', 'arguments', 'tool_call', 'toolCall']) {
+    const inner = payload[key];
+    if (inner && typeof inner === 'object') add(inner.command);
+  }
+  return found;
+}
+
+function payloadToolName(payload, fallbackAction) {
+  const value = payload?.tool ?? payload?.action ?? fallbackAction ?? '';
+  return String(value).toLowerCase();
+}
+
+function riskForPayload(payload, pathsList, fallbackAction) {
+  if (!RISK_MIN_RISK) return null;
+  const tool = payloadToolName(payload, fallbackAction);
+  const score = scoreToolRisk({
+    tool: payload?.tool ?? payload?.action ?? null,
+    resources: pathsList,
+    commands: payloadCommands(payload),
+  });
+  return {
+    score,
+    shell: RISK_SHELL_TOOLS.has(tool),
+    decision: riskThresholdDecision(score.level, RISK_MIN_RISK),
+  };
+}
+
+// Append the held record BEFORE the ask/deny decision is emitted: a hold
+// that cannot be persisted on disk must fail closed (deny), never release
+// into execution. The raising token is the session id the held process
+// already knows; only its sha256 digest is stored, so a later desk release
+// (library releaseRiskHold) can reject that same token as non-separate.
+function appendRiskHold(payload, score, pathsList, host) {
+  const rel = riskStateRel();
+  const abs = path.resolve(PROJECT_ROOT, rel);
+  const rootAbs = path.resolve(PROJECT_ROOT);
+  if (abs !== rootAbs && !abs.startsWith(rootAbs + path.sep)) {
+    throw new Error('risk hold queue escapes the project root');
+  }
+  const session = typeof payload?.sessionID === 'string' && payload.sessionID !== ''
+    ? payload.sessionID : host;
+  const actor = (host + ':' + session)
+    .replace(/[^A-Za-z0-9._:@/-]/g, '-').slice(0, 128);
+  const now = Date.now();
+  const record = {
+    schemaVersion: 1,
+    kind: 'risk-hold',
+    id: crypto.randomUUID(),
+    at: new Date(now).toISOString(),
+    actor,
+    host,
+    tool: payloadToolName(payload, null) || null,
+    level: score.level,
+    reasons: (score.reasons ?? []).slice(0, 16),
+    paths: pathsList.slice(0, 64).map((p) => String(p).replace(/[\r\n\u0000]/g, ' ').slice(0, 1024)),
+    status: 'held',
+    expiresAt: new Date(now + (RISK_HOLD_TTL_MS[score.level] ?? 900000)).toISOString(),
+    holdDigest: crypto.createHash('sha256').update(session, 'utf8').digest('hex'),
+    releaseDigest: null,
+  };
+  mkdirSync(path.dirname(abs), { recursive: true });
+  appendFileSync(abs, JSON.stringify(record) + '\n', 'utf8');
 }
 
 function childPayload(child) {
@@ -283,7 +378,43 @@ if (isMainEntry) {
           + 'a malformed payload cannot prove the edit is in scope',
       });
     } else {
-      emit(host, evaluateAll(action, extractPaths(payload), host));
+      const pathsList = extractPaths(payload);
+      const risk = riskForPayload(payload, pathsList, action);
+      // Shell-class payloads (only forwarded when the opt-in plugin render
+      // enabled them) are scored WITHOUT an edit gate evaluation: `task
+      // gate` action semantics are edit-class and must not be borrowed for
+      // a shell surface. Below threshold the risk gate allows; the host's
+      // own permission posture still applies downstream in the plugin.
+      let result = risk && risk.shell
+        ? { kind: 'allow', reason: 'scopegrain risk gate: shell surface below threshold' }
+        : evaluateAll(action, pathsList, host);
+      if (risk && risk.decision !== 'none') {
+        try {
+          appendRiskHold(payload, risk.score, pathsList, host);
+        } catch (holdError) {
+          result = {
+            kind: 'deny',
+            reason: 'tool-risk hold could not be persisted ('
+              + clip(holdError?.message ?? holdError) + '); failing closed',
+          };
+        }
+        // Strictest wins (deny > ask > allow, both directions): an existing
+        // gate deny/error is never softened by the risk hold, and a risk
+        // deny (critical) also wins over a gate ask — critical has no desk
+        // release, so an operator answering a require-gate ask must never
+        // be what lets a critical surface execute. A risk hold (non-critical)
+        // only tightens allow -> ask; over a gate ask it changes nothing.
+        if (result.kind === 'allow'
+            || (result.kind === 'ask' && risk.decision === 'deny')) {
+          result = {
+            kind: risk.decision === 'deny' ? 'deny' : 'ask',
+            reason: 'scopegrain tool-risk hold (' + risk.score.level + '): '
+              + risk.score.reasons.join(', ')
+              + ' (min_risk ' + RISK_MIN_RISK + ')',
+          };
+        }
+      }
+      emit(host, result);
     }
   } catch (error) {
     // Devin ignores non-zero exits other than 2 and Antigravity ignores every
