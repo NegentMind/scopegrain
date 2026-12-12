@@ -48,6 +48,15 @@ lands in the continuation/state record per `prompts/session-recitation`.
    evidence command. Any path outside the globs — or a missing/malformed
    TouchSet — is a finding, never an auto-fix: it closes only by
    recorded waiver, correction with fresh re-verification, or relaunch.
+7. **Wave evidence (`references/wave-gate`):** when verification runs
+   at a wave boundary, register the raw per-wave evidence package as
+   the evidence of record — per-task contract commands with real
+   output, reviewed diffs, fresh-context review, the gate taxonomy
+   with typed statuses, wave `doctor`/`journal verify` where
+   recorded, the declared pre-existing baseline and the derivatives
+   registered from the wave. A summary is not the package, and a
+   missing package is never a pass; the wave decision itself stays
+   with the lead/owner.
 
 ## Authority and verification
 

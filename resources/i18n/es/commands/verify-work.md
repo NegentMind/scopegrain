@@ -46,6 +46,16 @@ de la verificación aterriza en el registro de continuación/estado según
    PASSED — safe to push"). Cubre los límites de compatibilidad;
    ningún modo cambia el suelo de calidad ni autoriza instalaciones o
    servicios.
+6. **Evidencia de oleada (`references/wave-gate`):** cuando la
+   verificación corre en una frontera de oleada, registra el paquete
+   de evidencia en bruto por oleada como evidencia de registro —
+   comandos del contrato por tarea con salida real, diffs revisados,
+   revisión en contexto fresco, la taxonomía de la puerta con estados
+   tipados, `doctor`/`journal verify` de la oleada donde estén
+   registrados, la baseline preexistente declarada y las derivadas
+   registradas de la oleada. Un resumen no es el paquete, y un paquete
+   ausente nunca es una superación; la decisión de oleada en sí sigue
+   siendo del lead/propietario.
 
 ## Autoridad y verificación
 

@@ -141,6 +141,18 @@ For each returned result:
    3 consecutive non-DONE results on one task → pause and ask the owner;
    declared budgets are hard stops and every recovery rung counts.
 
+## Wave close (parallel mode)
+
+In `parallel` mode, a wave advances — next wave or plan close — only
+when its evidence package is recorded and accepted by the lead/owner:
+per-task contract commands with real output, complete diffs reviewed,
+fresh-context review, the check taxonomy, wave `doctor`/`journal
+verify`, the declared pre-existing baseline and registered
+derivatives. The contract, taxonomy and bounded remediation (2
+feedback retries; third failure → STALL for the owner) live in
+`references/wave-gate` — cite it, do not redefine it here. No
+auto-complete: an all-green wave without the package does not move.
+
 ## Step 5 — Plan close
 
 When every task is terminal: run `session-handoff`, report completed,

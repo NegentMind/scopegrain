@@ -108,6 +108,19 @@ Para cada resultado devuelto:
    pregunta al propietario; los presupuestos declarados son paradas
    duras y cada peldaño de recuperación cuenta.
 
+## Cierre de oleada (modo paralelo)
+
+En modo `parallel`, una oleada avanza — siguiente oleada o cierre del
+plan — solo cuando su paquete de evidencia está registrado y aceptado
+por el lead/propietario: comandos del contrato por tarea con salida
+real, diffs completos revisados, revisión en contexto fresco, la
+taxonomía de comprobaciones, `doctor`/`journal verify` de la oleada,
+la baseline preexistente declarada y las derivadas registradas. El
+contrato, la taxonomía y la remediación acotada (2 reintentos con
+feedback; tercer fallo → STALL para el propietario) viven en
+`references/wave-gate` — cítala, no la redefinas aquí. Sin
+autocompletado: una oleada con todo en verde sin el paquete no avanza.
+
 ## Paso 5 — Cierre del plan
 
 Cuando toda tarea sea terminal: ejecuta `session-handoff`, reporta las
