@@ -9,6 +9,21 @@
 // may reject two names that could coexist on a case-sensitive volume, which
 // is acceptable for harness-owned destinations. Real filesystem containment
 // and reads still use the actual path bytes.
+//
+// DECLARED CANONICALIZATION (task 282 / F20 — single form for every surface):
+// stored project-relative paths use toCanonicalRelative: backslashes become
+// '/' and '.'/'..'/empty segments, absolutes, UNC, drives, ':' and the
+// forbidden set <>|?*" plus Windows device names are REJECTED on every
+// platform. That conservative posture is MAINTAINED (not relaxed per
+// platform): stored harness destinations must stay addressable when a
+// checkout moves between win32 and POSIX, so a Linux-only name such as
+// 'a:b.txt' is deliberately not a stored path even though POSIX allows it.
+// Comparison never re-derives its own rules: portableKey below is the one
+// comparison canonicalization ('\' -> '/', empty/'.' segments dropped,
+// '..' resolved lexically, then lowercase), applied to canonical stored
+// paths by structural comparisons and to OS absolute paths by the few
+// consumers that compare roots. toCanonicalRelative stays strict —
+// portableKey leniency never widens what may be stored or resolved.
 import path from 'node:path';
 import fs from 'node:fs';
 import { err } from './errors.mjs';
@@ -26,8 +41,47 @@ const FORBIDDEN_CHARS = /[<>:"|?*]/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\x00-\x1f]/;
 
+// The single comparison canonicalization (see DECLARED CANONICALIZATION in
+// the header). Non-throwing for string inputs so absolute-path consumers
+// (workspaces sameRoot: resolveProjectRoot vs path.resolve) keep working:
+// drive ('C:'), drive-absolute ('C:/'), root ('/') and UNC ('//') prefixes
+// are preserved, a leading '..' of a relative path is preserved, and '..'
+// at a root is dropped. Already-canonical stored paths pass through
+// unchanged apart from lowercasing, so existing keys do not move.
 export function portableKey(rel) {
-  return rel.toLowerCase();
+  const slashed = rel.replace(/\\/g, '/');
+  let prefix = '';
+  let rest = slashed;
+  let rooted = false;
+  const drive = /^[A-Za-z]:/.exec(slashed);
+  if (drive) {
+    prefix = drive[0];
+    rest = slashed.slice(2);
+    if (rest.startsWith('/')) {
+      prefix += '/';
+      rooted = true;
+      rest = rest.slice(1);
+    }
+  } else if (slashed.startsWith('//')) {
+    prefix = '//';
+    rooted = true;
+    rest = slashed.slice(2);
+  } else if (slashed.startsWith('/')) {
+    prefix = '/';
+    rooted = true;
+    rest = slashed.slice(1);
+  }
+  const segments = [];
+  for (const seg of rest.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (segments.length > 0 && segments.at(-1) !== '..') segments.pop();
+      else if (!rooted) segments.push('..');
+      continue;
+    }
+    segments.push(seg);
+  }
+  return (prefix + segments.join('/')).toLowerCase();
 }
 
 function validateSegment(seg, original) {

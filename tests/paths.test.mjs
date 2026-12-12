@@ -7,8 +7,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {
   assertDestination, assertDistinctPaths, assertNoSymlinkChain,
-  detectProjectRoot, isSameOrAncestor, mkdirpVerified, renameInsideVerified,
-  resolveInside, resolveProjectRoot, toCanonicalRelative,
+  detectProjectRoot, isSameOrAncestor, mkdirpVerified, portableKey,
+  renameInsideVerified, resolveInside, resolveProjectRoot,
+  toCanonicalRelative,
 } from '../src/core/paths.mjs';
 import { mkdirpSync } from '../src/core/fsx.mjs';
 import { cleanup, makeTempDir, trySymlink, writeFile } from './helpers.mjs';
@@ -246,6 +247,51 @@ test('toCanonicalRelative rejects non-strings and control characters', () => {
     () => toCanonicalRelative(['a', 'b'].join(String.fromCharCode(0))),
     (e) => e.code === 'INVALID_PATH');
   assert.throws(() => toCanonicalRelative(['a','b'].join(String.fromCharCode(31))), (e) => e.code === 'INVALID_PATH');
+});
+
+// 282 (F20): single declared canonicalization. Stored paths stay strict
+// (toCanonicalRelative rejects ':'/forbidden chars/device names on every
+// platform — maintained conservative posture, see paths.mjs header), but
+// the comparison key must not let two surfaces compare the same path
+// differently: portableKey normalizes separators, resolves '.'/'..'
+// lexically and lowercases, for relative, absolute, drive and UNC inputs.
+test('portableKey is the single comparison canonicalization', () => {
+  assert.equal(portableKey('Docs\\Tasks\\A.TXT'),
+    portableKey('docs/tasks/a.txt'));
+  assert.equal(portableKey('a/b/../c'), portableKey('a/c'));
+  assert.equal(portableKey('a/./b'), 'a/b');
+  assert.equal(portableKey('a//b'), 'a/b');
+  assert.equal(portableKey('a/b/'), 'a/b');
+  // Spaces inside segments are preserved, never a separator.
+  assert.equal(portableKey('My Docs\\Sub Dir\\A B.txt'),
+    'my docs/sub dir/a b.txt');
+  // Absolute / drive / UNC comparison keys (workspaces sameRoot consumer).
+  assert.equal(portableKey('C:\\Users\\Eros\\Proj'),
+    portableKey('c:/users/eros/proj'));
+  assert.equal(portableKey('\\\\server\\share\\File.txt'),
+    '//server/share/file.txt');
+  assert.equal(portableKey('C:relative\\x'), 'c:relative/x');
+  // Leading '..' of a relative path is preserved; at a root it is dropped.
+  assert.equal(portableKey('../a'), '../a');
+  assert.equal(portableKey('a/../../b'), '../b');
+  assert.equal(portableKey('/a/../b'), '/b');
+  assert.equal(portableKey('C:/a/../../b'), 'c:/b');
+  // A '..' escape must not read as inside its lexical prefix.
+  assert.equal(portableKey('.scopegrain/../secret.txt'), 'secret.txt');
+  assert.ok(!portableKey('.scopegrain/../secret.txt')
+    .startsWith(`${portableKey('.scopegrain')}/`));
+  // Already-canonical stored paths are untouched (idempotent).
+  assert.equal(portableKey('docs/españa/planes'), 'docs/españa/planes');
+  assert.equal(portableKey(''), '');
+});
+
+test('282 F20 posture maintained: POSIX-only names stay rejected', () => {
+  for (const p of ['a:b.txt', 'x:y/z', 'a?b', 'a*b', 'a<b', 'a>b', 'a|b',
+    'a"b', 'NUL.txt', 'dir/CON/child']) {
+    assert.throws(() => toCanonicalRelative(p),
+      (e) => e.code === 'INVALID_PATH',
+      `expected rejection for ${JSON.stringify(p)}`);
+  }
 });
 
 test('isSameOrAncestor caseSensitive: src does not authorize SRC', () => {
