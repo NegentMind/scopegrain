@@ -178,6 +178,110 @@ test('claude wrapper fails closed per shell grammar', (t) => {
   } finally { cleanup(dir); cleanup(installRoot); }
 });
 
+test('powershell token emits a PowerShell wrapper, never cmd/POSIX (F21/273)', () => {
+  const bridge = 'C:\\proj with spaces\\.devin\\scopegrain-gate-bridge.mjs';
+  for (const token of ['powershell', 'pwsh']) {
+    const cmd = bridgeHookCommand(bridge, 'devin', token);
+    // PowerShell: call operator + single-quoted literal paths, $LASTEXITCODE
+    // fail-closed fallback with the decision JSON as a literal string.
+    assert.ok(cmd.startsWith("$sgOut = & '"), cmd);
+    assert.ok(cmd.includes(`'${bridge}'`), cmd);
+    assert.match(cmd, /\$LASTEXITCODE -ne 0 -or -not \$sgOut/);
+    assert.match(cmd, /'\{"decision":"block","reason":"scopegrain gate bridge failed"\}'/);
+    assert.ok(!cmd.includes('$('), 'no POSIX command substitution');
+    assert.ok(!cmd.includes('printf'), 'no POSIX printf');
+    assert.ok(!cmd.includes('|| echo'), 'no cmd.exe fallback');
+    assert.ok(!cmd.includes('exit /b'), 'no cmd.exe exit form');
+    const anti = bridgeHookCommand(bridge, 'antigravity', token);
+    assert.match(anti, /'\{"decision":"deny",/);
+    const claude = claudeGateCommand('C:\\proj with spaces', 'edit', token);
+    assert.ok(claude.startsWith("& '"), claude);
+    assert.match(claude, /if \(\$LASTEXITCODE -ne 0\) \{ exit 2 \}$/);
+    assert.ok(!claude.includes('exit /b'), 'PowerShell has no exit /b');
+    assert.ok(!claude.includes('$?'), 'PowerShell native exit is $LASTEXITCODE');
+  }
+  // cmd/POSIX grammars stay byte-identical to their documented shapes.
+  assert.match(bridgeHookCommand(bridge, 'devin', 'win32'), /\|\| echo \{"decision":"block"/);
+  assert.match(claudeGateCommand('C:\\x', 'edit', 'cmd'), /- edit \|\| exit \/b 2$/);
+  assert.match(claudeGateCommand('/x', 'edit', 'posix'),
+    /- edit; s=\$\?; \[ "\$s" -eq 0 \] \|\| exit 2$/);
+});
+
+test('powershell wrappers execute fail-closed through pwsh (F21/273)', (t) => {
+  const probe = spawnSync('pwsh', ['-NoProfile', '-Command', '$PSVersionTable'],
+    { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) {
+    t.skip('pwsh unavailable');
+    return;
+  }
+  const { dir, ctx } = bootstrappedCtx();
+  const installRoot = makeTempDir('ps-gate-bin');
+  try {
+    const bin = path.join(installRoot, 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'scopegrain.mjs'),
+      'process.exit(Number(process.env.SCOPEGRAIN_STUB_EXIT || 0));\n');
+    const runPs = (command, env = {}) => spawnSync(
+      'pwsh', ['-NoProfile', '-Command', command],
+      { encoding: 'utf8', env: { ...process.env, ...env } });
+    // Claude wrapper: every non-zero gate exit remaps to 2, allow stays 0.
+    // A spaced project root also proves single-quoted path handling.
+    const spaced = path.join(dir, 'proj with spaces');
+    fs.mkdirSync(spaced, { recursive: true });
+    const claudeCmd = claudeGateCommand(spaced, 'edit', 'powershell', installRoot);
+    for (const code of [0, 1, 2, 3]) {
+      const r = runPs(claudeCmd, { SCOPEGRAIN_STUB_EXIT: String(code) });
+      assert.equal(r.status, code === 0 ? 0 : 2,
+        `gate exit ${code} must map to ${code === 0 ? 0 : 2}: ${r.stderr}`);
+    }
+    // Bridge wrapper: silent bridge and non-zero bridge both fail closed;
+    // a healthy decision passes through untouched.
+    const silent = path.join(dir, 'silent-bridge.mjs');
+    fs.writeFileSync(silent, 'process.exit(0);\n');
+    const approve = path.join(dir, 'approve-bridge.mjs');
+    fs.writeFileSync(approve,
+      'console.log(JSON.stringify({decision:"approve"}));\n');
+    const deny = path.join(dir, 'deny-bridge.mjs');
+    fs.writeFileSync(deny,
+      'console.log(JSON.stringify({decision:"block"}));process.exit(1);\n');
+    const block = runPs(bridgeHookCommand(silent, 'devin', 'powershell'));
+    assert.equal(JSON.parse(block.stdout.trim()).decision, 'block', block.stderr);
+    const denied = runPs(bridgeHookCommand(deny, 'antigravity', 'pwsh'));
+    assert.equal(JSON.parse(denied.stdout.trim()).decision, 'deny', denied.stderr);
+    const ok = runPs(bridgeHookCommand(approve, 'devin', 'powershell'));
+    assert.equal(JSON.parse(ok.stdout.trim()).decision, 'approve', ok.stderr);
+    assert.ok(ctx);
+  } finally { cleanup(dir); cleanup(installRoot); }
+});
+
+test('gate proposal honours an explicit powershell shell and rejects unknown shells (F21/273)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const claude = gateProposal(ctx, { host: 'claude', shell: 'powershell' });
+    assert.equal(claude.shell, 'powershell');
+    const claudeCmd = claude.fragment.hooks.PreToolUse[0].hooks[0].command;
+    assert.match(claudeCmd, /\$LASTEXITCODE -ne 0\) \{ exit 2 \}$/);
+    assert.ok(!claudeCmd.includes('exit /b'));
+    assert.ok(!/No PowerShell variant/.test(claude.note), claude.note);
+    const devin = gateProposal(ctx, { host: 'devin', shell: 'pwsh' });
+    assert.equal(devin.shell, 'powershell');
+    const devinCmd = devin.fragment.PreToolUse[0].hooks[0].command;
+    assert.ok(devinCmd.startsWith("$sgOut = & '"), devinCmd);
+    assert.match(devinCmd, /decision.*block/);
+    assert.ok(!devinCmd.includes('|| echo'));
+    // An explicitly unidentifiable shell is a typed error, never a silent
+    // wrapper in some other shell's grammar.
+    for (const host of ['claude', 'devin']) {
+      assert.throws(() => gateProposal(ctx, { host, shell: 'fish' }),
+        (e) => e.code === 'INVALID_ADAPTER_INPUT' && /fish/.test(e.message), host);
+    }
+    // Default inference is unchanged: platform grammar, documented as such.
+    const dflt = gateProposal(ctx, { host: 'claude' });
+    assert.equal(dflt.shell, IS_WIN ? 'cmd' : 'posix');
+    assert.match(dflt.note, /No PowerShell variant/);
+  } finally { cleanup(dir); }
+});
+
 test('host gate exposes real proposals for the three validated hook hosts', () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
@@ -286,6 +390,47 @@ test('gate hook deadline keeps a checked margin over the bridge deadline', () =>
     }), (e) => e.code === 'TEMPLATE_MALFORMED'
       && /must declare/.test(e.message));
   } finally { cleanup(dir); cleanup(root); }
+});
+
+// Task 271 (F9): OpenCode has no host hook deadline — the plugin runs
+// in-process — so the plugin's spawnSync timeout over the bridge is the
+// ONLY bound on how long the hook can block the host. The bridge's own
+// 8000 ms is a shared budget for its `task gate` spawns and its clock
+// starts only after process startup, so the plugin timeout must sit
+// strictly above it by a declared margin that absorbs bridge startup
+// plus the post-budget emit; otherwise the plugin kills the bridge
+// before it can print its structured (fail-closed) decision. Both
+// templates must declare the same chain, or a future edit to either
+// constant silently re-opens the gap.
+test('task 271: opencode plugin deadline declares its margin over the bridge deadline', () => {
+  const bridgeTemplate = fs.readFileSync(path.join(
+    INSTALL_ROOT, 'templates', 'hosts', 'gate-bridge.mjs'), 'utf8');
+  const pluginTemplate = fs.readFileSync(path.join(
+    INSTALL_ROOT, 'templates', 'hosts', 'opencode-gate-plugin.js'), 'utf8');
+  const parseMs = (text, label) => {
+    const match = /const TIMEOUT_MS = (\d+);/.exec(text);
+    assert.ok(match, `${label} must declare const TIMEOUT_MS = <ms>;`);
+    return Number(match[1]);
+  };
+  const pluginMs = parseMs(pluginTemplate, 'opencode gate plugin');
+  const bridgeMs = parseMs(bridgeTemplate, 'gate bridge');
+  assert.equal(bridgeMs, 8000);
+  assert.equal(pluginMs, 12000);
+  const marginMs = pluginMs - bridgeMs;
+  assert.equal(marginMs, 4000);
+  // At least the 2000 ms startup budget generation already requires for
+  // the command-hook hosts (see BRIDGE_STARTUP_BUDGET_MS in
+  // gate-proposal.mjs); task 271 keeps twice that floor, documented in
+  // both templates, and still below the 15000 ms command-hook deadline.
+  assert.ok(marginMs >= 2000, `margin ${marginMs} ms below startup budget`);
+  assert.ok(pluginMs < 15000, 'opencode outer deadline stays under the command-hook one');
+  assert.match(pluginTemplate, /8000/);
+  assert.match(pluginTemplate, /4000/);
+  assert.match(pluginTemplate, /startup/i);
+  assert.match(bridgeTemplate, /12000/);
+  assert.match(bridgeTemplate, /4000/);
+  assert.match(bridgeTemplate, /15000/);
+  assert.match(bridgeTemplate, /startup/i);
 });
 
 test('generated command hook fails closed when the bridge prints nothing', (t) => {

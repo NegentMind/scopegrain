@@ -5,6 +5,22 @@ import { spawnSync } from 'node:child_process';
 
 const BRIDGE_PATH = "{{bridgePath}}";
 const NODE_PATH = "{{nodePath}}";
+// Deadline chain (task 271, F9) — this spawnSync timeout is the OUTER
+// deadline. OpenCode runs this plugin in-process and declares no host
+// hook timeout, so this value is the only bound that keeps a hung
+// bridge from blocking the host indefinitely: at 12000 ms spawnSync
+// kills the bridge and fail() below turns that kill into a deny,
+// fail-closed and unchanged. The bridge template budgets its own
+// `task gate` spawns at TIMEOUT_MS = 8000 ms in total (one shared
+// budget across extracted paths) and starts that clock only after its
+// own process startup, stdin read and risk scoring. The decided
+// margin is 4000 ms (12000 - 8000; twice the 2000 ms startup floor
+// generation requires for the 15000 ms command-hook hosts): it
+// absorbs the bridge startup that precedes its budget clock plus the
+// post-budget emit/risk-hold write, so on every non-hung path the
+// bridge prints its structured allow/ask/deny — ask included, on the
+// primary surface — before this outer deadline can kill it. Changing
+// either constant requires re-deciding this margin in both templates.
 const TIMEOUT_MS = 12000;
 const EDIT_TOOLS = new Set(['edit', 'write', 'patch']);
 // Task 370 (opt-in, rendered per machine): when true, bash-class surfaces

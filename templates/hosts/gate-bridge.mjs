@@ -11,6 +11,23 @@ import { pathToFileURL } from 'node:url';
 const BIN_PATH = "{{binPath}}";
 const PROJECT_ROOT = "{{projectRoot}}";
 const CONFIG_REL = "{{configRel}}";
+// Deadline chain (task 271, F9) — this 8000 ms is the INNER deadline:
+// one shared budget for every `task gate` spawn below (evaluateAll
+// hands each child only the remaining budget). It must stay strictly
+// below every outer authority that can kill this process, so the
+// bridge can still print its structured decision first:
+// - command-hook hosts (Devin/Antigravity): the host kills the hook
+//   at 15000 ms, a 7000 ms margin (generation rejects under 2000 ms);
+// - OpenCode: the plugin's spawnSync timeout of 12000 ms, a 4000 ms
+//   margin — OpenCode declares no host hook deadline, so the plugin
+//   timeout is the only total bound on that path.
+// The bridge budget clock starts inside evaluateAll, after process
+// startup, stdin read and risk scoring, so each outer margin absorbs
+// that startup plus the post-budget emit/risk-hold write. Expiry here
+// yields an error result, emitted as deny/block — never an allow; an
+// ask survives only when the gate answers ask inside the budget.
+// Changing this constant requires re-deciding both margins in both
+// templates together.
 const TIMEOUT_MS = 8000;
 const HOSTS = new Set(['devin', 'antigravity', 'opencode']);
 
