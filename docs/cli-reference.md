@@ -1667,7 +1667,11 @@ JSON estable: `derivedStatus`+`percent` (misma taxonomia que
 ready/blocked/active/closed/triaged con `blockedBy`), `waves` y
 `unscheduled` del solver, `orderingRisks` (`unreadable`, `unschedulable`,
 `triage-block` — miembro bloqueado detras de un miembro triado,
-transitivamente — y `scope-overlap` — miembros
+transitivamente —, `abandon-block` — miembro bloqueado permanentemente
+detras de un miembro ABANDON, transitivamente: el solver nunca lo agenda
+(queda en `unscheduled` con su `blockedBy`) y el riesgo nombra al
+abandonado; no hay waiver en este modelo de lectura — el owner
+dispone/abandona el dependiente o replantea — y `scope-overlap` — miembros
 paralelos en la misma ola que declaran regiones de escritura solapadas,
 con la misma regla de contencion que los hooks preAction), riesgos
 `owner-decision` pendientes, `waveReadiness` para cohortes declaradas,

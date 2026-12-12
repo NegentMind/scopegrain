@@ -4,6 +4,12 @@
 // Finished = CLOSE or a terminal disposition (discarded, cancelled,
 // icebox, future, deferred). ABANDON is terminal-but-not-finished: never
 // scheduled, never satisfies a dependent, plan derived status 'failed'.
+// Task 685 (design decision (b)): a dependent of an ABANDON member is
+// permanently blocked — the wave solver never schedules it (it lands in
+// `unscheduled`) and plan preview surfaces an `abandon-block` ordering
+// risk naming the abandoned blocker(s). No waiver/rescue path exists in
+// the read model; the owner acts on the dependent itself (terminal
+// disposition, ABANDON, or replan).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPlan } from '../src/core/bootstrap.mjs';
@@ -142,6 +148,115 @@ test('256: ABANDON is terminal but never finished, scheduled or satisfying', () 
     const pv = previewPlan(f.ctx, 'fin-3');
     assert.deepEqual(pv.readiness.abandoned, ['ground']);
     assert.ok(!pv.readiness.ready.includes('ground'));
+  } finally { cleanup(f.dir); }
+});
+
+test('685: dependent of ABANDON is never scheduled (unscheduled, with reason)', () => {
+  const f = bootstrappedMiniCtx();
+  try {
+    const ids = mkPlan(f, 'fin-685a', [
+      { key: 'ground', dependsOn: [] },
+      { key: 'top', dependsOn: ['ground'] },
+      { key: 'free', dependsOn: [] },
+    ]);
+    seedState(f, getTask(f.ctx, ids.ground), 'ABANDON', null);
+
+    // Readiness still blocks it (256 invariant, unchanged).
+    const next = Object.fromEntries(
+      nextPlanTasks(f.ctx, 'fin-685a').map((t) => [t.key, t]));
+    assert.equal(next.top.status, 'blocked');
+    assert.deepEqual(next.top.blockedBy, ['ground']);
+    assert.equal(next.top.state, 'PLAN');
+
+    // The solver must not wave-schedule it: wave 0 holds only `free`,
+    // and `top` is reported unscheduled carrying its blockedBy reason.
+    const waves = planWaves(f.ctx, 'fin-685a');
+    const scheduled = waves.waves.flatMap((w) => w.tasks.map((t) => t.key));
+    assert.deepEqual(scheduled, ['free']);
+    assert.deepEqual(waves.unscheduled.map((u) => u.key), ['top']);
+    assert.deepEqual(waves.unscheduled[0].blockedBy, ['ground']);
+    assert.equal(waves.unscheduled[0].status, 'blocked');
+    assert.deepEqual(waves.abandoned, ['ground']);
+
+    // Run state derives from the same schedule: nextWave excludes `top`.
+    const run = planRunState(f.ctx, 'fin-685a');
+    assert.ok(!run.resume.nextWave.tasks.some((t) => t.key === 'top'));
+    assert.equal(run.resume.complete, false);
+
+    // Never counted as satisfied/done.
+    const st = planStatus(f.ctx, 'fin-685a');
+    assert.equal(st.done, 0);
+    assert.equal(st.percent, 0);
+    assert.equal(st.derivedStatus, 'failed');
+  } finally { cleanup(f.dir); }
+});
+
+test('685: abandon-block propagates transitively to grandchildren', () => {
+  const f = bootstrappedMiniCtx();
+  try {
+    const ids = mkPlan(f, 'fin-685b', [
+      { key: 'root', dependsOn: [] },
+      { key: 'mid', dependsOn: ['root'] },
+      { key: 'leaf', dependsOn: ['mid'] },
+      { key: 'solo', dependsOn: [] },
+    ]);
+    seedState(f, getTask(f.ctx, ids.root), 'ABANDON', null);
+
+    const waves = planWaves(f.ctx, 'fin-685b');
+    const scheduled = waves.waves.flatMap((w) => w.tasks.map((t) => t.key));
+    assert.deepEqual(scheduled, ['solo']);
+    assert.deepEqual(waves.unscheduled.map((u) => u.key).sort(),
+      ['leaf', 'mid']);
+
+    const pv = previewPlan(f.ctx, 'fin-685b');
+    const hits = pv.orderingRisks
+      .filter((r) => r.kind === 'abandon-block');
+    assert.deepEqual(hits.map((r) => r.member).sort(), ['leaf', 'mid']);
+    // Both risks name the abandoned root, not the intermediate member.
+    for (const hit of hits) assert.deepEqual(hit.blockers, ['root']);
+  } finally { cleanup(f.dir); }
+});
+
+test('685: preview surfaces abandon-block risk with explicit reason', () => {
+  const f = bootstrappedMiniCtx();
+  try {
+    const ids = mkPlan(f, 'fin-685c', [
+      { key: 'ground', dependsOn: [] },
+      { key: 'top', dependsOn: ['ground'] },
+    ]);
+    seedState(f, getTask(f.ctx, ids.ground), 'ABANDON', null);
+
+    const pv = previewPlan(f.ctx, 'fin-685c');
+    assert.deepEqual(pv.readiness.blocked,
+      [{ key: 'top', blockedBy: ['ground'] }]);
+    assert.deepEqual(pv.readiness.abandoned, ['ground']);
+    assert.ok(!pv.readiness.ready.includes('top'));
+
+    const risk = pv.orderingRisks.find((r) => r.kind === 'abandon-block');
+    assert.ok(risk, 'preview must carry an abandon-block risk');
+    assert.equal(risk.member, 'top');
+    assert.deepEqual(risk.blockers, ['ground']);
+    assert.match(risk.note, /abandoned/i);
+  } finally { cleanup(f.dir); }
+});
+
+test('685: dependent of a CLOSEd member still schedules (regression guard)', () => {
+  const f = bootstrappedMiniCtx();
+  try {
+    const ids = mkPlan(f, 'fin-685d', [
+      { key: 'base', dependsOn: [] },
+      { key: 'top', dependsOn: ['base'] },
+    ]);
+    seedState(f, getTask(f.ctx, ids.base), 'CLOSE', null);
+
+    const waves = planWaves(f.ctx, 'fin-685d');
+    const scheduled = waves.waves.flatMap((w) => w.tasks.map((t) => t.key));
+    assert.deepEqual(scheduled, ['top']);
+    assert.deepEqual(waves.unscheduled, []);
+
+    const pv = previewPlan(f.ctx, 'fin-685d');
+    assert.equal(pv.orderingRisks.some(
+      (r) => r.kind === 'abandon-block'), false);
   } finally { cleanup(f.dir); }
 });
 

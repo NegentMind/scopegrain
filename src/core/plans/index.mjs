@@ -2306,6 +2306,20 @@ export function planWaves(ctx, key) {
   const depth = new Map();
   const waves = [];
   const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn ?? []]));
+  // Task 685 (design decision (b)): a blocked member whose transitive
+  // unfinished set intersects an ABANDON member is permanently blocked —
+  // ABANDON is absorbing (policy/workflow.json) and never satisfies a
+  // dependent (task 256) — so it must never enter a wave; it remains in
+  // `unscheduled` carrying its blockedBy reason. This deliberately
+  // diverges from the triage-block precedent: a triaged dependency can
+  // still finish (the annotation is reversible), so dependency-depth
+  // grouping stays informative there, while an abandoned one never can.
+  const abandonedKeys = new Set([...statuses.values()]
+    .filter((t) => t.status === 'abandoned').map((t) => t.key));
+  const neverSchedulable = new Set([...statuses.values()]
+    .filter((t) => t.status === 'blocked'
+      && (t.blockedBy ?? []).some((d) => abandonedKeys.has(d)))
+    .map((t) => t.key));
   const pending = new Set([...statuses.entries()]
     .filter(([, t]) => t.status === 'ready' || t.status === 'blocked'
       || t.status === 'active')
@@ -2314,6 +2328,7 @@ export function planWaves(ctx, key) {
   while (pending.size > 0 && safety-- > 0) {
     const wave = [];
     for (const k of pending) {
+      if (neverSchedulable.has(k)) continue; // task 685: abandon-blocked
       const unsatisfied = (depsOf.get(k) ?? [])
         .filter((d) => pending.has(d));
       if (unsatisfied.length === 0) wave.push(k);
@@ -2544,6 +2559,26 @@ export function previewPlan(ctx, key) {
     if (hit.length > 0) {
       risks.push({ kind: 'triage-block', member: n.key, blockers: hit,
         note: 'blocked by triaged member(s)' });
+    }
+  }
+  // Task 685 (design decision (b)): dependents of an ABANDON member are
+  // permanently blocked — ABANDON never transitions out and never
+  // satisfies a dependent (task 256) — and the solver leaves them
+  // unscheduled. Surface the abandoned blocker(s) as their own risk so
+  // the x-ray states the reason instead of only the generic
+  // unschedulable note. There is no waiver path in this read model: the
+  // owner resolves it by disposing/abandoning the dependent or by
+  // replanning, each recorded on the task/plan history.
+  const abandonedMembers = new Set(next
+    .filter((n) => n.status === 'abandoned').map((n) => n.key));
+  for (const n of next) {
+    if (n.status !== 'blocked') continue;
+    const hit = n.blockedBy.filter((d) => abandonedMembers.has(d));
+    if (hit.length > 0) {
+      risks.push({ kind: 'abandon-block', member: n.key, blockers: hit,
+        note: 'blocked by abandoned member(s) — terminal failure that '
+          + 'never satisfies dependents; dispose or abandon the '
+          + 'dependent, or replan' });
     }
   }
   // Owner-decision annotations are escalation points, not task dispositions.

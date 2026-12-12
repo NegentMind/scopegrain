@@ -1658,8 +1658,12 @@ output: `derivedStatus`+`percent` (same taxonomy as `plan status`),
 `readiness` (per-state counts plus ready/blocked/active/closed/triaged
 lists with `blockedBy`), the solver's `waves` and `unscheduled`,
 `orderingRisks` (`unreadable`, `unschedulable`, `triage-block` — a member
-blocked behind a triaged member, transitively — and
-`scope-overlap` — parallel members in the same wave
+blocked behind a triaged member, transitively —, `abandon-block` — a
+member permanently blocked behind an ABANDON member, transitively: the
+solver never schedules it (it stays in `unscheduled` with its
+`blockedBy`) and the risk names the abandoned member; there is no waiver
+in this read model — the owner disposes/abandons the dependent or
+replans — and `scope-overlap` — parallel members in the same wave
 declaring overlapping write regions, under the same containment rule as
 preAction hooks), pending `owner-decision` risks, `waveReadiness` for
 declared cohorts, `governance` (`aggregateRisk`, `closeContract`,
