@@ -92,11 +92,12 @@ test('skill/command bridges prefer the canonical file description', () => {
   const catalog = loadCatalog();
   const canonicalOf = (rel) => fs.readFileSync(rel, 'utf8')
     .match(/^description:[ \t]*(.+)$/m)[1].trim();
-  // Precondition: the manifest text and the canonical file text actually
-  // differ for these entries, otherwise the assertions prove nothing.
+  // Precondition (task 258): the manifest text mirrors the canonical
+  // file text for these entries — drift now aborts projection with
+  // CATALOG_DESCRIPTION_MISMATCH (covered by the drift tests below).
   const skillDesc = canonicalOf(
     'resources/core/skills/test-driven-development/SKILL.md');
-  assert.notEqual(skillDesc, catalog.entries.find(
+  assert.equal(skillDesc, catalog.entries.find(
     (e) => e.kind === 'skill' && e.id === 'test-driven-development')
     .description);
   const skill = files.find((f) => f.rel.endsWith(
@@ -104,7 +105,7 @@ test('skill/command bridges prefer the canonical file description', () => {
   assert.ok(skill.content.toString('utf8')
     .includes(`description: ${JSON.stringify(skillDesc)}`));
   const cmdDesc = canonicalOf('resources/core/commands/plan-work.md');
-  assert.notEqual(cmdDesc, catalog.entries.find(
+  assert.equal(cmdDesc, catalog.entries.find(
     (e) => e.kind === 'command' && e.id === 'plan-work').description);
   const cmd = files.find((f) => f.rel.endsWith(
     '/devin/.devin/skills/scopegrain-plan-work/SKILL.md'));
@@ -153,6 +154,36 @@ test('devin agents carry provenance in the body, not metadata frontmatter (CFG00
     assert.ok(sHeader.includes('metadata:\n  generated-by: "scopegrain"'),
       'devin skills keep metadata: their loader accepts it (no CFG005)');
   } finally { cleanup(projectRoot); }
+});
+
+test('description drift between manifest and frontmatter aborts with a typed error (258)', () => {
+  // Canonical source is the file frontmatter; the manifest must mirror
+  // it. A drifted entry must fail closed, never silently prefer either
+  // text (the pre-258 behaviour for skill/command bridges).
+  const catalog = loadCatalog();
+  const entry = catalog.entries.find(
+    (e) => e.kind === 'skill' && e.id === 'test-driven-development');
+  entry.description = 'Drifted manifest text (258 fixture)';
+  assert.throws(() => renderNativeAdapters(cfg(['claude']),
+    { configRel: CFG_REL, catalog }),
+  (e) => e.code === 'CATALOG_DESCRIPTION_MISMATCH'
+    && e.message.includes('skill/test-driven-development'));
+});
+
+test('description drift is also rejected for kinds the bridges do not re-read (258)', () => {
+  // Agents are emitted from the manifest text and prompts are not
+  // emitted by the native adapters at all, so the projection-time gate
+  // must validate their frontmatter too — otherwise their manifest
+  // descriptions could drift silently again.
+  for (const [kind, id] of [['prompt', 'task-brief'], ['agent', 'reviewer']]) {
+    const catalog = loadCatalog();
+    catalog.entries.find((e) => e.kind === kind && e.id === id)
+      .description = 'Drifted manifest text (258 fixture)';
+    assert.throws(() => renderNativeAdapters(cfg(['claude']),
+      { configRel: CFG_REL, catalog }),
+    (e) => e.code === 'CATALOG_DESCRIPTION_MISMATCH'
+      && e.message.includes(`${kind}/${id}`), `${kind}/${id}`);
+  }
 });
 
 test('a resource without frontmatter falls back to the manifest text', () => {

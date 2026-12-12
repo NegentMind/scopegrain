@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.22",
+  "version": "0.1.23",
   "entries": [
     {
       "kind": "command",
       "id": "plan-work",
       "path": "resources/core/commands/plan-work.md",
-      "description": "Prepare a dependency graph for approved work without executing it.",
+      "description": "Prepare a dependency graph for settled formal work without executing it.",
       "tier": "core",
       "modes": [
         "default"
@@ -64,7 +64,7 @@
       "kind": "command",
       "id": "implement-task",
       "path": "resources/core/commands/implement-task.md",
-      "description": "Implement one approved dependency-ready task and verify its scope.",
+      "description": "Implement one authorized dependency-ready task using its selected light or SDD route.",
       "tier": "core",
       "modes": [
         "default"
@@ -813,77 +813,77 @@
       "kind": "prompt",
       "id": "task-brief",
       "path": "resources/core/prompts/task-brief.md",
-      "description": "Structure a bounded implementation brief from settled inputs and define the complete task record through gated phases.",
+      "description": "Structure a bounded implementation brief from settled inputs and the selected methodology route.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "decision-request",
       "path": "resources/core/prompts/decision-request.md",
-      "description": "Ask a consequential question with explicit alternatives and authority; canonical contract for gates P, D, V, C and H.",
+      "description": "Ask a consequential question with explicit alternatives and authority; canonical gate contract for the pipeline.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "review-request",
       "path": "resources/core/prompts/review-request.md",
-      "description": "Supply an independent reviewer with the contract and actual evidence; also orchestrates the phased audit pipeline.",
+      "description": "Supply an independent reviewer with the contract and actual evidence, and orchestrate phased audits.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "recovery-brief",
       "path": "resources/core/prompts/recovery-brief.md",
-      "description": "Resume from preserved evidence without replaying uncertain effects; includes the RESUME-RETRY-STRATEGY-ESCALATE delegate ladder.",
+      "description": "Resume from preserved evidence without replaying uncertain effects, and recover delegate results through a fixed ladder.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "plan-brief",
       "path": "resources/core/prompts/plan-brief.md",
-      "description": "Build a verified execution plan from a backlog with triage gates, risks and stop conditions.",
+      "description": "Build a verified execution plan from a backlog — reality check, triage gate, risks and stop conditions per task.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "plan-execution",
       "path": "resources/core/prompts/plan-execution.md",
-      "description": "Execute an approved plan end to end with delegated tasks, gates, recovery and close-out.",
+      "description": "Execute an approved plan end to end — orchestrator loop, per-task protocol, gates, recovery and close-out.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "iteration-loop",
       "path": "resources/core/prompts/iteration-loop.md",
-      "description": "Run one lifecycle iteration per invocation for step-by-step debugging.",
+      "description": "Run exactly one iteration of the task lifecycle — state machine, per-state actions and a hard stop for step-by-step debugging.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "finding-record",
       "path": "resources/core/prompts/finding-record.md",
-      "description": "Route discovered defects into backlog records at discovery time.",
+      "description": "Route defects discovered during execution into backlog records at discovery time — never only in notes.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "session-recitation",
       "path": "resources/core/prompts/session-recitation.md",
-      "description": "Canonical continuation block, runtime field mapping and parseable RESULT contract.",
+      "description": "Canonical continuation/handoff block — readable render, runtime field mapping and the parseable RESULT block.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "spec-brief",
       "path": "resources/core/prompts/spec-brief.md",
-      "description": "Guided mini-specification for feature-adds with owner-resolved open decisions.",
+      "description": "Guided mini-specification for feature-adds and new logic — open decisions resolved with the owner before implementation.",
       "tier": "core"
     },
     {
       "kind": "prompt",
       "id": "research-brief",
       "path": "resources/core/prompts/research-brief.md",
-      "description": "Read-only digest delegate, module/product investigation and decision synthesis.",
+      "description": "Read-only research — digest contract, module/product investigation procedure and the decision synthesis that turns findings into tasks.",
       "tier": "core"
     },
     {
@@ -918,7 +918,7 @@
       "kind": "skill",
       "id": "outcome-driven-development",
       "path": "resources/core/skills/outcome-driven-development/SKILL.md",
-      "description": "Use when defining or accepting a change to agree observable outcomes and evidence.",
+      "description": "Use when agreeing observable acceptance criteria and result evidence, independently of the selected engineering methodology.",
       "tier": "core"
     },
     {
@@ -1009,28 +1009,28 @@
       "kind": "skill",
       "id": "project-onboarding",
       "path": "resources/core/skills/project-onboarding/SKILL.md",
-      "description": "Read-only onboarding and consent-based configuration.",
+      "description": "Investigate an unfamiliar repository and configure Scopegrain with explicit owner consent before generating artifacts.",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "contract-execution",
       "path": "resources/core/skills/contract-execution/SKILL.md",
-      "description": "Use when executing a scoped engineering task through the recorded lifecycle.",
+      "description": "Use when executing a scoped engineering task through the recorded lifecycle, with acceptance criteria, verification evidence, review and a resumable handoff.",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "independent-review",
       "path": "resources/core/skills/independent-review/SKILL.md",
-      "description": "Review another context's changes or record an explicit owner waiver.",
+      "description": "Review a task artifact against its contract from a separate context without implementing fixes.",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "planning-and-task-breakdown",
       "path": "resources/core/skills/planning-and-task-breakdown/SKILL.md",
-      "description": "Decompose a verified gap into dependent, accepted tasks.",
+      "description": "Use when substantial settled work needs dependency-aware tasks and explicit scenario ownership.",
       "tier": "core"
     },
     {
@@ -1044,245 +1044,245 @@
       "kind": "skill",
       "id": "plan-coordination",
       "path": "resources/core/skills/plan-coordination/SKILL.md",
-      "description": "Select dependency-ready work and preserve progress without blind retries.",
+      "description": "Use when executing one or more dependent tasks and preserving continuation across interruptions",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "incremental-implementation",
       "path": "resources/core/skills/incremental-implementation/SKILL.md",
-      "description": "Deliver narrow vertical slices with scoped verification.",
+      "description": "Use for changes that can be delivered as small vertical slices without broad unrelated churn",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "systematic-debugging",
       "path": "resources/core/skills/systematic-debugging/SKILL.md",
-      "description": "Trace a reproducible failure to its causal boundary before changing code.",
+      "description": "Use when a test, command or observed behavior fails before proposing a code fix",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "debugging-and-error-recovery",
       "path": "resources/core/skills/debugging-and-error-recovery/SKILL.md",
-      "description": "Resume, retry, change strategy or escalate using preserved evidence.",
+      "description": "Use after interruption, partial work or an unexpected failure to choose safe continuation",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "test-driven-development",
       "path": "resources/core/skills/test-driven-development/SKILL.md",
-      "description": "Prove a behavior gap with a failing test and the smallest fix.",
+      "description": "Use to prove an intended behavior gap with a regression test before changing implementation",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "code-review-and-quality",
       "path": "resources/core/skills/code-review-and-quality/SKILL.md",
-      "description": "Review changes for regressions, boundary failures and missing tests.",
+      "description": "Use when inspecting a change for behavioral defects, regressions, boundary risks and missing tests",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "unified-review",
       "path": "resources/core/skills/unified-review/SKILL.md",
-      "description": "Use to choose quick verification, certification, focused review or wider inspection proportional to evidenced risk",
+      "description": "Use to choose quick verification, certification, focused review or wider inspection proportional to evidenced risk, without duplicating audit procedures",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "source-driven-development",
       "path": "resources/core/skills/source-driven-development/SKILL.md",
-      "description": "Ground decisions in code and applicable authoritative documentation.",
+      "description": "Use when a design or implementation decision depends on repository facts or external interfaces",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "context-engineering",
       "path": "resources/core/skills/context-engineering/SKILL.md",
-      "description": "Build a minimal task context and recover after interruptions.",
+      "description": "Use to assemble task-relevant context or recover work after a context interruption",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "security-and-hardening",
       "path": "resources/core/skills/security-and-hardening/SKILL.md",
-      "description": "Inspect inputs, authority, dependencies and secret exposure.",
+      "description": "Use when a change touches untrusted inputs, permissions, sensitive data or dependency trust",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "documentation-and-adrs",
       "path": "resources/core/skills/documentation-and-adrs/SKILL.md",
-      "description": "Document real interfaces and explicit architecture tradeoffs.",
+      "description": "Use when documenting actual APIs, changing architecture records or explaining a consequential design choice",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "git-workflow-and-versioning",
       "path": "resources/core/skills/git-workflow-and-versioning/SKILL.md",
-      "description": "Use when preparing a local commit, applying versioning or ignore policy, or deciding what generated artifacts may be shared.",
+      "description": "Use when preparing a local commit, applying versioning or ignore policy, or deciding what generated artifacts may be shared",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "shipping-and-launch",
       "path": "resources/advanced/skills/shipping-and-launch/SKILL.md",
-      "description": "Assess delivery and recovery without implicit remote side effects.",
+      "description": "Use to assess delivery readiness or plan recovery from a failed release",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "performance-optimization",
       "path": "resources/advanced/skills/performance-optimization/SKILL.md",
-      "description": "Measure comparable workloads before selecting an optimization.",
+      "description": "Use when a performance claim or optimization needs workload-specific measured evidence",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "code-simplification",
       "path": "resources/core/skills/code-simplification/SKILL.md",
-      "description": "Remove demonstrated complexity while preserving observable behavior.",
+      "description": "Use to remove demonstrated duplication or complexity from an approved change scope",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "session-handoff",
       "path": "resources/core/skills/session-handoff/SKILL.md",
-      "description": "Report completed, active, blocked and next work from actual state.",
+      "description": "Use at session boundaries and task completion to report evidence-backed progress and next work",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "select-capabilities",
       "path": "resources/core/skills/select-capabilities/SKILL.md",
-      "description": "Select relevant capabilities without importing an entire catalog.",
+      "description": "Use when choosing capabilities for a task or inspecting catalog and dependency availability",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "web-research",
       "path": "resources/advanced/skills/web-research/SKILL.md",
-      "description": "Research an explicit question with permission and verified citations.",
+      "description": "Use for an explicit external research question after network access has been authorized",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "resolve-ambiguity",
       "path": "resources/core/skills/resolve-ambiguity/SKILL.md",
-      "description": "Resolve consequential unknowns after inspecting existing evidence.",
+      "description": "Use when a consequential ambiguity remains after inspecting the project and available decisions",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "api-and-interface-design",
       "path": "resources/advanced/skills/api-and-interface-design/SKILL.md",
-      "description": "Design explicit public interfaces before implementation.",
+      "description": "Use when establishing a public interface or module boundary before implementation",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "api-design-principles",
       "path": "resources/advanced/skills/api-design-principles/SKILL.md",
-      "description": "Use to review an existing HTTP or GraphQL API for consistency, authority boundaries and evolution.",
+      "description": "Use to review an existing HTTP or GraphQL API for consistency, authority boundaries and evolution",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "brainstorming",
       "path": "resources/core/skills/brainstorming/SKILL.md",
-      "description": "Explore requirements and settle a bounded design.",
+      "description": "Use before choosing a feature design when requirements or tradeoffs remain unsettled",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "ci-cd-and-automation",
       "path": "resources/advanced/skills/ci-cd-and-automation/SKILL.md",
-      "description": "Inspect verification and delivery automation boundaries.",
+      "description": "Use when a change affects an existing verification or delivery pipeline",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "constraint-driven-development",
       "path": "resources/advanced/skills/constraint-driven-development/SKILL.md",
-      "description": "Map approved constraints to implementation and evidence.",
+      "description": "Use when a change must preserve explicit product, security, compatibility or operational invariants",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "deprecation-and-migration",
       "path": "resources/advanced/skills/deprecation-and-migration/SKILL.md",
-      "description": "Plan reversible compatibility and stored-data migrations.",
+      "description": "Use when replacing behavior, configuration or stored data while preserving a recoverable upgrade path",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "discernment-nudge",
       "path": "resources/core/skills/discernment-nudge/SKILL.md",
-      "description": "Challenge weak premises with concrete evidence and consequences.",
+      "description": "Use when a plausible request or proposed solution risks being accepted without checking its premise",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "doubt-driven-development",
       "path": "resources/core/skills/doubt-driven-development/SKILL.md",
-      "description": "Resolve consequential uncertainty without inventing certainty.",
+      "description": "Use when a consequential technical claim remains uncertain or contradictory",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "artifact-completeness",
       "path": "resources/advanced/skills/artifact-completeness/SKILL.md",
-      "description": "Preserve complete deliverables and inspect truncated evidence.",
+      "description": "Use when completeness matters and large tool output or generated files risk silent truncation",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "clarify-intent",
       "path": "resources/core/skills/clarify-intent/SKILL.md",
-      "description": "Turn initial product intent into a bounded request.",
+      "description": "Use to turn an initial product idea into a bounded, testable engineering request",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "observability-and-instrumentation",
       "path": "resources/advanced/skills/observability-and-instrumentation/SKILL.md",
-      "description": "Verify real telemetry collection before exposing metrics.",
+      "description": "Use when operational claims require real logs, metrics or traces rather than static placeholders",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "plan-design-review",
       "path": "resources/advanced/skills/plan-design-review/SKILL.md",
-      "description": "Review a proposed design or task plan for acceptance and execution gaps before implementation.",
+      "description": "Use to assess a proposed design or task plan before committing implementation work",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "review-feedback",
       "path": "resources/advanced/skills/review-feedback/SKILL.md",
-      "description": "Evaluate review feedback and batch verified corrections.",
+      "description": "Use when evaluating review feedback and preparing a coherent response and correction batch",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "release-notes-one-pager",
       "path": "resources/advanced/skills/release-notes-one-pager/SKILL.md",
-      "description": "Use when preparing release communication to describe actual delivered changes and upgrade risks.",
+      "description": "Use when preparing release communication to describe actual delivered changes and upgrade risks without inventing a release",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "review-deep",
       "path": "resources/advanced/skills/review-deep/SKILL.md",
-      "description": "Inspect high-risk changes causally across their boundaries.",
+      "description": "Use when a high-risk change needs deeper causal and boundary review than a quick check",
       "tier": "advanced"
     },
     {
       "kind": "skill",
       "id": "writing-plans",
       "path": "resources/core/skills/writing-plans/SKILL.md",
-      "description": "Write settled tasks with exact contracts and verification cases.",
+      "description": "Use after settling substantial requirements and design to write a scoped executable plan.",
       "tier": "core"
     },
     {
@@ -1633,21 +1633,21 @@
       "kind": "skill",
       "id": "organic-driven-development",
       "path": "resources/core/skills/organic-driven-development/SKILL.md",
-      "description": "Select proportionate authorized engineering work with Organic and SDD.",
+      "description": "Use for engineering requests to establish authority, inspect existing behavior, resolve uncertainty and select proportionate light or SDD work.",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "work-unit-commits",
       "path": "resources/core/skills/work-unit-commits/SKILL.md",
-      "description": "Use when splitting authorized implementation into reviewable commits with tests and docs per unit.",
+      "description": "Use when splitting authorized implementation into reviewable commits, keeping tests and docs with the unit they verify, or deciding what belongs in each commit.",
       "tier": "core"
     },
     {
       "kind": "skill",
       "id": "chained-pr",
       "path": "resources/advanced/skills/chained-pr/SKILL.md",
-      "description": "Use when a change forecasts beyond the reviewable-slice budget to select a bounded delivery-slice strategy.",
+      "description": "Use when a change forecasts more than ~400 authored lines or the owner asks for stacked/chained PRs; selects a bounded delivery-slice strategy.",
       "tier": "advanced"
     },
     {
@@ -1717,7 +1717,7 @@
       "kind": "command",
       "id": "amend-spec",
       "path": "resources/core/commands/amend-spec.md",
-      "description": "Amend a locked specification only via a recorded impact analysis (changed sections, affected tasks, required re-verification) as a new superseding artifact.",
+      "description": "Amend a contract-locked specification only through a recorded impact analysis and a fresh digest-bound lock.",
       "tier": "core",
       "modes": [
         "default"

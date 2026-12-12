@@ -317,11 +317,17 @@ function readTemplate(installRoot, rel) {
 const frontmatter = (pairs, extras = '') =>
   `---\n${pairs.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n${extras}---\n\n`;
 
-// Canonical skill/command resources carry their own flat 'description'
-// scalar (the richer 'Use when...' text), which the manifest duplicates —
-// the two have already drifted once. Bridge frontmatter prefers the file's
-// own text so they cannot diverge again; the manifest stays the source for
-// every other kind and metadata field.
+// Canonical skill/command/agent/prompt resources carry their own flat
+// 'description' scalar (the richer 'Use when...' text); the file
+// frontmatter is the single source and the manifest mirrors it (task
+// 258: 57 of the 90 frontmatter-bearing entries had drifted and the
+// bridges silently preferred the file text for skill/command while
+// agents were emitted from the manifest). Drift is now a typed error
+// at projection time — never a silent preference for either text. The
+// manifest stays the source for every other kind and metadata field,
+// and for frontmatter-bearing files that carry no description scalar
+// (flat fixtures/bundles) or cannot be read through the catalog's own
+// containment/integrity checks.
 const FENCE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const DESC_LINE = /^description:[ \t]*(\S.*)?$/;
 const BLOCK_SCALAR = /^[>|][+-]?$/;
@@ -353,18 +359,30 @@ function frontmatterDescription(text) {
   return undefined;
 }
 
-// The resource file's own frontmatter description, or the manifest text
-// when the file does not carry one (or cannot be read through the
-// catalog's own containment/integrity checks).
+// The resource file's own frontmatter description — the canonical
+// text the manifest must mirror — or the manifest text when the file
+// carries no description scalar (or cannot be read through the
+// catalog's own containment/integrity checks). Both texts present but
+// different is CATALOG_DESCRIPTION_MISMATCH, never a silent fallback
+// to either side (task 258).
 function canonicalDescription(catalog, e) {
+  let fm;
   try {
     const { content } = getResource(e.kind, e.id, { catalog });
     const text = decodeUtf8Strict(content, 'CATALOG_MALFORMED',
       `catalog resource ${e.kind}/${e.id}`);
-    return frontmatterDescription(text) ?? e.description;
+    fm = frontmatterDescription(text);
   } catch {
     return e.description;
   }
+  if (fm === undefined) return e.description;
+  if (fm !== e.description) {
+    throw err('CATALOG_DESCRIPTION_MISMATCH',
+      `${e.kind}/${e.id} manifest description differs from the canonical `
+      + `frontmatter description in ${e.path}; align the manifest `
+      + `description to the file text (frontmatter is the source)`);
+  }
+  return fm;
 }
 
 function nativeName(policy, id) {
@@ -674,6 +692,19 @@ export function renderNativeAdapters(config, {
     }
     return descCache.get(key);
   };
+
+  // Description-equality gate (task 258): skill/command bridges re-check
+  // lazily through descFor, but agents are emitted from the manifest
+  // text and prompts are not emitted here at all, so validate every
+  // frontmatter-bearing kind up front. Flat kinds (rule, reference,
+  // mcp, profile) carry no frontmatter description — the manifest is
+  // their only text and there is nothing to differ from.
+  for (const e of catalog.entries) {
+    if (e.kind === 'skill' || e.kind === 'command'
+        || e.kind === 'agent' || e.kind === 'prompt') {
+      canonicalDescription(catalog, e);
+    }
+  }
 
   for (const host of config.hosts) {
     // Provisional hosts: minimal marked proposal only. Skipping the
