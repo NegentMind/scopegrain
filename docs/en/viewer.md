@@ -151,7 +151,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/plans/:key/status` | derived lifecycle status + `runState` (`runStateError` when the run record cannot be read) |
 | `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index; `scanTruncated` is always `false` (the task list has no scan cap; shape parity with `plans`); a worklog with invalid UTF-8 answers 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes; `truncated`/`total` when a directory scan exceeds 501 |
-| `GET /api/artifact-docs/:kind/:name` | artifact document contents (`*.md` slug bounded to the kind's dirs) |
+| `GET /api/artifact-docs/:kind/:name?dir=` | artifact document contents (`*.md` slug bounded to the kind's dirs); optional `dir` (one of the kind's dirs, from the listing entry) disambiguates equal names in canonical/legacy dirs; without `dir`, first match |
 | `GET /api/artifacts?kind=&limit=&offset=&order=` | `kind` required, one of `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | artifact document (`body` capped) |
 | `GET /api/journal/operations?limit=&offset=&order=&archived=` | operation summaries: `state`, `eventCount`, `sourceKinds`, `recordIds`; `archived=1` lists `journal/archive/operations` instead of the live ones (any other value: 400 `INVALID_QUERY`) |

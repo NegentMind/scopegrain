@@ -63,3 +63,53 @@ test('artifact-docs flags scan truncation with the real total', async () => {
     cleanup(dir);
   }
 });
+
+// 499 point (2), additive API: the list payload already carries `dir`
+// per doc, but the detail endpoint resolved by name alone (first dir
+// wins), so two same-name docs in canonical vs legacy dirs collapsed
+// to one content. Optional ?dir= (whitelisted to the kind's doc dirs)
+// disambiguates; omitting it keeps the legacy first-match behaviour.
+test('artifact-doc detail disambiguates same-name docs by dir (499)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const canonicalRel = artifactDirRel(ctx, 'spec');
+    const canonicalDir = path.join(dir, canonicalRel);
+    fs.mkdirSync(canonicalDir, { recursive: true });
+    fs.writeFileSync(path.join(canonicalDir, 'shared.md'), '# Canonical\n', 'utf8');
+    const stateRoot = path.posix.dirname(
+      ctx.config.paths.decisions.replaceAll('\\', '/'));
+    const legacyRel = `${stateRoot}/specs`;
+    const legacyDir = path.join(dir, legacyRel);
+    fs.mkdirSync(legacyDir, { recursive: true });
+    fs.writeFileSync(path.join(legacyDir, 'shared.md'), '# Legacy\n', 'utf8');
+
+    // Legacy dir returns the legacy body, not the canonical first match.
+    const legacy = await srv.get(
+      `/api/artifact-docs/spec/shared.md?dir=${encodeURIComponent(legacyRel)}`);
+    assert.equal(legacy.status, 200);
+    assert.equal(legacy.body.dir, legacyRel);
+    assert.match(legacy.body.doc, /Legacy/);
+
+    // Canonical dir returns the canonical body.
+    const canonical = await srv.get(
+      `/api/artifact-docs/spec/shared.md?dir=${encodeURIComponent(canonicalRel)}`);
+    assert.equal(canonical.status, 200);
+    assert.equal(canonical.body.dir, canonicalRel);
+    assert.match(canonical.body.doc, /Canonical/);
+
+    // Back-compat: no dir keeps first-match (canonical) resolution.
+    const plain = await srv.get('/api/artifact-docs/spec/shared.md');
+    assert.equal(plain.status, 200);
+    assert.equal(plain.body.dir, canonicalRel);
+
+    // A dir outside the kind's whitelisted doc dirs is rejected, never
+    // resolved as a path.
+    const bogus = await srv.get(
+      `/api/artifact-docs/spec/shared.md?dir=${encodeURIComponent('../outside')}`);
+    assert.equal(bogus.status, 400);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});

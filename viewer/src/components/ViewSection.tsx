@@ -13,8 +13,36 @@ import { cn } from '@/lib/utils';
 // Silent revalidate indicator for polling views (motion audit §3.5):
 // a 1.5px accent dot that pulses while a background fetch is in flight.
 // Always rendered (opacity-0 when idle) so it never shifts layout.
+//
+// 499 announcement debounce (supersedes the plain 478 announce-on-
+// active): polling views revalidate every ~10 s, so speaking
+// "Refreshing…" through this single sr-only role="status" region on
+// every poll is AT chatter. The first activation after mount still
+// announces immediately (the 478 contract), but a later activation
+// only announces once it has stayed active for
+// REFRESH_ANNOUNCE_DELAY_MS — a sustained refresh, not a routine
+// short poll. The visible dot is unaffected: it pulses on every
+// active poll. Still exactly one live region (no double-announce,
+// per the 478 note in TasksView).
+export const REFRESH_ANNOUNCE_DELAY_MS = 1000;
+
 export function RefreshDot({ active }: { active?: boolean }) {
   const t = useT();
+  const [announced, setAnnounced] = React.useState(false);
+  const announcedOnceRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!active) {
+      setAnnounced(false);
+      return;
+    }
+    if (!announcedOnceRef.current) {
+      announcedOnceRef.current = true;
+      setAnnounced(true);
+      return;
+    }
+    const id = setTimeout(() => setAnnounced(true), REFRESH_ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [active]);
   return (
     <>
       <span
@@ -25,7 +53,7 @@ export function RefreshDot({ active }: { active?: boolean }) {
         )}
       />
       <span role="status" className="sr-only">
-        {active ? t('common.refreshing') : ''}
+        {announced ? t('common.refreshing') : ''}
       </span>
     </>
   );

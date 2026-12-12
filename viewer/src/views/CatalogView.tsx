@@ -203,10 +203,17 @@ function DocPanel({
   id,
   onInternalLink,
   onUnpersistedDirtyChange,
+  onClose,
 }: {
   kind: string;
   id: string;
   onInternalLink?: (href: string) => boolean;
+  // 499 point (3), decided: Escape in read mode folds the row via
+  // this callback (parent owns `open` and its dirty-leave barrier)
+  // and this panel returns focus to the row toggle — mirroring
+  // edit-mode Escape (cancel + focus toggle, BC-VI-009) instead of
+  // leaving read-mode Escape a silent no-op.
+  onClose?: () => void;
   // 496: reported true only while editing a dirty draft that storage
   // refused to persist, so the parent can arm a discard confirmation
   // before folding the row, switching kind or navigating away.
@@ -258,6 +265,26 @@ function DocPanel({
   // Generation token: a save that resolves after the panel moved to another
   // document must not close or clear the newer edit.
   const saveRun = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // 499: read-mode Escape folds the row (parent owns `open`) and
+  // returns focus to its toggle. Same containment pattern as the
+  // shared DocPanel: only Escape originating inside this panel, and
+  // never over an event a descendant already consumed. While editing
+  // this is inert — the textarea's own Escape cancels the edit and
+  // focuses the toggle (BC-VI-009).
+  useEffect(() => {
+    if (!onClose || editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const target = e.target as Node | null;
+      if (!target || !panelRef.current?.contains(target)) return;
+      e.preventDefault();
+      onClose();
+      focusRowById(`catalog-toggle-${id}`);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, editing, id]);
 
   // A different doc drops all local edit state — a draft belongs to the
   // specific kind/id/locale payload it was started from. Locale is part of
@@ -593,7 +620,7 @@ function DocPanel({
   };
 
   return (
-    <div className="space-y-1.5">
+    <div ref={panelRef} className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-mono text-xs text-muted-foreground">
           {d.path} · {d.bytes} B
@@ -1315,6 +1342,7 @@ export function CatalogView() {
                           id={e.id}
                           onInternalLink={handleInternalLink}
                           onUnpersistedDirtyChange={handleUnpersistedDirtyChange}
+                          onClose={() => handleRowToggle(e.id)}
                         />
                       </TableCell>
                     </TableRow>

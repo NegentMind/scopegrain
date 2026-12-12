@@ -68,8 +68,19 @@ const ALL_KINDS: ArtifactKind[] = [...CHAIN_KINDS, ...OTHER_KINDS];
 
 type Selection =
   | { type: 'artifact'; id: string }
-  | { type: 'doc'; name: string }
+  // 499: doc identity is dir+name — the list payload carries `dir`
+  // per doc (ArtifactDocSummary.dir), and two same-name docs in
+  // canonical vs legacy dirs must not collide in row id, selection
+  // or focus return.
+  | { type: 'doc'; dir: string; name: string }
   | null;
+
+// Row-id carrier of the dir+name identity (name is a bare filename
+// slug, so `dir/name` is unambiguous). DocListItem receives this via
+// its existing `id` prop; focusRowById resolves it by getElementById.
+function docRowId(dir: string, name: string): string {
+  return `artifact-doc-row-${dir}/${name}`;
+}
 
 export function ArtifactsView() {
   const t = useT();
@@ -135,9 +146,9 @@ export function ArtifactsView() {
 
   const closeDocDetail = () => {
     if (sel?.type !== 'doc') return;
-    const closing = sel.name;
+    const closingId = docRowId(sel.dir, sel.name);
     setSel(null);
-    focusRowById(`artifact-doc-row-${closing}`);
+    focusRowById(closingId);
   };
 
   const all = list.items;
@@ -147,7 +158,7 @@ export function ArtifactsView() {
   const stopIdx = Math.max(0, all.findIndex(
     (x) => sel?.type === 'artifact' && x.id === sel.id));
   const docStopIdx = Math.max(0, (docs.data?.docs ?? []).findIndex(
-    (d) => sel?.type === 'doc' && d.name === sel.name));
+    (d) => sel?.type === 'doc' && d.dir === sel.dir && d.name === sel.name));
   const malformed = list.malformed;
   const docCount = docs.data?.docs.length ?? 0;
 
@@ -288,15 +299,15 @@ export function ArtifactsView() {
                         <li key={`${d.dir}/${d.name}`}>
                           <DocListItem
                             tabIndex={i === docStopIdx ? 0 : -1}
-                            id={`artifact-doc-row-${d.name}`}
-                            expanded={sel?.type === 'doc' && sel.name === d.name}
+                            id={docRowId(d.dir, d.name)}
+                            expanded={sel?.type === 'doc' && sel.dir === d.dir && sel.name === d.name}
                             controlsId={
-                              sel?.type === 'doc' && sel.name === d.name
+                              sel?.type === 'doc' && sel.dir === d.dir && sel.name === d.name
                                 ? 'artifact-doc-detail'
                                 : undefined
                             }
-                            selected={sel?.type === 'doc' && sel.name === d.name}
-                            onSelect={() => setSel({ type: 'doc', name: d.name })}
+                            selected={sel?.type === 'doc' && sel.dir === d.dir && sel.name === d.name}
+                            onSelect={() => setSel({ type: 'doc', dir: d.dir, name: d.name })}
                             title={d.title}
                             subtitle={`${d.dir}/${d.name}`}
                             badge={
@@ -319,15 +330,16 @@ export function ArtifactsView() {
           </div>
 
           <ErrorBoundary
-            key={sel === null ? 'none' : sel.type === 'doc' ? `doc:${sel.name}` : `artifact:${sel.id}`}
+            key={sel === null ? 'none' : sel.type === 'doc' ? `doc:${sel.dir}/${sel.name}` : `artifact:${sel.id}`}
             compact
             region={t('artifacts.detail')}
             locale={locale}
           >
           {sel?.type === 'doc' ? (
             <ArtifactDocPanel
-              key={sel.name}
+              key={`${sel.dir}/${sel.name}`}
               kind={kind}
+              dir={sel.dir}
               name={sel.name}
               focusOnMount={focusDocOnMount}
               onClose={closeDocDetail}
@@ -385,18 +397,24 @@ export function ArtifactsView() {
 
 function ArtifactDocPanel({
   kind,
+  dir,
   name,
   focusOnMount = false,
   onClose,
 }: {
   kind: ArtifactKind;
+  dir: string;
   name: string;
   focusOnMount?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
-  const doc = useApi(() => api.artifactDoc(kind, name), [kind, name], `artifact-doc:${kind}:${name}`);
+  const doc = useApi(
+    () => api.artifactDoc(kind, name, dir),
+    [kind, dir, name],
+    `artifact-doc:${kind}:${dir}/${name}`,
+  );
   // lg-only height cap: below lg the stacked panel scrolls with the
   // page (single scroll axis, BC-VI-010); the grid is already 2-col at lg.
   return (

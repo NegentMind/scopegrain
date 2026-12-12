@@ -178,8 +178,10 @@ export const ROUTES = [
     handler: (q, _url, p) => q.planStatus(p.key) },
   { pattern: ['api', 'artifact-docs'], query: ['kind'],
     handler: (q, url) => q.artifactDocs(url.searchParams.get('kind')) },
-  { pattern: ['api', 'artifact-docs', ':kind', ':name'], query: [],
-    handler: (q, _url, p) => q.artifactDoc(p.kind, p.name) },
+  { pattern: ['api', 'artifact-docs', ':kind', ':name'], query: ['dir'],
+    // 499: optional ?dir= (whitelisted in the query layer to the
+    // kind's doc dirs) disambiguates same-name canonical/legacy docs.
+    handler: (q, url, p) => q.artifactDoc(p.kind, p.name, url.searchParams.get('dir')) },
   { pattern: ['api', 'artifacts'], query: ['kind', 'limit', 'offset', 'order'],
     handler: (q, url) => q.artifacts(url, parseListOptions(url)) },
   { pattern: ['api', 'artifacts', ':kind', ':id'], query: [],

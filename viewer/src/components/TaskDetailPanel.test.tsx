@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type TaskDetail } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -384,7 +384,12 @@ describe('TaskDetailPanel methodology title locale (519)', () => {
 // component announces the state to AT with sr-only role="status" text
 // (common.refreshing) while active. This pins that announceable
 // carrier so the pulse cannot silently become the only signal.
-describe('RefreshDot refreshing announcement (478)', () => {
+// 499 update of that contract: the FIRST activation after mount still
+// announces immediately, but later short polls are silent — the sr-only
+// text only appears when a later refresh stays active past the 1000 ms
+// threshold (sustained state). The visible dot pulses on every active
+// poll either way; debounce applies only to the announcement text.
+describe('RefreshDot refreshing announcement (478, debounced by 499)', () => {
   beforeEach(() => {
     setLocale('en', { persist: false });
   });
@@ -406,6 +411,51 @@ describe('RefreshDot refreshing announcement (478)', () => {
     expect(pulse).not.toBeNull();
     expect(pulse?.className).not.toContain('animate-pulse');
     expect(pulse?.className).toContain('opacity-0');
+  });
+
+  it('499: first refresh announces immediately, later short polls stay silent, a sustained refresh announces after the threshold', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(<RefreshDot active={false} />);
+      const status = screen.getByRole('status');
+      const pulse = container.querySelector('span[aria-hidden="true"]');
+      expect(status.textContent).toBe('');
+
+      // First activation (478 preserved): announced right away.
+      rerender(<RefreshDot active />);
+      expect(status.textContent).toBe('Refreshing…');
+      expect(pulse?.className).toContain('animate-pulse');
+
+      rerender(<RefreshDot active={false} />);
+      expect(status.textContent).toBe('');
+
+      // Second poll: the dot still pulses, but AT hears nothing while
+      // the refresh is short — and nothing at all if it ends early.
+      rerender(<RefreshDot active />);
+      expect(pulse?.className).toContain('animate-pulse');
+      expect(status.textContent).toBe('');
+      act(() => { vi.advanceTimersByTime(999); });
+      expect(status.textContent).toBe('');
+      rerender(<RefreshDot active={false} />);
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(status.textContent).toBe('');
+
+      // A later refresh that stays active past the threshold is a
+      // sustained state change, so it announces after 1000 ms.
+      rerender(<RefreshDot active />);
+      expect(status.textContent).toBe('');
+      act(() => { vi.advanceTimersByTime(999); });
+      expect(status.textContent).toBe('');
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(status.textContent).toBe('Refreshing…');
+
+      rerender(<RefreshDot active={false} />);
+      expect(status.textContent).toBe('');
+      // Exactly one live region throughout: no second region was added.
+      expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

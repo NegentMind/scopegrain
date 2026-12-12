@@ -155,7 +155,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/plans/:key/status` | estado derivado del ciclo de vida + `runState` (`runStateError` si el registro de corrida no se puede leer) |
 | `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; `scanTruncated` siempre `false` (la lista de tareas no tiene cap de escaneo; paridad de shape con `plans`); un worklog con UTF-8 invalido responde 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes; `truncated`/`total` cuando el escaneo por directorio supera 501 |
-| `GET /api/artifact-docs/:kind/:name` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo) |
+| `GET /api/artifact-docs/:kind/:name?dir=` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo); `dir` opcional (uno de los dirs del tipo, de la entrada del listado) desambigua nombres iguales en dirs canónico/legacy; sin `dir`, primera coincidencia |
 | `GET /api/artifacts?kind=&limit=&offset=&order=` | `kind` requerido, uno de `spec design migration report research decision lesson handoff review` |
 | `GET /api/artifacts/:kind/:id` | documento de artefacto (`body` truncado) |
 | `GET /api/journal/operations?limit=&offset=&order=&archived=` | resumenes de operaciones: `state`, `eventCount`, `sourceKinds`, `recordIds`; `archived=1` lista `journal/archive/operations` en lugar de las vivas (otro valor: 400 `INVALID_QUERY`) |

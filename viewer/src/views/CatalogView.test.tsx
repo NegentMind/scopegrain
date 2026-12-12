@@ -743,6 +743,34 @@ describe('CatalogView doc editor', () => {
       .toHaveValue('escape draft');
   });
 
+  // 499 point (3), decided: Escape in READ mode folds the row and
+  // returns focus to its toggle — the mirror of edit-mode Escape
+  // (cancel + focus toggle) above, not a silent no-op.
+  it('Escape in read mode folds the row and returns focus to its toggle (499)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+
+    const toggle = document.getElementById('catalog-toggle-demo-prompt');
+    expect(toggle).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // Read mode: no editor, the Edit affordance is present.
+    const edit = await screen.findByRole('button', { name: 'Edit' });
+    expect(screen.queryByLabelText('Catalog document editor')).toBeNull();
+
+    // Focus inside the read panel, then Escape.
+    edit.focus();
+    expect(document.activeElement).toBe(edit);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(toggle).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+  });
+
   // 496 (BC-VD-016 P3 follow-up): when localStorage writes fail, the
   // draft lives only in memory. The editor must say so persistently and
   // folding the row / switching kind must not silently drop the text —
