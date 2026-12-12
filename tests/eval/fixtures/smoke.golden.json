@@ -1130,7 +1130,7 @@
           {
             "name": "policy",
             "ok": true,
-            "detail": "7 policy files parse; gateCoverage=edit-class (shell, network and MCP tools are not intercepted)",
+            "detail": "11 policy files parse; gateCoverage=edit-class (shell, network and MCP tools are not intercepted)",
             "gateCoverage": "edit-class"
           },
           {

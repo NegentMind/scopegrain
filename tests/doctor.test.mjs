@@ -314,6 +314,45 @@ test('policy check defaults absent gateCoverage and fails invalid ones', () => {
   }
 });
 
+test('policy check derives its count from the install policy directory', () => {
+  const { dir, ctx } = bootstrapped();
+  const fakeRoot = makeTempDir('doctor-policy-count');
+  try {
+    // The success detail must count the *.json files actually present in
+    // the install policy/ directory and parsed by the check — never a
+    // hardcoded subtotal that drifts as policy/ grows (H-22: the detail
+    // said 7 while the real policy/ held 11 files).
+    const lifecycleCount = fs.readdirSync(
+      path.join(lifecycleInstallRoot(), 'policy'))
+      .filter((n) => n.endsWith('.json')).length;
+    const check = doctor(ctx).checks.find((c) => c.name === 'policy');
+    assert.ok(check && check.ok, check && check.detail);
+    assert.match(check.detail,
+      new RegExp(`^${lifecycleCount} policy files parse`));
+
+    // A valid extra policy file raises the derived count by one; a
+    // malformed one fails this check by name instead of being invisible.
+    fs.cpSync(new URL('../policy/', import.meta.url),
+      path.join(fakeRoot, 'policy'), { recursive: true });
+    const extraAbs = path.join(fakeRoot, 'policy', 'zzz-extra.json');
+    fs.writeFileSync(extraAbs, '{"schemaVersion":1}\n');
+    const withExtra = doctor(ctx, { installRoot: fakeRoot })
+      .checks.find((c) => c.name === 'policy');
+    assert.ok(withExtra && withExtra.ok, withExtra && withExtra.detail);
+    assert.match(withExtra.detail,
+      new RegExp(`^${lifecycleCount + 1} policy files parse`));
+    fs.writeFileSync(extraAbs, '{corrupt');
+    const malformed = doctor(ctx, { installRoot: fakeRoot })
+      .checks.find((c) => c.name === 'policy');
+    assert.ok(malformed && !malformed.ok, malformed && malformed.detail);
+    assert.ok(malformed.detail.includes('zzz-extra.json'),
+      malformed.detail);
+  } finally {
+    cleanup(fakeRoot);
+    cleanup(dir);
+  }
+});
+
 test('operational checks: stale lock with dead pid warns', () => {
   const { dir, ctx } = bootstrapped();
   try {

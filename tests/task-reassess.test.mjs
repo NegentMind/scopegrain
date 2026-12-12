@@ -106,6 +106,52 @@ test('reassess upgrades a V1 record to V3 with the new assessment', async () => 
     assert.equal(next.methodology.request, 'declared D2 fixture change');
     assert.equal(next.history.at(-1).event, 'reassessed');
     assert.equal(next.history.at(-1).from, null);
+    // No prior methodology: the risk delta is recorded from null.
+    assert.equal(next.history.at(-1).riskFrom, null);
+    assert.equal(next.history.at(-1).riskTo, 'contained');
+  } finally { cleanup(dir); }
+});
+
+test('reassess records the risk delta in its history entry', () => {
+  const { dir, ctx } = fixture();
+  try {
+    // Wedged sdd record (risk 'named') repaired to contained: the route
+    // delta (sdd -> blocked) is recorded, and so must the risk delta.
+    const wedged = seedWedged(ctx, dir);
+    const fixed = reassessTask(ctx, { id: wedged.id, expectedRevision: 0,
+      methodology: lightAssessment() });
+    const fixedLast = fixed.history.at(-1);
+    assert.equal(fixedLast.event, 'reassessed');
+    assert.equal(fixedLast.from, 'sdd');
+    assert.equal(fixedLast.riskFrom, 'named');
+    assert.equal(fixedLast.riskTo, 'contained');
+    assert.equal(getTask(ctx, wedged.id).revision, 1);
+
+    // Route-unchanged drop (H-22): the stored assessment is blocked on
+    // both the missing authorization and the unknown risk; reassessing
+    // to the same missing-authorization assessment with contained risk
+    // keeps the route 'blocked' -> 'blocked'. Without an explicit risk
+    // delta the drop would leave no trace in the record.
+    const task = createTask(ctx, {
+      title: 'risky', contract: 'C', authorContext: 'a', scope: [],
+      methodology: lightAssessment(),
+    });
+    const file = `${dir}/.scopegrain/tasks/${task.id}.json`;
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rec.methodology = assessment({
+      authorization: { status: 'missing', actor: null, reference: null },
+      risk: 'unknown', riskCategories: ['security'],
+    });
+    fs.writeFileSync(file, JSON.stringify(rec, null, 2) + '\n');
+    const next = reassessTask(ctx, { id: task.id, expectedRevision: 0,
+      methodology: lightAssessment() });
+    const last = next.history.at(-1);
+    assert.equal(last.event, 'reassessed');
+    assert.equal(last.from, 'blocked');
+    assert.equal(last.to, 'blocked');
+    assert.equal(last.riskFrom, 'unknown');
+    assert.equal(last.riskTo, 'contained');
+    assert.equal(getTask(ctx, task.id).revision, 1);
   } finally { cleanup(dir); }
 });
 

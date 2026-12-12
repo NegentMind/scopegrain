@@ -1021,6 +1021,17 @@ export function evaluateTaskReassessment(ctx, task, input,
       'classified sdd requires the specId+designId pair, which '
       + 're-assessment cannot bind — create a formal task instead');
   }
+  // Prior classification for the history delta, computed once: the
+  // route pair (from/to) alone cannot show a risk-only drop — e.g.
+  // unknown -> contained while another blocker keeps the route
+  // 'blocked' -> 'blocked' — so the risk pair is recorded alongside it
+  // (H-22). Both pairs are null-from when the record predates any
+  // stored methodology (V1). Additive history keys only: records
+  // written before this field existed stay valid as stored.
+  const priorRoute = task.methodology == null
+    ? null : classifyWork(task.methodology).route;
+  const priorRisk = task.methodology == null
+    ? null : task.methodology.risk ?? null;
   let next = task;
   if (next.schemaVersion !== 3) {
     // Same upgrade semantics as evaluateTaskMeta: V2 keeps its refs
@@ -1042,9 +1053,8 @@ export function evaluateTaskReassessment(ctx, task, input,
     updatedAt: at,
     history: [...task.history, {
       at, event: 'reassessed',
-      from: task.methodology == null
-        ? null : classifyWork(task.methodology).route,
-      to: route,
+      from: priorRoute, to: route,
+      riskFrom: priorRisk, riskTo: assessment.risk,
       revision: task.revision + 1, runId,
     }],
   };

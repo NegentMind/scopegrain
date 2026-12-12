@@ -162,6 +162,9 @@ function fixFor(name, detail) {
     ?? 'no scripted repair — inspect the named item and consult '
       + 'docs/en/cli-reference.md';
 }
+// Canonical install policies: the required minimum the policy check must
+// find by name. Any other *.json present in policy/ is checked too (see
+// the policy block below), so this list is never the reported total.
 const POLICY_FILES = [
   'workflow.json', 'operation-limits.json', 'methodology.json',
   'onboarding-defaults.json', 'native-adapters.json',
@@ -719,8 +722,30 @@ export function runDoctor(ctx, opts = {}) {
   // would surface inside an unrelated check instead of with its own name.
   {
     const policyDir = path.join(installRoot, 'policy');
+    // The checked set is derived from the directory itself (H-22): the
+    // canonical list above is the required minimum — a missing canonical
+    // file still fails by name — but every other *.json policy file
+    // actually present is parsed too, and the success detail counts the
+    // files really checked. A hardcoded subtotal drifts silently as
+    // policy/ grows (the detail once said 7 while policy/ held 11).
+    const discovered = [];
+    {
+      const st = lstatOrNull(policyDir);
+      if (st && st.isDirectory() && !st.isSymbolicLink()) {
+        try {
+          for (const e of readDirBounded(policyDir, MAX_LIST).entries) {
+            if (e.isFile() && e.name.endsWith('.json')
+                && !POLICY_FILES.includes(e.name)) {
+              discovered.push(e.name);
+            }
+          }
+        } catch { /* the canonical loop below reports the missing files */ }
+      }
+    }
+    discovered.sort();
+    const policyFiles = [...POLICY_FILES, ...discovered];
     const bad = [];
-    for (const rel of POLICY_FILES) {
+    for (const rel of policyFiles) {
       const abs = path.join(policyDir, rel);
       const st = lstatOrNull(abs);
       if (!st || st.isSymbolicLink() || !st.isFile()) {
@@ -749,7 +774,7 @@ export function runDoctor(ctx, opts = {}) {
         const gateCoverage = loadLimits({ policyDir }).gateCoverage
           ?? GATE_COVERAGE_DEFAULT;
         push('policy', true,
-          `${POLICY_FILES.length} policy files parse; `
+          `${policyFiles.length} policy files parse; `
           + `gateCoverage=${gateCoverage} (shell, network and MCP tools `
           + 'are not intercepted)', { gateCoverage });
       } catch (e) {

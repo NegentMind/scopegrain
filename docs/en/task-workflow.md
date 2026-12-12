@@ -59,10 +59,13 @@ ABANDON -> (terminal)
 ```
 
 `ABANDON` is the terminal abandonment state: it requires neither
-evidence nor the methodology gate. A task whose `disposition` is
-`discarded`/`cancelled` may only transition to `ABANDON` (the
-disposition is effective, not decorative); resuming requires clearing
-the disposition first. Verification checks admit `status`
+evidence nor the methodology gate and has no outgoing transitions. A
+still-open task whose `disposition` is `discarded`/`cancelled` may only
+transition to `ABANDON` (the disposition is effective, not decorative);
+resuming that work before abandoning it requires clearing the
+disposition first. Once in `ABANDON`, clearing the disposition does not
+resume it: the state is terminal and the work continues in a new task
+(linkable via `supersedes`). Verification checks admit `status`
 `pass`/`fail`/`error` as honest records; acceptance still requires
 `pass`. Review verdicts admit `approve`/`reject`/`changes-requested`;
 acceptance still requires `approve`.

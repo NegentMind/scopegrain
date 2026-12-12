@@ -53,9 +53,13 @@ CLOSE -> (terminal)
 ABANDON -> (terminal)
 
 `ABANDON` es el estado terminal de abandono: no exige evidencia ni gate
-metodologico. Una tarea con `disposition` `discarded`/`cancelled` solo
-puede transitar a `ABANDON` (la disposicion es efectiva, no decorativa);
-reanudarla exige limpiar primero la disposicion. Las comprobaciones de
+metodologico y no tiene transiciones de salida. Una tarea todavia abierta
+con `disposition` `discarded`/`cancelled` solo puede transitar a
+`ABANDON` (la disposicion es efectiva, no decorativa); reanudar ese
+trabajo antes de abandonarlo exige limpiar primero la disposicion. Una
+vez en `ABANDON`, limpiar la disposicion no la reanuda: el estado es
+terminal y el trabajo continua en una tarea nueva (enlazable con
+`supersedes`). Las comprobaciones de
 verificacion admiten `status` `pass`/`fail`/`error` como registro
 honesto; la aceptacion sigue exigiendo `pass`. Los veredictos de
 revision admiten `approve`/`reject`/`changes-requested`; la aceptacion
