@@ -368,6 +368,71 @@ test('661: checkpoint without the private key fails closed before writing anythi
   }
 });
 
+// 663 (re-review de la 661): solo-.pub presente, sin privada, sin
+// checkpoints y sin rotaciones. La publica almacenada es el ancla genesis:
+// generar un reemplazo la invalidaria, asi que la guarda bloquea antes de
+// cualquier escritura.
+test('663: pub-only genesis anchor blocks checkpoint with zero mutation', () => {
+  const f = fixture();
+  try {
+    applyJournaledCreation(f.bound, [change([f.a], 'records/one')]);
+    // Provision only the genesis public key: no private key, no
+    // checkpoints.jsonl, no rotations directory.
+    const pair = crypto.generateKeyPairSync('ed25519');
+    const pubAbs = path.join(f.integrity, 'journal-ed25519.pub');
+    const keyAbs = path.join(f.integrity, 'journal-ed25519.key');
+    fs.mkdirSync(f.integrity, { recursive: true });
+    fs.writeFileSync(pubAbs,
+      pair.publicKey.export({ format: 'pem', type: 'spki' }));
+    assert.equal(fs.existsSync(keyAbs), false);
+    assert.equal(fs.existsSync(path.join(f.journal, 'checkpoints.jsonl')), false);
+    assert.equal(fs.existsSync(path.join(f.integrity, 'rotations')), false);
+
+    const stateRoot = path.dirname(f.journal);
+    const before = snapshotTree(stateRoot);
+    assert.throws(() => createJournalCheckpoint(f.bound),
+      (e) => e.code === 'INTEGRITY_KEY_NOT_FOUND' && /custody/.test(e.message));
+    assert.deepEqual(snapshotTree(stateRoot), before);
+    assert.equal(fs.existsSync(keyAbs), false);
+    assert.equal(fs.existsSync(path.join(f.journal, 'checkpoints.jsonl')), false);
+  } finally {
+    cleanup(f.dir);
+  }
+});
+
+// 663 (re-review de la 661): checkpoints.jsonl vacio con head materializado
+// (eventos sin sellar) pero sin .pub ni rotaciones NO es historia firmada:
+// el primer uso genera el par, sella y verify pasa.
+test('663: empty checkpoints with materialized head allows first use', () => {
+  const f = fixture();
+  try {
+    applyJournaledCreation(f.bound, [change([f.a], 'records/one')]);
+    assert.equal(fs.existsSync(path.join(f.journal, 'head.json')), true);
+    assert.equal(fs.existsSync(path.join(f.integrity, 'journal-ed25519.pub')), false);
+    assert.equal(fs.existsSync(path.join(f.integrity, 'journal-ed25519.key')), false);
+    assert.equal(fs.existsSync(path.join(f.integrity, 'rotations')), false);
+    const checkpointsAbs = path.join(f.journal, 'checkpoints.jsonl');
+    fs.writeFileSync(checkpointsAbs, '');
+    assert.equal(fs.statSync(checkpointsAbs).size, 0);
+
+    const sealed = createJournalCheckpoint(f.bound);
+    assert.equal(sealed.checkpointSeq, 0);
+    assert.equal(sealed.prevCheckpointDigest, null);
+    assert.equal(sealed.headSequence, head(f).lastSequence);
+    assert.equal(fs.existsSync(path.join(f.integrity, 'journal-ed25519.key')), true);
+    assert.equal(fs.existsSync(path.join(f.integrity, 'journal-ed25519.pub')), true);
+    assert.equal(journalSigningPublicKey(f.bound).keyId, sealed.keyId);
+    assert.equal(checkpointLines(f).length, 1);
+
+    const result = verifyJournalIntegrity(f.bound);
+    assert.equal(result.ok, true);
+    assert.equal(result.signed, true);
+    assert.equal(result.lastCheckpoint.digest, sealed.digest);
+  } finally {
+    cleanup(f.dir);
+  }
+});
+
 test('checkpoint refuses a non-quiescent head; a tampered signature key fails', () => {
   const f = fixture();
   try {
