@@ -88,8 +88,8 @@ and activates nothing when the managed hook is absent. While
 `core.hooksPath` is unset the versioned hooks are inactive and the
 managed hook behaves exactly as before.
 
-Punctual escape hatch (exceptional, never routine): `--no-verify`
-bypasses **all** hooks for that single operation —
+Punctual escape hatch (exceptional, never routine): git's own
+bypass flag skips **all** hooks for that single operation —
 
 ```powershell
 git commit --no-verify -m "one-off message"
