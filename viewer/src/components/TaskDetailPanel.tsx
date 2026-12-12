@@ -608,7 +608,23 @@ export function TaskDetailPanel({
                   rev {h.revision}
                 </span>
               ) : null}
-              {h.from || h.to ? (
+              {h.event === 'reassessed' ? (
+                // from/to are methodology ROUTES here (light|sdd|blocked,
+                // null-from on pre-methodology records), not lifecycle
+                // states: a labelled neutral badge, never a StateBadge.
+                // riskFrom/riskTo ride next to the route pair (task 263).
+                <>
+                  {' '}
+                  <Badge variant="secondary" className="font-mono text-2xs">
+                    {t('tasks.route')}: {h.from ?? '—'} → {h.to ?? '—'}
+                  </Badge>
+                  {(h.riskFrom != null || h.riskTo != null) ? (
+                    <Badge variant="secondary" className="ml-1 font-mono text-2xs">
+                      {t('tasks.risk')}: {h.riskFrom ?? '—'} → {h.riskTo ?? '—'}
+                    </Badge>
+                  ) : null}
+                </>
+              ) : h.from || h.to ? (
                 <>
                   {' '}
                   {h.from ? <StateBadge state={h.from} /> : null}
@@ -626,6 +642,11 @@ export function TaskDetailPanel({
               {h.actor ? (
                 <span className="ml-1 text-muted-foreground"> · {h.actor}</span>
               ) : null}
+              {h.reference ? (
+                <span className="ml-1 font-mono text-2xs text-muted-foreground">
+                  reference: {h.reference}
+                </span>
+              ) : null}
               {h.reason ? (
                 <span className="ml-1 text-muted-foreground"> — {h.reason}</span>
               ) : null}
@@ -637,6 +658,39 @@ export function TaskDetailPanel({
               {h.runId ? (
                 <span className="block font-mono text-2xs break-all text-muted-foreground">
                   runId: {h.runId}
+                </span>
+              ) : null}
+              {(h.migrationKey || h.artifactId || h.artifactDigest
+                || h.approvalId || h.methodologyChange
+                || h.beforeStaticDigest || h.afterStaticDigest
+                || (h.journalOperationId && h.journalOperationId !== h.runId)) ? (
+                // formal-binding-migration lineage (migrations.mjs): the
+                // approved artifact/approval identity behind the binding.
+                <span className="block font-mono text-2xs break-all text-muted-foreground">
+                  {h.migrationKey ? (
+                    <span className="block">migrationKey: {h.migrationKey}</span>
+                  ) : null}
+                  {h.artifactId ? (
+                    <span className="block">artifactId: {h.artifactId}</span>
+                  ) : null}
+                  {h.artifactDigest ? (
+                    <span className="block">artifactDigest: {h.artifactDigest}</span>
+                  ) : null}
+                  {h.approvalId ? (
+                    <span className="block">approvalId: {h.approvalId}</span>
+                  ) : null}
+                  {h.methodologyChange ? (
+                    <span className="block">methodologyChange: {h.methodologyChange}</span>
+                  ) : null}
+                  {h.beforeStaticDigest ? (
+                    <span className="block">beforeStaticDigest: {h.beforeStaticDigest}</span>
+                  ) : null}
+                  {h.afterStaticDigest ? (
+                    <span className="block">afterStaticDigest: {h.afterStaticDigest}</span>
+                  ) : null}
+                  {(h.journalOperationId && h.journalOperationId !== h.runId) ? (
+                    <span className="block">journalOperationId: {h.journalOperationId}</span>
+                  ) : null}
                 </span>
               ) : null}
             </li>

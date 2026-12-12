@@ -12,6 +12,23 @@ describe('dictionary parity', () => {
     expect(en.filter((k) => !es.includes(k))).toEqual([]);
   });
 
+  // 512: every task-history event the core can emit (tasks.mjs 'created',
+  // transition.mjs 'transition'|'meta-update'|'evidence-repair'|
+  // 'authorized'|'reassessed', migrations.mjs 'formal-binding-migration')
+  // has a localized ev.* label in BOTH locales — never the raw key.
+  it('defines ev.* labels for every emittable history event in en and es', () => {
+    const events = [
+      'created', 'transition', 'meta-update', 'evidence-repair',
+      'authorized', 'reassessed', 'formal-binding-migration',
+    ];
+    for (const ev of events) {
+      const key = `ev.${ev}`;
+      expect(t('en', key), `en:${key}`).not.toBe(key);
+      expect(t('es', key), `es:${key}`).not.toBe(key);
+      expect(t('es', key), `es:${key}`).not.toBe(t('en', key));
+    }
+  });
+
   // BC-VD-017: no viewer string may claim the panel never writes — the
   // catalog editor PUTs when the API runs with --allow-write.
   it('never claims the panel cannot write (the --allow-write exception)', () => {
