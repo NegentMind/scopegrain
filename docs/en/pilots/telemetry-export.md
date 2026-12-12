@@ -1,3 +1,4 @@
+<!-- translated-from: docs/pilots/telemetry-export.md @ 2026-12-11 -->
 # Opt-in telemetry export — pilot v1
 
 Tooling status: the pilot-specific exporter

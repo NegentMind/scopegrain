@@ -1,4 +1,4 @@
-<!-- translated-from: docs/system-report.md @ 2026-11-24 -->
+<!-- translated-from: docs/system-report.md @ 2026-12-11 -->
 # Scopegrain system report
 
 > English translation of the canonical Spanish document

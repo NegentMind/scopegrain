@@ -1,4 +1,4 @@
-<!-- translated-from: docs/verification.md @ 2026-12-01 -->
+<!-- translated-from: docs/verification.md @ 2026-12-11 -->
 # Verification
 
 > English translation of the canonical Spanish document

@@ -2,7 +2,7 @@
 title: "Selective captures (core)"
 kind: reference
 ---
-<!-- translated-from: docs/captures.md @ 2026-11-23 -->
+<!-- translated-from: docs/captures.md @ 2026-12-04 -->
 
 # Selective captures (core)
 

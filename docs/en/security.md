@@ -1,4 +1,4 @@
-<!-- translated-from: docs/security.md @ 2026-12-02 -->
+<!-- translated-from: docs/security.md @ 2026-12-11 -->
 # Security and trust model
 
 > English translation of the canonical Spanish document

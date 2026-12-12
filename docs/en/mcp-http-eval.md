@@ -1,4 +1,4 @@
-<!-- translated-from: docs/mcp-http-eval.md @ 2026-11-24 -->
+<!-- translated-from: docs/mcp-http-eval.md @ 2026-12-04 -->
 # Evaluation: Streamable HTTP transport for the MCP server
 
 > English translation of the canonical Spanish document

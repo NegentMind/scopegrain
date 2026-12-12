@@ -1,4 +1,4 @@
-<!-- translated-from: docs/error-codes.md -->
+<!-- translated-from: docs/error-codes.md @ 2026-12-08 -->
 # Error codes and exit codes
 
 > Status: **default proposal**, pending owner approval. The *currently

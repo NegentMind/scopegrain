@@ -1,3 +1,4 @@
+<!-- translated-from: docs/index.md @ 2026-12-11 -->
 # Documentation index
 
 This index links the public documents under `docs/` in English, organized by
@@ -8,6 +9,15 @@ its primary audience. The Spanish version of this index is
 Documents with generated blocks —the capability map and the system
 report— are regenerated with `scripts/generate-docs.mjs`; those blocks are
 not hand-edited.
+
+Every English mirror in this directory carries a provenance stamp as its
+first line —or the first line after any frontmatter— of the form
+`<!-- translated-from: docs/<path> @ YYYY-MM-DD -->`: it names the canonical
+Spanish document it translates and the date of the most recent commit that
+changed either side of the pair. Refresh the stamp in the same change
+whenever the Spanish source or the mirror's content changes, so no stamp
+is older than the last change to its pair without an explanatory note in
+the document; stamp-only refreshes do not move the date.
 
 ## Operator
 

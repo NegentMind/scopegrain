@@ -1,3 +1,4 @@
+<!-- translated-from: docs/pilots/recruitment-kit.md @ 2026-12-04 -->
 # Recruitment kit — Scopegrain external pilot v1
 
 Document for candidates. This is not marketing material: Scopegrain does not

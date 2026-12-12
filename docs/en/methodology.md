@@ -1,4 +1,4 @@
-<!-- translated-from: docs/methodology.md @ 2026-11-23 -->
+<!-- translated-from: docs/methodology.md @ 2026-12-04 -->
 # Organic and SDD
 
 > English translation of the canonical Spanish document

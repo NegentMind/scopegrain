@@ -1,3 +1,4 @@
+<!-- translated-from: docs/pilots/README.md @ 2026-12-04 -->
 # External pilot v1
 
 Status: **package ready; execution blocked on credentials and external

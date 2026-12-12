@@ -1,4 +1,4 @@
-<!-- translated-from: docs/records-integrity-design.md @ 2026-11-24 -->
+<!-- translated-from: docs/records-integrity-design.md @ 2026-12-11 -->
 # Design: signed journal checkpoint (records integrity)
 
 > English translation of the canonical Spanish document

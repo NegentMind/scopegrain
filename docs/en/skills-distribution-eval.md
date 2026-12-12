@@ -1,4 +1,4 @@
-<!-- translated-from: docs/skills-distribution-eval.md @ 2026-11-24 -->
+<!-- translated-from: docs/skills-distribution-eval.md @ 2026-12-04 -->
 # Evaluation: distributing the skills catalog via skills.sh / `npx skills add`
 
 > English translation of the canonical Spanish document

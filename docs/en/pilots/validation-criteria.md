@@ -1,3 +1,4 @@
+<!-- translated-from: docs/pilots/validation-criteria.md @ 2026-12-04 -->
 # Pre-registered validation and refutation protocol (pilot v1)
 
 ## 0. Pre-registration statement

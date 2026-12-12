@@ -1,3 +1,4 @@
+<!-- translated-from: docs/pilots/participant-log-template.md @ 2026-12-04 -->
 # Participant log — template v1
 
 Copy this file once per pilot project and fill it in continuously. Use local

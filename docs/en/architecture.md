@@ -1,4 +1,4 @@
-<!-- translated-from: docs/architecture.md @ 2026-12-01 -->
+<!-- translated-from: docs/architecture.md @ 2026-12-11 -->
 # Architecture
 
 > English translation of the canonical Spanish document

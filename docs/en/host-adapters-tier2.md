@@ -2,7 +2,7 @@
 title: Tier-2 host adapter evaluation
 kind: analysis
 ---
-<!-- translated-from: docs/host-adapters-tier2.md @ 2026-11-24 -->
+<!-- translated-from: docs/host-adapters-tier2.md @ 2026-12-04 -->
 # Tier-2 Host Adapter Evaluation
 
 > English translation of the canonical Spanish document

@@ -1,3 +1,4 @@
+<!-- translated-from: docs/quickstart.md @ 2026-12-11 -->
 # Quickstart: from zero to the first closed task
 
 Measurable goal: **under 10 minutes** from installation to a first task

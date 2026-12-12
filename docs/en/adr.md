@@ -1,3 +1,4 @@
+<!-- translated-from: docs/adr.md @ 2026-12-11 -->
 # Architecture Decision Records (ADR)
 
 The ADRs are canonical in Spanish under [`../adr/`](../adr/README.md) and

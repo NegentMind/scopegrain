@@ -1,4 +1,4 @@
-<!-- translated-from: docs/viewer.md @ 2026-12-04 -->
+<!-- translated-from: docs/viewer.md @ 2026-12-11 -->
 # Viewer (block G)
 
 > English translation of the canonical Spanish document

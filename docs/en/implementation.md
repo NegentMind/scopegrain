@@ -1,4 +1,4 @@
-<!-- translated-from: docs/implementation.md @ 2026-11-23 -->
+<!-- translated-from: docs/implementation.md @ 2026-12-11 -->
 # Scopegrain: implementation contract
 
 > English translation of the canonical Spanish document

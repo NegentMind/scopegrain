@@ -1,4 +1,4 @@
-<!-- translated-from: docs/compatibility.md @ 2026-11-24 -->
+<!-- translated-from: docs/compatibility.md @ 2026-12-04 -->
 # Compatibility and official sources
 
 > English translation of the canonical Spanish document

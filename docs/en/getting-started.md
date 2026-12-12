@@ -1,4 +1,4 @@
-<!-- translated-from: docs/getting-started.md @ 2026-11-24 -->
+<!-- translated-from: docs/getting-started.md @ 2026-12-11 -->
 # Getting started: end-to-end tutorial
 
 > English translation of the canonical Spanish document

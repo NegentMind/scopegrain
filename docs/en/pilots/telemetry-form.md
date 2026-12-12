@@ -1,3 +1,4 @@
+<!-- translated-from: docs/pilots/telemetry-form.md @ 2026-12-04 -->
 # Opt-in telemetry form (v1)
 
 Fill in only what you can verify. `unavailable` is a valid answer; do not

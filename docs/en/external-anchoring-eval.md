@@ -1,4 +1,4 @@
-<!-- translated-from: docs/external-anchoring-eval.md @ 2026-11-24 -->
+<!-- translated-from: docs/external-anchoring-eval.md @ 2026-12-04 -->
 # Evaluation: external anchoring of journal checkpoints
 
 > English translation of the canonical Spanish document

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/release-runbook.md @ 2026-12-01 -->
+<!-- translated-from: docs/release-runbook.md @ 2026-12-11 -->
 # npm release runbook
 
 > English translation of the canonical Spanish document

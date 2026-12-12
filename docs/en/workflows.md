@@ -2,7 +2,7 @@
 title: Workflows, plans and operational continuity
 kind: guide
 ---
-<!-- translated-from: docs/workflows.md @ 2026-11-24 -->
+<!-- translated-from: docs/workflows.md @ 2026-12-07 -->
 # Workflows and continuity
 
 > English translation of the canonical Spanish document

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/journal-recovery.md @ 2026-11-20 -->
+<!-- translated-from: docs/journal-recovery.md @ 2026-12-11 -->
 # Explicit journal recovery
 
 > English translation of the canonical Spanish document

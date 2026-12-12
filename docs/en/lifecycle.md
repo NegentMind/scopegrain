@@ -1,4 +1,4 @@
-<!-- translated-from: docs/lifecycle.md @ 2026-11-23 -->
+<!-- translated-from: docs/lifecycle.md @ 2026-12-11 -->
 # Product lifecycle
 
 > English translation of the canonical Spanish document

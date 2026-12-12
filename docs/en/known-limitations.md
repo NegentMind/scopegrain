@@ -1,4 +1,4 @@
-<!-- translated-from: docs/known-limitations.md @ 2026-12-02 -->
+<!-- translated-from: docs/known-limitations.md @ 2026-12-04 -->
 # Known limitations (consolidated register)
 
 > English translation of the canonical Spanish document

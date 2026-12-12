@@ -1,4 +1,4 @@
-<!-- translated-from: docs/semantic-discovery.md @ 2026-11-24 -->
+<!-- translated-from: docs/semantic-discovery.md @ 2026-12-11 -->
 # Bounded semantic investigation
 
 > English translation of the canonical Spanish document

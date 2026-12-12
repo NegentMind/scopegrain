@@ -1,4 +1,4 @@
-<!-- translated-from: docs/provenance.md @ 2026-12-01 -->
+<!-- translated-from: docs/provenance.md @ 2026-12-11 -->
 # Resource provenance and attestation
 
 > English translation of the canonical Spanish document

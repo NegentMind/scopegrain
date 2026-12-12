@@ -1,4 +1,4 @@
-<!-- translated-from: docs/product-contract.md @ 2026-11-23 -->
+<!-- translated-from: docs/product-contract.md @ 2026-12-11 -->
 # Product contract
 
 > English translation of the canonical Spanish document

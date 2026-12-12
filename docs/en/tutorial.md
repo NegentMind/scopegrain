@@ -1,4 +1,4 @@
-<!-- translated-from: docs/tutorial.md -->
+<!-- translated-from: docs/tutorial.md @ 2026-12-11 -->
 # Tutorial: from zero to a working project
 
 Complete, verified walkthrough. Every command was run in a temporary

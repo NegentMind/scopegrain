@@ -2,7 +2,7 @@
 title: Native host projections and limits
 kind: guide
 ---
-<!-- translated-from: docs/native-hosts.md @ 2026-11-24 -->
+<!-- translated-from: docs/native-hosts.md @ 2026-12-11 -->
 # Native Host Projections
 
 > English translation of the canonical Spanish document

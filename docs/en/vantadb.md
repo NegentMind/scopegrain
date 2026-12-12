@@ -1,4 +1,4 @@
-<!-- translated-from: docs/vantadb.md @ 2026-11-23 -->
+<!-- translated-from: docs/vantadb.md @ 2026-12-01 -->
 # VantaDB as the memory backend
 
 > English translation of the canonical Spanish document
