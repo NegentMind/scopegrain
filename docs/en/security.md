@@ -170,6 +170,79 @@ project document from outside):
    (the target root, not an input) and the MCP stdio / viewer loopback
    transports (sockets, not input files).
 
+## Air-gap / closed-VPC mode
+
+Air-gap mode is not a flag: it is the **local-by-construction mode**
+plus a reproducible install and test procedure. There is no
+such switch and none is added; the guarantee is auditable in
+the code and pinned by `tests/airgap.test.mjs`.
+
+**What it guarantees (outbound-network inventory of `src/`)**
+
+- The local core (tasks, plans, journal, `doctor`, `context`,
+  structure, metrics, local memory and the other record verbs) opens
+  no outbound connections: category (a), **no egress in normal
+  execution**. `src/` contains exactly two outbound call sites, both
+  explicit: the VantaDB downloader (`https.get` in
+  `src/integrations/vantadb-runtime.mjs`, used only by
+  `vantadb setup --apply` on a cache miss) and the Devin library
+  helper (`fetchImpl` in `src/telemetry/devin.mjs`, with no CLI/MCP/
+  viewer caller today). There is no WebSocket, `net.connect`,
+  `dns.lookup` or `http.request` client in `src/`; no external
+  telemetry and no update checks either: derived telemetry is folded
+  locally (task 427) and the pilot export is a local file written
+  only by `journal export-telemetry --apply`, verifiable offline
+  with `journal verify-telemetry`.
+- The only servers listen **inbound on loopback**, never outbound:
+  the viewer binds only to the literals `127.0.0.1`/`::1`
+  (`src/api/server.mjs`, with a Host/Origin guard) and the opt-in MCP
+  HTTP transport binds to `127.0.0.1` (same guard, 421 on foreign
+  Host/Origin). MCP defaults to local stdio. In a closed VPC loopback
+  works with no external route; as defence in depth, also deny
+  non-loopback inbound in the security group.
+- `network: ask` is workflow policy
+  (`policy/workflow.json` → `execution.network` and
+  `policy/methodology.json` → `researchEscalation.network`): it
+  declares that network use needs an explicit request, but it is
+  **not enforcement or a sandbox** (`interceptsNativeTools: false`);
+  the air-gap guarantee rests on the inventory above, not on that
+  field.
+
+**No-network command matrix**
+
+| Surface | Network-free? | Note |
+|---|---|---|
+| `doctor`, `journal verify/list/show`, `journal verify-anchor`, `journal verify-telemetry`, local `task`/`plan`/`goal`, `structure`, `metrics`, `memory list`, `catalog list/check`, `dist` with `file://` | Yes | Local filesystem only; `journal verify` is an offline fold over files. |
+| `view`, `mcp` (stdio by default; opt-in `--http`) | Yes, no external egress | Inbound loopback bind only (`127.0.0.1`); they need and attempt no external route. |
+| `context`, `session resume` | Yes with `--no-vantadb` | Without it, an enrolled VantaDB backend may spawn the local binary over stdio; use `--no-vantadb` in a closed VPC. |
+| `vantadb status` (without `--probe`) | Yes | Reads the local config and journal; spawns nothing. |
+| `vantadb get/search/list/recall/context/sync/...` verbs with an enrolled backend | Scopegrain opens no socket | They spawn the enrolled local binary over stdio (`--mcp`); whether that binary uses the network is the external binary's guarantee (digest-pinned), outside this matrix — avoid them if the VPC requires zero external processes. |
+| `vantadb setup --apply` without `--binary` and without a cached binary | **No** | Downloads over HTTPS from GitHub releases (host allowlist + sha256). In a VPC: pre-provision with `--binary` or seed the cache outside before closing the network. |
+| Devin helper `getSessionConsumption` (library only, no caller today) | **No if wired up with credentials** | It would `fetch` `api.devin.ai`; without `DEVIN_API_KEY` it resolves `unavailable/no_credentials` without calling. In a VPC: do not wire it up or export the key. |
+| `dist` with an `https://` `source.uri` or catalog | No-op with a clear error | Fails locally with `REMOTE_CATALOG_UNSUPPORTED` (and `PIN_REQUIRED` without a sha256): it never attempts a download. Use `file://`. |
+| `host activate`/`host gate`, `verify run`, `worktree` | Local, except what the operator approves | They write local files / run git or the approved argv; if that argv uses the network, that is the approved command's responsibility, not the core's. `update` re-projects local files, with no package registry. |
+
+**Offline installation from the local tarball**
+
+1. Outside the VPC: `npm pack` (it triggers `prepack`: viewer build +
+   suite) and transfer the `scopegrain-<version>.tgz` tarball together
+   with the already-resolved production dependencies (a primed npm
+   cache or the pack's production `node_modules`): the tarball ships
+   a prebuilt `viewer/dist`, so nothing builds inside.
+2. Inside the VPC (Node ≥ 22, no external routes):
+   `npm install -g --ignore-scripts --offline --no-audit scopegrain-<version>.tgz`
+   or, in a checkout, `npm ci --offline --ignore-scripts`. Never a
+   bare `npm install` inside the target project.
+3. Offline smoke test: replace the global `fetch` and the `http`/
+   `https` clients with counting, throwing stubs (a process-level
+   method, with no iptables and no host-network changes) and run the
+   representative suite: `node --test tests/airgap.test.mjs` requires
+   zero outbound calls across `doctor`, `task list`, `context
+   --no-vantadb` and `journal verify`, zero fetch for a remote
+   catalog, zero fetch for a cached VantaDB setup, and silence
+   without credentials from the Devin helper. The full suite
+   (`npm test`) must pass the same way in an egress-free VPC.
+
 ## What the code does NOT guarantee
 
 - **Markdown is not enforcement.** Generated instructions are

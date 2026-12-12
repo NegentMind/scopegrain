@@ -165,6 +165,79 @@ documento de proyecto desde fuera):
    input) y los transportes MCP por stdio / viewer loopback (sockets, no
    ficheros de entrada).
 
+## Modo air-gap / VPC cerrada
+
+El modo air-gap no es un flag: es el **modo local por construcción** más
+un procedimiento de instalación y de prueba reproducibles. No existe
+tal flag ni se añade interruptor alguno; la garantía es auditable en
+el código y está fijada por `tests/airgap.test.mjs`.
+
+**Qué garantiza (inventario de salidas de red en `src/`)**
+
+- El núcleo local (tareas, planes, journal, `doctor`, `context`,
+  estructura, métricas, memoria local y el resto de verbos de
+  registro) no abre conexiones salientes: es categoría (a), **ninguna
+  salida en ejecución normal**. En `src/` hay exactamente dos puntos de
+  llamada saliente, ambos explícitos: el downloader de VantaDB
+  (`https.get` en `src/integrations/vantadb-runtime.mjs`, usado solo por
+  `vantadb setup --apply` ante un miss de caché) y el helper de
+  librería Devin (`fetchImpl` en `src/telemetry/devin.mjs`, sin ningún
+  llamador CLI/MCP/viewer hoy). No hay WebSocket, `net.connect`,
+  `dns.lookup` ni cliente `http.request` en `src/`; tampoco
+  telemetría externa ni comprobación de actualizaciones: la
+  telemetría derivada se pliega localmente (tarea 427) y la
+  exportación piloto es un fichero local creado solo con
+  `journal export-telemetry --apply`, verificable offline con
+  `journal verify-telemetry`.
+- Los únicos servidores escuchan **entrante en loopback**, nunca
+  saliente: el viewer enlaza solo a literales `127.0.0.1`/`::1`
+  (`src/api/server.mjs`, con guarda Host/Origin) y el MCP por HTTP
+  opt-in enlaza a `127.0.0.1` (misma guarda, 421 ante Host/Origin
+  ajenos). El MCP por defecto es stdio local. En una VPC cerrada el
+  loopback funciona sin ruta externa; como defensa en profundidad,
+  deniega además la entrada no-loopback en el grupo de seguridad.
+- `network: ask` es política de workflow
+  (`policy/workflow.json` → `execution.network` y
+  `policy/methodology.json` → `researchEscalation.network`): declara
+  que la red requiere petición explícita, pero **no es enforcement ni
+  sandbox** (`interceptsNativeTools: false`); la garantía air-gap
+  descansa en el inventario anterior, no en ese campo.
+
+**Matriz de comandos sin red**
+
+| Superficie | ¿Sin red? | Nota |
+|---|---|---|
+| `doctor`, `journal verify/list/show`, `journal verify-anchor`, `journal verify-telemetry`, `task`/`plan`/`goal` locales, `structure`, `metrics`, `memory list`, `catalog list/check`, `dist` con `file://` | Sí | Solo filesystem local; `journal verify` es un pliegue offline de ficheros. |
+| `view`, `mcp` (stdio por defecto; `--http` opt-in) | Sí, sin salida externa | Solo bind loopback entrante (`127.0.0.1`); no requieren ni intentan ruta externa. |
+| `context`, `session resume` | Sí con `--no-vantadb` | Sin ese flag, si hay backend VantaDB enrolado pueden spawnear el binario local por stdio; en VPC cerrada usar `--no-vantadb`. |
+| `vantadb status` (sin `--probe`) | Sí | Lee configuración y journal locales; no spawnea. |
+| Verbos `vantadb get/search/list/recall/context/sync/...` con backend enrolado | Scopegrain no abre socket | Spawnean el binario enrolado local por stdio (`--mcp`); que ese binario no use red es garantía del binario externo (digest pineado), fuera del alcance de esta matriz — evítalos si la VPC exige cero procesos externos. |
+| `vantadb setup --apply` sin `--binary` y sin caché | **No** | Descarga HTTPS a releases de GitHub (allowlist de hosts + sha256). En VPC: preprovisiona con `--binary` o siembra la caché fuera antes de cerrar la red. |
+| Helper Devin `getSessionConsumption` (librería, sin llamador hoy) | **No si se enlaza con credenciales** | Haría `fetch` a `api.devin.ai`; sin `DEVIN_API_KEY` resuelve `unavailable/no_credentials` sin llamar. En VPC: no enlazarlo ni exportar la clave. |
+| `dist` con `source.uri` o catálogo `https://` | No-op con error claro | Falla en local con `REMOTE_CATALOG_UNSUPPORTED` (y `PIN_REQUIRED` sin sha256): nunca intenta descargar. Usa `file://`. |
+| `host activate`/`host gate`, `verify run`, `worktree` | Local, salvo lo que el operador apruebe | Escriben ficheros locales / ejecutan git o el argv aprobado; si ese argv usa red, es responsabilidad del comando aprobado, no del núcleo. `update` re-proyecta ficheros locales, sin registro de paquetes. |
+
+**Instalación offline desde el tarball local**
+
+1. Fuera de la VPC: `npm pack` (dispara `prepack`: build del viewer +
+   suite) y transfiere el tarball `scopegrain-<versión>.tgz` junto con
+   las dependencias de producción ya resueltas (caché de npm cebada o
+   `node_modules` de producción del empaquetado): el tarball incluye
+   `viewer/dist` precompilado, así que dentro no hay build.
+2. Dentro de la VPC (Node ≥ 22, sin rutas externas):
+   `npm install -g --ignore-scripts --offline --no-audit scopegrain-<versión>.tgz`
+   o, en un checkout, `npm ci --offline --ignore-scripts`. Nunca
+   `npm install` a secas dentro del proyecto destino.
+3. Smoke de humo sin red: sustituye `fetch` global y los clientes
+   `http`/`https` por stubs que cuentan y lanzan (método a nivel de
+   proceso, sin iptables ni cambios de red del host) y ejecuta la
+   suite representativa: `node --test tests/airgap.test.mjs` exige
+   cero llamadas salientes en `doctor`, `task list`, `context
+   --no-vantadb` y `journal verify`, cero fetch ante un catálogo
+   remoto, cero fetch en un setup VantaDB con caché y silencio sin
+   credenciales del helper Devin. La suite completa
+   (`npm test`) debe pasar igual en una VPC sin salida.
+
 ## Lo que el codigo NO garantiza
 
 - **Markdown no es enforcement.** Las instrucciones generadas son
