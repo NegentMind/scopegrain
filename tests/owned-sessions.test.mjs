@@ -463,7 +463,7 @@ test('drift outside the journal breaks the proof closed', () => {
   } finally { cleanup(f.dir); }
 });
 
-test('v1 source bytes promote to v2; tokens ride inside the 2-event update op', () => {
+test('v1 source bytes promote to v3; tokens ride inside the 2-event update op', () => {
   const f = fixture();
   try {
     const store = f.make();
@@ -504,12 +504,12 @@ test('v1 source bytes promote to v2; tokens ride inside the 2-event update op', 
     // A plain record promotes the stored source to the writer version.
     const first = store.record(recordIn(f, id, 0));
     assert.equal(first.journal.eventIds.length, 2);
-    assert.equal(first.record.schemaVersion, 2);
+    assert.equal(first.record.schemaVersion, 3);
     assert.equal(first.record.tokenLimit, null);
     const srcBytes = fs.readFileSync(
       path.join(f.dir, ...sourceRel.split('/')));
     const stored = JSON.parse(srcBytes.toString('utf8'));
-    assert.equal(stored.schemaVersion, 2);
+    assert.equal(stored.schemaVersion, 3);
     assert.equal(stored.tokenLimit, null);
     // A record carrying self-reported tokens stays inside the source JSON;
     // the update is still exactly two journal events.
@@ -525,7 +525,12 @@ test('v1 source bytes promote to v2; tokens ride inside the 2-event update op', 
     // resume over the proven record exposes self-reported token usage.
     const resumed = store.resume(id);
     assert.deepEqual(resumed.usage.tokenUsage, {
-      reported: 5, limit: null, remaining: null, percent: null,
+      reported: 5,
+      declared: { prompt: 2, completion: 3, total: 5, events: 1 },
+      estimated: { prompt: 0, completion: 0, total: 0, events: 0 },
+      // The first (tokenless) promotion record reads as unavailable.
+      unavailableEvents: 1, posture: 'declared',
+      limit: null, remaining: null, percent: null,
       measures: 'self-reported-unverified',
     });
   } finally { cleanup(f.dir); }
@@ -538,7 +543,7 @@ test('owned session token budget exhausts inside the kernel callback', () => {
     const created = store.create({ areaIds: [f.a, f.b],
       session: { taskId: f.task.id, limit: 10, tokenLimit: 5 } });
     const id = created.record.id;
-    assert.equal(created.record.schemaVersion, 2);
+    assert.equal(created.record.schemaVersion, 3);
     assert.equal(created.record.tokenLimit, 5);
     const intentCount = () => Object.keys(tree(f.dir)).filter((rel) =>
       rel.endsWith('intent.json')).length;

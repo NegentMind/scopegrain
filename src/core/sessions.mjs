@@ -39,11 +39,17 @@ const SESSION_KEYS = new Set([
   'schemaVersion', 'id', 'taskId', 'limit', 'used', 'revision',
   'events', 'createdAt', 'updatedAt', 'tokenLimit',
 ]);
-const EVENT_KEYS = new Set(['action', 'evidence', 'context', 'at', 'tokens']);
-// Writer schema version: v1 documents (no tokenLimit, no event tokens)
-// stay readable; every write emits v2.
-const SESSION_SCHEMA_VERSION = 2;
+const EVENT_KEYS = new Set(['action', 'evidence', 'context', 'at', 'tokens',
+  'tokenPosture']);
+// Writer schema version: v1 documents (no tokenLimit, no event tokens) and
+// v2 documents (event tokens with an implied declared posture) stay
+// readable; every write emits v3, where each event states its token
+// posture explicitly ('declared' | 'estimated' with tokens, 'unavailable'
+// without). Session tokens are caller-reported, never observed metering,
+// so 'real' is not a registrable session posture.
+const SESSION_SCHEMA_VERSION = 3;
 const TOKEN_KEY_SET = ['prompt', 'completion', 'total'];
+const TOKEN_POSTURES_WITH_TOKENS = new Set(['declared', 'estimated']);
 
 export function sessionsDirAbs(ctx) {
   return resolveInside(
@@ -68,7 +74,8 @@ export function validateSessionShape(s, label = 'session') {
   }
   const max = loadLimits().maxSessionEvents;
   const actions = knownActions(); // loaded once, not per event
-  if ((s.schemaVersion !== 1 && s.schemaVersion !== SESSION_SCHEMA_VERSION)
+  if ((s.schemaVersion !== 1 && s.schemaVersion !== 2
+        && s.schemaVersion !== SESSION_SCHEMA_VERSION)
       || !UUID_RE.test(s.id || '')
       || !UUID_RE.test(s.taskId || '')
       || !Number.isInteger(s.limit) || s.limit <= 0 || s.limit > max
@@ -84,17 +91,17 @@ export function validateSessionShape(s, label = 'session') {
         && typeof ev.evidence === 'string' && ev.evidence !== ''
         && typeof ev.context === 'string'
         && typeof ev.at === 'string' && isCanon(ev.at)
-        // ev.tokens is a v2-only key; in v1 its mere presence is malformed.
-        && (s.schemaVersion === SESSION_SCHEMA_VERSION
-          || ev.tokens === undefined)
-        && (ev.tokens === undefined || isTokenReport(ev.tokens)))) {
+        // ev.tokens/tokenPosture are post-v1 keys; in v1 their mere
+        // presence is malformed. v2 events carry tokens only (posture
+        // implied declared); v3 events must state a coherent posture.
+        && isCoherentTokenEvent(ev, s.schemaVersion))) {
     throw err('SESSION_MALFORMED', `${label} has invalid fields`);
   }
-  // tokenLimit: required on v2 (null or integer >= 1); on v1 the key is
+  // tokenLimit: required on v2+ (null or integer >= 1); on v1 the key is
   // optional but validated identically when present.
   const tokenLimitValid = s.tokenLimit === null
     || (Number.isInteger(s.tokenLimit) && s.tokenLimit >= 1);
-  if ((s.schemaVersion === SESSION_SCHEMA_VERSION && !tokenLimitValid)
+  if ((s.schemaVersion >= 2 && !tokenLimitValid)
       || (s.schemaVersion === 1 && s.tokenLimit !== undefined
         && !tokenLimitValid)) {
     throw err('SESSION_MALFORMED', `${label} has invalid tokenLimit`);
@@ -104,10 +111,12 @@ export function validateSessionShape(s, label = 'session') {
     throw err('SESSION_MALFORMED',
       `${label}: used/revision do not match events.length`);
   }
-  // Reported tokens are caller-declared, never observed; the stored
-  // invariant is that their sum stays within the declared budget.
+  // Declared-posture tokens are caller-declared, never observed; the
+  // stored invariant is that their sum stays within the declared budget.
+  // Estimated tokens are recorded alongside with their own posture and
+  // never charged to (or merged into) the declared budget.
   if (Number.isInteger(s.tokenLimit)
-      && reportedTokensUsed(s) > s.tokenLimit) {
+      && declaredTokensUsed(s) > s.tokenLimit) {
     throw err('SESSION_MALFORMED',
       `${label}: reported tokens exceed tokenLimit`);
   }
@@ -150,23 +159,83 @@ function isTokenReport(t) {
     && t.total === t.prompt + t.completion;
 }
 
-// Sum of caller-declared token totals across recorded events.
-function reportedTokensUsed(session) {
-  let total = 0;
-  for (const ev of session.events) {
-    total += ev.tokens ? ev.tokens.total : 0;
+// Posture coherence per schema version: v1 carries neither key; v2 carries
+// tokens only (posture implied declared); v3 requires an explicit posture
+// on every event — 'declared'/'estimated' exactly when tokens are present,
+// 'unavailable' exactly when they are absent. 'real' is never coherent in a
+// session record: its tokens are self-reported, not observed metering, and
+// claiming otherwise would fabricate a measurement.
+function isCoherentTokenEvent(ev, schemaVersion) {
+  if (schemaVersion === 1) {
+    return ev.tokens === undefined && ev.tokenPosture === undefined;
   }
-  return total;
+  if (schemaVersion === 2) {
+    return ev.tokenPosture === undefined
+      && (ev.tokens === undefined || isTokenReport(ev.tokens));
+  }
+  if (TOKEN_POSTURES_WITH_TOKENS.has(ev.tokenPosture)) {
+    return isTokenReport(ev.tokens);
+  }
+  return ev.tokenPosture === 'unavailable' && ev.tokens === undefined;
+}
+
+// Effective posture of a stored event: the stated v3 posture, or the legacy
+// implication for v2 tokens (declared) and tokenless events (unavailable).
+function eventTokenPosture(ev) {
+  if (ev.tokenPosture !== undefined) return ev.tokenPosture;
+  return ev.tokens ? 'declared' : 'unavailable';
+}
+
+function emptyTokenTotals() {
+  return { prompt: 0, completion: 0, total: 0, events: 0 };
+}
+
+// Per-posture token totals across recorded events. Declared and estimated
+// figures are summed separately and never blended: an estimate must not be
+// read back as declared consumption, nor declared consumption as an estimate.
+function tokenTotalsByPosture(session) {
+  const declared = emptyTokenTotals();
+  const estimated = emptyTokenTotals();
+  let unavailableEvents = 0;
+  for (const ev of session.events) {
+    const posture = eventTokenPosture(ev);
+    if (posture === 'unavailable' || !ev.tokens) {
+      unavailableEvents += 1;
+      continue;
+    }
+    const bucket = posture === 'estimated' ? estimated : declared;
+    bucket.prompt += ev.tokens.prompt;
+    bucket.completion += ev.tokens.completion;
+    bucket.total += ev.tokens.total;
+    bucket.events += 1;
+  }
+  return { declared, estimated, unavailableEvents };
+}
+
+// Sum of declared-posture token totals (the only figures charged to the
+// declared token budget).
+function declaredTokensUsed(session) {
+  return tokenTotalsByPosture(session).declared.total;
+}
+
+// Posture a record input carries: the stated posture, or the legacy default
+// (tokens present -> caller-declared; absent -> unavailable).
+function inputTokenPosture(input) {
+  if (input && input.tokenPosture !== undefined) return input.tokenPosture;
+  return input && input.tokens ? 'declared' : 'unavailable';
 }
 
 // Token gate: the event that REACHES the declared budget is accepted —
 // the consumption it reports already happened; what the gate blocks is
 // the NEXT append (stored sum >= limit) and any event that would push
 // the stored sum PAST the limit, so a stored document never records a
-// state exceeding its own declared budget.
+// state exceeding its own declared budget. Estimated appends are exempt:
+// an estimate is advisory recorded data, never declared consumption, so it
+// neither exhausts the budget nor is relabeled by it.
 function assertTokenBudgetAvailable(session, input) {
   if (!Number.isInteger(session.tokenLimit)) return;
-  const stored = reportedTokensUsed(session);
+  if (inputTokenPosture(input) === 'estimated') return;
+  const stored = declaredTokensUsed(session);
   const incoming = input && input.tokens ? input.tokens.total : 0;
   if (stored >= session.tokenLimit
       || stored + incoming > session.tokenLimit) {
@@ -175,14 +244,28 @@ function assertTokenBudgetAvailable(session, input) {
   }
 }
 
-// Self-reported token accounting surfaced to resumes and dry-runs:
-// `reported` is the sum of caller-declared ev.tokens.total, labeled so it
-// can never be mistaken for observed metering.
+// Self-reported token accounting surfaced to resumes and dry-runs, typed by
+// posture: `reported` (legacy alias) is the declared-posture total only,
+// `declared`/`estimated` break both postures down, and `unavailableEvents`
+// counts events that recorded no tokens. No figure here is observed
+// metering: every token number is caller-reported or caller-estimated and
+// stays labeled as such, so absence reads as 'unavailable', never as a
+// declared zero. remaining/percent track the declared budget only.
 function tokenUsageSummary(session) {
-  const reported = reportedTokensUsed(session);
+  const { declared, estimated, unavailableEvents } =
+    tokenTotalsByPosture(session);
+  const reported = declared.total;
   const limit = session.tokenLimit ?? null;
+  const posture = declared.events > 0 && estimated.events > 0 ? 'mixed'
+    : declared.events > 0 ? 'declared'
+    : estimated.events > 0 ? 'estimated'
+    : 'unavailable';
   return {
     reported,
+    declared,
+    estimated,
+    unavailableEvents,
+    posture,
     limit,
     remaining: limit === null ? null : Math.max(0, limit - reported),
     percent: limit === null ? null
@@ -275,7 +358,7 @@ function validateRecordInput(input) {
   }
   for (const k of Object.keys(input)) {
     if (!['id', 'expectedRevision', 'action', 'evidence', 'context',
-      'tokens'].includes(k)) {
+      'tokens', 'tokenPosture'].includes(k)) {
       throw err('UNKNOWN_KEY', `record input has unknown key '${k}'`);
     }
   }
@@ -293,6 +376,21 @@ function validateRecordInput(input) {
     throw err('INVALID_VALUE',
       'tokens must be {prompt, completion, total} integers >= 0 '
       + 'with total === prompt + completion');
+  }
+  // Posture must cohere with the tokens (or their absence) and can never
+  // claim observed metering: with tokens it is 'declared' (the default for
+  // caller-reported figures) or 'estimated' (estimator-derived, kept
+  // separate forever); without tokens it is 'unavailable' (the default).
+  if (input.tokens !== undefined) {
+    if (input.tokenPosture !== undefined
+        && !TOKEN_POSTURES_WITH_TOKENS.has(input.tokenPosture)) {
+      throw err('INVALID_VALUE',
+        'tokenPosture with tokens must be declared or estimated');
+    }
+  } else if (input.tokenPosture !== undefined
+      && input.tokenPosture !== 'unavailable') {
+    throw err('INVALID_VALUE',
+      'tokenPosture without tokens must be unavailable');
   }
   if (!Number.isInteger(input.expectedRevision)
       || input.expectedRevision < 0) {
@@ -328,9 +426,20 @@ export function prepareSessionRecord(ctx, input) {
   return { session, check, prospective, tokenUsage: tokenUsageSummary(session) };
 }
 
-// The prospective is always the writer version: a stored v1 record
-// promotes to v2 here, gaining tokenLimit (null when never declared).
+// The prospective is always the writer version: a stored v1/v2 record
+// promotes to v3 here, gaining tokenLimit (null when never declared). The
+// appended event always states its token posture explicitly: the input's
+// posture, or the legacy default (tokens -> declared, none -> unavailable).
+// On promotion, prior events gain the posture their legacy shape implied
+// (v2 tokens -> declared; tokenless -> unavailable) so the v3 document is
+// fully typed; journal snapshots of prior operations keep the original
+// bytes, only the new prospective source spells the implication out.
 function buildNextSession(session, input, at) {
+  const prior = session.schemaVersion === SESSION_SCHEMA_VERSION
+    ? session.events
+    : session.events.map((ev) => ({
+      ...ev, tokenPosture: eventTokenPosture(ev),
+    }));
   return {
     ...session,
     schemaVersion: SESSION_SCHEMA_VERSION,
@@ -338,12 +447,13 @@ function buildNextSession(session, input, at) {
     used: session.used + 1,
     revision: session.revision + 1,
     updatedAt: at,
-    events: [...session.events, {
+    events: [...prior, {
       action: input.action,
       evidence: input.evidence,
       context: input.context || '',
       at,
       ...(input.tokens !== undefined && { tokens: { ...input.tokens } }),
+      tokenPosture: inputTokenPosture(input),
     }],
   };
 }

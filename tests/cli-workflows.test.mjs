@@ -219,7 +219,7 @@ test('session create --token-limit and record input tokens through CLI', async (
       '--task', task.id, '--limit', '5', '--token-limit', '100',
       '--apply'], io), 0);
     const session = lastJson(io).session;
-    assert.equal(session.schemaVersion, 2);
+    assert.equal(session.schemaVersion, 3);
     assert.equal(session.tokenLimit, 100);
     // Self-reported tokens travel inside the record input file.
     fs.writeFileSync(ev, JSON.stringify({ action: 'read', evidence: 'x',
@@ -234,6 +234,9 @@ test('session create --token-limit and record input tokens through CLI', async (
     assert.equal(await run(['session', 'record', session.id,
       '--project', dir, '--revision', '0', '--input', ev, '--apply'], io), 0);
     assert.equal(lastJson(io).events[0].tokens.total, 5);
+    // CLI record input carries no posture: the stored event states the
+    // legacy default explicitly (caller-declared).
+    assert.equal(lastJson(io).events[0].tokenPosture, 'declared');
     // A malformed report is rejected before touching the stored bytes.
     fs.writeFileSync(ev, JSON.stringify({ action: 'read', evidence: 'x',
       tokens: { prompt: 2, completion: 3, total: 6 } }));

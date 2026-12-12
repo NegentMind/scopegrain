@@ -91,6 +91,18 @@ Repite el bloque dos veces: una tarea **con** Scopegrain y una **sin** él.
 - `M12` — pérdida de datos, escritura fuera del workspace, secreto expuesto o
   ejecución no consentida. Se describe solo el impacto y el comando, sin
   secretos.
+- `M06`–`M08` desde una sesión de Scopegrain — cada evento registrado lleva
+  su `tokenPosture` explícito: `declared` (tokens autodeclarados por quien
+  registra; es el valor por defecto cuando no se declara postura),
+  `estimated` (cifras derivadas de un estimador, almacenadas como
+  estimadas y nunca convertidas en declaradas) o `unavailable` (evento sin
+  tokens; nunca un `0` declarado). El resumen `tokenUsage` de
+  `session resume`/dry-run separa `declared`, `estimated` y
+  `unavailableEvents`, y el `tokenLimit` declarado solo se carga con la
+  suma `declared`. `real` no es registrable desde la sesión: sus tokens son
+  autoinformados, no medición observada; una postura `real` solo puede
+  aportarla una fuente de proveedor o el runner, y se registra en su
+  propio campo, nunca mezclada con estas cifras de sesión.
 
 ## Puesta en marcha (una vez por participante)
 

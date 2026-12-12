@@ -50,7 +50,8 @@ test('A: append before previous last event fails shape, bytes intact', () => {
     const stored = {
       ...s, createdAt: past, updatedAt: future,
       used: 1, revision: 1,
-      events: [{ action: 'read', evidence: 'x', context: '', at: future }],
+      events: [{ action: 'read', evidence: 'x', context: '', at: future,
+        tokenPosture: 'unavailable' }],
     };
     fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
     assert.equal(getSession(ctx, s.id).events.length, 1); // stored is valid

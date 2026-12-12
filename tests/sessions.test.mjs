@@ -223,7 +223,7 @@ test('stored v1 session without token fields reads and validates', () => {
   } finally { cleanup(dir); }
 });
 
-test('recording onto a stored v1 session promotes it to v2 with tokenLimit null', () => {
+test('recording onto a stored v1 session promotes it to v3 with tokenLimit null', () => {
   const { dir, ctx, task } = fixture();
   try {
     const s = makeSession(ctx, task, 5);
@@ -231,10 +231,10 @@ test('recording onto a stored v1 session promotes it to v2 with tokenLimit null'
     const next = recordSession(ctx, {
       id: s.id, expectedRevision: 0, action: 'read', evidence: 'x',
     });
-    assert.equal(next.schemaVersion, 2);
+    assert.equal(next.schemaVersion, 3);
     assert.equal(next.tokenLimit, null);
     const stored = getSession(ctx, s.id);
-    assert.equal(stored.schemaVersion, 2);
+    assert.equal(stored.schemaVersion, 3);
     assert.equal(stored.tokenLimit, null);
     assert.equal(stored.events.length, 1);
   } finally { cleanup(dir); }
@@ -321,7 +321,7 @@ test('reported token budget gates appends; stored docs never exceed it', () => {
       { taskId: task.id, limit: 10, tokenLimit: 10 });
     applyPlan(dir, preflightPlan(dir, [prepared.file]));
     const s = prepared.session;
-    assert.equal(s.schemaVersion, 2);
+    assert.equal(s.schemaVersion, 3);
     assert.equal(s.tokenLimit, 10);
     recordSession(ctx, { id: s.id, expectedRevision: 0, action: 'read',
       evidence: 'x', tokens: { prompt: 2, completion: 3, total: 5 } });
@@ -381,14 +381,22 @@ test('resume exposes self-reported tokenUsage with declared measures', () => {
       evidence: 'x', tokens: { prompt: 2, completion: 3, total: 5 } });
     const r = resumeSession(ctx, s.id);
     assert.deepEqual(r.usage.tokenUsage, {
-      reported: 5, limit: 10, remaining: 5, percent: 50,
+      reported: 5,
+      declared: { prompt: 2, completion: 3, total: 5, events: 1 },
+      estimated: { prompt: 0, completion: 0, total: 0, events: 0 },
+      unavailableEvents: 0, posture: 'declared',
+      limit: 10, remaining: 5, percent: 50,
       measures: 'self-reported-unverified',
     });
     // No declared budget: null limit/remaining/percent, still labeled.
     const s2 = makeSession(ctx, task, 3);
     const r2 = resumeSession(ctx, s2.id);
     assert.deepEqual(r2.usage.tokenUsage, {
-      reported: 0, limit: null, remaining: null, percent: null,
+      reported: 0,
+      declared: { prompt: 0, completion: 0, total: 0, events: 0 },
+      estimated: { prompt: 0, completion: 0, total: 0, events: 0 },
+      unavailableEvents: 0, posture: 'unavailable',
+      limit: null, remaining: null, percent: null,
       measures: 'self-reported-unverified',
     });
   } finally { cleanup(dir); }
@@ -411,5 +419,175 @@ test('stored v2 with reported totals above tokenLimit is malformed', () => {
     assert.throws(() => recordSession(ctx, {
       id: s.id, expectedRevision: 1, action: 'read', evidence: 'y',
     }), (e) => e.code === 'SESSION_MALFORMED');
+  } finally { cleanup(dir); }
+});
+
+// --- task 287: typed token posture (declared / estimated / unavailable) ---
+// Session tokens are caller-reported, never observed metering. Every
+// recorded event must state its posture so an estimate can never be read
+// back as a declared figure (or vice versa), and a tokenless event reads
+// as 'unavailable', never as a declared zero.
+
+test('record stores tokenPosture per event; summary keeps postures separate', () => {
+  const { dir, ctx, task } = fixture();
+  try {
+    const prepared = prepareSession(ctx,
+      { taskId: task.id, limit: 10, tokenLimit: 10 });
+    applyPlan(dir, preflightPlan(dir, [prepared.file]));
+    const s = prepared.session;
+    // Tokens without an explicit posture keep the legacy meaning: the
+    // caller declares its own consumption.
+    const d = recordSession(ctx, { id: s.id, expectedRevision: 0,
+      action: 'read', evidence: 'x',
+      tokens: { prompt: 2, completion: 3, total: 5 } });
+    assert.equal(d.events[0].tokenPosture, 'declared');
+    const e = recordSession(ctx, { id: s.id, expectedRevision: 1,
+      action: 'read', evidence: 'y',
+      tokens: { prompt: 1, completion: 1, total: 2 },
+      tokenPosture: 'estimated' });
+    assert.equal(e.events[1].tokenPosture, 'estimated');
+    assert.deepEqual(e.events[1].tokens,
+      { prompt: 1, completion: 1, total: 2 });
+    // A tokenless event states unavailability explicitly, with no tokens.
+    const u = recordSession(ctx, { id: s.id, expectedRevision: 2,
+      action: 'read', evidence: 'z' });
+    assert.equal(u.events[2].tokenPosture, 'unavailable');
+    assert.equal(u.events[2].tokens, undefined);
+    assert.equal(getSession(ctx, s.id).events[1].tokenPosture, 'estimated');
+    const usage = resumeSession(ctx, s.id).usage.tokenUsage;
+    assert.equal(usage.posture, 'mixed');
+    assert.equal(usage.reported, 5);
+    assert.deepEqual(usage.declared,
+      { prompt: 2, completion: 3, total: 5, events: 1 });
+    assert.deepEqual(usage.estimated,
+      { prompt: 1, completion: 1, total: 2, events: 1 });
+    assert.equal(usage.unavailableEvents, 1);
+    // The declared budget is charged on declared tokens only.
+    assert.equal(usage.remaining, 5);
+    assert.equal(usage.percent, 50);
+  } finally { cleanup(dir); }
+});
+
+test('session without token events reports posture unavailable, not declared zero', () => {
+  const { dir, ctx, task } = fixture();
+  try {
+    const s = makeSession(ctx, task, 3);
+    const usage = resumeSession(ctx, s.id).usage.tokenUsage;
+    assert.equal(usage.posture, 'unavailable');
+    assert.equal(usage.reported, 0);
+    assert.deepEqual(usage.declared,
+      { prompt: 0, completion: 0, total: 0, events: 0 });
+    assert.deepEqual(usage.estimated,
+      { prompt: 0, completion: 0, total: 0, events: 0 });
+    assert.equal(usage.unavailableEvents, 0);
+    recordSession(ctx, { id: s.id, expectedRevision: 0, action: 'read',
+      evidence: 'x', tokens: { prompt: 1, completion: 0, total: 1 } });
+    assert.equal(resumeSession(ctx, s.id).usage.tokenUsage.posture,
+      'declared');
+  } finally { cleanup(dir); }
+});
+
+test('tokenPosture input rejects real and incoherent posture/token pairs', () => {
+  const { dir, ctx, task } = fixture();
+  try {
+    const s = makeSession(ctx, task, 5);
+    const before = fs.readFileSync(sessionFileAbs(ctx, s.id));
+    const tokens = { prompt: 1, completion: 1, total: 2 };
+    const bad = [
+      { tokens, tokenPosture: 'real' }, // self-report cannot claim observed
+      { tokens, tokenPosture: 'unavailable' },
+      { tokens, tokenPosture: 'bogus' },
+      { tokenPosture: 'declared' }, // declares nothing
+      { tokenPosture: 'estimated' }, // estimates nothing
+      { tokenPosture: 'real' },
+    ];
+    for (const extra of bad) {
+      const input = { id: s.id, expectedRevision: 0, action: 'read',
+        evidence: 'x', ...extra };
+      for (const fn of [prepareSessionRecord, recordSession]) {
+        assert.throws(() => fn(ctx, input),
+          (err_) => err_.code === 'INVALID_VALUE', JSON.stringify(extra));
+      }
+    }
+    assert.ok(fs.readFileSync(sessionFileAbs(ctx, s.id)).equals(before));
+    // Explicit unavailable without tokens is accepted and stored.
+    const next = recordSession(ctx, { id: s.id, expectedRevision: 0,
+      action: 'read', evidence: 'x', tokenPosture: 'unavailable' });
+    assert.equal(next.events[0].tokenPosture, 'unavailable');
+    assert.equal(next.events[0].tokens, undefined);
+  } finally { cleanup(dir); }
+});
+
+test('estimated tokens never charge the declared token budget', () => {
+  const { dir, ctx, task } = fixture();
+  try {
+    const prepared = prepareSession(ctx,
+      { taskId: task.id, limit: 10, tokenLimit: 10 });
+    applyPlan(dir, preflightPlan(dir, [prepared.file]));
+    const s = prepared.session;
+    recordSession(ctx, { id: s.id, expectedRevision: 0, action: 'read',
+      evidence: 'x', tokens: { prompt: 2, completion: 3, total: 5 } });
+    // A large estimate is recorded as estimated; it neither exhausts the
+    // declared budget nor is relabeled declared consumption.
+    const est = recordSession(ctx, { id: s.id, expectedRevision: 1,
+      action: 'read', evidence: 'y',
+      tokens: { prompt: 50, completion: 50, total: 100 },
+      tokenPosture: 'estimated' });
+    assert.equal(est.events[1].tokenPosture, 'estimated');
+    const usage = resumeSession(ctx, s.id).usage.tokenUsage;
+    assert.equal(usage.reported, 5);
+    assert.equal(usage.estimated.total, 100);
+    assert.equal(usage.remaining, 5);
+    // Declared appends are still gated on the declared sum alone.
+    assert.throws(() => recordSession(ctx, { id: s.id, expectedRevision: 2,
+      action: 'read', evidence: 'z',
+      tokens: { prompt: 3, completion: 3, total: 6 } }),
+      (err_) => err_.code === 'SESSION_TOKEN_BUDGET_EXHAUSTED');
+    assert.equal(getSession(ctx, s.id).events.length, 2);
+  } finally { cleanup(dir); }
+});
+
+test('stored v3 requires coherent tokenPosture; legacy v2 tokens read as declared', () => {
+  const { dir, ctx, task } = fixture();
+  try {
+    const s = makeSession(ctx, task, 5);
+    const evAt = new Date(Date.parse(s.createdAt) + 1000).toISOString();
+    const doc = (version, tokenLimit, events) => ({
+      schemaVersion: version, tokenLimit, id: s.id, taskId: task.id,
+      limit: 5, used: events.length, revision: events.length, events,
+      createdAt: s.createdAt, updatedAt: evAt,
+    });
+    const ev = (extra) => ({ action: 'read', evidence: 'x', context: '',
+      at: evAt, ...extra });
+    const tokens = { prompt: 2, completion: 3, total: 5 };
+    // v3 token event without posture: malformed (the writer always states it).
+    writeStored(ctx, s.id, doc(3, null, [ev({ tokens })]));
+    assert.throws(() => getSession(ctx, s.id),
+      (err_) => err_.code === 'SESSION_MALFORMED');
+    // v3 unavailable WITH tokens: incoherent.
+    writeStored(ctx, s.id,
+      doc(3, null, [ev({ tokens, tokenPosture: 'unavailable' })]));
+    assert.throws(() => getSession(ctx, s.id),
+      (err_) => err_.code === 'SESSION_MALFORMED');
+    // v3 real posture: session self-report can never claim observed metering.
+    writeStored(ctx, s.id,
+      doc(3, null, [ev({ tokens, tokenPosture: 'real' })]));
+    assert.throws(() => getSession(ctx, s.id),
+      (err_) => err_.code === 'SESSION_MALFORMED');
+    // v2 token event without posture: legacy implied-declared, still reads
+    // and is summarized as declared.
+    writeStored(ctx, s.id, doc(2, null, [ev({ tokens })]));
+    assert.equal(getSession(ctx, s.id).events[0].tokens.total, 5);
+    const legacy = resumeSession(ctx, s.id).usage.tokenUsage;
+    assert.equal(legacy.posture, 'declared');
+    assert.equal(legacy.reported, 5);
+    // v3 estimated totals may exceed tokenLimit; declared totals may not.
+    writeStored(ctx, s.id,
+      doc(3, 4, [ev({ tokens, tokenPosture: 'estimated' })]));
+    assert.equal(getSession(ctx, s.id).events[0].tokenPosture, 'estimated');
+    writeStored(ctx, s.id,
+      doc(3, 4, [ev({ tokens, tokenPosture: 'declared' })]));
+    assert.throws(() => getSession(ctx, s.id),
+      (err_) => err_.code === 'SESSION_MALFORMED');
   } finally { cleanup(dir); }
 });
