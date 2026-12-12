@@ -173,7 +173,7 @@ vigencia. No se activan productores, hooks ni integraciones nativas.
   fuera del gate.
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
-  (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 44 tools
+  (`scopegrain view`, 16 vistas, ES/EN) y un servidor MCP de 45 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 <!-- /GENERATED:readme-visibility -->
 
@@ -471,6 +471,7 @@ distribucion a la espera de una revision de licencias por pieza.
 - [Incorporacion y personalizacion](docs/onboarding.md)
 - [Compatibilidad y fuentes oficiales](docs/compatibility.md)
 - [Seguridad y modelo de confianza](docs/security.md)
+- [Stack global instalado (ecosistema)](docs/ecosystem.md)
 - [Migracion y limitaciones conocidas](docs/migration.md)
 - [Destino de comandos, agentes, skills, reglas y referencias](docs/component-migration.md)
 - [Flujo de tareas y evidencias](docs/task-workflow.md)

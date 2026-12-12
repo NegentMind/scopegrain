@@ -1,4 +1,4 @@
-<!-- translated-from: docs/index.md @ 2026-12-11 -->
+<!-- translated-from: docs/index.md @ 2026-12-12 -->
 # Documentation index
 
 This index links the public documents under `docs/` in English, organized by
@@ -63,6 +63,9 @@ work and recovery when something is left halfway.
   compatibility across hosts; it does not certify equivalent behavior between products.
 - [Security and trust model](security.md) — what Scopegrain is and is not,
   against the declared operational limits.
+- [Installed global stack (ecosystem)](ecosystem.md) — operator's global
+  stack components and declared versions, summarized synchronization
+  procedure and rollback; no values or secrets.
 
 ## Contributor
 

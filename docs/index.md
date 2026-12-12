@@ -55,6 +55,9 @@ tareas y recuperación cuando algo queda a medias.
   equivalente entre productos.
 - [Seguridad y modelo de confianza](security.md) — qué es y qué no es
   Scopegrain frente a los límites operativos declarados.
+- [Stack global instalado (ecosistema)](ecosystem.md) — componentes y
+  versiones declaradas del stack global del operador, procedimiento
+  resumido de sincronización y rollback; sin valores ni secretos.
 
 ## Contribuidor
 

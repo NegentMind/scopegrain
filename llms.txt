@@ -37,6 +37,7 @@ generated blocks (capability map, system report) are regenerated with
 - [Native Host Projections](docs/en/native-hosts.md)
 - [Compatibility and official sources](docs/en/compatibility.md)
 - [Security and trust model](docs/en/security.md)
+- [Installed global stack (ecosystem)](docs/en/ecosystem.md)
 
 ## Contributor documentation
 
