@@ -299,7 +299,7 @@ function DocRow({
         aria-controls={active ? 'plan-detail' : undefined}
         onClick={onSelect}
         className={cn(
-          'flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-ring',
+          'flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring',
           active && 'bg-accent',
         )}
       >
@@ -350,7 +350,7 @@ function PlanRow({
         aria-controls={active ? 'plan-detail' : undefined}
         onClick={onSelect}
         className={cn(
-          'w-full space-y-1.5 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-ring',
+          'w-full space-y-1.5 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring',
           active && 'bg-accent',
         )}
       >

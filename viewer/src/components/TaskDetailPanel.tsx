@@ -92,7 +92,10 @@ function TaskDocSection({ id }: { id: string }) {
   }
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      <CollapsibleTrigger
+        aria-label={t('tasks.doc')}
+        className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
         <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90" />
         {doc.data.bytes} B ·{' '}
         {doc.data.updatedAt ? fmtDateTime(doc.data.updatedAt, locale) : ''}

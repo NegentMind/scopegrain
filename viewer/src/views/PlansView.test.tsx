@@ -820,3 +820,40 @@ describe('PlansView detail focus (BC-VI-009)', () => {
     expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 });
+
+describe('PlansView unified focus class (660)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('gives plan and doc row buttons the outline-2 focus pattern', async () => {
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [LEGACY_SUMMARY], malformed: [],
+    });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({
+      docs: [{
+        name: 'alpha.md', title: 'Alpha doc', bytes: 10,
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      }],
+      truncated: false,
+    });
+    vi.spyOn(api, 'plan').mockResolvedValue(LEGACY_DETAIL);
+    renderPlans();
+
+    const planRow = await screen.findByRole(
+      'button', { name: /legacy-plan/i });
+    expect(planRow.className).toContain('focus-visible:outline-2');
+    expect(planRow.className).toContain('focus-visible:outline-ring');
+
+    const docRow = document.getElementById('doc-row-alpha.md');
+    expect(docRow).not.toBeNull();
+    expect(docRow?.className).toContain('focus-visible:outline-2');
+    expect(docRow?.className).toContain('focus-visible:outline-ring');
+  });
+});

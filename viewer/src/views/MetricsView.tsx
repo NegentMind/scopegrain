@@ -33,6 +33,11 @@ function ms(v: number | null): string {
   return `${(v / 3_600_000).toFixed(1)}h`;
 }
 
+// Table headers (660): the label/value tables in this view are data under
+// a titled section, so each row's label cell is a real row header
+// (th scope=row) — no invented Metric/Value column row and no presentation
+// role. The skill-outcomes table below is a true column table and keeps
+// TableHead (scope=col by default).
 function CountTable({
   title,
   rows,
@@ -48,7 +53,7 @@ function CountTable({
         <TableBody>
           {rows.map(([k, v]) => (
             <TableRow key={k}>
-              <TableCell className="font-mono text-xs">{k}</TableCell>
+              <th scope="row" className="p-2 align-middle text-left font-mono text-xs">{k}</th>
               <TableCell className="w-20 text-right font-mono tabular-nums">{v}</TableCell>
             </TableRow>
           ))}
@@ -95,7 +100,7 @@ function SessionConsumptionSection({
       <Table>
         <TableBody>
           <TableRow>
-            <TableCell>{t('metrics.acuUsed')}</TableCell>
+            <th scope="row" className="p-2 align-middle text-left">{t('metrics.acuUsed')}</th>
             <TableCell className="text-right font-mono tabular-nums">
               {unavailable ? dash : num(sc.acu?.used)}
               {!unavailable && sc.sessionsTruncated
@@ -103,16 +108,16 @@ function SessionConsumptionSection({
             </TableCell>
           </TableRow>
           <TableRow>
-            <TableCell>{t('metrics.acuLimit')}</TableCell>
+            <th scope="row" className="p-2 align-middle text-left">{t('metrics.acuLimit')}</th>
             <TableCell className="text-right font-mono tabular-nums">
               {unavailable ? dash : num(sc.acu?.limit)}
             </TableCell>
           </TableRow>
           <TableRow>
-            <TableCell>
+            <th scope="row" className="p-2 align-middle text-left">
               {t('metrics.tokens')} ({t('metrics.tokensPrompt')}/
               {t('metrics.tokensCompletion')}/{t('metrics.tokensTotal')})
-            </TableCell>
+            </th>
             <TableCell className="text-right font-mono tabular-nums">
               {unavailable || !sc.tokens
                 ? dash
@@ -123,7 +128,7 @@ function SessionConsumptionSection({
           </TableRow>
           {sc.sessions !== undefined ? (
             <TableRow>
-              <TableCell>{t('metrics.sessions')}</TableCell>
+              <th scope="row" className="p-2 align-middle text-left">{t('metrics.sessions')}</th>
               <TableCell className="text-right font-mono tabular-nums">
                 {unavailable ? dash : num(sc.sessions)}
                 {!unavailable && sc.sessionsTruncated
@@ -133,7 +138,7 @@ function SessionConsumptionSection({
           ) : null}
           {sc.estimator ? (
             <TableRow>
-              <TableCell>{t('metrics.estimator')}</TableCell>
+              <th scope="row" className="p-2 align-middle text-left">{t('metrics.estimator')}</th>
               <TableCell className="text-right font-mono text-xs">
                 {sc.estimator}
               </TableCell>
@@ -159,7 +164,7 @@ function OutcomesSection({
   const o = outcomes;
   const row = (label: string, value: string, key?: string) => (
     <TableRow key={key}>
-      <TableCell>{label}</TableCell>
+      <th scope="row" className="p-2 align-middle text-left">{label}</th>
       <TableCell className="text-right font-mono tabular-nums">{value}</TableCell>
     </TableRow>
   );
@@ -177,18 +182,18 @@ function OutcomesSection({
             .sort((a, b) => b[1] - a[1])
             .map(([state, count]) => (
               <TableRow key={state}>
-                <TableCell className="pl-6 font-mono text-xs">
+                <th scope="row" className="p-2 align-middle text-left pl-6 font-mono text-xs">
                   {t('metrics.byTerminalState')}: {state}
-                </TableCell>
+                </th>
                 <TableCell className="text-right font-mono tabular-nums">
                   {count}
                 </TableCell>
               </TableRow>
             ))}
           <TableRow>
-            <TableCell colSpan={2} className="text-muted-foreground">
+            <th scope="row" colSpan={2} className="p-2 align-middle text-left text-muted-foreground">
               {t('metrics.coverage')}
-            </TableCell>
+            </th>
           </TableRow>
           {row(t('metrics.covFull'), String(o.coverage.full))}
           {row(t('metrics.covPartial'), String(o.coverage.partial))}
@@ -288,7 +293,7 @@ export function MetricsView() {
           <Table>
             <TableBody>
               <TableRow>
-                <TableCell>{t('metrics.passRate')}</TableCell>
+                <th scope="row" className="p-2 align-middle text-left">{t('metrics.passRate')}</th>
                 <TableCell className="text-right font-mono tabular-nums">
                   {fmtPct(passPct, t('common.none'))}
                   <span className="ml-2 text-xs text-muted-foreground">
@@ -297,7 +302,7 @@ export function MetricsView() {
                 </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>{t('metrics.firstTry')}</TableCell>
+                <th scope="row" className="p-2 align-middle text-left">{t('metrics.firstTry')}</th>
                 <TableCell className="text-right font-mono tabular-nums">
                   {fmtPct(firstTryPct, t('common.none'))}
                   <span className="ml-2 text-xs text-muted-foreground">
@@ -315,7 +320,7 @@ export function MetricsView() {
               <TableBody>
                 {(['p50', 'p95', 'p99'] as const).map((p) => (
                   <TableRow key={p}>
-                    <TableCell className="font-mono">{p}</TableCell>
+                    <th scope="row" className="p-2 align-middle text-left font-mono">{p}</th>
                     <TableCell className="text-right font-mono tabular-nums">
                       {ms(m?.durationMs[p] ?? null)}
                     </TableCell>
@@ -381,10 +386,10 @@ export function MetricsView() {
               <Table>
                 <TableBody>
                   <TableRow>
-                    <TableCell>
+                    <th scope="row" className="p-2 align-middle text-left">
                       {t('metrics.tokensPrompt')}/{t('metrics.tokensCompletion')}/
                       {t('metrics.tokensTotal')}
-                    </TableCell>
+                    </th>
                     <TableCell className="text-right font-mono tabular-nums">
                       {m.sessionTokens.prompt}/{m.sessionTokens.completion}/
                       {m.sessionTokens.total}

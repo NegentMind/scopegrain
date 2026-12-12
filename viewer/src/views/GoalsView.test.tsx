@@ -235,7 +235,11 @@ describe('GoalsView malformed surfacing', () => {
     expect(screen.getByText('Task 7')).toBeInTheDocument();
     expect(screen.queryByText('Task 8')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: /Show all tasks \(\+12\)/ }));
+    const showAll = screen.getByRole('button', { name: /Show all tasks \(\+12\)/ });
+    // Unified visible-focus pattern (660): raw buttons carry outline-2.
+    expect(showAll.className).toContain('focus-visible:outline-2');
+    expect(showAll.className).toContain('focus-visible:outline-ring');
+    await user.click(showAll);
     expect(screen.getByText('Task 19')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Show fewer' }));

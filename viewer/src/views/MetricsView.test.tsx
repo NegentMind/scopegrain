@@ -295,3 +295,92 @@ describe('MetricsView outcomes and session tokens (BC-VD-009)', () => {
     expect(screen.queryByText(/Session tokens/)).toBeNull();
   });
 });
+
+// 660: every Metrics table is data (label -> value under a titled section),
+// so each data row carries a real row header (th scope=row) instead of an
+// invented Metric/Value column row or a presentation role. The skill table
+// keeps its real column headers (th scope=col via TableHead).
+describe('MetricsView table headers (660)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('heads every table: row headers on label/value tables, col headers on skills', async () => {
+    mockMetrics({
+      ...BASE,
+      tasks: {
+        total: 6,
+        byState: { 'state-a': 2 },
+        byBacklog: { 'backlog-a': 1 },
+        byType: { 'type-a': 1 },
+        byPriority: { 'prio-a': 1 },
+        byDisposition: { 'disp-a': 1 },
+      },
+      verification: {
+        checksTotal: 4, checksPassed: 3, passRate: 0.75,
+        firstTryTotal: 2, firstTryPass: 1, firstTryRate: 0.5,
+      },
+      skillOutcomes: { 'skill-a': { ok: 2, fail: 1 } },
+      sessionConsumption: sc({ sessions: 5, estimator: 'utf8-bytes/4' }),
+      sessionTokens: { prompt: 100, completion: 50, total: 150 },
+      outcomes: {
+        count: 10,
+        byTerminalState: { CLOSE: 7 },
+        coverage: { full: 6, partial: 3, unavailable: 1 },
+        transiciones: { total: 42, media: 4.2 },
+        reworks: { total: 5, tasa: 0.5 },
+        duracionMs: { p50: 60_000, p95: 180_000, p99: null },
+        estTok: { total: 12000, p50: 900 },
+        intervenciones: { total: 8, media: 0.8 },
+        tokens: { realTotal: 3000, realCoverage: 0.4 },
+      },
+    });
+    const { container } = render(<MetricsView />);
+    expect(await screen.findByText('state-a')).toBeInTheDocument();
+
+    // Sweep replica: no table without any header cell, none demoted to
+    // presentation (all of them carry label/value data).
+    const tables = container.querySelectorAll('table');
+    expect(tables.length).toBeGreaterThan(0);
+    for (const table of tables) {
+      expect(table.querySelectorAll('th').length).toBeGreaterThan(0);
+    }
+    expect(container.querySelectorAll('table[role="presentation"]'))
+      .toHaveLength(0);
+
+    // Row headers: first cell of every label/value row, scope=row.
+    const rowHeaders = screen.getAllByRole('rowheader');
+    expect(rowHeaders.length).toBeGreaterThan(0);
+    for (const th of rowHeaders) {
+      expect(th).toHaveAttribute('scope', 'row');
+    }
+    for (const label of [
+      'state-a', 'backlog-a', 'type-a', 'prio-a', 'disp-a',
+      'Pass rate', 'First-try rate', 'p50', 'ACU used',
+      'Terminal outcomes', 'prompt/completion/total',
+    ]) {
+      const cell = screen.getByText(label);
+      expect(cell.tagName).toBe('TH');
+      expect(cell).toHaveAttribute('scope', 'row');
+    }
+    // Outcomes group row spans both columns as a row header too.
+    const coverage = screen.getByText('Coverage');
+    expect(coverage.tagName).toBe('TH');
+    expect(coverage).toHaveAttribute('scope', 'row');
+    expect(coverage).toHaveAttribute('colspan', '2');
+
+    // Skills is a real column table and keeps its column headers.
+    const colHeaders = screen.getAllByRole('columnheader');
+    expect(colHeaders).toHaveLength(3);
+    expect(colHeaders[0]).toHaveTextContent('Skill');
+    for (const th of colHeaders) {
+      expect(th).toHaveAttribute('scope', 'col');
+    }
+  });
+});

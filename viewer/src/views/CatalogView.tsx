@@ -789,6 +789,7 @@ function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
                         type="button"
                         onClick={() => onOpenDoc(r.id)}
                         title={t('catalog.viewDoc')}
+                        className="focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <Badge variant="outline" className="font-mono">
                           {r.id}
@@ -1028,6 +1029,8 @@ export function CatalogView() {
                         <button
                           type="button"
                           id={`catalog-toggle-${e.id}`}
+                          aria-label={`${t('catalog.viewDoc')}: ${e.id}`}
+                          className="focus-visible:outline-2 focus-visible:outline-ring"
                           onClick={() =>
                             setOpen(open === e.id ? null : e.id)}
                           aria-expanded={open === e.id}

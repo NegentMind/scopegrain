@@ -288,4 +288,24 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     );
     expect(screen.getByText(/unknown territory/)).toBeInTheDocument();
   });
+
+  it('names the document collapsible trigger after its section heading (660)', async () => {
+    vi.mocked(api.taskDoc).mockResolvedValue({
+      doc: '# Hello',
+      bytes: 1677,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      docTruncated: false,
+    } as unknown as Awaited<ReturnType<typeof api.taskDoc>>);
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={DETAIL} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+
+    // Accessible name is the section heading (tasks.doc), never the
+    // cryptic visible "1677 B · date" metadata.
+    const trigger = await screen.findByRole('button', { name: 'Task file' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger.textContent).toContain('1677 B');
+  });
 });

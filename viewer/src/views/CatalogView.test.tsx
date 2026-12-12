@@ -8,6 +8,7 @@ import {
   type CatalogResponse,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
+import { clearApiCache } from '@/lib/useApi';
 import { CatalogView } from './CatalogView';
 
 const PIN = 'a'.repeat(64);
@@ -640,5 +641,57 @@ describe('CatalogView doc editor', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('escape draft');
+  });
+});
+
+describe('CatalogView raw-button focus and toggle name (660)', () => {
+  beforeEach(() => {
+    ensureLocalStorage();
+    window.localStorage.clear();
+    clearApiCache();
+    setLocale('en', { persist: false });
+    vi.spyOn(api, 'catalog').mockResolvedValue(CATALOG);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('names the entry toggle by its action and gives it the outline-2 focus', async () => {
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const toggle = await screen.findByRole('button', {
+      name: 'Toggle resource document: demo-prompt',
+    });
+    expect(toggle).toHaveAttribute('id', 'catalog-toggle-demo-prompt');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.className).toContain('focus-visible:outline-2');
+    expect(toggle.className).toContain('focus-visible:outline-ring');
+  });
+
+  it('gives the rules-index doc button the outline-2 focus pattern', async () => {
+    clearApiCache();
+    vi.spyOn(api, 'rulesIndex').mockResolvedValue({
+      rules: {
+        items: [{
+          id: 'demo-rule',
+          status: 'active',
+          origin: 'core',
+          category: null,
+          activation: null,
+          enforcement: null,
+          path: 'rules/demo.md',
+        }],
+      },
+    });
+    render(<CatalogView />);
+
+    const button = (await screen.findByText('demo-rule')).closest('button');
+    expect(button).not.toBeNull();
+    expect(button?.className).toContain('focus-visible:outline-2');
+    expect(button?.className).toContain('focus-visible:outline-ring');
   });
 });

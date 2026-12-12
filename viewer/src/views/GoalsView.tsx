@@ -281,7 +281,7 @@ export function GoalsView() {
                         type="button"
                         onClick={() => toggleGoalTasks(g.id)}
                         aria-expanded={expandedGoals.has(g.id)}
-                        className="text-xs text-primary underline-offset-4 hover:underline"
+                        className="text-xs text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         {expandedGoals.has(g.id)
                           ? t('goals.showFewerTasks')
