@@ -253,6 +253,7 @@ export function MetricsView() {
   const skills = Object.entries(m?.skillOutcomes ?? {}).sort((a, b) =>
     a[0].localeCompare(b[0]),
   );
+  const skillCoverage = m?.outcomes?.skillOutcomeCoverage;
 
   return (
     <div className="space-y-4">
@@ -336,7 +337,7 @@ export function MetricsView() {
           >
             <h3 className="text-sm font-medium">
               {t('metrics.skillOutcomes')}
-              {m?.outcomes?.skillOutcomeCoverage?.truncated
+              {skillCoverage?.truncated
                 ? t('common.truncatedByApi') : ''}
             </h3>
             {skills.length === 0 ? (
@@ -367,6 +368,14 @@ export function MetricsView() {
                 </TableBody>
               </Table>
             )}
+            {skillCoverage ? (
+              <p className="text-xs text-muted-foreground">
+                {t('metrics.skillOutcomeCoverage')
+                  .replace('{entries}', String(skillCoverage.entries))
+                  .replace('{skipped}', String(skillCoverage.skipped))
+                  .replace('{malformed}', String(skillCoverage.malformed))}
+              </p>
+            ) : null}
           </section>
           {/* Renders only when the API attaches a sessionConsumption record;
               the field is optional on Metrics (telemetry adapter opt-in). */}

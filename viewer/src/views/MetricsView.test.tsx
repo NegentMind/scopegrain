@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { api, type Metrics, type SessionConsumption } from '@/lib/api';
+import {
+  api, type Metrics, type OutcomeMetrics, type SessionConsumption,
+} from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
 import { MetricsView } from './MetricsView';
@@ -382,5 +384,98 @@ describe('MetricsView table headers (660)', () => {
     for (const th of colHeaders) {
       expect(th).toHaveAttribute('scope', 'col');
     }
+  });
+});
+
+// 486 (BC-VD-009 P3): the diagnostic counts inside
+// outcomes.skillOutcomeCoverage must be visible with their magnitude
+// under the skills table, not only the truncatedByApi flag on the heading.
+describe('MetricsView skill outcome coverage (486)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  function outcomesWith(
+    coverage: OutcomeMetrics['skillOutcomeCoverage'],
+  ): OutcomeMetrics {
+    return {
+      count: 10,
+      byTerminalState: { CLOSE: 10 },
+      coverage: { full: 10, partial: 0, unavailable: 0 },
+      transiciones: { total: 0, media: 0 },
+      reworks: { total: 0, tasa: 0 },
+      duracionMs: { p50: null, p95: null, p99: null },
+      estTok: { total: null, p50: null },
+      intervenciones: { total: 0, media: 0 },
+      tokens: { realTotal: null, realCoverage: 0 },
+      skillOutcomeCoverage: coverage,
+    };
+  }
+
+  it('shows entries/skipped/malformed under the skills table when coverage is present', async () => {
+    mockMetrics({
+      ...BASE,
+      skillOutcomes: { 'skill-a': { ok: 2, fail: 1 } },
+      outcomes: outcomesWith({
+        entries: 12, skipped: 3, malformed: 4, truncated: true,
+      }),
+    });
+    render(<MetricsView />);
+
+    const line = await screen.findByText(/12 entries · 3 skipped · 4 malformed/);
+    expect(line).toHaveClass('text-muted-foreground');
+    // The heading truncation annotation from BC-VD-009 is conserved.
+    expect(screen.getByText(/Skill outcomes \(truncated by API\)/))
+      .toBeInTheDocument();
+  });
+
+  it('shows the counts even when not truncated, and no line when coverage is absent', async () => {
+    mockMetrics({
+      ...BASE,
+      skillOutcomes: { 'skill-a': { ok: 2, fail: 1 } },
+      outcomes: outcomesWith({
+        entries: 7, skipped: 0, malformed: 1, truncated: false,
+      }),
+    });
+    const first = render(<MetricsView />);
+    expect(await screen.findByText(/7 entries · 0 skipped · 1 malformed/))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/truncated by API/)).toBeNull();
+    first.unmount();
+
+    clearApiCache();
+    mockMetrics({
+      ...BASE,
+      skillOutcomes: { 'skill-a': { ok: 2, fail: 1 } },
+      outcomes: outcomesWith(undefined),
+    });
+    render(<MetricsView />);
+    expect(await screen.findByText('Outcomes')).toBeInTheDocument();
+    expect(screen.queryByText(/entries · .* skipped · .* malformed/))
+      .toBeNull();
+  });
+
+  it('localizes the coverage line in Spanish', async () => {
+    setLocale('es', { persist: false });
+    mockMetrics({
+      ...BASE,
+      skillOutcomes: { 'skill-a': { ok: 2, fail: 1 } },
+      outcomes: outcomesWith({
+        entries: 12, skipped: 3, malformed: 4, truncated: true,
+      }),
+    });
+    render(<MetricsView />);
+
+    expect(
+      await screen.findByText(/12 entradas · 3 omitidas · 4 malformadas/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Resultados por skill \(truncado por la API\)/))
+      .toBeInTheDocument();
   });
 });

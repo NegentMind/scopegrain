@@ -213,18 +213,36 @@ export interface TaskHistoryEntry {
   at: string;
   event: string;
   state?: string;
-  // transition entries (src/core/transition.mjs): from -> to + runId,
-  // plus stallClearance {by, reason} when leaving STALL by clearance.
-  from?: string;
-  to?: string;
+  // transition entries (src/core/transition.mjs): from -> to are lifecycle
+  // states + runId, plus stallClearance {by, reason} when leaving STALL
+  // by clearance. On reassessed entries the same keys carry methodology
+  // ROUTES (light|sdd|blocked, null-from on pre-methodology records), so
+  // both keys are nullable.
+  from?: string | null;
+  to?: string | null;
+  // reassessed (task 263): prior/new risk levels alongside the route pair.
+  riskFrom?: string | null;
+  riskTo?: string | null;
   // meta-update / evidence-repair entries: changed field names, with
   // actor/reason audited on repairs.
   fields?: string[];
   actor?: string;
   reason?: string;
+  // authorized entries: the authorization reference beside the actor.
+  reference?: string;
   runId?: string;
   stallClearance?: { by: string; reason: string };
   revision?: number;
+  // formal-binding-migration entries (src/core/migrations.mjs): the
+  // approved artifact/approval lineage behind the binding.
+  migrationKey?: string;
+  artifactId?: string;
+  artifactDigest?: string;
+  approvalId?: string;
+  methodologyChange?: string;
+  beforeStaticDigest?: string;
+  afterStaticDigest?: string;
+  journalOperationId?: string;
   [key: string]: unknown;
 }
 
@@ -1051,8 +1069,9 @@ export interface OutcomeMetrics {
   estTok: { total: number | null; p50: number | null };
   intervenciones: { total: number; media: number | null };
   tokens: { realTotal: number | null; realCoverage: number | null };
-  // Diagnostic coverage of the skills log behind skillOutcomes: rendered
-  // only as a truncation notice under the skills table (BC-VD-009).
+  // Diagnostic coverage of the skills log behind skillOutcomes: the
+  // heading keeps the truncated flag (BC-VD-009) and a muted line under
+  // the skills table shows the entries/skipped/malformed magnitudes (486).
   skillOutcomeCoverage?: {
     entries: number; skipped: number; truncated: boolean; malformed: number;
   };
