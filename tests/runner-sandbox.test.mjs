@@ -245,7 +245,11 @@ test('sandbox372: local lifecycle ops without container semantics reject typed u
     await assert.rejects(provider.pause(handle), hasCode('SANDBOX_OPERATION_NOT_SUPPORTED'));
     await assert.rejects(provider.checkpoint(handle), hasCode('SANDBOX_OPERATION_NOT_SUPPORTED'));
     await assert.rejects(provider.restore(handle, 'cp-1'), hasCode('SANDBOX_OPERATION_NOT_SUPPORTED'));
-    await assert.rejects(provider.sync(handle, {}), hasCode('SANDBOX_OPERATION_NOT_SUPPORTED'));
+    // Task 416: sync is now the declared host-side sandbox->host diff
+    // operation; an undeclared call (no direction/destination) rejects
+    // typed invalid-spec instead of unsupported. pause/checkpoint/
+    // restore above keep their 372 unsupported semantics untouched.
+    await assert.rejects(provider.sync(handle, {}), hasCode('SANDBOX_SYNC_INVALID_SPEC'));
     await provider.destroy(handle);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

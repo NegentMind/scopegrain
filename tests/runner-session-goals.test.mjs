@@ -278,13 +278,20 @@ test('goals409: sandbox checkpoint frontier stays typed; goal persistence does n
   const provider = createLocalSandboxProvider();
   const handle = await provider.create({ cwd: workspace });
   try {
-    for (const op of ['pause', 'checkpoint', 'restore', 'sync']) {
+    for (const op of ['pause', 'checkpoint', 'restore']) {
       await assert.rejects(
         provider[op](handle),
         (e) => e.code === SANDBOX_ERROR_CODES.OPERATION_NOT_SUPPORTED,
         `${op} surfaces SANDBOX_OPERATION_NOT_SUPPORTED on the local provider`,
       );
     }
+    // Task 416 moved sync out of the lifecycle frontier: it is now the
+    // declared host-side seed-diff return, still typed when undeclared.
+    await assert.rejects(
+      provider.sync(handle, {}),
+      (e) => e.code === SANDBOX_ERROR_CODES.SYNC_INVALID_SPEC,
+      'sync without a declared direction surfaces SANDBOX_SYNC_INVALID_SPEC',
+    );
     // Goals persist and read back host-side with no provider lifecycle.
     registerSessionGoal(storeDir, {
       sessionId: 'sess-1', taskId: 'task-409', turn: 1, actor: 'host',

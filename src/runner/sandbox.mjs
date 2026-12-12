@@ -13,11 +13,18 @@
 // a stable `code`. Methods:
 //
 //   create(spec)            -> SandboxHandle   (register a workspace)
+//   seed(handle, options)   -> SeedManifest    (task 416, additive:
+//                                host-side snapshot of a declared source
+//                                tree into the handle workspace)
 //   exec(handle, job)       -> JobResult       (run one declared job)
 //   pause(handle)           -> void            (freeze a live sandbox)
 //   checkpoint(handle)      -> CheckpointRef   (durable snapshot ref)
 //   restore(handle, ref)    -> SandboxHandle   (resume from a ref)
-//   sync(handle, options)   -> void            (host <-> sandbox sync)
+//   sync(handle, options)   -> SyncResult      (task 416: controlled
+//                                unidirectional sandbox -> host sync of
+//                                the diff against the seed manifest;
+//                                providers without host-side file access
+//                                still reject it typed)
 //   destroy(handle)         -> { id, destroyed: true }
 //
 // JobResult is a *terminal* outcome, not an exception: spawn failures
@@ -51,6 +58,15 @@ export const SANDBOX_ERROR_CODES = Object.freeze({
   HANDLE_EXISTS: 'SANDBOX_HANDLE_EXISTS',
   PROVIDER_NOT_IMPLEMENTED: 'SANDBOX_PROVIDER_NOT_IMPLEMENTED',
   OPERATION_NOT_SUPPORTED: 'SANDBOX_OPERATION_NOT_SUPPORTED',
+  // Task 416 (additive): seed/sync of a workspace into/out of a sandbox.
+  SEED_INVALID_SPEC: 'SANDBOX_SEED_INVALID_SPEC',
+  SEED_LIMIT_EXCEEDED: 'SANDBOX_SEED_LIMIT_EXCEEDED',
+  SEED_DESTINATION_NOT_EMPTY: 'SANDBOX_SEED_DESTINATION_NOT_EMPTY',
+  SEED_REQUIRED: 'SANDBOX_SEED_REQUIRED',
+  SEED_COPY_FAILED: 'SANDBOX_SEED_COPY_FAILED',
+  SYNC_INVALID_SPEC: 'SANDBOX_SYNC_INVALID_SPEC',
+  SYNC_LIMIT_EXCEEDED: 'SANDBOX_SYNC_LIMIT_EXCEEDED',
+  SYNC_COPY_FAILED: 'SANDBOX_SYNC_COPY_FAILED',
 });
 
 // --- declared shapes (JSDoc typedefs; this layer is plain ESM) ---------
@@ -103,6 +119,50 @@ export const SANDBOX_ERROR_CODES = Object.freeze({
  * @property {string} startedAt - ISO start timestamp.
  * @property {string} finishedAt - ISO finish timestamp.
  * @property {number} durationMs - Wall-clock duration.
+ */
+
+/**
+ * @typedef {object} SeedOptions
+ * @property {string} source - Declared source tree (repo) to snapshot;
+ *   relative paths resolve against the handle workspace.
+ * @property {boolean} [includeDependencies] - Copy dependency dirs
+ *   (node_modules) into the snapshot. Default false: they are excluded
+ *   with a typed reason in the manifest.
+ * @property {string[]} [exclude] - Extra relative POSIX path prefixes to
+ *   exclude (typed `caller-excluded` in the manifest).
+ * @property {number} [maxFiles] - Declared file-count bound for the
+ *   snapshot; exceeding it rejects before anything is copied.
+ * @property {number} [maxBytes] - Declared total-bytes bound, same rule.
+ */
+
+/**
+ * @typedef {object} SeedManifest
+ * @property {number} version
+ * @property {string} provider
+ * @property {string} handleId
+ * @property {string} source
+ * @property {string} destination
+ * @property {string} seededAt
+ * @property {number} coldStartMs - Registered cold-start metric: wall
+ *   time of the whole seed (preflight + copy + commit).
+ * @property {number} durationMs - Same measurement, named as duration.
+ * @property {number} fileCount
+ * @property {number} totalBytes
+ * @property {Array<{path: string, size: number, sha256: string}>} files
+ * @property {Array<{path: string, reason: string}>} excluded
+ * @property {{maxFiles: number, maxBytes: number, includeDependencies: boolean}} limits
+ */
+
+/**
+ * @typedef {object} SyncOptions
+ * @property {'from-sandbox'} direction - Only supported direction: the
+ *   diff against the seed manifest returns to a declared host directory.
+ *   `to-sandbox` rejects OPERATION_NOT_SUPPORTED (seed owns that way).
+ * @property {string} destination - Existing host directory receiving
+ *   added/modified files; relative paths resolve against the handle
+ *   workspace. Deletions are reported in the diff, never applied.
+ * @property {number} [maxFiles] - Bound on files to copy back.
+ * @property {number} [maxBytes] - Bound on bytes to copy back.
  */
 
 /**

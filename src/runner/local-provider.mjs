@@ -16,9 +16,16 @@
 // Declared limitations of this provider (no silent emulation):
 // - egress declared on the spec is recorded on the handle but NOT
 //   enforced: a local process cannot have its network restricted here.
-// - pause/checkpoint/restore/sync reject SANDBOX_OPERATION_NOT_SUPPORTED:
+// - pause/checkpoint/restore reject SANDBOX_OPERATION_NOT_SUPPORTED:
 //   a run-to-completion process workspace has no container lifecycle to
-//   freeze or snapshot in this slice.
+//   freeze or snapshot in this slice. (Container checkpoints belong to
+//   the Docker provider, task 656.)
+// - seed/sync (task 416) are host-side file operations declared in
+//   workspace-sync.mjs: seed snapshots a declared source tree into the
+//   handle workspace with a manifest; sync returns the diff against
+//   that manifest to a declared host destination. They share the host
+//   filesystem with the job by construction — snapshot isolation for
+//   relative workspace work, not confinement of absolute paths.
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -26,6 +33,10 @@ import path from 'node:path';
 import {
   SANDBOX_ERROR_CODES, SandboxError, validateJobSpec, validateSandboxSpec,
 } from './sandbox.mjs';
+import {
+  applySeed, applySync, isSameOrInside, planSeed, planSync,
+  resolveExistingDirectory, validateSeedOptions, validateSyncOptions,
+} from './workspace-sync.mjs';
 
 const IS_WIN = process.platform === 'win32';
 const DEATH_POLL_MS = 50;
@@ -164,7 +175,7 @@ export function createLocalSandboxProvider() {
       egress: normalized.egress,
       createdAt: new Date().toISOString(),
     };
-    registry.set(id, { handle, specEnv: normalized.env });
+    registry.set(id, { handle, specEnv: normalized.env, seedManifest: null, seedFileMap: null });
     return { ...handle };
   }
 
@@ -279,8 +290,88 @@ export function createLocalSandboxProvider() {
     throw unsupported('restore');
   }
 
-  async function sync() {
-    throw unsupported('sync');
+  async function seed(handle, options) {
+    const entry = lookup(handle);
+    const opts = validateSeedOptions(options);
+    const destinationAbs = entry.handle.cwd;
+    const sourceAbs = resolveExistingDirectory(
+      path.resolve(destinationAbs, opts.source), opts.source, 'seed source');
+    if (isSameOrInside(sourceAbs, destinationAbs) || isSameOrInside(destinationAbs, sourceAbs)) {
+      throw new SandboxError(
+        SANDBOX_ERROR_CODES.SEED_INVALID_SPEC,
+        'seed source and sandbox destination must not overlap; '
+        + `source=${opts.source} destination=${destinationAbs}`);
+    }
+    const existing = await fs.promises.readdir(destinationAbs).catch(() => null);
+    if (existing === null || existing.length > 0) {
+      throw new SandboxError(
+        SANDBOX_ERROR_CODES.SEED_DESTINATION_NOT_EMPTY,
+        `seed destination workspace is not empty (cold-start snapshot seeds `
+        + `an empty sandbox exactly once): ${destinationAbs}`);
+    }
+    const started = Date.now();
+    const plan = await planSeed(sourceAbs, opts);
+    const files = await applySeed(plan, destinationAbs);
+    const durationMs = Date.now() - started;
+    const manifest = {
+      version: 1,
+      provider: 'local',
+      handleId: entry.handle.id,
+      source: sourceAbs,
+      destination: destinationAbs,
+      seededAt: new Date(started).toISOString(),
+      coldStartMs: durationMs,
+      durationMs,
+      fileCount: files.length,
+      totalBytes: files.reduce((sum, f) => sum + f.size, 0),
+      files,
+      excluded: plan.excluded,
+      limits: {
+        maxFiles: opts.maxFiles,
+        maxBytes: opts.maxBytes,
+        includeDependencies: opts.includeDependencies,
+      },
+    };
+    entry.seedManifest = manifest;
+    entry.seedFileMap = new Map(files.map((f) => [f.path, f]));
+    // Return a copy: caller mutation must not rewrite the diff baseline.
+    return { ...manifest, files: files.map((f) => ({ ...f })), excluded: plan.excluded.map((x) => ({ ...x })) };
+  }
+
+  async function sync(handle, options) {
+    const entry = lookup(handle);
+    const opts = validateSyncOptions(options);
+    if (!entry.seedManifest || !entry.seedFileMap) {
+      throw new SandboxError(
+        SANDBOX_ERROR_CODES.SEED_REQUIRED,
+        'sync requires a prior seed(handle, options) on this sandbox: '
+        + 'the diff is computed against the seed manifest (task 416)');
+    }
+    const destinationAbs = resolveExistingDirectory(
+      path.resolve(entry.handle.cwd, opts.destination), opts.destination, 'sync destination');
+    if (isSameOrInside(destinationAbs, entry.handle.cwd)
+      || isSameOrInside(entry.handle.cwd, destinationAbs)) {
+      throw new SandboxError(
+        SANDBOX_ERROR_CODES.SYNC_INVALID_SPEC,
+        'sync destination must not overlap the sandbox workspace; '
+        + `destination=${opts.destination} workspace=${entry.handle.cwd}`);
+    }
+    const started = Date.now();
+    const plan = await planSync(entry.handle.cwd, entry.seedFileMap, opts);
+    const applied = await applySync(plan, destinationAbs);
+    const toEntry = (f) => ({ path: f.path, size: f.size, sha256: f.sha256 });
+    return {
+      direction: 'from-sandbox',
+      destination: destinationAbs,
+      syncedAt: new Date(started).toISOString(),
+      durationMs: Date.now() - started,
+      added: plan.added.map(toEntry),
+      modified: plan.modified.map(toEntry),
+      deleted: [...plan.deleted],
+      unchangedCount: plan.unchangedCount,
+      excluded: plan.excluded.map((x) => ({ ...x })),
+      applied,
+    };
   }
 
   async function destroy(handle) {
@@ -292,6 +383,7 @@ export function createLocalSandboxProvider() {
   return {
     name: 'local',
     create,
+    seed,
     exec,
     pause,
     checkpoint,

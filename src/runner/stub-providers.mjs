@@ -25,6 +25,7 @@ function makeDeclaredStubProvider(name, detail, extra = {}) {
     name,
     ...extra,
     create: reject('create'),
+    seed: reject('seed'),
     exec: reject('exec'),
     pause: reject('pause'),
     checkpoint: reject('checkpoint'),

@@ -17,6 +17,12 @@ export {
   VERIFIER_DECISIONS, VERIFIER_POLICY_VERSION,
 } from './verifier-policy.mjs';
 export {
+  DEFAULT_SEED_MAX_BYTES, DEFAULT_SEED_MAX_FILES, DEFAULT_SYNC_MAX_BYTES,
+  DEFAULT_SYNC_MAX_FILES, SEED_EXCLUSION_REASONS, applySeed, applySync,
+  isSameOrInside, planSeed, planSync, resolveExistingDirectory,
+  validateSeedOptions, validateSyncOptions,
+} from './workspace-sync.mjs';
+export {
   SESSION_GOAL_VERSION, SESSION_GOAL_STORE_FILE, SESSION_GOAL_ERROR_CODES,
   SessionGoalError, registerSessionGoal, readSessionGoal, listSessionGoals,
   listSessionGoalChecks, buildSessionGoalVerifierInput, evaluateSessionGoalTurn,
