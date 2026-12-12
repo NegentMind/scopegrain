@@ -136,11 +136,16 @@ Propuestas, deliberadamente **no** campos actuales: (FP1) un campo
 almacenado de disparador/procedencia a nivel de tarea con su validador,
 a imagen del `trigger` del plan, para que `originKind` sea comprobable
 por máquina en tareas; (FP2) un validador CLI del paquete de intake
-con tests que alimenten disparadores ficticios malformados —hoy el
-rechazo es procedimental (intake Paso 2a abajo), porque no existe
-ninguna entrada de paquete que el código pueda rechazar—; (FP3)
-resolver `channelRef` contra el sistema externo. Nada de esto lo
-implementa este documento.
+con tests que alimenten disparadores ficticios malformados —
+implementado (tarea 655): el validador puro de
+`src/core/trigger-provenance.mjs` corre dentro de la creación de tareas
+cuando la entrada lleva la clave opcional `provenancePacket` (CLI
+`task create --input` / documento `input` MCP), rechaza con
+`PROVENANCE_PACKET_MALFORMED` nombrando el campo y no crea nada; el
+paquete sigue siendo solo de creación y se transcribe a los anclajes
+de arriba, nunca se almacena (`tests/trigger-provenance.test.mjs`);
+(FP3) resolver `channelRef` contra el sistema externo. FP1 y FP3 no
+los implementa este documento.
 
 ## Capa semántica de planes (schemaVersion 3)
 

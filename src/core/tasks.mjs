@@ -19,6 +19,7 @@ import {
 } from './methodology-data.mjs';
 import { validateSpecificationItemId } from './specification-data.mjs';
 import { validateMethodologyMode } from './config.mjs';
+import { validateTriggerProvenancePacket } from './trigger-provenance.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -230,6 +231,8 @@ const CREATE_KEYS = new Set([
   'outputContract', 'reviewRubric', 'fallback', 'contextInheritance',
   'modelTier', 'directives', 'sharedContext', 'dataClassification',
   'budget', 'tags', 'blastRadius',
+  // Create-input only (never stored): FP2 trigger provenance packet.
+  'provenancePacket',
 ]);
 const V2_KEYS = new Set(
   ['methodology', 'specId', 'designId', 'planKey', 'scenarioRefs']);
@@ -820,6 +823,28 @@ function validateV2Fields(task, label) {
   }
 }
 
+// Registered-session existence for trigger packets: a parseable session
+// record under the state sessions path whose id matches (full shape
+// validation stays in sessions.mjs; importing it here would cycle
+// tasks <-> sessions). Any read/parse failure reads as unregistered.
+function sessionRegistered(ctx, id) {
+  try {
+    const rel = `${ctx.config.paths.state}/sessions/${String(id).toLowerCase()}.json`;
+    const abs = resolveInside(ctx.projectRoot, rel, 'session file');
+    const st = lstatOrNull(abs);
+    if (!st || st.isSymbolicLink() || !st.isFile()) return false;
+    const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+    if (limited.exceeded) return false;
+    const data = JSON.parse(
+      decodeUtf8Strict(limited.content, 'INVALID_VALUE', 'session file'));
+    return data !== null && typeof data === 'object' && !Array.isArray(data)
+      && typeof data.id === 'string'
+      && data.id.toLowerCase() === String(id).toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 // Pure input normalization shared by prepareTask/createTask/preparePlan:
 // strict keys, non-empty fields, canonical scope contained in the root,
 // methodology refs resolved against live artifacts at prepare time.
@@ -865,14 +890,54 @@ export function normalizeTaskInput(ctx, input) {
     ? undefined
     : input.methodology === null ? null
       : validateMethodologyData(input.methodology, 'task.methodology');
+  // Trigger provenance packet (FP2, §412): create-input only, never
+  // stored — validated here so CLI --input, MCP input documents and plan
+  // members share one gate, then transcribed into the existing anchors
+  // (context = authorContext, channelRef = source, target.createKey =
+  // idempotency key) per intake Step 2a. Absent packet: human path below
+  // is byte-identical to before. Malformed creates nothing.
+  let packet = null;
+  if (input.provenancePacket !== undefined) {
+    packet = validateTriggerProvenancePacket(input.provenancePacket, {
+      isRegisteredSession: (sessionId) => sessionRegistered(ctx, sessionId),
+    });
+    if (packet.context !== authorContext) {
+      throw err('PROVENANCE_PACKET_MALFORMED',
+        `provenancePacket.context: must equal authorContext '${authorContext}'`);
+    }
+    if (assessment
+        && (packet.authorization.status !== assessment.authorization.status
+          || packet.authorization.actor !== assessment.authorization.actor
+          || packet.authorization.reference
+            !== assessment.authorization.reference)) {
+      throw err('PROVENANCE_PACKET_MALFORMED',
+        'provenancePacket.authorization: must equal methodology.authorization');
+    }
+    if (packet.channelRef !== null && input.source !== undefined
+        && input.source !== packet.channelRef) {
+      throw err('PROVENANCE_PACKET_MALFORMED',
+        'provenancePacket.channelRef: must equal input source when both are supplied');
+    }
+    const packetKey = packet.target?.createKey ?? null;
+    if (packetKey !== null && input.createKey !== undefined
+        && input.createKey !== packetKey) {
+      throw err('PROVENANCE_PACKET_MALFORMED',
+        'provenancePacket.target.createKey: must equal input createKey when both are supplied');
+    }
+  }
   const out = { title, contract, authorContext, scope: cleanScope };
-  if (input.createKey !== undefined) {
-    if (typeof input.createKey !== 'string' || input.createKey.trim() === '') {
+  const effectiveCreateKey = packet?.target?.createKey ?? input.createKey;
+  if (effectiveCreateKey !== undefined) {
+    if (typeof effectiveCreateKey !== 'string'
+        || effectiveCreateKey.trim() === '') {
       throw err('INVALID_VALUE', 'createKey must be a non-empty string');
     }
-    out.createKey = input.createKey;
+    out.createKey = effectiveCreateKey;
   }
-  out.v3 = normalizeV3Input(input);
+  const v3Input = packet !== null && packet.channelRef !== null
+    && input.source === undefined
+    ? { ...input, source: packet.channelRef } : input;
+  out.v3 = normalizeV3Input(v3Input);
   if (!hasRefs) {
     // Mode gating for non-formal creation.
     if (mode === 'sdd') {

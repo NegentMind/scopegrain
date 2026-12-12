@@ -69,9 +69,11 @@ or a request to be born outside `PLAN`) is not converted: do not run
 in `capture` mode leave a `basis: declared` inbox note. A well-formed
 packet still yields only a `PLAN` record under the usual gates — the
 packet is bookkeeping and declared provenance, not implementation
-authorization, and no code validator enforces it today: this step is
-the requirement the operator/host applies procedurally, mirroring the
-rest of intake. After creation, complete the packet's `target` block
+authorization. A code validator now enforces the malformed rules at
+task creation when the packet rides in the create input
+(`provenancePacket`, CLI `task create --input` / MCP `input`,
+task 655); this step remains the procedural requirement to assemble
+the packet before creating anything. After creation, complete the packet's `target` block
 from the result and check `context`/createKey against the stored
 record before ACT is ever considered.
 

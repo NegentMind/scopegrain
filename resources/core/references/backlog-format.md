@@ -163,10 +163,15 @@ Proposals, deliberately **not** current fields: (FP1) a stored
 task-level trigger/provenance field with a validator, mirroring the
 plan `trigger` shape, so `originKind` becomes machine-checked on
 tasks; (FP2) a CLI intake-packet validator with tests feeding
-fictional malformed triggers — today rejection is procedural (intake
-Step 2a below), because no packet input exists for code to reject;
-(FP3) resolving `channelRef` against the external system. None of
-these is implemented by this document.
+fictional malformed triggers — implemented (task 655): the pure
+validator in `src/core/trigger-provenance.mjs` runs inside task
+creation when the create input carries an optional `provenancePacket`
+key (CLI `task create --input` / MCP `input` document), rejects with
+`PROVENANCE_PACKET_MALFORMED` naming the field, and creates nothing;
+the packet stays create-input only and is transcribed into the anchors
+above, never stored (`tests/trigger-provenance.test.mjs`);
+(FP3) resolving `channelRef` against the external system. FP1 and
+FP3 are not implemented by this document.
 
 ## Plan semantic layer (schemaVersion 3)
 

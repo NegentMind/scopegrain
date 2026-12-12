@@ -74,9 +74,11 @@ pide los campos que faltan (Paso 1, Ask first), o en modo `capture`
 deja una nota de bandeja `basis: declared`. Un paquete bien formado
 sigue produciendo solo un registro en `PLAN` bajo las puertas
 habituales —el paquete es contabilidad y procedencia declarada, no
-autorización de implementación, y hoy ningún validador de código lo
-impone: este paso es el requisito que el operador/host aplica
-procedimentalmente, a imagen del resto de intake—. Tras la creación,
+autorización de implementación. Un validador de código impone ahora
+las reglas de malformado al crear la tarea cuando el paquete viaja en
+la entrada de creación (`provenancePacket`, CLI `task create --input`
+/ `input` MCP, tarea 655); este paso sigue siendo el requisito
+procedimental de ensamblar el paquete antes de crear nada—. Tras la creación,
 completa el bloque `target` del paquete desde el resultado y contrasta
 `context`/createKey contra el registro almacenado antes de plantear
 nunca el paso a ACT.
