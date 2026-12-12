@@ -1655,9 +1655,8 @@ output: `derivedStatus`+`percent` (same taxonomy as `plan status`),
 `readiness` (per-state counts plus ready/blocked/active/closed/triaged
 lists with `blockedBy`), the solver's `waves` and `unscheduled`,
 `orderingRisks` (`unreadable`, `unschedulable`, `triage-block` — a member
-blocked behind a triaged member, transitively — `dropped-scheduled` — a
-member with a terminal disposition that `plan next`/`waves` still
-schedules — and `scope-overlap` — parallel members in the same wave
+blocked behind a triaged member, transitively — and
+`scope-overlap` — parallel members in the same wave
 declaring overlapping write regions, under the same containment rule as
 preAction hooks), pending `owner-decision` risks, `waveReadiness` for
 declared cohorts, `governance` (`aggregateRisk`, `closeContract`,

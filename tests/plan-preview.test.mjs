@@ -185,7 +185,7 @@ test('plan preview: unreadable member degrades readiness and waves', () => {
   }
 });
 
-test('plan preview: dropped member still scheduled is flagged', () => {
+test('plan preview: dropped member is finished, not scheduled (256)', () => {
   const { dir, ctx } = ctxFixture();
   try {
     const prepared = preparePlan(ctx, {
@@ -207,14 +207,13 @@ test('plan preview: dropped member still scheduled is flagged', () => {
         by: 'owner' } });
 
     const out = previewPlan(ctx, 'dropped');
-    // nextPlanTasks/planWaves ignore dispositions: the dropped member
-    // is still counted ready and scheduled — the risk surfaces the
-    // contradiction instead of hiding it.
-    assert.deepEqual(out.readiness.ready.sort(), ['dead', 'keep']);
-    const risk = out.orderingRisks
-      .find((r) => r.kind === 'dropped-scheduled');
-    assert.equal(risk.member, 'dead');
-    assert.equal(risk.disposition, 'discarded');
+    // Task 256 unified the finished definition: a terminal disposition
+    // counts as finished in next/waves too, so the dropped member is
+    // closed — never ready, never scheduled, no contradiction risk.
+    assert.deepEqual(out.readiness.ready.sort(), ['keep']);
+    assert.deepEqual(out.readiness.closed, ['dead']);
+    assert.equal(out.orderingRisks.some(
+      (r) => r.kind === 'dropped-scheduled'), false);
   } finally {
     cleanup(dir);
   }

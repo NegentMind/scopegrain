@@ -1607,6 +1607,47 @@ export function planMembershipsForTask(ctx, taskId) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// The ONE definition of a finished plan member (task 256 / H-07), shared by
+// every derived surface in this module: planStatus/derivePlanStatus,
+// nextPlanTasks, planWaves/planRunState, previewPlan, goalRollup,
+// concludePlan outcomes and the planMemberBlockers ACT gate. Before 256
+// each surface derived its own variant: status counted terminal
+// dispositions as done while next/run kept scheduling those members, so a
+// plan could read completed and blocked at the same time.
+//
+// finished  = CLOSE, or a terminal disposition (discarded, cancelled,
+//             icebox, future, deferred) on a non-ABANDON member: dropped
+//             work the plan intentionally gave up counts as done.
+// terminal  = finished, or ABANDON. ABANDON is a terminal failure: it is
+//             never finished, never scheduled, never satisfies a
+//             dependent, and outranks a dropped disposition (the
+//             derivePlanStatus/memberOutcome precedence).
+// Purely computed at read time from the live task record; nothing here
+// persists a new state or reads one the record does not declare.
+// ---------------------------------------------------------------------------
+const PLAN_MEMBER_DROPPED_KINDS = new Set(
+  ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
+
+function hasTerminalDisposition(member) {
+  return PLAN_MEMBER_DROPPED_KINDS.has(member?.disposition?.kind);
+}
+
+function isFinishedPlanMember(member) {
+  if (member == null || member.state === 'ABANDON') return false;
+  return member.state === 'CLOSE' || hasTerminalDisposition(member);
+}
+
+function isTerminalPlanMember(member) {
+  return isFinishedPlanMember(member) || member?.state === 'ABANDON';
+}
+
+// Dropped-bucket label: a terminal disposition on a member that is not
+// ABANDON (ABANDON keeps its own bucket/outcome; see precedence above).
+function isDroppedPlanMember(member) {
+  return member?.state !== 'ABANDON' && hasTerminalDisposition(member);
+}
+
 // Governance blockers one plan membership imposes on a member, derived
 // from ACTUAL stored task state: transitive open dependencies plus a
 // pending owner-decision annotation. Shared by the ACT methodology gate
@@ -1641,7 +1682,7 @@ export function planMemberBlockers(ctx, plan, member) {
     if (!ref) continue;
     let ancestor = null;
     try { ancestor = getTask(ctx, ref.id); } catch { ancestor = null; }
-    if (ancestor === null || ancestor.state !== 'CLOSE') {
+    if (ancestor === null || !isFinishedPlanMember(ancestor)) {
       out.push({
         code: 'PLAN_DEPENDENCY_OPEN',
         planKey: plan.key,
@@ -1649,11 +1690,12 @@ export function planMemberBlockers(ctx, plan, member) {
         dependencyKey: key,
         dependencyId: ref.id,
         state: ancestor === null ? null : ancestor.state,
-        detail: `plan dependency '${key}' (${ref.id}) must be CLOSE, currently `
+        detail: `plan dependency '${key}' (${ref.id}) must be finished `
+          + `(CLOSE or terminal disposition), currently `
           + (ancestor === null ? 'missing' : ancestor.state),
       });
     }
-    // Even a closed direct dependency cannot hide an unfinished ancestor.
+    // Even a finished direct dependency cannot hide an unfinished ancestor.
     pending.push(...ref.dependsOn);
   }
   return out;
@@ -1670,9 +1712,12 @@ export function planBlockersForTask(ctx, taskId) {
   return out;
 }
 
-// Dependency readiness from ACTUAL stored task state: ready = PLAN with
-// every dependency CLOSE; closed = CLOSE; blocked = PLAN with unfinished
-// deps; anything else = active. Missing/malformed tasks are errors.
+// Dependency readiness from ACTUAL stored task state, over the shared
+// finished definition above: ready = PLAN with every dependency finished;
+// closed = finished member (CLOSE or terminal disposition); abandoned =
+// ABANDON (terminal failure, never scheduled); blocked = PLAN with
+// unfinished deps; anything else = active. Missing/malformed tasks are
+// errors.
 // The ancestor walk mirrors the ACT gate (checkDependencies in
 // methodology.mjs): transitive, so a closed direct dependency cannot hide
 // an unfinished ancestor and 'ready' is exactly 'would pass the gate now'.
@@ -1695,12 +1740,13 @@ export function nextPlanTasks(ctx, key) {
       const d = pending.pop();
       if (seen.has(d)) continue;
       seen.add(d);
-      if (states.get(d).state !== 'CLOSE') unfinished.push(d);
+      if (!isFinishedPlanMember(states.get(d))) unfinished.push(d);
       const deps = depsOf.get(d); // keys/DAG re-validated by getPlan
       if (deps) pending.push(...deps);
     }
     let status;
-    if (task.state === 'CLOSE') status = 'closed';
+    if (task.state === 'ABANDON') status = 'abandoned';
+    else if (isFinishedPlanMember(task)) status = 'closed';
     else if (t.triage && t.triage !== 'do') status = 'triaged';
     else if (task.state === 'PLAN' && unfinished.length === 0) status = 'ready';
     else if (task.state === 'PLAN') status = 'blocked';
@@ -1708,6 +1754,7 @@ export function nextPlanTasks(ctx, key) {
     return {
       key: t.key, id: task.id, state: task.state, status,
       blockedBy: unfinished,
+      ...(task.disposition ? { disposition: task.disposition } : {}),
       ...(t.triage !== undefined
         ? { triage: t.triage, triageReason: t.triageReason } : {}),
       ...(t.wave !== undefined ? { wave: t.wave } : {}),
@@ -2165,6 +2212,7 @@ export function createOwnedPlanStore(ctx, options) {
 function emptyWaveCounts() {
   return {
     total: 0, ready: 0, blocked: 0, active: 0, closed: 0, triaged: 0,
+    abandoned: 0,
     residual: 0, ownerDecision: 0,
   };
 }
@@ -2247,7 +2295,9 @@ function buildDeclaredWaveReadiness(plan, readiness) {
 
 // Execution schedule: groups a plan's open, non-triaged tasks into waves
 // by dependency depth. A task enters wave W once every unfinished
-// dependency sits in an earlier wave; closed deps are already satisfied.
+// dependency sits in an earlier wave; finished deps (CLOSE or terminal
+// disposition) are already satisfied. Abandoned members are terminal
+// failures: never scheduled, reported under `abandoned`.
 // Tasks in the same wave are dependency-free among themselves and safe
 // to run in parallel — the host executes; the harness only schedules.
 export function planWaves(ctx, key) {
@@ -2313,7 +2363,11 @@ export function planWaves(ctx, key) {
     waveReadiness: buildDeclaredWaveReadiness(plan, readiness),
     unscheduled: [...pending].map((k) => ({ key: k,
       ...(statuses.get(k) ?? {}) })),
+    // `closed` = finished members (CLOSE or terminal disposition), the
+    // same finished set planStatus counts as done.
     closed: [...statuses.values()].filter((t) => t.status === 'closed')
+      .map((t) => t.key),
+    abandoned: [...statuses.values()].filter((t) => t.status === 'abandoned')
       .map((t) => t.key),
     triaged: [...statuses.values()].filter((t) => t.status === 'triaged')
       .map((t) => ({ key: t.key, triage: t.triage, reason: t.triageReason })),
@@ -2333,24 +2387,22 @@ export function planWaveReadiness(ctx, key) {
       waves: schedule.waves,
       unscheduled: schedule.unscheduled,
       closed: schedule.closed,
+      abandoned: schedule.abandoned,
       triaged: schedule.triaged,
     },
   };
 }
 
 // Derived plan status — computed from member task states, never
-// persisted. A member counts as done on CLOSE or on a terminal
-// disposition (dropped work the plan intentionally gave up).
+// persisted. Done = the shared finished definition (isFinishedPlanMember,
+// defined above planMemberBlockers): CLOSE or a terminal disposition.
 const PLAN_STATUS_ACTIVE = new Set(
   ['RESEARCH', 'ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW',
     'ACCEPT']);
-const PLAN_STATUS_DROPPED = new Set(
-  ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
 
 export function derivePlanStatus(members) {
   if (members.length === 0) return 'empty';
-  const isDone = (m) => m.state === 'CLOSE'
-    || PLAN_STATUS_DROPPED.has(m.disposition?.kind);
+  const isDone = (m) => isFinishedPlanMember(m);
   // An ABANDONed member is a terminal failure of the plan as declared:
   // nothing models a replacement member, so it fails loudly regardless
   // of remaining work.
@@ -2382,12 +2434,12 @@ function scanPlanMembers(ctx, plan) {
       state = rec.state;
       disposition = rec.disposition ?? null;
     } catch (e) { error = e.code ?? 'ERROR'; }
-    const dropped = PLAN_STATUS_DROPPED.has(disposition?.kind);
+    const dropped = isDroppedPlanMember({ state, disposition });
     const bucket = error !== null ? 'unreadable'
       : dropped ? 'dropped' : state;
     counts[bucket] = (counts[bucket] ?? 0) + 1;
-    if (state === 'CLOSE' || dropped) done += 1;
-    if (state === 'CLOSE' || state === 'ABANDON' || dropped) {
+    if (isFinishedPlanMember({ state, disposition })) done += 1;
+    if (isTerminalPlanMember({ state, disposition })) {
       terminalMembers += 1;
     }
     if (PLAN_STATUS_ACTIVE.has(state)) {
@@ -2506,20 +2558,10 @@ export function previewPlan(ctx, key) {
         note: 'member is waiting on an owner decision (plan annotation)' });
     }
   }
-  // nextPlanTasks/planWaves ignore terminal dispositions — a dropped
-  // member in a non-terminal state is still scheduled. Flag it instead
-  // of changing upstream semantics (out of scope for a read-only
-  // surface; same gap exists in `plan next`/`plan run`).
-  for (const n of next) {
-    const rec = records.get(n.key);
-    if (rec && PLAN_STATUS_DROPPED.has(rec.disposition?.kind)
-        && n.status !== 'closed' && n.status !== 'triaged') {
-      risks.push({ kind: 'dropped-scheduled', member: n.key,
-        disposition: rec.disposition.kind,
-        note: 'terminally disposed member is still scheduled — '
-          + 'plan next/waves do not filter dispositions (upstream gap)' });
-    }
-  }
+  // Terminal dispositions share the finished definition with
+  // nextPlanTasks/planWaves (task 256): a dropped member reports
+  // status 'closed' there and is never scheduled, so there is no
+  // dropped-scheduled contradiction left to flag.
   // Parallel wave members declaring overlapping write regions can
   // collide — same equal-or-containment rule as preAction hooks; an
   // empty scope declares no region and never overlaps.
@@ -2573,6 +2615,7 @@ export function previewPlan(ctx, key) {
       triaged: byStatus('triaged')
         .map((n) => ({ key: n.key, triage: n.triage,
           reason: n.triageReason ?? null })),
+      abandoned: byStatus('abandoned').map((n) => n.key),
     } : { degraded: true, counts: status.counts,
       note: 'member read failures — see orderingRisks' },
     waves: schedule.waves,
@@ -2928,10 +2971,10 @@ export function goalRollup(ctx, goalId) {
   const counts = {};
   let done = 0;
   for (const t of linked) {
-    const dropped = PLAN_STATUS_DROPPED.has(t.disposition?.kind);
+    const dropped = isDroppedPlanMember(t);
     counts[dropped ? 'dropped' : t.state] =
       (counts[dropped ? 'dropped' : t.state] ?? 0) + 1;
-    if (t.state === 'CLOSE' || dropped) done += 1;
+    if (isFinishedPlanMember(t)) done += 1;
   }
   const percent = linked.length === 0 ? null
     : Math.round((done / linked.length) * 100);
@@ -3018,7 +3061,7 @@ function readPlanConclusionRecord(ctx, key) {
 function memberOutcome(state, disposition) {
   if (state === 'CLOSE') return 'ok';
   if (state === 'ABANDON') return 'fail';
-  if (PLAN_STATUS_DROPPED.has(disposition?.kind)) return 'dropped';
+  if (hasTerminalDisposition({ disposition })) return 'dropped';
   return null;
 }
 
@@ -3283,8 +3326,11 @@ function readPlanRunRecord(ctx, key) {
 
 function summarizeResume(schedule, record) {
   const remainingTasks = schedule.waves.flatMap((w) => w.tasks.map((t) => t.key));
+  // Abandoned members count toward the total but never toward completed:
+  // a plan with a terminal failure is never 'complete' in run state.
   const totalTasks = remainingTasks.length + schedule.closed.length
-    + schedule.triaged.length + schedule.unscheduled.length;
+    + schedule.abandoned.length + schedule.triaged.length
+    + schedule.unscheduled.length;
   const completedTasks = schedule.closed.length;
   const percent = totalTasks === 0 ? 100
     : Math.round((completedTasks / totalTasks) * 100);
@@ -3299,7 +3345,8 @@ function summarizeResume(schedule, record) {
     percent,
     nextWave: schedule.waves[0] ?? null,
     completedSinceLastCheckpoint,
-    complete: remainingTasks.length === 0 && schedule.unscheduled.length === 0,
+    complete: remainingTasks.length === 0 && schedule.abandoned.length === 0
+      && schedule.unscheduled.length === 0,
   };
 }
 

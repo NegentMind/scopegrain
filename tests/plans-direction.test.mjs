@@ -132,7 +132,7 @@ test('declared-wave readiness complements the derived DAG schedule', async () =>
       view.declared.waves.map((w) => [w.wave, w]));
     assert.deepEqual(waves.W15.counts, {
       total: 1, ready: 1, blocked: 0, active: 0, closed: 0, triaged: 0,
-      residual: 0, ownerDecision: 0,
+      abandoned: 0, residual: 0, ownerDecision: 0,
     });
     assert.equal(waves.W16.counts.total, 2);
     assert.equal(waves.W16.counts.blocked, 2);
