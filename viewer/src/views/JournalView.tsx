@@ -56,6 +56,7 @@ export function JournalView() {
     pageSize: 200,
     getKey: (o) => o.operationId,
     resetKey: `${order}:${archived ? 'archived' : 'live'}`,
+    cacheKey: `paged:journal:${order}:${archived ? 'archived' : 'live'}`,
     fetchPage: async (limit, offset) => {
       const r = await api.journalOperations(limit, offset, order, archived);
       return {

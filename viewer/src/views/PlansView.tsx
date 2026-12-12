@@ -79,6 +79,7 @@ export function PlansView() {
   const plans = usePagedList<PlanSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (p) => p.key,
+    cacheKey: 'paged:plans',
     fetchPage: async (limit, offset) => {
       const r = await api.plans(limit, offset);
       return {
@@ -90,6 +91,7 @@ export function PlansView() {
   const docs = usePagedList<PlanDocSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (d) => d.name,
+    cacheKey: 'paged:plan-docs',
     fetchPage: async (limit, offset) => {
       const r = await api.planDocs(limit, offset);
       return {

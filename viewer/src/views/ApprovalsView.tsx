@@ -255,6 +255,7 @@ export function ApprovalsView() {
   const list = usePagedList<ApprovalSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (a) => a.id,
+    cacheKey: 'paged:approvals',
     fetchPage: async (limit, offset) => {
       const r = await api.approvals(limit, offset);
       return {

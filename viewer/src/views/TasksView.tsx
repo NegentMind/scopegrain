@@ -128,6 +128,7 @@ export function TasksView() {
     pageSize: 500,
     getKey: (x) => x?.id ?? '',
     resetKey: order,
+    cacheKey: `paged:tasks:${order}`,
     fetchPage: async (limit, offset) => {
       const r = await api.tasks(limit, offset, order);
       return {

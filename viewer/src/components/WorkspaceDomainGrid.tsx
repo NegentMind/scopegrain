@@ -681,7 +681,7 @@ function ReportsDomainCard() {
         value={boundedCount(reports.length, isBounded(query.data))}
         detail={reports.length === 0 ? t('reports.empty') : undefined}
       >
-        {reports[0] ? (
+        {reports[0] && !isBounded(query.data) ? (
           <Badge variant="secondary" className="max-w-full truncate font-mono text-xs">
             {reports[0]}
           </Badge>

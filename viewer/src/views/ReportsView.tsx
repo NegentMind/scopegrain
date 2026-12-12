@@ -49,6 +49,7 @@ export function ReportsView() {
     pageSize: 200,
     getKey: (r) => r,
     resetKey: order,
+    cacheKey: `paged:reports:${order}`,
     fetchPage: async (limit, offset) => {
       const r = await api.reports(limit, offset, order);
       return {

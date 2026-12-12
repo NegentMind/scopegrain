@@ -53,6 +53,7 @@ export function StateView() {
     pageSize: 200,
     getKey: (c) => c.id,
     resetKey: order,
+    cacheKey: `paged:checklists:${order}`,
     fetchPage: async (limit, offset) => {
       const r = await api.checklists(limit, offset, order);
       return {

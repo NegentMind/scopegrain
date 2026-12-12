@@ -352,6 +352,7 @@ export function SessionsView() {
     pageSize: 200,
     getKey: (s) => s.id,
     resetKey: order,
+    cacheKey: `paged:sessions:${order}`,
     fetchPage: async (limit, offset) => {
       const r = await api.sessions(limit, offset, order);
       return {

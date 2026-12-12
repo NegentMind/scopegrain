@@ -44,6 +44,7 @@ export function GraphView() {
   const paged = usePagedList<GraphTaskNode, MalformedEntry, GraphFiles>({
     pageSize: 500,
     getKey: (n) => n.id,
+    cacheKey: 'paged:graph-files',
     fetchPage: async (limit, offset) => {
       const r = await api.graphFiles(limit, offset);
       return {

@@ -36,6 +36,23 @@ function swrSet(key: string, json: string) {
   swrCache.set(key, json);
 }
 
+// Shared-store accessors (713): the ONE cache system in the repo. Any hook
+// that opts into SWR (useApi today, usePagedList via `cacheKey`) reads and
+// writes through these accessors over the same Map above — never a second
+// Map. Keys are caller-owned namespaces: usePagedList entries use a
+// `paged:` prefix so they can never collide with a useApi payload key
+// (e.g. WorkspaceDomainGrid's 'plans'/'sessions') sharing this store, and
+// `clearApiCache()` drops every entry, paged included. Values are JSON
+// snapshots (FIFO-capped at SWR_CAP, no TTL — invalidation stays
+// `sg:api-reload` / reload(), exactly as before).
+export function getApiCache(key: string): string | undefined {
+  return swrCache.get(key);
+}
+
+export function setApiCache(key: string, json: string) {
+  swrSet(key, json);
+}
+
 // Minimal fetch hook: loading/error/empty handling stays in the views.
 // `deps` re-triggers the request (e.g. selected artifact kind); every value
 // captured by the fetcher closure must be listed there or the view keeps

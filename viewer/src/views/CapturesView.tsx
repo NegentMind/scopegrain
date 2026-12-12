@@ -165,6 +165,7 @@ export function CapturesView() {
     pageSize: 200,
     getKey: (c) => c.id,
     resetKey: order,
+    cacheKey: `paged:captures:${order}`,
     fetchPage: async (limit, offset) => {
       const r = await api.captures(limit, offset, order);
       return {

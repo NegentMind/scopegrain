@@ -92,6 +92,7 @@ export function ArtifactsView() {
     pageSize: 200,
     getKey: (a) => a.id,
     resetKey: kind,
+    cacheKey: `paged:artifacts:${kind}`,
     fetchPage: async (limit, offset) => {
       const r = await api.artifacts(kind, limit, offset);
       return {
