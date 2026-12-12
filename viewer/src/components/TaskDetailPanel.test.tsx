@@ -313,3 +313,56 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     expect(trigger.className).toContain('focus-visible:outline-ring');
   });
 });
+
+// 519 (BC-VI-021 residual P3-1): the methodology Field title reached the
+// visible heading and the section aria-label (via Field) with the
+// hardcoded English fragment ' — methodology' even under locale es.
+describe('TaskDetailPanel methodology title locale (519)', () => {
+  const WITH_METHODOLOGY = {
+    ...DETAIL,
+    methodology: { request: 'methodology request text' },
+  } as unknown as TaskDetail;
+
+  beforeEach(() => {
+    clearApiCache();
+    vi.spyOn(api, 'taskDoc').mockResolvedValue(
+      { doc: '' } as unknown as Awaited<ReturnType<typeof api.taskDoc>>,
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  it('renders the methodology title in Spanish with locale es, never in English', () => {
+    setLocale('es', { persist: false });
+    const { container } = render(
+      <TooltipProvider>
+        <TaskDetailPanel task={WITH_METHODOLOGY} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(
+      container.querySelector('section[aria-label="Contexto de la tarea — metodología"]'),
+    ).not.toBeNull();
+    expect(screen.getByText('Contexto de la tarea — metodología'))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/— methodology/)).toBeNull();
+    expect(container.querySelector('[aria-label="Task context — methodology"]'))
+      .toBeNull();
+  });
+
+  it('keeps the methodology title in English with locale en', () => {
+    setLocale('en', { persist: false });
+    const { container } = render(
+      <TooltipProvider>
+        <TaskDetailPanel task={WITH_METHODOLOGY} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(
+      container.querySelector('section[aria-label="Task context — methodology"]'),
+    ).not.toBeNull();
+    expect(screen.getByText('Task context — methodology')).toBeInTheDocument();
+  });
+});

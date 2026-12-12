@@ -221,7 +221,7 @@ export function TaskDetailPanel({
       </Field>
 
       {m && (
-        <Field label={t('tasks.context') + ' — methodology'}>
+        <Field label={t('tasks.contextMethodology')}>
           <dl className="space-y-1 text-xs">
             {m.request ? <KV k={t('tasks.request')} v={m.request} /> : null}
             {m.intent ? <KV k={t('tasks.intent')} v={m.intent} /> : null}
