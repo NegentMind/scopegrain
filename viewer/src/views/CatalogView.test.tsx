@@ -187,7 +187,11 @@ describe('CatalogView doc editor', () => {
 
     expect(await screen.findByText('Edición especial'))
       .toBeInTheDocument();
-    expect(screen.getByText('1 / 1 matches')).toBeInTheDocument();
+    // getAllByText: the visible counter and the debounced live region
+    // (502 P2-1) carry the same text once the debounce fires — a
+    // singular query races that timing (unflaked under 506).
+    expect(screen.getAllByText('1 / 1 matches').length)
+      .toBeGreaterThan(0);
   });
 
   it('announces zero catalog matches to assistive technology (502 P2-1)', async () => {
@@ -762,5 +766,121 @@ describe('CatalogView raw-button focus and toggle name (660)', () => {
     expect(button).toHaveAttribute('title', 'Toggle resource document');
     expect(button.className).toContain('focus-visible:outline-2');
     expect(button.className).toContain('focus-visible:outline-ring');
+  });
+
+  // 506 P2-2: the entry-toggle column is ONE roving stop per table —
+  // ArrowDown/ArrowUp/Home/End move focus between row toggles without
+  // expanding anything (expansion stays a deliberate Enter/click);
+  // binding chips keep their own tab stops as the documented per-row
+  // exception (distinct navigate actions, not row activation).
+  it('entry toggles form one roving stop; arrows move focus only (506)', async () => {
+    vi.spyOn(api, 'catalog').mockResolvedValue({
+      catalog: {
+        counts: { prompt: 3 },
+        entries: {
+          prompt: [
+            {
+              id: 'alpha-prompt', description: 'Alpha', path: 'p/alpha.md',
+              skills: ['skill-a'],
+            },
+            { id: 'beta-prompt', description: 'Beta', path: 'p/beta.md' },
+            { id: 'gamma-prompt', description: 'Gamma', path: 'p/gamma.md' },
+          ],
+        },
+        aliases: [],
+      },
+    });
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    vi.spyOn(api, 'rulesIndex').mockResolvedValue({
+      rules: { items: [] },
+    });
+    const user = userEvent.setup();
+    render(<CatalogView />);
+    await user.click(await screen.findByRole('radio', { name: /Prompts/ }));
+
+    const toggle = (id: string) => document.getElementById(
+      `catalog-toggle-${id}`) as HTMLElement;
+    const toggles = () => ['alpha-prompt', 'beta-prompt', 'gamma-prompt']
+      .map(toggle);
+    const stops = () => toggles().filter((t) => t.tabIndex === 0);
+    expect(await screen.findByText('Alpha')).toBeInTheDocument();
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toBe(toggle('alpha-prompt'));
+
+    // Documented exception pinned: the binding chip is its own stop.
+    const chip = screen.getByRole('button', { name: /skill-a/ });
+    expect(chip.tabIndex).toBe(0);
+
+    toggle('alpha-prompt').focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(toggle('beta-prompt')));
+    // Focus-only roving: arrowing expanded nothing.
+    expect(toggle('beta-prompt')).toHaveAttribute('aria-expanded', 'false');
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toBe(toggle('beta-prompt'));
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(toggle('alpha-prompt')));
+
+    await user.keyboard('{End}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(toggle('gamma-prompt')));
+    expect(toggle('gamma-prompt')).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{Home}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(toggle('alpha-prompt')));
+    expect(stops()).toHaveLength(1);
+
+    // Deliberate activation (Enter on the native toggle button) expands.
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(toggle('alpha-prompt')).toHaveAttribute('aria-expanded', 'true'));
+  });
+
+  // 506 P2-2: RulesPanel id buttons get the same one-stop roving
+  // surface (focus only; click still opens the rule doc).
+  it('rules-index buttons form one roving stop (506)', async () => {
+    vi.spyOn(api, 'rulesIndex').mockResolvedValue({
+      rules: {
+        items: [{
+          id: 'rule-one', status: 'active', origin: 'core', category: null,
+          activation: null, enforcement: null, path: 'rules/one.md',
+        }, {
+          id: 'rule-two', status: 'active', origin: 'core', category: null,
+          activation: null, enforcement: null, path: 'rules/two.md',
+        }],
+      },
+    });
+    const user = userEvent.setup();
+    render(<CatalogView />);
+
+    const one = await screen.findByRole('button', {
+      name: 'Toggle resource document: rule-one',
+    });
+    const two = await screen.findByRole('button', {
+      name: 'Toggle resource document: rule-two',
+    });
+    const stops = () => [one, two].filter(
+      (b) => (b as HTMLElement).tabIndex === 0);
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toBe(one);
+
+    (one as HTMLElement).focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(document.activeElement).toBe(two));
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toBe(two);
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(document.activeElement).toBe(one));
+
+    await user.keyboard('{End}');
+    await waitFor(() => expect(document.activeElement).toBe(two));
+
+    await user.keyboard('{Home}');
+    await waitFor(() => expect(document.activeElement).toBe(one));
   });
 });

@@ -658,14 +658,68 @@ describe('PlansView malformed surfacing', () => {
 
     await waitFor(() =>
       expect(secondBtn).toHaveAttribute('aria-expanded', 'true'));
-    // Detail focus gate (BC-VI-009) may move focus into the panel on the
-    // first open; Escape returns it to the row, then focus is the row.
-    if (document.activeElement !== secondBtn) {
-      await user.keyboard('{Escape}');
-    }
+    // 506 P2-1: arrow selection from no selection must not steal focus
+    // into the detail panel — focus stays on the roved-to row with no
+    // Escape cycle needed.
     await waitFor(() => expect(document.activeElement).toBe(secondBtn));
+    expect(document.activeElement).not.toBe(
+      document.getElementById('plan-detail'));
     expect(stops()).toHaveLength(1);
     expect(stops()[0]).toBe(secondBtn);
+  });
+
+  // 506 P3 + P2-1: DocRow (plan documents) keyboard contract —
+  // ArrowDown/ArrowUp/Home/End rove selection+focus between doc rows
+  // and never steal focus into the detail panel.
+  it('DocRow arrows/Home/End rove without stealing focus to the detail (506)', async () => {
+    const doc = (name: string, title: string): PlanDocSummary => ({
+      name, title, bytes: 10, updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [LEGACY_SUMMARY], malformed: [], truncated: false, total: 1,
+    });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({
+      docs: [
+        doc('alpha.md', 'Alpha doc'),
+        doc('beta.md', 'Beta doc'),
+        doc('gamma.md', 'Gamma doc'),
+      ],
+      truncated: false,
+      total: 3,
+    });
+    vi.spyOn(api, 'planDoc').mockImplementation(async (name: string) => ({
+      name, doc: `body of ${name}`, bytes: 12,
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    }));
+    const user = userEvent.setup();
+    renderPlans();
+
+    const alpha = await screen.findByRole('button', { name: /Alpha doc/ });
+    const beta = await screen.findByRole('button', { name: /Beta doc/ });
+    const gamma = await screen.findByRole('button', { name: /Gamma doc/ });
+    const detail = document.getElementById('plan-detail');
+    expect(detail).not.toBeNull();
+
+    alpha.focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(beta).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(beta));
+    expect(document.activeElement).not.toBe(detail);
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(alpha).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(alpha));
+    expect(document.activeElement).not.toBe(detail);
+
+    await user.keyboard('{End}');
+    await waitFor(() => expect(gamma).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(gamma));
+    expect(document.activeElement).not.toBe(detail);
+
+    await user.keyboard('{Home}');
+    await waitFor(() => expect(alpha).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(alpha));
+    expect(document.activeElement).not.toBe(detail);
   });
 });
 

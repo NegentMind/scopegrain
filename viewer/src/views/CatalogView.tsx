@@ -30,6 +30,7 @@ import {
 } from '@/lib/api';
 import { navigate } from '@/lib/hashRoute';
 import { focusRowById } from '@/lib/focusDetail';
+import { handleRovingKeys, useRovingTabindex } from '@/components/SelectableRow';
 import { normalizeForSearch } from '@/lib/format';
 import { toneClasses, type Tone } from '@/lib/tones';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,18 @@ const KIND_ORDER = [
 const DEP_KEYS: CatalogDepKey[] = [
   'agents', 'skills', 'rules', 'references', 'prompts', 'mcps',
 ];
+
+// Catalog tab-stop model (506 P2-2): the per-row toggle buttons (entry
+// rows here, rule-id buttons in RulesPanel) form ONE roving stop per
+// table — ArrowDown/ArrowUp/Home/End move focus between toggles only
+// (focusOnly: expanding/navigating stays deliberate Enter/click, never
+// an arrow side effect). Documented per-row exception: the binding
+// chips in Bindings (and the `+n` overflow buttons) keep their own tab
+// stops — each chip is a distinct navigate-to-bound-doc action, not
+// row activation, so collapsing them into the toggle stop would hide
+// reachable actions. Actions inside an expanded doc panel likewise
+// keep their own stops.
+const CATALOG_TOGGLE_SELECTOR = '[data-slot="catalog-row-toggle"]';
 
 function BindingsGroup({
   dk,
@@ -739,6 +752,9 @@ const RULE_STATUS_TONE: Record<string, Tone> = {
 // code; the index never fabricates a status for it.
 function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
   const t = useT();
+  // Hook before the loading/error early returns below (506 P2-2).
+  const rulesRoving = useRovingTabindex<HTMLTableSectionElement>(
+    CATALOG_TOGGLE_SELECTOR);
   const { data, loading, error, reload } = useApi(() => api.rulesIndex(), [], 'rules');
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -785,13 +801,17 @@ function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
                 <TableHead>{t('catalog.rules.enforcement')}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {items.map((r: RuleIndexItem) => (
+            <TableBody {...rulesRoving}>
+              {items.map((r: RuleIndexItem, i: number) => (
                 <TableRow key={r.id}>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
+                        data-slot="catalog-row-toggle"
+                        tabIndex={i === 0 ? 0 : -1}
+                        onKeyDown={(ev) => handleRovingKeys(
+                          ev, CATALOG_TOGGLE_SELECTOR, { focusOnly: true })}
                         onClick={() => onOpenDoc(r.id)}
                         aria-label={`${t('catalog.viewDoc')}: ${r.id}`}
                         title={t('catalog.viewDoc')}
@@ -899,6 +919,10 @@ export function CatalogView() {
   }, [locale, kind]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // 506 P2-2: one roving stop for the entry-toggle column (see the
+  // CATALOG_TOGGLE_SELECTOR note); attached to the entries TableBody.
+  const entriesRoving = useRovingTabindex<HTMLTableSectionElement>(
+    CATALOG_TOGGLE_SELECTOR);
 
   const docIndex = useMemo(
     () => buildDocIndex(data?.catalog?.entries ?? {}),
@@ -938,6 +962,10 @@ export function CatalogView() {
       || normalizeForSearch(desc(e)).includes(needle)
       || normalizeForSearch(e.path ?? '').includes(needle));
   }, [kindEntries, q, desc]);
+  // Single toggle tab stop: the open entry when present in the
+  // filtered list, else the first row — filtering never orphans the
+  // table (506 P2-2, same fallback shape as BC-VI-013).
+  const toggleStopIdx = Math.max(0, entries.findIndex((e) => e.id === open));
 
   if (loading) return <ListSkeleton label={t('common.loading')} />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -1042,14 +1070,18 @@ export function CatalogView() {
                 <TableHead className="w-[38%]">{t('catalog.bindings')}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {entries.map((e) => (
+            <TableBody {...entriesRoving}>
+              {entries.map((e, i) => (
                 <Fragment key={e.id}>
                   <TableRow id={`catalog-row-${e.id}`}>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
+                          data-slot="catalog-row-toggle"
+                          tabIndex={i === toggleStopIdx ? 0 : -1}
+                          onKeyDown={(ev) => handleRovingKeys(
+                            ev, CATALOG_TOGGLE_SELECTOR, { focusOnly: true })}
                           id={`catalog-toggle-${e.id}`}
                           aria-label={`${t('catalog.viewDoc')}: ${e.id}`}
                           className="focus-visible:outline-2 focus-visible:outline-ring"

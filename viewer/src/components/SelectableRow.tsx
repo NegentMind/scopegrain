@@ -2,17 +2,43 @@ import * as React from 'react';
 import { TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
+// Roving intent signal (506 P2-1): when handleRovingKeys activates a
+// neighbour by click, it stamps the time on the list container (the
+// tbody/ul the view already holds via useRovingTabindex's ref). A
+// view's BC-VI-009 fresh-open gate (null -> selection focus steal into
+// the detail) consults hasRecentRovingIntent(container) and stands
+// down: arrow selection is continuous navigation, not deliberate
+// activation. Click/Enter carry no stamp, so the gate still fires for
+// them. The stamp is a pure read (no consumption during render) with
+// a short window covering the selection commit/effect lag; the gate
+// only ever applies to the null -> selection transition, so a stale
+// stamp can at most defer one deliberate focus move, never suppress
+// switching between already-open details.
+const rovingIntentAt = new WeakMap<Element, number>();
+
+export function hasRecentRovingIntent(
+  container: Element | null | undefined,
+  maxAgeMs = 1000,
+): boolean {
+  if (!container) return false;
+  const at = rovingIntentAt.get(container);
+  return at !== undefined && Date.now() - at <= maxAgeMs;
+}
+
 // Shared roving-tabindex keyboard handling for selectable rows (table
 // rows and button rows alike, BC-VI-013): ArrowDown/ArrowUp move focus
 // AND selection to the neighbouring item, Home/End jump to the first/
 // last. Selection follows focus by clicking the target item, whose own
 // onSelect/onClick then runs the view's selection logic (including
-// toggle-close semantics for a different row). Returns true when the
-// key was handled. The current item is found via `selector` inside the
-// closest tbody/ul (falling back to the parent).
+// toggle-close semantics for a different row). With {focusOnly} the
+// keys move focus without clicking — for toggle/action surfaces where
+// activation must stay deliberate (CatalogView row toggles, 506 P2-2).
+// Returns true when the key was handled. The current item is found via
+// `selector` inside the closest tbody/ul (falling back to the parent).
 export function handleRovingKeys(
   e: React.KeyboardEvent,
   selector = '[data-slot="selectable-row"]',
+  options?: { focusOnly?: boolean },
 ): boolean {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp'
     && e.key !== 'Home' && e.key !== 'End') {
@@ -35,7 +61,12 @@ export function handleRovingKeys(
       : items[index + (e.key === 'ArrowDown' ? 1 : -1)];
   if (target && target !== current) {
     target.focus();
-    target.click();
+    if (!options?.focusOnly) {
+      // Stamp BEFORE the synchronous click dispatch so the view's
+      // selection commit/effect sees the roving intent (506 P2-1).
+      rovingIntentAt.set(container, Date.now());
+      target.click();
+    }
   }
   return true;
 }

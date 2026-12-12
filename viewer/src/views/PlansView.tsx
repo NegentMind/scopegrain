@@ -38,7 +38,7 @@ import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { usePoll } from '@/components/viz';
 import { openTask } from '@/lib/nav';
 import { focusRowById } from '@/lib/focusDetail';
-import { handleRovingKeys, useRovingTabindex } from '@/components/SelectableRow';
+import { handleRovingKeys, hasRecentRovingIntent, useRovingTabindex } from '@/components/SelectableRow';
 import { Markdown } from '@/components/Markdown';
 import {
   hasVisiblePlanMemberDirection,
@@ -73,9 +73,6 @@ export function PlansView() {
   useEffect(() => {
     setPrevSel(sel);
   }, [sel]);
-  // Focus the detail only on a fresh open (null -> selection), never
-  // when switching items with the panel already open (BC-VI-009).
-  const focusDetailOnMount = prevSel === null && sel !== null;
   const plans = usePagedList<PlanSummary, MalformedEntry>({
     pageSize: 200,
     getKey: (p) => p.key,
@@ -106,6 +103,15 @@ export function PlansView() {
   // arrows move focus+selection via handleRovingKeys on each button.
   const plansRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
   const docsRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
+  // Focus the detail only on a fresh open (null -> selection), never
+  // when switching items with the panel already open (BC-VI-009).
+  // 506 P2-1: a fresh open reached by arrow-roving in either list
+  // carries that list container's roving-intent stamp — stand down so
+  // continuous arrowing never abandons the rows; click/Enter still
+  // take the gate.
+  const focusDetailOnMount = prevSel === null && sel !== null
+    && !hasRecentRovingIntent(plansRoving.ref.current)
+    && !hasRecentRovingIntent(docsRoving.ref.current);
 
   // No whole-view early returns (BC-VD-001): a failed endpoint degrades
   // only its own section. Non-fatal reload failures keep the loaded pages

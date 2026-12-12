@@ -42,6 +42,7 @@ import {
   ShortId,
 } from '@/components/StatusBits';
 import {
+  hasRecentRovingIntent,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -97,6 +98,7 @@ export function ArtifactsView() {
     [kind, sel],
   );
   const roving = useRovingTabindex<HTMLTableSectionElement>();
+  const docsRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
 
   // Uniform focus gate (BC-VI-009): steal focus only when a selection
   // appears from nothing — never on mount, never when switching types
@@ -109,10 +111,14 @@ export function ArtifactsView() {
   }, [sel]);
   const detailCardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (prevSel === null && sel?.type === 'artifact') {
+    // 506 P2-1: arrow-roving from no selection stamps the table
+    // container — stand down so continuous arrowing never abandons
+    // the rows; click/Enter still take the BC-VI-009 gate.
+    if (prevSel === null && sel?.type === 'artifact'
+      && !hasRecentRovingIntent(roving.ref.current)) {
       focusAndScroll(detailCardRef.current);
     }
-  }, [sel, prevSel]);
+  }, [sel, prevSel, roving.ref]);
 
   const closeArtifactDetail = () => {
     if (sel?.type !== 'artifact') return;
@@ -121,8 +127,11 @@ export function ArtifactsView() {
     focusRowById(`artifact-row-${closing}`);
   };
   // DocPanel mounts per doc selection: only steal focus when the
-  // selection came from nothing (BC-VI-009 uniform gate).
-  const focusDocOnMount = prevSel === null && sel?.type === 'doc';
+  // selection came from nothing (BC-VI-009 uniform gate) — and, per
+  // 506 P2-1, never when arrow-roving in the doc list stamped its
+  // container with roving intent.
+  const focusDocOnMount = prevSel === null && sel?.type === 'doc'
+    && !hasRecentRovingIntent(docsRoving.ref.current);
 
   const closeDocDetail = () => {
     if (sel?.type !== 'doc') return;
@@ -139,7 +148,6 @@ export function ArtifactsView() {
     (x) => sel?.type === 'artifact' && x.id === sel.id));
   const docStopIdx = Math.max(0, (docs.data?.docs ?? []).findIndex(
     (d) => sel?.type === 'doc' && d.name === sel.name));
-  const docsRoving = useRovingTabindex<HTMLUListElement>('[data-slot="roving-row"]');
   const malformed = list.malformed;
   const docCount = docs.data?.docs.length ?? 0;
 

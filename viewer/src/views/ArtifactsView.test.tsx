@@ -426,6 +426,88 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
     expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 
+  // 506 P2-1: arrow selection in the artifact table from no selection
+  // opens the detail data but must not steal focus into it.
+  it('arrowing the artifact table selects without stealing focus to the detail (506)', async () => {
+    mockArtifacts([VALID_ARTIFACT, SECOND_ARTIFACT]);
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: SECOND_ARTIFACT });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    expect(await screen.findByText('Valid spec')).toBeInTheDocument();
+    const firstRow = document.getElementById(
+      `artifact-row-${VALID_ARTIFACT.id}`)!;
+    const secondRow = document.getElementById(
+      `artifact-row-${SECOND_ARTIFACT.id}`)!;
+    firstRow.focus();
+
+    await user.keyboard('{ArrowDown}');
+    // Selection roved to the second artifact: expanded row + detail
+    // region named after it (the panel body has no title heading).
+    await waitFor(() =>
+      expect(secondRow).toHaveAttribute('aria-expanded', 'true'));
+    expect(screen.getByRole('region', { name: /Second spec/ }))
+      .toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(secondRow));
+    expect(document.activeElement).not.toBe(
+      document.getElementById('artifact-detail'));
+  });
+
+  // 506 P3 + P2-1: DocListItem (artifact docs) keyboard contract —
+  // ArrowDown/ArrowUp/Home/End rove selection+focus between doc rows
+  // and never steal focus into the doc panel.
+  it('DocListItem arrows/Home/End rove without stealing focus to the doc panel (506)', async () => {
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [], malformed: [], truncated: false,
+    });
+    const docRow = (name: string, title: string) => ({
+      name, dir: 'specs', title, bytes: 20,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec',
+      docs: [
+        docRow('one.md', 'First doc'),
+        docRow('two.md', 'Second doc'),
+        docRow('three.md', 'Third doc'),
+      ],
+    });
+    vi.spyOn(api, 'artifactDoc').mockImplementation(
+      async (_kind, name: string) => ({
+        kind: 'spec', name, dir: 'specs',
+        doc: `# Body of ${name}`, bytes: 20,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    const first = await screen.findByRole('button', { name: /First doc/ });
+    const second = await screen.findByRole('button', { name: /Second doc/ });
+    const third = await screen.findByRole('button', { name: /Third doc/ });
+    first.focus();
+
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(second).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    expect(document.activeElement).not.toBe(
+      document.getElementById('artifact-doc-detail'));
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(first).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(first));
+
+    await user.keyboard('{End}');
+    await waitFor(() => expect(third).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(third));
+
+    await user.keyboard('{Home}');
+    await waitFor(() => expect(first).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    expect(document.activeElement).not.toBe(
+      document.getElementById('artifact-doc-detail'));
+  });
+
   it('recovers the first-row tab stop when a reload removes the selected artifact (345)', async () => {
     let current = [VALID_ARTIFACT, SECOND_ARTIFACT];
     vi.spyOn(api, 'artifacts').mockImplementation(async () => ({

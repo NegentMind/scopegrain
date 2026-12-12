@@ -46,6 +46,7 @@ import {
   TagBadges,
 } from '@/components/StatusBits';
 import {
+  hasRecentRovingIntent,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -153,10 +154,15 @@ export function TasksView() {
     prevSelectedRef.current = selected;
     // The detail card is always mounted: only move focus in on a fresh
     // open (null -> id), never on mount or when switching tasks.
-    if (prev === null && selected !== null) {
+    // 506 P2-1: a fresh open reached by arrow-roving carries the
+    // container's roving-intent stamp — stand down so continuous
+    // arrow navigation never abandons the rows; click/Enter (no
+    // stamp) still take the BC-VI-009 gate.
+    if (prev === null && selected !== null
+      && !hasRecentRovingIntent(roving.ref.current)) {
       focusAndScroll(detailRef.current);
     }
-  }, [selected]);
+  }, [selected, roving.ref]);
 
   const all = useMemo(
     () => list.items.filter(

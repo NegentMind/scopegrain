@@ -258,25 +258,46 @@ describe('TasksView pagination (BC-VI-007)', () => {
 
     alphaRow.focus();
     await user.keyboard('{ArrowDown}');
-    // First arrow from no selection opens the detail (like Enter).
+    // 506 P2-1: arrow selection from no selection opens the detail data
+    // but must NOT steal focus into it — the roving intent suppresses
+    // the BC-VI-009 fresh-open gate so arrowing stays continuous.
     expect(await screen.findByText('contract-for-B')).toBeInTheDocument();
-
-    // Escape returns focus to the Beta row (BC-VI-009); the next arrow
-    // moves selection+focus without stealing to the detail.
-    await user.keyboard('{Escape}');
-    const betaRow = screen.getByText('Beta task').closest('tr') as HTMLElement;
+    const betaRow = document.getElementById(
+      `task-row-${B.id}`) as HTMLElement;
     await waitFor(() => expect(document.activeElement).toBe(betaRow));
-    // Escape reset the selection to null, so the next arrow is a fresh
-    // open: detail focuses again (BC-VI-009 gate). Selection + the
-    // single tab stop still land on Gamma.
+    expect(document.activeElement).not.toBe(
+      document.getElementById('task-detail'));
+
+    // Continuous arrowing reaches Gamma with no Escape cycle in between.
     await user.keyboard('{ArrowDown}');
     expect(await screen.findByText('contract-for-C')).toBeInTheDocument();
     const gammaRow = screen.getAllByText('Gamma task')[0]
       .closest('tr') as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(gammaRow));
     expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
     expect(gammaRow.tabIndex).toBe(0);
+
+    // ArrowUp roves back to Beta, still without leaving the rows.
+    await user.keyboard('{ArrowUp}');
+    expect(await screen.findByText('contract-for-B')).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(betaRow));
+
+    // Enter the detail deliberately (focus it, as the BC-VI-009 test
+    // does), then Escape: selection clears to null and focus returns
+    // to the Beta row.
+    await user.click(document.getElementById('task-detail') as HTMLElement);
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(document.activeElement).toBe(gammaRow));
+    await waitFor(() => expect(document.activeElement).toBe(betaRow));
+
+    // The first arrow after Escape reopens Gamma's data but, again,
+    // must not steal focus into the detail (506 P2-1).
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByText('contract-for-C')).toBeInTheDocument();
+    const gammaRow2 = screen.getAllByText('Gamma task')[0]
+      .closest('tr') as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(gammaRow2));
+    expect(document.activeElement).not.toBe(
+      document.getElementById('task-detail'));
   });
 
   it('keeps a tab stop when the selected task is filtered out (BC-VI-013)', async () => {
