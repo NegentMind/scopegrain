@@ -193,6 +193,69 @@ export const BUDGET_LIMIT_KEYS = Object.freeze([
 export const GATE_COVERAGE_VALUES = Object.freeze(['edit-class', 'full']);
 export const GATE_COVERAGE_DEFAULT = 'edit-class';
 
+// Journal retention block (task 444): closed declarative keys beside the
+// other operation-limit validators. The validator lives here — not in
+// journal/retention.mjs — because the domain-packages boundary only
+// allows entering the journal package through journal/index.mjs, and
+// the kernel already imports this loader; importing the kernel back
+// would be a cycle. journal/retention.mjs re-exports these for journal
+// consumers that want one import surface.
+//
+// Closed design: retention here can only HARDEN keeping data. The
+// records journal archives intact and is never deleted by configuration;
+// snapshot/worklog TTLs therefore accept only null (retained forever) —
+// a purge TTL for evidence is a typed refusal, never a silent no-op.
+export const JOURNAL_RETENTION_KEYS = Object.freeze([
+  'terminalOperationTtlDays',
+  'snapshotTtlDays',
+  'worklogTtlDays',
+]);
+export const JOURNAL_RETENTION_DEFAULTS = Object.freeze({
+  terminalOperationTtlDays: null,
+  snapshotTtlDays: null,
+  worklogTtlDays: null,
+});
+
+/**
+ * Validate and normalize the declared journalRetention block. Absence
+ * (undefined) yields the conservative defaults — pinned project copies
+ * authored before the field keep loading. A present-but-invalid block
+ * throws POLICY_MALFORMED (fail closed, never a silent fallback).
+ */
+export function validateJournalRetentionPolicy(value) {
+  const malformed = (message) => err('POLICY_MALFORMED',
+    `operation-limits.journalRetention: ${message}`);
+  if (value === undefined) return { ...JOURNAL_RETENTION_DEFAULTS };
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || (Object.getPrototypeOf(value) !== Object.prototype
+        && Object.getPrototypeOf(value) !== null)) {
+    throw malformed('must be a plain object');
+  }
+  for (const key of Object.keys(value)) {
+    if (!JOURNAL_RETENTION_KEYS.includes(key)) {
+      throw malformed(`unknown key '${key}'`);
+    }
+  }
+  const ttl = value.terminalOperationTtlDays;
+  if (ttl !== undefined && ttl !== null
+      && (!Number.isSafeInteger(ttl) || ttl < 0)) {
+    throw malformed(
+      'terminalOperationTtlDays must be a non-negative integer or null');
+  }
+  for (const key of ['snapshotTtlDays', 'worklogTtlDays']) {
+    if (value[key] !== undefined && value[key] !== null) {
+      throw malformed(
+        `${key} must be null: snapshots and worklogs are journal `
+        + 'evidence and are never purged by retention policy');
+    }
+  }
+  return {
+    terminalOperationTtlDays: ttl ?? null,
+    snapshotTtlDays: null,
+    worklogTtlDays: null,
+  };
+}
+
 // Authored operation limits (policy/operation-limits.json): document size
 // bounds, plan/session caps, capability flags (including the declared
 // gateCoverage scope above) and operational budget defaults applied when a
@@ -250,6 +313,15 @@ export function loadLimits(opts = {}) {
           `operation-limits.packetBudgetByRoute.${k} must be a positive integer`);
       }
     }
+  }
+  // Journal retention (task 444) is a closed declarative block: absence
+  // keeps the conservative defaults (no eligibility delay, no purge —
+  // the journal archives intact by design), while a present-but-invalid
+  // block — unknown keys, malformed TTLs, or a purge TTL for snapshots /
+  // worklogs (evidence, never purgeable) — fails closed here so no
+  // consumer can silently fall back to a laxer reading.
+  if (d.journalRetention !== undefined) {
+    validateJournalRetentionPolicy(d.journalRetention);
   }
   if (d.budgetDefaults !== undefined) {
     const b = d.budgetDefaults;

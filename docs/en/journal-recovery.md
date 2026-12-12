@@ -125,6 +125,41 @@ preserved byte for byte and readers (`journal show`, acked listings)
 resolve both locations. `head.json` maintains `pendingOperations`, the
 counter session start reads instead of scanning the journal.
 
+## Declarative retention and legal hold
+
+Journal retention is declarative, closed and can only harden keeping
+data, never loosen it. The `journalRetention` block in
+`policy/operation-limits.json` admits only these keys:
+`terminalOperationTtlDays` (null by default, or an integer >= 0:
+terminal operations become eligible for compaction only once older
+than that many days from their intent `createdAt`; null keeps the
+historical immediate archival) and `snapshotTtlDays` / `worklogTtlDays`,
+which admit only null. A non-null TTL for snapshots or worklogs, an
+unknown key or an invalid TTL fails typed (`POLICY_MALFORMED`) in the
+policy loader — in compaction, before anything mutates — never a lax
+fallback. With no block configured the conservative defaults apply:
+current behaviour, unchanged.
+
+What no configuration deletes: journal operations archive intact into
+`archive/operations/` (compaction never removes evidence) and snapshots
+and worklogs are evidence retained forever through this path. The
+purging bands (task 427) govern only derived telemetry in the plugin
+database, never records. After archiving, `journal verify` still
+verifies the full chain (9/9 in the regression fixture).
+
+A legal hold is a consultable per-operation mark
+(`legal-holds/<operationId>.json`, bound to the `intentDigest`, with
+owner/reference/reason), created through the core API
+`placeJournalLegalHold`. While it stands, compaction does not archive,
+retire or deindex that operation: it appears in the result as `held`
+and stays in place, index included. Neither a TTL, nor a policy change,
+nor compaction itself lifts a hold: only the declared path,
+`releaseJournalLegalHold` with the mark's digest
+(`expectedHoldDigest`) plus owner/reference/reason, which leaves an
+audit receipt under `legal-hold-releases/` before removing the mark. A
+malformed hold record makes compaction fail closed
+(`JOURNAL_MALFORMED`): it is never read as absence of a hold.
+
 ## Optional projection and local retirement
 
 The only normal `ack` comes from the VantaDB projection. When the project

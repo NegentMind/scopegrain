@@ -17,6 +17,11 @@
     "sdd": 16000
   },
   "packetBudgetTokens": 16000,
+  "journalRetention": {
+    "terminalOperationTtlDays": null,
+    "snapshotTtlDays": null,
+    "worklogTtlDays": null
+  },
   "budgetMeasures": "explicitly-recorded-operations-only",
   "tokenMeasures": "self-reported-unverified",
   "executesProjectCommands": false,

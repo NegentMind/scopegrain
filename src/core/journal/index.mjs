@@ -13,6 +13,9 @@ import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
 import { assertDestination, isSameOrAncestor, mkdirpVerified,
   renameInsideVerified, resolveInside } from '../paths.mjs';
 import { loadJournalPolicy, loadLimits } from '../policy.mjs';
+import {
+  journalOperationRetentionEligible, validateJournalRetentionPolicy,
+} from './retention.mjs';
 import { isJournalOperation, validateUpdateChange } from '../record-history.mjs';
 import { SECRET_INGEST_CODE, secretPatternTag } from '../secret-patterns.mjs';
 import { authorizeScope, resolveWorkspaceState, workspaceProjectionEnrolled }
@@ -834,15 +837,225 @@ export function buildRetirementReceipts({ at, operations, reason,
   return batches.map((ops, i) => make(ops, i + 1, batches.length));
 }
 
+// --- Legal hold + retention policy (task 444) -------------------------
+// A legal hold is one create-only receipt per held operation under
+// legal-holds/<operationId>.json, bound to the operation's intentDigest:
+// {schemaVersion, operationId, intentDigest, heldAt, owner, reference,
+// reason}. While it stands, compaction neither archives, retires nor
+// deindexes the operation (the "purge"/compaction the retention contract
+// names), and no retention pass, TTL expiry or policy edit can lift it:
+// the only release path is releaseJournalLegalHold below, which requires
+// the hold's canonical digest plus its own owner/reference/reason and
+// leaves an audited receipt under legal-hold-releases/. A malformed hold
+// record fails closed (JOURNAL_MALFORMED) instead of being ignored — an
+// unreadable hold must never read as "no hold". Holds govern journal
+// compaction only; derived-telemetry retention (task 427, external
+// plugin DB) is a separate lane this kernel never touches.
+const HOLD_KEYS = ['schemaVersion', 'operationId', 'intentDigest', 'heldAt',
+  'owner', 'reference', 'reason'];
+const HOLD_RELEASE_KEYS = ['schemaVersion', 'operationId', 'intentDigest',
+  'holdDigest', 'heldAt', 'releasedAt', 'owner', 'reference', 'reason'];
+
+function journalRetention() {
+  return validateJournalRetentionPolicy(loadLimits().journalRetention);
+}
+
+function retentionNow(now) {
+  if (now === undefined) return new Date().toISOString();
+  if (!time(now)) {
+    throw err('INVALID_JOURNAL_INPUT', 'now must be a canonical ISO timestamp');
+  }
+  return now;
+}
+
+function holdActorOption(options, { forRelease = false } = {}) {
+  const keys = forRelease
+    ? ['owner', 'reference', 'reason', 'expectedHoldDigest']
+    : ['owner', 'reference', 'reason'];
+  plain(options, keys, keys, 'INVALID_JOURNAL_INPUT', 'legal hold options');
+  for (const key of ['owner', 'reference', 'reason']) {
+    if (typeof options[key] !== 'string' || options[key].trim() === '') {
+      throw err('INVALID_JOURNAL_INPUT',
+        `legal hold ${key} must be a non-empty string`);
+    }
+    // The actor fields are persisted verbatim in the receipt, so they
+    // pass the same secret catalog as waiver fields: the audit trail
+    // must never embed credential material.
+    const tag = secretPatternTag(options[key]);
+    if (tag) {
+      throw err(SECRET_INGEST_CODE,
+        `legal hold ${key} matched ${tag}; hold receipts are persisted `
+        + 'and must not embed credential material');
+    }
+  }
+  if (forRelease && !hash(options.expectedHoldDigest)) {
+    throw err('INVALID_JOURNAL_INPUT',
+      'legal hold expectedHoldDigest must be a sha256 hex digest');
+  }
+  const actor = { owner: options.owner, reference: options.reference,
+    reason: options.reason };
+  if (forRelease) actor.expectedHoldDigest = options.expectedHoldDigest;
+  return actor;
+}
+
+function readLegalHold(loc, operationId, intentDigest) {
+  const rel = sub(loc, `legal-holds/${operationId}.json`);
+  if (!lstatOrNull(absolute(loc, rel))) return null;
+  const value = readJson(loc, rel, 'JOURNAL_MALFORMED');
+  plain(value, HOLD_KEYS, HOLD_KEYS, 'JOURNAL_MALFORMED', 'legal hold');
+  if (value.schemaVersion !== 1 || value.operationId !== operationId
+      || value.intentDigest !== intentDigest || !time(value.heldAt)
+      || ['owner', 'reference', 'reason'].some((key) =>
+        typeof value[key] !== 'string' || value[key].trim() === '')) {
+    throw err('JOURNAL_MALFORMED', 'legal hold record is invalid or unbound');
+  }
+  return value;
+}
+
+function authorizeLoaded(bound, loaded) {
+  for (const event of loaded.intent.events) authorizeEvent(bound, event);
+}
+
+export function placeJournalLegalHold(bound, operationId, options) {
+  const loc = location(bound);
+  const policy = loadJournalPolicy();
+  const actor = holdActorOption(options);
+  const loaded = operation(loc, operationId, policy);
+  authorizeLoaded(bound, loaded);
+  const lock = acquire(loc);
+  try {
+    resolveWorkspaceState(bound);
+    const current = operation(loc, operationId, policy);
+    authorizeLoaded(bound, current);
+    if (readLegalHold(loc, operationId, current.intentDigest)) {
+      throw err('JOURNAL_LEGAL_HOLD_EXISTS',
+        'operation already has a legal hold');
+    }
+    const record = { schemaVersion: 1, operationId,
+      intentDigest: current.intentDigest, heldAt: new Date().toISOString(),
+      owner: actor.owner, reference: actor.reference, reason: actor.reason };
+    try {
+      writeNew(loc, sub(loc, `legal-holds/${operationId}.json`),
+        jsonBytes(record));
+    } catch (e) {
+      if (e && e.code === 'EEXIST') {
+        throw err('JOURNAL_LEGAL_HOLD_EXISTS',
+          'operation already has a legal hold');
+      }
+      throw e;
+    }
+    return { operationId, intentDigest: current.intentDigest,
+      heldAt: record.heldAt, holdDigest: canonicalDigest(record) };
+  } finally {
+    release(loc, lock);
+  }
+}
+
+export function getJournalLegalHold(bound, operationId) {
+  const loc = location(bound);
+  const loaded = operation(loc, operationId, loadJournalPolicy());
+  authorizeLoaded(bound, loaded);
+  const record = readLegalHold(loc, operationId, loaded.intentDigest);
+  return record ? { record, holdDigest: canonicalDigest(record) } : null;
+}
+
+export function listJournalLegalHolds(bound) {
+  const loc = location(bound);
+  const policy = loadJournalPolicy();
+  const entries = directory(loc, sub(loc, 'legal-holds'),
+    policy.maxPendingOperations);
+  const operations = [];
+  for (const entry of entries) {
+    const match = /^([0-9a-f-]+)\.json$/.exec(entry.name);
+    if (!match || !uuid(match[1])) {
+      throw err('JOURNAL_MALFORMED', 'legal-holds contains invalid entry');
+    }
+    if (!entry.isFile()) {
+      throw err('JOURNAL_MALFORMED', 'legal-holds entry is not a file');
+    }
+    const loaded = operation(loc, match[1], policy);
+    try {
+      authorizeLoaded(bound, loaded);
+    } catch (e) {
+      if (e.code === 'SCOPE_DENIED') continue;
+      throw e;
+    }
+    const record = readLegalHold(loc, match[1], loaded.intentDigest);
+    if (record) {
+      operations.push({ operationId: match[1], record,
+        holdDigest: canonicalDigest(record) });
+    }
+  }
+  operations.sort((a, b) => (a.operationId < b.operationId ? -1 : 1));
+  return operations;
+}
+
+export function releaseJournalLegalHold(bound, operationId, options) {
+  const loc = location(bound);
+  const policy = loadJournalPolicy();
+  const actor = holdActorOption(options, { forRelease: true });
+  const loaded = operation(loc, operationId, policy);
+  authorizeLoaded(bound, loaded);
+  const lock = acquire(loc);
+  try {
+    resolveWorkspaceState(bound);
+    const current = operation(loc, operationId, policy);
+    authorizeLoaded(bound, current);
+    const record = readLegalHold(loc, operationId, current.intentDigest);
+    if (!record) {
+      throw err('JOURNAL_LEGAL_HOLD_NOT_FOUND',
+        'operation has no legal hold to release');
+    }
+    const holdDigest = canonicalDigest(record);
+    if (holdDigest !== actor.expectedHoldDigest) {
+      throw err('JOURNAL_LEGAL_HOLD_CONFLICT',
+        'legal hold digest mismatch; hold remains in force');
+    }
+    const receipt = { schemaVersion: 1, operationId,
+      intentDigest: record.intentDigest, holdDigest, heldAt: record.heldAt,
+      releasedAt: new Date().toISOString(), owner: actor.owner,
+      reference: actor.reference, reason: actor.reason };
+    plain(receipt, HOLD_RELEASE_KEYS, HOLD_RELEASE_KEYS,
+      'JOURNAL_MALFORMED', 'legal hold release receipt');
+    // Receipt first (create-only, audited), then lift the hold: a crash
+    // between the two leaves the hold standing — conservative and
+    // retryable — never a silent release without an audit trail.
+    const bytes = jsonBytes(receipt);
+    ensureDir(loc, sub(loc, 'legal-hold-releases'));
+    let written = false;
+    for (let attempt = 0; attempt < 8 && !written; attempt += 1) {
+      const name = `${receipt.releasedAt.replace(/[:.]/g, '-')}`
+        + `-${operationId}-${crypto.randomBytes(4).toString('hex')}.json`;
+      try {
+        writeNew(loc, sub(loc, `legal-hold-releases/${name}`), bytes);
+        written = true;
+      } catch (e) {
+        if (!e || e.code !== 'EEXIST') throw e;
+      }
+    }
+    if (!written) {
+      throw err('JOURNAL_INTERNAL',
+        'could not allocate a legal hold release receipt name');
+    }
+    fs.unlinkSync(absolute(loc, sub(loc, `legal-holds/${operationId}.json`)));
+    syncDir(absolute(loc, sub(loc, 'legal-holds')));
+    return { operationId, intentDigest: record.intentDigest, holdDigest,
+      heldAt: record.heldAt, releasedAt: receipt.releasedAt };
+  } finally {
+    release(loc, lock);
+  }
+}
+
 // Candidate selection shared by compaction (under lock, then validated and
 // mutated) and the CLI dry-run preview (read-only). Nothing here mutates.
-function selectCompactionCandidates(loc, policy, { retirePending }) {
+function selectCompactionCandidates(loc, policy, { retirePending, retention, now }) {
   const head = readHead(loc);
   const pendingIds = outbox(loc, policy, { failAtCapacity: false });
   const pending = new Set(pendingIds);
   const archiveOps = []; // {operationId, deindex}
   const retireOps = []; // {operationId, loaded, fromArchive, indexed}
   const deindexed = []; // fully acked but already archived; index only
+  const held = []; // legal hold in force: compaction must not touch these
   const kept = [];
   const seen = new Set();
   const isFullyAcked = (loaded, operationId) => loaded.state === 'committed'
@@ -852,6 +1065,24 @@ function selectCompactionCandidates(loc, policy, { retirePending }) {
     seen.add(operationId);
     const loaded = operationOrResidue(loc, operationId, policy);
     if (!loaded) return;
+    // Retention gates (task 444), checked before any archive / retire /
+    // deindex branch: a legal hold freezes the operation entirely, and
+    // a configured terminal-operation TTL keeps younger terminal
+    // operations live until they age past it. Both only ever KEEP data
+    // in place — archiving, when it eventually happens, still moves the
+    // operation intact and deletes nothing. A malformed hold record
+    // throws JOURNAL_MALFORMED here, before any mutation (fail closed).
+    const hold = readLegalHold(loc, operationId, loaded.intentDigest);
+    if (hold) {
+      held.push(operationId);
+      if (!fromArchive) kept.push(operationId);
+      return;
+    }
+    if (!journalOperationRetentionEligible(loaded.intent.createdAt,
+        retention.terminalOperationTtlDays, now)) {
+      if (!fromArchive) kept.push(operationId);
+      return;
+    }
     const active = !fromArchive
       && head.activeOperation?.operationId === operationId;
     if (active || loaded.state === 'prepared') {
@@ -921,22 +1152,30 @@ function selectCompactionCandidates(loc, policy, { retirePending }) {
     if (!entry.isDirectory() || !uuid(entry.name)) continue;
     consider(entry.name, true);
   }
-  return { archiveOps, retireOps, deindexed, kept,
+  return { archiveOps, retireOps, deindexed, kept, held,
     pendingBefore: pending.size };
 }
 
 // Read-only preview of a compaction pass: same single-scan selection the
 // apply path uses, without the lock or any mutation.
-export function previewJournalCompaction(bound, { retirePending = false } = {}) {
+export function previewJournalCompaction(bound,
+    { retirePending = false, now = undefined } = {}) {
+  // Retention policy first: a malformed block must surface typed
+  // (POLICY_MALFORMED), not masked by the workspace read inside
+  // location(), which wraps loadLimits() failures.
+  const retention = journalRetention();
+  const at = retentionNow(now);
   const loc = location(bound);
   const policy = loadJournalPolicy();
   resolveWorkspaceState(bound);
-  const sel = selectCompactionCandidates(loc, policy, { retirePending });
+  const sel = selectCompactionCandidates(loc, policy,
+    { retirePending, retention, now: at });
   return {
     pendingOperations: sel.pendingBefore,
     archivable: sel.archiveOps.length,
     eligiblePending: sel.retireOps.length,
     deindexOnly: sel.deindexed.length,
+    held: sel.held.length,
     kept: sel.kept.length,
   };
 }
@@ -957,9 +1196,21 @@ export function previewJournalCompaction(bound, { retirePending = false } = {}) 
 // whose receipt was lost), so the retirement is resumable after a crash.
 // Operations committed while the project was not enrolled carry a
 // validated no-projection marker instead of an outbox index and archive
-// as ordinary terminals.
+// as ordinary terminals. Retention gates (task 444) run ahead of every
+// branch in candidate selection: an operation under legal hold is never
+// archived, retired or deindexed (reported in `held`), and a configured
+// terminalOperationTtlDays keeps younger terminal operations live until
+// they age past it. Both gates only delay the intact archival above;
+// nothing is ever deleted by retention configuration.
 export function compactJournal(bound, { retirePending = false,
-    reason = null } = {}) {
+    reason = null, now = undefined } = {}) {
+  // Retention policy is read — and therefore validated — before the lock
+  // and before any mutation: a malformed journalRetention block fails
+  // typed (POLICY_MALFORMED) with zero journal effects. It is also read
+  // before location(): the workspace read inside location() wraps
+  // loadLimits() failures, which would mask the typed policy error.
+  const retention = journalRetention();
+  const at = retentionNow(now);
   const loc = location(bound);
   const policy = loadJournalPolicy();
   if (retirePending
@@ -974,8 +1225,9 @@ export function compactJournal(bound, { retirePending = false,
   const lock = acquire(loc);
   try {
     resolveWorkspaceState(bound);
-    const { archiveOps, retireOps, deindexed, kept, pendingBefore } =
-      selectCompactionCandidates(loc, policy, { retirePending });
+    const { archiveOps, retireOps, deindexed, kept, held, pendingBefore } =
+      selectCompactionCandidates(loc, policy,
+        { retirePending, retention, now: at });
 
     // Validate every retirement and deindex candidate before mutating:
     // index digest against the intent, scope authorization of every
@@ -1088,7 +1340,7 @@ export function compactJournal(bound, { retirePending = false,
       activeOperation: current.activeOperation,
       pendingOperations: outbox(loc, policy, { failAtCapacity: false }).length,
       chainHead: chainBase(loc, current) });
-    return { archived, kept, retired, deindexed, receiptsWritten,
+    return { archived, kept, held, retired, deindexed, receiptsWritten,
       archivedCount: archived.length };
   } finally {
     release(loc, lock);

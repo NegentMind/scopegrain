@@ -164,6 +164,7 @@ export async function cmdJournal(sub, positional, flags, io) {
           pendingOperations: preview.pendingOperations,
           retirePending,
           eligiblePending: retirePending ? preview.eligiblePending : null,
+          held: preview.held ?? 0,
           archivable: preview.archivable },
       };
     }

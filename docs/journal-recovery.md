@@ -123,6 +123,42 @@ lecturas (`journal show`, listados acked) resuelven ambas ubicaciones.
 `head.json` mantiene `pendingOperations`, el contador que el arranque de
 sesion consulta en lugar de escanear el journal.
 
+## Retencion declarativa y legal hold
+
+La retencion del journal es declarativa, cerrada y solo puede endurecer
+la conservacion, nunca aflojarla. El bloque `journalRetention` de
+`policy/operation-limits.json` admite solo estas claves:
+`terminalOperationTtlDays` (null por defecto, o un entero >= 0: las
+operaciones terminales solo son elegibles para compactacion al superar
+esa edad desde el `createdAt` de su intent; null conserva el archivado
+inmediato historico) y `snapshotTtlDays` / `worklogTtlDays`, que solo
+admiten null. Un TTL no nulo para snapshots o worklogs, una clave
+desconocida o un TTL invalido fallan tipados (`POLICY_MALFORMED`) en el
+loader de policy — en compactacion, antes de mutar nada — nunca caen a
+un fallback laxo. Sin bloque configurado rigen los defaults
+conservadores: el comportamiento actual, sin ningun cambio.
+
+Lo que ninguna configuracion borra: las operaciones del journal se
+archivan intactas en `archive/operations/` (la compactacion nunca
+elimina evidencia) y los snapshots y worklogs son evidencia retenida
+para siempre por esta via. Las bandas que purgan (tarea 427) rigen solo
+la telemetria derivada de la BD del plugin, nunca los records. Tras
+archivar, `journal verify` sigue verificando la cadena completa (9/9
+en el fixture de regresion).
+
+Un legal hold es una marca consultable por operacion
+(`legal-holds/<operationId>.json`, ligada al `intentDigest`, con
+owner/reference/reason), creada por la API core
+`placeJournalLegalHold`. Mientras existe, la compactacion no archiva,
+retira ni desindexa esa operacion: aparece en el resultado como
+`held` y se conserva en su sitio, indice incluido. Ni un TTL, ni un
+cambio de policy ni la propia compactacion levantan un hold: solo el
+camino declarado, `releaseJournalLegalHold` con el digest de la marca
+(`expectedHoldDigest`) mas owner/reference/reason, que deja un recibo
+de auditoria en `legal-hold-releases/` antes de retirar la marca. Un
+registro de hold malformado hace fallar la compactacion cerrada
+(`JOURNAL_MALFORMED`): nunca se interpreta como ausencia de hold.
+
 ## Proyeccion opcional y retiro local
 
 El unico `ack` normal lo produce la proyeccion a VantaDB. Si el proyecto no
