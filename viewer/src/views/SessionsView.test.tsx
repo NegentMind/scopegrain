@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type SessionSummary } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
+import { fmtDateTime } from '@/lib/format';
 import { SessionsView } from './SessionsView';
 
 const SESSION_ID = 'a'.repeat(64);
@@ -182,6 +183,10 @@ describe('SessionsView malformed surfacing', () => {
     expect(await screen.findByText(/Token limit/)).toBeInTheDocument();
     expect(screen.getByText('1000')).toBeInTheDocument();
     expect(screen.getByText(/Revision: 4/)).toBeInTheDocument();
+    // Created timestamp is visible in the header meta (490).
+    const detailEl = document.getElementById('session-detail') as HTMLElement;
+    expect(detailEl.textContent).toContain(
+      `Created: ${fmtDateTime(SESSION.createdAt, 'en')}`);
     // Summary measures line.
     expect(screen.getByText(/measures: prompt\+completion declared/))
       .toBeInTheDocument();
@@ -189,7 +194,14 @@ describe('SessionsView malformed surfacing', () => {
     expect(
       await screen.findByText('editor opened with unsaved changes'),
     ).toBeInTheDocument();
-    expect(screen.getByText('10/20/30')).toBeInTheDocument();
+    // Token triple is labeled without hover (490): visible prompt /
+    // completion / total sublabels in the cell, never title-only.
+    const startRow490 = screen.getByText('start').closest('tr') as HTMLElement;
+    const tokenCell = within(startRow490).getAllByRole('cell')[4];
+    expect(tokenCell.textContent).toContain('prompt 10');
+    expect(tokenCell.textContent).toContain('completion 20');
+    expect(tokenCell.textContent).toContain('total 30');
+    expect(tokenCell).not.toHaveAttribute('title');
     expect(screen.getByText('second phase context')).toBeInTheDocument();
     // The declared-tokens column is labeled as self-reported, never
     // observed consumption.
@@ -200,6 +212,10 @@ describe('SessionsView malformed surfacing', () => {
     expect(checkpointRow).not.toBeNull();
     expect(within(checkpointRow as HTMLElement).getByText('—'))
       .toBeInTheDocument();
+    // Events render newest-first (490): checkpoint (01:00) before start (00:00).
+    const renderedActions = Array.from(detailEl.querySelectorAll('tbody tr'))
+      .map((tr) => tr.querySelectorAll('td')[1]?.textContent);
+    expect(renderedActions).toEqual(['checkpoint', 'start']);
   });
 
   it('shows task scope/goal chips, token percent and truncates long context (BC-VI-023)', async () => {
@@ -506,5 +522,41 @@ describe('SessionsView malformed surfacing', () => {
     await waitFor(() =>
       expect(document.getElementById('session-detail')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it('names the session detail in the boundary fallback and recovers on switch (490)', async () => {
+    const OTHER_ID = 'f'.repeat(64);
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION, { ...SESSION, id: OTHER_ID }],
+      malformed: [], truncated: false,
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(api, 'session').mockImplementation(async (id: string) => {
+      if (id === SESSION_ID) {
+        // Malformed payload: events undefined crashes the detail render.
+        return { session: { ...SESSION, events: undefined }, resumeContext: undefined } as never;
+      }
+      return {
+        session: {
+          ...SESSION, id: OTHER_ID,
+          events: [{
+            action: 'start', evidence: 'ok', context: 'other ctx',
+            at: '2026-01-01T00:00:00.000Z',
+          }],
+        },
+        resumeContext: undefined,
+      } as never;
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    // Fallback names the detail region, not the whole Sessions view (490).
+    expect(await screen.findByText(/Session detail/)).toBeInTheDocument();
+    expect(screen.queryByText(/“Sessions” view failed/)).not.toBeInTheDocument();
+    // Switching sessions remounts the boundary: the other detail renders.
+    await user.click(screen.getByText(OTHER_ID.slice(0, 8)));
+    expect(await screen.findByText('other ctx')).toBeInTheDocument();
   });
 });

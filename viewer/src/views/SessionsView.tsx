@@ -300,14 +300,17 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
                       );
                     })()}
                   </TableCell>
+                  {/* Visible prompt/completion/total sublabels (490):
+                      a title-only triple is invisible on touch and is not
+                      reliably announced for a td by screen readers. */}
                   <TableCell
                     className="whitespace-nowrap font-mono tabular-nums text-xs"
-                    title={ev.tokens
-                      ? `${t('metrics.tokensPrompt')}: ${ev.tokens.prompt} · ${t('metrics.tokensCompletion')}: ${ev.tokens.completion} · ${t('metrics.tokensTotal')}: ${ev.tokens.total}`
+                    aria-label={ev.tokens
+                      ? `${t('metrics.tokensPrompt')} ${ev.tokens.prompt} · ${t('metrics.tokensCompletion')} ${ev.tokens.completion} · ${t('metrics.tokensTotal')} ${ev.tokens.total}`
                       : undefined}
                   >
                     {ev.tokens
-                      ? `${ev.tokens.prompt}/${ev.tokens.completion}/${ev.tokens.total}`
+                      ? `${t('metrics.tokensPrompt')} ${ev.tokens.prompt} · ${t('metrics.tokensCompletion')} ${ev.tokens.completion} · ${t('metrics.tokensTotal')} ${ev.tokens.total}`
                       : t('common.none')}
                   </TableCell>
                 </TableRow>
@@ -459,14 +462,13 @@ export function SessionsView() {
         </CardContent>
       </Card>
       {openId && (
-        <div
-          key={openId}
-          className="animate-in fade-in-50 slide-in-from-right-1 duration-200"
-        >
+        <div className="animate-in fade-in-50 slide-in-from-right-1 duration-200">
+          {/* Single key on the boundary (490): remounting it per session
+              resets its error state; the wrapper div needs no key. */}
           <ErrorBoundary
             key={openId}
             compact
-            region={t('sessions.title')}
+            region={t('sessions.detail')}
             locale={locale}
           >
             <SessionDetail
