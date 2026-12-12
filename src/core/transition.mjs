@@ -330,9 +330,11 @@ export function evaluateTaskTransition(ctx, task, input,
       f.code === 'CHECKLIST_FAIL' || f.code === 'CHECKLIST_OPEN'
       || f.code === 'CHECKLIST_MALFORMED');
     if (open.length > 0) {
+      // Findings, not just items: an unreadable file is a
+      // CHECKLIST_MALFORMED finding with no item at all (317 point 4).
       throw err('ACCEPT_CHECKLIST_OPEN',
-        `ACCEPT blocked by ${open.length} open/failed checklist item(s); ` +
-        `first: ${open[0].detail}`);
+        `ACCEPT blocked by ${open.length} checklist finding(s); ` +
+        `first [${open[0].code}]: ${open[0].detail}`);
     }
   }
 

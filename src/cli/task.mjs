@@ -391,7 +391,10 @@ export async function cmdTask(sub, positional, flags, io) {
         ctx, 'checklist', prepared.record, prepared.file, flags);
     }
     if (positional.length === 0) {
-      return { checklists: cl.listChecklists(ctx) };
+      // Same semantics as the API store scan: malformed files are
+      // listed with their typed error, never hidden behind an empty
+      // list while their finding blocks ACCEPT (317 point 2).
+      return cl.listChecklistsDetailed(ctx);
     }
     if (Object.hasOwn(flags, '--key') || Object.hasOwn(flags, '--status')) {
       if (!flags['--key'] || !flags['--status'] || !flags['--revision']) {

@@ -7,7 +7,7 @@
 
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { err } from './errors.mjs';
+import { err, toErrorPayload } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
 import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
@@ -16,6 +16,8 @@ import { getTask } from './tasks.mjs';
 
 const ITEM_STATUSES = new Set(['pending', 'pass', 'fail', 'na']);
 const CHK_RE = /^CHK[0-9]{3}$/;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const dirRel = (ctx) => configRel(ctx, 'checklists');
 const fileRel = (ctx, id) => `${dirRel(ctx)}/${id.toLowerCase()}.json`;
@@ -35,6 +37,19 @@ function validateChecklist(c, label) {
   closed(c, new Set(['schemaVersion', 'id', 'taskId', 'title', 'items',
     'revision', 'createdAt', 'updatedAt']), label);
   if (c.schemaVersion !== 1) throw err('MALFORMED', `${label} schemaVersion`);
+  // Identity fields are load-bearing: without a UUID id/taskId the record
+  // cannot be attributed (findings filter on taskId), so a parseable but
+  // identity-less record must surface as MALFORMED for every task rather
+  // than being silently discarded (317 point 3).
+  if (typeof c.id !== 'string' || !UUID_RE.test(c.id)) {
+    throw err('MALFORMED', `${label}.id must be a UUID`);
+  }
+  if (typeof c.taskId !== 'string' || !UUID_RE.test(c.taskId)) {
+    throw err('MALFORMED', `${label}.taskId must be a UUID`);
+  }
+  if (typeof c.title !== 'string' || c.title.trim() === '') {
+    throw err('MALFORMED', `${label}.title must be a non-empty string`);
+  }
   if (!Array.isArray(c.items)) {
     throw err('MALFORMED', `${label}.items must be an array`);
   }
@@ -70,16 +85,36 @@ export function getChecklist(ctx, id) {
   return validateChecklist(doc, `checklist ${id}`);
 }
 
-export function listChecklists(ctx, taskId = null) {
+// Detailed listing mirrors the API store scan (listStoreDir): valid
+// records plus every unreadable file as {file, error}, in sorted
+// filename order (317 points 2 and 5). Malformed entries are never
+// filtered by taskId — a broken record cannot be attributed to a task,
+// so it stays visible (and blocking) instead of disappearing. The CLI
+// `task checklist` surface uses this; listChecklists keeps the legacy
+// valid-only array for existing callers.
+export function listChecklistsDetailed(ctx, taskId = null) {
+  const checklists = [];
+  const malformed = [];
   const abs = resolveInside(ctx.projectRoot, dirRel(ctx), 'checklists');
   const st = lstatOrNull(abs);
-  if (!st || !st.isDirectory() || st.isSymbolicLink()) return [];
-  return fs.readdirSync(abs).filter((n) => n.endsWith('.json'))
-    .map((n) => {
-      try { return getChecklist(ctx, n.slice(0, -5)); } catch { return null; }
-    })
-    .filter(Boolean)
-    .filter((c) => taskId === null || c.taskId === taskId);
+  if (!st || !st.isDirectory() || st.isSymbolicLink()) {
+    return { checklists, malformed };
+  }
+  const names = fs.readdirSync(abs)
+    .filter((n) => n.endsWith('.json')).sort();
+  for (const n of names) {
+    try {
+      const c = getChecklist(ctx, n.slice(0, -5));
+      if (taskId === null || c.taskId === taskId) checklists.push(c);
+    } catch (e) {
+      malformed.push({ file: n, error: toErrorPayload(e) });
+    }
+  }
+  return { checklists, malformed };
+}
+
+export function listChecklists(ctx, taskId = null) {
+  return listChecklistsDetailed(ctx, taskId).checklists;
 }
 
 // input: {taskId, title, items:[{text} | {id,text,status,note}]}
@@ -203,7 +238,10 @@ export function checklistFindings(ctx, taskId) {
   const abs = resolveInside(ctx.projectRoot, dirRel(ctx), 'checklists');
   const st = lstatOrNull(abs);
   if (!st || !st.isDirectory() || st.isSymbolicLink()) return findings;
-  for (const n of fs.readdirSync(abs).filter((x) => x.endsWith('.json'))) {
+  // Sorted scan: the findings order (and therefore the ACCEPT gate's
+  // `first:`) is deterministic across filesystems (317 point 5).
+  for (const n of fs.readdirSync(abs)
+    .filter((x) => x.endsWith('.json')).sort()) {
     let c;
     try { c = getChecklist(ctx, n.slice(0, -5)); }
     catch (e) {

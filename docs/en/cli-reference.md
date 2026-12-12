@@ -1057,7 +1057,19 @@ severities and coverage. `checklist` manages reviewer-owned `CHK###`
 artifacts (create-only, CAS, gated in converge). Checklist items still
 `pending` or `fail` also block `REVIEW -> ACCEPT` directly
 (`ACCEPT_CHECKLIST_OPEN`) — the gate is universal, independent of
-methodology mode; `pass` and `na` never block.
+methodology mode; `pass` and `na` never block. An unreadable or
+malformed checklist file blocks too: `converge` emits it as a
+`CHECKLIST_MALFORMED` finding (blocking severity) and the ACCEPT gate
+counts it among the blocking `checklist finding(s)`, naming the first
+finding's code. That includes parseable JSON without a valid identity
+(missing `id`/`taskId` UUID or `title`): with no attributable `taskId`
+the record cannot be silently discarded for any task, so it surfaces as
+a global `MALFORMED`. Without an ID, `task checklist` returns
+`{checklists, malformed}` (the same semantics as the API store scan):
+malformed files are listed with file and typed error, sorted by
+filename — a blocked operator never sees an empty list hiding the
+cause. Findings order is likewise sorted-filename order, so the gate's
+`first:` is deterministic.
 
 ### task doc
 

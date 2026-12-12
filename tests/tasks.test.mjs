@@ -13,8 +13,11 @@ import { checkAction, repairTaskEvidence, transitionTask, updateTaskMeta }
   from '../src/core/transition.mjs';
 import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { getPlan, nextPlanTasks, preparePlan } from '../src/core/plans.mjs';
-import { createChecklist, getChecklist, markChecklistItem }
-  from '../src/core/checklists.mjs';
+import {
+  checklistFindings, createChecklist, getChecklist, listChecklists,
+  listChecklistsDetailed, markChecklistItem,
+} from '../src/core/checklists.mjs';
+import { cmdTask } from '../src/cli/task.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../src/core/locks.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, trySymlink, writeJson,
@@ -359,14 +362,113 @@ test('an unreadable checklist blocks ACCEPT instead of disappearing', () => {
     const chk = createChecklist(ctx, { taskId: task.id,
       title: 'Reviewer gate', items: [{ text: 'must pass' }] });
     toReview(ctx, task);
+    // Mark the item fail BEFORE corrupting the file (317 point 6): the
+    // blocker after corruption must be the MALFORMED finding, not a
+    // stale fail read from the pre-corruption bytes.
+    markChecklistItem(ctx, chk.id, 'CHK001',
+      { status: 'fail', expectedRevision: 0 });
     // A corrupt record used to be swallowed by listChecklists, so the
     // ACCEPT gate saw no checklist at all and passed.
     const file = path.join(dir, '.scopegrain', 'checklists', `${chk.id}.json`);
     fs.writeFileSync(file, '{ not json');
     assert.throws(() => step(ctx, task.id, 'ACCEPT', 4, evidence),
       (e) => e.code === 'ACCEPT_CHECKLIST_OPEN'
-        && /MALFORMED/.test(e.message));
+        && /checklist finding\(s\)/.test(e.message)
+        && /CHECKLIST_MALFORMED/.test(e.message)
+        && !/item\(s\)/.test(e.message)
+        && !/CHECKLIST_FAIL/.test(e.message));
     assert.equal(getTask(ctx, task.id).state, 'REVIEW');
+    assert.equal(getTask(ctx, task.id).revision, 4);
+  } finally { cleanup(dir); }
+});
+
+test('a parseable checklist without a valid taskId blocks ACCEPT as MALFORMED (317)', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const evidence = { verification: VERIFY_OK, review: FRESH_REVIEW };
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate', items: [{ text: 'must pass' }] });
+    const dirChk = path.join(dir, '.scopegrain', 'checklists');
+    const file = path.join(dirChk, `${chk.id}.json`);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    // id/taskId/title are identity fields: a parseable record missing or
+    // mistyping any of them is MALFORMED, never silently unattributable.
+    for (const mutate of [
+      (r) => { delete r.taskId; },
+      (r) => { r.taskId = 'not-a-uuid'; },
+      (r) => { delete r.id; },
+      (r) => { r.id = 'nope'; },
+      (r) => { delete r.title; },
+      (r) => { r.title = '  '; },
+    ]) {
+      const variant = structuredClone(stored);
+      mutate(variant);
+      fs.writeFileSync(file, JSON.stringify(variant, null, 2) + '\n');
+      assert.throws(() => getChecklist(ctx, chk.id),
+        (e) => e.code === 'MALFORMED');
+    }
+    // Without a valid taskId the record matches no task: before 317 it
+    // was filtered out of every task's findings and ACCEPT passed.
+    const noTaskId = structuredClone(stored);
+    delete noTaskId.taskId;
+    fs.writeFileSync(file, JSON.stringify(noTaskId, null, 2) + '\n');
+    const findings = checklistFindings(ctx, task.id);
+    assert.ok(findings.some((f) => f.code === 'CHECKLIST_MALFORMED'
+      && f.severity === 'blocking'));
+    toReview(ctx, task);
+    assert.throws(() => step(ctx, task.id, 'ACCEPT', 4, evidence),
+      (e) => e.code === 'ACCEPT_CHECKLIST_OPEN'
+        && /CHECKLIST_MALFORMED/.test(e.message));
+    assert.equal(getTask(ctx, task.id).state, 'REVIEW');
+    assert.equal(getTask(ctx, task.id).revision, 4);
+  } finally { cleanup(dir); }
+});
+
+test('CLI checklist listing shows malformed files in deterministic order (317)', async () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const dirChk = path.join(dir, '.scopegrain', 'checklists');
+    fs.mkdirSync(dirChk, { recursive: true });
+    // Fixed-UUID neighbours: 000… is corrupt, 888… is valid/pending,
+    // fff… is parseable but unattributable. Sorted filename order is
+    // the contract for both `first:` and the listed entries.
+    const corruptId = '00000000-0000-4000-8000-000000000001';
+    const validId = '88888888-8888-4888-8888-888888888888';
+    const orphanId = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+    const at = '2026-01-01T00:00:00.000Z';
+    const valid = {
+      schemaVersion: 1, id: validId, taskId: task.id,
+      title: 'Reviewer gate',
+      items: [{ id: 'CHK001', text: 'must pass', status: 'pending',
+        note: null }],
+      revision: 0, createdAt: at, updatedAt: at,
+    };
+    fs.writeFileSync(path.join(dirChk, `${corruptId}.json`), '{ not json');
+    fs.writeFileSync(path.join(dirChk, `${validId}.json`),
+      JSON.stringify(valid, null, 2) + '\n');
+    const orphan = { ...valid, id: orphanId };
+    delete orphan.taskId;
+    fs.writeFileSync(path.join(dirChk, `${orphanId}.json`),
+      JSON.stringify(orphan, null, 2) + '\n');
+    // Core + backward-compatible plain list (valid only, sorted).
+    const detailed = listChecklistsDetailed(ctx);
+    assert.deepEqual(detailed.checklists.map((c) => c.id), [validId]);
+    assert.deepEqual(detailed.malformed.map((m) => m.file),
+      [`${corruptId}.json`, `${orphanId}.json`]);
+    assert.ok(detailed.malformed.every((m) => typeof m.error.code === 'string'
+      && typeof m.error.message === 'string'));
+    assert.deepEqual(listChecklists(ctx).map((c) => c.id), [validId]);
+    // Findings walk the same sorted order, so `first:` is stable.
+    const findings = checklistFindings(ctx, task.id);
+    assert.deepEqual(findings.map((f) => f.code),
+      ['CHECKLIST_MALFORMED', 'CHECKLIST_OPEN', 'CHECKLIST_MALFORMED']);
+    assert.match(findings[0].detail, new RegExp(`^${corruptId}\\.json:`));
+    // CLI surface mirrors the API: malformed is shown, never hidden
+    // behind an empty-looking list while the operator is blocked.
+    const listed = await cmdTask('checklist', [], { '--project': dir }, {});
+    assert.deepEqual(listed.checklists.map((c) => c.id), [validId]);
+    assert.deepEqual(listed.malformed.map((m) => m.file),
+      [`${corruptId}.json`, `${orphanId}.json`]);
   } finally { cleanup(dir); }
 });
 
