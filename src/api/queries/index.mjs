@@ -42,8 +42,9 @@ import { classifyWork } from '../../core/methodology-data.mjs';
 import { getSession, sessionsDirAbs } from '../../core/sessions.mjs';
 import { getApproval } from '../../core/approvals.mjs';
 import { getResource, loadWorkspaceCatalog } from '../../core/catalog.mjs';
-import { listVerifyCommands, validateCommandRecord, verifyStoreRel }
-  from '../../core/verify-commands.mjs';
+import {
+  listVerifyCommands, MAX_COMMANDS, validateCommandRecord, verifyStoreRel,
+} from '../../core/verify-commands.mjs';
 import { loadPolicy } from '../../core/policy.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
@@ -806,14 +807,29 @@ export function createApiQueries(ctx, options = {}) {
     return out;
   }
 
-  function artifactDoc(kind, name) {
+  // 499: optional `dir` disambiguates same-name docs across the
+  // canonical/legacy dirs (the list payload already carries dir per
+  // doc). It is whitelisted against artifactDocDirs(kind) — never
+  // resolved as a caller-supplied path — and an explicit dir never
+  // falls back to another dir. Omitting it preserves the legacy
+  // first-match resolution.
+  function artifactDoc(kind, name, dir) {
     if (typeof name !== 'string' || !DOC_RE.test(name)) {
       throw err('INVALID_VALUE',
         'artifact doc name must be a markdown filename slug');
     }
-    for (const dirRel of artifactDocDirs(kind)) {
-      const dir = resolveInside(ctx.projectRoot, dirRel, 'artifact doc dir');
-      const file = resolveInside(dir, name, 'artifact doc');
+    const dirs = artifactDocDirs(kind);
+    let candidates = dirs;
+    if (dir !== undefined && dir !== null && dir !== '') {
+      if (typeof dir !== 'string' || !dirs.includes(dir)) {
+        throw err('INVALID_VALUE',
+          'artifact doc dir must be one of the kind\'s doc dirs');
+      }
+      candidates = [dir];
+    }
+    for (const dirRel of candidates) {
+      const dirAbs = resolveInside(ctx.projectRoot, dirRel, 'artifact doc dir');
+      const file = resolveInside(dirAbs, name, 'artifact doc');
       const st = lstatOrNull(file);
       if (!st) continue;
       if (st.isSymbolicLink() || !st.isFile()) {
@@ -1948,8 +1964,23 @@ export function createApiQueries(ctx, options = {}) {
       const malformed = [];
       const commands = [];
       try {
-        const raw = JSON.parse(fs.readFileSync(
-          resolveInside(ctx.projectRoot, store, 'verify store'), 'utf8'));
+        // 366 (3): bounded re-read with the same discipline as the core
+        // store reader (readStoreDoc): refuse links/non-files, cap bytes
+        // at the document limit, strict UTF-8 — never an unbounded
+        // readFileSync that would follow a swapped-in link.
+        const abs = resolveInside(ctx.projectRoot, store, 'verify store');
+        const st = lstatOrNull(abs);
+        if (!st || st.isSymbolicLink() || !st.isFile()) {
+          throw err('SYMLINK_REJECTED',
+            'verify store must be a regular file, never a link');
+        }
+        const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+        if (limited.exceeded) {
+          throw err('DOCUMENT_TOO_LARGE',
+            'verify store exceeds document limit');
+        }
+        const raw = JSON.parse(decodeUtf8Strict(
+          limited.content, 'VERIFY_STORE_MALFORMED', 'verify store'));
         if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)
             && Array.isArray(raw.commands)) {
           // Envelope violations surface as their own malformed entry while
@@ -1963,8 +1994,9 @@ export function createApiQueries(ctx, options = {}) {
               envelopeIssues.push(`unknown key '${k}'`);
             }
           }
-          if (raw.commands.length > 128) {
-            envelopeIssues.push(`commands exceeds 128 entries (${raw.commands.length})`);
+          if (raw.commands.length > MAX_COMMANDS) {
+            envelopeIssues.push(
+              `commands exceeds ${MAX_COMMANDS} entries (${raw.commands.length})`);
           }
           if (envelopeIssues.length > 0) {
             malformed.push({ file: store, error: {
@@ -1990,10 +2022,18 @@ export function createApiQueries(ctx, options = {}) {
         } else {
           malformed.push({ file: store, error: toErrorPayload(e) });
         }
-      } catch {
-        malformed.push({ file: store, error: toErrorPayload(e) });
+      } catch (ex) {
+        // Bounded-read refusals (link/oversize/non-UTF8) carry their own
+        // TaskError codes; a plain JSON SyntaxError keeps the original
+        // VERIFY_STORE_MALFORMED payload instead of an INTERNAL stub.
+        const payload = ex && typeof ex === 'object'
+          && typeof ex.code === 'string'
+          ? toErrorPayload(ex) : toErrorPayload(e);
+        malformed.push({ file: store, error: payload });
       }
-      const page = commands.slice(0, LIMITS.maxListLimit);
+      // 366 (3): salvage never returns more than the core store cap,
+      // however many valid records a hand-edited oversize store holds.
+      const page = commands.slice(0, MAX_COMMANDS);
       return { store, commands: page, malformed,
         truncated: commands.length > page.length };
     }
@@ -2141,8 +2181,11 @@ export function createApiQueries(ctx, options = {}) {
       malformed: [
         ...taskMalformed,
         ...planMalformed,
+        // 366 (4): additive origin marker — the payload declares goal
+        // provenance so the viewer need not couple to the file literal.
         ...goalMalformed.map((m) => ({
-          file: 'goals.jsonl', code: 'MALFORMED', line: m.line })),
+          file: 'goals.jsonl', code: 'MALFORMED', line: m.line,
+          origin: 'goals' })),
       ],
       tasks: nodes,
       tasksTotal: all.length,

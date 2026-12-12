@@ -814,14 +814,8 @@ function SystemDomainCard({ summary }: { summary: WorkspaceSummary }) {
   const firstError = vantadb.error ?? verify.error ?? workflow.error;
   const commands = verify.data?.commands ?? [];
   const approved = commands.filter((command) => command.approved).length;
-  // BC-VI-006: VerifyResponse has no typed malformed yet; surface it
-  // defensively when the API attaches it (same cast as SystemView).
-  const verifyMalformedRaw = (
-    verify.data as unknown as { malformed?: unknown } | undefined
-  )?.malformed;
-  const verifyMalformedCount = Array.isArray(verifyMalformedRaw)
-    ? verifyMalformedRaw.length
-    : 0;
+  // 366 (5): VerifyResponse.malformed is typed in api.ts — no cast.
+  const verifyMalformedCount = verify.data?.malformed?.length ?? 0;
   const backend = vantadb.data?.vantadb;
   const transitions = workflow.data?.workflow.transitions ?? null;
   const openTasks = transitions === null

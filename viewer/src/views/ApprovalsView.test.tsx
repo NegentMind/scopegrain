@@ -433,7 +433,7 @@ describe('ApprovalsView history rendering', () => {
     expect(await screen.findByText('No approvals recorded.'))
       .toBeInTheDocument();
     expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
-    expect(screen.getByText('broken-approval.json: MALFORMED_NAME'))
+    expect(screen.getByText('broken-approval.json: MALFORMED_NAME filename is not a valid id'))
       .toBeInTheDocument();
   });
 
@@ -445,7 +445,7 @@ describe('ApprovalsView history rendering', () => {
 
     expect((await screen.findAllByText('2')).length).toBeGreaterThan(0);
     expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
-    expect(screen.getByText('broken-approval.json: MALFORMED_NAME'))
+    expect(screen.getByText('broken-approval.json: MALFORMED_NAME filename is not a valid id'))
       .toBeInTheDocument();
     expect(screen.queryByText('No approvals recorded.'))
       .not.toBeInTheDocument();

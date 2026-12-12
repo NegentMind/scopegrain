@@ -172,8 +172,21 @@ describe('MetricsView malformed surfacing', () => {
       await screen.findByText(/malformed entries \(surfaced, not dropped\)/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('.scopegrain/tasks/T-9/task.json: INVALID_JSON'),
+      screen.getByText('.scopegrain/tasks/T-9/task.json: INVALID_JSON parse failed'),
     ).toBeInTheDocument();
+  });
+
+  // 366 (6): the tasks section owns its empty box (tasks.empty) when
+  // total===0; it must not conflate with the skillOutcomes empty box
+  // (memory.empty, 'No entries yet') further down the card.
+  it('shows its own tasks empty box when tasks.total is 0 (366)', async () => {
+    mockMetrics({ ...BASE });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('No tasks recorded yet.'))
+      .toBeInTheDocument();
+    // The skill-outcomes section keeps its own, distinct empty text.
+    expect(screen.getByText('No entries yet')).toBeInTheDocument();
   });
 
   it('shows an honest empty box plus the note when nothing valid parsed', async () => {
@@ -189,7 +202,7 @@ describe('MetricsView malformed surfacing', () => {
     render(<MetricsView />);
     expect(await screen.findByText('No entries yet')).toBeInTheDocument();
     expect(
-      screen.getByText('.scopegrain/tasks/T-9/task.json: INVALID_JSON'),
+      screen.getByText('.scopegrain/tasks/T-9/task.json: INVALID_JSON parse failed'),
     ).toBeInTheDocument();
   });
 });

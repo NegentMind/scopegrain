@@ -83,6 +83,9 @@ export interface MalformedEntry {
   code?: string;
   line?: string;
   id?: string | null;
+  // 366 (4) additive origin marker (graph payloads): lets the viewer
+  // select goal malformed by origin instead of the file literal alone.
+  origin?: string;
 }
 
 export interface TaskSummary {
@@ -1256,9 +1259,13 @@ export const api = {
       total?: number;
     }>(
       `/api/artifact-docs?kind=${encodeURIComponent(kind)}`),
-  artifactDoc: (kind: ArtifactKind, name: string) =>
+  // 499: optional dir (from the doc's list entry) disambiguates
+  // same-name docs in canonical vs legacy dirs; omitted = server
+  // first-match, as before.
+  artifactDoc: (kind: ArtifactKind, name: string, dir?: string) =>
     request<ArtifactDoc>(
-      `/api/artifact-docs/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`),
+      `/api/artifact-docs/${encodeURIComponent(kind)}/${encodeURIComponent(name)}` +
+      (dir ? `?dir=${encodeURIComponent(dir)}` : '')),
   artifacts: (kind: ArtifactKind, limit = 200, offset = 0, order?: ListOrder) =>
     request<ArtifactList>(
       `/api/artifacts?kind=${encodeURIComponent(kind)}&limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +

@@ -9,7 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createApiServer } from '../src/api/server.mjs';
 import { createGoal } from '../src/core/worklog.mjs';
-import { applyAddCommand } from '../src/core/verify-commands.mjs';
+import {
+  applyAddCommand, MAX_COMMANDS,
+} from '../src/core/verify-commands.mjs';
 import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 const CONFIG_REL = '.scopegrain/config.json';
@@ -142,6 +144,64 @@ test('verify salvage surfaces envelope violations, duplicates and unparseable st
     assert.equal(res2.status, 200);
     assert.equal(res2.body.commands.length, 0);
     assert.equal(res2.body.malformed.length, 1);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+// 366 (3): the salvage path caps its page at the core MAX_COMMANDS
+// (shared constant, not the 500 list limit and not a hardcoded 128 in
+// queries), flags truncation, and names the cap in the envelope issue.
+test('verify salvage caps at MAX_COMMANDS from the core (366)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    assert.equal(MAX_COMMANDS, 128);
+    for (let i = 0; i < MAX_COMMANDS; i++) {
+      applyAddCommand(ctx, { command: `node scripts/check${i}.mjs` });
+    }
+    // Two more valid records (identity derives from argv+cwd): mint them
+    // in a throwaway ctx, since applyAddCommand rightly refuses >MAX.
+    const extra = bootstrappedMiniCtx();
+    const extraRecords = [`node scripts/extra${MAX_COMMANDS}.mjs`,
+      `node scripts/extra${MAX_COMMANDS + 1}.mjs`]
+      .map((command) => applyAddCommand(extra.ctx, { command }).record);
+    cleanup(extra.dir);
+    const storeAbs = path.join(dir, '.scopegrain/state/verify-commands.json');
+    const doc = JSON.parse(fs.readFileSync(storeAbs, 'utf8'));
+    doc.commands.push(...extraRecords);
+    fs.writeFileSync(storeAbs, JSON.stringify(doc, null, 2) + '\n');
+    const res = await srv.get('/api/verify');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.commands.length, MAX_COMMANDS);
+    assert.equal(res.body.truncated, true);
+    assert.ok(res.body.malformed.some(
+      (m) => m.error?.message?.includes(
+        `commands exceeds ${MAX_COMMANDS} entries`)),
+    'envelope issue names the shared MAX_COMMANDS cap');
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+// 366 (4): goal malformed entries in the graph payload carry an additive
+// origin marker so the viewer need not couple to the 'goals.jsonl' literal.
+test('graph files mark goal malformed with origin (366)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    createGoal(ctx, { title: 'Objective' });
+    const logAbs = path.join(dir, '.scopegrain/memory/goals.jsonl');
+    fs.appendFileSync(logAbs, '{broken-origin\n', 'utf8');
+    const res = await srv.get('/api/graph/files');
+    assert.equal(res.status, 200);
+    const goalEntries = res.body.malformed
+      .filter((m) => m.file === 'goals.jsonl');
+    assert.ok(goalEntries.length >= 1, 'goal malformed surfaced');
+    assert.ok(goalEntries.every((m) => m.origin === 'goals'),
+      'every goal entry carries origin=goals');
   } finally {
     await srv.close();
     cleanup(dir);

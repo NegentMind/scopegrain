@@ -89,7 +89,7 @@ describe('JournalView malformed surfacing', () => {
     expect(await screen.findByText(/1 malformed entries \(surfaced, not dropped\)/))
       .toBeInTheDocument();
     expect(
-      screen.getByText('journal/corrupt-op/intent.json: JOURNAL_MALFORMED'),
+      screen.getByText('journal/corrupt-op/intent.json: JOURNAL_MALFORMED stored journal operation is not valid JSON'),
     ).toBeInTheDocument();
     expect(screen.getByText('No journal operations.')).toBeInTheDocument();
     expect(document.querySelector('table')).toBeNull();
@@ -138,7 +138,7 @@ describe('JournalView malformed surfacing', () => {
     expect(await screen.findByText(OPERATION_ID.slice(0, 8)))
       .toBeInTheDocument();
     expect(
-      screen.getByText('journal/corrupt-op/intent.json: JOURNAL_MALFORMED'),
+      screen.getByText('journal/corrupt-op/intent.json: JOURNAL_MALFORMED stored journal operation is not valid JSON'),
     ).toBeInTheDocument();
     expect(screen.queryByText('No journal operations.'))
       .not.toBeInTheDocument();

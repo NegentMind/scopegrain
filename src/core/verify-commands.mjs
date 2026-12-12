@@ -46,7 +46,9 @@ const ID_RE = /^vc[0-9a-f]{12}$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
 const MAX_COMMAND_CHARS = 4096;
 const MAX_ARGV = 64;
-const MAX_COMMANDS = 128;
+// Exported (366): the API salvage pass must cap/flag against this same
+// constant instead of hardcoding its own 128.
+export const MAX_COMMANDS = 128;
 const MAX_EVIDENCE_CHARS = 512;
 const DEFAULT_TIMEOUT_MS = 120000;
 const MAX_TIMEOUT_MS = 600000;

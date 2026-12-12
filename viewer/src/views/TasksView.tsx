@@ -352,7 +352,12 @@ export function TasksView() {
             <ListSkeleton />
           ) : list.error && !list.hasLoaded ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
-          ) : tasks.length === 0 ? (
+          ) : tasks.length === 0
+            && (hasActiveFilters || malformed.length === 0) ? (
+            // 366 (1): the honest empty box requires no malformed entries;
+            // with only malformed entries the (empty) table stays and the
+            // MalformedNote below explains the missing rows. Filtered-empty
+            // keeps its no-matches box regardless of malformed.
             hasActiveFilters ? (
               <EmptyBox title={t('tasks.noMatch')} announce>
                 <Button

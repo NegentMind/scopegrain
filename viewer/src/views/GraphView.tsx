@@ -501,8 +501,13 @@ function FileImpactSection({
     : [];
   // The hook dedupes the combined malformed repeated on every page;
   // tasks/plans entries are already surfaced in the DAG section.
+  // 366 (4): select by the payload origin marker when present; the
+  // 'goals.jsonl' literal remains only as the legacy fallback for
+  // payloads minted before the marker existed.
   const goalMalformed = malformed.filter(
-    (m) => m.file === 'goals.jsonl');
+    (m) => m.origin !== undefined
+      ? m.origin === 'goals'
+      : m.file === 'goals.jsonl');
 
   if (loading && meta === null && nodes.length === 0) {
     return (

@@ -76,7 +76,7 @@ describe('ArtifactsView malformed surfacing', () => {
       await screen.findByText('No artifacts of this kind.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('specs/broken.json: ARTIFACT_INVALID'),
+      screen.getByText('specs/broken.json: ARTIFACT_INVALID bad artifact'),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/1 malformed entries \(surfaced, not dropped\)/),
@@ -123,7 +123,7 @@ describe('ArtifactsView malformed surfacing', () => {
 
     expect(await screen.findByText('Valid spec')).toBeInTheDocument();
     expect(
-      screen.getByText('specs/broken.json: ARTIFACT_INVALID'),
+      screen.getByText('specs/broken.json: ARTIFACT_INVALID bad artifact'),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('No artifacts of this kind.'),
@@ -404,7 +404,8 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
     renderArtifacts();
 
     const row = await screen.findByRole('button', { name: /Artifact notes/ });
-    expect(row).toHaveAttribute('id', 'artifact-doc-row-notes.md');
+    // 499: the row id carries dir+name, not name alone.
+    expect(row).toHaveAttribute('id', 'artifact-doc-row-specs/notes.md');
     expect(row).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(row);
@@ -577,6 +578,66 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
     await waitFor(() =>
       expect(document.getElementById('artifact-doc-detail')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  // 499 point (2): two docs with the same name in different dirs
+  // (canonical vs legacy) must not collide in row id, selection,
+  // tab stop, detail fetch or focus return. The list payload carries
+  // `dir` per doc (ArtifactDocSummary.dir); identity is dir+name.
+  it('distinguishes same-name docs in different dirs by dir+name identity (499)', async () => {
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [], malformed: [], truncated: false,
+    });
+    const docRow = (dir: string, title: string) => ({
+      name: 'shared.md', dir, title, bytes: 20,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec',
+      docs: [
+        docRow('a-dir', 'Canonical shared'),
+        docRow('b-dir', 'Legacy shared'),
+      ],
+    });
+    const docSpy = vi.spyOn(api, 'artifactDoc').mockImplementation(
+      async (_kind, name: string, dir?: string) => ({
+        kind: 'spec', name, dir: dir ?? 'a-dir',
+        doc: `# Body of ${dir ?? 'a-dir'} ${name}`, bytes: 20,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    const first = await screen.findByRole('button', { name: /Canonical shared/ });
+    const second = await screen.findByRole('button', { name: /Legacy shared/ });
+    // Distinct, dir-carrying row ids (name-only ids would duplicate).
+    expect(first).toHaveAttribute('id', 'artifact-doc-row-a-dir/shared.md');
+    expect(second).toHaveAttribute('id', 'artifact-doc-row-b-dir/shared.md');
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(second);
+
+    // The detail fetch is disambiguated by dir, and only the selected
+    // (second) row expands / takes the tab stop.
+    await waitFor(() =>
+      expect(docSpy).toHaveBeenCalledWith('spec', 'shared.md', 'b-dir'));
+    expect(
+      await screen.findByRole('heading', { name: 'Body of b-dir shared.md' }),
+    ).toBeInTheDocument();
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'true');
+    expect(first.tabIndex).toBe(-1);
+    expect(second.tabIndex).toBe(0);
+
+    // Closing returns focus to the origin (second) row, not the first
+    // same-name row (345/436 contract, now dir-aware).
+    await user.click(screen.getByRole('button', { name: /Close/ }));
+    await waitFor(() =>
+      expect(document.getElementById('artifact-doc-detail')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    expect(second).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

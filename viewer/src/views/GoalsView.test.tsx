@@ -49,7 +49,7 @@ describe('GoalsView malformed surfacing', () => {
 
     expect(await screen.findByText('No goals recorded')).toBeInTheDocument();
     expect(
-      await screen.findByText('.scopegrain/goals.jsonl: PARSE_ERROR'),
+      await screen.findByText('.scopegrain/goals.jsonl: PARSE_ERROR invalid JSON'),
     ).toBeInTheDocument();
   });
 

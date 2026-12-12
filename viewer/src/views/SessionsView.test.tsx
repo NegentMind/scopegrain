@@ -60,7 +60,7 @@ describe('SessionsView malformed surfacing', () => {
     expect(screen.getByText(/1 malformed entries \(surfaced, not dropped\)/))
       .toBeInTheDocument();
     expect(
-      screen.getByText('sessions/corrupt-session.json: SESSION_MALFORMED'),
+      screen.getByText('sessions/corrupt-session.json: SESSION_MALFORMED stored session is not valid JSON'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
@@ -74,7 +74,7 @@ describe('SessionsView malformed surfacing', () => {
     expect(await screen.findByText(SESSION_ID.slice(0, 8)))
       .toBeInTheDocument();
     expect(
-      screen.getByText('sessions/corrupt-session.json: SESSION_MALFORMED'),
+      screen.getByText('sessions/corrupt-session.json: SESSION_MALFORMED stored session is not valid JSON'),
     ).toBeInTheDocument();
     expect(screen.queryByText('No sessions recorded.'))
       .not.toBeInTheDocument();

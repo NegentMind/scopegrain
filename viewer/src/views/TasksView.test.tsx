@@ -658,17 +658,22 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(screen.queryByText('State: PLAN')).toBeNull();
   });
 
-  it('shows an honest empty state when only malformed entries exist', async () => {
+  // 366 (1): with 0 valid tasks but malformed entries present, the view
+  // keeps the (empty) table instead of claiming an honest empty store —
+  // the malformed note below explains why there are no rows. The empty
+  // box is reserved for tasks.length === 0 && malformed.length === 0.
+  it('keeps the empty table when only malformed entries exist (366)', async () => {
     vi.spyOn(api, 'tasks').mockResolvedValue(listPage([], [{
       file: 'broken-task.json',
       error: { code: 'TASK_MALFORMED', message: 'bad json' },
     }], false));
     render(<TooltipProvider><TasksView /></TooltipProvider>);
 
-    expect(await screen.findByText('No tasks recorded yet.'))
+    expect(await screen.findByText(/broken-task\.json: TASK_MALFORMED/))
       .toBeInTheDocument();
-    expect(screen.getByText(/broken-task\.json: TASK_MALFORMED/))
-      .toBeInTheDocument();
-    expect(document.querySelector('table')).toBeNull();
+    expect(screen.queryByText('No tasks recorded yet.')).toBeNull();
+    const table = document.querySelector('table');
+    expect(table).not.toBeNull();
+    expect(table?.textContent).toContain('Title');
   });
 });

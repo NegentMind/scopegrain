@@ -6,10 +6,9 @@ import { clearApiCache } from '@/lib/useApi';
 import { SystemView } from './SystemView';
 
 // BC-VI-006 (viewer side of VW-SYS-014): when the verify payload carries a
-// `malformed` array (API second wave), the verify section surfaces it as
-// file: code next to the honest empty state instead of dropping it. The
-// cast mirrors the defensive read — VerifyResponse has no malformed field
-// in api.ts yet.
+// `malformed` array, the verify section surfaces it as file: code next to
+// the honest empty state instead of dropping it. VerifyResponse.malformed
+// is typed in api.ts (366 (5) removed the stale defensive cast).
 describe('SystemView malformed surfacing', () => {
   beforeEach(() => {
     clearApiCache();
@@ -33,7 +32,7 @@ describe('SystemView malformed surfacing', () => {
         actions: {},
       },
     });
-    const verifyPayload = {
+    const verifyPayload: VerifyResponse = {
       store: 'verify-store.json',
       commands: [],
       truncated: false,
@@ -43,7 +42,7 @@ describe('SystemView malformed surfacing', () => {
           error: { code: 'INVALID_ENTRY', message: 'bad entry' },
         },
       ],
-    } as unknown as VerifyResponse;
+    };
     vi.spyOn(api, 'verify').mockResolvedValue(verifyPayload);
     const workspacePayload = {
       project: {
@@ -76,7 +75,7 @@ describe('SystemView malformed surfacing', () => {
       await screen.findByText(/malformed entries \(surfaced, not dropped\)/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('verify-store.json: INVALID_ENTRY'),
+      screen.getByText('verify-store.json: INVALID_ENTRY bad entry'),
     ).toBeInTheDocument();
   });
 

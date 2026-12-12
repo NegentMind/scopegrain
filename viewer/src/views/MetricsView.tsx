@@ -269,6 +269,13 @@ export function MetricsView() {
               {m?.tasks.total ?? 0}
             </span>
           </p>
+          {/* 366 (6): this section owns its empty state (tasks.empty);
+              the skillOutcomes EmptyBox below (memory.empty) must not
+              double as the tasks-empty signal. The skillOutcomeCoverage
+              counts line further down already renders .malformed (486). */}
+          {(m?.tasks.total ?? 0) === 0 ? (
+            <EmptyBox>{t('tasks.empty')}</EmptyBox>
+          ) : null}
           <CountTable title={t('metrics.byState')} rows={sorted(m?.tasks.byState)} />
           <CountTable
             title={t('metrics.byDisposition')}

@@ -205,9 +205,9 @@ describe('GraphView malformed surfacing', () => {
     expect(await screen.findByText('No dependencies or relations recorded yet.'))
       .toBeInTheDocument();
     expect(screen.getByText(/2 malformed entries/)).toBeInTheDocument();
-    expect(screen.getByText('broken-task.json: MALFORMED_NAME'))
+    expect(screen.getByText('broken-task.json: MALFORMED_NAME filename is not a valid id'))
       .toBeInTheDocument();
-    expect(screen.getByText('broken-plan.json: MALFORMED_NAME'))
+    expect(screen.getByText('broken-plan.json: MALFORMED_NAME filename is not a valid id'))
       .toBeInTheDocument();
   });
 
@@ -234,13 +234,34 @@ describe('GraphView malformed surfacing', () => {
     });
     renderGraph();
 
-    expect(await screen.findByText('broken-task.json: MALFORMED_NAME'))
+    expect(await screen.findByText('broken-task.json: MALFORMED_NAME filename is not a valid id'))
       .toBeInTheDocument();
-    expect(screen.getAllByText('broken-task.json: MALFORMED_NAME'))
+    expect(screen.getAllByText('broken-task.json: MALFORMED_NAME filename is not a valid id'))
       .toHaveLength(1);
-    expect(screen.getAllByText('broken-plan.json: MALFORMED_NAME'))
+    expect(screen.getAllByText('broken-plan.json: MALFORMED_NAME filename is not a valid id'))
       .toHaveLength(1);
     expect(screen.getAllByText(/goals\.jsonl: MALFORMED/)).toHaveLength(1);
+  });
+
+  // 366 (4): goal malformed is selected by the payload origin marker,
+  // not only by the exact 'goals.jsonl' file literal — an entry carrying
+  // origin:'goals' surfaces in file impact even under another file name,
+  // and still exactly once (no-duplication anchor above).
+  it('selects goal malformed by origin marker, not only the file literal (366)', async () => {
+    const goalEntry: MalformedEntry = {
+      file: 'renamed-log.jsonl', origin: 'goals',
+      code: 'MALFORMED', line: '{broken',
+    };
+    const alienEntry: MalformedEntry = {
+      file: 'goals.jsonl', origin: 'tasks',
+      code: 'MALFORMED', line: '{alien',
+    };
+    mockGraphApis({ graphMalformed: [goalEntry, alienEntry] });
+    renderGraph();
+
+    expect(await screen.findByText(/renamed-log\.jsonl: MALFORMED/))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/\{alien/)).toBeNull();
   });
 
   it('labels capped scope samples with +N more (BC-VI-017)', async () => {
@@ -445,7 +466,7 @@ describe('GraphView malformed surfacing', () => {
 
     expect(await screen.findByText('plans down')).toBeInTheDocument();
     expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
-    expect(screen.getByText('broken-task.json: MALFORMED_NAME'))
+    expect(screen.getByText('broken-task.json: MALFORMED_NAME filename is not a valid id'))
       .toBeInTheDocument();
   });
 

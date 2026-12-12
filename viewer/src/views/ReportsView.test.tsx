@@ -74,7 +74,7 @@ describe('ReportsView malformed surfacing', () => {
     expect(await screen.findByText('No saved reports'))
       .toBeInTheDocument();
     expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
-    expect(screen.getByText('broken-status.json: INVALID_JSON'))
+    expect(screen.getByText('broken-status.json: INVALID_JSON report file is not valid JSON'))
       .toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe('ReportsView malformed surfacing', () => {
     expect(await screen.findByText('2026-01-01T00-00-00-status.json'))
       .toBeInTheDocument();
     expect(screen.getByText(/1 malformed entries/)).toBeInTheDocument();
-    expect(screen.getByText('broken-status.json: INVALID_JSON'))
+    expect(screen.getByText('broken-status.json: INVALID_JSON report file is not valid JSON'))
       .toBeInTheDocument();
     expect(screen.queryByText('No saved reports'))
       .not.toBeInTheDocument();

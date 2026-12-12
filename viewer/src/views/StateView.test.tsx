@@ -100,7 +100,7 @@ describe('StateView malformed surfacing', () => {
       await screen.findByText(/malformed entries \(surfaced, not dropped\)/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('.scopegrain/tasks/T-1/checklist.json: INVALID_JSON'),
+      screen.getByText('.scopegrain/tasks/T-1/checklist.json: INVALID_JSON parse failed'),
     ).toBeInTheDocument();
   });
 

@@ -714,7 +714,7 @@ describe('PlansView malformed surfacing', () => {
 
     expect(await screen.findByText('No plans recorded.')).toBeInTheDocument();
     expect(
-      screen.getByText('broken-plan.json: PLAN_INVALID'),
+      screen.getByText('broken-plan.json: PLAN_INVALID bad plan'),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/1 malformed entries \(surfaced, not dropped\)/),
@@ -727,7 +727,7 @@ describe('PlansView malformed surfacing', () => {
 
     expect(await screen.findByText('legacy-plan')).toBeInTheDocument();
     expect(
-      screen.getByText('broken-plan.json: PLAN_INVALID'),
+      screen.getByText('broken-plan.json: PLAN_INVALID bad plan'),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('No plans recorded.'),

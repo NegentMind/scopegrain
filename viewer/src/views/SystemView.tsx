@@ -25,12 +25,8 @@ export function SystemView() {
   const v = vdb.data?.vantadb;
   const policy = wf.data?.workflow;
   const commands = vc.data?.commands ?? [];
-  const verifyMalformedRaw = (
-    vc.data as unknown as { malformed?: unknown } | undefined
-  )?.malformed;
-  const verifyMalformed: unknown[] = Array.isArray(verifyMalformedRaw)
-    ? verifyMalformedRaw
-    : [];
+  // 366 (5): VerifyResponse.malformed is typed in api.ts — no cast.
+  const verifyMalformed = vc.data?.malformed ?? [];
   const counts = ws.data?.counts.tasksByState ?? {};
 
   const ownerRows: Array<[string, string]> = [
