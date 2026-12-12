@@ -24,7 +24,8 @@ import {
   persistProposalDecision, proposeFromInitAnswers, proposeFromJournal,
 } from '../src/core/capture-proposals.mjs';
 import {
-  VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, writeJson,
+  VALID_ANSWERS, bootstrappedCtx, cleanup, enrollVantaDBFixture,
+  makeTempDir, writeJson,
 } from './helpers.mjs';
 
 const BACKEND_TOOLS = new Set([
@@ -311,6 +312,10 @@ test('secretEgressCheck catches JWT, Azure, Stripe and Slack app shapes', () => 
 
 function proposalFixture() {
   const { dir, ctx } = miniCtx();
+  // Enrolled project (BC-CORE-006): without vantadb.json the journal
+  // writes a no-projection marker instead of an outbox index, so
+  // proposeFromJournal would legitimately return [] (pattern 530).
+  enrollVantaDBFixture(dir);
   const prepared = prepareWorkspace(ctx,
     { areas: [{ key: 'a', name: 'A' }] });
   applyPlan(dir, [prepared.file]);
