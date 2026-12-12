@@ -176,9 +176,13 @@ test('graph files: pagination bounds tasks, not the graph', () => {
     assert.equal(page.tasks.length, 2);
     assert.equal(page.tasksTotal, 3);
     assert.equal(page.truncated, true);
+    // 405 P5: shape parity with plans — listTasks has no scan cap, so the
+    // field is emitted (always false today) instead of being absent.
+    assert.equal(page.scanTruncated, false);
     const rest = q.graphFiles({ limit: 2, offset: 2 });
     assert.equal(rest.tasks.length, 1);
     assert.equal(rest.truncated, false);
+    assert.equal(rest.scanTruncated, false);
     // Deterministic order: pages are disjoint and total is stable.
     const ids = new Set([
       ...page.tasks.map((t) => t.id), ...rest.tasks.map((t) => t.id)]);

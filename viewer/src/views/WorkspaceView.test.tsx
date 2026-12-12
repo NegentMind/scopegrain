@@ -231,6 +231,24 @@ describe('WorkspaceView', () => {
     expect(await screen.findByText(/200\+ Checklists/)).toBeInTheDocument();
   });
 
+  it('qualifies the count and suppresses latest when only scanTruncated is set (405 P1)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [{
+        id: 's'.repeat(64), taskId: 't'.repeat(64), limit: 20, used: 3,
+        revision: 1, createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z', events: 2,
+      }],
+      malformed: [], truncated: false, scanTruncated: true,
+    } as never);
+    render(<WorkspaceView />);
+
+    // scanTruncated alone must bound the count ('1+') and suppress the
+    // latest-session badge: records beyond the scan cap are unreachable,
+    // so neither figure may claim completeness.
+    expect(await screen.findByText('1+')).toBeInTheDocument();
+    expect(screen.queryByText(/3\/20/)).toBeNull();
+  });
+
   it('renders one unified project snapshot and the complete domain overview', async () => {
     render(<WorkspaceView />);
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -400,6 +400,29 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(screen.getByText('Select a task from the list.'))
       .toBeInTheDocument();
     expect(document.querySelector('table')).toBeNull();
+  });
+
+  it('keeps the empty state plus an inline error when a reload fails after an empty successful load (405 P4)', async () => {
+    let fail = false;
+    vi.spyOn(api, 'tasks').mockImplementation(async () => {
+      if (fail) throw new Error('tasks reload down');
+      return listPage([], [], false);
+    });
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    expect(await screen.findByText('No tasks recorded yet.'))
+      .toBeInTheDocument();
+
+    fail = true;
+    act(() => {
+      window.dispatchEvent(new Event('sg:api-reload'));
+    });
+    expect(await screen.findByText(/tasks reload down/)).toBeInTheDocument();
+    // Empty-but-loaded: empty state stays, error renders inline below it.
+    expect(screen.getByText('No tasks recorded yet.')).toBeInTheDocument();
+    // The detail card is a separate section: it stays on screen.
+    expect(screen.getByText('Select a task from the list.'))
+      .toBeInTheDocument();
   });
 
   it('ignores null entries in a shape-broken payload instead of crashing (BC-VD-001 P3)', async () => {

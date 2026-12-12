@@ -350,7 +350,7 @@ export function TasksView() {
         <CardContent>
           {list.loading ? (
             <ListSkeleton />
-          ) : list.error && all.length === 0 ? (
+          ) : list.error && !list.hasLoaded ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : tasks.length === 0 ? (
             hasActiveFilters ? (
@@ -502,7 +502,7 @@ export function TasksView() {
               </Button>
             </div>
           ) : null}
-          {list.error && all.length > 0 ? (
+          {list.error && list.hasLoaded ? (
             <div className="pt-3">
               <ErrorBox error={list.error} onRetry={list.reload} />
             </div>

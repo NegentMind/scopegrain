@@ -120,6 +120,8 @@ export function PlansView() {
   // only its own section. Non-fatal reload failures keep the loaded pages
   // on screen (the hook preserves items atomically, review P2-1); an
   // initial failure with nothing loaded shows its ErrorBox in-section.
+  // Loaded-empty is not "nothing loaded" (405 P4): hasLoaded keeps the
+  // empty state on screen with the reload error inline below it.
 
   const semantic = plans.items;
   const malformed = plans.malformed;
@@ -151,7 +153,7 @@ export function PlansView() {
         >
           {plans.loading ? (
             <ListSkeleton label={t('common.loading')} />
-          ) : plans.error && plans.items.length === 0 ? (
+          ) : plans.error && !plans.hasLoaded ? (
             <ErrorBox error={plans.error} onRetry={plans.reload} />
           ) : semantic.length === 0 ? (
             <EmptyBox>{t('plans.empty')}</EmptyBox>
@@ -182,7 +184,7 @@ export function PlansView() {
               </Button>
             </div>
           ) : null}
-          {plans.error && semantic.length > 0 ? (
+          {plans.error && plans.hasLoaded ? (
             <div className="pt-3">
               <ErrorBox error={plans.error} onRetry={plans.reload} />
             </div>
@@ -203,7 +205,7 @@ export function PlansView() {
         >
           {docs.loading ? (
             <ListSkeleton label={t('common.loading')} />
-          ) : docs.error && docs.items.length === 0 ? (
+          ) : docs.error && !docs.hasLoaded ? (
             <ErrorBox error={docs.error} onRetry={docs.reload} />
           ) : docList.length === 0 ? (
             <EmptyBox>{t('plans.docEmpty')}</EmptyBox>
@@ -236,7 +238,7 @@ export function PlansView() {
               </Button>
             </div>
           ) : null}
-          {docs.error && docList.length > 0 ? (
+          {docs.error && docs.hasLoaded ? (
             <div className="pt-3">
               <ErrorBox error={docs.error} onRetry={docs.reload} />
             </div>

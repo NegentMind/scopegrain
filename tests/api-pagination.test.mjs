@@ -112,6 +112,49 @@ test('plan-docs paginate with limit/offset and keep legacy behaviour without par
   }
 });
 
+test('plan-docs: non-file entries do not consume a page (405 P8)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const plansDir = path.join(dir, ctx.config.paths.plans);
+    fs.mkdirSync(plansDir, { recursive: true });
+    // Directories named *.md sort first and match the name regex, but are
+    // not readable plan docs. They must not consume the first page:
+    // filtering happens before pagination, so page 1 is full of real docs
+    // instead of an empty page claiming truncated:true (which the client
+    // hook would treat as exhausted, hiding every later doc).
+    for (const name of ['adir-0.md', 'adir-1.md']) {
+      fs.mkdirSync(path.join(plansDir, name));
+    }
+    for (const name of ['doc-a.md', 'doc-b.md', 'doc-c.md']) {
+      fs.writeFileSync(path.join(plansDir, name), '# Doc\n', 'utf8');
+    }
+
+    const page1 = await srv.get('/api/plan-docs?limit=2&offset=0');
+    assert.equal(page1.status, 200);
+    assert.deepEqual(
+      page1.body.docs.map((d) => d.name), ['doc-a.md', 'doc-b.md']);
+    assert.equal(page1.body.truncated, true);
+    assert.equal(page1.body.scanTruncated, false);
+    // total keeps its name-count semantics (matching names, files or not).
+    assert.equal(page1.body.total, 5);
+
+    const page2 = await srv.get('/api/plan-docs?limit=2&offset=2');
+    assert.equal(page2.status, 200);
+    assert.deepEqual(page2.body.docs.map((d) => d.name), ['doc-c.md']);
+    assert.equal(page2.body.truncated, false);
+
+    const all = await srv.get('/api/plan-docs');
+    assert.equal(all.status, 200);
+    assert.deepEqual(
+      all.body.docs.map((d) => d.name),
+      ['doc-a.md', 'doc-b.md', 'doc-c.md']);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
 test('plan-docs without params returns the full scanned list beyond the HTTP 200 default', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   const srv = await serve(dir);

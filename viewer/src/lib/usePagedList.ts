@@ -23,6 +23,10 @@ export interface PagedState<T, M, Meta = unknown> {
   loadingMore: boolean;
   /** True while a background revalidate (reload/poll) is in flight. */
   refreshing: boolean;
+  /** True once any load has succeeded (even an empty page). Views use it
+   * to tell "never loaded" (full-section ErrorBox) from "loaded empty,
+   * reload failed" (empty state + inline error) — 405 P4. */
+  hasLoaded: boolean;
   error: ApiError | Error | null;
   loadMore: () => void;
   reload: () => void;
@@ -53,6 +57,7 @@ export function usePagedList<T, M = unknown, Meta = unknown>({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const fetchRef = useRef(fetchPage);
   const getKeyRef = useRef(getKey);
@@ -146,6 +151,7 @@ export function usePagedList<T, M = unknown, Meta = unknown>({
       if (lastMeta !== undefined) setMeta(lastMeta);
       setError(null);
       hasLoadedRef.current = true;
+      setHasLoaded(true);
       if (replace) {
         // Dedupe within the replacement too: sequential page fetches can
         // overlap when items are inserted between requests (review P1-3).
@@ -184,6 +190,7 @@ export function usePagedList<T, M = unknown, Meta = unknown>({
     pagesRef.current = 1;
     truncatedRef.current = false;
     hasLoadedRef.current = false;
+    setHasLoaded(false);
     setItems([]);
     setMalformed([]);
     setTruncated(false);
@@ -202,6 +209,6 @@ export function usePagedList<T, M = unknown, Meta = unknown>({
 
   return {
     items, malformed, truncated, scanTruncated, meta,
-    loading, loadingMore, refreshing, error, loadMore, reload,
+    loading, loadingMore, refreshing, hasLoaded, error, loadMore, reload,
   };
 }

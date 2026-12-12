@@ -54,6 +54,29 @@ describe('api.request contract', () => {
     );
   });
 
+  it('plans/planDocs never silently drop an explicit offset (405 P3)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, {})));
+    // offset without limit: the offset must reach the server (which then
+    // applies its default page limit) instead of being discarded.
+    await api.plans(undefined, 5);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/plans?offset=5', expect.anything());
+    await api.planDocs(undefined, 5);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/plan-docs?offset=5', expect.anything());
+    // Legacy unpaged calls and explicit paging keep their exact shape.
+    await api.plans();
+    expect(fetch).toHaveBeenLastCalledWith('/api/plans', expect.anything());
+    await api.plans(undefined, 0);
+    expect(fetch).toHaveBeenLastCalledWith('/api/plans', expect.anything());
+    await api.plans(2, 5);
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/plans?limit=2&offset=5', expect.anything());
+    await api.planDocs(2, 5);
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/plan-docs?limit=2&offset=5', expect.anything());
+  });
+
   it('catalogDocWrite fetches the write token, then PUTs the CAS envelope', async () => {
     vi.stubGlobal(
       'fetch',

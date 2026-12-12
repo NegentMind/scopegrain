@@ -50,6 +50,16 @@ function boundedCount(length: number, truncated?: boolean): string {
   return `${length}${truncated ? '+' : ''}`;
 }
 
+// 405 P1: a count/"latest" may only claim completeness when neither the
+// page window (truncated) nor the directory scan itself (scanTruncated)
+// cut records off. Keying off truncated alone lies when the scan cap
+// hid records beyond the reachable pages.
+function isBounded(
+  data: { truncated?: boolean; scanTruncated?: boolean } | null | undefined,
+): boolean {
+  return data?.truncated === true || data?.scanTruncated === true;
+}
+
 function latestBy<T>(
   items: readonly T[],
   at: (item: T) => string | null | undefined,
@@ -368,7 +378,7 @@ function SessionsDomainCard() {
   const locale = useLocale();
   const query = useApi(() => api.sessions(), [], 'sessions');
   const sessions = query.data?.sessions ?? [];
-  const latest = query.data?.truncated
+  const latest = isBounded(query.data)
     ? null
     : latestBy(sessions, (session) => session.updatedAt);
   return (
@@ -381,7 +391,7 @@ function SessionsDomainCard() {
       onRetry={query.reload}
     >
       <Metric
-        value={boundedCount(sessions.length, query.data?.truncated)}
+        value={boundedCount(sessions.length, isBounded(query.data))}
         detail={sessions.length === 0 ? t('sessions.empty') : undefined}
       >
         {latest ? (
@@ -408,7 +418,7 @@ function ApprovalsDomainCard() {
   const query = useApi(() => api.approvals(), [], 'approvals');
   const approvals = query.data?.approvals ?? [];
   const pending = approvals.filter((approval) => approval.status === 'pending').length;
-  const latest = query.data?.truncated
+  const latest = isBounded(query.data)
     ? null
     : latestBy(approvals, (approval) => approval.updatedAt);
   return (
@@ -421,7 +431,7 @@ function ApprovalsDomainCard() {
       onRetry={query.reload}
     >
       <Metric
-        value={boundedCount(approvals.length, query.data?.truncated)}
+        value={boundedCount(approvals.length, isBounded(query.data))}
         detail={approvals.length === 0 ? t('approvals.empty') : undefined}
       >
         {approvals.length > 0 ? (
@@ -430,7 +440,7 @@ function ApprovalsDomainCard() {
               variant="outline"
               className={toneClasses(pending > 0 ? 'warn' : 'ok').badge}
             >
-              {pending}{query.data?.truncated ? '+' : ''} {te('appr', 'pending')}
+              {pending}{isBounded(query.data) ? '+' : ''} {te('appr', 'pending')}
             </Badge>
             {latest ? (
               <Badge variant="secondary" className="font-mono text-xs">
@@ -455,11 +465,11 @@ function JournalDomainCard({ summary }: { summary: WorkspaceSummary }) {
     enrolled ? 'journal-ops' : 'workspace-journal:false',
   );
   const operations = query.data?.operations ?? [];
-  const latest = query.data?.truncated
+  const latest = isBounded(query.data)
     ? null
     : latestBy(operations, (operation) => operation.createdAt);
   const count = summary.counts.journalOperations
-    ?? boundedCount(operations.length, query.data?.truncated);
+    ?? boundedCount(operations.length, isBounded(query.data));
   return (
     <DomainCard
       title={t('nav.journal')}
@@ -539,11 +549,11 @@ function CapturesDomainCard({ summary }: { summary: WorkspaceSummary }) {
     enrolled ? 'captures' : 'workspace-captures:false',
   );
   const captures = query.data?.captures ?? [];
-  const latest = query.data?.truncated
+  const latest = isBounded(query.data)
     ? null
     : latestBy(captures, (capture) => capture.record?.capturedAt);
   const count = summary.counts.captures
-    ?? boundedCount(captures.length, query.data?.truncated);
+    ?? boundedCount(captures.length, isBounded(query.data));
   return (
     <DomainCard
       title={t('nav.captures')}
@@ -668,7 +678,7 @@ function ReportsDomainCard() {
       onRetry={query.reload}
     >
       <Metric
-        value={boundedCount(reports.length, query.data?.truncated)}
+        value={boundedCount(reports.length, isBounded(query.data))}
         detail={reports.length === 0 ? t('reports.empty') : undefined}
       >
         {reports[0] ? (

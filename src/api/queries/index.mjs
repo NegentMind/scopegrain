@@ -691,8 +691,17 @@ export function createApiQueries(ctx, options = {}) {
     const names = fs.readdirSync(dir).sort()
       .filter((n) => PLAN_DOC_RE.test(n));
     const scannedNames = names.slice(0, LIMITS.dirScanCap);
+    // Filter to readable files BEFORE paginating (405 P8): slicing raw
+    // names first let a page of symlinks/directories surface as 0 docs
+    // with truncated:true, which clients treat as exhausted — hiding
+    // every real doc behind it. The per-file guard in the loop below
+    // stays as the race net; total/scanTruncated keep name semantics.
+    const candidates = scannedNames.filter((name) => {
+      const fst = lstatOrNull(resolveInside(dir, name, 'plan doc'));
+      return fst !== null && !fst.isSymbolicLink() && fst.isFile();
+    });
     const pageNames = limit === undefined
-      ? scannedNames : scannedNames.slice(offset, offset + limit);
+      ? candidates : candidates.slice(offset, offset + limit);
     for (const name of pageNames) {
       const file = resolveInside(dir, name, 'plan doc');
       const fst = lstatOrNull(file);
@@ -713,7 +722,7 @@ export function createApiQueries(ctx, options = {}) {
     }
     out.scanTruncated = names.length > LIMITS.dirScanCap;
     out.truncated = limit !== undefined
-      && offset + pageNames.length < scannedNames.length;
+      && offset + pageNames.length < candidates.length;
     out.total = names.length;
     return out;
   }
@@ -2138,6 +2147,9 @@ export function createApiQueries(ctx, options = {}) {
       tasks: nodes,
       tasksTotal: all.length,
       truncated: offset + nodes.length < all.length,
+      // listTasks has no scan cap; the field exists for shape parity
+      // with plans (405 P5), so consumers can key off either flag pair.
+      scanTruncated: false,
     };
   }
 

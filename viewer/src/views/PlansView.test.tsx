@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -924,6 +924,29 @@ describe('PlansView per-section degradation (BC-VD-001)', () => {
     expect(screen.queryByText('No plans recorded.')).not.toBeInTheDocument();
     // The docs section keeps rendering its own empty state.
     expect(screen.getByText('Plan files')).toBeInTheDocument();
+    expect(screen.getByText('No plan files recorded.')).toBeInTheDocument();
+  });
+
+  it('keeps the empty state plus an inline error when a reload fails after an empty successful load (405 P4)', async () => {
+    let fail = false;
+    vi.spyOn(api, 'plans').mockImplementation(async () => {
+      if (fail) throw new Error('plans reload down');
+      return { plans: [], malformed: [], truncated: false, total: 0 };
+    });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({ docs: [], truncated: false });
+    renderPlans();
+
+    expect(await screen.findByText('No plans recorded.')).toBeInTheDocument();
+
+    fail = true;
+    act(() => {
+      window.dispatchEvent(new Event('sg:api-reload'));
+    });
+    expect(await screen.findByText(/plans reload down/)).toBeInTheDocument();
+    // Empty-but-loaded: the semantic section keeps its empty state with
+    // the error inline below it (never a full-section ErrorBox swap),
+    // and the docs section is not blanked either.
+    expect(screen.getByText('No plans recorded.')).toBeInTheDocument();
     expect(screen.getByText('No plan files recorded.')).toBeInTheDocument();
   });
 });

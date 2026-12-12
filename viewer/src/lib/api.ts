@@ -1223,16 +1223,23 @@ export const api = {
     request<TaskDoc>(`/api/tasks/${encodeURIComponent(id)}/doc`),
   taskLinkSuggestions: () =>
     request<LinkSuggestions>('/api/tasks/link-suggest'),
+  // 405 P3: an explicit offset is never silently dropped. Without a
+  // limit it travels on its own (?offset=) and the server applies its
+  // default page limit; no limit and offset 0 sends no params at all
+  // (the legacy unpaged full list).
   plans: (limit?: number, offset = 0) =>
-    request<PlanList>('/api/plans' + (limit === undefined ? ''
+    request<PlanList>('/api/plans' + (limit === undefined && offset === 0 ? ''
+      : limit === undefined ? `?offset=${encodeURIComponent(offset)}`
       : `?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`)),
   graphFiles: (limit = 500, offset = 0) =>
     request<GraphFiles>(
       `/api/graph/files?limit=${encodeURIComponent(limit)}` +
       `&offset=${encodeURIComponent(offset)}`),
+  // Same offset contract as plans() above (405 P3).
   planDocs: (limit?: number, offset = 0) =>
     request<{ docs: PlanDocSummary[]; truncated?: boolean; total?: number; scanTruncated?: boolean }>(
-      '/api/plan-docs' + (limit === undefined ? ''
+      '/api/plan-docs' + (limit === undefined && offset === 0 ? ''
+        : limit === undefined ? `?offset=${encodeURIComponent(offset)}`
         : `?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`)),
   planDoc: (name: string) =>
     request<PlanDoc>(`/api/plan-docs/${encodeURIComponent(name)}`),

@@ -144,6 +144,39 @@ describe('usePagedList', () => {
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 
+  it('exposes hasLoaded: true after an empty successful load, and keeps it across a failed reload (405 P4)', async () => {
+    let fail = false;
+    const fetchPage = vi.fn(async () => {
+      if (fail) throw new Error('down');
+      return page([], [], false);
+    });
+    const { result } = renderHook(() => usePagedList<Row, Bad>({
+      fetchPage, pageSize: 2, getKey: (r) => r.id,
+    }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasLoaded).toBe(true);
+    expect(result.current.items).toEqual([]);
+
+    fail = true;
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    // Loaded-empty + failed reload: views must keep the empty state with
+    // an inline error, not swap to a full-section ErrorBox.
+    expect(result.current.hasLoaded).toBe(true);
+    expect(result.current.items).toEqual([]);
+  });
+
+  it('hasLoaded stays false when the first load fails (405 P4)', async () => {
+    const fetchPage = vi.fn(async () => {
+      throw new Error('down');
+    });
+    const { result } = renderHook(() => usePagedList<Row, Bad>({
+      fetchPage, pageSize: 2, getKey: (r) => r.id,
+    }));
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.hasLoaded).toBe(false);
+  });
+
   it('a failed loadMore keeps loaded items and retries the same offset', async () => {
     let failPage2 = true;
     const fetchPage = vi.fn(async (_limit: number, offset: number) => {
