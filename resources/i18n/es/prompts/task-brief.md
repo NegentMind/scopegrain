@@ -39,6 +39,15 @@ de retorno: el bloque RESULT por `session-recitation` (más las preguntas
 abiertas como entradas `BLOCKER:`) — un delegado despachado sin contrato de
 retorno es inverificable.
 
+Cuando un brief delega trabajo en formato story, construir la story desde
+`templates/task-story.md` y enlazarla desde el brief. La story es solo una
+declaración de intención legible por personas: no porta estado de ciclo de
+vida, revisión, verificación ni veredicto de revisión propios, y no es un
+segundo formato de registro de tarea. El registro vivo V3 y sus transiciones
+de ciclo de vida siguen siendo la única autoridad sobre alcance, contrato,
+verificación y revisión; ante cualquier conflicto prevalece el registro y
+la story se corrige o se descarta.
+
 Cuando un brief entrega la continuidad a una sesión, agente o máquina
 nueva — o una sesión contaminada se descarta y se reabre fresca — esa
 transferencia es un handoff, no este sobre por sí solo: seguir el contrato

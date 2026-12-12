@@ -35,6 +35,15 @@ the RESULT envelope below (its fields map onto the RESULT block of
 `session-recitation`) — a delegate dispatched without a return contract
 is unverifiable.
 
+When a brief delegates work in story format, build the story from
+`templates/task-story.md` and link it from the brief. The story is a
+human-readable statement of intent only: it carries no lifecycle state,
+revision, verification or review verdict of its own and is not a second
+task-record format. The live V3 task record and its lifecycle transitions
+remain the sole authority for scope, contract, verification and review;
+on any conflict the record prevails and the story is corrected or
+discarded.
+
 ## Delegate RESULT envelope (return contract)
 
 The delegate answers with exactly these five sections, in this order:
