@@ -56,17 +56,28 @@ function same(a, b) {
 // waived, legacy-declared, same-context-declared, invalid, or
 // separate-registered. 'separate-registered' means distinct existing session
 // records, and the author-side session belongs to the reviewed task.
+// Identity honesty (task 288): every state carries an explicit attestation
+// classification. `attestation: 'declared'` and `authenticated: false` are
+// unconditional -- session resolution mechanically verifies record
+// existence/distinctness/task binding, never who the human or agent behind
+// a context label is. `mechanicallyVerified` names exactly what was proven;
+// legacy label-only states prove nothing mechanically and stay readable as
+// grandfathered declared attestations (doctor reports them as warnings).
+const DECLARED = { attestation: 'declared', authenticated: false };
 export function inspectReviewIndependence(ctx, task, review) {
   if (!review || typeof review !== 'object') {
     return { state: 'absent', ok: false, code: 'REVIEW_ABSENT',
+      ...DECLARED, mechanicallyVerified: [],
       detail: 'task carries no review evidence' };
   }
   if (review.mode === 'waived') {
     return { state: 'waived', ok: true, code: 'REVIEW_WAIVED',
+      ...DECLARED, mechanicallyVerified: [],
       detail: 'independence explicitly waived by owner evidence' };
   }
   if (review.mode !== 'fresh') {
     return { state: 'invalid', ok: false, code: 'REVIEW_MODE_INVALID',
+      ...DECLARED, mechanicallyVerified: [],
       detail: 'review mode is not fresh or waived' };
   }
   if (review.schemaVersion !== 2) {
@@ -75,18 +86,25 @@ export function inspectReviewIndependence(ctx, task, review) {
       state: sameContext ? 'same-context-declared' : 'legacy-declared',
       ok: !sameContext,
       code: sameContext ? 'REVIEW_SAME_CONTEXT' : 'REVIEW_CONTEXTS_UNREGISTERED',
+      ...DECLARED, mechanicallyVerified: [],
       detail: sameContext
-        ? 'legacy labels declare same-context review'
-        : 'legacy labels differ but no registered context ids are recorded',
+        ? 'legacy labels declare same-context review (declared attestation, not authenticated identity)'
+        : 'legacy labels differ but no registered context ids are recorded (declared attestation, not authenticated identity)',
     };
   }
   try {
     validateRegisteredReviewContexts(ctx, task, review);
     return { state: 'separate-registered', ok: true,
       code: 'REVIEW_CONTEXTS_REGISTERED',
-      detail: 'author and reviewer context ids resolve to distinct registered sessions' };
+      ...DECLARED,
+      mechanicallyVerified: [
+        'author-reviewer-session-distinctness',
+        'author-session-task-binding',
+      ],
+      detail: 'author and reviewer context ids resolve to distinct registered sessions (declared attestation, not authenticated identity)' };
   } catch (e) {
     return { state: 'invalid', ok: false, code: e.code ?? 'INVALID_EVIDENCE',
+      ...DECLARED, mechanicallyVerified: [],
       detail: e.message };
   }
 }
@@ -110,16 +128,17 @@ export function validateRegisteredReviewContexts(ctx, task, review) {
   // task; requiring a taskId would falsely claim a host identity boundary.
   // Existence plus distinctness is the registered separation this contract
   // can machine-check honestly.
+  // Resolved against registered session records; the context labels remain
+  // declared attestations -- `sessionRegistered` proves the record exists,
+  // never authenticated identity (task 288; federated identity is task 447).
+  const resolved = (session) => ({
+    id: session.id.toLowerCase(), taskId: session.taskId.toLowerCase(),
+    sessionRegistered: true, attestation: 'declared', authenticated: false,
+    journaledOwnership: lstatOrNull(path.join(
+      ctx.projectRoot, ...`${ctx.config.paths.state}/session-ownership/${session.id.toLowerCase()}.json`.split('/'))) !== null,
+  });
   return {
-    authorContext: {
-      id: author.id.toLowerCase(), taskId: author.taskId.toLowerCase(),
-      journaledOwnership: lstatOrNull(path.join(
-        ctx.projectRoot, ...`${ctx.config.paths.state}/session-ownership/${author.id.toLowerCase()}.json`.split('/'))) !== null,
-    },
-    reviewerContext: {
-      id: reviewer.id.toLowerCase(), taskId: reviewer.taskId.toLowerCase(),
-      journaledOwnership: lstatOrNull(path.join(
-        ctx.projectRoot, ...`${ctx.config.paths.state}/session-ownership/${reviewer.id.toLowerCase()}.json`.split('/'))) !== null,
-    },
+    authorContext: resolved(author),
+    reviewerContext: resolved(reviewer),
   };
 }

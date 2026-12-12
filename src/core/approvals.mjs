@@ -20,6 +20,7 @@ import { canonicalDigest, canonicalJSON, taskStaticProjection }
   from './digests.mjs';
 import { getArtifact, isCanonicalTime } from './artifacts.mjs';
 import { getTask } from './tasks.mjs';
+import { validateSessionShape } from './sessions.mjs';
 import { getPlan } from './plans.mjs';
 import { getSpecification } from './specifications.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
@@ -63,7 +64,7 @@ const DESCRIBE_KEYS = new Set(['kind', 'artifactKind', 'id']);
 const PREPARE_KEYS = new Set(['target']);
 const ANSWER_KEYS = new Set([
   'id', 'answer', 'expectedRevision', 'expectedTargetDigest', 'actor',
-  'comment',
+  'comment', 'actorSessionId',
 ]);
 const APPROVAL_KEYS = new Set([
   'schemaVersion', 'id', 'revision', 'target', 'status', 'question',
@@ -296,6 +297,62 @@ function validateTargetInput(target) {
   }
 }
 
+// Actor identity honesty (task 288): `actor` is a declared label, never
+// authenticated identity. An optional `actorSessionId` adds only what can
+// be checked mechanically today -- the named session record exists under
+// the state sessions path (shape-valid, id matching the filename), and for
+// a task target that session is registered for that task -- mirroring the
+// FP2 trigger-provenance predicate (task 655) and the schemaVersion-2
+// review-context resolution. That proves record existence/binding, not who
+// the actor is; federated authentication is task 447. Absent/null keeps the
+// legacy declared-only path byte-identical.
+function assertActorSessionIdInput(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || !UUID_RE.test(value)) {
+    throw err('APPROVAL_INVALID',
+      'actorSessionId must be a registered session UUID or null '
+      + '(declared actor is never authenticated)');
+  }
+  return value.toLowerCase();
+}
+
+function readRegisteredActorSession(ctx, id) {
+  const rel = `${ctx.config.paths.state}/sessions/${id}.json`;
+  const abs = resolveInside(ctx.projectRoot, rel, 'approval actor session');
+  const st = lstatOrNull(abs);
+  if (!st || st.isSymbolicLink() || !st.isFile()) {
+    throw err('APPROVAL_INVALID',
+      `actorSessionId is not a registered session: ${id}`);
+  }
+  const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('APPROVAL_INVALID',
+      `actorSessionId session exceeds document limit: ${id}`);
+  }
+  let session;
+  try {
+    session = validateSessionShape(JSON.parse(decodeUtf8Strict(
+      limited.content, 'APPROVAL_MALFORMED', rel)), `approval actor session ${id}`);
+  } catch (e) {
+    if (e && e.code === 'APPROVAL_INVALID') throw e;
+    throw err('APPROVAL_INVALID',
+      `actorSessionId is not a registered session: ${id}: ${e.message}`);
+  }
+  if (session.id.toLowerCase() !== id) {
+    throw err('APPROVAL_INVALID',
+      `actorSessionId session id mismatch: ${id}`);
+  }
+  return session;
+}
+
+// Non-throwing resolution for inspection: a dangling or malformed session
+// in a stored record reports as unregistered, never throws -- legacy and
+// dangling records stay readable as grandfathered declared attestations.
+function tryReadRegisteredActorSession(ctx, id) {
+  try { return readRegisteredActorSession(ctx, id); }
+  catch { return null; }
+}
+
 function approvalFile(ctx, digest) {
   const rel = `${ctx.config.paths.decisions}/approvals/${digest}.json`;
   return { rel, abs: resolveInside(ctx.projectRoot, rel, 'approval file') };
@@ -418,8 +475,17 @@ export function validateApprovalShape(a, label = 'approval') {
   let prevStatus = null;
   for (let i = 0; i < a.history.length; i += 1) {
     const h = a.history[i];
+    // Legacy answered events carry exactly 7 keys; task 288 adds an
+    // optional 8th (`actorSessionId`, UUID form only -- registration is
+    // re-checked at inspection, never assumed from stored shape, so a
+    // dangling id stays readable as a grandfathered declaration).
+    const keyCount = h !== null && typeof h === 'object' && !Array.isArray(h)
+      ? Object.keys(h).length : -1;
     if (h === null || typeof h !== 'object' || Array.isArray(h)
-        || Object.keys(h).length !== 7
+        || !((i === 0 && keyCount === 7) || (i > 0 && (keyCount === 7 || keyCount === 8)))
+        || (Object.hasOwn(h, 'actorSessionId')
+          && (i === 0 || typeof h.actorSessionId !== 'string'
+            || !UUID_RE.test(h.actorSessionId)))
         || !isCanonicalTime(h.at)
         || h.revision !== i
         || !STATUSES.has(h.status)) {
@@ -468,6 +534,53 @@ export function validateApprovalShape(a, label = 'approval') {
       `${label} top fields must mirror first/last history`);
   }
   return a;
+}
+
+// Non-throwing actor-attestation classification for reporting (task 288).
+// Every approval is a declared attestation (`authenticated: false` always):
+// the actor label is never authenticated identity. `mechanicallyVerified`
+// per answered event names only what session resolution proved at
+// inspection time -- registered session existence, plus binding to the
+// target when the target is a task -- and is empty for legacy label-only
+// events and for dangling actorSessionId values.
+export function inspectApprovalActorAttestation(ctx, approval) {
+  const actors = [];
+  const verified = new Set();
+  const history = approval !== null && typeof approval === 'object'
+    && Array.isArray(approval.history) ? approval.history : [];
+  for (const h of history) {
+    if (h === null || typeof h !== 'object' || h.event !== 'answered') continue;
+    const actorSessionId = typeof h.actorSessionId === 'string'
+      ? h.actorSessionId.toLowerCase() : null;
+    const session = actorSessionId
+      ? tryReadRegisteredActorSession(ctx, actorSessionId) : null;
+    const mechanicallyVerified = [];
+    if (session) {
+      mechanicallyVerified.push('actor-session-registered');
+      if (approval.target?.kind === 'task'
+          && typeof approval.target.id === 'string'
+          && session.taskId.toLowerCase() === approval.target.id.toLowerCase()) {
+        mechanicallyVerified.push('actor-session-bound-to-target-task');
+      }
+      for (const v of mechanicallyVerified) verified.add(v);
+    }
+    actors.push({
+      revision: h.revision,
+      actor: typeof h.actor === 'string' ? h.actor : null,
+      actorSessionId,
+      attestation: 'declared',
+      authenticated: false,
+      sessionRegistered: session !== null,
+      sessionTaskId: session ? session.taskId.toLowerCase() : null,
+      mechanicallyVerified,
+    });
+  }
+  return {
+    attestation: 'declared',
+    authenticated: false,
+    mechanicallyVerified: [...verified],
+    actors,
+  };
 }
 
 export function getApproval(ctx, id) {
@@ -532,6 +645,7 @@ export function prepareApprovalAnswer(ctx, input) {
     throw err('APPROVAL_INVALID',
       'actor must be a non-empty string (declared, not authenticated)');
   }
+  assertActorSessionIdInput(input.actorSessionId); // shape before any lookup
   if (input.comment !== undefined
       && (input.comment !== null && typeof input.comment !== 'string')) {
     throw err('APPROVAL_INVALID', 'comment must be a string or null');
@@ -570,6 +684,21 @@ function buildAnsweredApproval(ctx, a, input, at, { checkRevision = true } = {})
     throw err('APPROVAL_STALE_TARGET',
       'target content or scope drifted since the approval was created');
   }
+  // Mechanical actor-session binding (task 288): a supplied actorSessionId
+  // must resolve to a registered session; for a task target it must be
+  // registered for that task (the review author-session binding, mirrored).
+  // For plan/artifact targets a session is per-task by construction, so
+  // only existence is mechanically checkable -- recorded honestly as such
+  // by inspectApprovalActorAttestation. Absent/null: declared label only.
+  const actorSessionId = assertActorSessionIdInput(input.actorSessionId);
+  if (actorSessionId !== null) {
+    const session = readRegisteredActorSession(ctx, actorSessionId);
+    if (a.target.kind === 'task'
+        && session.taskId.toLowerCase() !== a.target.id.toLowerCase()) {
+      throw err('APPROVAL_INVALID',
+        'actorSessionId session is not registered for the target task');
+    }
+  }
   const { answer, actor, comment } = input;
   const pending = a.status === 'pending';
   if (answer === 'revoke' && a.status !== 'approved') {
@@ -596,6 +725,7 @@ function buildAnsweredApproval(ctx, a, input, at, { checkRevision = true } = {})
       at, event: 'answered', revision: a.revision + 1,
       status: ANSWER_STATUS.get(answer),
       actor, answer, comment: comment ?? null,
+      ...(actorSessionId !== null ? { actorSessionId } : {}),
     }],
   };
   validateApprovalShape(next, 'approval(next)');
@@ -887,6 +1017,7 @@ export function createOwnedApprovalStore(ctx, options) {
       throw err('APPROVAL_INVALID',
         'actor must be a non-empty string (declared, not authenticated)');
     }
+    assertActorSessionIdInput(input.actorSessionId); // shape before journal
     if (input.comment !== undefined
         && (input.comment !== null && typeof input.comment !== 'string')) {
       throw err('APPROVAL_INVALID', 'comment must be a string or null');
@@ -963,7 +1094,7 @@ const AUTO_APPROVE_REL = 'policy/auto-approve.json';
 const AUTO_RULE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const BATCH_ANSWERS = new Set(['approve', 'reject', 'decline', 'custom']);
 const BATCH_INPUT_KEYS = new Set(
-  ['match', 'ids', 'answer', 'actor', 'comment']);
+  ['match', 'ids', 'answer', 'actor', 'comment', 'actorSessionId']);
 const MATCH_KEYS = new Set(['status', 'kind', 'artifactKind']);
 const BATCH_MAX = 200;
 const STORE_SCAN_CAP = 4096;
@@ -1145,6 +1276,7 @@ function validateBatchInput(input) {
     throw err('APPROVAL_INVALID',
       'actor must be a non-empty string (declared, not authenticated)');
   }
+  assertActorSessionIdInput(input.actorSessionId); // shape; registration re-checked per item
   if (input.comment !== undefined && input.comment !== null
       && typeof input.comment !== 'string') {
     throw err('APPROVAL_INVALID', 'comment must be a string or null');
@@ -1232,6 +1364,8 @@ function planApprovalBatch(ctx, input, { installRoot }) {
       expectedRevision: a.revision,
       expectedTargetDigest: a.target.digest,
       actor: input.actor,
+      ...(input.actorSessionId != null
+        ? { actorSessionId: input.actorSessionId } : {}),
       comment: [input.comment, `rule:${rule.id}`]
         .filter((v) => typeof v === 'string' && v.trim() !== '')
         .join(' | '),
