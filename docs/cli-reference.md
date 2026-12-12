@@ -1388,9 +1388,10 @@ La propuesta distingue lo que de verdad decide con dos campos.
 aplica su veredicto; `gateKind: 'declarative'` significa que solo se
 declara politica del host y el gate nunca se consulta; `gateKind: null`
 significa que no hay superficie verificada y no se emite fragmento.
-`shell` (`'posix'` | `'cmd'` | `null`) identifica la gramatica con la que
-se genero el comando: es machine-local, no portable entre sistemas, y no
-se emite variante PowerShell. Detalle por host en
+`shell` (`'posix'` | `'cmd'` | `'powershell'` | `null`) identifica la
+gramatica con la que se genero el comando: es machine-local, no portable
+entre sistemas; por defecto no se emite variante PowerShell (solo con
+`shell` explicita). Detalle por host en
 [native-hosts](native-hosts.md).
 
 El alcance es solo clase edicion; shell, red, MCP y UI nativa quedan

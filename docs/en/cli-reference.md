@@ -1389,9 +1389,10 @@ The proposal separates what actually decides with two fields.
 verdict; `gateKind: 'declarative'` means only host policy is declared and
 the gate is never consulted; `gateKind: null` means no verified surface
 exists and no fragment is emitted. `shell` (`'posix'` | `'cmd'` |
-`null`) identifies the grammar the command was generated in: it is
-machine-local, not portable across systems, and no PowerShell variant is
-emitted. Per-host detail in [native-hosts](../native-hosts.md).
+`'powershell'` | `null`) identifies the grammar the command was generated
+in: it is machine-local, not portable across systems; by default no
+PowerShell variant is emitted (only with an explicit `shell`). Per-host
+detail in [native-hosts](../native-hosts.md).
 
 The scope is edit-class only; shell, network, MCP and native UI actions
 are out of scope. The mechanism uses the project active task (or

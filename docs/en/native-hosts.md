@@ -683,11 +683,14 @@ was no gate evaluation to record.
 `gateKind: 'declarative'` means only host policy is declared (Codex,
 `approval_policy = "on-request"`) and the gate is never consulted;
 `gateKind: null` means no verified surface exists and no fragment is
-emitted. `shell` (`'posix'` | `'cmd'` | `null`) identifies the grammar the
-command was generated for: it is machine-local, not portable across
-systems, and Claude's wrapper remaps every non-zero code to 2 in both
-grammars. No PowerShell variant is emitted; a host that runs hook commands
-through PowerShell must translate the wrapper or keep the POSIX one.
+emitted. `shell` (`'posix'` | `'cmd'` | `'powershell'` | `null`) identifies
+the grammar the command was generated for: it is machine-local, not
+portable across systems, and Claude's wrapper remaps every non-zero code
+to 2 in both grammars. By default (platform inference) no PowerShell
+variant is emitted —only `posix`/`cmd`—; with an explicit
+`shell: 'powershell'`/`'pwsh'` the proposal does emit the PowerShell
+variant, and a host on another shell must regenerate, not copy, the
+wrapper.
 
 Hook time budget: the hook declares `timeout: 15` s and the bridge limits
 its own wait for `task gate` to 8 s, with a margin derived from the

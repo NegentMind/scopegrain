@@ -677,11 +677,13 @@ sin cambiar el codigo del fallback.
 `gateKind: 'declarative'` significa que solo se declara politica del host
 (Codex, `approval_policy = "on-request"`) y el gate nunca se consulta;
 `gateKind: null` significa que no hay superficie verificada y no se emite
-fragmento. `shell` (`'posix'` | `'cmd'` | `null`) identifica la gramatica
-con la que se genero el comando: es machine-local, no portable entre
-sistemas, y el wrapper de Claude remapea todo codigo no-cero a 2 en ambas
-gramaticas. No se emite variante PowerShell; un host que ejecute hooks a
-traves de PowerShell debe traducir el wrapper o conservar el POSIX.
+fragmento. `shell` (`'posix'` | `'cmd'` | `'powershell'` | `null`)
+identifica la gramatica con la que se genero el comando: es machine-local,
+no portable entre sistemas, y el wrapper de Claude remapea todo codigo
+no-cero a 2 en ambas gramaticas. Por defecto (inferencia por plataforma) no
+se emite variante PowerShell —solo `posix`/`cmd`—; con `shell` explicita
+`'powershell'`/`'pwsh'` la propuesta si emite la variante PowerShell, y un
+host con otra shell debe regenerar, no copiar, el wrapper.
 
 Presupuesto de tiempo del hook: el hook declara `timeout: 15` s y el bridge
 limita su propia espera de `task gate` a 8 s, con un margen derivado del

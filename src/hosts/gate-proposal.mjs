@@ -607,10 +607,43 @@ function isWindowsShell(platform) {
   return platform === 'win32' || platform === 'cmd';
 }
 
+function isPowerShellShell(platform) {
+  return platform === 'powershell' || platform === 'pwsh';
+}
+
+// Canonical shell grammar for a platform id or grammar name. Before task
+// 273, 'powershell'/'pwsh' were indistinguishable from any other non-Windows
+// token and silently fell through to the POSIX grammar: a Windows host that
+// executes hooks through PowerShell received `out=$(...); ... printf ...`
+// with no warning. PowerShell is now its own grammar, emitted only when the
+// caller names it mechanically (platform token or explicit proposal shell).
+function shellGrammar(platform = process.platform) {
+  if (isPowerShellShell(platform)) return 'powershell';
+  return isWindowsShell(platform) ? 'cmd' : 'posix';
+}
+
+// An explicit proposal shell must name a grammar this module can emit.
+// Anything else is a typed error — never a silent fallback wrapper in
+// another shell's grammar. Absent input keeps the historical inference
+// from the rendering machine's platform.
+function resolveExplicitShell(shell) {
+  if (shell === undefined) return shellGrammar();
+  if (isPowerShellShell(shell)) return 'powershell';
+  if (isWindowsShell(shell)) return 'cmd';
+  if (shell === 'posix' || shell === 'linux' || shell === 'darwin') return 'posix';
+  throw err('INVALID_ADAPTER_INPUT',
+    `unsupported hook shell '${String(shell)}'; supported: cmd, posix, powershell`);
+}
+
 function quoteFor(platform, absPath) {
   if (/[\r\n]/.test(absPath)) {
     throw err('INVALID_ADAPTER_INPUT',
       'hook bridge path must not contain a newline');
+  }
+  if (isPowerShellShell(platform)) {
+    // Single-quoted PowerShell strings are literal ($, ", % pass through
+    // unexpanded); an embedded single quote escapes by doubling.
+    return `'${absPath.replace(/'/g, "''")}'`;
   }
   if (isWindowsShell(platform)) {
     if (/["%!]/.test(absPath)) {
@@ -625,7 +658,7 @@ function quoteFor(platform, absPath) {
 // The shell grammar of an emitted command, disclosed so a proposal is never
 // read as shell-agnostic.
 function shellKind(platform = process.platform) {
-  return isWindowsShell(platform) ? 'cmd' : 'posix';
+  return shellGrammar(platform);
 }
 
 export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) {
@@ -638,14 +671,21 @@ export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) 
   // Neither form can cover a host kill: the shell dies with the hook.
   const decision = host === 'devin' ? 'block' : 'deny';
   const json = `{"decision":"${decision}","reason":"scopegrain gate bridge failed"}`;
+  if (isPowerShellShell(platform)) {
+    // PowerShell needs the call operator before a quoted executable, and
+    // captures native stdout by assignment. $LASTEXITCODE is the native
+    // exit code (unset when the command cannot start, which also fails
+    // closed). The JSON literal carries no single quote by construction.
+    return `$sgOut = & ${primary}; if ($LASTEXITCODE -ne 0 -or -not $sgOut) { '${json}' } else { $sgOut }`;
+  }
   if (isWindowsShell(platform)) return `${primary} || echo ${json}`;
   return `out=$(${primary}); s=$?; if [ "$s" -ne 0 ] || [ -z "$out" ];`
     + ` then printf '%s\\n' ${posixShellQuote(json)};`
     + ' else printf \'%s\\n\' "$out"; fi';
 }
 
-function bridgeCommand(bridgeAbs, host) {
-  return bridgeHookCommand(bridgeAbs, host, process.platform);
+function bridgeCommand(bridgeAbs, host, platform = process.platform) {
+  return bridgeHookCommand(bridgeAbs, host, platform);
 }
 
 function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
@@ -706,7 +746,7 @@ function marginNote(margin) {
     + 'the host prints no decision, so this margin is the only defence';
 }
 
-function devinHooks(bridgeAbs) {
+function devinHooks(bridgeAbs, platform = process.platform) {
   return {
     PreToolUse: [
       {
@@ -714,7 +754,7 @@ function devinHooks(bridgeAbs) {
         hooks: [
           {
             type: 'command',
-            command: bridgeCommand(bridgeAbs, 'devin'),
+            command: bridgeCommand(bridgeAbs, 'devin', platform),
             timeout: HOOK_TIMEOUT_SECONDS,
           },
         ],
@@ -723,7 +763,7 @@ function devinHooks(bridgeAbs) {
   };
 }
 
-function antigravityHooks(bridgeAbs) {
+function antigravityHooks(bridgeAbs, platform = process.platform) {
   return {
     'scopegrain-gate': {
       PreToolUse: [
@@ -732,7 +772,7 @@ function antigravityHooks(bridgeAbs) {
           hooks: [
             {
               type: 'command',
-              command: bridgeCommand(bridgeAbs, 'antigravity'),
+              command: bridgeCommand(bridgeAbs, 'antigravity', platform),
               timeout: HOOK_TIMEOUT_SECONDS,
             },
           ],
@@ -778,7 +818,7 @@ function gateEntry({
 // the proposal source inside the harness-owned integrations tree. Both are
 // whole new project-local files and fit the create-only activation contract.
 export function renderGateArtifacts({
-  configRel, projectRoot, installRoot = INSTALL_ROOT, hosts = [], toolRisk,
+  configRel, projectRoot, installRoot = INSTALL_ROOT, hosts = [], toolRisk, shell,
 }) {
   // Task 370: the risk hold is an explicit opt-in (`toolRisk: { minRisk }`)
   // and this slice wires it for OpenCode only. Absent/invalid input either
@@ -786,6 +826,9 @@ export function renderGateArtifacts({
   const risk = normalizeToolRisk(toolRisk);
   const selected = GATE_HOSTS.filter((host) => hosts.includes(host));
   if (selected.length === 0) return { files: [], entries: [] };
+  // Explicit shell grammar for the command-hook wrappers (task 273);
+  // absent input resolves to the rendering machine's platform grammar.
+  const grammar = resolveExplicitShell(shell);
   assertMachineRoot(projectRoot);
   const prefix = cfgPrefix(configRel);
   const files = [];
@@ -824,14 +867,14 @@ export function renderGateArtifacts({
     const rel = `${prefix}integrations/native/devin/.devin/hooks.v1.json`;
     files.push({
       rel,
-      content: JSON.stringify(devinHooks(bridgeAbs), null, 2) + '\n',
+      content: JSON.stringify(devinHooks(bridgeAbs, grammar), null, 2) + '\n',
     });
     entries.push(gateEntry({
       host: 'devin', source: rel, destination: '.devin/hooks.v1.json',
       sharedConfig: true,
       note: regen + '; Devin blocks through the emitted decision JSON because '
         + 'non-zero exits other than 2 are non-blocking; '
-        + `${shellKind()} shell wrapper; ${marginNote(margin)}`,
+        + `${shellKind(grammar)} shell wrapper; ${marginNote(margin)}`,
     }));
   }
 
@@ -840,14 +883,14 @@ export function renderGateArtifacts({
     const rel = `${prefix}integrations/native/antigravity/.agents/hooks.json`;
     files.push({
       rel,
-      content: JSON.stringify(antigravityHooks(bridgeAbs), null, 2) + '\n',
+      content: JSON.stringify(antigravityHooks(bridgeAbs, grammar), null, 2) + '\n',
     });
     entries.push(gateEntry({
       host: 'antigravity', source: rel, destination: '.agents/hooks.json',
       variant: 'app-cli', surfaces: ['app', 'cli'], sharedConfig: true,
       note: regen + '; Antigravity command hooks are fail-open on non-zero, '
         + 'so the bridge always exits 0 with an explicit allow/deny/force_ask decision; '
-        + `${shellKind()} shell wrapper; ${marginNote(margin)}`,
+        + `${shellKind(grammar)} shell wrapper; ${marginNote(margin)}`,
     }));
   }
 
@@ -889,9 +932,9 @@ function posixShellQuote(value) {
 }
 
 // One wrapper per shell grammar, selected by the platform of the machine
-// doing the render (the proposal is machine-local anyway). Both remap every
-// non-zero gate exit — including 3, require-gate — to the single blocking
-// code Claude honours.
+// doing the render (the proposal is machine-local anyway) or by an explicit
+// powershell token. All remap every non-zero gate exit — including 3,
+// require-gate — to the single blocking code Claude honours.
 export function claudeGateCommand(
   projectRoot, action, platform = process.platform, installRoot = INSTALL_ROOT,
 ) {
@@ -899,35 +942,48 @@ export function claudeGateCommand(
   const head = `${quoteFor(platform, process.execPath)} `
     + `${quoteFor(platform, bin)} task gate`
     + ` --project ${quoteFor(platform, projectRoot)} - ${action}`;
+  if (isPowerShellShell(platform)) {
+    return `& ${head}; if ($LASTEXITCODE -ne 0) { exit 2 }`;
+  }
   if (isWindowsShell(platform)) return `${head} || exit /b 2`;
   return `${head}; s=$?; [ "$s" -eq 0 ] || exit 2`;
 }
 
-function claudeProposal(ctx) {
-  const shell = shellKind();
+function claudeProposal(ctx, shell) {
+  const grammar = resolveExplicitShell(shell);
   return {
     surface: 'settings.json hooks.PreToolUse',
     mergeTarget: '.claude/settings.json',
     gateKind: 'executable',
-    shell,
+    shell: grammar,
     fragment: {
       hooks: {
         PreToolUse: [
           {
             matcher: 'Edit|Write|MultiEdit|NotebookEdit',
             hooks: [
-              { type: 'command', command: claudeGateCommand(ctx.projectRoot, 'edit') },
+              {
+                type: 'command',
+                command: claudeGateCommand(ctx.projectRoot, 'edit', grammar),
+              },
             ],
           },
         ],
       },
     },
     note: 'manual merge proposal only; the wrapper is generated for the shell '
-      + `of the machine that rendered it (shell: '${shell}' — POSIX \`$?\` vs `
-      + 'cmd.exe `|| exit /b 2`), so regenerate it per platform instead of '
-      + 'copying it. No PowerShell variant is emitted: a host that runs hook '
-      + 'commands through PowerShell must translate the wrapper or keep the '
-      + 'POSIX one. Exit contract: '
+      + (grammar === 'powershell'
+        ? `requested for this proposal (shell: 'powershell' — PowerShell `
+          + `\`& 'node' ...; if ($LASTEXITCODE -ne 0) { exit 2 }\`), so `
+          + 'regenerate it per platform instead of copying it. A PowerShell '
+          + 'variant is emitted here: a host that instead runs hook commands '
+          + 'through cmd.exe or POSIX must regenerate, not copy, this wrapper. '
+        : `of the machine that rendered it (shell: '${grammar}' — POSIX \`$?\` vs `
+          + 'cmd.exe `|| exit /b 2`), so regenerate it per platform instead of '
+          + 'copying it. No PowerShell variant is emitted: a host that runs hook '
+          + 'commands through PowerShell must translate the wrapper or keep the '
+          + 'POSIX one. ')
+      + 'Exit contract: '
       + '0 allow, 2 deny, 3 require-gate. Claude blocks only on exit 2, so '
       + 'the wrapper remaps {1,3} to 2.',
   };
@@ -945,11 +1001,13 @@ function codexProposal() {
   };
 }
 
-function nativeHookProposal(ctx, host, toolRisk) {
+function nativeHookProposal(ctx, host, toolRisk, shell) {
+  const grammar = resolveExplicitShell(shell);
   const { files } = renderGateArtifacts({
     configRel: ctx.configPath,
     projectRoot: ctx.projectRoot,
     hosts: [host],
+    shell: grammar,
     ...(toolRisk === undefined ? {} : { toolRisk }),
   });
   const mergeTarget = host === 'devin' ? '.devin/hooks.v1.json'
@@ -967,7 +1025,7 @@ function nativeHookProposal(ctx, host, toolRisk) {
     mergeTarget,
     gateKind: 'executable',
     // The plugin spawns node directly; the command hooks go through a shell.
-    shell: host === 'opencode' ? null : shellKind(),
+    shell: host === 'opencode' ? null : shellKind(grammar),
     // Task 370: disclosed only where it can take effect (OpenCode). The
     // proposal stays installable only through explicit activation either way.
     ...(host === 'opencode' ? { toolRisk: normalizeToolRisk(toolRisk) } : {}),
@@ -984,10 +1042,11 @@ function nativeHookProposal(ctx, host, toolRisk) {
 // hand-merged shared config that diverges from the proposal reports as not
 // installed instead of claiming a half-truth. Only full-file activation
 // destinations are consulted; shared host config is never written by us.
-function gateInstalled(ctx, host) {
+function gateInstalled(ctx, host, shell) {
   if (!GATE_HOSTS.includes(host)) return false;
   const { files, entries } = renderGateArtifacts({
     configRel: ctx.configPath, projectRoot: ctx.projectRoot, hosts: [host],
+    shell: resolveExplicitShell(shell),
   });
   if (entries.length === 0) return false;
   const sources = new Map(files.map((f) => [f.rel, f.content]));
@@ -1009,11 +1068,15 @@ function gateInstalled(ctx, host) {
 // proposals; every other host remains documented-only with no fabrication.
 // `gateKind` keeps an executable hook apart from a declarative host policy:
 // only the first one actually asks `task gate` for a decision.
-export function gateProposal(ctx, { host, toolRisk }) {
+export function gateProposal(ctx, { host, toolRisk, shell }) {
   if (!KNOWN_HOSTS.includes(host)) {
     throw err('UNKNOWN_HOST',
       `unknown host '${host}'; known: ${KNOWN_HOSTS.join(', ')}`);
   }
+  // Task 273: an explicit shell names the grammar mechanically; an
+  // unrecognised name fails typed here instead of emitting a wrapper in
+  // whichever grammar the rendering machine happens to use.
+  if (shell !== undefined) resolveExplicitShell(shell);
   const base = {
     host,
     channel: 'gate-proposal',
@@ -1037,13 +1100,13 @@ export function gateProposal(ctx, { host, toolRisk }) {
         + ` interception claim. No fragment emitted.`,
     };
   }
-  const proposal = host === 'claude' ? claudeProposal(ctx)
+  const proposal = host === 'claude' ? claudeProposal(ctx, shell)
     : host === 'codex' ? codexProposal()
-    : nativeHookProposal(ctx, host, toolRisk);
+    : nativeHookProposal(ctx, host, toolRisk, shell);
   return {
     ...base,
     status: 'proposal',
-    installed: gateInstalled(ctx, host),
+    installed: gateInstalled(ctx, host, shell),
     // The 0/1/2/3 exit contract belongs to command hooks. The OpenCode
     // plugin returns JSON decisions through permission.evaluate and never
     // sets a process exit code, so printing the contract there would be a
