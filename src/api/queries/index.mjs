@@ -164,6 +164,13 @@ function truncateSummary(value, max) {
 // Shape is unchanged: only the message content is sanitized, and a
 // message with no secret shape is returned byte-identical. The catalog
 // regexes are non-global detectors, so global clones drive the replace.
+// 715: the same boundary treatment extends to the two surfaces 714 left
+// verbatim — the raw {line} tail of worklog-shaped malformed entries
+// (memory/goals/graph maps below; the core emitters in worklog.mjs stay
+// raw for their CLI consumers, the facade is the boundary) and every
+// non-malformed error channel this facade builds (readinessError /
+// wavesError / runStateError, per-item errors, activeTask, vantadb),
+// plus the thrown-error envelope in server.mjs that feeds ErrorBox.
 const SECRET_REDACTED_MARKER = '[redacted]';
 const SECRET_CONTENT_RES_GLOBAL = Object.freeze(
   SECRET_CONTENT_RES.map((re) => new RegExp(
@@ -178,7 +185,9 @@ function redactSecretShapes(text) {
   return out;
 }
 
-function sanitizedErrorPayload(e) {
+// Exported for server.mjs: the thrown-error envelope (ErrorBox channel)
+// is built there, so it sanitizes through this same helper (715).
+export function sanitizedErrorPayload(e) {
   const payload = toErrorPayload(e);
   const next = { ...payload, message: redactSecretShapes(payload.message) };
   if (typeof payload.detail === 'string') {
@@ -189,10 +198,16 @@ function sanitizedErrorPayload(e) {
 
 // Passthrough malformed entries (core listers in plans/graph) keep their
 // shape; only an object error.message (or string error) is sanitized.
+// 715: a string `line` tail on the same entry is raw log content rendered
+// by malformedDetail, so it goes through the same redaction.
 function redactMalformedEntry(entry) {
   if (entry === null || typeof entry !== 'object') return entry;
+  let next = entry;
+  if (typeof entry.line === 'string') {
+    next = { ...next, line: redactSecretShapes(entry.line) };
+  }
   if (typeof entry.error === 'string') {
-    return { ...entry, error: redactSecretShapes(entry.error) };
+    return { ...next, error: redactSecretShapes(entry.error) };
   }
   if (entry.error !== null && typeof entry.error === 'object'
       && typeof entry.error.message === 'string') {
@@ -203,9 +218,9 @@ function redactMalformedEntry(entry) {
     if (typeof entry.error.detail === 'string') {
       error.detail = redactSecretShapes(entry.error.detail);
     }
-    return { ...entry, error };
+    return { ...next, error };
   }
-  return entry;
+  return next;
 }
 
 function redactMalformedEntries(entries) {
@@ -950,7 +965,7 @@ export function createApiQueries(ctx, options = {}) {
       let rec = null;
       let error = null;
       try { rec = getTask(ctx, t.id); } catch (e) {
-        error = toErrorPayload(e);
+        error = sanitizedErrorPayload(e);
       }
       return {
         key: t.key, id: t.id, dependsOn: t.dependsOn,
@@ -989,7 +1004,7 @@ export function createApiQueries(ctx, options = {}) {
         try {
           readiness = nextPlanTasks(ctx, p.key);
         } catch (e) {
-          readinessError = toErrorPayload(e);
+          readinessError = sanitizedErrorPayload(e);
         }
         return {
           key: p.key,
@@ -1050,13 +1065,13 @@ export function createApiQueries(ctx, options = {}) {
     try {
       readiness = nextPlanTasks(ctx, key);
     } catch (e) {
-      readinessError = toErrorPayload(e);
+      readinessError = sanitizedErrorPayload(e);
     }
     try { waves = planWaves(ctx, key); } catch (e) {
-      wavesError = toErrorPayload(e);
+      wavesError = sanitizedErrorPayload(e);
     }
     try { runState = planRunState(ctx, key); } catch (e) {
-      runStateError = toErrorPayload(e);
+      runStateError = sanitizedErrorPayload(e);
     }
     return {
       plan: p,
@@ -1292,7 +1307,7 @@ export function createApiQueries(ctx, options = {}) {
             record: null,
             scope: null,
             locator: null,
-            error: toErrorPayload(e),
+            error: sanitizedErrorPayload(e),
           };
         }
       }, limit, offset, UUID_RE,
@@ -1317,7 +1332,8 @@ export function createApiQueries(ctx, options = {}) {
     return {
       log, entries, truncated, tail: servedTail,
       malformed: malformed.map((m) => ({
-        file: `${log}.jsonl`, code: 'MALFORMED', line: m.line })),
+        file: `${log}.jsonl`, code: 'MALFORMED',
+        line: redactSecretShapes(m.line) })),
     };
   }
 
@@ -1326,7 +1342,8 @@ export function createApiQueries(ctx, options = {}) {
   function goals() {
     const base = listGoals(ctx);
     base.malformed = base.malformed.map((m) => ({
-      file: 'goals.jsonl', code: 'MALFORMED', line: m.line }));
+      file: 'goals.jsonl', code: 'MALFORMED',
+      line: redactSecretShapes(m.line) }));
     const taskDir = resolveInside(ctx.projectRoot,
       ctx.config.paths.tasks, 'paths.tasks');
     const linked = new Map();
@@ -1461,7 +1478,7 @@ export function createApiQueries(ctx, options = {}) {
       const { task: active, source } = getActiveTask(ctx);
       return { task: active ? taskSummary(active) : null, source };
     } catch (e) {
-      return { task: null, source: null, error: toErrorPayload(e) };
+      return { task: null, source: null, error: sanitizedErrorPayload(e) };
     }
   }
 
@@ -2109,7 +2126,7 @@ export function createApiQueries(ctx, options = {}) {
       return { vantadb: status };
     } catch (e) {
       return { vantadb: { configured: false,
-        error: toErrorPayload(e) } };
+        error: sanitizedErrorPayload(e) } };
     }
   }
 
@@ -2244,7 +2261,8 @@ export function createApiQueries(ctx, options = {}) {
         // 366 (4): additive origin marker — the payload declares goal
         // provenance so the viewer need not couple to the file literal.
         ...goalMalformed.map((m) => ({
-          file: 'goals.jsonl', code: 'MALFORMED', line: m.line,
+          file: 'goals.jsonl', code: 'MALFORMED',
+          line: redactSecretShapes(m.line),
           origin: 'goals' })),
       ],
       tasks: nodes,
@@ -2266,7 +2284,7 @@ export function createApiQueries(ctx, options = {}) {
     try {
       runState = planRunState(ctx, key);
     } catch (e) {
-      runStateError = toErrorPayload(e);
+      runStateError = sanitizedErrorPayload(e);
     }
     return { ...st, runState, runStateError };
   }

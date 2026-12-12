@@ -317,6 +317,104 @@ test('verify salvage redacts secret-shaped error.message, keeps normal messages 
   }
 });
 
+// 715 (1): the {line} tail is raw log content sliced to 120 chars by the
+// core and rendered verbatim by malformedDetail as a suffix — a
+// secret-shaped hand-edited line must be redacted at the API boundary
+// (same 446 catalog and [redacted] marker as 714) in every facade shape
+// that carries it (memory, goals, graph), while a normal broken line in
+// the same log survives byte-identical.
+test('worklog {line} redacts secret shapes, keeps normal lines (715)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    createGoal(ctx, { title: 'Objective' });
+    const logAbs = path.join(dir, '.scopegrain/memory/goals.jsonl');
+    const assignment = 'password=Abcd1234Efgh5678';
+    fs.appendFileSync(logAbs,
+      `{broken ${assignment} tail\n{not json normal\n`, 'utf8');
+
+    const mem = await srv.get('/api/memory?log=goals');
+    assert.equal(mem.status, 200);
+    const memLines = mem.body.malformed.map((m) => m.line);
+    assert.ok(!memLines.some((l) => typeof l === 'string' && l.includes(assignment)),
+      'memory line must not carry the secret verbatim');
+    assert.ok(memLines.some((l) => typeof l === 'string' && l.includes('[redacted]')),
+      'memory line carries the neutral marker');
+    assert.ok(memLines.some((l) => l === '{not json normal'),
+      'normal broken line preserved verbatim');
+
+    const goals = await srv.get('/api/goals');
+    assert.equal(goals.status, 200);
+    const goalLines = goals.body.malformed.map((m) => m.line);
+    assert.ok(!goalLines.some((l) => typeof l === 'string' && l.includes(assignment)),
+      'goals line must not carry the secret verbatim');
+    assert.ok(goalLines.some((l) => l === '{not json normal'),
+      'goals normal line preserved verbatim');
+
+    const graph = await srv.get('/api/graph/files');
+    assert.equal(graph.status, 200);
+    const graphLines = graph.body.malformed
+      .filter((m) => m.file === 'goals.jsonl').map((m) => m.line);
+    assert.ok(graphLines.length >= 2, 'graph surfaces goal malformed lines');
+    assert.ok(!graphLines.some((l) => typeof l === 'string' && l.includes(assignment)),
+      'graph line must not carry the secret verbatim');
+    assert.ok(graphLines.some((l) => l === '{not json normal'),
+      'graph normal line preserved verbatim');
+    // Zero shape change: same fields, only the line content sanitized.
+    const redacted = mem.body.malformed.find((m) => m.line?.includes('[redacted]'));
+    assert.ok(redacted);
+    assert.deepEqual(Object.keys(redacted).sort(), ['code', 'file', 'line']);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+// 715 (2b): the top-level error envelope (what the viewer's ErrorBox
+// renders) carries core messages verbatim when a query throws — a
+// secret-shaped unknown key cited by task validation must be redacted
+// at the server boundary, code and normal message fragments intact.
+test('error envelope redacts secret shapes from thrown core messages (715)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const { applyPlan, preflightPlan } = await import('../src/core/bootstrap.mjs');
+    const { preparePlan } = await import('../src/core/plans.mjs');
+    const prepared = preparePlan(ctx, {
+      key: 'plan-env',
+      title: 'Plan env',
+      authorContext: 'test',
+      tasks: [
+        { key: 'only', title: 'Only task', contract: 'c', scope: [], dependsOn: [] },
+      ],
+    });
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const tasksDir = path.join(dir, ctx.config.paths.tasks);
+    const [memberFile] = fs.readdirSync(tasksDir)
+      .filter((n) => n.endsWith('.json'));
+    assert.ok(memberFile, 'expected one member task file');
+    const assignment = 'password=Abcd1234Efgh5678';
+    const taskAbs = path.join(tasksDir, memberFile);
+    const doc = JSON.parse(fs.readFileSync(taskAbs, 'utf8'));
+    doc[assignment] = true;
+    fs.writeFileSync(taskAbs, JSON.stringify(doc, null, 2) + '\n');
+
+    const res = await srv.get(`/api/tasks/${memberFile.slice(0, -'.json'.length)}`);
+    assert.notEqual(res.status, 200);
+    assert.ok(res.body.error, 'error envelope present');
+    assert.equal(typeof res.body.error.code, 'string');
+    assert.ok(!res.body.error.message.includes(assignment),
+      'envelope message must not carry the secret verbatim');
+    assert.ok(res.body.error.message.includes('[redacted]'),
+      'envelope message carries the neutral marker');
+    assert.ok(res.body.error.message.includes('unknown key'),
+      'normal message fragment preserved verbatim');
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
 test('one invalid verify entry surfaces as malformed and valid commands survive', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   const srv = await serve(dir);

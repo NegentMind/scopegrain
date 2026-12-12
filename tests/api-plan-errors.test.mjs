@@ -76,6 +76,66 @@ test('broken member record surfaces readinessError and keeps the detail open', a
   }
 });
 
+// 715 (2a): non-malformed error channels built by the facade
+// (readinessError, per-member item error, wavesError/runStateError)
+// carry core messages verbatim today — a secret-shaped unknown key
+// cited by member validation must be redacted at the same 446 boundary
+// as 714 malformed messages, normal fragments intact, shape unchanged.
+test('readiness and per-item errors redact secret shapes, keep normal fragments (715)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    createPlanFixture(dir, ctx, 'plan-sec');
+    const tasksDir = path.join(dir, ctx.config.paths.tasks);
+    const [memberFile] = fs.readdirSync(tasksDir)
+      .filter((n) => n.endsWith('.json'));
+    assert.ok(memberFile, 'expected one member task file');
+    const assignment = 'password=Abcd1234Efgh5678';
+    const token = `ghp_${'A'.repeat(36)}`;
+    const taskAbs = path.join(tasksDir, memberFile);
+    const doc = JSON.parse(fs.readFileSync(taskAbs, 'utf8'));
+    doc[assignment] = true;
+    doc[token] = true;
+    fs.writeFileSync(taskAbs, JSON.stringify(doc, null, 2) + '\n');
+
+    const res = await srv.get('/api/plans/plan-sec');
+    assert.equal(res.status, 200);
+    const channels = [
+      ['readinessError', res.body.readinessError],
+      ['wavesError', res.body.wavesError],
+      ['runStateError', res.body.runStateError],
+      ['member item error', res.body.tasks?.[0]?.error],
+    ];
+    for (const [name, payload] of channels) {
+      assert.ok(payload, `${name} must be present`);
+      assert.equal(typeof payload.code, 'string', `${name} shape kept`);
+      assert.ok(!payload.message.includes(assignment),
+        `${name} must not carry the assignment verbatim`);
+      assert.ok(!payload.message.includes(token),
+        `${name} must not carry the token verbatim`);
+      assert.ok(payload.message.includes('[redacted]'),
+        `${name} carries the neutral marker`);
+      assert.ok(payload.message.includes('unknown key'),
+        `${name} keeps the normal message fragment`);
+    }
+    // One root cause, one sanitized payload (BC-VI-019 dedupe holds).
+    assert.equal(res.body.wavesError.message, res.body.readinessError.message);
+    assert.equal(res.body.runStateError.message, res.body.readinessError.message);
+
+    // The plans list derives readiness per plan through the same channel.
+    const list = await srv.get('/api/plans');
+    assert.equal(list.status, 200);
+    const listed = list.body.plans.find((p) => p.key === 'plan-sec');
+    assert.ok(listed?.readinessError, 'listed plan carries readinessError');
+    assert.ok(!listed.readinessError.message.includes(assignment),
+      'listed readinessError must not carry the secret verbatim');
+    assert.ok(listed.readinessError.message.includes('[redacted]'));
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
 test('corrupt run record surfaces runStateError, not silent absence', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   const srv = await serve(dir);

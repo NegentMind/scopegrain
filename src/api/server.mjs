@@ -30,10 +30,12 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { err, toErrorPayload } from '../core/errors.mjs';
+import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { loadLimits } from '../core/policy.mjs';
-import { createApiQueries, parseListOptions } from './queries.mjs';
+import {
+  createApiQueries, parseListOptions, sanitizedErrorPayload,
+} from './queries.mjs';
 
 // Literal addresses only: 'localhost' is deliberately absent because
 // listen() would resolve it through DNS, which can map off-loopback.
@@ -541,7 +543,10 @@ export function createApiHandler(options) {
       const payload = matched.route.handler(queries, url, matched.params);
       sendJson(res, 200, payload);
     } catch (e) {
-      const payload = toErrorPayload(e);
+      // 715: thrown core messages can embed hand-edited record data
+      // verbatim; the envelope ErrorBox renders goes through the same
+      // 446-boundary sanitization as every other facade error channel.
+      const payload = sanitizedErrorPayload(e);
       sendError(res, statusFor(payload.code), payload.code, payload.message);
     }
   };

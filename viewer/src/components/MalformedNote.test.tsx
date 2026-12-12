@@ -63,6 +63,26 @@ describe('malformedDetail (366)', () => {
     expect(detail.endsWith('…')).toBe(true);
   });
 
+  // 715: the API boundary redacts secret shapes (446 catalog, [redacted]
+  // marker) in the {line} tail and in non-malformed error channels; the
+  // viewer renders the sanitized payloads as-is — the marker reaches the
+  // user, the secret never does, and normal lines stay verbatim.
+  it('renders API-sanitized line tails and error messages (715)', () => {
+    expect(malformedDetail({
+      file: 'goals.jsonl', code: 'MALFORMED',
+      line: '{broken [redacted] tail',
+    })).toBe('goals.jsonl: MALFORMED {broken [redacted] tail');
+    expect(malformedDetail({
+      file: 'goals.jsonl', code: 'MALFORMED', line: '{not json normal',
+    })).toBe('goals.jsonl: MALFORMED {not json normal');
+    expect(malformedDetail({
+      error: {
+        code: 'TASK_MALFORMED',
+        message: "task record has unknown key '[redacted]'",
+      },
+    })).toBe("TASK_MALFORMED task record has unknown key '[redacted]'");
+  });
+
   it('keeps the id tail distinguishable behind the message', () => {
     expect(malformedDetail({
       file: 'verify-commands.json',
