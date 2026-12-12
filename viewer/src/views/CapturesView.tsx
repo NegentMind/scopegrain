@@ -62,11 +62,11 @@ function CaptureDetail({ capture, areaNames, onClose }: {
   const t = useT();
   const locale = useLocale();
   const record = capture.record;
-  // 346: the API already appends '\n[truncated by api]' inside summary;
-  // strip that literal before adding the view's single '…' marker.
-  const summaryText = record?.summaryTruncated
-    ? record.summary.replace(/\n?\[truncated by api\]$/, '')
-    : (record?.summary ?? '');
+  // 705: the API returns `summary` clean at the origin — no embedded
+  // truncation marker to strip (contract pinned in
+  // tests/api-captures.test.mjs). `summaryTruncated` is the sole signal,
+  // so this view only appends its single '…' below.
+  const summaryText = record?.summary ?? '';
   return (
     <DocPanel
       title={record ? record.title : t('captures.unreadable')}

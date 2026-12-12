@@ -18,7 +18,9 @@ import {
 import { configRel, resolveInside } from '../../core/paths.mjs';
 import { getTask, listTasks } from '../../core/tasks.mjs';
 import { suggestTaskLinks } from '../../core/link-suggest.mjs';
-import { readStructureIndex } from '../../discovery/structure.mjs';
+import {
+  readStructureIndex, structureGraphDeclaration,
+} from '../../discovery/structure.mjs';
 import { srcStamp } from '../stamp.mjs';
 import { createScanCache, fingerprintPaths } from '../scan-cache.mjs';
 import { getChecklist } from '../../core/checklists.mjs';
@@ -114,6 +116,18 @@ function truncateString(value, max) {
     value: `${value.slice(0, max)}${TRUNCATED_MARKER}`,
     truncated: true,
   };
+}
+
+// 705: capture summaries are clean at the origin — the capped prefix
+// carries no embedded marker (of any format) and `summaryTruncated` is
+// the sole truncation signal, so consumers render a single marker from
+// the flag instead of stripping a literal (contract pinned by
+// tests/api-captures.test.mjs). Other fields keep truncateString above.
+function truncateSummary(value, max) {
+  if (typeof value !== 'string' || value.length <= max) {
+    return { value, truncated: false };
+  }
+  return { value: value.slice(0, max), truncated: true };
 }
 
 // Lists `<dirAbs>` JSON documents boundedly, reading each through `read`.
@@ -1067,7 +1081,7 @@ export function createApiQueries(ctx, options = {}) {
       capturesDirAbs(), (id) => {
         try {
           const got = store.get(id);
-          const summary = truncateString(
+          const summary = truncateSummary(
             got.record.summary, LIMITS.maxSummaryChars);
           return {
             id,
@@ -2001,6 +2015,10 @@ export function createApiQueries(ctx, options = {}) {
         present: true, generatedAt: index.generatedAt,
         statOnly: index.statOnly ?? null,
         filesTruncated: index.filesTruncated ?? false,
+        // 707: persisted import-resolution bias, copied faithfully
+        // (never recomputed) so external-only languages are visible
+        // where the graph is read. Legacy indexes expose empty lists.
+        graph: structureGraphDeclaration(index),
       },
       goals: goalList.map((g) => ({
         id: g.id, title: g.title, status: g.status,

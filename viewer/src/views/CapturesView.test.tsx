@@ -211,13 +211,15 @@ describe('CapturesView detail rendering', () => {
   });
 
   it('marks a truncated capture summary in the detail (BC-VD-006)', async () => {
-    // The API already appends its literal marker inside `summary`.
+    // 705: the API returns `summary` clean at the origin; the flag is
+    // the sole truncation signal (API half pinned in
+    // tests/api-captures.test.mjs), so the view adds exactly one '…'.
     const truncatedSummary: CaptureItem = {
       ...PROVED,
       record: PROVED.record
         ? {
           ...PROVED.record,
-          summary: 'Prefer Spanish answers.\n[truncated by api]',
+          summary: 'Prefer Spanish answers.',
           summaryTruncated: true,
         }
         : null,
@@ -230,9 +232,9 @@ describe('CapturesView detail rendering', () => {
 
     await user.click(await screen.findByText('Locale preference'));
 
-    // 346: exactly one truncation marker — the API literal is stripped
-    // before the view adds its ellipsis; no duplicate localized marker
-    // and no useless title over a non-focusable span.
+    // 705: exactly one truncation marker — the view's ellipsis over a
+    // clean summary; no embedded API literal, no duplicate localized
+    // marker and no useless title over a non-focusable span.
     const summaryEl = await screen.findByText(/Prefer Spanish answers\./);
     expect(summaryEl.textContent).toBe('Prefer Spanish answers.…');
     expect(summaryEl).not.toHaveAttribute('title');
