@@ -5,6 +5,38 @@ import { focusAndScroll } from '@/lib/focusDetail';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
+// 711: app-scope risky-draft store. The catalog editor (496) arms
+// intra-view leaves locally, but a view switch in App unmounts that
+// panel and a locale switch resets it — both would silently lose a
+// dirty draft that storage refused to persist. The editor reports
+// that state here; App reads it to arm the same two-step discard
+// confirmation before navigating away or changing locale. Module
+// store mirroring the i18n/hashRoute pattern avoids a CatalogView
+// import cycle (App lazy-loads the view) and keeps standalone
+// CatalogView renders working (App is the only consumer).
+let unpersistedRisky = false;
+const riskyListeners = new Set<() => void>();
+
+export function setUnpersistedDraftRisky(risky: boolean) {
+  if (risky === unpersistedRisky) return;
+  unpersistedRisky = risky;
+  for (const fn of riskyListeners) fn();
+}
+
+function subscribeUnpersistedDraftRisky(fn: () => void) {
+  riskyListeners.add(fn);
+  return () => {
+    riskyListeners.delete(fn);
+  };
+}
+
+export function useUnpersistedDraftRisky(): boolean {
+  return React.useSyncExternalStore(
+    subscribeUnpersistedDraftRisky,
+    () => unpersistedRisky,
+  );
+}
+
 // Right-hand detail panel for master-detail layouts: labelled landmark with
 // header (title/description/actions/close) and a scrollable body. Give it a
 // height via className (e.g. "max-h-[36rem]") — the body scrolls, the header

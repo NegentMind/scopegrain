@@ -435,7 +435,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.draftRestored': 'Unsaved draft restored.',
     'catalog.draftRebased': 'Draft kept — save to apply it on the latest version.',
     'catalog.draftStorageUnavailable':
-      'Storage unavailable — this draft is kept only in memory and will not be kept between sessions.',
+      'Storage unavailable — this draft is kept only in memory and will not be kept between sessions. '
+      + 'Changing view or language asks first, but browser back/forward navigation can still lose it.',
     'catalog.leaveDiscardTitle': 'Discard the unsaved draft?',
     'catalog.leaveDiscardDesc':
       'This draft cannot be stored, so leaving this panel will lose it. Confirm to discard it, or keep editing.',
@@ -1223,7 +1224,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.draftRestored': 'Borrador sin guardar restaurado.',
     'catalog.draftRebased': 'Borrador conservado — guarda para aplicarlo sobre la última versión.',
     'catalog.draftStorageUnavailable':
-      'Almacenamiento no disponible — este borrador se conserva solo en memoria y no se guardará entre sesiones.',
+      'Almacenamiento no disponible — este borrador se conserva solo en memoria y no se guardará entre sesiones. '
+      + 'Cambiar de vista o de idioma pide confirmación antes, pero la navegación atrás/adelante del navegador aún puede perderlo.',
     'catalog.leaveDiscardTitle': '¿Descartar el borrador sin guardar?',
     'catalog.leaveDiscardDesc':
       'Este borrador no se puede guardar, así que salir de este panel lo perderá. Confirma para descartarlo o sigue editando.',

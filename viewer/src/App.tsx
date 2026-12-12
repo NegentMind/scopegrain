@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BookMarked,
   Camera,
   FileText,
@@ -37,6 +38,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  setUnpersistedDraftRisky,
+  useUnpersistedDraftRisky,
+} from '@/components/DocPanel';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { api } from '@/lib/api';
 import { reloadAllApis } from '@/lib/useApi';
@@ -155,13 +167,23 @@ function useHealthPoll() {
   return { ok, stale };
 }
 
-function LocaleSelect() {
+function LocaleSelect({
+  onLocaleChange,
+}: {
+  // 711: App passes its guarded handler so a locale switch that would
+  // reset a memory-only dirty catalog draft arms confirmation first.
+  onLocaleChange?: (next: Locale) => void;
+}) {
   const locale = useLocale();
   const t = useT();
   return (
     <Select
       value={locale}
-      onValueChange={(v) => setLocale(v as Locale)}
+      onValueChange={(v) => {
+        const next = v as Locale;
+        if (onLocaleChange) onLocaleChange(next);
+        else setLocale(next);
+      }}
     >
       <SelectTrigger
         size="sm"
@@ -229,8 +251,46 @@ export default function App() {
   // Unknown or empty hashes resolve to the default view; the hash itself
   // stays untouched so a typo does not silently rewrite the URL.
   const view: NavValue = isNavValue(route.view) ? route.view : 'workspace';
-  const setView = (v: NavValue) => navigate(v);
   const viewTitleRef = useRef<HTMLHeadingElement>(null);
+
+  // 711: a dirty catalog draft storage refused to persist (496) lives
+  // only in the panel's memory. Switching view unmounts it and
+  // switching locale resets/remounts it, so both shell navigations
+  // arm the same two-step discard confirmation as the intra-view
+  // barrier instead of losing the text silently. Browser
+  // back/forward (hashchange) cannot be held back this way and stays
+  // named in the panel's persistent warning.
+  const riskyDraft = useUnpersistedDraftRisky();
+  const [pendingAppLeave, setPendingAppLeave] = useState<
+    | { type: 'view'; view: NavValue }
+    | { type: 'locale'; locale: Locale }
+    | null
+  >(null);
+  useEffect(() => {
+    if (!riskyDraft) setPendingAppLeave(null);
+  }, [riskyDraft]);
+  const requestView = (v: NavValue) => {
+    if (riskyDraft && v !== view) {
+      setPendingAppLeave({ type: 'view', view: v });
+      return;
+    }
+    navigate(v);
+  };
+  const requestLocale = (next: Locale) => {
+    if (riskyDraft && next !== locale) {
+      setPendingAppLeave({ type: 'locale', locale: next });
+      return;
+    }
+    setLocale(next);
+  };
+  const executePendingAppLeave = () => {
+    if (pendingAppLeave === null) return;
+    const pending = pendingAppLeave;
+    setPendingAppLeave(null);
+    setUnpersistedDraftRisky(false);
+    if (pending.type === 'view') navigate(pending.view);
+    else setLocale(pending.locale);
+  };
 
   // Move focus to the view heading after every route change (tab
   // activation or deep-link entry): the tab trigger that held focus is
@@ -319,7 +379,7 @@ export default function App() {
               </h1>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <LocaleSelect />
+              <LocaleSelect onLocaleChange={requestLocale} />
               <Separator orientation="vertical" className="h-5" />
               <HealthBadge healthy={healthy} />
             </div>
@@ -336,10 +396,38 @@ export default function App() {
           </div>
         ) : null}
 
+        {pendingAppLeave ? (
+          <div className="mx-auto max-w-[88rem] px-4 pt-3">
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertTitle>{t('catalog.leaveDiscardTitle')}</AlertTitle>
+              <AlertDescription>{t('catalog.leaveDiscardDesc')}</AlertDescription>
+              <AlertAction>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={executePendingAppLeave}
+                >
+                  {t('catalog.confirmDiscard')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingAppLeave(null)}
+                >
+                  {t('catalog.keepEditing')}
+                </Button>
+              </AlertAction>
+            </Alert>
+          </div>
+        ) : null}
+
         <Tabs
           orientation="vertical"
           value={view}
-          onValueChange={(v) => setView(v as NavValue)}
+          onValueChange={(v) => requestView(v as NavValue)}
           className="mx-auto max-w-[88rem] gap-0"
         >
           <aside className="hidden w-52 shrink-0 border-r md:block">
@@ -391,7 +479,7 @@ export default function App() {
             <div className="mb-4 md:hidden">
               <Select
                 value={view}
-                onValueChange={(v) => setView(v as NavValue)}
+                onValueChange={(v) => requestView(v as NavValue)}
               >
                 <SelectTrigger
                   className="w-full"

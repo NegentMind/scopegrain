@@ -858,6 +858,82 @@ describe('CatalogView doc editor', () => {
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('stored draft text');
   });
+
+  // 711: Cancel closes the editor but must not silently drop a draft
+  // storage refused to persist. Reopening Edit restores the in-memory
+  // text (startEdit only read storage before, so it fell back to the
+  // document body); an explicit Discard still clears it for good.
+  it('without storage, Cancel then reopening Edit keeps the in-memory draft (711)', async () => {
+    installFailingLocalStorageWrites();
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'cancel-kept memory text');
+    expect(await screen.findByText(/kept only in memory/))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('cancel-kept memory text');
+    // Restored and dirty again without storage: the warning returns.
+    expect(screen.getByText(/kept only in memory/)).toBeInTheDocument();
+
+    // Explicit discard after the reopen still clears the text for good —
+    // the preserved snapshot must not resurrect it.
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    expect(
+      screen.getByRole('button', { name: 'Confirm discard' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('cancel-kept memory text');
+    await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('hello\n');
+  });
+
+  // 711: the rules panel's "Open Captures" button navigates away at App
+  // scope (hash route), unmounting this panel just like a sidebar tab.
+  // With a memory-only dirty draft the first click must only arm the
+  // same two-step confirmation instead of navigating silently.
+  it('without storage, Open Captures arms a discard confirmation instead of navigating (711)', async () => {
+    installFailingLocalStorageWrites();
+    const user = userEvent.setup();
+    vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
+    vi.spyOn(api, 'rulesIndex').mockResolvedValue({
+      rules: { items: [], malformed: [] },
+    } as never);
+    render(<CatalogView />);
+    await openDocPanel(user);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const area = screen.getByLabelText('Catalog document editor');
+    await user.clear(area);
+    await user.type(area, 'captures-guard draft');
+    expect(await screen.findByText(/kept only in memory/))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open Captures' }));
+    // Armed only: no navigation yet, text intact, banner shown.
+    expect(window.location.hash).not.toBe('#/captures');
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('captures-guard draft');
+    expect(screen.getByText(/leaving this panel will lose it|will lose it/))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText('Catalog document editor'))
+      .toHaveValue('captures-guard draft');
+
+    await user.click(screen.getByRole('button', { name: 'Open Captures' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
+    expect(window.location.hash).toBe('#/captures');
+    window.location.hash = '';
+  });
 });
 
 describe('CatalogView raw-button focus and toggle name (660)', () => {

@@ -45,6 +45,7 @@ import {
   ErrorBox,
   ListSkeleton,
 } from '@/components/StatusBits';
+import { setUnpersistedDraftRisky } from '@/components/DocPanel';
 
 const KIND_ORDER = [
   'command', 'agent', 'skill', 'prompt', 'rule', 'reference', 'profile', 'mcp',
@@ -243,6 +244,12 @@ function DocPanel({
   // 496: last persist attempt failed — the dirty draft is memory-only.
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const draftRef = useRef('');
+  // 711: Cancel keeps an in-memory snapshot so reopening Edit can
+  // restore a draft storage refused (startEdit only reads storage).
+  // Cleared on discard/save/reload and on kind/id/locale reset.
+  const memoryDraftRef = useRef<{
+    sha256: string; body: string; draft: string;
+  } | null>(null);
   // Stable ref callback: focuses the textarea exactly once when the
   // editor mounts (editing started), never on re-renders.
   const focusTextareaOnMount = useCallback((el: HTMLTextAreaElement | null) => {
@@ -274,6 +281,7 @@ function DocPanel({
     setConfirmReload(false);
     setCopied(false);
     setStorageUnavailable(false);
+    memoryDraftRef.current = null;
   }, [kind, id, locale]);
 
   // Persist every keystroke of an active edit so switching documents,
@@ -303,9 +311,15 @@ function DocPanel({
   const unpersistedDirty = editing && dirty && storageUnavailable;
   useEffect(() => {
     onUnpersistedDirtyChange?.(unpersistedDirty);
+    // 711: mirror to the app-scope store so App can arm view/locale
+    // leaves that are outside this view's own pendingLeave barrier.
+    setUnpersistedDraftRisky(unpersistedDirty);
   }, [unpersistedDirty, onUnpersistedDirtyChange]);
   useEffect(
-    () => () => onUnpersistedDirtyChange?.(false),
+    () => () => {
+      onUnpersistedDirtyChange?.(false);
+      setUnpersistedDraftRisky(false);
+    },
     [onUnpersistedDirtyChange],
   );
   useEffect(() => {
@@ -383,6 +397,23 @@ function DocPanel({
       setRestored(false);
       setStaleDraft(true);
       setEditBase({ sha256: stored.sha256, body: d.body });
+    } else if (memoryDraftRef.current !== null
+      && memoryDraftRef.current.sha256 === d.sha256) {
+      // 711: no stored draft (storage refused it) but Cancel kept one
+      // in memory against this same payload — restore it openly.
+      const mem = memoryDraftRef.current;
+      setDraft(mem.draft);
+      setRestored(mem.draft !== d.body);
+      setStaleDraft(false);
+      setEditBase({ sha256: d.sha256, body: mem.body });
+    } else if (memoryDraftRef.current !== null) {
+      // 711: the file changed since Cancel: same explicit stale choice
+      // as a stored draft, never a silent re-base.
+      const mem = memoryDraftRef.current;
+      setDraft(mem.draft);
+      setRestored(false);
+      setStaleDraft(true);
+      setEditBase({ sha256: mem.sha256, body: d.body });
     } else {
       setDraft(d.body);
       setRestored(false);
@@ -408,6 +439,7 @@ function DocPanel({
   };
   const discardStaleDraft = () => {
     if (d.sha256 === null) return;
+    memoryDraftRef.current = null;
     clearStoredDraft(kind, id);
     setDraft(d.body);
     setEditBase({ sha256: d.sha256, body: d.body });
@@ -420,6 +452,14 @@ function DocPanel({
   };
   const cancelEdit = () => {
     // Cancel closes the editor but KEEPS the stored draft for restore.
+    // 711: when storage refused the draft, snapshot it in memory so
+    // reopening Edit restores it instead of silently restarting from
+    // the document body (a later Discard/save clears the snapshot).
+    if (editing && editBase !== null) {
+      memoryDraftRef.current = {
+        sha256: editBase.sha256, body: editBase.body, draft,
+      };
+    }
     setRebaseRequested(false);
     setStaleDraft(false);
     setConfirmDiscard(false);
@@ -440,6 +480,7 @@ function DocPanel({
     setConfirmStaleDiscard(false);
     setConfirmReload(false);
     setCopied(false);
+    memoryDraftRef.current = null;
     clearStoredDraft(kind, id);
     setDraft('');
     setEditing(false);
@@ -461,6 +502,7 @@ function DocPanel({
       const result = await api.catalogDocWrite(kind, id, toSave, baseSha);
       if (run !== saveRun.current) return;
       if (draftRef.current === toSave) {
+        memoryDraftRef.current = null;
         clearStoredDraft(kind, id);
         setEditing(false);
         setDraft('');
@@ -473,6 +515,7 @@ function DocPanel({
       } else {
         // Typed during the save (should not happen with readOnly): keep
         // editing, re-anchored on the just-written version.
+        memoryDraftRef.current = null;
         setEditBase({ sha256: result.sha256, body: toSave });
         setSaved(true);
       }
@@ -505,6 +548,7 @@ function DocPanel({
     setConfirmStaleDiscard(false);
     setConfirmReload(false);
     setCopied(false);
+    memoryDraftRef.current = null;
     clearStoredDraft(kind, id);
     setEditing(false);
     setDraft('');
@@ -786,7 +830,13 @@ const RULE_STATUS_TONE: Record<string, Tone> = {
 // (that stays behind the catalog doc panel). A rule whose bytes drifted
 // or whose frontmatter failed closed lands in `malformed` with its
 // code; the index never fabricates a status for it.
-function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
+function RulesPanel({
+  onOpenDoc,
+  onOpenCaptures,
+}: {
+  onOpenDoc: (id: string) => void;
+  onOpenCaptures: () => void;
+}) {
   const t = useT();
   // Hook before the loading/error early returns below (506 P2-2).
   const rulesRoving = useRovingTabindex<HTMLTableSectionElement>(
@@ -809,7 +859,7 @@ function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate('captures')}
+            onClick={onOpenCaptures}
             title={t('catalog.rules.capturesHint')}
           >
             {t('catalog.rules.openCaptures')}
@@ -948,7 +998,11 @@ function RulesPanel({ onOpenDoc }: { onOpenDoc: (id: string) => void }) {
 type PendingLeave =
   | { type: 'toggle'; id: string }
   | { type: 'kind'; kind: string }
-  | { type: 'navigate'; kind: string; id: string };
+  | { type: 'navigate'; kind: string; id: string }
+  // 711: App-scope navigation triggered from inside this view (the
+  // rules panel's Open Captures button) unmounts the panel just like
+  // a sidebar tab, so it arms here too instead of navigating silently.
+  | { type: 'view'; view: string };
 
 export function CatalogView() {
   const t = useT();
@@ -1034,9 +1088,21 @@ export function CatalogView() {
       setOpen(open === pending.id ? null : pending.id);
     } else if (pending.type === 'kind') {
       setKind(pending.kind);
+    } else if (pending.type === 'view') {
+      navigate(pending.view);
     } else {
       navigateDocDirect(pending.kind, pending.id);
     }
+  };
+
+  // 711: App-view navigation from inside the catalog (rules panel ->
+  // Captures) arms the same confirmation when the draft is memory-only.
+  const handleOpenCaptures = () => {
+    if (unpersistedDirty) {
+      setPendingLeave({ type: 'view', view: 'captures' });
+      return;
+    }
+    navigate('captures');
   };
 
   const handleInternalLink = (href: string): boolean => {
@@ -1260,7 +1326,10 @@ export function CatalogView() {
         )}
       </CardContent>
     </Card>
-    <RulesPanel onOpenDoc={(id) => navigateDoc('rule', id)} />
+    <RulesPanel
+      onOpenDoc={(id) => navigateDoc('rule', id)}
+      onOpenCaptures={handleOpenCaptures}
+    />
     </div>
   );
 }
