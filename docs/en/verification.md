@@ -440,7 +440,7 @@ does not certify other operating systems or the declared minimum
 Node.js 22. The manual workflow already completed its first remote run
 successfully (2026-11-18, ~3.6 minutes per job on the 2-job shape in
 force then). The current CI structure differs: `verify.yml` has 4 jobs —
-`test` (Node 22/24 × ubuntu/windows matrix), `audit` (informational),
+`test` (Node 22/24 × ubuntu/windows matrix), `audit` (blocking since task 440),
 `package` (tarball gate) and `viewer` (lint, typecheck, test and build) —
 and `release.yml` adds a single `publish` job that runs only on a `v*`
 tag. No per-job times have been measured for that 4-job shape: the
@@ -1024,6 +1024,69 @@ This note pins what evidence backs it and what does not:
   `node --test tests/docs-cli-drift.test.mjs tests/catalog.test.mjs`
   at 33 pass, 0 fail. Verification against release `0.2.0` is not
   claimed: that release does not exist yet (tags `v0.1.0`/`v0.1.1`).
+
+### CI line-coverage gate for `src/core` (task 667): measured baseline
+
+The `audit` job in `.github/workflows/verify.yml` has been blocking
+since task 440 (`npm audit --audit-level=moderate` on the root and
+`viewer/` trees); it is not informational. This note closes the
+other half of the task-440 contract, which that slice left as
+"reported, not gated": the coverage step of the `test` job no
+longer only reports, it asserts a line floor.
+
+- **Mechanism (already present, no network or new dependencies):**
+  Node's native reporter, `node --test --experimental-test-coverage`,
+  behind the `test:coverage` script. The reporter breaks coverage
+  down by file; with `--test-coverage-include="src/core/**"` its
+  aggregate `all files` row covers only the `src/core` files loaded
+  during the run. Declared scope caveat: this is Node's default
+  denominator (no `--test-coverage-include-all`), so a `src/core`
+  file never loaded by the suite stays out of the calculation; the
+  gate also asserts no branch or function thresholds.
+- **Measured baseline:** 79.09% lines (the `line %` column of
+  the `all files` row) on 2026-12-12, at HEAD `b64206907b9aa6e3ba5cc68273061c45ee14ecc4` (Windows,
+  Node v26.8.1, npm 11.6.0), with the exact command:
+  `node --test --experimental-test-coverage --test-coverage-include="src/core/**" --test-concurrency=1 tests/*.test.mjs`.
+  It is the exact equivalent of the CI step without the threshold
+  applied yet (`npm run test:coverage` runs that same command since
+  this task). Method: literal reading of the aggregate the reporter
+  itself computes over the included scope; no per-file percentages
+  were averaged and no new harness was invented.
+- **Threshold set:** the declared integer floor of the measurement,
+  `--test-coverage-lines=79`, applied in the
+  `Run complete test suite with coverage report (src/core line gate)`
+  step of `verify.yml` (ubuntu/Node 24 cell), always at or below the
+  locally measured figure: the gate is born to not regress, not to
+  pretend an unreachable target. The task-440 `audit` job and every
+  other step stay intact.
+- **Exceptions:** none active. If one is ever needed, it must be
+  documented in the workflow comment before merging, with its id,
+  reason, expiry date and removal condition; lowering the floor
+  without a recorded re-measurement is not an exception.
+- **Local gate demonstration:** with the workflow's exact command
+  (including `--test-coverage-lines=79`), the reporter printed
+  `all files | 79.17` lines with no `does not meet threshold`
+  error: the floor holds at the real measurement. The process exit
+  was 1 only because of tests unrelated to the gate in that run
+  (2571 tests, 2567 pass, 2 fail — the historic
+  `owned-specifications:716` and a junction `EPERM` in
+  `resource-boundaries:107` —, 2 skipped); neither is that exit
+  presented as a green suite nor as a threshold failure, which was
+  never emitted. The negative demonstration uses a disposable
+  `%TEMP%` fixture with the same
+  mechanism (without touching `src/`): the fixture reports 62.50%
+  lines; with `--test-coverage-lines=50` the command exits 0 and
+  with `--test-coverage-lines=100` it fails with exit 1 and the
+  literal error `62.50% line coverage does not meet threshold of 100%.`
+- **Honest limits:** the measurement is local (Windows/Node 26.8.1)
+  against the ubuntu/Node 24 CI cell; the integer floor absorbs
+  minor cross-platform variation but certifies no equality between
+  platforms. Nothing runs on GitHub from this task: the gate's first
+  remote execution is the workflow's after it merges. This coverage
+  run measures coverage; it is not presented as a green complete
+  suite (an unrelated red inside the run, e.g. the historic
+  `owned-specifications:716`, is neither changed by this gate nor
+  made green by this measurement).
 
 ## External journal anchor
 

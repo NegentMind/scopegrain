@@ -116,20 +116,33 @@ jobs:
           ' "$RUNNER_TEMP/doctor.json"
       # The ubuntu/24 cell runs the suite with the coverage reporter
       # instead of running it twice: test:coverage is the same command
-      # plus --experimental-test-coverage. No threshold is asserted —
-      # see the note below.
+      # plus --experimental-test-coverage. This step adds the src/core
+      # line gate (task 667) — see the note below.
       - name: Run complete test suite
         if: matrix.os != 'ubuntu-latest' || matrix.node != '24'
         run: npm test
-      # Coverage is reported, not gated: no baseline has been measured
-      # from a real run yet, and inventing a threshold would either be
-      # trivially satisfied or block every PR. Once a real figure is
-      # recorded, add --test-coverage-lines/--test-coverage-branches
-      # here (Node >=22 supports both) and document it in
-      # docs/verification.md.
-      - name: Run complete test suite with coverage report
+      # Coverage gate (task 667): --test-coverage-include scopes the
+      # report to files loaded from src/core/** during this run (the
+      # Node default denominator; never-loaded files are excluded —
+      # no --test-coverage-include-all) and --test-coverage-lines=79
+      # fails this step below that floor. 79 is the measured
+      # baseline of 79.09% (2026-12-12, local run on HEAD
+      # b64206907b9aa6e3ba5cc68273061c45ee14ecc4) rounded down to
+      # the integer below it, never above the measurement, so the
+      # gate is born to not regress; the full
+      # measurement, exact command and date are recorded in
+      # docs/verification.md and docs/en/verification.md. No
+      # branch/function threshold is asserted. There are no active
+      # exceptions. An exception, if ever needed, must be documented
+      # in this comment before merging, with its id, the reason, an
+      # expiry date and the removal condition; lowering 79
+      # without a recorded re-measurement is not an exception. Keep
+      # this command in sync with `test:coverage` in package.json plus
+      # the --test-coverage-lines flag: the package.json script stays
+      # the ungated, re-measurable reporter, this step applies the gate.
+      - name: Run complete test suite with coverage report (src/core line gate)
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
-        run: npm run test:coverage
+        run: node --test --experimental-test-coverage --test-coverage-include="src/core/**" --test-coverage-lines=79 --test-concurrency=1 tests/*.test.mjs
       # Declarative scenario parity (process vs in-process) is deterministic
       # and runs here. The golden replay is deliberately excluded: its
       # fixtures are recorded on one machine and embed environment detail

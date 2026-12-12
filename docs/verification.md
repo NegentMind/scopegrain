@@ -452,7 +452,7 @@ embeddings. La evidencia no certifica Node.js 22 ni otros sistemas
 operativos; el workflow manual ya completo su primera ejecucion remota con
 exito (2026-11-18, ~3.6 minutos por job en la forma de 2 jobs vigente
 entonces). La estructura actual de CI es otra: `verify.yml` tiene 4 jobs —
-`test` (matriz Node 22/24 × ubuntu/windows), `audit` (informativo),
+`test` (matriz Node 22/24 × ubuntu/windows), `audit` (bloqueante desde la tarea 440),
 `package` (gate del tarball) y `viewer` (lint, typecheck, test y build) — y
 `release.yml` anade un unico job `publish` que solo corre con un tag
 `v*`. No hay tiempos por job medidos para esa forma de 4 jobs: las
@@ -1038,6 +1038,67 @@ Esta nota fija que evidencia la sostiene y que no:
   `node --test tests/docs-cli-drift.test.mjs tests/catalog.test.mjs`
   con 33 pass, 0 fail. La verificacion contra el release `0.2.0` no
   se afirma: ese release aun no existe (tags `v0.1.0`/`v0.1.1`).
+
+### Gate de cobertura de lineas de `src/core` en CI (tarea 667): linea de base medida
+
+El job `audit` de `.github/workflows/verify.yml` es bloqueante desde la
+tarea 440 (`npm audit --audit-level=moderate` en la raiz y en `viewer/`);
+no es informativo. Esta nota cierra la otra mitad del contrato de la 440,
+que quedo como «reported, not gated» despues de aquel slice: el paso de
+cobertura del job `test` ya no solo reporta, afirma un suelo de lineas.
+
+- **Mecanismo (ya presente, sin red ni dependencias nuevas):** el
+  reporter nativo de Node, `node --test --experimental-test-coverage`,
+  detras del script `test:coverage`. El reporter desglosa por fichero;
+  con `--test-coverage-include="src/core/**"` su fila agregada
+  `all files` cubre solo los ficheros de `src/core` cargados durante
+  la corrida. Salvedad de alcance declarada: es el denominador por
+  defecto de Node (sin `--test-coverage-include-all`), asi que un
+  fichero de `src/core` nunca cargado por la suite queda fuera del
+  calculo; el gate tampoco afirma umbrales de ramas ni de funciones.
+- **Linea de base medida:** 79.09% de lineas (columna `line %`
+  de la fila `all files`) el 2026-12-12, sobre HEAD `b64206907b9aa6e3ba5cc68273061c45ee14ecc4`
+  (Windows, Node v26.8.1, npm 11.6.0), con el comando exacto:
+  `node --test --experimental-test-coverage --test-coverage-include="src/core/**" --test-concurrency=1 tests/*.test.mjs`.
+  Es el equivalente exacto del paso de CI sin el umbral todavia
+  aplicado (`npm run test:coverage` ejecuta desde esta tarea ese
+  mismo comando). Metodo: lectura literal del agregado que el propio
+  reporter calcula sobre el alcance incluido; no se promediaron los
+  porcentajes por fichero ni se invento ningun harness nuevo.
+- **Umbral fijado:** entero inferior declarado de la medida,
+  `--test-coverage-lines=79`, aplicado en el paso
+  `Run complete test suite with coverage report (src/core line gate)`
+  de `verify.yml` (celda ubuntu/Node 24), siempre por debajo o igual
+  a lo medido localmente: el gate nace para no retroceder, no para
+  fingir un objetivo inalcanzable. El job `audit` de la tarea 440 y el
+  resto de pasos quedan intactos.
+- **Excepciones:** ninguna activa. Si alguna vez hiciera falta una,
+  debe documentarse en el comentario del workflow antes de fusionar,
+  con id, motivo, fecha de expiracion y condicion de retirada;
+  bajar el suelo sin una remedicion registrada no es una excepcion.
+- **Demostracion local del gate:** con el comando exacto del workflow
+  (incluido `--test-coverage-lines=79`), el reporter imprimio
+  `all files | 79.17` de lineas sin emitir error
+  `does not meet threshold`: el suelo se cumple con la medida real.
+  El exit del proceso fue 1 solo por tests ajenos al gate en esa
+  corrida (2571 tests, 2567 pass, 2 fail — el historico
+  `owned-specifications:716` y un `EPERM` de junction en
+  `resource-boundaries:107` —, 2 skipped); ni ese exit se presenta
+  como suite en verde ni un fallo del umbral, que no se emitio. La
+  demostracion negativa usa un fixture desechable en `%TEMP%` con el
+  mismo mecanismo (sin tocar `src/`): el fixture reporta 62.50% de
+  lineas; con `--test-coverage-lines=50` el comando sale 0 y con
+  `--test-coverage-lines=100` falla con exit 1 y el error literal
+  `62.50% line coverage does not meet threshold of 100%.`
+- **Limites honestos:** la medida es local (Windows/Node 26.8.1)
+  frente a la celda CI ubuntu/Node 24; el entero inferior absorbe una
+  variacion menor entre plataformas, pero no certifica igualdad
+  entre ellas. Nada corre en GitHub desde esta tarea: la primera
+  ejecucion remota del gate es la del workflow tras su fusion. Esta
+  corrida de coverage mide cobertura; no se presenta como una suite
+  completa en verde (un rojo ajeno dentro de la corrida, por ejemplo
+  el historico `owned-specifications:716`, no lo cambia este gate ni
+  lo vuelve verde esta medida).
 
 ## Ancla externa del journal
 
