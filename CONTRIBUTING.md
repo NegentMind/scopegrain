@@ -33,6 +33,74 @@ node ./bin/scopegrain.mjs --version
   `scopegrain` binary name. Do not install or write outside the checkout
   without owner authorization.
 
+## Git hooks (versioned)
+
+The repository ships tracked git hooks under `.githooks/`, complementary
+to the managed activity hook described below. They are **not active in a
+fresh clone until activated** (git never activates `core.hooksPath` by
+itself), and activation is per-clone local git config only — nothing
+outside the clone changes.
+
+Activate after the install step above (a plain `npm ci` / `npm install`
+**without** `--ignore-scripts` already runs the same activation through
+the `prepare` script in `package.json`; with `--ignore-scripts`, as in
+the local-setup command above, `prepare` is skipped, so run it
+explicitly):
+
+```powershell
+node .githooks/install.mjs
+git config --get core.hooksPath
+```
+
+Expected output of the second command: `.githooks`. The equivalent
+manual activation is `git config core.hooksPath .githooks`. The install
+script refuses to overwrite a pre-existing different `core.hooksPath`
+(fail visible, never silent), and is idempotent. Deactivate with
+`git config --unset core.hooksPath`.
+
+What runs once activated:
+
+- `pre-commit` (shim) → `.githooks/pre-commit.mjs`: scans staged
+  changes for credential-shaped material reusing the single pattern
+  catalog in `src/core/secret-patterns.mjs` (`secretPatternTag`) — the
+  same catalog that screens journal ingest and VantaDB egress; no
+  regex is copied into the hook. It checks every staged pathname and
+  every added line of the staged diff. A hit blocks the commit and
+  reports only the path and pattern tag (`secret-pattern-<i>` /
+  `secret-filename`), never the matched value. Binary contents are not
+  content-scanned (their diff has no added lines); the
+  sensitive-filename check still applies. Any git/node failure exits
+  non-zero with a visible message (fail-closed, never silent skip).
+- `pre-push` (shim) → `.githooks/pre-push.mjs`: runs the fast smoke
+  suite (mirrors the `test:smoke` script) via `process.execPath` argv
+  spawning; a failing suite blocks the push.
+- `post-commit` (shim): delegates to the managed activity hook when
+  present — see coexistence below.
+
+Coexistence with the managed hook: `scopegrain hooks install --apply`
+installs a managed activity block into `.git/hooks/post-commit` (the
+doctor `git-hook` check reads that location and remains valid). Setting
+`core.hooksPath=.githooks` makes git read hooks **only** from
+`.githooks/`, which would shadow that managed block, so the versioned
+`post-commit` delegates to the managed file in the git common dir when
+it exists and is a different file. It copies none of the managed logic
+and activates nothing when the managed hook is absent. While
+`core.hooksPath` is unset the versioned hooks are inactive and the
+managed hook behaves exactly as before.
+
+Punctual escape hatch (exceptional, never routine): `--no-verify`
+bypasses **all** hooks for that single operation —
+
+```powershell
+git commit --no-verify -m "one-off message"
+git push --no-verify
+```
+
+Use it only for a reviewed false positive. Never use it to commit
+material the pre-commit scan detected: remove the credential (and
+rotate it if it was ever real) instead. The hooks honor no
+environment-variable skip flag.
+
 ## Verification commands
 
 The canonical core lane is:

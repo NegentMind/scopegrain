@@ -1,0 +1,6 @@
+#!/bin/sh
+# Versioned pre-commit shim (task 441). Git runs hooks through sh on
+# every platform (Git for Windows bundles one); the real logic is a
+# Node script so secret scanning is portable, including on win32.
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+exec node "$dir/pre-commit.mjs" "$@"

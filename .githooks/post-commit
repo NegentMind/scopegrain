@@ -1,0 +1,20 @@
+#!/bin/sh
+# Versioned post-commit (task 441): coexistence with the managed hook.
+#
+# `scopegrain hooks install --apply` installs a managed activity block
+# into <common-dir>/hooks/post-commit (see src/core/hooks.mjs; the
+# doctor `git-hook` check reads that same location). Setting
+# core.hooksPath=.githooks makes git read hooks ONLY from .githooks,
+# which would silently shadow the managed block. This shim therefore
+# delegates to the managed file when it exists and is a different file
+# than this one; it copies none of the managed logic and activates
+# nothing when the managed hook is absent. post-commit failures never
+# abort a commit (git semantics), matching the managed block.
+common=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0
+managed="$common/hooks/post-commit"
+self_dir=$(git rev-parse --git-path hooks 2>/dev/null) || exit 0
+managed_dir=$(CDPATH= cd -- "$(dirname -- "$managed")" 2>/dev/null && pwd) || exit 0
+self_abs=$(CDPATH= cd -- "$self_dir" 2>/dev/null && pwd) || exit 0
+[ "$managed_dir" = "$self_abs" ] && exit 0
+[ -f "$managed_dir/post-commit" ] || exit 0
+exec sh "$managed_dir/post-commit" "$@"

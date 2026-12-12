@@ -1,0 +1,5 @@
+#!/bin/sh
+# Versioned pre-push shim (task 441). See pre-commit: sh entry point,
+# Node logic, so the hook works the same on win32 (Git for Windows sh).
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+exec node "$dir/pre-push.mjs" "$@"

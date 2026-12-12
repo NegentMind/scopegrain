@@ -56,6 +56,7 @@
     "test:eval": "node --test tests/eval/*.test.mjs",
     "test:eval:record": "node tests/eval/run-scenarios.mjs --record",
     "build:viewer": "npm --prefix viewer run build",
+    "prepare": "node .githooks/install.mjs --from-prepare",
     "prepack": "npm run build:viewer && npm test"
   },
   "mcpName": "io.github.negentmind/scopegrain",
