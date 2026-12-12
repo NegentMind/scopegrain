@@ -25,6 +25,7 @@
 | Lockfile | `package-lock.json` exists at root (commit `75b55e0`) | root |
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
 | CI | `.github/workflows/verify.yml`: Node 22/24 × ubuntu/windows matrix + viewer lane (lint, typecheck, test, build). `.github/workflows/release.yml` exists and is the only publish path: exclusive `v*` tag trigger, single `publish` job with tag/version and tarball asserts before `npm publish --provenance` | `.github/workflows/` |
+| Branches (measured 2026-12-12) | No local `main` branch in the measured clone: `origin/main` is used. Remote: `main` `3adb693` (2026-11-08) vs `develop` `75bc51c` (2026-12-05) = **383** commits in `origin/main..origin/develop`, **0** the other way; local `develop` `b642069` (2026-12-12) is **190** ahead of `origin/develop`, so `origin/main..develop` = **573** / **0**. Full method in §2.5 | §2.5; `.github/dependabot.yml` (`target-branch: develop`) |
 | MCP Registry | `server.json` at root + `"mcpName": "io.github.negentmind/scopegrain"` in `package.json` (registry validation) | `server.json` |
 
 ## 1. One-time setup
@@ -152,6 +153,164 @@ mcp-publisher publish   # validates server.json against package.json (mcpName) a
 
 Mandatory order: npm first — the registry checks that the npm package
 exists at the declared version.
+
+### 2.5 Branch governance and `develop`→`main` promotion
+
+> This section sets the procedure and the evidence required. **It does
+> not execute any promotion or change of default branch**: the decision
+> (promote `develop`→`main` or change the default to `develop`) and its
+> execution remain pending express owner authorization, in a coordinated
+> window with the active session on `develop`. Task 436 delivers this
+> procedure; the promotion itself is later work, authorized separately.
+
+#### Role of each branch
+
+| Branch | Verified role at 2026-12-12 | Target role if the owner chooses to promote |
+|---|---|---|
+| `develop` | Integration and daily work: PRs target `develop` (`.github/workflows/verify.yml:21-22`, `pull_request.branches: [develop]`), Dependabot points to `develop` (`.github/dependabot.yml:19,25,31`) and the product state lives on it | Remains integration and the single origin of promotions and of tag-candidate commits |
+| `main` | Default branch per `refs/remotes/origin/HEAD → origin/main` in the measured clone, but frozen: its last commit is from 2026-11-08 and it contains neither `v0.1.0` nor `v0.1.1` (see measurement below). No source in the repo claims GitHub configuration protects it today | Release line: only receives authorized `develop`→`main` promotions (§2.5, checklist) and contains the `v*`-tagged commits |
+
+If the owner instead decides to change the default branch to
+`develop`, that alternative is recorded with the same evidence
+(checks, doctor, journal, CI, protection verified in GitHub) and this
+section is updated **before** acting: then `develop` would become the
+visible/release line and the fate of `main` would have to be decided
+in writing (frozen read-only, retired, or mirror). The two paths are
+not mixed in the same window.
+
+#### Measured state on 2026-12-12 (exact method, read-only)
+
+There is no local `main` branch in this clone (`git branch -vv` lists
+only `develop`); the exact equivalent is `origin/main`, contrasted
+against the remote:
+
+```bash
+git ls-remote origin refs/heads/main refs/heads/develop
+# 3adb6938ef9fb84416359a4893f3ab67cf92b2d4  refs/heads/main
+# 75bc51c5b0b64598533fc72058e7ec252bc8a34b  refs/heads/develop
+git rev-list --count origin/main..origin/develop   # 383
+git rev-list --count origin/develop..origin/main   # 0
+git rev-list --count origin/main..develop          # 573
+git rev-list --count develop..origin/main          # 0
+git rev-list --count origin/develop..develop       # 190
+git symbolic-ref refs/remotes/origin/HEAD          # refs/remotes/origin/main
+git merge-base --is-ancestor origin/main develop   # exit 0: fast-forward possible locally
+git merge-base --is-ancestor v0.1.1 origin/main    # exit 1: the tag is NOT on main
+git merge-base --is-ancestor v0.1.1 origin/develop # exit 0: the tag IS on develop
+```
+
+Measured SHAs: `origin/main` `3adb693` (2026-11-08), `origin/develop`
+`75bc51c` (2026-12-05), local `develop` `b642069` (2026-12-12).
+Conclusion of the preflight run in task 436 (read-only, without
+creating/moving branches, without push or merge): the remote promotion
+would be fast-forward, but **that snapshot is not enough** — local
+`develop` is 190 commits ahead of the remote, so a promotion executed
+remote-side today would land on `75bc51c`, not on `b642069`, unless
+the owner first authorizes synchronizing `develop`. Any commit
+between the measurement and the promotion requires re-measuring.
+
+#### Evidence required before promoting (checklist in order)
+
+1. **Owner decision and authorization.** Option A (promote to `main`,
+   keeping it as default and release line) or option B (default to
+   `develop`), with express, bounded authorization: exact action
+   (synchronize `develop`, promote, change default in GitHub) and
+   target SHA. Only the owner can give it — the owner is the CODEOWNER
+   declared in `.github/CODEOWNERS:5` (`* @ness-e`) —; neither the
+   lead nor an implementer promotes, changes the default, or pushes
+   to `main` on their own initiative.
+2. **Coordination with the active session on `develop`.** Announced
+   window and commit freeze between measuring the figures above and
+   the promotion; if any commit lands, the measurement and the gates
+   are repeated on the new SHA.
+3. **Prior synchronization of `develop`.** `origin/develop` must point
+   exactly to the SHA to be promoted (push of `develop` included in
+   the authorization of item 1, a separate action from the promotion).
+4. **Clean doctor on the target SHA.**
+   `scopegrain doctor --project .` with **0 failures**; warnings are
+   enumerated with their reason in the record (the CI smoke also
+   deliberately admits warnings, `verify.yml:112-115`, but they are
+   not hidden). A doctor run from task 436 (0 failures, warnings
+   varying with the state of the in-flight tree) is **not** promotion
+   evidence: the gate is run on the promoted SHA.
+5. **Verified journal.** `scopegrain journal verify --project . --fail-on-error`
+   with `ok: true` on all its checks (checkpoint integrity, chain and
+   anchors) on the same SHA.
+6. **Fresh full suite on the target SHA.** `npm test`
+   (full suite, concurrency 4 from `package.json`) — a targeted run
+   (`test:fast`, concurrency 6) or one of specific files is a
+   pre-check, not a substitute (same requirement as §2.2 for a
+   release). Record the exact command and the real count from the
+   output.
+7. **Green CI on the exact target SHA.** The four jobs of
+   `.github/workflows/verify.yml` green, with run id/URL recorded:
+   `test` (Node 22/24 × ubuntu/windows matrix, with lint, typecheck,
+   `generate-docs --check`, suite and eval scenarios),
+   `audit` — *Dependency audit (blocking)*, `npm audit` moderate+
+   at root and viewer, task 440, no active exceptions —,
+   `package` (*Package tarball gate*) and `viewer` (*Viewer build +
+   typecheck*). Watch out for the current gap: the `pull_request`
+   trigger of `verify.yml` only covers `branches: [develop]`
+   (`verify.yml:21-22`), so a `develop`→`main` promotion PR would
+   **not** trigger CI via PR; the valid evidence is the green run on
+   the same SHA already existing via push to `develop`
+   (`verify.yml:23-24`) plus the run after the push to `main`.
+   Fixing the trigger is a workflow change outside the scope of
+   task 436.
+8. **Branch protection verified in GitHub (not inferred from the
+   repo).** Target rules for the default/release branch: required
+   checks = the four jobs of item 7 with their exact check names;
+   mandatory CODEOWNER review (`@ness-e`, `.github/CODEOWNERS`);
+   force-push and deletion forbidden; review-resolution times set by
+   the owner (they are not recorded in the repo today and are not
+   invented here). Repo files prove that the jobs and CODEOWNERS
+   **exist**, not that GitHub requires them: before promoting, attach
+   a capture/link of the current configuration
+   (`NegentMind/scopegrain` → Settings → Branches / Rulesets, before
+   and after) and, if any rule is missing, the owner activates it in
+   the same authorized window and the before/after is recorded.
+9. **Versioning coherence.** A promotion is not a release: by itself
+   it does not bump versions. If it coincides with a release, §2.1 and
+   [versioning.md](versioning.md) govern: coordinated bump of
+   `package.json`/`server.json`/`viewer/package.json`, and bump of
+   `resources/manifest.json` **only** if the range to be promoted
+   touches `resources/` (guard `scripts/check-manifest-version.mjs` of
+   `versioning.md` §2). Check the range with
+   `git diff --name-only origin/main..<sha-a-promover> -- resources/`.
+10. **Review cadence.** This governance is re-measured and
+    re-verified against GitHub at each quarterly stack review
+    (task 430: anchors 2026-12-12, 2027-03-12, 2027-06-12, 2027-09-12)
+    and after any promotion: divergence, current protection,
+    Dependabot `target-branch` (its comment in
+    `.github/dependabot.yml:9-11` asks to revisit the pin when
+    decision 436 is taken) and `verify.yml` triggers.
+
+#### Execution and rollback (only within the authorized window)
+
+With the checklist complete, the promotion is a fast-forward of
+`main` to the already-synchronized `develop` SHA (never force-push;
+if the reverse count stops being 0, stop and re-diagnose). After
+promoting: re-measure divergence (expected 0/0 between `origin/main`
+and `origin/develop`), confirm that tags `v0.1.0`/`v0.1.1` are now
+ancestors of `main`, and repeat doctor + `journal verify` + CI run
+on the new `main` SHA. If something fails afterwards, forward
+correction on `develop` and a new promotion: do not force `main`
+backwards without new express owner authorization (and the target
+protection forbids it). Rollback of an already-published tag follows
+§3, not a branch rewrite.
+
+#### Recording the promotion evidence
+
+Recorded in three places, in the same window: (a) the promotion task
+record with its JSON evidence (transition with `--evidence`):
+decision A/B, owner authorization with reference and date, SHAs
+before/after, divergence before/after, doctor summary, `journal
+verify` result, suite command and count, CI run ids per job and
+before/after protection capture/link; (b) an entry in
+`docs/verification.md` with date and exact commands; (c) if the
+promotion coincides with a release, the §2.1/`CHANGELOG.md` entry.
+Recorded identifiers are provenance declarations, not authenticated
+identity, and no capture includes secrets or tokens.
 
 ## 3. Rollback
 
