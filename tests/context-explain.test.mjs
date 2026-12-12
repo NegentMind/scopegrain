@@ -6,7 +6,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
 import { createGoal, isGoalOpen, transitionGoal } from '../src/core/worklog.mjs';
 import { TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
@@ -208,26 +207,34 @@ test('context packet: non-terminal V2 goals appear with their status', async () 
 });
 
 test('isGoalOpen: unknown/absent statuses are never open; viewer mirror stays in parity', async () => {
-  for (const s of ['open', 'proposed', 'active', 'at-risk', 'verifying',
-    'stalled']) {
-    assert.equal(isGoalOpen(s), true, s);
-  }
-  for (const s of ['achieved', 'dropped', 'abandoned', 'flying',
-    undefined, null, 42]) {
+  for (const s of ['flying', undefined, null, 42]) {
     assert.equal(isGoalOpen(s), false, String(s));
   }
-  // Mechanical parity with the viewer mirror (same pattern as the MCP
-  // literal-parity tests): every known status is in the TS set iff the
-  // core predicate accepts it.
-  const tsx = fs.readFileSync(path.join(process.cwd(),
-    'viewer/src/components/WorkspaceDomainGrid.tsx'), 'utf8');
+  // Parity universe is derived, never hand-listed: the GOAL_STATUSES
+  // literal in worklog.mjs is the authoritative core set (same
+  // source-reading pattern as mcp-audit.test.mjs), so a future status
+  // is covered — and must be mirrored — without editing this test.
+  const core = fs.readFileSync(
+    new URL('../src/core/worklog.mjs', import.meta.url), 'utf8');
+  const coreMatch = core.match(
+    /const GOAL_STATUSES = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(coreMatch, 'core GOAL_STATUSES literal present');
+  const universe = [...coreMatch[1].matchAll(/'([^']+)'/g)]
+    .map((x) => x[1]);
+  assert.ok(universe.length > 0, 'core GOAL_STATUSES is not empty');
+  const expectedOpen = universe.filter((s) => isGoalOpen(s));
+  // Anchored to this module, not process.cwd(): the runner may start
+  // anywhere and must still read this checkout's mirror.
+  const tsx = fs.readFileSync(new URL(
+    '../viewer/src/components/WorkspaceDomainGrid.tsx', import.meta.url),
+  'utf8');
   const m = tsx.match(/GOAL_OPEN_STATUSES = new Set\(\[([^\]]+)\]\)/s);
   assert.ok(m, 'viewer GOAL_OPEN_STATUSES mirror present');
   const mirrored = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-  for (const s of ['open', 'achieved', 'dropped', 'proposed', 'active',
-    'at-risk', 'verifying', 'stalled', 'abandoned']) {
-    assert.equal(mirrored.includes(s), isGoalOpen(s), `parity for ${s}`);
-  }
+  // Ordered-set equality: catches a missing mirror entry, an extra
+  // entry, a duplicate, or a reorder — for present and future states.
+  assert.deepEqual(mirrored, expectedOpen,
+    `viewer GOAL_OPEN_STATUSES must equal core open statuses ${JSON.stringify(expectedOpen)}`);
   // --explain provenance states the real filter, not the legacy rule.
   const { dir, ctx } = ctxWithWorkspace();
   try {
