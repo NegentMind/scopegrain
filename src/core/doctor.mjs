@@ -102,7 +102,7 @@ const CHECK_FIX = {
   'record-ownership': 'quarantine or repair the named sidecar files',
   'vantadb': 'fix or delete the enrollment file, or re-enroll via '
     + '`scopegrain vantadb setup --project . --apply`',
-  'hooks': 'repair the git worktree; once .git is usable, '
+  'git-hook': 'repair the git worktree; once .git is usable, '
     + '`scopegrain hooks install --project . --apply` installs the '
     + 'managed hook',
   'stale-locks': 'no action needed — reclaimed automatically on next '
