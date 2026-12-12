@@ -984,6 +984,47 @@ expected: an invalid strict check (broken `schemaVersion: 2` binding or
 malformed record) is a real failure at init, in daily operation and at
 release.
 
+### Declared compatibility (task 471): promise against evidence
+
+The public compatibility policy now lives in the
+[product contract](product-contract.md#public-compatibility-and-deprecation-policy).
+This note pins what evidence backs it and what does not:
+
+- **Node:** declared requirement `>=22` (`engines`); the executed local
+  evidence is Node v26.8.1 on Windows (historic sections above) and
+  this page itself warns that the 22 minimum and other operating
+  systems have not been tested locally; the CI 22/24 × ubuntu/windows
+  matrix is declared, with no per-job measured results for its current
+  4-job shape. So `>=22` is a requirement, not per-version validation.
+- **Live pilots (self-run, already recorded above):** OpenCode
+  `v2.3.2` (2026-11-23), Devin Local (2026-11-17) and Antigravity
+  App/CLI (2026-11-19). The task-383 re-test (December) adds: Devin
+  works on this machine (temp-fixture doctor with 15 `CFG005`
+  warnings, 0 failures), Codex degraded under `codex-cli 0.125.0`
+  (without trust it ignores the configuration), Claude with no CLI on
+  the machine, and the Antigravity CLI absent (not re-validated; only
+  temp-fixture projections). A generated projection is not a tested
+  execution.
+- **OpenCode `>=2.4.3` (task 390):** the upgrade was not executed; the
+  global install remains `2.3.2`, and compatibility with
+  `>=2.4.3`/`2.5.1` stays indeterminate, not tested.
+- **Coherence with task 548's "green":** the legacy reading the policy
+  promises is the same one `doctor` classifies — `schemaVersion: 1`
+  verification and label-only `fresh` reviews are read with a warning
+  (`legacyUnbound`/`legacy-declared`), never rejected or rewritten;
+  that remains normal, non-blocking `needs-attention` in daily
+  operation, and only the strict release posture requires migrating.
+  Nothing added by task 471 changes that state.
+- **Literal task-471 checks (2026-12-12):** manifest count by execution
+  (`resources/manifest.json` version `0.1.21`, 160 entries, 36 aliases;
+  tiers `core` 101 / `advanced` 55 / `experimental` 4); local links of
+  the new section in both `product-contract.md` files, 22 reviewed and
+  0 missing; `node scripts/generate-docs.mjs --check` green
+  ("generated documentation is up to date"); and
+  `node --test tests/docs-cli-drift.test.mjs tests/catalog.test.mjs`
+  at 33 pass, 0 fail. Verification against release `0.2.0` is not
+  claimed: that release does not exist yet (tags `v0.1.0`/`v0.1.1`).
+
 ## External journal anchor
 
 `journal export-anchor --project PATH [--config REL] [--apply]` builds a

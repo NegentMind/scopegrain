@@ -138,6 +138,174 @@ and verification scope in [methodology](methodology.md) and
 Do not change the brand, another project's Git branch or its publishing
 system to onboard it to the harness.
 
+## Public compatibility and deprecation policy
+
+This section fixes what surface does not break silently and how
+obsolescence is retired. It complements [versioning](versioning.md) —
+which versions exist and where they live — and the
+[CLI reference](cli-reference.md) — the documented surface verb by
+verb; on conflict over version numbers, `versioning.md` prevails, and
+on compatibility promises this section prevails. The route-2 runner is
+not part of the core's stable surface: its external contract
+(`plan-next -> claim -> brief -> RESULT -> checkpoint`) is governed by
+its own section, and REVIEW/ACCEPT are not delegable to it.
+
+### Stable versus experimental surface
+
+| Surface | Class | Commitment |
+| --- | --- | --- |
+| CLI verbs documented in `cli-reference.md` and in `scopegrain --help` | Stable | Invocation form, output JSON key and exit-code contract are preserved (with the own codes of verbs such as `task gate`) while the major version does not change; changing any of the three is an incompatible change (definition in force in the "Surface stability" section of the CLI reference) |
+| Undocumented CLI verbs, and fields marked experimental in their section | Experimental | No stability guarantee between minor versions |
+| The 43 MCP tools `scopegrain_*` (27 `READ_ONLY` + 6 `READ_BACKEND` + 8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, per the live inventory in [capabilities](capability-map.md)) | Stable | Each tool's name and class are preserved; removing, renaming or reclassifying a tool is an incompatible change. Counts are informative as of this policy (package `0.1.1`); the authoritative source is the server's live registry |
+| Task record format (`schemaVersion` 3 with semantic layer; V2 records keep their methodology bundle and V1 records null it, see [task workflow](task-workflow.md)) | Stable on reading | What was published keeps being read with its documented version semantics; see "Reading legacy records" |
+| Catalog `resources/manifest.json` (`0.1.21`, 160 entries as of this policy: 101 `core`, 55 `advanced`, 4 `experimental`) | Stable in the `core`/`advanced` tiers; experimental in `experimental` | Published `id`s are not removed or renamed without the deprecation procedure; the `experimental` tier may change without it |
+| Hosts with the supported tier (`devin`, `opencode` and `antigravity` at host level; the Antigravity `ide` surface reclassified `experimental`) | Stable projection; execution only where piloted | The documented projections are generated; whether a concrete host version is live-validated is a separate, narrower claim (see the evidence table) |
+| The other known hosts (11 of 14) and Hermes (provisional, no verified format) | Experimental | Documented projections without a native real-session pilot; no compatibility commitment |
+| Local API and viewer | Outside this policy | Not declared stable here; documented in [capabilities](capability-map.md), with incompatible changes announced in `CHANGELOG.md` |
+| Internal `src/**` modules and the internal layout of `.scopegrain/` beyond the documented formats | Internal | No commitment; importing source modules is not a supported surface |
+
+### Version numbering and what a minor allows
+
+- **Package.** Semver with a single source (`package.json`), mirrored
+  at each release into `server.json` and `viewer/package.json`; today
+  `0.1.1`, the `0.x` line (pre-1.0). Full detail in
+  [versioning](versioning.md).
+- **Catalog.** `resources/manifest.json` is versioned **independently**
+  of the package (today `0.1.21`): it only rises when `resources/`
+  changes, and the `scripts/check-manifest-version.mjs` guard requires
+  a strictly greater semver bump on every diff under `resources/`. A
+  package release that does not touch `resources/` does not raise the
+  catalog, and vice versa.
+- **Each format's `schemaVersion`.** An axis independent of both
+  numbers (tasks with semantic layer at 3; verification and review at
+  legacy `1` / strict `2`; sessions written at 2 and read at 1 and 2;
+  catalog manifest at 1). Changing the semantics of a published format
+  requires a bump of its `schemaVersion` or a purely additive change
+  compatible with the readers of the previously documented versions.
+- **A minor (on the 0.x line, e.g. `0.1.x -> 0.2.0`) allows:** new
+  verbs, tools, optional fields and catalog entries. **It does not
+  silently allow:** removing or renaming a stable verb, tool or catalog
+  `id`; changing an output JSON key, a tool's class or an existing
+  code's exit code; nor ceasing to read a documented-as-readable
+  `schemaVersion`. Breaking the stable surface is an incompatible
+  change: a `CHANGELOG.md` entry, a version bump and the deprecation
+  procedure below — also within the 0.x line, until a 1.0 decided by
+  the owner exists.
+
+### Declared compatibility: runtime and hosts, with the evidence there is
+
+"Tested" means executed and recorded; everything else is **untested**
+(neither supported nor declared incompatible).
+
+| Piece | Declared | Recorded evidence | Untested |
+| --- | --- | --- | --- |
+| Node.js | `>=22` (`engines` in `package.json`) | Local gates run on Node v26.8.1 on Windows (see [verification](verification.md)); the current CI matrix declares Node 22/24 × ubuntu/windows, but that 4-job shape has no per-job measured results on the verification page | Each concrete version other than the one run, including the 22 minimum locally, and any operating system other than Windows |
+| OpenCode | V2 projections and MCP channel | Native pilot in a real session (self-run) with `opencode v2.3.2` on 2026-11-23; the upgrade matrix (task 390) confirmed the global install still sits at `2.3.2` | `>=2.4.3` and `2.5.1`: the upgrade was not executed; its compatibility with the installed plugins is indeterminate in the evidence |
+| Devin | Local/CLI projections and the dedicated `.devin/mcp_config.json` since v3000.3 | Real-session pilot (self-run) of Devin Local on 2026-11-17; live re-test in task 383: works on this machine, with 15 `CFG005` metadata warnings and 0 failures in the temp-fixture doctor | The binary's version was not recorded in that evidence, so no tested version is declared; Devin Cloud is not equated with Local |
+| Google Antigravity | App/CLI surface (projection with roles); IDE surface skills only | App/CLI pilot in a real session (self-run) on 2026-11-19 | IDE has no pilot; in the task-383 re-test the CLI (`agy`) was absent on this machine and the surface was not re-validated (only projections generated in a temp fixture) |
+| Codex | Documented projection with project trust | Task-383 re-test with `codex-cli 0.125.0`: degraded — without trust, `mcp list` ignores the merged configuration | Full functional integration; no support claim beyond that re-test |
+| Claude Code | Documented projection (`CLAUDE.md` + MCP fragment) | Task-383 re-test: projections generated in a temp fixture, but the Claude CLI was absent on this machine | Live execution on any version |
+| Other known hosts and Hermes | `experimental` tier or provisional | Documented projections, no native real-session pilot | Everything: equivalent behavior between products is nowhere claimed |
+
+### Reading legacy records (backward compatibility of `schemaVersion`)
+
+Reading the old is the standing posture and never rewrites on read:
+
+- **Tasks:** V2 records keep their methodology bundle and V1 records
+  null it; adding the semantic layer raises the record to
+  `schemaVersion: 3` without touching state or evidence
+  ([task workflow](task-workflow.md)).
+- **Verification:** no `schemaVersion`, or `1`, remains the readable
+  historical attestation; `doctor` reports it as a `legacyUnbound`
+  warning instead of rejecting or rewriting it, and only invalid
+  `schemaVersion: 2` payloads are strict failures. This is the same
+  "green by context" criterion defined after task 548 in
+  [verification](verification.md): legacy with a warning is normal,
+  non-blocking daily operation; a strict release requires migrating.
+- **Review:** the historical label-only `fresh` review is classified
+  `legacy-declared` (warning); the registered `schemaVersion: 2` is the
+  strict path.
+- **Sessions:** the writer emits `schemaVersion: 2` and the reader
+  accepts 1 and 2.
+- **Precedents already in practice:** existing OpenCode V1 proposals are
+  not deleted and their path stays reserved
+  ([compatibility](compatibility.md)); the legacy `manualMerge` field
+  of host destinations is retained, deprecated, alongside
+  `activationMode`; `--lazy` is still accepted for compatibility while
+  being the default.
+- **`manual` methodology:** preserves V1 compatibility without imposing
+  migration of old records. Migrating is a separate, declared operation
+  (e.g. `update --reconcile` re-projects only what is provably
+  generated and leaves the divergent as conflict); automatic
+  configuration migration remains declared pending further up in this
+  contract.
+
+Ceasing to read a documented-as-readable `schemaVersion` is an
+incompatible change and follows the deprecation procedure.
+
+### Deprecation: how something is retired without surprises
+
+1. **Announcement.** The first deprecating release notes the change in
+   the *Deprecated* section of `CHANGELOG.md` and marks the surface as
+   deprecated in its home document (`cli-reference.md`,
+   `capability-map.md` or this contract, as applicable), naming the
+   replacement and the migration.
+2. **Working window.** During the window the obsolete surface keeps
+   working. Where applicable, an explicit flag preserves the previous
+   behavior during the transition, and any deprecation notice travels
+   through the surface's diagnostic channel (stderr/JSON as applicable)
+   without turning a success into a failure.
+3. **Migration.** The announcement note includes the concrete steps to
+   move to the replacement (command, flag or configuration adjustment)
+   and the planned removal version.
+4. **Removal.** The removing release notes the change in the *Removed*
+   section of `CHANGELOG.md` with the bump the numbering requires; if
+   the removal affects record reading, it is additionally treated as a
+   format change under the previous section.
+
+> **Proposal pending owner approval** (not a published fact): a minimum
+> window of **at least one minor release** between announcement and
+> removal for the stable surface (with same-release announcement for
+> the experimental one), and that urgent security/integrity removals may
+> skip the window but carry a simultaneous announcement. Nor is there
+> today any declared support window for previous package releases
+> (backports or LTS): fixing one awaits that same decision.
+
+### What is never promised
+
+- **Downgrading.** An older version does not guarantee reading a
+  journal, records or catalog snapshots written by a newer version: the
+  validators bound the `schemaVersion`s they accept and fail closed on
+  a future one.
+- **That `.scopegrain/` travels in a clone or regenerates identically.**
+  It is local operational state, excluded from Git ([versioning](versioning.md)
+  §3); the journal is verified and recovered (`journal verify`,
+  `journal recover`), its history is never rewritten — a full rewrite
+  is detectable against checkpoints and anchors, not a supported
+  migration.
+- **Automatic, silent migration of legacy records or configuration.**
+  Legacy reading is not rewriting (see above).
+- **Support for untested versions** of Node, operating systems or
+  hosts, nor equivalence between surfaces of the same host (Devin Local
+  versus Cloud; Antigravity App/CLI versus IDE).
+- **Permanence of the experimental:** undocumented verbs,
+  `experimental`-tier entries and hosts in that tier may change or
+  disappear without this procedure.
+
+### Verifying this policy against releases
+
+This policy was written against the current published surface (package
+`0.1.1`, catalog `0.1.21`, 43 MCP tools) and two live checks bind it:
+CLI documentation drift (`docs-cli-drift`, in `doctor` and in the
+suite) keeps the declared-stable surface synchronized, and
+`scripts/check-manifest-version.mjs` guards the catalog bump.
+Verification against release `0.2.0` remains **pending that release**:
+as of this policy only the `v0.1.0`/`v0.1.1` tags exist, and the
+acceptance criterion for `0.2.0` is that its `CHANGELOG.md` reads
+against this section without surprises — any breaking of the stable
+surface without the procedure above would be a breach of this policy,
+not a minor note.
+
 ## Considered risks
 
 | Failure | Impact | Initial treatment | Residual risk |

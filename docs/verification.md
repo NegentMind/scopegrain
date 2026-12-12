@@ -997,6 +997,48 @@ En ningun contexto es esperado un check legacy con `failures > 0` o con
 roto o registro malformado) es un fallo real en init, en operacion diaria y
 en release.
 
+### Compatibilidad declarada (tarea 471): promesa frente a evidencia
+
+La politica publica de compatibilidad vive ahora en
+[contrato del producto](product-contract.md#politica-publica-de-compatibilidad-y-deprecacion).
+Esta nota fija que evidencia la sostiene y que no:
+
+- **Node:** requisito declarado `>=22` (`engines`); la evidencia local
+  ejecutada es Node v26.8.1 en Windows (secciones historicas arriba) y
+  la propia pagina advierte que la minima 22 y otros sistemas
+  operativos no se han probado localmente; la matriz CI 22/24 x
+  ubuntu/windows esta declarada, sin resultados por job medidos para
+  su forma vigente de 4 jobs. Por tanto `>=22` es requisito, no
+  validacion por version.
+- **Pilotos en vivo (self-run ya registrados arriba):** OpenCode
+  `v2.3.2` (2026-11-23), Devin Local (2026-11-17) y Antigravity
+  App/CLI (2026-11-19). El re-test de la tarea 383 (diciembre) anade:
+  Devin funciona en esta maquina (doctor del temporal con 15 warnings
+  `CFG005`, 0 fallos), Codex degradado con `codex-cli 0.125.0` (sin
+  trust ignora la configuracion), Claude sin CLI en la maquina y
+  Antigravity CLI ausente (sin revalidar; solo proyecciones en
+  temporal). Proyeccion generada no equivale a ejecucion probada.
+- **OpenCode `>=2.4.3` (tarea 390):** upgrade no ejecutado; la
+  instalacion global sigue en `2.3.2` y la compatibilidad con
+  `>=2.4.3`/`2.5.1` queda indeterminada, no probada.
+- **Coherencia con el «verde» de la tarea 548:** la lectura legacy que
+  la politica promete es la misma que clasifica `doctor` — verificacion
+  `schemaVersion: 1` y review `fresh` por etiquetas se leen con warning
+  (`legacyUnbound`/`legacy-declared`), no se rechazan ni se reescriben;
+  eso sigue siendo `needs-attention` normal y no bloqueante en
+  operacion diaria y solo la postura estricta de release exige migrar.
+  Nada de lo anadido por la 471 cambia ese estado.
+- **Comprobaciones literales de la 471 (2026-12-12):** conteo del
+  manifiesto por ejecucion (`resources/manifest.json` version `0.1.21`,
+  160 entradas, 36 alias; tiers `core` 101 / `advanced` 55 /
+  `experimental` 4); enlaces locales de la seccion nueva en ambos
+  `product-contract.md`, 22 revisados y 0 ausentes;
+  `node scripts/generate-docs.mjs --check` en verde («generated
+  documentation is up to date»); y
+  `node --test tests/docs-cli-drift.test.mjs tests/catalog.test.mjs`
+  con 33 pass, 0 fail. La verificacion contra el release `0.2.0` no
+  se afirma: ese release aun no existe (tags `v0.1.0`/`v0.1.1`).
+
 ## Ancla externa del journal
 
 `journal export-anchor --project PATH [--config REL] [--apply]` construye un
