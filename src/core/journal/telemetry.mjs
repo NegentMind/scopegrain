@@ -295,7 +295,10 @@ function readOptionalJson(root, rel, label) {
 
 // Bounded structural scan of live and archived operations. Snapshot bytes
 // are deliberately never opened: telemetry needs event metadata only.
-function scanJournal(bound) {
+// Exported for the sibling SIEM read model (./siem.mjs), which shares this
+// exact validated scan instead of duplicating intent/commit/recovery
+// shape validation; it is not re-exported through the journal boundary.
+export function scanJournal(bound) {
   const { projectRoot, stateRel } = resolveWorkspaceState(bound);
   const base = `${stateRel}/journal`;
   const policy = loadJournalPolicy();

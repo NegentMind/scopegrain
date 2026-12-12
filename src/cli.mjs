@@ -82,6 +82,7 @@ export const COMMANDS = {
   'journal verify-anchor': COMMAND_SPECS['journal verify-anchor'],
   'journal export-telemetry': COMMAND_SPECS['journal export-telemetry'],
   'journal verify-telemetry': COMMAND_SPECS['journal verify-telemetry'],
+  'journal export-siem': COMMAND_SPECS['journal export-siem'],
   'journal compact': COMMAND_SPECS['journal compact'],
   'journal legal-hold place': COMMAND_SPECS['journal legal-hold place'],
   'journal legal-hold list': COMMAND_SPECS['journal legal-hold list'],
@@ -271,6 +272,7 @@ const VALUE_FLAGS = new Set([
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest',
+  '--format', '--from-sequence', '--to-sequence',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',

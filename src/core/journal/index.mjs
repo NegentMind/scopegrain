@@ -2352,3 +2352,10 @@ export {
   buildPilotTelemetry, preparePilotTelemetryExport, writePilotTelemetryExport,
   verifyPilotTelemetryArtifact,
 } from './telemetry.mjs';
+
+// SIEM audit export is a separate minimized read model in siem.mjs;
+// re-exported through the journal boundary like the other read models.
+export {
+  buildJournalSiemExport, prepareJournalSiemExport, writeJournalSiemExport,
+  verifyJournalSiemExport,
+} from './siem.mjs';

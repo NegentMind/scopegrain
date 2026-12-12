@@ -267,6 +267,78 @@ digest concreto del ultimo checkpoint (anclaje externo) y
 La verificacion es recomputable por terceros: el diseno completo esta en
 [records-integrity-design](records-integrity-design.md).
 
+### Exportacion de auditoria SIEM (`journal export-siem`)
+
+`journal export-siem` emite el audit trail reducido del journal y sus
+checkpoints en formato consumible por un SIEM, bajo demanda o por
+programa desde el scheduler del cliente (modo pull: no hay envio continuo
+ni destino de red; el operador recoge el fichero). Exige un checkpoint
+firmado valido, con el mismo rechazo fail-closed que `export-anchor`
+(`JOURNAL_CHECKPOINT_MISSING` / `JOURNAL_CHECKPOINT_UNTRUSTED`).
+
+```text
+scopegrain journal export-siem --project PATH [--config REL] [--format jsonl|cef] [--from-sequence N] [--to-sequence N] [--apply]
+```
+
+Sin `--apply` es dry-run: la salida JSON trae `content` completo para
+revision y no escribe nada. Con `--apply` crea (create-only) en
+`<paths.state>/integrity/siem-<from>-<to>-<digest16>.jsonl|.cef`: una
+re-exportacion byte-identica es noop (`created: false`) y un destino
+divergente da `CONFLICT`, nunca sobrescribe. La paginacion es por rango
+inclusivo de secuencia (`--from-sequence`/`--to-sequence`; por defecto,
+desde la secuencia 1 hasta la cabeza efectiva); un rango explicito
+invertido se rechaza con `INVALID_JOURNAL_INPUT`. El ancla de la cabecera
+es siempre el ultimo checkpoint, aunque el rango exportado la excluya.
+
+**JSONL (schemaVersion 1, forma re-verificable).** Primera linea,
+`recordType: "header"`: `range`, `anchor` resume
+(`checkpointDigest`, `checkpointSeq`, `chainHead`, `headSequence`,
+`headSha256`, `keyId`, `createdAt`), `verification` minimizada
+(`ok`, `signed`, `checks: [{name, ok}]` sin detalles), el artefacto de
+ancla completo `anchorArtifact` y `contentDigest`. Despues, un registro
+por evento y por checkpoint:
+
+- `journal-event`: `sequence`, `at`, `operation` (`create|update`),
+  `operationKey` (pseudonimo `operation-` + sha256 truncado del UUID de
+  operacion), `sourceKind`, `sourceRevision`, `state` de la operacion
+  (`prepared|committed|abandoned`), `result`
+  (`sealed` si la secuencia esta cubierta por el ancla y la verificacion
+  del journal es `ok`; `unsealed` si es posterior al ancla; `unverified`
+  si la verificacion no es `ok`) y `actor: null` — el journal no declara
+  actor por evento y la exportacion no lo inventa.
+- `checkpoint`: `sequence` (= `headSequence`), `checkpointSequence`,
+  `at`, `chainHead`, `checkpointDigest`, `headSha256`,
+  `prevCheckpointDigest`, `actor` = `keyId` firmante (la declaracion del
+  checkpoint) y `result` (`verified|unverified|invalid`, recomputado en
+  la exportacion contra el keyring local; `unverified` = sin clave
+  publica local para ese `keyId`).
+
+Minimizado por construccion: el escaneo no abre snapshots y ningun campo
+lleva contenido de tareas ni textos libres —sin titulos, contratos, rutas
+(`sourceRel`), `recordId`, hashes de snapshot/fuente, UUID crudos de
+operacion/evento/workspace ni secretos—. `contentDigest` es
+sha256 de `canonicalJSON({schemaVersion, artifactType, range, anchor,
+verification, records})` (independiente del formato). Re-verificacion
+independiente: extraiga `anchorArtifact` de la primera linea a un fichero
+y ejecute `journal verify-anchor FILE` sobre el; el resumen `anchor` de
+la cabecera debe coincidir con ese artefacto y `contentDigest` debe
+recalcular sobre los registros. El verificador offline del core
+(`verifyJournalSiemExport`) aplica exactamente esas comprobaciones.
+
+**CEF (rendering de ingesta, no evidencia).** `--format cef` renderiza el
+mismo modelo semantico —mismo `contentDigest` para el mismo rango— como
+lineas `CEF:0|Scopegrain|journal|1|<signature>|<name>|<severity>|<ext>`:
+
+| Registro | signature / name / severity | Extensiones |
+| --- | --- | --- |
+| Cabecera | `export-header` / `scopegrain journal siem export` / 0 | `schemaVersion`, `format=cef`, `rangeFrom`, `rangeTo`, `anchorCheckpointSeq`, `anchorCheckpointDigest`, `chainHead`, `headSequence`, `headSha256`, `actor` (= `keyId` del ancla), `verificationOk`, `verificationSigned`, `verificationChecks` (`name:ok|fail` unidos por comas), `contentDigest` |
+| `journal-event` | signature = `operation`; name = `journal-event`; severity 1 `sealed` / 5 `unsealed` / 8 `unverified` | `schemaVersion`, `sequence`, `at`, `operation`, `operationKey`, `sourceKind`, `sourceRevision` (omitido si null), `state`, `result`, `actor=undeclared`, `chainHead` y `anchorCheckpointDigest` del ancla |
+| `checkpoint` | `checkpoint` / `journal-checkpoint`; severity 1 si `verified`, 8 en otro caso | `schemaVersion`, `sequence`, `checkpointSequence`, `at`, `chainHead` (omitido si null), `checkpointDigest`, `headSha256`, `prevCheckpointDigest` (omitido si null), `result`, `actor` (= `keyId` firmante), `anchorCheckpointDigest` |
+
+En las extensiones CEF se escapan `\`, `=` y saltos de linea. CEF no
+incrusta el artefacto de ancla: para re-verificar, exporte el mismo rango
+en JSONL y contraste el `contentDigest` compartido.
+
 ### Runbook 1: perdida o compromiso de la clave de integridad
 
 Sintomas que distinguen cada caso (verificados contra el CLI actual en un

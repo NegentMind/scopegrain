@@ -67,6 +67,11 @@ export const COMMAND_SPECS = {
     flags: ['--fail-on-error'], pos: 1,
     usage: 'journal verify-telemetry FILE [--fail-on-error]',
   },
+  'journal export-siem': {
+    flags: ['--project', '--config', '--apply', '--format', '--from-sequence', '--to-sequence'],
+    pos: 0,
+    usage: 'journal export-siem --project PATH [--config REL] [--format jsonl|cef] [--from-sequence N] [--to-sequence N] [--apply]',
+  },
   'journal compact': {
     flags: ['--project', '--config', '--apply', '--retire-pending', '--reason'],
     pos: 0,

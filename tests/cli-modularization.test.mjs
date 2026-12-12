@@ -39,7 +39,7 @@ test('the dispatcher shim and canonical command specs expose identical verbs', (
   const shimVerbs = extractCliVerbs(source);
   assert.ok(shimVerbs !== null);
   assert.deepEqual(shimVerbs, Object.keys(COMMAND_SPECS));
-  assert.equal(shimVerbs.length, 184);
+  assert.equal(shimVerbs.length, 186);
 });
 
 test('all command handlers are exported from cli modules without a cycle to cli.mjs', () => {

@@ -163,6 +163,46 @@ export async function cmdJournal(sub, positional, flags, io) {
       artifact: written.artifact,
     };
   }
+  if (sub === 'export-siem') {
+    const { prepareJournalSiemExport, writeJournalSiemExport } =
+      await import('../core/journal.mjs');
+    const options = {};
+    if (flags['--format'] !== undefined) options.format = flags['--format'];
+    if (flags['--from-sequence'] !== undefined) {
+      options.fromSequence = decimalInt(
+        flags['--from-sequence'], '--from-sequence');
+    }
+    if (flags['--to-sequence'] !== undefined) {
+      options.toSequence = decimalInt(
+        flags['--to-sequence'], '--to-sequence');
+    }
+    if (!flags['--apply']) {
+      const prepared = prepareJournalSiemExport(bound, options);
+      return {
+        mode: 'dry-run', applied: false,
+        plan: {
+          verb: 'journal export-siem',
+          path: prepared.path,
+          bytes: prepared.bytes.length,
+          createOnly: true,
+          format: prepared.artifact.format,
+          fromSequence: prepared.artifact.range.fromSequence,
+          toSequence: prepared.artifact.range.toSequence,
+        },
+        artifact: prepared.artifact,
+        content: prepared.text,
+      };
+    }
+    const written = writeJournalSiemExport(bound, options);
+    return {
+      mode: 'applied', applied: true,
+      path: written.path,
+      bytes: written.bytes,
+      created: written.created,
+      artifact: written.artifact,
+      content: written.text,
+    };
+  }
   if (sub === 'verify') {
     const { verifyJournalIntegrity } =
       await import('../core/integrity/checkpoints.mjs');

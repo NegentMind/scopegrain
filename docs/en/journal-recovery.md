@@ -268,6 +268,78 @@ concrete digest of the last checkpoint (external anchoring) and
 Verification is recomputable by third parties: the full design is in
 [records-integrity-design](../records-integrity-design.md).
 
+### SIEM audit export (`journal export-siem`)
+
+`journal export-siem` emits the reduced audit trail of the journal and
+its checkpoints in a format a SIEM can consume, on demand or scheduled by
+the client's scheduler (pull mode: no continuous sending and no network
+destination; the operator collects the file). It requires a valid signed
+checkpoint, with the same fail-closed rejection as `export-anchor`
+(`JOURNAL_CHECKPOINT_MISSING` / `JOURNAL_CHECKPOINT_UNTRUSTED`).
+
+```text
+scopegrain journal export-siem --project PATH [--config REL] [--format jsonl|cef] [--from-sequence N] [--to-sequence N] [--apply]
+```
+
+Without `--apply` it is a dry-run: the JSON output carries the full
+`content` for review and writes nothing. With `--apply` it creates
+(create-only) under `<paths.state>/integrity/siem-<from>-<to>-<digest16>.jsonl|.cef`:
+a byte-identical re-export is a noop (`created: false`) and a divergent
+destination yields `CONFLICT`, never an overwrite. Pagination is by
+inclusive sequence range (`--from-sequence`/`--to-sequence`; by default,
+from sequence 1 up to the effective head); an inverted explicit range is
+rejected with `INVALID_JOURNAL_INPUT`. The header anchor is always the
+latest checkpoint, even when the exported range excludes it.
+
+**JSONL (schemaVersion 1, the re-verifiable form).** First line,
+`recordType: "header"`: `range`, an `anchor` summary
+(`checkpointDigest`, `checkpointSeq`, `chainHead`, `headSequence`,
+`headSha256`, `keyId`, `createdAt`), minimized `verification`
+(`ok`, `signed`, `checks: [{name, ok}]` without details), the full
+`anchorArtifact` and `contentDigest`. Then one record per event and per
+checkpoint:
+
+- `journal-event`: `sequence`, `at`, `operation` (`create|update`),
+  `operationKey` (`operation-` pseudonym plus truncated sha256 of the
+  operation UUID), `sourceKind`, `sourceRevision`, operation `state`
+  (`prepared|committed|abandoned`), `result` (`sealed` when the sequence
+  is covered by the anchor and journal verification is `ok`; `unsealed`
+  when it follows the anchor; `unverified` when verification is not
+  `ok`) and `actor: null` — the journal declares no per-event actor and
+  the export does not invent one.
+- `checkpoint`: `sequence` (= `headSequence`), `checkpointSequence`,
+  `at`, `chainHead`, `checkpointDigest`, `headSha256`,
+  `prevCheckpointDigest`, `actor` = signing `keyId` (the checkpoint's
+  declaration) and `result` (`verified|unverified|invalid`, recomputed
+  at export time against the local keyring; `unverified` = no local
+  public key for that `keyId`).
+
+Minimized by construction: the scan never opens snapshots and no field
+carries task content or free text — no titles, contracts, paths
+(`sourceRel`), `recordId`, snapshot/source hashes, raw
+operation/event/workspace UUIDs or secrets. `contentDigest` is the
+sha256 of `canonicalJSON({schemaVersion, artifactType, range, anchor,
+verification, records})` (format-independent). Independent
+re-verification: extract `anchorArtifact` from the first line into a
+file and run `journal verify-anchor FILE` on it; the header `anchor`
+summary must match that artifact and `contentDigest` must recompute
+over the records. The core offline verifier (`verifyJournalSiemExport`)
+applies exactly those checks.
+
+**CEF (ingestion rendering, not evidence).** `--format cef` renders the
+same semantic model —same `contentDigest` for the same range— as
+`CEF:0|Scopegrain|journal|1|<signature>|<name>|<severity>|<ext>` lines:
+
+| Record | signature / name / severity | Extensions |
+| --- | --- | --- |
+| Header | `export-header` / `scopegrain journal siem export` / 0 | `schemaVersion`, `format=cef`, `rangeFrom`, `rangeTo`, `anchorCheckpointSeq`, `anchorCheckpointDigest`, `chainHead`, `headSequence`, `headSha256`, `actor` (= anchor `keyId`), `verificationOk`, `verificationSigned`, `verificationChecks` (`name:ok|fail` joined by commas), `contentDigest` |
+| `journal-event` | signature = `operation`; name = `journal-event`; severity 1 `sealed` / 5 `unsealed` / 8 `unverified` | `schemaVersion`, `sequence`, `at`, `operation`, `operationKey`, `sourceKind`, `sourceRevision` (omitted when null), `state`, `result`, `actor=undeclared`, anchor `chainHead` and `anchorCheckpointDigest` |
+| `checkpoint` | `checkpoint` / `journal-checkpoint`; severity 1 when `verified`, 8 otherwise | `schemaVersion`, `sequence`, `checkpointSequence`, `at`, `chainHead` (omitted when null), `checkpointDigest`, `headSha256`, `prevCheckpointDigest` (omitted when null), `result`, `actor` (= signing `keyId`), `anchorCheckpointDigest` |
+
+CEF extensions escape `\`, `=` and newlines. CEF does not embed the
+anchor artifact: to re-verify, export the same range as JSONL and
+compare the shared `contentDigest`.
+
 ### Runbook 1: lost or compromised integrity key
 
 Symptoms distinguishing each case (verified against the current CLI on a
