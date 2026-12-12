@@ -153,10 +153,49 @@ conocerse** y debe producirlo 413 con autorización de red/instalación;
 este spike solo prueba que las entradas del predicado son observables
 (`--version` en decenas de ms, sin servicio).
 
+## Routing de backend por tarea (Declarado — tarea 410)
+
+La elección de dónde corre una tarea viaja en el registro de la
+tarea/plan, no en config global, y el runner la respeta sin downgrade
+silencioso (`src/runner/backend-routing.mjs`, sobre la interfaz sandbox
+de la tarea 372):
+
+- Formas de declaración (exactamente una por registro): `backend` (+
+  `endpoint` opcional en el nivel superior), o anidado
+  `routing: { backend, endpoint? }`. Declarar ambas formas es un error
+  de configuración por registro ambiguo.
+- Precedencia: registro de la tarea → registro del proyecto → defecto
+  `local`.
+- `remote` es alias de `ssh`; el vocabulario de routing es exactamente
+  `local`/`ssh`/`cloud` (`docker` es un sustrato sandbox, no un backend).
+- `ssh` exige un `endpoint` declarado (host destino); `local` lo
+  rechaza. Backends desconocidos, endpoints malformados y claves de
+  regla desconocidas — `fallback` incluida, porque reubicar nunca es
+  una regla — son errores de configuración
+  `BACKEND_ROUTING_INVALID_RULE` sin efectos.
+
+| Declaración | Resuelve a | En esta máquina hoy |
+|---|---|---|
+| *(nada declarado)* | `local` → provider local | **Real**: provider de procesos del SO (372); los jobs ejecutan |
+| Declara el proyecto, la tarea no | el backend del proyecto | Las mismas reglas de disponibilidad de abajo |
+| `{backend:'local'}` | provider `local` | **Real** |
+| `{backend:'ssh'\|'remote', endpoint}` | `ssh` → provider remote | Stub declarado: `create` rechaza `SANDBOX_PROVIDER_NOT_IMPLEMENTED`; el routing lo aflora como `BACKEND_ROUTING_PROVIDER_NOT_IMPLEMENTED`. Tarea bloqueada; **nunca reubicada a local**; nada ejecuta |
+| `{backend:'cloud', endpoint?}` | `cloud` → provider `cloud` | Sin provider cableado → `BACKEND_ROUTING_BACKEND_UNAVAILABLE`; tarea bloqueada, nada ejecuta |
+| Malformada / desconocida / ambigua | — | `BACKEND_ROUTING_INVALID_RULE`; no se toca ningún provider |
+
+Notas y límites (sin maquillaje): la disponibilidad es dato — registrar
+un provider `cloud` (o ssh) real hace que la misma declaración enrute a
+él (probado con fakes registrados en los tests); los fallos del provider
+que no sean not-implemented se propagan sin envoltura. El routing elige
+solo entre providers sandbox de la 372: `ssh` aquí es el hueco del
+provider remote, **no** un transporte ssh ni el núcleo HTTP de OpenCode,
+que sigue sin autorizar y sin verificar (§Huecos abiertos, 367 STALL).
+
 ## Reproducción
 
 ```
 node --test tests/runner-backend-spike.test.mjs        # 6/6, ~2 s
+node --test tests/runner-backend-routing.test.mjs      # 10/10 (tarea 410)
 opencode --version                                       # opencode v2.3.2
 opencode run --help                                      # superficie de flags arriba
 npm ls @opencode/client                                  # (vacío) en este proyecto

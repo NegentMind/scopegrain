@@ -147,10 +147,45 @@ applied to versions. The concrete pin (client x.y.z for CLI 2.3.2) is
 authorization; this spike only proves the predicate's inputs are
 observable (`--version` in ~tens of ms, no service needed).
 
+## Backend routing by task (Declared — task 410)
+
+The choice of where a task runs travels in the task/plan record, not in
+global config, and the runner honors it without silent downgrade
+(`src/runner/backend-routing.mjs`, task 372 sandbox interface beneath):
+
+- Declaration forms (exactly one per record): `backend` (+ optional
+  top-level `endpoint`), or nested `routing: { backend, endpoint? }`.
+  Declaring both forms is an ambiguous-record configuration error.
+- Precedence: task record → project record → `local` default.
+- `remote` is an alias of `ssh`; the routing vocabulary is exactly
+  `local`/`ssh`/`cloud` (`docker` is a sandbox substrate, not a backend).
+- `ssh` requires a declared `endpoint` (target host); `local` rejects
+  one. Unknown backends, malformed endpoints and unknown rule keys —
+  `fallback` included, since relocation is never a rule — are
+  `BACKEND_ROUTING_INVALID_RULE` configuration errors with no effects.
+
+| Declaration | Resolves to | On this machine today |
+|---|---|---|
+| *(none declared)* | `local` → local provider | **Real**: OS-process provider (372); jobs execute |
+| Project declares, task does not | the project's backend | Same availability rules as below |
+| `{backend:'local'}` | `local` provider | **Real** |
+| `{backend:'ssh'\|'remote', endpoint}` | `ssh` → remote provider | Declared stub: `create` rejects `SANDBOX_PROVIDER_NOT_IMPLEMENTED`; routing surfaces it as `BACKEND_ROUTING_PROVIDER_NOT_IMPLEMENTED`. Task blocked; **never relocated to local**; nothing executes |
+| `{backend:'cloud', endpoint?}` | `cloud` → provider `cloud` | No provider wired → `BACKEND_ROUTING_BACKEND_UNAVAILABLE`; task blocked, nothing executes |
+| Malformed / unknown / ambiguous | — | `BACKEND_ROUTING_INVALID_RULE`; no provider is touched |
+
+Notes and limits (no makeup): availability is data-driven — registering
+a real `cloud` (or ssh) provider makes the same declaration route to it
+(proven with registered fakes in the tests); provider failures other
+than not-implemented propagate unwrapped. Routing selects among 372
+sandbox providers only: `ssh` here is the remote-provider slot, **not**
+an ssh transport and not the OpenCode HTTP core, which remains
+unauthorized and unverified (§Open gaps, task 367 STALL).
+
 ## Reproduction
 
 ```
 node --test tests/runner-backend-spike.test.mjs        # 6/6, ~2 s
+node --test tests/runner-backend-routing.test.mjs      # 10/10 (task 410)
 opencode --version                                       # opencode v2.3.2
 opencode run --help                                      # flag surface above
 npm ls @opencode/client                                  # (empty) in this project
