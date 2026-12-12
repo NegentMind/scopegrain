@@ -477,13 +477,30 @@ function readSegmentLines(file, window, cap, label) {
   }
   let text;
   let truncated = false;
-  if (Number(st.size) > window) {
-    text = readTailWindow(file, window, label);
-    truncated = true;
-  } else {
-    // size <= window <= cap: a full bounded read, never exceeded.
-    const limited = readFileLimited(file, cap);
-    text = decodeUtf8Strict(limited.content, 'MALFORMED', label);
+  try {
+    if (Number(st.size) > window) {
+      text = readTailWindow(file, window, label);
+      truncated = true;
+    } else {
+      // size <= window <= cap at lstat time. A concurrent append can
+      // still grow the segment past cap before readFileLimited
+      // snapshots it; that reports exceeded with null content, which
+      // must degrade to an empty truncated segment below — decoding
+      // the null would throw a raw TypeError out of whole-log readers.
+      const limited = readFileLimited(file, cap);
+      if (limited.exceeded) {
+        return { lines: [], truncated: true, missing: false };
+      }
+      text = decodeUtf8Strict(limited.content, 'MALFORMED', label);
+    }
+  } catch (e) {
+    // The segment vanished between the lstat above and the open
+    // (rotation rename by a peer writer): report it missing through
+    // the same channel as an absent lstat, never as a raw ENOENT.
+    if (e && e.code === 'ENOENT') {
+      return { lines: [], truncated: false, missing: true };
+    }
+    throw e;
   }
   return {
     lines: text.split('\n').filter((l) => l.trim() !== ''),
@@ -579,21 +596,31 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
     }
     const need = take - covered;
     // Whole-segment contract (tail: Infinity): read each segment fully.
-    // A segment produced by rotateIfNeeded is at most cap + one maximum
-    // line (rotation runs before the crossing append), so the whole-read
-    // bound is cap + MAX_LINE_BYTES; anything larger is foreign and keeps
-    // the tail-window degradation (truncated:true, fail-closed callers).
+    // The whole-read bound is the FIXED window cap + MAX_LINE_BYTES: a
+    // segment produced by rotateIfNeeded is at most cap + one maximum
+    // line (rotation runs before the crossing append). The window must
+    // not be tied to a stat taken here — a concurrent append between
+    // that stat and the bounded read would push the segment past the
+    // stale cap and surface as a decode of null content. The bound is
+    // soft, though: rotation is deferred while a peer holds the file
+    // open (Windows rename semantics) and concurrent appenders that
+    // already passed the rotation check can still exceed it. Exceeding
+    // it degrades to truncated:true (see readSegmentLines), which goals
+    // callers surface as GOAL_LOG_TRUNCATED — the desired fail-closed
+    // consequence, never a TypeError or a silently incomplete listing.
     let window = Math.min(cap, need * (MAX_LINE_BYTES + 1));
     let segCap = cap;
     if (take === Infinity) {
-      const segStat = lstatOrNull(segment.file);
-      const segSize = segStat ? Number(segStat.size) : cap;
-      segCap = Math.min(segSize, cap + MAX_LINE_BYTES);
+      segCap = cap + MAX_LINE_BYTES;
       window = segCap;
     }
     const read = readSegmentLines(
       segment.file, window, segCap, segment.label);
     if (read.truncated) out.truncated = true;
+    // A segment that disappeared between listing and reading (missing)
+    // may hold older entries the whole-log window never saw: in
+    // Infinity mode that is truncated, exactly like a byte-window cut.
+    if (read.missing && take === Infinity) out.truncated = true;
     const selected = read.lines.slice(-need);
     if (read.lines.length > selected.length) droppedOlder = true;
     chunks.unshift(selected);
@@ -621,7 +648,8 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
 // archive segment (tail: Infinity, archives: true) — because the log is
 // latest-entry-per-id and correctness depends on older records staying
 // visible across rotation. Truncated now means only: a segment exceeded
-// the byte window, or the archive listing itself was bounded. Callers that
+// the byte window, a listed segment disappeared before it could be read,
+// or the archive listing itself was bounded. Callers that
 // need the WHOLE log to answer (existence checks) must fail closed on it,
 // never read absence as non-existence.
 export function listGoals(ctx) {

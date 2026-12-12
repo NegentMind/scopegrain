@@ -27,6 +27,11 @@ const archives = (dir, ctx, name) => {
     ? fs.readdirSync(archiveDir).filter((n) => n.startsWith(`${name}-`))
     : [];
 };
+const goalLine = (id, title, status = 'open') => JSON.stringify({
+  at: new Date().toISOString(), id, title, description: null,
+  status, horizon: null, metrics: null,
+});
+const samePath = (a, b) => path.resolve(String(a)) === path.resolve(b);
 
 test('rotation thresholds are derived from the JSONL reader and session budget policy', () => {
   const limits = loadLimits();
@@ -170,5 +175,205 @@ test('a goal rotated into archive still resolves (never INVALID_ID)', () => {
     // A hierarchy parent living only in the archive still validates.
     const child = createGoal(ctx, { title: 'Child of rotated', parentGoalId: goal.id });
     assert.equal(child.parentGoalId, goal.id);
+  } finally { cleanup(dir); }
+});
+
+// Task 332 (BC-CORE-004 follow-up P3): the tail:Infinity whole-segment
+// read must survive concurrent appends to the segment it is reading.
+// The pre-fix segment cap was min(segment size at stat, cap + one maximum
+// line): an append landing between that stat and readFileLimited made the
+// bounded read report `exceeded` with null content, and decoding that
+// null threw a raw TypeError out of listGoals.
+test('tail:Infinity concurrent append between stat and read never TypeErrors (fixed segment window)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const goal = createGoal(ctx, { title: 'goal before the race' });
+    const racedId = crypto.randomUUID();
+    const active = memoryAbs(dir, ctx, 'goals.jsonl');
+    const racedLine = `${goalLine(racedId, 'appended during the read')}\n`;
+    const origOpen = fs.openSync;
+    const origFstat = fs.fstatSync;
+    const targetFds = new Set();
+    let appended = false;
+    fs.openSync = (p, flags, ...a) => {
+      const fd = origOpen.call(fs, p, flags, ...a);
+      if (samePath(p, active)) targetFds.add(fd);
+      return fd;
+    };
+    fs.fstatSync = (fd, ...a) => {
+      // The concurrent append lands after the reader statted the segment
+      // but before readFileLimited snapshots its size.
+      if (targetFds.has(fd) && !appended) {
+        appended = true;
+        fs.appendFileSync(active, racedLine, 'utf8');
+      }
+      return origFstat.call(fs, fd, ...a);
+    };
+    let listed;
+    try {
+      listed = listGoals(ctx);
+    } finally {
+      fs.openSync = origOpen;
+      fs.fstatSync = origFstat;
+    }
+    assert.equal(appended, true, 'the race seam must actually be exercised');
+    assert.equal(listed.truncated, false);
+    assert.ok(listed.goals.some((g) => g.id === goal.id));
+    assert.ok(listed.goals.some((g) => g.id === racedId),
+      'an append inside the fixed window stays visible, not an error');
+  } finally { cleanup(dir); }
+});
+
+test('tail:Infinity segment growing past the fixed window during read degrades to truncated, never TypeError', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    createGoal(ctx, { title: 'goal in the oversized segment' });
+    const active = memoryAbs(dir, ctx, 'goals.jsonl');
+    const origOpen = fs.openSync;
+    const origFstat = fs.fstatSync;
+    const targetFds = new Set();
+    fs.openSync = (p, flags, ...a) => {
+      const fd = origOpen.call(fs, p, flags, ...a);
+      if (samePath(p, active)) targetFds.add(fd);
+      return fd;
+    };
+    // Simulated concurrent growth past cap + MAX_LINE_BYTES (16 KiB)
+    // between the segment stat and the bounded read: readFileLimited
+    // reports exceeded with null content.
+    fs.fstatSync = (fd, ...a) => {
+      const st = origFstat.call(fs, fd, ...a);
+      return targetFds.has(fd)
+        ? { ...st, size: loadLimits().maxDocumentBytes + 16 * 1024 + 1 }
+        : st;
+    };
+    let read;
+    let listed;
+    try {
+      read = readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
+      listed = listGoals(ctx);
+    } finally {
+      fs.openSync = origOpen;
+      fs.fstatSync = origFstat;
+    }
+    assert.deepEqual(read.entries, [],
+      'the exceeded segment degrades to no lines, never a decode of null');
+    assert.equal(read.truncated, true);
+    assert.equal(listed.truncated, true,
+      'goals callers fail closed on truncated instead of a TypeError');
+  } finally { cleanup(dir); }
+});
+
+test('tail:Infinity archived segment disappearing between listing and reading marks truncated', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const activeGoal = createGoal(ctx, { title: 'active survivor' });
+    const archivedId = crypto.randomUUID();
+    const archAbs = writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-02T00-00-00-000-000002.jsonl',
+      `${goalLine(archivedId, 'vanishing archived goal')}\n`);
+    const origLstat = fs.lstatSync;
+    let vanished = false;
+    fs.lstatSync = (p, ...a) => {
+      if (samePath(p, archAbs) && !vanished) {
+        vanished = true;
+        fs.unlinkSync(archAbs);
+      }
+      return origLstat.call(fs, p, ...a);
+    };
+    let read;
+    try {
+      read = readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
+    } finally { fs.lstatSync = origLstat; }
+    assert.equal(vanished, true, 'the disappearance seam must be exercised');
+    assert.equal(read.truncated, true,
+      'a segment gone between listing and reading is truncated in Infinity mode');
+    assert.ok(read.entries.some((e) => e.id === activeGoal.id));
+    assert.ok(!read.entries.some((e) => e.id === archivedId));
+  } finally { cleanup(dir); }
+});
+
+test('tail:Infinity archived segment vanishing between lstat and open marks truncated, never ENOENT', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const activeGoal = createGoal(ctx, { title: 'active survivor' });
+    const archivedId = crypto.randomUUID();
+    const archAbs = writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-02T00-00-00-000-000002.jsonl',
+      `${goalLine(archivedId, 'vanishing archived goal')}\n`);
+    const origOpen = fs.openSync;
+    let vanished = false;
+    fs.openSync = (p, flags, ...a) => {
+      if (samePath(p, archAbs) && !vanished) {
+        vanished = true;
+        fs.unlinkSync(archAbs);
+      }
+      return origOpen.call(fs, p, flags, ...a);
+    };
+    let read;
+    try {
+      read = readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
+    } finally { fs.openSync = origOpen; }
+    assert.equal(vanished, true, 'the disappearance seam must be exercised');
+    assert.equal(read.truncated, true);
+    assert.ok(read.entries.some((e) => e.id === activeGoal.id));
+    assert.ok(!read.entries.some((e) => e.id === archivedId));
+  } finally { cleanup(dir); }
+});
+
+test('listGoals after transition: the active entry wins over the archived entry', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const id = crypto.randomUUID();
+    writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-01T00-00-00-000-000001.jsonl',
+      `${goalLine(id, 'archived goal', 'proposed')}\n`);
+    assert.equal(
+      listGoals(ctx).goals.find((g) => g.id === id)?.status, 'proposed');
+    transitionGoal(ctx, id, 'active');
+    const after = listGoals(ctx);
+    assert.equal(after.truncated, false);
+    const wins = after.goals.filter((g) => g.id === id);
+    assert.equal(wins.length, 1, 'latest entry per id wins across segments');
+    assert.equal(wins[0].status, 'active',
+      'the active segment entry beats the archived one');
+  } finally { cleanup(dir); }
+});
+
+test('tail:Infinity order is chronological across two archived segments and the active segment', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const old1 = crypto.randomUUID();
+    const old2 = crypto.randomUUID();
+    const newer = crypto.randomUUID();
+    writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-01T00-00-00-000-000001.jsonl',
+      `${goalLine(old1, 'oldest')}\n${goalLine(old2, 'older')}\n`);
+    writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-02T00-00-00-000-000002.jsonl',
+      `${goalLine(newer, 'newer archived')}\n`);
+    const active = createGoal(ctx, { title: 'active newest' });
+    const expected = [old1, old2, newer, active.id];
+    const read = readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
+    assert.equal(read.truncated, false);
+    assert.deepEqual(read.entries.map((e) => e.id), expected);
+    assert.deepEqual(listGoals(ctx).goals.map((g) => g.id), expected);
+  } finally { cleanup(dir); }
+});
+
+test('archived listing beyond MAX_TAIL entries propagates truncated to listGoals', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    createGoal(ctx, { title: 'active goal beside a bounded listing' });
+    const archiveDir = memoryAbs(dir, ctx, 'archive');
+    fs.mkdirSync(archiveDir, { recursive: true });
+    for (let i = 0; i <= 1000; i += 1) {
+      fs.writeFileSync(
+        path.join(archiveDir,
+          `goals-2026-01-01T00-00-00-000-${String(i).padStart(6, '0')}.jsonl`),
+        `${goalLine(crypto.randomUUID(), `archived ${i}`)}\n`);
+    }
+    const listed = listGoals(ctx);
+    assert.equal(listed.truncated, true,
+      'a bounded archive listing must fail closed, never read as complete');
   } finally { cleanup(dir); }
 });
