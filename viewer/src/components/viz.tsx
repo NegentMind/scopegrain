@@ -2,8 +2,10 @@
 // DAG and a polling hook. Pure SVG — no chart dependency.
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex --
    axe scrollable-region-focusable (WCAG 2.1.1) requires keyboard focus on
-   the funnel/DAG scroll regions; the lint rule cannot see the overflow. */
-import { useEffect, useRef } from 'react';
+   the funnel (and display-only DAG) scroll regions; the lint rule cannot
+   see the overflow. Linked DAGs take their single Tab stop from the
+   roving node link instead (659). */
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { WorkflowPolicy } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -151,6 +153,29 @@ const edgeStroke = (kind: string) =>
       : 'stroke-muted-foreground/60';
 
 // Simple topologically-layered DAG for task dependsOn/relations edges.
+//
+// Keyboard pattern (659, smoke 434: one Tab stop per node — 224 in the
+// real corpus): roving tabindex over the node LINKS, not a grid/listbox
+// widget. The layout is a layered 2D diagram (x = dependency depth
+// column, y = row within the layer) with irregular layer sizes, so it
+// has no rectangular cell structure for role="grid" to describe, and its
+// items are links (navigation), not options — role="listbox" would
+// misdescribe them. Instead exactly one link carries the Tab stop and
+// arrows move focus spatially, mirroring the drawn positions:
+//   ArrowDown/ArrowUp    next/previous node in the same layer (row ±1)
+//   ArrowRight/ArrowLeft adjacent layer at the nearest y (ties: the
+//                        visually first candidate)
+//   Home/End             first/last node in visual order (x, then y)
+// Boundaries stop instead of wrapping, as in the house roving rows
+// (handleRovingKeys, BC-VI-013). Enter/Space open the focused node
+// (house activation vocabulary; Space is preventDefaulted so it does
+// not scroll). Every node stays reachable: within-layer arrows walk a
+// column and left/right arrows always reach an adjacent layer, whose
+// nearest-y node then walks its own column. Escape does not apply here:
+// opening a node navigates (hash route), there is no in-DAG panel to
+// dismiss — BC-VI-009 Escape/focus-return lives in the destination
+// detail panel. Without nodeHref the nodes are display-only <g>s (never
+// interactive), stay non-focusable, and the scroll region keeps its stop.
 export function TaskDag({
   nodes,
   edges,
@@ -163,6 +188,8 @@ export function TaskDag({
   nodeHref?: (id: string) => string;
 }) {
   const t = useT();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [stopId, setStopId] = useState<string | null>(null);
   if (nodes.length === 0) {
     return <div className="text-sm text-muted-foreground">{labels.empty}</div>;
   }
@@ -243,10 +270,65 @@ export function TaskDag({
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const svgH = Math.max(60, ...[...pos.values()].map((p) => p.y + H)) + 10;
   const svgW = (maxLayer + 1) * (W + GX) + 10;
+  // Declared visual order for Home/End and the initial stop: by column
+  // (depth x), then by row (y) — the order the diagram is drawn in.
+  const visualOrder = [...pos.entries()]
+    .sort((a, b) => (a[1].x - b[1].x) || (a[1].y - b[1].y))
+    .map(([id]) => id);
+  const stop = stopId && pos.has(stopId) ? stopId : visualOrder[0];
+  const focusNode = (id: string) => {
+    setStopId(id);
+    containerRef.current
+      ?.querySelectorAll<SVGAElement>('a[data-dag-node]')
+      .forEach((el) => {
+        if (el.getAttribute('data-dag-node') === id) el.focus();
+      });
+  };
+  const onNodeKeyDown = (e: ReactKeyboardEvent<HTMLElement>, id: string) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const el = e.currentTarget as unknown as HTMLElement;
+      if (typeof el.click === 'function') el.click();
+      else {
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp'
+      && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft'
+      && e.key !== 'Home' && e.key !== 'End') return;
+    const p = pos.get(id);
+    if (!p) return;
+    const d = depth.get(id) ?? 0;
+    let target: string | undefined;
+    if (e.key === 'Home') {
+      target = visualOrder[0];
+    } else if (e.key === 'End') {
+      target = visualOrder[visualOrder.length - 1];
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const layer = layers.get(d) ?? [];
+      target = layer[layer.indexOf(id) + (e.key === 'ArrowDown' ? 1 : -1)];
+    } else {
+      const candidates = layers.get(d + (e.key === 'ArrowRight' ? 1 : -1)) ?? [];
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (const cand of candidates) {
+        const dist = Math.abs((pos.get(cand)?.y ?? 0) - p.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          target = cand;
+        }
+      }
+    }
+    // Consume the key even at a boundary so the page/scroll region does
+    // not drift (no wrapping — see pattern note above).
+    e.preventDefault();
+    if (target && target !== id) focusNode(target);
+  };
   return (
     <div
+      ref={containerRef}
       className="overflow-x-auto"
-      tabIndex={0}
+      {...(nodeHref ? {} : { tabIndex: 0 })}
       role="region"
       aria-label={t('viz.dag')}
     >
@@ -277,9 +359,10 @@ export function TaskDag({
           const n = byId.get(id)!;
           const short = n.label.length > 18 ? `${n.label.slice(0, 17)}…` : n.label;
           const sub = n.status ?? n.state ?? id.slice(0, 8);
+          const name = `${n.label} — ${[n.state, n.status].filter(Boolean).join(' · ')}`;
           const node = (
             <g key={id}>
-              <title>{`${n.label} — ${[n.state, n.status].filter(Boolean).join(' · ')}`}</title>
+              <title>{name}</title>
               <rect x={p.x} y={p.y} width={W} height={H} rx={7}
                 className={nodeTone(n)} strokeWidth={1.4} />
               <text x={p.x + W / 2} y={p.y + 17} textAnchor="middle"
@@ -289,7 +372,18 @@ export function TaskDag({
             </g>
           );
           return nodeHref ? (
-            <a key={id} href={nodeHref(id)} className="cursor-pointer">
+            <a
+              key={id}
+              href={nodeHref(id)}
+              className="cursor-pointer"
+              data-dag-node={id}
+              // Full label (not the 18-char truncation) as the link name,
+              // matching the <title> tooltip.
+              aria-label={name}
+              tabIndex={id === stop ? 0 : -1}
+              onFocus={() => setStopId(id)}
+              onKeyDown={(e) => onNodeKeyDown(e, id)}
+            >
               {node}
             </a>
           ) : node;

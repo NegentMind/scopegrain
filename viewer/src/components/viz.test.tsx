@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { TaskDag } from './viz';
 
 // BC-VI-024: Kahn layering over precomputed adjacency + barycenter
@@ -65,5 +66,146 @@ describe('TaskDag layout', () => {
       .map((el) => el.textContent);
     // Input order X before Y; barycenter (Y←A@0, X←B@1) puts Yankee first.
     expect(texts.indexOf('Yankee')).toBeLessThan(texts.indexOf('Xray'));
+  });
+});
+
+// 659: keyboard traversal of the linked DAG. Declared rule (spatial
+// roving tabindex over the node links, following the layered layout
+// x=depth / y=row): ArrowDown/ArrowUp move within the same layer,
+// ArrowRight/ArrowLeft move to the adjacent layer at the nearest y,
+// Home/End jump to the first/last node in visual (x, then y) order,
+// and every boundary stops instead of wrapping. Exactly one Tab stop
+// enters the graph; Enter and Space open the focused node.
+describe('TaskDag keyboard navigation (659)', () => {
+  // Layer 0: Alpha, Beta. Layer 1: Gamma (deps Alpha), Delta (deps
+  // Beta). Layer 2: Epsilon (deps Delta).
+  const linkedNodes = [
+    { id: 'A', label: 'Alpha', state: 'PLAN' },
+    { id: 'B', label: 'Beta', state: 'ACT' },
+    { id: 'C', label: 'Gamma', state: 'PLAN' },
+    { id: 'D', label: 'Delta', state: 'ACT' },
+    { id: 'E', label: 'Epsilon', state: 'PLAN' },
+  ];
+  const linkedEdges = [
+    { from: 'A', to: 'C', kind: 'dependsOn' },
+    { from: 'B', to: 'D', kind: 'dependsOn' },
+    { from: 'D', to: 'E', kind: 'dependsOn' },
+  ];
+  const href = (id: string) => `#/tasks/${id}`;
+
+  function renderLinked() {
+    const rendered = render(
+      <TaskDag
+        nodes={linkedNodes}
+        edges={linkedEdges}
+        labels={{ empty: 'empty', dag: 'dag' }}
+        nodeHref={href}
+      />,
+    );
+    const linkFor = (label: string) => {
+      const link = Array.from(rendered.container.querySelectorAll('a'))
+        .find((el) => el.textContent?.includes(label));
+      if (!link) throw new Error(`no DAG link for ${label}`);
+      return link;
+    };
+    return { ...rendered, linkFor };
+  }
+
+  it('exposes a single Tab stop inside the DAG: the first node in visual order', async () => {
+    const user = userEvent.setup();
+    const { container, linkFor } = renderLinked();
+    const links = Array.from(container.querySelectorAll('a'));
+    expect(links).toHaveLength(5);
+    const tabStops = Array.from(
+      container.querySelectorAll<HTMLElement>('[tabindex]'),
+    ).filter((el) => el.tabIndex === 0);
+    expect(tabStops).toEqual([linkFor('Alpha')]);
+    expect(linkFor('Beta').tabIndex).toBe(-1);
+    expect(linkFor('Epsilon').tabIndex).toBe(-1);
+    // Tab from the page lands on that single stop, not on each node.
+    await user.tab();
+    expect(document.activeElement).toBe(linkFor('Alpha'));
+  });
+
+  it('moves focus spatially with arrows, stops at boundaries, and the stop follows focus', async () => {
+    const user = userEvent.setup();
+    const { linkFor } = renderLinked();
+    await user.tab();
+    expect(document.activeElement).toBe(linkFor('Alpha'));
+
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(linkFor('Beta'));
+    // Bottom of the layer: stops, no wrap.
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(linkFor('Beta'));
+
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(linkFor('Alpha'));
+    // Left of the first layer: stops, no wrap.
+    await user.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(linkFor('Alpha'));
+
+    // Adjacent layer at the nearest y.
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(linkFor('Gamma'));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(linkFor('Delta'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(linkFor('Epsilon'));
+    // Right of the last layer: stops, no wrap.
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(linkFor('Epsilon'));
+    // Back left picks the nearest y in layer 1 again (Gamma, at y=0).
+    await user.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(linkFor('Gamma'));
+
+    // The roving stop followed focus: Gamma is now the only Tab stop.
+    expect(linkFor('Gamma').tabIndex).toBe(0);
+    expect(linkFor('Alpha').tabIndex).toBe(-1);
+    expect(linkFor('Epsilon').tabIndex).toBe(-1);
+
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(linkFor('Epsilon'));
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(linkFor('Alpha'));
+  });
+
+  it('opens the focused node with Enter', async () => {
+    const user = userEvent.setup();
+    const { linkFor } = renderLinked();
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    const beta = linkFor('Beta');
+    const onClick = vi.fn();
+    beta.addEventListener('click', onClick);
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(beta.getAttribute('href')).toBe(href('B'));
+  });
+
+  it('opens the focused node with Space', async () => {
+    const user = userEvent.setup();
+    const { linkFor } = renderLinked();
+    await user.tab();
+    const alpha = linkFor('Alpha');
+    const onClick = vi.fn();
+    alpha.addEventListener('click', onClick);
+    await user.keyboard(' ');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(alpha.getAttribute('href')).toBe(href('A'));
+  });
+
+  it('keeps a display-only DAG (no nodeHref) free of node stops', () => {
+    const { container } = render(
+      <TaskDag
+        nodes={linkedNodes}
+        edges={linkedEdges}
+        labels={{ empty: 'empty', dag: 'dag' }}
+      />,
+    );
+    expect(container.querySelectorAll('a')).toHaveLength(0);
+    const region = container.querySelector('[role="region"]');
+    // No links to carry the stop, so the scroll region keeps its own.
+    expect(region?.getAttribute('tabindex')).toBe('0');
   });
 });
