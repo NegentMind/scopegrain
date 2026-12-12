@@ -115,10 +115,18 @@ test('task_create preview/apply with flat fields and full input document', async
     assert.equal(applied.mode, 'applied');
     assert.equal(getTask(ctx, applied.task.id).title, 'From MCP');
     // Full input document form (V3 fields flow through normalization).
+    // Setting a named backlog (task 400 freeze) requires a bound
+    // registered-decision reference in `source`: a different task whose
+    // text mentions 'core'.
+    const decider = createTask(ctx, {
+      title: 'Core decision', contract: 'Approve the core backlog here.',
+      authorContext: 'a', scope: [],
+    });
     const viaInput = parsed(await tool.handler({
       input: {
         title: 'Doc input', contract: 'C', authorContext: 'a',
         scope: [], priority: 'p1', backlog: 'core',
+        source: decider.slug,
       },
       apply: true,
     }));

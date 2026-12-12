@@ -8,7 +8,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { toErrorPayload } from '../core/errors.mjs';
-import { decodeUtf8Strict } from '../core/fsx.mjs';
+import { decodeUtf8Strict, readFileLimited } from '../core/fsx.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { runDoctor } from '../core/doctor.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
@@ -117,6 +117,84 @@ const GOAL_STATUSES = [
 const GOAL_PRIORITIES = ['p0', 'p1', 'p2', 'p3'];
 const GOAL_MODALITIES = ['milestone', 'continuous'];
 const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
+
+// Task 400 backlog freeze (surface guard, CLI/MCP parity: keep with the
+// twin in src/cli.mjs). Any write that sets backlog to a named value
+// (new OR existing: create in it, move to it, create it) requires a
+// bound registered-decision reference carried in the existing free-form
+// `source` field: a DIFFERENT task record already in the store whose
+// title/contract/notes mention that concrete backlog (named by slug or
+// id), or a file under the configured decisions path (named relative to
+// it) whose content mentions it. Self-reference (the task this very
+// operation creates/updates) never counts, nor does a mention only in
+// a record's own `source` or `backlog` field. The reference is always
+// evaluated against the store as it was BEFORE this operation writes
+// (handlers assert before createTask/updateTaskMeta runs), so a
+// `source` written by the very same operation can never satisfy its
+// own guard. The canonical default (null/'default') is never frozen;
+// tasks already in a named backlog are not rewritten here. Direct
+// core-library callers (createTask/updateTaskMeta) and plans are
+// deliberately not gated: the backlog taxonomy stays project-owned
+// below the surfaces.
+const DECISION_FILE_MAX_BYTES = 1048576;
+
+function taskMentionsBacklog(task, backlog) {
+  const texts = [task.title, task.contract,
+    ...(Array.isArray(task.notes) ? task.notes : [])];
+  return texts.some((v) => typeof v === 'string' && v.includes(backlog));
+}
+
+function decisionFileMentionsBacklog(ctx, ref, backlog) {
+  const rel = ctx.config?.paths?.decisions;
+  if (typeof rel !== 'string' || rel === '') return false;
+  const base = path.resolve(ctx.projectRoot, rel);
+  const cand = path.resolve(base, ref);
+  if (!cand.startsWith(base + path.sep)) return false;
+  let limited;
+  try {
+    if (!fs.statSync(cand).isFile()) return false;
+    limited = readFileLimited(cand, DECISION_FILE_MAX_BYTES);
+  } catch { return false; }
+  return !limited.exceeded
+    && limited.content.toString('utf8').includes(backlog);
+}
+
+function hasBoundDecision(ctx, tasks, ref, backlog, selfRefs) {
+  if (typeof ref !== 'string' || ref.trim() === '') return false;
+  if (selfRefs.has(ref)) return false;
+  const cand = tasks.find((t) => t.id === ref || t.slug === ref);
+  if (cand !== undefined) {
+    if (selfRefs.has(cand.id)
+        || (typeof cand.slug === 'string' && selfRefs.has(cand.slug))) {
+      return false;
+    }
+    return taskMentionsBacklog(cand, backlog);
+  }
+  return decisionFileMentionsBacklog(ctx, ref, backlog);
+}
+
+function assertBacklogAssignmentAllowed(ctx, backlog, ref, selfRefs = []) {
+  if (backlog == null || backlog === 'default') return;
+  if (typeof backlog !== 'string') return; // core validation owns it
+  // Pre-operation snapshot: this guard runs before the write below, so
+  // neither the backlog nor the `source` this operation is about to
+  // store are ever consulted as their own justification.
+  const { tasks } = listTasks(ctx);
+  const self = new Set(selfRefs.filter((v) => typeof v === 'string'));
+  const selfTask = tasks.find((t) => self.has(t.id) || self.has(t.slug));
+  if (selfTask !== undefined) {
+    self.add(selfTask.id);
+    if (typeof selfTask.slug === 'string') self.add(selfTask.slug);
+  }
+  if (hasBoundDecision(ctx, tasks, ref, backlog, self)) return;
+  throw err('BACKLOG_CREATION_FROZEN',
+    `setting named backlog '${backlog}' (new or existing) requires a ` +
+    `bound registered decision reference in 'source' mentioning ` +
+    `'${backlog}' (a different task by slug/id whose ` +
+    `title/contract/notes mention it, or a file under ` +
+    `${ctx.config?.paths?.decisions ?? 'decisions'} whose content ` +
+    `mentions it); self-reference does not count`);
+}
 
 // Tool-argument bounds. The stdio transport parses a whole JSON-RPC line
 // before validation, so caps live in BOTH layers: per-field zod maxLength
@@ -996,7 +1074,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_meta',
       config: {
         title: 'Update Task Metadata',
-        description: 'CAS metadata patch on a task: set semantic fields, append a note, or update a step status',
+        description: 'CAS metadata patch on a task: set semantic fields, append a note, or update a step status. Setting backlog to a named value (new or existing) requires `set.source` to bound-reference a registered decision mentioning that backlog, else BACKLOG_CREATION_FROZEN.',
         inputSchema: {
           id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
           expectedRevision: z.number().int().min(0)
@@ -1010,6 +1088,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
         annotations: WRITE_LOCAL,
       },
       handler: wrap(async (a) => {
+        if (a.set?.backlog !== undefined) {
+          assertBacklogAssignmentAllowed(ctx, a.set.backlog, a.set.source,
+            [a.id]);
+        }
         const input = {
           id: a.id, expectedRevision: a.expectedRevision,
         };
@@ -1151,7 +1233,13 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
           + 'assessment, V3 fields) or the flat fields '
           + '(title/contract/authorContext/scope plus optional '
           + 'specId/designId/planKey/scenarioRefs/dependsOn/goalIds); '
-          + '`input` is mutually exclusive with the flat fields.',
+          + '`input` is mutually exclusive with the flat fields. '
+          + 'Setting a named backlog (new or existing) requires '
+          + '`input.source` to bound-reference a registered decision '
+          + 'mentioning that backlog (a different task by slug/id '
+          + 'whose title/contract/notes mention it, or a file under '
+          + 'the decisions path whose content mentions it), else '
+          + 'BACKLOG_CREATION_FROZEN.',
         inputSchema: {
           input: z.record(z.unknown()).optional()
             .describe('full task input document (task create --input keys)'),
@@ -1217,6 +1305,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
             ? { relations: a.relations } : {}),
           ...(a.goalIds !== undefined ? { goalIds: a.goalIds } : {}),
         };
+        assertBacklogAssignmentAllowed(ctx, input?.backlog, input?.source,
+          [a.input?.id, a.input?.slug]);
         if (a.apply === true) {
           return { mode: 'applied', applied: true,
             task: createTask(ctx, input) };

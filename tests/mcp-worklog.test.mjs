@@ -136,9 +136,13 @@ test('task_meta, disposition and memory/goal/metrics via handlers', async (t) =>
     const task = createTask(ctx, {
       ...BASE, steps: [{ name: 'a' }],
     });
+    // 'core' is new in this store: register the deciding file under the
+    // fixture decisions path (task 400 backlog freeze reference).
+    writeJson(dir, 'docs/agent/decisions/backlog-core.json',
+      { decision: 'core backlog approved for this fixture' });
     const meta = await call(tools, 'scopegrain_task_meta', {
       id: task.id, expectedRevision: task.revision,
-      set: { priority: 'p1', backlog: 'core' },
+      set: { priority: 'p1', backlog: 'core', source: 'backlog-core.json' },
       addNote: 'from mcp',
       stepIndex: 0, stepStatus: 'done',
     });

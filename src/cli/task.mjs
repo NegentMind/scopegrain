@@ -5,7 +5,7 @@ import { err } from '../core/errors.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { isInside, isSameOrAncestor, resolveInside } from '../core/paths.mjs';
-import { lstatOrNull } from '../core/fsx.mjs';
+import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { decimalInt, projectFlag, readInputFile, requireFlag, validateEvidenceArg } from './args.mjs';
 import { finishCreation } from './creation.mjs';
 
@@ -54,6 +54,111 @@ function gatePathCheck(ctx, task, rawPath) {
   }
 }
 
+// Task 400 backlog freeze (CLI surface guard; MCP parity twin in
+// src/mcp/server.mjs). `task create --input` / `task meta --input`
+// setting backlog to a named value (new OR existing: create in it,
+// move to it, create it) require a bound registered-decision
+// reference in the existing free-form `source` field: a DIFFERENT task
+// record already in the store whose title/contract/notes mention that
+// concrete backlog (by slug/id), or a file under the configured
+// decisions path (relative to it) whose content mentions it.
+// Self-reference (the task this operation creates/updates) never
+// counts, nor does a mention only in a record's own `source`/`backlog`
+// field. The canonical default (null/'default') is never frozen; the
+// legacy flag form cannot name a backlog at all. The reference is
+// evaluated against the store as it was BEFORE cmdTask writes below,
+// so a `source` written by the very same operation can never satisfy
+// its own guard. An unreadable input file is left for the create/meta
+// branches to reject with their own errors.
+const DECISION_FILE_MAX_BYTES = 1048576;
+const LEGACY_CREATE_FLAGS = ['--title', '--contract', '--author',
+  '--scope', '--spec', '--design', '--plan'];
+
+function taskMentionsBacklog(task, backlog) {
+  const texts = [task.title, task.contract,
+    ...(Array.isArray(task.notes) ? task.notes : [])];
+  return texts.some((v) => typeof v === 'string' && v.includes(backlog));
+}
+
+function decisionFileMentionsBacklog(ctx, ref, backlog) {
+  const rel = ctx.config?.paths?.decisions;
+  if (typeof rel !== 'string' || rel === '') return false;
+  const base = path.resolve(ctx.projectRoot, rel);
+  const cand = path.resolve(base, ref);
+  if (!cand.startsWith(base + path.sep)) return false;
+  let limited;
+  try {
+    if (!fs.statSync(cand).isFile()) return false;
+    limited = readFileLimited(cand, DECISION_FILE_MAX_BYTES);
+  } catch { return false; }
+  return !limited.exceeded
+    && limited.content.toString('utf8').includes(backlog);
+}
+
+function hasBoundDecision(ctx, tasks, ref, backlog, selfRefs) {
+  if (typeof ref !== 'string' || ref.trim() === '') return false;
+  if (selfRefs.has(ref)) return false;
+  const cand = tasks.find((t) => t.id === ref || t.slug === ref);
+  if (cand !== undefined) {
+    if (selfRefs.has(cand.id)
+        || (typeof cand.slug === 'string' && selfRefs.has(cand.slug))) {
+      return false;
+    }
+    return taskMentionsBacklog(cand, backlog);
+  }
+  return decisionFileMentionsBacklog(ctx, ref, backlog);
+}
+
+function assertBacklogAssignmentAllowed(ctx, sub, positional, flags,
+  listTasks) {
+  if (sub !== 'create' && sub !== 'meta') return;
+  if (!flags?.['--input']) return;
+  // Mirror the create branch's mutual-exclusion seam: `--input` plus
+  // legacy create flags must be rejected there BEFORE the input file
+  // is read, so the guard leaves that combination untouched.
+  if (sub === 'create'
+      && LEGACY_CREATE_FLAGS.some((n) => Object.hasOwn(flags, n))) return;
+  let input;
+  try {
+    input = readInputFile(flags['--input'], 'task input');
+  } catch { return; }
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    return;
+  }
+  const set = sub === 'meta' ? input.set : null;
+  if (sub === 'meta'
+      && (set === null || typeof set !== 'object' || Array.isArray(set))) {
+    return;
+  }
+  const backlog = sub === 'meta' ? set.backlog : input.backlog;
+  const ref = sub === 'meta' ? set.source : input.source;
+  if (backlog == null || backlog === 'default') return;
+  if (typeof backlog !== 'string') return; // core validation owns it
+  // Pre-operation snapshot: cmdTask has not written anything yet, so
+  // neither the backlog nor the `source` this operation is about to
+  // store are ever consulted as their own justification.
+  const { tasks } = listTasks(ctx);
+  const self = new Set((sub === 'meta'
+    ? [positional?.[0], input.id] : [input.id, input.slug])
+    .filter((v) => typeof v === 'string'));
+  for (const seed of [...self]) {
+    const selfTask = tasks.find((t) => t.id === seed || t.slug === seed);
+    if (selfTask !== undefined) {
+      self.add(selfTask.id);
+      if (typeof selfTask.slug === 'string') self.add(selfTask.slug);
+    }
+  }
+  if (!hasBoundDecision(ctx, tasks, ref, backlog, self)) {
+    throw err('BACKLOG_CREATION_FROZEN',
+      `setting named backlog '${backlog}' (new or existing) requires a ` +
+      `bound registered decision reference in 'source' mentioning ` +
+      `'${backlog}' (a different task by slug/id whose ` +
+      `title/contract/notes mention it, or a file under ` +
+      `${ctx.config?.paths?.decisions ?? 'decisions'} whose content ` +
+      `mentions it); self-reference does not count`);
+  }
+}
+
 export async function cmdTask(sub, positional, flags, io) {
   const { getTask, getTaskForRepair, listTasks, prepareTask, RELATION_KINDS } =
     await import('../core/tasks.mjs');
@@ -73,6 +178,7 @@ export async function cmdTask(sub, positional, flags, io) {
     project: projectFlag(flags),
     config: flags['--config'],
   });
+  assertBacklogAssignmentAllowed(ctx, sub, positional, flags, listTasks);
   if (sub === 'create') {
     const legacyFlags = ['--title', '--contract', '--author', '--scope',
       '--spec', '--design', '--plan'];
