@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: Apache-2.0
+// Stored-plan reads: getPlan/listPlans, membership mirrors, member
+// predicates/blockers and nextPlanTasks dependency readiness.
+import fs from 'node:fs';
+import path from 'node:path';
+import { err } from '../errors.mjs';
+import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../fsx.mjs';
+import { loadLimits } from '../policy.mjs';
+import { getTask } from '../tasks.mjs';
+import { planFileAbs, plansDirAbs } from './paths.mjs';
+import {
+  OWNER_DECISION_BLOCKING_CLASS, isUUID, requireKey, validatePlanShape,
+} from './validation.mjs';
+
+export function getPlan(ctx, key) {
+  requireKey(key, 'plan key');
+  const file = planFileAbs(ctx, key);
+  const st = lstatOrNull(file);
+  if (!st) throw err('PLAN_NOT_FOUND', `plan not found: ${key}`);
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('SYMLINK_REJECTED', `plan file may not be a link: ${key}`);
+  }
+  const limited = readFileLimited(file, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('PLAN_MALFORMED', `plan ${key} exceeds document limit`);
+  }
+  const text = decodeUtf8Strict(
+    limited.content, 'PLAN_MALFORMED', `plan ${key}`);
+  let plan;
+  try {
+    plan = JSON.parse(text);
+  } catch {
+    throw err('PLAN_MALFORMED', `plan ${key} contains malformed JSON`);
+  }
+  try {
+    plan = validatePlanShape(plan, `plan ${key}`);
+  } catch (e) {
+    if (e && e.code === 'PLAN_MALFORMED') throw e;
+    throw err('PLAN_MALFORMED', `plan ${key} failed validation: ${e.message}`);
+  }
+  if (plan.key !== key) {
+    throw err('PLAN_MALFORMED', `plan key ${plan.key} does not match filename`);
+  }
+  return plan;
+}
+
+export function listPlans(ctx) {
+  const dir = plansDirAbs(ctx);
+  const out = { plans: [], malformed: [] };
+  const st = lstatOrNull(dir);
+  if (!st) return out;
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw err('INVALID_PATH', 'plans path is not a real directory');
+  }
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.json')) continue;
+    const file = path.join(dir, name);
+    const fst = lstatOrNull(file);
+    if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
+    const key = name.slice(0, -'.json'.length);
+    try {
+      out.plans.push(getPlan(ctx, key));
+    } catch (e) {
+      out.malformed.push({
+        file: name,
+        error: { code: e.code || 'INTERNAL', message: e.message },
+      });
+    }
+  }
+  return out;
+}
+
+// Reverse membership lookup used by transition/methodology integration
+// gates. Formal tasks normally name their plan through planKey, but plan
+// membership itself lives in the plan document and informal members have no
+// back-reference; the valid plan set is therefore the authoritative source.
+// A malformed plan file is not ignored here: because membership cannot be
+// disproven, treating it as absent would silently disable a governance gate.
+// The workflow gate fails closed until the registry entry is repaired. Read
+// surfaces still use listPlans().malformed without making that transition
+// decision.
+export function planMembershipsForTask(ctx, taskId) {
+  if (!isUUID(taskId)) {
+    throw err('INVALID_ID', `task id must be a UUID, got: ${String(taskId)}`);
+  }
+  const listed = listPlans(ctx);
+  if (listed.malformed.length > 0) {
+    const first = listed.malformed[0];
+    const e = err('PLAN_GOVERNANCE_UNREADABLE',
+      `cannot prove plan-member governance while plan file '${first.file}' is malformed `
+      + `(${first.error.code}: ${first.error.message}); repair or remove it before lifecycle transitions`);
+    /** @type {any} */ (e).malformed = listed.malformed;
+    throw e;
+  }
+  const planKeys = new Set(listed.plans.map((p) => p.key));
+  // Membership mirrors: a plan that once governed members must never vanish
+  // silently. A mirror without its source plan means the document was
+  // deleted or renamed under the members' feet, so the governance gate fails
+  // closed for the tasks the mirror lists. Blocking every task would let one
+  // stray file stop the whole project; the mirror names its members, so the
+  // block is exact.
+  const mirrorDir = path.join(plansDirAbs(ctx), '.members');
+  const mst = lstatOrNull(mirrorDir);
+  if (mst) {
+    if (mst.isSymbolicLink() || !mst.isDirectory()) {
+      throw err('PLAN_GOVERNANCE_UNREADABLE',
+        `plan membership mirror path '${mirrorDir}' is not a real directory`);
+    }
+    const needle0 = taskId.toLowerCase();
+    let mirrorNames;
+    try {
+      mirrorNames = fs.readdirSync(mirrorDir);
+    } catch (e) {
+      throw err('PLAN_GOVERNANCE_UNREADABLE',
+        `cannot list plan membership mirrors in '${mirrorDir}': `
+        + `${e.code ?? 'READ_FAILED'}: ${e.message}`);
+    }
+    for (const name of mirrorNames.sort()) {
+      if (!name.endsWith('.json')) continue;
+      const abs = path.join(mirrorDir, name);
+      const st = lstatOrNull(abs);
+      if (!st || st.isSymbolicLink() || !st.isFile()) {
+        throw err('PLAN_GOVERNANCE_UNREADABLE',
+          `plan membership mirror '${name}' is not a regular file; `
+          + 'repair or remove it before lifecycle transitions');
+      }
+      const key = name.slice(0, -'.json'.length);
+      let mirror;
+      try {
+        const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+        if (limited.exceeded) throw err('DOCUMENT_TOO_LARGE', name);
+        mirror = JSON.parse(decodeUtf8Strict(limited.content, 'MALFORMED', name));
+      } catch (e) {
+        throw err('PLAN_GOVERNANCE_UNREADABLE',
+          `cannot read plan membership mirror '${name}': `
+          + `${e.code ?? 'MALFORMED'}: ${e.message}`);
+      }
+      if (mirror === null || typeof mirror !== 'object'
+          || mirror.planKey !== key || !Array.isArray(mirror.members)
+          || mirror.members.length === 0
+          || !mirror.members.every((m) => m !== null && typeof m === 'object'
+            && isUUID(m.id))) {
+        throw err('PLAN_GOVERNANCE_UNREADABLE',
+          `plan membership mirror '${name}' is malformed; `
+          + 'repair or remove it before lifecycle transitions');
+      }
+      if (!planKeys.has(key)
+          && mirror.members.some((m) => m.id.toLowerCase() === needle0)) {
+        throw err('PLAN_GOVERNANCE_MISSING',
+          `plan '${key}' governed this task but its source file is gone; `
+          + `restore ${key}.json or retire ${path.join('.members', name)} deliberately`);
+      }
+    }
+  }
+  // A task naming a plan that does not exist is the same silent relaxation:
+  // the plan's gates would apply to nobody.
+  const task = getTask(ctx, taskId);
+  if (typeof task.planKey === 'string' && !planKeys.has(task.planKey)) {
+    throw err('PLAN_GOVERNANCE_MISSING',
+      `task ${taskId} declares planKey '${task.planKey}' but that plan does not exist; `
+      + 'restore the plan file before transitions');
+  }
+  const needle = taskId.toLowerCase();
+  const out = [];
+  for (const plan of listed.plans) {
+    const member = plan.tasks.find((m) => m.id.toLowerCase() === needle);
+    if (member) out.push({ plan, member });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// The ONE definition of a finished plan member (task 256 / H-07), shared by
+// every derived surface in this module: planStatus/derivePlanStatus,
+// nextPlanTasks, planWaves/planRunState, previewPlan, goalRollup,
+// concludePlan outcomes and the planMemberBlockers ACT gate. Before 256
+// each surface derived its own variant: status counted terminal
+// dispositions as done while next/run kept scheduling those members, so a
+// plan could read completed and blocked at the same time.
+//
+// finished  = CLOSE, or a terminal disposition (discarded, cancelled,
+//             icebox, future, deferred) on a non-ABANDON member: dropped
+//             work the plan intentionally gave up counts as done.
+// terminal  = finished, or ABANDON. ABANDON is a terminal failure: it is
+//             never finished, never scheduled, never satisfies a
+//             dependent, and outranks a dropped disposition (the
+//             derivePlanStatus/memberOutcome precedence).
+// Purely computed at read time from the live task record; nothing here
+// persists a new state or reads one the record does not declare.
+// ---------------------------------------------------------------------------
+const PLAN_MEMBER_DROPPED_KINDS = new Set(
+  ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
+
+export function hasTerminalDisposition(member) {
+  return PLAN_MEMBER_DROPPED_KINDS.has(member?.disposition?.kind);
+}
+
+export function isFinishedPlanMember(member) {
+  if (member == null || member.state === 'ABANDON') return false;
+  return member.state === 'CLOSE' || hasTerminalDisposition(member);
+}
+
+export function isTerminalPlanMember(member) {
+  return isFinishedPlanMember(member) || member?.state === 'ABANDON';
+}
+
+// Dropped-bucket label: a terminal disposition on a member that is not
+// ABANDON (ABANDON keeps its own bucket/outcome; see precedence above).
+export function isDroppedPlanMember(member) {
+  return member?.state !== 'ABANDON' && hasTerminalDisposition(member);
+}
+
+// Governance blockers one plan membership imposes on a member, derived
+// from ACTUAL stored task state: transitive open dependencies plus a
+// pending owner-decision annotation. Shared by the ACT methodology gate
+// (checkDependencies/transition) and the session-start context packet, so
+// "ready" is the same predicate everywhere instead of three drifting
+// definitions. A dependency record that cannot be read is reported as
+// missing, never silently treated as closed.
+export function planMemberBlockers(ctx, plan, member) {
+  const out = [];
+  if (member.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
+      && member.blocking.status === 'pending') {
+    out.push({
+      code: 'OWNER_DECISION_REQUIRED',
+      planKey: plan.key,
+      memberKey: member.key,
+      decisionRef: member.blocking.decisionRef ?? null,
+      detail: `plan '${plan.key}' member '${member.key}' has a pending `
+        + 'owner-decision'
+        + (member.blocking.decisionRef
+          ? ` (${member.blocking.decisionRef})` : '')
+        + `: ${member.blocking.reason ?? 'decision required'}`,
+    });
+  }
+  const refs = new Map(plan.tasks.map((r) => [r.key, r]));
+  const seen = new Set();
+  const pending = [...member.dependsOn];
+  while (pending.length > 0) {
+    const key = pending.pop();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ref = refs.get(key); // DAG and keys validated by the actual getter
+    if (!ref) continue;
+    let ancestor = null;
+    try { ancestor = getTask(ctx, ref.id); } catch { ancestor = null; }
+    if (ancestor === null || !isFinishedPlanMember(ancestor)) {
+      out.push({
+        code: 'PLAN_DEPENDENCY_OPEN',
+        planKey: plan.key,
+        memberKey: member.key,
+        dependencyKey: key,
+        dependencyId: ref.id,
+        state: ancestor === null ? null : ancestor.state,
+        detail: `plan dependency '${key}' (${ref.id}) must be finished `
+          + `(CLOSE or terminal disposition), currently `
+          + (ancestor === null ? 'missing' : ancestor.state),
+      });
+    }
+    // Even a finished direct dependency cannot hide an unfinished ancestor.
+    pending.push(...ref.dependsOn);
+  }
+  return out;
+}
+
+// All blockers across every plan containing the task. Fail-closed on an
+// unreadable plan registry: membership cannot be disproven, so silence
+// would disable the gate (see planMembershipsForTask).
+export function planBlockersForTask(ctx, taskId) {
+  const out = [];
+  for (const { plan, member } of planMembershipsForTask(ctx, taskId)) {
+    out.push(...planMemberBlockers(ctx, plan, member));
+  }
+  return out;
+}
+
+// Dependency readiness from ACTUAL stored task state, over the shared
+// finished definition above: ready = PLAN with every dependency finished;
+// closed = finished member (CLOSE or terminal disposition); abandoned =
+// ABANDON (terminal failure, never scheduled); blocked = PLAN with
+// unfinished deps; anything else = active. Missing/malformed tasks are
+// errors.
+// The ancestor walk mirrors the ACT gate (checkDependencies in
+// methodology.mjs): transitive, so a closed direct dependency cannot hide
+// an unfinished ancestor and 'ready' is exactly 'would pass the gate now'.
+// getPlan re-validates the stored DAG, so `seen` only bounds each walk to
+// the plan's own task count (maxPlanTasks) as a defensive measure.
+export function nextPlanTasks(ctx, key) {
+  const plan = getPlan(ctx, key);
+  const states = new Map();
+  for (const t of plan.tasks) {
+    const task = getTask(ctx, t.id);
+    states.set(t.key, task);
+  }
+  const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn]));
+  return plan.tasks.map((t) => {
+    const task = states.get(t.key);
+    const unfinished = [];
+    const seen = new Set();
+    const pending = [...t.dependsOn];
+    while (pending.length > 0) {
+      const d = pending.pop();
+      if (seen.has(d)) continue;
+      seen.add(d);
+      if (!isFinishedPlanMember(states.get(d))) unfinished.push(d);
+      const deps = depsOf.get(d); // keys/DAG re-validated by getPlan
+      if (deps) pending.push(...deps);
+    }
+    let status;
+    if (task.state === 'ABANDON') status = 'abandoned';
+    else if (isFinishedPlanMember(task)) status = 'closed';
+    else if (t.triage && t.triage !== 'do') status = 'triaged';
+    else if (task.state === 'PLAN' && unfinished.length === 0) status = 'ready';
+    else if (task.state === 'PLAN') status = 'blocked';
+    else status = 'active';
+    return {
+      key: t.key, id: task.id, state: task.state, status,
+      blockedBy: unfinished,
+      ...(task.disposition ? { disposition: task.disposition } : {}),
+      ...(t.triage !== undefined
+        ? { triage: t.triage, triageReason: t.triageReason } : {}),
+      ...(t.wave !== undefined ? { wave: t.wave } : {}),
+      ...(t.lane !== undefined ? { lane: t.lane } : {}),
+      ...(t.origin !== undefined ? { origin: t.origin } : {}),
+      ...(t.blocking !== undefined ? { blocking: t.blocking } : {}),
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Owned plans: opt-in journal-backed mutable plan documents.
+//
+// The owned record is the plan DOCUMENT plus a mutable 'plan-ownership'
+// sidecar. Creation commits a two-event create op (plan + sidecar rev0);
+// membership/state evolution commits two-event update ops (CAS on both
+// files) through applyJournaledRecordUpdate. The sidecar carries the
+// append-only operations list the kernel does not index, so reads can
+// rebuild and verify the whole chain. Member task files stay in the task
+// domain: they are created by the legacy all-or-nothing writer and are
+// never adopted, deleted or rewritten by this store. Readiness
+// (nextPlanTasks) is a derived read over live task files and is
+// deliberately NOT part of the proof. The legacy writers above are
+// byte-identical and unchanged.
+// ---------------------------------------------------------------------------
