@@ -20,7 +20,7 @@ ejecución).
 | Superficie | Inventario | Acceso |
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 186 subcomandos registrados en 47 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 44 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 11 de escritura (9 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| MCP `src/mcp/server.mjs` | 45 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 12 de escritura (10 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 40 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 160 entradas + 36 aliases | Proyectable al proyecto |
@@ -202,7 +202,7 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->44<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->45<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
 ### Read-only locales (<!-- GENERATED:mcp-readonly-count -->27<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
@@ -224,7 +224,7 @@ enrolado y envía datos al backend de memoria configurado:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (<!-- GENERATED:mcp-write-count -->11<!-- /GENERATED:mcp-write-count -->)
+### Escritura local (<!-- GENERATED:mcp-write-count -->12<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|
@@ -233,6 +233,7 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_memory_add` | Append a un worklog `lessons\|outcomes\|progress` | `WRITE_LOCAL` |
 | `scopegrain_goal_create` | Crea un goal | `WRITE_LOCAL` |
 | `scopegrain_task_transition` | Transición FSM de tarea con `--apply` (dry-run si se omite) | `WRITE_LOCAL` |
+| `scopegrain_task_repair` | Repara evidencia almacenada inválida (`verification`/`review`) sobre una tarea atascada, con la misma semántica CAS que `task repair` (dry-run por defecto; `apply: true` persiste; los registros owned fallan cerrado con `OWNED_TASK_REPAIR_UNSUPPORTED`) | `WRITE_LOCAL` |
 | `scopegrain_task_create` | Crea tarea (input record o campos planos) | `WRITE_LOCAL` |
 | `scopegrain_task_disposition` | Fija/limpia la disposición de una tarea | `WRITE_DISCARD` (`destructiveHint`: semántica de descarte) |
 | `scopegrain_goal_transition` | Transición de goal; acepta los 9 estados V2 (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` descartan el goal) |

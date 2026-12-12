@@ -8,10 +8,12 @@ import crypto from 'node:crypto';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import {
-  createTask, getTask, listTasks, prepareTask, taskFilePath,
+  createTask, getTask, getTaskForRepair, listTasks, prepareTask, taskFilePath,
 } from '../src/core/tasks.mjs';
-import { checkAction, repairTaskEvidence, transitionTask, updateTaskMeta }
-  from '../src/core/transition.mjs';
+import {
+  checkAction, evaluateTaskRepair, repairTaskEvidence, transitionTask,
+  updateTaskMeta,
+} from '../src/core/transition.mjs';
 import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { getPlan, nextPlanTasks, preparePlan } from '../src/core/plans.mjs';
 import {
@@ -622,6 +624,77 @@ test('task repair clears only invalid stored evidence with CAS and audit', () =>
     assert.throws(() => repairTaskEvidence(ctx, input({
       expectedRevision: repaired.revision })),
       (e) => e.code === 'INVALID_VALUE');
+  } finally { cleanup(dir); }
+});
+
+test('repair clears verification and review in one call, in clear order', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const file = taskFilePath(ctx, task.id);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored.verification = { bogus: true };
+    stored.review = { bogus: true };
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    // One mixed clear (one corrupt, one valid) refuses whole: no partial
+    // writes, the record stays byte-identical for a corrected retry.
+    stored.review = FRESH_REVIEW;
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    const mixedBefore = fs.readFileSync(file);
+    assert.throws(() => repairTaskEvidence(ctx, {
+      id: task.id, expectedRevision: task.revision,
+      clear: ['verification', 'review'], reason: 'corrupt evidence',
+      actor: 'owner',
+    }), (e) => e.code === 'INVALID_VALUE');
+    assert.ok(fs.readFileSync(file).equals(mixedBefore));
+    // Both corrupt: a single call clears both, and the audit entry keeps
+    // the caller's clear order (review first here, not a canonical sort).
+    const both = JSON.parse(fs.readFileSync(file, 'utf8'));
+    both.review = { bogus: true };
+    fs.writeFileSync(file, JSON.stringify(both, null, 2) + '\n');
+    const repaired = repairTaskEvidence(ctx, {
+      id: task.id, expectedRevision: task.revision,
+      clear: ['review', 'verification'], reason: 'corrupt evidence',
+      actor: 'owner',
+    });
+    assert.equal(repaired.revision, task.revision + 1);
+    assert.equal(repaired.verification, null);
+    assert.equal(repaired.review, null);
+    const last = repaired.history.at(-1);
+    assert.equal(last.event, 'evidence-repair');
+    assert.deepEqual(last.fields, ['review', 'verification']);
+    assert.equal(getTask(ctx, task.id).revision, repaired.revision);
+  } finally { cleanup(dir); }
+});
+
+test('repair fails closed on owned-store tasks without touching any byte', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const file = taskFilePath(ctx, task.id);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored.verification = { bogus: true };
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    // An owned-store record carries its ownership sidecar: the legacy
+    // tmp+rename writer must never rewrite it behind the chain's back.
+    const sidecarRel =
+      `${ctx.config.paths.state}/record-ownership/task/${task.id}.json`;
+    writeJson(dir, sidecarRel, { marker: 'ownership metadata exists' });
+    const taskBefore = fs.readFileSync(file);
+    const sidecarBefore =
+      fs.readFileSync(path.join(dir, ...sidecarRel.split('/')), 'utf8');
+    const input = {
+      id: task.id, expectedRevision: task.revision,
+      clear: ['verification'], reason: 'corrupt evidence', actor: 'owner',
+    };
+    // Preview (the evaluate path CLI/MCP share) refuses exactly like apply.
+    assert.throws(
+      () => evaluateTaskRepair(ctx, getTaskForRepair(ctx, task.id), input),
+      (e) => e.code === 'OWNED_TASK_REPAIR_UNSUPPORTED');
+    assert.throws(() => repairTaskEvidence(ctx, input),
+      (e) => e.code === 'OWNED_TASK_REPAIR_UNSUPPORTED');
+    assert.ok(fs.readFileSync(file).equals(taskBefore));
+    assert.equal(
+      fs.readFileSync(path.join(dir, ...sidecarRel.split('/')), 'utf8'),
+      sidecarBefore);
   } finally { cleanup(dir); }
 });
 

@@ -827,7 +827,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
   rehidratacion por record. La superficie MCP es mayoritariamente de
-  lectura (33 de 44 tools); sus 11 tools de escritura locales mutan
+  lectura (33 de 45 tools); sus 12 tools de escritura locales mutan
   solo records del proyecto, con dry-run por defecto y `--apply`
   explicito, y nunca ejecutan shell (ver capability-map).
 
@@ -1137,7 +1137,7 @@ por defecto; `--apply` persiste.
 scopegrain task repair --project PATH ID --revision N --clear verification,review --reason TEXT --actor NAME [--apply]
 ```
 
-Ruta de recuperacion acotada para registros atascados por evidencia almacenada invalida (`TASK_MALFORMED` en `verification`/`review`): relee el registro sin validar la evidencia, limpia SOLO los campos de `--clear` que de verdad fallan la validacion (nunca evidencia valida), exige CAS por `--revision` y anexa al historial una entrada `evidence-repair` con `actor` y `reason`. Previa por defecto; `--apply` persiste. No repara titulos ni contratos: el contenido de la tarea es inmutable tras crearla. Si no conoces la revision actual, un `--revision` incorrecto responde `REVISION_MISMATCH` indicando la revision real del registro.
+Ruta de recuperacion acotada para registros atascados por evidencia almacenada invalida (`TASK_MALFORMED` en `verification`/`review`): relee el registro sin validar la evidencia, limpia SOLO los campos de `--clear` que de verdad fallan la validacion (nunca evidencia valida; un `--clear` mixto con un campo valido falla sin escribir nada), exige CAS por `--revision` y anexa al historial una entrada `evidence-repair` con `actor` y `reason` (los campos quedan en el orden pedido en `--clear`). Previa por defecto; `--apply` persiste. La tool MCP `scopegrain_task_repair` corre la misma semantica del core (misma validacion tipada; dry-run por defecto, `apply: true` persiste y responde el sobre `{mode, applied, task}`). No repara titulos ni contratos: el contenido de la tarea es inmutable tras crearla. Si no conoces la revision actual, un `--revision` incorrecto responde `REVISION_MISMATCH` indicando la revision real del registro. Los registros del owned store (sidecar en `<paths.state>/record-ownership/task/<id>.json`) fallan cerrado con `OWNED_TASK_REPAIR_UNSUPPORTED` en previa y en `--apply`, sin tocar un solo byte: el escritor legacy no puede avanzar la cadena de ownership.
 
 ### plan stories / specification clarify / constitution
 

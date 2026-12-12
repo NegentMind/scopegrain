@@ -405,6 +405,85 @@ test('task lifecycle through the CLI', async () => {
   } finally { cleanup(dir); cleanup(answersFile); cleanup(evidenceFile); }
 });
 
+test('task repair through the CLI: preview writes nothing, --apply persists', async () => {
+  const dir = makeTempDir('cli-task-repair');
+  const answersFile = writeAnswers(dir);
+  try {
+    const io = fakeIO();
+    assert.equal(await run(
+      ['init', '--project', dir, '--answers', answersFile, '--apply'], io), 0);
+    const ioC = fakeIO();
+    assert.equal(await run(['task', 'create', '--project', dir, '--title', 'T',
+      '--contract', 'C', '--author', 'ctx-a', '--scope', 'src/x',
+      '--apply'], ioC), 0);
+    const created = lastJson(ioC);
+    const task = created.task ?? created;
+    const file = path.join(dir, 'docs', 'agent', 'tasks', `${task.id}.json`);
+    const corrupt = (f) => {
+      const stored = JSON.parse(fs.readFileSync(f, 'utf8'));
+      stored.verification = { bogus: true };
+      fs.writeFileSync(f, JSON.stringify(stored, null, 2) + '\n');
+    };
+    corrupt(file);
+    const corruptBytes = fs.readFileSync(file);
+    const repairArgv = (extra) => ['task', 'repair', '--project', dir, task.id,
+      '--revision', '0', '--clear', 'verification', '--reason',
+      'corrupt evidence', '--actor', 'owner', ...extra];
+    // Preview (no --apply): exact record shown, zero bytes written.
+    const ioDry = fakeIO();
+    assert.equal(await run(repairArgv([]), ioDry), 0);
+    const preview = lastJson(ioDry);
+    assert.equal(preview.mode, 'dry-run');
+    assert.equal(preview.applied, false);
+    assert.equal(preview.task.verification, null);
+    assert.equal(preview.task.revision, 1);
+    assert.equal(preview.task.history.at(-1).event, 'evidence-repair');
+    assert.deepEqual(preview.task.history.at(-1).fields, ['verification']);
+    assert.ok(fs.readFileSync(file).equals(corruptBytes));
+    // A stale revision previews as the same typed refusal --apply gives.
+    const ioStale = fakeIO();
+    const staleArgv = repairArgv([]);
+    staleArgv[staleArgv.indexOf('0')] = '99';
+    assert.equal(await run(staleArgv, ioStale), 1);
+    assert.equal(JSON.parse(ioStale.out.stderr[0]).error.code,
+      'REVISION_MISMATCH');
+    assert.ok(fs.readFileSync(file).equals(corruptBytes));
+    // --apply persists through the core writer and the record reads again.
+    const ioApply = fakeIO();
+    assert.equal(await run(repairArgv(['--apply']), ioApply), 0);
+    const repaired = lastJson(ioApply);
+    assert.equal(repaired.verification, null);
+    assert.equal(repaired.revision, 1);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).verification, null);
+    const ioShow = fakeIO();
+    assert.equal(await run(['task', 'show', '--project', dir, task.id],
+      ioShow), 0);
+    assert.equal(lastJson(ioShow).revision, 1);
+    // Owned-store records fail closed on preview AND apply, byte-identical.
+    const ioC2 = fakeIO();
+    assert.equal(await run(['task', 'create', '--project', dir,
+      '--title', 'O', '--contract', 'C', '--author', 'ctx-a', '--scope',
+      'src/x', '--apply'], ioC2), 0);
+    const owned = lastJson(ioC2).task ?? lastJson(ioC2);
+    const ownedFile =
+      path.join(dir, 'docs', 'agent', 'tasks', `${owned.id}.json`);
+    corrupt(ownedFile);
+    const sidecarRel =
+      `.scopegrain/state/record-ownership/task/${owned.id}.json`;
+    writeJson(dir, sidecarRel, { marker: 'ownership metadata exists' });
+    const ownedBefore = fs.readFileSync(ownedFile);
+    for (const extra of [[], ['--apply']]) {
+      const ioOwned = fakeIO();
+      assert.equal(await run(['task', 'repair', '--project', dir, owned.id,
+        '--revision', '0', '--clear', 'verification', '--reason',
+        'corrupt evidence', '--actor', 'owner', ...extra], ioOwned), 1);
+      assert.equal(JSON.parse(ioOwned.out.stderr[0]).error.code,
+        'OWNED_TASK_REPAIR_UNSUPPORTED');
+      assert.ok(fs.readFileSync(ownedFile).equals(ownedBefore));
+    }
+  } finally { cleanup(dir); cleanup(answersFile); }
+});
+
 test('doctor reports needs-attention before bootstrap files exist', async () => {
   const dir = makeTempDir('cli-doctor');
   try {

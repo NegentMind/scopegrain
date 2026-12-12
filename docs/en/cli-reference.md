@@ -818,7 +818,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   and invalidated by any `structure scan|refresh`.
 - The MCP tool `scopegrain_session_resume` applies the same
   record-level rehydration. The MCP surface is mostly read-only
-  (33 of 44 tools); its 11 local write tools mutate only project
+  (33 of 45 tools); its 12 local write tools mutate only project
   records, dry-run by default with explicit `--apply`, and never
   run shell (see capability map).
 
@@ -1129,12 +1129,20 @@ scopegrain task repair --project PATH ID --revision N --clear verification,revie
 Bounded recovery route for records wedged by invalid stored evidence
 (`TASK_MALFORMED` on `verification`/`review`): re-reads the record without
 validating the evidence, clears ONLY the `--clear` fields that actually fail
-validation (never valid evidence), requires CAS on `--revision` and appends an
-`evidence-repair` history entry with `actor` and `reason`. Previews by
-default; `--apply` persists. It does not repair titles or contracts: task
-content is immutable after creation. If the current revision is unknown, a
-wrong `--revision` answers `REVISION_MISMATCH` reporting the record's real
-revision.
+validation (never valid evidence; a mixed `--clear` naming a valid field
+fails writing nothing), requires CAS on `--revision` and appends an
+`evidence-repair` history entry with `actor` and `reason` (fields keep the
+order requested in `--clear`). Previews by default; `--apply` persists. The
+MCP tool `scopegrain_task_repair` runs the same core semantics (same typed
+validation; dry-run by default, `apply: true` persists and answers the
+`{mode, applied, task}` envelope). It does not repair titles or contracts:
+task content is immutable after creation. If the current revision is
+unknown, a wrong `--revision` answers `REVISION_MISMATCH` reporting the
+record's real revision. Owned-store records (sidecar at
+`<paths.state>/record-ownership/task/<id>.json`) fail closed with
+`OWNED_TASK_REPAIR_UNSUPPORTED` on preview and `--apply` alike, without
+touching a single byte: the legacy writer cannot advance the ownership
+chain.
 
 ### plan stories / specification clarify / constitution
 

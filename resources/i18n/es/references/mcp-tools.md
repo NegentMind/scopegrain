@@ -1,7 +1,7 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 44 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 45 herramientas `scopegrain_*` en cuatro clases de anotación:
 
 - **Solo lectura local (27)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
@@ -25,9 +25,10 @@ registra 44 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (9)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
+- **Escritura local (10)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
   `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
+  `task_repair` (reparación CAS de evidencia almacenada inválida),
   `task_create` (creación de registros de tarea), `memory_add`,
   `migration_create`, `migration_apply`, `goal_create`, `plan_update`
   (parche de gobernanza sobre un plan owned probado). Todas son mutaciones
@@ -126,6 +127,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `task_create` | write | Crea un registro de tarea en el estado inicial del workflow; dry-run salvo `apply:true` |
 | `task_meta` | write | Patch de metadatos CAS sobre una tarea: fija campos semánticos, añade una nota o actualiza el estado de un paso |
 | `task_transition` | write | Conduce la FSM de tareas con la misma transición CAS que el CLI; dry-run salvo `apply:true` |
+| `task_repair` | write | Limpia evidencia almacenada inválida de `verification`/`review` con la misma reparación CAS que el CLI `task repair`; dry-run salvo `apply:true`; los registros owned fallan cerrado (`OWNED_TASK_REPAIR_UNSUPPORTED`) |
 | `task_disposition` | discard | Fija o limpia la disposición de una tarea (deferred\|icebox\|future\|discarded\|cancelled; active la limpia) |
 | `goal_transition` | discard | Cambia el estado de un goal por el ciclo de vida Goals V2 (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` junto a los legacy `open`, `achieved`, `dropped`) |
 

@@ -1,6 +1,6 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 44
+MCP queries are bound to the selected project. The server registers 45
 `scopegrain_*` tools in four annotation classes:
 
 - **Read-only local (27)** — `readOnlyHint:true, openWorldHint:false`:
@@ -23,9 +23,10 @@ MCP queries are bound to the selected project. The server registers 44
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (9)** — `WRITE_LOCAL`: `next_task` (writes only when
+- **Local write (10)** — `WRITE_LOCAL`: `next_task` (writes only when
   `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
-  patch), `task_transition` (task FSM CAS transition), `task_create`
+  patch), `task_transition` (task FSM CAS transition), `task_repair`
+  (CAS repair of invalid stored evidence), `task_create`
   (task record creation), `memory_add`, `migration_create`,
   `migration_apply`, `goal_create`, `plan_update` (governance patch on a
   proven owned plan). All bounded journaled or create-only
@@ -120,6 +121,7 @@ same set derived from the live descriptors.
 | `task_create` | write | Create a task record in the initial workflow state; dry-run unless `apply:true` |
 | `task_meta` | write | CAS metadata patch on a task: set semantic fields, append a note or update a step status |
 | `task_transition` | write | Drive the task FSM with the same CAS transition the CLI runs; dry-run unless `apply:true` |
+| `task_repair` | write | Clear invalid stored verification/review evidence with the same CAS repair the CLI `task repair` runs; dry-run unless `apply:true`; owned-store records fail closed (`OWNED_TASK_REPAIR_UNSUPPORTED`) |
 | `task_disposition` | discard | Set or clear a task disposition (deferred\|icebox\|future\|discarded\|cancelled; active clears) |
 | `goal_transition` | discard | Change a goal status across the Goals V2 lifecycle (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` beside the legacy `open`, `achieved`, `dropped`) |
 

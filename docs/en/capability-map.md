@@ -25,7 +25,7 @@ every run).
 | Surface | Inventory | Access |
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 186 registered subcommands across 47 dispatcher families, lazy per-command imports | Human and agent |
-| MCP `src/mcp/server.mjs` | 44 `scopegrain_*` tools: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 11 writers (9 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
+| MCP `src/mcp/server.mjs` | 45 `scopegrain_*` tools: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 12 writers (10 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 40 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 160 entries + 36 aliases | Projectable into the project |
@@ -203,7 +203,7 @@ The tables above list verbs, not their write contract. How to read them
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->44<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->45<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
 
 ### Local read-only (<!-- GENERATED:mcp-readonly-count -->27<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
@@ -225,7 +225,7 @@ binary and sends data to the configured memory backend:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Local write (<!-- GENERATED:mcp-write-count -->11<!-- /GENERATED:mcp-write-count -->)
+### Local write (<!-- GENERATED:mcp-write-count -->12<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutation | Annotation |
 |---|---|---|
@@ -234,6 +234,7 @@ binary and sends data to the configured memory backend:
 | `scopegrain_memory_add` | Appends to a `lessons\|outcomes\|progress` worklog | `WRITE_LOCAL` |
 | `scopegrain_goal_create` | Creates a goal | `WRITE_LOCAL` |
 | `scopegrain_task_transition` | Task FSM transition with `--apply` (dry-run when omitted) | `WRITE_LOCAL` |
+| `scopegrain_task_repair` | Repairs invalid stored evidence (`verification`/`review`) on a wedged task, with the same CAS semantics as `task repair` (dry-run by default; `apply: true` persists; owned records fail closed with `OWNED_TASK_REPAIR_UNSUPPORTED`) | `WRITE_LOCAL` |
 | `scopegrain_task_create` | Creates a task (input record or flat fields) | `WRITE_LOCAL` |
 | `scopegrain_task_disposition` | Sets/clears a task disposition | `WRITE_DISCARD` (`destructiveHint`: discard semantics) |
 | `scopegrain_goal_transition` | Goal transition; accepts the 9 V2 states (`open`, `achieved`, `dropped`, `proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned`) | `WRITE_DISCARD` (`destructiveHint`: `dropped`/`abandoned` discard the goal) |

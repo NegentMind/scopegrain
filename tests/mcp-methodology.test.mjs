@@ -34,6 +34,7 @@ const NEW_NAMES = [
 const W2_NAMES = [
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
+  'scopegrain_task_repair',
   'scopegrain_task_create', 'scopegrain_memory_add',
   'scopegrain_memory_read', 'scopegrain_goal_create',
   'scopegrain_goal_list', 'scopegrain_goal_transition',
@@ -46,6 +47,7 @@ const W2_NAMES = [
 const WRITE_TOOLS = new Set([
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
+  'scopegrain_task_repair',
   'scopegrain_task_create', 'scopegrain_memory_add',
   'scopegrain_migration_create', 'scopegrain_migration_apply',
   'scopegrain_goal_create', 'scopegrain_goal_transition',
@@ -109,8 +111,8 @@ async function withWire(f, body) {
 }
 function namesContract(tools) {
   const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES];
-  assert.equal(tools.length, 44);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 44);
+  assert.equal(tools.length, 45);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 45);
   assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL].sort());
   assert.deepEqual(tools.filter((t) => !OLD_NAMES.includes(t.name)).map((t) => t.name).sort(),
     [...NEW_NAMES, ...W2_NAMES].sort());
@@ -151,7 +153,7 @@ test('server import remains lazy and cannot implicitly start stdio', async () =>
   assert.equal(typeof mod.startMCPServer, 'function');
 });
 
-test('descriptors are exact44, additions carry lead-authored literal metadata', async () => {
+test('descriptors are exact45, additions carry lead-authored literal metadata', async () => {
   const f = formalFixture();
   try {
     const tools = await descriptors(f);
@@ -282,7 +284,7 @@ test('blocked methodology is an ordinary allowed:false response, direct and wire
   } finally { cleanup(f.dir); }
 });
 
-test('wire registers exact44 strict tools, reads bound records and ACCEPT locator without any writes', async () => {
+test('wire registers exact45 strict tools, reads bound records and ACCEPT locator without any writes', async () => {
   const f = formalFixture();
   try {
     f.task = seedState(f, f.task); // SYNTHETIC declared REVIEW fixture only

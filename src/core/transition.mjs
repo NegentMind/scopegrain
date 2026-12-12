@@ -15,8 +15,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import {
-  mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive,
-  renameSyncWithRetry } from './fsx.mjs';
+  lstatOrNull, mkdirpSync, readFileLimited, removeIfExists,
+  writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
 import {
   isTransitionAllowed, knownActions, knownStates, loadLimits, loadPolicy,
 } from './policy.mjs';
@@ -730,7 +730,9 @@ export function updateTaskMeta(ctx, input) {
 // TASK_MALFORMED stored evidence (invalid verification/review). It reads
 // through the repair-only reader, clears ONLY the fields that actually fail
 // validation, CASes on the revision and audits actor+reason in history.
-// It never rewrites valid evidence and never touches other fields.
+// It never rewrites valid evidence and never touches other fields. Records
+// in the owned store (ownership sidecar present) fail closed: the legacy
+// writer cannot advance the sidecar chain (OWNED_TASK_REPAIR_UNSUPPORTED).
 const REPAIR_KEYS = new Set([
   'id', 'expectedRevision', 'clear', 'reason', 'actor',
 ]);
@@ -766,8 +768,27 @@ export function validateRepairInput(input) {
   }
 }
 
+// Owned-store records never go through the legacy tmp+rename repair
+// writer: it does not touch the record-ownership sidecar, so the owned
+// proof would compare the new tip against the stale chain and fail with
+// OWNED_TASK_SOURCE_CHANGED. Fail closed instead (migrations precedent:
+// MIGRATION_OWNED_TASK_UNSUPPORTED), from the shared evaluate path so
+// CLI preview, CLI --apply and the MCP tool all refuse identically and
+// before any byte is written.
+function assertLegacyRepairable(ctx, id) {
+  const stateRel = assertDestination(ctx.config.paths.state, 'paths.state');
+  const rel = `${stateRel}/record-ownership/task/${String(id).toLowerCase()}.json`;
+  const abs = resolveInside(ctx.projectRoot, rel, 'task ownership sidecar');
+  if (lstatOrNull(abs)) {
+    throw err('OWNED_TASK_REPAIR_UNSUPPORTED',
+      'owned task records are outside the legacy repair writer; '
+      + `refusing to write ${rel}`);
+  }
+}
+
 export function evaluateTaskRepair(ctx, task, input,
     at = new Date().toISOString(), runId = crypto.randomUUID()) {
+  assertLegacyRepairable(ctx, input.id);
   if (task.revision !== input.expectedRevision) {
     throw err('REVISION_MISMATCH',
       `task ${task.id} is at revision ${task.revision}, ` +

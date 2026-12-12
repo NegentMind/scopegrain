@@ -12,11 +12,12 @@ import { decodeUtf8Strict } from '../core/fsx.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { runDoctor } from '../core/doctor.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
-import { getTask, listTasks, prepareTask, createTask }
+import { getTask, getTaskForRepair, listTasks, prepareTask, createTask }
   from '../core/tasks.mjs';
 import {
   checkAction, updateTaskMeta, transitionTask, evaluateTaskTransition,
-  validateTransitionInput,
+  validateTransitionInput, evaluateTaskRepair, repairTaskEvidence,
+  validateRepairInput,
 } from '../core/transition.mjs';
 import { knownStates } from '../core/policy.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
@@ -241,6 +242,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
     scopegrain_task_meta: TASK,
     scopegrain_task_disposition: TASK,
     scopegrain_task_transition: APPLIED_TASK,
+    scopegrain_task_repair: APPLIED_TASK,
     scopegrain_task_create: APPLIED_TASK,
     scopegrain_next_task: z.object({
       next: TASK.nullable(), claimed: z.boolean(),
@@ -1061,6 +1063,51 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
           } catch { }
         }
         return { mode: 'applied', applied: true, task: next };
+      }),
+    },
+    {
+      name: 'scopegrain_task_repair',
+      config: {
+        title: 'Repair Task Evidence',
+        description: 'Clear invalid stored verification/review evidence '
+          + 'on a task record wedged by TASK_MALFORMED evidence, with '
+          + 'the same bounded CAS repair the CLI `task repair` runs: '
+          + 'dry-run by default (returns the exact record the write '
+          + 'would store); apply:true commits. Only fields that '
+          + 'actually fail validation are cleared — valid evidence is '
+          + 'refused, never cleared — and the audit entry '
+          + '`evidence-repair` records actor and reason. Records in '
+          + 'the owned store (record-ownership sidecar present) fail '
+          + 'closed with OWNED_TASK_REPAIR_UNSUPPORTED on both paths.',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER).describe('CAS revision'),
+          clear: z.array(z.string().max(MAX_ARG_CHARS)).min(1).max(2)
+            .describe("evidence fields to clear if invalid; only "
+              + "'verification'|'review' (core validates the domain)"),
+          reason: z.string().max(MAX_ARG_CHARS)
+            .describe('why the stored evidence is being cleared'),
+          actor: z.string().max(MAX_ARG_CHARS)
+            .describe('who performs the repair'),
+          apply: z.boolean().optional()
+            .describe('commit the repair; omitted/false previews'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = {
+          id: a.id, expectedRevision: a.expectedRevision, clear: a.clear,
+          reason: a.reason, actor: a.actor,
+        };
+        if (a.apply !== true) {
+          validateRepairInput(input);
+          const evaluated = evaluateTaskRepair(
+            ctx, getTaskForRepair(ctx, input.id), input);
+          return { mode: 'dry-run', applied: false, task: evaluated.next };
+        }
+        return { mode: 'applied', applied: true,
+          task: repairTaskEvidence(ctx, input) };
       }),
     },
     {

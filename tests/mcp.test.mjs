@@ -3,8 +3,10 @@
 // the same bound context as the CLI. SDK/zod are hard dependencies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createConfig } from '../src/core/config.mjs';
-import { createTask } from '../src/core/tasks.mjs';
+import { createTask, taskFilePath } from '../src/core/tasks.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
 import {
   VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, writeJson,
@@ -31,6 +33,7 @@ const EXPECTED_TOOLS = [
   'scopegrain_memory_context',
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
+  'scopegrain_task_repair',
   'scopegrain_task_create', 'scopegrain_memory_add',
   'scopegrain_memory_read', 'scopegrain_goal_create',
   'scopegrain_goal_list', 'scopegrain_goal_transition',
@@ -44,15 +47,15 @@ test('importing server.mjs does not start a server or require deps', async () =>
   assert.equal(typeof mod.createMCPTools, 'function');
 });
 
-test('descriptors are exactly 44 tools bound to ctx', async (t) => {
+test('descriptors are exactly 45 tools bound to ctx', async (t) => {
   const { z } = await import('zod');
   const { createMCPTools } = await import('../src/mcp/server.mjs');
   const { resolveContext } = await import('../src/core/context.mjs');
   const { dir, ctx } = bootstrappedCtx();
   try {
     const tools = createMCPTools(ctx, z);
-    assert.equal(tools.length, 44);
-    assert.equal(new Set(tools.map((x) => x.name)).size, 44);
+    assert.equal(tools.length, 45);
+    assert.equal(new Set(tools.map((x) => x.name)).size, 45);
     assert.deepEqual(tools.map((x) => x.name).sort(), [...EXPECTED_TOOLS].sort());
     const BACKEND_TOOLS = new Set([
       'scopegrain_context', 'scopegrain_session_resume',
@@ -88,6 +91,85 @@ test('descriptors are exactly 44 tools bound to ctx', async (t) => {
   } finally { cleanup(dir); }
 });
 
+test('task_repair mirrors the CLI: dry-run previews, apply persists, owned fails closed', async (t) => {
+  const { z } = await import('zod');
+  const { createMCPTools } = await import('../src/mcp/server.mjs');
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const tools = createMCPTools(ctx, z);
+    const repair = tools.find((x) => x.name === 'scopegrain_task_repair');
+    assert.ok(repair, 'scopegrain_task_repair descriptor exists');
+    assert.equal(repair.config.annotations.readOnlyHint, false);
+    const task = createTask(ctx, {
+      title: 'T', contract: 'C', authorContext: 'a', scope: [],
+    });
+    const file = taskFilePath(ctx, task.id);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored.verification = { bogus: true };
+    fs.writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
+    const corruptBytes = fs.readFileSync(file);
+    const input = {
+      id: task.id, expectedRevision: task.revision,
+      clear: ['verification'], reason: 'corrupt evidence', actor: 'owner',
+    };
+    // Duplicates are rejected by the same core validator the CLI runs.
+    const dup = await repair.handler({
+      ...input, clear: ['verification', 'verification'],
+    });
+    assert.equal(dup.isError, true);
+    assert.equal(JSON.parse(dup.content[0].text).code, 'INVALID_VALUE');
+    // Dry-run by default: previews the exact record, writes nothing.
+    const dry = await repair.handler(input);
+    assert.equal(dry.isError, undefined);
+    const preview = JSON.parse(dry.content[0].text);
+    assert.equal(preview.mode, 'dry-run');
+    assert.equal(preview.applied, false);
+    assert.equal(preview.task.verification, null);
+    assert.equal(preview.task.revision, task.revision + 1);
+    assert.equal(preview.task.history.at(-1).event, 'evidence-repair');
+    assert.deepEqual(preview.task.history.at(-1).fields, ['verification']);
+    assert.ok(fs.readFileSync(file).equals(corruptBytes));
+    // apply:true commits through the same core writer; shape matches the
+    // dry-run envelope (mode/applied/task), only the mode flips.
+    const appliedRes = await repair.handler({ ...input, apply: true });
+    assert.equal(appliedRes.isError, undefined);
+    const applied = JSON.parse(appliedRes.content[0].text);
+    assert.equal(applied.mode, 'applied');
+    assert.equal(applied.applied, true);
+    assert.equal(applied.task.verification, null);
+    assert.equal(applied.task.revision, task.revision + 1);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).verification, null);
+    // Nothing left to clear: explicit typed error, never a silent no-op.
+    const again = await repair.handler({
+      ...input, expectedRevision: applied.task.revision, apply: true,
+    });
+    assert.equal(again.isError, true);
+    assert.equal(JSON.parse(again.content[0].text).code, 'INVALID_VALUE');
+    // Owned-store records fail closed on this surface too (core-owned),
+    // with zero bytes written to task or sidecar.
+    const owned = createTask(ctx, {
+      title: 'O', contract: 'C', authorContext: 'a', scope: [],
+    });
+    const ownedFile = taskFilePath(ctx, owned.id);
+    const ownedStored = JSON.parse(fs.readFileSync(ownedFile, 'utf8'));
+    ownedStored.verification = { bogus: true };
+    fs.writeFileSync(ownedFile, JSON.stringify(ownedStored, null, 2) + '\n');
+    const sidecarRel =
+      `${ctx.config.paths.state}/record-ownership/task/${owned.id}.json`;
+    writeJson(dir, sidecarRel, { marker: 'ownership metadata exists' });
+    const ownedBefore = fs.readFileSync(ownedFile);
+    const refused = await repair.handler({
+      id: owned.id, expectedRevision: owned.revision,
+      clear: ['verification'], reason: 'corrupt evidence', actor: 'owner',
+      apply: true,
+    });
+    assert.equal(refused.isError, true);
+    assert.equal(JSON.parse(refused.content[0].text).code,
+      'OWNED_TASK_REPAIR_UNSUPPORTED');
+    assert.ok(fs.readFileSync(ownedFile).equals(ownedBefore));
+  } finally { cleanup(dir); }
+});
+
 test('in-memory transport round-trip lists and calls tools', async (t) => {
   const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
@@ -105,8 +187,8 @@ test('in-memory transport round-trip lists and calls tools', async (t) => {
       server.connect(serverT), client.connect(clientT),
     ]);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 44);
-    assert.equal(new Set(tools.map((x) => x.name)).size, 44);
+    assert.equal(tools.length, 45);
+    assert.equal(new Set(tools.map((x) => x.name)).size, 45);
     assert.deepEqual(tools.map((x) => x.name).sort(), [...EXPECTED_TOOLS].sort());
     const DISCARD_TOOLS = new Set([
       'scopegrain_task_disposition', 'scopegrain_goal_transition',
