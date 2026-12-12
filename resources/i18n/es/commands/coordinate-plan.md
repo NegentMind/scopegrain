@@ -77,6 +77,40 @@ fallo — ver abajo.
   con el lead; los roles de solo lectura devuelven hallazgos para que
   el lead los persista (`references/orchestration-patterns`).
 
+## Pasadas deepwork para trabajo grande
+
+Cuando el plan aprobado sea demasiado grande para una sola pasada,
+ejecútalo como pasadas `sketch → structure → detail`
+(`plan-coordination` posee las definiciones de pasada):
+
+- Cada pasada termina **usable y commiteable**: su contrato de
+  fidelidad de pasada se verifica con una ejecución registrada antes
+  de que comience la siguiente pasada, y se hace un commit local solo
+  donde el plan/la tarea lo autorice.
+- Al final de la pasada, ejecuta la puerta de pasada: un revisor en
+  contexto fresco acotado a la fidelidad de esa pasada. La puerta es
+  una instanciación de la primitiva fresh-judge
+  (`references/fresh-judge.md`) — cítala, no redefinas la revisión
+  fresca aquí. Permite como máximo 2 re-revisiones tras la revisión
+  inicial de la pasada; ante un fallo continuado, **STALL** para una
+  decisión del propietario/lead en lugar de iterar o avanzar la
+  pasada.
+- La seguridad, y la corrección de datos y dinero, **nunca se
+  difieren** a una pasada posterior: una pasada que toca tal
+  superficie debe sus controles, validación y tests en esa misma
+  pasada.
+- Mantén solo el estado reanudable mínimo: un resumen breve de
+  progreso en el registro del plan existente (cabecera `Status`,
+  tabla Summary DO/DEFER/SKIP/BLOCKED, `Status` y `last-synced` por
+  tarea, y el bloque de continuación/entrega de
+  `prompts/session-recitation`) más el checkpoint de estado de
+  ejecución bajo la ruta de estado configurada. No crees un nuevo
+  directorio de estado.
+- Dentro de una pasada, despacha como máximo ~4 lanes disjuntos, con
+  interfaces acordadas antes del despacho, aplicando
+  `references/parallel-scope-guard` (tarea 350) como canónica —
+  cítala, no copies sus reglas aquí.
+
 ## Paso 3 — Despachar según el modo de fallo
 
 Reclama cada tarea atómicamente antes de despacharla — una segunda

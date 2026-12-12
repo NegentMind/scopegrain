@@ -46,7 +46,16 @@ de la verificación aterriza en el registro de continuación/estado según
    PASSED — safe to push"). Cubre los límites de compatibilidad;
    ningún modo cambia el suelo de calidad ni autoriza instalaciones o
    servicios.
-6. **Evidencia de oleada (`references/wave-gate`):** cuando la
+6. **Ámbito TouchSet (`rules/touchset-scope`):** contrasta el diff
+   contra su base registrada (incluidos los archivos sin seguimiento)
+   con los globs de ruta declarados de la tarea; registra en el
+   registro de verificación de la tarea la base, los globs declarados,
+   el resultado de coincidencia por ruta y el comando de evidencia.
+   Cualquier ruta fuera de los globs — o un TouchSet ausente/mal
+   formado — es un hallazgo, nunca una autocorrección: se cierra solo
+   por waiver registrado, corrección con re-verificación fresca, o
+   relanzamiento.
+7. **Evidencia de oleada (`references/wave-gate`):** cuando la
    verificación corre en una frontera de oleada, registra el paquete
    de evidencia en bruto por oleada como evidencia de registro —
    comandos del contrato por tarea con salida real, diffs revisados,
