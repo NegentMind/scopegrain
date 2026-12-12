@@ -144,6 +144,54 @@ The verdict shape is:
   presence observation; presence/kind only, never content.
 - `VERIFIER_CHECKS`, `VERIFIER_DECISIONS`, `VERIFIER_POLICY_VERSION`.
 
+## Session goals per turn (task 409 extension)
+
+`src/runner/session-goals.mjs` registers one typed goal per turn of a
+session **before** the turn runs and checks completion **after** it, on
+top of this policy — without changing its five checks or its decision
+matrix. The store is a single append-only `session-goals.jsonl` log in a
+caller-declared host directory (in project use, a path under
+`.scopegrain`): the check survives viewer/runner closure because it lives
+on the host workspace, not in session memory or in the sandbox.
+
+- A goal entry carries `sessionId`, `taskId`, `turn`, the declared
+  `actor`, a bounded `statement`, the predeclared `expected` contract
+  (verbatim `exitCode`, declared `artifacts`, duration/output bounds),
+  and `evidencePointers` — pointers only, never volatile content
+  (executor stdout/narrative keys are rejected at registration).
+- Turns append in strict order per `(sessionId, taskId)` identity; the
+  store assigns a per-identity `goalVersion` to each goal and a
+  `checkVersion` to each recorded turn check. Goals of another
+  session/task never leak into a read or an evaluation.
+- `evaluateSessionGoalTurn` reads the goal for exactly that turn, feeds
+  its predeclared `expected` contract to `evaluateVerifierPolicy`
+  (predeclared wins per field over a caller-supplied `expected`), and
+  appends the turn-check record (decision, typed checks, evidence
+  pointers) **before** returning — no turn driven through this helper is
+  taken as good without a recorded check. A turn with no registered goal
+  passes the packet through unchanged: prior task-369 behavior intact.
+- The executor never declares its own goal fulfilled. A goal may carry
+  an `executorClaim` (`fulfilled`/`blocked`/`incomplete`); it is recorded
+  as a claim and is never copied into the verifier packet nor consulted.
+  Verdicts come only from `evaluateVerifierPolicy` over the terminal
+  `JobResult`, verifier-observed artifacts and declared test evidence.
+- Continuation is derived from the verdict RESULT: `CONTINUE`/`STEER`/
+  `RETRY` name the next step, `needs_human` high escalates (the blocked
+  case — only the human gate advances), and the hard caps close the
+  cycle through the existing matrix: exhausted `attempts` (or the
+  `maxTurns` turn cap) and the declared expected bounds dispose `STOP`.
+  No new decision is introduced and **FINISH is still never emitted**:
+  a verified goal at best reaches `PROPOSE_REVIEW`.
+
+**Sandbox frontier (task 372).** Goal persistence is host-side and does
+not depend on sandbox `pause`/`checkpoint`/`restore`/`sync`. The local
+run-to-completion provider rejects those operations with
+`SANDBOX_OPERATION_NOT_SUPPORTED`, and goals persist and read back
+regardless; this module never calls them and never fakes a checkpoint.
+Identity fields (`sessionId`, `taskId`, `actor`) are declared
+attestations, not authenticated identity, and turns are written by a
+single serialized writer (no inter-process locking in this slice).
+
 ## Limits
 
 - A verdict is an attestation over the bounded packet seen, not

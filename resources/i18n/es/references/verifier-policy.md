@@ -159,6 +159,62 @@ La forma del veredicto es:
   presencia/tipo, nunca contenido.
 - `VERIFIER_CHECKS`, `VERIFIER_DECISIONS`, `VERIFIER_POLICY_VERSION`.
 
+## Objetivos de sesión por turno (extensión de la tarea 409)
+
+`src/runner/session-goals.mjs` registra un objetivo tipado por turno de
+una sesión **antes** de que el turno se ejecute y comprueba la
+completitud **después**, sobre esta política — sin cambiar sus cinco
+comprobaciones ni su matriz de decisión. El almacén es un único log
+append-only `session-goals.jsonl` en un directorio del host declarado
+por el llamante (en uso del proyecto, una ruta bajo `.scopegrain`): la
+comprobación sobrevive al cierre del viewer/runner porque vive en el
+workspace del host, no en la memoria de la sesión ni en el sandbox.
+
+- Una entrada de objetivo lleva `sessionId`, `taskId`, `turn`, el
+  `actor` declarado, un `statement` acotado, el contrato `expected`
+  predeclarado (`exitCode` verbatim, `artifacts` declarados, cotas de
+  duración/salida) y `evidencePointers`: solo punteros, nunca contenido
+  voluble (las claves de stdout/narrativa del ejecutor se rechazan al
+  registrar).
+- Los turnos se añaden en orden estricto por identidad
+  `(sessionId, taskId)`; el almacén asigna una `goalVersion` por
+  identidad a cada objetivo y una `checkVersion` a cada comprobación de
+  turno registrada. Los objetivos de otra sesión/tarea nunca se filtran
+  a una lectura ni a una evaluación.
+- `evaluateSessionGoalTurn` lee el objetivo de exactamente ese turno,
+  alimenta su contrato `expected` predeclarado a
+  `evaluateVerifierPolicy` (lo predeclarado prevalece campo a campo
+  sobre un `expected` del llamante) y añade el registro de comprobación
+  del turno (decisión, comprobaciones tipadas, punteros de evidencia)
+  **antes** de devolver: ningún turno conducido por este helper se da
+  por bueno sin comprobación registrada. Un turno sin objetivo registrado
+  pasa el paquete sin cambios: el comportamiento previo de la tarea 369
+  queda intacto.
+- El ejecutor nunca declara su propio objetivo cumplido. Un objetivo
+  puede llevar un `executorClaim` (`fulfilled`/`blocked`/`incomplete`);
+  se registra como afirmación y nunca se copia al paquete del verificador
+  ni se consulta. Los veredictos salen solo de `evaluateVerifierPolicy`
+  sobre el `JobResult` terminal, los artefactos observados por el
+  verificador y la evidencia de tests declarada.
+- La continuación se deriva del RESULT del veredicto:
+  `CONTINUE`/`STEER`/`RETRY` nombran el siguiente paso, un `needs_human`
+  alto escala (el caso bloqueado: solo el gate humano avanza) y los topes
+  duros cierran el ciclo por la matriz existente: `attempts` agotados (o
+  el tope de turnos `maxTurns`) y las cotas `expected` declaradas disponen
+  `STOP`. No se introduce ninguna decisión nueva y **FINISH sigue sin
+  emitirse nunca**: un objetivo verificado llega como mucho a
+  `PROPOSE_REVIEW`.
+
+**Frontera con el sandbox (tarea 372).** La persistencia de objetivos es
+del lado del host y no depende de `pause`/`checkpoint`/`restore`/`sync`
+del sandbox. El proveedor local run-to-completion rechaza esas
+operaciones con `SANDBOX_OPERATION_NOT_SUPPORTED`, y los objetivos
+persisten y se leen igualmente; este módulo nunca las llama ni finge un
+checkpoint. Los campos de identidad (`sessionId`, `taskId`, `actor`) son
+atestaciones declaradas, no identidad autenticada, y los turnos los
+escribe un único escritor serializado (sin bloqueo interproceso en esta
+entrega).
+
 ## Límites
 
 - Un veredicto es una atestación sobre el paquete acotado visto,
