@@ -1216,20 +1216,30 @@ export const api = {
       + (locale ? `?locale=${encodeURIComponent(locale)}` : '')),
   // Opt-in write channel: the API only accepts this when the server was
   // started with --allow-write; otherwise it answers WRITE_DISABLED (403).
-  // expectedSha256 is the CAS token — the sha256 the GET returned.
-  catalogDocWrite: (
+  // expectedSha256 is the CAS token — the sha256 the GET returned. The
+  // PUT additionally carries the per-startup write token (BAJA-1),
+  // fetched same-origin just before saving (writes are rare and
+  // user-initiated, so no caching: a restarted server's fresh token is
+  // picked up on the next save).
+  catalogDocWrite: async (
     kind: string,
     id: string,
     content: string,
     expectedSha256: string,
-  ) =>
-    request<CatalogDocWriteResponse>(
+  ) => {
+    const { writeToken } = await request<{ writeToken: string }>(
+      '/api/write-token');
+    return request<CatalogDocWriteResponse>(
       `/api/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
       {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Scopegrain-Write-Token': writeToken,
+        },
         body: JSON.stringify({ content, expectedSha256 }),
-      }),
+      });
+  },
   verify: () => request<VerifyResponse>('/api/verify'),
   vantadb: () => request<VantaDBResponse>('/api/vantadb'),
   workflow: () => request<WorkflowResponse>('/api/workflow'),

@@ -125,3 +125,46 @@ test('view startup mirrors the build status on stdout and API stays up', async (
     cleanup(dir);
   }
 });
+
+// BAJA-1 startup channel: `view --allow-write` emits the per-startup
+// write token in its stdout JSON, matching GET /api/write-token; a
+// read-only start emits no token field at all.
+test('view --allow-write emits writeToken on stdout matching the endpoint', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const io = fakeIO();
+  try {
+    assert.equal(await run(
+      ['view', '--project', dir, '--port', '0', '--no-reload',
+        '--allow-write'], io), 0);
+    const result = JSON.parse(io.out.stdout.at(-1));
+    assert.match(result.writeToken, /^[0-9a-f]{64}$/);
+    const res = await fetch(`${result.url}api/write-token`);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).writeToken, result.writeToken);
+    await io.viewServer.close();
+  } finally {
+    if (io.viewServer) await io.viewServer.close().catch(() => {});
+    cleanup(dir);
+  }
+});
+
+// Same channel on the default supervised path: the token pinned by
+// cmdView reaches the worker, so endpoint and stdout agree there too.
+test('supervised view --allow-write emits the same writeToken', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const io = fakeIO();
+  try {
+    assert.equal(await run(
+      ['view', '--project', dir, '--port', '0', '--allow-write'], io), 0);
+    const result = JSON.parse(io.out.stdout.at(-1));
+    assert.equal(result.reloadMode, 'supervised');
+    assert.match(result.writeToken, /^[0-9a-f]{64}$/);
+    const res = await fetch(`${result.url}api/write-token`);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).writeToken, result.writeToken);
+    await io.viewServer.close();
+  } finally {
+    if (io.viewServer) await io.viewServer.close().catch(() => {});
+    cleanup(dir);
+  }
+});

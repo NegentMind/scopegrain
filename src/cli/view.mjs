@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { randomBytes } from 'node:crypto';
 import { decimalInt, projectFlag } from './args.mjs';
 import { viewerBuildStatus } from '../api/viewer-build.mjs';
 
@@ -17,6 +18,16 @@ export async function cmdView(flags, io) {
     options.port = decimalInt(flags['--port'], '--port');
   }
   if (flags['--allow-write']) options.allowWrite = true;
+  // Per-startup write token (BAJA-1): pinned once per `view` process so
+  // supervised worker respawns keep serving the same token to an
+  // already-loaded SPA, and emitted in the startup JSON below as
+  // `writeToken` (the operator channel for non-SPA clients; the SPA
+  // itself fetches it same-origin from GET /api/write-token).
+  let writeFields = {};
+  if (options.allowWrite === true) {
+    options.writeToken = randomBytes(32).toString('hex');
+    writeFields = { writeToken: options.writeToken };
+  }
   // Viewer-build staleness (task 546): computed once, before either
   // startup path, and surfaced in the stdout result as
   // `viewerBuild.status` plus a top-level `warning` (exact build
@@ -50,7 +61,7 @@ export async function cmdView(flags, io) {
       ? `[${supervised.host}]` : supervised.host;
     return { url: `http://${sh}:${supervised.port}/`,
       host: supervised.host, port: supervised.port,
-      reloadMode: 'supervised', ...buildFields };
+      reloadMode: 'supervised', ...buildFields, ...writeFields };
   }
   const attempts = explicitPort ? 1 : 16;
   let api = null;
@@ -70,5 +81,5 @@ export async function cmdView(flags, io) {
   if (io !== null && typeof io === 'object') io.viewServer = api;
   const host = bound.host.includes(':') ? `[${bound.host}]` : bound.host;
   return { url: `http://${host}:${bound.port}/`,
-    host: bound.host, port: bound.port, ...buildFields };
+    host: bound.host, port: bound.port, ...buildFields, ...writeFields };
 }

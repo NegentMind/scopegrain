@@ -54,20 +54,26 @@ describe('api.request contract', () => {
     );
   });
 
-  it('catalogDocWrite PUTs the CAS envelope as JSON', async () => {
+  it('catalogDocWrite fetches the write token, then PUTs the CAS envelope', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse(200, {
-        kind: 'prompt', id: 'p', path: 'prompts/p.md',
-        sha256: 'b'.repeat(64), applied: true,
-      })),
+      vi.fn(async (url: string) => (url === '/api/write-token'
+        ? jsonResponse(200, { writeToken: 'tok-startup' })
+        : jsonResponse(200, {
+          kind: 'prompt', id: 'p', path: 'prompts/p.md',
+          sha256: 'b'.repeat(64), applied: true,
+        }))),
     );
     await api.catalogDocWrite('prompt', 'p', 'body text', 'a'.repeat(64));
+    expect(fetch).toHaveBeenCalledWith('/api/write-token', {
+      headers: { Accept: 'application/json' },
+    });
     expect(fetch).toHaveBeenCalledWith('/api/catalog/prompt/p', {
       method: 'PUT',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': 'tok-startup',
       },
       body: JSON.stringify({
         content: 'body text',

@@ -91,6 +91,14 @@ async function serve(fixture, options = {}) {
       return { status: res.status, body: await res.json() };
     },
     getRaw: (rel) => fetch(`${base}${rel}`),
+    // The token exactly as the SPA obtains it: same-origin GET of the
+    // guarded endpoint, never the server handle (tests must not bypass
+    // the check by reading the startup value directly).
+    writeToken: async () => {
+      const res = await fetch(`${base}/api/write-token`);
+      return { status: res.status, body: await res.json() };
+    },
+    startupToken: api.writeToken,
     close: () => api.close(),
   };
 }
@@ -551,6 +559,10 @@ test('PUT catalog doc applies atomically, repins and GET reflects', async () => 
   const f = writableCatalogFixture();
   const srv = await serve(f, { allowWrite: true });
   try {
+    // Token obtained the SPA way (same-origin endpoint), then header.
+    const tok = await srv.writeToken();
+    assert.equal(tok.status, 200);
+    const auth = { 'X-Scopegrain-Write-Token': tok.body.writeToken };
     // The write-enabled doc advertises writability.
     const before = await srv.get('/api/catalog/prompt/demo-prompt');
     assert.equal(before.body.doc.writable, true);
@@ -558,7 +570,7 @@ test('PUT catalog doc applies atomically, repins and GET reflects', async () => 
     const next = 'Prompt body\nedited line\n';
     const newSha = sha256Of(next);
     const res = await srv.put('/api/catalog/prompt/demo-prompt',
-      { content: next, expectedSha256: f.sha });
+      { content: next, expectedSha256: f.sha }, auth);
     assert.equal(res.status, 200);
     assert.equal(res.body.applied, true);
     assert.equal(res.body.sha256, newSha);
@@ -576,10 +588,10 @@ test('PUT catalog doc applies atomically, repins and GET reflects', async () => 
     assert.equal(got.body.doc.sha256, newSha);
     // CAS moves forward: the stale pin now conflicts, the fresh one passes.
     const stale = await srv.put('/api/catalog/prompt/demo-prompt',
-      { content: 'again\n', expectedSha256: f.sha });
+      { content: 'again\n', expectedSha256: f.sha }, auth);
     assert.equal(stale.status, 409);
     const chained = await srv.put('/api/catalog/prompt/demo-prompt',
-      { content: 'again\n', expectedSha256: newSha });
+      { content: 'again\n', expectedSha256: newSha }, auth);
     assert.equal(chained.status, 200);
     assert.equal(readDoc(f.dir), 'again\n');
   } finally {
@@ -592,8 +604,13 @@ test('PUT catalog doc rejects stale sha, bad input and oversized bodies', async 
   const f = writableCatalogFixture();
   const srv = await serve(f, { allowWrite: true });
   try {
+    const tok = await srv.writeToken();
+    assert.equal(tok.status, 200);
+    const auth = { 'X-Scopegrain-Write-Token': tok.body.writeToken };
+    const put = (rel, payload, headers = {}) =>
+      srv.put(rel, payload, { ...auth, ...headers });
     // Stale CAS token → 409, nothing written.
-    const stale = await srv.put('/api/catalog/prompt/demo-prompt',
+    const stale = await put('/api/catalog/prompt/demo-prompt',
       { content: 'clobber\n', expectedSha256: '0'.repeat(64) });
     assert.equal(stale.status, 409);
     assert.equal(stale.body.error.code, 'WRITE_CONFLICT');
@@ -601,53 +618,159 @@ test('PUT catalog doc rejects stale sha, bad input and oversized bodies', async 
     assert.equal(readManifest(f.dir).entries[0].sha256, f.sha);
 
     // Traversal/invalid ids are rejected before any filesystem touch.
-    const badId = await srv.put('/api/catalog/prompt/Bad..Id',
+    const badId = await put('/api/catalog/prompt/Bad..Id',
       { content: 'x', expectedSha256: f.sha });
     assert.equal(badId.status, 400);
     assert.equal(badId.body.error.code, 'INVALID_ID');
-    const traversal = await srv.put('/api/catalog/rule/..%2Fsecret',
+    const traversal = await put('/api/catalog/rule/..%2Fsecret',
       { content: 'x', expectedSha256: f.sha });
     assert.equal(traversal.status, 400);
-    const missingEntry = await srv.put('/api/catalog/prompt/nope',
+    const missingEntry = await put('/api/catalog/prompt/nope',
       { content: 'x', expectedSha256: f.sha });
     assert.equal(missingEntry.status, 404);
 
     // Closed request schema: wrong content-type, non-JSON body, missing
     // or extra keys and malformed sha all fail closed.
-    const wrongType = await srv.put('/api/catalog/prompt/demo-prompt',
+    const wrongType = await put('/api/catalog/prompt/demo-prompt',
       'content=x', { 'Content-Type': 'text/plain' });
     assert.equal(wrongType.status, 400);
     assert.equal(wrongType.body.error.code, 'INVALID_BODY');
-    const notJson = await srv.put('/api/catalog/prompt/demo-prompt',
+    const notJson = await put('/api/catalog/prompt/demo-prompt',
       '{nope');
     assert.equal(notJson.status, 400);
     assert.equal(notJson.body.error.code, 'INVALID_BODY');
-    const missingSha = await srv.put('/api/catalog/prompt/demo-prompt',
+    const missingSha = await put('/api/catalog/prompt/demo-prompt',
       { content: 'x' });
     assert.equal(missingSha.status, 400);
-    const badSha = await srv.put('/api/catalog/prompt/demo-prompt',
+    const badSha = await put('/api/catalog/prompt/demo-prompt',
       { content: 'x', expectedSha256: 'not-a-sha' });
     assert.equal(badSha.status, 400);
-    const extraKey = await srv.put('/api/catalog/prompt/demo-prompt',
+    const extraKey = await put('/api/catalog/prompt/demo-prompt',
       { content: 'x', expectedSha256: f.sha, hack: true });
     assert.equal(extraKey.status, 400);
-    const wrongContent = await srv.put('/api/catalog/prompt/demo-prompt',
+    const wrongContent = await put('/api/catalog/prompt/demo-prompt',
       { content: 42, expectedSha256: f.sha });
     assert.equal(wrongContent.status, 400);
-    const badQuery = await srv.put('/api/catalog/prompt/demo-prompt?x=1',
+    const badQuery = await put('/api/catalog/prompt/demo-prompt?x=1',
       { content: 'x', expectedSha256: f.sha });
     assert.equal(badQuery.status, 400);
     assert.equal(badQuery.body.error.code, 'INVALID_QUERY');
 
     // Content above the document cap → 422; the file is untouched.
     const oversize = 'x'.repeat(1048576 + 1); // > maxDocumentBytes
-    const tooBig = await srv.put('/api/catalog/prompt/demo-prompt',
+    const tooBig = await put('/api/catalog/prompt/demo-prompt',
       { content: oversize, expectedSha256: f.sha });
     assert.equal(tooBig.status, 422);
     assert.equal(tooBig.body.error.code, 'DOCUMENT_TOO_LARGE');
     assert.equal(readDoc(f.dir), f.body);
   } finally {
     await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+test('PUT with --allow-write requires the per-startup token (BAJA-1)', async () => {
+  const f = writableCatalogFixture();
+  const srv = await serve(f, { allowWrite: true });
+  try {
+    // Startup handle carries the token (the stdout-JSON channel); the
+    // endpoint serves the same value to same-origin callers.
+    assert.match(srv.startupToken, /^[0-9a-f]{64}$/);
+    const tok1 = await srv.writeToken();
+    assert.equal(tok1.status, 200);
+    assert.equal(tok1.body.writeToken, srv.startupToken);
+    const tok2 = await srv.writeToken();
+    assert.equal(tok2.body.writeToken, tok1.body.writeToken,
+      'token is stable for the life of this server');
+
+    // No token → typed 403, nothing written.
+    const noTok = await srv.put('/api/catalog/prompt/demo-prompt',
+      { content: 'edited\n', expectedSha256: f.sha });
+    assert.equal(noTok.status, 403);
+    assert.equal(noTok.body.error.code, 'WRITE_TOKEN_REQUIRED');
+    assert.equal(readDoc(f.dir), f.body);
+
+    // Wrong token → typed 403, nothing written.
+    const badTok = await srv.put('/api/catalog/prompt/demo-prompt',
+      { content: 'edited\n', expectedSha256: f.sha },
+      { 'X-Scopegrain-Write-Token': '0'.repeat(64) });
+    assert.equal(badTok.status, 403);
+    assert.equal(badTok.body.error.code, 'WRITE_TOKEN_INVALID');
+    assert.equal(readDoc(f.dir), f.body);
+    assert.equal(readManifest(f.dir).entries[0].sha256, f.sha);
+
+    // BAJA-1 probe shape: loopback Origin on a foreign port, no token.
+    // Pre-fix this was treated as a valid write; now it is the same
+    // typed 403 as any other tokenless PUT.
+    const url = new URL(`${srv.base}/api/catalog/prompt/demo-prompt`);
+    const foreign = await new Promise((resolve, reject) => {
+      const body = JSON.stringify(
+        { content: 'edited\n', expectedSha256: f.sha });
+      const req = http.request({
+        hostname: url.hostname, port: url.port, path: url.pathname,
+        method: 'PUT',
+        headers: {
+          Host: url.host, Origin: 'http://localhost:5173',
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+        },
+      }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({
+          status: res.statusCode,
+          body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+        }));
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+    assert.equal(foreign.status, 403);
+    assert.equal(foreign.body.error.code, 'WRITE_TOKEN_REQUIRED');
+    assert.equal(readDoc(f.dir), f.body);
+
+    // Correct token → the pre-existing CAS flow applies unchanged.
+    const ok = await srv.put('/api/catalog/prompt/demo-prompt',
+      { content: 'edited\n', expectedSha256: f.sha },
+      { 'X-Scopegrain-Write-Token': tok1.body.writeToken });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.applied, true);
+    assert.equal(readDoc(f.dir), 'edited\n');
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+test('write-token endpoint is WRITE_DISABLED without --allow-write', async () => {
+  const f = writableCatalogFixture();
+  const srv = await serve(f); // no allowWrite
+  try {
+    assert.equal(srv.startupToken, null);
+    const tok = await srv.writeToken();
+    assert.equal(tok.status, 403);
+    assert.equal(tok.body.error.code, 'WRITE_DISABLED');
+  } finally {
+    await srv.close();
+    cleanup(f.dir);
+  }
+});
+
+test('server applies its own timeout/connection bounds (BAJA-3)', async () => {
+  const f = baseFixture();
+  const api = createApiServer({
+    project: f.dir, config: CONFIG_REL, port: 0,
+  });
+  try {
+    // Declared constants, not Node defaults (60s/300s/unbounded):
+    // headers 10s, request 30s, keep-alive 5s, 64 connections.
+    assert.equal(api.server.headersTimeout, 10000);
+    assert.equal(api.server.requestTimeout, 30000);
+    assert.equal(api.server.keepAliveTimeout, 5000);
+    assert.equal(api.server.maxConnections, 64);
+    await api.listen();
+  } finally {
+    await api.close().catch(() => {});
     cleanup(f.dir);
   }
 });

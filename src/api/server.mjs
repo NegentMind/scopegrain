@@ -8,7 +8,16 @@
 // - Read-only by default. The single write endpoint (PUT
 //   /api/catalog/:kind/:id — a bounded, CAS-checked catalog document edit)
 //   exists only when the server is created with `allowWrite: true`
-//   (`view --allow-write`); every other method stays 405.
+//   (`view --allow-write`); every other method stays 405. When writes are
+//   enabled the PUT also requires the per-startup write token in the
+//   `X-Scopegrain-Write-Token` header (BAJA-1, audit 425): a random token
+//   minted per server start, served same-origin at GET /api/write-token
+//   (the SPA fetches it lazily before saving) and emitted on the startup
+//   handle/JSON (`writeToken`) for non-SPA clients. The Host/Origin
+//   loopback guard alone accepts any loopback port, so without the token
+//   any browser page served from another loopback port could drive the
+//   PUT blindly; it cannot read the token (no CORS grant is ever sent),
+//   so the write now fails closed (403 WRITE_TOKEN_*) with no mutation.
 // - createApiServer({ project, config, host, port }) resolves the context
 //   eagerly (fail fast on a bad project/config) and binds only to a
 //   literal loopback address. '0.0.0.0', '::', 'localhost' and any other
@@ -17,6 +26,7 @@
 //   methods 405, malformed query params 400. Errors are
 //   {error:{code,message}}.
 import http from 'node:http';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +41,44 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1']);
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 7731;
 const MAX_URL_BYTES = 4096;
+
+// Own server bounds (BAJA-3, audit 425) instead of the Node defaults
+// (headers 60s / request 300s / keep-alive 5s / connections unbounded),
+// which are sized for public internet servers. This socket only ever
+// serves one local user on loopback: handlers are fast synchronous local
+// reads plus one bounded PUT (≤ maxDocumentBytes + envelope), so a
+// legitimate client finishes in milliseconds. 10s to deliver headers and
+// 30s for the whole request are generous on loopback yet stop a stalled
+// or slow-drip client from holding the socket; 64 connections is far
+// above browser HTTP/1.1 parallelism (~6 per origin) while still
+// bounding file descriptors and memory. Shapes/semantics are unchanged:
+// an over-bound request simply never answers (or is refused by Node).
+export const SERVER_HEADERS_TIMEOUT_MS = 10000;
+export const SERVER_REQUEST_TIMEOUT_MS = 30000;
+export const SERVER_KEEP_ALIVE_TIMEOUT_MS = 5000;
+export const SERVER_MAX_CONNECTIONS = 64;
+
+// Per-startup write token (BAJA-1): required on the opt-in PUT only.
+export const WRITE_TOKEN_HEADER = 'x-scopegrain-write-token';
+
+function resolveWriteToken(options, allowWrite) {
+  if (!allowWrite) return null;
+  // A caller (the view supervisor) may pin one token for the whole view
+  // process so supervised worker respawns do not rotate it under an
+  // already-loaded SPA; everyone else gets a fresh random token.
+  const supplied = options.writeToken;
+  if (typeof supplied === 'string' && supplied !== '') return supplied;
+  return randomBytes(32).toString('hex');
+}
+
+function writeTokenMatches(provided, expected) {
+  if (typeof provided !== 'string' || typeof expected !== 'string') {
+    return false;
+  }
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 // The viewer build is mounted same-origin when it ships with the package
 // (viewer/dist inside the tarball). Absent the build, non-/api paths stay
@@ -182,6 +230,12 @@ export const ROUTES = [
     handler: (q, _url, p) =>
       q.catalogDoc(p.kind, p.id, _url.searchParams.get('locale') ?? undefined),
     put: (q, _url, p, body) => q.catalogDocWrite(p.kind, p.id, body) },
+  // Same-origin token handout for the opt-in PUT (BAJA-1): guarded by the
+  // same Host/Origin loopback check as every route and never granted
+  // CORS, so only a same-origin caller (the served SPA, or the Vite dev
+  // proxy) can read it in a browser.
+  { pattern: ['api', 'write-token'], query: [],
+    handler: (q) => q.writeToken() },
   { pattern: ['api', 'verify'], query: [],
     handler: (q) => q.verifyCommands() },
   { pattern: ['api', 'vantadb'], query: [],
@@ -336,7 +390,8 @@ export function createApiHandler(options) {
   const ctx = resolveContext({ project: options.project,
     config: options.config });
   const allowWrite = options.allowWrite === true;
-  const queries = createApiQueries(ctx, { allowWrite,
+  const writeToken = resolveWriteToken(options, allowWrite);
+  const queries = createApiQueries(ctx, { allowWrite, writeToken,
     reloadMode: options.reloadMode ?? 'manual' });
   return async function apiHandler(req, res) {
     try {
@@ -397,6 +452,26 @@ export function createApiHandler(options) {
           sendError(res, 403, 'WRITE_DISABLED',
             'this API was started without the write opt-in '
             + '(view --allow-write)');
+          return;
+        }
+        // BAJA-1: the loopback Origin guard above accepts any loopback
+        // port, so the write channel additionally requires the
+        // per-startup token. Checked before the body is read; a
+        // tokenless/invalid PUT mutates nothing.
+        const providedToken = req.headers[WRITE_TOKEN_HEADER];
+        if (providedToken === undefined) {
+          req.resume();
+          sendError(res, 403, 'WRITE_TOKEN_REQUIRED',
+            'catalog doc writes require the per-startup write token '
+            + `in the ${WRITE_TOKEN_HEADER} header `
+            + '(GET /api/write-token, same-origin)');
+          return;
+        }
+        if (!writeTokenMatches(providedToken, writeToken)) {
+          req.resume();
+          sendError(res, 403, 'WRITE_TOKEN_INVALID',
+            'the write token in the '
+            + `${WRITE_TOKEN_HEADER} header does not match this server`);
           return;
         }
         for (const key of url.searchParams.keys()) {
@@ -478,12 +553,26 @@ export function createApiServer(options = {}) {
   if (!Number.isSafeInteger(port) || port < 0 || port > 65535) {
     throw err('INVALID_VALUE', `port must be an integer 0..65535`);
   }
-  const handler = createApiHandler(options);
+  // Pin the token here so the returned handle (and the view startup
+  // JSON built from it) carries the same value the handler enforces.
+  const resolvedOptions = { ...options };
+  const writeToken = resolveWriteToken(
+    resolvedOptions, resolvedOptions.allowWrite === true);
+  if (writeToken !== null) resolvedOptions.writeToken = writeToken;
+  const handler = createApiHandler(resolvedOptions);
   const server = http.createServer(handler);
+  // Declared bounds (BAJA-3); see the constants' comment for why.
+  server.headersTimeout = SERVER_HEADERS_TIMEOUT_MS;
+  server.requestTimeout = SERVER_REQUEST_TIMEOUT_MS;
+  server.keepAliveTimeout = SERVER_KEEP_ALIVE_TIMEOUT_MS;
+  server.maxConnections = SERVER_MAX_CONNECTIONS;
   return {
     server,
     host,
     port,
+    // Per-startup write token (null unless allowWrite): the channel the
+    // `view` startup JSON emits for non-SPA clients.
+    writeToken,
     listen() {
       return new Promise((resolveListen, rejectListen) => {
         server.once('error', rejectListen);

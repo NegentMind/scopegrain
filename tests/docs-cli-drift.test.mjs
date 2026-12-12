@@ -150,11 +150,12 @@ test('extractApiRoutes scans ROUTES patterns without importing the API server', 
   ]);
   const real = extractApiRoutes(fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'api', 'server.mjs'), 'utf8'));
-  assert.equal(real.length, 39);
+  assert.equal(real.length, 40);
   assert.ok(real.includes('/api/journal/pending'));
   assert.ok(real.includes('/api/health'));
   assert.ok(real.includes('/api/tasks/:id'));
   assert.ok(real.includes('/api/catalog/:kind/:id'));
+  assert.ok(real.includes('/api/write-token'));
   assert.equal(extractApiRoutes('const OTHER = [];'), null);
   assert.equal(
     extractApiRoutes('export const ROUTES = [{ handler: () => 1 }];'), null);

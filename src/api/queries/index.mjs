@@ -364,6 +364,11 @@ function captureStatus(e) {
 // strictly read-only.
 export function createApiQueries(ctx, options = {}) {
   const allowWrite = options.allowWrite === true;
+  // Per-startup write token (BAJA-1), minted by the server layer and
+  // handed out same-origin at GET /api/write-token; null when writes
+  // are disabled.
+  const writeToken = allowWrite && typeof options.writeToken === 'string'
+    && options.writeToken !== '' ? options.writeToken : null;
   const workspaceOrNull = () => {
     try {
       return getWorkspace(ctx);
@@ -1614,6 +1619,17 @@ export function createApiQueries(ctx, options = {}) {
   // revert.
   const CATALOG_DOC_WRITE_KEYS = new Set(['content', 'expectedSha256']);
 
+  // Handout for the PUT gate (BAJA-1): the token only exists when the
+  // write opt-in is on; without it this is the same typed refusal the
+  // PUT itself answers.
+  function writeTokenHandout() {
+    if (!allowWrite) {
+      throw err('WRITE_DISABLED',
+        'writes require the write opt-in (--allow-write)');
+    }
+    return { writeToken };
+  }
+
   function catalogDocWrite(kind, id, body) {
     if (!allowWrite) {
       throw err('WRITE_DISABLED',
@@ -1985,7 +2001,7 @@ export function createApiQueries(ctx, options = {}) {
     memory, goals, goal: (id) => goalRollup(ctx, id), metrics, reports,
     report,
     sessions, session, approvals, approval, catalog, catalogDoc,
-    catalogDocWrite, verifyCommands,
+    catalogDocWrite, writeToken: writeTokenHandout, verifyCommands,
     vantadb, workflow, checklists, constitution, activeTask,
     graphFiles, rulesIndex, linkSuggestions,
   });

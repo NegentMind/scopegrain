@@ -15,7 +15,8 @@ ni activa hosts. Con el opt-in explicito `--allow-write` habilita un
 unico canal de escritura acotado (la edicion de documentos del catalogo,
 descrita abajo); sin el, la API sigue siendo estrictamente GET. Es una
 superficie de conveniencia local, no un host de produccion: no hay
-autenticacion mas alla del bind a loopback, no hay modelo multi-usuario
+autenticacion mas alla del bind a loopback (y, en modo escritura, el
+token por arranque descrito abajo), no hay modelo multi-usuario
 ni TLS. No exponer el puerto.
 
 ## Ejecucion
@@ -51,6 +52,34 @@ que el snapshot siga verificando. El siguiente `update` reporta el
 archivo como divergente del catalogo de instalacion: las ediciones nunca
 se revierten solas; `update --reconcile` es el revert explicito del
 owner. Sin el flag, PUT responde 403 `WRITE_DISABLED`.
+
+Con el flag, el PUT exige ademas el token aleatorio por arranque en la
+cabecera `X-Scopegrain-Write-Token` (BAJA-1 de la auditoria 425): sin
+cabecera responde 403 `WRITE_TOKEN_REQUIRED` y con un token incorrecto
+403 `WRITE_TOKEN_INVALID`; en ambos casos no se escribe nada, y el CAS
+sigue aplicando tras el chequeo. Como lo obtiene cada cliente: la SPA lo
+pide same-origin en `GET /api/write-token` justo antes de guardar (ese
+endpoint pasa la misma guarda Host/Origen loopback y nunca concede
+CORS, asi que una pagina de otro puerto loopback no puede leerlo); un
+cliente no-SPA lo toma del campo `writeToken` del JSON de arranque por
+stdout de `view`, o de `api.writeToken` en el handle de
+`createApiServer` — el mismo valor en los tres canales, estable durante
+toda la vida del proceso `view` (los respawns supervisados no lo
+rotan). Modelo de amenaza: el token detiene a paginas del navegador en
+otros puertos loopback (p. ej. un dev server ajeno) que dispararan el
+PUT a ciegas apoyandose solo en la guarda de origen; un proceso local
+no-navegador puede leer el endpoint o el JSON de arranque, pero ya
+tiene acceso directo a los archivos en disco. Sigue sin ser
+autenticacion multiusuario: el bind a loopback continua siendo la
+frontera.
+
+Cotas propias del servidor (BAJA-3): timeout de cabeceras 10 s,
+timeout de request 30 s, keep-alive 5 s y maximo 64 conexiones
+(constantes `SERVER_*` en `src/api/server.mjs`), en lugar de los
+defaults de Node (60 s / 300 s / sin limite) pensados para servidores
+publicos; un cliente loopback legitimo completa en milisegundos, y un
+cliente atascado o en goteo lento deja de ocupar el socket a esos
+plazos. Sin cambio de shapes de respuesta.
 
 `view` inicia la API de loopback y, cuando el build del visor se
 distribuye con el paquete (`viewer/dist`), lo monta en el mismo origen:
@@ -103,7 +132,8 @@ run typecheck` ejecuta solo el gate de tipos.
 Todas las respuestas son JSON. Los errores usan `{error:{code,message}}`
 con el status HTTP correspondiente: `*_NOT_FOUND` 404,
 `INVALID_*`/`UNKNOWN_*` 400, `*_MALFORMED`/`*_DRIFT`/
-`DOCUMENT_TOO_LARGE` 422, `SCOPE_DENIED`/`WRITE_DISABLED` 403,
+`DOCUMENT_TOO_LARGE` 422, `SCOPE_DENIED`/`WRITE_DISABLED`/
+`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` 403,
 `*_CONFLICT`/`WORKSPACE_STALE` 409, cualquier otra cosa 500. El codigo
 desnudo `MALFORMED` (UTF-8 invalido en un worklog) tambien es 422. Metodos
 no-GET sobre cualquier ruta devuelven 405 (PUT al endpoint del catalogo
@@ -140,7 +170,8 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/approvals` / `GET /api/approvals/:id` | cola HITL de aprobaciones y detalle con respuestas/scope/digest |
 | `GET /api/catalog` | catalogo de recursos del workspace y verificacion por hash |
 | `GET /api/catalog/:kind/:id` | cuerpo del archivo proyectado de una entrada (confinado al configDir, acotado, `sha256` incluido); resuelve aliases; `writable` indica si PUT esta habilitado para este doc. `?locale=xx` sirve la variante de `resources/i18n/<locale>/<entry.path>` cuando existe (solo lectura, `writable:false`); `doc.locale` en la respuesta indica el idioma servido |
-| `PUT /api/catalog/:kind/:id` | edicion del archivo proyectado, solo con `--allow-write`: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED` |
+| `PUT /api/catalog/:kind/:id` | edicion del archivo proyectado, solo con `--allow-write` y la cabecera `X-Scopegrain-Write-Token`: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
+| `GET /api/write-token` | token por arranque exigido por el PUT opt-in (`{writeToken}`, mismo valor que el campo `writeToken` del JSON de arranque); sin `--allow-write` → 403 `WRITE_DISABLED` |
 | `GET /api/rules` | indice de reglas (snapshot, mounted y overlay local): `{id, status, origin, category, activation, enforcement, path}` hidratado desde bytes verificados; una regla cuyo meta falla cerrada sale en `malformed` con su codigo — nunca fabrica un status. El panel Reglas de la vista Catalogo lo muestra y enlaza las propuestas a la bandeja Capturas |
 | `GET /api/verify` | comandos de verificacion descubiertos y aprobados |
 | `GET /api/vantadb` | estado de enrolamiento VantaDB (sin spawnear binario) |
