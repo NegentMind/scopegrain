@@ -57,6 +57,16 @@ per `session-recitation`) — re-invoke, never guess. Open questions
 travel in `NEXT` as `BLOCKER:` entries. The delegate returns this
 envelope to the lead; it does not invoke another persona (depth ≤ 1).
 
+When a brief hands continuity to a new session, agent or machine — or a
+contaminated session is discarded and reopened fresh — that transfer is
+a handoff, not this envelope alone: follow the session-handoff contract
+in `references/external-runner-contract` (§Session handoff) — a compact
+summary (objective, verified done with evidence pointers, artifacts and
+touched paths, decisions with their evidence, last RESULT, open
+blockers, known failure baseline, next verifiable step), never secrets,
+raw output or volatile state presented as fact, validated on receipt
+against the live record.
+
 ## Phase 1 — Classify the task and select capabilities
 
 Classify by the files actually touched, not by title keywords. Typical

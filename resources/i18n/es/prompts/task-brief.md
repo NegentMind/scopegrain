@@ -39,6 +39,16 @@ de retorno: el bloque RESULT por `session-recitation` (más las preguntas
 abiertas como entradas `BLOCKER:`) — un delegado despachado sin contrato de
 retorno es inverificable.
 
+Cuando un brief entrega la continuidad a una sesión, agente o máquina
+nueva — o una sesión contaminada se descarta y se reabre fresca — esa
+transferencia es un handoff, no este sobre por sí solo: seguir el contrato
+de handoff de sesión en `references/external-runner-contract` (§Handoff de
+sesión) — un resumen compacto (objetivo, hecho verificado con punteros de
+evidencia, artefactos y rutas tocadas, decisiones con su evidencia, último
+RESULT, bloqueos abiertos, baseline de fallos conocida, siguiente paso
+verificable), nunca secretos, outputs crudos ni estado volátil presentado
+como hecho, validado al recibir contra el registro vivo.
+
 ## Fase 1 — Clasificar la tarea y seleccionar capacidades
 
 Clasificar por los archivos realmente tocados, no por palabras clave del

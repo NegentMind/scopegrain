@@ -141,6 +141,150 @@ Discipline (v2):
   `schemaVersion`, unresolved orphans or divergences does not auto-resume:
   it pauses for an owner decision, like a `blocked` member.
 
+## Session handoff (portable summary between sessions, agents or machines)
+
+A checkpoint (§Checkpoints and resume) is resumable state inside the
+harness records. A handoff is the portable counterpart for when continuity
+crosses a boundary a checkpoint cannot carry by itself: a new session, a
+different agent/context, or a different machine takes over the same task.
+The live task/plan record stays authoritative — the handoff is a bounded,
+checkable summary handed *with* that record, never a transcript and never
+a substitute for its evidence.
+
+### What a valid handoff contains
+
+Every required field must be present; state `none` explicitly instead of
+omitting a field.
+
+| Field | Required content |
+|---|---|
+| Identity and revision | Task id/slug, lifecycle state, current record revision (and checkpoint revision summarized, if any), declared sender context. |
+| Objective | The goal in one line plus scope and exclusions, linked to the record — never expanded by the sender. |
+| Verified done | Each completed claim with its evidence pointer (a `verification.checks[]` entry, a review verdict, a landed commit). A claim without a pointer is labelled `unverified`, not done. |
+| Artifacts and touched paths | Paths changed or produced, linked artifacts, and branch/worktree/commit references when recorded; `none` when there are none. Project-relative paths only. |
+| Decisions and their evidence | Each consequential decision with its decider context (declared, not authenticated) and its record/evidence reference — owner decision, gate outcome, or ledger note. |
+| Last RESULT | The most recent RESULT envelope (STATUS / SUMMARY / ARTIFACTS / VERIFICATION / NEXT), inline or by record reference. |
+| Open blockers | Each blocker with its reason and the pending decision — e.g. a task in `STALL`, why it stalled, and the Gate V question awaiting the owner. A silent stall is not a valid handoff. |
+| Known failure baseline | Pre-existing failures declared before or at handoff (check or `file:line`), so the receiver does not reopen them as new faults. Anything failing after handoff is new until matched against this baseline. |
+| Next verifiable step | Exactly one next action: path plus command/check plus expected result, and any permission or owner decision it still needs. "Continue working" is not a next step. |
+
+Size bound (declared, testable): by default the whole handoff must fit in
+**4096 bytes (UTF-8)**; a run may declare a tighter bound, and a looser one
+only as a recorded owner decision. The example below is inside that bound:
+
+```text
+HANDOFF task=<slug-or-id> rev=<N> state=<STATE> sender=<declared-context>
+objective: <one line>; scope: <paths>; exclusions: <paths or none>
+verified-done: <claim -> evidence-pointer>; <claim -> none (unverified)>
+artifacts: <paths or none>; commit: <sha or pending-lead>
+decisions: <decision -> record-ref (by declared-context)> or none
+last-result: STATUS=<...> SUMMARY=<...> NEXT=<...>
+blockers: <STALL task=<slug> - reason; decision pending: <question>> or none
+baseline: <pre-existing failure check/file:line> or none declared
+next: <path + command/check>; expect <result>; needs: <owner-decision or none>
+checkpoint: <revision summarized or none>; repo: <project-relative root>
+```
+
+### What never travels
+
+- **Secrets in clear.** Credential, token, key or environment-secret
+  values never travel. Name the approved source only (e.g. "uses the
+  owner's credential store entry X"), never the value. A handoff
+  containing a clear secret is rejected and reissued redacted; the
+  secret is not propagated into the new context.
+- **Raw output and transcripts.** Raw stdout/stderr dumps, full logs,
+  tool transcripts and the prior conversation never travel. Pointers
+  travel instead: the literal command plus its recorded evidence
+  reference. The RESULT envelope that summarizes an output travels; the
+  raw output does not.
+- **Contaminated context.** A repeated-failure session's narrative —
+  superseded hypotheses, loop-inferred instructions, "what we tried"
+  lore presented as fact — never travels. It is replaced by the compact
+  failure note in the discard rule below.
+- **Volatile state presented as fact.** Live process ids, ports in use,
+  session handles, timers, sender-machine absolute paths, and "the
+  server is running" claims are not recorded state. Omit them, or label
+  them `volatile - recheck live:` together with the command that
+  rechecks them; the receiver must recheck, never inherit them as fact.
+- **Self-report as proof.** The sender's assertion that checks pass,
+  without an evidence pointer, travels only as an `unverified` claim
+  (same rule as `references/fresh-judge` bounded evidence).
+
+### Validation on receipt
+
+The receiver validates the handoff **against the live record, not
+against the sender's account** — the same primitive
+`references/fresh-judge` states (the author's narrative is a claim;
+spot-verify against the artifact itself) and `references/wave-gate`
+applies (the complete diff is inspected, not the self-report; the
+baseline is declared, not reopened):
+
+1. **Re-read the live record.** Identity, revision, state and scope must
+   match; touched paths must match the working tree/diff; artifacts
+   must exist; blockers must still be open; the baseline must still be
+   the declared one. Any divergence makes the handoff `stale` or
+   conflicted: pause under the resume discipline (§Checkpoints and
+   resume) and route to the lead/owner — never merge two accounts
+   silently.
+2. **Spot-verify verified-done claims.** Each claim is checked against
+   its pointer; an unpointed or dead pointer downgrades the claim to
+   pending/`unverified` in the receiver's continuation record.
+3. **Check the bounds.** Encoded size at most the declared bound; no
+   clear secret; no raw dump; volatile items labelled and rechecked
+   live; paths project-relative and resolvable from the receiver's root
+   (a different machine maps them, it does not inherit the sender's
+   filesystem).
+4. **Record the outcome before resuming.** Append the validation
+   result — `pass`, `pass-with-downgrades`, `stale`, `oversize`,
+   `secret-present` or `unsupported-claims` — as evidence/note on the
+   task. Resume only on `pass` or recorded `pass-with-downgrades`;
+   `stale`/`oversize`/`secret-present` are reissued, never silently
+   accepted.
+
+Validation creates no authority: sender and receiver contexts are
+declared, not authenticated, and a fresh receiver still needs the
+record's own authorization and scope for its `ACT`
+(`references/fresh-judge` §Limits).
+
+### Discard-and-reopen rule (testable)
+
+Discarding a session discards its **context**, never the ledger: task
+records, checkpoints and recorded evidence stay append-only and
+untouched.
+
+Discard the session and open a fresh one when any of these holds:
+
+- **The stall threshold fires** — consecutive failed iterations on the
+  same member reach the run's declared stall threshold (§Declared
+  stall/timeout thresholds, §Terminal states).
+- **The same failure repeats without new evidence** — the same
+  step/command fails at least twice consecutively with the same error
+  signature and no new recorded evidence or changed hypothesis between
+  attempts.
+- **Receipt validation fails materially** — record/handoff divergence,
+  missing artifacts, or clear-secret/raw-dump contamination that
+  cannot be downgraded safely.
+
+The runner/host test is a predicate over recorded counters, not over
+recalled memory:
+
+```
+discard  iff  consecutiveFailures(member) >= declaredStallThreshold
+          OR  (sameSignatureAttempts >= 2 AND newEvidenceSinceLastAttempt == false)
+          OR  receiptValidation in {stale, secret-present} unresolved by reissue
+```
+
+On discard, the fresh session receives **no transcript, no raw output
+and no contaminated hypotheses** — only links to the live record plus
+one compact failure note replacing the discarded context, under the
+same size bound: objective; last verified state (with evidence
+pointers); failure signature (step/command, error-summary pointer,
+attempt count); ruled-out hypotheses, one line each; open blocker or
+owner decision needed; known failure baseline; next verifiable step.
+If the task stands in `STALL`, the fresh session does not resume it
+silently: the `blocked` path (Gate V owner decision recorded as
+evidence) applies first (§Report states → lifecycle transitions).
+
 ## Terminal states
 
 Stop the loop when any holds:
