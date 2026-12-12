@@ -957,6 +957,62 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/references/fresh-judge.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/parallel-scope-guard.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/review-gate-contract.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/model-routing-categories.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/telemetry-retention.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/touchset-scope.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/deviation.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/amend-spec.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/merge-train.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/acp-subagent-contract.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/wave-gate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/opencode-backend-executor.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/tool-risk-gate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/verifier-policy.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/catalog.json",
             "action": "create"
           },
@@ -1273,6 +1329,10 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-amend-spec/SKILL.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
             "action": "create"
           },
@@ -1386,7 +1446,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 256,
+        "created": 271,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -1544,6 +1604,20 @@
           ".scopegrain/skills/chained-pr/SKILL.md",
           ".scopegrain/references/external-runner-contract.md",
           ".scopegrain/references/workflow-profiles.md",
+          ".scopegrain/references/fresh-judge.md",
+          ".scopegrain/references/parallel-scope-guard.md",
+          ".scopegrain/references/review-gate-contract.md",
+          ".scopegrain/references/model-routing-categories.md",
+          ".scopegrain/references/telemetry-retention.md",
+          ".scopegrain/rules/touchset-scope.md",
+          ".scopegrain/rules/deviation.md",
+          ".scopegrain/commands/amend-spec.md",
+          ".scopegrain/references/merge-train.md",
+          ".scopegrain/references/acp-subagent-contract.md",
+          ".scopegrain/references/wave-gate.md",
+          ".scopegrain/references/opencode-backend-executor.md",
+          ".scopegrain/references/tool-risk-gate.md",
+          ".scopegrain/references/verifier-policy.md",
           ".scopegrain/catalog.json",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
@@ -1623,6 +1697,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-organic-driven-development/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work-unit-commits/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-chained-pr/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-amend-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
@@ -1647,7 +1722,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 256,
+          "create": 271,
           "noop": 0,
           "conflict": 0
         }
@@ -1847,7 +1922,11 @@
         "files": [
           "docs/agent/tasks/<UUID>.json"
         ],
-        "noop": []
+        "noop": [],
+        "document": {
+          "path": "<ROOT>\\docs\\agent\\tasks\\<UUID>.md",
+          "changed": true
+        }
       },
       "stderr": ""
     },
@@ -1896,5 +1975,5 @@
       }
     }
   ],
-  "storeHash": "660f9f891dc3a98f6bb87af6acb87fea5f0a176e7686d9be0f999e0fc251b6f3"
+  "storeHash": "ce522500ed1275a0d02c4f21ba0076d1855eb77bcc2f854a3b76f592339ab3c1"
 }

@@ -325,7 +325,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 256,
+        "created": 271,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -483,6 +483,20 @@
           ".scopegrain/skills/chained-pr/SKILL.md",
           ".scopegrain/references/external-runner-contract.md",
           ".scopegrain/references/workflow-profiles.md",
+          ".scopegrain/references/fresh-judge.md",
+          ".scopegrain/references/parallel-scope-guard.md",
+          ".scopegrain/references/review-gate-contract.md",
+          ".scopegrain/references/model-routing-categories.md",
+          ".scopegrain/references/telemetry-retention.md",
+          ".scopegrain/rules/touchset-scope.md",
+          ".scopegrain/rules/deviation.md",
+          ".scopegrain/commands/amend-spec.md",
+          ".scopegrain/references/merge-train.md",
+          ".scopegrain/references/acp-subagent-contract.md",
+          ".scopegrain/references/wave-gate.md",
+          ".scopegrain/references/opencode-backend-executor.md",
+          ".scopegrain/references/tool-risk-gate.md",
+          ".scopegrain/references/verifier-policy.md",
           ".scopegrain/catalog.json",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
@@ -562,6 +576,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-organic-driven-development/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work-unit-commits/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-chained-pr/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-amend-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
@@ -586,7 +601,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 256,
+          "create": 271,
           "noop": 0,
           "conflict": 0
         }
@@ -682,7 +697,8 @@
           "total": 0,
           "open": 0,
           "byState": {},
-          "ready": []
+          "ready": [],
+          "blocked": []
         },
         "progress": {
           "truncated": false,
@@ -695,6 +711,7 @@
         "goals": [],
         "goalsTruncated": false,
         "pendingJournalOperations": 0,
+        "pendingJournalError": null,
         "warnings": [],
         "structure": {
           "indexed": true,
@@ -771,7 +788,11 @@
         "files": [
           "docs/agent/tasks/<UUID>.json"
         ],
-        "noop": []
+        "noop": [],
+        "document": {
+          "path": "<ROOT>\\docs\\agent\\tasks\\<UUID>.md",
+          "changed": true
+        }
       },
       "stderr": ""
     },
@@ -1009,7 +1030,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 38,
+          "ok": 40,
           "warnings": 0,
           "failures": 0
         },
@@ -1025,12 +1046,12 @@
           {
             "name": "catalog",
             "ok": true,
-            "detail": "145 catalog entries validated"
+            "detail": "159 catalog entries validated"
           },
           {
             "name": "workspace-catalog",
             "ok": true,
-            "detail": "snapshot integrity hash-verified (145 entries)"
+            "detail": "snapshot integrity hash-verified (159 entries)"
           },
           {
             "name": "rule-overlay",
@@ -1113,6 +1134,11 @@
             "gateCoverage": "edit-class"
           },
           {
+            "name": "integrity-key",
+            "ok": true,
+            "detail": "no integrity key present"
+          },
+          {
             "name": "verify-store",
             "ok": true,
             "detail": "no verify store"
@@ -1126,6 +1152,11 @@
             "name": "worklogs",
             "ok": true,
             "detail": "0 entries well-formed"
+          },
+          {
+            "name": "gate-decisions",
+            "ok": true,
+            "detail": "no gate decisions recorded"
           },
           {
             "name": "error-signatures",
@@ -1143,7 +1174,7 @@
             "detail": "not enrolled"
           },
           {
-            "name": "hooks",
+            "name": "git-hook",
             "ok": true,
             "detail": "not a git worktree"
           },
@@ -1155,7 +1186,7 @@
           {
             "name": "host-fragments",
             "ok": true,
-            "detail": "claude: 0 ok, 95 pending",
+            "detail": "claude: 0 ok, 96 pending",
             "supportTiers": {
               "claude": "experimental"
             }
@@ -1229,5 +1260,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "51f07965936d867718d914eccb628abb3cb4c00c9814c1f9d2a980d4e24b1f7f"
+  "storeHash": "841d90ddf41d30f78d1a47d6356f9d1413eaeddd9f03cc97233a09280d1d7fbb"
 }
