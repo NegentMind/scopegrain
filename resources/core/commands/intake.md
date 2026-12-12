@@ -79,8 +79,11 @@ record before ACT is ever considered.
 
 ## Step 3 — Input templates
 
-Persist records through the CLI (writes stay out of the MCP boundary).
-All create commands default to dry-run; `--apply` writes.
+Persist records through the CLI below. Bounded MCP writers also
+exist — class-scoped `WRITE_LOCAL`/`WRITE_DISCARD` tools such as
+`task_create` and `task_transition` — and intake writes follow the
+same gates on either surface: preview by default, and only an
+explicit apply commits (`--apply` on the CLI, `apply: true` over MCP).
 
 ### Task (manual methodology)
 
@@ -153,10 +156,18 @@ Formal plans instead carry `specId` + `designId` at the top level.
   "category": "event",
   "title": "Intake: <request title>",
   "summary": "<what the user asked and how it was classified>",
-  "areaIds": ["<workspace-area-key>"],
+  "areaIds": ["<workspace-area-uuid>"],
   "basis": "declared"
 }
 ```
+
+`areaIds` entries are workspace-area UUIDs, not area keys (the
+session packet lists `areaKeys`, which the capture store rejects).
+Take each UUID from the enrolled workspace —
+`scopegrain workspace show --project .` returns `areas[].id`
+alongside `key`/`name` — and never substitute a key or invent a
+UUID: the store requires distinct canonical UUIDs belonging to
+that workspace.
 
 ## Step 4 — Persist
 

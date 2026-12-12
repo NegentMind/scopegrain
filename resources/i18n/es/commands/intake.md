@@ -85,9 +85,12 @@ nunca el paso a ACT.
 
 ## Paso 3 — Plantillas de entrada
 
-Persiste los registros a través del CLI (las escrituras se mantienen
-fuera del límite MCP). Todos los comandos create hacen dry-run por
-defecto; `--apply` escribe.
+Persiste los registros a través del CLI siguiente. También existen
+escritores MCP acotados por clase —herramientas
+`WRITE_LOCAL`/`WRITE_DISCARD` como `task_create` y
+`task_transition`— y las escrituras de intake siguen las mismas
+puertas en ambas superficies: vista previa por defecto y solo una
+aplicación explícita confirma (`--apply` en CLI, `apply: true` en MCP).
 
 ### Task (metodología manual)
 
@@ -161,10 +164,18 @@ el nivel superior.
   "category": "event",
   "title": "Intake: <request title>",
   "summary": "<what the user asked and how it was classified>",
-  "areaIds": ["<workspace-area-key>"],
+  "areaIds": ["<workspace-area-uuid>"],
   "basis": "declared"
 }
 ```
+
+`areaIds` son UUID de áreas del workspace, no claves de área (el
+paquete de sesión lista `areaKeys`, que el store de capturas
+rechaza). Toma cada UUID del workspace enrolado —
+`scopegrain workspace show --project .` devuelve `areas[].id`
+junto a `key`/`name`— y nunca sustituyas una clave ni inventes un
+UUID: el store exige UUID canónicos distintos pertenecientes a
+ese workspace.
 
 ## Paso 4 — Persistir
 
