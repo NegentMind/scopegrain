@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { canonicalDigest, canonicalJSON } from '../core/digests.mjs';
 import { err, toErrorPayload } from '../core/errors.mjs';
 import { decodeUtf8Strict, readFileLimited } from '../core/fsx.mjs';
-import { ackJournalEvent, getJournalEvent, listJournalPending, readJournalSnapshot }
+import { ackJournalEvent, getJournalEvent, listJournalPending,
+  readJournalSecretWaiver, readJournalSnapshot }
   from '../core/journal.mjs';
+import { secretPatternTag } from '../core/secret-patterns.mjs';
 import { tryReclaimStaleLock } from '../core/locks.mjs';
 import { resolveInside } from '../core/paths.mjs';
 import { loadJournalPolicy } from '../core/policy.mjs';
@@ -210,52 +212,14 @@ function isObject(value) {
 //
 // The projection sends FULL source snapshots to the memory backend, and
 // free-text fields (notes, capture summaries, worklog entries) can hold
-// pasted credentials. SECRET_NAME_RE mirrors the private basename
-// detector in discovery/structure.mjs (kept in sync by hand — it is not
-// exported there). SECRET_CONTENT_RES covers high-confidence credential
-// shapes plus credential-named assignments (JSON "name": "value" and
-// shell/yaml NAME=value|NAME: value forms) with long values.
-//
-// A hit returns only a pattern TAG — never the matched bytes, which must
-// not be copied into reports or logs.
-const SECRET_NAME_RE =
-  /(^|\.)(pem|key|p12|pfx|jks|keystore|asc|gpg|pgp|crt|cer|der|secrets?|credentials?|id_rsa|id_ed25519|id_ecdsa|id_dsa|htpasswd|netrc|npmrc|pypirc|env)$/i;
-const SECRET_CONTENT_RES = [
-  /-----BEGIN [A-Z0-9 ]{0,24}PRIVATE KEY(?: BLOCK)?-----/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b/,
-  /\bgithub_pat_[A-Za-z0-9_]{22,}\b/,
-  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
-  /\bsk-[A-Za-z0-9_-]{20,}\b/,
-  /\bAIza[0-9A-Za-z_-]{35}\b/,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}\b/,
-  /"(?:password|passwd|pwd|api[_-]?key|apikey|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key)"\s*:\s*"[^"\r\n]{8,}"/i,
-  /\b(?:password|passwd|api[_-]?key|apikey|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key)\s*[:=]\s*["']?[^\s"',}\]]{12,}/i,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
-  /\bDefaultEndpointsProtocol=https?\b/i,
-  /\bAccountKey=[A-Za-z0-9+/]{20,}={0,2}\b/i,
-  /\bsk_live_[A-Za-z0-9]{16,}\b/,
-  /\bxapp-[A-Za-z0-9-]{10,}\b/,
-];
-
-// Returns a detector tag when `text` (optionally identified by
-// `sourceRel`) looks like credential material, else null. Callers must
-// treat a hit as fail-closed: skip the payload and report the tag.
+// pasted credentials. The 16-pattern catalog lives in ONE place —
+// core/secret-patterns.mjs — shared with the journal/hooks ingest
+// scans (task 446). Dependency direction: integrations -> core leaf;
+// this module re-exports secretEgressCheck for existing consumers
+// (vantadb-runtime, tests) so egress tags never diverge from ingest.
+// A hit returns only a pattern TAG — never the matched bytes.
 export function secretEgressCheck(text, sourceRel = '') {
-  // The regex is anchored on ^|\. — test the basename too so nested
-  // paths like 'records/id_rsa' are caught, not only root-level names.
-  const base = typeof sourceRel === 'string'
-    ? sourceRel.split('/').pop() ?? '' : '';
-  if (base !== ''
-      && (SECRET_NAME_RE.test(sourceRel) || SECRET_NAME_RE.test(base))) {
-    return 'secret-filename';
-  }
-  if (typeof text === 'string') {
-    for (let i = 0; i < SECRET_CONTENT_RES.length; i += 1) {
-      if (SECRET_CONTENT_RES[i].test(text)) return `secret-pattern-${i}`;
-    }
-  }
-  return null;
+  return secretPatternTag(text, sourceRel);
 }
 
 function validateResult(value) {
@@ -391,7 +355,20 @@ async function getValue(bound, invoke, event, namespace, key) {
   return remote(bound, invoke, event, 'memory_get', { namespace, key });
 }
 
-async function putValue(bound, invoke, event, namespace, key, payload, metadata) {
+async function putValue(bound, invoke, event, namespace, key, payload, metadata,
+    { waived = false } = {}) {
+  // Second line at the exact egress point: no payload reaches the
+  // backend unscreened, whatever the caller assembled. A journal
+  // event carrying a registered waiver (receipt bound to this event
+  // and sourceHash) is the only pass, and the caller proved it.
+  if (!waived) {
+    const tag = secretPatternTag(payload);
+    if (tag) {
+      throw err('BRAIN_SECRET_EGRESS_BLOCKED',
+        `payload for ${key} matched ${tag}; `
+        + 'remove and rotate the credential before re-sync');
+    }
+  }
   const args = { namespace, key, payload };
   if (metadata !== undefined) args.metadata = metadata;
   const returned = await remote(bound, invoke, event, 'memory_put', args);
@@ -411,9 +388,15 @@ async function projectOne(bound, backendId, invoke, operationId, eventId, result
     // and event.sourceRel names it; a detected credential blocks the
     // event — reported, never transmitted, never redacted. The event
     // stays pending so the operator sees it on every sync until the
-    // credential is removed and rotated.
-    const blocked = secretEgressCheck(
+    // credential is removed and rotated. The one pass is a registered
+    // journal waiver receipt bound to this exact event + sourceHash
+    // (task 446): legacy events persisted before ingest scanning have
+    // no receipt and stay blocked here.
+    const detected = secretEgressCheck(
       snapshot.toString('utf8'), event.sourceRel);
+    const waived = detected !== null
+      && readJournalSecretWaiver(bound, operationId, event) !== null;
+    const blocked = waived ? null : detected;
     if (blocked) {
       result.blockedEventIds.push(eventId);
       result.warnings.push(toErrorPayload(err('BRAIN_SECRET_EGRESS_BLOCKED',
@@ -438,7 +421,7 @@ async function projectOne(bound, backendId, invoke, operationId, eventId, result
       await putValue(bound, invoke, event, expected.chunkNamespace, key,
         payload, { record_type: 'scopegrain.journal-snapshot-chunk',
           scopegrain: true, event_id: event.eventId,
-          source_hash: event.sourceHash ?? '' });
+          source_hash: event.sourceHash ?? '' }, { waived });
       stage = 'verify';
       const verified = await getValue(bound, invoke, event, expected.chunkNamespace, key);
       if (verified === null) {
@@ -455,7 +438,7 @@ async function projectOne(bound, backendId, invoke, operationId, eventId, result
       await putValue(bound, invoke, event, expected.eventNamespace, eventId,
         expected.payload, { record_type: 'scopegrain.journal-event',
           scopegrain: true, event_id: event.eventId,
-          operation_id: operationId });
+          operation_id: operationId }, { waived });
       stage = 'verify';
       const verified = await getValue(bound, invoke, event, expected.eventNamespace, eventId);
       if (verified === null) {

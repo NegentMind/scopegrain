@@ -23,6 +23,7 @@ import { DATA_CLASSIFICATIONS } from './tasks.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   removeIfExists, renameSyncWithRetry } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
+import { SECRET_INGEST_CODE, secretPatternTag } from './secret-patterns.mjs';
 
 const INSTALL_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -345,6 +346,19 @@ export function setPolicyHalt({ installRoot = INSTALL_ROOT,
   if (!PRE_ACTION_EFFECTS.has(effect) || effect === 'record') {
     throw err('INVALID_VALUE', "halt effect must be 'block' or 'require-gate'");
   }
+  // Ingest scan (task 446): the proposed halt reason is free text that
+  // this write persists into policy/hooks.json — screen it with the
+  // shared catalog before any proposal (preview included) or write.
+  // Existing policy content is not rescanned (no retroactive scan);
+  // this point has no waiver override: the reason is operator-chosen
+  // short text and can always be rephrased.
+  const effectiveReason = reason ?? 'declarative kill switch (hooks halt)';
+  const tag = secretPatternTag(effectiveReason);
+  if (tag) {
+    throw err(SECRET_INGEST_CODE,
+      `hooks halt reason matched ${tag}; credential-shaped material `
+      + 'is never persisted — rephrase without it');
+  }
   const { abs, doc } = readPolicyDoc(installRoot);
   const preAction = Array.isArray(doc?.preAction) ? doc.preAction : [];
   const existing = preAction.find((h) => h && h.id === HALT_ID);
@@ -352,7 +366,7 @@ export function setPolicyHalt({ installRoot = INSTALL_ROOT,
     id: HALT_ID,
     when: { action: '*' },
     then: effect,
-    reason: reason ?? 'declarative kill switch (hooks halt)',
+    reason: effectiveReason,
   };
   const identical = existing !== undefined
     && existing.then === entry.then && existing.reason === entry.reason

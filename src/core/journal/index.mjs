@@ -14,6 +14,7 @@ import { assertDestination, isSameOrAncestor, mkdirpVerified,
   renameInsideVerified, resolveInside } from '../paths.mjs';
 import { loadJournalPolicy, loadLimits } from '../policy.mjs';
 import { isJournalOperation, validateUpdateChange } from '../record-history.mjs';
+import { SECRET_INGEST_CODE, secretPatternTag } from '../secret-patterns.mjs';
 import { authorizeScope, resolveWorkspaceState, workspaceProjectionEnrolled }
   from '../workspaces.mjs';
 
@@ -35,6 +36,15 @@ const RECOVERY_KEYS = ['schemaVersion', 'operationId', 'intentDigest', 'action',
 const EVIDENCE_KEYS = [
   'backendId', 'remoteNamespace', 'remoteKey', 'eventDigest', 'sourceHash', 'confirmedAt',
 ];
+// Registered secret-waiver receipt (task 446): one audited sidecar per
+// waived operation under secret-waivers/<operationId>.json — tags and
+// digests only, never the waived bytes. Kept OUT of operations/<id>/
+// so a crash-orphaned receipt can never wedge missing-intent recovery.
+const WAIVER_RECEIPT_KEYS = [
+  'schemaVersion', 'operationId', 'waivedAt', 'owner', 'reference',
+  'reason', 'events',
+];
+const WAIVER_EVENT_KEYS = ['eventId', 'sourceRel', 'sourceHash', 'pattern', 'preimage'];
 
 function plain(value, keys, required, code, label) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)
@@ -1132,7 +1142,93 @@ export function ackJournalEvent(bound, operationId, eventId, evidence) {
   }
 }
 
-function validateChanges(bound, changes, loc, policy) {
+// Ingest secret scan (task 446): every byte about to become a journal
+// snapshot — postimage content, update preimage — is screened with the
+// shared catalog (core/secret-patterns.mjs) BEFORE any journal state
+// is reserved. A hit rejects typed with the pattern TAG only (never
+// the value) and persists nothing: no snapshot, no intent, no source
+// file. The sole override is a registered waiver (below), whose
+// receipt is written by persistIntent before the snapshots it covers.
+// Content already in the journal is never rescanned retroactively.
+function secretWaiverOption(options) {
+  const opts = options ?? {};
+  plain(opts, ['secretWaiver'], [], 'INVALID_JOURNAL_INPUT', 'journal options');
+  if (!Object.hasOwn(opts, 'secretWaiver') || opts.secretWaiver === undefined) {
+    return null;
+  }
+  const waiver = opts.secretWaiver;
+  plain(waiver, ['owner', 'reference', 'reason'],
+    ['owner', 'reference', 'reason'], 'INVALID_JOURNAL_INPUT', 'secret waiver');
+  for (const key of ['owner', 'reference', 'reason']) {
+    if (typeof waiver[key] !== 'string' || waiver[key].trim() === '') {
+      throw err('INVALID_JOURNAL_INPUT',
+        `secretWaiver.${key} must be a non-empty string`);
+    }
+    // The waiver fields themselves are persisted in the receipt, so
+    // they pass the same catalog: a waiver cannot smuggle the secret
+    // it waives into the audit trail.
+    const tag = secretPatternTag(waiver[key]);
+    if (tag) {
+      throw err(SECRET_INGEST_CODE,
+        `secretWaiver.${key} matched ${tag}; waiver fields are `
+        + 'persisted and must not embed credential material');
+    }
+  }
+  return { owner: waiver.owner, reference: waiver.reference,
+    reason: waiver.reason };
+}
+
+function scanJournalContent(bytes, rel, record, waiver, kind = 'file content') {
+  const tag = secretPatternTag(bytes.toString('utf8'), rel);
+  if (tag && !waiver) {
+    throw err(SECRET_INGEST_CODE,
+      `journal change ${record} ${kind} '${rel}' matched ${tag}; `
+      + 'blocked before persistence — remove and rotate the credential');
+  }
+  return tag;
+}
+
+// Validated waiver lookup for the egress projector: returns the
+// receipt facts only when a well-formed receipt binds THIS event
+// (eventId + sourceHash + sourceRel, postimage entry). Any absence
+// or malformation is null — the caller fails closed and blocks.
+export function readJournalSecretWaiver(bound, operationId, event) {
+  try {
+    if (!uuid(operationId) || !event || !uuid(event.eventId)) return null;
+    authorizeEvent(bound, event);
+    const loc = location(bound);
+    const rel = sub(loc, `secret-waivers/${operationId}.json`);
+    if (!lstatOrNull(absolute(loc, rel))) return null;
+    const receipt = readJson(loc, rel, 'JOURNAL_MALFORMED');
+    plain(receipt, WAIVER_RECEIPT_KEYS, WAIVER_RECEIPT_KEYS,
+      'JOURNAL_MALFORMED', 'secret waiver receipt');
+    if (receipt.schemaVersion !== 1 || receipt.operationId !== operationId
+        || !time(receipt.waivedAt)
+        || ['owner', 'reference', 'reason'].some((k) =>
+          typeof receipt[k] !== 'string' || receipt[k].trim() === '')) {
+      return null;
+    }
+    dense(receipt.events, 'JOURNAL_MALFORMED', 'secret waiver events');
+    const entry = receipt.events.find((item) => {
+      plain(item, WAIVER_EVENT_KEYS,
+        ['eventId', 'sourceRel', 'sourceHash', 'pattern'],
+        'JOURNAL_MALFORMED', 'secret waiver event');
+      return item.preimage !== true
+        && item.eventId === event.eventId
+        && item.sourceHash === event.sourceHash
+        && item.sourceRel === event.sourceRel
+        && uuid(item.eventId) && hash(item.sourceHash)
+        && typeof item.pattern === 'string'
+        && /^secret-(?:pattern-\d{1,2}|filename)$/.test(item.pattern);
+    });
+    if (!entry) return null;
+    return { owner: receipt.owner, reference: receipt.reference,
+      reason: receipt.reason, waivedAt: receipt.waivedAt,
+      pattern: entry.pattern };
+  } catch { return null; }
+}
+
+function validateChanges(bound, changes, loc, policy, waiver = null) {
   dense(changes, 'INVALID_JOURNAL_INPUT', 'journal changes');
   if (changes.length > policy.maxOperationEvents) {
     throw err('INVALID_JOURNAL_INPUT', 'journal operation exceeds event limit');
@@ -1159,6 +1255,7 @@ function validateChanges(bound, changes, loc, policy) {
     const record = `${change.sourceKind}/${change.recordId}`;
     if (records.has(record)) throw err('INVALID_JOURNAL_INPUT', 'duplicate journal record');
     records.add(record);
+    scanJournalContent(content, rel, record, waiver);
     const scope = authorizeScope(bound, {
       workspaceId: bound.workspaceId, projectId: bound.projectId,
       repositoryId: bound.repositoryId, areaIds: ids,
@@ -1266,7 +1363,7 @@ function writableJournal(loc, policy, { enqueue = true } = {}) {
 // intent absent - is resolved by missingIntentOperation on the
 // 'abandon-prepared' recovery path, not by reordering.
 function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = [],
-    enqueue = true) {
+    enqueue = true, secretWaiver = null) {
   const intentBytes = jsonBytes(intent);
   const intentDigest = canonicalDigest(intent);
   const activeOperation = { operationId: intent.operationId, intentDigest };
@@ -1286,6 +1383,32 @@ function persistIntent(loc, intent, candidates, head, pendingBase, extraBlobs = 
     // project projects to VantaDB); the counter anticipates it so a crash
     // mid-window only ever overcounts.
     pendingOperations: pendingBase + (enqueue ? 1 : 0), chainHead };
+  if (secretWaiver) {
+    // Registered-waiver receipt, written before the head reservation
+    // and the snapshots it covers: tags + digests only, never bytes.
+    // Written only when the waiver actually covered a hit.
+    const waivedEvents = [];
+    candidates.forEach((candidate, i) => {
+      const tag = secretPatternTag(
+        candidate.file.content.toString('utf8'), candidate.file.rel);
+      if (tag) waivedEvents.push({ eventId: intent.events[i].eventId,
+        sourceRel: candidate.file.rel,
+        sourceHash: intent.events[i].sourceHash, pattern: tag });
+    });
+    extraBlobs.forEach((blob, i) => {
+      const tag = secretPatternTag(blob.bytes.toString('utf8'),
+        intent.events[i].sourceRel);
+      if (tag) waivedEvents.push({ eventId: intent.events[i].eventId,
+        sourceRel: intent.events[i].sourceRel, sourceHash: blob.hash,
+        pattern: tag, preimage: true });
+    });
+    if (waivedEvents.length) {
+      writeNew(loc, sub(loc, `secret-waivers/${intent.operationId}.json`),
+        jsonBytes({ schemaVersion: 1, operationId: intent.operationId,
+          waivedAt: intent.createdAt, ...secretWaiver,
+          events: waivedEvents }));
+    }
+  }
   atomicHead(loc, reserved);
   for (let i = 0; i < candidates.length; i += 1) {
     saveSnapshot(loc, intent.events[i], candidates[i].file.content);
@@ -1352,7 +1475,8 @@ function finalizeOperation(bound, loc, intent, intentDigest, reserved, result) {
   return result;
 }
 
-function lockedCreation(bound, changes, loc, policy, identity = null) {
+function lockedCreation(bound, changes, loc, policy, identity = null,
+    secretWaiver = null) {
   resolveWorkspaceState(bound);
   const enqueue = workspaceProjectionEnrolled(bound);
   const { head, pending } = writableJournal(loc, policy, { enqueue });
@@ -1371,7 +1495,7 @@ function lockedCreation(bound, changes, loc, policy, identity = null) {
   const intent = prepareIntent(bound, loc, candidates, head, identity);
   validateIntent(intent, intent.operationId, loc, policy);
   const { intentDigest, reserved } = persistIntent(loc, intent, candidates, head,
-    pending.length, [], enqueue);
+    pending.length, [], enqueue, secretWaiver);
   resolveWorkspaceState(bound);
   let applied;
   try {
@@ -1391,12 +1515,14 @@ function lockedCreation(bound, changes, loc, policy, identity = null) {
   });
 }
 
-function applyCreation(bound, validated, loc, policy, identity = null) {
+function applyCreation(bound, validated, loc, policy, identity = null,
+    secretWaiver = null) {
   const lock = acquire(loc);
   let result;
   let failure;
   try {
-    result = lockedCreation(bound, validated, loc, policy, identity);
+    result = lockedCreation(bound, validated, loc, policy, identity,
+      secretWaiver);
   } catch (e) {
     failure = e;
   } finally {
@@ -1411,14 +1537,15 @@ function applyCreation(bound, validated, loc, policy, identity = null) {
   return result;
 }
 
-export function applyJournaledCreation(bound, changes) {
+export function applyJournaledCreation(bound, changes, options = {}) {
+  const secretWaiver = secretWaiverOption(options);
   const loc = location(bound);
   const policy = loadJournalPolicy();
-  const validated = validateChanges(bound, changes, loc, policy);
+  const validated = validateChanges(bound, changes, loc, policy, secretWaiver);
   const initial = preflightPlan(loc.root, validated.map((change) => change.file));
   if (initial.every((file) => file.action === 'noop')) return unchanged(initial);
   const initialCreates = validated.filter((_, index) => initial[index].action === 'create');
-  return applyCreation(bound, initialCreates, loc, policy);
+  return applyCreation(bound, initialCreates, loc, policy, null, secretWaiver);
 }
 
 // Internal seam for typed adapters: the kernel generates the operation
@@ -1426,22 +1553,24 @@ export function applyJournaledCreation(bound, changes) {
 // and validates whatever it returns like any other change set. Every
 // proposed source must be new — an existing matching file is a conflict,
 // never adoption of foreign bytes.
-export function applyJournaledRecordCreation(bound, createChanges) {
+export function applyJournaledRecordCreation(bound, createChanges, options = {}) {
   if (typeof createChanges !== 'function') {
     throw err('INVALID_JOURNAL_INPUT', 'record creation requires a callback');
   }
+  const secretWaiver = secretWaiverOption(options);
   const identity = Object.freeze({
     operationId: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   });
   const loc = location(bound);
   const policy = loadJournalPolicy();
-  const validated = validateChanges(bound, createChanges(identity), loc, policy);
+  const validated = validateChanges(bound, createChanges(identity), loc, policy,
+    secretWaiver);
   const initial = preflightPlan(loc.root, validated.map((change) => change.file));
   if (!initial.every((file) => file.action === 'create')) {
     throw err('JOURNAL_SOURCE_CONFLICT', 'record creation requires all-new sources');
   }
-  return applyCreation(bound, validated, loc, policy, identity);
+  return applyCreation(bound, validated, loc, policy, identity, secretWaiver);
 }
 
 // Bounded read of a CAS update target: the path must resolve to an
@@ -1467,7 +1596,7 @@ function readCasSource(loc, change) {
   return limited.content;
 }
 
-function validateUpdateChanges(bound, changes, loc, policy) {
+function validateUpdateChanges(bound, changes, loc, policy, waiver = null) {
   dense(changes, 'INVALID_JOURNAL_INPUT', 'journal changes');
   if (changes.length > policy.maxOperationEvents) {
     throw err('INVALID_JOURNAL_INPUT', 'journal operation exceeds event limit');
@@ -1485,6 +1614,7 @@ function validateUpdateChanges(bound, changes, loc, policy) {
       throw err('INVALID_JOURNAL_INPUT', 'duplicate journal record');
     }
     records.add(record);
+    scanJournalContent(content, rel, record, waiver);
     const scope = authorizeScope(bound, {
       workspaceId: bound.workspaceId, projectId: bound.projectId,
       repositoryId: bound.repositoryId, areaIds: [...change.areaIds],
@@ -1566,13 +1696,20 @@ function applyUpdates(loc, changes) {
   }
 }
 
-function lockedUpdate(bound, changes, loc, policy, identity) {
+function lockedUpdate(bound, changes, loc, policy, identity,
+    secretWaiver = null) {
   resolveWorkspaceState(bound);
   const enqueue = workspaceProjectionEnrolled(bound);
   const { head, pending } = writableJournal(loc, policy, { enqueue });
   // Authoritative CAS under the journal lock, BEFORE any sequence is
   // reserved: a stale view is a clean conflict, never a consumed intent.
   const preimages = changes.map((change) => readCasSource(loc, change));
+  // Preimages become journal snapshots in this same persist: screen
+  // them under the lock, still before any sequence is reserved.
+  preimages.forEach((bytes, i) => scanJournalContent(bytes,
+    changes[i].file.rel,
+    `${changes[i].sourceKind}/${changes[i].recordId}`,
+    secretWaiver, 'preimage'));
   if (enqueue && pending.length >= policy.maxPendingOperations) {
     throw err('JOURNAL_CAPACITY', 'journal pending capacity reached');
   }
@@ -1584,7 +1721,7 @@ function lockedUpdate(bound, changes, loc, policy, identity) {
   const { intentDigest, reserved } = persistIntent(loc, intent, changes, head,
     pending.length, changes.map((change, index) => ({
       hash: change.previousHash, bytes: preimages[index],
-    })), enqueue);
+    })), enqueue, secretWaiver);
   resolveWorkspaceState(bound);
   let applied;
   try {
@@ -1604,12 +1741,14 @@ function lockedUpdate(bound, changes, loc, policy, identity) {
   });
 }
 
-function applyUpdate(bound, validated, loc, policy, identity) {
+function applyUpdate(bound, validated, loc, policy, identity,
+    secretWaiver = null) {
   const lock = acquire(loc);
   let result;
   let failure;
   try {
-    result = lockedUpdate(bound, validated, loc, policy, identity);
+    result = lockedUpdate(bound, validated, loc, policy, identity,
+      secretWaiver);
   } catch (e) {
     failure = e;
   } finally {
@@ -1636,22 +1775,24 @@ function applyUpdate(bound, validated, loc, policy, identity) {
 // failures. The CAS is cooperative: writers outside the journal can
 // still interleave, and the declared sourceRevision is provenance
 // metadata the kernel does not verify against prior operations.
-export function applyJournaledRecordUpdate(bound, updateChanges) {
+export function applyJournaledRecordUpdate(bound, updateChanges, options = {}) {
   if (typeof updateChanges !== 'function') {
     throw err('INVALID_JOURNAL_INPUT', 'record update requires a callback');
   }
+  const secretWaiver = secretWaiverOption(options);
   const identity = Object.freeze({
     operationId: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   });
   const loc = location(bound);
   const policy = loadJournalPolicy();
-  const validated = validateUpdateChanges(bound, updateChanges(identity), loc, policy);
+  const validated = validateUpdateChanges(bound, updateChanges(identity), loc,
+    policy, secretWaiver);
   const current = validated.map((change) => readCasSource(loc, change));
   const candidates = validated.filter((_, index) =>
     !current[index].equals(validated[index].file.content));
   if (!candidates.length) return unchangedUpdate(validated);
-  return applyUpdate(bound, candidates, loc, policy, identity);
+  return applyUpdate(bound, candidates, loc, policy, identity, secretWaiver);
 }
 
 // chainHead on recovery head writes. A missing intent means the head
