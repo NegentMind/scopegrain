@@ -114,7 +114,7 @@ test('node package: name, vitest hints and real commands only', () => {
   } finally { cleanup(dir); }
 });
 
-test('rust cargo: cargo test hint, package name, no script proposals', () => {
+test('rust cargo: cargo test candidate proposed unapproved (275)', () => {
   const dir = makeTempDir('rust-proj');
   try {
     writeFile(dir, 'Cargo.toml', '[package]\nname = "mi-crate"\n');
@@ -122,11 +122,16 @@ test('rust cargo: cargo test hint, package name, no script proposals', () => {
     const inv = investigateProject(dir);
     assert.deepEqual(inv.stacks.map((s) => s.name), ['rust']);
     assert.ok(inv.test.frameworks.some((f) => f.name === 'cargo-test'));
-    assert.deepEqual(inv.commands, []);
+    assert.deepEqual(inv.commands, [
+      { command: 'cargo test', script: 'test', cwd: '.',
+        source: 'Cargo.toml', approved: false },
+    ]);
     const s = suggestAnswers(inv);
     assert.equal(s.name.value, 'mi-crate');
     assert.equal(s.name.confidence, 'detected');
-    assert.deepEqual(s.verification.value.commands, []);
+    assert.deepEqual(s.verification.value.commands, inv.commands);
+    assert.equal(s.verification.confidence, 'detected');
+    assert.ok(s.verification.evidence.includes('Cargo.toml'));
     assert.ok(inv.topology.platforms.some((p) => p.name === 'cli'));
   } finally { cleanup(dir); }
 });
@@ -146,6 +151,13 @@ test('python project: pytest hints from ini, conftest and pyproject', () => {
     assert.ok(f.evidence.includes('pyproject.toml'));
     const s = suggestAnswers(inv);
     assert.equal(s.name.value, 'mi-py');
+    // 275: one pytest candidate per cwd; the stack manifest wins as
+    // source over same-cwd config evidence (conftest.py).
+    assert.deepEqual(inv.commands, [
+      { command: 'pytest', script: 'test', cwd: '.',
+        source: 'pyproject.toml', approved: false },
+    ]);
+    assert.deepEqual(s.verification.value.commands, inv.commands);
   } finally { cleanup(dir); }
 });
 
@@ -491,17 +503,74 @@ test('validateResearchRecord enforces the closed stored shape', () => {
   } finally { cleanup(dir); }
 });
 
-test('suggestAnswers never invents commands: only surfaced scripts', () => {
+test('suggestAnswers proposes only detected runners: cargo, nothing for flutter (275)', () => {
   const dir = makeTempDir('no-invent');
   try {
     writeFile(dir, 'Cargo.toml', '[package]\nname = "x"\n');
     writeFile(dir, 'pubspec.yaml', 'name: y\ndependencies:\n  flutter:\n    sdk: flutter\n');
     const inv = investigateProject(dir);
     const s = suggestAnswers(inv);
-    // rust/dart/flutter stacks: no package.json scripts exist, so no
-    // command may appear at all.
-    assert.deepEqual(s.verification.value.commands, []);
-    assert.equal(s.verification.confidence, 'default');
+    // Cargo.toml implies the cargo test runner; the flutter/dart stack
+    // has no candidate in task 275, so cargo test is the only proposal.
+    assert.deepEqual(
+      s.verification.value.commands.map((c) => c.command),
+      ['cargo test']);
+    assert.ok(s.verification.value.commands.every(
+      (c) => c.approved === false && c.source === 'Cargo.toml'));
+    assert.equal(s.verification.confidence, 'detected');
+  } finally { cleanup(dir); }
+});
+
+test('go module proposes go test ./... unapproved from go.mod (275)', () => {
+  const dir = makeTempDir('go-cand');
+  try {
+    writeFile(dir, 'go.mod', 'module example.com/x\n\ngo 1.22\n');
+    const inv = investigateProject(dir);
+    assert.ok(inv.test.frameworks.some((f) => f.name === 'go-test'));
+    assert.deepEqual(inv.commands, [
+      { command: 'go test ./...', script: 'test', cwd: '.',
+        source: 'go.mod', approved: false },
+    ]);
+    const s = suggestAnswers(inv);
+    assert.deepEqual(s.verification.value.commands, inv.commands);
+    assert.equal(s.verification.confidence, 'detected');
+    assert.ok(s.verification.evidence.includes('go.mod'));
+  } finally { cleanup(dir); }
+});
+
+test('gradle build file proposes gradle test; settings-only proposes nothing (275)', () => {
+  const dir = makeTempDir('gradle-cand');
+  try {
+    writeFile(dir, 'build.gradle', 'plugins {}\n');
+    const inv = investigateProject(dir);
+    assert.ok(inv.stacks.some((s) => s.name === 'gradle'));
+    assert.deepEqual(inv.commands, [
+      { command: 'gradle test', script: 'test', cwd: '.',
+        source: 'build.gradle', approved: false },
+    ]);
+    assert.deepEqual(
+      suggestAnswers(inv).verification.value.commands, inv.commands);
+  } finally { cleanup(dir); }
+  const dir2 = makeTempDir('gradle-settings');
+  try {
+    writeFile(dir2, 'settings.gradle', 'rootProject.name = "x"\n');
+    const inv2 = investigateProject(dir2);
+    assert.ok(inv2.stacks.some((s) => s.name === 'gradle'));
+    assert.deepEqual(inv2.commands, []);
+    assert.deepEqual(suggestAnswers(inv2).verification.value.commands, []);
+  } finally { cleanup(dir2); }
+});
+
+test('python requirements-only project proposes pytest from requirements.txt (275)', () => {
+  const dir = makeTempDir('py-req');
+  try {
+    writeFile(dir, 'requirements.txt', 'requests\n');
+    const inv = investigateProject(dir);
+    assert.ok(inv.stacks.some((s) => s.name === 'python'));
+    assert.deepEqual(inv.commands, [
+      { command: 'pytest', script: 'test', cwd: '.',
+        source: 'requirements.txt', approved: false },
+    ]);
   } finally { cleanup(dir); }
 });
 

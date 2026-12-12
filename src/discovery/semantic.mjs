@@ -742,6 +742,52 @@ export function investigateProject(projectRoot, options) {
     });
   }
 
+  // --- verification candidates for non-Node stacks (task 275) ----------
+  // inspect.mjs only proposes package-manager scripts declared in
+  // package.json. The semantic layer already detects the toolchain
+  // runner implied by each manifest (Cargo.toml -> cargo test,
+  // go.mod -> go test, Python manifests/config -> pytest, Gradle
+  // build file -> gradle test), so synthesize those candidates here
+  // in the exact npm candidate shape. They remain proposals
+  // (approved:false) and are never executed. Dedupe by
+  // (command, cwd) -- the identity `verify discover` derives --
+  // keeping the stack manifest as source over same-cwd framework
+  // config evidence.
+  const stackManifests = (name) =>
+    (stacksByName.get(name)?.manifests ?? []).slice().sort();
+  const frameworkPaths = (name) =>
+    [...(frameworkEvidence.get(name) ?? [])].sort();
+  const synthesized = [];
+  const synthesizedSeen = new Set();
+  const proposeRunner = (command, sources) => {
+    for (const source of sources) {
+      const cwd = parentDir(source);
+      const key = `${command} @ ${cwd}`;
+      if (synthesizedSeen.has(key)) continue;
+      synthesizedSeen.add(key);
+      synthesized.push({
+        command, script: 'test', cwd, source, approved: false,
+      });
+    }
+  };
+  proposeRunner('cargo test', [
+    ...stackManifests('rust'), ...frameworkPaths('cargo-test'),
+  ]);
+  proposeRunner('go test ./...', [
+    ...stackManifests('go'), ...frameworkPaths('go-test'),
+  ]);
+  proposeRunner('pytest', [
+    ...stackManifests('python'), ...frameworkPaths('pytest'),
+  ]);
+  // Settings files alone declare no test task: only a Gradle build
+  // file (build.gradle / build.gradle.kts) is a real signal.
+  proposeRunner('gradle test',
+    stackManifests('gradle').filter((p) =>
+      ['build.gradle', 'build.gradle.kts'].includes(baseName(p))));
+  synthesized.sort((a, b) => a.command.localeCompare(b.command)
+    || a.cwd.localeCompare(b.cwd) || a.source.localeCompare(b.source));
+  const allCommands = [...cloneJson(base.commands), ...synthesized];
+
   const inv = {
     schemaVersion: 1,
     projectName: path.basename(root),
@@ -769,7 +815,7 @@ export function investigateProject(projectRoot, options) {
         (a, b) => a.kind.localeCompare(b.kind)
           || a.detail.localeCompare(b.detail)),
     },
-    commands: cloneJson(base.commands),
+    commands: allCommands,
     evidence: mergedEvidence,
     unknowns,
     warnings,
