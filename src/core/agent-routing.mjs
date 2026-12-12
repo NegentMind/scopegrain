@@ -39,7 +39,7 @@ const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._\-/@:]{0,127}$/;
 const VARIANT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PRESET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PRESET_KEYS = ['extends', 'model', 'variant', 'chain'];
-const LANE_ENTRY_KEYS = ['preset', 'model', 'variant', 'chain'];
+const MODEL_LANE_ENTRY_KEYS = ['preset', 'model', 'variant', 'chain'];
 const CHAIN_ENTRY_KEYS = ['model', 'variant'];
 
 function malformed(msg) {
@@ -91,8 +91,8 @@ function validateChain(value, label) {
 
 // Normalized model/variant/chain fields of one lane declaration. A raw
 // declaration never mixes a scalar model with a chain; inheritance
-// resolves the same invariant per resolved lane (see mergeLane).
-function laneFields(value, label, allowed) {
+// resolves the same invariant per resolved lane (see mergeModelLane).
+function modelLaneFields(value, label, allowed) {
   closedKeys(value, allowed, label);
   if (value.model !== undefined && value.chain !== undefined) {
     throw malformed(`${label} must not declare both model and chain`);
@@ -110,14 +110,14 @@ function laneFields(value, label, allowed) {
   return out;
 }
 
-const emptyLane = () => ({ model: null, variant: null, chain: null });
+const emptyModelLane = () => ({ model: null, variant: null, chain: null });
 
 // Per-field inheritance: the overriding layer wins for each field it
 // declares. Defining a chain replaces any scalar model/variant;
 // defining a scalar model replaces any inherited chain. A variant-only
 // override on a chain lane is left in place here and rejected when an
-// agent/tier lane is completed (assertCompleteLane).
-function mergeLane(base, over) {
+// agent/tier lane is completed (assertCompleteModelLane).
+function mergeModelLane(base, over) {
   const out = {
     model: base.model,
     variant: base.variant,
@@ -141,18 +141,18 @@ function mergeLane(base, over) {
   return out;
 }
 
-function assertCompleteLane(lane, label) {
-  if (lane.chain && lane.variant !== null) {
+function assertCompleteModelLane(modelLane, label) {
+  if (modelLane.chain && modelLane.variant !== null) {
     throw malformed(
-      `${label} sets variant on a chain lane; override the chain instead`);
+      `${label} sets variant on a chain model lane; override the chain instead`);
   }
-  if (!lane.model && !lane.chain) {
+  if (!modelLane.model && !modelLane.chain) {
     throw malformed(`${label} resolves to no model or chain`);
   }
-  return lane;
+  return modelLane;
 }
 
-function resolvePresetLane(presets, name, label, stack = new Set()) {
+function resolvePresetModelLane(presets, name, label, stack = new Set()) {
   if (stack.has(name)) {
     throw malformed(`modelPresets cycle detected at '${name}'`);
   }
@@ -161,28 +161,28 @@ function resolvePresetLane(presets, name, label, stack = new Set()) {
     throw malformed(`${label} references unknown preset '${name}'`);
   }
   stack.add(name);
-  let base = emptyLane();
+  let base = emptyModelLane();
   if (preset.extends !== undefined) {
-    base = resolvePresetLane(presets, preset.extends, label, stack);
+    base = resolvePresetModelLane(presets, preset.extends, label, stack);
   }
   stack.delete(name);
-  return mergeLane(base, laneFields(preset, `${label} '${name}'`, PRESET_KEYS));
+  return mergeModelLane(base, modelLaneFields(preset, `${label} '${name}'`, PRESET_KEYS));
 }
 
-function resolveLaneEntry(presets, entry, label) {
-  closedKeys(entry, LANE_ENTRY_KEYS, label);
+function resolveModelLaneEntry(presets, entry, label) {
+  closedKeys(entry, MODEL_LANE_ENTRY_KEYS, label);
   if (entry.preset === undefined && entry.model === undefined
       && entry.variant === undefined && entry.chain === undefined) {
     throw malformed(
       `${label} must declare preset, model, variant and/or chain`);
   }
-  const fields = laneFields(entry, label, LANE_ENTRY_KEYS);
-  let base = emptyLane();
+  const fields = modelLaneFields(entry, label, MODEL_LANE_ENTRY_KEYS);
+  let base = emptyModelLane();
   if (entry.preset !== undefined) {
     nonEmptyString(entry.preset, `${label}.preset`, PRESET_NAME);
-    base = resolvePresetLane(presets, entry.preset, `${label}.preset`);
+    base = resolvePresetModelLane(presets, entry.preset, `${label}.preset`);
   }
-  return mergeLane(base, fields);
+  return mergeModelLane(base, fields);
 }
 
 function validateModelPresets(value) {
@@ -207,7 +207,7 @@ function validateModelPresets(value) {
       throw malformed(
         `${label} must declare extends, model, variant and/or chain`);
     }
-    const normalized = laneFields(preset, label, PRESET_KEYS);
+    const normalized = modelLaneFields(preset, label, PRESET_KEYS);
     if (preset.extends !== undefined) {
       normalized.extends = nonEmptyString(
         preset.extends, `${label}.extends`, PRESET_NAME);
@@ -218,11 +218,11 @@ function validateModelPresets(value) {
   // preset is never referenced: a broken composition is a policy error,
   // not inert data. A preset may still resolve partially (e.g. a
   // variant-only base); completeness is required only at agent/tier use.
-  for (const name of names) resolvePresetLane(out, name, 'modelPresets');
+  for (const name of names) resolvePresetModelLane(out, name, 'modelPresets');
   return out;
 }
 
-function validateLaneMap(value, label, presets, { max, keyCheck }) {
+function validateModelLaneMap(value, label, presets, { max, keyCheck }) {
   if (value === undefined) return {};
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw malformed(`${label} must be an object`);
@@ -239,9 +239,9 @@ function validateLaneMap(value, label, presets, { max, keyCheck }) {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
       throw malformed(`${entryLabel} must be an object`);
     }
-    const resolved = resolveLaneEntry(presets, entry, entryLabel);
-    assertCompleteLane(resolved, entryLabel);
-    const normalized = laneFields(entry, entryLabel, LANE_ENTRY_KEYS);
+    const resolved = resolveModelLaneEntry(presets, entry, entryLabel);
+    assertCompleteModelLane(resolved, entryLabel);
+    const normalized = modelLaneFields(entry, entryLabel, MODEL_LANE_ENTRY_KEYS);
     if (entry.preset !== undefined) {
       normalized.preset = nonEmptyString(
         entry.preset, `${entryLabel}.preset`, PRESET_NAME);
@@ -252,14 +252,14 @@ function validateLaneMap(value, label, presets, { max, keyCheck }) {
 }
 
 function validateAgentModels(value, presets) {
-  return validateLaneMap(value, 'agentModels', presets, {
+  return validateModelLaneMap(value, 'agentModels', presets, {
     max: MAX_AGENT_MODELS,
     keyCheck: (key) => nonEmptyString(key, 'agentModels key', SLUGISH),
   });
 }
 
 function validateTierModels(value, presets) {
-  return validateLaneMap(value, 'tierModels', presets, {
+  return validateModelLaneMap(value, 'tierModels', presets, {
     max: MODEL_TIERS.length,
     keyCheck: (key) => {
       if (!MODEL_TIERS.includes(key)) {
@@ -285,18 +285,18 @@ export function resolveRoleModelLane(policy, role, tier = undefined) {
   const tierModels = validateTierModels(policy.tierModels, presets);
   const effectiveTier = tier ?? policy.defaultModelTier ?? null;
   if (role !== null && role !== undefined && agentModels[role] !== undefined) {
-    const lane = resolveLaneEntry(
+    const modelLane = resolveModelLaneEntry(
       presets, agentModels[role], `agentModels.${role}`);
     return {
-      ...assertCompleteLane(lane, `agentModels.${role}`),
+      ...assertCompleteModelLane(modelLane, `agentModels.${role}`),
       source: 'agent', preset: agentModels[role].preset ?? null,
     };
   }
   if (effectiveTier !== null && tierModels[effectiveTier] !== undefined) {
-    const lane = resolveLaneEntry(
+    const modelLane = resolveModelLaneEntry(
       presets, tierModels[effectiveTier], `tierModels.${effectiveTier}`);
     return {
-      ...assertCompleteLane(lane, `tierModels.${effectiveTier}`),
+      ...assertCompleteModelLane(modelLane, `tierModels.${effectiveTier}`),
       source: 'tier', preset: tierModels[effectiveTier].preset ?? null,
     };
   }

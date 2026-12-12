@@ -609,7 +609,7 @@ export function renderNativeAdapters(config, {
   // (POLICY_MALFORMED) instead of silently dropping declared lanes, and
   // an injected policy is re-validated through the same lane resolver —
   // the adapter never emits a model the policy did not declare.
-  const roleLanes = new Map();
+  const roleModelLanes = new Map();
   if (config.hosts.includes('opencode')) {
     let routingPolicy = givenAgentRouting;
     if (routingPolicy === undefined) {
@@ -618,11 +618,11 @@ export function renderNativeAdapters(config, {
     }
     if (routingPolicy !== null && routingPolicy !== undefined) {
       for (const e of catalog.entries.filter((x) => x.kind === 'agent')) {
-        const lane = resolveRoleModelLane(routingPolicy, e.id);
-        if (lane !== null) {
-          const emitted = lane.model ?? lane.chain?.[0]?.model ?? '';
+        const modelLane = resolveRoleModelLane(routingPolicy, e.id);
+        if (modelLane !== null) {
+          const emitted = modelLane.model ?? modelLane.chain?.[0]?.model ?? '';
           assertSafeLiteral(emitted, 'model');
-          roleLanes.set(e.id, lane);
+          roleModelLanes.set(e.id, modelLane);
         }
       }
     }
@@ -819,15 +819,15 @@ export function renderNativeAdapters(config, {
           // entry (model + that entry's variant): the remaining chain
           // entries stay declared data in the policy — no host executes
           // a fallback chain by field. Hosts/forms without a documented
-          // per-agent model field are a deliberate no-op: `lane` stays
+          // per-agent model field are a deliberate no-op: `modelLane` stays
           // undefined and the emitted bytes are exactly the pre-lane
           // ones (modelSelection remains 'host-policy' in the plan).
-          const lane = host === 'opencode' ? roleLanes.get(e.id) : undefined;
+          const modelLane = host === 'opencode' ? roleModelLanes.get(e.id) : undefined;
           const pairs = [['name', name], ['description', e.description]];
-          if (lane !== undefined) {
-            const primary = lane.model !== null
-              ? { model: lane.model, variant: lane.variant }
-              : lane.chain[0];
+          if (modelLane !== undefined) {
+            const primary = modelLane.model !== null
+              ? { model: modelLane.model, variant: modelLane.variant }
+              : modelLane.chain[0];
             pairs.push(['model', primary.model]);
             if (primary.variant) pairs.push(['variant', primary.variant]);
           }
