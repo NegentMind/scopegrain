@@ -73,6 +73,17 @@ fallo — ver abajo.
   de rehacer antes de escalar. Resuelve los contratos ambiguos antes de
   despachar; una decisión de producto o permiso sin resolver lo
   bloquea.
+- Resuelve el rol del delegado declarativamente desde el
+  `taskRouting.agentRouting` del paquete de flujo de trabajo: cuando
+  `.scopegrain/policy/agent-routing.json` coincida con el prefijo de
+  clave de tarea/plan o con el backlog, usa su `agentRole` asignado y
+  las `requiredCapabilities` aditivas; cuando no coincida, conserva la
+  declaración de la tarea o el valor por defecto del orquestador. La
+  tabla nunca ejecuta ni inventa un rol por sí misma. Para proponer el
+  `agentRole`/`modelTier` declarado cuando ni una regla ni la
+  declaración de la tarea los resuelvan, clasifica el trabajo según
+  `references/model-routing-categories` (quick, deep-low, deep-high,
+  visual-engineering, writing, unspecified).
 - Mantén las decisiones, las políticas críticas y la aprobación final
   con el lead; los roles de solo lectura devuelven hallazgos para que
   el lead los persista (`references/orchestration-patterns`).
@@ -187,9 +198,12 @@ del propietario.
 ## Contrato de salida
 
 - Checkpoint de estado de ejecución bajo la ruta de estado configurada
-  tras cada tarea.
+  tras cada tarea, y el resumen breve de progreso reanudable actualizado
+  al final de cada pasada en los campos del registro del plan existente
+  nombrados arriba — sin nuevo directorio.
 - Bloques RESULT por tarea, cargas de revisión y verificación
-  registrada.
+  registrada; veredictos de la puerta de pasada con como máximo 2
+  re-revisiones antes de STALL.
 - Registro del plan actualizado más la retrospectiva de cierre;
   registros de progreso vía `session-handoff`.
 
@@ -200,6 +214,11 @@ del propietario.
   trabajo registrado reejecutado en lugar de reanudado.
 - Oleadas que mezclan ámbitos de escritura solapados o entradas no
   resueltas.
+- Una oleada de más de ~4 lanes, o lanes despachadas antes de que
+  sus interfaces fueran acordadas.
+- Una pasada que avanza con la seguridad o la corrección de
+  datos/dinero diferidas a una pasada posterior, o que itera más
+  allá de 2 re-revisiones en lugar de STALL.
 - Aceptación registrada sin una carga de revisión válida.
 - Publicación, fusión o trabajo nuevo iniciado dentro del cierre.
 

@@ -7,8 +7,8 @@ description: Ejecuta o prescribe verificación acotada y preserva la evidencia e
 Router sobre `unified-review` — carga esa skill y ejecuta su flujo para
 el modo seleccionado; este archivo posee solo la selección de modo y el
 contrato de salida. Si el propietario pasa un perfil de proyecto
-nombrado, úsalo. Rol: `verification-engineer`. Regla rectora:
-`rules/evidence`.
+nombrado, úsalo. Rol: `verification-engineer`. Reglas rectoras:
+`rules/evidence`, `rules/touchset-scope`.
 
 Los hallazgos se registran según `prompts/finding-record`; el resultado
 de la verificación aterriza en el registro de continuación/estado según
