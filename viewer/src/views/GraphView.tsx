@@ -611,6 +611,12 @@ function FileImpactSection({
                       )}
                       {s.sample.length > 0 ? (
                         <ul className="ml-4 mt-0.5 space-y-0.5">
+                          {s.matched !== null && s.sample.length < s.matched ? (
+                            <li className="text-muted-foreground">
+                              {t('graph.sampleOf')
+                                .replace('{n}', String(s.matched))}
+                            </li>
+                          ) : null}
                           {s.sample.map((p) => (
                             <li key={p}>{p}</li>
                           ))}

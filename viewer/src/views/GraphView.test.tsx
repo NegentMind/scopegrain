@@ -273,6 +273,73 @@ describe('GraphView malformed surfacing', () => {
     expect(await screen.findByText('+2 more')).toBeInTheDocument();
   });
 
+  it('labels a partial scope sample as a sample of the matched total (488)', async () => {
+    const node: GraphTaskNode = {
+      id: 'a'.repeat(64),
+      title: 'Scoped task',
+      state: 'ACT',
+      planKey: null,
+      goalIds: null,
+      scope: [{
+        region: 'src',
+        matched: 12,
+        sample: Array.from({ length: 10 }, (_, i) => `src/f${i}.ts`),
+      }],
+      files: [{ path: 'src/f0.ts', via: ['progress'], indexed: null }],
+      filesTruncated: false,
+    };
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans: [], malformed: [] });
+    vi.spyOn(api, 'graphFiles').mockResolvedValue(
+      graphFiles(0, 0, [], [node]),
+    );
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 1,
+    });
+    renderGraph();
+
+    // matched (12) > sample.length (10): the listed paths are a partial
+    // sample, never readable as the exhaustive region listing.
+    expect(await screen.findByText('sample of 12')).toBeInTheDocument();
+    expect(screen.getByText('+2 more')).toBeInTheDocument();
+  });
+
+  it('does not label a complete scope listing as a sample (488)', async () => {
+    const node: GraphTaskNode = {
+      id: 'b'.repeat(64),
+      title: 'Complete scope task',
+      state: 'ACT',
+      planKey: null,
+      goalIds: null,
+      scope: [{
+        region: 'src',
+        matched: 2,
+        sample: ['src/only0.ts', 'src/only1.ts'],
+      }],
+      files: [{ path: 'src/other.ts', via: ['progress'], indexed: null }],
+      filesTruncated: false,
+    };
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans: [], malformed: [] });
+    vi.spyOn(api, 'graphFiles').mockResolvedValue(
+      graphFiles(0, 0, [], [node]),
+    );
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 1,
+    });
+    renderGraph();
+
+    expect(await screen.findByText('src/only0.ts')).toBeInTheDocument();
+    expect(screen.getByText(/2 indexed/)).toBeInTheDocument();
+    // matched == sample.length: every matched path fits, no sample label.
+    expect(screen.queryByText(/sample of/)).toBeNull();
+    expect(screen.queryByText(/more$/)).toBeNull();
+  });
+
   it('paginates file impact task nodes by offset on Load more', async () => {
     const goalEntry: MalformedEntry = {
       file: 'goals.jsonl', code: 'MALFORMED', line: '{broken',

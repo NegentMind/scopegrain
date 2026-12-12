@@ -511,6 +511,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.notIndexed': 'not indexed',
     'graph.indexedNoMeta': 'indexed',
     'graph.matched': '{n} indexed',
+    'graph.sampleOf': 'sample of {n}',
     'graph.filesTruncated': 'file list capped — more paths exist',
     'graph.indexFilesTruncated': 'structure index capped — some files are not listed',
     'graph.unresolvedLanguages':
@@ -710,6 +711,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'astatus.archived': 'archived',
     'catalog.docCanonical': 'Canonical English document — a locale variant does not exist yet',
     'tasks.context': 'Task context',
+    'tasks.contextMethodology': 'Task context — methodology',
     'tasks.request': 'Request',
     'tasks.intent': 'Intent',
     'tasks.authorization': 'Authorization',
@@ -1287,6 +1289,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.notIndexed': 'no indexado',
     'graph.indexedNoMeta': 'indexado',
     'graph.matched': '{n} indexados',
+    'graph.sampleOf': 'muestra de {n}',
     'graph.filesTruncated': 'lista recortada — hay más rutas',
     'graph.indexFilesTruncated': 'índice estructural recortado — faltan rutas',
     'graph.unresolvedLanguages':
@@ -1486,6 +1489,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'astatus.archived': 'archivado',
     'catalog.docCanonical': 'Documento canónico en inglés — la variante en español aún no existe',
     'tasks.context': 'Contexto de la tarea',
+    'tasks.contextMethodology': 'Contexto de la tarea — metodología',
     'tasks.request': 'Solicitud',
     'tasks.intent': 'Intención',
     'tasks.authorization': 'Autorización',
