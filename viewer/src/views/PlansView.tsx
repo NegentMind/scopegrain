@@ -14,6 +14,9 @@ import {
   api,
   type MalformedEntry,
   type PlanDocSummary,
+  type PlanMemberBriefFields,
+  type PlanMemberTask,
+  type PlanRiskRegisterEntry,
   type PlanSummary,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -393,6 +396,71 @@ function PlanRow({
   );
 }
 
+function formatRiskEntry(r: PlanRiskRegisterEntry): string {
+  const grades = [r.likelihood, r.impact].filter(Boolean).join('/');
+  const parts = [r.risk];
+  if (grades) parts.push(`(${grades})`);
+  if (r.mitigation) parts.push(`— ${r.mitigation}`);
+  if (r.trigger) parts.push(`trigger: ${r.trigger}`);
+  return parts.join(' ');
+}
+
+// Per-member brief/ext annotations (515): persisted on each V3 plan.tasks
+// entry (PLAN_MEMBER_BRIEF_KEYS + parameterOverrides/instructionPatches)
+// and rendered only when present in the payload — plan.tasks entry first
+// (the stored record), breakdown task as fallback, null/absent skipped.
+function MemberBriefLines({
+  task,
+  stored,
+}: {
+  task: PlanMemberTask;
+  stored?: PlanMemberBriefFields;
+}) {
+  const premortem = stored?.premortem ?? task.premortem;
+  const stopConditions = stored?.stopConditions ?? task.stopConditions;
+  const cynefin = stored?.cynefin ?? task.cynefin;
+  const riskRegister = stored?.riskRegister ?? task.riskRegister;
+  const gateJustification = stored?.gateJustification ?? task.gateJustification;
+  const verifiedEvidence = stored?.verifiedEvidence ?? task.verifiedEvidence;
+  const isItNow = stored?.isItNow ?? task.isItNow;
+  const parameterOverrides =
+    stored?.parameterOverrides ?? task.parameterOverrides;
+  const instructionPatches =
+    stored?.instructionPatches ?? task.instructionPatches;
+  const rows: Array<[string, string]> = [];
+  if (premortem) rows.push(['premortem', premortem]);
+  if (stopConditions && stopConditions.length > 0) {
+    rows.push(['stopConditions', stopConditions.join('; ')]);
+  }
+  if (cynefin) rows.push(['cynefin', cynefin]);
+  if (riskRegister && riskRegister.length > 0) {
+    rows.push(['riskRegister', riskRegister.map(formatRiskEntry).join('; ')]);
+  }
+  if (gateJustification) rows.push(['gateJustification', gateJustification]);
+  if (verifiedEvidence) rows.push(['verifiedEvidence', verifiedEvidence]);
+  if (isItNow) rows.push(['isItNow', isItNow]);
+  if (parameterOverrides && Object.keys(parameterOverrides).length > 0) {
+    rows.push(['parameterOverrides', Object.entries(parameterOverrides)
+      .map(([k, v]) => `${k}=${String(v)}`).join(', ')]);
+  }
+  if (instructionPatches && instructionPatches.length > 0) {
+    rows.push(['instructionPatches', instructionPatches.join('; ')]);
+  }
+  if (rows.length === 0) return null;
+  return (
+    <>
+      {rows.map(([k, v]) => (
+        <span
+          key={k}
+          className="mt-0.5 block text-2xs text-muted-foreground break-words"
+        >
+          <span className="font-mono">{k}:</span> {v}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function PlanDetail({ planKey }: { planKey: string }) {
   const t = useT();
   const locale = useLocale();
@@ -602,6 +670,10 @@ function PlanDetail({ planKey }: { planKey: string }) {
                       {task.rationale}
                     </span>
                   ) : null}
+                  <MemberBriefLines
+                    task={task}
+                    stored={directionByKey.get(task.key)}
+                  />
                 </TableCell>
                 <TableCell>
                   {task.state ? <StateBadge state={task.state} /> : t('common.none')}

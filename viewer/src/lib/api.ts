@@ -390,6 +390,47 @@ export interface PlanMemberBlocking {
   resolution: string | null;
 }
 
+// Closed V3 unions/shapes mirroring the core validators in
+// src/core/plans/index.mjs (TRIAGE_DECISIONS, CYNEFIN_DOMAINS, RISK_GRADES,
+// APPETITES, PLAN_TYPES, validateRiskRegister, validateIoBindings).
+export type PlanTriageDecision = 'do' | 'defer' | 'skip' | 'blocked';
+export type PlanCynefinDomain =
+  | 'clear' | 'complicated' | 'complex' | 'chaotic' | 'confused';
+export type PlanRiskGrade = 'low' | 'medium' | 'high';
+export type PlanAppetite = 'hours' | 'day' | 'days' | 'weeks';
+export type PlanType = 'static' | 'dynamic' | 'hybrid';
+
+export interface PlanRiskRegisterEntry {
+  risk: string;
+  likelihood?: PlanRiskGrade | null;
+  impact?: PlanRiskGrade | null;
+  mitigation?: string | null;
+  trigger?: string | null;
+}
+
+export interface PlanIoBinding {
+  to: string;
+  input: string;
+  from: string;
+  output: string;
+}
+
+// Per-member brief (PLAN_MEMBER_BRIEF_KEYS) plus the two ext annotations
+// named by task 515 (PLAN_MEMBER_EXT_KEYS subset), per
+// validatePlanMemberBrief/validatePlanMemberExt in the core. Absent or null
+// means "not declared" — never invented content.
+export interface PlanMemberBriefFields {
+  premortem?: string | null;
+  stopConditions?: string[] | null;
+  cynefin?: PlanCynefinDomain | null;
+  riskRegister?: PlanRiskRegisterEntry[] | null;
+  gateJustification?: string | null;
+  verifiedEvidence?: string | null;
+  isItNow?: string | null;
+  parameterOverrides?: Record<string, string | number | boolean> | null;
+  instructionPatches?: string[] | null;
+}
+
 // Direction metadata is additive V3 data. On legacy plans these fields are
 // absent; on V3 members they may be explicitly null. Both mean "not declared"
 // for rendering purposes.
@@ -408,14 +449,14 @@ export interface PlanReadiness extends PlanDirectionFields {
   blockedBy: string[];
 }
 
-export interface PlanMemberTask {
+export interface PlanMemberTask extends PlanMemberBriefFields {
   key: string;
   id: string;
   dependsOn: string[];
   title: string | null;
   state: string | null;
   disposition: TaskDisposition | null;
-  triage: string | null;
+  triage: PlanTriageDecision | null;
   triageReason: string | null;
   rationale?: string | null;
   error?: { code: string; message: string } | null;
@@ -450,12 +491,12 @@ export interface PlanStatusDetail {
   runStateError?: { code: string; message: string } | null;
 }
 
-export interface PlanWaveTask extends PlanDirectionFields {
+export interface PlanWaveTask extends PlanDirectionFields, PlanMemberBriefFields {
   key: string;
   id?: string;
   state?: string;
   status?: string;
-  triage?: string;
+  triage?: PlanTriageDecision;
 }
 
 export interface PlanWaveCounts {
@@ -482,7 +523,7 @@ export interface PlanDeclaredWaveMember extends PlanDirectionFields {
   state: string | null;
   status: string;
   blockedBy: string[];
-  triage: string | null;
+  triage: PlanTriageDecision | null;
   triageReason: string | null;
 }
 
@@ -511,7 +552,7 @@ export interface PlanWaves {
     tasks: (string | PlanWaveTask)[];
   }[];
   waveReadiness?: PlanWaveReadiness | null;
-  triaged?: { key: string; triage: string; reason?: string }[];
+  triaged?: { key: string; triage: PlanTriageDecision; reason?: string }[];
   unscheduled?: (string | PlanWaveTask)[];
   closed?: string[];
 }
@@ -564,7 +605,7 @@ export interface PlanSummary extends PlanBreakdown {
   // V3 ext fields the list endpoint already emits (parity with
   // PlanDetail.plan); optional because legacy payloads omit them.
   request?: string | null;
-  planType?: string | null;
+  planType?: PlanType | null;
   trigger?: PlanDetail['plan']['trigger'];
   acceptanceCriteria?: string[] | null;
   deliverables?: PlanDetail['plan']['deliverables'];
@@ -576,7 +617,7 @@ export interface PlanSummary extends PlanBreakdown {
   ttlSeconds?: number | null;
   supersedes?: string | null;
   version?: number | null;
-  ioBindings?: unknown;
+  ioBindings?: PlanIoBinding[] | null;
   directives?: string[] | null;
   sharedContext?: Record<string, string> | null;
   dataClassification?: PlanDetail['plan']['dataClassification'];
@@ -712,21 +753,22 @@ export interface PlanDetail extends PlanBreakdown {
     authorContext: string;
     inputDigest: string;
     tasks: ({ key: string; id: string; dependsOn: string[] }
-      & PlanDirectionFields)[];
+      & PlanDirectionFields & PlanMemberBriefFields)[];
     createdAt: string;
     specId?: string | null;
     designId?: string | null;
-    appetite?: string | null;
-    cynefin?: string | null;
+    appetite?: PlanAppetite | null;
+    cynefin?: PlanCynefinDomain | null;
     // V3 keys (PLAN_V3_KEYS required + PLAN_V3_EXT_KEYS additive in
     // src/core/plans/index.mjs). createKey is deliberately NOT surfaced:
     // it is the creation idempotency token, not plan content. trigger /
     // deliverables / policies mirror the closed core validators.
-    triage?: Record<string, { decision: string; reason?: string | null }> | null;
-    premortem?: unknown;
-    riskRegister?: unknown;
+    triage?: Record<string,
+      { decision: PlanTriageDecision; reason?: string | null }> | null;
+    premortem?: string | null;
+    riskRegister?: PlanRiskRegisterEntry[] | null;
     request?: string | null;
-    planType?: string | null;
+    planType?: PlanType | null;
     trigger?: {
       kind: 'manual' | 'scheduled' | 'event' | 'derived';
       ref: string | null;
@@ -740,7 +782,7 @@ export interface PlanDetail extends PlanBreakdown {
     replanPolicy?: 'strict-abort' | 'insert-remediation' | 'prune-branch' | 'manual' | null;
     autonomyPolicy?: 'full-auto' | 'approve-first' | 'gate-on-critical' | null;
     concurrencyPolicy?: 'allow-parallel' | 'queue' | 'cancel-replace' | null;
-    ioBindings?: unknown;
+    ioBindings?: PlanIoBinding[] | null;
     directives?: string[] | null;
     sharedContext?: Record<string, string> | null;
     dataClassification?: 'public' | 'internal' | 'confidential' | 'pii' | null;

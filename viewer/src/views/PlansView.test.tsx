@@ -399,8 +399,11 @@ describe('PlansView direction metadata', () => {
         planType: 'static',
         executiveSummary: 'Executive summary text',
         acceptanceCriteria: ['tests green', 'docs updated'],
-        premortem: [{ risk: 'rollback pain', likelihood: 'low' }],
-        riskRegister: [{ risk: 'data loss', impact: 'high' }],
+        premortem: 'rollback pain if the migration cannot roll back',
+        riskRegister: [{
+          risk: 'data loss', likelihood: 'low', impact: 'high',
+          mitigation: 'snapshot before migrate', trigger: 'migration start',
+        }],
         triage: { api: { decision: 'do', reason: 'critical path' } },
         trigger: { kind: 'scheduled', ref: 'weekly' },
         deliverables: [{ path: 'dist/out', mustExist: true }],
@@ -408,7 +411,7 @@ describe('PlansView direction metadata', () => {
         directives: ['ship on Fridays'],
         sharedContext: { team: 'release' },
         dataClassification: 'internal' as const,
-        ioBindings: { inputs: ['src'] },
+        ioBindings: [{ to: 'api', input: 'schema', from: 'base', output: 'ddl' }],
         version: 1,
         standingAuthorizations: [{
           id: 'auth-main', actor: 'owner', reference: 'owner session',
@@ -447,7 +450,8 @@ describe('PlansView direction metadata', () => {
     expect(screen.getByText('ship on Fridays')).toBeInTheDocument();
     expect(screen.getByText(/team: release/)).toBeInTheDocument();
     expect(screen.getByText('internal')).toBeInTheDocument();
-    expect(screen.getByText(/"inputs": \[/)).toBeInTheDocument();
+    expect(screen.getByText(/"to": "api"/)).toBeInTheDocument();
+    expect(screen.getByText(/"output": "ddl"/)).toBeInTheDocument();
     // version:1 is the server default, not declared content: no row.
     expect(screen.queryByText('version')).toBeNull();
     // Standing authorizations listed, not only counted.
@@ -477,13 +481,13 @@ describe('PlansView direction metadata', () => {
           rationale: 'foundation first',
         }
         : i === 2
-          ? { ...task, triage: 'deferred', triageReason: 'waiting on vendor' }
+          ? { ...task, triage: 'defer', triageReason: 'waiting on vendor' }
           : task)),
       waves: {
         plan: { key: 'direction-plan', title: 'Directional release' },
         closed: ['base'],
         unscheduled: ['residual'],
-        triaged: [{ key: 'residual', triage: 'deferred', reason: 'waiting on vendor' }],
+        triaged: [{ key: 'residual', triage: 'defer', reason: 'waiting on vendor' }],
         waves: [{
           wave: 1,
           parallel: true,
@@ -493,7 +497,7 @@ describe('PlansView direction metadata', () => {
           }],
           tasks: [{
             key: 'base', id: 'task-base', state: 'CLOSE',
-            status: 'closed', triage: 'done-already',
+            status: 'closed', triage: 'do',
           }],
         }],
         waveReadiness: null,
@@ -533,15 +537,107 @@ describe('PlansView direction metadata', () => {
     // Legacy waves: lanes + parallel width + chip status/triage.
     expect(screen.getByText(/backend.*×2/)).toBeInTheDocument();
     expect(screen.getAllByText(/· closed/).length).toBeGreaterThan(0);
-    expect(screen.getByText('done-already')).toBeInTheDocument();
+    expect(screen.getAllByText('do').length).toBeGreaterThan(0);
     // runState: remaining task keys + checkpoint lines.
     expect(screen.getByText(/Remaining tasks/)).toBeInTheDocument();
     expect(screen.getByText(/api, residual/)).toBeInTheDocument();
     expect(screen.getByText(/33% · 1\/3/)).toBeInTheDocument();
     expect(screen.getAllByText(/closed: base/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Unscheduled: residual/)).toBeInTheDocument();
-    expect(screen.getAllByText(/residual: deferred/).length)
+    expect(screen.getAllByText(/residual: defer/).length)
       .toBeGreaterThan(0);
+  });
+
+  it('renders per-member brief/ext fields from plan.tasks when present (515)', async () => {
+    const user = userEvent.setup();
+    const detail: PlanDetail = {
+      ...DIRECTION_DETAIL,
+      plan: {
+        ...DIRECTION_DETAIL.plan,
+        tasks: DIRECTION_DETAIL.plan.tasks.map((task, i) => (i === 1
+          ? {
+            ...task,
+            premortem: 'member premortem: rollback may strand api',
+            stopConditions: ['stop if api migration stalls'],
+            cynefin: 'chaotic' as const,
+            riskRegister: [{
+              risk: 'member risk: data loss',
+              likelihood: 'medium' as const,
+              impact: 'high' as const,
+              mitigation: 'snapshot first',
+              trigger: 'disk pressure',
+            }],
+            gateJustification: 'member gate justification text',
+            verifiedEvidence: 'member verified evidence text',
+            isItNow: 'member is-it-now text',
+            parameterOverrides: { retries: 3, mode: 'strict' },
+            instructionPatches: ['member patch: run migrations serially'],
+          }
+          : task)),
+      },
+    };
+    mockPlansApis(DIRECTION_SUMMARY, detail);
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /direction-plan/i }));
+
+    expect(await screen.findByText(/member premortem/)).toBeInTheDocument();
+    expect(screen.getByText(/stop if api migration stalls/)).toBeInTheDocument();
+    expect(screen.getByText(/chaotic/)).toBeInTheDocument();
+    expect(screen.getByText(/member risk: data loss/)).toBeInTheDocument();
+    expect(screen.getByText(/snapshot first/)).toBeInTheDocument();
+    expect(screen.getByText(/member gate justification text/)).toBeInTheDocument();
+    expect(screen.getByText(/member verified evidence text/)).toBeInTheDocument();
+    expect(screen.getByText(/member is-it-now text/)).toBeInTheDocument();
+    expect(screen.getByText(/retries=3/)).toBeInTheDocument();
+    expect(screen.getByText(/mode=strict/)).toBeInTheDocument();
+    expect(screen.getByText(/run migrations serially/)).toBeInTheDocument();
+    // Only the carrying member shows the brief line.
+    expect(screen.getAllByText(/member premortem/).length).toBe(1);
+  });
+
+  it('shows remainingTasks in the non-persisted runState branch (515)', async () => {
+    const user = userEvent.setup();
+    const detail: PlanDetail = {
+      ...DIRECTION_DETAIL,
+      runState: {
+        persisted: false,
+        path: '.scopegrain/runs/direction-plan.json',
+        run: null,
+        resume: {
+          totalTasks: 3, completedTasks: 1,
+          remainingTasks: ['api', 'residual'],
+          remainingWaves: 2, percent: 33,
+          completedSinceLastCheckpoint: [],
+          complete: false,
+        },
+      },
+    };
+    mockPlansApis(DIRECTION_SUMMARY, detail);
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /direction-plan/i }));
+
+    expect(await screen.findByText(/No persisted run checkpoint yet/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Remaining tasks/)).toBeInTheDocument();
+    expect(screen.getAllByText(/api, residual/).length).toBeGreaterThan(0);
+  });
+
+  it('shows the version row when version > 1 (515)', async () => {
+    const user = userEvent.setup();
+    const detail: PlanDetail = {
+      ...DIRECTION_DETAIL,
+      plan: { ...DIRECTION_DETAIL.plan, version: 2 },
+    };
+    mockPlansApis(DIRECTION_SUMMARY, detail);
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /direction-plan/i }));
+
+    expect(await screen.findByText('version')).toBeInTheDocument();
+    expect(screen.getByText('version').parentElement?.textContent)
+      .toContain('2');
   });
 });
 
