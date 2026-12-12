@@ -19,7 +19,7 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 181 subcomandos registrados en 47 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 184 subcomandos registrados en 47 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 43 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 10 de escritura (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 40 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
@@ -83,6 +83,7 @@ ejecución).
 | `journal list/show` | Operaciones y eventos; resuelve `operations/` + `archive/operations/` |
 | `journal recover` | Finaliza o abandona una operación interrumpida (crash recovery, nunca replay) |
 | `journal compact` | Archiva ops terminales a `archive/operations/` (rename atómico, idempotente, procedencia intacta); `--retire-pending --reason TEXT` retira ademas las committed sin proyectar con recibo en `archive/retirements/` |
+| `journal legal-hold place/list/release` | Marca de conservacion por operacion sobre la API core (bloquea archivar/retirar/desindexar en compact); `release` exige digest esperado + owner/reference/reason y deja recibo auditado |
 
 ### 2.5 Records owned (cadena de propiedad criptográfica)
 

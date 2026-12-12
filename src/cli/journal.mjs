@@ -87,7 +87,7 @@ export async function cmdJournal(sub, positional, flags, io) {
     return result;
   }
   const { bindWorkspace, getWorkspace } = await import('../core/workspaces.mjs');
-  const { getJournalOperation, listJournalPending, prepareJournalRecovery, recoverJournalOperation, compactJournal, countJournalPending, previewJournalCompaction } = await import('../core/journal.mjs');
+  const { getJournalOperation, listJournalPending, prepareJournalRecovery, recoverJournalOperation, compactJournal, countJournalPending, previewJournalCompaction, getJournalLegalHold, listJournalLegalHolds, placeJournalLegalHold, releaseJournalLegalHold } = await import('../core/journal.mjs');
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
@@ -208,6 +208,53 @@ export async function cmdJournal(sub, positional, flags, io) {
     }
     return { mode: 'applied', applied: true,
       ...compactJournal(bound, { retirePending, reason: reason ?? null }) };
+  }
+  // Legal hold operator surface (task 680) over the task-444 core API:
+  // validation stays in the core (typed JOURNAL_LEGAL_HOLD_* errors);
+  // the dry-run previews below only read current state through
+  // getJournalLegalHold and never write.
+  if (sub === 'legal-hold list') return listJournalLegalHolds(bound);
+  if (sub === 'legal-hold place' || sub === 'legal-hold release') {
+    const operationId = positional[0];
+    const owner = requireFlag(flags, '--owner');
+    const reference = requireFlag(flags, '--reference');
+    const reason = requireFlag(flags, '--reason');
+    if (sub === 'legal-hold place') {
+      if (!flags['--apply']) {
+        if (getJournalLegalHold(bound, operationId)) {
+          throw err('JOURNAL_LEGAL_HOLD_EXISTS',
+            'operation already has a legal hold');
+        }
+        return {
+          mode: 'dry-run', applied: false,
+          plan: { verb: 'journal legal-hold place', operationId,
+            owner, reference, reason },
+        };
+      }
+      return { mode: 'applied', applied: true,
+        ...placeJournalLegalHold(bound, operationId,
+          { owner, reference, reason }) };
+    }
+    const expectedHoldDigest = requireFlag(flags, '--expected-hold-digest');
+    if (!flags['--apply']) {
+      const existing = getJournalLegalHold(bound, operationId);
+      if (!existing) {
+        throw err('JOURNAL_LEGAL_HOLD_NOT_FOUND',
+          'operation has no legal hold to release');
+      }
+      if (existing.holdDigest !== expectedHoldDigest) {
+        throw err('JOURNAL_LEGAL_HOLD_CONFLICT',
+          'legal hold digest mismatch; hold remains in force');
+      }
+      return {
+        mode: 'dry-run', applied: false,
+        plan: { verb: 'journal legal-hold release', operationId,
+          owner, reference, reason, expectedHoldDigest },
+      };
+    }
+    return { mode: 'applied', applied: true,
+      ...releaseJournalLegalHold(bound, operationId,
+        { owner, reference, reason, expectedHoldDigest }) };
   }
   const input = readInputFile(requireFlag(flags, '--input'), 'journal recovery input');
   return flags['--apply']

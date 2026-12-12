@@ -159,6 +159,23 @@ de auditoria en `legal-hold-releases/` antes de retirar la marca. Un
 registro de hold malformado hace fallar la compactacion cerrada
 (`JOURNAL_MALFORMED`): nunca se interpreta como ausencia de hold.
 
+La superficie de operador sobre esa API core son los verbos
+`journal legal-hold place`, `journal legal-hold list` y
+`journal legal-hold release`, con la validacion tipada del core sin
+duplicar: `place` exige operacion existente y deja `JOURNAL_LEGAL_HOLD_EXISTS`
+si ya hay marca; `list` devuelve las marcas vigentes con su `holdDigest`;
+`release` exige `--expected-hold-digest` mas `--owner`, `--reference` y
+`--reason`, y un digest erroneo falla con `JOURNAL_LEGAL_HOLD_CONFLICT`
+sin retirar la marca. Como el resto de verbos mutantes del journal,
+`place` y `release` previsualizan sin escribir hasta `--apply`; `list`
+es siempre de lectura.
+
+```text
+scopegrain journal legal-hold place OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT [--apply]
+scopegrain journal legal-hold list --project PATH [--config REL]
+scopegrain journal legal-hold release OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT --expected-hold-digest HEX [--apply]
+```
+
 ## Proyeccion opcional y retiro local
 
 El unico `ack` normal lo produce la proyeccion a VantaDB. Si el proyecto no

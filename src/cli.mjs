@@ -83,6 +83,9 @@ export const COMMANDS = {
   'journal export-telemetry': COMMAND_SPECS['journal export-telemetry'],
   'journal verify-telemetry': COMMAND_SPECS['journal verify-telemetry'],
   'journal compact': COMMAND_SPECS['journal compact'],
+  'journal legal-hold place': COMMAND_SPECS['journal legal-hold place'],
+  'journal legal-hold list': COMMAND_SPECS['journal legal-hold list'],
+  'journal legal-hold release': COMMAND_SPECS['journal legal-hold release'],
   'migration create': COMMAND_SPECS['migration create'],
   'migration list': COMMAND_SPECS['migration list'],
   'migration show': COMMAND_SPECS['migration show'],
@@ -266,6 +269,7 @@ const VALUE_FLAGS = new Set([
   '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
+  '--owner', '--expected-hold-digest',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -397,7 +401,14 @@ export async function run(argv, io) {
     let cmdKey;
     let spec;
     let aliasCommand = null;
-    if (FAMILIES.has(positional[0])) {
+    const threeKey = positional.length >= 3
+      ? positional.slice(0, 3).join(' ') : null;
+    if (threeKey !== null && Object.hasOwn(COMMAND_SPECS, threeKey)) {
+      // Longest match wins: three-token verbs (journal legal-hold place)
+      // bind before the two-token family reading of the same prefix.
+      cmdKey = threeKey;
+      spec = COMMAND_SPECS[cmdKey];
+    } else if (FAMILIES.has(positional[0])) {
       cmdKey = `${positional[0]} ${positional[1] || ''}`.trim();
       spec = COMMAND_SPECS[cmdKey];
     } else if (Object.hasOwn(COMMAND_SPECS, positional[0])) {
@@ -468,8 +479,7 @@ export async function run(argv, io) {
       }
     }
     const isAlias = aliasCommand !== null;
-    const grouped = FAMILIES.has(positional[0]);
-    const rest = grouped ? positional.slice(2) : positional.slice(1);
+    const rest = positional.slice(cmdKey.split(' ').length);
     const [minP, maxP] = spec.pos === -1 ? [0, 1] : [spec.pos, spec.pos];
     if (rest.length < minP || rest.length > maxP) {
       throw err('INVALID_ARGS',

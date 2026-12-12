@@ -524,14 +524,25 @@ function tokens(s) {
 // Credits a real verb when a code span's longest verb prefix matches.
 // Alternation notation expands here too (`task create|list` credits
 // both) so an inline span cannot sink verbs into `undocumented`.
+// Longest match mirrors the dispatcher: a three-token verb
+// (`journal legal-hold place`) credits whole, with 2-token and 1-token
+// fallbacks when no longer verb matches (task 680).
 function creditSpan(span, verbs, referenced) {
   const tok = tokens(span);
   if (tok.length === 0) return;
   const second = tok.length >= 2 ? expandAlternates(tok[1]) : [null];
+  const third = tok.length >= 3 ? expandAlternates(tok[2]) : [null];
   for (const a of expandAlternates(tok[0])) {
     let paired = false;
     for (const b of second) {
-      if (b !== null && verbs.has(`${a} ${b}`)) {
+      if (b === null) continue;
+      for (const c of third) {
+        if (c !== null && verbs.has(`${a} ${b} ${c}`)) {
+          referenced.add(`${a} ${b} ${c}`);
+          paired = true;
+        }
+      }
+      if (verbs.has(`${a} ${b}`)) {
         referenced.add(`${a} ${b}`);
         paired = true;
       }
@@ -567,11 +578,27 @@ function creditInvocation(args, verbs, firstWords, referenced, stale) {
   const t1Alts = expandAlternates(t1);
   const t2Alts = (tok.length >= 2 && tok[1].includes('|'))
     ? expandAlternates(tok[1]) : [tok[1]];
+  const t3Alts = (tok.length >= 3 && tok[2].includes('|'))
+    ? expandAlternates(tok[2]) : [tok[2]];
   const candidates = [];
   for (const a of t1Alts) {
     for (const b of t2Alts) {
-      candidates.push(
-        firstWords.has(a) && b && !b.startsWith('-') ? `${a} ${b}` : a);
+      // Longest match first, mirroring the dispatcher: a real
+      // three-token verb credits whole (never the 2-token prefix as
+      // stale); otherwise fall back to the 2-token candidate, so a
+      // two-token verb followed by a positional stays clean and an
+      // invented third token credits no nonexistent verb (task 680).
+      let triple = null;
+      if (firstWords.has(a) && b && !b.startsWith('-') && tok.length >= 3) {
+        for (const c of t3Alts) {
+          if (c && !c.startsWith('-') && verbs.has(`${a} ${b} ${c}`)) {
+            triple = `${a} ${b} ${c}`;
+            break;
+          }
+        }
+      }
+      candidates.push(triple ?? (firstWords.has(a) && b && !b.startsWith('-')
+        ? `${a} ${b}` : a));
     }
   }
   for (const candidate of candidates) {

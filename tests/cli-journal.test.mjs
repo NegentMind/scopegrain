@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -256,5 +257,144 @@ test('journal commands reject missing flags, extra args and invalid bounded JSON
       '--config', f.configRel, '--input', input, '--apply']);
     assert.equal(oversized.output.code, 'INPUT_TOO_LARGE');
     assert.equal(fs.existsSync(path.join(f.journal, 'operations', r.operationId, 'recovery.json')), false);
+  } finally { cleanup(f.dir); }
+});
+
+test('journal legal-hold place/list/release gate compact through the CLI (task 680)', async () => {
+  const f = fixture();
+  try {
+    const r = applyJournaledCreation(f.bound, [change(f, 'held-item')]);
+    const op = r.operationId;
+    const base = ['--project', f.dir, '--config', f.configRel];
+    const actor = ['--owner', 'owner', '--reference', 'case-680'];
+
+    // Help surfaces the three verbs with their exact usages.
+    const help = await call(['--help']);
+    assert.equal(help.code, 0);
+    const usages = help.output.commands.map((c) => c.command);
+    assert.ok(usages.includes('journal legal-hold place OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT [--apply]'));
+    assert.ok(usages.includes('journal legal-hold list --project PATH [--config REL]'));
+    assert.ok(usages.includes('journal legal-hold release OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT --expected-hold-digest HEX [--apply]'));
+
+    // Dry-run place previews without writing the hold mark.
+    const dryPlace = await call(['journal', 'legal-hold', 'place', op, ...base,
+      ...actor, '--reason', 'litigation preservation']);
+    assert.equal(dryPlace.code, 0);
+    assert.equal(dryPlace.output.mode, 'dry-run');
+    assert.equal(dryPlace.output.applied, false);
+    assert.equal(dryPlace.output.plan.verb, 'journal legal-hold place');
+    assert.equal(dryPlace.output.plan.operationId, op);
+    assert.equal(fs.existsSync(path.join(f.journal, 'legal-holds', `${op}.json`)), false);
+
+    // Applied place writes the mark; a second place is a typed conflict.
+    const placed = await call(['journal', 'legal-hold', 'place', op, ...base,
+      ...actor, '--reason', 'litigation preservation', '--apply']);
+    assert.equal(placed.code, 0);
+    assert.equal(placed.output.mode, 'applied');
+    assert.equal(placed.output.applied, true);
+    assert.equal(placed.output.operationId, op);
+    assert.match(placed.output.holdDigest, /^[0-9a-f]{64}$/);
+    const again = await call(['journal', 'legal-hold', 'place', op, ...base,
+      ...actor, '--reason', 'again', '--apply']);
+    assert.equal(again.code, 1);
+    assert.equal(again.output.code, 'JOURNAL_LEGAL_HOLD_EXISTS');
+
+    // List reflects the standing mark.
+    const listed = await call(['journal', 'legal-hold', 'list', ...base]);
+    assert.equal(listed.code, 0);
+    assert.equal(listed.output.length, 1);
+    assert.equal(listed.output[0].operationId, op);
+    assert.equal(listed.output[0].holdDigest, placed.output.holdDigest);
+    assert.equal(listed.output[0].record.reason, 'litigation preservation');
+    assert.equal(listed.output[0].record.reference, 'case-680');
+
+    // Compact preview reports held > 0 and applied compact leaves it intact.
+    const preview = await call(['journal', 'compact', ...base]);
+    assert.equal(preview.code, 0);
+    assert.equal(preview.output.plan.held, 1);
+    const compacted = await call(['journal', 'compact', ...base,
+      '--retire-pending', '--reason', 'drain outbox', '--apply']);
+    assert.equal(compacted.code, 0);
+    assert.deepEqual(compacted.output.held, [op]);
+    assert.deepEqual(compacted.output.retired, []);
+    assert.deepEqual(compacted.output.archived, []);
+    assert.equal(fs.existsSync(path.join(f.journal, 'archive/operations', op)), false);
+    assert.ok(fs.existsSync(path.join(f.journal, 'operations', op)));
+
+    // Dry-run release previews without lifting the hold.
+    const dryRelease = await call(['journal', 'legal-hold', 'release', op, ...base,
+      ...actor, '--reason', 'case closed',
+      '--expected-hold-digest', placed.output.holdDigest]);
+    assert.equal(dryRelease.code, 0);
+    assert.equal(dryRelease.output.mode, 'dry-run');
+    assert.equal(dryRelease.output.applied, false);
+    assert.equal((await call(['journal', 'legal-hold', 'list', ...base])).output.length, 1);
+
+    // Wrong digest: typed conflict, hold stands, no audit receipt.
+    const wrongDigest = await call(['journal', 'legal-hold', 'release', op, ...base,
+      ...actor, '--reason', 'case closed',
+      '--expected-hold-digest', '0'.repeat(64), '--apply']);
+    assert.equal(wrongDigest.code, 1);
+    assert.equal(wrongDigest.output.code, 'JOURNAL_LEGAL_HOLD_CONFLICT');
+    assert.equal((await call(['journal', 'legal-hold', 'list', ...base])).output.length, 1);
+    assert.equal(fs.existsSync(path.join(f.journal, 'legal-hold-releases')), false);
+
+    // Correct digest: audited receipt, mark lifted, compact includes the op.
+    const released = await call(['journal', 'legal-hold', 'release', op, ...base,
+      ...actor, '--reason', 'case closed',
+      '--expected-hold-digest', placed.output.holdDigest, '--apply']);
+    assert.equal(released.code, 0);
+    assert.equal(released.output.mode, 'applied');
+    assert.equal(released.output.applied, true);
+    assert.equal(released.output.holdDigest, placed.output.holdDigest);
+    assert.deepEqual((await call(['journal', 'legal-hold', 'list', ...base])).output, []);
+    const receipts = fs.readdirSync(path.join(f.journal, 'legal-hold-releases'));
+    assert.equal(receipts.length, 1);
+    const receipt = JSON.parse(fs.readFileSync(
+      path.join(f.journal, 'legal-hold-releases', receipts[0]), 'utf8'));
+    assert.equal(receipt.operationId, op);
+    assert.equal(receipt.holdDigest, placed.output.holdDigest);
+    assert.equal(receipt.reason, 'case closed');
+    const after = await call(['journal', 'compact', ...base,
+      '--retire-pending', '--reason', 'drain outbox', '--apply']);
+    assert.equal(after.code, 0);
+    assert.deepEqual(after.output.retired, [op]);
+    assert.deepEqual(after.output.held, []);
+  } finally { cleanup(f.dir); }
+});
+
+test('journal legal-hold verbs fail typed without effects on bad targets (task 680)', async () => {
+  const f = fixture();
+  try {
+    const r = applyJournaledCreation(f.bound, [change(f, 'free-item')]);
+    const op = r.operationId;
+    const missing = crypto.randomUUID();
+    const base = ['--project', f.dir, '--config', f.configRel];
+    const actor = ['--owner', 'owner', '--reference', 'case-680',
+      '--reason', 'preservation'];
+    const before = tree(f.dir);
+
+    const placeMissing = await call(['journal', 'legal-hold', 'place', missing,
+      ...base, ...actor, '--apply']);
+    assert.equal(placeMissing.code, 1);
+    assert.equal(placeMissing.output.code, 'JOURNAL_NOT_FOUND');
+
+    const releaseFree = await call(['journal', 'legal-hold', 'release', op,
+      ...base, ...actor, '--expected-hold-digest', '0'.repeat(64), '--apply']);
+    assert.equal(releaseFree.code, 1);
+    assert.equal(releaseFree.output.code, 'JOURNAL_LEGAL_HOLD_NOT_FOUND');
+
+    const noOwner = await call(['journal', 'legal-hold', 'place', op, ...base,
+      '--reference', 'case-680', '--reason', 'preservation', '--apply']);
+    assert.equal(noOwner.code, 2);
+    assert.equal(noOwner.output.code, 'INVALID_ARGS');
+
+    const badDigest = await call(['journal', 'legal-hold', 'release', op, ...base,
+      ...actor, '--expected-hold-digest', 'not-a-digest', '--apply']);
+    assert.equal(badDigest.code, 1);
+    assert.equal(badDigest.output.code, 'INVALID_JOURNAL_INPUT');
+
+    assert.deepEqual(tree(f.dir), before);
+    assert.deepEqual((await call(['journal', 'legal-hold', 'list', ...base])).output, []);
   } finally { cleanup(f.dir); }
 });

@@ -24,7 +24,7 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 181 registered subcommands across 47 dispatcher families, lazy per-command imports | Human and agent |
+| CLI `bin/scopegrain.mjs` | 184 registered subcommands across 47 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 43 `scopegrain_*` tools: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 10 writers (8 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 40 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 16 views, React 19 + TS + Vite + Tailwind | Read-only, human |
@@ -83,6 +83,7 @@ every run).
 | `journal list/show` | Operations and events; resolves `operations/` + `archive/operations/` |
 | `journal recover` | Finalizes or abandons an interrupted operation (crash recovery, never replay) |
 | `journal compact` | Archives terminal ops to `archive/operations/` (atomic rename, idempotent, provenance intact); `--retire-pending --reason TEXT` also retires committed-but-unprojected ops with a receipt in `archive/retirements/` |
+| `journal legal-hold place/list/release` | Per-operation preservation mark over the core API (blocks archive/retire/deindex in compact); `release` requires the expected digest plus owner/reference/reason and leaves an audited receipt |
 
 ### 2.5 Owned records (cryptographic ownership chain)
 

@@ -160,6 +160,23 @@ audit receipt under `legal-hold-releases/` before removing the mark. A
 malformed hold record makes compaction fail closed
 (`JOURNAL_MALFORMED`): it is never read as absence of a hold.
 
+The operator surface over that core API is the `journal legal-hold place`,
+`journal legal-hold list` and `journal legal-hold release` verbs, with
+the core's typed validation unduplicated: `place` requires an existing
+operation and raises `JOURNAL_LEGAL_HOLD_EXISTS` when a mark already
+stands; `list` returns the standing marks with their `holdDigest`;
+`release` requires `--expected-hold-digest` plus `--owner`,
+`--reference` and `--reason`, and a wrong digest fails with
+`JOURNAL_LEGAL_HOLD_CONFLICT` without lifting the mark. Like the other
+mutating journal verbs, `place` and `release` preview without writing
+until `--apply`; `list` is always read-only.
+
+```text
+scopegrain journal legal-hold place OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT [--apply]
+scopegrain journal legal-hold list --project PATH [--config REL]
+scopegrain journal legal-hold release OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT --expected-hold-digest HEX [--apply]
+```
+
 ## Optional projection and local retirement
 
 The only normal `ack` comes from the VantaDB projection. When the project

@@ -72,6 +72,20 @@ export const COMMAND_SPECS = {
     pos: 0,
     usage: 'journal compact --project PATH [--config REL] [--retire-pending --reason TEXT] [--apply]',
   },
+  'journal legal-hold place': {
+    flags: ['--project', '--config', '--owner', '--reference', '--reason',
+      '--apply'], pos: 1,
+    usage: 'journal legal-hold place OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT [--apply]',
+  },
+  'journal legal-hold list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'journal legal-hold list --project PATH [--config REL]',
+  },
+  'journal legal-hold release': {
+    flags: ['--project', '--config', '--owner', '--reference', '--reason',
+      '--expected-hold-digest', '--apply'], pos: 1,
+    usage: 'journal legal-hold release OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT --expected-hold-digest HEX [--apply]',
+  },
   'migration create': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,
     usage: 'migration create --project PATH --input FILE [--apply]',
@@ -883,7 +897,7 @@ export function helpResult() {
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize; a mutating verb that binds its project this way adds top-level projectRoot + projectRootSource:"ancestor" to its preview and applied JSON (explicit --project and read-only verbs add nothing)',
       'JSON creation previews do not reserve IDs; use IDs returned by --apply',
       'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
-      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition/activate/deactivate/doc, checklist mark, goal create/transition, memory add, journal compact/checkpoint/export-anchor, report save, helper install, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
+      'mutating verbs preview as {mode:"dry-run",plan|task} unless --apply; this includes task create (both forms), meta/disposition/note/step/transition/activate/deactivate/doc, checklist mark, goal create/transition, memory add, journal compact/checkpoint/export-anchor, journal legal-hold place/release, report save, helper install, constitution set, dist bundle-uninstall/extension-remove/preset-remove and vantadb sync/reinforce/distill/sync-memory/sync-persona',
       'intake.mode (off|capture|suggest|auto) lives in .scopegrain/config.json under "intake"; edit the key directly — it is not an interactive wizard question and init --answers does not carry it',
       'Methodology checks and stored approvals are not native tool permissions',
       '--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it',

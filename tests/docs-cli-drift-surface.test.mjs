@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkDocsCliDrift, extractCliFlags, extractMcpToolNames,
-  headingSignature, scanDocSurface,
+  headingSignature, scanDocSurface, scanDocText,
 } from '../src/core/docs-cli-drift.mjs';
 import { cleanup, makeTempDir, writeFile } from './helpers.mjs';
 
@@ -322,4 +322,31 @@ test('a clean doc set reports no drift at all', () => {
     cleanup(inst);
     cleanup(proj);
   }
+});
+
+test('scanDocText longest-match credits three-token verbs with 2-token fallback (task 680)', () => {
+  const verbs = new Set(['journal show', 'journal legal-hold place',
+    'journal legal-hold list', 'journal legal-hold release']);
+  const doc = [
+    '```text',
+    'scopegrain journal legal-hold place OPERATION --project PATH --apply',
+    'scopegrain journal legal-hold list --project PATH',
+    'scopegrain journal show 11111111-2222-4333-8444-555555555555 --project PATH',
+    '```',
+    'The `journal legal-hold release` verb lifts a mark.',
+    'An invented third token: `scopegrain journal show inventedverb --project PATH`.',
+  ].join('\n');
+  const { referenced, stale } = scanDocText(doc, verbs);
+  // Real three-token invocations credit the full verb, never stale 2-token.
+  assert.ok(referenced.has('journal legal-hold place'), `referenced: ${[...referenced]}`);
+  assert.ok(referenced.has('journal legal-hold list'), `referenced: ${[...referenced]}`);
+  assert.ok(!stale.has('journal legal-hold'), `stale: ${[...stale]}`);
+  // Prose span crediting: the bare three-token mention also credits.
+  assert.ok(referenced.has('journal legal-hold release'), `referenced: ${[...referenced]}`);
+  // Two-token verb with a positional falls back to the 2-token candidate.
+  assert.ok(referenced.has('journal show'), `referenced: ${[...referenced]}`);
+  assert.ok(!stale.has('journal show'), `stale: ${[...stale]}`);
+  // An invented third token credits nothing beyond the real 2-token verb.
+  assert.ok(!referenced.has('journal show inventedverb'));
+  assert.ok(!stale.has('journal show inventedverb'), `stale: ${[...stale]}`);
 });

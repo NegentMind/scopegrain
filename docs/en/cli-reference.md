@@ -28,6 +28,9 @@ own section keep that section in this document.
 | `journal show` | [journal-recovery](../journal-recovery.md) |
 | `journal recover` | [journal-recovery](../journal-recovery.md) |
 | `journal compact` | [journal-recovery](../journal-recovery.md) |
+| `journal legal-hold place` | [journal-recovery](../journal-recovery.md) |
+| `journal legal-hold list` | [journal-recovery](../journal-recovery.md) |
+| `journal legal-hold release` | [journal-recovery](../journal-recovery.md) |
 | `vantadb status` | [vantadb](../vantadb.md) |
 | `vantadb get` | [vantadb](../vantadb.md) |
 | `vantadb search` | [vantadb](../vantadb.md) |
