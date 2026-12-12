@@ -106,7 +106,9 @@ test('a gate error (no active task) is recorded as decision=error with task=null
     assert.equal(entry.taskId, null);
     assert.equal(entry.taskSlug, null);
     assert.equal(entry.host, 'opencode');
-    assert.deepEqual(entry.paths, [path.join(dir, 'src', 'a.txt')]);
+    // Task 644(3): a contained absolute path is normalized to the same
+    // root-relative form the ok path records (no raw absolute leak).
+    assert.deepEqual(entry.paths, ['src/a.txt']);
     assert.equal(entry.error.code, 'INVALID_ARGS');
     assert.match(entry.error.message, /no active task/);
   } finally { cleanup(dir); }
@@ -215,6 +217,77 @@ test('rotation archives a full segment and the chain continues across segments',
     assert.equal(read.entries.length, 5);
     assert.equal(read.entries.at(-1).decision, 'deny');
     assert.deepEqual(read.entries.at(-1).paths, ['src/after-rotation.txt']);
+  } finally { cleanup(dir); }
+});
+
+test('task 644(3): an error entry keeps the raw path only when it escapes the root', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  try {
+    const outside = path.join(dir, '..', 'outside-gate.txt');
+    const io = fakeIO();
+    assert.equal(await run(
+      ['task', 'gate', '--project', dir, '-', 'edit',
+        '--path', outside, '--host', 'opencode'], io), 2);
+    const read = readGateDecisions(ctx, { tail: 10 });
+    assert.equal(read.entries.length, 1);
+    assert.equal(read.entries[0].decision, 'error');
+    // Not contained in the root: there is no root-relative form, so the
+    // raw value is the evidence of the escape attempt and is kept.
+    assert.deepEqual(read.entries[0].paths, [outside]);
+  } finally { cleanup(dir); }
+});
+
+test('task 644(1): a crash after rotation does not break the chain on the next append', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  try {
+    const seed = (prevHash, p) => {
+      const base = {
+        schemaVersion: 1, at: '2026-12-11T00:00:00.000Z', taskId: null,
+        taskSlug: null, host: 'cli', action: 'edit', paths: [p],
+        decision: 'allow', reason: null, error: null, prevHash,
+      };
+      return { ...base, hash: canonicalDigest(base) };
+    };
+    const active = gateDecisionsPath(ctx);
+    const archiveDir = path.join(
+      dir, '.scopegrain', 'state', 'gate-decisions', 'archive');
+    fs.mkdirSync(path.dirname(active), { recursive: true });
+    fs.mkdirSync(archiveDir, { recursive: true });
+    const first = seed(GATE_DECISIONS_GENESIS, 'src/before-crash-1.txt');
+    const second = seed(first.hash, 'src/before-crash-2.txt');
+    fs.writeFileSync(active, `${JSON.stringify(first)}\n${JSON.stringify(second)}\n`);
+    // Simulate the crash window: the segment was rotated to the archive
+    // but the process died before writing the first line of the new
+    // segment — no active file exists.
+    fs.renameSync(active, path.join(
+      archiveDir, 'gate-decisions-2026-12-11T00-00-00-000Z-a1b2c3.jsonl'));
+    appendGateDecision(ctx, {
+      taskId: null, taskSlug: null, host: 'cli', action: 'edit',
+      paths: ['src/after-crash.txt'], decision: 'deny', reason: null,
+      error: null,
+    });
+    let read = readGateDecisions(ctx, { tail: 10, archives: true });
+    assert.equal(read.chain.ok, true);
+    assert.equal(read.entries.at(-1).prevHash, second.hash);
+    assert.deepEqual(read.entries.at(-1).paths, ['src/after-crash.txt']);
+
+    // Same window, variant: an empty active segment was created (open
+    // 'a') before the crash. Rotate the post-crash line as segment 2,
+    // leave an empty active file, and the next append must still chain
+    // from that line's hash, not from genesis.
+    const afterCrash = read.entries.at(-1);
+    fs.renameSync(active, path.join(
+      archiveDir, 'gate-decisions-2026-12-11T00-02-00-000Z-0a1b2c.jsonl'));
+    fs.writeFileSync(active, ''); // crash after creating the empty segment
+    appendGateDecision(ctx, {
+      taskId: null, taskSlug: null, host: 'cli', action: 'edit',
+      paths: ['src/after-empty.txt'], decision: 'allow', reason: null,
+      error: null,
+    });
+    read = readGateDecisions(ctx, { tail: 10, archives: true });
+    assert.equal(read.chain.ok, true);
+    assert.equal(read.entries.at(-1).prevHash, afterCrash.hash);
+    assert.deepEqual(read.entries.at(-1).paths, ['src/after-empty.txt']);
   } finally { cleanup(dir); }
 });
 

@@ -22,7 +22,13 @@
 //   segment moves whole and immutable to
 //   <paths.state>/gate-decisions/archive/gate-decisions-<stamp>-<rand>.jsonl
 //   and is never deleted by the harness; archival/deletion beyond
-//   rotation is the operator's, outside these declared paths;
+//   rotation is the operator's, outside these declared paths. The
+//   record about to be written is built BEFORE the rename, and a
+//   crash inside the remaining rename->append window (archive moved,
+//   no/empty active segment) recovers on the next append by chaining
+//   from the last archived segment's tail instead of genesis — the
+//   window can lose that one decision's line, but it cannot silently
+//   fork the chain doctor verifies (task 644(1));
 // - a recording failure is reported to the caller (the gate surfaces it
 //   as decisionLog.recorded=false) and never changes the decision that
 //   was already computed.
@@ -35,7 +41,7 @@ import {
   decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry,
 } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
-import { mkdirpVerified, resolveInside } from './paths.mjs';
+import { isInside, mkdirpVerified, resolveInside } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 
 const UUID_RE =
@@ -68,6 +74,28 @@ const MAX_SCAN_LINES = 1000000;
 
 export const GATE_DECISIONS_GENESIS = crypto.createHash('sha256')
   .update('scopegrain-gate-decisions-v1', 'utf8').digest('hex');
+
+// Error-entry path form (task 644(3)): entries with decision=error
+// are recorded from the caller's raw --path, which host payloads
+// carry absolute. A contained path is stored root-relative — the
+// same form the ok path records via pathCheck — so an error entry
+// never leaks a raw absolute host path. A path escaping the root
+// has no root-relative form; the raw value is kept as the evidence
+// of the escape attempt. Only error entries are rewritten: allow/
+// deny/ask entries keep their pathCheck-normalized paths untouched.
+function errorEntryPath(ctx, raw) {
+  if (raw === '') return raw;
+  try {
+    const abs = path.isAbsolute(raw)
+      ? path.resolve(raw)
+      : path.resolve(ctx.projectRoot, raw);
+    if (!isInside(ctx.projectRoot, abs)) return raw;
+    const rel = path.relative(ctx.projectRoot, abs).split(path.sep).join('/');
+    return rel === '' ? '.' : rel;
+  } catch {
+    return raw;
+  }
+}
 
 function clipText(value) {
   if (value === null || value === undefined) return null;
@@ -302,6 +330,17 @@ function tailHash(abs) {
   }
 }
 
+// Prev-hash continuation after a crash in the rotate->append window
+// (task 644(1)): when the active segment is missing or empty but
+// archived segments exist, genesis would fork the chain — continue
+// from the last archived segment's tail instead. A malformed archive
+// tail surfaces as a recording failure via tailHash, never a guess.
+function lastArchivedHash(ctx) {
+  const { segments } = listArchiveSegments(ctx);
+  if (segments.length === 0) return GATE_DECISIONS_GENESIS;
+  return tailHash(path.join(archiveAbs(ctx), segments.at(-1)));
+}
+
 function rotateSegment(ctx, abs) {
   const dirAbs = archiveAbs(ctx);
   mkdirpVerified(ctx.projectRoot, dirAbs);
@@ -329,15 +368,19 @@ export function appendGateDecision(ctx, fields) {
     resolveInside(ctx.projectRoot, gateDecisionsRel(ctx), 'gate decisions');
     const cap = loadLimits().maxDocumentBytes;
     let prevHash;
+    // Rotation is deferred until the record is built (task 644(1)):
+    // a crash or failure before the rename archive-moves nothing, and
+    // a crash after it recovers via lastArchivedHash on the next append.
+    let rotate = false;
     const stat = lstatOrNull(abs);
     if (!stat) {
-      prevHash = GATE_DECISIONS_GENESIS;
+      prevHash = lastArchivedHash(ctx);
     } else if (stat.isSymbolicLink() || !stat.isFile()) {
       throw err('GATE_DECISIONS_MALFORMED',
         'gate-decisions log is not a regular file');
     } else if (Number(stat.size) > cap) {
       prevHash = tailHash(abs);
-      rotateSegment(ctx, abs);
+      rotate = true;
     } else {
       const limited = readFileLimited(abs, cap);
       if (limited.exceeded) throw err('DOCUMENT_TOO_LARGE',
@@ -347,9 +390,9 @@ export function appendGateDecision(ctx, fields) {
       const lines = text.split('\n').filter((l) => l.trim() !== '');
       if (lines.length >= MAX_ACTIVE_LINES) {
         prevHash = tailHash(abs);
-        rotateSegment(ctx, abs);
+        rotate = true;
       } else if (lines.length === 0) {
-        prevHash = GATE_DECISIONS_GENESIS;
+        prevHash = lastArchivedHash(ctx);
       } else {
         let last;
         try {
@@ -373,7 +416,9 @@ export function appendGateDecision(ctx, fields) {
       taskSlug: fields.taskSlug,
       host: fields.host,
       action: fields.action,
-      paths: [...fields.paths],
+      paths: fields.decision === 'error'
+        ? fields.paths.map((p) => errorEntryPath(ctx, p))
+        : [...fields.paths],
       decision: fields.decision,
       reason: clipText(fields.reason),
       error: fields.error === null ? null : {
@@ -388,6 +433,7 @@ export function appendGateDecision(ctx, fields) {
       throw err('INVALID_VALUE',
         `gate decision entry exceeds ${MAX_LINE_BYTES} bytes`);
     }
+    if (rotate) rotateSegment(ctx, abs);
     const bytes = Buffer.from(line, 'utf8');
     const fd = fs.openSync(abs, 'a');
     try {

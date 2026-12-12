@@ -121,6 +121,71 @@ test('subcase 2: paths past the 8th are evaluated too, never silently ignored', 
   } finally { cleanup(dir); }
 });
 
+test('task 644(2): recorded:false is surfaced in the bridge reason without inverting the decision', () => {
+  const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
+  const { dir, ctx } = bootstrappedMiniCtx(answers);
+  try {
+    const task = actTask(ctx, ['src']);
+    setActiveTask(ctx, task.id);
+    applyActivation(ctx, { host: 'devin' });
+    const bridge = path.join(dir, '.devin', 'scopegrain-gate-bridge.mjs');
+    const env = { ...process.env, SCOPEGRAIN_TASK: '' };
+    const call = (payload) => spawnSync(
+      process.execPath, [bridge, 'devin', 'edit'],
+      { encoding: 'utf8', env, input: JSON.stringify(payload) });
+    // Recording failure: the log path is a directory (same simulation
+    // as gate-decisions.test.mjs). The decision must stand AND the
+    // host-visible reason must say it was not recorded.
+    fs.mkdirSync(
+      path.join(dir, '.scopegrain', 'state', 'gate-decisions.jsonl'),
+      { recursive: true });
+    const payload = (p) => ({ tool_input: { file_path: p } });
+
+    const allowed = call(payload(path.join(dir, 'src', 'a.txt')));
+    assert.equal(allowed.status, 0, allowed.stderr);
+    const allowedOut = JSON.parse(allowed.stdout);
+    assert.equal(allowedOut.decision, 'approve');
+    assert.match(allowedOut.reason, /not recorded/);
+
+    const denied = call(payload(path.join(dir, 'other', 'a.txt')));
+    assert.equal(denied.status, 0, denied.stderr);
+    const deniedOut = JSON.parse(denied.stdout);
+    assert.equal(deniedOut.decision, 'block');
+    assert.match(deniedOut.reason, /not recorded/);
+  } finally { cleanup(dir); }
+});
+
+test('task 644(4): remainingMs<=0 mid-list denies fail-closed (injected clock, no 8s wait)', async () => {
+  const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
+  const { dir, ctx } = bootstrappedMiniCtx(answers);
+  try {
+    const task = actTask(ctx, ['src']);
+    setActiveTask(ctx, task.id);
+    applyActivation(ctx, { host: 'devin' });
+    const bridge = path.join(dir, '.devin', 'scopegrain-gate-bridge.mjs');
+    const bridgeModule = await import(pathToFileURL(bridge).href);
+    assert.equal(typeof bridgeModule.evaluateAll, 'function');
+    const before = decisionLines(dir).length;
+    const t0 = 1000000;
+    let calls = 0;
+    // startedAt + first iteration still inside the budget (first path
+    // is really evaluated and allowed); the second iteration's clock
+    // jumps past the deadline -> remainingMs <= 0 -> deny, and the
+    // second gate spawn never happens.
+    const fakeNow = () => {
+      calls += 1;
+      return calls <= 2 ? t0 : t0 + 9000;
+    };
+    const result = bridgeModule.evaluateAll(
+      'edit',
+      [path.join(dir, 'src', 'a.txt'), path.join(dir, 'src', 'b.txt')],
+      'devin', 8000, fakeNow);
+    assert.equal(result.kind, 'error');
+    assert.match(result.reason, /deadline exceeded/);
+    assert.equal(decisionLines(dir).length, before + 1);
+  } finally { cleanup(dir); }
+});
+
 test('subcase 3: real OpenCode plugin + bridge without resources/input degrades to action-only and journals it', async () => {
   const answers = { ...DEFAULT_ANSWERS, hosts: ['opencode'] };
   const { dir, ctx } = bootstrappedMiniCtx(answers);

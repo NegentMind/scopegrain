@@ -4,6 +4,8 @@
 // This file is generated project configuration, not a hand-edited source file.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const BIN_PATH = "{{binPath}}";
 const PROJECT_ROOT = "{{projectRoot}}";
@@ -102,10 +104,24 @@ function readPayload() {
   }
 }
 
+function childPayload(child) {
+  return parseJson(child.stdout || '') ?? parseJson(child.stderr || '');
+}
+
+// Task 644(2): a recording failure (decisionLog.recorded=false) must
+// be visible to the host user without ever inverting the decision:
+// the suffix rides in the emitted reason (and only there — the
+// decision kind and the child exit status are untouched).
+function notRecordedSuffix(child) {
+  const payload = childPayload(child);
+  if (payload?.decisionLog?.recorded !== false) return '';
+  const code = payload.decisionLog.error?.code;
+  return `; decision not recorded${code ? ` (${code})` : ''}`;
+}
+
 function detail(child) {
-  const stdout = parseJson(child.stdout || '');
-  const stderr = parseJson(child.stderr || '');
-  const payload = stdout ?? stderr;
+  const payload = childPayload(child);
+  const note = notRecordedSuffix(child);
   if (payload?.decision && payload?.check) {
     const permitted = Array.isArray(payload.check.permitted)
       ? payload.check.permitted.join(',')
@@ -115,7 +131,7 @@ function detail(child) {
       ? `; path=${pc.path ?? 'rejected'} (${pc.inScope ? 'in-scope' : 'out-of-scope'})`
       : '';
     return clip(`decision=${payload.decision}; state=${payload.check.state}; `
-      + `action=${payload.check.action}; permitted=${permitted}${pathNote}`);
+      + `action=${payload.check.action}; permitted=${permitted}${pathNote}${note}`);
   }
   const message = payload?.reason
     ?? payload?.error?.message
@@ -124,7 +140,7 @@ function detail(child) {
     ?? child.stderr
     ?? child.stdout
     ?? 'no diagnostic output';
-  return clip(message);
+  return clip(`${message}${note ? `; ${note.slice(2)}` : ''}`);
 }
 
 function evaluate(action, editPath, host, timeoutMs = TIMEOUT_MS) {
@@ -165,14 +181,24 @@ function writeDecision(value) {
 
 function emit(host, result) {
   const reason = clip(result.reason || 'scopegrain task gate');
+  // An allow normally carries no reason on these hosts; the single
+  // exception is the not-recorded suffix (task 644(2)), which must
+  // reach the user even when the decision itself stands as allow.
+  const notRecorded = reason.includes('decision not recorded');
   if (host === 'devin') {
     writeDecision(result.kind === 'allow'
-      ? { decision: 'approve' }
+      ? (notRecorded
+          ? { decision: 'approve', reason: `scopegrain gate: ${reason}` }
+          : { decision: 'approve' })
       : { decision: 'block', reason: `scopegrain gate: ${reason}` });
     return;
   }
   if (host === 'antigravity') {
-    if (result.kind === 'allow') writeDecision({ decision: 'allow' });
+    if (result.kind === 'allow') {
+      writeDecision(notRecorded
+        ? { decision: 'allow', reason: `scopegrain gate: ${reason}` }
+        : { decision: 'allow' });
+    }
     else if (result.kind === 'ask') {
       writeDecision({ decision: 'force_ask', reason: `scopegrain gate: ${reason}` });
     } else {
@@ -199,12 +225,17 @@ function emit(host, result) {
 // instead of approving the unevaluated tail — bounded latency inside
 // the host deadline, never a silent partial approval. With no path in
 // the payload this stays the single degraded action-only evaluation.
-function evaluateAll(action, paths, host) {
+// timeoutMs/now are injectable ONLY as a test seam (task 644(4)):
+// production calls pass no extra args, so the shared TIMEOUT_MS
+// budget and the real clock are unchanged; a test can drive the
+// remainingMs<=0 branch deterministically instead of waiting ~8s.
+function evaluateAll(action, paths, host, timeoutMs = TIMEOUT_MS, now = Date.now) {
   if (paths.length === 0) return evaluate(action, null, host);
-  const startedAt = Date.now();
+  const startedAt = now();
   let ask = null;
+  let notRecordedNote = '';
   for (const editPath of paths) {
-    const remainingMs = TIMEOUT_MS - (Date.now() - startedAt);
+    const remainingMs = timeoutMs - (now() - startedAt);
     if (remainingMs <= 0) {
       return {
         kind: 'error',
@@ -213,37 +244,54 @@ function evaluateAll(action, paths, host) {
       };
     }
     const result = evaluate(action, editPath, host, remainingMs);
+    const noteAt = result.reason?.indexOf('; decision not recorded') ?? -1;
+    if (noteAt >= 0 && notRecordedNote === '') {
+      notRecordedNote = result.reason.slice(noteAt);
+    }
     if (result.kind === 'allow') continue;
     if (result.kind === 'ask') { ask ??= result; continue; }
     return result;
   }
-  return ask ?? { kind: 'allow', reason: 'scopegrain task gate: in-scope path(s) approved' };
+  const final = ask
+    ?? { kind: 'allow', reason: 'scopegrain task gate: in-scope path(s) approved' };
+  return notRecordedNote && !final.reason.includes('decision not recorded')
+    ? { ...final, reason: `${final.reason}${notRecordedNote}` }
+    : final;
 }
 
-const host = process.argv[2];
-const action = process.argv[3] || 'edit';
-try {
-  if (!HOSTS.has(host)) throw new Error(`unsupported host '${host}'`);
-  const { payload, illegible } = readPayload();
-  // Illegible non-empty stdin (task 643, subcase 1): no gate evaluation
-  // runs, so no gate-decisions line is recorded (553 records gate
-  // evaluations; there was none). The bridge itself denies fail-closed
-  // with a legible reason. Empty stdin never reaches this branch.
-  if (illegible) {
-    emit(host, {
-      kind: 'deny',
-      reason: 'hook stdin was non-empty but not valid JSON; failing closed — '
-        + 'a malformed payload cannot prove the edit is in scope',
-    });
-  } else {
-    emit(host, evaluateAll(action, extractPaths(payload), host));
+// Hosts always execute this file as a script; importing it (the
+// task 644(4) test seam above) must have no side effects, so the
+// entrypoint runs only when this module is the process entry.
+export { evaluateAll };
+
+const isMainEntry = process.argv[1] !== undefined
+  && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMainEntry) {
+  const host = process.argv[2];
+  const action = process.argv[3] || 'edit';
+  try {
+    if (!HOSTS.has(host)) throw new Error(`unsupported host '${host}'`);
+    const { payload, illegible } = readPayload();
+    // Illegible non-empty stdin (task 643, subcase 1): no gate evaluation
+    // runs, so no gate-decisions line is recorded (553 records gate
+    // evaluations; there was none). The bridge itself denies fail-closed
+    // with a legible reason. Empty stdin never reaches this branch.
+    if (illegible) {
+      emit(host, {
+        kind: 'deny',
+        reason: 'hook stdin was non-empty but not valid JSON; failing closed — '
+          + 'a malformed payload cannot prove the edit is in scope',
+      });
+    } else {
+      emit(host, evaluateAll(action, extractPaths(payload), host));
+    }
+  } catch (error) {
+    // Devin ignores non-zero exits other than 2 and Antigravity ignores every
+    // non-zero exit. The fail-closed path therefore MUST be exit 0 plus a
+    // machine-readable deny/block decision in every case, including bugs here.
+    const reason = clip(error?.message ?? error);
+    if (host === 'devin') writeDecision({ decision: 'block', reason });
+    else if (host === 'antigravity') writeDecision({ decision: 'deny', reason });
+    else writeDecision({ decision: 'deny', reason });
   }
-} catch (error) {
-  // Devin ignores non-zero exits other than 2 and Antigravity ignores every
-  // non-zero exit. The fail-closed path therefore MUST be exit 0 plus a
-  // machine-readable deny/block decision in every case, including bugs here.
-  const reason = clip(error?.message ?? error);
-  if (host === 'devin') writeDecision({ decision: 'block', reason });
-  else if (host === 'antigravity') writeDecision({ decision: 'deny', reason });
-  else writeDecision({ decision: 'deny', reason });
 }
