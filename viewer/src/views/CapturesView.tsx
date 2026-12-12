@@ -24,7 +24,7 @@ import {
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
-import { useLocale, useT } from '@/lib/i18n';
+import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import {
   EmptyBox,
   ErrorBox,
@@ -62,13 +62,18 @@ function CaptureDetail({ capture, areaNames, onClose }: {
   const t = useT();
   const locale = useLocale();
   const record = capture.record;
+  // 346: the API already appends '\n[truncated by api]' inside summary;
+  // strip that literal before adding the view's single '…' marker.
+  const summaryText = record?.summaryTruncated
+    ? record.summary.replace(/\n?\[truncated by api\]$/, '')
+    : (record?.summary ?? '');
   return (
     <DocPanel
       title={record ? record.title : t('captures.unreadable')}
       description={
         <span className="font-mono">
           {capture.id}
-          {record ? ` · ${record.kind} rev ${record.revision}` : ''}
+          {record ? ` · ${record.kind} ${t('common.revision')} ${record.revision}` : ''}
         </span>
       }
       onClose={onClose}
@@ -98,10 +103,9 @@ function CaptureDetail({ capture, areaNames, onClose }: {
         {record ? (
           <dl className="grid gap-4 sm:grid-cols-2">
             <Field label={t('captures.summary')}>
-              <span title={record.summaryTruncated ? record.summary : undefined}>
-                {record.summary}
+              <span>
+                {summaryText}
                 {record.summaryTruncated ? '…' : ''}
-                {record.summaryTruncated ? t('common.truncatedByApi') : ''}
               </span>
             </Field>
             <Field label={t('captures.provenance')}>
@@ -133,16 +137,18 @@ function CaptureDetail({ capture, areaNames, onClose }: {
                 {fmtRel(record.capturedAt, locale)}
               </span>
             </Field>
-            {capture.locator ? (
-              <Field label={t('captures.locator')}>
-                <span className="block font-mono text-xs break-all">
-                  op {capture.locator.operationId}
-                </span>
-                <span className="block font-mono text-xs break-all">
-                  ev {capture.locator.eventId}
-                </span>
-              </Field>
-            ) : null}
+            <Field label={t('captures.locator')}>
+              {capture.locator ? (
+                <>
+                  <span className="block font-mono text-xs break-all">
+                    {t('common.op')} {capture.locator.operationId}
+                  </span>
+                  <span className="block font-mono text-xs break-all">
+                    {t('common.event')} {capture.locator.eventId}
+                  </span>
+                </>
+              ) : t('common.none')}
+            </Field>
           </dl>
         ) : null}
       </div>
@@ -152,6 +158,7 @@ function CaptureDetail({ capture, areaNames, onClose }: {
 
 export function CapturesView() {
   const t = useT();
+  const te = useTEnum();
   const locale = useLocale();
   const [order, setOrder] = useState<ListOrder>('desc');
   const list = usePagedList<CaptureItem, MalformedEntry>({
@@ -249,11 +256,11 @@ export function CapturesView() {
             {captures.length > 0 ? (
               <>
                 <span className="text-xs font-medium tabular-nums">
-                  {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {t('captures.title')}
+                  {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {captures.length === 1 && !(list.truncated || list.scanTruncated) ? t('captures.titleSingular') : t('captures.title')}
                 </span>
                 {[...byStatus.entries()].map(([status, count]) => (
                   <Badge key={status} variant="secondary" className="font-mono text-xs">
-                    {status}: {count}{(list.truncated || list.scanTruncated) ? '+' : ''}
+                    {te('cap', status)}: {count}{(list.truncated || list.scanTruncated) ? '+' : ''}
                   </Badge>
                 ))}
               </>

@@ -7,7 +7,8 @@ import {
   type CaptureItem,
   type WorkspaceSummary,
 } from '@/lib/api';
-import { setLocale } from '@/lib/i18n';
+import { setLocale, t } from '@/lib/i18n';
+import { fmtDateTime } from '@/lib/format';
 import { clearApiCache } from '@/lib/useApi';
 import { CapturesView } from './CapturesView';
 
@@ -149,6 +150,23 @@ describe('CapturesView detail rendering', () => {
     expect(detail).not.toBeNull();
     expect(within(detail as HTMLElement).getByText('Captured'))
       .toBeInTheDocument();
+    // 346: capturedAt is pinned in the detail (relative text + absolute
+    // title), and the locator shows the op/ev ids behind common.op.
+    const capturedSpan = within(detail as HTMLElement)
+      .getByText('Captured').parentElement?.querySelector('span');
+    expect(capturedSpan).toHaveAttribute(
+      'title', fmtDateTime(PROVED.record?.capturedAt ?? '', 'en'));
+    expect(within(detail as HTMLElement).getByText(`Op ${OP_ID}`))
+      .toBeInTheDocument();
+    expect(within(detail as HTMLElement).getByText(`Event ${EVENT_ID}`))
+      .toBeInTheDocument();
+    expect((detail as HTMLElement).textContent)
+      .toContain(`${OP_ID.slice(0, 8)}`);
+    expect((detail as HTMLElement).textContent)
+      .toContain(`${EVENT_ID.slice(0, 8)}`);
+    // 346: no bare `rev` literal in the description.
+    expect((detail as HTMLElement).textContent).toContain('Revision 0');
+    expect((detail as HTMLElement).textContent).not.toContain(' rev 0');
     expect(screen.getByText('Ownership confirmed')).toBeInTheDocument();
     expect(
       screen.getAllByText(SUPERSEDED_ID).length,
@@ -166,6 +184,11 @@ describe('CapturesView detail rendering', () => {
 
     expect(await screen.findByText(/source differs from snapshot/))
       .toBeInTheDocument();
+    // 346: code and message together in the detail error line.
+    const detail = document.getElementById('capture-detail');
+    expect(within(detail as HTMLElement).getByText(
+      'CAPTURE_DRIFTED: source differs from snapshot',
+    )).toBeInTheDocument();
     expect(screen.getByText('Ownership not confirmed')).toBeInTheDocument();
   });
 
@@ -188,10 +211,15 @@ describe('CapturesView detail rendering', () => {
   });
 
   it('marks a truncated capture summary in the detail (BC-VD-006)', async () => {
+    // The API already appends its literal marker inside `summary`.
     const truncatedSummary: CaptureItem = {
       ...PROVED,
       record: PROVED.record
-        ? { ...PROVED.record, summaryTruncated: true }
+        ? {
+          ...PROVED.record,
+          summary: 'Prefer Spanish answers.\n[truncated by api]',
+          summaryTruncated: true,
+        }
         : null,
     };
     vi.spyOn(api, 'captures').mockResolvedValue({
@@ -202,8 +230,17 @@ describe('CapturesView detail rendering', () => {
 
     await user.click(await screen.findByText('Locale preference'));
 
-    expect(await screen.findByText(/truncated by API/))
-      .toBeInTheDocument();
+    // 346: exactly one truncation marker — the API literal is stripped
+    // before the view adds its ellipsis; no duplicate localized marker
+    // and no useless title over a non-focusable span.
+    const summaryEl = await screen.findByText(/Prefer Spanish answers\./);
+    expect(summaryEl.textContent).toBe('Prefer Spanish answers.…');
+    expect(summaryEl).not.toHaveAttribute('title');
+    const detail = document.getElementById('capture-detail');
+    expect((detail as HTMLElement).textContent)
+      .not.toContain('[truncated by api]');
+    expect((detail as HTMLElement).textContent)
+      .not.toContain('(truncated by API)');
   });
 
   it('paginates via Load more, dedupes repeated captures, and requests the next offset', async () => {
@@ -405,5 +442,90 @@ describe('CapturesView detail rendering', () => {
     await user.selectOptions(select, '');
     expect(screen.getByText('Locale preference')).toBeInTheDocument();
     expect(screen.getByText('Rule proposal capture')).toBeInTheDocument();
+  });
+
+  it('falls back to the full area UUID when api.workspace rejects (346)', async () => {
+    vi.mocked(api.workspace).mockRejectedValue(new Error('workspace down'));
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Locale preference'));
+
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+    // No area names resolved: the badge shows the full area UUID.
+    expect(screen.getByText(AREA_ID)).toBeInTheDocument();
+    expect(screen.queryByText('Alpha area')).not.toBeInTheDocument();
+  });
+
+  it('opens the detail with Enter on the focused row (aria-expanded, 346)', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    const row = (await screen.findByText('Locale preference'))
+      .closest('tr') as HTMLElement;
+    row.focus();
+    expect(document.activeElement).toBe(row);
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-controls', 'capture-detail');
+  });
+
+  it('shows a dash for a missing locator when the record is present (346)', async () => {
+    const noLocator: CaptureItem = {
+      ...PROVED,
+      locator: null,
+      record: PROVED.record
+        ? { ...PROVED.record, subjectId: null, supersedes: null }
+        : null,
+    };
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [noLocator], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Locale preference'));
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+
+    const detail = document.getElementById('capture-detail') as HTMLElement;
+    const locatorField = within(detail).getByText('Locator').parentElement;
+    expect(locatorField).toHaveTextContent('—');
+    expect(locatorField?.textContent).not.toContain(OP_ID);
+    // Same dash convention as subject/supersedes.
+    expect(within(detail).getByText('Subject').parentElement)
+      .toHaveTextContent('—');
+    expect(within(detail).getByText('Supersedes').parentElement)
+      .toHaveTextContent('—');
+  });
+
+  it('localizes status chips and uses the singular header for one capture (346)', async () => {
+    setLocale('es', { persist: false });
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED], malformed: [], truncated: false,
+    });
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    // cap.* via useTEnum: ES chip, not the raw enum value.
+    expect(await screen.findByText('verificada: 1')).toBeInTheDocument();
+    expect(screen.queryByText('proved: 1')).not.toBeInTheDocument();
+    // Singular header with exactly one loaded capture.
+    expect(screen.getByText('1 Captura')).toBeInTheDocument();
+    expect(screen.queryByText('1 Capturas')).not.toBeInTheDocument();
+    // The dead key is gone from both dictionaries (falls back to the key).
+    expect(t('en', 'captures.ownership')).toBe('captures.ownership');
+    expect(t('es', 'captures.ownership')).toBe('captures.ownership');
   });
 });
