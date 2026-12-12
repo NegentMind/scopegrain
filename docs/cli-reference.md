@@ -949,7 +949,11 @@ COMPLETO para resolver un id no leen ausencia como inexistencia: con
 `parentGoalId` y `goal transition`), y la accion es compactar el log por
 debajo de la ventana y reintentar. El paquete de contexto
 (`scopegrain context`) lista las metas no terminales
-(open/proposed/active/at-risk/verifying/stalled) con su estado. MCP
+(open/proposed/active/at-risk/verifying/stalled) con su estado. En el
+mismo paquete, `tasks.ready`/`tasks.blocked` vienen capadas a 25/20 filas
+por defecto, con `readyTotal`/`blockedTotal` y las banderas
+`readyTruncated`/`blockedTruncated` siempre declarados (`explain` lo
+declara; los totales `total`/`open`/`byState` nunca se recortan). MCP
 `scopegrain_goal_transition` acepta los mismos nueve estados V2 que el CLI.
 
 Campos V2 opcionales (forma cerrada, cada uno validado solo si viene):

@@ -936,7 +936,11 @@ non-existence: with `truncated: true` they answer `GOAL_LOG_TRUNCATED`
 (`goal create` with `parentGoalId` and `goal transition`), and the action
 is to compact the log below the window and retry. The context packet
 (`scopegrain context`) lists non-terminal goals
-(open/proposed/active/at-risk/verifying/stalled) with their status. MCP
+(open/proposed/active/at-risk/verifying/stalled) with their status. In the
+same packet, `tasks.ready`/`tasks.blocked` are capped at 25/20 rows by
+default, with `readyTotal`/`blockedTotal` and the `readyTruncated`/
+`blockedTruncated` flags always declared (`explain` declares it;
+`total`/`open`/`byState` are never trimmed). MCP
 `scopegrain_goal_transition` accepts the same nine V2 states as the CLI.
 
 Optional V2 fields (closed shape, each validated only when present):

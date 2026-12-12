@@ -14,6 +14,19 @@ import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
 
 const CONTEXT_MD_MAX = 32 * 1024;
 const SESSION_CAP = 3;
+// Default-packet structural caps for the two unbounded task lists (694):
+// without them a grown state inflates the session-start packet past the
+// advisory packetBudgetTokens ceiling (16000 estTok) — blocked rows repeat
+// a task title per open plan dependency, so a few hundred blocked tasks
+// alone dwarf every mandatory section. The caps keep the existing entry
+// shapes and order (ready stays priority/age order, blocked keeps
+// candidate order) and declare the untrimmed totals beside the truncated
+// lists (readyTotal/blockedTotal + readyTruncated/blockedTruncated), so
+// omission is explicit, never silent; hosts needing the full lists use
+// the task/plan list surfaces. The totals byState/open/total are never
+// capped.
+const TASKS_READY_CAP = 25;
+const TASKS_BLOCKED_CAP = 20;
 
 // opts: { tail?: number, timeoutMs?: number, noVantadb?: boolean,
 //   noStructure?: boolean, structureDebounceMs?: number,
@@ -189,15 +202,20 @@ export async function assembleContextPacket(ctx, opts = {}) {
       // last rather than first, so a declared priority always wins.
       const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
       const rank = (t) => PRIORITY_RANK[t.priority] ?? 5;
+      const readyAll = (planGovernanceError ? [] : candidates)
+        .filter((t) => !blockedIds.has(t.id))
+        .sort((a, b) => rank(a) - rank(b)
+          || String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))
+        .map((t) => ({ id: t.id, title: t.title,
+          priority: t.priority ?? null, backlog: t.backlog ?? null }));
       return {
         total: tasks.length, open: open.length, byState,
-        ready: (planGovernanceError ? [] : candidates)
-          .filter((t) => !blockedIds.has(t.id))
-          .sort((a, b) => rank(a) - rank(b)
-            || String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))
-          .map((t) => ({ id: t.id, title: t.title,
-            priority: t.priority ?? null, backlog: t.backlog ?? null })),
-        blocked,
+        ready: readyAll.slice(0, TASKS_READY_CAP),
+        readyTotal: readyAll.length,
+        readyTruncated: readyAll.length > TASKS_READY_CAP,
+        blocked: blocked.slice(0, TASKS_BLOCKED_CAP),
+        blockedTotal: blocked.length,
+        blockedTruncated: blocked.length > TASKS_BLOCKED_CAP,
         ...(planGovernanceError ? { planGovernanceError } : {}),
       };
     })(),
@@ -487,11 +505,18 @@ function explainPacket(ctx, packet, opts) {
           'journaled structured context save point (verified tip)', notes);
         break;
       }
-      case 'tasks':
+      case 'tasks': {
+        const notes = packet.tasks.readyTruncated === true
+            || packet.tasks.blockedTruncated === true
+          ? ['ready/blocked lists capped for the default packet — '
+            + 'untrimmed totals in readyTotal/blockedTotal']
+          : [];
         push(k, ctx.config.paths.tasks,
           'ready = state PLAN && disposition == null '
-            + `(${packet.tasks.ready.length} ready)`);
+            + `(${packet.tasks.readyTotal ?? packet.tasks.ready.length} ready, `
+            + `${packet.tasks.ready.length} shown)`, notes);
         break;
+      }
       case 'progress':
       case 'activity': {
         // BC-VI-008 residual (464): truncated:true is the NORMAL case for

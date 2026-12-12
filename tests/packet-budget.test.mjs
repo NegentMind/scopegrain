@@ -7,19 +7,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { applyPlan } from '../src/core/bootstrap.mjs';
+import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import {
   buildWorkflowPacket, packetBudgetForRoute,
 } from '../src/core/workflows.mjs';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
 import { loadWorkspaceCatalog } from '../src/core/catalog.mjs';
-import { createTask } from '../src/core/tasks.mjs';
+import { preparePlan } from '../src/core/plans.mjs';
+import { createTask, taskFilePath } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
 import { appendWorklog, createGoal, readWorklog }
   from '../src/core/worklog.mjs';
-import { bootstrappedCtx, cleanup, writeFile } from './helpers.mjs';
+import {
+  bootstrappedCtx, bootstrappedMiniCtx, cleanup, writeFile,
+} from './helpers.mjs';
 import {
   formalFixture, lightFixture, saveTask,
 } from './methodology-fixtures.mjs';
@@ -298,5 +301,114 @@ test('readWorklog serves a bounded tail window instead of the whole file', () =>
       assert.equal(small.truncated, false);
       assert.equal(small.entries.length, 1);
     } finally { cleanup(dir2); }
+  } finally { cleanup(dir); }
+});
+
+// --- 694 default-packet budget gate -------------------------------------
+// The advisory ceiling is 16000 estTok (utf8-bytes/4, policy
+// packetBudgetTokens). This lane is the CI gate: it measures the DEFAULT
+// session-start context packet (no tokenBudget opt-in, no --full) on
+// (a) a clean first-time bootstrap and (b) a representative grown fixture
+// (hundreds of PLAN tasks, plan-blocked members, realistic worklog tails),
+// and fails if either default packet exceeds the ceiling. The grown
+// enrolled repo itself is measured for information only (see RESULT);
+// it is not the gate fixture, because its state is operator data, not a
+// reproducible product fixture.
+test('694 gate: clean first-session default packets fit the 16000 budget', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const out = await assembleContextPacket(ctx, { noVantadb: true });
+    const wire = out.tokenEstimate.wire.estimatedTokens;
+    assert.equal(out.tokenEstimate.wire.estimator, TOKEN_ESTIMATOR);
+    assert.ok(wire <= 16000,
+      `clean default context packet must fit 16000 estTok, got ${wire}`);
+    assert.deepEqual(out.warnings, []);
+    // Mandatory packet information survives any trim: present as keys
+    // (values may be null/[] on a clean session, never absent keys).
+    for (const k of ['instructions', 'config', 'methodology', 'intake',
+      'userContext', 'goals', 'pendingJournalOperations', 'tasks']) {
+      assert.ok(Object.hasOwn(out, k), `mandatory section ${k} present`);
+    }
+    // Default workflow packet: minimal core profile + lazy (index-only)
+    // catalog selection is the default posture, and it also fits 16000.
+    const wf = buildWorkflowPacket(ctx, { command: 'pipeline' });
+    assert.equal(wf.posture.current, 'lazy');
+    assert.equal(wf.profile.id, 'core');
+    const wfEst = estimateJson(wf).estimatedTokens;
+    assert.ok(wfEst <= 16000,
+      `clean default workflow packet must fit 16000 estTok, got ${wfEst}`);
+  } finally { cleanup(dir); }
+});
+
+test('694 gate: grown representative default context packet fits 16000', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  try {
+    const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
+    applyPlan(dir, [ws.file]);
+    // One plan: a root plus 80 dependents -> 80 blocked rows, each row
+    // repeating its task title (the grown-repo inflation shape).
+    const planTasks = [{
+      key: 'root', title: 'Root task representative grown state fixture task',
+      contract: 'c', scope: ['src/x'], dependsOn: [],
+    }];
+    for (let i = 0; i < 80; i++) {
+      planTasks.push({
+        key: `d${i}`,
+        title: `Dependent task ${i} representative grown state fixture`,
+        contract: 'c', scope: ['src/x'], dependsOn: ['root'],
+      });
+    }
+    const prep = preparePlan(ctx, { key: 'grown-694',
+      title: 'Grown representative', authorContext: 'a', tasks: planTasks });
+    applyPlan(dir, preflightPlan(dir, prep.files));
+    // 250 standalone ready tasks seeded by cloning one valid record
+    // (createTask per record is ~0.4 s each; direct record writes are
+    // the saveTask precedent used by the fixtures above). Every clone
+    // keeps the template's valid V3 shape with a fresh id/slug/title.
+    const tpl = createTask(ctx, {
+      title: 'Representative task 0 cargar contexto de sesion por defecto',
+      contract: 'c', authorContext: 'a', scope: ['src/x'],
+      priority: 'p1', backlog: 'representative-grown' });
+    const priorities = ['p0', 'p1', 'p2', 'p3', 'backlog'];
+    for (let i = 1; i < 250; i++) {
+      const rec = structuredClone(tpl);
+      rec.id = crypto.randomUUID();
+      rec.slug = `${String(i).padStart(3, '0')}-rep-${i}`;
+      rec.title = `Representative task ${i} cargar contexto de sesion por defecto`;
+      rec.priority = priorities[i % priorities.length];
+      rec.backlog = 'representative-grown';
+      fs.writeFileSync(taskFilePath(ctx, rec.id),
+        JSON.stringify(rec, null, 2) + '\n');
+    }
+    createGoal(ctx, { title: 'Representative open goal', status: 'open' });
+    const rootId = prep.plan.tasks[0].id;
+    for (let i = 0; i < 5; i++) {
+      appendWorklog(ctx, 'progress', { taskId: rootId, title: `progress ${i}`,
+        summary: 'p'.repeat(900) });
+      appendWorklog(ctx, 'activity', { taskId: rootId, title: `activity ${i}`,
+        summary: 'a'.repeat(900) });
+    }
+    const out = await assembleContextPacket(ctx, { noVantadb: true });
+    const wire = out.tokenEstimate.wire.estimatedTokens;
+    assert.ok(wire <= 16000,
+      `grown representative default packet must fit 16000 estTok, got ${wire}`);
+    assert.ok(!out.warnings.some((w) => w.includes('packetBudgetTokens')),
+      `no budget warning expected inside the gate, got ${out.warnings}`);
+    // Untrimmed totals stay truthful: trimming is declared, never silent.
+    assert.equal(out.tasks.total, 331);
+    assert.equal(out.tasks.open, 331);
+    assert.equal(out.tasks.readyTotal, 251);
+    assert.equal(out.tasks.blockedTotal, 80);
+    assert.equal(out.tasks.readyTruncated, true);
+    assert.equal(out.tasks.blockedTruncated, true);
+    assert.ok(out.tasks.ready.length < out.tasks.readyTotal);
+    assert.ok(out.tasks.blocked.length < out.tasks.blockedTotal);
+    assert.ok(Array.isArray(out.tasks.ready) && out.tasks.ready.length > 0);
+    assert.ok(Array.isArray(out.tasks.blocked) && out.tasks.blocked.length > 0);
+    for (const k of ['instructions', 'config', 'methodology', 'intake',
+      'userContext', 'goals', 'pendingJournalOperations']) {
+      assert.ok(Object.hasOwn(out, k), `mandatory section ${k} present`);
+    }
+    assert.equal(out.goals.length, 1);
   } finally { cleanup(dir); }
 });
