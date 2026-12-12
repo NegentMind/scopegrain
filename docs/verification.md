@@ -159,7 +159,7 @@ deriva `0.1.0 -> 0.1.1` de `.devin`/`.agents`; `opencode:v2` queda en
 | Piloto Antigravity (este repo) | Sesion Antigravity, 2026-11-18 | `host activate --surface app-cli --apply` genero 86 archivos `.agents/`; la sesion consumio las proyecciones y ejecuto un FMEA multi-agente que reporto 7 hallazgos (F-01..F-07), todos corregidos |
 | Piloto nativo Antigravity App/CLI (este repo) | Sesion fresca Antigravity, 2026-11-19 | 72 skills `scopegrain-*` y 15 subagentes auto-descubiertos desde `.agents/`; MCP `scopegrain` activo desde `.agents/mcp_config.json` con 18 herramientas read-only; `scopegrain_status` y `scopegrain_catalog_list` invocados en vivo (doctor `needs-attention` solo por `AGENTS.md`/`CLAUDE.md` deliberadamente divergentes y warnings `changedDiscovery`/`SCAN_PARTIAL_DEPTH`; catalogo de 130 entradas integro por hash); el subagente `scopegrain-reviewer` carecio de herramientas nativas de escritura/shell pero conservo `call_mcp_tool` hacia otros servidores MCP globales |
 | Piloto nativo OpenCode V2 (este repo + fixture) | Sesion fresca `opencode v2.3.2`, 2026-11-23 | 15 subagentes y 44 skills desde `.opencode/` (74 IDs visibles tras deduplicar contra `.agents/skills`, con `.opencode/skills` ganando precedencia); `/scopegrain-status` expandio en el composer TUI; MCP `scopegrain` con 33 tools (27 read-only, 6 local-write) y `scopegrain_status`/`catalog_list`/`list_tasks` invocados en vivo; el rol read-only bloqueo `edit`/`shell` por ausencia de tool y dejo alcanzables los escritores MCP externos; interrupcion/reanudacion sin repetir efectos ni duplicar contador (archivo de sesion byte-identico); limpieza sin rastros globales (sha256 de `~/.config/opencode/opencode.json` sin cambios) |
-| Primera ejecucion CI | GitHub Actions `verify.yml` manual, run 44391417084, 2026-11-18 | Exit 0: ~3.6 minutos por job, medido sobre la forma de 2 jobs vigente en esa fecha. La forma actual es distinta: `verify.yml` tiene 4 jobs (`test`, `audit`, `package`, `viewer`) y `release.yml` anade `publish`; no hay tiempos por job medidos para esa forma de 4 jobs |
+| Primera ejecucion CI | GitHub Actions `verify.yml` manual, run 44391417084, 2026-11-18 | Exit 0: ~3.6 minutos por job, medido sobre la forma de 2 jobs vigente en esa fecha; es referencia historica, no la baseline de la forma actual. La forma actual es distinta: `verify.yml` tiene 4 jobs (`test`, `audit`, `package`, `viewer`) y `release.yml` anade `publish`. Para esa forma hay proxy local medido el 2026-12-12 (tarea 453) e instrumentacion CI para publicar el primer run real de GitHub: ver la seccion «Tiempos CI de la forma actual de 4 jobs» tras el gate de cobertura. Todavia no se cita ningun run de GitHub de la forma de 4 jobs como medido |
 | Verificacion VantaDB FIND-681..684 + modelo + hardening env | `vantadb-server 0.9.0` (sha256 `2d1d2e87…`), 2026-11-23 | Exit 0: probe `--probe` con `model_present:true`, `fallback:false`, `status:Ready`, `vector_search:true`, provider `ollama`, runtime `Performance`; `vantadb recall --scope agent` devolvio 3 worklogs reales de `l1/scopegrain` (modo `keyword`); VB-6 verificado en el gate congelado (`passed-functional-embeddings`: `embed_texts` estricto rechaza -32603, `memory_put` persiste `fallback:true`+`warning` sin vector); auditoria de codigo confirmo `dedup_policy` publicado (-32602 en valor invalido), allowlists `VANTADB_MCP_STRICT_PROFILE`/`VANTADB_MCP_ALLOW_TOOLS` (-32601 pre-efectos) y provider fail-closed con 0 egress; hardening spawn-env pineado (`ALLOW_TOOLS` de 8 tools, `DEDUP_POLICY=off`, `STRICT_EMBEDDINGS=true`, `INJECT_NAMESPACES=l1/,l3/`) cubierto por `vantadb-runtime.test.mjs` (54/54) |
 | Pilotos en anfitriones/superficies restantes | Pendientes | Ninguna otra superficie de la matriz de soporte tiene piloto nativo en sesion real |
 
@@ -455,8 +455,12 @@ entonces). La estructura actual de CI es otra: `verify.yml` tiene 4 jobs —
 `test` (matriz Node 22/24 × ubuntu/windows), `audit` (bloqueante desde la tarea 440),
 `package` (gate del tarball) y `viewer` (lint, typecheck, test y build) — y
 `release.yml` anade un unico job `publish` que solo corre con un tag
-`v*`. No hay tiempos por job medidos para esa forma de 4 jobs: las
-cifras de esta seccion son de la ejecucion de 2026-11-18.
+`v*`. Las cifras de esta seccion siguen siendo de la ejecucion de
+2026-11-18 (forma de 2 jobs); la medicion por job de la forma actual de
+4 jobs es la tarea 453, en la seccion «Tiempos CI de la forma actual de
+4 jobs» tras el gate de cobertura (proxy local medido el 2026-12-12 mas
+instrumentacion para el primer run real, sin presentar lo local como
+tiempo de GitHub).
 
 Antes de este bloque de ownership se ejecuto una vez la receta privada de
 piloto MCP nativo, con una
@@ -510,7 +514,10 @@ minutos en la integral serial local; su primera ejecucion remota (2026-11-18)
 completo con exito en ~3.6 minutos por job. Los demas jobs declaran
 presupuestos propios y mas cortos — `audit` 15, `viewer` 30 y `package`
 90 minutos — y el job `publish` de `release.yml` reserva 90. El
-presupuesto no es una medida: es un techo.
+presupuesto no es una medida: es un techo. Los tiempos por job de la
+forma actual, con metodo y limites, estan en la seccion «Tiempos CI de
+la forma actual de 4 jobs» (tarea 453); esos techos no se han medido en
+GitHub para la forma de 4 jobs.
 
 La integral inicial del bloque anterior fallo porque una prueba obsoleta
 esperaba `INVALID_ARGS` para `catalog list --project`, opcion ya admitida;
@@ -792,7 +799,11 @@ Presupuesto: la sobrecarga (minimo del CLI menos minimo del baseline
 `node -e 0`) no debe superar 100 ms en la maquina de referencia; por
 encima de 200 ms sostenidos o de 2x el baseline se considera regresion
 a investigar. Es un presupuesto documental medible con este metodo; su
-enforcement como test automatico: `tests/startup-budget.test.mjs`.
+enforcement como test automatico: `tests/startup-budget.test.mjs`
+(tarea 403). Ese presupuesto mide invocaciones individuales del CLI y
+**no** los tiempos por job de CI de la seccion «Tiempos CI de la forma
+actual de 4 jobs» (tarea 453): son conceptos separados y ningun tiempo
+de aquella tabla valida ni viola este presupuesto.
 
 ## Humo de solo lectura (no escribe nada)
 
@@ -1007,9 +1018,11 @@ Esta nota fija que evidencia la sostiene y que no:
   ejecutada es Node v26.8.1 en Windows (secciones historicas arriba) y
   la propia pagina advierte que la minima 22 y otros sistemas
   operativos no se han probado localmente; la matriz CI 22/24 x
-  ubuntu/windows esta declarada, sin resultados por job medidos para
-  su forma vigente de 4 jobs. Por tanto `>=22` es requisito, no
-  validacion por version.
+  ubuntu/windows esta declarada y la tarea 453 (2026-12-12) publica un
+  proxy local por paso para su forma vigente de 4 jobs, con el metodo
+  y los limites declarados (no son tiempos de GitHub: aun no hay un run
+  de la forma de 4 jobs citado como medido). Por tanto `>=22` es
+  requisito, no validacion por version.
 - **Pilotos en vivo (self-run ya registrados arriba):** OpenCode
   `v2.3.2` (2026-11-23), Devin Local (2026-11-17) y Antigravity
   App/CLI (2026-11-19). El re-test de la tarea 383 (diciembre) anade:
@@ -1099,6 +1112,72 @@ cobertura del job `test` ya no solo reporta, afirma un suelo de lineas.
   completa en verde (un rojo ajeno dentro de la corrida, por ejemplo
   el historico `owned-specifications:716`, no lo cambia este gate ni
   lo vuelve verde esta medida).
+
+### Tiempos CI de la forma actual de 4 jobs (tarea 453): proxy local medido e instrumentacion para el primer run real
+
+La unica cifra remota previa, ~3.6 minutos por job del run
+44391417084 (2026-11-18), pertenece a la forma de 2 jobs vigente
+entonces y **no** es la baseline de la forma actual. Esta seccion
+publica lo que la tarea 453 midio localmente el 2026-12-12 y la
+instrumentacion menor anadida a `verify.yml` para que el primer run
+real de GitHub publique sus tiempos por job. Ningun tiempo local de
+esta tabla es un tiempo de GitHub: nada se ejecuto en GitHub desde
+esta maquina y no hay un run de la forma de 4 jobs citado como medido.
+
+- **Entorno de la medicion local:** Windows, Node v26.8.1, npm 11.6.0,
+  HEAD `389f7f948e30d33a078f8894fd5ea638fb067e2b`, worktree dedicado
+  `sg/453` con junctions `node_modules` (raiz y `viewer/`) al checkout
+  principal: las dependencias ya existian, asi que los pasos `npm ci`
+  de CI quedan fuera de toda cifra local. Fecha: 2026-12-12 (UTC).
+- **Metodo:** una corrida temporizada por comando
+  (`[Diagnostics.Stopwatch]` de PowerShell alrededor de
+  `cmd /c <comando literal>`); `hyperfine` no esta instalado en esta
+  maquina (comprobado), asi que no hay minimo ni mediana de N: cada
+  fila es una unica pasada y donde el reporter de Node lo publica se
+  cita ademas su `duration_ms`. Sin red: `npm audit` y `npm ci` no se
+  ejecutaron localmente.
+- **Instrumentacion CI anadida (sin tocar ningun gate):** en cada uno
+  de los 4 jobs, un primer paso registra `SG_JOB_START_EPOCH` via
+  `$GITHUB_ENV` y un ultimo paso `if: always()` publica en
+  `$GITHUB_STEP_SUMMARY` una tabla con job (y matriz Node/OS en `test`),
+  runner OS, run ID, commit y segundos transcurridos desde el paso de
+  timing. Los tiempos por paso siguen siendo los de la lista de pasos
+  del run en la UI de GitHub; no se re-ejecuta nada para medir y los
+  comandos de suite, coverage 79, audit moderate y los
+  `timeout-minutes` quedan intactos. El elapsed publicado excluye la
+  cola y el aprovisionamiento del runner (empieza antes de checkout y
+  termina en el paso de resumen). Tras la fusion, la primera corrida
+  real es la fuente autoritativa: esta tabla debera actualizarse con
+  el run ID, la fecha y el elapsed del step summary y la lista de
+  pasos de ese run.
+- **Presupuesto de arranque (tarea 403):** el presupuesto de
+  `<= 100 ms` sobre `node -e 0` (`tests/startup-budget.test.mjs`, ver
+  «Latencia de arranque del CLI») mide invocaciones individuales del
+  CLI; no aplica a los tiempos por job de esta tabla ni queda validado
+  o violado por ellos. Se enlaza solo para separar ambos conceptos.
+
+| Job | Paso medido localmente (comando literal) | Tiempo de pared local (1 corrida) | Resultado de esa corrida | Alcance honesto |
+| --- | --- | --- | --- | --- |
+| `test` (celdas sin coverage) | `npm test` (= `node --test --test-concurrency=4 tests/*.test.mjs`) | **565.9 s** (9.43 min); reporter `duration_ms 565150.7` | exit 1: 2596 tests, 2593 pass, 1 fail, 2 skipped; unico fail el historico `owned-specifications:716` (asercion en :716), baseline conocido ajeno a esta tarea | Proxy Windows/Node 26 contra celdas CI Node 22/24 x ubuntu/windows; no es tiempo de GitHub |
+| `test` (celda ubuntu/24) | `node --test --experimental-test-coverage --test-coverage-include="src/core/**" --test-coverage-lines=79 --test-concurrency=1 tests/*.test.mjs` | **1292.4 s** (21.54 min); reporter `duration_ms 1290049.7` | exit 1 solo por `owned-specifications:716` (mismos conteos: 2596/2593/1/2); `all files` 79.23% de lineas, sin error `does not meet threshold`: el gate 79 se cumple en esta corrida | Serial + coverage frente a concurrencia 4 sin coverage: el cociente 2.28x confunde ambas diferencias y no se atribuye solo al coverage |
+| `test` (gates previos) | `npm run lint:core`; `node scripts/generate-docs.mjs --check`; `npm run typecheck:core` | 3.17 s; 0.40 s; 1.03 s (suma de corridas separadas: 4.60 s) | lint exit 1 (5 errores `no-control-regex`); docs-check exit 0; typecheck exit 1 (5 errores TS) sobre este HEAD | Tiempos de corridas en rojo: en CI real esos pasos cortan el job antes de la suite mientras sigan rojos |
+| `test` (eval) | `node --test tests/eval/scenarios.test.mjs` | **21.33 s**; reporter `duration_ms 21194.6` | exit 0: 2 pass, 0 fail | Paso posterior a la suite en todas las celdas |
+| `test` (resto) | checkout, setup-node, `npm ci`, guard de manifiesto (PR) y smoke CLI (solo ubuntu) | no medido | — | Solo existen en un runner real; entraran en el elapsed del step summary y en la lista de pasos del primer run |
+| `audit` | `npm audit --audit-level=moderate` (raiz) y `npm --prefix viewer audit --audit-level=moderate` | no medido | — | Requiere el registro npm (red): no se ejecuto localmente; el gate bloqueante moderate de la tarea 440 no cambia |
+| `package` | Equivalente PowerShell del syntax-check (`node --check` sobre 169 `*.mjs` de `bin`+`src`); `npm pack --ignore-scripts --pack-destination <tmp>` | 10.24 s; 3.07 s (659 entradas, 2.7 MB) | syntax exit 0 (0 fallos); pack exit 0 | Equivalentes declarados, no los pasos literales de CI: el paso real «Pack dry-run» ejecuta `prepack` (build del viewer + `npm test`, medidos en sus filas: 13.96 s y 565.9 s por separado) y no se re-ejecuto completo aqui; sumar componentes medidos por separado daria ~593 s, que **no** es un tiempo de job medido. `npm ci` raiz+viewer, fuera por red/instalacion |
+| `viewer` | `npm run lint` (13.29 s); `npm run typecheck` (18.30 s); `npm run test` (31.31 s, vitest 268 tests); `npm run build` (13.96 s), en `viewer/` | Suma de corridas separadas: **76.86 s** | Las cuatro exit 0 | Proxy de los pasos medibles; falta `npm ci` del viewer en CI (red/instalacion). La suma no es una corrida del job |
+
+Lectura honesta de la tabla: las unicas filas con tiempo son pasos
+locales concretos en una maquina Windows con Node 26; los jobs de CI
+corren en matrices Node 22/24 x ubuntu/windows (o ubuntu en
+`audit`/`package`/`viewer`) tras checkout y `npm ci`, de modo que los
+tiempos reales por job solo los publicara el primer run posterior a
+la fusion, via el elapsed del step summary de cada job y la lista de
+pasos del run. Los `timeout-minutes` declarados (`test` 180, `audit`
+15, `package` 90, `viewer` 30) siguen siendo techos, no medidas. El
+rojo historico `owned-specifications:716` aparece en las dos corridas
+de suite de esta tabla y se declara como unico fail de ambas; no lo
+maquilla esta medicion ni lo introduce.
 
 ## Ancla externa del journal
 

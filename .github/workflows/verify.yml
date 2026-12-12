@@ -10,6 +10,12 @@ name: Verification
 # symbol in a branch, a wrong-arity call, a dead import — fails here
 # instead of shipping.
 #
+# CI timing baseline (task 453): each job records a start epoch in its
+# first step and publishes the elapsed seconds to $GITHUB_STEP_SUMMARY in
+# a final `if: always()` step. Per-step durations stay in the run UI;
+# nothing is re-executed to measure it and no gate changes. Local proxy
+# measurements, method and limits: docs/verification.md (CI times).
+#
 # Install gates use `npm ci` instead of `npm install`: the committed
 # package-lock.json files (root and viewer/) are the only dependency
 # source a build may resolve from, so a desynchronised lockfile fails
@@ -41,6 +47,9 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         node: ['22', '24']
     steps:
+      - name: Record job start time (CI timing baseline, task 453)
+        shell: bash
+        run: echo "SG_JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - name: Check out reviewed revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,12 +160,40 @@ jobs:
       # after changing a scenario: `npm run test:eval`.
       - name: Run eval scenario parity suite
         run: node --test tests/eval/scenarios.test.mjs
+      - name: Publish job timing summary (CI timing baseline, task 453)
+        if: always()
+        shell: bash
+        run: |
+          end_epoch=$(date +%s)
+          start_epoch="${SG_JOB_START_EPOCH:-0}"
+          if [ "$start_epoch" != "0" ]; then
+            elapsed_s=$((end_epoch - start_epoch))
+          else
+            elapsed_s="unknown"
+          fi
+          {
+            echo "## CI job timing (task 453)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Job | ${GITHUB_JOB} |"
+            echo "| Matrix | Node ${{ matrix.node }} / ${{ matrix.os }} |"
+            echo "| Runner OS | ${RUNNER_OS:-} |"
+            echo "| Run ID | ${GITHUB_RUN_ID} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Elapsed since timing step (s) | ${elapsed_s} |"
+            echo ""
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   audit:
     name: Dependency audit (blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Record job start time (CI timing baseline, task 453)
+        shell: bash
+        run: echo "SG_JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - name: Check out reviewed revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -181,12 +218,39 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Audit viewer locked dependency tree (moderate+)
         run: npm --prefix viewer audit --audit-level=moderate
+      - name: Publish job timing summary (CI timing baseline, task 453)
+        if: always()
+        shell: bash
+        run: |
+          end_epoch=$(date +%s)
+          start_epoch="${SG_JOB_START_EPOCH:-0}"
+          if [ "$start_epoch" != "0" ]; then
+            elapsed_s=$((end_epoch - start_epoch))
+          else
+            elapsed_s="unknown"
+          fi
+          {
+            echo "## CI job timing (task 453)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Job | ${GITHUB_JOB} |"
+            echo "| Runner OS | ${RUNNER_OS:-} |"
+            echo "| Run ID | ${GITHUB_RUN_ID} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Elapsed since timing step (s) | ${elapsed_s} |"
+            echo ""
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   package:
     name: Package tarball gate
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - name: Record job start time (CI timing baseline, task 453)
+        shell: bash
+        run: echo "SG_JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - name: Check out reviewed revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -290,12 +354,39 @@ jobs:
           console.log("tarball ok: " + entries.length
             + " entries; required paths present, excluded paths absent");
           ' "$RUNNER_TEMP/pack-list.txt"
+      - name: Publish job timing summary (CI timing baseline, task 453)
+        if: always()
+        shell: bash
+        run: |
+          end_epoch=$(date +%s)
+          start_epoch="${SG_JOB_START_EPOCH:-0}"
+          if [ "$start_epoch" != "0" ]; then
+            elapsed_s=$((end_epoch - start_epoch))
+          else
+            elapsed_s="unknown"
+          fi
+          {
+            echo "## CI job timing (task 453)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Job | ${GITHUB_JOB} |"
+            echo "| Runner OS | ${RUNNER_OS:-} |"
+            echo "| Run ID | ${GITHUB_RUN_ID} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Elapsed since timing step (s) | ${elapsed_s} |"
+            echo ""
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   viewer:
     name: Viewer build + typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Record job start time (CI timing baseline, task 453)
+        shell: bash
+        run: echo "SG_JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - name: Check out reviewed revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -320,3 +411,27 @@ jobs:
       - name: Typecheck and build viewer
         working-directory: viewer
         run: npm run build
+      - name: Publish job timing summary (CI timing baseline, task 453)
+        if: always()
+        shell: bash
+        run: |
+          end_epoch=$(date +%s)
+          start_epoch="${SG_JOB_START_EPOCH:-0}"
+          if [ "$start_epoch" != "0" ]; then
+            elapsed_s=$((end_epoch - start_epoch))
+          else
+            elapsed_s="unknown"
+          fi
+          {
+            echo "## CI job timing (task 453)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Job | ${GITHUB_JOB} |"
+            echo "| Runner OS | ${RUNNER_OS:-} |"
+            echo "| Run ID | ${GITHUB_RUN_ID} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Elapsed since timing step (s) | ${elapsed_s} |"
+            echo ""
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+          } >> "$GITHUB_STEP_SUMMARY"
