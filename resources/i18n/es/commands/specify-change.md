@@ -78,6 +78,28 @@ producto (`rules/methodology`). Registra la decisión clave en la ruta
 de decisiones. Considera un ADR por decisión arquitectónica
 (`documentation-and-adrs`).
 
+### Secciones delta (solo al reemplazar una spec bloqueada)
+
+Si esta spec reemplaza a una bloqueada por contrato, clasifica sus
+requisitos frente a los `requirements[]` de la predecesora bloqueada (los
+ids coinciden sin distinguir mayúsculas, como la unicidad del runtime):
+
+- `ADDED` — id de requisito solo en la spec nueva.
+- `REMOVED` — id solo en la bloqueada.
+- `MODIFIED` — id en ambas, pero `statement` o algún escenario difiere
+  (los ids de escenario clasifican igual dentro del requisito).
+- sin cambio — id en ambas con enunciado y escenarios idénticos:
+  contabilizado, pero fuera del delta.
+
+Un id renombrado es `REMOVED` + `ADDED`, nunca `MODIFIED`: la identidad es
+el id, y las tareas vinculadas referencian `requirementId`/`scenarioId`.
+El delta es un índice derivado sobre `requirements[]`, nunca almacenado en
+los datos estructurados de la spec ni una segunda lista de requisitos —
+los `requirements[]` de la spec nueva son la autoridad, y un delta que no
+coincida debe corregirse antes de la aprobación. `amend-spec` valida el
+delta frente a los bytes bloqueados, lo ejemplifica y lo archiva con la
+evidencia del cambio; una spec sin predecesora bloqueada no lleva delta.
+
 Puertas de decisión antes de escribir:
 
 - ¿Existen specs previas, ADR o docs de diseño? Léelos primero
@@ -109,6 +131,9 @@ documentación del producto.
 
 ## Core Features
 - [ ] Feature 1: [AC: what "done" looks like]
+
+## Delta (only when superseding a locked spec — index only, see `amend-spec`)
+ADDED: [requirement ids] · MODIFIED: [requirement ids + scenario changes] · REMOVED: [requirement ids]
 
 ## Tech Stack
 [language, framework, deps, constraints]

@@ -92,6 +92,29 @@ blocks with `SPEC_LOCK_INCOMPLETE`. After locking, changes go through
 `amend-spec` (new immutable artifact + impact analysis + fresh
 approvals), never an in-place edit.
 
+### Delta sections (only when superseding a locked spec)
+
+If this spec supersedes a contract-locked one, classify its requirements
+against the locked predecessor's `requirements[]` (ids match
+case-insensitively, as runtime uniqueness does):
+
+- `ADDED` — requirement id only in the new spec.
+- `REMOVED` — requirement id only in the locked spec.
+- `MODIFIED` — id in both, but `statement` or any scenario differs
+  (scenario ids classify the same way inside the requirement).
+- unchanged — id in both with identical statement and scenarios: accounted
+  for, but not part of the delta.
+
+A renamed requirement id is `REMOVED` + `ADDED`, never `MODIFIED`:
+identity is the id, and bound tasks reference
+`requirementId`/`scenarioId`. The delta is a derived index over
+`requirements[]`, never stored in the structured spec data and never a
+second requirements list — the new spec's `requirements[]` is
+authoritative, and a delta that disagrees with it must be corrected
+before approval. `amend-spec` owns validating the delta against the
+locked bytes, the worked example, and archiving it with the change
+evidence; a spec with no locked predecessor carries no delta.
+
 Decision gates before writing:
 
 - Do prior specs, ADRs or design docs exist? Read them first (Step 1).
@@ -127,6 +150,9 @@ the configured harness spec path, not product documentation.
 
 ## Acceptance Criteria
 - [ ] R1/S1: [given/when/then per scenario — `requirements[].scenarios[].then`]
+
+## Delta (only when superseding a locked spec — index only, see `amend-spec`)
+ADDED: [requirement ids] · MODIFIED: [requirement ids + scenario changes] · REMOVED: [requirement ids]
 
 ## Risks and Dependencies
 [declared risks/dependencies — `constraints[]` or dependency subspec links]

@@ -47,5 +47,5 @@
       }
     }
   },
-  "description": "Prepared/stored data, not raw API input. Runtime additionally checks identifier uniqueness, byte limits and bindings. This schema does not establish semantic truth."
+  "description": "Prepared/stored data, not raw API input. Runtime additionally checks identifier uniqueness, byte limits and bindings. This schema does not establish semantic truth. Spec deltas (ADDED/MODIFIED/REMOVED against a locked predecessor) are a derived classification over requirements[] recorded by amend-spec, not stored data: there is intentionally no delta property here, the cross-artifact partition cannot be expressed in this schema, and specs without any delta remain valid."
 }
