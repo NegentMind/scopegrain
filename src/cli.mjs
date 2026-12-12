@@ -35,6 +35,7 @@ const cmdStructure = lazyCmd('./cli/structure.mjs', 'cmdStructure');
 const cmdUserConfig = lazyCmd('./cli/config.mjs', 'cmdUserConfig');
 const cmdWorkspace = lazyCmd('./cli/workspace.mjs', 'cmdWorkspace');
 const cmdCapture = lazyCmd('./cli/capture.mjs', 'cmdCapture');
+const cmdNote = lazyCmd('./cli/note.mjs', 'cmdNote');
 const cmdReport = lazyCmd('./cli/report.mjs', 'cmdReport');
 const cmdMemory = lazyCmd('./cli/memory.mjs', 'cmdMemory');
 const cmdActivity = lazyCmd('./cli/activity.mjs', 'cmdActivity');
@@ -109,6 +110,11 @@ export const COMMANDS = {
   'vantadb sync-persona': COMMAND_SPECS['vantadb sync-persona'],
   'capture create': COMMAND_SPECS['capture create'],
   'capture show': COMMAND_SPECS['capture show'],
+  'note create': COMMAND_SPECS['note create'],
+  'note show': COMMAND_SPECS['note show'],
+  'note list': COMMAND_SPECS['note list'],
+  'note links': COMMAND_SPECS['note links'],
+  'note search': COMMAND_SPECS['note search'],
   'task create': COMMAND_SPECS['task create'],
   'task list': COMMAND_SPECS['task list'],
   'task meta': COMMAND_SPECS['task meta'],
@@ -267,21 +273,16 @@ const VALUE_FLAGS = new Set([
   '--assessment', '--source', '--out', '--registry', '--op', '--id',
   '--token-limit', '--hosts', '--structure-debounce', '--fields',
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
-  '--min', '--expect-exit', '--expect-stdout', '--expect-stderr',
-  '--skills', '--phase', '--token-budget', '--clear',
+  '--min', '--expect-exit', '--expect-stdout', '--expect-stderr', '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
-  '--owner', '--expected-hold-digest',
-  '--format', '--from-sequence', '--to-sequence', '--shell',
+  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
-  '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure',
-  '--repin',
-  '--retire-pending',
-  '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
-  '--gate', '--partial', '--report', '--no-reload', '--gate-only',
+  '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
+  '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
   '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
@@ -548,6 +549,8 @@ export async function run(argv, io) {
       result = await cmdVantaDB(cmdKey.slice(8), rest, flags);
     } else if (cmdKey.startsWith('capture ')) {
       result = await cmdCapture(cmdKey.slice(8), rest, flags);
+    } else if (cmdKey.startsWith('note ')) {
+      result = await cmdNote(cmdKey.slice(5), rest, flags);
     } else if (cmdKey.startsWith('catalog ')) {
       result = await cmdCatalog(cmdKey.slice(8), rest, flags);
     } else if (cmdKey.startsWith('dist ')) {

@@ -1,13 +1,14 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 45 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 50 herramientas `scopegrain_*` en cuatro clases de anotación:
 
-- **Solo lectura local (27)** — `readOnlyHint:true, openWorldHint:false`:
+- **Solo lectura local (31)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
-  `methodology_check`, `migration_get`, `metrics`, `plan_get`, `plan_next`,
+  `methodology_check`, `migration_get`, `metrics`, `note_get`, `note_list`,
+  `note_search`, `note_links`, `plan_get`, `plan_next`,
   `plan_preview`,
   `resource_diagnose`, `resource_search`, `session_get`,
   `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
@@ -25,11 +26,13 @@ registra 45 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (10)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
+- **Escritura local (11)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
   `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
   `task_repair` (reparación CAS de evidencia almacenada inválida),
   `task_create` (creación de registros de tarea), `memory_add`,
+  `note_create` (nota owned bajo las rutas de memoria del proyecto;
+  dry-run salvo `apply:true`),
   `migration_create`, `migration_apply`, `goal_create`, `plan_update`
   (parche de gobernanza sobre un plan owned probado). Todas son mutaciones
   acotadas registradas en journal o escrituras create-only.
@@ -101,6 +104,10 @@ mismo conjunto derivado de los descriptores vivos.
 | `methodology_check` | read-only | Comprueba los gates metodológicos declarados para ACT o ACCEPT sin escribir |
 | `migration_get` | read-only | Inspecciona un artefacto de migración y su estado de aplicación actual sin escribir |
 | `metrics` | read-only | Métricas derivadas de tareas: conteos por estado/backlog/prioridad/disposición, tasas de verificación y primer intento, percentiles de cierre, resultados por skill |
+| `note_get` | read-only | Lee una nota owned probada por UUID |
+| `note_list` | read-only | Lista notas owned probadas, más recientes primero; los ficheros no probados afloran como malformed, nunca se adoptan |
+| `note_search` | read-only | Búsqueda substring insensible a mayúsculas sobre títulos, cuerpos y tags de notas probadas (búsqueda de texto local; la búsqueda semántica queda en el sync al backend de memoria) |
+| `note_links` | read-only | Enlaces salientes resueltos y referencias entrantes de una nota probada |
 | `plan_get` | read-only | Obtiene un plan almacenado por clave |
 | `plan_next` | read-only | Preparación de dependencias de un plan según el estado real de las tareas |
 | `plan_preview` | read-only | Radiografía previa a la ejecución: preparación, oleadas, riesgos de orden y estimación agregada de tokens |
@@ -123,6 +130,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `migration_apply` | write | Aplica un artefacto de migración aprobado por la ruta CAS registrada en journal; dry-run salvo `apply:true` |
 | `migration_create` | write | Crea un artefacto gobernado de migración de primer vínculo formal; dry-run salvo `apply:true` |
 | `next_task` | write | Selecciona la siguiente tarea lista (PLAN + activa + deps cumplidas) y opcionalmente la reclama con una nota |
+| `note_create` | write | Crea una nota de texto libre owned bajo las rutas de memoria del proyecto (creación en journal de dos eventos con sidecar de ownership); previsualiza por defecto, solo `apply:true` escribe |
 | `plan_update` | write | Parche de gobernanza dirigido sobre un plan owned probado: resuelve o declara blockings owner-decision y/o fija el closeContract; dry-run salvo `apply:true` |
 | `task_create` | write | Crea un registro de tarea en el estado inicial del workflow; dry-run salvo `apply:true` |
 | `task_meta` | write | Patch de metadatos CAS sobre una tarea: fija campos semánticos, añade una nota o actualiza el estado de un paso |

@@ -42,6 +42,11 @@ own section keep that section in this document.
 | `vantadb sync-memory` | [vantadb](../vantadb.md) |
 | `capture create` | [captures](../captures.md) (minimal section below) |
 | `capture show` | [captures](../captures.md) (minimal section below) |
+| `note create` | (minimal section below) |
+| `note show` | (minimal section below) |
+| `note list` | (minimal section below) |
+| `note links` | (minimal section below) |
+| `note search` | (minimal section below) |
 | `task create` | [task-workflow](../task-workflow.md) |
 | `task authorize` | [task-workflow](../task-workflow.md) |
 | `task reassess` | [task-workflow](../task-workflow.md) |
@@ -82,6 +87,34 @@ Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
 - `capture review --project PATH --input FILE [--apply]`
 
 Full contract and examples in [captures](../captures.md).
+
+### note create / note show / note list / note links / note search — minimal section
+
+Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
+
+- `note create --project PATH [--config REL] --input FILE [--apply]`
+- `note show UUID --project PATH [--config REL]`
+- `note list --project PATH [--config REL]`
+- `note links UUID --project PATH [--config REL]`
+- `note search TEXT --project PATH [--config REL]`
+
+A note is an owned record sibling of capture: the closed input
+`{title, body, areaIds, tags?, links?}` is created in one two-event
+journal operation (note + ownership sidecar) under
+`<paths.memory>/notes/<id>.json`, just like capture under `captures/`.
+`create` previews by default (`mode:"dry-run"`, writing nothing) and
+only `--apply` commits. `links` (`{kind, id}` with kind
+`see|supersedes|duplicateOf|blocks`) must name existing proven notes;
+a dangling target fails closed. Free text (title, body, tags) passes
+the shared ingest secret scan (task 446) before persistence: a hit
+returns `SECRET_INGEST_BLOCKED` with the pattern tag only. `list`
+returns proven notes newest first and unproven files as `malformed`
+(never adopted); `search` is a case-insensitive local substring over
+title/body/tags — semantic search stays with `vantadb sync`. `links`
+resolves the outbound links and inbound references of one proven
+note. The equivalent MCP surface is `note_create`/`note_get`/
+`note_list`/`note_search`/`note_links` with the same
+preview/`apply:true` discipline.
 
 ### artifact add / artifact list / artifact show — minimal section
 
@@ -818,7 +851,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   and invalidated by any `structure scan|refresh`.
 - The MCP tool `scopegrain_session_resume` applies the same
   record-level rehydration. The MCP surface is mostly read-only
-  (33 of 45 tools); its 12 local write tools mutate only project
+  (37 of 50 tools); its 13 local write tools mutate only project
   records, dry-run by default with explicit `--apply`, and never
   run shell (see capability map).
 

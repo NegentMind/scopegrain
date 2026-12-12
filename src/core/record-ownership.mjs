@@ -184,7 +184,7 @@ const BASE_OWNERSHIP_KEYS = ['schemaVersion', 'sourceKind', 'recordId',
 // plus the pinned sidecarHash. A future kind with new fields fails this
 // build closed (named below) instead of being silently misindexed.
 const GENERIC_EXTRA_KEYS = ['chain', 'operations', 'updatedAt'];
-const REV0_KINDS = ['capture', 'spec', 'design', 'report'];
+const REV0_KINDS = ['capture', 'spec', 'design', 'report', 'note'];
 
 function indexMalformed(message) {
   throw err(RECORD_OWNERSHIP_INDEX_MALFORMED, message);

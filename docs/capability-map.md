@@ -3,7 +3,7 @@
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.1.1`, catálogo `160` entradas (`manifest.json`
-v`0.1.21`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+v`0.1.24`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -19,9 +19,9 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 186 subcomandos registrados en 47 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 45 tools `scopegrain_*`: 27 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 12 de escritura (10 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 40 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
+| CLI `bin/scopegrain.mjs` | 191 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| MCP `src/mcp/server.mjs` | 50 tools `scopegrain_*`: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 13 de escritura (11 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| API local `src/api/server.mjs` | 41 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 16 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 160 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
@@ -97,6 +97,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 | Designs | `design create/show --owned` (vinculados a spec por digest) |
 | Outcomes | `outcome create/show --owned` (report V2 con 9 campos computados) |
 | Captures | `capture create/show`, `capture proposals` (desde journal + lessons), `capture review` (HITL; `rule` ademas escribe borrador en overlay) |
+| Notes | `note create/show/list/links/search` (texto libre owned bajo `<memory>/notes`, enlaces a notas probadas; MCP `note_create/get/list/search/links`) |
 | Artifacts | `artifact add/list/show KIND` |
 | Approvals | `approval target/create/show/answer` (pendientes/respondidas/revocadas) |
 
@@ -202,16 +203,17 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->45<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->50<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
-### Read-only locales (<!-- GENERATED:mcp-readonly-count -->27<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Read-only locales (<!-- GENERATED:mcp-readonly-count -->31<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
 `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
 `goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
-`memory_status`, `methodology_check`, `metrics`, `migration_get`, `plan_get`, `plan_next`,
-`plan_preview`, `resource_diagnose`, `resource_search`, `session_get`, `specification_get`,
-`status`, `task_link_suggest`, `task_suggest`, `workflow_packet`
+`memory_status`, `methodology_check`, `metrics`, `migration_get`, `note_get`, `note_links`,
+`note_list`, `note_search`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
+`resource_search`, `session_get`, `specification_get`, `status`, `task_link_suggest`,
+`task_suggest`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Read-only con backend (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
@@ -224,7 +226,7 @@ enrolado y envía datos al backend de memoria configurado:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (<!-- GENERATED:mcp-write-count -->12<!-- /GENERATED:mcp-write-count -->)
+### Escritura local (<!-- GENERATED:mcp-write-count -->13<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|
@@ -248,17 +250,18 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — <!-- GENERATED:api-route-count -->40<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
+## 4. API local — <!-- GENERATED:api-route-count -->41<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
 `plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
 `artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` ·
-`journal/pending` · `captures` · `memory` · `checklists` · `constitution` · `active-task` ·
-`goals` · `goals/:id` · `metrics` · `reports` · `reports/:name` · `sessions` ·
-`sessions/:id` · `approvals` · `approvals/:id` · `catalog` · `catalog/:kind/:id` ·
-`write-token` · `verify` · `vantadb` · `workflow` · `graph/files` · `rules`
+`journal/operations/:id/events/:eventId/snapshot` · `journal/pending` · `captures` ·
+`memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
+`metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
+`approvals/:id` · `catalog` · `catalog/:kind/:id` · `write-token` · `verify` · `vantadb` ·
+`workflow` · `graph/files` · `rules`
 <!-- /GENERATED:api-route-list -->
 
 Seguridad: loopback únicamente, anti-DNS-rebinding (Host/Origin),
@@ -343,7 +346,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers: `core/
 `advanced/` = 55 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
 traducciones fuera de ese conteo. Inventario por tipo: 44 skills · 26 rules · 20 commands ·
 15 agents · 38 references · 11 prompts · 5 profiles · 1 mcp = **160 entradas** + 36 aliases.
-`manifest.json` v`0.1.21` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`manifest.json` v`0.1.24` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que

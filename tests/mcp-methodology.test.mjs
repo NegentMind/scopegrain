@@ -44,11 +44,15 @@ const W2_NAMES = [
   'scopegrain_memory_proposals',
   'scopegrain_task_link_suggest',
 ];
+const NOTE_NAMES = [
+  'scopegrain_note_create', 'scopegrain_note_get', 'scopegrain_note_list',
+  'scopegrain_note_search', 'scopegrain_note_links',
+];
 const WRITE_TOOLS = new Set([
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
   'scopegrain_task_repair',
-  'scopegrain_task_create', 'scopegrain_memory_add',
+  'scopegrain_task_create', 'scopegrain_memory_add', 'scopegrain_note_create',
   'scopegrain_migration_create', 'scopegrain_migration_apply',
   'scopegrain_goal_create', 'scopegrain_goal_transition',
   'scopegrain_plan_update',
@@ -110,12 +114,12 @@ async function withWire(f, body) {
   }
 }
 function namesContract(tools) {
-  const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES];
-  assert.equal(tools.length, 45);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 45);
+  const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES];
+  assert.equal(tools.length, 50);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 50);
   assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL].sort());
   assert.deepEqual(tools.filter((t) => !OLD_NAMES.includes(t.name)).map((t) => t.name).sort(),
-    [...NEW_NAMES, ...W2_NAMES].sort());
+    [...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES].sort());
   const DISCARD_TOOLS = new Set([
     'scopegrain_task_disposition', 'scopegrain_goal_transition',
   ]);

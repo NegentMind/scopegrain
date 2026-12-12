@@ -1,14 +1,15 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 45
+MCP queries are bound to the selected project. The server registers 50
 `scopegrain_*` tools in four annotation classes:
 
-- **Read-only local (27)** — `readOnlyHint:true, openWorldHint:false`:
+- **Read-only local (31)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
   `methodology_check`, `migration_get`,
-  `metrics`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
+  `metrics`, `note_get`, `note_list`, `note_search`, `note_links`,
+  `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
   `resource_search`, `session_get`, `specification_get`, `status`,
   `task_link_suggest`, `task_suggest`, `workflow_packet`.
 - **Read-only with backend (6)** — `readOnlyHint:true` BUT
@@ -23,11 +24,13 @@ MCP queries are bound to the selected project. The server registers 45
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (10)** — `WRITE_LOCAL`: `next_task` (writes only when
+- **Local write (11)** — `WRITE_LOCAL`: `next_task` (writes only when
   `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
   patch), `task_transition` (task FSM CAS transition), `task_repair`
   (CAS repair of invalid stored evidence), `task_create`
-  (task record creation), `memory_add`, `migration_create`,
+  (task record creation), `memory_add`, `note_create` (owned note under
+  the project memory paths; dry-run unless `apply:true`),
+  `migration_create`,
   `migration_apply`, `goal_create`, `plan_update` (governance patch on a
   proven owned plan). All bounded journaled or create-only
   mutations.
@@ -95,6 +98,10 @@ same set derived from the live descriptors.
 | `methodology_check` | read-only | Check declared methodology gates for ACT or ACCEPT without writing |
 | `migration_get` | read-only | Inspect one migration artifact and its current application state without writing |
 | `metrics` | read-only | Derived task metrics: state/backlog/priority/disposition counts, verification and first-try rates, close-time percentiles, per-skill outcomes |
+| `note_get` | read-only | Read one proven owned note by UUID |
+| `note_list` | read-only | List proven owned notes, newest first; unproven files surface as malformed, never adopted |
+| `note_search` | read-only | Case-insensitive substring search over proven note titles, bodies and tags (local text search; semantic search stays with the memory backend sync) |
+| `note_links` | read-only | Resolved outbound links and inbound references for one proven note |
 | `plan_get` | read-only | Get one stored plan by key |
 | `plan_next` | read-only | Dependency readiness of a plan from actual task state |
 | `plan_preview` | read-only | Pre-execution x-ray: readiness, waves, ordering risks and aggregate token estimate |
@@ -117,6 +124,7 @@ same set derived from the live descriptors.
 | `migration_apply` | write | Apply an approved migration artifact through the journaled CAS path; dry-run unless `apply:true` |
 | `migration_create` | write | Create a governed first-time formal-binding migration artifact; dry-run unless `apply:true` |
 | `next_task` | write | Select the next ready task (PLAN + active + deps met), optionally claiming it with a note |
+| `note_create` | write | Create an owned free-text note under the project memory paths (journaled two-event creation with ownership sidecar); previews by default, only apply:true writes |
 | `plan_update` | write | Targeted governance patch on a proven owned plan: resolve or declare owner-decision blockings and/or set the closeContract; dry-run unless `apply:true` |
 | `task_create` | write | Create a task record in the initial workflow state; dry-run unless `apply:true` |
 | `task_meta` | write | CAS metadata patch on a task: set semantic fields, append a note or update a step status |

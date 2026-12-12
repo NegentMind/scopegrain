@@ -35,6 +35,8 @@ import {
   createOwnedPlanStore, getPlan, listPlans, nextPlanTasks, previewPlan,
 } from '../core/plans.mjs';
 import { suggestTaskLinks } from '../core/link-suggest.mjs';
+import { createNoteStore } from '../core/notes.mjs';
+import { NOTE_LINK_KINDS } from '../core/note-data.mjs';
 import { proposeMemoryRules } from '../core/memory-rules.mjs';
 import { getArtifact } from '../core/artifacts.mjs';
 import { getSpecification } from '../core/specifications.mjs';
@@ -286,6 +288,28 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       entries: z.array(z.unknown()),
       malformed: z.array(z.record(z.unknown())), truncated: z.boolean(),
     }).passthrough(),
+    scopegrain_note_create: z.object({
+      mode: z.enum(['dry-run', 'applied']),
+      record: z.record(z.unknown()),
+    }).passthrough(),
+    scopegrain_note_get: z.object({
+      record: z.record(z.unknown()),
+    }).passthrough(),
+    scopegrain_note_list: z.object({
+      notes: z.array(z.record(z.unknown())),
+      malformed: z.array(z.record(z.unknown())),
+    }).passthrough(),
+    scopegrain_note_search: z.object({
+      query: z.string(),
+      notes: z.array(z.record(z.unknown())),
+      malformed: z.array(z.record(z.unknown())),
+    }).passthrough(),
+    scopegrain_note_links: z.object({
+      id: z.string(),
+      outbound: z.array(z.record(z.unknown())),
+      inbound: z.array(z.record(z.unknown())),
+      unresolved: z.array(z.record(z.unknown())),
+    }).passthrough(),
     scopegrain_goal_create: z.object({ at: z.string() }).passthrough(),
     scopegrain_goal_transition: z.object({ at: z.string() }).passthrough(),
     scopegrain_goal_list: z.object({
@@ -305,6 +329,12 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
     return bindWorkspace(ctx, {
       areaIds: workspace.areas.map((area) => area.id),
     });
+  };
+  const noteStore = () => {
+    const workspace = getWorkspace(ctx);
+    const areaIds = workspace.areas.map((area) => area.id);
+    return { store: createNoteStore(ctx, { areaIds, origin: 'local-mcp' }),
+      areaIds };
   };
   const tools = [
     {
@@ -1223,6 +1253,89 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       },
       handler: wrapUntrusted('worklog', async ({ log, tail }) =>
         readWorklog(ctx, log, tail === undefined ? {} : { tail })),
+    },
+    {
+      name: 'scopegrain_note_create',
+      config: {
+        title: 'Create Note',
+        description: 'Create an owned free-text note under the project '
+          + 'memory paths (journaled two-event creation with ownership '
+          + 'sidecar); previews by default, only apply:true writes',
+        inputSchema: {
+          title: z.string().max(MAX_ARG_CHARS),
+          body: z.string().max(16000),
+          tags: z.array(z.string().max(64)).max(32).optional(),
+          links: z.array(z.object({
+            kind: z.enum(NOTE_LINK_KINDS),
+            id: z.string().max(64),
+          })).max(64).optional()
+            .describe('links to proven notes: {kind: see|supersedes|'
+              + 'duplicateOf|blocks, id: note UUID}'),
+          apply: z.boolean().optional()
+            .describe('commit the note; omitted previews read-only'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const { store, areaIds } = noteStore();
+        const input = { title: a.title, body: a.body, areaIds };
+        if (a.tags !== undefined) input.tags = a.tags;
+        if (a.links !== undefined) input.links = a.links;
+        return a.apply === true ? store.create(input) : store.prepare(input);
+      }),
+    },
+    {
+      name: 'scopegrain_note_get',
+      config: {
+        title: 'Get Note',
+        description: 'Read one proven owned note by UUID',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('note UUID'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('note', async ({ id }) =>
+        noteStore().store.get(id)),
+    },
+    {
+      name: 'scopegrain_note_list',
+      config: {
+        title: 'List Notes',
+        description: 'List proven owned notes, newest first; unproven '
+          + 'files surface as malformed, never adopted',
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('note', async () => noteStore().store.list()),
+    },
+    {
+      name: 'scopegrain_note_search',
+      config: {
+        title: 'Search Notes',
+        description: 'Case-insensitive substring search over proven note '
+          + 'titles, bodies and tags (local text search; semantic search '
+          + 'stays with the memory backend sync)',
+        inputSchema: {
+          query: z.string().max(MAX_ARG_CHARS),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('note', async ({ query }) =>
+        noteStore().store.search(query)),
+    },
+    {
+      name: 'scopegrain_note_links',
+      config: {
+        title: 'Note Links',
+        description: 'Resolved outbound links and inbound references '
+          + 'for one proven note',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('note UUID'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('note', async ({ id }) =>
+        noteStore().store.links(id)),
     },
     {
       name: 'scopegrain_goal_create',

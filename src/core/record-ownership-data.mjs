@@ -14,7 +14,7 @@ const SCOPE_KEYS = ['workspaceId', 'projectId', 'repositoryId', 'areaIds'];
 const OWNERSHIP_KEYS = ['schemaVersion', 'sourceKind', 'recordId',
   'sourceRevision', 'sourceRel', 'sourceHash', 'operationId', 'scope',
   'createdAt'];
-const OWNERSHIP_KINDS = ['capture', 'spec', 'design', 'report'];
+const OWNERSHIP_KINDS = ['capture', 'spec', 'design', 'report', 'note'];
 
 export function assertRecordObject(value, keys, required, code, label) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)
@@ -89,7 +89,7 @@ export function validateRecordScope(value, code, label) {
   recordAreaIds(value.areaIds, code, label);
 }
 
-// Closed nine-field ownership sidecar: capture/spec/design/report
+// Closed nine-field ownership sidecar: capture/spec/design/report/note
 // revision0 only. The
 // source kind must equal expectedKind exactly - cross-kind sidecars are
 // malformed, never reinterpreted.

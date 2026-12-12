@@ -80,7 +80,7 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.1.21`)
+The active manifest inventory (`resources/manifest.json` v`0.1.24`)
 contains **160 entries**:
 
 | Type | Count |
@@ -240,23 +240,25 @@ See [onboarding](onboarding.md) and [workflows](workflows.md).
 ## 11. Optional MCP
 
 <!-- GENERATED:mcp-inventory -->
-The MCP server offers **45 tools**, strictly bound to the project and configuration selected
-at startup: **27 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
+The MCP server offers **50 tools**, strictly bound to the project and configuration selected
+at startup: **31 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
 `scopegrain_artifact_get`, `scopegrain_catalog_get`, `scopegrain_catalog_list`,
 `scopegrain_check_action`, `scopegrain_get_task`, `scopegrain_goal_list`,
 `scopegrain_inspect`, `scopegrain_list_tasks`, `scopegrain_mcp_inventory`,
 `scopegrain_memory_proposals`, `scopegrain_memory_read`, `scopegrain_memory_status`,
 `scopegrain_methodology_check`, `scopegrain_metrics`, `scopegrain_migration_get`,
-`scopegrain_plan_get`, `scopegrain_plan_next`, `scopegrain_plan_preview`,
-`scopegrain_resource_diagnose`, `scopegrain_resource_search`, `scopegrain_session_get`,
-`scopegrain_specification_get`, `scopegrain_status`, `scopegrain_task_link_suggest`,
-`scopegrain_task_suggest`, `scopegrain_workflow_packet`), **10 writing local state** under
-the same CAS/lock discipline as the CLI (`WRITE_LOCAL`: `scopegrain_goal_create`,
-`scopegrain_memory_add`, `scopegrain_migration_apply`, `scopegrain_migration_create`,
-`scopegrain_next_task`, `scopegrain_plan_update`, `scopegrain_task_create`,
-`scopegrain_task_meta`, `scopegrain_task_repair`, `scopegrain_task_transition`), **2 discard
-tools** (`WRITE_DISCARD`: `scopegrain_goal_transition`, `scopegrain_task_disposition`; both
-carry `destructiveHint: true` because of their discard semantics), and **6 backend reads**
+`scopegrain_note_get`, `scopegrain_note_links`, `scopegrain_note_list`,
+`scopegrain_note_search`, `scopegrain_plan_get`, `scopegrain_plan_next`,
+`scopegrain_plan_preview`, `scopegrain_resource_diagnose`, `scopegrain_resource_search`,
+`scopegrain_session_get`, `scopegrain_specification_get`, `scopegrain_status`,
+`scopegrain_task_link_suggest`, `scopegrain_task_suggest`, `scopegrain_workflow_packet`),
+**11 writing local state** under the same CAS/lock discipline as the CLI (`WRITE_LOCAL`:
+`scopegrain_goal_create`, `scopegrain_memory_add`, `scopegrain_migration_apply`,
+`scopegrain_migration_create`, `scopegrain_next_task`, `scopegrain_note_create`,
+`scopegrain_plan_update`, `scopegrain_task_create`, `scopegrain_task_meta`,
+`scopegrain_task_repair`, `scopegrain_task_transition`), **2 discard tools**
+(`WRITE_DISCARD`: `scopegrain_goal_transition`, `scopegrain_task_disposition`; both carry
+`destructiveHint: true` because of their discard semantics), and **6 backend reads**
 (`READ_BACKEND`: `scopegrain_context`, `scopegrain_memory_context`, `scopegrain_memory_get`,
 `scopegrain_memory_recall`, `scopegrain_memory_search`, `scopegrain_session_resume`) that
 spawn the enrolled `vantadb-server` binary and carry `openWorldHint: true`.

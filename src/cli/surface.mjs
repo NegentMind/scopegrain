@@ -188,6 +188,26 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config'], pos: 1,
     usage: 'capture show UUID --project PATH [--config REL]',
   },
+  'note create': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'note create --project PATH [--config REL] --input FILE [--apply]',
+  },
+  'note show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'note show UUID --project PATH [--config REL]',
+  },
+  'note list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'note list --project PATH [--config REL]',
+  },
+  'note links': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'note links UUID --project PATH [--config REL]',
+  },
+  'note search': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'note search TEXT --project PATH [--config REL]',
+  },
   'task create': {
     flags: ['--project', '--config', '--title', '--contract', '--author', '--scope',
       '--spec', '--design', '--plan', '--input', '--apply'],
@@ -860,6 +880,7 @@ const FAMILY_DESCRIPTIONS = {
   structure: 'structural code index (scan/status/show/refresh)',
   vantadb: 'optional VantaDB memory backend integration',
   capture: 'bounded external-input capture store and review',
+  note: 'owned free-text notes (create/show/list/links/search)',
   task: 'task lifecycle records (create, meta, transition, gate...)',
   plan: 'versioned implementation plans and story rendering',
   specification: 'specification artifacts and clarification sessions',
