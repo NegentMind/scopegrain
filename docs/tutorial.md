@@ -35,7 +35,8 @@ interactivo. Si ya existen archivos con otro contenido, falla con
 
 ## 3. Enrolar el workspace
 
-`context` y los registros owned necesitan un workspace enrolado:
+`context` necesita un workspace enrolado: sin este paso, `context`
+falla con `WORKSPACE_NOT_FOUND`:
 
 ```powershell
 scopegrain workspace init --project "C:\path\demo" --apply
@@ -66,6 +67,17 @@ procedencia por sección.
 
 ## 6. Flujo de trabajo
 
+Ejecuta estos comandos desde la raíz del proyecto de ejemplo:
+`--input task.json` se resuelve contra el directorio actual, no contra
+`--project`. Ese `task.json` tampoco es un objeto mínimo: con la
+metodología por defecto que crea el paso 2 (`organic-sdd`), un
+`{title, contract, authorContext, scope}` sin más falla al crear con
+`METHODOLOGY_REQUIRED`, porque hace falta la evaluación `methodology`.
+El ejemplo completo y ejecutable —`task.json` con su bloque
+`methodology` y `evidence.json` hasta `CLOSE`— está en el
+[quickstart](quickstart.md) («Primera tarea cerrada»); cópialo de ahí
+en vez de inventar campos, y no lo duplicamos aquí.
+
 ```powershell
 scopegrain task create   --project "C:\path\demo" --input task.json   # preview
 scopegrain task create   --project "C:\path\demo" --input task.json --apply
@@ -74,7 +86,11 @@ scopegrain task transition <id> ACT --revision 0 --project "C:\path\demo" --appl
 ```
 
 Toda mutación previsualiza por defecto y requiere `--apply`. Los gates de
-metodología (`organic-sdd`) se revalidan en cada transición.
+metodología (`organic-sdd`) se revalidan en cada transición. El `<id>` de
+la transición es el que devuelve `--apply` (la vista previa no reserva
+id). Para completar el recorrido hasta `CLOSE` con evidencia
+verificable, sigue los pasos `VERIFY` → `CLOSE` del mismo
+[quickstart](quickstart.md).
 
 ## 7. Opcional: servidor MCP
 

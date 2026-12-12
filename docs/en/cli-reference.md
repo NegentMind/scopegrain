@@ -111,6 +111,13 @@ Full contract and examples in [native-hosts](../native-hosts.md).
 - **Experimental:** verbs absent from this document, and any field marked
   as such in its section, carry no stability guarantee across minor
   versions.
+- The complete public compatibility and deprecation policy —the stable
+  surface beyond these verbs (MCP tools, record reading and
+  `core`/`advanced` catalog `id`s) and how obsolescence is retired—
+  lives in the
+  [product contract](product-contract.md#public-compatibility-and-deprecation-policy);
+  on conflict over compatibility promises, that section prevails over
+  this one.
 - Count numbers (verbs, MCP tools, catalog entries) are informational: the
   authoritative source is `scopegrain --help` and the live registry, not
   fixed figures in prose.

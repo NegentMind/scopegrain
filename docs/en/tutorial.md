@@ -36,7 +36,8 @@ with `PLAN_CONFLICT` and does **not** overwrite: reconcile by hand.
 
 ## 3. Enroll the workspace
 
-`context` and owned records need an enrolled workspace:
+`context` needs an enrolled workspace: without this step, `context`
+fails with `WORKSPACE_NOT_FOUND`:
 
 ```powershell
 scopegrain workspace init --project "C:\path\demo" --apply
@@ -68,6 +69,17 @@ per-section provenance.
 
 ## 6. Workflow
 
+Run these commands from the example project root: `--input task.json`
+resolves against the current directory, not against `--project`. That
+`task.json` is not a minimal object either: with the default methodology
+that step 2 creates (`organic-sdd`), a bare
+`{title, contract, authorContext, scope}` fails creation with
+`METHODOLOGY_REQUIRED`, because the `methodology` assessment is
+required. The complete, runnable example —`task.json` with its
+`methodology` block and `evidence.json` through `CLOSE`— lives in the
+[quickstart](quickstart.md) ("First closed task"); copy it from there
+instead of inventing fields, and we do not duplicate it here.
+
 ```powershell
 scopegrain task create   --project "C:\path\demo" --input task.json   # preview
 scopegrain task create   --project "C:\path\demo" --input task.json --apply
@@ -76,7 +88,11 @@ scopegrain task transition <id> ACT --revision 0 --project "C:\path\demo" --appl
 ```
 
 Every mutation previews by default and needs `--apply`. Methodology gates
-(`organic-sdd`) are revalidated on each transition.
+(`organic-sdd`) are revalidated on each transition. The transition `<id>`
+is the one `--apply` returns (the preview does not reserve an id). To
+complete the walkthrough through `CLOSE` with verifiable evidence,
+follow the `VERIFY` → `CLOSE` steps of the same
+[quickstart](quickstart.md).
 
 ## 7. Optional: MCP server
 

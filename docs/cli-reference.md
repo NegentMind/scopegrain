@@ -108,6 +108,13 @@ Contrato completo y ejemplos en [native-hosts](native-hosts.md).
 - **Experimental:** los verbos ausentes de este documento, y cualquier
   campo marcado como tal en su seccion, no tienen garantia de estabilidad
   entre versiones menores.
+- La politica publica completa de compatibilidad y deprecacion —la
+  superficie estable mas alla de estos verbos (tools MCP, lectura de
+  registros y `id` de catalogo `core`/`advanced`) y como se retira lo
+  obsoleto— vive en el
+  [contrato del producto](product-contract.md#politica-publica-de-compatibilidad-y-deprecacion);
+  en caso de conflicto sobre promesas de compatibilidad, esa seccion
+  prevalece sobre esta.
 - Los numeros de conteo (verbos, tools MCP, entradas de catalogo) son
   informativos: la fuente autoritativa es `scopegrain --help` y el
   registro vivo, no cifras fijas en prosa.
