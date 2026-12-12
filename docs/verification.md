@@ -1008,6 +1008,18 @@ En ningun contexto es esperado un check legacy con `failures > 0` o con
 roto o registro malformado) es un fallo real en init, en operacion diaria y
 en release.
 
+### Migracion de una sola vez del fingerprint de descubrimiento (tareas 274/279, 2026-12-12)
+
+`fingerprintParts` incluye ahora el contenido hasheado acotado de los
+ficheros de instrucciones (`README.md` raiz y toda instruccion anidada;
+quedan fuera solo los `AGENTS.md`/`CLAUDE.md` raiz, que init escribe tras
+pinnear —ver la derivada de proyeccion en bootstrap—). En proyectos ya
+enrolados, la primera pasada tras actualizar mostrara `changedDiscovery`
+una sola vez: es la migracion esperada, no un drift real; se resuelve
+repineando con el comando que el propio check indica y la pasada
+siguiente vuelve al estado anterior. No requiere accion manual sobre los
+ficheros de instrucciones.
+
 ### Monitoreo programado invocable (tarea 448): `doctor --programmed` y `journal verify --programmed`
 
 Sin demonio propio, sin red y sin instalar nada en el sistema: el

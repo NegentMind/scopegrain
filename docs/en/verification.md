@@ -994,6 +994,17 @@ expected: an invalid strict check (broken `schemaVersion: 2` binding or
 malformed record) is a real failure at init, in daily operation and at
 release.
 
+### One-time discovery fingerprint migration (tasks 274/279, 2026-12-12)
+
+`fingerprintParts` now includes the bounded hashed content of instruction
+files (root `README.md` and every nested instruction; excluded only root
+`AGENTS.md`/`CLAUDE.md`, which init writes after pinning —see the
+bootstrap-projection follow-up—). In already-enrolled projects, the first
+pass after updating shows `changedDiscovery` exactly once: that is the
+expected migration, not real drift; it resolves by re-pinning with the
+command the check itself indicates, and the next pass returns to the
+previous state. No manual action on instruction files is required.
+
 ### Schedulable programmed monitoring (task 448): `doctor --programmed` and `journal verify --programmed`
 
 No daemon of its own, no network, and nothing installed on the system:

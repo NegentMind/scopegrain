@@ -27,6 +27,10 @@
     "siemExportTtlDays": null,
     "orphanTempTtlDays": null
   },
+  "discoveryScan": {
+    "maxDepth": 4,
+    "maxEntries": 1000
+  },
   "budgetMeasures": "explicitly-recorded-operations-only",
   "tokenMeasures": "self-reported-unverified",
   "executesProjectCommands": false,

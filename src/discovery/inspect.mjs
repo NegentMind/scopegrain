@@ -6,9 +6,14 @@ import crypto from 'node:crypto';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited }
   from '../core/fsx.mjs';
 import { resolveProjectRoot } from '../core/paths.mjs';
+import { loadLimits, validateDiscoveryScanPolicy }
+  from '../core/policy.mjs';
 
-const MAX_DEPTH = 4;
-const MAX_ENTRIES = 1000;
+// Scan bounds are declared in policy/operation-limits.json
+// (discoveryScan.maxDepth / .maxEntries, task 274) and validated by
+// core/policy.mjs; the historical defaults 4 / 1000 live there. This
+// repo still reports partial scans when they are exceeded — the caps
+// were not raised to silence the flags.
 const MAX_MANIFEST_BYTES = 128 * 1024;
 
 const EXCLUDED_DIRS = new Set([
@@ -30,6 +35,14 @@ const MANIFEST_STACK = new Map([
   ['Gemfile', 'ruby'],
 ]);
 
+// Task 274 decision: the project .gitignore is deliberately NOT
+// consulted. Discovery is git-agnostic (read-only fs, no shell, no git
+// execution), and gitignore semantics — negation, anchored paths,
+// per-directory files, `**`, global excludes — cannot be honored by a
+// bounded partial parser without silently dropping evidence or
+// fingerprint inputs. The honest bounded signals remain EXCLUDED_DIRS
+// / isSkippableDir plus the SCAN_TRUNCATED / SCAN_PARTIAL_DEPTH
+// warnings when the declared discoveryScan caps are exceeded.
 const INSTRUCTION_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'README.md']);
 
 const LOCKFILE_PM = new Map([
@@ -157,6 +170,10 @@ function inspectPackageJson(dirAbs, relDir, content, out) {
 
 export function inspectProject(projectInput) {
   const root = resolveProjectRoot(projectInput);
+  // Declared scan bounds (task 274): validated before any traversal,
+  // so a malformed discoveryScan block fails closed typed
+  // (POLICY_MALFORMED) and produces no scan result at all.
+  const scan = validateDiscoveryScanPolicy(loadLimits().discoveryScan);
   const out = {
     schemaVersion: 1,
     stacks: [],
@@ -173,12 +190,12 @@ export function inspectProject(projectInput) {
 
   const stack = [{ dir: root, rel: '', depth: 0 }];
   while (stack.length > 0) {
-    if (visited >= MAX_ENTRIES) {
+    if (visited >= scan.maxEntries) {
       truncated = true; // budget exhausted: queued dirs are never listed
       break;
     }
     const { dir, rel, depth } = stack.pop();
-    const remaining = MAX_ENTRIES - visited;
+    const remaining = scan.maxEntries - visited;
     let listing;
     try {
       listing = readDirBounded(dir, remaining);
@@ -199,7 +216,7 @@ export function inspectProject(projectInput) {
       const relPath = rel ? `${rel}/${dirent.name}` : dirent.name;
       if (dirent.isDirectory()) {
         if (isSkippableDir(dirent.name)) continue;
-        if (depth < MAX_DEPTH) {
+        if (depth < scan.maxDepth) {
           stack.push({ dir: path.join(dir, dirent.name), rel: relPath, depth: depth + 1 });
         } else {
           depthLimited = true;
@@ -209,7 +226,58 @@ export function inspectProject(projectInput) {
       if (!dirent.isFile()) continue;
 
       if (INSTRUCTION_FILES.has(dirent.name)) {
+        // Task 279 decision: CONTENT (bounded hash), not presence, for
+        // instruction files — with one declared exclusion. Presence +
+        // mtime was rejected: mtime is not reproducible across
+        // checkouts or copies (the fingerprint is path- and
+        // checkout-independent) and size alone misses same-size edits.
+        // The digest below is over the same bounded read the manifests
+        // use (MAX_MANIFEST_BYTES); over-cap or unreadable files fall
+        // back to a size/null marker mirroring the manifest paths, so
+        // a size change still moves the fingerprint within the cap.
+        //
+        // Exclusion: root AGENTS.md / CLAUDE.md. Those two names are
+        // harness-managed entrypoints — init writes them (and update
+        // refreshes their managed region) AFTER the discovery
+        // fingerprint is pinned, so any fingerprint part for them
+        // (presence or content) would make every freshly initialized
+        // project report changed discovery and break no-op re-init.
+        // Tracking them correctly requires projecting planned file
+        // contents at init time (bootstrap), which is outside this
+        // task's registered scope; until then they stay
+        // evidence-presence only. Root README.md is never
+        // harness-written, and nested instruction files are
+        // owner-authored, so all of those are content-tracked below.
         out.evidence.push({ type: 'instructions', path: relPath });
+        if (rel === '' && dirent.name !== 'README.md') continue;
+        const instructionAbs = path.join(dir, dirent.name);
+        let limited;
+        try {
+          limited = readFileLimited(instructionAbs, MAX_MANIFEST_BYTES);
+        } catch (e) {
+          out.warnings.push({
+            code: 'INSTRUCTIONS_UNREADABLE',
+            message: `cannot read instruction file: ${e.code || e.message}`,
+            path: relPath,
+          });
+          fingerprintParts.push(
+            JSON.stringify([relPath, 'instructions', null, null]));
+          continue;
+        }
+        if (limited.exceeded) {
+          out.warnings.push({
+            code: 'INSTRUCTIONS_TOO_LARGE',
+            message: `instruction file exceeds ${MAX_MANIFEST_BYTES} bytes; content skipped`,
+            path: relPath,
+          });
+          fingerprintParts.push(
+            JSON.stringify([relPath, 'instructions', limited.size, null]));
+          continue;
+        }
+        const digest = crypto.createHash('sha256')
+          .update(limited.content).digest('hex');
+        fingerprintParts.push(
+          JSON.stringify([relPath, 'instructions', limited.size, digest]));
         continue;
       }
       if (LOCKFILE_PM.has(dirent.name)) {
@@ -278,13 +346,13 @@ export function inspectProject(projectInput) {
   if (truncated) {
     out.warnings.push({
       code: 'SCAN_TRUNCATED',
-      message: `entry limit ${MAX_ENTRIES} reached; scan is partial`,
+      message: `entry limit ${scan.maxEntries} reached; scan is partial`,
     });
   }
   if (depthLimited) {
     out.warnings.push({
       code: 'SCAN_PARTIAL_DEPTH',
-      message: `directories deeper than ${MAX_DEPTH} were omitted; scan is partial`,
+      message: `directories deeper than ${scan.maxDepth} were omitted; scan is partial`,
     });
   }
 

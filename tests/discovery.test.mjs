@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { inspectProject } from '../src/discovery/inspect.mjs';
+import { loadLimits, resetPolicyCaches, validateDiscoveryScanPolicy }
+  from '../src/core/policy.mjs';
 import { investigateProject } from '../src/discovery/semantic.mjs';
 import { classifyRisk, parseUnifiedDiff }
   from '../src/discovery/risk-assess.mjs';
@@ -14,6 +16,34 @@ import {
 
 function pkg(dir, rel, extra = {}) {
   writeJson(dir, rel, { name: 'x', ...extra });
+}
+
+const REAL_LIMITS = new URL('../policy/operation-limits.json', import.meta.url);
+
+// Same seam as journal-derived-gc.test.mjs: inspectProject reads
+// loadLimits() with no policyDir, so the mutated canonical copy is
+// substituted at the read seam.
+function withLimitsOverride(mutate, fn) {
+  const dir = makeTempDir('discovery-limits');
+  const fixtureFile = path.join(dir, 'operation-limits.json');
+  const doc = JSON.parse(fs.readFileSync(REAL_LIMITS, 'utf8'));
+  mutate(doc);
+  fs.writeFileSync(fixtureFile, JSON.stringify(doc));
+  const open = fs.openSync;
+  try {
+    fs.openSync = function (file, flags, ...args) {
+      return open.call(this,
+        String(file).endsWith(`${path.sep}policy${path.sep}operation-limits.json`)
+          ? fixtureFile : file,
+        flags, ...args);
+    };
+    resetPolicyCaches();
+    return fn();
+  } finally {
+    fs.openSync = open;
+    resetPolicyCaches();
+    cleanup(dir);
+  }
 }
 
 test('node project with spaces and real scripts proposes npm commands', () => {
@@ -153,6 +183,87 @@ test('fingerprint is deterministic, path-independent, lockfile-sensitive', () =>
   } finally { cleanup(a); cleanup(b); }
 });
 
+test('editing instruction files changes the fingerprint (content, not presence)', () => {
+  const a = makeTempDir('fp-instr-a');
+  const b = makeTempDir('fp-instr-b');
+  try {
+    writeJson(a, 'package.json', { name: 'x', scripts: { test: 't' } });
+    writeFile(a, 'README.md', '# one\n');
+    writeFile(a, 'AGENTS.md', 'alpha\n');
+    writeFile(a, 'sub/AGENTS.md', 'alpha\n');
+    writeJson(b, 'package.json', { name: 'x', scripts: { test: 't' } });
+    writeFile(b, 'README.md', '# one\n');
+    writeFile(b, 'AGENTS.md', 'alpha\n');
+    writeFile(b, 'sub/AGENTS.md', 'alpha\n');
+    const fa = inspectProject(a).fingerprint;
+    // Path-independent across copies: no mtime or absolute path may leak in.
+    assert.equal(inspectProject(b).fingerprint, fa);
+    // Same-size edits must still mark the fingerprint changed.
+    writeFile(a, 'README.md', '# two\n');
+    assert.notEqual(inspectProject(a).fingerprint, fa);
+    writeFile(a, 'README.md', '# one\n');
+    assert.equal(inspectProject(a).fingerprint, fa);
+    // Nested instruction files are owner-authored: content-tracked too.
+    writeFile(a, 'sub/AGENTS.md', 'omega\n');
+    assert.notEqual(inspectProject(a).fingerprint, fa);
+    writeFile(a, 'sub/AGENTS.md', 'alpha\n');
+    assert.equal(inspectProject(a).fingerprint, fa);
+    // Declared exclusion (task 279): root AGENTS.md is a harness-managed
+    // entrypoint written by init after pinning, so its content stays
+    // evidence-presence only and edits do not move the fingerprint.
+    writeFile(a, 'AGENTS.md', 'omega\n');
+    const edited = inspectProject(a);
+    assert.equal(edited.fingerprint, fa);
+    assert.ok(edited.evidence.some((e) => e.type === 'instructions'
+      && e.path === 'AGENTS.md'));
+    // Removing a content-tracked README changes the fingerprint.
+    fs.rmSync(path.join(a, 'README.md'));
+    const r = inspectProject(a);
+    assert.ok(!r.evidence.some((e) => e.path === 'README.md'));
+    assert.notEqual(r.fingerprint, fa);
+  } finally { cleanup(a); cleanup(b); }
+});
+
+test('oversized instruction file fingerprints by size with a warning', () => {
+  const dir = makeTempDir('instr-big');
+  try {
+    writeFile(dir, 'README.md', `# ${'x'.repeat(140 * 1024)}`);
+    const r = inspectProject(dir);
+    assert.ok(r.warnings.some((w) => w.code === 'INSTRUCTIONS_TOO_LARGE'
+      && w.path === 'README.md'));
+    assert.ok(r.evidence.some((e) => e.type === 'instructions'
+      && e.path === 'README.md'));
+    fs.appendFileSync(path.join(dir, 'README.md'), 'y');
+    assert.notEqual(inspectProject(dir).fingerprint, r.fingerprint);
+  } finally { cleanup(dir); }
+});
+
+test('unreadable instruction file warns and fingerprints without content', () => {
+  const dir = makeTempDir('instr-unreadable');
+  try {
+    writeFile(dir, 'package.json', '{"name":"x"}');
+    writeFile(dir, 'README.md', '# hello\n');
+    const readable = inspectProject(dir).fingerprint;
+    const orig = fs.openSync;
+    fs.openSync = (p, f) => {
+      if (String(p).endsWith('README.md')) {
+        const e = new Error('denied'); e.code = 'EACCES'; throw e;
+      }
+      return orig(p, f);
+    };
+    try {
+      const r = inspectProject(dir);
+      assert.ok(r.warnings.some((w) => w.code === 'INSTRUCTIONS_UNREADABLE'
+        && w.path === 'README.md'));
+      assert.ok(r.evidence.some((e) => e.type === 'instructions'
+        && e.path === 'README.md'));
+      assert.notEqual(r.fingerprint, readable);
+    } finally {
+      fs.openSync = orig;
+    }
+  } finally { cleanup(dir); }
+});
+
 test('declared packageManager wins with a conflict warning', () => {
   const dir = makeTempDir('pm');
   try {
@@ -211,6 +322,84 @@ test('global entry budget never exceeds 1000; queued dirs stay unvisited', () =>
     const r = inspectProject(dir);
     assert.ok(r.evidence.length <= 1000);
     assert.ok(r.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
+  } finally { cleanup(dir); }
+});
+
+test('canonical discoveryScan defaults are 4/1000; absent tolerated, invalid fails closed', () => {
+  resetPolicyCaches();
+  assert.deepEqual(loadLimits().discoveryScan, { maxDepth: 4, maxEntries: 1000 });
+  assert.deepEqual(validateDiscoveryScanPolicy(undefined),
+    { maxDepth: 4, maxEntries: 1000 });
+  const dir = makeTempDir('discoveryScan-policy');
+  const policyDir = path.join(dir, 'policy');
+  fs.mkdirSync(policyDir, { recursive: true });
+  const doc = JSON.parse(fs.readFileSync(REAL_LIMITS, 'utf8'));
+  const write = (mut) => {
+    const d = JSON.parse(JSON.stringify(doc));
+    mut(d);
+    fs.writeFileSync(path.join(policyDir, 'operation-limits.json'),
+      JSON.stringify(d));
+    resetPolicyCaches();
+  };
+  try {
+    write((d) => { delete d.discoveryScan; });
+    assert.equal(loadLimits({ policyDir }).discoveryScan, undefined,
+      'absent discoveryScan stays a supported legacy shape (defaults apply)');
+    write((d) => { d.discoveryScan = { maxDepth: 2, maxEntries: 50 }; });
+    assert.deepEqual(loadLimits({ policyDir }).discoveryScan,
+      { maxDepth: 2, maxEntries: 50 });
+    for (const bad of [
+      { maxDepth: 0 }, { maxDepth: -1 }, { maxDepth: 1.5 },
+      { maxDepth: '4' }, { maxDepth: null }, { maxDepth: true },
+      { maxEntries: 0 }, { maxEntries: -5 }, { maxEntries: 1000.5 },
+      { maxEntries: '1000' }, { unknownKey: 1 }, [], 'garbage', null,
+    ]) {
+      write((d) => { d.discoveryScan = bad; });
+      assert.throws(() => loadLimits({ policyDir }),
+        (e) => e.code === 'POLICY_MALFORMED',
+        `discoveryScan ${JSON.stringify(bad)} must fail closed`);
+    }
+    resetPolicyCaches();
+    assert.deepEqual(loadLimits().discoveryScan, { maxDepth: 4, maxEntries: 1000 });
+  } finally {
+    resetPolicyCaches();
+    cleanup(dir);
+  }
+});
+
+test('inspectProject honors discoveryScan maxDepth and maxEntries from policy', () => {
+  const dir = makeTempDir('scan-limits');
+  try {
+    writeJson(dir, 'a/package.json', { name: 'a' });
+    writeJson(dir, 'a/b/package.json', { name: 'b' });
+    withLimitsOverride(
+      (d) => { d.discoveryScan = { maxDepth: 1, maxEntries: 1000 }; },
+      () => {
+        const r = inspectProject(dir);
+        assert.ok(r.evidence.some((e) => e.path === 'a/package.json'));
+        assert.ok(!r.evidence.some((e) => e.path === 'a/b/package.json'));
+        assert.ok(r.warnings.some((w) => w.code === 'SCAN_PARTIAL_DEPTH'));
+      });
+    const flat = makeTempDir('scan-limits-flat');
+    try {
+      for (let i = 0; i < 5; i++) {
+        writeFile(flat, `f${i}.csproj`, '<Project/>\n');
+      }
+      withLimitsOverride(
+        (d) => { d.discoveryScan = { maxDepth: 4, maxEntries: 3 }; },
+        () => {
+          const r = inspectProject(flat);
+          assert.ok(r.evidence.length <= 3);
+          assert.ok(r.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
+        });
+      // An invalid block refuses typed before any scan result is produced.
+      withLimitsOverride(
+        (d) => { d.discoveryScan = { maxDepth: 0 }; },
+        () => {
+          assert.throws(() => inspectProject(flat),
+            (e) => e.code === 'POLICY_MALFORMED');
+        });
+    } finally { cleanup(flat); }
   } finally { cleanup(dir); }
 });
 

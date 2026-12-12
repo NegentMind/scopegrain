@@ -312,6 +312,58 @@ export function validateDerivedGcPolicy(value) {
   return result;
 }
 
+// Discovery scan bounds (task 274): same closed loader lane as
+// derivedGc/journalRetention above. Depth and entry caps for the
+// read-only project scan (src/discovery/inspect.mjs) were hardcoded
+// constants (4 / 1000); they are declared facts now so an installation
+// can tune them deliberately instead of by editing code. The shipped
+// values stay 4 / 1000: raising a cap to silence SCAN_TRUNCATED /
+// SCAN_PARTIAL_DEPTH on a large tree is an explicit policy decision,
+// never a hidden constant change. Absence yields the historical
+// defaults (pinned copies authored before the field keep loading); a
+// present-but-invalid block — unknown keys, non-positive or
+// non-integer caps — throws POLICY_MALFORMED here, so inspectProject
+// fails closed typed before scanning anything.
+export const DISCOVERY_SCAN_KEYS = Object.freeze([
+  'maxDepth',
+  'maxEntries',
+]);
+export const DISCOVERY_SCAN_DEFAULTS = Object.freeze({
+  maxDepth: 4,
+  maxEntries: 1000,
+});
+
+/**
+ * Validate and normalize the declared discoveryScan block. Absence
+ * (undefined) yields the historical defaults; any other malformed
+ * shape throws POLICY_MALFORMED (fail closed, never a silent fallback).
+ */
+export function validateDiscoveryScanPolicy(value) {
+  const malformed = (message) => err('POLICY_MALFORMED',
+    `operation-limits.discoveryScan: ${message}`);
+  if (value === undefined) return { ...DISCOVERY_SCAN_DEFAULTS };
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || (Object.getPrototypeOf(value) !== Object.prototype
+        && Object.getPrototypeOf(value) !== null)) {
+    throw malformed('must be a plain object');
+  }
+  for (const key of Object.keys(value)) {
+    if (!DISCOVERY_SCAN_KEYS.includes(key)) {
+      throw malformed(`unknown key '${key}'`);
+    }
+  }
+  const result = {};
+  for (const key of DISCOVERY_SCAN_KEYS) {
+    const cap = value[key];
+    if (cap !== undefined
+        && (!Number.isSafeInteger(cap) || cap <= 0)) {
+      throw malformed(`${key} must be a positive integer`);
+    }
+    result[key] = cap ?? DISCOVERY_SCAN_DEFAULTS[key];
+  }
+  return result;
+}
+
 // Authored operation limits (policy/operation-limits.json): document size
 // bounds, plan/session caps, capability flags (including the declared
 // gateCoverage scope above) and operational budget defaults applied when a
@@ -387,6 +439,14 @@ export function loadLimits(opts = {}) {
   // artifacts; records are never in its reach (see the validator).
   if (d.derivedGc !== undefined) {
     validateDerivedGcPolicy(d.derivedGc);
+  }
+  // Discovery scan bounds (task 274) are likewise closed: absence keeps
+  // the historical 4 / 1000 defaults at the consumer
+  // (validateDiscoveryScanPolicy), while a present-but-invalid block
+  // fails closed here so no scan can silently fall back to a laxer or
+  // tighter reading than the installation declared.
+  if (d.discoveryScan !== undefined) {
+    validateDiscoveryScanPolicy(d.discoveryScan);
   }
   if (d.budgetDefaults !== undefined) {
     const b = d.budgetDefaults;
