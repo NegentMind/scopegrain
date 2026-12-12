@@ -320,7 +320,13 @@ function decodeResult(result, name, namespace, key) {
       throw err('BRAIN_INVALID_RESPONSE', 'remote error envelope has invalid shape');
     }
     if (name === 'memory_get' && notFound(value.code, value.data)) return null;
-    throw err('BRAIN_BACKEND_ERROR', 'remote tool returned an error');
+    const error = err('BRAIN_BACKEND_ERROR', 'remote tool returned an error');
+    // Additive diagnostic: keep the validated remote envelope verbatim so a
+    // rejected read/write is diagnosable, while the top-level
+    // BRAIN_BACKEND_ERROR/code/message/retryable surface stays unchanged
+    // for current consumers. Malformed envelopes never reach this branch.
+    error.remote = { code: value.code, message: value.message, data: value.data };
+    throw error;
   }
   const value = Object.hasOwn(result, 'structuredContent')
     ? result.structuredContent : textJson(result);
@@ -374,7 +380,11 @@ function failure(result, operationId, eventId, stage, error) {
   const actual = stage === 'ack' && !retainedError(error)
     ? err('BRAIN_LOCAL_ACK_UNCERTAIN', 'local acknowledgement outcome is uncertain')
     : error;
-  result.failure = { operationId, eventId, stage, error: toErrorPayload(actual) };
+  const errorPayload = toErrorPayload(actual);
+  if (actual !== null && typeof actual === 'object' && Object.hasOwn(actual, 'remote')) {
+    errorPayload.remote = actual.remote;
+  }
+  result.failure = { operationId, eventId, stage, error: errorPayload };
 }
 
 async function getValue(bound, invoke, event, namespace, key) {

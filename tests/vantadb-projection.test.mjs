@@ -477,6 +477,76 @@ test('put errors including typed not-found never acknowledge the event', async (
   } finally { cleanup(f.dir); }
 });
 
+test('typed remote envelope error surfaces code/message/data additively (read)', async () => {
+  const f = fixture();
+  const remote = { code: -32099,
+    message: 'engine rejected projection: model_present=false',
+    data: { code: 'VANTADB_MODEL_MISSING', retriable: false, stage: 'embed' } };
+  try {
+    emit(f, [change([f.a], 'a', 'payload')]);
+    const p = createVantaDBProjector(f.bound, { backendId: 'fixture', invoke: async () => ({
+      isError: true, content: [{ type: 'text', text: JSON.stringify(remote) }],
+    }) });
+    const report = await p.drain();
+    assert.equal(report.failure.stage, 'read');
+    // Existing top-level surface is unchanged; the remote detail is additive.
+    assert.deepEqual(report.failure.error, {
+      code: 'BRAIN_BACKEND_ERROR',
+      message: 'remote tool returned an error',
+      retryable: false,
+      remote,
+    });
+    assert.deepEqual(report.acknowledgedEventIds, []);
+    assert.equal(listJournalPending(f.bound).items.length, 1);
+  } finally { cleanup(f.dir); }
+});
+
+test('typed remote envelope error surfaces code/message/data additively (write)', async () => {
+  const f = fixture();
+  const remote = { code: -32603,
+    message: 'engine rejected write: namespace is read-only',
+    data: { code: 'VANTADB_READ_ONLY', retriable: false } };
+  try {
+    emit(f, [change([f.a], 'a', 'payload')]);
+    const p = createVantaDBProjector(f.bound, { backendId: 'fixture', invoke: async (request) => (
+      request.name === 'memory_put'
+        ? { isError: true, content: [{ type: 'text', text: JSON.stringify(remote) }] }
+        : absent()
+    ) });
+    const report = await p.drain();
+    assert.equal(report.failure.stage, 'write');
+    assert.deepEqual(report.failure.error, {
+      code: 'BRAIN_BACKEND_ERROR',
+      message: 'remote tool returned an error',
+      retryable: false,
+      remote,
+    });
+    assert.deepEqual(report.acknowledgedEventIds, []);
+    assert.equal(listJournalPending(f.bound).items.length, 1);
+  } finally { cleanup(f.dir); }
+});
+
+test('remote envelope without usable detail stays generic and gains no remote field', async () => {
+  for (const text of [
+    'not JSON',
+    JSON.stringify({ code: -32001, message: 'busy' }),
+    JSON.stringify({ code: -32001, message: 'busy', data: 'busy' }),
+  ]) {
+    const f = fixture();
+    try {
+      emit(f, [change([f.a], 'a', 'payload')]);
+      const p = createVantaDBProjector(f.bound, { backendId: 'fixture', invoke: async () => ({
+        isError: true, content: [{ type: 'text', text }],
+      }) });
+      const report = await p.drain();
+      assert.equal(report.failure.error.code, 'BRAIN_INVALID_RESPONSE');
+      assert.equal(Object.hasOwn(report.failure.error, 'remote'), false);
+      assert.deepEqual(report.acknowledgedEventIds, []);
+      assert.equal(listJournalPending(f.bound).items.length, 1);
+    } finally { cleanup(f.dir); }
+  }
+});
+
 test('thrown busy and generic errors are not absence and do not leak remote text', async () => {
   for (const variant of ['busy', 'generic']) {
     const f = fixture();
