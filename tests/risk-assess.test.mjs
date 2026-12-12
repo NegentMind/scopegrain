@@ -35,12 +35,44 @@ test('workflow file yields delivery reason', () => {
   assert.ok(r.reasons.some((x) => x.signal === 'delivery'));
 });
 
-// R1/S3: public contract manifest.
-test('resources/manifest.json yields public-contract reason', () => {
+// R1/S3 (task 280/F18): the generic classifier must not know this
+// product's catalog path — without a caller/policy declaration,
+// resources/manifest.json is just another JSON file (medium, never
+// public-contract). Generic contract manifests still flag.
+test('resources/manifest.json without policy is not public-contract', () => {
   const r = classifyRisk(parseUnifiedDiff(
     diff('resources/manifest.json', { added: ['{}'] })));
+  assert.equal(r.risk, 'medium');
+  assert.ok(!r.reasons.some((x) => x.signal === 'public-contract'));
+});
+
+test('generic package.json still yields public-contract reason', () => {
+  const r = classifyRisk(parseUnifiedDiff(
+    diff('package.json', { added: ['{}'] })));
   assert.equal(r.risk, 'high');
-  assert.ok(r.reasons.some((x) => x.signal === 'public-contract'));
+  assert.ok(r.reasons.some((x) => x.signal === 'public-contract'
+    && x.path === 'package.json'));
+});
+
+// R1/S3b (task 280/F18): a project may declare its own contract paths
+// through the caller (policy lane); the classifier stays generic.
+test('policy-declared resources/manifest.json yields public-contract', () => {
+  const r = classifyRisk(parseUnifiedDiff(
+    diff('resources/manifest.json', { added: ['{}'] })),
+  { extraContractPaths: ['resources/manifest.json'] });
+  assert.equal(r.risk, 'high');
+  assert.ok(r.reasons.some((x) => x.signal === 'public-contract'
+    && x.path === 'resources/manifest.json'));
+});
+
+test('malformed extraContractPaths are ignored, never crash', () => {
+  const parsed = parseUnifiedDiff(
+    diff('resources/manifest.json', { added: ['{}'] }));
+  for (const bad of ['resources/manifest.json', [42, null, '']]) {
+    const r = classifyRisk(parsed, { extraContractPaths: bad });
+    assert.equal(r.risk, 'medium');
+    assert.ok(!r.reasons.some((x) => x.signal === 'public-contract'));
+  }
 });
 
 // R2/S1: process-boundary call -> high with detail.

@@ -17,7 +17,11 @@ const SHELL_SOURCE = /\.(?:sh|bash|zsh|fish|ps1|psm1|bat|cmd)$/i;
 const CI_WORKFLOW = /(?:^|\/)\.(?:github\/workflows|gitlab-ci\.|circleci|buildkite)|(?:^|\/)(?:azure-pipelines[^/]*\.ya?ml|\.travis\.yml|\.drone\.yml|bitbucket-pipelines\.yml|cloudbuild[^/]*\.(?:ya?ml|json))|Jenkinsfile/i;
 const DELIVERY_PATH = /(?:^|\/)(?:Dockerfile[^/]*|docker-compose[^/]*|deploy(?:ment)?s?\/|install(?:er)?s?\/|releases?\/|helm\/|charts\/|terraform\/|k8s\/|(?:GNU)?Makefile[^/]*|packaging\/|systemd\/|\.github\/actions|\.github\/dependabot[^/]*|\.renovaterc[^/]*|renovate[^/]*\.json5?|renovate[^/]*\/)/i;
 const MIGRATION_PATH = /(?:^|\/)(?:migrations?|migrate|dbmigrate|alembic|flyway|liquibase)(?:\/|\.|_|-)/i;
-const CONTRACT_PATH = /(?:^|\/)resources\/manifest\.json$|(?:^|\/)schemas?\/|(?:^|\/)api(?:s)?\/|\.proto$|openapi[^/]*\.(?:ya?ml|json)$|(?:^|\/)package\.json$|(?:^|\/)go\.mod$|(?:^|\/)Cargo\.toml$/i;
+// Generic public-contract shapes only. Project-specific contract paths
+// (e.g. a repo's own catalog manifest) are never hardcoded here: a
+// caller with project policy declares them via
+// classifyRisk(parsed, { extraContractPaths }) — exact path strings.
+const CONTRACT_PATH = /(?:^|\/)schemas?\/|(?:^|\/)api(?:s)?\/|\.proto$|openapi[^/]*\.(?:ya?ml|json)$|(?:^|\/)package\.json$|(?:^|\/)go\.mod$|(?:^|\/)Cargo\.toml$/i;
 // Resolved dependency graph. A lockfile-only diff changes the exact code
 // that gets installed without touching a manifest, so it is evidence in
 // its own right — but it is not a public-contract change, and lockfile
@@ -217,7 +221,12 @@ export function parseUnifiedDiff(text) {
 
 const reason = (signal, file, detail) => ({ signal, path: file, detail });
 
-export function classifyRisk(parsed) {
+export function classifyRisk(parsed, options = {}) {
+  const extraContractPaths = new Set(
+    Array.isArray(options?.extraContractPaths)
+      ? options.extraContractPaths.filter(
+          (p) => typeof p === 'string' && p.length > 0)
+      : []);
   const files = Array.isArray(parsed?.files) ? parsed.files : [];
   const reasons = [];
   let changedLines = 0;
@@ -259,6 +268,13 @@ export function classifyRisk(parsed) {
     if (contractPath !== undefined) {
       reasons.push(reason('public-contract', contractPath,
         'public contract manifest/schema/api path changed'));
+    } else if (extraContractPaths.size > 0) {
+      const declaredPath = signalPaths.find(
+        (p) => extraContractPaths.has(p));
+      if (declaredPath !== undefined) {
+        reasons.push(reason('public-contract', declaredPath,
+          'contract path declared by caller policy changed'));
+      }
     }
     const lockPath = hitPath(SUPPLY_CHAIN_PATH);
     if (lockPath !== undefined) {
