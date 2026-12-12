@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, type Goal, type GoalList } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -324,5 +324,82 @@ describe('GoalsView malformed surfacing', () => {
       stalled: true,
       abandoned: true,
     });
+  });
+
+  // 523(2): the linked-tasks toggle exposes aria-expanded and each goal
+  // collapses/expands independently of the others.
+  it('exposes aria-expanded and collapses goals independently (523)', async () => {
+    const makeTasks = (prefix: string) => Array.from({ length: 12 }, (_, i) => ({
+      id: `${prefix}-${i}`,
+      title: `${prefix} task ${i}`,
+      state: 'ACT',
+      disposition: null,
+      priority: null,
+      type: null,
+      planKey: null,
+    }));
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          title: 'Alpha goal',
+          description: null,
+          status: 'open',
+          horizon: null,
+          metrics: null,
+          tasks: makeTasks('Alpha'),
+          taskCount: 12, tasksDone: 0, progress: 0,
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          title: 'Beta goal',
+          description: null,
+          status: 'open',
+          horizon: null,
+          metrics: null,
+          tasks: makeTasks('Beta'),
+          taskCount: 12, tasksDone: 0, progress: 0,
+        },
+      ],
+      malformed: [],
+    } as never);
+    const user = userEvent.setup();
+    render(<GoalsView />);
+
+    const alphaCard = (await screen.findByText('Alpha goal'))
+      .closest('[data-slot="card"]') as HTMLElement;
+    const betaCard = (await screen.findByText('Beta goal'))
+      .closest('[data-slot="card"]') as HTMLElement;
+    const alphaToggle = () => within(alphaCard)
+      .getByRole('button', { name: /Show (?:all tasks|fewer)/ });
+    const betaToggle = () => within(betaCard)
+      .getByRole('button', { name: /Show (?:all tasks|fewer)/ });
+
+    // Both start collapsed: aria-expanded=false, tasks past 8 hidden.
+    expect(alphaToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(betaToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Alpha task 11')).toBeNull();
+    expect(screen.queryByText('Beta task 11')).toBeNull();
+
+    // Expanding Alpha leaves Beta untouched.
+    await user.click(alphaToggle());
+    expect(alphaToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Alpha task 11')).toBeInTheDocument();
+    expect(betaToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Beta task 11')).toBeNull();
+
+    // Expanding Beta leaves Alpha expanded.
+    await user.click(betaToggle());
+    expect(betaToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Beta task 11')).toBeInTheDocument();
+    expect(alphaToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Alpha task 11')).toBeInTheDocument();
+
+    // Collapsing Alpha leaves Beta expanded.
+    await user.click(alphaToggle());
+    expect(alphaToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Alpha task 11')).toBeNull();
+    expect(betaToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Beta task 11')).toBeInTheDocument();
   });
 });

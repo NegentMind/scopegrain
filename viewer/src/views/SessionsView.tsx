@@ -55,6 +55,10 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
   const ctx = data?.resumeContext;
   const cardRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef(false);
+  // Keyed by chronological index into s.events (523): events carry no
+  // id and at+action can repeat, but the stored order is append-only,
+  // so a revalidation that adds newer events never renumbers existing
+  // ones — unlike the reversed display position, which shifts.
   const [expandedCtx, setExpandedCtx] = useState<Set<number>>(new Set());
   // Bounded DOM for long sessions (BC-VI-024): newest 100 events first,
   // more on demand; reset when switching sessions.
@@ -252,7 +256,7 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
             </TableHeader>
             <TableBody>
               {[...s.events].reverse().slice(0, visibleEvents).map((ev, i) => (
-                <TableRow key={i}>
+                <TableRow key={s.events.length - 1 - i}>
                   <TableCell className="whitespace-nowrap font-mono tabular-nums text-xs">
                     {fmtDateTime(ev.at, locale)}
                   </TableCell>
@@ -262,11 +266,12 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
                     {(() => {
                       const preview = truncateGraphemes(ev.context, 160);
                       if (preview === ev.context) return ev.context;
-                      const expanded = expandedCtx.has(i);
+                      const chronoIdx = s.events.length - 1 - i;
+                      const expanded = expandedCtx.has(chronoIdx);
                       const toggle = () => setExpandedCtx((prev) => {
                         const next = new Set(prev);
-                        if (expanded) next.delete(i);
-                        else next.add(i);
+                        if (expanded) next.delete(chronoIdx);
+                        else next.add(chronoIdx);
                         return next;
                       });
                       return expanded ? (

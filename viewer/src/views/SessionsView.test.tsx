@@ -559,4 +559,167 @@ describe('SessionsView malformed surfacing', () => {
     await user.click(screen.getByText(OTHER_ID.slice(0, 8)));
     expect(await screen.findByText('other ctx')).toBeInTheDocument();
   });
+
+  // 523(1): expansion must follow the same event when a background
+  // revalidation appends newer events to the open session (they land at
+  // the front of the reversed list and would shift a positional key).
+  it('keeps context expansion on the same event after a revalidation adds newer events (523)', async () => {
+    const resumeContext = {
+      task: null,
+      budget: { used: 3, limit: 20, remaining: 17, percent: 15 },
+      lastEvent: null,
+      resumeCommand: 'scopegrain session resume',
+    };
+    const v1 = [
+      { action: 'ev-oldest', evidence: 'e', context: 'o'.repeat(200), at: '2026-01-01T00:00:00.000Z' },
+      { action: 'ev-target', evidence: 'e', context: 't'.repeat(200), at: '2026-01-01T01:00:00.000Z' },
+      { action: 'ev-neighbor', evidence: 'e', context: 'n'.repeat(200), at: '2026-01-01T02:00:00.000Z' },
+    ];
+    const v2 = [
+      ...v1,
+      { action: 'ev-comer', evidence: 'e', context: 'c'.repeat(200), at: '2026-01-01T03:00:00.000Z' },
+    ];
+    let revalidated = false;
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockImplementation(async () => ({
+      session: { ...SESSION, events: revalidated ? v2 : v1 },
+      resumeContext,
+    }) as never);
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+    const targetRow0 = (await screen.findByText('ev-target'))
+      .closest('tr') as HTMLElement;
+    // Collapsed previews carry only the first 160 graphemes.
+    expect(targetRow0.textContent).toContain('t'.repeat(160));
+    expect(targetRow0.textContent).not.toContain('t'.repeat(200));
+    await user.click(within(targetRow0)
+      .getByRole('button', { name: 'Show full context' }));
+    expect(targetRow0.textContent).toContain('t'.repeat(200));
+    expect(within(targetRow0)
+      .getByRole('button', { name: 'Show less context' }))
+      .toHaveAttribute('aria-expanded', 'true');
+
+    // Background revalidation: a newer event joins the same open session.
+    revalidated = true;
+    fireEvent(window, new Event('sg:api-reload'));
+    expect(await screen.findByText('ev-comer')).toBeInTheDocument();
+
+    await waitFor(() => {
+      const row = screen.getByText('ev-target').closest('tr') as HTMLElement;
+      expect(row.textContent).toContain('t'.repeat(200));
+    });
+    const targetRow = screen.getByText('ev-target').closest('tr') as HTMLElement;
+    expect(within(targetRow)
+      .getByRole('button', { name: 'Show less context' }))
+      .toHaveAttribute('aria-expanded', 'true');
+    // The neighbor the positional key used to jump to stays collapsed.
+    const neighborRow = screen.getByText('ev-neighbor')
+      .closest('tr') as HTMLElement;
+    expect(neighborRow.textContent).not.toContain('n'.repeat(200));
+    expect(neighborRow.textContent).toContain('n'.repeat(160));
+    expect(within(neighborRow)
+      .getByRole('button', { name: 'Show full context' }))
+      .toHaveAttribute('aria-expanded', 'false');
+  });
+
+  // 523(2): switching sessions resets both the visible-event window and
+  // any expanded contexts.
+  it('resets the event window and expansion when switching sessions (523)', async () => {
+    const OTHER_ID = 'f'.repeat(64);
+    const makeEvents = (fill: string) => [
+      ...Array.from({ length: 249 }, (_, i) => ({
+        action: `act-${i}`,
+        evidence: 'e',
+        context: 'ctx',
+        at: `2026-01-01T00:${String(i % 60).padStart(2, '0')}:00.000Z`,
+      })),
+      {
+        action: 'ev-last', evidence: 'e', context: fill.repeat(200),
+        at: '2026-01-01T05:00:00.000Z',
+      },
+    ];
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION, { ...SESSION, id: OTHER_ID }],
+      malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockImplementation(async (id: string) => ({
+      session: {
+        ...SESSION,
+        id,
+        events: makeEvents(id === SESSION_ID ? 'a' : 'b'),
+      },
+      resumeContext: undefined,
+    }) as never);
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+    const detailA = document.getElementById('session-detail') as HTMLElement;
+    await user.click(screen.getByRole('button', { name: /Show more \(150\)/ }));
+    await waitFor(() => expect(detailA.querySelectorAll('tbody tr'))
+      .toHaveLength(200));
+    const lastRowA = screen.getByText('ev-last').closest('tr') as HTMLElement;
+    await user.click(within(lastRowA)
+      .getByRole('button', { name: 'Show full context' }));
+    expect(lastRowA.textContent).toContain('a'.repeat(200));
+
+    await user.click(screen.getByText(OTHER_ID.slice(0, 8)));
+
+    expect(await screen.findByText('ev-last')).toBeInTheDocument();
+    const detailB = document.getElementById('session-detail') as HTMLElement;
+    await waitFor(() => expect(detailB.querySelectorAll('tbody tr'))
+      .toHaveLength(100));
+    expect(screen.getByText(/100\/250 Events/)).toBeInTheDocument();
+    const lastRowB = screen.getByText('ev-last').closest('tr') as HTMLElement;
+    expect(lastRowB.textContent).not.toContain('b'.repeat(200));
+    expect(lastRowB.textContent).toContain('b'.repeat(160));
+    expect(within(lastRowB)
+      .getByRole('button', { name: 'Show full context' }))
+      .toHaveAttribute('aria-expanded', 'false');
+  });
+
+  // 523(2): an expanded context survives widening the visible window.
+  it('keeps an expanded context expanded after Show more (523)', async () => {
+    const events = [
+      ...Array.from({ length: 149 }, (_, i) => ({
+        action: `act-${i}`,
+        evidence: 'e',
+        context: 'ctx',
+        at: `2026-01-01T00:${String(i % 60).padStart(2, '0')}:00.000Z`,
+      })),
+      {
+        action: 'ev-newest', evidence: 'e', context: 'z'.repeat(200),
+        at: '2026-01-01T05:00:00.000Z',
+      },
+    ];
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: { ...SESSION, events },
+      resumeContext: undefined,
+    } as never);
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+    const newestRow = (await screen.findByText('ev-newest'))
+      .closest('tr') as HTMLElement;
+    await user.click(within(newestRow)
+      .getByRole('button', { name: 'Show full context' }));
+    expect(newestRow.textContent).toContain('z'.repeat(200));
+
+    await user.click(screen.getByRole('button', { name: /Show more \(50\)/ }));
+
+    expect(await screen.findByText('act-0')).toBeInTheDocument();
+    const rowAfter = screen.getByText('ev-newest').closest('tr') as HTMLElement;
+    expect(rowAfter.textContent).toContain('z'.repeat(200));
+    expect(within(rowAfter)
+      .getByRole('button', { name: 'Show less context' }))
+      .toHaveAttribute('aria-expanded', 'true');
+  });
 });
