@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.17",
+  "version": "0.1.18",
   "entries": [
     {
       "kind": "command",
@@ -1769,6 +1769,13 @@
       "id": "opencode-backend-executor",
       "path": "resources/experimental/references/opencode-backend-executor.md",
       "description": "Backend executor spike (partial): process substrate verified on win32 (spawn/wait/kill, cross-process taskkill, verbatim exit codes) with the HTTP core mapped open for the capability probes; contract incomplete until service and client are authorized.",
+      "tier": "experimental"
+    },
+    {
+      "kind": "reference",
+      "id": "tool-risk-gate",
+      "path": "resources/experimental/references/tool-risk-gate.md",
+      "description": "Experimental tool-risk gate for OpenCode: deterministic surface scoring (rm -rf, force-push, sudo, credential files, exfiltration), min_risk hold rule, persisted append-only hold queue with separate desk credential; opt-in, non-adversarial workflow control, not a sandbox.",
       "tier": "experimental"
     }
   ],
