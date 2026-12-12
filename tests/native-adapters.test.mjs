@@ -404,6 +404,55 @@ test('host-interpolated literals abort before any write', () => {
   assert.ok(ok.files.length > 0);
 });
 
+// Task 301 (audit F4): the manifest promised 36 command surfaces while
+// only 31 bridges were installed under the host .opencode/ tree
+// (rollback-release, start, work, finish and handoff missing). The
+// installed tree is host state — its last activation predates those
+// aliases/canonical entries — so the harness-side contract pinned here
+// is the projection: every promised surface (canonical command ids plus
+// unique alias ids from the catalog) must be projected by the native
+// adapters, one representative per commandFormat branch (opencode =
+// markdown, claude = skill, gemini-cli = toml). A future catalog entry
+// that the projection drops fails this test instead of silently
+// drifting from the manifest again.
+test('every manifest-promised command surface is projected (301/F4)', () => {
+  const catalog = loadCatalog();
+  const promised = new Set([
+    ...catalog.entries.filter((e) => e.kind === 'command')
+      .map((e) => e.id.toLowerCase()),
+    ...catalog.aliases.filter((a) => a.kind === 'command')
+      .map((a) => a.id.toLowerCase()),
+  ]);
+  assert.ok(promised.size > 0, 'catalog promises command surfaces');
+  for (const id of ['rollback-release', 'start', 'work', 'finish',
+    'handoff']) {
+    assert.ok(promised.has(id), `F4 surface '${id}' promised by catalog`);
+  }
+  for (const host of ['opencode', 'claude', 'gemini-cli']) {
+    const { activationPlan } = renderNativeAdapters(cfg([host]),
+      { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+    const projected = new Set(activationPlan.entries
+      .filter((e) => e.host === host
+        && (e.kind === 'command' || e.kind === 'command-alias'))
+      .map((e) => e.id.toLowerCase()));
+    const missing = [...promised].filter((id) => !projected.has(id));
+    assert.deepEqual(missing, [],
+      `${host} must project every promised command surface`);
+  }
+  // The five F4 surfaces land on the documented OpenCode destinations.
+  const { activationPlan } = renderNativeAdapters(cfg(['opencode']),
+    { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+  for (const id of ['rollback-release', 'start', 'work', 'finish',
+    'handoff']) {
+    const entry = activationPlan.entries.find(
+      (e) => e.host === 'opencode' && e.id.toLowerCase() === id
+        && (e.kind === 'command' || e.kind === 'command-alias'));
+    assert.ok(entry, `opencode projects '${id}'`);
+    assert.equal(entry.destination,
+      `.opencode/commands/scopegrain-${id}.md`);
+  }
+});
+
 test('policy files project verbatim under cfgDir/policy', () => {
   const dir = makeTempDir('pol-proj');
   try {
