@@ -40,8 +40,28 @@ export function fileSource(content) {
 
 export function hostParity(ctx, { hosts, installRoot } = {}) {
   const selected = hosts ?? ctx.config.hosts;
-  if (!Array.isArray(selected) || selected.length === 0) {
+  if (!Array.isArray(selected)) {
     throw err('INVALID_ARGS', 'no hosts selected for parity check');
+  }
+  if (selected.length === 0) {
+    // Task 283: a hostless config ([] is valid there) has nothing to
+    // compare — declare the vacuity in the output, like the
+    // single-host case below, instead of failing a usable project.
+    // An explicitly empty selection stays a caller error so a bad
+    // --hosts flag never masquerades as that vacuous report.
+    if (hosts !== undefined) {
+      throw err('INVALID_ARGS', 'no hosts selected for parity check');
+    }
+    return {
+      ok: true,
+      vacuous: true,
+      comparedHosts: [],
+      hosts: [],
+      coverage: {},
+      drift: [],
+      structural: [],
+      warnings: [],
+    };
   }
   for (const h of selected) {
     if (typeof h !== 'string' || !KNOWN_HOSTS.includes(h)) {

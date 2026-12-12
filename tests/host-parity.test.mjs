@@ -110,6 +110,28 @@ test('parity with two hosts is not vacuous (270)', () => {
   } finally { cleanup(dir); }
 });
 
+test('parity on a hostless config declares vacuity instead of throwing (283)', () => {
+  const { dir, ctx } = bootstrappedCtx({ ...VALID_ANSWERS, hosts: [] });
+  try {
+    // No --hosts: the selection falls back to config.hosts ([]). There
+    // is nothing to compare, so the report declares the vacuity (same
+    // honesty as the single-host case, task 270) instead of failing an
+    // otherwise usable hostless project.
+    const r = hostParity(ctx);
+    assert.equal(r.ok, true);
+    assert.equal(r.vacuous, true);
+    assert.deepEqual(r.comparedHosts, []);
+    assert.deepEqual(r.hosts, []);
+    assert.deepEqual(r.coverage, {});
+    assert.deepEqual(r.drift, []);
+    assert.deepEqual(r.structural, []);
+    // An explicitly empty selection is still a caller error: it must
+    // not silently masquerade as the config-derived vacuous report.
+    assert.throws(() => hostParity(ctx, { hosts: [] }),
+      (e) => e.code === 'INVALID_ARGS');
+  } finally { cleanup(dir); }
+});
+
 test('parity rejects unselected and unknown hosts', () => {
   const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
   try {

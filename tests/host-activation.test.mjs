@@ -99,7 +99,7 @@ function assertMd(text, rel) {
   assert.ok(parts[2].trim().length > 0, `${rel} body must not be empty`);
 }
 
-test('hermes is admitted; non-empty and dedupe rules preserved', () => {
+test('hermes is admitted; dedupe rules preserved, empty hosts valid (283)', () => {
   assert.ok(KNOWN_HOSTS.includes('hermes'));
   const cfg = createConfig(makeTempDir('h'),
     { ...DEFAULT_ANSWERS, hosts: ['hermes'] }, {});
@@ -107,9 +107,11 @@ test('hermes is admitted; non-empty and dedupe rules preserved', () => {
   assert.throws(() => createConfig(makeTempDir('h'),
     { ...DEFAULT_ANSWERS, hosts: ['hermes', 'hermes'] }, {}),
     (e) => e.code === 'INVALID_HOSTS');
-  assert.throws(() => createConfig(makeTempDir('h'),
-    { ...DEFAULT_ANSWERS, hosts: [] }, {}),
-    (e) => e.code === 'INVALID_HOSTS');
+  // Task 283: [] declares a project without an agent surface; it is
+  // valid and persisted verbatim (never normalized to 'generic').
+  const hostless = createConfig(makeTempDir('h'),
+    { ...DEFAULT_ANSWERS, hosts: [] }, {});
+  assert.deepEqual(hostless.hosts, []);
 });
 
 test('dry-run lists actions and writes nothing', () => {

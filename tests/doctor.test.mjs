@@ -59,6 +59,19 @@ test('freshly initialized project reports ready', () => {
   } finally { cleanup(dir); }
 });
 
+test('hostless config: host checks pass as no hosts configured (283)', () => {
+  const { dir, ctx } = bootstrappedMiniCtx({ ...VALID_ANSWERS, hosts: [] });
+  try {
+    const report = doctor(ctx);
+    for (const name of ['host-fragments', 'host-cli']) {
+      const check = report.checks.find((c) => c.name === name);
+      assert.ok(check, `${name} check must exist`);
+      assert.equal(check.ok, true, `${name}: ${check.detail}`);
+      assert.equal(check.detail, 'no hosts configured');
+    }
+  } finally { cleanup(dir); }
+});
+
 test('corrupt or divergent integration fragment is needs-attention', () => {
   const { dir, ctx } = bootstrapped();
   try {

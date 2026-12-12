@@ -85,7 +85,11 @@ scopegrain config set --input user-defaults.json --apply
      created (for resuming interruptions) is discarded along with its
      now-empty directories; a pre-existing session is kept.
    - With `--answers`: without `--apply` it is a preview only (dry-run);
-     `--apply` authorizes exclusively the creation of new files.
+     `--apply` authorizes exclusively the creation of new files. An
+     empty hosts list (`hosts: []`) is valid and declares a project
+     without an agent surface: no per-host files are emitted. It is not
+     the `generic` host (the explicit MCP scaffold), which `--defaults`
+     uses as its declared minimum when it detects none.
    - With `--defaults`: non-interactive init — the answers are the
      `investigate` suggestions plus the wizard's own defaults, end to
      end (the flag IS the consent). On an already-initialized project

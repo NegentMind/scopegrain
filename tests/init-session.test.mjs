@@ -134,7 +134,6 @@ test('answer validates the single value and persists nothing on failure', () => 
       ['name', '   ', 'INVALID_VALUE'],
       ['name', 42, 'INVALID_VALUE'],
       ['locale', 'fr', 'INVALID_LOCALE'],
-      ['hosts', [], 'INVALID_HOSTS'],
       ['hosts', ['claude', 'claude'], 'INVALID_HOSTS'],
       ['hosts', ['emacs'], 'UNKNOWN_HOST'],
       ['hosts', 'claude', 'INVALID_HOSTS'],
@@ -158,6 +157,16 @@ test('answer validates the single value and persists nothing on failure', () => 
     assert.deepEqual(doc.answers, {});
     assert.deepEqual(doc.answered, []);
     assert.equal(doc.cursor, 0);
+  } finally { cleanup(dir); }
+});
+
+test('hosts answer accepts an empty list for a hostless project (283)', () => {
+  const dir = makeTempDir('init-sess-hostless');
+  try {
+    const { session } = open(dir);
+    const r = answer(session, 'hosts', []);
+    assert.deepEqual(r.session.answers.hosts, []);
+    assert.ok(status(r.session).answered.includes('hosts'));
   } finally { cleanup(dir); }
 });
 

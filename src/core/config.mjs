@@ -151,9 +151,18 @@ function requireNonEmptyString(value, label) {
   return value;
 }
 
+// Task 283 (F22) decision: an empty array is VALID and means a project
+// without an agent surface. It persists verbatim as [] — it is NOT
+// normalized to the explicit 'generic' scaffold host, which emits an
+// AGENTS.md entrypoint, a generic-mcp fragment and .agent/ bridges on
+// activation: a different, opt-in surface. Downstream consumers already
+// treat [] as "no hosts configured" (doctor host checks pass, init
+// emits no per-host files, native/render loops simply iterate zero
+// times), so validity never becomes a silent downstream break; only a
+// non-array is invalid.
 export function validateHosts(hosts) {
-  if (!Array.isArray(hosts) || hosts.length === 0) {
-    throw err('INVALID_HOSTS', 'hosts must be a non-empty array');
+  if (!Array.isArray(hosts)) {
+    throw err('INVALID_HOSTS', 'hosts must be an array');
   }
   const seen = new Set();
   for (const h of hosts) {

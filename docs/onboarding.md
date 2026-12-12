@@ -82,6 +82,10 @@ scopegrain config set --input user-defaults.json --apply
      sus directorios vacios; una sesion preexistente se conserva.
    - Con `--answers`: sin `--apply` es solo vista previa (dry-run);
      `--apply` autoriza exclusivamente la creacion de archivos nuevos.
+     Una lista de anfitriones vacia (`hosts: []`) es valida y declara un
+     proyecto sin superficie de agente: no se emiten archivos por host.
+     No equivale al anfitrión `generic` (scaffold MCP explicito), que
+     `--defaults` usa como minimo declarado cuando no detecta ninguno.
    - Con `--defaults`: init no interactivo — las respuestas son las
      sugerencias de `investigate` mas los valores por defecto del
      asistente, de punta a punta (el flag ES el consentimiento). En un

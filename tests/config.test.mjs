@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createConfig, loadConfig, validateAnswers, validateArtifactPaths,
+  validateHosts,
 } from '../src/core/config.mjs';
+import { prepareInit } from '../src/core/bootstrap.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
@@ -18,7 +20,12 @@ test('answers validation: strict keys, locale, hosts', () => {
     (e) => e.code === 'UNKNOWN_KEY');
   assert.throws(() => validateAnswers(answersWith({ locale: 'fr' })),
     (e) => e.code === 'INVALID_LOCALE');
-  assert.throws(() => validateAnswers(answersWith({ hosts: [] })),
+  // Task 283 (F22): an empty hosts array is VALID — it declares a
+  // project without an agent surface, persisted verbatim as []. Only a
+  // non-array is invalid; duplicates and unknown hosts still fail.
+  assert.deepEqual(validateHosts([]), []);
+  assert.deepEqual(validateAnswers(answersWith({ hosts: [] })).hosts, []);
+  assert.throws(() => validateHosts('claude'),
     (e) => e.code === 'INVALID_HOSTS');
   assert.throws(() => validateAnswers(answersWith({ hosts: ['claude', 'claude'] })),
     (e) => e.code === 'INVALID_HOSTS');
@@ -115,5 +122,38 @@ test('intake block is optional and validates the mode enum', () => {
     writeJson(dir, '.scopegrain/config.json',
       { ...good, intake: { other: 'off' } });
     assert.throws(() => loadConfig(dir), (e) => e.code === 'UNKNOWN_KEY');
+  } finally { cleanup(dir); }
+});
+
+test('empty hosts persists as [] and inits a hostless plan (283)', () => {
+  const dir = makeTempDir('cfg-hostless');
+  try {
+    const hostless = answersWith({ hosts: [] });
+    const config = createConfig(dir, hostless, {});
+    assert.deepEqual(config.hosts, []);
+
+    // The init plan for a hostless project carries no host surface: no
+    // root entrypoints, no per-host MCP fragments, and an activation
+    // plan with no hosts or entries. Explicit 'generic' would emit all
+    // of those; [] must not be silently normalized into it.
+    const plan = prepareInit({
+      projectRoot: dir, configRel: '.scopegrain/config.json',
+      answers: hostless,
+    });
+    const rels = plan.files.map((f) => f.rel);
+    assert.ok(!rels.includes('AGENTS.md'), rels.join(', '));
+    assert.ok(!rels.includes('CLAUDE.md'), rels.join(', '));
+    assert.ok(!rels.some((r) => /integrations\/[^/]+-mcp\.[^/]+$/.test(r)),
+      rels.join(', '));
+    const act = plan.files.find(
+      (f) => f.rel.endsWith('integrations/native/activation-plan.json'));
+    assert.ok(act, 'activation plan must still be generated');
+    const parsed = JSON.parse(act.content.toString('utf8'));
+    assert.deepEqual(parsed.hosts, {});
+    assert.deepEqual(parsed.entries, []);
+    assert.deepEqual(plan.nativeGateOffers, []);
+
+    writeJson(dir, '.scopegrain/config.json', config);
+    assert.deepEqual(loadConfig(dir).config.hosts, []);
   } finally { cleanup(dir); }
 });
