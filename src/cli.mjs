@@ -282,7 +282,7 @@ const BOOL_FLAGS = new Set([
   '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain',
   '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http', '--pr', '--encrypt',
+  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
@@ -507,9 +507,16 @@ export async function run(argv, io) {
         project: projectFlag(flags),
         config: flags['--config'],
       });
-      const { runDoctor } = await import('./core/doctor.mjs');
-      const { withBackupDoctorCheck } = await import('./cli/backup-crypto.mjs');
-      result = withBackupDoctorCheck(runDoctor(doctorCtx), doctorCtx);
+      if (flags['--programmed'] === true) {
+        const { runDoctorProgrammed } =
+          await import('./cli/programmed.mjs');
+        result = await runDoctorProgrammed(doctorCtx, io);
+      } else {
+        const { runDoctor } = await import('./core/doctor.mjs');
+        const { withBackupDoctorCheck } =
+          await import('./cli/backup-crypto.mjs');
+        result = withBackupDoctorCheck(runDoctor(doctorCtx), doctorCtx);
+      }
     } else if (cmdKey === 'mcp') {
       const { startMCPServer } = await import('./mcp/server.mjs');
       await startMCPServer({

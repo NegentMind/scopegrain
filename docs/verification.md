@@ -1008,6 +1008,84 @@ En ningun contexto es esperado un check legacy con `failures > 0` o con
 roto o registro malformado) es un fallo real en init, en operacion diaria y
 en release.
 
+### Monitoreo programado invocable (tarea 448): `doctor --programmed` y `journal verify --programmed`
+
+Sin demonio propio, sin red y sin instalar nada en el sistema: el
+operador registra manualmente la invocacion en su Task Scheduler/cron
+(o la ejecuta bajo demanda) y la orden devuelve una evidencia estable
+para alertas. Hay una invocacion combinada y su forma separada:
+
+```text
+scopegrain doctor --project PATH [--config REL] --programmed
+scopegrain journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] --programmed
+```
+
+`doctor --programmed` es la invocacion unica de monitoreo continuo:
+corre el informe completo de `doctor` (incluido el check CLI
+`backup-encryption`) y, sobre el workspace enrolado, una verificacion
+completa de integridad del journal, y lo pliega todo en un solo sobre
+JSON por stdout. `journal verify --programmed` es la misma forma
+programada en solitario, con las opciones clasicas de `verify`
+(`--expect-digest`, `--skip-chain-scan`) respetadas. Sin
+`--programmed`, ambas superficies quedan intactas: `doctor` sigue
+siendo solo lectura y `journal verify` conserva su resultado y su
+`--fail-on-error` historicos.
+
+Sobre estable (mismo objeto en stdout, en el registro de ultima
+ejecucion y como una linea JSON en el log):
+
+| Campo | Valor |
+|---|---|
+| `schemaVersion` | `1` |
+| `mode` / `verb` | `programmed` / `doctor` o `journal verify` |
+| `level` | `info` (sin hallazgos), `warn` (solo warnings) o `error` (fallos atribuibles) |
+| `verdict` | `ok` solo con `level: info`; `needs-attention` en cualquier otro caso |
+| `exitCode` | `1` solo con `level: error`; `0` en `info`/`warn` (los errores de uso siguen saliendo `2` por stderr) |
+| `at` | instante ISO de fin de la corrida, segun el reloj local |
+| `doctor` (solo verbo `doctor`) | `status`, `summary` (`ok`/`warnings`/`failures`) y las listas por nombre `failures`, `warnings`, `grandfatheredWarnings` (nombres unicos en orden de primera aparicion; los conteos exactos viven en `summary`) |
+| `journal` | `ok`, `signed`, conteo `checks`, lista `failedChecks` y, si la verificacion lanzo, `error: {code, message}` con `failedChecks: ["journal-verify-error"]` |
+| `state` | rutas proyecto-relativas `lastRun` y `log` del registro escrito |
+
+Que cuenta como fallo nuevo frente a warning heredado lo fija el
+clasificador `classifyDoctorFindings` de `src/core/doctor.mjs`, la
+misma particion de la seccion «Verde» de arriba:
+
+- **Fallo (`level: error`, exit 1):** todo check de doctor `ok: false`
+  sin `severity: 'warning'` (incluido un `verification-evidence` o un
+  `review-independence` estricto invalido, con `invalid` no vacio: nunca
+  es legacy), o cualquier check del journal en `failedChecks`.
+- **Warning heredado grandfathered (solo `level: warn`, exit 0):**
+  `verification-evidence` con `severity: 'warning'`, `legacyUnbound > 0`
+  e `invalid: []`, y/o `review-independence` con `severity: 'warning'`,
+  `legacyUnregistered > 0` e `invalid: []`. Son los nombres de
+  `doctor.grandfatheredWarnings`; en operacion diaria su presencia es
+  el estado normal ya descrito, no una alerta.
+- **Warning no grandfathered (solo `level: warn`, exit 0):** el resto
+  de checks `severity: 'warning'`; aparecen en `doctor.warnings` para
+  que el NOC humano vigile apariciones nuevas por nombre, pero no
+  disparan el exit 1.
+
+Registro en estado (solo este modo escribe; es su contrato explicito):
+
+- `<paths.state>/programmed/doctor.json` y
+  `<paths.state>/programmed/journal-verify.json`: ultima corrida de
+  cada verbo, sobrescrita atomicamente en cada invocacion.
+- `<paths.state>/programmed/programmed.jsonl`: una linea JSON por
+  corrida (ambos verbos entrelazados; filtrar por `verb`). El harness
+  no lo trunca ni rota: archivarlo/rotarlo es tarea del operador.
+
+Cadencia: la revision trimestral del stack de la tarea 430 (anclas
+2026-12-12, 2027-03-12, 2027-06-12, 2027-09-12; ver
+[ecosystem.md](ecosystem.md)) es el momento declarado para correr
+`doctor --programmed` y leer su `doctor.json`; el operador puede
+programarla ademas con la frecuencia que decida (diaria, semanal) —
+esa cadencia externa no la impone ni la instala el harness. Limites
+honestos: el registro programado es evidencia operativa local, no una
+atestacion firmada (la firma vive en el journal verificado); el sobre
+no sustituye leer los checks completos de un `doctor` interactivo, y
+la mitad journal exige el workspace enrolado igual que
+`journal verify`.
+
 ### Compatibilidad declarada (tarea 471): promesa frente a evidencia
 
 La politica publica de compatibilidad vive ahora en

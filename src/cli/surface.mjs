@@ -9,9 +9,9 @@ export const COMMAND_SPECS = {
     usage: 'init --project PATH [--config REL] [--answers FILE | --defaults [--all-hosts]] [--repin] [--install-hooks] [--apply]',
   },
   doctor: {
-    flags: ['--project', '--config'],
+    flags: ['--project', '--config', '--programmed'],
     pos: 0,
-    usage: 'doctor --project PATH [--config REL]',
+    usage: 'doctor --project PATH [--config REL] [--programmed]',
   },
   mcp: {
     flags: ['--project', '--config', '--http', '--allow-write'],
@@ -48,8 +48,8 @@ export const COMMAND_SPECS = {
   },
   'journal verify': {
     flags: ['--project', '--config', '--expect-digest', '--skip-chain-scan',
-      '--fail-on-error'], pos: 0,
-    usage: 'journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error]',
+      '--fail-on-error', '--programmed'], pos: 0,
+    usage: 'journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] [--fail-on-error] [--programmed]',
   },
   'journal export-anchor': {
     flags: ['--project', '--config', '--apply'], pos: 0,
@@ -900,7 +900,7 @@ export function helpResult() {
     })),
     notes: [
       '--yes and --force are not supported; confirmation is always explicit',
-      'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code, journal verify|verify-anchor|verify-telemetry --fail-on-error exits 1 when the result is not ok, and plan merge-step --apply exits 1 when the step rolls back or conflicts (success-path io.exitCode)',
+      'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code, journal verify|verify-anchor|verify-telemetry --fail-on-error exits 1 when the result is not ok, plan merge-step --apply exits 1 when the step rolls back or conflicts, and doctor|journal verify --programmed exit 1 only at level error (doctor failures or journal integrity failure; warnings incl. grandfathered legacy exit 0) while recording state/programmed last-run + jsonl (success-path io.exitCode)',
       'GNU forms: --flag=value equals --flag value; a bare -- ends flag parsing and everything after it is positional; -h is --help',
       'scopegrain <command> --help prints {command, usage, flags, description} for that verb',
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize; a mutating verb that binds its project this way adds top-level projectRoot + projectRootSource:"ancestor" to its preview and applied JSON (explicit --project and read-only verbs add nothing)',

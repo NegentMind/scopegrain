@@ -272,6 +272,47 @@ function checkDomainPackages(installRoot) {
   };
 }
 
+// Partition a doctor report's failed checks for programmed monitoring
+// (task 448): `failures` are the alert-worthy checks (no
+// severity:'warning'), `warnings` are every non-blocking failed check,
+// and `grandfatheredWarnings` is the known legacy subset —
+// verification-evidence / review-independence reported as warnings
+// because ONLY legacy schema-1/label evidence exists (legacy count > 0
+// and invalid: []). A strict-invalid payload under either name carries
+// no severity:'warning' and stays a failure, never grandfathered. This
+// is the same partition docs/verification.md ("'Green' by context")
+// defines for daily operation; the classifier only names it.
+const GRANDFATHERED_DOCTOR_CHECKS = new Set([
+  'verification-evidence', 'review-independence',
+]);
+
+export function classifyDoctorFindings(report) {
+  const checks = report !== null && typeof report === 'object'
+    && Array.isArray(report.checks) ? report.checks : [];
+  const failures = [];
+  const warnings = [];
+  const grandfatheredWarnings = [];
+  for (const check of checks) {
+    if (check === null || typeof check !== 'object' || check.ok !== false) {
+      continue;
+    }
+    if (check.severity !== 'warning') {
+      failures.push(check);
+      continue;
+    }
+    warnings.push(check);
+    const legacyCount = check.name === 'verification-evidence'
+      ? check.legacyUnbound
+      : check.name === 'review-independence' ? check.legacyUnregistered : 0;
+    if (GRANDFATHERED_DOCTOR_CHECKS.has(check.name)
+        && Number.isSafeInteger(legacyCount) && legacyCount > 0
+        && Array.isArray(check.invalid) && check.invalid.length === 0) {
+      grandfatheredWarnings.push(check);
+    }
+  }
+  return { failures, warnings, grandfatheredWarnings };
+}
+
 // ctx: {projectRoot, configPath, configDir, config} from resolveContext.
 // A malformed config fails in resolveContext before doctor runs.
 // opts.installRoot allows tests to simulate a missing-template install.

@@ -994,6 +994,85 @@ expected: an invalid strict check (broken `schemaVersion: 2` binding or
 malformed record) is a real failure at init, in daily operation and at
 release.
 
+### Schedulable programmed monitoring (task 448): `doctor --programmed` and `journal verify --programmed`
+
+No daemon of its own, no network, and nothing installed on the system:
+the operator manually registers the invocation with their Task
+Scheduler/cron (or runs it on demand) and the run returns stable
+evidence for alerting. There is one combined invocation and its
+standalone form:
+
+```text
+scopegrain doctor --project PATH [--config REL] --programmed
+scopegrain journal verify --project PATH [--config REL] [--expect-digest HEX] [--skip-chain-scan] --programmed
+```
+
+`doctor --programmed` is the single continuous-monitoring invocation:
+it runs the full `doctor` report (including the CLI
+`backup-encryption` check) and, over the enrolled workspace, a full
+journal integrity verify, and folds both into one JSON envelope on
+stdout. `journal verify --programmed` is the same programmed form on
+its own, with the classic `verify` options (`--expect-digest`,
+`--skip-chain-scan`) honoured. Without `--programmed`, both surfaces
+are unchanged: `doctor` stays read-only and `journal verify` keeps its
+historic result and `--fail-on-error`.
+
+Stable shape (the same object on stdout, in the last-run record, and
+as one JSON line in the log):
+
+| Field | Value |
+|---|---|
+| `schemaVersion` | `1` |
+| `mode` / `verb` | `programmed` / `doctor` or `journal verify` |
+| `level` | `info` (no findings), `warn` (warnings only) or `error` (attributable failures) |
+| `verdict` | `ok` only with `level: info`; `needs-attention` otherwise |
+| `exitCode` | `1` only with `level: error`; `0` on `info`/`warn` (usage errors still exit `2` on stderr) |
+| `at` | ISO finish instant of the run, per the local clock |
+| `doctor` (`doctor` verb only) | `status`, `summary` (`ok`/`warnings`/`failures`), and the name lists `failures`, `warnings`, `grandfatheredWarnings` (unique names in first-appearance order; exact counts live in `summary`) |
+| `journal` | `ok`, `signed`, `checks` count, `failedChecks` list, and — when verification threw — `error: {code, message}` with `failedChecks: ["journal-verify-error"]` |
+| `state` | project-relative `lastRun` and `log` paths of the written record |
+
+What counts as a new failure versus an inherited warning is fixed by
+the `classifyDoctorFindings` classifier in `src/core/doctor.mjs`, the
+same partition as the "Green" section above:
+
+- **Failure (`level: error`, exit 1):** every `doctor` check with
+  `ok: false` and no `severity: 'warning'` (including a strict-invalid
+  `verification-evidence` or `review-independence`, with non-empty
+  `invalid`: never legacy), or any journal check in `failedChecks`.
+- **Grandfathered inherited warning (only `level: warn`, exit 0):**
+  `verification-evidence` with `severity: 'warning'`,
+  `legacyUnbound > 0` and `invalid: []`, and/or
+  `review-independence` with `severity: 'warning'`,
+  `legacyUnregistered > 0` and `invalid: []`. These are the names in
+  `doctor.grandfatheredWarnings`; in daily operation their presence is
+  the normal state described above, not an alert.
+- **Non-grandfathered warning (only `level: warn`, exit 0):** the
+  remaining `severity: 'warning'` checks; they appear in
+  `doctor.warnings` so a human NOC can watch for new names, but they
+  do not raise exit 1.
+
+State record (only this mode writes; that is its explicit contract):
+
+- `<paths.state>/programmed/doctor.json` and
+  `<paths.state>/programmed/journal-verify.json`: the last run of each
+  verb, atomically overwritten on every invocation.
+- `<paths.state>/programmed/programmed.jsonl`: one JSON line per run
+  (both verbs interleaved; filter by `verb`). The harness neither
+  truncates nor rotates it: archiving/rotating it is the operator's
+  job.
+
+Cadence: the quarterly stack review of task 430 (anchors 2026-12-12,
+2027-03-12, 2027-06-12, 2027-09-12; see [ecosystem.md](ecosystem.md))
+is the declared moment to run `doctor --programmed` and read its
+`doctor.json`; the operator may additionally schedule it as often as
+they decide (daily, weekly) — that external cadence is neither imposed
+nor installed by the harness. Honest limits: the programmed record is
+local operational evidence, not a signed attestation (the signature
+lives in the verified journal); the envelope does not replace reading
+the full checks of an interactive `doctor`, and the journal half
+requires the enrolled workspace just like `journal verify`.
+
 ### Declared compatibility (task 471): promise against evidence
 
 The public compatibility policy now lives in the

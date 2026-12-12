@@ -91,8 +91,22 @@ export async function cmdJournal(sub, positional, flags, io) {
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
-  const workspace = getWorkspace(ctx);
-  const bound = bindWorkspace(ctx, { areaIds: workspace.areas.map((area) => area.id) });
+  let workspace;
+  let bound;
+  try {
+    workspace = getWorkspace(ctx);
+    bound = bindWorkspace(ctx, { areaIds: workspace.areas.map((area) => area.id) });
+  } catch (e) {
+    // Task 448 review fix: the standalone programmed form mirrors the
+    // combined doctor --programmed handling — an enrollment/bind
+    // failure is recorded in the programmed state (never a stale ok),
+    // while usage errors keep the legacy INVALID_ARGS exit-2 surface.
+    if (sub !== 'verify' || flags['--programmed'] !== true
+        || e?.code === 'INVALID_ARGS') throw e;
+    const { recordJournalProgrammed } =
+      await import('./programmed.mjs');
+    return recordJournalProgrammed(ctx, { error: e }, io);
+  }
   if (sub === 'checkpoint') {
     const { createJournalCheckpoint } =
       await import('../core/integrity/checkpoints.mjs');
@@ -206,10 +220,25 @@ export async function cmdJournal(sub, positional, flags, io) {
   if (sub === 'verify') {
     const { verifyJournalIntegrity } =
       await import('../core/integrity/checkpoints.mjs');
-    const result = verifyJournalIntegrity(bound, {
-      expectDigest: flags['--expect-digest'],
-      skipChainScan: flags['--skip-chain-scan'] === true,
-    });
+    let result;
+    try {
+      result = verifyJournalIntegrity(bound, {
+        expectDigest: flags['--expect-digest'],
+        skipChainScan: flags['--skip-chain-scan'] === true,
+      });
+    } catch (e) {
+      // Programmed mode still leaves a recorded error envelope; the
+      // legacy surface keeps propagating the typed error unchanged.
+      if (flags['--programmed'] !== true) throw e;
+      const { recordJournalProgrammed } =
+        await import('./programmed.mjs');
+      return recordJournalProgrammed(ctx, { error: e }, io);
+    }
+    if (flags['--programmed'] === true) {
+      const { recordJournalProgrammed } =
+        await import('./programmed.mjs');
+      return recordJournalProgrammed(ctx, result, io);
+    }
     if (flags['--fail-on-error'] === true && !result.ok) io.exitCode = 1;
     return result;
   }
