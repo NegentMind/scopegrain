@@ -1393,10 +1393,38 @@ export function createApiQueries(ctx, options = {}) {
     }
     const remaining = Math.max(0, s.limit - s.used);
     const pct = s.limit > 0 ? Math.min(100, Math.round((s.used / s.limit) * 100)) : 0;
-    // Self-reported token accounting: caller-declared totals, never
-    // observed; percent stays null when no tokenLimit was declared.
-    const reported = s.events.reduce(
-      (n, ev) => n + (ev.tokens ? ev.tokens.total : 0), 0);
+    // Self-reported token accounting, separated by posture exactly like
+    // the core tokenUsageSummary (task 287/704): `reported` keeps its
+    // historical key but counts declared-posture tokens only, so
+    // remaining/percent track the declared budget and an estimated event
+    // never loads it nor is presented as declared. Legacy events without
+    // a stated posture imply declared (with tokens) or unavailable
+    // (without); percent stays null when no tokenLimit was declared.
+    const declared = { prompt: 0, completion: 0, total: 0, events: 0 };
+    const estimated = { prompt: 0, completion: 0, total: 0, events: 0 };
+    let unavailableEvents = 0;
+    for (const ev of s.events) {
+      const posture = ev.tokenPosture !== undefined
+        ? ev.tokenPosture
+        : (ev.tokens ? 'declared' : 'unavailable');
+      const bucket = posture === 'declared' && ev.tokens ? declared
+        : posture === 'estimated' && ev.tokens ? estimated
+        : null;
+      if (bucket === null) {
+        unavailableEvents += 1;
+        continue;
+      }
+      bucket.prompt += ev.tokens.prompt;
+      bucket.completion += ev.tokens.completion;
+      bucket.total += ev.tokens.total;
+      bucket.events += 1;
+    }
+    const reported = declared.total;
+    const tokenPosture = declared.events > 0 && estimated.events > 0
+      ? 'mixed'
+      : declared.events > 0 ? 'declared'
+      : estimated.events > 0 ? 'estimated'
+      : 'unavailable';
     const tokenLimit = s.tokenLimit ?? null;
     const tokenPct = tokenLimit === null || tokenLimit === 0
       ? null : Math.min(100, Math.round((reported / tokenLimit) * 100));
@@ -1407,6 +1435,10 @@ export function createApiQueries(ctx, options = {}) {
         budget: { used: s.used, limit: s.limit, remaining, percent: pct },
         tokenUsage: {
           reported,
+          declared,
+          estimated,
+          unavailableEvents,
+          posture: tokenPosture,
           limit: tokenLimit,
           remaining: tokenLimit === null
             ? null : Math.max(0, tokenLimit - reported),

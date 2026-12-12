@@ -43,7 +43,69 @@ test('api metrics exposes outcome aggregate and declared session tokens', () => 
     assert.deepEqual(metrics.sessionConsumption.tokens,
       { prompt: 1, completion: 2, total: 3 });
     assert.equal(metrics.sessionConsumption.declaredEvents, 1);
+    assert.deepEqual(metrics.sessionConsumption.estimatedTokens,
+      { prompt: 0, completion: 0, total: 0 });
+    assert.equal(metrics.sessionConsumption.estimatedEvents, 0);
+    assert.equal(metrics.sessionConsumption.unavailableEvents, 0);
     assert.equal(metrics.sessionConsumption.acu, null);
     assert.equal(metrics.sessionConsumption.sessionsTruncated, false);
+  } finally { cleanup(dir); }
+});
+
+test('resumeContext and sessionConsumption separate estimated tokens', () => {
+  const dir = makeTempDir('api-telemetry-mixed');
+  try {
+    writeJson(dir, '.scopegrain/config.json',
+      createConfig(dir, VALID_ANSWERS, {}));
+    const ctx = resolveContext({ project: dir });
+    const task = createTask(ctx, {
+      title: 'Mixed task', contract: 'C', authorContext: 'owner',
+      scope: [],
+    });
+    const prepared = prepareSession(ctx, {
+      taskId: task.id, limit: 10, tokenLimit: 10,
+    });
+    applyPlan(dir, preflightPlan(dir, [prepared.file]));
+    const sid = prepared.session.id;
+    recordSession(ctx, {
+      id: sid, expectedRevision: 0, action: 'read', evidence: 'declared',
+      tokens: { prompt: 2, completion: 3, total: 5 },
+    });
+    recordSession(ctx, {
+      id: sid, expectedRevision: 1, action: 'read', evidence: 'estimated',
+      tokens: { prompt: 50, completion: 50, total: 100 },
+      tokenPosture: 'estimated',
+    });
+    recordSession(ctx, {
+      id: sid, expectedRevision: 2, action: 'read', evidence: 'no tokens',
+    });
+
+    const queries = createApiQueries(ctx);
+    // resumeContext: reported/remaining/percent track the declared budget
+    // only; the estimate is broken out under its own posture.
+    const { resumeContext } = queries.session(sid);
+    assert.deepEqual(resumeContext.tokenUsage, {
+      reported: 5,
+      declared: { prompt: 2, completion: 3, total: 5, events: 1 },
+      estimated: { prompt: 50, completion: 50, total: 100, events: 1 },
+      unavailableEvents: 1,
+      posture: 'mixed',
+      limit: 10,
+      remaining: 5,
+      percent: 50,
+      measures: 'self-reported-unverified',
+    });
+
+    // sessionConsumption: tokens/declaredEvents stay declared-only; its
+    // posture follows that figure while the estimate rides separately.
+    const { sessionConsumption } = queries.metrics();
+    assert.equal(sessionConsumption.posture, 'declared');
+    assert.deepEqual(sessionConsumption.tokens,
+      { prompt: 2, completion: 3, total: 5 });
+    assert.equal(sessionConsumption.declaredEvents, 1);
+    assert.deepEqual(sessionConsumption.estimatedTokens,
+      { prompt: 50, completion: 50, total: 100 });
+    assert.equal(sessionConsumption.estimatedEvents, 1);
+    assert.equal(sessionConsumption.unavailableEvents, 1);
   } finally { cleanup(dir); }
 });

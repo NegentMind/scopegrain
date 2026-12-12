@@ -38,7 +38,8 @@ export async function cmdSession(sub, positional, flags) {
       throw err('INVALID_SESSION', 'record input must be an object');
     }
     for (const k of Object.keys(input)) {
-      if (!['action', 'evidence', 'context', 'tokens'].includes(k)) {
+      if (!['action', 'evidence', 'context', 'tokens', 'tokenPosture']
+        .includes(k)) {
         throw err('UNKNOWN_KEY', `record input has unknown key '${k}'`);
       }
     }
@@ -50,6 +51,12 @@ export async function cmdSession(sub, positional, flags) {
       evidence: input.evidence,
       context: input.context,
       ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
+      // Posture passes through verbatim; the core record validation
+      // (prepareSessionRecord/recordSession below) owns the same closed
+      // form it enforces for direct callers: declared|estimated with
+      // tokens, unavailable without, and 'real' never registrable.
+      ...(input.tokenPosture !== undefined
+        ? { tokenPosture: input.tokenPosture } : {}),
     };
     // Dry-run validates against CURRENT state exactly like apply does.
     const prep = prepareSessionRecord(ctx, recordInput);

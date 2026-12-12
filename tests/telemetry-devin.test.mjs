@@ -20,9 +20,10 @@ function okRes(payload) {
 test('postures enum is closed and covers every emitted posture', () => {
   assert.deepEqual([...DEVIN_POSTURES],
     ['real', 'estimated', 'declared', 'unavailable']);
-  // 'declared' is emitted by both session summaries, so it belongs here.
-  assert.equal(sessionUsageSummary({ events: [] }).posture, 'declared');
-  assert.equal(aggregateSessionUsage([]).posture, 'declared');
+  // No declared or estimated token events: absence reads as unavailable,
+  // never as a declared zero (same rule as core tokenUsageSummary).
+  assert.equal(sessionUsageSummary({ events: [] }).posture, 'unavailable');
+  assert.equal(aggregateSessionUsage([]).posture, 'unavailable');
   assert.ok(DEVIN_POSTURES.includes(sessionUsageSummary({}).posture));
   assert.ok(DEVIN_POSTURES.includes(aggregateSessionUsage([]).posture));
 });
@@ -230,5 +231,96 @@ test('sessionUsageSummary sums declared ev.tokens => posture declared', () => {
   assert.equal(s.posture, 'declared');
   assert.deepEqual(s.tokens, { prompt: 4, completion: 8, total: 12 });
   assert.equal(s.declaredEvents, 2);
+  assert.deepEqual(s.estimatedTokens, { prompt: 0, completion: 0, total: 0 });
+  assert.equal(s.estimatedEvents, 0);
+  assert.equal(s.unavailableEvents, 1);
   assert.equal(s.sessionId, 'sess-1');
+});
+
+test('sessionUsageSummary keeps estimated tokens out of declared figures', () => {
+  const s = sessionUsageSummary({
+    id: 'sess-mixed',
+    events: [
+      { action: 'record', tokens: { prompt: 2, completion: 3, total: 5 },
+        tokenPosture: 'declared' },
+      { action: 'record', tokens: { prompt: 50, completion: 50, total: 100 },
+        tokenPosture: 'estimated' },
+      { action: 'record', tokenPosture: 'unavailable' },
+    ],
+  });
+  // tokens/declaredEvents keep their historical declared-only meaning:
+  // the large estimate never loads or is presented as declared consumption.
+  // posture follows the declared-only `tokens` figure; the mixture is
+  // disclosed by estimatedEvents > 0 alongside declaredEvents > 0.
+  assert.equal(s.posture, 'declared');
+  assert.deepEqual(s.tokens, { prompt: 2, completion: 3, total: 5 });
+  assert.equal(s.declaredEvents, 1);
+  assert.deepEqual(s.estimatedTokens,
+    { prompt: 50, completion: 50, total: 100 });
+  assert.equal(s.estimatedEvents, 1);
+  assert.equal(s.unavailableEvents, 1);
+  assert.equal(s.sessionId, 'sess-mixed');
+});
+
+test('sessionUsageSummary estimated-only and real-posture events are never declared', () => {
+  const est = sessionUsageSummary({
+    events: [
+      { tokens: { prompt: 4, completion: 6, total: 10 },
+        tokenPosture: 'estimated' },
+    ],
+  });
+  assert.equal(est.posture, 'estimated');
+  assert.deepEqual(est.tokens, { prompt: 0, completion: 0, total: 0 });
+  assert.equal(est.declaredEvents, 0);
+  assert.deepEqual(est.estimatedTokens,
+    { prompt: 4, completion: 6, total: 10 });
+  assert.equal(est.estimatedEvents, 1);
+  assert.equal(est.unavailableEvents, 0);
+  // A stored 'real' posture cannot be a session self-report (core rejects
+  // it); defensively it must not surface as declared or estimated either.
+  const real = sessionUsageSummary({
+    events: [
+      { tokens: { prompt: 4, completion: 6, total: 10 },
+        tokenPosture: 'real' },
+    ],
+  });
+  assert.equal(real.posture, 'unavailable');
+  assert.deepEqual(real.tokens, { prompt: 0, completion: 0, total: 0 });
+  assert.equal(real.declaredEvents, 0);
+  assert.deepEqual(real.estimatedTokens,
+    { prompt: 0, completion: 0, total: 0 });
+  assert.equal(real.unavailableEvents, 1);
+});
+
+test('aggregateSessionUsage separates estimated across sessions', () => {
+  const agg = aggregateSessionUsage([
+    {
+      id: 'a',
+      events: [
+        { tokens: { prompt: 1, completion: 2, total: 3 },
+          tokenPosture: 'declared' },
+        { tokens: { prompt: 10, completion: 10, total: 20 },
+          tokenPosture: 'estimated' },
+      ],
+    },
+    {
+      id: 'b',
+      events: [
+        { tokens: { prompt: 40, completion: 60, total: 100 },
+          tokenPosture: 'estimated' },
+        { tokenPosture: 'unavailable' },
+        // Legacy v2 implied-declared event (no stated posture).
+        { tokens: { prompt: 1, completion: 1, total: 2 } },
+      ],
+    },
+  ]);
+  assert.equal(agg.posture, 'declared');
+  assert.equal(agg.sessions, 2);
+  assert.deepEqual(agg.tokens, { prompt: 2, completion: 3, total: 5 });
+  assert.equal(agg.declaredEvents, 2);
+  assert.deepEqual(agg.estimatedTokens,
+    { prompt: 50, completion: 70, total: 120 });
+  assert.equal(agg.estimatedEvents, 2);
+  assert.equal(agg.unavailableEvents, 1);
+  assert.equal(agg.acu, null);
 });

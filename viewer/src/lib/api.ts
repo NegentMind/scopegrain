@@ -1015,6 +1015,8 @@ export interface ActiveTaskResponse {
 // Mirrors src/telemetry/devin.mjs SessionConsumption. Optional on Metrics:
 // the API only attaches it when the telemetry adapter ran.
 export interface SessionConsumption {
+  // For session aggregates this describes the declared-only `tokens`
+  // figure; estimated presence rides in estimatedTokens/estimatedEvents.
   posture: 'real' | 'estimated' | 'unavailable' | 'declared';
   provider: string;
   sessionId: string | null;
@@ -1023,6 +1025,9 @@ export interface SessionConsumption {
   source: 'api' | 'estimator' | 'none';
   estimator: 'utf8-bytes/4' | null;
   declaredEvents?: number;
+  estimatedTokens?: { prompt: number; completion: number; total: number };
+  estimatedEvents?: number;
+  unavailableEvents?: number;
   sessions?: number;
   sessionsTruncated?: boolean;
   fetchedAt: string | null;
@@ -1268,12 +1273,15 @@ export interface SessionEvent {
   evidence: string;
   context: string;
   at: string;
-  // Self-reported caller declaration (v2 sessions only); never observed.
+  // Self-reported caller tokens (v2+ events); never observed metering.
   tokens?: { prompt: number; completion: number; total: number };
+  // Stated per event by the v3 writer; absent on legacy v1/v2 events
+  // (tokens there imply 'declared', tokenless implies 'unavailable').
+  tokenPosture?: 'declared' | 'estimated' | 'unavailable';
 }
 export interface SessionRecord extends Omit<SessionSummary, 'events'> {
   events: SessionEvent[];
-  // Writer schema is v2; stored v1 documents lack tokenLimit entirely.
+  // Writer schema is v3; stored v1 documents lack tokenLimit entirely.
   tokenLimit?: number | null;
 }
 export interface SessionResumeContext {
@@ -1290,7 +1298,13 @@ export interface SessionResumeContext {
   } | null;
   budget: { used: number; limit: number; remaining: number; percent: number };
   tokenUsage?: {
+    // Declared-posture total only (historical key); estimated tokens are
+    // broken out below and never counted here or against the budget.
     reported: number;
+    declared?: { prompt: number; completion: number; total: number; events: number };
+    estimated?: { prompt: number; completion: number; total: number; events: number };
+    unavailableEvents?: number;
+    posture?: 'declared' | 'estimated' | 'unavailable' | 'mixed';
     limit: number | null;
     remaining: number | null;
     percent: number | null;

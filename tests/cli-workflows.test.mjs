@@ -255,6 +255,72 @@ test('session create --token-limit and record input tokens through CLI', async (
   } finally { cleanup(dir); cleanup(ev); }
 });
 
+test('session record CLI passes tokenPosture through with core validation', async () => {
+  const dir = bootstrappedStores();
+  const ev = `${dir}-posture.json`;
+  try {
+    const ctx = (await import('../src/core/context.mjs'))
+      .resolveContext({ project: dir });
+    const task = createTask(ctx, {
+      title: 'T', contract: 'C', authorContext: 'a', scope: [],
+    });
+    let io = fakeIO();
+    assert.equal(await run(['session', 'create', '--project', dir,
+      '--task', task.id, '--limit', '5', '--token-limit', '10',
+      '--apply'], io), 0);
+    const session = lastJson(io).session;
+    const writeInput = (obj) => fs.writeFileSync(ev, JSON.stringify(obj));
+    const recordArgs = (rev, extra) => ['session', 'record', session.id,
+      '--project', dir, '--revision', String(rev), '--input', ev, ...extra];
+    // Estimated self-report travels through the CLI and keeps its posture,
+    // separate from the declared budget (limit 10, estimate 100).
+    writeInput({ action: 'read', evidence: 'est',
+      tokens: { prompt: 50, completion: 50, total: 100 },
+      tokenPosture: 'estimated' });
+    io = fakeIO();
+    assert.equal(await run(recordArgs(0, []), io), 0);
+    assert.equal(lastJson(io).mode, 'dry-run');
+    assert.equal(lastJson(io).tokenUsage.reported, 0);
+    assert.equal(lastJson(io).tokenUsage.posture, 'unavailable');
+    io = fakeIO();
+    assert.equal(await run(recordArgs(0, ['--apply']), io), 0);
+    assert.equal(lastJson(io).events[0].tokenPosture, 'estimated');
+    assert.equal(lastJson(io).events[0].tokens.total, 100);
+    io = fakeIO();
+    assert.equal(await run(['session', 'resume', session.id,
+      '--project', dir, '--no-vantadb'], io), 0);
+    assert.equal(lastJson(io).usage.tokenUsage.reported, 0);
+    assert.equal(lastJson(io).usage.tokenUsage.estimated.total, 100);
+    assert.equal(lastJson(io).usage.tokenUsage.remaining, 10);
+    assert.equal(lastJson(io).usage.tokenUsage.percent, 0);
+    // 'real' and incoherent posture/token pairs stay rejected by the same
+    // closed core validation the CLI input now reaches.
+    const bad = [
+      { action: 'read', evidence: 'x',
+        tokens: { prompt: 1, completion: 1, total: 2 },
+        tokenPosture: 'real' },
+      { action: 'read', evidence: 'x',
+        tokens: { prompt: 1, completion: 1, total: 2 },
+        tokenPosture: 'unavailable' },
+      { action: 'read', evidence: 'x', tokenPosture: 'estimated' },
+      { action: 'read', evidence: 'x', tokenPosture: 'bogus' },
+    ];
+    for (const obj of bad) {
+      writeInput(obj);
+      const badIo = fakeIO();
+      assert.equal(await run(recordArgs(1, ['--apply']), badIo), 1,
+        JSON.stringify(obj));
+      assert.equal(errCode(badIo), 'INVALID_VALUE', JSON.stringify(obj));
+    }
+    // No rejected input appended an event or changed revision.
+    io = fakeIO();
+    assert.equal(await run(['session', 'show', session.id,
+      '--project', dir], io), 0);
+    assert.equal(lastJson(io).events.length, 1);
+    assert.equal(lastJson(io).revision, 1);
+  } finally { cleanup(dir); cleanup(ev); }
+});
+
 test('interactive versioning asks each category and rejects bad replies', async () => {
   const dir = makeTempDir('cliw-io');
   try {
