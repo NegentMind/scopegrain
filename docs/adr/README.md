@@ -50,8 +50,37 @@ Rules:
   them.
 - Update or supersede an ADR when the decision changes; do not rewrite it
   silently to match new behavior.
+- Supersede, do not silently replace: an ADR becomes `superseded` only
+  when a newer ADR replaces its decision. The superseding change must, in
+  the same change: (1) create the successor ADR with its own
+  Status/Rationale/Date header and a link back to the ADR it supersedes;
+  (2) set the old ADR's `Status` to `superseded` and add a header line
+  `- Superseded by: [ADR NNNN](NNNN-<slug>.md)` linking to the successor,
+  without rewriting its Context or Decision as if the new behavior had
+  always been the decision; and (3) update the index row below in the
+  same change — `Status` becomes `superseded` and the row links the
+  successor (for example, appended to its Decision cell as
+  `(superseded by [NNNN](NNNN-<slug>.md))`). An ADR that is merely no
+  longer recommended, without a successor decision, is `deprecated`, not
+  `superseded`.
+- Keep this index in the same change as any ADR status change: adding,
+  superseding or deprecating an ADR updates its row here, so the index
+  reflects the real state without opening any ADR.
 
 ## Index
+
+Rows are ordered by ADR number ascending. `Status`, `Date` and
+`Rationale` are copied verbatim from the header lines immediately under
+the title of each ADR — the status block its format above requires; the
+current ADRs use no YAML frontmatter. The `Date` cell reproduces the
+ADR's declared value exactly, including `unknown` and any commit
+annotation on that line: do not normalise it, drop the annotation, or
+invent a more precise date in the index. If an ADR declares no `Status`
+or `Date` line, its cell here reads `(sin declarar)` until the ADR
+itself declares one — never infer either value in the index from code,
+commits or behavior. `accepted` means currently in force; `superseded`
+and `deprecated` rows are no longer current decisions. Every ADR listed
+below currently declares `accepted`.
 
 | ADR | Decision | Status | Date | Rationale |
 |---|---|---|---|---|
