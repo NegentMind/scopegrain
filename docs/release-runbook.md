@@ -21,6 +21,7 @@
 | Lockfile | `package-lock.json` existe en raíz (commit `75b55e0`) | raíz |
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
 | CI | `.github/workflows/verify.yml`: matriz Node 22/24 × ubuntu/windows + lane de viewer (lint, typecheck, test, build). `.github/workflows/release.yml` existe y es el único camino de publish: disparo exclusivo por tag `v*`, job único `publish` con asserts de tag/versión y de tarball antes de `npm publish --provenance` | `.github/workflows/` |
+| Ramas (medido 2026-12-12) | Sin rama local `main` en el clon medido: se usa `origin/main`. Remoto: `main` `3adb693` (2026-11-08) vs `develop` `75bc51c` (2026-12-05) = **383** commits en `origin/main..origin/develop`, **0** al revés; `develop` local `b642069` (2026-12-12) va **190** por delante de `origin/develop`, así que `origin/main..develop` = **573** / **0**. Método completo en §2.5 | §2.5; `.github/dependabot.yml` (`target-branch: develop`) |
 | MCP Registry | `server.json` en raíz + `"mcpName": "io.github.negentmind/scopegrain"` en `package.json` (validación del registry) | `server.json` |
 
 ## 1. Preparación única (una vez)
@@ -147,6 +148,164 @@ mcp-publisher publish   # valida server.json contra package.json (mcpName) y el 
 
 Orden obligatorio: npm primero — el registry comprueba que el paquete
 npm existe con la versión declarada.
+
+### 2.5 Gobernanza de ramas y promoción `develop`→`main`
+
+> Esta sección fija el procedimiento y la evidencia exigible. **No
+> ejecuta ninguna promoción ni cambio de rama por defecto**: la
+> decisión (promover `develop`→`main` o cambiar la default a
+> `develop`) y su ejecución quedan pendientes de autorización expresa
+> del owner, en una ventana coordinada con la sesión activa en
+> `develop`. La tarea 436 entrega este procedimiento; la promoción
+> misma es trabajo posterior y autorizado por separado.
+
+#### Papel de cada rama
+
+| Rama | Papel verificado a 2026-12-12 | Papel objetivo si el owner elige promover |
+|---|---|---|
+| `develop` | Integración y trabajo diario: los PRs van a `develop` (`.github/workflows/verify.yml:21-22`, `pull_request.branches: [develop]`), Dependabot apunta a `develop` (`.github/dependabot.yml:19,25,31`) y el estado del producto vive en ella | Sigue siendo integración y origen único de promociones y de commits candidatos a tag |
+| `main` | Rama por defecto según `refs/remotes/origin/HEAD → origin/main` en el clon medido, pero congelada: su último commit es de 2026-11-08 y no contiene ni `v0.1.0` ni `v0.1.1` (ver medición abajo). Ningún origen en el repo afirma que la configuración de GitHub la proteja hoy | Línea de release: solo recibe promociones `develop`→`main` autorizadas (§2.5, checklist) y contiene los commits etiquetados `v*` |
+
+Si el owner decide en cambio cambiar la rama por defecto a `develop`,
+esa alternativa se registra con la misma evidencia (checks, doctor,
+journal, CI, protección contrastada en GitHub) y esta sección se
+actualiza **antes** de actuar: entonces `develop` pasaría a ser la
+línea visible/de release y habría que decidir por escrito el destino
+de `main` (congelada de solo lectura, retirada o espejo). No se mezclan
+ambas vías en una misma ventana.
+
+#### Estado medido el 2026-12-12 (método exacto, solo lectura)
+
+No existe rama local `main` en este clon (`git branch -vv` solo lista
+`develop`); el equivalente exacto es `origin/main`, contrastado contra
+el remoto:
+
+```bash
+git ls-remote origin refs/heads/main refs/heads/develop
+# 3adb6938ef9fb84416359a4893f3ab67cf92b2d4  refs/heads/main
+# 75bc51c5b0b64598533fc72058e7ec252bc8a34b  refs/heads/develop
+git rev-list --count origin/main..origin/develop   # 383
+git rev-list --count origin/develop..origin/main   # 0
+git rev-list --count origin/main..develop          # 573
+git rev-list --count develop..origin/main          # 0
+git rev-list --count origin/develop..develop       # 190
+git symbolic-ref refs/remotes/origin/HEAD          # refs/remotes/origin/main
+git merge-base --is-ancestor origin/main develop   # exit 0: fast-forward posible en local
+git merge-base --is-ancestor v0.1.1 origin/main    # exit 1: el tag NO está en main
+git merge-base --is-ancestor v0.1.1 origin/develop # exit 0: el tag SÍ está en develop
+```
+
+SHAs medidos: `origin/main` `3adb693` (2026-11-08), `origin/develop`
+`75bc51c` (2026-12-05), `develop` local `b642069` (2026-12-12).
+Conclusión del preflight ejecutado en la tarea 436 (solo lectura, sin
+crear/mover ramas, sin push ni merge): la promoción remota sería
+fast-forward, pero **esa foto no basta** — el `develop` local va 190
+commits por delante del remoto, así que una promoción ejecutada
+lado-remoto hoy aterrizaría en `75bc51c`, no en `b642069`, salvo que
+el owner autorice primero sincronizar `develop`. Cualquier commit
+entre la medición y la promoción obliga a re-medir.
+
+#### Evidencia exigible antes de promover (checklist en orden)
+
+1. **Decisión y autorización del owner.** Opción A (promover a `main`,
+   manteniéndola como default y línea de release) u opción B (default
+   a `develop`), con autorización expresa y acotada: acción exacta
+   (sincronizar `develop`, promover, cambiar default en GitHub) y SHA
+   destino. Solo el owner puede darla — es el CODEOWNER declarado en
+   `.github/CODEOWNERS:5` (`* @ness-e`) —; ni el lead ni un
+   implementador promueven, cambian la default ni hacen push a `main`
+   por iniciativa propia.
+2. **Coordinación con la sesión activa en `develop`.** Ventana
+   anunciada y congelación de commits entre la medición de las cifras
+   anteriores y la promoción; si entra cualquier commit, se repiten
+   la medición y los gates sobre el SHA nuevo.
+3. **Sincronización previa de `develop`.** `origin/develop` debe
+   apuntar exactamente al SHA a promover (push de `develop` incluido
+   en la autorización del punto 1, acción separada de la promoción).
+4. **Doctor limpio sobre el SHA destino.**
+   `scopegrain doctor --project .` con **0 failures**; los warnings se
+   enumeran con su motivo en el registro (el smoke de CI también
+   admite warnings a propósito, `verify.yml:112-115`, pero no se
+   ocultan). Una corrida de doctor de la tarea 436 (0 failures,
+   warnings variables según el estado del árbol en vuelo) **no** es
+   evidencia de promoción: el gate se corre sobre el SHA promovido.
+5. **Journal verificado.** `scopegrain journal verify --project . --fail-on-error`
+   con `ok: true` en todos sus checks (integridad de checkpoints,
+   cadena y anclas) sobre el mismo SHA.
+6. **Suite completa fresca sobre el SHA destino.** `npm test`
+   (suite completa, concurrencia 4 de `package.json`) — una corrida
+   dirigida (`test:fast`, concurrencia 6) o de ficheros concretos es
+   pre-chequeo, no sustituto (misma exigencia que §2.2 para un
+   release). Se registra comando exacto y conteo real de la salida.
+7. **CI en verde sobre el SHA destino exacto.** Los cuatro jobs de
+   `.github/workflows/verify.yml` en verde, con run id/URL registrados:
+   `test` (matriz Node 22/24 × ubuntu/windows, con lint, typecheck,
+   `generate-docs --check`, suite y escenarios eval),
+   `audit` — *Dependency audit (blocking)*, `npm audit` moderate+
+   en raíz y viewer, tarea 440, sin excepciones activas —,
+   `package` (*Package tarball gate*) y `viewer` (*Viewer build +
+   typecheck*). Ojo con el hueco actual: el disparo `pull_request`
+   de `verify.yml` solo cubre `branches: [develop]`
+   (`verify.yml:21-22`), así que un PR de promoción
+   `develop`→`main` **no** dispararía CI por PR; la evidencia válida
+   es la corrida verde sobre el mismo SHA ya existente vía push a
+   `develop` (`verify.yml:23-24`) más la corrida posterior al push a
+   `main`. Corregir el trigger es cambio de workflow fuera del
+   alcance de la tarea 436.
+8. **Protección de rama contrastada en GitHub (no inferida del repo).**
+   Reglas objetivo para la rama por defecto/de release: checks
+   requeridos = los cuatro jobs del punto 7 con sus nombres exactos
+   de check; revisión obligatoria de CODEOWNER (`@ness-e`,
+   `.github/CODEOWNERS`); prohibidos force-push y borrado; tiempos de
+   resolución de revisión fijados por el owner (hoy no constan en el
+   repo y no se inventan aquí). Los ficheros del repo prueban que los
+   jobs y CODEOWNERS **existen**, no que GitHub los exija: antes de
+   promover se adjunta captura/enlace de la configuración vigente
+   (`NegentMind/scopegrain` → Settings → Branches / Rulesets, antes y
+   después) y, si falta alguna regla, el owner la activa en la misma
+   ventana autorizada y queda registrado el antes/después.
+9. **Coherencia de versionado.** Una promoción no es un release: por
+   sí misma no sube versiones. Si coincide con release, manda §2.1 y
+   [versioning.md](versioning.md): bump coordinado
+   `package.json`/`server.json`/`viewer/package.json`, y bump de
+   `resources/manifest.json` **solo** si el rango a promover toca
+   `resources/` (guarda `scripts/check-manifest-version.mjs` de
+   `versioning.md` §2). Comprobar el rango con
+   `git diff --name-only origin/main..<sha-a-promover> -- resources/`.
+10. **Cadencia de revisión.** Esta gobernanza se re-mide y se
+    re-contrasta con GitHub en cada revisión trimestral del stack
+    (tarea 430: anclas 2026-12-12, 2027-03-12, 2027-06-12, 2027-09-12)
+    y tras cualquier promoción: divergencia, protección vigente,
+    `target-branch` de Dependabot (su comentario en
+    `.github/dependabot.yml:9-11` pide revisitar el pin cuando se
+    tome la decisión 436) y triggers de `verify.yml`.
+
+#### Ejecución y rollback (solo dentro de la ventana autorizada)
+
+Con la checklist completa, la promoción es fast-forward de `main` al
+SHA de `develop` ya sincronizado (nunca force-push; si el conteo
+inverso deja de ser 0, se para y se re-diagnostica). Tras promover:
+re-medir divergencia (esperado 0/0 entre `origin/main` y
+`origin/develop`), confirmar que los tags `v0.1.0`/`v0.1.1` ya son
+ancestros de `main`, y repetir doctor + `journal verify` + corrida de
+CI sobre el nuevo SHA de `main`. Si algo falla después, corrección
+hacia adelante en `develop` y nueva promoción: no se fuerza `main`
+hacia atrás sin nueva autorización expresa del owner (y la protección
+objetivo lo prohíbe). El rollback de un tag ya publicado es el de
+§3, no un rewrite de ramas.
+
+#### Registro de la evidencia de la promoción
+
+Queda registrada en tres sitios, en la misma ventana: (a) record de la tarea
+de promoción con su evidencia JSON (transición con `--evidence`):
+decisión A/B, autorización del owner con referencia y fecha, SHAs
+antes/después, divergencia antes/después, resumen de doctor, resultado
+de `journal verify`, comando y conteo de suite, run ids de CI por job
+y captura/enlace de protección antes/después; (b) entrada en
+`docs/verification.md` con fecha y comandos exactos; (c) si la
+promoción coincide con release, el asiento de §2.1/`CHANGELOG.md`.
+Los identificadores registrados son declaraciones de procedencia, no
+identidad autenticada, y ninguna captura incluye secretos ni tokens.
 
 ## 3. Rollback
 

@@ -364,6 +364,22 @@ host gates additionally require adversarial/tampered-input coverage.
   `docs/adr/`; mark reconstructed rationale honestly instead of inventing
   history.
 
+## Branch governance
+
+`develop` is the integration branch: pull requests target it,
+Dependabot targets it, and day-to-day work lands there. `main` is
+meant to be the release line, but as measured on 2026-12-12 it is
+frozen well behind `develop` and does not contain the `v0.1.x` tags —
+see the measured counts, the `develop`→`main` promotion checklist
+evidence (clean `doctor`, verified journal, fresh full suite, green
+CI on the exact target SHA, branch protection contrasted in GitHub),
+and the pending owner decision in
+[`docs/release-runbook.md` §2.5](docs/release-runbook.md). Promoting
+`develop` to `main`, changing the default branch, or pushing to
+`main` always requires the owner's explicit authorization for that
+action and target SHA; no contributor performs it on their own
+initiative, and force-pushing either branch is not an accepted path.
+
 ## Review and authorization expectations
 
 - Preserve existing user changes. Do not load or execute
