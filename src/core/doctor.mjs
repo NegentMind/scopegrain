@@ -8,7 +8,9 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
 } from './fsx.mjs';
-import { configRel, isInside, resolveInside } from './paths.mjs';
+import {
+  configRel, isInside, resolveInside, resolveOperationalState,
+} from './paths.mjs';
 import { PATH_KEYS, configDirOf } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
@@ -124,6 +126,11 @@ const CHECK_FIX = {
     + '(fail-closed by design)',
   'user-config': 'fix or delete the malformed global user config at '
     + 'the named path',
+  'global-state': 'reconcile via `scopegrain workspace register '
+    + '--project . --apply` (copy-and-keep mirror sync); on both-sides '
+    + 'divergence resolve the conflicting files manually first — doctor '
+    + 'never deletes or rewrites local or global state, and journal '
+    + 'writes stay suspended until the divergence clears',
   'rule-lint': 'advisory: narrow the overlapping activation.globs, '
     + 'align conflicting status/enforcement.level, fix the unreadable '
     + 'rule meta, or drop the stale manifest dep',
@@ -341,6 +348,89 @@ export function runDoctor(ctx, opts = {}) {
   };
 
   push('config', true, `valid configuration at ${configPath}`);
+
+  // Operational state root (task 716): prefer the snapshot resolveContext
+  // captured; hand-built ctxs recompute from their global fields. Every
+  // paths.state-derived check below resolves under this root (project
+  // root when local — byte-identical to pre-716 — global subtree when the
+  // baseline arbitrates global). A computation failure degrades to the
+  // legacy local root so the pre-existing checks still report as before;
+  // the global-state check then declares the malformed resolution.
+  let operational = null;
+  try {
+    operational = (ctx.operationalState !== null
+      && typeof ctx.operationalState === 'object')
+      ? ctx.operationalState
+      : resolveOperationalState({
+        projectRoot, stateRel: config.paths.state,
+        globalStateRoot: typeof ctx.globalStateRoot === 'string'
+          ? ctx.globalStateRoot : null,
+        globalProjectRel: typeof ctx.globalProjectRel === 'string'
+          ? ctx.globalProjectRel : null,
+      });
+  } catch (e) {
+    operational = {
+      source: 'local', reason: 'global-state-malformed', explicit: Boolean(ctx.globalStateRoot),
+      registered: false, rootAbs: projectRoot, stateRel: config.paths.state,
+      stateAbs: null, localStateAbs: null, globalStateAbs: null,
+      errorCode: e.code ?? 'GLOBAL_STATE_MALFORMED',
+      divergence: { status: 'malformed', localDiverged: [], globalDiverged: [], conflicts: [] },
+    };
+  }
+  const stateRootAbs = typeof operational.rootAbs === 'string'
+    ? operational.rootAbs : projectRoot;
+  const explicitGlobal = Boolean(ctx.globalStateRoot) || operational.explicit === true;
+  if (explicitGlobal) {
+    const d = operational.divergence ?? {};
+    const named = (list) => (Array.isArray(list) && list.length > 0
+      ? ` [${list.slice(0, 3).join(', ')}${list.length > 3 ? `, +${list.length - 3} more` : ''}]`
+      : '');
+    const reason = operational.reason;
+    let detail;
+    let ok;
+    let extra = {
+      source: operational.source, reason,
+      divergence: {
+        status: d.status ?? 'unknown',
+        localDiverged: d.localDiverged ?? [],
+        globalDiverged: d.globalDiverged ?? [],
+        conflicts: d.conflicts ?? [],
+      },
+    };
+    if (reason === 'diverged-fallback-local') {
+      ok = false;
+      detail = 'local and global operational state diverged from the '
+        + `mirror baseline${named(d.conflicts)}; reads resolve locally `
+        + '(declared fallback), journal writes are suspended';
+    } else if (reason === 'global-state-malformed') {
+      ok = false;
+      extra.errorCode = operational.errorCode ?? 'GLOBAL_STATE_MALFORMED';
+      // Malformed global state needs restoration, not a sync: a
+      // register/mirror pass reads the same corrupt registry/baseline
+      // and would fail (or worse, trust it) instead of repairing it.
+      extra.fix = 'restore or repair the malformed global state — the '
+        + 'projects registry or the mirror baseline under '
+        + 'SCOPEGRAIN_HOME — or remove the corrupt global state and '
+        + 'create it again; doctor never rewrites global state, and '
+        + 'journal writes stay suspended until the global state is '
+        + 'repaired';
+      detail = 'global operational state is malformed '
+        + `(${extra.errorCode}); reads resolve locally (declared `
+        + 'fallback), journal writes are suspended';
+    } else if (operational.source === 'global') {
+      ok = true;
+      detail = `operational state resolves to the global subtree (${reason})`;
+    } else {
+      ok = false;
+      extra.severity = 'warning';
+      detail = `operational state resolves locally (${reason})`
+        + `${named(d.localDiverged)}${named(d.conflicts)}`
+        + (reason === 'local-ahead-stale-mirror'
+          ? '; mirror is stale — re-register to sync (copy-and-keep)'
+          : '');
+    }
+    push('global-state', ok, detail, extra);
+  }
 
   // Catalog integrity surfaces explicitly (projection drift, corrupt
   // profiles, missing resources are needs-attention, never repaired).
@@ -590,7 +680,7 @@ export function runDoctor(ctx, opts = {}) {
   {
     const stateRel = config.paths.state;
     const wsRel = workspaceFileRel(ctx);
-    const wsAbs = resolveInside(projectRoot, wsRel, 'workspace file');
+    const wsAbs = resolveInside(stateRootAbs, wsRel, 'workspace file');
     const wst = lstatOrNull(wsAbs);
     if (!wst) {
       push('workspace-enrollment', true, 'not enrolled');
@@ -614,7 +704,7 @@ export function runDoctor(ctx, opts = {}) {
     }
 
     const journalRel = `${stateRel}/journal`;
-    const jAbs = resolveInside(projectRoot, journalRel, 'journal');
+    const jAbs = resolveInside(stateRootAbs, journalRel, 'journal');
     const jst = lstatOrNull(jAbs);
     if (!jst) {
       push('journal', true, 'no journal');
@@ -622,7 +712,7 @@ export function runDoctor(ctx, opts = {}) {
       push('journal', false, `${journalRel} is not a directory`);
     } else {
       const headAbs = resolveInside(
-        projectRoot, `${journalRel}/head.json`, 'journal head');
+        stateRootAbs, `${journalRel}/head.json`, 'journal head');
       const hst = lstatOrNull(headAbs);
       if (!hst) {
         const hasHistory = ['operations', 'outbox',
@@ -790,7 +880,7 @@ export function runDoctor(ctx, opts = {}) {
   // index parseability.
   {
     const journalAbs = resolveInside(
-      projectRoot, `${config.paths.state}/journal`, 'journal');
+      stateRootAbs, `${config.paths.state}/journal`, 'journal');
     const jst = lstatOrNull(journalAbs);
     if (jst && jst.isDirectory() && !jst.isSymbolicLink()) {
       const countDir = (rel) => {
@@ -856,7 +946,7 @@ export function runDoctor(ctx, opts = {}) {
       : (abs) => inspectIntegrityKeyAcl(abs);
     const integrityRel = `${config.paths.state}/integrity`;
     const integrityAbs = resolveInside(
-      projectRoot, integrityRel, 'integrity');
+      stateRootAbs, integrityRel, 'integrity');
     const keyFiles = [];
     const legacyAbs = path.join(integrityAbs, 'journal-ed25519.key');
     const legacyStat = lstatOrNull(legacyAbs);
@@ -920,7 +1010,7 @@ export function runDoctor(ctx, opts = {}) {
 
   {
     const rel = verifyStoreRel(ctx);
-    const abs = resolveInside(projectRoot, rel, 'verify store');
+    const abs = resolveInside(stateRootAbs, rel, 'verify store');
     const st = lstatOrNull(abs);
     if (!st) {
       push('verify-store', true, 'no verify store');
@@ -946,7 +1036,7 @@ export function runDoctor(ctx, opts = {}) {
 
   {
     const rel = `${config.paths.state}/sessions`;
-    const abs = resolveInside(projectRoot, rel, 'sessions');
+    const abs = resolveInside(stateRootAbs, rel, 'sessions');
     const st = lstatOrNull(abs);
     if (!st) {
       push('sessions', true, 'no sessions');
@@ -1082,7 +1172,7 @@ export function runDoctor(ctx, opts = {}) {
   // Record-ownership sidecars: every stored sidecar is a JSON object.
   {
     const rel = `${config.paths.state}/record-ownership`;
-    const abs = resolveInside(projectRoot, rel, 'record-ownership');
+    const abs = resolveInside(stateRootAbs, rel, 'record-ownership');
     const st = lstatOrNull(abs);
     if (!st) {
       push('record-ownership', true, 'no ownership sidecars');
@@ -1333,7 +1423,7 @@ export function runDoctor(ctx, opts = {}) {
   // findings are warnings: the next acquire reclaims them automatically.
   {
     const stateAbs = resolveInside(
-      projectRoot, config.paths.state, 'state');
+      stateRootAbs, config.paths.state, 'state');
     const locks = [];
     const queue = [{ abs: stateAbs, rel: config.paths.state, depth: 0 }];
     let entriesSeen = 0;

@@ -359,14 +359,21 @@ export function detectProjectRoot(startDir, { maxLevels = 10 } = {}) {
 // ==== Global state home (task 293) ====
 //
 // SCOPEGRAIN_HOME names an optional machine-global state root (default
-// ~/.local/share/scopegrain, or $XDG_DATA_HOME/scopegrain). It is ADDITIVE:
-// the local .scopegrain tree stays authoritative for operational state
-// (config paths.state and every consumer keep resolving locally, byte-
-// identical when SCOPEGRAIN_HOME is unset). The global root only carries a
-// projects.json registry of known projects and an isolated per-project
-// subtree (projects/<sha256>) that an explicit registration mirrors a COPY
-// of the local state tree into — copy-and-keep: local bytes are never
-// moved, rewritten or deleted. Sync updates are driven by a per-file
+// ~/.local/share/scopegrain, or $XDG_DATA_HOME/scopegrain).
+//
+// Operational precedence (task 716 — the single declared rule, implemented
+// by resolveOperationalState below): when SCOPEGRAIN_HOME is EXPLICITLY
+// configured and this project is registered with a mirrored subtree, the
+// operational state root is the global subtree (global-over-local). When
+// there is no explicit home, no registration, no baseline or no mirror
+// tree, resolution falls back to the local tree and the result DECLARES
+// that fallback (reason field) — never silently. Without an explicit env
+// var every consumer keeps resolving locally, byte-identical to the
+// pre-716 behaviour. The global root carries a projects.json registry of
+// known projects and an isolated per-project subtree (projects/<sha256>)
+// that an explicit registration mirrors a COPY of the local state tree
+// into — copy-and-keep: local bytes are never moved, rewritten or deleted
+// by registration/mirroring. Sync updates are driven by a per-file
 // sha256 baseline (mirror-baseline.json in the subtree, written under the
 // same lock): a local-only change updates the mirror and refreshes the
 // baseline, a local deletion deletes the mirror copy, and any global-side
@@ -876,6 +883,215 @@ export function registerAndMirrorGlobalProject(globalRootAbs, projectRootAbs,
   } finally {
     releaseVerifiedLock(lock);
   }
+}
+
+// ==== Operational state-root resolution (task 716) ====
+//
+// The single precedence primitive every operational consumer should adopt
+// instead of open-coding resolveInside(projectRoot, paths.state/...):
+//
+//   explicit SCOPEGRAIN_HOME + registered + baseline + mirror tree
+//     -> the baseline arbitrates local-vs-global divergence per file
+//        (L/G/B = local/global/baseline sha256, absent = no entry;
+//        identical L and G always count as in-sync for that file):
+//          neither side diverged          -> global,  reason 'in-sync'
+//          only global diverged           -> global,  reason 'global-ahead'
+//          only local diverged            -> LOCAL,   reason
+//             'local-ahead-stale-mirror' (the mirror is stale; local wins
+//             for reads AND writes until a copy-and-keep re-register
+//             syncs it — local bytes are never rewritten by arbitration)
+//          both sides diverged (the same       -> LOCAL for reads with
+//             file differently, or disjoint    reason 'diverged-fallback-
+//             files on each side)              local' and the per-file
+//             lists in divergence (localDiverged / globalDiverged /
+//             conflicts) declared; journal WRITES fail closed on this
+//             reason (GLOBAL_STATE_DIVERGED in journal/index.mjs)
+//             instead of silently picking a side. A mixed DISJOINT
+//             divergence must never aggregate to either one-sided
+//             verdict: serving the global root while local files also
+//             diverged would hand callers a snapshot stitched from
+//             two roots.
+//   explicit home but not registered / no baseline / no mirror tree
+//     -> LOCAL, reason declares which guard fired ('not-registered',
+//        'no-mirror-baseline', 'no-mirror-tree').
+//   malformed registry/baseline/tree under an explicit home
+//     -> LOCAL, reason 'global-state-malformed' with errorCode (declared,
+//        never repaired silently; journal writes fail closed too).
+//   no explicit home (globalStateRoot null — the legacy context shape)
+//     -> LOCAL, reason 'no-explicit-global', explicit false. This path
+//        performs no registry/baseline/tree reads at all, which is what
+//        keeps no-env behaviour byte-identical.
+//
+// The result is a frozen snapshot: {source, reason, explicit, registered,
+// rootAbs, stateRel, stateAbs, localStateAbs, globalStateAbs, divergence:
+// {status, localDiverged, globalDiverged, conflicts}} where every path in
+// divergence lists is the public `<stateRel>/<inside>` form and rootAbs is
+// the containment root to hand to resolveInside (the project root for
+// local, the global subtree root for global — resolveInside then applies
+// unchanged to `<stateRel>/...` rels under either root). Snapshot
+// semantics: resolveContext captures one snapshot per context; callers
+// that write (journal kernel, resolveWorkspaceState) recompute fresh so
+// post-bind divergence is caught at write time. Cost note: a registered
+// resolution hashes both trees (hashMirrorTree); unregistered/absent
+// resolutions short-circuit before any hashing.
+export function resolveOperationalState({
+  projectRoot, stateRel = '.scopegrain/state',
+  globalStateRoot = null, globalProjectRel = null,
+} = {}) {
+  const state = assertDestination(stateRel, 'paths.state');
+  const localRootAbs = path.resolve(projectRoot);
+  const localStateAbs = resolveInside(localRootAbs, state, 'paths.state');
+  const emptyDivergence = (status) => Object.freeze({
+    status, localDiverged: Object.freeze([]),
+    globalDiverged: Object.freeze([]), conflicts: Object.freeze([]),
+  });
+  const localResult = (reason, extra = {}) => Object.freeze({
+    source: 'local', reason, explicit: false, registered: false,
+    rootAbs: localRootAbs, stateRel: state, stateAbs: localStateAbs,
+    localStateAbs, globalStateAbs: null,
+    divergence: emptyDivergence('not-applicable'), ...extra,
+  });
+  if (typeof globalStateRoot !== 'string' || globalStateRoot === '') {
+    return localResult('no-explicit-global');
+  }
+  const globalRootAbs = path.resolve(globalStateRoot);
+  let subtreeAbs;
+  let globalStateAbs;
+  try {
+    // The deterministic subtree is authoritative: a caller-supplied
+    // globalProjectRel that disagrees with projectGlobalRel(projectRoot)
+    // is a stale/forged field — declared malformed below, never followed
+    // to another project's subtree.
+    if (typeof globalProjectRel === 'string' && globalProjectRel !== ''
+        && globalProjectRel !== projectGlobalRel(localRootAbs)) {
+      throw err('GLOBAL_STATE_MALFORMED',
+        'global project rel does not match the deterministic subtree '
+        + `for this project root: ${globalProjectRel}`);
+    }
+    subtreeAbs = resolveGlobalProjectState(globalRootAbs, localRootAbs);
+    globalStateAbs = resolveInside(subtreeAbs, state, 'paths.state');
+  } catch (e) {
+    return localResult('global-state-malformed', {
+      explicit: true, errorCode: e.code ?? 'GLOBAL_STATE_MALFORMED',
+      globalStateAbs: null,
+    });
+  }
+  let registered = false;
+  let baseline = null;
+  try {
+    const registry = readProjectsRegistry(globalRootAbs);
+    registered = registry.projects.some(
+      (p) => portableKey(p.root) === portableKey(localRootAbs));
+    if (!registered) {
+      return localResult('not-registered', {
+        explicit: true, globalStateAbs,
+      });
+    }
+    baseline = readGlobalBaseline(subtreeAbs);
+  } catch (e) {
+    return localResult('global-state-malformed', {
+      explicit: true, registered: true, errorCode: e.code ?? 'GLOBAL_STATE_MALFORMED',
+      globalStateAbs,
+      divergence: emptyDivergence('malformed'),
+    });
+  }
+  if (!baseline) {
+    return localResult('no-mirror-baseline', {
+      explicit: true, registered: true, globalStateAbs,
+    });
+  }
+  if (baseline.stateRel !== state) {
+    return localResult('diverged-fallback-local', {
+      explicit: true, registered: true, globalStateAbs,
+      divergence: Object.freeze({
+        status: 'state-rel-mismatch',
+        localDiverged: Object.freeze([]), globalDiverged: Object.freeze([]),
+        conflicts: Object.freeze([state]),
+      }),
+    });
+  }
+  if (!lstatOrNull(globalStateAbs)) {
+    return localResult('no-mirror-tree', {
+      explicit: true, registered: true, globalStateAbs,
+      divergence: emptyDivergence('no-mirror-tree'),
+    });
+  }
+  let localHashes;
+  let globalHashes;
+  try {
+    localHashes = hashMirrorTree(localStateAbs, 'local state tree');
+    globalHashes = hashMirrorTree(globalStateAbs, 'global mirror tree');
+  } catch (e) {
+    return localResult('global-state-malformed', {
+      explicit: true, registered: true, errorCode: e.code ?? 'GLOBAL_STATE_MALFORMED',
+      globalStateAbs, divergence: emptyDivergence('malformed'),
+    });
+  }
+  const localDiverged = [];
+  const globalDiverged = [];
+  const conflicts = [];
+  const insideKeys = [...new Set([
+    ...localHashes.keys(), ...globalHashes.keys(),
+    ...Object.keys(baseline.files),
+  ])].sort();
+  for (const inside of insideKeys) {
+    const pub = `${state}/${inside}`;
+    const L = localHashes.get(inside);
+    const G = globalHashes.get(inside);
+    const B = baseline.files[inside];
+    if (L === G) continue; // in-sync (incl. convergent both-diverged)
+    const localDiv = L !== B;
+    const globalDiv = G !== B;
+    if (localDiv && globalDiv) conflicts.push(pub);
+    else if (localDiv) localDiverged.push(pub);
+    else if (globalDiv) globalDiverged.push(pub);
+  }
+  // Both-sides divergence is fail-closed even when the diverged files
+  // are DISJOINT (no per-file conflict): aggregating to local-ahead or
+  // global-ahead would serve a snapshot mixing both roots.
+  const mixedDivergence = localDiverged.length > 0
+    && globalDiverged.length > 0;
+  const status = conflicts.length > 0 || mixedDivergence ? 'diverged'
+    : localDiverged.length > 0 ? 'local-ahead'
+      : globalDiverged.length > 0 ? 'global-ahead' : 'in-sync';
+  const divergence = Object.freeze({
+    status,
+    localDiverged: Object.freeze(localDiverged),
+    globalDiverged: Object.freeze(globalDiverged),
+    conflicts: Object.freeze(conflicts),
+  });
+  if (conflicts.length > 0 || mixedDivergence) {
+    return localResult('diverged-fallback-local', {
+      explicit: true, registered: true, globalStateAbs, divergence,
+    });
+  }
+  if (localDiverged.length > 0) {
+    return localResult('local-ahead-stale-mirror', {
+      explicit: true, registered: true, globalStateAbs, divergence,
+    });
+  }
+  return Object.freeze({
+    source: 'global',
+    reason: globalDiverged.length > 0 ? 'global-ahead' : 'in-sync',
+    explicit: true, registered: true,
+    rootAbs: subtreeAbs, stateRel: state, stateAbs: globalStateAbs,
+    localStateAbs, globalStateAbs, divergence,
+  });
+}
+
+// Divergence-only view of the same arbitration, for consumers that only
+// need the baseline verdict (doctor-style reporting, previews).
+export function assessMirrorDivergence(globalRootAbs, projectRootAbs,
+    stateRel = '.scopegrain/state') {
+  const op = resolveOperationalState({
+    projectRoot: projectRootAbs, stateRel, globalStateRoot: globalRootAbs,
+  });
+  return Object.freeze({
+    source: op.source, reason: op.reason, status: op.divergence.status,
+    localDiverged: op.divergence.localDiverged,
+    globalDiverged: op.divergence.globalDiverged,
+    conflicts: op.divergence.conflicts,
+  });
 }
 
 // The explicitly chosen project root must exist and be a real directory.

@@ -100,12 +100,107 @@ function digestBytes(bytes) {
 }
 
 function location(bound) {
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
-  return { root: projectRoot, base: `${stateRel}/journal` };
+  const ws = resolveWorkspaceState(bound);
+  // Task 716 split roots: `root` stays the project root (record files
+  // outside paths.state live in the project tree); `stateRoot` is the
+  // operational state containment root (global subtree or local root)
+  // for every path under paths.state — journal internals and state-tree
+  // record files alike. rootFor() is the single rule deciding which.
+  return {
+    root: ws.projectRoot,
+    stateRoot: typeof ws.operationalRootAbs === 'string'
+      ? ws.operationalRootAbs : ws.projectRoot,
+    stateRel: ws.stateRel,
+    base: `${ws.stateRel}/journal`,
+    operational: {
+      source: ws.operationalSource, reason: ws.operationalReason,
+      divergence: ws.divergence,
+    },
+  };
+}
+
+function rootFor(loc, rel) {
+  return rel === loc.stateRel || rel.startsWith(`${loc.stateRel}/`)
+    ? loc.stateRoot : loc.root;
 }
 
 function absolute(loc, rel) {
-  return resolveInside(loc.root, rel, 'journal path');
+  return resolveInside(rootFor(loc, rel), rel, 'journal path');
+}
+
+// Preflight/apply record files grouped by their containment root (716):
+// a mixed operation (state-tree file + project file) must preflight and
+// write each file under ITS root. Both groups preflight before any
+// write in the locked path (persistIntent happens only after the locked
+// preflight), so a foreign/conflicting file in either root aborts
+// before intent persistence; apply groups then run sequentially under
+// the already-persisted intent, exactly like a crash mid-applyPlan —
+// recovery, not a silent partial success.
+function planGroups(loc, files) {
+  const groups = new Map();
+  files.forEach((file, index) => {
+    const root = rootFor(loc, file.rel);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push({ file, index });
+  });
+  return groups;
+}
+
+function preflightRecords(loc, files) {
+  if (files.length === 0) return [];
+  const planned = new Array(files.length);
+  for (const [root, items] of planGroups(loc, files)) {
+    const group = preflightPlan(root, items.map((item) => item.file));
+    items.forEach((item, k) => { planned[item.index] = group[k]; });
+  }
+  return planned;
+}
+
+function applyRecords(loc, files) {
+  if (files.length === 0) return { created: 0, files: [], noop: [] };
+  let created = 0;
+  const done = [];
+  const noop = [];
+  for (const [root, items] of planGroups(loc, files)) {
+    const result = applyPlan(root, items.map((item) => item.file));
+    created += result.created;
+    done.push(...result.files);
+    noop.push(...result.noop);
+  }
+  return { created, files: done, noop };
+}
+
+// Write guard for both-sides divergence (716): reads keep the declared
+// local fallback, but a journal WRITE must never silently pick a side.
+// Recomputed fresh via resolveWorkspaceState so divergence appearing
+// after binding is caught under the lock, before any intent persists.
+// Every journal write entry passes through here: lockedCreation /
+// lockedUpdate (intents, snapshots, outbox, head, checkpoint seal via
+// finalizeOperation), compactJournal, gcDerivedArtifacts apply,
+// legal-hold place/release, ack and recovery. Dry-run/preview entries
+// persist nothing and deliberately do not call it.
+function assertOperationalWritable(bound) {
+  const ws = resolveWorkspaceState(bound);
+  if (ws.operationalReason === 'diverged-fallback-local') {
+    const conflicts = ws.divergence?.conflicts ?? [];
+    // A mixed disjoint divergence has no per-file conflicts; name the
+    // diverged files on both sides instead of the bare stateRel.
+    const named = conflicts.length > 0 ? conflicts
+      : [...(ws.divergence?.localDiverged ?? []),
+        ...(ws.divergence?.globalDiverged ?? [])];
+    throw err('GLOBAL_STATE_DIVERGED',
+      'local and global operational state have diverged from the mirror '
+      + `baseline (${named.join(', ') || 'stateRel'}); journal writes `
+      + 'are suspended until the divergence is reconciled (reads still '
+      + 'resolve locally, declared in the context operationalState)');
+  }
+  if (ws.operationalReason === 'global-state-malformed') {
+    throw err('GLOBAL_STATE_MALFORMED',
+      'global operational state is malformed '
+      + `(${ws.operationalSource ?? 'unknown'}); journal writes are `
+      + 'suspended until the global home registry/baseline is repaired');
+  }
+  return ws;
 }
 
 function sub(loc, rel) {
@@ -116,8 +211,9 @@ function ensureDir(loc, rel) {
   const abs = absolute(loc, rel);
   // Segment-wise verified creation (SEC-03 TOCTOU): a junction planted
   // after the resolveInside check above is rejected by lstat before each
-  // mkdir instead of being followed outside the root.
-  mkdirpVerified(loc.root, abs);
+  // mkdir instead of being followed outside the root. The containment
+  // root is the one absolute() resolved under (716 state split).
+  mkdirpVerified(rootFor(loc, rel), abs);
   return absolute(loc, rel);
 }
 
@@ -224,7 +320,7 @@ function atomicHead(loc, head) {
   const targetRel = sub(loc, 'head.json');
   const owner = writeNew(loc, tempRel, jsonBytes(head));
   try {
-    renameInsideVerified(loc.root,
+    renameInsideVerified(rootFor(loc, targetRel),
       absolute(loc, tempRel), absolute(loc, targetRel));
   } catch (e) {
     removeOwned(loc, tempRel, owner);
@@ -978,7 +1074,7 @@ export function placeJournalLegalHold(bound, operationId, options) {
   authorizeLoaded(bound, loaded);
   const lock = acquire(loc);
   try {
-    resolveWorkspaceState(bound);
+    assertOperationalWritable(bound);
     const current = operation(loc, operationId, policy);
     authorizeLoaded(bound, current);
     if (readLegalHold(loc, operationId, current.intentDigest)) {
@@ -1052,7 +1148,7 @@ export function releaseJournalLegalHold(bound, operationId, options) {
   authorizeLoaded(bound, loaded);
   const lock = acquire(loc);
   try {
-    resolveWorkspaceState(bound);
+    assertOperationalWritable(bound);
     const current = operation(loc, operationId, policy);
     authorizeLoaded(bound, current);
     const record = readLegalHold(loc, operationId, current.intentDigest);
@@ -1369,9 +1465,11 @@ function emptyGcLists() {
 export function previewDerivedGc(bound, { now = undefined } = {}) {
   const policy = derivedGcPolicy();
   const at = retentionNow(now);
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  // Derived artifacts live under paths.state: plan against the
+  // operational root (716), which is the project root when local.
+  const { operationalRootAbs, stateRel } = resolveWorkspaceState(bound);
   return { applied: false,
-    eligible: derivedGcPlan(projectRoot, stateRel, policy, Date.parse(at)) };
+    eligible: derivedGcPlan(operationalRootAbs, stateRel, policy, Date.parse(at)) };
 }
 
 // Derived GC apply (dry by default): without `apply` it returns the
@@ -1388,21 +1486,22 @@ export function gcDerivedArtifacts(bound, { now = undefined,
   // deletion — invalid config has zero effects by construction.
   const policy = derivedGcPolicy();
   const at = retentionNow(now);
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  const { operationalRootAbs, stateRel } = resolveWorkspaceState(bound);
   if (!apply) {
     return { applied: false,
-      eligible: derivedGcPlan(projectRoot, stateRel, policy, Date.parse(at)),
+      eligible: derivedGcPlan(operationalRootAbs, stateRel, policy, Date.parse(at)),
       deleted: emptyGcLists(), failed: [] };
   }
+  assertOperationalWritable(bound);
   const loc = location(bound);
   const lock = acquire(loc);
   try {
-    const plan = derivedGcPlan(projectRoot, stateRel, policy, Date.parse(at));
+    const plan = derivedGcPlan(operationalRootAbs, stateRel, policy, Date.parse(at));
     const deleted = emptyGcLists();
     const failed = [];
     for (const cls of ['structureCache', 'siemExport', 'orphanTemp']) {
       for (const item of plan[cls]) {
-        const failure = deleteDerivedFile(projectRoot, item);
+        const failure = deleteDerivedFile(operationalRootAbs, item);
         if (failure) failed.push(failure);
         else deleted[cls].push(item.rel);
       }
@@ -1454,7 +1553,7 @@ export function compactJournal(bound, { retirePending = false,
   if (!retirePending && reason !== null) {
     throw err('INVALID_JOURNAL_INPUT', 'reason requires retirePending');
   }
-  resolveWorkspaceState(bound);
+  assertOperationalWritable(bound);
   const lock = acquire(loc);
   try {
     resolveWorkspaceState(bound);
@@ -1516,7 +1615,7 @@ export function compactJournal(bound, { retirePending = false,
     const retired = [];
     ensureDir(loc, sub(loc, 'archive/operations'));
     for (const { operationId, deindex } of archiveOps) {
-      renameInsideVerified(loc.root,
+      renameInsideVerified(rootFor(loc, sub(loc, `archive/operations/${operationId}`)),
         absolute(loc, sub(loc, `operations/${operationId}`)),
         absolute(loc, sub(loc, `archive/operations/${operationId}`)));
       if (deindex) unlinkOutboxIndex(loc, operationId);
@@ -1527,7 +1626,7 @@ export function compactJournal(bound, { retirePending = false,
     }
     for (const candidate of retireOps) {
       if (!candidate.fromArchive) {
-        renameInsideVerified(loc.root,
+        renameInsideVerified(rootFor(loc, sub(loc, `archive/operations/${candidate.operationId}`)),
           absolute(loc, sub(loc, `operations/${candidate.operationId}`)),
           absolute(loc, sub(loc, `archive/operations/${candidate.operationId}`)));
       }
@@ -1593,7 +1692,7 @@ export function ackJournalEvent(bound, operationId, eventId, evidence) {
   verifiedSnapshot(loc, event);
   const lock = acquire(loc);
   try {
-    resolveWorkspaceState(bound);
+    assertOperationalWritable(bound);
     loaded = operation(loc, operationId, policy);
     event = selectEvent(loaded, eventId);
     authorizeEvent(bound, event);
@@ -1964,10 +2063,10 @@ function finalizeOperation(bound, loc, intent, intentDigest, reserved, result) {
 
 function lockedCreation(bound, changes, loc, policy, identity = null,
     secretWaiver = null) {
-  resolveWorkspaceState(bound);
+  assertOperationalWritable(bound);
   const enqueue = workspaceProjectionEnrolled(bound);
   const { head, pending } = writableJournal(loc, policy, { enqueue });
-  const planned = preflightPlan(loc.root, changes.map((change) => change.file));
+  const planned = preflightRecords(loc, changes.map((change) => change.file));
   const candidates = changes.filter((_, index) => planned[index].action === 'create');
   if (identity && candidates.length !== changes.length) {
     throw err('JOURNAL_SOURCE_CONFLICT', 'record creation requires all-new sources');
@@ -1986,7 +2085,7 @@ function lockedCreation(bound, changes, loc, policy, identity = null,
   resolveWorkspaceState(bound);
   let applied;
   try {
-    applied = applyPlan(loc.root, candidates.map((candidate) => candidate.file));
+    applied = applyRecords(loc, candidates.map((candidate) => candidate.file));
   } catch (e) {
     return pendingResult(intent, e);
   }
@@ -2029,7 +2128,7 @@ export function applyJournaledCreation(bound, changes, options = {}) {
   const loc = location(bound);
   const policy = loadJournalPolicy();
   const validated = validateChanges(bound, changes, loc, policy, secretWaiver);
-  const initial = preflightPlan(loc.root, validated.map((change) => change.file));
+  const initial = preflightRecords(loc, validated.map((change) => change.file));
   if (initial.every((file) => file.action === 'noop')) return unchanged(initial);
   const initialCreates = validated.filter((_, index) => initial[index].action === 'create');
   return applyCreation(bound, initialCreates, loc, policy, null, secretWaiver);
@@ -2053,7 +2152,7 @@ export function applyJournaledRecordCreation(bound, createChanges, options = {})
   const policy = loadJournalPolicy();
   const validated = validateChanges(bound, createChanges(identity), loc, policy,
     secretWaiver);
-  const initial = preflightPlan(loc.root, validated.map((change) => change.file));
+  const initial = preflightRecords(loc, validated.map((change) => change.file));
   if (!initial.every((file) => file.action === 'create')) {
     throw err('JOURNAL_SOURCE_CONFLICT', 'record creation requires all-new sources');
   }
@@ -2165,7 +2264,7 @@ function applyUpdates(loc, changes) {
     }
     for (const item of staged) readCasSource(loc, item.change);
     for (const item of staged) {
-      renameInsideVerified(loc.root, item.tmp, item.abs);
+      renameInsideVerified(rootFor(loc, item.change.file.rel), item.tmp, item.abs);
       item.tmp = null;
     }
     let updated = 0;
@@ -2185,7 +2284,7 @@ function applyUpdates(loc, changes) {
 
 function lockedUpdate(bound, changes, loc, policy, identity,
     secretWaiver = null) {
-  resolveWorkspaceState(bound);
+  assertOperationalWritable(bound);
   const enqueue = workspaceProjectionEnrolled(bound);
   const { head, pending } = writableJournal(loc, policy, { enqueue });
   // Authoritative CAS under the journal lock, BEFORE any sequence is
@@ -2455,6 +2554,7 @@ export function recoverJournalOperation(bound, operationId, options) {
   let result;
   let failure;
   try {
+    assertOperationalWritable(bound);
     const data = recoveryData(bound, operationId, input);
     let receipt = data.loaded.recovery;
     if (!receipt) {

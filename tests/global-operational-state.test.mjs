@@ -1,0 +1,513 @@
+// SPDX-License-Identifier: Apache-2.0
+// Task 716: operational consumers (context/workspace resolution, journal,
+// doctor) resolve the global per-project subtree when SCOPEGRAIN_HOME is
+// explicitly configured and the project is registered + mirrored; without
+// env everything stays local byte-identical. Divergence local-vs-global is
+// arbitrated by the phase-1 mirror baseline (see paths.mjs): local-only
+// divergence wins locally (stale mirror declared), global-only wins
+// globally, both-sides divergence is declared and journal writes fail
+// closed. All fixtures live in temp dirs; SCOPEGRAIN_HOME always points at
+// a disposable fixture home, never real operator state.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { applyPlan } from '../src/core/bootstrap.mjs';
+import { createConfig } from '../src/core/config.mjs';
+import { resolveContext } from '../src/core/context.mjs';
+import { runDoctor } from '../src/core/doctor.mjs';
+import { canonicalDigest } from '../src/core/digests.mjs';
+import {
+  ackJournalEvent, applyJournaledCreation, getJournalEvent,
+  getJournalLegalHold, getJournalOperation, placeJournalLegalHold,
+  readJournalSnapshot, recoverJournalOperation, releaseJournalLegalHold,
+} from '../src/core/journal.mjs';
+import {
+  projectGlobalRel, registerAndMirrorGlobalProject, resolveInside,
+} from '../src/core/paths.mjs';
+import {
+  bindWorkspace, getWorkspace, prepareWorkspace,
+} from '../src/core/workspaces.mjs';
+import {
+  VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, trySymlink,
+  writeFile, writeJson,
+} from './helpers.mjs';
+
+const LOCAL_ENV = { SCOPEGRAIN_HOME: '' };
+const STATE_REL = '.scopegrain/state';
+
+function setup(name) {
+  const dir = makeTempDir(name);
+  const home = makeTempDir('sg716-home');
+  writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+  enrollVantaDBFixture(dir, '.scopegrain/config.json');
+  const ctxLocal = resolveContext({ project: dir, env: LOCAL_ENV });
+  const prepared = prepareWorkspace(ctxLocal, {
+    areas: [{ key: 'alpha', name: 'Alpha' }],
+  });
+  applyPlan(dir, [prepared.file]);
+  const homeAbs = fs.realpathSync(home);
+  const localWsBytes = fs.readFileSync(
+    path.join(dir, ...STATE_REL.split('/'), 'workspace.json'));
+  const mirrored = registerAndMirrorGlobalProject(homeAbs, dir,
+    { stateRel: STATE_REL });
+  const globalAbs = path.join(homeAbs, ...mirrored.entry.rel.split('/'));
+  const ctxGlobal = () => resolveContext({
+    project: dir, env: { SCOPEGRAIN_HOME: home } });
+  return {
+    dir, home, homeAbs, ctxLocal, ws: prepared.workspace, globalAbs,
+    localWsBytes, ctxGlobal,
+  };
+}
+
+function globalWsPath(f) {
+  return path.join(f.globalAbs, ...STATE_REL.split('/'), 'workspace.json');
+}
+
+function mutateGlobalWorkspace(f, mutate) {
+  const doc = JSON.parse(fs.readFileSync(globalWsPath(f), 'utf8'));
+  mutate(doc);
+  fs.writeFileSync(globalWsPath(f), JSON.stringify(doc, null, 2) + '\n');
+  return doc;
+}
+
+function mutateLocalWorkspace(f, mutate) {
+  const abs = path.join(f.dir, ...STATE_REL.split('/'), 'workspace.json');
+  const doc = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  mutate(doc);
+  fs.writeFileSync(abs, JSON.stringify(doc, null, 2) + '\n');
+  return doc;
+}
+
+function doctorCheck(report, name) {
+  return report.checks.find((c) => c.name === name);
+}
+
+// Fixture variant mirroring AFTER a caller hook ran locally (ops/files
+// created pre-mirror land in the baseline and in both trees).
+function mirroredFixture(name, beforeMirror = () => ({})) {
+  const dir = makeTempDir(name);
+  const home = makeTempDir('sg716-home');
+  writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+  enrollVantaDBFixture(dir, '.scopegrain/config.json');
+  const ctxLocal = resolveContext({ project: dir, env: LOCAL_ENV });
+  const prepared = prepareWorkspace(ctxLocal, {
+    areas: [{ key: 'alpha', name: 'Alpha' }],
+  });
+  applyPlan(dir, [prepared.file]);
+  const extra = beforeMirror({ dir, ctxLocal, prepared });
+  const homeAbs = fs.realpathSync(home);
+  const mirrored = registerAndMirrorGlobalProject(homeAbs, dir,
+    { stateRel: STATE_REL });
+  const globalAbs = path.join(homeAbs, ...mirrored.entry.rel.split('/'));
+  const ctxGlobal = () => resolveContext({
+    project: dir, env: { SCOPEGRAIN_HOME: home } });
+  return {
+    dir, home, homeAbs, ctxLocal, ws: prepared.workspace, globalAbs,
+    ctxGlobal, ...extra,
+  };
+}
+
+// Regular-file snapshot (rel -> sha256): directories and transient lock
+// files aside, byte equality of both trees proves zero writes.
+function treeHashes(rootAbs) {
+  const out = {};
+  const visit = (abs, rel = '') => {
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name.endsWith('.lock')) continue;
+      const name = rel ? `${rel}/${entry.name}` : entry.name;
+      const p = path.join(abs, entry.name);
+      if (entry.isDirectory()) visit(p, name);
+      else if (entry.isFile()) {
+        out[name] = crypto.createHash('sha256')
+          .update(fs.readFileSync(p)).digest('hex');
+      }
+    }
+  };
+  if (fs.existsSync(rootAbs)) visit(rootAbs);
+  return out;
+}
+
+function ackEvidence(event) {
+  return { backendId: '716fixture', remoteNamespace: '716fixture',
+    remoteKey: event.eventId, eventDigest: canonicalDigest(event),
+    sourceHash: event.sourceHash, confirmedAt: '2026-12-12T00:00:00.000Z' };
+}
+
+const HOLD_ACTOR = { owner: 'owner716', reference: 'case-716',
+  reason: 'preservation 716' };
+
+test('716 compat: without explicit SCOPEGRAIN_HOME context and workspace resolution stay local', () => {
+  const f = setup('716-compat');
+  try {
+    assert.equal(f.ctxLocal.globalStateRoot, null);
+    assert.equal(f.ctxLocal.operationalState, null);
+    const prepared = prepareWorkspace(f.ctxLocal);
+    assert.equal(prepared.file.abs,
+      path.join(f.dir, ...STATE_REL.split('/'), 'workspace.json'));
+    assert.deepEqual(getWorkspace(f.ctxLocal), f.ws);
+    // The mirror was copy-and-keep: local bytes untouched by registration.
+    assert.ok(fs.readFileSync(
+      path.join(f.dir, ...STATE_REL.split('/'), 'workspace.json'))
+      .equals(f.localWsBytes));
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 precedence: registered+mirrored project resolves the global subtree (context + workspace read)', () => {
+  const f = setup('716-global-read');
+  try {
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.source, 'global');
+    assert.equal(ctx.operationalState.reason, 'in-sync');
+    assert.equal(ctx.operationalState.rootAbs, ctx.globalStateAbs);
+    assert.equal(ctx.operationalState.stateAbs,
+      path.join(ctx.globalStateAbs, ...STATE_REL.split('/')));
+    // Global-side change (local still at baseline) is what reads return.
+    mutateGlobalWorkspace(f, (doc) => { doc.areas[0].name = 'Global name'; });
+    assert.equal(getWorkspace(ctx).areas[0].name, 'Global name');
+    assert.equal(getWorkspace(f.ctxLocal).areas[0].name, 'Alpha');
+    const fresh = f.ctxGlobal();
+    assert.equal(fresh.operationalState.source, 'global');
+    assert.equal(fresh.operationalState.reason, 'global-ahead');
+    assert.deepEqual(fresh.operationalState.divergence.globalDiverged,
+      [`${STATE_REL}/workspace.json`]);
+    assert.deepEqual(fresh.operationalState.divergence.localDiverged, []);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 fallback: explicit home without registration resolves locally and declares it', () => {
+  const dir = makeTempDir('716-unregistered');
+  const home = makeTempDir('sg716-emptyhome');
+  try {
+    writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+    const ctxLocal = resolveContext({ project: dir, env: LOCAL_ENV });
+    applyPlan(dir, [prepareWorkspace(ctxLocal).file]);
+    const ctx = resolveContext({ project: dir, env: { SCOPEGRAIN_HOME: home } });
+    assert.equal(ctx.operationalState.source, 'local');
+    assert.equal(ctx.operationalState.reason, 'not-registered');
+    assert.equal(ctx.operationalState.rootAbs, ctx.projectRoot);
+    assert.deepEqual(getWorkspace(ctx), getWorkspace(ctxLocal));
+  } finally { cleanup(dir); cleanup(home); }
+});
+
+test('716 journal: internals + state-record files write under the global root, project record files stay local', () => {
+  const f = setup('716-journal-global');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const result = applyJournaledCreation(bound, [
+      {
+        sourceKind: 'task', recordId: 'outside-716', sourceRevision: 0,
+        areaIds: [f.ws.areas[0].id],
+        file: { rel: 'source716/outside.json', content: 'outside-bytes' },
+      },
+      {
+        sourceKind: 'task', recordId: 'inside-716', sourceRevision: 0,
+        areaIds: [f.ws.areas[0].id],
+        file: {
+          rel: `${STATE_REL}/extra716.json`, content: 'inside-bytes',
+        },
+      },
+    ]);
+    assert.equal(result.status, 'committed');
+    // Journal internals (head) landed only in the global subtree.
+    const globalHead = path.join(f.globalAbs, ...STATE_REL.split('/'),
+      'journal', 'head.json');
+    const localHead = path.join(f.dir, ...STATE_REL.split('/'),
+      'journal', 'head.json');
+    assert.equal(fs.existsSync(globalHead), true);
+    assert.equal(fs.existsSync(localHead), false);
+    // Snapshot bytes are read back through the journal (global blobs).
+    const eventId = result.eventIds[0];
+    assert.deepEqual(readJournalSnapshot(bound, result.operationId, eventId),
+      Buffer.from('outside-bytes'));
+    // Record file outside paths.state stays in the project tree...
+    assert.equal(fs.readFileSync(
+      path.join(f.dir, 'source716', 'outside.json'), 'utf8'),
+      'outside-bytes');
+    assert.equal(fs.existsSync(
+      path.join(f.globalAbs, 'source716', 'outside.json')), false);
+    // ...while a record file under paths.state follows the operational root.
+    assert.equal(fs.readFileSync(
+      path.join(f.globalAbs, ...STATE_REL.split('/'), 'extra716.json'),
+      'utf8'), 'inside-bytes');
+    assert.equal(fs.existsSync(
+      path.join(f.dir, ...STATE_REL.split('/'), 'extra716.json')), false);
+    // Copy-and-keep preserved: local workspace bytes never rewritten.
+    assert.ok(fs.readFileSync(
+      path.join(f.dir, ...STATE_REL.split('/'), 'workspace.json'))
+      .equals(f.localWsBytes));
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 doctor: reads the global subtree and declares source/divergence in a global-state check', () => {
+  const f = setup('716-doctor-global');
+  try {
+    mutateGlobalWorkspace(f, (doc) => {
+      doc.areas.push({
+        id: crypto.randomUUID(), key: 'beta', name: 'Beta',
+      });
+    });
+    writeFile(f.globalAbs, `${STATE_REL}/journal/head.json`,
+      JSON.stringify({
+        schemaVersion: 1, lastSequence: 0, activeOperation: null,
+        pendingOperations: 0,
+      }) + '\n');
+    const report = runDoctor(f.ctxGlobal());
+    const enrollment = doctorCheck(report, 'workspace-enrollment');
+    assert.equal(enrollment.ok, true);
+    assert.match(enrollment.detail, /\(2 areas\)/);
+    const journal = doctorCheck(report, 'journal');
+    assert.equal(journal.ok, true);
+    assert.equal(journal.detail, 'journal idle');
+    const globalCheck = doctorCheck(report, 'global-state');
+    assert.ok(globalCheck, 'doctor declares a global-state check under explicit SCOPEGRAIN_HOME');
+    assert.equal(globalCheck.ok, true);
+    assert.equal(globalCheck.source, 'global');
+    assert.equal(globalCheck.reason, 'global-ahead');
+    // Local resolution still reports the pre-mirror world.
+    const localReport = runDoctor(f.ctxLocal);
+    assert.match(doctorCheck(localReport, 'workspace-enrollment').detail,
+      /\(1 areas\)/);
+    assert.equal(doctorCheck(localReport, 'global-state'), undefined);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 divergence: local-only divergence wins locally and is declared stale-mirror', () => {
+  const f = setup('716-local-ahead');
+  try {
+    mutateLocalWorkspace(f, (doc) => { doc.areas[0].name = 'Local ahead'; });
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.source, 'local');
+    assert.equal(ctx.operationalState.reason, 'local-ahead-stale-mirror');
+    assert.deepEqual(ctx.operationalState.divergence.localDiverged,
+      [`${STATE_REL}/workspace.json`]);
+    assert.deepEqual(ctx.operationalState.divergence.globalDiverged, []);
+    assert.equal(getWorkspace(ctx).areas[0].name, 'Local ahead');
+    const globalCheck = doctorCheck(runDoctor(ctx), 'global-state');
+    assert.equal(globalCheck.ok, false);
+    assert.equal(globalCheck.severity, 'warning');
+    assert.equal(globalCheck.source, 'local');
+    assert.equal(globalCheck.reason, 'local-ahead-stale-mirror');
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 divergence: both-sides divergence is declared, reads fall back locally, journal writes fail closed', () => {
+  const f = setup('716-diverged');
+  try {
+    mutateLocalWorkspace(f, (doc) => { doc.areas[0].name = 'Local side'; });
+    mutateGlobalWorkspace(f, (doc) => { doc.areas[0].name = 'Global side'; });
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.source, 'local');
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    assert.deepEqual(ctx.operationalState.divergence.conflicts,
+      [`${STATE_REL}/workspace.json`]);
+    assert.equal(getWorkspace(ctx).areas[0].name, 'Local side');
+    const globalCheck = doctorCheck(runDoctor(ctx), 'global-state');
+    assert.equal(globalCheck.ok, false);
+    assert.equal(globalCheck.severity, undefined);
+    assert.match(globalCheck.detail, /diverged/);
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    assert.throws(() => applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'blocked-716', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source716/blocked.json', content: 'blocked' },
+    }]), (e) => e.code === 'GLOBAL_STATE_DIVERGED');
+    // Fail-closed means zero journal internals written to either root.
+    assert.equal(fs.existsSync(path.join(f.dir, ...STATE_REL.split('/'),
+      'journal', 'head.json')), false);
+    assert.equal(fs.existsSync(path.join(f.globalAbs, ...STATE_REL.split('/'),
+      'journal', 'head.json')), false);
+    assert.equal(fs.existsSync(
+      path.join(f.dir, 'source716', 'blocked.json')), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 containment: resolveInside holds under both the local and the global operational roots', (t) => {
+  const f = setup('716-containment');
+  try {
+    const localOp = f.ctxLocal.operationalState;
+    // Without env operationalState is null on the context (legacy shape);
+    // the local containment root is then the project root itself.
+    const localRoot = localOp ? localOp.rootAbs : f.ctxLocal.projectRoot;
+    assert.equal(
+      resolveInside(localRoot, `${STATE_REL}/workspace.json`),
+      path.join(f.dir, ...STATE_REL.split('/'), 'workspace.json'));
+    const globalOp = f.ctxGlobal().operationalState;
+    assert.equal(
+      resolveInside(globalOp.rootAbs, `${STATE_REL}/workspace.json`),
+      globalWsPath(f));
+    for (const root of [localRoot, globalOp.rootAbs]) {
+      assert.throws(() => resolveInside(root, '../escape.json'),
+        (e) => e.code === 'INVALID_PATH' || e.code === 'OUTSIDE_ROOT');
+      assert.throws(() => resolveInside(root, `${STATE_REL}/../../escape.json`),
+        (e) => e.code === 'INVALID_PATH' || e.code === 'OUTSIDE_ROOT');
+    }
+    // A junction planted inside the global state tree is rejected too.
+    const outside = makeTempDir('716-symlink-outside');
+    try {
+      const linkAbs = path.join(f.globalAbs, ...STATE_REL.split('/'), 'linked716');
+      if (!trySymlink(fs.realpathSync(outside), linkAbs)) {
+        t.skip('symlink/junction creation not available');
+        return;
+      }
+      assert.throws(() => resolveInside(globalOp.rootAbs,
+        `${STATE_REL}/linked716/escape.json`),
+      (e) => e.code === 'SYMLINK_REJECTED');
+      assert.equal(projectGlobalRel(f.dir),
+        path.relative(f.homeAbs, f.globalAbs).split(path.sep).join('/'));
+    } finally { cleanup(outside); }
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 divergence: disjoint local/global changes are both-sides divergence, fail-closed', () => {
+  const f = mirroredFixture('716-disjoint', ({ dir }) => {
+    writeFile(dir, `${STATE_REL}/a716.json`, 'a-base\n');
+    writeFile(dir, `${STATE_REL}/b716.json`, 'b-base\n');
+    return {};
+  });
+  try {
+    // Baseline holds A and B; local modifies ONLY A, global ONLY B:
+    // no per-file conflict, but BOTH sides diverged from baseline.
+    writeFile(f.dir, `${STATE_REL}/a716.json`, 'a-local\n');
+    writeFile(f.globalAbs, `${STATE_REL}/b716.json`, 'b-global\n');
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.source, 'local');
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    assert.equal(ctx.operationalState.divergence.status, 'diverged');
+    assert.deepEqual(ctx.operationalState.divergence.localDiverged,
+      [`${STATE_REL}/a716.json`]);
+    assert.deepEqual(ctx.operationalState.divergence.globalDiverged,
+      [`${STATE_REL}/b716.json`]);
+    assert.deepEqual(ctx.operationalState.divergence.conflicts, []);
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const localState = path.join(f.dir, ...STATE_REL.split('/'));
+    const globalState = path.join(f.globalAbs, ...STATE_REL.split('/'));
+    const beforeLocal = treeHashes(localState);
+    const beforeGlobal = treeHashes(globalState);
+    assert.throws(() => applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'blocked-716-disjoint',
+      sourceRevision: 0, areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source716/blocked-disjoint.json', content: 'blocked' },
+    }]), (e) => e.code === 'GLOBAL_STATE_DIVERGED');
+    // Zero writes in either root.
+    assert.deepEqual(treeHashes(localState), beforeLocal);
+    assert.deepEqual(treeHashes(globalState), beforeGlobal);
+    assert.equal(fs.existsSync(path.join(localState, 'journal', 'head.json')), false);
+    assert.equal(fs.existsSync(path.join(globalState, 'journal', 'head.json')), false);
+    assert.equal(fs.existsSync(
+      path.join(f.dir, 'source716', 'blocked-disjoint.json')), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 divergence: legal-hold place/release, ack and recover fail closed with zero writes', () => {
+  const f = mirroredFixture('716-guards', ({ dir, ctxLocal, prepared }) => {
+    const boundLocal = bindWorkspace(ctxLocal,
+      { areaIds: prepared.workspace.areas.map((a) => a.id) });
+    const mk = (label) => {
+      const r = applyJournaledCreation(boundLocal, [{
+        sourceKind: 'task', recordId: label, sourceRevision: 0,
+        areaIds: [prepared.workspace.areas[0].id],
+        file: { rel: `source716/${label}.json`, content: `${label}-bytes` },
+      }]);
+      assert.equal(r.status, 'committed');
+      return r;
+    };
+    const opPlace = mk('place716');
+    const opRelease = mk('release716');
+    const opAck = mk('ack716');
+    const opRecover = mk('recover716');
+    // A hold placed pre-mirror exists in both trees at baseline.
+    const held = placeJournalLegalHold(boundLocal, opRelease.operationId,
+      HOLD_ACTOR);
+    const ackEvent = getJournalEvent(boundLocal, opAck.operationId,
+      opAck.eventIds[0]).event;
+    const recoverDigest = getJournalOperation(boundLocal,
+      opRecover.operationId).intentDigest;
+    void dir;
+    return { opPlace, opRelease, opAck, opRecover, held, ackEvent,
+      recoverDigest };
+  });
+  try {
+    const fake = { dir: f.dir, globalAbs: f.globalAbs };
+    mutateLocalWorkspace(fake, (doc) => { doc.areas[0].name = 'Local side'; });
+    mutateGlobalWorkspace(fake, (doc) => { doc.areas[0].name = 'Global side'; });
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const localState = path.join(f.dir, ...STATE_REL.split('/'));
+    const globalState = path.join(f.globalAbs, ...STATE_REL.split('/'));
+    const beforeLocal = treeHashes(localState);
+    const beforeGlobal = treeHashes(globalState);
+    const diverged = (e) => e.code === 'GLOBAL_STATE_DIVERGED';
+    assert.throws(() => placeJournalLegalHold(bound, f.opPlace.operationId,
+      HOLD_ACTOR), diverged);
+    assert.throws(() => releaseJournalLegalHold(bound,
+      f.opRelease.operationId, { owner: 'owner716', reference: 'case-716',
+        reason: 'case closed 716', expectedHoldDigest: f.held.holdDigest }),
+      diverged);
+    assert.throws(() => ackJournalEvent(bound, f.opAck.operationId,
+      f.ackEvent.eventId, ackEvidence(f.ackEvent)), diverged);
+    assert.throws(() => recoverJournalOperation(bound,
+      f.opRecover.operationId, { action: 'finalize-committed',
+        expectedIntentDigest: f.recoverDigest, reason: '716 recovery' }),
+      diverged);
+    // Byte-identical trees in both roots after every blocked attempt.
+    assert.deepEqual(treeHashes(localState), beforeLocal);
+    assert.deepEqual(treeHashes(globalState), beforeGlobal);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 guards: without divergence legal-hold place/release, ack and recover work as before', () => {
+  const f = setup('716-guards-ok');
+  try {
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'in-sync');
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const r = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'guard-ok-716', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source716/guard-ok.json', content: 'guard-ok-bytes' },
+    }]);
+    assert.equal(r.status, 'committed');
+    const held = placeJournalLegalHold(bound, r.operationId, HOLD_ACTOR);
+    assert.match(held.holdDigest, /^[0-9a-f]{64}$/);
+    const released = releaseJournalLegalHold(bound, r.operationId, {
+      owner: 'owner716', reference: 'case-716', reason: 'case closed 716',
+      expectedHoldDigest: held.holdDigest });
+    assert.equal(released.holdDigest, held.holdDigest);
+    assert.equal(getJournalLegalHold(bound, r.operationId), null);
+    const event = getJournalEvent(bound, r.operationId, r.eventIds[0]).event;
+    ackJournalEvent(bound, r.operationId, event.eventId, ackEvidence(event));
+    const digest = getJournalOperation(bound, r.operationId).intentDigest;
+    const recovered = recoverJournalOperation(bound, r.operationId, {
+      action: 'finalize-committed', expectedIntentDigest: digest,
+      reason: '716 guard ok' });
+    assert.equal(recovered.mode, 'applied');
+    assert.equal(recovered.state, 'committed');
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('716 doctor: malformed global-state fix prescribes restoration, not registration', () => {
+  const f = setup('716-malformed-fix');
+  try {
+    fs.writeFileSync(path.join(f.globalAbs, 'mirror-baseline.json'),
+      '{not json\n');
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'global-state-malformed');
+    const check = doctorCheck(runDoctor(ctx), 'global-state');
+    assert.ok(check);
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, undefined);
+    assert.equal(check.reason, 'global-state-malformed');
+    assert.equal(check.errorCode, 'GLOBAL_STATE_MALFORMED');
+    assert.match(check.fix, /restore|repair/i);
+    assert.doesNotMatch(check.fix, /register/);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});

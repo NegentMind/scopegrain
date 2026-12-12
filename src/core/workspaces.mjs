@@ -4,8 +4,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
-import { assertDestination, configRel, portableKey, resolveInside, resolveProjectRoot }
-  from './paths.mjs';
+import {
+  assertDestination, configRel, portableKey, resolveInside,
+  resolveOperationalState, resolveProjectRoot,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { canonicalDigest, canonicalJSON } from './digests.mjs';
 // NOTE: journal.mjs already imports this module, so these imports form a
@@ -123,9 +125,29 @@ export function workspaceFileRel(ctx) {
   return assertDestination(`${state}/workspace.json`, 'workspace file');
 }
 
+// Operational root for a ctx-shaped object (task 716): prefer the frozen
+// snapshot resolveContext captured; hand-built contexts (the historic
+// {projectRoot, config, configDir} shape used across tests and internal
+// seams) recompute from the global fields they carry. Neither present =
+// the legacy local resolution, byte-identical.
+function operationalForCtx(ctx) {
+  if (ctx?.operationalState !== null && typeof ctx?.operationalState === 'object'
+      && typeof ctx.operationalState.rootAbs === 'string') {
+    return ctx.operationalState;
+  }
+  return resolveOperationalState({
+    projectRoot: ctx.projectRoot,
+    stateRel: assertDestination(ctx.config.paths.state, 'paths.state'),
+    globalStateRoot: typeof ctx.globalStateRoot === 'string'
+      ? ctx.globalStateRoot : null,
+    globalProjectRel: typeof ctx.globalProjectRel === 'string'
+      ? ctx.globalProjectRel : null,
+  });
+}
+
 function readWorkspace(ctx) {
   const rel = workspaceFileRel(ctx);
-  const abs = resolveInside(ctx.projectRoot, rel, 'workspace file');
+  const abs = resolveInside(operationalForCtx(ctx).rootAbs, rel, 'workspace file');
   const st = lstatOrNull(abs);
   if (!st) throw err('WORKSPACE_NOT_FOUND', `workspace not found: ${rel}`);
   if (!st.isFile()) throw err('WORKSPACE_NOT_FILE', `workspace is not a file: ${rel}`);
@@ -170,7 +192,13 @@ function inputAreas(input) {
 export function prepareWorkspace(ctx, input = {}) {
   const areas = inputAreas(input);
   const rel = workspaceFileRel(ctx);
-  const abs = resolveInside(ctx.projectRoot, rel, 'workspace file');
+  // The prepared file's abs follows the operational root (716). Note the
+  // CLI creation seam (finishCreation -> applyPlan(projectRoot, files))
+  // still preflights/writes by rel under the project root — declared
+  // follow-up; it cannot misdirect reads because a locally-created file
+  // under a registered project reads back as local-ahead (declared),
+  // and the copy-and-keep register/mirror path remains the migration.
+  const abs = resolveInside(operationalForCtx(ctx).rootAbs, rel, 'workspace file');
   const st = lstatOrNull(abs);
   if (st) {
     const existing = readWorkspace(ctx);
@@ -272,6 +300,9 @@ export function bindWorkspace(ctx, options) {
     boundCtx.globalStateRoot = ctx.globalStateRoot;
     boundCtx.globalProjectRel = ctx.globalProjectRel;
   }
+  if (ctx.operationalState !== null && typeof ctx.operationalState === 'object') {
+    boundCtx.operationalState = ctx.operationalState;
+  }
   const root = rootIdentity(boundCtx.projectRoot);
   const workspace = getWorkspace(boundCtx);
   const known = new Set(workspace.areas.map((area) => area.id));
@@ -335,14 +366,36 @@ export function resolveWorkspaceState(bound) {
   const state = binding(bound);
   revalidate(state);
   const stateRel = assertDestination(state.ctx.config.paths.state, 'paths.state');
-  resolveInside(state.ctx.projectRoot, stateRel, 'paths.state');
-  return Object.freeze({ projectRoot: state.ctx.projectRoot, stateRel });
+  // Fresh arbitration at call time (716): the journal kernel calls this
+  // on every operation, so post-bind divergence is caught here, never
+  // from a stale context snapshot. `projectRoot` KEEPS its historic
+  // meaning (the real project root — record files and project-relative
+  // paths resolve under it); the operational state root travels in the
+  // additive fields for consumers that resolve `<stateRel>/...` paths,
+  // which must use operationalRootAbs as their containment root.
+  const op = resolveOperationalState({
+    projectRoot: state.ctx.projectRoot,
+    stateRel,
+    globalStateRoot: typeof state.ctx.globalStateRoot === 'string'
+      ? state.ctx.globalStateRoot : null,
+    globalProjectRel: typeof state.ctx.globalProjectRel === 'string'
+      ? state.ctx.globalProjectRel : null,
+  });
+  resolveInside(op.rootAbs, stateRel, 'paths.state');
+  return Object.freeze({
+    projectRoot: state.ctx.projectRoot, stateRel,
+    operationalRootAbs: op.rootAbs,
+    operationalSource: op.source, operationalReason: op.reason,
+    stateAbs: op.stateAbs, localStateAbs: op.localStateAbs,
+    globalStateAbs: op.globalStateAbs, divergence: op.divergence,
+  });
 }
 
 // Global counterpart (task 293): the isolated per-project subtree under
-// the second containment root. Local state stays authoritative — this
-// only LOCATES the global mirror; it never redirects journal/state
-// writes. Unconfigured contexts fail closed instead of inventing a root.
+// the second containment root. This only LOCATES the global mirror;
+// operational redirection is resolveWorkspaceState's additive fields
+// (716), which arbitrate via the mirror baseline. Unconfigured contexts
+// fail closed instead of inventing a root.
 export function resolveGlobalWorkspaceState(bound) {
   const state = binding(bound);
   if (typeof state.ctx.globalStateRoot !== 'string'
@@ -490,6 +543,16 @@ export function createOwnedWorkspaceStore(ctx, options) {
   const privateCtx = { projectRoot: ctx.projectRoot,
     configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
+  // Thread the 716 operational resolution like bindWorkspace does, or
+  // re-binding per call would silently fall back to the local tree.
+  if (typeof ctx.globalStateRoot === 'string'
+      && typeof ctx.globalProjectRel === 'string') {
+    privateCtx.globalStateRoot = ctx.globalStateRoot;
+    privateCtx.globalProjectRel = ctx.globalProjectRel;
+  }
+  if (ctx.operationalState !== null && typeof ctx.operationalState === 'object') {
+    privateCtx.operationalState = ctx.operationalState;
+  }
   // Eager bind: WORKSPACE_NOT_FOUND / SCOPE_DENIED surface at
   // construction instead of the first method call.
   bindWorkspace(privateCtx, { areaIds: opts.areaIds });
@@ -514,7 +577,14 @@ export function createOwnedWorkspaceStore(ctx, options) {
 
   function readDescriptor(bound) {
     const { projectRoot } = resolveWorkspaceState(bound);
-    return readWorkspace({ projectRoot, config: privateCtx.config });
+    // Keep the operational fields: resolving the descriptor under the
+    // bare project root would read the local copy even when the
+    // operational mirror is global (716).
+    return readWorkspace({ projectRoot, config: privateCtx.config,
+      configDir: privateCtx.configDir,
+      globalStateRoot: privateCtx.globalStateRoot ?? null,
+      globalProjectRel: privateCtx.globalProjectRel ?? null,
+      operationalState: privateCtx.operationalState ?? null });
   }
 
   // Bounded pointer read under a revalidated binding: absent is a plain

@@ -2,17 +2,22 @@
 // Runtime context: binds an explicit project root and config location.
 // No path is ever derived by ascending from the Scopegrain installation.
 //
-// Global state home (task 293): when SCOPEGRAIN_HOME is explicitly set,
-// the context also carries the global root, this project's isolated
-// subtree rel and its resolution under the second containment root. The
-// fields are purely additive — local config (paths.state and friends)
-// stays authoritative and unchanged in every case, and without the env
-// var all four global fields are null (byte-identical legacy context).
+// Global state home (tasks 293 + 716): when SCOPEGRAIN_HOME is explicitly
+// set, the context also carries the global root, this project's isolated
+// subtree rel and its resolution under the second containment root. Since
+// 716 the context additionally carries `operationalState`, the frozen
+// snapshot from resolveOperationalState (paths.mjs): with an explicit home
+// + registration + mirror baseline it declares the GLOBAL subtree as the
+// operational state root (baseline-arbitrated, see paths.mjs); every
+// fallback (unregistered, local-ahead stale mirror, both-sides divergence)
+// declares its reason instead of silently staying local. Without an
+// explicit env var all four global fields AND operationalState are null
+// (byte-identical legacy context).
 import fs from 'node:fs';
 import { configDirOf, loadConfig } from './config.mjs';
 import {
   projectGlobalRel, resolveGlobalProjectState, resolveGlobalStateRoot,
-  resolveProjectRoot,
+  resolveOperationalState, resolveProjectRoot,
 } from './paths.mjs';
 
 export function resolveContext({ project, config: configPath, env }) {
@@ -30,6 +35,7 @@ export function resolveContext({ project, config: configPath, env }) {
       globalStateRoot = global.path;
     }
   }
+  const globalProjectRel = explicit ? projectGlobalRel(projectRoot) : null;
   return {
     projectRoot,
     projectName: config.project?.name ?? null,
@@ -38,8 +44,17 @@ export function resolveContext({ project, config: configPath, env }) {
     config,
     globalStateRoot,
     globalStateSource: explicit ? global.source : null,
-    globalProjectRel: explicit ? projectGlobalRel(projectRoot) : null,
+    globalProjectRel,
     globalStateAbs: explicit
       ? resolveGlobalProjectState(globalStateRoot, projectRoot) : null,
+    // 716 snapshot (see header). Null without explicit env: legacy shape.
+    operationalState: explicit
+      ? resolveOperationalState({
+        projectRoot,
+        stateRel: config.paths.state,
+        globalStateRoot,
+        globalProjectRel,
+      })
+      : null,
   };
 }
