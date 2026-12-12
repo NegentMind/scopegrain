@@ -269,6 +269,54 @@ test('reports list only valid snapshots: foreign artifacts counted, corrupt snap
   }
 });
 
+// 714: verify validation messages embed hand-edited record data verbatim
+// (unknown keys at verify-commands.mjs, argv/exe/cwd in its other
+// boundaries) and malformedDetail renders error.message as a suffix, so
+// the API must run that message through the 446 secret-pattern catalog
+// before it leaves the server. Secret-shaped keys/tokens are replaced by
+// the neutral marker; a normal message in the same payload is verbatim.
+test('verify salvage redacts secret-shaped error.message, keeps normal messages (714)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    applyAddCommand(ctx, { command: 'node scripts/check.mjs' });
+    const storeAbs = path.join(dir, '.scopegrain/state/verify-commands.json');
+    const doc = JSON.parse(fs.readFileSync(storeAbs, 'utf8'));
+    const assignment = 'password=Abcd1234Efgh5678';
+    const token = `ghp_${'A'.repeat(36)}`;
+    doc.commands.push(
+      { [assignment]: true },
+      { [token]: true },
+      { bogus: true },
+    );
+    fs.writeFileSync(storeAbs, JSON.stringify(doc, null, 2) + '\n');
+    const res = await srv.get('/api/verify');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.commands.length, 1);
+    const serialized = JSON.stringify(res.body.malformed);
+    assert.ok(!serialized.includes(assignment),
+      'assignment-shaped secret must not reach the payload verbatim');
+    assert.ok(!serialized.includes(token),
+      'token-shaped secret must not reach the payload verbatim');
+    assert.ok(res.body.malformed.some(
+      (m) => m.error?.message?.includes('[redacted]')),
+    'secret-shaped message carries the neutral marker instead');
+    // Zero shape change: same error object, only the message content.
+    const redacted = res.body.malformed.find(
+      (m) => m.error?.message?.includes('[redacted]'));
+    assert.ok(redacted);
+    assert.equal(typeof redacted.error.code, 'string');
+    assert.equal(typeof redacted.error.message, 'string');
+    // Normal messages in the same payload survive verbatim.
+    assert.ok(res.body.malformed.some(
+      (m) => m.error?.message?.includes("unknown key 'bogus'")),
+    'normal message preserved verbatim');
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
 test('one invalid verify entry surfaces as malformed and valid commands survive', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   const srv = await serve(dir);

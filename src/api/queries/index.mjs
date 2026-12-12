@@ -45,6 +45,7 @@ import { getResource, loadWorkspaceCatalog } from '../../core/catalog.mjs';
 import {
   listVerifyCommands, MAX_COMMANDS, validateCommandRecord, verifyStoreRel,
 } from '../../core/verify-commands.mjs';
+import { SECRET_CONTENT_RES } from '../../core/secret-patterns.mjs';
 import { loadPolicy } from '../../core/policy.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
@@ -153,6 +154,64 @@ function truncateSummary(value, max) {
   return { value: value.slice(0, max), truncated: true };
 }
 
+// 714: malformed entries are rendered by the viewer from error.message
+// (malformedDetail's truncated suffix, 366), and core messages can embed
+// hand-edited record data verbatim — verify argv/exe/cwd/unknown keys are
+// the cited case. Run every malformed message this facade emits through
+// the shared 446 secret-pattern catalog (core/secret-patterns.mjs, the
+// ingest catalog — not the wider FP2 provenance profile) at this
+// API->viewer boundary, replacing each match with a neutral marker.
+// Shape is unchanged: only the message content is sanitized, and a
+// message with no secret shape is returned byte-identical. The catalog
+// regexes are non-global detectors, so global clones drive the replace.
+const SECRET_REDACTED_MARKER = '[redacted]';
+const SECRET_CONTENT_RES_GLOBAL = Object.freeze(
+  SECRET_CONTENT_RES.map((re) => new RegExp(
+    re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)));
+
+function redactSecretShapes(text) {
+  if (typeof text !== 'string') return text;
+  let out = text;
+  for (const re of SECRET_CONTENT_RES_GLOBAL) {
+    out = out.replace(re, SECRET_REDACTED_MARKER);
+  }
+  return out;
+}
+
+function sanitizedErrorPayload(e) {
+  const payload = toErrorPayload(e);
+  const next = { ...payload, message: redactSecretShapes(payload.message) };
+  if (typeof payload.detail === 'string') {
+    next.detail = redactSecretShapes(payload.detail);
+  }
+  return next;
+}
+
+// Passthrough malformed entries (core listers in plans/graph) keep their
+// shape; only an object error.message (or string error) is sanitized.
+function redactMalformedEntry(entry) {
+  if (entry === null || typeof entry !== 'object') return entry;
+  if (typeof entry.error === 'string') {
+    return { ...entry, error: redactSecretShapes(entry.error) };
+  }
+  if (entry.error !== null && typeof entry.error === 'object'
+      && typeof entry.error.message === 'string') {
+    const error = {
+      ...entry.error,
+      message: redactSecretShapes(entry.error.message),
+    };
+    if (typeof entry.error.detail === 'string') {
+      error.detail = redactSecretShapes(entry.error.detail);
+    }
+    return { ...entry, error };
+  }
+  return entry;
+}
+
+function redactMalformedEntries(entries) {
+  return entries.map(redactMalformedEntry);
+}
+
 // Lists `<dirAbs>` JSON documents boundedly, reading each through `read`.
 // Mirrors listTasks/listArtifacts semantics: malformed entries surface,
 // non-UUID stems are malformed, symlinks/non-files are skipped.
@@ -215,7 +274,7 @@ function listStoreDir(dirAbs, read, limit, offset, idPattern = UUID_RE,
     } catch (e) {
       out.malformed.push({
         file: name,
-        error: toErrorPayload(e),
+        error: sanitizedErrorPayload(e),
       });
     }
   }
@@ -261,7 +320,7 @@ function listUuidDirs(dirAbs, read, limit, offset, options = {}) {
     try {
       all.push(read(name));
     } catch (e) {
-      out.malformed.push({ file: `${name}/`, error: toErrorPayload(e) });
+      out.malformed.push({ file: `${name}/`, error: sanitizedErrorPayload(e) });
     }
   }
   if (options.sortKey) {
@@ -965,7 +1024,7 @@ export function createApiQueries(ctx, options = {}) {
           ...planTaskBreakdown(p),
         };
       }),
-      malformed,
+      malformed: redactMalformedEntries(malformed),
       total: found.length,
       truncated: limit !== undefined
         && offset + page.length < found.length,
@@ -1458,7 +1517,7 @@ export function createApiQueries(ctx, options = {}) {
           loadLimits().maxDocumentBytes);
       } catch (e) {
         out.malformed.push({ file: entry.name,
-          error: toErrorPayload(e) });
+          error: sanitizedErrorPayload(e) });
         continue;
       }
       names.push(entry.name);
@@ -2001,7 +2060,8 @@ export function createApiQueries(ctx, options = {}) {
           if (envelopeIssues.length > 0) {
             malformed.push({ file: store, error: {
               code: 'VERIFY_STORE_MALFORMED',
-              message: `verify store envelope invalid: ${envelopeIssues.join('; ')}` } });
+              message: redactSecretShapes(
+                `verify store envelope invalid: ${envelopeIssues.join('; ')}`) } });
           }
           const seen = new Set();
           for (const rec of raw.commands) {
@@ -2016,11 +2076,11 @@ export function createApiQueries(ctx, options = {}) {
             } catch (ex) {
               malformed.push({ file: store,
                 id: typeof rec?.id === 'string' ? rec.id : null,
-                error: toErrorPayload(ex) });
+                error: sanitizedErrorPayload(ex) });
             }
           }
         } else {
-          malformed.push({ file: store, error: toErrorPayload(e) });
+          malformed.push({ file: store, error: sanitizedErrorPayload(e) });
         }
       } catch (ex) {
         // Bounded-read refusals (link/oversize/non-UTF8) carry their own
@@ -2028,7 +2088,7 @@ export function createApiQueries(ctx, options = {}) {
         // VERIFY_STORE_MALFORMED payload instead of an INTERNAL stub.
         const payload = ex && typeof ex === 'object'
           && typeof ex.code === 'string'
-          ? toErrorPayload(ex) : toErrorPayload(e);
+          ? sanitizedErrorPayload(ex) : sanitizedErrorPayload(e);
         malformed.push({ file: store, error: payload });
       }
       // 366 (3): salvage never returns more than the core store cap,
@@ -2179,8 +2239,8 @@ export function createApiQueries(ctx, options = {}) {
       })),
       worklogTail,
       malformed: [
-        ...taskMalformed,
-        ...planMalformed,
+        ...redactMalformedEntries(taskMalformed),
+        ...redactMalformedEntries(planMalformed),
         // 366 (4): additive origin marker — the payload declares goal
         // provenance so the viewer need not couple to the file literal.
         ...goalMalformed.map((m) => ({
