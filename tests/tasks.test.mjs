@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import {
@@ -352,6 +353,115 @@ test('concurrent checklist marks serialize: lock blocks, stale CAS loses nothing
     const names = fs.readdirSync(path.dirname(file));
     assert.deepEqual(names.filter((n) => n.includes('.tmp-')), []);
     assert.equal(names.includes(`${chk.id}.json.lock`), false);
+  } finally { cleanup(dir); }
+});
+
+// 340: mark must publish a complete write or nothing. A short writeSync
+// (partial write) used to be ignored, publishing truncated JSON; the
+// exclusive-write loop must complete the document instead.
+test('checklist mark completes a partial write instead of publishing truncated JSON (340)', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate', items: [{ text: 'must pass' }] });
+    const origWrite = fs.writeSync;
+    let truncated = false;
+    fs.writeSync = function (fd, data, offset, length, position) {
+      if (!truncated && typeof data === 'string' && data.length > 200) {
+        truncated = true;
+        return origWrite.call(fs, fd, data.slice(0, 100));
+      }
+      if (!truncated && Buffer.isBuffer(data) && data.length > 200) {
+        truncated = true;
+        return origWrite.call(fs, fd, data, offset ?? 0, 100, position);
+      }
+      return arguments.length > 2
+        ? origWrite.call(fs, fd, data, offset, length, position)
+        : origWrite.call(fs, fd, data);
+    };
+    let marked;
+    try {
+      marked = markChecklistItem(ctx, chk.id, 'CHK001', { status: 'pass' });
+    } finally { fs.writeSync = origWrite; }
+    assert.equal(truncated, true);
+    assert.equal(marked.items[0].status, 'pass');
+    const stored = getChecklist(ctx, chk.id); // parses: not truncated
+    assert.equal(stored.items[0].status, 'pass');
+    assert.equal(stored.revision, 1);
+  } finally { cleanup(dir); }
+});
+
+// 340: a failed rename publishes nothing — destination bytes intact, no
+// temporaries left, no lock held.
+test('checklist mark failed rename leaves destination intact, no temp or lock (340)', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate', items: [{ text: 'must pass' }] });
+    const file = path.join(dir, '.scopegrain', 'checklists', `${chk.id}.json`);
+    const before = fs.readFileSync(file);
+    const origRename = fs.renameSync;
+    fs.renameSync = function (from, to, ...args) {
+      if (String(to).endsWith(`${chk.id.toLowerCase()}.json`)) {
+        throw Object.assign(new Error('ENOENT injected'), { code: 'ENOENT' });
+      }
+      return origRename.call(fs, from, to, ...args);
+    };
+    try {
+      assert.throws(
+        () => markChecklistItem(ctx, chk.id, 'CHK001', { status: 'pass' }),
+        (e) => e.code === 'ENOENT');
+    } finally { fs.renameSync = origRename; }
+    assert.ok(fs.readFileSync(file).equals(before),
+      'failed rename must not alter destination bytes');
+    const names = fs.readdirSync(path.dirname(file));
+    assert.deepEqual(names.filter((n) => n.includes('.tmp-')), []);
+    assert.equal(names.includes(`${chk.id}.json.lock`), false);
+  } finally { cleanup(dir); }
+});
+
+// 340: when the exclusive temp open loses (foreign file at the temp path),
+// the error propagates and the foreign file is never deleted — only a
+// temp whose exclusive write succeeded is owned (updateTaskMeta pattern).
+test('checklist mark never deletes a foreign temp it failed to open exclusively (340)', () => {
+  const { dir, ctx, task } = setup();
+  try {
+    const chk = createChecklist(ctx, { taskId: task.id,
+      title: 'Reviewer gate', items: [{ text: 'must pass' }] });
+    const file = path.join(dir, '.scopegrain', 'checklists', `${chk.id}.json`);
+    const before = fs.readFileSync(file);
+    const suffix = Buffer.from([0xde, 0xad, 0xbe, 0xef]).toString('hex');
+    const foreign = `${file}.tmp-${process.pid}-${suffix}`;
+    fs.writeFileSync(foreign, 'FOREIGN\n');
+    const origRandom = crypto.randomBytes;
+    crypto.randomBytes = () => Buffer.from([0xde, 0xad, 0xbe, 0xef]);
+    try {
+      assert.throws(
+        () => markChecklistItem(ctx, chk.id, 'CHK001', { status: 'pass' }));
+    } finally { crypto.randomBytes = origRandom; }
+    assert.equal(fs.readFileSync(foreign, 'utf8'), 'FOREIGN\n');
+    assert.ok(fs.readFileSync(file).equals(before),
+      'failed exclusive open must not alter destination bytes');
+    const names = fs.readdirSync(path.dirname(file))
+      .filter((n) => n !== path.basename(foreign));
+    assert.deepEqual(names.filter((n) => n.includes('.tmp-')), []);
+    assert.equal(names.includes(`${chk.id}.json.lock`), false);
+  } finally { cleanup(dir); }
+});
+
+// 340: with no checklists directory yet, mark surfaces the semantic
+// NOT_FOUND of getChecklist, never a raw ENOENT from the lock open.
+test('checklist mark without checklists directory throws NOT_FOUND, no raw ENOENT (340)', () => {
+  const { dir, ctx } = setup();
+  try {
+    assert.equal(
+      fs.existsSync(path.join(dir, '.scopegrain', 'checklists')), false);
+    assert.throws(
+      () => markChecklistItem(ctx, crypto.randomUUID(), 'CHK001',
+        { status: 'pass' }),
+      (e) => e.code === 'NOT_FOUND');
+    const names = fs.readdirSync(path.join(dir, '.scopegrain', 'checklists'));
+    assert.deepEqual(names.filter((n) => n.includes('.tmp-') || n.endsWith('.lock')), []);
   } finally { cleanup(dir); }
 });
 

@@ -9,7 +9,10 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { err, toErrorPayload } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
-import { lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry } from './fsx.mjs';
+import {
+  lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry,
+  writeFileExclusive, removeIfExists,
+} from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import { getTask } from './tasks.mjs';
@@ -175,20 +178,46 @@ function requireText(v, label) {
   return v;
 }
 
+// Best-effort directory fsync (same local pattern as journal /
+// gate-decisions): persist the rename's directory entry before the mark
+// is durable. Unsupported platforms (Windows dir fsync) swallow.
+function syncDir(dirAbs) {
+  let fd;
+  try {
+    fd = fs.openSync(dirAbs, 'r');
+    fs.fsyncSync(fd);
+  } catch { /* directory fsync unsupported or directory gone */ }
+  finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch { /* descriptor may be broken */ }
+    }
+  }
+}
+
 // CAS update under a verified per-file lock: expectedRevision guards the
 // rewrite; reviewer-owned means a human marks items, the harness only
 // enforces shape and atomicity. The lock serializes concurrent reviewers
 // so the read-check-write cycle cannot lose a mark (a lost `fail` could
-// let ACCEPT through); the temporal is fsync'd before the rename, like
-// createChecklist.
+// let ACCEPT through). The temporal goes through writeFileExclusive
+// (complete-write loop + fsync, ownership only after a successful 'wx'
+// open — updateTaskMeta pattern): a failed exclusive open never deletes
+// a foreign temp, and a short write can never publish truncated JSON.
+// After the rename the directory is fsync'd so the new entry survives
+// power loss (340).
 export function markChecklistItem(ctx, id, chkId,
     { status, note, expectedRevision }) {
   const abs = resolveInside(ctx.projectRoot, fileRel(ctx, id), 'checklist');
+  const dirAbs = resolveInside(ctx.projectRoot, dirRel(ctx), 'checklists');
+  // Create the directory before the lock (like createChecklist): an
+  // absent directory must surface getChecklist's semantic NOT_FOUND,
+  // never the lock open's raw ENOENT (340).
+  fs.mkdirSync(dirAbs, { recursive: true });
   const lock = acquireVerifiedLock(`${abs}.lock`, 'CHECKLIST_LOCKED',
     'checklist is locked by another live marking operation');
   let result;
   let failure;
   let tmp = null;
+  let tmpOwned = false;
   try {
     const c = getChecklist(ctx, id);
     if (expectedRevision !== undefined && expectedRevision !== c.revision) {
@@ -205,20 +234,16 @@ export function markChecklistItem(ctx, id, chkId,
     c.revision += 1;
     c.updatedAt = new Date().toISOString();
     tmp = `${abs}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-    const fd = fs.openSync(tmp, 'wx');
-    try {
-      fs.writeSync(fd, JSON.stringify(c, null, 2) + '\n');
-      fs.fsyncSync(fd);
-    } finally { fs.closeSync(fd); }
+    writeFileExclusive(tmp, JSON.stringify(c, null, 2) + '\n');
+    tmpOwned = true;
     renameSyncWithRetry(tmp, abs);
-    tmp = null;
+    tmpOwned = false;
+    syncDir(dirAbs);
     result = c;
   } catch (e) {
     failure = e;
   } finally {
-    if (tmp !== null) {
-      try { fs.unlinkSync(tmp); } catch { /* best effort: our own temp only */ }
-    }
+    if (tmpOwned) removeIfExists(tmp);
     try {
       releaseVerifiedLock(lock);
     } catch (e) {
