@@ -12,7 +12,12 @@ import {
 } from './helpers.mjs';
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
-const errCode = (io) => JSON.parse(io.out.stderr[0]).error.code;
+// Pre-dispatch warnings (e.g. INPUT_OUTSIDE_PROJECT) may precede the
+// terminal error on stderr; select the entry carrying error.code instead
+// of assuming it sits at index 0.
+const errCode = (io) => io.out.stderr
+  .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+  .find((parsed) => parsed?.error?.code)?.error.code;
 
 function bootstrapped() {
   const dir = makeTempDir('task-link');
@@ -112,4 +117,18 @@ test('link rejects: self-edge, unknown kind, missing target, bad CAS', async () 
       '--revision', '99'], io), 1);
     assert.equal(errCode(io), 'REVISION_MISMATCH');
   } finally { cleanup(dir); cleanup(answersFile); }
+});
+
+test('errCode selects the error entry when a pre-dispatch warning precedes it', () => {
+  const io = fakeIO();
+  io.stderr(JSON.stringify({ warning: {
+    code: 'INPUT_OUTSIDE_PROJECT',
+    message: '--evidence resolves outside the project root: /outside.json',
+  } }));
+  io.stderr(JSON.stringify({ error: {
+    code: 'INVALID_VALUE', message: 'synthetic terminal error',
+  } }, null, 2));
+  assert.equal(JSON.parse(io.out.stderr[0]).warning.code,
+    'INPUT_OUTSIDE_PROJECT');
+  assert.equal(errCode(io), 'INVALID_VALUE');
 });
