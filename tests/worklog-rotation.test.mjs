@@ -407,3 +407,88 @@ test('archived listing beyond MAX_TAIL entries propagates truncated to listGoals
       'a bounded archive listing must fail closed, never read as complete');
   } finally { cleanup(dir); }
 });
+
+// Task 326 (BC-CORE-005 follow-up): the goals whole-log read must not echo
+// a finite tail count. listGoals reads tail:Infinity; reporting MAX_TAIL
+// left a residual '1000 entries' surface for callers to announce even
+// though no finite window was ever applied.
+test('listGoals echoes the whole-log window, never a finite entry count (326)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const goal = createGoal(ctx, { title: 'whole-log goal' });
+    const listed = listGoals(ctx);
+    assert.equal(listed.truncated, false);
+    assert.equal(listed.tail, Infinity,
+      'tail is the effective whole-log window, not a line count');
+    assert.ok(listed.goals.some((g) => g.id === goal.id));
+  } finally { cleanup(dir); }
+});
+
+// Task 326: the Infinity+archives traversal bound counts segments OF THE
+// REQUESTED LOG. Bounding by total archive-dir entries let other logs'
+// rotated segments starve (or falsely truncate) this log: with >MAX_TAIL
+// foreign segments present, a goals read seeded truncated:true even when
+// every goals segment was listed and read.
+test('archive listing bound counts only segments of the requested log (326)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const archivedId = crypto.randomUUID();
+    writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-01T00-00-00-000-000001.jsonl',
+      `${goalLine(archivedId, 'archived goal beside foreign flood')}\n`);
+    appendWorklog(ctx, 'lessons', { topic: 't', text: 'one' });
+    appendWorklog(ctx, 'lessons', { topic: 't', text: 'two' });
+    const activeGoal = createGoal(ctx, { title: 'active goal' });
+    const archiveDir = memoryAbs(dir, ctx, 'archive');
+    for (let i = 0; i <= 1000; i += 1) {
+      fs.writeFileSync(
+        path.join(archiveDir,
+          `progress-2026-01-01T00-00-00-000-${String(i).padStart(6, '0')}.jsonl`),
+        `${JSON.stringify({ at: new Date().toISOString(), note: i })}\n`);
+    }
+    const listed = listGoals(ctx);
+    assert.equal(listed.truncated, false,
+      'foreign archive segments beyond the bound do not truncate goals');
+    assert.ok(listed.goals.some((g) => g.id === archivedId),
+      'the archived goal is listed');
+    assert.ok(listed.goals.some((g) => g.id === activeGoal.id));
+    const finite = readWorklog(ctx, 'lessons', { tail: 2, archives: true });
+    assert.deepEqual(finite.entries.map((e) => e.text), ['one', 'two']);
+    assert.equal(finite.truncated, false,
+      'a finite window fully covered by the active segment is not '
+      + 'truncated by a foreign archive flood');
+  } finally { cleanup(dir); }
+});
+
+// Task 326 finite/Infinity edge: a listed segment that vanishes between
+// listing and reading held entries inside the requested window. Infinity
+// mode already flags it (332); finite mode silently shifted the window to
+// older entries and presented it as complete.
+test('finite tail marks truncated when a listed segment vanishes before reading (326)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const activeGoal = createGoal(ctx, { title: 'active survivor' });
+    const archivedId = crypto.randomUUID();
+    const archAbs = writeFile(dir,
+      '.scopegrain/memory/archive/goals-2026-01-02T00-00-00-000-000002.jsonl',
+      `${goalLine(archivedId, 'vanishing archived goal')}\n`);
+    const origLstat = fs.lstatSync;
+    let vanished = false;
+    fs.lstatSync = (p, ...a) => {
+      if (samePath(p, archAbs) && !vanished) {
+        vanished = true;
+        fs.unlinkSync(archAbs);
+      }
+      return origLstat.call(fs, p, ...a);
+    };
+    let read;
+    try {
+      read = readWorklog(ctx, 'goals', { tail: 10, archives: true });
+    } finally { fs.lstatSync = origLstat; }
+    assert.equal(vanished, true, 'the disappearance seam must be exercised');
+    assert.equal(read.truncated, true,
+      'a listed segment gone before reading is truncated in finite mode too');
+    assert.ok(read.entries.some((e) => e.id === activeGoal.id));
+    assert.ok(!read.entries.some((e) => e.id === archivedId));
+  } finally { cleanup(dir); }
+});

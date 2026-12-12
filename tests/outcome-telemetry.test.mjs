@@ -374,11 +374,15 @@ test('goals: a truncated goals window fails closed, never INVALID_ID', () => {
     fs.appendFileSync(log, pad.join('\n') + '\n', 'utf8');
     const listed = listGoals(f.ctx);
     assert.equal(listed.truncated, true);
-    assert.equal(listed.tail, 1000);
+    // Task 326: the whole-log read echoes its effective window (Infinity),
+    // never the legacy finite count a residual message could announce.
+    assert.equal(listed.tail, Infinity);
     assert.equal(listed.goals.some((g) => g.id === goal.id), false);
     // An invisible goal must not be reported as non-existent.
     assert.throws(() => transitionGoal(f.ctx, goal.id, 'achieved'),
-      (e) => e.code === 'GOAL_LOG_TRUNCATED');
+      (e) => e.code === 'GOAL_LOG_TRUNCATED'
+        && !/\d/.test(e.message),
+      'the truncated-goals message announces no finite entry count (326)');
     // Nor may a dangling parentGoalId slip through an incomplete window.
     assert.throws(
       () => createGoal(f.ctx, { title: 'Child', parentGoalId: goal.id }),
@@ -402,7 +406,7 @@ test('goals: 1000+ lines still resolve and transition (no line cap)', () => {
     const listed = listGoals(f.ctx);
     // The old reader cut at 1000 lines and reported truncated.
     assert.equal(listed.truncated, false);
-    assert.equal(listed.tail, 1000);
+    assert.equal(listed.tail, Infinity);
     assert.ok(listed.goals.some((g) => g.id === goal.id));
     assert.equal(transitionGoal(f.ctx, goal.id, 'active').status, 'active');
   } finally { cleanup(f.dir); }

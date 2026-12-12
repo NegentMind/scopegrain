@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readDirBounded,
+import { decodeUtf8Strict, lstatOrNull, mkdirpSync,
   readFileLimited, renameSyncWithRetry }
   from './fsx.mjs';
 import { resolveInside } from './paths.mjs';
@@ -531,18 +531,37 @@ function archiveSegmentFiles(ctx, name) {
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', 'memory archive is not a real directory');
   }
-  const { entries, truncated } = readDirBounded(archiveDir, MAX_TAIL);
+  // Task 326: the traversal bound counts segments OF THIS LOG, not total
+  // archive-dir entries. Bounding by total entries let other logs' rotated
+  // segments starve the listing and seed truncated:true for a window that
+  // was in fact completely listed. The scan streams dirents (metadata
+  // only, no content reads); the expensive bound — at most MAX_TAIL
+  // segments of this log, each read within its segment window — is
+  // preserved, with one matching peek beyond the cap flagging truncated
+  // exactly like readDirBounded's extra-entry peek.
   const prefix = `${name}-`;
   const files = [];
-  for (const entry of entries) {
-    if (!entry.name.startsWith(prefix) || !entry.name.endsWith('.jsonl')) {
-      continue;
+  let truncated = false;
+  const dir = fs.opendirSync(archiveDir);
+  try {
+    for (;;) {
+      const entry = dir.readSync();
+      if (entry === null) break;
+      if (!entry.name.startsWith(prefix) || !entry.name.endsWith('.jsonl')) {
+        continue;
+      }
+      if (files.length >= MAX_TAIL) {
+        truncated = true; // one matching peek, never processed
+        break;
+      }
+      if (entry.isSymbolicLink() || !entry.isFile()) {
+        throw err('INVALID_PATH',
+          `${name} archive segment is not a real file: ${entry.name}`);
+      }
+      files.push(path.join(archiveDir, entry.name));
     }
-    if (entry.isSymbolicLink() || !entry.isFile()) {
-      throw err('INVALID_PATH',
-        `${name} archive segment is not a real file: ${entry.name}`);
-    }
-    files.push(path.join(archiveDir, entry.name));
+  } finally {
+    dir.closeSync();
   }
   files.sort((a, b) => path.basename(b).localeCompare(path.basename(a)));
   return { files, truncated };
@@ -632,6 +651,12 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
     // it degrades to truncated:true (see readSegmentLines), which goals
     // callers surface as GOAL_LOG_TRUNCATED — the desired fail-closed
     // consequence, never a TypeError or a silently incomplete listing.
+    // Aggregate bound for tail:Infinity + archives (326): the segment
+    // count itself is capped upstream — archiveSegmentFiles collects at
+    // most MAX_TAIL segments of this log and flags truncated beyond
+    // that — so total text read is at most MAX_TAIL segment windows.
+    // Whole-log callers fail closed on truncated instead of traversing
+    // an unbounded archive chain.
     let window = Math.min(cap, need * (MAX_LINE_BYTES + 1));
     let segCap = cap;
     if (take === Infinity) {
@@ -642,9 +667,11 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
       segment.file, window, segCap, segment.label);
     if (read.truncated) out.truncated = true;
     // A segment that disappeared between listing and reading (missing)
-    // may hold older entries the whole-log window never saw: in
-    // Infinity mode that is truncated, exactly like a byte-window cut.
-    if (read.missing && take === Infinity) out.truncated = true;
+    // was expected to hold entries in either window: whole-log reads
+    // never saw older records it may have held, and a finite tail
+    // silently shifts to older entries in its place. Both degrade to
+    // truncated, exactly like a byte-window cut (326; Infinity since 332).
+    if (read.missing) out.truncated = true;
     const selected = read.lines.slice(-need);
     if (read.lines.length > selected.length) droppedOlder = true;
     chunks.unshift(selected);
@@ -677,7 +704,7 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
 // need the WHOLE log to answer (existence checks) must fail closed on it,
 // never read absence as non-existence.
 export function listGoals(ctx) {
-  const { entries, malformed, truncated } =
+  const { entries, malformed, truncated, tail } =
     readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
   const byId = new Map();
   for (const e of entries) {
@@ -687,7 +714,10 @@ export function listGoals(ctx) {
     goals: [...byId.values()],
     malformed,
     truncated,
-    tail: MAX_TAIL,
+    // Effective window actually read (Infinity for the whole log):
+    // echoing the legacy finite MAX_TAIL left a residual count callers
+    // could announce as a bound that no longer applies (task 326).
+    tail,
   };
 }
 
