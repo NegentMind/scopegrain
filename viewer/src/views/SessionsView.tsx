@@ -77,9 +77,51 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
       focusAndScroll(cardRef.current);
     }
   }, [s]);
-  if (loading) return <ListSkeleton />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!s) return null;
+  // The panel container must exist in every state (345): the selected
+  // row's aria-controls references "session-detail" from the moment of
+  // selection, before the payload resolves and even if it fails.
+  if (loading) return (
+    <Card
+      id="session-detail"
+      role="region"
+      aria-label={id}
+      ref={cardRef}
+      tabIndex={-1}
+      className="mt-4 outline-none"
+    >
+      <CardContent>
+        <ListSkeleton />
+      </CardContent>
+    </Card>
+  );
+  if (error) return (
+    <Card
+      id="session-detail"
+      role="region"
+      aria-label={id}
+      ref={cardRef}
+      tabIndex={-1}
+      className="mt-4 outline-none"
+    >
+      <CardContent>
+        <ErrorBox error={error} onRetry={reload} />
+      </CardContent>
+    </Card>
+  );
+  if (!s) return (
+    <Card
+      id="session-detail"
+      role="region"
+      aria-label={id}
+      ref={cardRef}
+      tabIndex={-1}
+      className="mt-4 outline-none"
+    >
+      <CardContent>
+        <EmptyBox>{t('common.none')}</EmptyBox>
+      </CardContent>
+    </Card>
+  );
   return (
     <Card
       id="session-detail"

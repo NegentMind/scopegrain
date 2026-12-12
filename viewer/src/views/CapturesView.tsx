@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -197,6 +197,14 @@ export function CapturesView() {
     filteredCaptures.findIndex((c) => c.id === openId),
   );
   const selected = captures.find((c) => c.id === openId) ?? null;
+  // 345: a reload that removes the open capture resolves `selected` to
+  // null (the panel unmounts and the first row regains the tab stop).
+  // Clear the stale openId too, so a later reappearance of the same id
+  // neither reopens the panel nor steals focus into it — DocPanel's
+  // focusOnMount here is unconditional, with no fresh-open gate.
+  useEffect(() => {
+    if (openId && !list.loading && !selected) setOpenId(null);
+  }, [openId, selected, list.loading]);
   const byStatus = new Map<string, number>();
   for (const c of captures) {
     byStatus.set(c.status, (byStatus.get(c.status) ?? 0) + 1);

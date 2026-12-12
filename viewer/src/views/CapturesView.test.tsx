@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -288,6 +288,93 @@ describe('CapturesView detail rendering', () => {
     await waitFor(() =>
       expect(document.getElementById('capture-detail')).toBeNull());
     expect(row).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it('recovers the first-row tab stop when a reload removes the selected capture (345)', async () => {
+    let current = [PROVED, RULE_PROPOSAL, BROKEN];
+    vi.spyOn(api, 'captures').mockImplementation(async () => ({
+      captures: current, malformed: [], truncated: false,
+    }));
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Locale preference'));
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+    // aria-controls references the complete DocPanel aside.
+    const panel = document.getElementById('capture-detail');
+    expect(panel?.tagName).toBe('ASIDE');
+
+    current = [RULE_PROPOSAL, BROKEN];
+    fireEvent(window, new Event('sg:api-reload'));
+
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(2));
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(rows[0].tabIndex).toBe(0);
+    expect(rows[0].id).toBe(`capture-row-${RULE_PROPOSAL.id}`);
+    // No aria-controls may reference a panel that is not rendered.
+    for (const el of document.querySelectorAll('[aria-controls]')) {
+      expect(document.getElementById(el.getAttribute('aria-controls') as string))
+        .not.toBeNull();
+    }
+    expect(document.getElementById('capture-detail')).toBeNull();
+  });
+
+  it('does not reopen or steal focus when a removed selection reappears on reload (345)', async () => {
+    let current = [PROVED, RULE_PROPOSAL];
+    vi.spyOn(api, 'captures').mockImplementation(async () => ({
+      captures: current, malformed: [], truncated: false,
+    }));
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Locale preference'));
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+
+    current = [RULE_PROPOSAL];
+    fireEvent(window, new Event('sg:api-reload'));
+    await waitFor(() =>
+      expect(document.getElementById('capture-detail')).toBeNull());
+
+    const firstRow = document.getElementById(
+      `capture-row-${RULE_PROPOSAL.id}`) as HTMLElement;
+    firstRow.focus();
+    expect(document.activeElement).toBe(firstRow);
+
+    current = [PROVED, RULE_PROPOSAL];
+    fireEvent(window, new Event('sg:api-reload'));
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(2));
+    // The selection was resolved away when its row vanished: its
+    // reappearance must not reopen the panel or steal focus into it.
+    expect(document.getElementById('capture-detail')).toBeNull();
+    expect(document.activeElement).toBe(firstRow);
+  });
+
+  it('returns focus to the origin row when closing with the X button (345)', async () => {
+    vi.spyOn(api, 'captures').mockResolvedValue({
+      captures: [PROVED, RULE_PROPOSAL], malformed: [], truncated: false,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><CapturesView /></TooltipProvider>);
+
+    const row = (await screen.findByText('Locale preference'))
+      .closest('tr') as HTMLElement;
+    await user.click(screen.getByText('Locale preference'));
+    expect(await screen.findByText('Prefer Spanish answers.'))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Close/ }));
+
+    await waitFor(() =>
+      expect(document.getElementById('capture-detail')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 

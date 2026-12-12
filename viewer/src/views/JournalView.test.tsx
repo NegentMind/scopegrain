@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -324,6 +324,37 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
         .toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toBe(row));
     expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('recovers the first-row tab stop when a reload removes the selected operation (345)', async () => {
+    const other: JournalOperationSummary = { ...OPERATION, operationId: 'f'.repeat(64) };
+    let current = [OPERATION, other];
+    vi.spyOn(api, 'journalOperations').mockImplementation(async () => ({
+      operations: current, malformed: [], truncated: false,
+    }));
+    vi.spyOn(api, 'journalOperation').mockResolvedValue(
+      detailPayload(false) as Awaited<ReturnType<typeof api.journalOperation>>);
+    const user = userEvent.setup();
+    renderJournal();
+
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+    expect(await screen.findByText(EVENT_ID)).toBeInTheDocument();
+
+    current = [other];
+    fireEvent(window, new Event('sg:api-reload'));
+
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(1));
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows[0].tabIndex).toBe(0);
+    expect(rows[0].id).toBe(`journal-row-${other.operationId}`);
+    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    for (const el of document.querySelectorAll('[aria-controls]')) {
+      expect(document.getElementById(el.getAttribute('aria-controls') as string))
+        .not.toBeNull();
+    }
   });
 
   it('shows no recovery marks when the operation has none', async () => {

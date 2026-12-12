@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -424,5 +424,76 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
       expect(document.getElementById('artifact-doc-detail')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row));
     expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('recovers the first-row tab stop when a reload removes the selected artifact (345)', async () => {
+    let current = [VALID_ARTIFACT, SECOND_ARTIFACT];
+    vi.spyOn(api, 'artifacts').mockImplementation(async () => ({
+      kind: 'spec', artifacts: current, malformed: [], truncated: false,
+    }));
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec', docs: [],
+    });
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact: VALID_ARTIFACT });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Second spec'));
+    expect(
+      await screen.findByRole('heading', { name: 'Valid spec' }),
+    ).toBeInTheDocument();
+
+    current = [VALID_ARTIFACT];
+    fireEvent(window, new Event('sg:api-reload'));
+
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(1));
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows[0].tabIndex).toBe(0);
+    expect(rows[0].id).toBe(`artifact-row-${VALID_ARTIFACT.id}`);
+    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    for (const el of document.querySelectorAll('[aria-controls]')) {
+      expect(document.getElementById(el.getAttribute('aria-controls') as string))
+        .not.toBeNull();
+    }
+  });
+
+  it('returns focus to the origin doc row when closing the doc panel with X (345)', async () => {
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec',
+      docs: [{
+        name: 'notes.md', dir: 'specs', title: 'Artifact notes',
+        bytes: 20, updatedAt: '2026-01-01T00:00:00.000Z',
+      }],
+    });
+    vi.spyOn(api, 'artifactDoc').mockResolvedValue({
+      kind: 'spec', name: 'notes.md', dir: 'specs',
+      doc: '# Artifact notes body', bytes: 20,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    const row = await screen.findByRole('button', { name: /Artifact notes/ });
+    await user.click(row);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Artifact notes body' }),
+    ).toBeInTheDocument();
+    // aria-controls references the complete DocPanel aside.
+    const panel = document.getElementById('artifact-doc-detail');
+    expect(panel?.tagName).toBe('ASIDE');
+    expect(row).toHaveAttribute('aria-controls', 'artifact-doc-detail');
+
+    await user.click(screen.getByRole('button', { name: /Close/ }));
+
+    await waitFor(() =>
+      expect(document.getElementById('artifact-doc-detail')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 });

@@ -205,4 +205,45 @@ describe('ReportsView malformed surfacing', () => {
     expect(screen.queryByText('database')).not.toBeInTheDocument();
     expect(row).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('recovers the first-row tab stop when a reload removes the selected report (345)', async () => {
+    const feb = '2026-02-01T00-00-00-status.json';
+    const jan = '2026-01-01T00-00-00-status.json';
+    const dec = '2025-12-01T00-00-00-status.json';
+    let current = [feb, jan];
+    vi.spyOn(api, 'reports').mockImplementation(async () => ({
+      reports: current, malformed: [], truncated: false,
+    }));
+    vi.spyOn(api, 'report').mockResolvedValue({
+      name: feb,
+      report: {
+        schemaVersion: 1,
+        status: 'ok',
+        summary: { ok: 1, warnings: 0, failures: 0 },
+        checks: [{ name: 'database', ok: true, detail: 'reachable' }],
+      },
+    });
+    const user = userEvent.setup();
+    renderReports();
+
+    await user.click(await screen.findByText(feb));
+    expect(await screen.findByText('database')).toBeInTheDocument();
+
+    current = [jan, dec];
+    fireEvent(window, new Event('sg:api-reload'));
+
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(2));
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(rows[0].tabIndex).toBe(0);
+    expect(rows[0].id).toBe(`report-row-${jan}`);
+    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    for (const el of document.querySelectorAll('[aria-controls]')) {
+      expect(document.getElementById(el.getAttribute('aria-controls') as string))
+        .not.toBeNull();
+    }
+  });
 });

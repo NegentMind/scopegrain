@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -294,6 +294,41 @@ describe('TasksView pagination (BC-VI-007)', () => {
       document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
     expect(rows).toHaveLength(1);
     expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it('recovers the first-row tab stop when a reload removes the selected task (345)', async () => {
+    let current = [A, B, C];
+    vi.spyOn(api, 'tasks').mockImplementation(async () =>
+      listPage(current, [], false));
+    vi.spyOn(api, 'task').mockResolvedValue({
+      task: {
+        ...B, contract: 'contract-for-B', contractTruncated: false,
+        authorContext: 'a', authorContextTruncated: false, scope: [],
+        verification: null, review: null, history: [],
+      } as unknown as TaskDetail,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    await user.click(await screen.findByText('Beta task'));
+    expect(await screen.findByText('contract-for-B')).toBeInTheDocument();
+
+    current = [A, C];
+    fireEvent(window, new Event('sg:api-reload'));
+
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(2));
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(rows[0].tabIndex).toBe(0);
+    expect(rows[0].id).toBe(`task-row-${A.id}`);
+    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    for (const el of document.querySelectorAll('[aria-controls]')) {
+      expect(document.getElementById(el.getAttribute('aria-controls') as string))
+        .not.toBeNull();
+    }
   });
 
   it('keyboard: Enter on the tab stop opens the detail with the full id visible (BC-VI-014)', async () => {

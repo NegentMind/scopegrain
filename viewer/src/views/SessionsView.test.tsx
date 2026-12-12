@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type SessionSummary } from '@/lib/api';
@@ -403,5 +403,108 @@ describe('SessionsView malformed surfacing', () => {
       expect(document.getElementById('session-detail')).toBeNull());
     const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
     expect(document.activeElement).toBe(row);
+  });
+
+  it('keeps aria-controls resolving to the panel while its detail loads (345)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockImplementation(
+      () => new Promise(() => undefined));
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
+    expect(row).toHaveAttribute('aria-controls', 'session-detail');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    // The panel container must exist in every detail state, so the
+    // controls reference never dangles at an absent element.
+    expect(document.getElementById('session-detail')).not.toBeNull();
+  });
+
+  it('keeps aria-controls resolving to the panel when its detail fails (345)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockRejectedValue(new Error('boom'));
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+
+    expect(await screen.findByText(/boom/)).toBeInTheDocument();
+    const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
+    expect(row).toHaveAttribute('aria-controls', 'session-detail');
+    expect(document.getElementById('session-detail')).not.toBeNull();
+  });
+
+  it('recovers the first-row tab stop when a reload removes the selected session (345)', async () => {
+    const newer: SessionSummary = { ...SESSION, id: 'e'.repeat(64) };
+    let current = [SESSION, newer];
+    vi.spyOn(api, 'sessions').mockImplementation(async () => ({
+      sessions: current, malformed: [], truncated: false,
+    }));
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        ...SESSION,
+        events: [{
+          action: 'start', evidence: 'opened', context: 'ctx',
+          at: '2026-01-01T00:00:00.000Z',
+        }],
+      } as unknown as Awaited<ReturnType<typeof api.session>>['session'],
+      resumeContext: undefined,
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
+    expect(await screen.findByText('ctx')).toBeInTheDocument();
+
+    current = [newer];
+    fireEvent(window, new Event('sg:api-reload'));
+
+    await waitFor(() => expect(
+      document.querySelectorAll('[data-slot="selectable-row"]'),
+    ).toHaveLength(1));
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tabIndex).toBe(0);
+    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    for (const el of document.querySelectorAll('[aria-controls]')) {
+      expect(document.getElementById(el.getAttribute('aria-controls') as string))
+        .not.toBeNull();
+    }
+  });
+
+  it('returns focus to the origin row when closing with the Close button (345)', async () => {
+    vi.spyOn(api, 'sessions').mockResolvedValue({
+      sessions: [SESSION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'session').mockResolvedValue({
+      session: {
+        ...SESSION,
+        events: [{
+          action: 'start', evidence: 'opened', context: 'ctx',
+          at: '2026-01-01T00:00:00.000Z',
+        }],
+      } as unknown as Awaited<ReturnType<typeof api.session>>['session'],
+      resumeContext: undefined,
+    });
+    const user = userEvent.setup();
+    renderSessions();
+
+    const row = (await screen.findByText(SESSION_ID.slice(0, 8)))
+      .closest('tr') as HTMLElement;
+    await user.click(screen.getByText(SESSION_ID.slice(0, 8)));
+    expect(await screen.findByText('ctx')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Close$/ }));
+
+    await waitFor(() =>
+      expect(document.getElementById('session-detail')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 });
