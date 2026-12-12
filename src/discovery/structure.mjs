@@ -809,6 +809,28 @@ export function readStructureIndex(ctx) {
   return doc;
 }
 
+// 707: faithful, detached copy of the persisted import-resolution
+// declaration (`graph.unresolvedLanguages` +
+// `graph.languages[lang].importResolution`, 276). Never recomputed:
+// pre-276 indexes and corrupt entries degrade to an empty declaration
+// instead of throwing or inventing modes.
+export function structureGraphDeclaration(index) {
+  const g = index?.graph;
+  const unresolvedLanguages = Array.isArray(g?.unresolvedLanguages)
+    ? g.unresolvedLanguages.filter((l) => typeof l === 'string') : [];
+  const languages = {};
+  if (g?.languages !== null && typeof g?.languages === 'object'
+      && !Array.isArray(g.languages)) {
+    for (const [lang, entry] of Object.entries(g.languages)) {
+      if (entry !== null && typeof entry === 'object'
+          && typeof entry.importResolution === 'string') {
+        languages[lang] = { importResolution: entry.importResolution };
+      }
+    }
+  }
+  return { languages, unresolvedLanguages };
+}
+
 // Stored-index-only view for callers that opt out of the live rescan
 // (context --no-structure). Reports what the persisted index recorded,
 // never what the tree currently holds: stale stays null because nothing
@@ -832,6 +854,7 @@ export function storedStructureStatus(ctx) {
       lines: stored.totals.lines,
       languages: Object.keys(stored.languages).length,
       filesTruncated: stored.filesTruncated,
+      graph: structureGraphDeclaration(stored),
     },
     liveFiles: null,
   };
@@ -922,6 +945,7 @@ export function structureStatus(ctx, { debounceMs = 0 } = {}) {
       lines: stored.totals.lines,
       languages: Object.keys(stored.languages).length,
       filesTruncated: stored.filesTruncated,
+      graph: structureGraphDeclaration(stored),
     },
     liveFiles: live.totals.files,
   };

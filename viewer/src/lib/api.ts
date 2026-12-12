@@ -603,6 +603,13 @@ export interface GraphFiles {
     generatedAt?: string | null;
     statOnly?: boolean | null;
     filesTruncated?: boolean;
+    // 707: persisted import-resolution bias from the structure index
+    // (276) — `unresolvedLanguages` are the external-only ones.
+    // Optional: absent on legacy payloads / when no index is present.
+    graph?: {
+      languages: Record<string, { importResolution: string }>;
+      unresolvedLanguages: string[];
+    };
   };
   goals: {
     id: string;

@@ -536,6 +536,17 @@ function FileImpactSection({
           {t('graph.indexFilesTruncated')}
         </p>
       ) : null}
+      {indexPresent
+      && (meta?.index.graph?.unresolvedLanguages ?? []).length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('graph.unresolvedLanguages').replace('{langs}',
+            (meta?.index.graph?.unresolvedLanguages ?? []).map((lang) => {
+              const mode = meta?.index.graph?.languages[lang]
+                ?.importResolution;
+              return mode ? `${lang}: ${mode}` : lang;
+            }).join(', '))}
+        </p>
+      ) : null}
       {meta !== null
       && (meta.worklogTail.progress.truncated
         || meta.worklogTail.activity.truncated) ? (

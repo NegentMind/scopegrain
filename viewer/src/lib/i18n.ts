@@ -512,6 +512,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.matched': '{n} indexed',
     'graph.filesTruncated': 'file list capped — more paths exist',
     'graph.indexFilesTruncated': 'structure index capped — some files are not listed',
+    'graph.unresolvedLanguages':
+      'import resolution external-only (internal edges unresolved): {langs}',
     'graph.logTruncated':
       'Recorded log tail reached — older file paths may be missing.',
     'graph.logMalformed': '({n} malformed entries skipped)',
@@ -1285,6 +1287,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.matched': '{n} indexados',
     'graph.filesTruncated': 'lista recortada — hay más rutas',
     'graph.indexFilesTruncated': 'índice estructural recortado — faltan rutas',
+    'graph.unresolvedLanguages':
+      'resolución de imports solo externa (aristas internas sin resolver): {langs}',
     'graph.logTruncated':
       'Cola del registro alcanzada — pueden faltar rutas más antiguas.',
     'graph.logMalformed': '({n} entradas malformadas omitidas)',

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  readStructureIndex, scanStructure, structureStatus, writeStructureIndex,
+  readStructureIndex, scanStructure, storedStructureStatus,
+  structureStatus, writeStructureIndex,
 } from '../src/discovery/structure.mjs';
 import { run } from '../src/cli.mjs';
 import {
@@ -112,6 +113,28 @@ test('index persists under state/cache and round-trips', () => {
     // A file write flips staleness.
     writeFile(dir, 'new-src.js', 'export {};\n');
     assert.equal(structureStatus(ctx).stale, true);
+  } finally { cleanup(dir); }
+});
+
+test('status summaries expose the persisted resolution bias (707)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    writeFile(dir, 'csapp/Program.cs',
+      'using System;\nclass Program {}\n');
+    const idx = scanStructure(dir);
+    writeStructureIndex(ctx, idx);
+    assert.equal(idx.graph.languages.csharp.importResolution,
+      'external-only');
+    // Both the live status (context packet default path) and the
+    // stored-index status (--no-structure path) carry the declaration
+    // verbatim — context-packet projects this summary unchanged.
+    for (const status of [structureStatus(ctx), storedStructureStatus(ctx)]) {
+      assert.deepEqual(status.summary.graph, idx.graph);
+      assert.equal(
+        status.summary.graph.languages.csharp.importResolution,
+        'external-only');
+      assert.ok(status.summary.graph.unresolvedLanguages.includes('csharp'));
+    }
   } finally { cleanup(dir); }
 });
 

@@ -82,6 +82,51 @@ test('graph files: scope match, recorded files, no invented paths', () => {
   } finally { cleanup(dir); }
 });
 
+test('graph files: exposes persisted import-resolution bias (707)', () => {
+  const { dir, ctx } = baseFixture();
+  try {
+    const graph = {
+      languages: {
+        csharp: { importResolution: 'external-only' },
+        javascript: { importResolution: 'relative-path' },
+      },
+      unresolvedLanguages: ['csharp'],
+    };
+    writeStructureIndex(ctx, { ...INDEX, graph });
+    createTask(ctx, {
+      title: 'T', contract: 'c', authorContext: 'a', scope: ['src/core'],
+    });
+    const q = createApiQueries(ctx);
+    const out = q.graphFiles({ limit: 100, offset: 0 });
+    // Faithful copy of the persisted declaration — an external-only
+    // language is visible without rescanning or recomputing the index.
+    assert.deepEqual(out.index.graph, graph);
+    // The exposed copy is detached: mutating it must not poison the
+    // persisted declaration served by the next call.
+    out.index.graph.unresolvedLanguages.push('ruby');
+    out.index.graph.languages.csharp.importResolution = 'relative-path';
+    assert.deepEqual(q.graphFiles({ limit: 100, offset: 0 }).index.graph,
+      graph);
+    // Edges/metrics projections are untouched by the additive field:
+    // task nodes keep exactly the pre-707 shape.
+    assert.deepEqual(Object.keys(out.tasks[0]).sort(),
+      ['files', 'filesTruncated', 'goalIds', 'id', 'planKey',
+        'scope', 'state', 'title']);
+  } finally { cleanup(dir); }
+});
+
+test('graph files: legacy index without graph exposes empty bias (707)', () => {
+  const { dir, ctx } = baseFixture();
+  try {
+    // INDEX predates 276: no `graph` key at all. The additive surface
+    // degrades to an honest empty declaration, never invented modes.
+    writeStructureIndex(ctx, INDEX);
+    const out = createApiQueries(ctx).graphFiles({ limit: 100, offset: 0 });
+    assert.deepEqual(out.index.graph,
+      { languages: {}, unresolvedLanguages: [] });
+  } finally { cleanup(dir); }
+});
+
 test('graph files: absent index degrades honestly', () => {
   const { dir, ctx } = baseFixture();
   try {

@@ -382,6 +382,27 @@ describe('GraphView malformed surfacing', () => {
       .toBeInTheDocument();
   });
 
+  it('shows the external-only resolution bias in file impact (707)', async () => {
+    mockGraphApis();
+    vi.mocked(api.graphFiles).mockImplementation(async () => {
+      const payload = graphFiles();
+      payload.index.graph = {
+        languages: {
+          csharp: { importResolution: 'external-only' },
+          javascript: { importResolution: 'relative-path' },
+        },
+        unresolvedLanguages: ['csharp'],
+      };
+      return payload;
+    });
+    renderGraph();
+
+    expect(await screen.findByText(/csharp: external-only/))
+      .toBeInTheDocument();
+    // Resolved languages are not declared unresolved.
+    expect(screen.queryByText(/javascript: relative-path/)).toBeNull();
+  });
+
   it('notes a capped structure index in file impact (BC-VD-006)', async () => {
     mockGraphApis();
     vi.mocked(api.graphFiles).mockImplementation(async () => {
