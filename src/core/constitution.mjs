@@ -5,6 +5,11 @@
 // principle or material expansion, PATCH = clarification only. The bump
 // must be declared and is checked against the stored history. Complexity
 // tracking counts principles and gates so growth stays visible.
+// This JSON file is the single machine source of truth (version,
+// principles, history). The human companion constitution.md (catalog
+// rule resources/core/rules/constitution.md) carries reasons and the
+// principle-to-rule mapping; on conflict over version/statements the
+// JSON prevails. See that rule's "Boundary" section.
 
 import fs from 'node:fs';
 import { err } from './errors.mjs';

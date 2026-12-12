@@ -1122,7 +1122,11 @@ scopegrain constitution show|set --project PATH [--input FILE]
 `stories` renders `tasks.md` per user-story (`T###`, `[P]`, phases).
 `clarify` records dated, create-only clarification sessions on the spec.
 `constitution` manages the versioned constitution (semver + complexity
-tracking).
+tracking). The resulting `constitution.json` is the machine-readable
+source of truth (version, principles, history); the `constitution.md`
+companion of the `constitution` rule carries reasons and the
+principle-to-rule mapping, and the JSON prevails on version/statement
+conflicts.
 
 ### helper install / helper list
 

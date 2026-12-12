@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createTask } from '../src/core/tasks.mjs';
 import { evaluateConvergence, recordConvergence } from '../src/core/converge.mjs';
 import {
@@ -145,6 +146,25 @@ test('B5 constitution: semver bumps enforced, history + complexity', () => {
     assert.equal(v2.history.length, 2);
     assert.equal(getConstitution(ctx).version, '2.0.0');
   } finally { cleanup(dir); }
+});
+
+test('B5b constitution boundary: JSON source of truth, MD companion (EN/ES + template)', () => {
+  const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  const en = read('resources/core/rules/constitution.md');
+  const es = read('resources/i18n/es/rules/constitution.md');
+  const tpl = read('templates/project-constitution.md');
+  // EN: JSON owns version/statements/history; JSON prevails on conflict.
+  assert.match(en, /constitution\.json/);
+  assert.match(en, /source of truth/);
+  assert.match(en, /JSON prevails/);
+  assert.match(en, /constitution set/);
+  // ES mirror declares the same boundary (parity of the reconciled slice).
+  assert.match(es, /constitution\.json/);
+  assert.match(es, /fuente de verdad/);
+  assert.match(es, /prevalece el JSON/);
+  // Template points adopters at the JSON source and the sync duty.
+  assert.match(tpl, /constitution\.json/);
+  assert.match(tpl, /Source of truth/);
 });
 
 test('B6 story tasks: T###, [P] and US-grouped phases render', () => {

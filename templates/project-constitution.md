@@ -9,6 +9,11 @@
 > project's Scopegrain configuration directory (by default
 > `.scopegrain/constitution.md`). Principles state what the project
 > holds; the mapped catalog rule remains sole authority for how.
+> **Source of truth:** `constitution.json` in the same configuration
+> directory (managed by `scopegrain constitution set`) owns the
+> version, principle statements and amendment history. Keep
+> **Version** above equal to its `version` — on conflict the JSON
+> prevails; this file carries reasons and mapping rationale only.
 
 ## Principles
 

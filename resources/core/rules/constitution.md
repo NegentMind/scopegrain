@@ -21,7 +21,14 @@ It lives in the project's configuration directory as
 instantiated from `templates/project-constitution.md`. Catalog rules
 hang from its principles: a principle names the area; the mapped rule
 supplies the operative constraints. Neither copy carries the other's
-authority.
+authority. The machine-readable source of truth for the version, the
+principle statements and the amendment history is `constitution.json`
+in the same configuration directory, written only through
+`scopegrain constitution set` (semver bump coherence enforced in
+code); this Markdown document is its human companion — see
+"Boundary with `constitution.json`" below. On any conflict over
+version or principle statements, the JSON prevails and the companion
+is corrected to match it.
 
 ## Rules
 
@@ -122,3 +129,23 @@ the existing authorities instead of restating them. Advanced-tier
 rules (for example `frontend-web.md`, `durability.md`) map the same
 way when a project adopts them: one row per principle, one governing
 rule per area.
+
+## Boundary with `constitution.json` — one source, one companion
+
+| Slice | Sole authority | Consumer |
+|---|---|---|
+| Version, principle statements, amendment history, complexity | `constitution.json` via `scopegrain constitution set` (genesis `1.0.0`/`major`; bump coherence enforced in `src/core/constitution.mjs`) | CLI `constitution show`, `GET /api/constitution` |
+| Reasons per principle, principle-to-rule mapping rationale, contradiction narrative | this companion (`constitution.md`, from `templates/project-constitution.md`) | human and agent readers of the governing prose |
+
+- **Must:** adopt both halves in the same recorded decision (rule 1):
+  the companion prose and the JSON genesis. Keep the companion's
+  declared version equal to the JSON `version`; citations under rule 5
+  name the JSON version when `constitution.json` exists.
+- **Must not:** treat a companion without `constitution.json` as
+  machine-visible (`constitution show` and the API still report no
+  constitution), or edit statements/version in the companion alone and
+  claim the code-enforced history moved.
+- **Why:** the JSON schema cannot carry reasons or mapping rationale
+  (closed keys), and prose cannot enforce semver/bump coherence;
+  splitting authority by slice — with JSON prevailing on the overlap —
+  keeps exactly one source for the overlapping facts.

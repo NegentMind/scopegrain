@@ -23,7 +23,14 @@ del proyecto como `constitution.md` (por defecto
 `templates/project-constitution.md`. Las reglas del catálogo cuelgan
 de sus principios: un principio nombra el área; la regla mapeada
 aporta las restricciones operativas. Ninguna copia lleva la autoridad
-de la otra.
+de la otra. La fuente de verdad legible por máquina para la versión,
+los enunciados de principios y el historial de enmiendas es
+`constitution.json` en el mismo directorio de configuración, escrito
+solo mediante `scopegrain constitution set` (coherencia de semver y
+bumps forzada en código); este documento Markdown es su companion
+humano —ver «Frontera con `constitution.json`» más abajo—. Ante
+cualquier conflicto sobre versión o enunciados, prevalece el JSON y
+el companion se corrige para coincidir con él.
 
 ## Reglas
 
@@ -133,3 +140,25 @@ proyecto adoptante parta de las autoridades existentes en lugar de
 repetirlas. Las reglas del tier avanzado (por ejemplo `frontend-web.md`,
 `durability.md`) se mapean igual cuando un proyecto las adopta: una
 fila por principio, una regla gobernante por área.
+
+## Frontera con `constitution.json` — una fuente, un companion
+
+| Fragmento | Autoridad única | Consumidor |
+|---|---|---|
+| Versión, enunciados de principios, historial de enmiendas, complejidad | `constitution.json` vía `scopegrain constitution set` (origen `1.0.0`/`major`; coherencia de bumps forzada en `src/core/constitution.mjs`) | CLI `constitution show`, `GET /api/constitution` |
+| Motivos por principio, justificación del mapeo principio-regla, narrativa de contradicción | este companion (`constitution.md`, desde `templates/project-constitution.md`) | lectores humanos y agentes de la prosa gobernante |
+
+- **Debe:** adoptar ambas mitades en la misma decisión registrada
+  (regla 1): la prosa companion y el origen JSON. Mantener la versión
+  declarada del companion igual a la `version` del JSON; las citas de
+  la regla 5 nombran la versión del JSON cuando existe
+  `constitution.json`.
+- **No debe:** tratar un companion sin `constitution.json` como
+  visible por máquina (`constitution show` y la API siguen declarando
+  que no hay constitution), ni editar enunciados/versión solo en el
+  companion y afirmar que el historial forzado en código se movió.
+- **Por qué:** el esquema JSON no puede llevar motivos ni justificación
+  de mapeo (claves cerradas), y la prosa no puede forzar coherencia de
+  semver/bumps; repartir la autoridad por fragmento —con prevalencia
+  del JSON en el solape— mantiene exactamente una fuente para los
+  hechos compartidos.
