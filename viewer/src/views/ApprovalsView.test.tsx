@@ -254,6 +254,43 @@ describe('ApprovalsView history rendering', () => {
     expect(window.location.hash).toContain(`#/tasks/${taskTargetId}`);
   });
 
+  it('declares the spec absence for specId null without breaking focus (338, BC-VI-009)', async () => {
+    const taskTargetId = '99999999-9999-4999-8999-999999999999';
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({
+      approval: {
+        ...DETAIL,
+        target: {
+          kind: 'task', id: taskTargetId, digest: 'e'.repeat(64),
+        },
+        specId: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    expect(await screen.findByRole('button', {
+      name: `Open task: ${taskTargetId}`,
+    })).toBeInTheDocument();
+    const detail = document.getElementById(`approval-detail-${APPROVAL_ID}`);
+    expect(detail).not.toBeNull();
+    // Declared absence, not a silent omission: the detail states the
+    // spec binding is none for this non-spec target.
+    expect(detail?.textContent).toMatch(/Spec\s*—/);
+    // BC-VI-009 focus behavior is unchanged for the null case: fresh
+    // open focuses the region and Escape returns focus to the row.
+    await waitFor(() => expect(document.activeElement).toBe(detail));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(document.getElementById(`approval-detail-${APPROVAL_ID}`)).toBeNull());
+    const row = screen.getByText(APPROVAL_ID.slice(0, 8)).closest('tr');
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
   it('never claims a copy the clipboard denied (BC-VI-022)', async () => {
     vi.spyOn(api, 'approvals').mockResolvedValue({
       approvals: [SUMMARY], malformed: [], truncated: false,
@@ -322,6 +359,69 @@ describe('ApprovalsView history rendering', () => {
 
     expect(await screen.findByText('No answers recorded.'))
       .toBeInTheDocument();
+  });
+
+  it('falls back to the API-derived answers when history is empty (338)', async () => {
+    const fallbackDetail: ApprovalRecord = {
+      ...DETAIL,
+      history: [],
+      answers: [
+        {
+          at: '2026-01-02T00:00:00.000Z', event: 'answered', revision: 1,
+          status: 'approved', actor: 'fallback-ana', answer: 'approve',
+          comment: 'fallback comment',
+        },
+      ],
+    };
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: fallbackDetail });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    // An empty/absent history must not discard answers the API did
+    // return in its derived `answers` array.
+    expect(await screen.findByText('fallback-ana')).toBeInTheDocument();
+    expect(screen.getByText('fallback comment')).toBeInTheDocument();
+    expect(screen.queryByText('No answers recorded.'))
+      .not.toBeInTheDocument();
+  });
+
+  it('prefers history answers over the derived answers array (338)', async () => {
+    const precedenceDetail: ApprovalRecord = {
+      ...DETAIL,
+      history: [
+        DETAIL.history[0],
+        {
+          at: '2026-01-02T00:00:00.000Z', event: 'answered', revision: 1,
+          status: 'approved', actor: 'history-ana', answer: 'approve',
+          comment: 'history comment',
+        },
+      ],
+      answers: [
+        {
+          at: '2026-01-02T00:00:00.000Z', event: 'answered', revision: 1,
+          status: 'approved', actor: 'derived-ana', answer: 'approve',
+          comment: 'derived comment',
+        },
+      ],
+    };
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: precedenceDetail });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    expect(await screen.findByText('history-ana')).toBeInTheDocument();
+    expect(screen.getByText('history comment')).toBeInTheDocument();
+    expect(screen.queryByText('derived-ana')).not.toBeInTheDocument();
+    expect(screen.queryByText('derived comment')).not.toBeInTheDocument();
   });
 
   it('shows the empty state plus the malformed note when only malformed approvals exist', async () => {

@@ -7,7 +7,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPlan } from '../src/core/bootstrap.mjs';
+import { prepareArtifact } from '../src/core/artifacts.mjs';
+import { preparePlan } from '../src/core/plans.mjs';
 import { prepareSpecification } from '../src/core/specifications.mjs';
+import { createTask } from '../src/core/tasks.mjs';
 import {
   answerApproval, describeApprovalTarget, prepareApproval,
 } from '../src/core/approvals.mjs';
@@ -32,6 +35,13 @@ function makeSpec(ctx, dir, title) {
 function makeApproval(ctx, dir, specId) {
   const { target } = describeApprovalTarget(ctx,
     { kind: 'artifact', artifactKind: 'spec', id: specId });
+  const p = prepareApproval(ctx, { target });
+  applyPlan(dir, [p.file]);
+  return p.approval;
+}
+
+function makeTargetApproval(ctx, dir, targetInput) {
+  const { target } = describeApprovalTarget(ctx, targetInput);
   const p = prepareApproval(ctx, { target });
   applyPlan(dir, [p.file]);
   return p.approval;
@@ -116,6 +126,69 @@ test('approvals list/detail expose real history answers, not fabricated zeros', 
     assert.deepEqual(rec.options.map((o) => o.id), ['approve', 'reject']);
     assert.ok(typeof rec.question === 'string' && rec.question.length > 0);
     assert.ok(typeof rec.notice === 'string' && rec.notice.length > 0);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+test('approvals expose specId null for non-spec targets; list carries no history (338)', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  const srv = await serve(dir);
+  try {
+    const task = createTask(ctx, {
+      title: 'Task target', contract: 'C', authorContext: 'fixture',
+      scope: ['src/a'],
+    });
+    const plan = preparePlan(ctx, {
+      key: 'manual-plan', title: 'Plan target', authorContext: 'fixture',
+      tasks: [{ key: 'a', title: 'A', contract: 'C', scope: ['src/a'] }],
+    });
+    applyPlan(dir, plan.files);
+    const research = prepareArtifact(ctx, 'research',
+      { title: 'Research', body: 'operator note' });
+    applyPlan(dir, [research.file]);
+
+    const taskApproval = makeTargetApproval(ctx, dir,
+      { kind: 'task', id: task.id });
+    const planApproval = makeTargetApproval(ctx, dir,
+      { kind: 'plan', id: plan.plan.key });
+    const researchApproval = makeTargetApproval(ctx, dir,
+      { kind: 'artifact', artifactKind: 'research', id: research.artifact.id });
+    const expected = [
+      [taskApproval, 'task'],
+      [planApproval, 'plan'],
+      [researchApproval, 'artifact'],
+    ];
+
+    const list = await srv.get('/api/approvals');
+    assert.equal(list.status, 200);
+    for (const [approval, kind] of expected) {
+      const row = list.body.approvals.find((x) => x.id === approval.id);
+      assert.ok(row, `${kind} approval is listed`);
+      assert.equal(row.target.kind, kind);
+      // Non-spec targets declare specId null — never a fabricated id.
+      assert.ok('specId' in row, `${kind} row declares specId`);
+      assert.equal(row.specId, null);
+      // List whitelist: summary rows carry no history (nor any other
+      // detail-only field beyond the declared summary shape).
+      assert.equal('history' in row, false);
+      assert.deepEqual(Object.keys(row).sort(), [
+        'answers', 'answersCount', 'createdAt', 'id', 'revision',
+        'specId', 'status', 'target', 'updatedAt',
+      ]);
+
+      const detail = await srv.get(`/api/approvals/${approval.id}`);
+      assert.equal(detail.status, 200);
+      const rec = detail.body.approval;
+      assert.ok('specId' in rec, `${kind} detail declares specId`);
+      assert.equal(rec.specId, null);
+      // Pending non-spec approvals invent no answers in the detail.
+      assert.equal(rec.history.length, 1);
+      assert.equal(rec.history[0].event, 'created');
+      assert.deepEqual(rec.answers, []);
+      assert.equal(rec.answersCount, 0);
+    }
   } finally {
     await srv.close();
     cleanup(dir);

@@ -70,11 +70,12 @@ function ApprovalDetail({
   if (!a) return null;
   // The stored record carries answers in `history`: entry 0 is the
   // `created` event, the rest are `answered` (actor/answer/comment).
-  // Prefer history so the detail renders even against a payload whose
-  // derived `answers` array is absent.
+  // History answered entries win when present; otherwise fall back to
+  // the API-derived `answers` array only when it really is an array —
+  // the detail never fabricates answers the API did not return.
   const history = Array.isArray(a.history) ? a.history : [];
   const answered = history.filter((h) => h.event === 'answered');
-  const answers = answered.length > 0 || history.length === 0
+  const answers = answered.length > 0
     ? answered
     : (Array.isArray(a.answers) ? a.answers : answered);
   return (
@@ -129,7 +130,7 @@ function ApprovalDetail({
                 <span className="font-mono break-all"> · {a.target.id}</span>
               )
             ) : null}
-            {a.specId ? <>{' · '}{t('tasks.spec')} <span className="break-all">{a.specId}</span></> : ''}
+            {a.specId ? <>{' · '}{t('tasks.spec')} <span className="break-all">{a.specId}</span></> : <>{' · '}{t('tasks.spec')} <span>{t('common.none')}</span></>}
           </CardDescription>
           {a.target?.digest ? (
             <p className="mt-1 flex items-center gap-1 font-mono text-xs text-muted-foreground">
