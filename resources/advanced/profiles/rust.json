@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "rust",
-  "description": "Opt-in native ownership and async concerns; no assumed crate or command.",
+  "description": "Opt-in native ownership and async concerns; no assumed crate or command. Playbooks start paused (approval-first): selecting this profile executes nothing; playbooks run only on explicit operator approval or via a registered event/external-program trigger.",
   "skills": ["security-and-hardening", "test-driven-development"],
   "rules": ["safety", "concurrency-async", "core-engine"],
   "references": ["testing-patterns", "architecture"],

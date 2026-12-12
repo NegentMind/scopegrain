@@ -81,3 +81,11 @@ pass and applies phases in order. Per-phase iteration numbers are
 advisory budgets (compare `budgetDefaults.maxIterations` for the
 recorded-operations equivalent); the lifecycle machine is the only
 authority on which transitions are legal.
+
+## Catalog profiles: paused start
+
+Catalog `profile` entries (kind `profile`) never execute on selection:
+playbooks start paused (approval-first) and run only on explicit
+operator approval or via a registered event/external-program trigger.
+Paused/resumed are declared plan states, never a pause of the human
+process.

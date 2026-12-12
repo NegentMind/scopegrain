@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.19",
+  "version": "0.1.20",
   "entries": [
     {
       "kind": "command",
@@ -1590,36 +1590,36 @@
       "kind": "profile",
       "id": "core",
       "path": "resources/core/profiles/core.json",
-      "description": "General engineering; no assumed stack or external tool.",
+      "description": "General engineering; no assumed stack or external tool. Starts paused (approval-first); runs only on explicit approval or a registered event/external-program trigger.",
       "tier": "core",
-      "sha256": "332c9bd38405d12ade01acd9e62c29e17efeb1449ff25a1a794a11680e69ad2a"
+      "sha256": "6a50cead392422d9aa9682a2983fd71a10118d35ec9415869f157cf55293db25"
     },
     {
       "kind": "profile",
       "id": "web",
       "path": "resources/advanced/profiles/web.json",
-      "description": "Opt-in web interface inspection and performance.",
+      "description": "Opt-in web interface inspection and performance. Starts paused (approval-first); runs only on explicit approval or a registered event/external-program trigger.",
       "tier": "advanced"
     },
     {
       "kind": "profile",
       "id": "rust",
       "path": "resources/advanced/profiles/rust.json",
-      "description": "Opt-in Rust ownership and asynchronous-runtime concerns.",
+      "description": "Opt-in Rust ownership and asynchronous-runtime concerns. Starts paused (approval-first); runs only on explicit approval or a registered event/external-program trigger.",
       "tier": "advanced"
     },
     {
       "kind": "profile",
       "id": "python",
       "path": "resources/advanced/profiles/python.json",
-      "description": "Opt-in Python SDK and binding concerns.",
+      "description": "Opt-in Python SDK and binding concerns. Starts paused (approval-first); runs only on explicit approval or a registered event/external-program trigger.",
       "tier": "advanced"
     },
     {
       "kind": "profile",
       "id": "database",
       "path": "resources/advanced/profiles/database.json",
-      "description": "Opt-in persistence, indexing and query semantics.",
+      "description": "Opt-in persistence, indexing and query semantics. Starts paused (approval-first); runs only on explicit approval or a registered event/external-program trigger.",
       "tier": "advanced"
     },
     {

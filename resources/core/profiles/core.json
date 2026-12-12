@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "core",
-  "description": "General engineering without a required stack or external service.",
+  "description": "General engineering without a required stack or external service. Playbooks start paused (approval-first): selecting this profile executes nothing; playbooks run only on explicit operator approval or via a registered event/external-program trigger. Paused/resumed are declared plan states, never a pause of the human process.",
   "skills": [
     "contract-execution",
     "independent-review",

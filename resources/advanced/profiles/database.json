@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "database",
-  "description": "Opt-in storage, index and query contracts; no product-specific semantics.",
+  "description": "Opt-in storage, index and query contracts; no product-specific semantics. Playbooks start paused (approval-first): selecting this profile executes nothing; playbooks run only on explicit operator approval or via a registered event/external-program trigger.",
   "skills": ["security-and-hardening", "systematic-debugging"],
   "rules": ["safety", "durability", "indexes", "query-dsl"],
   "references": ["architecture", "testing-patterns", "performance-checklist"],

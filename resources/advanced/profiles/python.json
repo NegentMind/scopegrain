@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "python",
-  "description": "Opt-in Python API and native boundary inspection.",
+  "description": "Opt-in Python API and native boundary inspection. Playbooks start paused (approval-first): selecting this profile executes nothing; playbooks run only on explicit operator approval or via a registered event/external-program trigger.",
   "skills": ["code-review-and-quality", "test-driven-development"],
   "rules": ["safety", "python-bindings", "api-contract"],
   "references": ["python-sdk", "testing-patterns"],

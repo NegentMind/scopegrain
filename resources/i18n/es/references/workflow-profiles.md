@@ -83,3 +83,11 @@ iteración por fase son presupuestos orientativos (comparar con
 `budgetDefaults.maxIterations` para el equivalente en operaciones
 registradas); la máquina del ciclo de vida es la única autoridad sobre qué
 transiciones son legales.
+
+## Perfiles de catálogo: arranque pausado
+
+Las entradas `profile` del catálogo (kind `profile`) nunca se ejecutan
+al seleccionarlas: los playbooks arrancan pausados (approval-first) y
+solo corren con aprobación explícita del operador o mediante un
+disparador de evento/programa externo registrado. Pausado/reanudado
+son estados declarados del plan, nunca una pausa del proceso humano.

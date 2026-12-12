@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "web",
-  "description": "Opt-in browser-facing review; does not install a browser or framework.",
+  "description": "Opt-in browser-facing review; does not install a browser or framework. Playbooks start paused (approval-first): selecting this profile executes nothing; playbooks run only on explicit operator approval or via a registered event/external-program trigger.",
   "skills": ["performance-optimization", "security-and-hardening"],
   "rules": ["safety", "frontend-web", "js-ecosystem"],
   "references": ["frontend-web", "accessibility-checklist", "performance-checklist"],
