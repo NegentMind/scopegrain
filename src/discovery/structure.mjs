@@ -43,6 +43,9 @@ const SKIP_DIRS = new Set([
   '.venv', 'env', 'Pods', 'DerivedData', '.next', '.nuxt', '.output',
   '.turbo', '.cache', '.parcel-cache', '.scopegrain',
   'legacy', 'tmp', 'temp', '.tmp',
+  // 277 (F14): Elixir/Haskell/Zig/bower dependency+build output.
+  'deps', '_build', 'dist-newstyle', '.stack-work', 'bower_components',
+  'zig-cache', 'zig-out',
 ]);
 
 const BINARY_EXTS = new Set([
@@ -79,6 +82,7 @@ const LANG = {
   ex: 'elixir', exs: 'elixir', erl: 'erlang', hrl: 'erlang',
   hs: 'haskell', clj: 'clojure', cljs: 'clojure',
   zig: 'zig', nim: 'nim', d: 'd', sol: 'solidity',
+  wl: 'mathematica', wls: 'mathematica',
 };
 
 const CODE_LANGS = new Set([
@@ -88,6 +92,9 @@ const CODE_LANGS = new Set([
   'graphql', 'vue', 'svelte', 'astro', 'elixir', 'erlang', 'haskell',
   'clojure', 'zig', 'nim', 'd', 'solidity', 'gradle', 'cmake', 'docker',
   'terraform',
+  // 281 (F19) refined buckets: content-decided MATLAB/Mathematica and the
+  // explicit ambiguous fallbacks for undecidable .h/.m files.
+  'matlab', 'mathematica', 'c-cpp-ambiguous', 'objc-matlab-ambiguous',
 ]);
 
 const LINE_COMMENT = {
@@ -99,6 +106,7 @@ const LINE_COMMENT = {
   toml: '#', ini: '#', docker: '#', cmake: '#', elixir: '#', perl: '#',
   nim: '#', terraform: '#', env: '#', cfg: '#',
   sql: '--', lua: '--', haskell: '--', erlang: '%',
+  matlab: '%', 'c-cpp-ambiguous': '//', 'objc-matlab-ambiguous': '//',
   html: '<!--', xml: '<!--', vue: '<!--', markdown: '<!--',
 };
 
@@ -159,6 +167,8 @@ const FN_RES = {
   shell: [/^\s*(?:function\s+)?\w+\s*\(\s*\)\s*\{/gm],
   powershell: [/\bfunction\s+\w+/gi],
   lua: [/\bfunction\s+[\w.:]+/g],
+  matlab: [/^\s*function\b/gm],
+  'c-cpp-ambiguous': 'c',
   sql: [/\b(?:create|CREATE)\s+(?:or\s+replace\s+)?(?:function|procedure)\b/gi],
 };
 
@@ -191,10 +201,190 @@ function countMatches(text, re) {
   return n;
 }
 
-// resolveImport: relative specifiers resolve to an internal file when the
-// target exists inside the scanned set; anything else is an external name
-// (first path segment / package). Returns {kind, ref}.
-function classifySpecifier(spec, rel, fileSet, relDir) {
+// 281 (F19): content heuristics for the ambiguous extensions. .h is shared
+// by C and C++; .m by Objective-C, MATLAB and Mathematica. Each side is
+// scored by distinct marker patterns hit (never raw counts in one file, so
+// a repeated token cannot dominate). A side wins only when it is the sole
+// side with markers; mixed or marker-less content stays in an explicit
+// ambiguous bucket — certainty is never invented from the extension alone.
+const CPP_MARKERS = [
+  /^\s*namespace\s+\w+\s*\{/m,
+  /\btemplate\s*</,
+  /\bclass\s+\w+[^;{}]*\{/,
+  /^\s*(?:public|private|protected)\s*:/m,
+  /\bstd::/,
+  /#include\s*<\s*(vector|string|iostream|memory|algorithm|map|unordered_map|set|unordered_set|optional|variant|functional|array|tuple|utility|stdexcept|thread|mutex|future|chrono|filesystem|cstdint|cstddef|cstdio|cstdlib|cstring)\s*>/,
+  /\bvirtual\b/,
+  /\bnullptr\b/,
+  /\bconstexpr\b/,
+  /\busing\s+namespace\b/,
+];
+const C_MARKERS = [
+  /#include\s*<\s*(stdio|stdlib|string|stdint|stddef|ctype|math|time|limits|assert|errno|float|locale|signal|setjmp|stdarg)\.h\s*>/,
+];
+const OBJC_MARKERS = [
+  /#import\b/,
+  /@(?:interface|implementation|end|property|synthesize|protocol|autoreleasepool)\b/,
+  /\bNS[A-Z]\w*/,
+  /NSLog\s*\(/,
+];
+const MATLAB_MARKERS = [
+  /^\s*%/m,
+  /^\s*function\b/m,
+  /\bdisp\s*\(/,
+  /\b(?:zeros|ones|eye|xlabel|ylabel|plot)\s*\(/,
+  /^\s*end\s*$/m,
+];
+const MATH_MARKERS = [
+  /\(\*/,
+  /\bBeginPackage\b/,
+  /::usage/,
+  /\w+::\w+/,
+  /:=(?!=)/,
+];
+
+function markerHits(text, markers) {
+  let n = 0;
+  for (const re of markers) { re.lastIndex = 0; if (re.test(text)) n += 1; }
+  return n;
+}
+
+// siblingHint: {cpp, c} — whether the header's own directory also holds
+// C++ (.cpp/.cc/.cxx/.hpp) or C (.c) sources. Used only when the header
+// content itself carries no marker on either side.
+function refineHeaderLang(text, siblingHint) {
+  const cpp = markerHits(text, CPP_MARKERS);
+  const c = markerHits(text, C_MARKERS);
+  const dual = /__cplusplus/.test(text); // dual-mode header: both sides
+  if (dual || (cpp > 0 && c > 0)) return 'c-cpp-ambiguous';
+  if (cpp > 0) return 'cpp';
+  if (c > 0) return 'c';
+  if (siblingHint.cpp && !siblingHint.c) return 'cpp';
+  if (siblingHint.c && !siblingHint.cpp) return 'c';
+  return 'c-cpp-ambiguous';
+}
+
+function refineMLang(text) {
+  const objc = markerHits(text, OBJC_MARKERS);
+  const matlab = markerHits(text, MATLAB_MARKERS);
+  const math = markerHits(text, MATH_MARKERS);
+  const sides = [objc > 0, matlab > 0, math > 0].filter(Boolean).length;
+  if (sides !== 1) return 'objc-matlab-ambiguous';
+  if (objc > 0) return 'objc';
+  if (matlab > 0) return 'matlab';
+  return 'mathematica';
+}
+
+// 276 (F13): import resolution per language where mechanical without a
+// network, declared in index.graph.languages. classifySpecifier returns
+// {kind:'internal'|'external', ref}. ctx carries the precomputed indexes:
+// fileSet, goModules ([{prefix, root}] longest-first), javaByBase
+// (basename-without-ext -> rels), and lang/relDir of the importing file.
+function rustModuleCandidates(base, segs) {
+  const joined = base ? `${base}/${segs.join('/')}` : segs.join('/');
+  return [`${joined}.rs`, `${joined}/mod.rs`];
+}
+
+function rustCrateBase(rel, relDir, fileSet) {
+  let dir = relDir;
+  for (;;) {
+    const cargo = dir ? `${dir}/Cargo.toml` : 'Cargo.toml';
+    if (fileSet.has(cargo)) {
+      const src = dir ? `${dir}/src` : 'src';
+      const hasSrc = [...fileSet].some((r) => r.startsWith(`${src}/`));
+      return hasSrc ? src : dir;
+    }
+    if (!dir) return null;
+    const parent = path.posix.dirname(dir);
+    dir = parent === '.' ? '' : parent;
+  }
+}
+
+function rustSelfBase(rel) {
+  const dir = path.posix.dirname(rel);
+  return dir === '.' ? '' : dir;
+}
+
+function rustSuperBase(rel) {
+  const self = rustSelfBase(rel);
+  const base = path.basename(rel);
+  if (base === 'mod.rs' && self) {
+    const parent = path.posix.dirname(self);
+    return parent === '.' ? '' : parent;
+  }
+  return self;
+}
+
+function classifyRust(spec, rel, ctx) {
+  const { fileSet } = ctx;
+  if (spec.startsWith('mod:')) {
+    const name = spec.slice(4);
+    const candidates = rustModuleCandidates(rustSelfBase(rel), [name]);
+    for (const c of candidates) {
+      if (fileSet.has(c)) return { kind: 'internal', ref: c };
+    }
+    return { kind: 'internal', ref: candidates[0] };
+  }
+  let base = null;
+  let segs = null;
+  if (spec.startsWith('crate::')) {
+    base = rustCrateBase(rel, ctx.relDir, fileSet);
+    segs = spec.slice('crate::'.length).split('::');
+  } else if (spec.startsWith('super::')) {
+    base = rustSuperBase(rel);
+    segs = spec.slice('super::'.length).split('::');
+  } else if (spec.startsWith('self::')) {
+    base = rustSelfBase(rel);
+    segs = spec.slice('self::'.length).split('::');
+  }
+  if (base === null || segs === null || segs.some((s) => s === '')) {
+    return null; // bare crate names (std::, external crates) stay external
+  }
+  const candidates = rustModuleCandidates(base, segs);
+  for (const c of candidates) {
+    if (fileSet.has(c)) return { kind: 'internal', ref: c };
+  }
+  return { kind: 'internal', ref: candidates[0] };
+}
+
+function classifyGo(spec, ctx) {
+  for (const mod of ctx.goModules) {
+    if (spec === mod.prefix || spec.startsWith(`${mod.prefix}/`)) {
+      const rest = spec.slice(mod.prefix.length).replace(/^\//, '');
+      const dirRef = mod.root
+        ? (rest ? `${mod.root}/${rest}` : mod.root)
+        : rest;
+      if (!dirRef) return null;
+      // Package-level edge: the ref is the package directory (Go imports
+      // packages, not files). Internal even when no .go file was indexed
+      // under it yet, mirroring the relative-path unresolved behavior.
+      return { kind: 'internal', ref: dirRef };
+    }
+  }
+  return null;
+}
+
+function classifyJava(spec, ctx) {
+  const byBase = ctx.javaByBase;
+  const lookup = (specPath) => {
+    const base = specPath.slice(specPath.lastIndexOf('/') + 1);
+    for (const rel of byBase.get(base) ?? []) {
+      const ext = rel.slice(rel.lastIndexOf('.') + 1);
+      if (rel === `${specPath}.${ext}` || rel.endsWith(`/${specPath}.${ext}`)) {
+        return rel;
+      }
+    }
+    return null;
+  };
+  const specPath = spec.replace(/\./g, '/');
+  const hit = lookup(specPath)
+    // Static imports name a member: com.example.Foo.method -> Foo.
+    ?? lookup(specPath.slice(0, specPath.lastIndexOf('/')));
+  return hit ? { kind: 'internal', ref: hit } : null;
+}
+
+function classifySpecifier(spec, rel, ctx) {
+  const { fileSet, relDir, lang } = ctx;
   if (spec.startsWith('./') || spec.startsWith('../')) {
     const target = path.posix.normalize(path.posix.join(relDir, spec));
     const candidates = [target, `${target}.ts`, `${target}.tsx`,
@@ -205,11 +395,41 @@ function classifySpecifier(spec, rel, fileSet, relDir) {
     }
     return { kind: 'internal', ref: target };
   }
+  if (lang === 'rust') {
+    const r = classifyRust(spec, rel, ctx);
+    if (r) return r;
+  } else if (lang === 'go') {
+    const g = classifyGo(spec, ctx);
+    if (g) return g;
+  } else if (lang === 'java' || lang === 'kotlin' || lang === 'scala') {
+    const j = classifyJava(spec, ctx);
+    if (j) return j;
+  }
   const pkg = spec.startsWith('@')
     ? spec.split('/').slice(0, 2).join('/')
     : spec.split('/')[0];
   return { kind: 'external', ref: pkg };
 }
+
+// Declared import-resolution bias per language (276): what the graph
+// resolves, and what stays external-only. 'none' = no extractor at all.
+const IMPORT_RESOLUTION = {
+  javascript: 'relative-path', typescript: 'relative-path',
+  vue: 'relative-path', svelte: 'relative-path', astro: 'relative-path',
+  python: 'relative-path',
+  rust: 'crate-relative (crate::/super::/self::/mod declarations)',
+  go: 'module-path (go.mod prefix)',
+  java: 'package-suffix (indexed class file by package path)',
+  kotlin: 'package-suffix (indexed class file by package path)',
+  scala: 'package-suffix (indexed class file by package path)',
+  csharp: 'external-only', ruby: 'external-only', php: 'external-only',
+  dart: 'external-only',
+};
+
+// `mod foo;` file-backed module declarations (276, Rust). Separate from
+// IMPORT_RES.rust so the captured names carry the 'mod:' marker that
+// classifyRust resolves against the declaring file's module directory.
+const RUST_MOD_RE = /^\s*(?:pub\s+)?mod\s+(\w+)\s*;/gm;
 
 // scanStructure(projectRoot): walks the tree and returns the complete
 // in-memory index {fingerprint, files, ...}. Pure — writes nothing.
@@ -290,6 +510,7 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
     warnings,
     totals: { files: files.length, bytes: 0, lines: 0 },
     languages: {},
+    graph: { languages: {}, unresolvedLanguages: [] },
     edges: { internal: 0, external: [] },
     top: { byBytes: [], byComplexity: [], fanIn: [], fanOut: [] },
     files: null,
@@ -307,6 +528,49 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
   const externalPkgs = new Set();
   let metricFiles = 0;
 
+  // 276 pre-passes over the inventory (no content reads except go.mod):
+  // Go module prefixes, Java/Kotlin/Scala class files by basename, and
+  // per-directory C/C++ sibling hints for the 281 header heuristic.
+  const goModules = [];
+  const javaByBase = new Map();
+  const dirSiblings = new Map();
+  for (const f of files) {
+    const base = path.posix.basename(f.rel);
+    if (base === 'go.mod' && f.bytes <= MAX_FILE_BYTES && f.bytes > 0) {
+      try {
+        const limited = readFileLimited(
+          resolveInside(root, f.rel, 'scan'), 64 * 1024);
+        if (!limited.exceeded) {
+          const text = decodeUtf8Strict(limited.content, 'SCAN_DECODE', f.rel);
+          const m = /^module\s+(\S+)/m.exec(text);
+          if (m) {
+            const dir = path.posix.dirname(f.rel);
+            goModules.push({
+              prefix: m[1],
+              root: dir === '.' ? '' : dir,
+            });
+          }
+        }
+      } catch { /* unreadable go.mod: its imports stay external */ }
+    }
+    const dot = f.rel.lastIndexOf('.');
+    const ext = dot >= 0 ? f.rel.slice(dot + 1).toLowerCase() : '';
+    if (ext === 'java' || ext === 'kt' || ext === 'scala' || ext === 'kts') {
+      const stem = base.slice(0, base.lastIndexOf('.'));
+      const list = javaByBase.get(stem) ?? [];
+      list.push(f.rel);
+      javaByBase.set(stem, list);
+    }
+    const dir = path.posix.dirname(f.rel);
+    const hint = dirSiblings.get(dir) ?? { cpp: false, c: false };
+    if (ext === 'cpp' || ext === 'cc' || ext === 'cxx' || ext === 'hpp') {
+      hint.cpp = true;
+    } else if (ext === 'c') hint.c = true;
+    dirSiblings.set(dir, hint);
+  }
+  goModules.sort((a, b) => b.prefix.length - a.prefix.length);
+  const classifyCtx = { fileSet, goModules, javaByBase };
+
   for (const f of files) {
     if (f.lang === null || isBinary(f.rel) || f.bytes > MAX_FILE_BYTES
         || f.bytes === 0 || SECRET_NAMES.test(f.rel)) {
@@ -323,6 +587,21 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
       continue;
     }
     metricFiles += 1;
+    // 281: refine the extension-default language from content before any
+    // per-language metric runs, so counts follow the refined bucket.
+    {
+      const dot = f.rel.lastIndexOf('.');
+      const ext = dot >= 0 ? f.rel.slice(dot + 1).toLowerCase() : '';
+      if (ext === 'h') {
+        const dir = path.posix.dirname(f.rel);
+        const hint = dirSiblings.get(dir) ?? { cpp: false, c: false };
+        f.lang = refineHeaderLang(text, hint);
+        f._refined = true;
+      } else if (ext === 'm') {
+        f.lang = refineMLang(text);
+        f._refined = true;
+      }
+    }
     const lines = text.split('\n');
     const lc = LINE_COMMENT[f.lang];
     let blank = 0;
@@ -365,9 +644,18 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
           seen.add(spec);
         }
       }
+      if (f.lang === 'rust') {
+        RUST_MOD_RE.lastIndex = 0;
+        let mm;
+        while ((mm = RUST_MOD_RE.exec(text)) !== null) {
+          if (seen.size >= MAX_SPECIFIERS_PER_FILE) break;
+          seen.add(`mod:${mm[1]}`);
+        }
+      }
       const relDir = path.posix.dirname(f.rel) === '.' ? '' : path.posix.dirname(f.rel);
       for (const spec of seen) {
-        const c = classifySpecifier(spec, f.rel, fileSet, relDir);
+        const c = classifySpecifier(spec, f.rel,
+          { ...classifyCtx, lang: f.lang, relDir });
         m.imports.push(c.kind === 'internal' ? `./${c.ref}` : c.ref);
         if (c.kind === 'internal') {
           index.edges.internal += 1;
@@ -379,6 +667,17 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
     }
     Object.assign(f, m);
     index.totals.lines += m.lines;
+  }
+
+  // 281: .h/.m files never opened above (too large, unreadable) keep no
+  // asserted language — they join the ambiguous bucket instead of the
+  // extension default.
+  for (const f of files) {
+    if (f._refined) continue;
+    const dot = f.rel.lastIndexOf('.');
+    const ext = dot >= 0 ? f.rel.slice(dot + 1).toLowerCase() : '';
+    if (ext === 'h') f.lang = 'c-cpp-ambiguous';
+    else if (ext === 'm') f.lang = 'objc-matlab-ambiguous';
   }
 
   // Language aggregation (files+bytes counted for ALL inventoried files;
@@ -400,6 +699,19 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
 
   index.edges.external = [...externalPkgs].sort();
   index.totals.metricFiles = metricFiles;
+
+  // 276: declared bias — which languages' imports the graph resolves and
+  // which remain external-only. Additive field; existing output shapes
+  // (languages, edges, top) are unchanged.
+  index.graph = { languages: {}, unresolvedLanguages: [] };
+  for (const lang of Object.keys(index.languages)) {
+    if (lang === 'other') continue;
+    const mode = IMPORT_RESOLUTION[lang]
+      ?? (IMPORT_RES[lang] ? 'external-only' : 'none');
+    index.graph.languages[lang] = { importResolution: mode };
+    if (mode === 'external-only') index.graph.unresolvedLanguages.push(lang);
+  }
+  index.graph.unresolvedLanguages.sort();
 
   const topBy = (arr, key) => arr
     .filter((f) => f[key] !== undefined && f[key] !== null)

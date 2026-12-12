@@ -250,6 +250,113 @@ test('index beyond the document limit still fails closed', () => {
   } finally { cleanup(dir); }
 });
 
+// 277 (F14): dependency/build dirs of Elixir/Haskell/Zig/bower ecosystems
+// must not be indexed as source.
+test('277: deps/_build/dist-newstyle/.stack-work/bower/zig dirs are skipped', () => {
+  const dir = makeTempDir('structure-skip277');
+  try {
+    writeFile(dir, 'src/main.js', 'export const x = 1;\n');
+    for (const d of ['deps', '_build', 'dist-newstyle', '.stack-work',
+      'bower_components', 'zig-cache', 'zig-out']) {
+      writeFile(dir, `${d}/inner.js`, 'should never appear\n');
+      writeFile(dir, `${d}/inner.ex`, 'should never appear\n');
+    }
+    const idx = scanStructure(dir);
+    const rels = idx.files.map((f) => f[0]);
+    assert.ok(rels.includes('src/main.js'));
+    for (const d of ['deps', '_build', 'dist-newstyle', '.stack-work',
+      'bower_components', 'zig-cache', 'zig-out']) {
+      assert.ok(!rels.some((r) => r.startsWith(`${d}/`)),
+        `${d}/ must not be indexed`);
+    }
+  } finally { cleanup(dir); }
+});
+
+// 281 (F19): .h C/C++ and .m ObjC/MATLAB/Mathematica by content markers;
+// undecidable files land in an explicit ambiguous bucket, never asserted.
+test('281: .h/.m language heuristics with ambiguous fallback', () => {
+  const dir = makeTempDir('structure-lang281');
+  try {
+    writeFile(dir, 'capi/util.h',
+      '#pragma once\n#include <stdio.h>\n#include <stdlib.h>\n'
+      + 'int util_add(int a, int b);\n');
+    writeFile(dir, 'cppapi/widget.h',
+      '#pragma once\n#include <string>\n#include <vector>\n'
+      + 'namespace demo {\ntemplate <typename T>\nclass Widget {\n'
+      + 'public:\n  std::string name;\n};\n}\n');
+    writeFile(dir, 'plainapi/plain.h',
+      '#pragma once\nint plain_decl(int x);\n');
+    writeFile(dir, 'bare/only.h',
+      '#pragma once\nvoid bare_fn(void);\n');
+    writeFile(dir, 'bare/only.cpp', '#include "only.h"\nvoid bare_fn() {}\n');
+    writeFile(dir, 'objc/Foo.m',
+      '#import <Foundation/Foundation.h>\n'
+      + '@implementation Foo\n- (void)run { NSLog(@"hi"); }\n@end\n');
+    writeFile(dir, 'matlab/compute.m',
+      '% compute something\nfunction y = compute(x)\n'
+      + 'y = zeros(size(x));\ndisp(y);\nend\n');
+    writeFile(dir, 'math/notebook.m',
+      '(* Mathematica notebook *)\nfoo[x_] := x^2\nBeginPackage["Demo`"]\n');
+    writeFile(dir, 'ambig/mystery.m', 'x = 1;\n');
+    const idx = scanStructure(dir);
+    const langOfRow = (rel) => idx.files.find((f) => f[0] === rel)?.[1];
+    assert.equal(langOfRow('capi/util.h'), 'c');
+    assert.equal(langOfRow('cppapi/widget.h'), 'cpp');
+    // Adjacent .cpp sibling tips an otherwise marker-less header to C++.
+    assert.equal(langOfRow('bare/only.h'), 'cpp');
+    // No markers, no deciding sibling: declared ambiguous, not asserted C.
+    assert.equal(langOfRow('plainapi/plain.h'), 'c-cpp-ambiguous');
+    assert.equal(langOfRow('objc/Foo.m'), 'objc');
+    assert.equal(langOfRow('matlab/compute.m'), 'matlab');
+    assert.equal(langOfRow('math/notebook.m'), 'mathematica');
+    assert.equal(langOfRow('ambig/mystery.m'), 'objc-matlab-ambiguous');
+    assert.ok(idx.languages.matlab && idx.languages.matlab.files >= 1);
+    assert.ok(idx.languages.cpp && idx.languages.cpp.files >= 1);
+  } finally { cleanup(dir); }
+});
+
+// 276 (F13): mechanical per-language import resolution (Rust crate paths,
+// Go module paths, Java package paths) plus declared graph.languages bias.
+test('276: rust/go/java imports resolve internally; graph.languages declares bias', () => {
+  const dir = makeTempDir('structure-res276');
+  try {
+    writeFile(dir, 'rustapp/Cargo.toml', '[package]\nname = "demo"\n');
+    writeFile(dir, 'rustapp/src/lib.rs',
+      'pub mod util;\npub fn entry() {}\n');
+    writeFile(dir, 'rustapp/src/util.rs',
+      'pub fn helper() {}\n');
+    writeFile(dir, 'rustapp/src/sub/mod.rs', 'pub mod deep;\n');
+    writeFile(dir, 'rustapp/src/sub/deep.rs',
+      'use super::util;\nuse crate::util::helper;\npub fn go() { helper(); }\n');
+    writeFile(dir, 'goapp/go.mod', 'module example.com/demo\n\ngo 1.22\n');
+    writeFile(dir, 'goapp/main.go',
+      'package main\n\nimport (\n\t"fmt"\n\t"example.com/demo/pkg/foo"\n)\n');
+    writeFile(dir, 'goapp/pkg/foo/foo.go',
+      'package foo\n\nfunc Bar() {}\n');
+    writeFile(dir, 'javaapp/src/main/java/com/example/App.java',
+      'package com.example;\n\nimport com.example.Foo;\n'
+      + 'public class App { Foo f; }\n');
+    writeFile(dir, 'javaapp/src/main/java/com/example/Foo.java',
+      'package com.example;\n\npublic class Foo {}\n');
+    writeFile(dir, 'csapp/Program.cs',
+      'using System;\nusing Demo.Core;\nclass Program {}\n');
+    const idx = scanStructure(dir);
+    const fanInRels = idx.top.fanIn.map((f) => f.rel);
+    assert.ok(fanInRels.includes('rustapp/src/util.rs'),
+      `rust fan-in missing: ${fanInRels.join(',')}`);
+    assert.ok(fanInRels.includes('goapp/pkg/foo'),
+      `go fan-in missing: ${fanInRels.join(',')}`);
+    assert.ok(fanInRels.some((r) => r.endsWith('com/example/Foo.java')),
+      `java fan-in missing: ${fanInRels.join(',')}`);
+    assert.ok(idx.edges.external.includes('fmt'));
+    assert.ok(idx.graph.languages.rust.importResolution.includes('crate'));
+    assert.ok(idx.graph.languages.go.importResolution.includes('module'));
+    assert.ok(idx.graph.languages.java.importResolution.includes('package'));
+    assert.equal(idx.graph.languages.csharp.importResolution, 'external-only');
+    assert.ok(idx.graph.unresolvedLanguages.includes('csharp'));
+  } finally { cleanup(dir); }
+});
+
 test('init --apply seeds the structural index', async () => {
   const dir = makeTempDir('init-struct');
   try {
