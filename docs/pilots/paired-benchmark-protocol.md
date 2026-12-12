@@ -283,7 +283,10 @@ La publicación de la 689 rellenará una copia del informe
 `eval/benchmarks/paired/results.schema.json`) y la acompañará de esta
 presentación. Solo un informe `executionStatus: completed` que pase
 `node eval/benchmarks/paired/validate-report.mjs` es publicable como
-resultado; la plantilla `not-executed` no lo es.
+resultado; la plantilla `not-executed` no lo es. La plantilla genérica
+obligatoria que envuelve esta presentación para cualquier piloto o
+benchmark es [`result-report-template.md`](result-report-template.md)
+(696): sin plantilla no se publica un resultado.
 
 | Campo | Valor |
 |---|---|

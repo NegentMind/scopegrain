@@ -82,3 +82,4 @@ generated blocks (capability map, system report) are regenerated with
 - [Opt-in telemetry form (v1)](docs/en/pilots/telemetry-form.md)
 - [Pre-registered validation and refutation protocol (pilot v1)](docs/en/pilots/validation-criteria.md)
 - [Paired benchmark protocol by host (688, v1)](docs/en/pilots/paired-benchmark-protocol.md)
+- [Mandatory result report template (696)](docs/en/pilots/result-report-template.md)

@@ -173,3 +173,7 @@ adoptarlo o de retirar conclusiones de él.
   — una tarea simple y una de alto riesgo con/sin Scopegrain por host, con
   métricas mapeadas al formulario de telemetría y plantilla de publicación
   de resultados anonimizados; diseño sin resultados.
+- [Plantilla obligatoria de informe de resultado (696)](pilots/result-report-template.md)
+  — plantilla única para publicar un resultado de piloto o benchmark:
+  sin plantilla no se publica un resultado; enlaza el protocolo pareado
+  (688) y su validador como autoridad mecánica, sin duplicar el esquema.

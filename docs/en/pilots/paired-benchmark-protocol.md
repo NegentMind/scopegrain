@@ -281,7 +281,10 @@ The 689 publication will fill a copy of the report
 `eval/benchmarks/paired/results.schema.json`) and present it as follows.
 Only an `executionStatus: completed` report that passes
 `node eval/benchmarks/paired/validate-report.mjs` is publishable as a
-result; the `not-executed` template is not.
+result; the `not-executed` template is not. The mandatory generic
+template wrapping this presentation for any pilot or benchmark is
+[`result-report-template.md`](result-report-template.md) (696): no
+template, no published result.
 
 | Field | Value |
 |---|---|

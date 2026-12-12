@@ -176,3 +176,7 @@ before adopting it or drawing conclusions from it.
   — one simple and one high-risk task with/without Scopegrain per host, with
   metrics mapped to the telemetry form and a template for publishing
   anonymized results; design without results.
+- [Mandatory result report template (696)](pilots/result-report-template.md)
+  — single template for publishing a pilot or benchmark result: no
+  template, no published result; links the paired protocol (688) and its
+  validator as mechanical authority, without duplicating the schema.
