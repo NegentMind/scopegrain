@@ -7,3 +7,12 @@ export { createLocalSandboxProvider } from './local-provider.mjs';
 export {
   createDockerSandboxProvider, createRemoteSandboxProvider,
 } from './stub-providers.mjs';
+export {
+  BACKEND_PROVIDER_NAMES, BACKEND_ROUTING_BACKENDS, BACKEND_ROUTING_ERROR_CODES,
+  BackendRoutingError, DEFAULT_BACKEND, createSandboxForTask, extractBackendRule,
+  normalizeBackendRule, resolveBackendForTask, runJobForTask,
+} from './backend-routing.mjs';
+export {
+  evaluateVerifierPolicy, collectArtifactEvidence, VERIFIER_CHECKS,
+  VERIFIER_DECISIONS, VERIFIER_POLICY_VERSION,
+} from './verifier-policy.mjs';
