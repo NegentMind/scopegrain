@@ -149,8 +149,14 @@ test('rotation mid-chain keeps old checkpoints verifiable and seals the key tran
 
     const continued = createJournalCheckpoint(f.bound);
     assert.equal(continued.keyId, rotation.keyId);
+    // 721: the head was already auto-sealed by the transition line
+    // (lines[2], checkpointSeq 2); the explicit seal of the same head
+    // returns that existing record instead of appending a duplicate, so
+    // the tail stays the transition line declaring supersedesKeyId.
+    assert.equal(continued.checkpointSeq, 2);
+    assert.equal(checkpointLines(f).length, 3);
     const after = checkpointLines(f).at(-1);
-    assert.equal(Object.hasOwn(after.checkpoint, 'supersedesKeyId'), false);
+    assert.equal(after.checkpoint.supersedesKeyId, oldKey.keyId);
     const final = verifyJournalIntegrity(f.bound);
     assert.equal(final.ok, true);
     assert.equal(final.signed, true);

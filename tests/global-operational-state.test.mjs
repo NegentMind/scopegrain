@@ -728,14 +728,14 @@ test('719 siem: global checkpoints are scanned (not stale local copy), header de
     }]);
     // Armed key (mirrored pre-mirror) auto-seals this head globally
     // (718): seq 1 exists only in the global tree, at a new head.
-    // Preexisting behavior (declared in 719, not fixed there): two
-    // checkpoints sealing the same head (auto-seal on commit plus an
-    // explicit checkpoint at an unchanged head) append duplicate
-    // (sequence, type) checkpoint records, and verifyJournalSiemExport
-    // rejects that self-produced export (sequence-range). This
-    // scenario seals a new head per checkpoint to isolate the 719
-    // root behavior; the duplicate needs a dedicated lead follow-up
-    // with a red reproducer.
+    // Declared in 719 and fixed by 721: two checkpoints sealing the
+    // same head (auto-seal on commit plus an explicit checkpoint at an
+    // unchanged head) appended duplicate (sequence, type) checkpoint
+    // records that verifyJournalSiemExport rejected (sequence-range);
+    // appendCheckpointLocked now dedupes by sealing identity
+    // (headSequence + chainHead) and returns the existing record — see
+    // the 721 same-head tests below. This scenario still seals a new
+    // head per checkpoint to isolate the 719 root behavior.
     const secondDigest = canonicalDigest(
       checkpointLines(f.globalAbs).at(-1).checkpoint);
     assert.equal(checkpointLines(f.dir).length, 1);
@@ -773,6 +773,98 @@ test('719 siem: global checkpoints are scanned (not stale local copy), header de
       path.join(f.globalAbs, ...written.path.split('/'))), true);
     assert.equal(fs.existsSync(
       path.join(f.dir, ...written.path.split('/'))), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+// Task 721 reproducer (red before the fix): an armed journal auto-seals
+// on commit (maybeEmitCheckpoint); an explicit createJournalCheckpoint
+// at the unchanged head appended a duplicate (sequence, type) checkpoint
+// record, and verifyJournalSiemExport rejected that self-produced
+// export (sequence-range). Sealing the same head must be idempotent:
+// no new record, the existing record is returned declared, a distinct
+// head still appends, and the export verifies.
+test('721 siem idempotency: auto-seal plus explicit checkpoint on the same head keeps one record and a verifiable export', () => {
+  const f = setup('721-siem-same-head');
+  try {
+    const bound = bindWorkspace(f.ctxLocal,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-721', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source721/a.json', content: 'a-721' },
+    }]);
+    const first = createJournalCheckpoint(bound,
+      { at: '2026-12-12T09:00:00.000Z' });
+    assert.equal(first.checkpointSeq, 0);
+    // Armed key: this commit auto-seals the new head (checkpointSeq 1).
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-721-b', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source721/b.json', content: 'b-721' },
+    }]);
+    let lines = checkpointLines(f.dir);
+    assert.equal(lines.length, 2);
+    assert.equal(lines[1].checkpoint.checkpointSeq, 1);
+    const autoDigest = canonicalDigest(lines[1].checkpoint);
+    // Explicit seal of the SAME head: idempotent, returns the existing
+    // auto-sealed record without appending a duplicate.
+    const again = createJournalCheckpoint(bound,
+      { at: '2026-12-12T09:05:00.000Z' });
+    assert.equal(again.checkpointSeq, 1);
+    assert.equal(again.digest, autoDigest);
+    lines = checkpointLines(f.dir);
+    assert.equal(lines.length, 2);
+    // A distinct head still appends normally (auto-seal on commit).
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-721-c', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source721/c.json', content: 'c-721' },
+    }]);
+    assert.equal(checkpointLines(f.dir).length, 3);
+    const prepared = prepareJournalSiemExport(bound);
+    const verified = verifyJournalSiemExport(prepared.text);
+    assert.equal(verified.ok, true);
+    assert.equal(
+      verified.checks.find((c) => c.name === 'sequence-range')?.ok, true);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('721 siem idempotency global: dedupe operates under the operational root like the append', () => {
+  const f = setup('721-siem-global-same-head');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-721g', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source721/g.json', content: 'g-721' },
+    }]);
+    const first = createJournalCheckpoint(bound,
+      { at: '2026-12-12T09:10:00.000Z' });
+    assert.equal(first.checkpointSeq, 0);
+    assert.equal(checkpointLines(f.globalAbs).length, 1);
+    assert.equal(checkpointLines(f.dir).length, 0);
+    // Armed: next commit auto-seals globally at a new head.
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-721g-b', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source721/g2.json', content: 'g2-721' },
+    }]);
+    let lines = checkpointLines(f.globalAbs);
+    assert.equal(lines.length, 2);
+    assert.equal(lines[1].checkpoint.checkpointSeq, 1);
+    const autoDigest = canonicalDigest(lines[1].checkpoint);
+    const again = createJournalCheckpoint(bound,
+      { at: '2026-12-12T09:15:00.000Z' });
+    assert.equal(again.checkpointSeq, 1);
+    assert.equal(again.digest, autoDigest);
+    assert.equal(checkpointLines(f.globalAbs).length, 2);
+    assert.equal(checkpointLines(f.dir).length, 0);
+    const prepared = prepareJournalSiemExport(bound);
+    assert.equal(JSON.parse(prepared.text.trimEnd().split('\n')[0])
+      .operational.source, 'global');
+    assert.equal(verifyJournalSiemExport(prepared.text).ok, true);
   } finally { cleanup(f.dir); cleanup(f.home); }
 });
 

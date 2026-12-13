@@ -270,14 +270,18 @@ test('createJournalCheckpoint migrates a legacy head and seals the computed chai
   }
 });
 
-test('idempotence: repeated seals chain monotonically; verify is read-only', () => {
+test('idempotence: repeated seals of the same head return the existing record; a distinct head appends; verify is read-only', () => {
   const f = fixture();
   try {
     applyJournaledCreation(f.bound, [change([f.a], 'records/one')]);
     const one = createJournalCheckpoint(f.bound);
     const two = createJournalCheckpoint(f.bound);
-    assert.equal(two.checkpointSeq, 1);
-    assert.equal(two.prevCheckpointDigest, one.digest);
+    // 721: the tail already seals this head (headSequence + chainHead),
+    // so the second seal appends no duplicate and declares the existing
+    // record (checkpointSeq 0) instead of chaining a same-head seq 1.
+    assert.equal(two.checkpointSeq, 0);
+    assert.equal(two.digest, one.digest);
+    assert.equal(two.prevCheckpointDigest, null);
     assert.equal(two.headSequence, one.headSequence);
     const file = path.join(f.journal, 'checkpoints.jsonl');
     const before = fs.readFileSync(file);
@@ -287,7 +291,16 @@ test('idempotence: repeated seals chain monotonically; verify is read-only', () 
     assert.equal(second.ok, true);
     assert.deepEqual(second.lastCheckpoint, first.lastCheckpoint);
     assert.deepEqual(fs.readFileSync(file), before);
-    assert.equal(checkpointLines(f).length, 2);
+    assert.equal(checkpointLines(f).length, 1);
+    // A distinct head still appends and chains monotonically (armed
+    // auto-seal on the next commit).
+    applyJournaledCreation(f.bound,
+      [change([f.b], 'records/two', 'other', 'record-2')]);
+    const lines = checkpointLines(f);
+    assert.equal(lines.length, 2);
+    assert.equal(lines[1].checkpoint.checkpointSeq, 1);
+    assert.equal(lines[1].checkpoint.prevCheckpointDigest, one.digest);
+    assert.equal(verifyJournalIntegrity(f.bound).ok, true);
   } finally {
     cleanup(f.dir);
   }
@@ -356,11 +369,13 @@ test('661: checkpoint without the private key fails closed before writing anythi
       assert.deepEqual(snapshotTree(stateRoot), before, variant);
       assert.equal(fs.existsSync(keyAbs), false, variant);
 
-      // Restoring custody makes the same checkpoint succeed again.
+      // Restoring custody makes the same checkpoint succeed again. The
+      // head is unchanged and already sealed by seq 0, so (721) the seal
+      // returns that existing record instead of appending a duplicate.
       fs.writeFileSync(keyAbs, savedKey);
       if (variant === 'both-keys') fs.writeFileSync(pubAbs, savedPub);
       const sealed = createJournalCheckpoint(f.bound);
-      assert.equal(sealed.checkpointSeq, 1, variant);
+      assert.equal(sealed.checkpointSeq, 0, variant);
       assert.equal(verifyJournalIntegrity(f.bound).ok, true, variant);
     } finally {
       cleanup(f.dir);

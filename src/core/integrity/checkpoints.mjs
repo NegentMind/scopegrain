@@ -1300,13 +1300,40 @@ function appendCheckpointLocked(p, { generate, at }) {
   let checkpointSeq = 0;
   let prevCheckpointDigest = null;
   let previousKeyId = null;
+  let previousRecord = null;
   if (tail !== null) {
     const previous = parseCheckpointLine(tail, 'checkpoint tail');
+    previousRecord = previous;
     checkpointSeq = previous.checkpoint.checkpointSeq + 1;
     prevCheckpointDigest = canonicalDigest(previous.checkpoint);
     previousKeyId = previous.signature.keyId;
   }
   const activeKeyId = keyIdOf(keys.publicKey);
+  // 721 idempotency: sealing identity is the sealed head content —
+  // (headSequence, chainHead) of the tail record. headSha256 is NOT part
+  // of it: it binds the whole head.json bytes, whose bookkeeping fields
+  // (pendingOperations) are rewritten by ack-only paths without sealing
+  // any new event, so the same sealed head can carry a different
+  // headSha256. When the tail already seals this head (auto-seal in
+  // finalizeOperation followed by an explicit checkpoint, or repeated
+  // explicit seals), append no duplicate — duplicates share
+  // (sequence=headSequence, type=checkpoint) and the SIEM verifier
+  // rightly rejects that self-produced export — and return the existing
+  // record declared, unchanged. A distinct head (sequence or chainHead
+  // differs) appends normally below; record format and chain linkage
+  // are untouched. A key rotation between seals of the same head still
+  // fails closed here on a disconnected lineage; when connected, the
+  // transition marker is emitted at the next distinct head instead.
+  if (previousRecord !== null
+      && previousRecord.checkpoint.headSequence === head.lastSequence
+      && previousRecord.checkpoint.chainHead === (head.chainHead ?? null)) {
+    if (previousKeyId !== null && previousKeyId !== activeKeyId
+        && !rotationConnects(keys.rotations, previousKeyId, activeKeyId)) {
+      throw err('INTEGRITY_KEY_ROTATION_INVALID',
+        'checkpoint signing key changed without a valid rotation chain');
+    }
+    return flatRecord(previousRecord);
+  }
   const checkpoint = {
     schemaVersion: 1,
     checkpointSeq,
