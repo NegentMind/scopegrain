@@ -89,8 +89,15 @@ export function eventScopeJson(event) {
 // legitimate state, never a silent adoption).
 export function readOwnedCurrent(bound, rel, options) {
   const { missingCode, nonRegularCode, label } = options;
-  const { projectRoot } = resolveWorkspaceState(bound);
-  const abs = resolveInside(projectRoot, rel, `${label} file`);
+  // Split containment (723 deviation, shared owned-store reader): files
+  // under paths.state (ownership sidecars) resolve under the operational
+  // root the journal wrote them to; source files in the project tree
+  // (decisions, tasks, ...) stay local. No env = both roots coincide.
+  const ws = resolveWorkspaceState(bound);
+  const rootAbs = rel === ws.stateRel
+    || rel.startsWith(`${ws.stateRel}/`)
+    ? ws.operationalRootAbs : ws.projectRoot;
+  const abs = resolveInside(rootAbs, rel, `${label} file`);
   const st = lstatOrNull(abs);
   if (!st) {
     if (missingCode === null) return null;
@@ -121,6 +128,19 @@ export function bindOwnedStore(ctx, options, code, label) {
   const privateCtx = { projectRoot: ctx.projectRoot,
     configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
+  // Thread the additive global-home fields (723 deviation, mirroring
+  // bindWorkspace): without them the bound workspace recomputes a purely
+  // local operational root and owned-store journal writes/reads could
+  // never reach the global subtree. Absent fields stay absent (legacy).
+  if (typeof ctx.globalStateRoot === 'string'
+      && typeof ctx.globalProjectRel === 'string') {
+    privateCtx.globalStateRoot = ctx.globalStateRoot;
+    privateCtx.globalProjectRel = ctx.globalProjectRel;
+  }
+  if (ctx.operationalState !== null
+      && typeof ctx.operationalState === 'object') {
+    privateCtx.operationalState = ctx.operationalState;
+  }
   const bound = bindWorkspace(privateCtx, { areaIds });
   return { privateCtx, bound, areaIds };
 }

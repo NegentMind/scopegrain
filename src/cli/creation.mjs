@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import {
+  assertOperationalWritable, resolveOperationalForContext,
+} from '../core/paths.mjs';
+
 // Create-only records use exclusive bootstrap writes. Mutable approval
 // answers deliberately do NOT go through this helper.
 export async function finishCreation(ctx, key, record, file, flags) {
@@ -36,14 +40,29 @@ export async function finishCreation(ctx, key, record, file, flags) {
 
 async function applyCreation(ctx, key, record, file, flags) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
-  const planned = preflightPlan(ctx.projectRoot, [file]);
+  // Split root (723, journal rootFor rule from 716): a creation whose rel
+  // lives under paths.state (the workspace descriptor today) preflights
+  // and writes under the operational root; project-tree creations (tasks,
+  // artifacts, approval documents) stay under the project root. Without
+  // an explicit home both roots coincide — byte-identical legacy paths.
+  const stateRel = ctx.config?.paths?.state;
+  const isStateFile = file.rel === stateRel
+    || file.rel.startsWith(`${stateRel}/`);
+  const rootAbs = isStateFile
+    ? resolveOperationalForContext(ctx).rootAbs : ctx.projectRoot;
+  const planned = preflightPlan(rootAbs, [file]);
   if (!flags['--apply']) {
     return {
       mode: 'dry-run', applied: false, [key]: record,
       files: planned.map((f) => ({ path: f.rel, action: f.action })),
     };
   }
-  const result = applyPlan(ctx.projectRoot, planned);
+  if (isStateFile) {
+    // Fresh arbitration at write time: diverged/malformed global state
+    // fails closed typed before applyPlan writes anything.
+    assertOperationalWritable(resolveOperationalForContext(ctx), 'creation');
+  }
+  const result = applyPlan(rootAbs, planned);
   // The readable task document is derived from the authoritative JSON and
   // is regenerated on demand; emitting it right after creation keeps the
   // record immediately readable without making it a second source of truth.

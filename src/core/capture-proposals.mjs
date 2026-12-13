@@ -18,7 +18,7 @@ import {
   renameSyncWithRetry } from './fsx.mjs';
 import { canonicalDigest } from './digests.mjs';
 import { loadJournalPolicy } from './policy.mjs';
-import { resolveInside } from './paths.mjs';
+import { assertOperationalWritable, resolveInside } from './paths.mjs';
 import { VERSIONING_KEYS, validateAnswers } from './config.mjs';
 import { normalizeCaptureInput, validateCaptureNote } from './capture-data.mjs';
 import {
@@ -515,9 +515,12 @@ export function proposalCaptureRecordId(proposalValue, decision) {
 // silenced by a stale decision.
 function decisionsAbs(target) {
   const bound = resolveBound(target);
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
-  return resolveInside(projectRoot,
-    `${stateRel}/${DECISIONS_REL}`, 'capture decisions log');
+  // Operational root (723): the decisions log lives under paths.state, so
+  // it resolves under operationalRootAbs with the same resolveInside
+  // containment as the local root (716 primitive; no env = local).
+  const ws = resolveWorkspaceState(bound);
+  return resolveInside(ws.operationalRootAbs,
+    `${ws.stateRel}/${DECISIONS_REL}`, 'capture decisions log');
 }
 
 function validateDecisionRecord(value) {
@@ -637,6 +640,14 @@ export function assertProposalNotReviewed(target, proposalValue, decision) {
       + `${latest.decidedAt}; nothing was written (use a different action `
       + 'or a new proposal revision)');
   }
+  // Write-feasibility, same precheck contract as the capacity bound below
+  // (723): callers run side effects BETWEEN this precheck and persist, so
+  // both-sides divergence / a malformed global home must fail typed HERE,
+  // before any effect — never strand a created capture whose decision
+  // record then cannot be appended. persistProposalDecision delegates to
+  // this precheck, so the guard covers the direct writer too.
+  assertOperationalWritable(resolveWorkspaceState(bound),
+    'capture proposal decisions log');
   // Deterministic write-feasibility (BC-CORE-007 review): the line bound
   // and log capacity are checked HERE, in the precheck, so a decision that
   // persist would reject can never strand already-created effects. Decided

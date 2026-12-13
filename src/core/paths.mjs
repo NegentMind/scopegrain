@@ -1094,6 +1094,78 @@ export function assessMirrorDivergence(globalRootAbs, projectRootAbs,
   });
 }
 
+// ==== Context-shaped operational adoption (task 723) ====
+//
+// Shared adoption for the ctx-shaped consumers migrated in 723
+// (gate-decisions, budgets, migrations, approval actor sessions, the CLI
+// creation seam): the same arbitration resolveOperationalState applies
+// for bound workspaces (journal kernel 716, checkpoints 718), for callers
+// that hold a resolveContext ctx instead of a bound workspace. Fresh
+// arbitration wins whenever the ctx carries explicit global fields (the
+// resolveContext shape, or hand-built ctxs threading globalStateRoot /
+// globalProjectRel like bindWorkspace does) so divergence appearing after
+// context resolution is caught at use time; a frozen operationalState
+// snapshot is the fallback for hand-built ctxs that carry only the
+// snapshot; neither present resolves locally ('no-explicit-global') with
+// zero registry/baseline reads — byte-identical to the pre-723 behaviour.
+export function resolveOperationalForContext(ctx) {
+  const stateRel = typeof ctx?.config?.paths?.state === 'string'
+    ? ctx.config.paths.state : '.scopegrain/state';
+  if (typeof ctx?.globalStateRoot === 'string'
+      && ctx.globalStateRoot !== '') {
+    return resolveOperationalState({
+      projectRoot: ctx.projectRoot, stateRel,
+      globalStateRoot: ctx.globalStateRoot,
+      globalProjectRel: typeof ctx.globalProjectRel === 'string'
+        ? ctx.globalProjectRel : null,
+    });
+  }
+  const snap = ctx?.operationalState;
+  if (snap !== null && typeof snap === 'object'
+      && typeof snap.rootAbs === 'string'
+      && (snap.stateRel === undefined || snap.stateRel === stateRel)) {
+    return snap;
+  }
+  return resolveOperationalState({
+    projectRoot: ctx.projectRoot, stateRel,
+    globalStateRoot: null, globalProjectRel: null,
+  });
+}
+
+// Write guard mirroring the journal kernel's assertOperationalWritable
+// (716) and the checkpoint guard (718), shared by the 723 writers that
+// persist under paths.state outside the journal: reads keep the declared
+// local fallback under diverged/malformed arbitration, but a WRITE must
+// never silently pick a side. Accepts either an operational snapshot
+// ({reason, divergence, source}) or a resolveWorkspaceState projection
+// ({operationalReason, divergence, operationalSource}). `surface` names
+// the writer in the typed message ('gate-decision log', ...).
+export function assertOperationalWritable(op, surface) {
+  const reason = op?.reason ?? op?.operationalReason;
+  const divergence = op?.divergence;
+  if (reason === 'diverged-fallback-local') {
+    const conflicts = divergence?.conflicts ?? [];
+    // A mixed disjoint divergence has no per-file conflicts; name the
+    // diverged files on both sides instead of the bare stateRel.
+    const named = conflicts.length > 0 ? conflicts
+      : [...(divergence?.localDiverged ?? []),
+        ...(divergence?.globalDiverged ?? [])];
+    throw err('GLOBAL_STATE_DIVERGED',
+      'local and global operational state have diverged from the mirror '
+      + `baseline (${named.join(', ') || 'stateRel'}); ${surface} writes `
+      + 'are suspended until the divergence is reconciled (reads still '
+      + 'resolve locally, declared in the context operationalState)');
+  }
+  if (reason === 'global-state-malformed') {
+    throw err('GLOBAL_STATE_MALFORMED',
+      'global operational state is malformed '
+      + `(${op?.source ?? op?.operationalSource ?? 'unknown'}); ${surface} `
+      + 'writes are suspended until the global home registry/baseline '
+      + 'is repaired');
+  }
+  return op;
+}
+
 // The explicitly chosen project root must exist and be a real directory.
 export function resolveProjectRoot(input) {
   if (typeof input !== 'string' || input.length === 0) {

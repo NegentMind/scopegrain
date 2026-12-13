@@ -13,8 +13,9 @@ import {
 import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
-import { assertDestination, resolveInside }
-  from './paths.mjs';
+import {
+  assertDestination, resolveInside, resolveOperationalForContext,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { canonicalDigest, canonicalJSON, taskStaticProjection }
   from './digests.mjs';
@@ -318,7 +319,9 @@ function assertActorSessionIdInput(value) {
 
 function readRegisteredActorSession(ctx, id) {
   const rel = `${ctx.config.paths.state}/sessions/${id}.json`;
-  const abs = resolveInside(ctx.projectRoot, rel, 'approval actor session');
+  // Operational root (723): session records live under paths.state.
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'approval actor session');
   const st = lstatOrNull(abs);
   if (!st || st.isSymbolicLink() || !st.isFile()) {
     throw err('APPROVAL_INVALID',
@@ -355,6 +358,9 @@ function tryReadRegisteredActorSession(ctx, id) {
 
 function approvalFile(ctx, digest) {
   const rel = `${ctx.config.paths.decisions}/approvals/${digest}.json`;
+  // paths.decisions is project tree, not paths.state (723): approval
+  // documents stay local-rooted; only their ownership sidecars under
+  // paths.state follow the operational root (journal kernel 716).
   return { rel, abs: resolveInside(ctx.projectRoot, rel, 'approval file') };
 }
 
@@ -944,9 +950,12 @@ export function createOwnedApprovalStore(ctx, options) {
     const record = prepared.approval;
     const sourceRel = prepared.file.rel;
     const ownershipRel = ownershipRelFor(record.id);
-    const { projectRoot } = resolveWorkspaceState(bound);
+    // Split containment (723, journal rootFor rule): the approval source
+    // lives in the project decisions tree (local), the ownership sidecar
+    // under paths.state (operational root the journal will write to).
+    const { projectRoot, operationalRootAbs } = resolveWorkspaceState(bound);
     resolveInside(projectRoot, sourceRel, 'approval source');
-    resolveInside(projectRoot, ownershipRel, 'approval ownership');
+    resolveInside(operationalRootAbs, ownershipRel, 'approval ownership');
     const sourceBytes = Buffer.from(prepared.file.content, 'utf8');
     boundedBytes(sourceBytes, 'approval source');
     ownedDocumentBytes(ownership(record.id, sourceRel,

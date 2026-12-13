@@ -15,8 +15,10 @@ import {
   lstatOrNull, readFileLimited, removeIfExists, renameSyncWithRetry,
   writeFileExclusive,
 } from './fsx.mjs';
-import { mkdirpVerified, resolveInside, toCanonicalRelative }
-  from './paths.mjs';
+import {
+  assertOperationalWritable, mkdirpVerified, resolveInside,
+  toCanonicalRelative,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { authorizeScope, resolveWorkspaceState } from './workspaces.mjs';
 import { getJournalOperation, readJournalSnapshot } from './journal.mjs';
@@ -38,10 +40,20 @@ function strictUtf8(bytes, code, label) {
 // every read, plus containment, no link ancestors, regular file and the
 // existing maxDocumentBytes. missing/nonRegular codes are descriptor-
 // selected so source and sidecar keep distinct failure codes.
+// Containment root per rel (723, same split as the journal kernel's
+// rootFor in 716): files under paths.state resolve under the operational
+// root (global subtree when arbitrated global); every other source file
+// (tasks, decisions, artifacts, ...) stays in the project tree. Without
+// an explicit home operationalRootAbs IS the project root, byte-identical.
+function rootForRel(ws, rel) {
+  return rel === ws.stateRel || rel.startsWith(`${ws.stateRel}/`)
+    ? ws.operationalRootAbs : ws.projectRoot;
+}
+
 function readCurrent(bound, rel, nonRegularCode, descriptor) {
   const { codes, label } = descriptor;
-  const { projectRoot } = resolveWorkspaceState(bound);
-  const abs = resolveInside(projectRoot, rel, `${label} file`);
+  const ws = resolveWorkspaceState(bound);
+  const abs = resolveInside(rootForRel(ws, rel), rel, `${label} file`);
   const st = lstatOrNull(abs);
   if (!st) throw err(codes.missing, `${label} file not found: ${rel}`);
   if (!st.isFile()) {
@@ -272,9 +284,9 @@ function indexRootRelFor(stateRel) {
 
 // Current index bytes, or null when absent. A present-but-unreadable index
 // (symlink, non-regular, oversized) is malformed, never treated as absent.
-function currentIndexBytes(projectRoot, stateRel) {
+function currentIndexBytes(stateRootAbs, stateRel) {
   const rel = indexRelFor(stateRel);
-  const abs = resolveInside(projectRoot, rel, 'record ownership index');
+  const abs = resolveInside(stateRootAbs, rel, 'record ownership index');
   const st = lstatOrNull(abs);
   if (!st) return null;
   if (st.isSymbolicLink() || !st.isFile()) {
@@ -332,9 +344,9 @@ function parseSidecarProjection(parsed, kind, fileRecordId, rel) {
 // the projection is complete or the scan fails closed. Stray entries,
 // symlinks and non-JSON files are malformed rather than silently skipped:
 // skipping one would let the index claim a completeness it does not have.
-function scanOwnershipMembers(projectRoot, stateRel) {
+function scanOwnershipMembers(stateRootAbs, stateRel) {
   const rootRel = indexRootRelFor(stateRel);
-  const rootAbs = resolveInside(projectRoot, rootRel, 'record-ownership');
+  const rootAbs = resolveInside(stateRootAbs, rootRel, 'record-ownership');
   const members = [];
   const rootSt = lstatOrNull(rootAbs);
   if (!rootSt) return members;
@@ -419,8 +431,8 @@ function serializeIndex(members) {
 
 // Project the current sidecar tree in memory. Writes nothing.
 export function buildRecordOwnershipIndex(bound) {
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
-  const members = scanOwnershipMembers(projectRoot, stateRel);
+  const ws = resolveWorkspaceState(bound);
+  const members = scanOwnershipMembers(ws.operationalRootAbs, ws.stateRel);
   const bytes = serializeIndex(members);
   return { members: cloneRecordJSON(members), bytes,
     indexHash: sha256Hex(bytes) };
@@ -442,8 +454,14 @@ export function rebuildRecordOwnershipIndex(bound, options = {}) {
     throw err(INDEX_INPUT,
       'record ownership index expectedIndexHash must be a sha256 hex digest or null');
   }
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
-  const expectedOld = currentIndexBytes(projectRoot, stateRel);
+  const ws = resolveWorkspaceState(bound);
+  const { stateRel } = ws;
+  // Rebuild is a write-intent API (723): under both-sides divergence or a
+  // malformed global home the index publish is suspended typed, before
+  // any scan/write (the read APIs keep the declared local fallback). The
+  // CAS below still arbitrates the no-divergence races as before.
+  assertOperationalWritable(ws, 'record ownership index');
+  const expectedOld = currentIndexBytes(ws.operationalRootAbs, stateRel);
   if (expected !== undefined) {
     const actual = expectedOld === null ? null : sha256Hex(expectedOld);
     if (actual !== expected) {
@@ -452,23 +470,24 @@ export function rebuildRecordOwnershipIndex(bound, options = {}) {
         + 'refusing to overwrite a newer index');
     }
   }
-  const members = scanOwnershipMembers(projectRoot, stateRel);
+  const members = scanOwnershipMembers(ws.operationalRootAbs, stateRel);
   const bytes = serializeIndex(members);
   const indexHash = sha256Hex(bytes);
   if (expectedOld !== null && expectedOld.equals(bytes)) {
     return { members: cloneRecordJSON(members), indexHash };
   }
   const rootRel = indexRootRelFor(stateRel);
-  const rootAbs = resolveInside(projectRoot, rootRel, 'record-ownership');
-  mkdirpVerified(projectRoot, rootAbs);
-  const destAbs = resolveInside(projectRoot, indexRelFor(stateRel),
+  const rootAbs = resolveInside(ws.operationalRootAbs, rootRel,
+    'record-ownership');
+  mkdirpVerified(ws.operationalRootAbs, rootAbs);
+  const destAbs = resolveInside(ws.operationalRootAbs, indexRelFor(stateRel),
     'record ownership index');
   const tmpAbs = path.join(rootAbs,
     `${INDEX_NAME}.tmp-${crypto.randomUUID()}`);
   writeFileExclusive(tmpAbs, bytes);
   try {
     renameSyncWithRetry(tmpAbs, destAbs, 20, () => {
-      const now = currentIndexBytes(projectRoot, stateRel);
+      const now = currentIndexBytes(ws.operationalRootAbs, stateRel);
       const unchanged = (now === null && expectedOld === null)
         || (now !== null && expectedOld !== null && now.equals(expectedOld));
       if (!unchanged) {
@@ -489,9 +508,10 @@ export function rebuildRecordOwnershipIndex(bound, options = {}) {
 // consults the journal. The returned members are a discovery aid only —
 // proof of ownership still goes through readOwnedCreation.
 export function readRecordOwnershipIndex(bound) {
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  const ws = resolveWorkspaceState(bound);
+  const { stateRel } = ws;
   const rel = indexRelFor(stateRel);
-  const bytes = currentIndexBytes(projectRoot, stateRel);
+  const bytes = currentIndexBytes(ws.operationalRootAbs, stateRel);
   if (bytes === null) {
     throw err(RECORD_OWNERSHIP_INDEX_MISSING,
       `record ownership index not found: ${rel}; rebuild it from the sidecars`);
@@ -505,7 +525,7 @@ export function readRecordOwnershipIndex(bound) {
     indexMalformed('record ownership index is not JSON');
   }
   const doc = validateRecordOwnershipIndex(parsed);
-  const members = scanOwnershipMembers(projectRoot, stateRel);
+  const members = scanOwnershipMembers(ws.operationalRootAbs, stateRel);
   if (canonicalJSON(doc) !== canonicalJSON({ schemaVersion: 1, members })) {
     throw err(RECORD_OWNERSHIP_INDEX_DIVERGED,
       'record ownership index diverges from the ownership sidecars; '

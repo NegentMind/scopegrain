@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
-import { resolveInside } from './paths.mjs';
+import { resolveInside, resolveOperationalForContext } from './paths.mjs';
 import { BUDGET_LIMIT_KEYS, loadLimits } from './policy.mjs';
 import { getTask } from './tasks.mjs';
 import { getPlan, listPlans } from './plans.mjs';
@@ -71,7 +71,13 @@ function validateLedger(value, label = 'budget ledger') {
 }
 
 function ledgerPath(ctx, rel) {
-  return resolveInside(ctx.projectRoot, rel, 'budget ledger');
+  // Operational root (723): the ledger lives under paths.state; writes go
+  // through the journal kernel, which already routes state files under
+  // operationalRootAbs (716) and fails closed on divergence — this read
+  // resolution must name the same root or verified reads (tip snapshot
+  // equality) would compare against the stale local copy. No env = local.
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'budget ledger');
 }
 
 function readLedgerBytes(ctx, rel) {

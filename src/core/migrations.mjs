@@ -28,7 +28,10 @@ import {
 import { authorizeScope, bindWorkspace } from './workspaces.mjs';
 import { buildMigrationData, renderMigration } from './migration-data.mjs';
 import { listPlans } from './plans.mjs';
-import { isSameOrAncestor, resolveInside, assertDestination } from './paths.mjs';
+import {
+  assertDestination, assertOperationalWritable, isSameOrAncestor,
+  resolveInside, resolveOperationalForContext,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { getSpecification } from './specifications.mjs';
 import { taskFilePath, validateTaskShape } from './tasks.mjs';
@@ -161,8 +164,9 @@ function migrationCreateTitle(task) {
 
 function createLockAbs(ctx) {
   const stateRel = assertDestination(ctx.config.paths.state, 'paths.state');
-  return resolveInside(ctx.projectRoot, `${stateRel}/${CREATE_LOCK_NAME}`,
-    'migration create lock');
+  // Operational root (723): the creation lock lives under paths.state.
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs,
+    `${stateRel}/${CREATE_LOCK_NAME}`, 'migration create lock');
 }
 
 function existingArtifactRel(ctx, id) {
@@ -327,6 +331,13 @@ export function createMigration(ctx, bound, input) {
   // Cheap fail-fast pre-validation before taking the lock. The authoritative
   // validation below runs after lock acquisition.
   prepareMigrationCreate(ctx, bound, input);
+  // The lock file is a paths.state write (723): under both-sides
+  // divergence or a malformed global home, fail closed typed before
+  // acquiring it (the read-only prepare above keeps the declared local
+  // fallback). The artifact itself lives under paths.artifacts (project
+  // tree) and its preflight/apply below stay local-rooted by design.
+  assertOperationalWritable(resolveOperationalForContext(ctx),
+    'migration creation');
   const lock = acquireVerifiedLock(createLockAbs(ctx), 'CONFLICT',
     'another migration creation is in progress');
   try {
@@ -428,7 +439,10 @@ function readMigrationTask(ctx, taskId) {
 function assertNoOwnedTaskSidecar(ctx, taskId) {
   const stateRel = assertDestination(ctx.config.paths.state, 'paths.state');
   const rel = `${stateRel}/record-ownership/task/${taskId.toLowerCase()}.json`;
-  const abs = resolveInside(ctx.projectRoot, rel, 'task ownership sidecar');
+  // Operational root (723): sidecars live under paths.state; checking the
+  // local tree only would miss a sidecar the journal wrote globally.
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'task ownership sidecar');
   if (lstatOrNull(abs)) {
     throw err('MIGRATION_OWNED_TASK_UNSUPPORTED',
       'owned task records are outside the legacy migration writer; '

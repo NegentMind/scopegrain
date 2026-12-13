@@ -192,12 +192,10 @@ function inputAreas(input) {
 export function prepareWorkspace(ctx, input = {}) {
   const areas = inputAreas(input);
   const rel = workspaceFileRel(ctx);
-  // The prepared file's abs follows the operational root (716). Note the
-  // CLI creation seam (finishCreation -> applyPlan(projectRoot, files))
-  // still preflights/writes by rel under the project root — declared
-  // follow-up; it cannot misdirect reads because a locally-created file
-  // under a registered project reads back as local-ahead (declared),
-  // and the copy-and-keep register/mirror path remains the migration.
+  // The prepared file's abs follows the operational root (716). The CLI
+  // creation seam (finishCreation in cli/creation.mjs) preflights/writes
+  // by rel under the same split root since 723: paths.state files under
+  // the operational root, everything else under the project root.
   const abs = resolveInside(operationalForCtx(ctx).rootAbs, rel, 'workspace file');
   const st = lstatOrNull(abs);
   if (st) {

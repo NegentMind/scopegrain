@@ -41,7 +41,10 @@ import {
   decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry,
 } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
-import { isInside, mkdirpVerified, resolveInside } from './paths.mjs';
+import {
+  assertOperationalWritable, isInside, mkdirpVerified,
+  resolveInside, resolveOperationalForContext,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 
 const UUID_RE =
@@ -83,6 +86,9 @@ export const GATE_DECISIONS_GENESIS = crypto.createHash('sha256')
 // has no root-relative form; the raw value is kept as the evidence
 // of the escape attempt. Only error entries are rewritten: allow/
 // deny/ask entries keep their pathCheck-normalized paths untouched.
+// Recorded paths name PROJECT files, so relativization stays against
+// ctx.projectRoot by design (723): the operational root arbitrates only
+// where the log itself lives, never what its entries point at.
 function errorEntryPath(ctx, raw) {
   if (raw === '') return raw;
   try {
@@ -224,8 +230,19 @@ function recordDigestBase(record) {
   return base;
 }
 
+// Operational containment root (723): every path below lives under
+// paths.state, so it resolves under the operational root arbitrated by
+// the 716 primitive (global subtree when registered+mirrored and in
+// sync/ahead, declared local fallback otherwise; no env = project root,
+// byte-identical). Ctxs without operational fields (hand-built
+// {projectRoot, config} shapes) recompute locally via the shared helper.
+function operationalRootAbs(ctx) {
+  return resolveOperationalForContext(ctx).rootAbs;
+}
+
 function stateAbs(ctx) {
-  return resolveInside(ctx.projectRoot, ctx.config.paths.state, 'paths.state');
+  return resolveInside(operationalRootAbs(ctx), ctx.config.paths.state,
+    'paths.state');
 }
 
 export function gateDecisionsRel(ctx) {
@@ -233,7 +250,7 @@ export function gateDecisionsRel(ctx) {
 }
 
 export function gateDecisionsPath(ctx) {
-  return resolveInside(ctx.projectRoot, gateDecisionsRel(ctx),
+  return resolveInside(operationalRootAbs(ctx), gateDecisionsRel(ctx),
     'gate decisions');
 }
 
@@ -242,7 +259,7 @@ function archiveRel(ctx) {
 }
 
 function archiveAbs(ctx) {
-  return resolveInside(ctx.projectRoot, archiveRel(ctx),
+  return resolveInside(operationalRootAbs(ctx), archiveRel(ctx),
     'gate decisions archive');
 }
 
@@ -343,7 +360,7 @@ function lastArchivedHash(ctx) {
 
 function rotateSegment(ctx, abs) {
   const dirAbs = archiveAbs(ctx);
-  mkdirpVerified(ctx.projectRoot, dirAbs);
+  mkdirpVerified(operationalRootAbs(ctx), dirAbs);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const name = `gate-decisions-${stamp}`
     + `-${crypto.randomBytes(3).toString('hex')}.jsonl`;
@@ -357,15 +374,26 @@ function rotateSegment(ctx, abs) {
 // and report instead of propagating (see src/cli/task.mjs gate).
 export function appendGateDecision(ctx, fields) {
   validateFields(fields, 'INVALID_VALUE', 'gate decision');
+  // Write guard (723, 716 posture): appending is a paths.state WRITE, so
+  // both-sides divergence / a malformed global home fail closed typed
+  // BEFORE the state dir, lock file or log line is created. The caller
+  // (task gate) reports this as a recording failure (recorded=false) and
+  // never lets it invert the computed decision.
+  assertOperationalWritable(resolveOperationalForContext(ctx),
+    'gate-decision log');
   const absState = stateAbs(ctx);
-  mkdirpVerified(ctx.projectRoot, absState);
+  mkdirpVerified(operationalRootAbs(ctx), absState);
   const abs = gateDecisionsPath(ctx);
   const lock = acquireGateLock(`${abs}.lock`);
   let result;
   let failure;
   try {
-    // Re-prove containment under the lock (planted junctions included).
-    resolveInside(ctx.projectRoot, gateDecisionsRel(ctx), 'gate decisions');
+    // Re-arbitrate and re-prove containment under the lock (planted
+    // junctions and post-bind divergence included).
+    assertOperationalWritable(resolveOperationalForContext(ctx),
+      'gate-decision log');
+    resolveInside(operationalRootAbs(ctx), gateDecisionsRel(ctx),
+      'gate decisions');
     const cap = loadLimits().maxDocumentBytes;
     let prevHash;
     // Rotation is deferred until the record is built (task 644(1)):
