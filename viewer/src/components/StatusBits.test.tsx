@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
+import axe from 'axe-core';
 import { setLocale } from '@/lib/i18n';
-import { DebouncedLiveRegion, EmptyBox, ListSkeleton } from './StatusBits';
+import { DebouncedLiveRegion, EmptyBox, ListSkeleton, TagBadges } from './StatusBits';
 import { ProgressBar } from './ProgressBar';
 
 // BC-VI-021: the default skeleton label follows the active locale
@@ -79,6 +80,36 @@ describe('EmptyBox announce opt-in', () => {
 
     rerender(<EmptyBox>body</EmptyBox>);
     expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+});
+
+// 730 (H2-710): the tags container carried aria-label on a bare span
+// (axe aria-prohibited-attr serious incomplete, 1 node per render in
+// jsdom, 333 on the real Tasks page). A role that admits an accessible
+// name keeps the «Etiquetas» label AT can consume; the tag texts and
+// the hidden-overflow badge are unchanged.
+describe('TagBadges accessible name (730)', () => {
+  afterEach(() => {
+    setLocale('en', { persist: false });
+  });
+
+  it('exposes a named group in Spanish and passes aria-prohibited-attr', async () => {
+    setLocale('es', { persist: false });
+    const { container, getByRole } = render(
+      <TagBadges tags={['viewer', 'accessibility', 'a11y', 'extra']} limit={3} />);
+    const group = getByRole('group', { name: 'Etiquetas' });
+    expect(group.textContent).toContain('viewer');
+    expect(group.textContent).toContain('+1');
+
+    const results = await axe.run(container, { resultTypes: ['incomplete', 'violations'] });
+    const prohibited = [...results.incomplete, ...results.violations]
+      .filter((v) => v.id === 'aria-prohibited-attr');
+    expect(prohibited).toEqual([]);
+  });
+
+  it('renders nothing without tags', () => {
+    const { container } = render(<TagBadges tags={[]} />);
+    expect(container.querySelector('[role="group"]')).toBeNull();
   });
 });
 

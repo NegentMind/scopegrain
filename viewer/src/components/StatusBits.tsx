@@ -73,8 +73,12 @@ export function TagBadges({
   if (!tags?.length) return null;
   const shown = limit === undefined ? tags : tags.slice(0, limit);
   const hidden = tags.length - shown.length;
+  // role="group" admits the accessible name: a bare span's aria-label
+  // is not well supported on elements with no valid role (axe
+  // aria-prohibited-attr, H2-710) and some AT ignores it entirely.
   return (
     <span
+      role="group"
       className={cn('inline-flex max-w-full flex-wrap items-center gap-1', className)}
       aria-label={t('tasks.tags')}
     >
