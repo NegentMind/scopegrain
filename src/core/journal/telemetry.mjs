@@ -299,12 +299,10 @@ function readOptionalJson(root, rel, label) {
 // assertCheckpointWritable (718) for writes. Plain reads elsewhere keep
 // the declared local fallback, but an export built from a fallback
 // snapshot while the other root also diverged would be silently stale.
-// Declared outside task 719 (reviewer map, not silently local):
-// integrations/vantadb.mjs leasePath (projection lease still resolves
-// under projectRoot) and core/lifecycle.mjs journalStatus (pre-binding
-// adopt preview over (projectRoot, config) only) keep their local
-// resolution until a follow-up threads the operational root through
-// their callers; neither is an export scan or destination here.
+// Resolved operational since task 720 (lease fail-closed follow-up
+// 722): integrations/vantadb.mjs leasePath and core/lifecycle.mjs
+// journalStatus both resolve under the operational root now; neither
+// is an export scan or destination here.
 function assertOperationalExportable(ws, surface) {
   if (ws.operationalReason === 'diverged-fallback-local') {
     const conflicts = ws.divergence?.conflicts ?? [];

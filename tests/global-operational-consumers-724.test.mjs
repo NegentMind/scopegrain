@@ -51,7 +51,12 @@ import {
   applyAddCommand, listVerifyCommands,
 } from '../src/core/verify-commands.mjs';
 import { inspectReviewIndependence } from '../src/core/review-independence.mjs';
-import { evaluateTaskRepair } from '../src/core/transition.mjs';
+import {
+  createOwnedTaskStore, evaluateTaskRepair,
+} from '../src/core/transition.mjs';
+import {
+  deriveTaskOutcome, listTerminalTaskOutcomes,
+} from '../src/core/outcomes.mjs';
 import { createOwnedSpecificationStore } from '../src/core/owned-specifications.mjs';
 import { prepareUninstall } from '../src/core/lifecycle.mjs';
 import { assembleContextPacket } from '../src/core/context-packet.mjs';
@@ -823,6 +828,97 @@ test('724 adopt CLI seam: workspace enrollment writes the global root', async ()
     assert.equal(fs.existsSync(
       stateAbs(dir, `${STATE_REL}/workspace.json`)), false);
   } finally { cleanup(dir); cleanup(home); }
+});
+
+// --- outcomes journal scan (task 725 follow-up) --------------------------------
+// The outcome rollup scans journal operations/ + archive/operations/ and
+// loads each by id through the journal kernel. The scan must enumerate
+// under the same arbitrated operational root the kernel loads from
+// (716): with SCOPEGRAIN_HOME the kernel writes new operations only
+// under the global subtree, so a projectRoot scan would silently serve
+// the stale local copy. Reads keep the arbitration's declared local
+// fallback under both-sides divergence (kernel parity); without env
+// the root is the project root, byte-identical (existing suites).
+
+function ownedTaskFixture725(name) {
+  return mirroredFixture(name, ({ ctxLocal, prepared }) => {
+    const ids = prepared.workspace.areas.map((a) => a.id);
+    const store = createOwnedTaskStore(ctxLocal, { areaIds: ids });
+    const created = store.create({
+      areaIds: ids,
+      task: {
+        title: '725 outcome', contract: 'C725', authorContext: 'a725',
+        scope: ['src/x'],
+      },
+    });
+    const taskId = created.record.id;
+    const step = (to, expectedRevision) => store.transition({
+      areaIds: ids, transition: { id: taskId, to, expectedRevision },
+    });
+    step('ACT', 0);
+    step('VERIFY', 1);
+    // Three committed operations exist locally BEFORE the mirror, so
+    // the global subtree starts as an exact copy (in-sync).
+    return { taskId, ids };
+  });
+}
+
+function driveGlobal725(f) {
+  const ctx = f.ctxGlobal();
+  const store = createOwnedTaskStore(ctx, { areaIds: f.ids });
+  const step = (to, expectedRevision) => store.transition({
+    areaIds: f.ids, transition: { id: f.taskId, to, expectedRevision },
+  });
+  step('ACT', 2);
+  step('VERIFY', 3);
+  step('ABANDON', 4);
+  return ctx;
+}
+
+function journalOperationIds725(rootAbs) {
+  const dir = stateAbs(rootAbs, `${STATE_REL}/journal/operations`);
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+test('725 outcomes: journal scan aggregates global operations, not the local copy', () => {
+  const f = ownedTaskFixture725('725-outcomes-global');
+  try {
+    assert.equal(journalOperationIds725(f.dir).length, 3);
+    const ctx = driveGlobal725(f);
+    // The kernel wrote three more committed operations ONLY under the
+    // global subtree; the local journal copy stays at three.
+    assert.equal(journalOperationIds725(f.dir).length, 3);
+    assert.equal(journalOperationIds725(f.globalAbs).length, 6);
+    const o = deriveTaskOutcome(ctx, f.taskId);
+    assert.equal(o.coverage, 'full');
+    assert.equal(o.journal.operations, 6);
+    assert.equal(o.journal.events, 6);
+    assert.deepEqual(o.packetsServidos,
+      { value: 6, basis: 'journal-operations' });
+    const listed = listTerminalTaskOutcomes(ctx)
+      .find((entry) => entry.taskId === f.taskId);
+    assert.equal(listed.journal.operations, 6);
+    assert.equal(listed.journal.events, 6);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('725 outcomes divergence: scan follows the declared local fallback', () => {
+  const f = ownedTaskFixture725('725-outcomes-diverged');
+  try {
+    driveGlobal725(f);
+    divergeBothSides(f);
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    // Declared read fallback — the same root the journal kernel loads
+    // from under this arbitration — so the rollup serves the three
+    // local operations instead of mixing roots or failing closed.
+    const o = deriveTaskOutcome(ctx, f.taskId);
+    assert.equal(o.journal.operations, 3);
+    assert.equal(o.journal.events, 3);
+  } finally { cleanup(f.dir); cleanup(f.home); }
 });
 
 // --- lifecycle uninstall: DECLARED checkout-local by design (pin) -------------

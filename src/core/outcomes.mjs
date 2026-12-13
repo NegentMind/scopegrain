@@ -118,8 +118,18 @@ function journalBase(ctx) {
   const bound = bindWorkspace(ctx, {
     areaIds: workspace.areas.map((area) => area.id),
   });
-  const { stateRel } = resolveWorkspaceState(bound);
-  return { bound, base: `${stateRel}/journal` };
+  const ws = resolveWorkspaceState(bound);
+  // Task 725: the operation scan enumerates under the arbitrated
+  // operational root — the same root getJournalOperation and
+  // readJournalSnapshot load from for this bound workspace (716
+  // primitive, telemetry scanJournal pattern from 719). The project
+  // root fallback is the no-explicit-global local root, so without
+  // SCOPEGRAIN_HOME the scan resolves exactly where it always did;
+  // under an explicit home the declared arbitration decides (global
+  // subtree, or the declared local fallback on divergence).
+  const rootAbs = typeof ws.operationalRootAbs === 'string'
+    ? ws.operationalRootAbs : ws.projectRoot;
+  return { bound, base: `${ws.stateRel}/journal`, rootAbs };
 }
 
 // One journal scan for all outcomes: committed task events grouped by
@@ -130,8 +140,9 @@ function journalBase(ctx) {
 function journalIndex(ctx) {
   let bound;
   let base;
+  let rootAbs;
   try {
-    ({ bound, base } = journalBase(ctx));
+    ({ bound, base, rootAbs } = journalBase(ctx));
   } catch (e) {
     if (e && e.code === 'WORKSPACE_NOT_FOUND') {
       return { byTask: new Map(), bound: null, noWorkspace: true };
@@ -140,7 +151,7 @@ function journalIndex(ctx) {
   }
   const operationIds = new Set();
   for (const sub of ['operations', 'archive/operations']) {
-    const dir = resolveInside(ctx.projectRoot, base + '/' + sub, 'journal path');
+    const dir = resolveInside(rootAbs, base + '/' + sub, 'journal path');
     let scanned;
     try {
       scanned = readDirBounded(dir, MAX_JOURNAL_OPERATIONS);
