@@ -2,7 +2,7 @@
 name: Bug report
 about: Report a defect with executed evidence (CONTRIBUTING.md evidence gate)
 title: ""
-labels: ""
+labels: "bug"
 ---
 
 <!--
@@ -10,6 +10,11 @@ If this is a vulnerability and the details would disclose an
 unpatched flaw, STOP: do not post it here. Follow SECURITY.md at the
 repository root instead. Only file here once the report no longer
 discloses an unpatched vulnerability.
+
+If this is a usage question rather than a defect, use Discussions
+(Q&A) instead — see .github/SUPPORT.md for the channel map. Search
+existing issues first: add evidence to the canonical report instead
+of opening a duplicate.
 -->
 
 ## Summary
@@ -41,4 +46,6 @@ Per CONTRIBUTING.md, claims must cite executed checks; redact secrets
 and absolute local paths before pasting.
 
 - Commands actually run and their output (or output file):
+- `scopegrain doctor --project .` output, only if the failure involves
+  setup, discovery or project state (redacted; omit otherwise):
 - Checks not run, with the exact command a maintainer should run:

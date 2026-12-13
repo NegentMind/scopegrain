@@ -2,8 +2,15 @@
 name: Feature request
 about: Propose a change, with the problem it solves and its scope boundaries
 title: ""
-labels: ""
+labels: "enhancement"
 ---
+
+<!--
+Usage questions belong in Discussions (Q&A), not here — see
+.github/SUPPORT.md. If fulfilling this request would describe an
+unpatched vulnerability, STOP: follow SECURITY.md at the repository
+root instead of posting details publicly.
+-->
 
 ## Problem
 

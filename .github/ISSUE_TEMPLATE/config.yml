@@ -1,0 +1,14 @@
+# Until Discussions is enabled (owner activation, see the
+# pending-enablement note in SUPPORT.md), blank issues stay enabled so
+# usage questions keep a clean fallback path; flip to false at activation.
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and usage help (Discussions)
+    url: https://github.com/NegentMind/scopegrain/discussions
+    about: >-
+      Ask how to use or configure Scopegrain, or share pilot feedback.
+      Usage questions belong in Discussions (Q&A), not in defect
+      issues; see .github/SUPPORT.md for the full channel map and the
+      honest no-SLA response policy. If Discussions is not enabled yet,
+      maintainers may redirect the question — see the pending-enablement
+      note in SUPPORT.md.
