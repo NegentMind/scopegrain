@@ -293,20 +293,62 @@ function readOptionalJson(root, rel, label) {
   return readJsonAbs(abs, label);
 }
 
+// Operational export guard (task 719, primitive from 716): evidence
+// exports fail closed typed under both-sides divergence or a malformed
+// global home, mirroring assertOperationalWritable (journal kernel) and
+// assertCheckpointWritable (718) for writes. Plain reads elsewhere keep
+// the declared local fallback, but an export built from a fallback
+// snapshot while the other root also diverged would be silently stale.
+// Declared outside task 719 (reviewer map, not silently local):
+// integrations/vantadb.mjs leasePath (projection lease still resolves
+// under projectRoot) and core/lifecycle.mjs journalStatus (pre-binding
+// adopt preview over (projectRoot, config) only) keep their local
+// resolution until a follow-up threads the operational root through
+// their callers; neither is an export scan or destination here.
+function assertOperationalExportable(ws, surface) {
+  if (ws.operationalReason === 'diverged-fallback-local') {
+    const conflicts = ws.divergence?.conflicts ?? [];
+    const named = conflicts.length > 0 ? conflicts
+      : [...(ws.divergence?.localDiverged ?? []),
+        ...(ws.divergence?.globalDiverged ?? [])];
+    throw err('GLOBAL_STATE_DIVERGED',
+      'local and global operational state have diverged from the mirror '
+      + `baseline (${named.join(', ') || 'stateRel'}); ${surface} is `
+      + 'suspended until the divergence is reconciled');
+  }
+  if (ws.operationalReason === 'global-state-malformed') {
+    throw err('GLOBAL_STATE_MALFORMED',
+      'global operational state is malformed '
+      + `(${ws.operationalSource ?? 'unknown'}); ${surface} is `
+      + 'suspended until the global home registry/baseline is repaired');
+  }
+}
+
+function operationalStateRoot(ws) {
+  return typeof ws.operationalRootAbs === 'string'
+    ? ws.operationalRootAbs : ws.projectRoot;
+}
+
 // Bounded structural scan of live and archived operations. Snapshot bytes
 // are deliberately never opened: telemetry needs event metadata only.
 // Exported for the sibling SIEM read model (./siem.mjs), which shares this
 // exact validated scan instead of duplicating intent/commit/recovery
 // shape validation; it is not re-exported through the journal boundary.
+// Since task 719 the scan resolves under the OPERATIONAL root
+// (operationalRootAbs; the project root without an explicit home,
+// byte-identical) instead of always under projectRoot.
 export function scanJournal(bound) {
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  const ws = resolveWorkspaceState(bound);
+  assertOperationalExportable(ws, 'journal export scans');
+  const { projectRoot, stateRel } = ws;
+  const stateRootAbs = operationalStateRoot(ws);
   const base = `${stateRel}/journal`;
   const policy = loadJournalPolicy();
   const locations = new Map();
   let residueOperations = 0;
   for (const sub of ['operations', 'archive/operations']) {
     const rel = `${base}/${sub}`;
-    const abs = resolveInside(projectRoot, rel, 'journal operations');
+    const abs = resolveInside(stateRootAbs, rel, 'journal operations');
     const stat = lstatOrNull(abs);
     if (!stat) continue;
     if (!stat.isDirectory() || stat.isSymbolicLink()) {
@@ -327,7 +369,7 @@ export function scanJournal(bound) {
   const operations = [];
   for (const [operationId, relBase] of [...locations.entries()].sort()) {
     const intentRel = `${base}/${relBase}/intent.json`;
-    const intentAbs = resolveInside(projectRoot, intentRel, 'journal intent');
+    const intentAbs = resolveInside(stateRootAbs, intentRel, 'journal intent');
     if (!lstatOrNull(intentAbs)) {
       residueOperations += 1;
       continue;
@@ -347,7 +389,7 @@ export function scanJournal(bound) {
       }
     }
     const commit = readOptionalJson(
-      projectRoot, `${base}/${relBase}/commit.json`, 'journal telemetry commit');
+      stateRootAbs, `${base}/${relBase}/commit.json`, 'journal telemetry commit');
     if (commit !== null) {
       validateCommitShape(commit, operationId);
       if (commit.intentDigest !== intentDigest) {
@@ -355,7 +397,7 @@ export function scanJournal(bound) {
       }
     }
     const recovery = readOptionalJson(
-      projectRoot, `${base}/${relBase}/recovery.json`, 'journal telemetry recovery');
+      stateRootAbs, `${base}/${relBase}/recovery.json`, 'journal telemetry recovery');
     if (recovery !== null) {
       validateRecoveryShape(recovery, operationId);
       if (recovery.intentDigest !== intentDigest) {
@@ -371,7 +413,11 @@ export function scanJournal(bound) {
     }
     operations.push({ operationId, intent, commit, recovery, state });
   }
-  return { operations, residueOperations, projectRoot, stateRel };
+  return {
+    operations, residueOperations, projectRoot, stateRel, stateRootAbs,
+    operationalSource: ws.operationalSource,
+    operationalReason: ws.operationalReason,
+  };
 }
 
 function normalizeHistoryEventType(value) {
@@ -634,6 +680,11 @@ export function preparePilotTelemetryExport(ctx, bound, options = {}) {
   // Export artifacts are reviewable payloads, not operational state. They
   // therefore live outside `.scopegrain/`; only `--apply` may create this
   // file, while aggregation itself never writes to the state tree.
+  // Task 719 declaration: the journal scan above reads the OPERATIONAL
+  // root, but this destination deliberately stays project-local
+  // (pilot-export/ under projectRoot) by design — it is a shareable
+  // pilot payload anchored to the checkout, not operational state, so
+  // it does not follow operationalRootAbs.
   const rel = `pilot-export/${artifactFileName(artifact)}`;
   const abs = resolveInside(projectRoot, rel, 'pilot telemetry path');
   const bytes = artifactBytes(artifact, maxBytes);

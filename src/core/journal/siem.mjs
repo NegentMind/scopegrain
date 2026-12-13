@@ -26,7 +26,10 @@ import {
   decodeUtf8Strict, lstatOrNull, readFileLimited, removeIfExists,
   writeFileExclusive,
 } from '../fsx.mjs';
-import { mkdirpVerified, renameInsideVerified, resolveInside } from '../paths.mjs';
+import {
+  isInside, mkdirpVerified, renameInsideVerified, resolveInside,
+  toCanonicalRelative,
+} from '../paths.mjs';
 import { buildJournalAnchor, verifyJournalAnchorArtifact } from './anchor.mjs';
 import { scanJournal } from './telemetry.mjs';
 import {
@@ -51,6 +54,12 @@ const EVENT_RESULTS = ['sealed', 'unsealed', 'unverified'];
 const CHECKPOINT_RESULTS = ['verified', 'unverified', 'invalid'];
 const OPERATION_STATES = ['prepared', 'committed', 'abandoned'];
 
+const OPERATIONAL_SOURCES = ['local', 'global'];
+const OPERATIONAL_REASONS = ['in-sync', 'global-ahead',
+  'local-ahead-stale-mirror', 'diverged-fallback-local', 'not-registered',
+  'no-mirror-baseline', 'no-mirror-tree', 'global-state-malformed'];
+const OPERATIONAL_GLOBAL_REASONS = ['in-sync', 'global-ahead'];
+const OPERATIONAL_KEYS = ['source', 'reason', 'stateRel'];
 const RANGE_KEYS = ['fromSequence', 'toSequence'];
 const ANCHOR_KEYS = ['checkpointDigest', 'checkpointSeq', 'chainHead',
   'headSequence', 'headSha256', 'keyId', 'createdAt'];
@@ -153,14 +162,63 @@ function validateOptions(options) {
   };
 }
 
+// Operational export guard (task 719, same primitive and posture as
+// assertCheckpointWritable in 718 / assertOperationalWritable in 716):
+// the checkpoint scan, journal scan and create-only destination all
+// live under paths.state, so their containment root is the OPERATIONAL
+// root (operationalRootAbs; the project root without an explicit home,
+// byte-identical). Both-sides divergence or a malformed global home
+// fails closed typed before any artifact is built or written — an
+// export assembled from a fallback snapshot would be silently stale.
+function assertOperationalExportable(ws, surface) {
+  if (ws.operationalReason === 'diverged-fallback-local') {
+    const conflicts = ws.divergence?.conflicts ?? [];
+    const named = conflicts.length > 0 ? conflicts
+      : [...(ws.divergence?.localDiverged ?? []),
+        ...(ws.divergence?.globalDiverged ?? [])];
+    throw err('GLOBAL_STATE_DIVERGED',
+      'local and global operational state have diverged from the mirror '
+      + `baseline (${named.join(', ') || 'stateRel'}); ${surface} is `
+      + 'suspended until the divergence is reconciled');
+  }
+  if (ws.operationalReason === 'global-state-malformed') {
+    throw err('GLOBAL_STATE_MALFORMED',
+      'global operational state is malformed '
+      + `(${ws.operationalSource ?? 'unknown'}); ${surface} is `
+      + 'suspended until the global home registry/baseline is repaired');
+  }
+}
+
+function operationalStateRoot(ws) {
+  return typeof ws.operationalRootAbs === 'string'
+    ? ws.operationalRootAbs : ws.projectRoot;
+}
+
+// Logical declaration of the scanned root for the exported artifact
+// (task 719): source/reason/stateRel only — never an absolute path,
+// which would leak machine layout into a minimized evidence artifact.
+// Absent without an explicit home (reason 'no-explicit-global') so
+// no-env exports stay byte-identical to the pre-719 bytes.
+function operationalDeclaration(ws) {
+  if (ws.operationalReason === 'no-explicit-global') return undefined;
+  return Object.freeze({
+    source: ws.operationalSource,
+    reason: ws.operationalReason,
+    stateRel: ws.stateRel,
+  });
+}
+
 // Bounded minimized scan of signed checkpoints. Signature validity per
 // checkpoint is recomputed with the local keyring (the same public-key
 // resolution the anchor export uses); the exported record carries only
 // digests, the signing keyId and the resulting verdict — never the
-// signature bytes or key material.
+// signature bytes or key material. Since task 719 the file is read
+// under the OPERATIONAL root where checkpoints live since 718.
 function scanCheckpoints(bound) {
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
-  const abs = resolveInside(projectRoot,
+  const ws = resolveWorkspaceState(bound);
+  assertOperationalExportable(ws, 'siem export');
+  const { stateRel } = ws;
+  const abs = resolveInside(operationalStateRoot(ws),
     `${stateRel}/journal/checkpoints.jsonl`, 'journal checkpoints');
   const limited = readFileLimited(abs, MAX_CHECKPOINT_BYTES);
   if (limited.exceeded) {
@@ -244,6 +302,9 @@ function anchorSummaryOf(artifact) {
 
 export function buildJournalSiemExport(bound, options = {}) {
   const opts = validateOptions(options);
+  const ws = resolveWorkspaceState(bound);
+  assertOperationalExportable(ws, 'siem export');
+  const operational = operationalDeclaration(ws);
   // Fail closed like the anchor export: without a valid signed checkpoint
   // chain there is no external anchor to bind the reduced export to.
   const anchorArtifact = buildJournalAnchor(bound);
@@ -315,11 +376,19 @@ export function buildJournalSiemExport(bound, options = {}) {
     verification,
     records,
   };
+  // The operational declaration is INSIDE the digest content when
+  // present (719 review): any coherent substitution, foreign stateRel,
+  // or add/remove of the field breaks contentDigest. Without an
+  // explicit home it is absent and the digest formula (hence the
+  // artifact bytes and goldens) is identical to the pre-719 one.
+  const digestContent = operational === undefined
+    ? content : { ...content, operational };
   return {
     ...content,
     format: opts.format,
-    contentDigest: canonicalDigest(content),
+    contentDigest: canonicalDigest(digestContent),
     anchorArtifact,
+    ...(operational === undefined ? {} : { operational }),
   };
 }
 
@@ -351,6 +420,9 @@ function renderJsonl(model) {
     verification: model.verification,
     anchorArtifact: model.anchorArtifact,
     contentDigest: model.contentDigest,
+    // Declared scanned root (719), only under an explicit home.
+    ...(model.operational === undefined
+      ? {} : { operational: model.operational }),
   };
   return [header, ...model.records]
     .map((line) => `${canonicalJSON(line)}\n`).join('');
@@ -376,6 +448,12 @@ function renderCef(model) {
     ['verificationSigned', String(model.verification.signed)],
     ['verificationChecks', model.verification.checks
       .map((c) => `${c.name}:${c.ok ? 'ok' : 'fail'}`).join(',')],
+    // Declared scanned root (719), only under an explicit home.
+    ...(model.operational === undefined ? [] : [
+      ['operationalSource', model.operational.source],
+      ['operationalReason', model.operational.reason],
+      ['operationalStateRel', model.operational.stateRel],
+    ]),
     ['contentDigest', model.contentDigest],
   ])];
   for (const record of model.records) {
@@ -438,9 +516,11 @@ export function prepareJournalSiemExport(bound, options = {}) {
     throw err('JOURNAL_SIEM_TOO_LARGE',
       `journal siem export exceeds ${maxBytes} bytes; narrow the sequence range`);
   }
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  const ws = resolveWorkspaceState(bound);
+  const { stateRel } = ws;
   const rel = `${stateRel}/integrity/${artifactFileName(model)}`;
-  const abs = resolveInside(projectRoot, rel, 'journal siem path');
+  const abs = resolveInside(operationalStateRoot(ws), rel,
+    'journal siem path');
   return { artifact: model, path: rel, abs, bytes, text };
 }
 
@@ -462,8 +542,17 @@ function existingDestination(abs, bytes) {
 // destination is a no-op and a divergent one is never overwritten.
 export function writeJournalSiemExport(bound, options = {}) {
   const prepared = prepareJournalSiemExport(bound, options);
-  const { projectRoot } = resolveWorkspaceState(bound);
-  mkdirpVerified(projectRoot, path.dirname(prepared.abs));
+  // Fresh arbitration at write time (716 snapshot semantics): divergence
+  // appearing after the plan fails closed typed, and the destination
+  // must still sit under the current operational root.
+  const ws = resolveWorkspaceState(bound);
+  assertOperationalExportable(ws, 'siem export');
+  const stateRootAbs = operationalStateRoot(ws);
+  if (!isInside(stateRootAbs, prepared.abs)) {
+    throw err('GLOBAL_STATE_DIVERGED',
+      'operational state root changed during siem export; retry');
+  }
+  mkdirpVerified(stateRootAbs, path.dirname(prepared.abs));
   if (existingDestination(prepared.abs, prepared.bytes) === 'identical') {
     return {
       artifact: prepared.artifact, path: prepared.path,
@@ -479,7 +568,7 @@ export function writeJournalSiemExport(bound, options = {}) {
         bytes: prepared.bytes.length, created: false, text: prepared.text,
       };
     }
-    renameInsideVerified(projectRoot, tmp, prepared.abs);
+    renameInsideVerified(stateRootAbs, tmp, prepared.abs);
     syncDir(path.dirname(prepared.abs));
   } finally {
     removeIfExists(tmp);
@@ -488,6 +577,32 @@ export function writeJournalSiemExport(bound, options = {}) {
     artifact: prepared.artifact, path: prepared.path,
     bytes: prepared.bytes.length, created: true, text: prepared.text,
   };
+}
+
+function operationalIssues(value) {
+  if (value === undefined) return [];
+  const issues = closedIssues(value, OPERATIONAL_KEYS, OPERATIONAL_KEYS,
+    'siem operational declaration');
+  if (!isPlainObject(value)) return issues;
+  if (!OPERATIONAL_SOURCES.includes(value.source)
+      || !OPERATIONAL_REASONS.includes(value.reason)
+      || typeof value.stateRel !== 'string') {
+    issues.push('siem operational declaration has invalid fields');
+    return issues;
+  }
+  try {
+    if (toCanonicalRelative(value.stateRel, 'operational stateRel')
+        !== value.stateRel) {
+      issues.push('siem operational stateRel must be canonical');
+    }
+  } catch {
+    issues.push('siem operational stateRel must be a canonical relative path');
+  }
+  const globalReason = OPERATIONAL_GLOBAL_REASONS.includes(value.reason);
+  if ((value.source === 'global') !== globalReason) {
+    issues.push('siem operational source/reason are incoherent');
+  }
+  return issues;
 }
 
 function rangeIssues(value) {
@@ -625,7 +740,9 @@ export function verifyJournalSiemExport(text) {
 
   const headerIssues = header === null
     ? ['header must be a plain object']
-    : closedIssues(header, HEADER_KEYS, HEADER_KEYS, 'siem header');
+    : closedIssues(header, [...HEADER_KEYS, 'operational'], HEADER_KEYS,
+      'siem header');
+  if (header !== null) headerIssues.push(...operationalIssues(header.operational));
   if (header !== null) {
     if (header.schemaVersion !== 1 || header.artifactType !== ARTIFACT_TYPE
         || header.exporter !== EXPORTER || header.format !== 'jsonl'
@@ -713,6 +830,9 @@ export function verifyJournalSiemExport(text) {
   const digestIssues = [];
   if (headerOk) {
     try {
+      // Same formula as the producer: operational is bound into the
+      // digest only when present (719 review), so coherent tampering,
+      // a foreign stateRel, or add/remove of the field all mismatch.
       const recomputed = canonicalDigest({
         schemaVersion: 1,
         artifactType: ARTIFACT_TYPE,
@@ -720,6 +840,8 @@ export function verifyJournalSiemExport(text) {
         anchor: header.anchor,
         verification: header.verification,
         records,
+        ...(header.operational === undefined
+          ? {} : { operational: header.operational }),
       });
       digestOk = recomputed === header.contentDigest;
       if (!digestOk) digestIssues.push('header contentDigest does not match the records');

@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { canonicalJSON, canonicalDigest } from '../digests.mjs';
 import { err } from '../errors.mjs';
 import { lstatOrNull, readFileLimited } from '../fsx.mjs';
-import { mkdirpVerified, resolveInside } from '../paths.mjs';
+import { isInside, mkdirpVerified, resolveInside } from '../paths.mjs';
 import {
   journalCheckpointPublicKey, verifyJournalIntegrity,
 } from '../integrity/checkpoints.mjs';
@@ -194,14 +194,47 @@ export function buildJournalAnchor(bound) {
   return artifact;
 }
 
+// Operational export guard (task 719, same primitive and posture as
+// assertCheckpointWritable in 718): the create-only destination lives
+// under paths.state, so its containment root is the OPERATIONAL root
+// (operationalRootAbs; the project root without an explicit home,
+// byte-identical). Both-sides divergence or a malformed global home
+// fails closed typed before anything is built or written.
+function assertOperationalExportable(ws, surface) {
+  if (ws.operationalReason === 'diverged-fallback-local') {
+    const conflicts = ws.divergence?.conflicts ?? [];
+    const named = conflicts.length > 0 ? conflicts
+      : [...(ws.divergence?.localDiverged ?? []),
+        ...(ws.divergence?.globalDiverged ?? [])];
+    throw err('GLOBAL_STATE_DIVERGED',
+      'local and global operational state have diverged from the mirror '
+      + `baseline (${named.join(', ') || 'stateRel'}); ${surface} is `
+      + 'suspended until the divergence is reconciled');
+  }
+  if (ws.operationalReason === 'global-state-malformed') {
+    throw err('GLOBAL_STATE_MALFORMED',
+      'global operational state is malformed '
+      + `(${ws.operationalSource ?? 'unknown'}); ${surface} is `
+      + 'suspended until the global home registry/baseline is repaired');
+  }
+}
+
+function operationalStateRoot(ws) {
+  return typeof ws.operationalRootAbs === 'string'
+    ? ws.operationalRootAbs : ws.projectRoot;
+}
+
 // Read-only export plan. `abs` is internal execution detail for the apply
 // path; CLI output exposes only the project-relative `path`.
 export function prepareJournalAnchorExport(bound, opts = {}) {
   closed(opts, [], [], 'INVALID_JOURNAL_INPUT', 'anchor export options');
+  const ws = resolveWorkspaceState(bound);
+  assertOperationalExportable(ws, 'anchor export');
   const artifact = buildJournalAnchor(bound);
-  const { projectRoot, stateRel } = resolveWorkspaceState(bound);
+  const { stateRel } = ws;
   const rel = `${stateRel}/integrity/${artifactFileName(artifact)}`;
-  const abs = resolveInside(projectRoot, rel, 'journal anchor path');
+  const abs = resolveInside(operationalStateRoot(ws), rel,
+    'journal anchor path');
   const bytes = artifactBytes(artifact);
   return { artifact, path: rel, abs, bytes };
 }
@@ -236,8 +269,17 @@ function writeExclusive(abs, bytes) {
 // divergent destination never gets overwritten or merged.
 export function writeJournalAnchorExport(bound, opts = {}) {
   const prepared = prepareJournalAnchorExport(bound, opts);
-  const { projectRoot } = resolveWorkspaceState(bound);
-  mkdirpVerified(projectRoot, path.dirname(prepared.abs));
+  // Fresh arbitration at write time (716 snapshot semantics): divergence
+  // appearing after the plan must fail closed, never write to the
+  // fallback side, and never publish outside the current root.
+  const ws = resolveWorkspaceState(bound);
+  assertOperationalExportable(ws, 'anchor export');
+  const stateRootAbs = operationalStateRoot(ws);
+  if (!isInside(stateRootAbs, prepared.abs)) {
+    throw err('GLOBAL_STATE_DIVERGED',
+      'operational state root changed during anchor export; retry');
+  }
+  mkdirpVerified(stateRootAbs, path.dirname(prepared.abs));
   const existing = lstatOrNull(prepared.abs);
   if (existing) {
     if (existing.isSymbolicLink()) {

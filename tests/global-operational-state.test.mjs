@@ -34,6 +34,16 @@ import {
   rotateJournalSigningKey, verifyJournalIntegrity,
 } from '../src/core/integrity/checkpoints.mjs';
 import {
+  buildJournalAnchor, prepareJournalAnchorExport, writeJournalAnchorExport,
+} from '../src/core/journal/anchor.mjs';
+import {
+  buildJournalSiemExport, prepareJournalSiemExport, verifyJournalSiemExport,
+  writeJournalSiemExport,
+} from '../src/core/journal/siem.mjs';
+import {
+  buildPilotTelemetry, writePilotTelemetryExport,
+} from '../src/core/journal/telemetry.mjs';
+import {
   VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, trySymlink,
   writeFile, writeJson,
 } from './helpers.mjs';
@@ -668,5 +678,352 @@ test('718 checkpoints malformed: malformed global home fails closed before writi
     assert.equal(fs.existsSync(statePaths(f.globalAbs).checkpoints), false);
     assert.equal(fs.existsSync(statePaths(f.dir).integrity), false);
     assert.equal(fs.existsSync(statePaths(f.globalAbs).integrity), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+// Task 719: SIEM checkpoint scan, journal scan (telemetry/SIEM) and the
+// create-only anchor/SIEM destinations resolve under the OPERATIONAL root
+// (716 primitive), not always under projectRoot. The SIEM header declares
+// the scanned root logically (source/reason/stateRel, never an absolute
+// path) only under an explicit home, so no-env bytes stay identical.
+// Telemetry destination stays pilot-export/ in the project by design.
+
+function integrityFiles(rootAbs) {
+  const dir = path.join(rootAbs, ...STATE_REL.split('/'), 'integrity');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((name) => name.startsWith('siem-') || name.startsWith('anchor-'));
+}
+
+function checkpointLines(rootAbs) {
+  const abs = statePaths(rootAbs).checkpoints;
+  if (!fs.existsSync(abs)) return [];
+  return fs.readFileSync(abs, 'utf8').split('\n').filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+test('719 siem: global checkpoints are scanned (not stale local copy), header declares the root, destination is global-only', () => {
+  const f = mirroredFixture('719-siem-global', ({ ctxLocal, prepared }) => {
+    const boundLocal = bindWorkspace(ctxLocal,
+      { areaIds: prepared.workspace.areas.map((a) => a.id) });
+    applyJournaledCreation(boundLocal, [{
+      sourceKind: 'task', recordId: 'siem-719', sourceRevision: 0,
+      areaIds: [prepared.workspace.areas[0].id],
+      file: { rel: 'source719/a.json', content: 'a-719' },
+    }]);
+    createJournalCheckpoint(boundLocal,
+      { at: '2026-12-12T00:00:00.000Z' });
+    return {};
+  });
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    // Post-mirror global-only operation + checkpoint: a local-scan
+    // export is stale (it would miss both the new event and seq 1).
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-719-global', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/g.json', content: 'g-719' },
+    }]);
+    // Armed key (mirrored pre-mirror) auto-seals this head globally
+    // (718): seq 1 exists only in the global tree, at a new head.
+    // Preexisting behavior (declared in 719, not fixed there): two
+    // checkpoints sealing the same head (auto-seal on commit plus an
+    // explicit checkpoint at an unchanged head) append duplicate
+    // (sequence, type) checkpoint records, and verifyJournalSiemExport
+    // rejects that self-produced export (sequence-range). This
+    // scenario seals a new head per checkpoint to isolate the 719
+    // root behavior; the duplicate needs a dedicated lead follow-up
+    // with a red reproducer.
+    const secondDigest = canonicalDigest(
+      checkpointLines(f.globalAbs).at(-1).checkpoint);
+    assert.equal(checkpointLines(f.dir).length, 1);
+    assert.equal(checkpointLines(f.globalAbs).length, 2);
+
+    const prepared = prepareJournalSiemExport(bound);
+    const lines = prepared.text.trimEnd().split('\n')
+      .map((line) => JSON.parse(line));
+    const header = lines[0];
+    assert.deepEqual(header.operational, {
+      source: 'global', reason: 'global-ahead', stateRel: STATE_REL,
+    });
+    assert.equal(JSON.stringify(header).includes(f.globalAbs), false);
+    assert.equal(verifyJournalSiemExport(prepared.text).ok, true);
+    // Tampered declaration fails offline verification.
+    const tampered = lines.map((line) => ({ ...line }));
+    tampered[0] = { ...tampered[0],
+      operational: { ...tampered[0].operational, source: 'elsewhere' } };
+    const tamperedText = tampered.map((line) => JSON.stringify(line))
+      .join('\n') + '\n';
+    assert.equal(verifyJournalSiemExport(tamperedText).ok, false);
+    const records = lines.filter((line) => line.recordType === 'checkpoint');
+    assert.ok(records.some((r) => r.checkpointSequence === 1
+      && r.checkpointDigest === secondDigest
+      && r.result === 'verified'));
+    assert.equal(header.anchor.checkpointDigest,
+      buildJournalAnchor(bound).checkpointDigest);
+
+    const model = buildJournalSiemExport(bound);
+    assert.deepEqual(model.operational, header.operational);
+    const written = writeJournalSiemExport(bound);
+    assert.equal(written.created, true);
+    assert.equal(written.path.startsWith(`${STATE_REL}/integrity/siem-`), true);
+    assert.equal(fs.existsSync(
+      path.join(f.globalAbs, ...written.path.split('/'))), true);
+    assert.equal(fs.existsSync(
+      path.join(f.dir, ...written.path.split('/'))), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 siem tamper: coherent operational tampering, foreign stateRel and field removal all break verification', () => {
+  const f = setup('719-siem-tamper');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-719t', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/t.json', content: 't-719' },
+    }]);
+    createJournalCheckpoint(bound, { at: '2026-12-12T07:00:00.000Z' });
+    const prepared = prepareJournalSiemExport(bound);
+    assert.equal(verifyJournalSiemExport(prepared.text).ok, true);
+    const lines = prepared.text.trimEnd().split('\n')
+      .map((line) => JSON.parse(line));
+    assert.equal(lines[0].operational.source, 'global');
+    const render = (ls) => `${ls.map((l) => JSON.stringify(l)).join('\n')}\n`;
+    const check = (result, name) => result.checks
+      .find((c) => c.name === name)?.ok;
+    // (1) Coherent but foreign (source, reason) pair: schema-valid,
+    // so only the digest (which must bind operational) can reject it.
+    const coherent = lines.map((l) => ({ ...l }));
+    coherent[0] = { ...coherent[0], operational: {
+      source: 'local', reason: 'local-ahead-stale-mirror',
+      stateRel: STATE_REL,
+    } };
+    const coherentResult = verifyJournalSiemExport(render(coherent));
+    assert.equal(check(coherentResult, 'header-schema'), true);
+    assert.equal(check(coherentResult, 'content-digest'), false);
+    assert.equal(coherentResult.ok, false);
+    // (2) Another canonical stateRel under the emitter's own pair.
+    const foreign = lines.map((l) => ({ ...l }));
+    foreign[0] = { ...foreign[0], operational: {
+      ...foreign[0].operational, stateRel: '.scopegrain/other-state',
+    } };
+    const foreignResult = verifyJournalSiemExport(render(foreign));
+    assert.equal(check(foreignResult, 'header-schema'), true);
+    assert.equal(check(foreignResult, 'content-digest'), false);
+    assert.equal(foreignResult.ok, false);
+    // (3) Removing the declaration the emitter included.
+    const removed = lines.map((l) => ({ ...l }));
+    delete removed[0].operational;
+    const removedResult = verifyJournalSiemExport(render(removed));
+    assert.equal(check(removedResult, 'header-schema'), true);
+    assert.equal(check(removedResult, 'content-digest'), false);
+    assert.equal(removedResult.ok, false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 siem compat: without explicit home the export stays byte-identical to the pre-719 digest, and adding operational breaks it', () => {
+  const f = setup('719-siem-compat');
+  try {
+    const bound = bindWorkspace(f.ctxLocal,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-719c', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/c2.json', content: 'c2-719' },
+    }]);
+    createJournalCheckpoint(bound, { at: '2026-12-12T08:00:00.000Z' });
+    const model = buildJournalSiemExport(bound);
+    assert.equal(model.operational, undefined);
+    // (5) Pre-719 formula and header shape, no re-recorded goldens:
+    // digest over the old content and exactly the old header keys.
+    assert.equal(model.contentDigest, canonicalDigest({
+      schemaVersion: 1,
+      artifactType: 'scopegrain-journal-siem',
+      range: model.range,
+      anchor: model.anchor,
+      verification: model.verification,
+      records: model.records,
+    }));
+    const prepared = prepareJournalSiemExport(bound);
+    const rebuilt = prepareJournalSiemExport(bound);
+    assert.equal(rebuilt.text, prepared.text);
+    const lines = prepared.text.trimEnd().split('\n')
+      .map((line) => JSON.parse(line));
+    assert.deepEqual(Object.keys(lines[0]).sort(), [
+      'anchor', 'anchorArtifact', 'artifactType', 'contentDigest',
+      'exporter', 'format', 'range', 'recordType', 'schemaVersion',
+      'verification',
+    ].sort());
+    assert.equal(verifyJournalSiemExport(prepared.text).ok, true);
+    // (4) Adding a coherent declaration to a no-env export breaks it.
+    const added = lines.map((l) => ({ ...l }));
+    added[0] = { ...added[0], operational: {
+      source: 'local', reason: 'local-ahead-stale-mirror',
+      stateRel: STATE_REL,
+    } };
+    const addedText = `${added.map((l) => JSON.stringify(l)).join('\n')}\n`;
+    const addedResult = verifyJournalSiemExport(addedText);
+    assert.equal(addedResult.checks
+      .find((c) => c.name === 'header-schema')?.ok, true);
+    assert.equal(addedResult.checks
+      .find((c) => c.name === 'content-digest')?.ok, false);
+    assert.equal(addedResult.ok, false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 siem: with global-only journal state the scan does not die on a missing local checkpoints file', () => {
+  const f = setup('719-siem-enoent');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'siem-719b', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/b.json', content: 'b-719' },
+    }]);
+    const cp = createJournalCheckpoint(bound,
+      { at: '2026-12-12T02:00:00.000Z' });
+    assert.equal(fs.existsSync(statePaths(f.dir).checkpoints), false);
+    const prepared = prepareJournalSiemExport(bound);
+    const lines = prepared.text.trimEnd().split('\n')
+      .map((line) => JSON.parse(line));
+    assert.equal(lines.filter((l) => l.recordType === 'journal-event')
+      .length, 1);
+    assert.ok(lines.some((l) => l.recordType === 'checkpoint'
+      && l.checkpointDigest === cp.digest));
+    assert.equal(lines[0].operational.source, 'global');
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 telemetry: journal scan reads the operational root while the pilot-export destination stays in the project', () => {
+  const f = setup('719-telemetry-global');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'telemetry-719', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/c.json', content: 'c-719' },
+    }]);
+    const taskId = '22222222-2222-2222-2222-222222222222';
+    writeJson(f.dir, `${f.ctxLocal.config.paths.tasks}/${taskId}.json`, {
+      schemaVersion: 1, id: taskId, title: 't719', contract: 'c719',
+      authorContext: 'a719', scope: [], state: 'CLOSE', revision: 1,
+      createdAt: '2026-01-01T10:15:00.000Z',
+      updatedAt: '2026-01-01T12:30:00.000Z',
+      history: [
+        { at: '2026-01-01T10:15:00.000Z', event: 'created',
+          state: 'PLAN', revision: 0 },
+        { at: '2026-01-01T12:30:00.000Z', event: 'transition',
+          from: 'PLAN', to: 'CLOSE', revision: 1 },
+      ],
+    });
+    const artifact = buildPilotTelemetry(ctx, bound);
+    assert.equal(artifact.source.journalOperations, 1);
+    assert.equal(artifact.totals.journal.events, 1);
+    const written = writePilotTelemetryExport(ctx, bound);
+    assert.equal(written.path.startsWith('pilot-export/telemetry-'), true);
+    assert.equal(fs.existsSync(
+      path.join(f.dir, ...written.path.split('/'))), true);
+    assert.equal(fs.existsSync(path.join(f.globalAbs, 'pilot-export')), false);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 anchor: create-only destination resolves under the global root only', () => {
+  const f = setup('719-anchor-global');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'anchor-719', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/d.json', content: 'd-719' },
+    }]);
+    createJournalCheckpoint(bound, { at: '2026-12-12T03:00:00.000Z' });
+    const prepared = prepareJournalAnchorExport(bound);
+    assert.equal(prepared.abs.startsWith(f.globalAbs + path.sep), true);
+    const written = writeJournalAnchorExport(bound);
+    assert.equal(written.created, true);
+    assert.equal(fs.existsSync(
+      path.join(f.globalAbs, ...written.path.split('/'))), true);
+    assert.equal(fs.existsSync(statePaths(f.dir).integrity), false);
+    assert.deepEqual(integrityFiles(f.dir), []);
+    assert.equal(integrityFiles(f.globalAbs).length, 1);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 exports divergence: both-sides divergence fails closed typed and writes no partial export in either root', () => {
+  const f = mirroredFixture('719-diverged', ({ ctxLocal, prepared }) => {
+    const boundLocal = bindWorkspace(ctxLocal,
+      { areaIds: prepared.workspace.areas.map((a) => a.id) });
+    applyJournaledCreation(boundLocal, [{
+      sourceKind: 'task', recordId: 'diverged-719', sourceRevision: 0,
+      areaIds: [prepared.workspace.areas[0].id],
+      file: { rel: 'source719/e.json', content: 'e-719' },
+    }]);
+    createJournalCheckpoint(boundLocal,
+      { at: '2026-12-12T04:00:00.000Z' });
+    return {};
+  });
+  try {
+    const globalBound = bindWorkspace(f.ctxGlobal(),
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    createJournalCheckpoint(globalBound,
+      { at: '2026-12-12T05:00:00.000Z' });
+    const fake = { dir: f.dir, globalAbs: f.globalAbs };
+    const localState = path.join(f.dir, ...STATE_REL.split('/'));
+    const globalState = path.join(f.globalAbs, ...STATE_REL.split('/'));
+    mutateLocalWorkspace(fake, (doc) => { doc.areas[0].name = 'Local side'; });
+    mutateGlobalWorkspace(fake,
+      (doc) => { doc.areas[0].name = 'Global side'; });
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const beforeLocal = treeHashes(localState);
+    const beforeGlobal = treeHashes(globalState);
+    const diverged = (e) => e.code === 'GLOBAL_STATE_DIVERGED';
+    assert.throws(() => buildJournalSiemExport(bound), diverged);
+    assert.throws(() => writeJournalSiemExport(bound), diverged);
+    assert.throws(() => writeJournalAnchorExport(bound), diverged);
+    assert.throws(() => buildPilotTelemetry(ctx, bound), diverged);
+    assert.deepEqual(treeHashes(localState), beforeLocal);
+    assert.deepEqual(treeHashes(globalState), beforeGlobal);
+    assert.deepEqual(integrityFiles(f.dir), []);
+    assert.deepEqual(integrityFiles(f.globalAbs), []);
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('719 exports malformed: malformed global home fails closed typed (GLOBAL_STATE_MALFORMED) with no export written', () => {
+  const f = setup('719-malformed');
+  try {
+    const ctx0 = f.ctxGlobal();
+    const bound0 = bindWorkspace(ctx0,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    applyJournaledCreation(bound0, [{
+      sourceKind: 'task', recordId: 'malformed-719', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'source719/f.json', content: 'f-719' },
+    }]);
+    createJournalCheckpoint(bound0, { at: '2026-12-12T06:00:00.000Z' });
+    fs.writeFileSync(path.join(f.globalAbs, 'mirror-baseline.json'),
+      '{not json\n');
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'global-state-malformed');
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const malformed = (e) => e.code === 'GLOBAL_STATE_MALFORMED';
+    assert.throws(() => writeJournalSiemExport(bound), malformed);
+    assert.throws(() => writeJournalAnchorExport(bound), malformed);
+    assert.deepEqual(integrityFiles(f.dir), []);
+    assert.deepEqual(integrityFiles(f.globalAbs), []);
   } finally { cleanup(f.dir); cleanup(f.home); }
 });
