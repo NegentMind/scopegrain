@@ -32,8 +32,8 @@ export {
   plansDirAbs, planFileAbs, planCreationLockPath, acquirePlanCreationLock,
 } from './paths.mjs';
 export {
-  getPlan, listPlans, planMembershipsForTask, planMemberBlockers,
-  planBlockersForTask, nextPlanTasks,
+  getPlan, isFinishedPlanMember, listPlans, planMembershipsForTask,
+  planMemberBlockers, planBlockersForTask, nextPlanTasks,
 } from './read.mjs';
 export { validatePlanInput, preparePlan } from './creation.mjs';
 export { createOwnedPlanStore } from './owned-store.mjs';

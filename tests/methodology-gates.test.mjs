@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { checkMethodology } from '../src/core/methodology.mjs';
+import { updateTaskMeta } from '../src/core/transition.mjs';
 import { createTask, getTask, taskFilePath } from '../src/core/tasks.mjs';
 import { prepareArtifact, renderSpecification } from '../src/core/artifacts.mjs';
 import { prepareDesign } from '../src/core/specifications.mjs';
@@ -325,6 +326,65 @@ test('transitive A->B->C: synthetic B CLOSE cannot hide open A; unrelated future
       && i.message.includes("'b'")));
     seedState(f, a, 'CLOSE');
     assertAllowed(f, { taskId: p.tasks[2].id });
+  } finally { cleanup(f.dir); }
+});
+
+test('726: ABANDON ancestor with a terminal disposition satisfies (superseded); without one it still blocks', () => {
+  const f = formalFixture({ mini: false, three: true });
+  try {
+    const [aRef, bRef, cRef] = f.formalPlan.tasks;
+    // A was dropped as superseded by its own dependent chain and then
+    // ABANDONed (the justified-disposition drop path): the direct
+    // dependent B and the transitive dependent C (via CLOSEd B) both
+    // pass the ACT dependency gate, matching readiness/blockers.
+    updateTaskMeta(f.ctx, { id: aRef.id,
+      expectedRevision: getTask(f.ctx, aRef.id).revision,
+      disposition: { kind: 'discarded', reason: 'superseded por C',
+        by: 'fixture-owner' } });
+    seedState(f, getTask(f.ctx, aRef.id), 'ABANDON', null);
+    seedState(f, getTask(f.ctx, bRef.id), 'CLOSE');
+    assertAllowed(f, { taskId: bRef.id });
+    assertAllowed(f, { taskId: cRef.id });
+    // ABANDON without a terminal disposition is still an open
+    // dependency, fail-closed for direct and transitive dependents.
+    saveTask(f, { ...getTask(f.ctx, aRef.id), disposition: null });
+    has(query(f, { taskId: bRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+    has(query(f, { taskId: cRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+    // Non-terminal ancestors keep blocking in PLAN and in ACT.
+    seedState(f, getTask(f.ctx, aRef.id), 'PLAN', null);
+    has(query(f, { taskId: bRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+    seedState(f, getTask(f.ctx, aRef.id), 'ACT', null);
+    has(query(f, { taskId: bRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+  } finally { cleanup(f.dir); }
+});
+
+test('726: ABANDON satisfaction is limited to discarded/cancelled (workflow terminalDispositions)', () => {
+  const f = formalFixture({ mini: false, three: true });
+  try {
+    const [aRef, bRef, cRef] = f.formalPlan.tasks;
+    seedState(f, getTask(f.ctx, bRef.id), 'CLOSE');
+    const setAbandonedKind = (kind) => {
+      updateTaskMeta(f.ctx, { id: aRef.id,
+        expectedRevision: getTask(f.ctx, aRef.id).revision,
+        disposition: { kind, reason: 'fixture disposition',
+          by: 'fixture-owner' } });
+      seedState(f, getTask(f.ctx, aRef.id), 'ABANDON', null);
+    };
+    // ABANDON + cancelled is a workflow terminal disposition: the
+    // direct dependent satisfies the ACT gate.
+    setAbandonedKind('cancelled');
+    assertAllowed(f, { taskId: bRef.id });
+    // ABANDON + deferred is only a dropped label (task 256, non-ABANDON):
+    // it blocks the direct dependent and, through CLOSEd B, the
+    // transitive dependent C.
+    setAbandonedKind('deferred');
+    has(query(f, { taskId: bRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+    has(query(f, { taskId: cRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+    // ABANDON + icebox / future likewise never satisfy a dependent.
+    setAbandonedKind('icebox');
+    has(query(f, { taskId: bRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
+    setAbandonedKind('future');
+    has(query(f, { taskId: bRef.id }), 'PLAN_DEPENDENCY_OPEN', "'a'");
   } finally { cleanup(f.dir); }
 });
 

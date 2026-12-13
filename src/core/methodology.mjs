@@ -14,7 +14,8 @@ import { getArtifact } from './artifacts.mjs';
 import { unresolvedQuestions } from './clarify.mjs';
 import { getTask, listTasks } from './tasks.mjs';
 import {
-  getPlan, listPlans, planBlockersForTask, planMembershipsForTask,
+  getPlan, isFinishedPlanMember, listPlans, planBlockersForTask,
+  planMembershipsForTask,
 } from './plans.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
@@ -159,7 +160,7 @@ function checkDependencies(task, b, issues) {
     const ref = refs.get(key); // DAG and keys validated by the actual getter
     if (!ref) continue;
     const ancestor = actual.get(ref.id.toLowerCase());
-    if (ancestor && ancestor.state !== 'CLOSE') {
+    if (ancestor && !isFinishedPlanMember(ancestor)) {
       issues.push(issue('PLAN_DEPENDENCY_OPEN',
         `plan dependency '${key}' (${ref.id}) must be CLOSE, currently ${ancestor.state}`));
     }

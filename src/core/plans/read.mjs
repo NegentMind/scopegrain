@@ -178,26 +178,46 @@ export function planMembershipsForTask(ctx, taskId) {
 // dispositions as done while next/run kept scheduling those members, so a
 // plan could read completed and blocked at the same time.
 //
-// finished  = CLOSE, or a terminal disposition (discarded, cancelled,
-//             icebox, future, deferred) on a non-ABANDON member: dropped
-//             work the plan intentionally gave up counts as done.
-// terminal  = finished, or ABANDON. ABANDON is a terminal failure: it is
-//             never finished, never scheduled, never satisfies a
-//             dependent, and outranks a dropped disposition (the
-//             derivePlanStatus/memberOutcome precedence).
+// finished  = CLOSE; or, in any non-ABANDON state, a terminal
+//             disposition (discarded, cancelled, icebox, future,
+//             deferred — the task-256 dropped semantics, unchanged);
+//             or, on ABANDON, only a workflow terminal disposition
+//             (discarded or cancelled — policy/workflow.json
+//             terminalDispositions; task 726 as corrected): a member
+//             abandoned *because* it was discarded/cancelled (e.g.
+//             superseded by its own dependent) satisfies its
+//             dependents. ABANDON + icebox/future/deferred does not:
+//             those are dropped labels, not closure terminals.
+// terminal  = finished, or ABANDON. ABANDON without a discarded/
+//             cancelled disposition is a terminal failure: never
+//             finished, never scheduled, never satisfies a dependent.
+//             Outcome bucketing is unchanged (derivePlanStatus/
+//             memberOutcome still let any ABANDON outrank a dropped
+//             disposition); only dependency satisfaction narrows the
+//             ABANDON case to discarded/cancelled.
 // Purely computed at read time from the live task record; nothing here
 // persists a new state or reads one the record does not declare.
 // ---------------------------------------------------------------------------
 const PLAN_MEMBER_DROPPED_KINDS = new Set(
   ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
 
+// ABANDON satisfies a dependent only under a workflow terminal
+// disposition (policy/workflow.json terminalDispositions). The other
+// dropped kinds keep their task-256 meaning on non-ABANDON members.
+const PLAN_MEMBER_ABANDON_FINISHED_KINDS = new Set(
+  ['discarded', 'cancelled']);
+
 export function hasTerminalDisposition(member) {
   return PLAN_MEMBER_DROPPED_KINDS.has(member?.disposition?.kind);
 }
 
 export function isFinishedPlanMember(member) {
-  if (member == null || member.state === 'ABANDON') return false;
-  return member.state === 'CLOSE' || hasTerminalDisposition(member);
+  if (member == null) return false;
+  if (member.state === 'CLOSE') return true;
+  if (member.state === 'ABANDON') {
+    return PLAN_MEMBER_ABANDON_FINISHED_KINDS.has(member.disposition?.kind);
+  }
+  return hasTerminalDisposition(member);
 }
 
 export function isTerminalPlanMember(member) {
