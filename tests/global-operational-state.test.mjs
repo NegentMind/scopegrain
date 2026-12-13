@@ -29,6 +29,8 @@ import {
 import {
   bindWorkspace, getWorkspace, prepareWorkspace,
 } from '../src/core/workspaces.mjs';
+import { prepareAdopt } from '../src/core/lifecycle.mjs';
+import { createVantaDBProjector } from '../src/integrations/vantadb.mjs';
 import {
   createJournalCheckpoint, journalSigningPublicKey,
   rotateJournalSigningKey, verifyJournalIntegrity,
@@ -1118,4 +1120,250 @@ test('719 exports malformed: malformed global home fails closed typed (GLOBAL_ST
     assert.deepEqual(integrityFiles(f.dir), []);
     assert.deepEqual(integrityFiles(f.globalAbs), []);
   } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+// --- 720: VantaDB lease + lifecycle journalStatus under the operational root ---
+
+function fakeBackend720() {
+  const values = new Map();
+  const calls = [];
+  const absent = { isError: true, content: [{ type: 'text', text: JSON.stringify({
+    code: -32004, message: 'not found',
+    data: { code: 'VANTADB_NOT_FOUND', retriable: false },
+  }) }] };
+  const record = (namespace, name, payload) => {
+    const value = { namespace, key: name, payload };
+    return { structuredContent: value,
+      content: [{ type: 'text', text: JSON.stringify(value) }] };
+  };
+  const invoke = async (request) => {
+    calls.push(structuredClone(request));
+    const { name, arguments: args } = request;
+    const id = `${args.namespace}\0${args.key}`;
+    if (name === 'memory_get') {
+      return values.has(id) ? record(args.namespace, args.key, values.get(id)) : absent;
+    }
+    assert.equal(name, 'memory_put');
+    values.set(id, args.payload);
+    return record(args.namespace, args.key, args.payload);
+  };
+  return { values, calls, invoke };
+}
+
+function sameAbs720(a, b) {
+  return fs.realpathSync(a) === fs.realpathSync(b);
+}
+
+function withHomeEnv720(home, fn) {
+  const prev = process.env.SCOPEGRAIN_HOME;
+  process.env.SCOPEGRAIN_HOME = home;
+  try { return fn(); } finally {
+    if (prev === undefined) delete process.env.SCOPEGRAIN_HOME;
+    else process.env.SCOPEGRAIN_HOME = prev;
+  }
+}
+
+test('720 journalStatus: explicit home global-ahead reflects the global journal, not a blind local adoptable', () => {
+  const f = setup('720-journal-global');
+  try {
+    // Global-only divergent journal: an active head exists only under
+    // the global subtree; the local journal is absent. The global
+    // workspace also gains a second area so the probe root is
+    // observable. Both are global-only divergence vs the baseline, so
+    // the kernel (716 arbitration) reads global -- the preview must
+    // say the same, never 'adoptable' off the absent local journal.
+    writeJson(f.globalAbs, `${STATE_REL}/journal/head.json`, {
+      schemaVersion: 1, lastSequence: 3,
+      activeOperation: { operationId: '11111111-2222-3333-4444-555555555555',
+        intentDigest: 'a'.repeat(64) },
+    });
+    mutateGlobalWorkspace(f, (doc) => {
+      doc.areas.push({ id: crypto.randomUUID(), key: 'beta', name: 'Beta' });
+    });
+    const localState = path.join(f.dir, ...STATE_REL.split('/'));
+    const globalState = path.join(f.globalAbs, ...STATE_REL.split('/'));
+    const beforeLocal = treeHashes(localState);
+    const beforeGlobal = treeHashes(globalState);
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.source, 'global'); // kernel arbitration sanity
+    // CLI-default plumbing: prepareAdopt reads the explicit process env.
+    const plain = withHomeEnv720(f.home, () => prepareAdopt(f.dir));
+    assert.equal(plain.journalState, 'active');
+    assert.equal(plain.status, 'attention');
+    assert.equal(plain.workspace.areas, 2);
+    assert.ok(plain.operationalState);
+    assert.equal(plain.operationalState.source, 'global');
+    assert.equal(plain.operationalState.reason, 'global-ahead');
+    assert.ok(sameAbs720(plain.operationalState.rootAbs, f.globalAbs));
+    // Explicit ctx and explicit env plumbing agree with the kernel root.
+    for (const report of [
+      prepareAdopt(f.dir, { ctx }),
+      prepareAdopt(f.dir, { env: { SCOPEGRAIN_HOME: f.home } }),
+    ]) {
+      assert.equal(report.journalState, 'active');
+      assert.equal(report.status, 'attention');
+      assert.equal(report.workspace.areas, 2);
+      assert.equal(report.operationalState.source, 'global');
+      assert.ok(sameAbs720(report.operationalState.rootAbs, f.globalAbs));
+    }
+    // The preview stays read-only under both roots.
+    assert.deepEqual(treeHashes(localState), beforeLocal);
+    assert.deepEqual(treeHashes(globalState), beforeGlobal);
+    // Compat: without an explicit home the local preview is unchanged,
+    // including the report shape (no additive operationalState field).
+    const local = prepareAdopt(f.dir);
+    assert.equal(local.journalState, 'absent');
+    assert.equal(local.status, 'adoptable');
+    assert.equal(local.workspace.areas, 1);
+    assert.ok(!Object.hasOwn(local, 'operationalState'));
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('720 journalStatus: both-sides divergence is declared and never adoptable blindly', () => {
+  const f = setup('720-journal-diverged');
+  try {
+    mutateLocalWorkspace(f, (doc) => { doc.areas[0].name = 'Local side'; });
+    mutateGlobalWorkspace(f, (doc) => { doc.areas[0].name = 'Global side'; });
+    writeJson(f.globalAbs, `${STATE_REL}/journal/head.json`, {
+      schemaVersion: 1, lastSequence: 1,
+      activeOperation: { operationId: '11111111-2222-3333-4444-555555555555',
+        intentDigest: 'a'.repeat(64) },
+    });
+    const ctx = f.ctxGlobal();
+    assert.equal(ctx.operationalState.reason, 'diverged-fallback-local');
+    const report = withHomeEnv720(f.home, () => prepareAdopt(f.dir));
+    // Kernel reads resolve locally under the declared fallback, so the
+    // reported journal is the local (absent) one -- but adopting must
+    // not proceed blindly while writes are suspended by divergence.
+    assert.equal(report.status, 'attention');
+    assert.equal(report.journalState, 'absent');
+    assert.ok(report.issues.some((i) => i.code === 'GLOBAL_STATE_DIVERGED'));
+    assert.ok(report.operationalState);
+    assert.equal(report.operationalState.reason, 'diverged-fallback-local');
+    assert.ok(sameAbs720(report.operationalState.rootAbs, f.dir));
+    assert.equal(prepareAdopt(f.dir,
+      { env: { SCOPEGRAIN_HOME: f.home } }).status, 'attention');
+    assert.equal(prepareAdopt(f.dir, { ctx }).status, 'attention');
+    assert.throws(() => prepareAdopt(f.dir,
+      { env: { SCOPEGRAIN_HOME: f.home }, ctx }),
+      (e) => e.code === 'LIFECYCLE_INVALID_INPUT');
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('720 lease: global-only drain succeeds with the lease at the shared home, never the local journal', async () => {
+  const f = setup('720-lease-global-only');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const issued = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'lease-720', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'records/lease-720.json', content: 'lease-720' },
+    }]);
+    assert.equal(issued.status, 'committed');
+    const localJournal = path.join(f.dir, ...STATE_REL.split('/'), 'journal');
+    // Global-only journal: nothing was ever created locally. A lease
+    // resolved under the project root would ENOENT here (no mkdir).
+    assert.ok(!fs.existsSync(localJournal));
+    const b = fakeBackend720();
+    const original = b.invoke;
+    let leaseAtHomeDuring = null;
+    let leaseLocalDuring = null;
+    b.invoke = async (request) => {
+      leaseAtHomeDuring = fs.existsSync(
+        path.join(f.homeAbs, '.vantadb-projection.lock'));
+      leaseLocalDuring = fs.existsSync(
+        path.join(localJournal, '.vantadb-projection.lock'));
+      return original(request);
+    };
+    const report = await createVantaDBProjector(bound,
+      { backendId: 'fixture720', invoke: b.invoke }).drain();
+    assert.deepEqual(report.acknowledgedEventIds, issued.eventIds);
+    assert.equal(report.failure, null);
+    assert.equal(leaseAtHomeDuring, true);
+    assert.equal(leaseLocalDuring, false);
+    assert.ok(!fs.existsSync(path.join(f.homeAbs, '.vantadb-projection.lock')));
+  } finally { cleanup(f.dir); cleanup(f.home); }
+});
+
+test('720 lease: two distinct project roots sharing one home exclude each other', async () => {
+  const home = makeTempDir('sg720-shared-home');
+  const mk = (name, recordId) => {
+    const dir = makeTempDir(name);
+    writeJson(dir, '.scopegrain/config.json', createConfig(dir, VALID_ANSWERS, {}));
+    enrollVantaDBFixture(dir, '.scopegrain/config.json');
+    const ctxLocal = resolveContext({ project: dir, env: LOCAL_ENV });
+    const prepared = prepareWorkspace(ctxLocal, {
+      areas: [{ key: 'alpha', name: 'Alpha' }],
+    });
+    applyPlan(dir, [prepared.file]);
+    // Isolate contention from ENOENT (covered by the test above): the
+    // local journal dirs exist (empty) before mirroring.
+    fs.mkdirSync(path.join(dir, ...STATE_REL.split('/'), 'journal'),
+      { recursive: true });
+    registerAndMirrorGlobalProject(fs.realpathSync(home), dir,
+      { stateRel: STATE_REL });
+    const ctx = resolveContext({ project: dir, env: { SCOPEGRAIN_HOME: home } });
+    const bound = bindWorkspace(ctx,
+      { areaIds: prepared.workspace.areas.map((a) => a.id) });
+    const issued = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId, sourceRevision: 0,
+      areaIds: [prepared.workspace.areas[0].id],
+      file: { rel: `records/${recordId}.json`, content: recordId },
+    }]);
+    assert.equal(issued.status, 'committed');
+    return { dir, bound, issued };
+  };
+  const a = mk('720-lease-root-a', 'lease-a');
+  const b = mk('720-lease-root-b', 'lease-b');
+  const homeAbs = fs.realpathSync(home);
+  let resume;
+  let enteredResolve;
+  const entered = new Promise((resolve) => { enteredResolve = resolve; });
+  const released = new Promise((resolve) => { resume = resolve; });
+  const backendA = fakeBackend720();
+  const originalA = backendA.invoke;
+  let first = true;
+  let leaseHomeDuring = null;
+  backendA.invoke = async (request) => {
+    if (first) {
+      first = false;
+      leaseHomeDuring = fs.existsSync(
+        path.join(homeAbs, '.vantadb-projection.lock'));
+      enteredResolve();
+      await released;
+    }
+    return originalA(request);
+  };
+  let draining;
+  try {
+    draining = createVantaDBProjector(a.bound,
+      { backendId: 'fixture720', invoke: backendA.invoke }).drain();
+    let timer;
+    try {
+      await Promise.race([entered, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('invoker A not reached')), 10000);
+      })]);
+    } finally { clearTimeout(timer); }
+    assert.equal(leaseHomeDuring, true);
+    const backendB = fakeBackend720();
+    const projectorB = createVantaDBProjector(b.bound,
+      { backendId: 'fixture720', invoke: backendB.invoke });
+    await assert.rejects(projectorB.drain(),
+      (e) => e.code === 'BRAIN_SYNC_LOCKED');
+    assert.equal(backendB.calls.length, 0);
+    resume();
+    const reportA = await draining;
+    assert.deepEqual(reportA.acknowledgedEventIds, a.issued.eventIds);
+    assert.equal(reportA.failure, null);
+    // Once A releases the shared lease, B drains its own global journal.
+    const reportB = await projectorB.drain();
+    assert.deepEqual(reportB.acknowledgedEventIds, b.issued.eventIds);
+    assert.equal(reportB.failure, null);
+  } finally {
+    resume();
+    if (draining) { try { await draining; } catch { /* already asserted above */ } }
+    cleanup(a.dir); cleanup(b.dir); cleanup(home);
+  }
 });

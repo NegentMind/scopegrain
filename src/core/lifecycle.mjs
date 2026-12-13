@@ -12,7 +12,8 @@ import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
   removeIfExists, renameSyncWithRetry } from './fsx.mjs';
 import {
-  assertDestination, isSameOrAncestor, portableKey, resolveInside,
+  assertDestination, isSameOrAncestor, portableKey, projectGlobalRel,
+  resolveGlobalStateRoot, resolveInside, resolveOperationalState,
   resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
@@ -259,7 +260,10 @@ function dirHasEntries(root, rel, issues) {
 }
 
 // Minimal read-only journal view: presence + head.activeOperation only.
-// Full validation/recovery stays in journal.mjs.
+// Full validation/recovery stays in journal.mjs. `root` is the
+// OPERATIONAL state containment root prepareAdopt resolved (716
+// primitive: the global subtree when arbitrated global, the project
+// root otherwise) -- the same root the journal kernel reads (720).
 function journalStatus(root, config, issues) {
   const base = `${config.paths.state}/journal`;
   let abs;
@@ -316,15 +320,83 @@ function journalStatus(root, config, issues) {
   }
 }
 
+// Operational resolution for the adopt preview (task 720, primitive
+// 716): a caller-supplied ctx (resolveContext shape -- its
+// globalStateRoot/globalProjectRel/operationalState fields already sit
+// on requireCtx's closed whitelist since 716, and this plumbing adds
+// NO new ctx field, so the whitelist is unchanged) is recomputed
+// FRESH from its global fields, exactly like the kernel's
+// resolveWorkspaceState, so post-bind divergence is never hidden by a
+// stale snapshot; a lone operationalState snapshot (no global fields)
+// is honored only when its stateRel matches the loaded config and it
+// is not the no-explicit-global local fallback. Without ctx, env
+// (default process.env, mirroring resolveContext -- which is what
+// makes the CLI adopt preview reflect an explicit SCOPEGRAIN_HOME
+// with no cli change) supplies the home. No explicit home => null:
+// the legacy local preview, byte-identical output included.
+function assertAdoptPlumbing(root, options) {
+  if (options.env !== undefined && options.ctx !== undefined) {
+    throw err('LIFECYCLE_INVALID_INPUT',
+      'adopt options may carry ctx or env, not both');
+  }
+  if (options.env !== undefined
+      && (options.env === null || typeof options.env !== 'object'
+        || Array.isArray(options.env))) {
+    throw err('LIFECYCLE_INVALID_INPUT', 'options.env must be an object');
+  }
+  if (options.ctx !== undefined) {
+    const ctx = options.ctx;
+    if (ctx === null || typeof ctx !== 'object' || Array.isArray(ctx)) {
+      throw err('LIFECYCLE_INVALID_INPUT', 'options.ctx must be an object');
+    }
+    if (typeof ctx.projectRoot === 'string'
+        && portableKey(path.resolve(ctx.projectRoot)) !== portableKey(root)) {
+      throw err('LIFECYCLE_INVALID_INPUT',
+        'options.ctx projectRoot does not match the adopt project root');
+    }
+  }
+}
+
+function operationalForAdopt(root, loaded, options) {
+  const stateRel = loaded.paths.state;
+  if (options.ctx !== undefined) {
+    const ctx = options.ctx;
+    if (typeof ctx.globalStateRoot === 'string' && ctx.globalStateRoot !== '') {
+      return resolveOperationalState({
+        projectRoot: root, stateRel,
+        globalStateRoot: ctx.globalStateRoot,
+        globalProjectRel: typeof ctx.globalProjectRel === 'string'
+          ? ctx.globalProjectRel : null,
+      });
+    }
+    const snap = ctx.operationalState;
+    if (snap !== null && typeof snap === 'object'
+        && typeof snap.rootAbs === 'string'
+        && snap.reason !== 'no-explicit-global'
+        && (snap.stateRel === undefined || snap.stateRel === stateRel)) {
+      return snap;
+    }
+    return null;
+  }
+  const global = resolveGlobalStateRoot(options.env ?? process.env);
+  if (!global.explicit || global.path === null) return null;
+  return resolveOperationalState({
+    projectRoot: root, stateRel,
+    globalStateRoot: global.path,
+    globalProjectRel: projectGlobalRel(root),
+  });
+}
+
 // Detects an already-initialized project and reports what adopting would
 // bind. Never reinitializes, never writes. Everything except an unusable
 // project root is reported as an issue, not thrown.
 export function prepareAdopt(projectRoot, options = {}) {
-  closed(options, ['config'], 'adopt options');
+  closed(options, ['config', 'env', 'ctx'], 'adopt options');
   if (options.config !== undefined && typeof options.config !== 'string') {
     throw err('LIFECYCLE_INVALID_INPUT', 'options.config must be a string');
   }
   const root = resolveProjectRoot(projectRoot);
+  assertAdoptPlumbing(root, options);
   const issues = [];
   let configRel = null;
   let config = null;
@@ -352,14 +424,25 @@ export function prepareAdopt(projectRoot, options = {}) {
 
   let workspace = null;
   let journalState = 'unknown';
+  let operational = null;
+  let operationalBlocked = false;
   if (loaded) {
+    // The probes below follow the OPERATIONAL root (720): the same
+    // containment root the journal kernel and workspace reads use, so
+    // the preview never reports the local tree while the kernel
+    // reads (or writes) the global one. Local resolution keeps
+    // stateRootAbs === root, byte-identical to the pre-720 preview.
+    operational = operationalForAdopt(root, loaded, options);
+    const stateRootAbs = operational
+        && typeof operational.rootAbs === 'string'
+      ? operational.rootAbs : root;
     const ctx = {
       projectRoot: root, configPath: configRel,
       configDir: configDirOf(configRel), config: loaded,
     };
     try {
       const wsRel = workspaceFileRel(ctx);
-      const wsAbs = resolveInside(root, wsRel, 'workspace file');
+      const wsAbs = resolveInside(stateRootAbs, wsRel, 'workspace file');
       const st = lstatOrNull(wsAbs);
       if (st) {
         if (st.isSymbolicLink() || !st.isFile()) {
@@ -383,15 +466,42 @@ export function prepareAdopt(projectRoot, options = {}) {
     } catch (e) {
       issues.push({ code: e.code ?? 'INTERNAL', message: e.message });
     }
-    journalState = journalStatus(root, loaded, issues);
+    journalState = journalStatus(stateRootAbs, loaded, issues);
+    // Fail-closed arbitration (716 kernel posture): under both-sides
+    // divergence or a malformed global home, reads keep the declared
+    // local fallback but journal writes are suspended -- an adopt
+    // preview must never say 'adoptable' blindly into that state,
+    // even when the local journal itself looks absent/idle.
+    if (operational?.reason === 'diverged-fallback-local') {
+      operationalBlocked = true;
+      issues.push({ code: 'GLOBAL_STATE_DIVERGED',
+        message: 'local and global operational state have diverged '
+          + 'from the mirror baseline; reads resolve locally '
+          + '(declared fallback) and journal writes are suspended '
+          + '-- reconcile the divergence before adopting' });
+    } else if (operational?.reason === 'global-state-malformed') {
+      operationalBlocked = true;
+      issues.push({
+        code: typeof operational.errorCode === 'string'
+          ? operational.errorCode : 'GLOBAL_STATE_MALFORMED',
+        message: 'global operational state is malformed; reads '
+          + 'resolve locally (declared fallback) and journal writes '
+          + 'are suspended -- repair the global home before adopting',
+      });
+    }
   }
 
   const attention = issues.length > 0 || configRel === null
+    || operationalBlocked
     || journalState === 'active' || journalState === 'attention'
     || journalState === 'unknown';
   return Object.freeze({
     mode: 'dry-run', projectRoot: root, configRel, config, workspace,
     journalState, status: attention ? 'attention' : 'adoptable', issues,
+    // Additive only with an explicit home/operational ctx (720): the
+    // resolved root is declared in the output. Without one the field
+    // is absent and the report shape is exactly the pre-720 one.
+    ...(operational ? { operationalState: operational } : {}),
   });
 }
 

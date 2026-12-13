@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { canonicalDigest, canonicalJSON } from '../core/digests.mjs';
@@ -10,7 +11,7 @@ import { ackJournalEvent, getJournalEvent, listJournalPending,
   from '../core/journal.mjs';
 import { secretPatternTag } from '../core/secret-patterns.mjs';
 import { tryReclaimStaleLock } from '../core/locks.mjs';
-import { resolveInside } from '../core/paths.mjs';
+import { mkdirpVerified, projectGlobalRel, resolveInside } from '../core/paths.mjs';
 import { loadJournalPolicy } from '../core/policy.mjs';
 import { authorizeScope, resolveWorkspaceState } from '../core/workspaces.mjs';
 
@@ -59,15 +60,55 @@ function readPolicy() {
   return value;
 }
 
+// Lease location (task 720, primitive from task 716): the lease follows
+// the OPERATIONAL root resolveWorkspaceState arbitrated, never the bare
+// project root. Without an explicit home operationalRootAbs IS the
+// project root and the lease keeps its historic local path byte-for-
+// byte. With a global operational source the lease moves to the SHARED
+// home root (the same machine-wide posture as projects.json.lock): two
+// distinct project roots sharing one SCOPEGRAIN_HOME hash to distinct
+// per-project subtrees (projects/<sha256(root)>), so a per-subtree
+// lease could never exclude concurrent projectors across checkouts of
+// that home -- acceptance requires exactly that exclusion. The home is
+// derived structurally from globalStateAbs (<home>/projects/<hex>/
+// <stateRel...>), verified against projectGlobalRel(projectRoot);
+// any incoherence falls back to the per-project operational lease
+// under operationalRootAbs instead of following a forged path.
+function leaseLocation(loc) {
+  const rootAbs = typeof loc.operationalRootAbs === 'string'
+    ? loc.operationalRootAbs : loc.projectRoot;
+  if (loc.operationalSource === 'global'
+      && typeof loc.globalStateAbs === 'string') {
+    let subtreeAbs = loc.globalStateAbs;
+    let hops = String(loc.stateRel).split('/').length;
+    while (hops > 0) { subtreeAbs = path.dirname(subtreeAbs); hops -= 1; }
+    const projectsAbs = path.dirname(subtreeAbs);
+    const homeAbs = path.dirname(projectsAbs);
+    if (path.basename(projectsAbs) === 'projects'
+        && path.basename(subtreeAbs)
+          === projectGlobalRel(path.resolve(loc.projectRoot)).split('/').at(-1)) {
+      return {
+        rootAbs: homeAbs,
+        abs: resolveInside(homeAbs, '.vantadb-projection.lock',
+          'projection lease'),
+      };
+    }
+  }
+  return {
+    rootAbs,
+    abs: resolveInside(rootAbs,
+      `${loc.stateRel}/journal/.vantadb-projection.lock`, 'projection lease'),
+  };
+}
+
 function leasePath(loc) {
-  return resolveInside(loc.projectRoot, `${loc.stateRel}/journal/.vantadb-projection.lock`,
-    'projection lease');
+  return leaseLocation(loc).abs;
 }
 
 function leaseMatches(loc, lease) {
-  const root = fs.statSync(loc.projectRoot, { bigint: true });
+  const { rootAbs, abs } = leaseLocation(loc);
+  const root = fs.statSync(rootAbs, { bigint: true });
   if (root.dev !== lease.root.dev || root.ino !== lease.root.ino) return false;
-  const abs = leasePath(loc);
   const current = fs.lstatSync(abs, { bigint: true });
   if (!current.isFile() || current.dev !== lease.owner.dev || current.ino !== lease.owner.ino) {
     return false;
@@ -86,8 +127,15 @@ function releaseLease(loc, lease) {
 }
 
 function acquireLease(loc) {
-  const abs = leasePath(loc);
-  const root = fs.statSync(loc.projectRoot, { bigint: true });
+  const { rootAbs, abs } = leaseLocation(loc);
+  // Safe parent creation before the wx (720): a global-only journal
+  // has no local journal dir at all, and a fresh global subtree may
+  // have no journal dir either -- segment-wise verified creation
+  // under the lease containment root fixes the ENOENT without ever
+  // following a planted junction. The {dev, ino} identity of the
+  // lease file itself is unchanged (fstat on the wx descriptor).
+  mkdirpVerified(rootAbs, path.dirname(abs));
+  const root = fs.statSync(rootAbs, { bigint: true });
   const token = crypto.randomUUID();
   const pid = process.pid;
   const bytes = Buffer.from(
