@@ -80,6 +80,12 @@ export function handleRovingKeys(
 // through TableRow's own styles) plus aria-expanded/aria-controls from
 // the view; aria-selected is deliberately NOT used because a bare <tr>
 // outside a grid has no row-selection semantics to attach it to.
+// NOTE (729, H1 de la 710): forwarding aria-expanded onto this <tr>
+// violates axe aria-conditional-attr — aria-expanded is supported on
+// treegrid rows, not on table rows. TasksView therefore exposes the
+// expansion on a real button in its first cell (tabIndex -1, so the
+// roving stop stays on the row) instead of passing aria-expanded here;
+// new views should follow that pattern rather than forwarding it.
 // Enter/Space activate; arrows move focus and selection together (see
 // handleRovingKeys) and are handled here so button rows can share them.
 export function SelectableRow({

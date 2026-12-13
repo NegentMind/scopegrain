@@ -399,12 +399,33 @@ export function TasksView() {
                       selected={selected === task.id}
                       onSelect={() => setSelected(task.id)}
                       tabIndex={i === stopIdx ? 0 : -1}
-                      aria-expanded={selected === task.id}
-                      aria-controls="task-detail"
                       className="animate-in fade-in-50 duration-200"
                     >
                       <TableCell className="whitespace-nowrap">
-                        <ShortId id={task.id} />
+                        {/* 729 (H1 de la 710): aria-expanded no va sobre el
+                            <tr> de tabla (axe aria-conditional-attr: solo
+                            filas treegrid lo admiten). La expansión se
+                            expone en este botón real de la primera celda,
+                            con el mismo aria-controls ya fijado. El botón
+                            lleva tabIndex={-1}: el foco y el roving siguen
+                            en la fila (448), sin tab-stops nuevos; el clic
+                            selecciona igual que el clic en la fila. El
+                            nombre empieza por el short-id visible
+                            (label-in-name, axe label-content-name-mismatch). */}
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          aria-expanded={selected === task.id}
+                          aria-controls="task-detail"
+                          aria-label={`${task.id.slice(0, 8)} — ${t('tasks.detail')}: ${task.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelected(task.id);
+                          }}
+                          className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <ShortId id={task.id} />
+                        </button>
                       </TableCell>
                       <TableCell className="max-w-56 font-medium">
                         <span className="block truncate" title={task.title}>

@@ -345,7 +345,11 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
     expect(rows[0].tabIndex).toBe(0);
     expect(rows[0].id).toBe(`task-row-${A.id}`);
-    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    // 729: aria-expanded lives on the first-cell button, never on the
+    // <tr> (axe aria-conditional-attr on table rows).
+    expect(rows[0]).not.toHaveAttribute('aria-expanded');
+    expect(rows[0].querySelector('button[aria-controls="task-detail"]'))
+      .toHaveAttribute('aria-expanded', 'false');
     for (const el of document.querySelectorAll('[aria-controls]')) {
       expect(document.getElementById(el.getAttribute('aria-controls') as string))
         .not.toBeNull();
@@ -458,8 +462,14 @@ describe('TasksView pagination (BC-VI-007)', () => {
     expect(document.activeElement).not.toBe(detailEl);
     const row = document.getElementById(`task-row-${A.id}`);
     expect(row).not.toBeNull();
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    expect(row).toHaveAttribute('aria-controls', 'task-detail');
+    // 729: the <tr> carries neither attribute; the real disclosure
+    // button in the first cell carries both, with no extra tab stop.
+    expect(row).not.toHaveAttribute('aria-expanded');
+    expect(row).not.toHaveAttribute('aria-controls');
+    const rowToggle = row?.querySelector<HTMLElement>(
+      'button[aria-controls="task-detail"]');
+    expect(rowToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(rowToggle?.tabIndex).toBe(-1);
 
     await user.click(row as HTMLElement);
 
@@ -469,7 +479,9 @@ describe('TasksView pagination (BC-VI-007)', () => {
     // The focused region is named after the concrete task (BC-VI-009).
     expect(screen.getByRole('region', { name: /Alpha task/ }))
       .toBe(document.getElementById('task-detail'));
-    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row?.querySelector('button[aria-controls="task-detail"]'))
+      .toHaveAttribute('aria-expanded', 'true');
+    expect(row).not.toHaveAttribute('aria-expanded');
 
     // Switching tasks with the detail open must not steal focus again.
     await user.click(screen.getByText('Beta task'));
@@ -492,8 +504,50 @@ describe('TasksView pagination (BC-VI-007)', () => {
     // commit (not the first row) (BC-VI-009 round 3).
     await waitFor(() => expect(betaRow?.tabIndex).toBe(0));
     expect(row?.tabIndex).toBe(-1);
-    expect(betaRow).toHaveAttribute('aria-expanded', 'false');
-    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(betaRow?.querySelector('button[aria-controls="task-detail"]'))
+      .toHaveAttribute('aria-expanded', 'false');
+    expect(row?.querySelector('button[aria-controls="task-detail"]'))
+      .toHaveAttribute('aria-expanded', 'false');
+    expect(betaRow).not.toHaveAttribute('aria-expanded');
+    expect(row).not.toHaveAttribute('aria-expanded');
+  });
+
+  it('exposes expansion on a real first-cell button, not on the <tr> (729)', async () => {
+    vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B], [], false));
+    vi.spyOn(api, 'task').mockResolvedValue({
+      task: {
+        ...A, contract: 'contract-for-A', contractTruncated: false,
+        authorContext: 'a', authorContextTruncated: false, scope: [],
+        verification: null, review: null, history: [],
+      } as unknown as TaskDetail,
+    });
+    const user = userEvent.setup();
+    render(<TooltipProvider><TasksView /></TooltipProvider>);
+
+    const toggle = await screen.findByRole('button', {
+      name: /Task detail: Alpha task/,
+    });
+    const row = toggle.closest('tr') as HTMLElement;
+    // axe aria-conditional-attr (729): no aria-expanded on the <tr>, and
+    // the button adds no tab stop — the row roving stop is still the one.
+    expect(row).not.toHaveAttribute('aria-expanded');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'task-detail');
+    expect((toggle as HTMLElement).tabIndex).toBe(-1);
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
+    expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    for (const el of document.querySelectorAll<HTMLElement>(
+      'button[aria-controls="task-detail"]')) {
+      expect(el.tabIndex).toBe(-1);
+    }
+
+    await user.click(toggle);
+
+    expect(await screen.findByText('contract-for-A')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(toggle).toHaveAttribute('aria-expanded', 'true'));
+    expect(row).not.toHaveAttribute('aria-expanded');
   });
 
   it('brings the stacked detail into view on selection (BC-VI-010)', async () => {
