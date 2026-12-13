@@ -102,13 +102,19 @@ export function planWaves(ctx, key) {
   const waves = [];
   const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn ?? []]));
   // Task 685 (design decision (b)): a blocked member whose transitive
-  // unfinished set intersects an ABANDON member is permanently blocked —
-  // ABANDON is absorbing (policy/workflow.json) and never satisfies a
-  // dependent (task 256) — so it must never enter a wave; it remains in
-  // `unscheduled` carrying its blockedBy reason. This deliberately
-  // diverges from the triage-block precedent: a triaged dependency can
-  // still finish (the annotation is reversible), so dependency-depth
-  // grouping stays informative there, while an abandoned one never can.
+  // unfinished set intersects an ABANDON member WITHOUT a workflow
+  // terminal disposition (discarded/cancelled) is permanently blocked —
+  // that ABANDON is absorbing (policy/workflow.json) and never satisfies
+  // a dependent (task 256) — so it must never enter a wave; it remains in
+  // `unscheduled` carrying its blockedBy reason. The bounded exception
+  // is ABANDON+discarded/cancelled (task 726): isFinishedPlanMember
+  // counts it as finished, nextPlanTasks leaves it out of `unfinished`,
+  // so its dependents are never blocked by it and never reach this set
+  // via it (the member itself still reports status 'abandoned' and is
+  // never scheduled). This deliberately diverges from the triage-block
+  // precedent: a triaged dependency can still finish (the annotation is
+  // reversible), so dependency-depth grouping stays informative there,
+  // while an ABANDON without a terminal disposition never can.
   const abandonedKeys = new Set([...statuses.values()]
     .filter((t) => t.status === 'abandoned').map((t) => t.key));
   const neverSchedulable = new Set([...statuses.values()]
@@ -173,8 +179,11 @@ export function planWaves(ctx, key) {
     waveReadiness: buildDeclaredWaveReadiness(plan, readiness),
     unscheduled: [...pending].map((k) => ({ key: k,
       ...(statuses.get(k) ?? {}) })),
-    // `closed` = finished members (CLOSE or terminal disposition), the
-    // same finished set planStatus counts as done.
+    // `closed` = members nextPlanTasks reports closed (CLOSE or a
+    // terminal disposition on a non-ABANDON member). ABANDON members
+    // report `abandoned` even when ABANDON+discarded/cancelled counts
+    // as finished/done in planStatus (task 726): `closed` here is the
+    // scheduling-status bucket, not exactly planStatus's done set.
     closed: [...statuses.values()].filter((t) => t.status === 'closed')
       .map((t) => t.key),
     abandoned: [...statuses.values()].filter((t) => t.status === 'abandoned')

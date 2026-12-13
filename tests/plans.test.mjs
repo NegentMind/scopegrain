@@ -8,13 +8,16 @@ import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import {
-  getPlan, listPlans, nextPlanTasks, planMembershipsForTask, preparePlan,
+  getPlan, goalRollup, listPlans, nextPlanTasks, planMembershipsForTask,
+  planStatus, preparePlan,
 } from '../src/core/plans.mjs';
 import { createTask, getTask } from '../src/core/tasks.mjs';
-import { transitionTask } from '../src/core/transition.mjs';
+import { transitionTask, updateTaskMeta } from '../src/core/transition.mjs';
+import { createGoal } from '../src/core/worklog.mjs';
 import { assessment, seedState } from './methodology-fixtures.mjs';
 import {
-  VALID_ANSWERS, cleanup, exists, makeTempDir, trySymlink, writeJson,
+  VALID_ANSWERS, bootstrappedMiniCtx, cleanup, exists, makeTempDir,
+  trySymlink, writeJson,
 } from './helpers.mjs';
 
 const GOOD = {
@@ -350,4 +353,76 @@ test('members readdir failure is PLAN_GOVERNANCE_UNREADABLE', () => {
         (e) => e.code === 'PLAN_GOVERNANCE_UNREADABLE');
     } finally { fs.readdirSync = readdirSync; }
   } finally { fs.readdirSync = readdirSync; cleanup(dir); }
+});
+
+// Residual 726 (decision): `done`/`percent` in scanPlanMembers/goalRollup
+// count the shared finished definition (isFinishedPlanMember) — including
+// ABANDON+discarded/cancelled, which is finished for dependency purposes
+// since 726. Percent therefore measures finished share (no remaining
+// blocking work), NOT successful outcome: it can read 100 while
+// derivedStatus stays 'failed' (any ABANDON outranks in the outcome
+// taxonomy). ABANDON with any other/no disposition is not finished and
+// counts as not done. Excluding ABANDON here would reintroduce a
+// per-surface finished variant (the task-256 bug); no gate consumes
+// done/percent — the ACT gate uses isFinishedPlanMember via blockers.
+test('726 residual: ABANDON+terminal disposition counts as done; percent stays finished share while derivedStatus is failed', () => {
+  const f = bootstrappedMiniCtx();
+  try {
+    const prepared = preparePlan(f.ctx, { key: 'fin-726r', title: 'P',
+      authorContext: 'fixture-author',
+      tasks: [
+        { key: 'ground', title: 'Ground', contract: 'C', scope: ['src/g'],
+          dependsOn: [] },
+        { key: 'top', title: 'Top', contract: 'C', scope: ['src/t'],
+          dependsOn: ['ground'] },
+      ] });
+    applyPlan(f.dir, preflightPlan(f.dir, prepared.files));
+    const groundId = getPlan(f.ctx, 'fin-726r').tasks[0].id;
+    const goal = createGoal(f.ctx, { title: 'Residual goal',
+      linkedPlanKeys: ['fin-726r'] });
+    const abandonWith = (kind) => {
+      updateTaskMeta(f.ctx, { id: groundId,
+        expectedRevision: getTask(f.ctx, groundId).revision,
+        disposition: { kind, reason: 'descoped by owner' } });
+      seedState(f, getTask(f.ctx, groundId), 'ABANDON', null);
+    };
+    updateTaskMeta(f.ctx, { id: groundId,
+      expectedRevision: getTask(f.ctx, groundId).revision,
+      set: { goalIds: [goal.id] } });
+
+    // ABANDON + discarded: finished (726) — done in both rollups, the
+    // dependent is unblocked, yet the outcome axis still reads failed.
+    abandonWith('discarded');
+    const st = planStatus(f.ctx, 'fin-726r');
+    assert.equal(st.done, 1);
+    assert.equal(st.total, 2);
+    assert.equal(st.percent, 50);
+    assert.equal(st.terminalMembers, 1);
+    assert.deepEqual(st.counts, { ABANDON: 1, PLAN: 1 });
+    assert.equal(st.derivedStatus, 'failed');
+    const next = Object.fromEntries(
+      nextPlanTasks(f.ctx, 'fin-726r').map((t) => [t.key, t]));
+    assert.equal(next.top.status, 'ready');
+    assert.deepEqual(next.top.blockedBy, []);
+    const roll = goalRollup(f.ctx, goal.id);
+    assert.equal(roll.taskCount, 1);
+    assert.equal(roll.percent, 100);
+    assert.deepEqual(roll.counts, { ABANDON: 1 });
+    assert.deepEqual(roll.plans, [{ key: 'fin-726r', status: 'failed',
+      percent: 50 }]);
+
+    // ABANDON + icebox (a dropped label, not a workflow terminal
+    // disposition on ABANDON): not finished — done drops to 0 and the
+    // dependent blocks again.
+    abandonWith('icebox');
+    const stIce = planStatus(f.ctx, 'fin-726r');
+    assert.equal(stIce.done, 0);
+    assert.equal(stIce.percent, 0);
+    assert.equal(stIce.derivedStatus, 'failed');
+    const nextIce = Object.fromEntries(
+      nextPlanTasks(f.ctx, 'fin-726r').map((t) => [t.key, t]));
+    assert.equal(nextIce.top.status, 'blocked');
+    assert.deepEqual(nextIce.top.blockedBy, ['ground']);
+    assert.equal(goalRollup(f.ctx, goal.id).percent, 0);
+  } finally { cleanup(f.dir); }
 });

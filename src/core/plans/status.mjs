@@ -10,8 +10,14 @@ import {
 import { isUUID } from './validation.mjs';
 
 // Derived plan status — computed from member task states, never
-// persisted. Done = the shared finished definition (isFinishedPlanMember,
-// defined above planMemberBlockers): CLOSE or a terminal disposition.
+// persisted. Done = the shared finished definition (isFinishedPlanMember
+// in read.mjs): CLOSE; a terminal disposition on a non-ABANDON member;
+// or, on ABANDON, only a workflow terminal disposition
+// (discarded/cancelled — task 726). ABANDON with any other/no
+// disposition is terminal-but-not-finished: never done, never
+// satisfying. Finished (done/percent, dependency axis) is not the same
+// as successful: derivePlanStatus below still fails the plan on ANY
+// ABANDON member, terminal disposition or not (outcome axis).
 const PLAN_STATUS_ACTIVE = new Set(
   ['RESEARCH', 'ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW',
     'ACCEPT']);
@@ -21,7 +27,9 @@ export function derivePlanStatus(members) {
   const isDone = (m) => isFinishedPlanMember(m);
   // An ABANDONed member is a terminal failure of the plan as declared:
   // nothing models a replacement member, so it fails loudly regardless
-  // of remaining work.
+  // of remaining work. This holds even for ABANDON+discarded/cancelled:
+  // that member counts as done (above) and satisfies dependents, but
+  // the outcome still reads 'failed'.
   if (members.some((m) => m.state === 'ABANDON')) return 'failed';
   if (members.every(isDone)) return 'completed';
   if (members.some((m) => m.state === 'STALL')) return 'blocked';
@@ -36,6 +44,18 @@ export function derivePlanStatus(members) {
 // terminal. `terminalMembers` counts provably terminal members — CLOSE,
 // ABANDON or a terminal disposition. Purely computed at read time: callers
 // expose it, nothing persists it on the stored plan record.
+//
+// Done/percent criterion (residual 726, decided): `done` counts exactly
+// isFinishedPlanMember members — including ABANDON+discarded/cancelled —
+// and percent is that share of total. It measures FINISHED share (work
+// no longer blocking dependents), not success: a plan whose members are
+// all ABANDON+terminal-disposition reads percent 100 with
+// derivedStatus 'failed'. That is deliberate, not drift: excluding
+// ABANDON here would reintroduce a per-surface finished variant (the
+// task-256 bug next/run/status once had), and no gate consumes
+// done/percent — the ACT gate reads isFinishedPlanMember via
+// planMemberBlockers. Pinned by the 726-residual test in
+// tests/plans.test.mjs.
 function scanPlanMembers(ctx, plan) {
   const counts = {};
   const activeTasks = [];
@@ -70,6 +90,9 @@ function scanPlanMembers(ctx, plan) {
 // histogram, the in-flight members and a percent over done work.
 // Disposition-dropped members fold into `dropped`; unreadable members
 // fold into `unreadable` (they count as neither done nor active).
+// Percent is the finished share per the scanPlanMembers criterion
+// above (ABANDON+discarded/cancelled included); derivedStatus carries
+// the failed outcome.
 export function planStatus(ctx, key) {
   const plan = getPlan(ctx, key);
   const { members, counts, activeTasks, done, terminalMembers } =
@@ -158,6 +181,11 @@ export function goalRollup(ctx, goalId) {
       (counts[dropped ? 'dropped' : t.state] ?? 0) + 1;
     if (isFinishedPlanMember(t)) done += 1;
   }
+  // Same done criterion as scanPlanMembers (shared
+  // isFinishedPlanMember): ABANDON+discarded/cancelled counts as done
+  // here too, so percent is finished share over linked tasks — health's
+  // percent===100 'on-track' below is a finished-share signal, while
+  // each plan's outcome stays on its planStatus derivedStatus.
   const percent = linked.length === 0 ? null
     : Math.round((done / linked.length) * 100);
   const planKeys = new Set(

@@ -64,13 +64,17 @@ export function previewPlan(ctx, key) {
     }
   }
   // Task 685 (design decision (b)): dependents of an ABANDON member are
-  // permanently blocked — ABANDON never transitions out and never
+  // permanently blocked only when the ABANDON carries no workflow
+  // terminal disposition — that ABANDON never transitions out and never
   // satisfies a dependent (task 256) — and the solver leaves them
-  // unscheduled. Surface the abandoned blocker(s) as their own risk so
-  // the x-ray states the reason instead of only the generic
-  // unschedulable note. There is no waiver path in this read model: the
-  // owner resolves it by disposing/abandoning the dependent or by
-  // replanning, each recorded on the task/plan history.
+  // unscheduled. ABANDON+discarded/cancelled is the bounded exception
+  // (task 726): isFinishedPlanMember counts it finished, so
+  // nextPlanTasks never lists it in a dependent's blockedBy and no risk
+  // is emitted for it. Surface the (non-finished) abandoned blocker(s)
+  // as their own risk so the x-ray states the reason instead of only
+  // the generic unschedulable note. There is no waiver path in this
+  // read model: the owner resolves it by disposing/abandoning the
+  // dependent or by replanning, each recorded on the task/plan history.
   const abandonedMembers = new Set(next
     .filter((n) => n.status === 'abandoned').map((n) => n.key));
   for (const n of next) {
@@ -78,9 +82,9 @@ export function previewPlan(ctx, key) {
     const hit = n.blockedBy.filter((d) => abandonedMembers.has(d));
     if (hit.length > 0) {
       risks.push({ kind: 'abandon-block', member: n.key, blockers: hit,
-        note: 'blocked by abandoned member(s) — terminal failure that '
-          + 'never satisfies dependents; dispose or abandon the '
-          + 'dependent, or replan' });
+        note: 'blocked by abandoned member(s) — terminal failure without '
+          + 'a terminal disposition that never satisfies dependents; '
+          + 'dispose or abandon the dependent, or replan' });
     }
   }
   // Owner-decision annotations are escalation points, not task dispositions.
@@ -96,9 +100,11 @@ export function previewPlan(ctx, key) {
     }
   }
   // Terminal dispositions share the finished definition with
-  // nextPlanTasks/planWaves (task 256): a dropped member reports
-  // status 'closed' there and is never scheduled, so there is no
-  // dropped-scheduled contradiction left to flag.
+  // nextPlanTasks/planWaves (task 256): a dropped (non-ABANDON) member
+  // reports status 'closed' there and is never scheduled, so there is
+  // no dropped-scheduled contradiction left to flag. ABANDON+discarded/
+  // cancelled is finished too (task 726) but reports 'abandoned', not
+  // 'closed' — its ready dependents are the signal, not a risk.
   // Parallel wave members declaring overlapping write regions can
   // collide — same equal-or-containment rule as preAction hooks; an
   // empty scope declares no region and never overlaps.
