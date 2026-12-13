@@ -27,10 +27,12 @@ import {
   projectGlobalRel, registerAndMirrorGlobalProject, resolveInside,
 } from '../src/core/paths.mjs';
 import {
-  bindWorkspace, getWorkspace, prepareWorkspace,
+  bindWorkspace, getWorkspace, prepareWorkspace, resolveWorkspaceState,
 } from '../src/core/workspaces.mjs';
 import { prepareAdopt } from '../src/core/lifecycle.mjs';
-import { createVantaDBProjector } from '../src/integrations/vantadb.mjs';
+import {
+  createVantaDBProjector, leaseLocation,
+} from '../src/integrations/vantadb.mjs';
 import {
   createJournalCheckpoint, journalSigningPublicKey,
   rotateJournalSigningKey, verifyJournalIntegrity,
@@ -1366,4 +1368,71 @@ test('720 lease: two distinct project roots sharing one home exclude each other'
     if (draining) { try { await draining; } catch { /* already asserted above */ } }
     cleanup(a.dir); cleanup(b.dir); cleanup(home);
   }
+});
+
+// --- 722: lease location fails closed on incoherent globalStateAbs ---
+// leaseLocation is exported for this regression test: the incoherence is
+// unreachable via resolveWorkspaceState today (paths.mjs builds
+// globalStateAbs deterministically from projectGlobalRel(projectRoot)),
+// so the only honest forcing seam is the loc handed to the lease. The
+// production path is acquireLease -> leaseLocation as its first step,
+// before mkdirpVerified/open wx and before withLease runs any remote
+// action, so a throw here proves zero lease created and zero remote
+// calls -- while the pre-722 fallback silently returned the per-project
+// lease path a future caller would have acquired and synced under.
+test('722 lease incoherence: forged globalStateAbs fails closed typed with no lease and no remote call', async () => {
+  const f = setup('722-lease-incoherent');
+  try {
+    const ctx = f.ctxGlobal();
+    const bound = bindWorkspace(ctx,
+      { areaIds: f.ws.areas.map((a) => a.id) });
+    const issued = applyJournaledCreation(bound, [{
+      sourceKind: 'task', recordId: 'lease-722', sourceRevision: 0,
+      areaIds: [f.ws.areas[0].id],
+      file: { rel: 'records/lease-722.json', content: 'lease-722' },
+    }]);
+    assert.equal(issued.status, 'committed');
+    const b = fakeBackend720();
+    // Constructing the projector resolves the workspace but must not
+    // touch the backend or create any lease by itself.
+    const projector = createVantaDBProjector(bound,
+      { backendId: 'fixture722', invoke: b.invoke });
+    assert.equal(typeof projector.drain, 'function');
+    assert.equal(b.calls.length, 0);
+    const loc = resolveWorkspaceState(bound);
+    assert.equal(loc.operationalSource, 'global');
+    // Coherent path unchanged (720): lease at the shared home root.
+    const coherent = leaseLocation(loc);
+    assert.ok(sameAbs720(coherent.rootAbs, f.homeAbs));
+    assert.equal(path.basename(coherent.abs), '.vantadb-projection.lock');
+    assert.ok(sameAbs720(path.dirname(coherent.abs), f.homeAbs));
+    const homeLease = path.join(f.homeAbs, '.vantadb-projection.lock');
+    const subtreeLease = path.join(f.globalAbs, ...STATE_REL.split('/'),
+      'journal', '.vantadb-projection.lock');
+    const localLease = path.join(f.dir, ...STATE_REL.split('/'),
+      'journal', '.vantadb-projection.lock');
+    const globalState = path.join(f.globalAbs, ...STATE_REL.split('/'));
+    const localState = path.join(f.dir, ...STATE_REL.split('/'));
+    const beforeGlobal = treeHashes(globalState);
+    const beforeLocal = treeHashes(localState);
+    // Forced incoherence: same depth, same 'projects' parent, but the
+    // subtree hex belongs to a different project root, so
+    // globalStateAbs does not match projectGlobalRel(projectRoot).
+    const otherHex = projectGlobalRel(path.join(f.dir, 'other')).split('/').at(-1);
+    const forgedAbs = path.join(path.dirname(f.globalAbs), otherHex,
+      ...STATE_REL.split('/'));
+    assert.throws(() => leaseLocation({ ...loc, globalStateAbs: forgedAbs }),
+      (e) => e.code === 'GLOBAL_STATE_MALFORMED');
+    // A global source with no globalStateAbs at all is incoherent too.
+    assert.throws(() => leaseLocation({ ...loc, globalStateAbs: null }),
+      (e) => e.code === 'GLOBAL_STATE_MALFORMED');
+    // Zero effects: no remote call, no lease at the home, subtree or
+    // local fallback locations, and both state trees byte-identical.
+    assert.equal(b.calls.length, 0);
+    assert.ok(!fs.existsSync(homeLease));
+    assert.ok(!fs.existsSync(subtreeLease));
+    assert.ok(!fs.existsSync(localLease));
+    assert.deepEqual(treeHashes(globalState), beforeGlobal);
+    assert.deepEqual(treeHashes(localState), beforeLocal);
+  } finally { cleanup(f.dir); cleanup(f.home); }
 });

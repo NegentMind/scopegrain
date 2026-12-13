@@ -71,14 +71,27 @@ function readPolicy() {
 // lease could never exclude concurrent projectors across checkouts of
 // that home -- acceptance requires exactly that exclusion. The home is
 // derived structurally from globalStateAbs (<home>/projects/<hex>/
-// <stateRel...>), verified against projectGlobalRel(projectRoot);
-// any incoherence falls back to the per-project operational lease
-// under operationalRootAbs instead of following a forged path.
-function leaseLocation(loc) {
+// <stateRel...>), verified against projectGlobalRel(projectRoot).
+// Task 722: a global source whose globalStateAbs does not match that
+// deterministic subtree is incoherent -- fail closed typed
+// (GLOBAL_STATE_MALFORMED, the code paths.mjs already uses for a
+// forged global project rel) BEFORE any lease is created or relied
+// on, instead of the pre-722 silent fallback to the per-project
+// lease, which would stop two checkouts of one home excluding each
+// other without declaration. Unreachable via resolveWorkspaceState
+// today (paths.mjs:971-972 builds the coherent path); exported so
+// the regression test can force the incoherence at this seam --
+// production callers remain the internal acquire/release paths.
+// Coherent global and no-env local locations are byte-identical.
+export function leaseLocation(loc) {
   const rootAbs = typeof loc.operationalRootAbs === 'string'
     ? loc.operationalRootAbs : loc.projectRoot;
-  if (loc.operationalSource === 'global'
-      && typeof loc.globalStateAbs === 'string') {
+  if (loc.operationalSource === 'global') {
+    if (typeof loc.globalStateAbs !== 'string') {
+      throw err('GLOBAL_STATE_MALFORMED',
+        'global operational state has no globalStateAbs for this project; '
+        + 'projection lease suspended until the global home is repaired');
+    }
     let subtreeAbs = loc.globalStateAbs;
     let hops = String(loc.stateRel).split('/').length;
     while (hops > 0) { subtreeAbs = path.dirname(subtreeAbs); hops -= 1; }
@@ -93,6 +106,10 @@ function leaseLocation(loc) {
           'projection lease'),
       };
     }
+    throw err('GLOBAL_STATE_MALFORMED',
+      'globalStateAbs does not match the deterministic global subtree '
+      + 'for this project root; projection lease suspended until the '
+      + 'global home is repaired');
   }
   return {
     rootAbs,
