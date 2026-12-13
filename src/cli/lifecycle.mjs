@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import {
-  assertDestination, configRel, isSameOrAncestor, resolveInside,
+  assertDestination, assertOperationalWritable, configRel,
+  isSameOrAncestor, resolveInside, resolveOperationalForContext,
   resolveProjectRoot,
 } from '../core/paths.mjs';
 import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
@@ -36,8 +37,15 @@ export async function cmdAdopt(flags) {
       && report.config !== null) {
     const ctx = resolveContext({ project, config: report.configRel });
     const prepared = prepareWorkspace(ctx, {});
-    const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
-    const result = applyPlan(ctx.projectRoot, planned);
+    // Creation seam (724, cli/creation.mjs pattern from 723): the
+    // workspace descriptor lives under paths.state, so enrollment
+    // preflights/applies under the operational root and fails closed
+    // typed under diverged/malformed arbitration. No env = local.
+    const rootAbs = resolveOperationalForContext(ctx).rootAbs;
+    const planned = preflightPlan(rootAbs, [prepared.file]);
+    assertOperationalWritable(resolveOperationalForContext(ctx),
+      'workspace enrollment');
+    const result = applyPlan(rootAbs, planned);
     actions.push({ action: 'workspace-enrollment',
       path: prepared.file.rel, created: result.created });
   }

@@ -18,7 +18,10 @@ import { err } from '../core/errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry,
 } from '../core/fsx.mjs';
-import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
+import {
+  assertOperationalWritable, resolveInside, resolveOperationalForContext,
+  resolveProjectRoot,
+} from '../core/paths.mjs';
 
 const MAX_DEPTH = 8;
 const MAX_ENTRIES = 50000;
@@ -764,8 +767,13 @@ export function structureIndexRel(ctx) {
 // Persist via exclusive random tmp + rename — derived cache data, never
 // journaled. Refuses to overwrite a symlink or non-file destination.
 export function writeStructureIndex(ctx, index) {
+  // Operational root (724): the index cache lives under paths.state; an
+  // explicit refresh is a state WRITE and fails closed typed under
+  // diverged/malformed arbitration. Reads keep the declared fallback.
+  const op = resolveOperationalForContext(ctx);
+  assertOperationalWritable(op, 'structure index');
   const rel = structureIndexRel(ctx);
-  const abs = resolveInside(ctx.projectRoot, rel, 'structure index');
+  const abs = resolveInside(op.rootAbs, rel, 'structure index');
   const existing = lstatOrNull(abs);
   if (existing && (existing.isSymbolicLink() || !existing.isFile())) {
     throw err('STRUCTURE_MALFORMED',
@@ -784,7 +792,8 @@ export function writeStructureIndex(ctx, index) {
 
 export function readStructureIndex(ctx) {
   const rel = structureIndexRel(ctx);
-  const abs = resolveInside(ctx.projectRoot, rel, 'structure index');
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'structure index');
   const st = lstatOrNull(abs);
   if (!st) return null;
   if (st.isSymbolicLink() || !st.isFile()) {
@@ -873,7 +882,8 @@ function statusCacheRel(ctx) {
 function readStatusCache(ctx, debounceMs) {
   try {
     const rel = statusCacheRel(ctx);
-    const abs = resolveInside(ctx.projectRoot, rel, 'structure status cache');
+    const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+      'structure status cache');
     const st = lstatOrNull(abs);
     if (!st || st.isSymbolicLink() || !st.isFile()) return null;
     const l = readFileLimited(abs, 64 * 1024);
@@ -896,8 +906,13 @@ function writeStatusCache(ctx, doc) {
   // Best-effort derived cache — an unwritable state dir degrades to a
   // full rescan next time, never a failure.
   try {
+    // Derived-cache write: the diverged/malformed guard throws inside
+    // this try and degrades to a full rescan next time (best-effort
+    // posture preserved), never a write to a diverged side.
+    const op = resolveOperationalForContext(ctx);
+    assertOperationalWritable(op, 'structure status cache');
     const rel = statusCacheRel(ctx);
-    const abs = resolveInside(ctx.projectRoot, rel, 'structure status cache');
+    const abs = resolveInside(op.rootAbs, rel, 'structure status cache');
     const existing = lstatOrNull(abs);
     if (existing && (existing.isSymbolicLink() || !existing.isFile())) return;
     fs.mkdirSync(path.dirname(abs), { recursive: true });

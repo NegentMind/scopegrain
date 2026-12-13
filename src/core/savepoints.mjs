@@ -21,7 +21,7 @@
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
-import { resolveInside } from './paths.mjs';
+import { resolveInside, resolveOperationalForContext } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { getTask } from './tasks.mjs';
 import { getSession } from './sessions.mjs';
@@ -125,7 +125,10 @@ export function validateSavepointInput(input) {
 }
 
 function readSavepointBytes(ctx, rel) {
-  const abs = resolveInside(ctx.projectRoot, rel, 'savepoint');
+  // Operational root (724): the savepoint lives under paths.state; its
+  // journal snapshot (the verified-read proof) resolves there too.
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'savepoint');
   const st = lstatOrNull(abs);
   if (!st) return null;
   if (st.isSymbolicLink() || !st.isFile()) {

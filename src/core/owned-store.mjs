@@ -61,6 +61,20 @@ export function createOwnedRecordStore(ctx, options, spec) {
   const privateCtx = { projectRoot: ctx.projectRoot,
     configDir: ctx.configDir ?? '.',
     config: structuredClone(ctx.config) };
+  // Thread the additive global-home fields (724, same deviation as
+  // bindOwnedStore in 723): without them the bound workspace recomputes
+  // a purely local operational root and this store's journal writes and
+  // verified reads could never reach the global subtree. Absent fields
+  // stay absent (legacy local behaviour, byte-identical).
+  if (typeof ctx.globalStateRoot === 'string'
+      && typeof ctx.globalProjectRel === 'string') {
+    privateCtx.globalStateRoot = ctx.globalStateRoot;
+    privateCtx.globalProjectRel = ctx.globalProjectRel;
+  }
+  if (ctx.operationalState !== null
+      && typeof ctx.operationalState === 'object') {
+    privateCtx.operationalState = ctx.operationalState;
+  }
   const bound = bindWorkspace(privateCtx, { areaIds: opts.areaIds });
   const sourceDirRel = spec.sourceDirRel(privateCtx);
   const stateRel = assertDestination(privateCtx.config.paths.state,
@@ -167,10 +181,17 @@ export function createOwnedRecordStore(ctx, options, spec) {
       : buildSource(normalized, identity);
     const ownershipRel = ownershipRelFor(built.record.id);
     // Destinations must resolve safely too: a preview never promises an
-    // unsafe path, and the check stays read-only.
-    const { projectRoot } = resolveWorkspaceState(bound);
-    resolveInside(projectRoot, built.sourceRel, `${spec.sourceLabel} source`);
-    resolveInside(projectRoot, ownershipRel, `${spec.sourceLabel} ownership`);
+    // unsafe path, and the check stays read-only. Split containment
+    // (724, journal rootFor rule): a rel under paths.state resolves
+    // under the operational root, every other source (project trees)
+    // under the project root — the same split readOwnedCurrent applies.
+    const { projectRoot, operationalRootAbs } = resolveWorkspaceState(bound);
+    const rootFor = (rel) => rel === stateRel
+      || rel.startsWith(`${stateRel}/`) ? operationalRootAbs : projectRoot;
+    resolveInside(rootFor(built.sourceRel), built.sourceRel,
+      `${spec.sourceLabel} source`);
+    resolveInside(rootFor(ownershipRel), ownershipRel,
+      `${spec.sourceLabel} ownership`);
     documentBytes(ownership(built.record.id, built.sourceRel,
       built.sourceBytes, identity, normalized.areaIds),
       `${spec.sourceLabel} ownership`);

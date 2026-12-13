@@ -16,7 +16,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { lstatOrNull } from '../core/fsx.mjs';
-import { resolveInside } from '../core/paths.mjs';
+import {
+  assertOperationalWritable, resolveInside, resolveOperationalForContext,
+} from '../core/paths.mjs';
 import { classifyDoctorFindings, runDoctor } from '../core/doctor.mjs';
 
 const LAST_RUN_FILES = {
@@ -61,8 +63,14 @@ export function writeProgrammedRecord(ctx, envelope) {
   const lastRunRel = `${dirRel}/${lastRunName}`;
   const logRel = `${dirRel}/${PROGRAMMED_LOG_NAME}`;
   envelope.state = { lastRun: lastRunRel, log: logRel };
+  // Operational root (724): programmed records live under paths.state.
+  // The guard runs BEFORE the try so divergence surfaces typed
+  // (GLOBAL_STATE_DIVERGED), not wrapped as a write failure. The rels
+  // carried in the envelope stay the public project-relative strings.
+  const op = resolveOperationalForContext(ctx);
+  assertOperationalWritable(op, 'programmed record');
   try {
-    const dirAbs = resolveInside(ctx.projectRoot, dirRel, 'paths.state');
+    const dirAbs = resolveInside(op.rootAbs, dirRel, 'paths.state');
     assertWritableDir(dirAbs);
     fs.mkdirSync(dirAbs, { recursive: true });
     assertWritableDir(dirAbs);

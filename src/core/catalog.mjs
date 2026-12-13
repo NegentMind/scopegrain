@@ -7,7 +7,10 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited, renameSyncWithRetry } from './fsx.mjs';
-import { configRel, isInside, portableKey, resolveInside, toCanonicalRelative } from './paths.mjs';
+import {
+  assertOperationalWritable, configRel, isInside, portableKey, resolveInside,
+  resolveOperationalForContext, toCanonicalRelative,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { parseRuleMeta, stripRuleFrontmatter } from './rule-meta.mjs';
 
@@ -869,7 +872,8 @@ function fingerprintRel(ctx) {
 function readPersistedFingerprint(ctx) {
   try {
     const rel = fingerprintRel(ctx);
-    const abs = resolveInside(ctx.projectRoot, rel, 'catalog fingerprint');
+    const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+      'catalog fingerprint');
     const st = lstatOrNull(abs);
     if (!st || st.isSymbolicLink() || !st.isFile()) return null;
     const l = readFileLimited(abs, 64 * 1024);
@@ -890,8 +894,14 @@ function persistFingerprint(ctx, doc) {
   // Best-effort derived cache, tmp+rename like the structure index — an
   // unwritable state dir must never fail a catalog load.
   try {
+    // Derived-cache write (724): the diverged/malformed guard throws
+    // inside this try and is swallowed like every other opportunistic
+    // cache failure — the load still succeeds via full verify and no
+    // fingerprint is persisted to a diverged side.
+    const op = resolveOperationalForContext(ctx);
+    assertOperationalWritable(op, 'catalog fingerprint cache');
     const rel = fingerprintRel(ctx);
-    const abs = resolveInside(ctx.projectRoot, rel, 'catalog fingerprint');
+    const abs = resolveInside(op.rootAbs, rel, 'catalog fingerprint');
     const existing = lstatOrNull(abs);
     if (existing && (existing.isSymbolicLink() || !existing.isFile())) return;
     fs.mkdirSync(path.dirname(abs), { recursive: true });

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
+import {
+  assertOperationalWritable, resolveOperationalForContext,
+} from '../core/paths.mjs';
 import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 export async function cmdSession(sub, positional, flags) {
@@ -18,15 +21,22 @@ export async function cmdSession(sub, positional, flags) {
         ? { tokenLimit: decimalInt(flags['--token-limit'], '--token-limit') }
         : {}),
     });
-    const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
+    // Creation seam (724, same split as cli/creation.mjs in 723): the
+    // session file lives under paths.state, so preflight and apply run
+    // under the operational root; diverged/malformed arbitration fails
+    // closed typed before anything is written. No env = local root.
+    const rootAbs = resolveOperationalForContext(ctx).rootAbs;
+    const planned = preflightPlan(rootAbs, [prepared.file]);
     if (!flags['--apply']) {
       return {
         mode: 'dry-run', applied: false, session: prepared.session,
         files: planned.map((f) => ({ path: f.rel, action: f.action })),
       };
     }
+    assertOperationalWritable(resolveOperationalForContext(ctx),
+      'session creation');
     ensureSessionsDir(ctx);
-    const result = applyPlan(ctx.projectRoot, planned);
+    const result = applyPlan(rootAbs, planned);
     return {
       mode: 'applied', applied: true, session: prepared.session, ...result,
     };

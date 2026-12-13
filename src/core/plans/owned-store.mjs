@@ -399,9 +399,11 @@ export function createOwnedPlanStore(ctx, options) {
     const record = prepared.plan;
     const planRel = planRelFor(record.key);
     const ownershipRel = ownershipRelFor(record.key);
-    const { projectRoot } = resolveWorkspaceState(bound);
+    // Split containment (724, journal rootFor rule): plan source in
+    // the project plans tree, ownership sidecar under paths.state.
+    const { projectRoot, operationalRootAbs } = resolveWorkspaceState(bound);
     resolveInside(projectRoot, planRel, 'plan source');
-    resolveInside(projectRoot, ownershipRel, 'plan ownership');
+    resolveInside(operationalRootAbs, ownershipRel, 'plan ownership');
     const planFile = prepared.files.find((f) => f.rel === planRel);
     if (!planFile) {
       throw err('INTERNAL', 'prepared plan file does not match its path');
@@ -417,10 +419,15 @@ export function createOwnedPlanStore(ctx, options) {
         scope: scope(normalized.areaIds),
         createdAt: record.createdAt, updatedAt: record.createdAt }),
       'plan ownership'), 'plan ownership');
-    const planned = preflightPlan(projectRoot, [
-      ...prepared.files.map((f) => ({ rel: f.rel, content: f.content })),
-      { rel: ownershipRel, content: probeOwnership },
-    ]);
+    // Split preflight (724): project files preflight under the project
+    // root, the ownership sidecar under the operational root — the
+    // reported action must describe the tree the journal will write.
+    const planned = [
+      ...preflightPlan(projectRoot,
+        prepared.files.map((f) => ({ rel: f.rel, content: f.content }))),
+      ...preflightPlan(operationalRootAbs,
+        [{ rel: ownershipRel, content: probeOwnership }]),
+    ];
     return { mode: 'dry-run', record, sourceRel: planRel, ownershipRel,
       files: planned.map((f) => ({ path: f.rel, action: f.action })),
       reservesIds: false };
@@ -453,15 +460,17 @@ export function createOwnedPlanStore(ctx, options) {
   }
 
   function createLocked(normalized) {
-    const { projectRoot } = resolveWorkspaceState(bound);
+    const { projectRoot, operationalRootAbs } = resolveWorkspaceState(bound);
     const prepared = preparePlan(privateCtx, normalized.plan);
     const record = prepared.plan;
     const planRel = planRelFor(record.key);
     const ownershipRel = ownershipRelFor(record.key);
     // Fail before the task leg when either owned destination exists.
-    for (const rel of [planRel, ownershipRel]) {
-      const abs = resolveInside(projectRoot, rel,
-        'owned plan destination');
+    // Split roots (724): the plan source is project-tree, the sidecar
+    // lives under the operational root where the journal will write it.
+    for (const [rel, rootAbs] of [[planRel, projectRoot],
+      [ownershipRel, operationalRootAbs]]) {
+      const abs = resolveInside(rootAbs, rel, 'owned plan destination');
       if (lstatOrNull(abs)) {
         throw err('OWNED_PLAN_CONFLICT',
           `owned plan destination exists: ${rel}`);

@@ -23,7 +23,10 @@ import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   removeIfExists, writeFileExclusive,
   renameSyncWithRetry } from './fsx.mjs';
-import { resolveInside, toCanonicalRelative } from './paths.mjs';
+import {
+  assertOperationalWritable, resolveInside, resolveOperationalForContext,
+  toCanonicalRelative,
+} from './paths.mjs';
 import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
@@ -320,7 +323,10 @@ export function verifyStoreRel(ctx) {
 }
 
 function verifyStoreAbs(ctx) {
-  return resolveInside(ctx.projectRoot, verifyStoreRel(ctx), 'verify store');
+  // Operational root (724): the approved-command store lives under
+  // paths.state (trust material — never versioned, see versioning.mjs).
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs,
+    verifyStoreRel(ctx), 'verify store');
 }
 
 function readStoreDoc(abs) {
@@ -370,6 +376,9 @@ export function listVerifyCommands(ctx) {
 // same discipline as session records. A dry-run preview is never
 // trusted: every apply re-reads and re-validates the current store.
 function withStoreLock(ctx, fn) {
+  // Every mutation funnels through here: fail closed typed before the
+  // state dir is created or the lock is taken (724).
+  assertOperationalWritable(resolveOperationalForContext(ctx), 'verify store');
   const abs = verifyStoreAbs(ctx);
   mkdirpSync(path.dirname(abs));
   const lock = acquireVerifiedLock(`${abs}.lock`, 'VERIFY_LOCKED',

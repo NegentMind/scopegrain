@@ -9,7 +9,9 @@ import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, renameSyncWithRetry,
 } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
-import { resolveInside } from '../paths.mjs';
+import {
+  assertOperationalWritable, resolveInside, resolveOperationalForContext,
+} from '../paths.mjs';
 import { loadLimits } from '../policy.mjs';
 import { KEY_RE } from './validation.mjs';
 import { planWaves } from './waves.mjs';
@@ -38,7 +40,8 @@ function validatePlanRunRecord(raw, key) {
 
 function readPlanRunRecord(ctx, key) {
   const rel = planRunRel(ctx, key);
-  const abs = resolveInside(ctx.projectRoot, rel, 'plan run');
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'plan run');
   const st = lstatOrNull(abs);
   if (!st) return { abs, rel, record: null };
   if (st.isSymbolicLink() || !st.isFile()) {
@@ -162,8 +165,10 @@ export function recordPlanRun(ctx, key, { apply = false, now } = {}) {
     };
   }
 
+  const op = resolveOperationalForContext(ctx);
+  assertOperationalWritable(op, 'plan run record');
   const rel = planRunRel(ctx, key);
-  const abs = resolveInside(ctx.projectRoot, rel, 'plan run');
+  const abs = resolveInside(op.rootAbs, rel, 'plan run');
   mkdirpSync(path.dirname(abs));
   const lock = acquireVerifiedLock(
     `${abs}.lock`, 'PLAN_RUN_LOCKED',

@@ -13,7 +13,10 @@ import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
-import { resolveInside, assertDestination, toCanonicalRelative } from './paths.mjs';
+import {
+  assertDestination, assertOperationalWritable, resolveInside,
+  resolveOperationalForContext, toCanonicalRelative,
+} from './paths.mjs';
 import { canonicalJSON } from './digests.mjs';
 import { loadLimits, knownActions } from './policy.mjs';
 import { getTask } from './tasks.mjs';
@@ -52,8 +55,9 @@ const TOKEN_KEY_SET = ['prompt', 'completion', 'total'];
 const TOKEN_POSTURES_WITH_TOKENS = new Set(['declared', 'estimated']);
 
 export function sessionsDirAbs(ctx) {
-  return resolveInside(
-    ctx.projectRoot, `${ctx.config.paths.state}/sessions`, 'paths.state');
+  // Operational root (724): session records live under paths.state.
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs,
+    `${ctx.config.paths.state}/sessions`, 'paths.state');
 }
 
 export function sessionFileAbs(ctx, id) {
@@ -346,7 +350,8 @@ export function prepareSession(ctx, input) {
     session,
     file: {
       rel,
-      abs: resolveInside(ctx.projectRoot, rel, 'session file'),
+      abs: resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+        'session file'),
       content: JSON.stringify(session, null, 2) + '\n',
     },
   };
@@ -473,6 +478,11 @@ function assertSessionFits(next) {
 // Append one event under lock + CAS after policy check and budget check.
 export function recordSession(ctx, input) {
   validateRecordInput(input);
+  // Write guard (724): recording rewrites the session file under
+  // paths.state, so diverged/malformed arbitration fails closed typed
+  // before the lock file is even touched.
+  assertOperationalWritable(resolveOperationalForContext(ctx),
+    'session record');
   const file = sessionFileAbs(ctx, input.id);
   const lock = acquireVerifiedLock(`${file}.lock`, 'SESSION_LOCKED',
     'session is locked by another operation');
@@ -546,6 +556,8 @@ export function resumeSession(ctx, id) {
 }
 
 export function ensureSessionsDir(ctx) {
+  assertOperationalWritable(resolveOperationalForContext(ctx),
+    'sessions directory');
   mkdirpSync(sessionsDirAbs(ctx));
 }
 
@@ -805,9 +817,12 @@ export function createOwnedSessionStore(ctx, options) {
     const sessionRecord = prepared.session;
     const sourceRel = `${stateRel}/sessions/${sessionRecord.id}.json`;
     const ownershipRel = ownershipRelFor(sessionRecord.id);
-    const { projectRoot } = resolveWorkspaceState(bound);
-    resolveInside(projectRoot, sourceRel, 'session source');
-    resolveInside(projectRoot, ownershipRel, 'session ownership');
+    // Split containment (724, journal rootFor rule): BOTH the session
+    // source and its sidecar live under paths.state, so both resolve
+    // under the operational root the journal writes them to.
+    const { operationalRootAbs } = resolveWorkspaceState(bound);
+    resolveInside(operationalRootAbs, sourceRel, 'session source');
+    resolveInside(operationalRootAbs, ownershipRel, 'session ownership');
     const sourceBytes = boundedOwnedBytes(
       Buffer.from(prepared.file.content, 'utf8'), 'session source');
     ownedDocumentBytes(sidecarDocument({
@@ -868,9 +883,10 @@ export function createOwnedSessionStore(ctx, options) {
     const normalized = normalizeRecord(input);
     const proven = loadProvenTip(normalized.record.id);
     expectRecordScope(normalized.areaIds, proven.sidecar);
-    const { projectRoot } = resolveWorkspaceState(bound);
-    resolveInside(projectRoot, proven.sourceRel, 'session source');
-    resolveInside(projectRoot, proven.ownershipRel, 'session ownership');
+    const { operationalRootAbs } = resolveWorkspaceState(bound);
+    resolveInside(operationalRootAbs, proven.sourceRel, 'session source');
+    resolveInside(operationalRootAbs, proven.ownershipRel,
+      'session ownership');
     const built = buildRecordUpdate(proven, normalized.record, {
       operationId: ZERO_UUID, createdAt: new Date().toISOString(),
     });

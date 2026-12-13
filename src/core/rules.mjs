@@ -12,7 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
-import { resolveInside, configRel, assertDestination } from './paths.mjs';
+import {
+  assertDestination, assertOperationalWritable, configRel, resolveInside,
+  resolveOperationalForContext,
+} from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { ID_RE, assertSafeId } from './identifiers.mjs';
 import {
@@ -68,7 +71,9 @@ function localRuleRel(ctx, id) {
 function rulesJournalPath(ctx) {
   const stateRel = assertDestination(ctx.config.paths.state,
     'paths.state');
-  return resolveInside(ctx.projectRoot,
+  // Operational root (724): the mutation trail lives under paths.state.
+  // The rule documents themselves stay project-tree (config dir).
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs,
     `${stateRel}/${RULES_JOURNAL_REL}`, 'rules journal');
 }
 
@@ -96,6 +101,8 @@ function rulesJournalState(ctx, id) {
 }
 
 function rulesJournalAppend(ctx, entry, state) {
+  assertOperationalWritable(resolveOperationalForContext(ctx),
+    'rules journal');
   const abs = rulesJournalPath(ctx);
   mkdirpSync(path.dirname(abs));
   const line = JSON.stringify(

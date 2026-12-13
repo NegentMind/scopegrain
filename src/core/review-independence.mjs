@@ -3,18 +3,18 @@
 // review evidence carries session identifiers in addition to the legacy
 // human-readable context labels. The identifiers are declarations resolved
 // against registered session records; they are not authenticated identity.
-import path from 'node:path';
 import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, readFileLimited,
 } from './fsx.mjs';
-import { resolveInside } from './paths.mjs';
+import { resolveInside, resolveOperationalForContext } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { validateSessionShape } from './sessions.mjs';
 
 function readRegisteredSession(ctx, id) {
   const rel = `${ctx.config.paths.state}/sessions/${id.toLowerCase()}.json`;
-  const abs = resolveInside(ctx.projectRoot, rel, 'review context session');
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'review context session');
   const st = lstatOrNull(abs);
   if (!st || st.isSymbolicLink() || !st.isFile()) {
     throw err('INVALID_EVIDENCE',
@@ -134,8 +134,10 @@ export function validateRegisteredReviewContexts(ctx, task, review) {
   const resolved = (session) => ({
     id: session.id.toLowerCase(), taskId: session.taskId.toLowerCase(),
     sessionRegistered: true, attestation: 'declared', authenticated: false,
-    journaledOwnership: lstatOrNull(path.join(
-      ctx.projectRoot, ...`${ctx.config.paths.state}/session-ownership/${session.id.toLowerCase()}.json`.split('/'))) !== null,
+    journaledOwnership: lstatOrNull(resolveInside(
+      resolveOperationalForContext(ctx).rootAbs,
+      `${ctx.config.paths.state}/session-ownership/${session.id.toLowerCase()}.json`,
+      'session ownership')) !== null,
   });
   return {
     authorContext: resolved(author),

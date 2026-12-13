@@ -8,7 +8,9 @@ import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, renameSyncWithRetry,
 } from '../fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../locks.mjs';
-import { resolveInside } from '../paths.mjs';
+import {
+  assertOperationalWritable, resolveInside, resolveOperationalForContext,
+} from '../paths.mjs';
 import { loadLimits } from '../policy.mjs';
 import { getTask } from '../tasks.mjs';
 import { canonicalDigest } from '../digests.mjs';
@@ -29,7 +31,8 @@ export function planConclusionRel(ctx, key) {
 
 function readPlanConclusionRecord(ctx, key) {
   const rel = planConclusionRel(ctx, key);
-  const abs = resolveInside(ctx.projectRoot, rel, 'plan conclusion');
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'plan conclusion');
   const st = lstatOrNull(abs);
   if (!st) return { abs, rel, record: null };
   if (st.isSymbolicLink() || !st.isFile()) {
@@ -181,8 +184,13 @@ export function concludePlan(ctx, key,
     };
   }
 
+  // Write guard (724) before ANY side effect (worklog appends included):
+  // the conclusion record is a paths.state write, so diverged/malformed
+  // arbitration fails closed typed first.
+  const op = resolveOperationalForContext(ctx);
+  assertOperationalWritable(op, 'plan conclusion');
   const rel = planConclusionRel(ctx, key);
-  const abs = resolveInside(ctx.projectRoot, rel, 'plan conclusion');
+  const abs = resolveInside(op.rootAbs, rel, 'plan conclusion');
   mkdirpSync(path.dirname(abs));
   const lock = acquireVerifiedLock(
     `${abs}.lock`, 'PLAN_RUN_LOCKED',

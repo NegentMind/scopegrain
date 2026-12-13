@@ -21,7 +21,7 @@ import {
   isTransitionAllowed, knownActions, knownStates, loadLimits, loadPolicy,
 } from './policy.mjs';
 import {
-  assertDestination, resolveInside,
+  assertDestination, resolveInside, resolveOperationalForContext,
 } from './paths.mjs';
 import {
   acquireVerifiedLock, releaseVerifiedLock,
@@ -778,7 +778,11 @@ export function validateRepairInput(input) {
 function assertLegacyRepairable(ctx, id) {
   const stateRel = assertDestination(ctx.config.paths.state, 'paths.state');
   const rel = `${stateRel}/record-ownership/task/${String(id).toLowerCase()}.json`;
-  const abs = resolveInside(ctx.projectRoot, rel, 'task ownership sidecar');
+  // Operational root (724): the sidecar lives under paths.state where
+  // the journal wrote it; checking only the local tree would miss a
+  // globally-owned task and let the legacy writer proceed.
+  const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+    'task ownership sidecar');
   if (lstatOrNull(abs)) {
     throw err('OWNED_TASK_REPAIR_UNSUPPORTED',
       'owned task records are outside the legacy repair writer; '
@@ -1325,9 +1329,11 @@ export function createOwnedTaskStore(ctx, options) {
     const record = prepared.task;
     const sourceRel = prepared.file.rel;
     const ownershipRel = ownershipRelFor(record.id);
-    const { projectRoot } = resolveWorkspaceState(bound);
+    // Split containment (724, journal rootFor rule): task source in the
+    // project tree, ownership sidecar under the operational root.
+    const { projectRoot, operationalRootAbs } = resolveWorkspaceState(bound);
     resolveInside(projectRoot, sourceRel, 'task source');
-    resolveInside(projectRoot, ownershipRel, 'task ownership');
+    resolveInside(operationalRootAbs, ownershipRel, 'task ownership');
     const sourceBytes = Buffer.from(prepared.file.content, 'utf8');
     if (sourceBytes.length > loadLimits().maxDocumentBytes) {
       throw err('DOCUMENT_TOO_LARGE', 'task source exceeds document limit');

@@ -11,7 +11,10 @@ import crypto from 'node:crypto';
 import { err } from '../core/errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../core/locks.mjs';
-import { mkdirpVerified, resolveInside, toCanonicalRelative } from '../core/paths.mjs';
+import {
+  assertOperationalWritable, mkdirpVerified, resolveInside,
+  resolveOperationalForContext, toCanonicalRelative,
+} from '../core/paths.mjs';
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
 import { loadLimits } from '../core/policy.mjs';
@@ -214,7 +217,9 @@ export function riskHoldQueueRel(ctx) {
 }
 
 function riskHoldQueueAbs(ctx) {
-  return resolveInside(ctx.projectRoot, riskHoldQueueRel(ctx), 'risk hold queue');
+  // Operational root (724): the hold queue lives under paths.state.
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs,
+    riskHoldQueueRel(ctx), 'risk hold queue');
 }
 
 function sha256Hex(text) {
@@ -295,9 +300,13 @@ function sleepHoldMs(ms) {
 
 function appendHoldLine(ctx, record) {
   validateHoldLine(record, 'risk hold line');
+  // Write guard (724, 716 posture): appending is a paths.state WRITE, so
+  // diverged/malformed arbitration fails closed typed before any mkdir.
+  const op = resolveOperationalForContext(ctx);
+  assertOperationalWritable(op, 'risk-hold queue');
   const stateAbs = resolveInside(
-    ctx.projectRoot, ctx.config.paths.state, 'paths.state');
-  mkdirpVerified(ctx.projectRoot, stateAbs);
+    op.rootAbs, ctx.config.paths.state, 'paths.state');
+  mkdirpVerified(op.rootAbs, stateAbs);
   const abs = riskHoldQueueAbs(ctx);
   const lockAbs = `${abs}.lock`;
   const deadline = Date.now() + 3000;
@@ -314,7 +323,7 @@ function appendHoldLine(ctx, record) {
   }
   let failure;
   try {
-    resolveInside(ctx.projectRoot, riskHoldQueueRel(ctx), 'risk hold queue');
+    resolveInside(op.rootAbs, riskHoldQueueRel(ctx), 'risk hold queue');
     const line = `${JSON.stringify(record)}\n`;
     const bytes = Buffer.from(line, 'utf8');
     const fd = fs.openSync(abs, 'a');

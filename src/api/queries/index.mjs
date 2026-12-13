@@ -15,7 +15,9 @@ import { loadJournalPolicy, loadLimits } from '../../core/policy.mjs';
 import {
   isUUID, listGoals, readWorklog, taskMetrics,
 } from '../../core/worklog.mjs';
-import { configRel, resolveInside } from '../../core/paths.mjs';
+import {
+  configRel, resolveInside, resolveOperationalForContext,
+} from '../../core/paths.mjs';
 import { getTask, listTasks } from '../../core/tasks.mjs';
 import { suggestTaskLinks } from '../../core/link-suggest.mjs';
 import {
@@ -552,12 +554,20 @@ export function createApiQueries(ctx, options = {}) {
   const stateDirRel = (rel) =>
     `${ctx.config.paths.state}/${rel}`;
 
+  // Operational root (724): every paths.state read below (journal dirs,
+  // workspace descriptor, commit records, verify store salvage) resolves
+  // under the operational root; project-tree stores (tasks, plans,
+  // artifacts, memory, reports) keep resolving under the project root.
+  // Read-only surface: under diverged arbitration the primitive's
+  // declared local fallback applies (rootAbs is the project root).
+  const stateRootAbs = () => resolveOperationalForContext(ctx).rootAbs;
+
   const journalOpsDirAbs = () =>
-    resolveInside(ctx.projectRoot,
+    resolveInside(stateRootAbs(),
       stateDirRel('journal/operations'), 'journal operations');
 
   const journalArchiveOpsDirAbs = () =>
-    resolveInside(ctx.projectRoot,
+    resolveInside(stateRootAbs(),
       stateDirRel('journal/archive/operations'), 'journal archive operations');
 
   const capturesDirAbs = () =>
@@ -667,7 +677,7 @@ export function createApiQueries(ctx, options = {}) {
       { dir: capturesDirAbs(), exts: ['.json'] },
       { dir: journalOpsDirAbs() },
       {
-        file: resolveInside(ctx.projectRoot,
+        file: resolveInside(stateRootAbs(),
           `${ctx.config.paths.state}/workspace.json`, 'workspace file'),
       },
     ];
@@ -1169,7 +1179,7 @@ export function createApiQueries(ctx, options = {}) {
       `journal/archive/operations/${operationId}`]) {
       try {
         const abs = resolveInside(
-          ctx.projectRoot, stateDirRel(`${base}/commit.json`), 'journal commit');
+          stateRootAbs(), stateDirRel(`${base}/commit.json`), 'journal commit');
         // Bounded, strict-UTF8 read (review P3), and only accept the
         // timestamp when the record identity matches the loaded
         // operation — a parseable record for another operation (or
@@ -2044,7 +2054,7 @@ export function createApiQueries(ctx, options = {}) {
         // store reader (readStoreDoc): refuse links/non-files, cap bytes
         // at the document limit, strict UTF-8 — never an unbounded
         // readFileSync that would follow a swapped-in link.
-        const abs = resolveInside(ctx.projectRoot, store, 'verify store');
+        const abs = resolveInside(stateRootAbs(), store, 'verify store');
         const st = lstatOrNull(abs);
         if (!st || st.isSymbolicLink() || !st.isFile()) {
           throw err('SYMLINK_REJECTED',

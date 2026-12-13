@@ -6,8 +6,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, writeFileExclusive } from './fsx.mjs';
-import { assertDestination, isSameOrAncestor, resolveInside }
-  from './paths.mjs';
+import {
+  assertDestination, isSameOrAncestor, resolveInside,
+  resolveOperationalForContext,
+} from './paths.mjs';
 import { knownStates, loadLimits, loadPolicy, BUDGET_LIMIT_KEYS }
   from './policy.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
@@ -1013,7 +1015,8 @@ function validateV2Fields(task, label) {
 function sessionRegistered(ctx, id) {
   try {
     const rel = `${ctx.config.paths.state}/sessions/${String(id).toLowerCase()}.json`;
-    const abs = resolveInside(ctx.projectRoot, rel, 'session file');
+    const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
+      'session file');
     const st = lstatOrNull(abs);
     if (!st || st.isSymbolicLink() || !st.isFile()) return false;
     const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);

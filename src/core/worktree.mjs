@@ -30,7 +30,10 @@ import {
   renameSyncWithRetry, writeFileExclusive,
 } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
-import { assertNoSymlinkChain, resolveInside } from './paths.mjs';
+import {
+  assertNoSymlinkChain, assertOperationalWritable, resolveInside,
+  resolveOperationalForContext,
+} from './paths.mjs';
 import { terminalStates } from './policy.mjs';
 import { listPlans } from './plans.mjs';
 import { listTasks } from './tasks.mjs';
@@ -198,7 +201,8 @@ function withWorktreeLock(info, fn) {
 // --- registry (name/path/branch + associations + inheritance) ---------
 
 function registryAbs(ctx) {
-  return resolveInside(ctx.projectRoot,
+  // Operational root (724): the registry lives under paths.state.
+  return resolveInside(resolveOperationalForContext(ctx).rootAbs,
     `${ctx.config.paths.state}/worktrees.json`, 'paths.state');
 }
 
@@ -236,6 +240,8 @@ function readRegistry(ctx) {
 }
 
 function writeRegistry(ctx, doc) {
+  assertOperationalWritable(resolveOperationalForContext(ctx),
+    'worktree registry');
   const abs = registryAbs(ctx);
   mkdirpSync(path.dirname(abs));
   const tmp = `${abs}.tmp-${crypto.randomBytes(6).toString('hex')}`;
