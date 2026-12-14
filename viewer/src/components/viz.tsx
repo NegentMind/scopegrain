@@ -10,7 +10,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type { WorkflowPolicy } from '@/lib/api';
-import { useT } from '@/lib/i18n';
+import { t, useLocale, useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 // Ordered pipeline for display; side states shown separately.
@@ -44,6 +44,72 @@ export function usePoll(fn: () => void, ms = 10000) {
       document.removeEventListener('visibilitychange', onWake);
     };
   }, [ms]);
+}
+
+// Progressive mount state (742): how many units are on screen, how many the
+// caller asked for, and whether later batches are still waiting for their
+// macrotask. A list at or under `step` resolves in one pass with pending
+// false, so callers can keep the synchronous case free of announcements.
+export interface StagedCount {
+  count: number;
+  total: number;
+  pending: boolean;
+}
+
+// Mount a large read-only list progressively: the first `step` units render
+// synchronously with the view, then `step` more per macrotask until all are
+// mounted. Yielding between chunks keeps every task short instead of one
+// long mount task (727 profile: the impact list alone was a 204 ms task).
+// Lists at or under `step` units render in one pass, so small payloads
+// (and tests) keep their exact synchronous behavior.
+export function useStagedCount(total: number, step: number): StagedCount {
+  const [count, setCount] = useState(() => Math.min(total, step));
+  useEffect(() => {
+    if (count >= total) return;
+    const id = setTimeout(() => {
+      setCount((c) => Math.min(total, c + step));
+    }, 0);
+    return () => clearTimeout(id);
+  }, [count, total, step]);
+  // A list that was empty at mount (data still loading) shows its first
+  // batch as soon as it appears instead of one empty frame; the effect
+  // above then takes over from the stored count.
+  const shown = Math.min(
+    count === 0 && total > 0 ? Math.min(total, step) : count,
+    total,
+  );
+  return { count: shown, total, pending: shown < total };
+}
+
+// AT state for a progressively mounted list (742): while batches are still
+// pending the container carries aria-busy and this region stays silent (no
+// per-batch chatter); when the mount completes it speaks the final count
+// exactly once. A list that mounted in one pass never announces anything.
+// The message is cleared at the start of a new staging cycle, so a later
+// completion is a fresh insertion the live region announces again.
+export function StagedStatus({
+  staged, labelKey,
+}: {
+  staged: StagedCount;
+  /** Localized message key with an {n} placeholder for the final count. */
+  labelKey: string;
+}) {
+  const locale = useLocale();
+  const [message, setMessage] = useState('');
+  const stagedRef = useRef(false);
+  useEffect(() => {
+    if (staged.pending) {
+      stagedRef.current = true;
+      setMessage('');
+      return;
+    }
+    if (!stagedRef.current) return;
+    stagedRef.current = false;
+    setMessage(t(locale, labelKey).replace('{n}', String(staged.total)));
+  }, [staged.pending, staged.total, labelKey, locale]);
+  return (
+    <span role="status" className="sr-only">{message}</span>
+  );
 }
 
 export function LifecycleFunnel({

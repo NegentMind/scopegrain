@@ -1,5 +1,5 @@
 import {
-  memo, useEffect, useMemo, useState, type ReactNode,
+  memo, useMemo, type ReactNode,
 } from 'react';
 import {
   api,
@@ -20,34 +20,14 @@ import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ViewSection } from '@/components/ViewSection';
-import { TaskDag, usePoll } from '@/components/viz';
+import {
+  StagedStatus, TaskDag, usePoll, useStagedCount,
+} from '@/components/viz';
 
 // One stable href builder shared by every section: TaskDag is memoized and
 // compares nodeHref by reference, so an inline closure per render would
 // defeat the memo.
 const taskHref = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
-
-// Mount a large read-only list progressively: the first `step` units render
-// synchronously with the view, then `step` more per macrotask until all are
-// mounted. Yielding between chunks keeps every task short instead of one
-// long mount task (727 profile: the impact list alone was a 204 ms task).
-// Lists at or under `step` units render in one pass, so small payloads
-// (and tests) keep their exact synchronous behavior.
-function useStagedCount(total: number, step: number): number {
-  const [count, setCount] = useState(() => Math.min(total, step));
-  useEffect(() => {
-    if (count >= total) return;
-    const id = setTimeout(() => {
-      setCount((c) => Math.min(total, c + step));
-    }, 0);
-    return () => clearTimeout(id);
-  }, [count, total, step]);
-  // A list that was empty at mount (data still loading) shows its first
-  // batch as soon as it appears instead of one empty frame; the effect
-  // above then takes over from the stored count.
-  const shown = count === 0 && total > 0 ? Math.min(total, step) : count;
-  return Math.min(shown, total);
-}
 
 interface DagModel {
   nodes: { id: string; label: string; state?: string; status?: string }[];
@@ -191,8 +171,11 @@ function DagSection({
   }, [plansData]);
   // DAG diagrams mount one per macrotask: the whole DAG block was a 91 ms
   // task on its own (727 profile), and plan DAGs vary from 2 to 88 nodes,
-  // so the largest one alone stays a bounded commit.
-  const shownDags = useStagedCount(planDags.length, 1);
+  // so the largest one alone stays a bounded commit. The staging state also
+  // feeds the AT contract (742): aria-busy on the container while batches
+  // are pending, one completion announcement at the end.
+  const stagedDags = useStagedCount(planDags.length, 1);
+  const shownDags = stagedDags.count;
 
   const taskGraph = useMemo<DagModel & { dropped: number }>(() => {
     const tasks = tasksData?.tasks ?? [];
@@ -318,40 +301,43 @@ function DagSection({
           {empty ? (
             !hasDagError ? <EmptyBox>{t('graph.empty')}</EmptyBox> : null
           ) : (
-            <div className="space-y-6">
-              {planDags.slice(0, shownDags).map((dag) => (
-                <section key={dag.key}>
-                  <h4 className="mb-1 text-sm font-medium">{dag.title}</h4>
-                  <p className="mb-2 font-mono text-xs text-muted-foreground">
-                    {dag.key} · {dag.done}/{dag.total}
-                  </p>
-                  <TaskDag
-                    nodes={dag.nodes}
-                    edges={dag.edges}
-                    labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
-                    nodeHref={taskHref}
-                  />
-                  <DagNodeDetailList nodes={dag.nodes} nodeHref={taskHref} />
-                </section>
-              ))}
-              {/* Transversal layer mounts after every plan DAG so it never
-                  joins the first (largest) commit. */}
-              {shownDags >= planDags.length && taskGraph.nodes.length > 0 ? (
-                <section>
-                  <h4 className="mb-2 text-sm font-medium">
-                    {t('graph.taskLinks')}
-                  </h4>
-                  <TaskDag
-                    nodes={taskGraph.nodes}
-                    edges={taskGraph.edges}
-                    labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
-                    nodeHref={taskHref}
-                  />
-                  <DagNodeDetailList nodes={taskGraph.nodes} nodeHref={taskHref} />
-                </section>
-              ) : null}
-              <DagLegend />
-            </div>
+            <>
+              <div className="space-y-6" aria-busy={stagedDags.pending}>
+                {planDags.slice(0, shownDags).map((dag) => (
+                  <section key={dag.key}>
+                    <h4 className="mb-1 text-sm font-medium">{dag.title}</h4>
+                    <p className="mb-2 font-mono text-xs text-muted-foreground">
+                      {dag.key} · {dag.done}/{dag.total}
+                    </p>
+                    <TaskDag
+                      nodes={dag.nodes}
+                      edges={dag.edges}
+                      labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
+                      nodeHref={taskHref}
+                    />
+                    <DagNodeDetailList nodes={dag.nodes} nodeHref={taskHref} />
+                  </section>
+                ))}
+                {/* Transversal layer mounts after every plan DAG so it never
+                    joins the first (largest) commit. */}
+                {shownDags >= planDags.length && taskGraph.nodes.length > 0 ? (
+                  <section>
+                    <h4 className="mb-2 text-sm font-medium">
+                      {t('graph.taskLinks')}
+                    </h4>
+                    <TaskDag
+                      nodes={taskGraph.nodes}
+                      edges={taskGraph.edges}
+                      labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
+                      nodeHref={taskHref}
+                    />
+                    <DagNodeDetailList nodes={taskGraph.nodes} nodeHref={taskHref} />
+                  </section>
+                ) : null}
+                <DagLegend />
+              </div>
+              <StagedStatus staged={stagedDags} labelKey="graph.stagedDags" />
+            </>
           )}
           <MalformedNote
             count={dagMalformed.length}
@@ -561,8 +547,11 @@ function FileImpactSection({
   );
   // This list is the single heaviest mount of the view (727 profile:
   // 10.8k DOM elements / 204 ms task for the first page of 500 tasks), so
-  // rows mount in bounded batches instead of one blocking commit.
-  const visibleFiles = useStagedCount(fileNodes.length, 6);
+  // rows mount in bounded batches instead of one blocking commit. The
+  // staging state also feeds the AT contract (742): aria-busy on the list
+  // while batches are pending, one completion announcement at the end.
+  const stagedFiles = useStagedCount(fileNodes.length, 6);
+  const visibleFiles = stagedFiles.count;
   const indexPresent = meta?.index.present === true;
   const viaLabel = (v: string) => t(`graph.via.${v}`);
   // worklogTail carries counts only, never the malformed lines: surface
@@ -663,7 +652,7 @@ function FileImpactSection({
       {fileNodes.length === 0 ? (
         <EmptyBox>{t('graph.impactEmpty')}</EmptyBox>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-3" aria-busy={stagedFiles.pending}>
           {fileNodes.slice(0, visibleFiles).map((n: GraphTaskNode) => (
             <li key={n.id} className="rounded-md border p-3">
               <div className="flex flex-wrap items-baseline gap-x-2">
@@ -755,6 +744,9 @@ function FileImpactSection({
           ))}
         </ul>
       )}
+      {fileNodes.length > 0 ? (
+        <StagedStatus staged={stagedFiles} labelKey="graph.stagedFiles" />
+      ) : null}
       {truncated ? (
         <div className="pt-3">
           <Button

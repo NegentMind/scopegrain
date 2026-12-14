@@ -513,6 +513,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.legend.rel': 'typed relation',
     'graph.legend.blocks': 'blocks',
     'graph.empty': 'No dependencies or relations recorded yet.',
+    'graph.stagedDags': 'Dependency graph complete: {n} plan DAGs shown.',
+    'graph.stagedFiles': 'File impact complete: {n} entries shown.',
     'graph.impact': 'File impact',
     'graph.impactDesc':
       'Files each node touches or promises to touch — declared scope ' +
@@ -1326,6 +1328,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.legend.rel': 'relación tipada',
     'graph.legend.blocks': 'bloquea',
     'graph.empty': 'Sin dependencias ni relaciones registradas aún.',
+    'graph.stagedDags': 'Grafo de dependencias completo: {n} DAGs de plan mostrados.',
+    'graph.stagedFiles': 'Impacto de archivos completo: {n} entradas mostradas.',
     'graph.impact': 'Impacto de archivos',
     'graph.impactDesc':
       'Archivos que cada nodo toca o promete tocar — regiones de scope ' +

@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TaskDag } from './viz';
+import { StagedStatus, TaskDag, useStagedCount } from './viz';
 
 // BC-VI-024: Kahn layering over precomputed adjacency + barycenter
 // ordering. Rendering a generated 200-node chain must place every node,
@@ -66,6 +66,65 @@ describe('TaskDag layout', () => {
       .map((el) => el.textContent);
     // Input order X before Y; barycenter (Y←A@0, X←B@1) puts Yankee first.
     expect(texts.indexOf('Yankee')).toBeLessThan(texts.indexOf('Xray'));
+  });
+});
+
+// 742: a progressively mounted list marks its container busy while batches
+// are pending, stays silent to AT during staging, and speaks the final
+// count exactly once at the end; a list that mounts in one pass is silent.
+describe('useStagedCount + StagedStatus (742)', () => {
+  function StagedHarness({ total, step }: { total: number; step: number }) {
+    const staged = useStagedCount(total, step);
+    return (
+      <>
+        <div data-testid="staged-container" aria-busy={staged.pending}>
+          {Array.from({ length: staged.count }, (_, i) => (
+            <span key={i}>{`row-${i}`}</span>
+          ))}
+        </div>
+        <StagedStatus staged={staged} labelKey="graph.stagedFiles" />
+      </>
+    );
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is busy during staging and announces the final count once', () => {
+    vi.useFakeTimers();
+    const { getByTestId, getByRole } = render(
+      <StagedHarness total={3} step={1} />);
+    const box = getByTestId('staged-container');
+    const status = getByRole('status');
+    // First batch mounted synchronously; the rest still pending.
+    expect(box.querySelectorAll('span')).toHaveLength(1);
+    expect(box).toHaveAttribute('aria-busy', 'true');
+    expect(status.textContent).toBe('');
+
+    // Each macrotask mounts one more; AT hears nothing until the end.
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(box.querySelectorAll('span')).toHaveLength(2);
+    expect(box).toHaveAttribute('aria-busy', 'true');
+    expect(status.textContent).toBe('');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(box.querySelectorAll('span')).toHaveLength(3);
+    expect(box).toHaveAttribute('aria-busy', 'false');
+    expect(status.textContent).toBe('File impact complete: 3 entries shown.');
+
+    // Later frames do not repeat the announcement.
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(status.textContent).toBe('File impact complete: 3 entries shown.');
+  });
+
+  it('stays silent when the list mounts in one pass', () => {
+    vi.useFakeTimers();
+    const { getByTestId, getByRole } = render(
+      <StagedHarness total={6} step={6} />);
+    expect(getByTestId('staged-container'))
+      .toHaveAttribute('aria-busy', 'false');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(getByRole('status').textContent).toBe('');
   });
 });
 

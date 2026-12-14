@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -10,7 +10,7 @@ import {
   type TaskSummary,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
-import { clearApiCache } from '@/lib/useApi';
+import { clearApiCache, setApiCache } from '@/lib/useApi';
 import { GraphView } from './GraphView';
 
 const TASK_MALFORMED: MalformedEntry = {
@@ -562,5 +562,141 @@ describe('GraphView malformed surfacing', () => {
 
     expect(await screen.findByText(/structure index capped/))
       .toBeInTheDocument();
+  });
+});
+
+// 742: the progressive mount (727) is transiently partial, so AT must know
+// it is incomplete while batches are pending and hear the final count once
+// when it completes. The SWR store is pre-filled so the first render already
+// has the payload to stage: the intermediate state is asserted without
+// racing the API promises.
+describe('GraphView staged mount accessibility (742)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+    vi.useRealTimers();
+  });
+
+  const impactNode = (i: number): GraphTaskNode => ({
+    id: `task-${i}`,
+    title: `Task ${i}`,
+    state: 'ACT',
+    planKey: null,
+    goalIds: null,
+    scope: [],
+    files: [{ path: `src/task-${i}.ts`, via: ['progress'], indexed: null }],
+    filesTruncated: false,
+  });
+
+  const planWithEdge = (key: string, title: string) => ({
+    key,
+    title,
+    done: 0,
+    total: 1,
+    tasks: [
+      {
+        key: `${key}-a`, id: `${key}-a-id`, dependsOn: [`${key}-b`],
+        title: `${title} member`, state: 'ACT', disposition: null,
+        triage: null, triageReason: null,
+      },
+      {
+        key: `${key}-b`, id: `${key}-b-id`, dependsOn: [],
+        title: `${title} dep`, state: 'PLAN', disposition: null,
+        triage: null, triageReason: null,
+      },
+    ],
+    readiness: [],
+  });
+
+  it('marks file impact busy while rows stage and announces the count once', () => {
+    vi.useFakeTimers();
+    const nodes = Array.from({ length: 7 }, (_, i) => impactNode(i));
+    const payload = graphFiles(0, 0, [], nodes);
+    setApiCache('paged:graph-files', JSON.stringify({
+      pages: 1, items: nodes, malformed: [], truncated: false,
+      scanTruncated: false, meta: payload,
+    }));
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans: [], malformed: [] });
+    vi.spyOn(api, 'graphFiles').mockResolvedValue(payload);
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 0,
+    });
+    renderGraph();
+
+    // First batch of 6 rows: container busy, nothing spoken yet.
+    expect(screen.getByText('Task 0')).toBeInTheDocument();
+    expect(screen.queryByText('Task 6')).toBeNull();
+    const list = screen.getByText('Task 0').closest('[aria-busy]');
+    expect(list).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(/File impact complete/)).toBeNull();
+
+    // Next macrotask mounts the rest; the count is announced exactly once.
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByText('Task 6')).toBeInTheDocument();
+    expect(list).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getAllByText('File impact complete: 7 entries shown.'))
+      .toHaveLength(1);
+  });
+
+  it('marks the DAG block busy while plan DAGs stage and announces once', () => {
+    vi.useFakeTimers();
+    const plans = [
+      planWithEdge('plan-one', 'Plan One'),
+      planWithEdge('plan-two', 'Plan Two'),
+    ];
+    setApiCache('tasks:500', JSON.stringify({
+      tasks: [], malformed: [], truncated: false,
+    }));
+    setApiCache('plans', JSON.stringify({ plans, malformed: [] }));
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans, malformed: [] } as never);
+    vi.spyOn(api, 'graphFiles').mockResolvedValue(graphFiles());
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 0,
+    });
+    renderGraph();
+
+    // One DAG per macrotask: the second is still pending, AT sees busy.
+    expect(screen.getByText('Plan One')).toBeInTheDocument();
+    expect(screen.queryByText('Plan Two')).toBeNull();
+    const dagBox = screen.getByText('Plan One').closest('[aria-busy]');
+    expect(dagBox).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(/Dependency graph complete/)).toBeNull();
+
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByText('Plan Two')).toBeInTheDocument();
+    expect(dagBox).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getAllByText('Dependency graph complete: 2 plan DAGs shown.'))
+      .toHaveLength(1);
+  });
+
+  it('stays silent when the lists mount in one pass', async () => {
+    const nodes = [impactNode(0), impactNode(1)];
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({ plans: [], malformed: [] });
+    vi.spyOn(api, 'graphFiles').mockResolvedValue(graphFiles(0, 0, [], nodes));
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 2,
+    });
+    renderGraph();
+
+    expect(await screen.findByText('Task 0')).toBeInTheDocument();
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+    // Two rows are under the batch size: never busy, never announced.
+    expect(screen.getByText('Task 0').closest('[aria-busy]'))
+      .toHaveAttribute('aria-busy', 'false');
+    expect(screen.queryByText(/impact complete/)).toBeNull();
   });
 });
