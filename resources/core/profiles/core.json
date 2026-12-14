@@ -27,5 +27,12 @@
   "externalServices": [],
   "mcps": [
     "scopegrain"
-  ]
+  ],
+  "selection": {
+    "profiles": {
+      "minimal": { "profiles": ["core"] },
+      "core": { "tiers": ["core"] },
+      "full": { "tiers": ["core", "advanced", "experimental"] }
+    }
+  }
 }

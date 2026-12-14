@@ -70,7 +70,7 @@ const ALIAS_KEYS = new Set([
 ]);
 const PROFILE_KEYS = new Set([
   'schemaVersion', 'id', 'description', 'skills', 'rules', 'references',
-  'mcps', 'activation', 'externalServices',
+  'mcps', 'activation', 'externalServices', 'selection',
 ]);
 // skills/rules/references are required; mcps is optional so profiles
 // authored before MCP gating stay valid without a schema bump.
@@ -79,6 +79,92 @@ const PROFILE_OPTIONAL_LIST_KEYS = ['mcps'];
 export const PROFILE_DEP_KIND = {
   skills: 'skill', rules: 'rule', references: 'reference', mcps: 'mcp',
 };
+// Optional selection map: ECC-compatible profile presets (--profile
+// minimal|core|full) and component capabilities (--with capability:*) are
+// declared as data by profile resources and resolved onto THIS catalog's
+// entries. Nothing is loaded from ECC: full is bounded by the governed
+// catalog, never by the upstream skill count. Shape is validated here;
+// loadCatalog() resolves references and rejects duplicate names across
+// profiles so a selection can never silently shadow or miss an entry.
+const SELECTION_KEYS = new Set(['profiles', 'capabilities']);
+const SELECTION_TARGET_KEYS = new Set(['tiers', 'profiles', 'resources']);
+const COMPONENT_RE = /^[a-z][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/;
+
+function selectionList(where, value) {
+  if (!Array.isArray(value) || value.length === 0
+      || !value.every((x) => typeof x === 'string' && x !== '')) {
+    throw err('PROFILE_MALFORMED', `${where} must be a non-empty string array`);
+  }
+  const dup = value.find((x, i) => value.indexOf(x) !== i);
+  if (dup !== undefined) {
+    throw err('PROFILE_MALFORMED', `${where} duplicates '${dup}'`);
+  }
+  return value;
+}
+
+function validateSelectionTarget(id, name, target) {
+  const where = `profile ${id}.selection '${name}'`;
+  if (target === null || typeof target !== 'object' || Array.isArray(target)) {
+    throw err('PROFILE_MALFORMED', `${where} must be an object`);
+  }
+  for (const k of Object.keys(target)) {
+    if (!SELECTION_TARGET_KEYS.has(k)) {
+      throw err('PROFILE_MALFORMED', `${where} has unknown key '${k}'`);
+    }
+  }
+  if (Object.keys(target).length === 0) {
+    throw err('PROFILE_MALFORMED',
+      `${where} must declare tiers, profiles or resources`);
+  }
+  for (const lk of ['tiers', 'profiles', 'resources']) {
+    if (target[lk] !== undefined) selectionList(`${where}.${lk}`, target[lk]);
+  }
+  for (const t of target.tiers ?? []) {
+    if (!TIER_SET.has(t)) {
+      throw err('PROFILE_MALFORMED', `${where} has unknown tier '${t}'`);
+    }
+  }
+  for (const ref of target.resources ?? []) {
+    const parts = ref.split('/');
+    if (parts.length !== 2 || !KINDS.has(parts[0]) || !ID_RE.test(parts[1])) {
+      throw err('PROFILE_MALFORMED',
+        `${where} has invalid resource '${ref}' (expected kind/id)`);
+    }
+  }
+  return target;
+}
+
+function validateSelection(id, selection) {
+  if (selection === null || typeof selection !== 'object'
+      || Array.isArray(selection)) {
+    throw err('PROFILE_MALFORMED', `profile ${id}.selection must be an object`);
+  }
+  for (const k of Object.keys(selection)) {
+    if (!SELECTION_KEYS.has(k)) {
+      throw err('PROFILE_MALFORMED',
+        `profile ${id}.selection has unknown key '${k}'`);
+    }
+  }
+  for (const [section, re, label] of [
+    ['profiles', ID_RE, 'preset'],
+    ['capabilities', COMPONENT_RE, 'capability'],
+  ]) {
+    const map = selection[section];
+    if (map === undefined) continue;
+    if (map === null || typeof map !== 'object' || Array.isArray(map)) {
+      throw err('PROFILE_MALFORMED',
+        `profile ${id}.selection.${section} must be an object`);
+    }
+    for (const [name, target] of Object.entries(map)) {
+      if (!re.test(name)) {
+        throw err('PROFILE_MALFORMED',
+          `profile ${id}.selection.${section} has invalid ${label} name '${name}'`);
+      }
+      validateSelectionTarget(id, name, target);
+    }
+  }
+  return selection;
+}
 
 function limitedDoc(abs, label) {
   const st = lstatOrNull(abs);
@@ -161,6 +247,7 @@ export function validateProfile(id, content) {
     throw err('PROFILE_MALFORMED',
       `profile ${id}.externalServices must be a string array`);
   }
+  if (p.selection !== undefined) validateSelection(id, p.selection);
   return p;
 }
 
@@ -468,6 +555,9 @@ export function loadCatalog({
   }
   // Profile entries are validated eagerly only when bodies are read;
   // metadata-only loads (verifyResources:false) skip body reads entirely.
+  // Selection names are global (one owner per preset/capability) and every
+  // reference must resolve now, so a declared map can never half-load.
+  const selection = { profiles: new Map(), capabilities: new Map() };
   if (verify) for (const e of entries) {
     if (e.kind !== 'profile') continue;
     const profile = validateProfile(
@@ -483,6 +573,33 @@ export function loadCatalog({
         }
       }
     }
+    for (const [section, table] of [
+      ['profiles', selection.profiles],
+      ['capabilities', selection.capabilities],
+    ]) {
+      for (const [name, target]
+        of Object.entries(profile.selection?.[section] ?? {})) {
+        if (table.has(name)) {
+          throw err('CATALOG_DUPLICATE',
+            `selection ${section} '${name}' is declared by both `
+            + `'${table.get(name).owner}' and '${e.id}'`);
+        }
+        for (const pid of target.profiles ?? []) {
+          if (!byKey.has(`profile/${canon('profile', pid)}`.toLowerCase())) {
+            throw err('CATALOG_MISSING_DEP',
+              `selection '${name}' references unknown profile '${pid}'`);
+          }
+        }
+        for (const ref of target.resources ?? []) {
+          const [kind, rid] = ref.split('/');
+          if (!byKey.has(`${kind}/${canon(kind, rid)}`.toLowerCase())) {
+            throw err('CATALOG_MISSING_DEP',
+              `selection '${name}' references unknown ${kind} '${rid}'`);
+          }
+        }
+        table.set(name, { owner: e.id, ...target });
+      }
+    }
   }
   const integrity = !verify ? 'not-checked'
     : isSnapshot
@@ -492,7 +609,7 @@ export function loadCatalog({
     warnings.push('snapshot is legacy-unpinned: no sha256 coverage');
   }
   return {
-    installRoot, entries, byKey, aliases, warnings,
+    installRoot, entries, byKey, aliases, warnings, selection,
     snapshot: isSnapshot, snapshotVersion: isSnapshot ? version : null,
     contentRoot, containmentRoot: root, integrity, manifestRel: rel,
     version: manifest.version ?? null,
@@ -592,17 +709,35 @@ export function catalogDestRel(e) {
 // Copy set for bootstrap: resources projected under the selected config
 // directory plus a PROJECTED manifest (catalog.json) whose entry paths are
 // the generated destinations. Destination collisions after mapping are
-// detected as duplicates.
+// detected as duplicates. An optional resolved `selection` (from
+// resolveEccSelection) projects only the selected entries, so a minimal
+// project mounts the declared subset instead of the whole catalog.
 /**
- * @param {{installRoot?: string, catalog?: any}} [options]
+ * @param {{installRoot?: string, catalog?: any, selection?: any}} [options]
  */
 export function catalogFiles(
-  { installRoot = INSTALL_ROOT, catalog: given } = {}) {
+  { installRoot = INSTALL_ROOT, catalog: given, selection } = {}) {
   const catalog = given ?? loadCatalog({ installRoot });
+  const chosen = selection === undefined ? null
+    : new Set(selection.entries.map(
+      (e) => `${e.kind}/${e.id}`.toLowerCase()));
+  if (chosen !== null) {
+    // A selection resolved against another catalog must fail closed instead
+    // of silently projecting the intersection.
+    for (const k of chosen) {
+      if (!catalog.byKey.has(k)) {
+        throw err('CATALOG_UNKNOWN_ID',
+          `selection entry '${k}' is not in this catalog`);
+      }
+    }
+  }
   const files = [];
   const seenDest = new Map();
   const projectedEntries = [];
   for (const e of catalog.entries) {
+    if (chosen !== null && !chosen.has(`${e.kind}/${e.id}`.toLowerCase())) {
+      continue;
+    }
     const rel = catalogDestRel(e);
     const key = portableKey(rel);
     if (seenDest.has(key)) {
@@ -618,11 +753,14 @@ export function catalogFiles(
       sha256: crypto.createHash('sha256').update(content).digest('hex'),
     });
   }
+  const aliases = chosen === null ? catalog.aliases
+    : catalog.aliases.filter(
+      (a) => chosen.has(`${a.kind}/${a.target}`.toLowerCase()));
   files.push({
     rel: 'catalog.json',
     content: JSON.stringify({
       schemaVersion: 2, entries: projectedEntries,
-      aliases: catalog.aliases,
+      aliases,
     }, null, 2) + '\n',
   });
   return files;
@@ -1035,6 +1173,136 @@ export function resolveInvocation(catalog, { command, mode }) {
     requestedId: command, requestedMode: mode ?? chosen.mode,
     canonicalId: target.id, canonicalMode: chosen.targetMode ?? 'default',
     deprecated: true, parameters: chosen.parameters ?? {},
+  };
+}
+
+// --- Declarative selection presets (ECC-compatible) ---
+// Resolves an ECC-style `--profile <preset>` plus `--with <family>:<name>`
+// (or a `family:*` wildcard) through the selection map declared by profile
+// resources. The result is dependency-closed over the catalog's OWN declared
+// entries: it never reaches into ECC content, and `full` is bounded by this
+// governed catalog rather than by the 328 upstream skills. Unknown presets,
+// families or names fail closed before any entry is selected.
+export function resolveEccSelection(catalog,
+  { profile = 'core', with: withList = [] } = {}) {
+  if (typeof profile !== 'string' || profile === '') {
+    throw err('INVALID_ARGS', 'profile must be a non-empty id');
+  }
+  if (catalog.selection === undefined) {
+    throw err('INVALID_ARGS', 'catalog carries no selection metadata');
+  }
+  const { profiles, capabilities } = catalog.selection;
+  const preset = profiles.get(profile);
+  if (!preset) {
+    const declared = [...profiles.keys()].sort().join(', ') || 'none';
+    throw err('INVALID_ARGS',
+      `unknown profile preset '${profile}' (declared: ${declared})`);
+  }
+  if (!Array.isArray(withList)) {
+    throw err('INVALID_ARGS', 'with must be an array of family:name strings');
+  }
+  const requested = [];
+  for (const raw of withList) {
+    const m = typeof raw === 'string'
+      ? /^([a-z][a-z0-9-]*):(\*|[a-z0-9][a-z0-9-]*)$/.exec(raw) : null;
+    if (!m) {
+      throw err('INVALID_ARGS',
+        `with expects 'family:name' or 'family:*', got '${raw}'`);
+    }
+    const [, family, name] = m;
+    if (name === '*') {
+      const keys = [...capabilities.keys()]
+        .filter((k) => k.startsWith(`${family}:`)).sort();
+      if (keys.length === 0) {
+        throw err('INVALID_ARGS',
+          `no capability is declared in family '${family}'`);
+      }
+      requested.push(...keys);
+    } else {
+      if (!capabilities.has(raw)) {
+        const declared = [...capabilities.keys()].sort().join(', ') || 'none';
+        throw err('INVALID_ARGS',
+          `unknown capability '${raw}' (declared: ${declared})`);
+      }
+      requested.push(raw);
+    }
+  }
+  const named = [...new Set(requested)];
+  const targets = [preset, ...named.map((n) => capabilities.get(n))];
+  const tierSet = new Set();
+  for (const t of targets) for (const tier of t.tiers ?? []) tierSet.add(tier);
+  const tiers = CATALOG_TIERS.filter((t) => tierSet.has(t));
+
+  const chosen = new Set();
+  const add = (kind, id) => {
+    const { entry } = resolveCatalogEntry(catalog, kind, id);
+    if (!entry) {
+      throw err('CATALOG_UNKNOWN_ID',
+        `selection references unknown ${kind} '${id}'`);
+    }
+    chosen.add(`${entry.kind}/${entry.id}`.toLowerCase());
+    return entry;
+  };
+  // A profile target mounts the profile; its authored body lists are pulled
+  // in by the dependency closure below, like any other declared dependency.
+  for (const e of catalog.entries) {
+    if (tierSet.has(e.tier)) chosen.add(`${e.kind}/${e.id}`.toLowerCase());
+  }
+  for (const t of targets) {
+    for (const pid of t.profiles ?? []) add('profile', pid);
+    for (const ref of t.resources ?? []) {
+      const [kind, id] = ref.split('/');
+      add(kind, id);
+    }
+  }
+  // Dependency closure: a mounted subset is only useful if every declared
+  // dependency of a selected entry travels with it. Profile bodies declare
+  // their resources in the authored document, not on the manifest entry, so
+  // a selected profile is expanded here regardless of how it was selected.
+  const queue = [...chosen];
+  while (queue.length > 0) {
+    const entry = catalog.byKey.get(queue.pop());
+    if (!entry) continue;
+    const deps = [];
+    for (const dk of DEP_KEYS) {
+      for (const dep of entry[dk] ?? []) deps.push([DEP_KIND[dk], dep]);
+    }
+    if (entry.kind === 'profile') {
+      const body = validateProfile(entry.id, readEntryContent(
+        catalog.contentRoot ?? catalog.installRoot, entry.path,
+        catalog.containmentRoot));
+      for (const lk of Object.keys(PROFILE_DEP_KIND)) {
+        for (const dep of body[lk] ?? []) deps.push([PROFILE_DEP_KIND[lk], dep]);
+      }
+    }
+    for (const [kind, dep] of deps) {
+      const { entry: target } = resolveCatalogEntry(catalog, kind, dep);
+      if (!target) {
+        throw err('CATALOG_MISSING_DEP',
+          `${entry.kind}/${entry.id} references unknown ${kind} '${dep}'`);
+      }
+      const key = `${target.kind}/${target.id}`.toLowerCase();
+      if (!chosen.has(key)) {
+        chosen.add(key);
+        queue.push(key);
+      }
+    }
+  }
+  const entries = catalog.entries.filter(
+    (e) => chosen.has(`${e.kind}/${e.id}`.toLowerCase()));
+  const byKind = {};
+  const byTier = {};
+  let bytes = 0;
+  for (const e of entries) {
+    byKind[e.kind] = (byKind[e.kind] ?? 0) + 1;
+    byTier[e.tier] = (byTier[e.tier] ?? 0) + 1;
+    bytes += readEntryContent(
+      catalog.contentRoot ?? catalog.installRoot, e.path,
+      catalog.containmentRoot).length;
+  }
+  return {
+    profile, capabilities: named, tiers, entries,
+    counts: { total: entries.length, byKind, byTier }, bytes,
   };
 }
 

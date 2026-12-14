@@ -6,5 +6,10 @@
   "rules": ["safety", "python-bindings", "api-contract"],
   "references": ["python-sdk", "testing-patterns"],
   "activation": "explicit",
-  "externalServices": []
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "lang:python": { "profiles": ["python"] }
+    }
+  }
 }

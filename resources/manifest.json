@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.24",
+  "version": "0.1.25",
   "entries": [
     {
       "kind": "command",
@@ -1592,7 +1592,7 @@
       "path": "resources/core/profiles/core.json",
       "description": "General engineering; no assumed stack or external tool. Starts paused (approval-first); runs only on explicit approval or a registered event/external-program trigger.",
       "tier": "core",
-      "sha256": "6a50cead392422d9aa9682a2983fd71a10118d35ec9415869f157cf55293db25"
+      "sha256": "11fa0446b477fdb9b93ce42559ba242fb57678565112cfa3962024bf264d91fd"
     },
     {
       "kind": "profile",

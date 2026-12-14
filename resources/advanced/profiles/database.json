@@ -6,5 +6,10 @@
   "rules": ["safety", "durability", "indexes", "query-dsl"],
   "references": ["architecture", "testing-patterns", "performance-checklist"],
   "activation": "explicit",
-  "externalServices": []
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "capability:database": { "profiles": ["database"] }
+    }
+  }
 }
