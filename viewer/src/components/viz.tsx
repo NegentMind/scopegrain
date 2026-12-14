@@ -5,7 +5,10 @@
    the funnel (and display-only DAG) scroll regions; the lint rule cannot
    see the overflow. Linked DAGs take their single Tab stop from the
    roving node link instead (659). */
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  memo, useEffect, useMemo, useRef, useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import type { WorkflowPolicy } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -179,7 +182,7 @@ const edgeStroke = (kind: string) =>
 // dismiss — BC-VI-009 Escape/focus-return lives in the destination
 // detail panel. Without nodeHref the nodes are display-only <g>s (never
 // interactive), stay non-focusable, and the scroll region keeps its stop.
-export function TaskDag({
+function TaskDagInner({
   nodes,
   edges,
   labels,
@@ -193,91 +196,101 @@ export function TaskDag({
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const [stopId, setStopId] = useState<string | null>(null);
-  if (nodes.length === 0) {
+  // Layout is a pure function of the node/edge sets: memoized so a parent
+  // re-render (poll revalidate, staged mount) never redoes the Kahn
+  // layering + barycenter sweep. Profiled cost (727): <=0.3 ms even for
+  // the 88-node/203-edge DAG, so this buys repeated passes, not the
+  // first mount.
+  const layout = useMemo(() => {
+    if (nodes.length === 0) return null;
+    const idSet = new Set(nodes.map((n) => n.id));
+    // Adjacency precomputed once, then Kahn layering in O(V+E) instead of
+    // rescanning every edge per node per pass (BC-VI-024).
+    const preds = new Map<string, string[]>();
+    const succs = new Map<string, string[]>();
+    const pushTo = (m: Map<string, string[]>, k: string, v: string) => {
+      const list = m.get(k);
+      if (list) list.push(v);
+      else m.set(k, [v]);
+    };
+    for (const e of edges) {
+      if (!idSet.has(e.from) || !idSet.has(e.to)) continue;
+      pushTo(preds, e.to, e.from);
+      pushTo(succs, e.from, e.to);
+    }
+    const depth = new Map<string, number>();
+    const indeg = new Map<string, number>(
+      nodes.map((n) => [n.id, (preds.get(n.id) ?? []).length]),
+    );
+    const queue = nodes
+      .filter((n) => indeg.get(n.id) === 0)
+      .map((n) => n.id);
+    const processed = new Set<string>();
+    for (let head = 0; head < queue.length; head += 1) {
+      const id = queue[head];
+      processed.add(id);
+      const d = depth.get(id) ?? 0;
+      for (const succ of succs.get(id) ?? []) {
+        depth.set(succ, Math.max(depth.get(succ) ?? 0, d + 1));
+        const left = (indeg.get(succ) ?? 0) - 1;
+        indeg.set(succ, left);
+        if (left === 0) queue.push(succ);
+      }
+    }
+    // Unprocessed (cyclic) nodes land at layer 0 — including ones that
+    // received a tentative depth from an acyclic predecessor.
+    for (const n of nodes) {
+      if (!processed.has(n.id)) depth.set(n.id, 0);
+    }
+    const layers = new Map<number, string[]>();
+    for (const n of nodes) {
+      const d = depth.get(n.id) ?? 0;
+      const l = layers.get(d) ?? [];
+      l.push(n.id);
+      layers.set(d, l);
+    }
+    const maxLayer = Math.max(...depth.values());
+    // Barycenter ordering within each layer (one forward sweep): order by
+    // the mean position of predecessors in the previous layer, ties keep
+    // input order — deterministic and crossing-reducing.
+    for (let d = 1; d <= maxLayer; d += 1) {
+      const layer = layers.get(d);
+      const prev = layers.get(d - 1);
+      if (!layer || !prev) continue;
+      const prevIndex = new Map(prev.map((id, i) => [id, i] as const));
+      const bary = (id: string): number => {
+        const ps = (preds.get(id) ?? []).filter((p) => prevIndex.has(p));
+        if (ps.length === 0) return Number.POSITIVE_INFINITY;
+        return ps.reduce((a, p) => a + prevIndex.get(p)!, 0) / ps.length;
+      };
+      const decorated = layer.map((id, i) => ({ id, i, b: bary(id) }));
+      decorated.sort((x, y) => (x.b === y.b ? x.i - y.i : x.b - y.b));
+      layers.set(d, decorated.map((x) => x.id));
+    }
+    const W = 150;
+    const H = 40;
+    const GX = 40;
+    const GY = 22;
+    const pos = new Map<string, { x: number; y: number }>();
+    for (let d = 0; d <= maxLayer; d += 1) {
+      (layers.get(d) ?? []).forEach((id, i) => {
+        pos.set(id, { x: d * (W + GX), y: i * (H + GY) });
+      });
+    }
+    const svgH = Math.max(60, ...[...pos.values()].map((p) => p.y + H)) + 10;
+    const svgW = (maxLayer + 1) * (W + GX) + 10;
+    // Declared visual order for Home/End and the initial stop: by column
+    // (depth x), then by row (y) — the order the diagram is drawn in.
+    const visualOrder = [...pos.entries()]
+      .sort((a, b) => (a[1].x - b[1].x) || (a[1].y - b[1].y))
+      .map(([id]) => id);
+    return { pos, depth, layers, visualOrder, svgW, svgH, W, H };
+  }, [nodes, edges]);
+  if (layout === null) {
     return <div className="text-sm text-muted-foreground">{labels.empty}</div>;
   }
-  const idSet = new Set(nodes.map((n) => n.id));
-  // Adjacency precomputed once, then Kahn layering in O(V+E) instead of
-  // rescanning every edge per node per pass (BC-VI-024).
-  const preds = new Map<string, string[]>();
-  const succs = new Map<string, string[]>();
-  const pushTo = (m: Map<string, string[]>, k: string, v: string) => {
-    const list = m.get(k);
-    if (list) list.push(v);
-    else m.set(k, [v]);
-  };
-  for (const e of edges) {
-    if (!idSet.has(e.from) || !idSet.has(e.to)) continue;
-    pushTo(preds, e.to, e.from);
-    pushTo(succs, e.from, e.to);
-  }
-  const depth = new Map<string, number>();
-  const indeg = new Map<string, number>(
-    nodes.map((n) => [n.id, (preds.get(n.id) ?? []).length]),
-  );
-  const queue = nodes
-    .filter((n) => indeg.get(n.id) === 0)
-    .map((n) => n.id);
-  const processed = new Set<string>();
-  for (let head = 0; head < queue.length; head += 1) {
-    const id = queue[head];
-    processed.add(id);
-    const d = depth.get(id) ?? 0;
-    for (const succ of succs.get(id) ?? []) {
-      depth.set(succ, Math.max(depth.get(succ) ?? 0, d + 1));
-      const left = (indeg.get(succ) ?? 0) - 1;
-      indeg.set(succ, left);
-      if (left === 0) queue.push(succ);
-    }
-  }
-  // Unprocessed (cyclic) nodes land at layer 0 — including ones that
-  // received a tentative depth from an acyclic predecessor.
-  for (const n of nodes) {
-    if (!processed.has(n.id)) depth.set(n.id, 0);
-  }
-  const layers = new Map<number, string[]>();
-  for (const n of nodes) {
-    const d = depth.get(n.id) ?? 0;
-    const l = layers.get(d) ?? [];
-    l.push(n.id);
-    layers.set(d, l);
-  }
-  const maxLayer = Math.max(...depth.values());
-  // Barycenter ordering within each layer (one forward sweep): order by
-  // the mean position of predecessors in the previous layer, ties keep
-  // input order — deterministic and crossing-reducing.
-  for (let d = 1; d <= maxLayer; d += 1) {
-    const layer = layers.get(d);
-    const prev = layers.get(d - 1);
-    if (!layer || !prev) continue;
-    const prevIndex = new Map(prev.map((id, i) => [id, i] as const));
-    const bary = (id: string): number => {
-      const ps = (preds.get(id) ?? []).filter((p) => prevIndex.has(p));
-      if (ps.length === 0) return Number.POSITIVE_INFINITY;
-      return ps.reduce((a, p) => a + prevIndex.get(p)!, 0) / ps.length;
-    };
-    const decorated = layer.map((id, i) => ({ id, i, b: bary(id) }));
-    decorated.sort((x, y) => (x.b === y.b ? x.i - y.i : x.b - y.b));
-    layers.set(d, decorated.map((x) => x.id));
-  }
-  const W = 150;
-  const H = 40;
-  const GX = 40;
-  const GY = 22;
-  const pos = new Map<string, { x: number; y: number }>();
-  for (let d = 0; d <= maxLayer; d += 1) {
-    (layers.get(d) ?? []).forEach((id, i) => {
-      pos.set(id, { x: d * (W + GX), y: i * (H + GY) });
-    });
-  }
+  const { pos, depth, layers, visualOrder, svgW, svgH, W, H } = layout;
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const svgH = Math.max(60, ...[...pos.values()].map((p) => p.y + H)) + 10;
-  const svgW = (maxLayer + 1) * (W + GX) + 10;
-  // Declared visual order for Home/End and the initial stop: by column
-  // (depth x), then by row (y) — the order the diagram is drawn in.
-  const visualOrder = [...pos.entries()]
-    .sort((a, b) => (a[1].x - b[1].x) || (a[1].y - b[1].y))
-    .map(([id]) => id);
   const stop = stopId && pos.has(stopId) ? stopId : visualOrder[0];
   const focusNode = (id: string) => {
     setStopId(id);
@@ -395,3 +408,16 @@ export function TaskDag({
     </div>
   );
 }
+
+// Memoized on the data that actually shapes the drawing. `labels` is
+// compared by value because callers build the object inline each render
+// (t() returns a fresh function per render, so a useMemo keyed on it would
+// never hit), and nodeHref is expected to be a stable function reference
+// from the caller (GraphView hoists it). A parent re-render with the same
+// payload therefore skips the whole SVG subtree.
+export const TaskDag = memo(TaskDagInner, (a, b) =>
+  a.nodes === b.nodes
+  && a.edges === b.edges
+  && a.nodeHref === b.nodeHref
+  && a.labels.empty === b.labels.empty
+  && a.labels.dag === b.labels.dag);

@@ -1,4 +1,6 @@
-import { useMemo, type ReactNode } from 'react';
+import {
+  memo, useEffect, useMemo, useState, type ReactNode,
+} from 'react';
 import {
   api,
   type ApiError,
@@ -19,6 +21,33 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ViewSection } from '@/components/ViewSection';
 import { TaskDag, usePoll } from '@/components/viz';
+
+// One stable href builder shared by every section: TaskDag is memoized and
+// compares nodeHref by reference, so an inline closure per render would
+// defeat the memo.
+const taskHref = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
+
+// Mount a large read-only list progressively: the first `step` units render
+// synchronously with the view, then `step` more per macrotask until all are
+// mounted. Yielding between chunks keeps every task short instead of one
+// long mount task (727 profile: the impact list alone was a 204 ms task).
+// Lists at or under `step` units render in one pass, so small payloads
+// (and tests) keep their exact synchronous behavior.
+function useStagedCount(total: number, step: number): number {
+  const [count, setCount] = useState(() => Math.min(total, step));
+  useEffect(() => {
+    if (count >= total) return;
+    const id = setTimeout(() => {
+      setCount((c) => Math.min(total, c + step));
+    }, 0);
+    return () => clearTimeout(id);
+  }, [count, total, step]);
+  // A list that was empty at mount (data still loading) shows its first
+  // batch as soon as it appears instead of one empty frame; the effect
+  // above then takes over from the stored count.
+  const shown = count === 0 && total > 0 ? Math.min(total, step) : count;
+  return Math.min(shown, total);
+}
 
 interface DagModel {
   nodes: { id: string; label: string; state?: string; status?: string }[];
@@ -160,6 +189,10 @@ function DagSection({
     }
     return out;
   }, [plansData]);
+  // DAG diagrams mount one per macrotask: the whole DAG block was a 91 ms
+  // task on its own (727 profile), and plan DAGs vary from 2 to 88 nodes,
+  // so the largest one alone stays a bounded commit.
+  const shownDags = useStagedCount(planDags.length, 1);
 
   const taskGraph = useMemo<DagModel & { dropped: number }>(() => {
     const tasks = tasksData?.tasks ?? [];
@@ -231,7 +264,6 @@ function DagSection({
   ];
   const plansReadinessErrors = (plansData?.plans ?? [])
     .filter((p) => p.readinessError);
-  const href = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
   const readinessNote = plansReadinessErrors.length > 0 ? (
     <p className="font-mono text-xs text-err break-all">
       {plansReadinessErrors.length} × {t('plans.readinessUnavailable')}{' '}
@@ -287,7 +319,7 @@ function DagSection({
             !hasDagError ? <EmptyBox>{t('graph.empty')}</EmptyBox> : null
           ) : (
             <div className="space-y-6">
-              {planDags.map((dag) => (
+              {planDags.slice(0, shownDags).map((dag) => (
                 <section key={dag.key}>
                   <h4 className="mb-1 text-sm font-medium">{dag.title}</h4>
                   <p className="mb-2 font-mono text-xs text-muted-foreground">
@@ -297,12 +329,14 @@ function DagSection({
                     nodes={dag.nodes}
                     edges={dag.edges}
                     labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
-                    nodeHref={href}
+                    nodeHref={taskHref}
                   />
-                  <DagNodeDetailList nodes={dag.nodes} nodeHref={href} />
+                  <DagNodeDetailList nodes={dag.nodes} nodeHref={taskHref} />
                 </section>
               ))}
-              {taskGraph.nodes.length > 0 ? (
+              {/* Transversal layer mounts after every plan DAG so it never
+                  joins the first (largest) commit. */}
+              {shownDags >= planDags.length && taskGraph.nodes.length > 0 ? (
                 <section>
                   <h4 className="mb-2 text-sm font-medium">
                     {t('graph.taskLinks')}
@@ -311,9 +345,9 @@ function DagSection({
                     nodes={taskGraph.nodes}
                     edges={taskGraph.edges}
                     labels={{ empty: t('graph.empty'), dag: t('graph.dag') }}
-                    nodeHref={href}
+                    nodeHref={taskHref}
                   />
-                  <DagNodeDetailList nodes={taskGraph.nodes} nodeHref={href} />
+                  <DagNodeDetailList nodes={taskGraph.nodes} nodeHref={taskHref} />
                 </section>
               ) : null}
               <DagLegend />
@@ -335,7 +369,10 @@ function DagSection({
 // visible, keyboard-reachable links under the diagram — the node detail
 // surface for sighted keyboard users. Short-label DAGs render nothing
 // extra (nothing is truncated there).
-function DagNodeDetailList({
+// Memoized: the node array is owned by the DAG memos above and nodeHref is
+// the module-level taskHref, so parent re-renders (poll, staged mount) skip
+// this list entirely.
+const DagNodeDetailList = memo(function DagNodeDetailList({
   nodes, nodeHref,
 }: {
   nodes: DagModel['nodes'];
@@ -367,7 +404,7 @@ function DagNodeDetailList({
       })}
     </ul>
   );
-}
+});
 
 // Candidate edges the registry does not record yet (plan DAG gaps,
 // similar titles against ABANDONED tasks). The API only suggests —
@@ -384,7 +421,6 @@ function LinkSuggestSection({
 }) {
   const t = useT();
   const items = data?.suggestions ?? [];
-  const href = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
   const cmd = (s: LinkSuggestions['suggestions'][number]) =>
     `scopegrain task link ${s.sourceId} ${s.targetId}` +
     ` --revision ${s.sourceRevision ?? 'N'}` +
@@ -412,7 +448,7 @@ function LinkSuggestSection({
               {/* 509 (2): full title/id as visible wrapping text — no
                   truncate + title-attr-only complete label. */}
               <a
-                href={href(s.sourceId)}
+                href={taskHref(s.sourceId)}
                 className="min-w-0 break-all font-medium hover:text-primary hover:underline"
               >
                 {s.sourceTitle ?? s.sourceId}
@@ -421,7 +457,7 @@ function LinkSuggestSection({
                 {s.kind}
               </Badge>
               <a
-                href={href(s.targetId)}
+                href={taskHref(s.targetId)}
                 className="min-w-0 break-all font-medium hover:text-primary hover:underline"
               >
                 {s.targetTitle ?? s.targetId}
@@ -523,6 +559,10 @@ function FileImpactSection({
     () => nodes.filter((n) => n.files.length > 0 || n.scope.length > 0),
     [nodes],
   );
+  // This list is the single heaviest mount of the view (727 profile:
+  // 10.8k DOM elements / 204 ms task for the first page of 500 tasks), so
+  // rows mount in bounded batches instead of one blocking commit.
+  const visibleFiles = useStagedCount(fileNodes.length, 6);
   const indexPresent = meta?.index.present === true;
   const viaLabel = (v: string) => t(`graph.via.${v}`);
   // worklogTail carries counts only, never the malformed lines: surface
@@ -624,7 +664,7 @@ function FileImpactSection({
         <EmptyBox>{t('graph.impactEmpty')}</EmptyBox>
       ) : (
         <ul className="space-y-3">
-          {fileNodes.map((n: GraphTaskNode) => (
+          {fileNodes.slice(0, visibleFiles).map((n: GraphTaskNode) => (
             <li key={n.id} className="rounded-md border p-3">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <a
