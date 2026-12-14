@@ -1055,7 +1055,12 @@ function persistFingerprint(ctx, doc) {
   } catch { /* opportunistic cache write — ignore */ }
 }
 
-export function loadWorkspaceCatalog(ctx, { verifyResources = true } = {}) {
+// requireSelection skips both verified-cache fast paths: they are
+// metadata-only by design (profile bodies are never read), so the
+// `selection` map they return is empty. A caller that resolves presets
+// (catalog select) asks for the full verified pass instead of mistaking
+// "not scanned" for "nothing declared".
+export function loadWorkspaceCatalog(ctx, { verifyResources = true, requireSelection = false } = {}) {
   const configDir = ctx.configDir === '.'
     ? ctx.projectRoot
     : resolveInside(ctx.projectRoot, ctx.configDir, 'config directory');
@@ -1073,7 +1078,7 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true } = {}) {
   // and its entry list defines which files the fingerprint must cover.
   const fingerprint = verifyFingerprint(
     load(false), manifestAbs, mountedAbs, configDir);
-  const hit = verifiedCache.get(key);
+  const hit = requireSelection ? null : verifiedCache.get(key);
   if (hit && hit.fingerprint === fingerprint) {
     verifiedCache.delete(key);
     verifiedCache.set(key, hit);
@@ -1081,7 +1086,7 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true } = {}) {
     return { ...c, entries: c.entries.slice(), byKey: new Map(c.byKey),
       aliases: c.aliases?.slice(), warnings: c.warnings?.slice() };
   }
-  const persisted = readPersistedFingerprint(ctx);
+  const persisted = requireSelection ? null : readPersistedFingerprint(ctx);
   if (persisted !== null && persisted.configDir === key
       && persisted.fingerprint === fingerprint) {
     // A previous process hash-verified exactly this fingerprint-bound

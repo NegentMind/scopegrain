@@ -4,16 +4,22 @@
 // unknown names, dependency closure and subset projection.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
-  catalogDestRel, catalogFiles, loadCatalog, resolveEccSelection,
+  catalogDestRel, catalogFiles, loadCatalog, loadWorkspaceCatalog,
+  resolveEccSelection,
 } from '../src/core/catalog.mjs';
+import { run } from '../src/cli.mjs';
 import {
-  cleanup, makeCatalogFixture, makeTempDir, writeFile,
+  cleanup, fakeIO, makeCatalogFixture, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
 
 const key = (e) => `${e.kind}/${e.id}`;
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const CATALOG_MJS = new URL('../src/core/catalog.mjs', import.meta.url).href;
 
 function fixture(entries, files) {
   const dir = makeTempDir('catalog-selection');
@@ -251,4 +257,128 @@ test('fixture: projected aliases follow the selection', () => {
     }), (e) => e.code === 'CATALOG_UNKNOWN_ID',
     'a selection from another catalog fails closed');
   } finally { cleanup(dir); }
+});
+
+// Minimal workspace snapshot: .scopegrain/catalog.json pins one profile body,
+// exactly like a real projection (profile bodies are read during load).
+function workspaceFixture(selection) {
+  const dir = makeTempDir('catalog-selection-ws');
+  const conf = path.join(dir, '.scopegrain');
+  const body = profileDoc('core', selection);
+  writeFile(conf, 'profiles/core.json', body);
+  writeJson(conf, 'catalog.json', {
+    schemaVersion: 2,
+    entries: [{
+      kind: 'profile', id: 'core', path: 'profiles/core.json',
+      description: 'core profile', sha256: sha(body),
+    }],
+    aliases: [],
+  });
+  return { dir, conf, ctx: { projectRoot: dir, configDir: '.scopegrain' } };
+}
+
+test('workspace: a selection naming merged local/mounted entries fails closed', () => {
+  // Decision (570 P3): selection references resolve against the signed
+  // snapshot catalog BEFORE mergeMounted/overlay. The merged layers extend
+  // the catalog, never the selection namespace, so a reference to one fails
+  // closed at load instead of silently resolving differently per workspace.
+  for (const target of ['rule/mine', 'skill/mounted']) {
+    const { dir, conf, ctx } = workspaceFixture({
+      capabilities: { 'capability:x': { resources: [target] } },
+    });
+    try {
+      if (target === 'rule/mine') {
+        writeFile(conf, 'rules/local/mine.md', '# mine\n');
+      } else {
+        const body = '# mounted\n';
+        writeFile(conf, 'bundles/b/skills/mounted/SKILL.md', body);
+        writeJson(conf, 'mounted-catalog.json', {
+          entries: [{ kind: 'skill', id: 'mounted',
+            path: 'bundles/b/skills/mounted/SKILL.md',
+            sha256: sha(body), bundle: 'b' }],
+        });
+      }
+      assert.throws(() => loadWorkspaceCatalog(ctx),
+        (e) => e.code === 'CATALOG_MISSING_DEP'
+          && e.message.includes(`'${target.split('/')[1]}'`),
+        `${target} exists only after the merge and must not resolve`);
+    } finally { cleanup(dir); }
+  }
+});
+
+test('workspace: mounted profiles cannot extend the selection namespace', () => {
+  const { dir, conf, ctx } = workspaceFixture({
+    profiles: { full: { tiers: ['core', 'advanced', 'experimental'] } },
+  });
+  try {
+    const body = profileDoc('extra', {
+      profiles: { 'mounted-preset': { profiles: ['extra'] } },
+    });
+    writeFile(conf, 'bundles/b/profiles/extra.json', body);
+    writeJson(conf, 'mounted-catalog.json', {
+      entries: [{ kind: 'profile', id: 'extra',
+        path: 'bundles/b/profiles/extra.json', sha256: sha(body),
+        bundle: 'b', tier: 'advanced' }],
+    });
+    const cat = loadWorkspaceCatalog(ctx);
+    assert.ok(cat.byKey.has('profile/extra'), 'mounted entry is merged');
+    assert.equal(cat.selection.profiles.has('mounted-preset'), false,
+      'a mounted profile body is never scanned into the selection map');
+    assert.throws(() => resolveEccSelection(cat, { profile: 'mounted-preset' }),
+      (e) => e.code === 'INVALID_ARGS' && /unknown profile preset/.test(e.message));
+    // Tier expansion is catalog-scoped: `full` enumerates merged entries,
+    // while the named preset/capability namespace stays snapshot-declared.
+    const full = resolveEccSelection(cat, { profile: 'full' });
+    assert.ok(full.entries.some((e) => key(e) === 'profile/extra'));
+  } finally { cleanup(dir); }
+});
+
+test('workspace: the metadata-only fast path drops selection; requireSelection restores it', () => {
+  const { dir, ctx } = workspaceFixture({
+    profiles: { minimal: { profiles: ['core'] } },
+  });
+  try {
+    loadWorkspaceCatalog(ctx); // full verify + persist the fingerprint
+    // Fresh process, exactly like a one-shot CLI invocation.
+    const probe = (opts) => {
+      const script = `
+import { loadWorkspaceCatalog } from ${JSON.stringify(CATALOG_MJS)};
+const ctx = { projectRoot: ${JSON.stringify(dir)}, configDir: '.scopegrain' };
+const cat = loadWorkspaceCatalog(ctx${opts});
+console.log(JSON.stringify({ integrity: cat.integrity,
+  presets: [...cat.selection.profiles.keys()] }));`;
+      const r = spawnSync(process.execPath,
+        ['--input-type=module', '-e', script], { encoding: 'utf8' });
+      assert.equal(r.status, 0, `child failed: ${r.stderr}`);
+      return JSON.parse(r.stdout.trim().split('\n').at(-1));
+    };
+    const fast = probe('');
+    assert.equal(fast.integrity, 'hash-verified');
+    assert.deepEqual(fast.presets, [],
+      'the cached fast path is metadata-only: it never claims declarations');
+    const verified = probe(', { requireSelection: true }');
+    assert.deepEqual(verified.presets, ['minimal']);
+  } finally { cleanup(dir); }
+});
+
+test('cli: catalog select exposes --profile/--with and fails closed', async () => {
+  const io = fakeIO();
+  assert.equal(await run(['catalog', 'select', '--profile', 'minimal',
+    '--with', 'capability:database'], io), 0);
+  const out = JSON.parse(io.out.stdout.at(-1));
+  assert.equal(out.source, 'installation');
+  assert.equal(out.profile, 'minimal');
+  assert.deepEqual(out.capabilities, ['capability:database']);
+  assert.ok(out.entries.some((e) => e.kind === 'profile' && e.id === 'database'));
+  assert.equal(out.counts.total, out.entries.length);
+  assert.ok(out.bytes > 0);
+  const dflt = fakeIO();
+  assert.equal(await run(['catalog', 'select'], dflt), 0);
+  assert.equal(JSON.parse(dflt.out.stdout.at(-1)).profile, 'core');
+  const bad = fakeIO();
+  assert.equal(await run(['catalog', 'select', '--profile', 'nope'], bad), 2);
+  assert.equal(JSON.parse(bad.out.stderr[0]).error.code, 'INVALID_ARGS');
+  const badWith = fakeIO();
+  assert.equal(await run(['catalog', 'select', '--with', 'a,,b'], badWith), 2);
+  assert.equal(JSON.parse(badWith.out.stderr[0]).error.code, 'INVALID_ARGS');
 });

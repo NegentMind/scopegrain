@@ -3,8 +3,20 @@ import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { decodeUtf8Strict } from '../core/fsx.mjs';
 
+// --with is a comma-separated list (one value flag, like --scope/--skills):
+// an empty element is malformed argv, never silently dropped.
+function withSelection(raw) {
+  if (raw === undefined) return [];
+  const parts = raw.split(',').map((s) => s.trim());
+  if (parts.some((p) => p === '')) {
+    throw err('INVALID_ARGS',
+      '--with expects comma-separated family:name values');
+  }
+  return parts;
+}
+
 export async function cmdCatalog(sub, positional, flags) {
-  const { checkCatalog, getResource, legacyGet, legacyList, loadCatalog, loadWorkspaceCatalog } = await import('../core/catalog.mjs');
+  const { checkCatalog, getResource, legacyGet, legacyList, loadCatalog, loadWorkspaceCatalog, resolveEccSelection } = await import('../core/catalog.mjs');
   if (flags['--config'] && !flags['--project']) {
     throw err('INVALID_ARGS', '--config requires --project');
   }
@@ -13,8 +25,27 @@ export async function cmdCatalog(sub, positional, flags) {
   const ctx = flags['--project']
     ? resolveContext({ project: flags['--project'], config: flags['--config'] })
     : null;
-  const bound = ctx ? loadWorkspaceCatalog(ctx) : null;
+  const bound = ctx
+    ? loadWorkspaceCatalog(ctx, { requireSelection: sub === 'select' })
+    : null;
   const source = ctx ? 'workspace-snapshot' : 'installation';
+  if (sub === 'select') {
+    const catalog = bound ?? loadCatalog({});
+    const selection = resolveEccSelection(catalog, {
+      profile: flags['--profile'],
+      with: withSelection(flags['--with']),
+    });
+    return {
+      source,
+      profile: selection.profile,
+      capabilities: selection.capabilities,
+      tiers: selection.tiers,
+      counts: selection.counts,
+      bytes: selection.bytes,
+      entries: selection.entries.map(
+        ({ kind, id, tier }) => ({ kind, id, tier })),
+    };
+  }
   if (sub === 'legacy') {
     return { source, ...legacyList({ kind: positional[0] }, {}) };
   }

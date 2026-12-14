@@ -66,6 +66,7 @@ own section keep that section in this document.
 | `outcome show` | [record-ownership](../record-ownership.md) |
 | `methodology check` | [methodology](../methodology.md) |
 | `catalog list` | [workflows](../workflows.md) |
+| `catalog select` | [workflows](../workflows.md) |
 | `catalog check` | [workflows](../workflows.md) |
 | `catalog legacy` | [workflows](../workflows.md) |
 | `catalog legacy-show` | [workflows](../workflows.md) |
@@ -570,6 +571,27 @@ the tip only when the declared committed operation proves byte-identical
 bytes; tampering or missing proof degrades with a structured error, never
 silent rewriting. Without `--apply`, `save` returns the `create|supersede`
 mode and the prospective document.
+
+## Declarative catalog selection
+
+### catalog select
+
+`catalog select [--project PATH] [--config REL] [--profile PRESET] [--with FAMILY:NAME[,FAMILY:NAME...]]`
+
+Resolves an ECC-compatible preset (`--profile`, default `core`) and the
+optional `--with` components (comma-separated list; `family:*` expands the
+whole family) over the live catalog: the workspace snapshot with
+`--project`, the installation without it. It is read-only and returns
+`profile`, `capabilities`, `tiers`, `counts` (`total` plus a `kind`/`tier`
+breakdown), context `bytes` and `entries` (`kind`, `id`, `tier`).
+Resolution is dependency-closed and bounded by this catalog: an unknown
+preset or an undeclared component fails closed with `INVALID_ARGS`, never
+falling back to a silent subset. References in the map declared by profile
+documents are validated against the signed snapshot catalog before the
+mounted and local layers are merged: those layers extend the catalog,
+never the selection namespace.
+
+Example: `node bin/scopegrain.mjs catalog select --project P --profile minimal --with capability:database`
 
 ## Catalog resource recovery
 

@@ -14,6 +14,7 @@ sinteticos, no evidencia de ejecucion.
 node bin/scopegrain.mjs catalog list
 node bin/scopegrain.mjs catalog show agent reviewer
 node bin/scopegrain.mjs catalog check
+node bin/scopegrain.mjs catalog select --project P --profile minimal --with capability:database
 node bin/scopegrain.mjs catalog legacy skill
 node bin/scopegrain.mjs catalog legacy-show skill ponytail
 node bin/scopegrain.mjs workflow audit --project P --mode review --profile core

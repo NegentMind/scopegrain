@@ -59,3 +59,36 @@ executable commands — `enforcement.verificationRef` is an id
 reference into `verification.commands`, nothing more. The full
 contract (activation, lifecycle, provenance, non-goals) lives in
 `references/rules-format.md`.
+
+## Profile `selection` map (optional)
+
+A `profile` JSON document may declare a `selection` object: named presets
+(`profiles`) and component capabilities (`capabilities`) that
+`catalog select --profile <preset> --with <family>:<name>` resolves over
+this catalog. Each target declares at least one of `tiers` (`core`,
+`advanced`, `experimental`), `profiles` (profile ids) or `resources`
+(`kind/id`). Names are global — the same preset or capability declared by
+two profiles is a `CATALOG_DUPLICATE` — and every referenced profile or
+resource must resolve in the same catalog (`CATALOG_MISSING_DEP`), so a
+declared map can never half-load.
+
+```json
+{
+  "selection": {
+    "profiles": {
+      "minimal": { "profiles": ["core"] },
+      "full": { "tiers": ["core", "advanced", "experimental"] }
+    },
+    "capabilities": {
+      "capability:database": { "profiles": ["database"] }
+    }
+  }
+}
+```
+
+Resolution is dependency-closed and bounded by the catalog it runs
+against: a preset never loads content from another source, and `full`
+means every entry of that catalog, never an upstream skill count. The
+map is validated against the signed snapshot catalog at load time,
+before the mounted-bundle layer and the local-rule overlay are merged:
+those layers extend the catalog, never the selection namespace.

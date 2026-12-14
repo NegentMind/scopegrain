@@ -489,6 +489,10 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config'], pos: 0,
     usage: 'catalog check [--project PATH]',
   },
+  'catalog select': {
+    flags: ['--project', '--config', '--profile', '--with'], pos: 0,
+    usage: 'catalog select [--project PATH] [--profile PRESET] [--with FAMILY:NAME[,FAMILY:NAME]]',
+  },
   'resource search': {
     flags: ['--project', '--config', '--query'], pos: -1,
     usage: 'resource search [KIND] --project PATH [--query Q]',

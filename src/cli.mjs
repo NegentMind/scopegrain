@@ -178,7 +178,7 @@ export const COMMANDS = {
   'methodology check': COMMAND_SPECS['methodology check'],
   'catalog list': COMMAND_SPECS['catalog list'],
   'catalog show': COMMAND_SPECS['catalog show'],
-  'catalog check': COMMAND_SPECS['catalog check'],
+  'catalog check': COMMAND_SPECS['catalog check'], 'catalog select': COMMAND_SPECS['catalog select'],
   'resource search': COMMAND_SPECS['resource search'],
   'resource diagnose': COMMAND_SPECS['resource diagnose'],
   'resource restore-plan': COMMAND_SPECS['resource restore-plan'],
@@ -278,7 +278,7 @@ const VALUE_FLAGS = new Set([
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr', '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
-  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell',
+  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',

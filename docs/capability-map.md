@@ -19,7 +19,7 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 193 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 194 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 50 tools `scopegrain_*`: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 13 de escritura (11 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 41 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 17 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
@@ -115,7 +115,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 
 | Comando | Qué hace |
 |---|---|
-| `catalog list/show/check` | Manifiesto canónico, snapshots SHA-pinned, drift |
+| `catalog list/show/check/select` | Manifiesto canónico, snapshots SHA-pinned, drift |
 | `catalog legacy/legacy-show` | Procedencia congelada de recursos legacy (solo metadata) |
 | `resource search/diagnose` | Recursos instalados vs snapshot; tamper-evidence |
 | `resource restore-plan/restore` | Restore CAS con re-verificación TOCTOU |

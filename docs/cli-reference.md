@@ -63,6 +63,7 @@ verbos con sección propia conservan esa sección en este documento.
 | `outcome show` | [record-ownership](record-ownership.md) |
 | `methodology check` | [methodology](methodology.md) |
 | `catalog list` | [workflows](workflows.md) |
+| `catalog select` | [workflows](workflows.md) |
 | `catalog check` | [workflows](workflows.md) |
 | `catalog legacy` | [workflows](workflows.md) |
 | `catalog legacy-show` | [workflows](workflows.md) |
@@ -579,6 +580,27 @@ leer (el savepoint puede sobrevivir a su sesion). `show` y el packet
 bytes identicos; tampering o prueba ausente degrada con error estructurado,
 nunca reescritura silenciosa. Sin `--apply`, `save` devuelve el modo
 `create|supersede` y el documento prospectivo.
+
+## Seleccion declarativa del catalogo
+
+### catalog select
+
+`catalog select [--project PATH] [--config REL] [--profile PRESET] [--with FAMILY:NAME[,FAMILY:NAME...]]`
+
+Resuelve un preset ECC-compatible (`--profile`, por defecto `core`) y los
+componentes opcionales de `--with` (lista separada por comas; `family:*`
+expande la familia entera) sobre el catalogo vigente: el snapshot del
+workspace con `--project`, la instalacion sin el. Es solo lectura y
+devuelve `profile`, `capabilities`, `tiers`, `counts` (`total` y desglose
+por `kind`/`tier`), `bytes` de contexto y `entries` (`kind`, `id`,
+`tier`). La resolucion es cerrada por dependencias y acotada a este
+catalogo: un preset desconocido o un componente no declarado falla
+cerrado con `INVALID_ARGS`, nunca cae a un subconjunto silencioso. Las
+referencias del mapa declarado en los perfiles se validan contra el
+catalogo firmado del snapshot antes de fusionar las capas montadas y
+locales: esas capas amplian el catalogo, nunca el namespace de seleccion.
+
+Ejemplo: `node bin/scopegrain.mjs catalog select --project P --profile minimal --with capability:database`
 
 ## Recuperacion de recursos del catalogo
 
