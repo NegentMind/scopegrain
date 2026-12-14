@@ -174,6 +174,21 @@ operación diaria con evidencia declarada, no un fallo — el propio
 `needs-attention` por legacy; release: `ready` exigido) está en
 [verification](verification.md#verde-por-contexto-ready-frente-a-needs-attention-por-legacy).
 
+## Demo
+
+**Demo y texto equivalente.** Una grabación de ~46 segundos de este quickstart,
+con subtítulos incrustados en ES o EN y sin audio, está en [demo](demo/README.md):
+[ES](demo/scopegrain-demo-es.webm) · [EN](demo/scopegrain-demo-en.webm).
+Texto equivalente de la grabación (los mismos comandos; observado el 2026-12-14):
+
+1. `scopegrain init --project . --defaults --install-hooks --apply` → `"mode": "applied"`, 469 archivos creados en el proyecto de demo.
+2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) justo después de init.
+3. `scopegrain task create --project . --input task.json --apply` → tarea en `PLAN`, revisión 0.
+4. `scopegrain task transition --project . <UUID> ACT --revision 0 --apply` → `ACT`, revisión 1; el agente anfitrión escribe el archivo del alcance.
+5. `scopegrain doctor --project .` → `"needs-attention"` con `failures: 0` y un warning de `docs-cli-drift` en cuanto existe el `docs/en/quickstart.md` del alcance (ver [notas de la demo](demo/README.md); es un warning, no un fallo).
+6. `scopegrain task transition --project . <UUID> VERIFY --revision 1 --evidence evidence.json --apply` → `VERIFY`, revisión 2, un check en `pass` y una review aprobatoria.
+7. EVALUATE, REVIEW, ACCEPT y CLOSE (`--revision 2`, `3`, `4` y `5` respectivamente) → `CLOSE`, revisión 6.
+
 ## Si algo falla
 
 ```powershell

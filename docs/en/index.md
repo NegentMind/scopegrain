@@ -1,4 +1,4 @@
-<!-- translated-from: docs/index.md @ 2026-12-12 -->
+<!-- translated-from: docs/index.md @ 2026-12-14 -->
 # Documentation index
 
 This index links the public documents under `docs/` in English, organized by
@@ -27,6 +27,8 @@ work and recovery when something is left halfway.
 - [Quickstart: from zero to the first closed task](quickstart.md) — measurable
   goal: under 10 minutes from installation to a first task in `CLOSE` with
   verifiable evidence.
+- [Product demo](../demo/README.md) — short captioned video walkthrough (ES/EN)
+  from init to a closed task, with a text equivalent.
 - [Getting started: end-to-end tutorial](getting-started.md) — walkthrough of
   a task lifecycle: inspection, init, context, creation, transitions, bounded
   verification, close and viewer.

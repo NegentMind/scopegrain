@@ -4,6 +4,8 @@ Portable proportional engineering harness for AI agents.
 
 Version documented by this README: Scopegrain 0.1.1 (`package.json` version; Node.js 22 or later).
 
+**Demo (no audio, ES/EN captions):** [ES](docs/demo/scopegrain-demo-es.webm) · [EN](docs/demo/scopegrain-demo-en.webm) (~46 s each) — init → task with contract → agent → verification → close. Text equivalent: [Quickstart](docs/en/quickstart.md) and [demo notes](docs/demo/README.md).
+
 ## What Scopegrain is
 
 Scopegrain is a local, project-neutral engineering harness for coding agents: it turns requests into work with a contract, scope, state, evidence, review and continuity, stored locally under `.scopegrain/`. The core does not execute models or agents: the host agent investigates and executes the authorized work, and the owner decides limits, locations, permissions and exceptions. See the [product contract](docs/en/product-contract.md) and the [capability map](docs/en/capability-map.md).

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/quickstart.md @ 2026-12-11 -->
+<!-- translated-from: docs/quickstart.md @ 2026-12-14 -->
 # Quickstart: from zero to the first closed task
 
 Measurable goal: **under 10 minutes** from installation to a first task
@@ -177,6 +177,21 @@ with evidence, as defined above. The exact definition of "green" by
 context (init: strict `ready`; daily operation: legacy
 `needs-attention`; release: `ready` required) is in
 [verification](verification.md#green-by-context-ready-versus-legacy-needs-attention).
+
+## Demo
+
+**Demo and text equivalent.** A ~46-second recording of this quickstart, with
+burned-in ES or EN captions and no audio, lives in [demo](../demo/README.md):
+[ES](../demo/scopegrain-demo-es.webm) · [EN](../demo/scopegrain-demo-en.webm).
+Text equivalent of the recording (same commands; observed on 2026-12-14):
+
+1. `scopegrain init --project . --defaults --install-hooks --apply` → `"mode": "applied"`, 469 files created in the demo project.
+2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) right after init.
+3. `scopegrain task create --project . --input task.json --apply` → task in `PLAN`, revision 0.
+4. `scopegrain task transition --project . <UUID> ACT --revision 0 --apply` → `ACT`, revision 1; the host agent writes the scoped file.
+5. `scopegrain doctor --project .` → `"needs-attention"` with `failures: 0` and one `docs-cli-drift` warning once the scoped `docs/en/quickstart.md` exists (see [demo notes](../demo/README.md); it is a warning, not a failure).
+6. `scopegrain task transition --project . <UUID> VERIFY --revision 1 --evidence evidence.json --apply` → `VERIFY`, revision 2, one passing check and an approving review.
+7. EVALUATE, REVIEW, ACCEPT and CLOSE (`--revision 2`, `3`, `4` and `5` respectively) → `CLOSE`, revision 6.
 
 ## If something fails
 

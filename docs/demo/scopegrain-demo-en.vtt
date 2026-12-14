@@ -1,0 +1,47 @@
+WEBVTT
+
+NOTE Scopegrain demo (EN) - burned-in captions are also present in the video
+
+1
+00:00:00.000 --> 00:00:03.800
+Demo: init → contract → agent → verification → close
+
+2
+00:00:03.800 --> 00:00:07.500
+Initialize the project with defaults and hook consent
+
+3
+00:00:07.500 --> 00:00:10.000
+Check the project state: ready, no failures
+
+4
+00:00:10.000 --> 00:00:14.200
+scopegrain view --project . · read-only local viewer · 17 views EN/ES
+
+5
+00:00:14.200 --> 00:00:19.100
+Create the task with a contract, scope and declared methodology
+
+6
+00:00:19.100 --> 00:00:23.200
+The agent executes the authorized work inside ACT
+
+7
+00:00:23.200 --> 00:00:27.400
+The viewer shows the real state: ACT · rev 1 · contract and scope
+
+8
+00:00:27.400 --> 00:00:32.300
+Real verification + evidence: closing requires both
+
+9
+00:00:32.300 --> 00:00:37.600
+Evaluate, review, accept and close: every step revalidates
+
+10
+00:00:37.600 --> 00:00:42.200
+Closed · rev 6 · verification passed · review approve
+
+11
+00:00:42.200 --> 00:00:46.000
+Exact commands in docs/en/quickstart.md

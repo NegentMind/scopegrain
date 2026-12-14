@@ -17,6 +17,8 @@ tareas y recuperación cuando algo queda a medias.
 - [Quickstart: de cero a primera tarea cerrada](quickstart.md) — objetivo
   medible: menos de 10 minutos desde la instalación hasta una primera tarea
   en `CLOSE` con evidencia verificable.
+- [Demo del producto](demo/README.md) — recorrido corto en vídeo (ES/EN, con
+  subtítulos) de init a tarea cerrada, con texto equivalente.
 - [Primeros pasos: tutorial de punta a punta](getting-started.md) — recorrido
   por el ciclo de vida de una tarea: inspección, init, contexto, creación,
   transiciones, verificación acotada, cierre y visor.
