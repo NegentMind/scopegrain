@@ -19,6 +19,7 @@ import {
   validateReview,
   verifyFederatedIdToken,
 } from '../src/core/evidence.mjs';
+import { loadLimits, resetPolicyCaches } from '../src/core/policy.mjs';
 import { cleanup, makeTempDir } from './helpers.mjs';
 
 const NOW = 1767225600; // 2026-01-01T00:00:00Z
@@ -144,6 +145,11 @@ test('signature, algorithm and key confusion fail closed', () => {
   const privateKey = jwks();
   privateKey.keys[0].d = 'private';
   rejects(() => verify(token, { jwks: privateKey }), /private key material/);
+  // x5c is declared-untrusted: the chain is never validated, so a JWKS that
+  // carries one is rejected instead of silently ignoring the extra material.
+  const withChain = jwks();
+  withChain.keys[0].x5c = ['MIIBszCCAVmgAwIBAgIU'];
+  rejects(() => verify(token, { jwks: withChain }), /x5c/);
   rejects(() => verify(token, { jwks: { keys: [jwks().keys[0], jwks().keys[0]] } }),
     /multiple keys/);
   rejects(() => verify(signJwt('RS256', claims(), { jku: 'https://evil.example' })),
@@ -159,11 +165,20 @@ test('issuer, audience, nonce and temporal claims are enforced', () => {
     /issuer/);
   rejects(() => verify(signJwt('RS256', claims({ aud: 'other' }))),
     /audience/);
-  assert.deepEqual(
-    verify(signJwt('RS256', claims({ aud: ['other', AUDIENCE] }))).audience,
-    [AUDIENCE, 'other'].sort());
+  assert.equal(
+    verify(signJwt('RS256', claims({ azp: AUDIENCE }))).subject, 'user-1');
   rejects(() => verify(signJwt('RS256', claims({ azp: 'other' }))),
     /azp/);
+  // Multiple audiences: OIDC requires azp to be present and to name this
+  // client (the expected audience), not merely one of the aud values.
+  assert.deepEqual(
+    verify(signJwt('RS256', claims({ aud: ['other', AUDIENCE], azp: AUDIENCE }))).audience,
+    [AUDIENCE, 'other'].sort());
+  rejects(() => verify(signJwt('RS256', claims({ aud: ['other', AUDIENCE] }))),
+    /azp is required/);
+  rejects(() => verify(signJwt('RS256',
+    claims({ aud: ['other', AUDIENCE], azp: 'other' }))), /azp/);
+  rejects(() => verify(signJwt('RS256', claims({ azp: 7 }))), /azp/);
   rejects(() => verify(signJwt('RS256', claims({ exp: NOW - 60 }))),
     /expired/);
   rejects(() => verify(signJwt('RS256', claims({ nbf: NOW + 61 }))),
@@ -302,8 +317,14 @@ test('review identity is optional, schemaVersion-2 only and legacy-safe', () => 
   const withDeclared = freshReview({ identity: { source: 'declared' } });
   assert.deepEqual(validateReview(withDeclared, reviewTask).identity,
     { source: 'declared' });
-  const withOidc = freshReview({ identity: attestation() });
+  // The canonical policy declares local mode with an empty mapping, so an
+  // oidc attestation is recordable only when it asserts no mapped role.
+  const withOidc = freshReview({ identity: attestation({ roles: [] }) });
   assert.equal(validateReview(withOidc, reviewTask).identity.source, 'oidc');
+  // Review validation re-checks the mapping: a record cannot self-assert
+  // a role the declared policy does not grant.
+  rejects(() => validateReview(
+    freshReview({ identity: attestation() }), reviewTask), /do not match/);
   rejects(() => validateReview(
     { ...legacy, identity: { source: 'declared' } }, reviewTask),
   /schemaVersion 2/);
@@ -370,6 +391,49 @@ test('the policy block is read from operation limits on the declared lane', () =
     assert.deepEqual(policy.algorithms, ['ES256']);
     assert.deepEqual(policy.groupRoleMapping.reviewer, ['sg-reviewers']);
   } finally { cleanup(dir); }
+});
+
+test('operation limits validate federatedIdentity eagerly at load', () => {
+  resetPolicyCaches();
+  const dir = makeTempDir('federation-limits');
+  const policyDir = path.join(dir, 'policy');
+  fs.mkdirSync(policyDir, { recursive: true });
+  const canonical = JSON.parse(fs.readFileSync(
+    new URL('../policy/operation-limits.json', import.meta.url), 'utf8'));
+  const write = (mut) => {
+    const d = structuredClone(canonical);
+    mut(d);
+    fs.writeFileSync(path.join(policyDir, 'operation-limits.json'),
+      JSON.stringify(d));
+    resetPolicyCaches();
+  };
+  try {
+    write((d) => { delete d.federatedIdentity; });
+    assert.equal(loadLimits({ policyDir }).federatedIdentity, undefined,
+      'absent federatedIdentity stays a supported legacy shape');
+    write((d) => {
+      d.federatedIdentity = {
+        mode: 'oidc', groupRoleMapping: { reviewer: ['sg-reviewers'] },
+      };
+    });
+    assert.equal(loadLimits({ policyDir }).federatedIdentity.mode, 'oidc');
+    for (const bad of [
+      null, [], 'garbage', { mode: 'idp' }, { algorithms: ['HS256'] },
+      { algorithms: ['RS256', 'RS256'] }, { clockSkewSeconds: 301 },
+      { mode: 'local', groupRoleMapping: { reviewer: ['g'] } },
+      { groupRoleMapping: { reviewer: ['g'], owner: ['g'] } },
+      { extra: true },
+    ]) {
+      write((d) => { d.federatedIdentity = bad; });
+      assert.throws(() => loadLimits({ policyDir }),
+        (e) => e.code === 'POLICY_MALFORMED'
+          && /federatedIdentity/.test(e.message),
+        `federatedIdentity ${JSON.stringify(bad)} must fail closed`);
+    }
+  } finally {
+    resetPolicyCaches();
+    cleanup(dir);
+  }
 });
 
 // ── Discovery (validated, never fetched) ────────────────────────────────

@@ -409,6 +409,162 @@ export function validateExtraContractPathsPolicy(value) {
   return [...value];
 }
 
+// Federated identity (tasks 447/739): closed declarative block for the
+// optional OIDC IdP. The validator lives here beside the other
+// operation-limit validators so loadLimits fails closed before any consumer
+// reads the block; token verification and the recorded attestation (which
+// never authenticate identity) stay in evidence.mjs.
+export const FEDERATED_IDENTITY_ROLES = Object.freeze([
+  'author', 'reviewer', 'owner',
+]);
+// Closed algorithm table: asymmetric OIDC ID-token algorithms only. `none`
+// and HMAC (HS*) are structurally absent -- a shared secret can never be
+// mistaken for IdP-issued identity.
+export const FEDERATED_IDENTITY_ALGORITHMS = Object.freeze([
+  'RS256', 'ES256', 'EdDSA',
+]);
+const FEDERATION_MODES = Object.freeze(['local', 'oidc']);
+
+export const FEDERATED_IDENTITY_DEFAULTS = Object.freeze({
+  mode: 'local',
+  algorithms: FEDERATED_IDENTITY_ALGORITHMS,
+  clockSkewSeconds: 60,
+  groupsClaim: 'groups',
+  groupRoleMapping: Object.freeze({
+    author: Object.freeze([]), reviewer: Object.freeze([]),
+    owner: Object.freeze([]),
+  }),
+});
+
+function federationMalformed(message) {
+  return err('POLICY_MALFORMED',
+    `operation-limits.federatedIdentity: ${message}`);
+}
+
+function hasControlCharacter(value) {
+  for (const ch of value) {
+    const code = ch.codePointAt(0);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+// Group -> role mapping shared by policy loading, token verification and the
+// recorded attestation. One group belongs to exactly one role: a group that
+// maps to two roles would silently grant both, so it is a configuration
+// error, never a widened privilege.
+export function normalizeGroupRoleMapping(value, label) {
+  if (value === undefined) {
+    return { author: [], reviewer: [], owner: [] };
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw federationMalformed(`${label} must be an object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!FEDERATED_IDENTITY_ROLES.includes(key)) {
+      throw federationMalformed(`${label} has unknown role '${key}'`);
+    }
+  }
+  const owner = new Map();
+  const out = {};
+  for (const role of FEDERATED_IDENTITY_ROLES) {
+    const list = value[role] ?? [];
+    if (!Array.isArray(list)) {
+      throw federationMalformed(`${label}.${role} must be an array of groups`);
+    }
+    const groups = [];
+    for (const [i, group] of list.entries()) {
+      if (typeof group !== 'string' || group === '' || group !== group.trim()
+          || group.length > 256) {
+        throw federationMalformed(
+          `${label}.${role}[${i}] must be a non-empty group name without surrounding whitespace`);
+      }
+      if (groups.includes(group)) {
+        throw federationMalformed(`${label}.${role} repeats group '${group}'`);
+      }
+      if (owner.has(group)) {
+        throw federationMalformed(
+          `${label} maps group '${group}' to both '${owner.get(group)}' and '${role}'`);
+      }
+      owner.set(group, role);
+      groups.push(group);
+    }
+    out[role] = groups;
+  }
+  return out;
+}
+
+/**
+ * Validate and normalize the `federatedIdentity` block of
+ * policy/operation-limits.json. Absence yields the local default (no IdP,
+ * empty role mapping); a present-but-invalid block fails closed with
+ * POLICY_MALFORMED instead of silently falling back to a laxer reading.
+ */
+export function validateFederatedIdentityPolicy(value) {
+  if (value === undefined) {
+    return {
+      mode: FEDERATED_IDENTITY_DEFAULTS.mode,
+      algorithms: [...FEDERATED_IDENTITY_ALGORITHMS],
+      clockSkewSeconds: FEDERATED_IDENTITY_DEFAULTS.clockSkewSeconds,
+      groupsClaim: FEDERATED_IDENTITY_DEFAULTS.groupsClaim,
+      groupRoleMapping: { author: [], reviewer: [], owner: [] },
+    };
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw federationMalformed('must be an object');
+  }
+  const known = [
+    'mode', 'algorithms', 'clockSkewSeconds', 'groupsClaim', 'groupRoleMapping',
+  ];
+  for (const key of Object.keys(value)) {
+    if (!known.includes(key)) {
+      throw federationMalformed(`unknown key '${key}'`);
+    }
+  }
+  const mode = value.mode ?? FEDERATED_IDENTITY_DEFAULTS.mode;
+  if (!FEDERATION_MODES.includes(mode)) {
+    throw federationMalformed(
+      `mode must be one of: ${FEDERATION_MODES.join(', ')}`);
+  }
+  const algorithms = value.algorithms ?? [...FEDERATED_IDENTITY_ALGORITHMS];
+  if (!Array.isArray(algorithms) || algorithms.length === 0) {
+    throw federationMalformed('algorithms must be a non-empty array');
+  }
+  const seenAlg = new Set();
+  for (const alg of algorithms) {
+    if (!FEDERATED_IDENTITY_ALGORITHMS.includes(alg)) {
+      throw federationMalformed(
+        `algorithm '${String(alg)}' is not supported (${FEDERATED_IDENTITY_ALGORITHMS.join(', ')})`);
+    }
+    if (seenAlg.has(alg)) throw federationMalformed(`algorithm '${alg}' is repeated`);
+    seenAlg.add(alg);
+  }
+  const skew = value.clockSkewSeconds
+    ?? FEDERATED_IDENTITY_DEFAULTS.clockSkewSeconds;
+  if (!Number.isSafeInteger(skew) || skew < 0 || skew > 300) {
+    throw federationMalformed('clockSkewSeconds must be an integer between 0 and 300');
+  }
+  const groupsClaim = value.groupsClaim
+    ?? FEDERATED_IDENTITY_DEFAULTS.groupsClaim;
+  if (typeof groupsClaim !== 'string' || groupsClaim === ''
+      || groupsClaim !== groupsClaim.trim() || groupsClaim.length > 256
+      || hasControlCharacter(groupsClaim)) {
+    throw federationMalformed(
+      'groupsClaim must be a non-empty claim name without whitespace padding or control characters');
+  }
+  const groupRoleMapping = normalizeGroupRoleMapping(
+    value.groupRoleMapping, 'groupRoleMapping');
+  if (mode === 'local'
+      && FEDERATED_IDENTITY_ROLES.some((r) => groupRoleMapping[r].length > 0)) {
+    throw federationMalformed(
+      'mode local cannot declare groupRoleMapping; set mode to oidc');
+  }
+  return {
+    mode, algorithms: [...algorithms], clockSkewSeconds: skew,
+    groupsClaim, groupRoleMapping,
+  };
+}
+
 // Authored operation limits (policy/operation-limits.json): document size
 // bounds, plan/session caps, capability flags (including the declared
 // gateCoverage scope above) and operational budget defaults applied when a
@@ -500,6 +656,13 @@ export function loadLimits(opts = {}) {
   // back to classifying a declared public-contract path as medium.
   if (d.extraContractPaths !== undefined) {
     validateExtraContractPathsPolicy(d.extraContractPaths);
+  }
+  // Federated identity (tasks 447/739) is the same closed lane: absence
+  // keeps the local default at the consumer, while a present-but-invalid
+  // block fails closed here so no consumer reads a laxer interpretation
+  // (or defers the error until after a token was already trusted).
+  if (d.federatedIdentity !== undefined) {
+    validateFederatedIdentityPolicy(d.federatedIdentity);
   }
   if (d.budgetDefaults !== undefined) {
     const b = d.budgetDefaults;

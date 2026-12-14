@@ -6,8 +6,26 @@ import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict } from './fsx.mjs';
 import { toCanonicalRelative } from './paths.mjs';
-import { loadLimits, loadPolicy } from './policy.mjs';
+import {
+  FEDERATED_IDENTITY_ALGORITHMS,
+  FEDERATED_IDENTITY_DEFAULTS,
+  FEDERATED_IDENTITY_ROLES,
+  loadLimits,
+  loadPolicy,
+  normalizeGroupRoleMapping,
+  validateFederatedIdentityPolicy,
+} from './policy.mjs';
 import { validateSpecificationItemId } from './specification-data.mjs';
+
+// The federated-identity policy shape is validated by policy.mjs (so
+// loadLimits can fail closed eagerly); re-export it here to keep this
+// module's established surface.
+export {
+  FEDERATED_IDENTITY_ALGORITHMS,
+  FEDERATED_IDENTITY_DEFAULTS,
+  FEDERATED_IDENTITY_ROLES,
+  validateFederatedIdentityPolicy,
+};
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -230,7 +248,12 @@ export function validateReview(review, task) {
         throw err('INVALID_EVIDENCE',
           'review.identity requires review.schemaVersion 2');
       }
-      identity = validateFederatedIdentityAttestation(review.identity);
+      // Cross-check recorded roles against the declared group mapping here
+      // too, not only when the attestation is built: a hand-written review
+      // record must not self-assert a role the policy does not grant.
+      identity = validateFederatedIdentityAttestation(review.identity, {
+        groupRoleMapping: loadFederatedIdentityPolicy().groupRoleMapping,
+      });
     }
     if (review.authorContext !== task.authorContext) {
       throw err('INVALID_EVIDENCE',
@@ -303,17 +326,6 @@ export function validateReview(review, task) {
 // attestation, `authenticatesEvidence` stays false, and the local mode
 // without an IdP is labelled `declared` instead of pretending authentication.
 
-export const FEDERATED_IDENTITY_ROLES = Object.freeze([
-  'author', 'reviewer', 'owner',
-]);
-// Closed algorithm table: asymmetric OIDC ID-token algorithms only. `none`
-// and HMAC (HS*) are structurally absent -- a shared secret can never be
-// mistaken for IdP-issued identity.
-export const FEDERATED_IDENTITY_ALGORITHMS = Object.freeze([
-  'RS256', 'ES256', 'EdDSA',
-]);
-
-const FEDERATION_MODES = Object.freeze(['local', 'oidc']);
 const FEDERATION_MAX_TOKEN_BYTES = 65536;
 const FEDERATION_MAX_KEYS = 100;
 const FEDERATION_MAX_GROUPS = 200;
@@ -321,146 +333,6 @@ const FEDERATION_MAX_STRING = 2048;
 const MAX_EPOCH_SECONDS = 253402300799; // 9999-12-31T23:59:59Z
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
-
-export const FEDERATED_IDENTITY_DEFAULTS = Object.freeze({
-  mode: 'local',
-  algorithms: FEDERATED_IDENTITY_ALGORITHMS,
-  clockSkewSeconds: 60,
-  groupsClaim: 'groups',
-  groupRoleMapping: Object.freeze({
-    author: Object.freeze([]), reviewer: Object.freeze([]),
-    owner: Object.freeze([]),
-  }),
-});
-
-function federationMalformed(message) {
-  return err('POLICY_MALFORMED',
-    `operation-limits.federatedIdentity: ${message}`);
-}
-
-function hasControlCharacter(value) {
-  for (const ch of value) {
-    const code = ch.codePointAt(0);
-    if (code <= 0x1f || code === 0x7f) return true;
-  }
-  return false;
-}
-
-// Group -> role mapping shared by policy loading, token verification and the
-// recorded attestation. One group belongs to exactly one role: a group that
-// maps to two roles would silently grant both, so it is a configuration
-// error, never a widened privilege.
-function normalizeGroupRoleMapping(value, label) {
-  if (value === undefined) {
-    return { author: [], reviewer: [], owner: [] };
-  }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw federationMalformed(`${label} must be an object`);
-  }
-  for (const key of Object.keys(value)) {
-    if (!FEDERATED_IDENTITY_ROLES.includes(key)) {
-      throw federationMalformed(`${label} has unknown role '${key}'`);
-    }
-  }
-  const owner = new Map();
-  const out = {};
-  for (const role of FEDERATED_IDENTITY_ROLES) {
-    const list = value[role] ?? [];
-    if (!Array.isArray(list)) {
-      throw federationMalformed(`${label}.${role} must be an array of groups`);
-    }
-    const groups = [];
-    for (const [i, group] of list.entries()) {
-      if (typeof group !== 'string' || group === '' || group !== group.trim()
-          || group.length > 256) {
-        throw federationMalformed(
-          `${label}.${role}[${i}] must be a non-empty group name without surrounding whitespace`);
-      }
-      if (groups.includes(group)) {
-        throw federationMalformed(`${label}.${role} repeats group '${group}'`);
-      }
-      if (owner.has(group)) {
-        throw federationMalformed(
-          `${label} maps group '${group}' to both '${owner.get(group)}' and '${role}'`);
-      }
-      owner.set(group, role);
-      groups.push(group);
-    }
-    out[role] = groups;
-  }
-  return out;
-}
-
-/**
- * Validate and normalize the `federatedIdentity` block of
- * policy/operation-limits.json. Absence yields the local default (no IdP,
- * empty role mapping); a present-but-invalid block fails closed with
- * POLICY_MALFORMED instead of silently falling back to a laxer reading.
- */
-export function validateFederatedIdentityPolicy(value) {
-  if (value === undefined) {
-    return {
-      mode: FEDERATED_IDENTITY_DEFAULTS.mode,
-      algorithms: [...FEDERATED_IDENTITY_ALGORITHMS],
-      clockSkewSeconds: FEDERATED_IDENTITY_DEFAULTS.clockSkewSeconds,
-      groupsClaim: FEDERATED_IDENTITY_DEFAULTS.groupsClaim,
-      groupRoleMapping: { author: [], reviewer: [], owner: [] },
-    };
-  }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw federationMalformed('must be an object');
-  }
-  const known = [
-    'mode', 'algorithms', 'clockSkewSeconds', 'groupsClaim', 'groupRoleMapping',
-  ];
-  for (const key of Object.keys(value)) {
-    if (!known.includes(key)) {
-      throw federationMalformed(`unknown key '${key}'`);
-    }
-  }
-  const mode = value.mode ?? FEDERATED_IDENTITY_DEFAULTS.mode;
-  if (!FEDERATION_MODES.includes(mode)) {
-    throw federationMalformed(
-      `mode must be one of: ${FEDERATION_MODES.join(', ')}`);
-  }
-  const algorithms = value.algorithms ?? [...FEDERATED_IDENTITY_ALGORITHMS];
-  if (!Array.isArray(algorithms) || algorithms.length === 0) {
-    throw federationMalformed('algorithms must be a non-empty array');
-  }
-  const seenAlg = new Set();
-  for (const alg of algorithms) {
-    if (!FEDERATED_IDENTITY_ALGORITHMS.includes(alg)) {
-      throw federationMalformed(
-        `algorithm '${String(alg)}' is not supported (${FEDERATED_IDENTITY_ALGORITHMS.join(', ')})`);
-    }
-    if (seenAlg.has(alg)) throw federationMalformed(`algorithm '${alg}' is repeated`);
-    seenAlg.add(alg);
-  }
-  const skew = value.clockSkewSeconds
-    ?? FEDERATED_IDENTITY_DEFAULTS.clockSkewSeconds;
-  if (!Number.isSafeInteger(skew) || skew < 0 || skew > 300) {
-    throw federationMalformed('clockSkewSeconds must be an integer between 0 and 300');
-  }
-  const groupsClaim = value.groupsClaim
-    ?? FEDERATED_IDENTITY_DEFAULTS.groupsClaim;
-  if (typeof groupsClaim !== 'string' || groupsClaim === ''
-      || groupsClaim !== groupsClaim.trim() || groupsClaim.length > 256
-      || hasControlCharacter(groupsClaim)) {
-    throw federationMalformed(
-      'groupsClaim must be a non-empty claim name without whitespace padding or control characters');
-  }
-  const groupRoleMapping = normalizeGroupRoleMapping(
-    value.groupRoleMapping, 'groupRoleMapping');
-  if (mode === 'local'
-      && FEDERATED_IDENTITY_ROLES.some((r) => groupRoleMapping[r].length > 0)) {
-    throw federationMalformed(
-      'mode local cannot declare groupRoleMapping; set mode to oidc');
-  }
-  return {
-    mode, algorithms: [...algorithms], clockSkewSeconds: skew,
-    groupsClaim, groupRoleMapping,
-  };
-}
 
 /** Load the declared federation policy from the canonical operation limits. */
 export function loadFederatedIdentityPolicy(opts = {}) {
@@ -530,6 +402,13 @@ function federationPublicKey(jwk, alg, label) {
       throw err('INVALID_EVIDENCE',
         `${label} contains private key material; only public JWKs are accepted`);
     }
+  }
+  // A certificate chain is never validated here: only the public JWK is
+  // trusted. Rejecting x5c explicitly is honest -- silently ignoring it
+  // would leave the caller believing the chain had been checked.
+  if (Object.hasOwn(jwk, 'x5c')) {
+    throw err('INVALID_EVIDENCE',
+      `${label} carries an x5c certificate chain; only the public JWK is trusted and chains are not validated`);
   }
   if (jwk.use !== undefined && jwk.use !== 'sig') {
     throw err('INVALID_EVIDENCE', `${label} is not a signing key (use)`);
@@ -731,9 +610,19 @@ export function verifyFederatedIdToken(token, options = {}) {
     throw err('INVALID_EVIDENCE',
       'oidc token audience does not include the expected audience');
   }
-  if (payload.azp !== undefined && payload.azp !== options.audience) {
+  // OIDC Core 3.1.3.7: azp, when present, must name the authorized
+  // party (our client_id -- the expected audience in this API). With more
+  // than one audience the claim is required, otherwise a token minted for
+  // another client that merely lists us in aud could be replayed as ours.
+  if (payload.azp !== undefined
+      && (typeof payload.azp !== 'string'
+        || payload.azp !== options.audience)) {
     throw err('INVALID_EVIDENCE',
-      'oidc token azp does not match the expected audience');
+      'oidc token azp does not match the expected audience (client_id)');
+  }
+  if (audiences.length > 1 && payload.azp === undefined) {
+    throw err('INVALID_EVIDENCE',
+      'oidc token azp is required when aud has multiple values');
   }
   if (typeof payload.sub !== 'string' || payload.sub === ''
       || payload.sub.length > 512) {
