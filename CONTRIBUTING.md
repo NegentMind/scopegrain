@@ -14,6 +14,91 @@ is not verification. Never claim an unexecuted check passed. When a check
 was not run, say so explicitly and name the exact command the reviewer
 should run.
 
+## First contribution
+
+You do not need to understand the whole harness before making a useful first
+change. This section is the shortest honest path from "I want to help" to an
+opened pull request.
+
+### Where to start
+
+Start from issues labeled [`good first issue`](https://github.com/NegentMind/scopegrain/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+An issue carries that label only while it is:
+
+- bounded to named files and an observable acceptance criterion;
+- free of product, pricing, licensing or owner-only decisions;
+- runnable locally with the setup below, without an external account, paid
+  service or network dependency beyond that setup;
+- covered by an existing test lane, or by an exact command a reviewer can run;
+- small enough to review in one sitting, with a maintainer available to answer
+  questions in the issue.
+
+If a labeled issue stops meeting those criteria, say so in the issue. The label
+is a promise about the work, not a judgement about the contributor.
+
+### Claim the issue
+
+Comment that you intend to work on it and wait for a maintainer to confirm or
+assign it before investing more than a short investigation. If you cannot
+finish, comment again so the issue is not silently blocked. Releasing an issue
+carries no penalty.
+
+### Your first pull request, step by step
+
+1. Read the issue, its scope and its acceptance criteria. Ask in the issue when
+   something is ambiguous; do not guess a product decision.
+2. Branch from `develop`, not `main` (see "Branch governance"):
+   `git switch -c <type>/<issue>-<short-name> develop`.
+3. Follow [Local setup](#local-setup) and activate the versioned hooks
+   ([Git hooks](#git-hooks-versioned)).
+4. For a behavioral change, write the failing test first and keep its output.
+   The issue should name the test file or the behavior to pin.
+5. Make the smallest change that satisfies the issue. Do not fold in unrelated
+   refactors, formatting or dependency updates.
+6. Run the focused test, then the core lane in
+   [Verification commands](#verification-commands). Report exactly what ran and
+   what did not; never claim an unexecuted check passed.
+7. Update documentation when public behavior changes, and regenerate generated
+   blocks instead of editing them by hand.
+8. Commit with the AI-generation disclosure described in "Review and
+   authorization expectations", then open a pull request against `develop`
+   using the template and linking the issue.
+
+### Labels
+
+The defect and usage triage labels are listed in
+[`SUPPORT.md`](.github/SUPPORT.md); this table covers what a contributor should
+expect, including the contributor-facing labels.
+
+| Label | Meaning |
+| --- | --- |
+| `good first issue` | Curated starter task meeting the criteria above. Claim it in the issue. |
+| `help wanted` | Useful work that is larger or needs specific context; ask before starting. |
+| `bug` | Reproducible defect with executed evidence (see the evidence gate). |
+| `enhancement` | Concrete change proposal, not yet a decision. |
+| `needs-info` | Blocked on specific evidence from the reporter; providing it reopens triage. |
+| `question` | Usage question; normally Discussions (see SUPPORT.md). |
+| `duplicate` | Already tracked; follow the canonical issue. |
+
+### Review cadence
+
+Review is **best effort with no SLA**, exactly as declared in
+[`SUPPORT.md`](.github/SUPPORT.md): no first-response time, resolution time or
+numeric target is promised, and none is published here that the project does
+not sustain. A contributor can expect:
+
+- an acknowledgement on the issue or pull request when a maintainer reads it;
+- one maintainer review pass, with concrete evidence requests instead of a
+  vague "needs work" when something is missing;
+- a separate independent review for changes touching trust, path, process or
+  host-integration boundaries (see "Review and authorization expectations");
+- an explicit outcome (merge, change request, or close with a reason) rather
+  than silent aging.
+
+The maintainer entries are in [`.github/CODEOWNERS`](.github/CODEOWNERS). If a
+pull request has had no response, a polite comment on it is the right
+escalation; no private channel promises a faster answer.
+
 ## Local setup
 
 - Node.js **22 or later** is required (`package.json` `engines.node`).
