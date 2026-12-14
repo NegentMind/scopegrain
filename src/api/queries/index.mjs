@@ -29,8 +29,8 @@ import { getChecklist } from '../../core/checklists.mjs';
 import { getConstitution } from '../../core/constitution.mjs';
 import { getActiveTask } from '../../core/active.mjs';
 import {
-  derivePlanStatus, getPlan, goalRollup, listPlans, nextPlanTasks,
-  planRunState, planStatus, planWaves,
+  derivePlanStatus, getPlan, goalRollup, isFinishedPlanMember, listPlans,
+  nextPlanTasks, planRunState, planStatus, planWaves,
 } from '../../core/plans.mjs';
 import {
   artifactDirRel, getArtifact, isCanonicalTime, listArtifacts,
@@ -964,9 +964,11 @@ export function createApiQueries(ctx, options = {}) {
   // Member tasks of a plan joined with their live records: state,
   // disposition and title per entry, plus derived done/open counts,
   // progress ratio and a coarse status for the whole plan.
-  const PLAN_DONE = new Set(['CLOSE']);
-  const PLAN_DROPPED = new Set(
-    ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
+  // Done/progress uses the ONE finished definition (isFinishedPlanMember,
+  // task 735): CLOSE; a terminal disposition on a non-ABANDON member
+  // (task 256); on ABANDON only discarded/cancelled (task 726) — never
+  // ABANDON+icebox/future/deferred. It measures finished share, not
+  // success: derivedStatus still reports any ABANDON plan as 'failed'.
   const PLAN_ACTIVE = new Set(
     ['ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW', 'ACCEPT']);
 
@@ -985,8 +987,7 @@ export function createApiQueries(ctx, options = {}) {
         rationale: t.rationale ?? null, error,
       };
     });
-    const done = members.filter((t) => PLAN_DONE.has(t.state)
-      || PLAN_DROPPED.has(t.disposition?.kind)).length;
+    const done = members.filter((t) => isFinishedPlanMember(t)).length;
     const active = members.filter((t) => PLAN_ACTIVE.has(t.state)).length;
     const status = members.length === 0 ? 'empty'
       : done === members.length ? 'completed'
@@ -1394,14 +1395,12 @@ export function createApiQueries(ctx, options = {}) {
         }
       }
     }
-    const DONE = new Set(['CLOSE']);
-    const DROPPED = new Set(
-      ['discarded', 'cancelled', 'icebox', 'future', 'deferred']);
+    // Same finished definition as the plans breakdown (isFinishedPlanMember,
+    // task 735): no second done/progress variant per API surface.
     base.goals = base.goals.map((g) => {
       const linkedTasks = linked.get(g.id) ?? [];
       const done = linkedTasks.filter(
-        (tk) => DONE.has(tk.state)
-          || DROPPED.has(tk.disposition?.kind)).length;
+        (tk) => isFinishedPlanMember(tk)).length;
       return {
         ...g,
         tasks: linkedTasks,
