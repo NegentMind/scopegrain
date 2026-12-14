@@ -54,6 +54,18 @@ Comprueba el estado:
 scopegrain doctor --project .
 ```
 
+Antes del primer `context` enrola el workspace. `context` (el paquete de
+inicio de sesion que los anfitriones invocan segun la instruccion generada
+en `AGENTS.md`/`CLAUDE.md`) lee `.scopegrain/state/workspace.json`, y sin ese
+descriptor falla con `WORKSPACE_NOT_FOUND`:
+
+```powershell
+scopegrain workspace init --project . --apply
+```
+
+Sin `--apply` solo previsualiza. Escribe el descriptor con el area `project`
+por defecto, o con las areas declaradas en `--input FILE`.
+
 ### 3. Abrir el visor
 
 ```powershell
@@ -182,7 +194,7 @@ con subtítulos incrustados en ES o EN y sin audio, está en [demo](demo/README.
 Texto equivalente de la grabación (los mismos comandos; observado el 2026-12-14):
 
 1. `scopegrain init --project . --defaults --install-hooks --apply` → `"mode": "applied"`, 469 archivos creados en el proyecto de demo.
-2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) justo después de init.
+2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) justo después de init en un proyecto vacío y sin docs propios (el fixture de la demo), sin estado global de Scopegrain o con el proyecto ya registrado y sincronizado. Si hay estado global configurado y el proyecto no está registrado, o los docs propios declaran una superficie desactualizada, el mismo init da `"needs-attention"` con 0 fallos y warnings (`global-state`, `docs-cli-drift`): son avisos, no fallos.
 3. `scopegrain task create --project . --input task.json --apply` → tarea en `PLAN`, revisión 0.
 4. `scopegrain task transition --project . <UUID> ACT --revision 0 --apply` → `ACT`, revisión 1; el agente anfitrión escribe el archivo del alcance.
 5. `scopegrain doctor --project .` → `"needs-attention"` con `failures: 0` y un warning de `docs-cli-drift` en cuanto existe el `docs/en/quickstart.md` del alcance (ver [notas de la demo](demo/README.md); es un warning, no un fallo).

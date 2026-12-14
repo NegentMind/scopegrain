@@ -58,6 +58,18 @@ Check the state:
 scopegrain doctor --project .
 ```
 
+Before the first `context`, enroll the workspace. `context` (the
+session-start packet hosts invoke per the instruction generated in
+`AGENTS.md`/`CLAUDE.md`) reads `.scopegrain/state/workspace.json`, and
+without that descriptor it fails with `WORKSPACE_NOT_FOUND`:
+
+```powershell
+scopegrain workspace init --project . --apply
+```
+
+Without `--apply` it only previews. It writes the descriptor with the
+`project` area by default, or with the areas declared in `--input FILE`.
+
 ### 3. Open the viewer
 
 ```powershell
@@ -186,7 +198,7 @@ burned-in ES or EN captions and no audio, lives in [demo](../demo/README.md):
 Text equivalent of the recording (same commands; observed on 2026-12-14):
 
 1. `scopegrain init --project . --defaults --install-hooks --apply` → `"mode": "applied"`, 469 files created in the demo project.
-2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) right after init.
+2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) right after init in an empty project with no docs of its own (the demo fixture), with no Scopegrain global state or with the project already registered and in sync. If global state is configured and the project is unregistered, or the project's own docs declare a stale surface, the same init reports `"needs-attention"` with 0 failures and warnings (`global-state`, `docs-cli-drift`): they are warnings, not failures.
 3. `scopegrain task create --project . --input task.json --apply` → task in `PLAN`, revision 0.
 4. `scopegrain task transition --project . <UUID> ACT --revision 0 --apply` → `ACT`, revision 1; the host agent writes the scoped file.
 5. `scopegrain doctor --project .` → `"needs-attention"` with `failures: 0` and one `docs-cli-drift` warning once the scoped `docs/en/quickstart.md` exists (see [demo notes](../demo/README.md); it is a warning, not a failure).
