@@ -789,3 +789,63 @@ test('resource ecc-convert previews the classified report and writes the plan wi
   assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
     '--source', ecc, '--apply'], io6), 2);
 });
+
+test('resource ecc-convert refuses an --out directory swapped for a junction after validation', async (t) => {
+  const { dir } = bootstrappedMiniCtx();
+  dirs.push(dir);
+  const outside = makeTempDir('ecc-out-escape');
+  dirs.push(outside);
+  writeFile(dir, '.scopegrain/resources/skills/base-skill/SKILL.md', '# Base\n');
+  writeFile(dir, '.scopegrain/catalog.json', `${JSON.stringify({
+    schemaVersion: 2,
+    entries: [{
+      kind: 'skill', id: 'base-skill', description: 'Base skill.',
+      path: 'resources/skills/base-skill/SKILL.md', sha256: sha('# Base\n'),
+    }],
+    aliases: [],
+  }, null, 2)}\n`);
+  const ecc = eccTree({ 'agents/probe-740.md': agentMd('probe-740') });
+  const configDir = path.join(dir, '.scopegrain');
+  // The --out directory does not exist yet: the handler must create it.
+  const segmentAbs = path.join(configDir, 'reports-740');
+  const outRel = '.scopegrain/reports-740/plan.json';
+  const escaped = path.join(outside, 'reports-740', 'plan.json');
+  const probe = path.join(dir, 'probe-link');
+  if (!trySymlink(outside, probe)) {
+    t.skip('symlink creation unavailable');
+    return;
+  }
+  fs.rmSync(probe, { recursive: true, force: true });
+  // Race simulation: the mkdir of the segment swaps its parent
+  // (.scopegrain) for a junction to an outside directory. This is exactly
+  // the TOCTOU window between resolveInside and the recursive mkdir:
+  // resolveInside already accepted the real chain, and only a helper that
+  // re-verifies the chain below the root before/after creating can refuse.
+  const parked = path.join(dir, '.scopegrain-parked');
+  const original = fs.mkdirSync;
+  let swapped = false;
+  t.mock.method(fs, 'mkdirSync', function mocked(p, ...rest) {
+    if (!swapped && path.resolve(String(p)) === segmentAbs) {
+      swapped = true;
+      fs.renameSync(configDir, parked);
+      fs.symlinkSync(outside, configDir, 'junction');
+    }
+    return original.call(fs, p, ...rest);
+  });
+  try {
+    const io = fakeIO();
+    assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
+      '--source', ecc, '--out', outRel, '--apply'], io), 1);
+    assert.equal(swapped, true, 'fixture must reach the mkdir of --out');
+    assert.equal(JSON.parse(io.out.stderr.at(-1)).error.code,
+      'SYMLINK_REJECTED');
+    // Fail-closed: nothing is ever written through the swapped chain.
+    assert.equal(fs.existsSync(escaped), false);
+  } finally {
+    t.mock.restoreAll();
+    if (swapped) {
+      fs.rmSync(configDir, { recursive: true, force: true });
+      fs.renameSync(parked, configDir);
+    }
+  }
+});

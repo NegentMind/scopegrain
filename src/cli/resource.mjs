@@ -3,8 +3,10 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { toCanonicalRelative, resolveInside } from '../core/paths.mjs';
-import { mkdirpSync, writeFileExclusive } from '../core/fsx.mjs';
+import {
+  mkdirpVerified, toCanonicalRelative, resolveInside,
+} from '../core/paths.mjs';
+import { writeFileExclusive } from '../core/fsx.mjs';
 import { projectFlag, readInputFile, requireFlag } from './args.mjs';
 
 export async function cmdResource(sub, rest, flags) {
@@ -47,7 +49,13 @@ export async function cmdResource(sub, rest, flags) {
         bytes, sha256, summary,
       };
     }
-    mkdirpSync(path.dirname(abs));
+    // Rooted mkdir with segment-wise re-verification (SEC-03 TOCTOU):
+    // resolveInside validated the chain above, but a junction swapped in
+    // between that check and the recursive mkdir would be followed; the
+    // verified helper re-checks every segment below the project root
+    // before and after creating it, and the create-only 'wx' write below
+    // remains the final gate for the file itself.
+    mkdirpVerified(ctx.projectRoot, path.dirname(abs));
     try {
       writeFileExclusive(abs, text);
     } catch (e) {
