@@ -363,6 +363,40 @@ test('bundle unmount + uninstall: provenance-confined deletion', () => {
   } finally { cleanup(dir); }
 });
 
+test('bundle uninstall: empty bundle dir pruned, user content survives', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  try {
+    fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'pack/y.md'), 'y');
+    writeJson(dir, 'cats/clean-cat.json', {
+      entries: [{ id: 'entry-y', kind: 'reference',
+        source: { uri: 'file://pack/y.md' } }] });
+    const input = {
+      bundle: { id: 'pkg-clean', version: '1.0.0',
+        requires: [{ id: 'entry-y' }] },
+      sources: [{ uri: 'file://cats/clean-cat.json' }],
+    };
+    const bundleAbs = path.join(dir, '.scopegrain/bundles/pkg-clean');
+    installBundle(ctx, input.bundle, input.sources, { apply: true });
+    assert.ok(fs.existsSync(bundleAbs));
+    const res = uninstallBundle(ctx, 'pkg-clean');
+    assert.deepEqual(res.leftBehind, []);
+    assert.equal(fs.existsSync(bundleAbs), false,
+      'empty bundle directory must be pruned');
+    // Idempotent: a second uninstall fails the same way as before and
+    // never resurrects or errors on the already-pruned directory.
+    assert.throws(() => uninstallBundle(ctx, 'pkg-clean'), /not installed/);
+    // A user file inside the bundle dir keeps the directory and its
+    // bytes intact.
+    installBundle(ctx, input.bundle, input.sources, { apply: true });
+    fs.writeFileSync(path.join(bundleAbs, 'user-note.txt'), 'mine\n');
+    const res2 = uninstallBundle(ctx, 'pkg-clean');
+    assert.deepEqual(res2.leftBehind, []);
+    assert.equal(fs.readFileSync(
+      path.join(bundleAbs, 'user-note.txt'), 'utf8'), 'mine\n');
+  } finally { cleanup(dir); }
+});
+
 test('bundle install: depth cap and file bound fail closed', () => {
   const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {

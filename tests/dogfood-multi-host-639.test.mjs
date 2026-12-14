@@ -393,14 +393,12 @@ test('639 dogfood: disposable multi-host end-to-end flow', async () => {
           '.scopegrain/bundles/sg639-synthetic-pack/sg639-entry'));
         assert.ok(res.deleted.includes(
           '.scopegrain/bundles/sg639-synthetic-pack/provenance.json'));
-        // Pinned current behavior: uninstallBundle removes every bundle
-        // file but leaves the now-empty bundle directory behind.
+        // Clean uninstall prunes the bundle directory as well: the
+        // prune is limited to an empty dir, so no residual may remain.
         const bundleAbs = path.join(dir,
           '.scopegrain/bundles/sg639-synthetic-pack');
-        const residual = fs.existsSync(bundleAbs)
-          ? fs.readdirSync(bundleAbs) : [];
-        assert.deepEqual(residual, [],
-          'no bundle files may remain after clean uninstall');
+        assert.equal(fs.existsSync(bundleAbs), false,
+          'bundle directory must be pruned after clean uninstall');
         assert.equal(loadMounted(ctx).entries.length, 0);
         evidence.packUninstall = {
           deleted: res.deleted,

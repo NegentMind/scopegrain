@@ -1055,6 +1055,21 @@ export function uninstallBundle(ctx, bundleId, { keepFiles = false } = {}) {
         fs.unlinkSync(provAbs);
         deleted.push(`${baseRel}/provenance.json`);
       }
+      // Prune the bundle directory only when nothing is left in it: a
+      // diverged or user file (leftBehind, or any extra file) keeps the
+      // directory and its bytes intact.
+      if (leftBehind.length === 0) {
+        const bundleAbs = resolveInside(
+          ctx.projectRoot, baseRel, 'bundle dir');
+        const bst = lstatOrNull(bundleAbs);
+        if (bst && bst.isDirectory() && !bst.isSymbolicLink()) {
+          try { fs.rmdirSync(bundleAbs); }
+          catch (e) {
+            // ENOTEMPTY: content still inside; ENOENT: already gone.
+            if (e.code !== 'ENOTEMPTY' && e.code !== 'ENOENT') throw e;
+          }
+        }
+      }
     }
     distJournalAppend(ctx, {
       at: new Date().toISOString(), op: 'bundle-uninstall',
