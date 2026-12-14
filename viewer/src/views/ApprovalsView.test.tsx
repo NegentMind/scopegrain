@@ -171,6 +171,51 @@ describe('ApprovalsView history rendering', () => {
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
+  it('keeps aria-controls resolving to the panel while its detail loads (345)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockImplementation(
+      () => new Promise(() => undefined));
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    const row = screen.getByText(APPROVAL_ID.slice(0, 8)).closest('tr');
+    // 734: expansion is exposed by the row's disclosure button.
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute(
+      'aria-controls', `approval-detail-${APPROVAL_ID}`);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(row).not.toHaveAttribute('aria-expanded');
+    // The panel container must exist in every detail state, so the
+    // controls reference never dangles at an absent element.
+    expect(document.getElementById(`approval-detail-${APPROVAL_ID}`))
+      .not.toBeNull();
+  });
+
+  it('keeps aria-controls resolving to the panel when its detail fails (345)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'approval').mockRejectedValue(new Error('boom'));
+    const user = userEvent.setup();
+    renderApprovals();
+
+    await user.click(await screen.findByText(APPROVAL_ID.slice(0, 8)));
+
+    expect(await screen.findByText(/boom/)).toBeInTheDocument();
+    const row = screen.getByText(APPROVAL_ID.slice(0, 8)).closest('tr');
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute(
+      'aria-controls', `approval-detail-${APPROVAL_ID}`);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(row).not.toHaveAttribute('aria-expanded');
+    expect(document.getElementById(`approval-detail-${APPROVAL_ID}`))
+      .not.toBeNull();
+  });
+
   it('renders ids without inert buttons and exposes the full id (BC-VI-014)', async () => {
     vi.spyOn(api, 'approvals').mockResolvedValue({
       approvals: [SUMMARY], malformed: [], truncated: false,

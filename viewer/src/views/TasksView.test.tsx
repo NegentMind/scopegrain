@@ -528,6 +528,9 @@ describe('TasksView pagination (BC-VI-007)', () => {
       name: /Task detail: Alpha task/,
     });
     const row = toggle.closest('tr') as HTMLElement;
+    // 734: the first-cell disclosure is the shared RowDisclosureButton
+    // exported by SelectableRow, not a Tasks-local inline copy.
+    expect(toggle).toHaveAttribute('data-slot', 'row-disclosure');
     // axe aria-conditional-attr (729): no aria-expanded on the <tr>, and
     // the button adds no tab stop — the row roving stop is still the one.
     expect(row).not.toHaveAttribute('aria-expanded');

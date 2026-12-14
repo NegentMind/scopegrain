@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui/card';
@@ -69,9 +69,25 @@ function ApprovalDetail({
       focusAndScroll(cardRef.current);
     }
   }, [a]);
-  if (loading) return <ListSkeleton label={t('common.loading')} />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!a) return null;
+  // The panel container must exist in every state (345, as in Sessions):
+  // the selected row's aria-controls references the region id from the
+  // moment of selection, before the payload resolves and even if it
+  // fails, so the reference never dangles at an absent element.
+  const stateCard = (body: ReactNode) => (
+    <Card
+      id={regionId}
+      role="region"
+      aria-label={id}
+      ref={cardRef}
+      tabIndex={-1}
+      className="mt-4 outline-none"
+    >
+      <CardContent>{body}</CardContent>
+    </Card>
+  );
+  if (loading) return stateCard(<ListSkeleton label={t('common.loading')} />);
+  if (error) return stateCard(<ErrorBox error={error} onRetry={reload} />);
+  if (!a) return stateCard(<EmptyBox>{t('common.none')}</EmptyBox>);
   // The stored record carries answers in `history`: entry 0 is the
   // `created` event, the rest are `answered` (actor/answer/comment).
   // History answered entries win when present; otherwise fall back to
