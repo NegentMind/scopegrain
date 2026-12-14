@@ -183,6 +183,7 @@ export const COMMANDS = {
   'resource diagnose': COMMAND_SPECS['resource diagnose'],
   'resource restore-plan': COMMAND_SPECS['resource restore-plan'],
   'resource restore': COMMAND_SPECS['resource restore'],
+  'resource ecc-convert': COMMAND_SPECS['resource ecc-convert'],
   'catalog legacy': COMMAND_SPECS['catalog legacy'],
   'catalog legacy-show': COMMAND_SPECS['catalog legacy-show'],
   'dist run': COMMAND_SPECS['dist run'],

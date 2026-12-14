@@ -505,6 +505,10 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,
     usage: 'resource restore --project PATH --input FILE [--apply]',
   },
+  'resource ecc-convert': {
+    flags: ['--project', '--config', '--source', '--out', '--apply'], pos: 0,
+    usage: 'resource ecc-convert --project PATH --source DIR [--out FILE [--apply]]',
+  },
   'catalog legacy': {
     flags: [], pos: -1,
     usage: 'catalog legacy [KIND]  (frozen provenance metadata only)',
@@ -900,7 +904,7 @@ const FAMILY_DESCRIPTIONS = {
   approval: 'digest-bound approval records (CAS)',
   methodology: 'methodology gate checks for records',
   catalog: 'resource catalog listing, lookup and integrity',
-  resource: 'catalog resource diagnosis and pinned restore',
+  resource: 'catalog resource diagnosis, pinned restore and ECC conversion',
   dist: 'declarative distribution (bundles, presets, extensions)',
   session: 'bounded session records with token budgets',
   savepoint: 'journaled structured context save points (session continuity)',

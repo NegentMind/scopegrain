@@ -227,6 +227,15 @@ function normDescription(text) {
   return String(text ?? '').replace(/\s+/g, ' ').trim();
 }
 
+// Locale-independent ordering (task 736): ICU collation via localeCompare
+// depends on the runtime locale, so every sorted surface of the plan uses
+// plain code-unit comparison instead. Array#sort's default already does.
+export function compareEccStrings(a, b) {
+  const x = String(a);
+  const y = String(b);
+  return x < y ? -1 : (x > y ? 1 : 0);
+}
+
 function capDescription(text, max) {
   const d = normDescription(text);
   if (d.length <= max) return d;
@@ -839,13 +848,14 @@ export function convertEccSnapshot(options = {}) {
 
   const rows = [];
   const sortedGroups = [...groups.values()].sort((a, b) =>
-    `${a.kind}/${a.raw.toLowerCase()}`.localeCompare(`${b.kind}/${b.raw.toLowerCase()}`));
+    compareEccStrings(`${a.kind}/${a.raw.toLowerCase()}`,
+      `${b.kind}/${b.raw.toLowerCase()}`));
 
   for (const group of sortedGroups) {
     const canons = group.occ.filter((o) => o.root === 'canonical')
-      .sort((a, b) => a.rel.localeCompare(b.rel));
+      .sort((a, b) => compareEccStrings(a.rel, b.rel));
     const copies = group.occ.filter((o) => o.root !== 'canonical')
-      .sort((a, b) => a.rel.localeCompare(b.rel));
+      .sort((a, b) => compareEccStrings(a.rel, b.rel));
     try {
       for (const o of group.occ) o.sha256 = shaOf(o.rel);
     } catch (e) {
@@ -886,7 +896,7 @@ export function convertEccSnapshot(options = {}) {
     // alphabetical or the hold-all variants.
     let winner = canons[0] ?? null;
     if (p.P3_ROOT_DIVERGENT === 'ALFABETICA_PRIMERA') {
-      winner = group.occ.slice().sort((a, b) => a.rel.localeCompare(b.rel))[0];
+      winner = group.occ.slice().sort((a, b) => compareEccStrings(a.rel, b.rel))[0];
     }
     const others = group.occ.filter((o) => o !== winner);
     const translations = others.filter((o) => o.root === 'docs');
@@ -970,7 +980,8 @@ export function convertEccSnapshot(options = {}) {
     }
   }
   excludedSection.sort();
-  conditionedSection.sort((a, b) => String(a.path).localeCompare(String(b.path)));
+  conditionedSection.sort((a, b) =>
+    compareEccStrings(String(a.path), String(b.path)));
 
   // Declared references resolve against catalog + converted set, or the
   // piece fails closed (no dangling dependency is emitted).
@@ -985,7 +996,8 @@ export function convertEccSnapshot(options = {}) {
     finalKeys.get(key).push(row);
   }
   const postDup = [];
-  for (const [key, list] of [...finalKeys].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [key, list] of [...finalKeys]
+    .sort((a, b) => compareEccStrings(a[0], b[0]))) {
     if (list.length < 2) continue;
     postDup.push({ id: key, pieces: list.map((r) => `${r.kind}/${r.raw}`) });
     for (const row of list) {
@@ -1022,7 +1034,8 @@ export function convertEccSnapshot(options = {}) {
   }
   let crossKindPairs = 0;
   const crossKind = [];
-  for (const [id, kinds] of [...byLowerId].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [id, kinds] of [...byLowerId]
+    .sort((a, b) => compareEccStrings(a[0], b[0]))) {
     if (kinds.size < 2) continue;
     const list = [...kinds].sort();
     crossKindPairs += (list.length * (list.length - 1)) / 2;
@@ -1060,11 +1073,12 @@ export function convertEccSnapshot(options = {}) {
     { ecc: 'agent/code-reviewer', sg: 'skill/unified-review', basis: 'contract named pair' },
   ];
 
-  entries.sort((a, b) => `${a.kind}/${a.id}`.localeCompare(`${b.kind}/${b.id}`));
-  renderedFiles.sort((a, b) => a.rel.localeCompare(b.rel));
-  rows.sort((a, b) => `${a.kind}/${a.raw.toLowerCase()}`
-    .localeCompare(`${b.kind}/${b.raw.toLowerCase()}`));
-  nonConvertibles.sort((a, b) => a.path.localeCompare(b.path));
+  entries.sort((a, b) =>
+    compareEccStrings(`${a.kind}/${a.id}`, `${b.kind}/${b.id}`));
+  renderedFiles.sort((a, b) => compareEccStrings(a.rel, b.rel));
+  rows.sort((a, b) => compareEccStrings(`${a.kind}/${a.raw.toLowerCase()}`,
+    `${b.kind}/${b.raw.toLowerCase()}`));
+  nonConvertibles.sort((a, b) => compareEccStrings(a.path, b.path));
 
   const byCategory = {};
   for (const n of nonConvertibles) byCategory[n.category] = (byCategory[n.category] ?? 0) + 1;
@@ -1102,6 +1116,8 @@ export function convertEccSnapshot(options = {}) {
     postTransformDuplicates: postDup.reduce((n, d) => n + d.pieces.length, 0),
     packagedSubagents: packagedSubagents.size,
     noIds: noIds.length,
+    supportFilesSkipped: rows
+      .reduce((n, r) => n + (r.supportSkipped?.length ?? 0), 0),
     onlyNonCanonical: onlyNonCanonical.size,
     contractSemanticPairs: contractSemanticPairs.length,
     byClass,
@@ -1133,10 +1149,11 @@ export function convertEccSnapshot(options = {}) {
         divergences,
         identityMultiRoot,
         onlyNonCanonical: [...onlyNonCanonical.values()]
-          .sort((a, b) => `${a.kind}/${a.raw}`.localeCompare(`${b.kind}/${b.raw}`)),
+          .sort((a, b) => compareEccStrings(`${a.kind}/${a.raw}`,
+            `${b.kind}/${b.raw}`)),
         noIds: noIds.sort(),
         packagedSubagents: [...packagedSubagents]
-          .sort((a, b) => a[0].localeCompare(b[0]))
+          .sort((a, b) => compareEccStrings(a[0], b[0]))
           .map(([id, paths]) => ({ id, paths: paths.sort() })),
         crossKind,
         semanticCandidates: semantic,
@@ -1159,8 +1176,13 @@ function convertOne({
   const licenseState = eccLicenseState(winner.rel);
   const sourceType = classifyEccPath(winner.rel).type;
   const ext = path.posix.extname(winner.rel).toLowerCase();
-  const kind = destinationKind(sourceType, ext);
-  const raw = eccRawId(winner.rel, sourceType);
+  // The id group already names what the piece is. A P3-promoted copy only
+  // changes which bytes win, never the destination kind or the raw id:
+  // deriving them from a host-hidden/docs winning path would make the
+  // alphabetical variant convert nothing (task 736 gap).
+  const kind = TARGET_KIND_SET.has(group.kind)
+    ? group.kind : destinationKind(sourceType, ext);
+  const raw = eccRawId(winner.rel, sourceType) ?? group.raw;
   const base = {
     kind: kind ?? group.kind,
     raw,
@@ -1177,6 +1199,7 @@ function convertOne({
     })),
     translations: translations.map((o) => ({ path: o.rel, locale: o.locale })),
     supportFiles: [],
+    supportSkipped: [],
     references: [],
     locale: null,
     nameMismatch: false,
@@ -1319,19 +1342,64 @@ function convertOne({
   const finalId = resolveFinalId(raw, kind, p, sets, base);
   if (base.error) return { ...base, finalId, locale, nameMismatch, references };
 
-  // Support files travel with a skill id: declarative files only.
+  // Support files travel with a skill id. They pass the same gates as the
+  // primary: declarative nature, license 558, unresolved placeholders and
+  // bounded reads. Policy-classified files are skipped with a reason; a
+  // read failure fails this id closed instead of aborting the conversion.
   const support = [];
+  const supportSkipped = [];
+  const supportFail = (reason, error) => ({
+    ...base,
+    finalId,
+    locale,
+    nameMismatch,
+    references,
+    supportSkipped,
+    reason,
+    error,
+  });
   if (kind === 'skill') {
     const dirRel = path.posix.dirname(winner.rel);
-    for (const rel of listSkillSupport(rootAbs, dirRel, lim).sort()) {
+    let supportPaths;
+    try {
+      supportPaths = listSkillSupport(rootAbs, dirRel, lim)
+        .sort(compareEccStrings);
+    } catch (e) {
+      return supportFail('support-invalid',
+        { code: e.code ?? 'ECC_SUPPORT_FAILED', message: e.message });
+    }
+    for (const rel of supportPaths) {
       if (rel === winner.rel) continue;
       let nat = classifyEccNature(rel);
       if (path.posix.extname(rel) === '') nat = classifyEccNature(rel, sniffHeader(rootAbs, rel));
       if (nat !== 'declarativo') continue;
+      const supportLicense = eccLicenseState(rel);
+      if (supportLicense === 'excluida') {
+        supportSkipped.push({ sourcePath: rel, reason: 'excluded-558' });
+        continue;
+      }
+      if (supportLicense === 'incluida-condicionada-NOTICE'
+          && !noticeSet.has(eccNoticeGroup(rel))) {
+        supportSkipped.push({ sourcePath: rel, reason: 'conditioned-NOTICE' });
+        continue;
+      }
+      let bytes;
+      let text;
+      try {
+        bytes = bytesOf(rel);
+        text = decodeUtf8Strict(bytes, 'ECC_FILE_MALFORMED', rel);
+      } catch (e) {
+        return supportFail('support-invalid',
+          { code: e.code ?? 'ECC_SUPPORT_FAILED', message: e.message });
+      }
+      if (findEccPlaceholder(text) !== null) {
+        supportSkipped.push({ sourcePath: rel, reason: 'placeholder' });
+        continue;
+      }
       support.push({
         sourcePath: rel,
         rel: `resources/${tier}/skills/${finalId}/${path.posix.relative(dirRel, rel)}`,
-        sha256: sha256(bytesOf(rel)),
+        sha256: sha256(bytes),
       });
     }
   }
@@ -1363,6 +1431,7 @@ function convertOne({
     nameMismatch,
     references,
     supportFiles: support,
+    supportSkipped,
     entry,
     rendered,
   };

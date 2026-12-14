@@ -619,6 +619,26 @@ Same plan as `restore-plan`; without `--apply` it returns
 revalidated plan is `create` (`action: 'noop'` when the target already
 matches the pin).
 
+## ECC resource conversion
+
+### resource ecc-convert
+
+`resource ecc-convert --project PATH --source DIR [--out FILE [--apply]]`
+
+Dry-run conversion of a pinned ECC snapshot into Scopegrain resource entries.
+The ECC tree is read as untrusted data (bounded reads, symlinks never
+followed, executable payloads classified and never copied) and the classified
+report is returned: counts (walked files, emitted ids, license-retained
+pieces, placeholders, post-transform duplicates) plus the report sections
+(excluded/conditioned 558 paths, translations, divergences,
+only-non-canonical ids, cross-kind pairs) and the fail-closed errors. The live
+workspace catalog supplies id-collision classes (the owner's P1-P4 answers are
+the defaults). `--out FILE` names a project-relative destination for the
+complete plan (entries, rendered files, rows, report) that the bundle-creation
+step will consume; nothing is written without `--apply` and the file is
+create-only. The converter never writes installation state and never executes
+ECC content.
+
 ## Catalog aliases
 
 Aliases are single-token verbs resolved at dispatch against the

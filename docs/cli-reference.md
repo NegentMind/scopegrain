@@ -627,6 +627,26 @@ Mismo plan que `restore-plan`; sin `--apply` devuelve `mode: 'dry-run'`
 y con `--apply` crea el archivo solo cuando el plan revalidado es
 `create` (`action: 'noop'` si el destino ya coincide con el pin).
 
+## Conversion de recursos ECC
+
+### resource ecc-convert
+
+`resource ecc-convert --project PATH --source DIR [--out FILE [--apply]]`
+
+Dry-run de conversion de un snapshot ECC fijado a entradas de recursos
+Scopegrain. Lee el arbol ECC como dato no confiable (lecturas acotadas,
+symlinks nunca seguidos, payloads ejecutables clasificados y no copiados) y
+devuelve el informe clasificado: conteos (ficheros recorridos, ids emitidos,
+piezas retenidas por licencia, placeholders, duplicados post-transformacion)
+mas las secciones del informe (rutas excluidas/condicionadas 558, traducciones,
+divergencias, ids solo-no-canonicos, pares cross-kind) y los errores
+fail-closed. El catalogo vivo del workspace aporta las clases de colision de
+ids (las respuestas del owner P1-P4 son los defaults). `--out FILE` nombra un
+destino relativo al proyecto para el plan completo (entradas, ficheros
+renderizados, filas, informe) que consumira el paso de creacion de bundles; no
+se escribe nada sin `--apply` y el fichero es create-only. El converter nunca
+escribe estado de instalacion ni ejecuta contenido ECC.
+
 ## Alias de catalogo
 
 Los alias son verbos de un token resueltos en dispatch contra el

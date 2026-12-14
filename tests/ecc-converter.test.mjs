@@ -12,10 +12,13 @@ import { loadCatalog } from '../src/core/catalog.mjs';
 import {
   ECC_CONDITIONED_PATHS, ECC_EXCLUDED_PATHS, ECC_NON_CONVERTIBLE_CATEGORIES,
   ECC_PARAM_DEFAULTS, ECC_TARGET_KINDS, catalogIdSets, classifyEccNature,
-  classifyEccPath, convertEccSnapshot, eccLicenseState, eccNamespaceId,
-  eccNoticeGroup, findEccPlaceholder, parseEccFrontmatter,
+  classifyEccPath, compareEccStrings, convertEccSnapshot, eccLicenseState,
+  eccNamespaceId, eccNoticeGroup, findEccPlaceholder, parseEccFrontmatter,
 } from '../src/core/ecc-converter.mjs';
-import { cleanup, makeTempDir, writeFile } from './helpers.mjs';
+import { run } from '../src/cli.mjs';
+import {
+  bootstrappedMiniCtx, cleanup, fakeIO, makeTempDir, trySymlink, writeFile,
+} from './helpers.mjs';
 
 const dirs = [];
 test.after(() => { for (const d of dirs) cleanup(d); });
@@ -571,4 +574,218 @@ test('converted entries load through the existing Scopegrain catalog', () => {
     'agent/alpha', 'prompt/dev', 'rule/common-style', 'skill/beta',
   ]);
   assert.equal(loaded.integrity, 'installation');
+});
+
+// ---- task 736: declared gaps from the 566 review ------------------------
+
+test('symlinks in the snapshot are counted, never followed', () => {
+  const outside = eccTree({ 'skills/outside/SKILL.md': skillMd('outside') });
+  const root = eccTree({ 'agents/alpha.md': agentMd('alpha') });
+  const linked = trySymlink(outside, path.join(root, 'skills'));
+  if (!linked) return; // filesystem without junction support
+  const plan = convert(root);
+  assert.equal(plan.report.counts.symlinks, 1);
+  assert.deepEqual(plan.entries.map((e) => `${e.kind}/${e.id}`), [
+    'agent/alpha',
+  ]);
+  // Nothing under the link was read: the outside skill is not a candidate.
+  assert.ok(!plan.rows.some((r) => r.raw === 'outside'));
+  // The source root itself must resolve to a real directory, never a link.
+  assert.throws(
+    () => convertEccSnapshot({ sourceRoot: path.join(root, 'skills') }),
+    (e) => e.code === 'ECC_SOURCE_INVALID');
+});
+
+test('the bounded walk fails closed at every limit', () => {
+  const root = eccTree({
+    'agents/a.md': agentMd('a'),
+    'agents/b.md': agentMd('b'),
+    'skills/deep/x/SKILL.md': skillMd('deep'),
+  });
+  const isCode = (code) => (e) => e && e.code === code;
+  assert.throws(() => convert(root, { limits: { maxFiles: 2 } }),
+    isCode('ECC_SNAPSHOT_TOO_LARGE'));
+  assert.throws(() => convert(root, { limits: { maxDepth: 1 } }),
+    (e) => e.code === 'ECC_SNAPSHOT_TOO_LARGE' && /max depth/.test(e.message));
+  assert.throws(() => convert(root, { limits: { maxDirEntries: 1 } }),
+    (e) => e.code === 'ECC_SNAPSHOT_TOO_LARGE' && /entries/.test(e.message));
+  for (const bad of [0, -1, 1.5, 'x']) {
+    assert.throws(() => convert(root, { limits: { maxFiles: bad } }),
+      isCode('INVALID_VALUE'), `limit ${bad}`);
+  }
+  const plan = convert(root, {
+    limits: { maxFiles: 10, maxDepth: 5, maxDirEntries: 10 },
+  });
+  assert.equal(plan.report.counts.walkedFiles, 3);
+});
+
+test('P3 governs ids that exist only in non-canonical roots', () => {
+  const hidden = skillMd('gamma', 'Hidden copy.');
+  const translated = skillMd('gamma', 'Translated copy.');
+  const root = eccTree({
+    '.agents/skills/gamma/SKILL.md': hidden,
+    'docs/ja-JP/skills/gamma/SKILL.md': translated,
+  });
+  const held = convert(root);
+  assert.equal(held.entries.length, 0);
+  assert.deepEqual(held.report.sections.onlyNonCanonical, [{
+    kind: 'skill', raw: 'gamma',
+    copies: [
+      { path: '.agents/skills/gamma/SKILL.md', root: 'host-hidden',
+        locale: null, sha256: sha(hidden) },
+      { path: 'docs/ja-JP/skills/gamma/SKILL.md', root: 'docs',
+        locale: 'ja-JP', sha256: sha(translated) },
+    ],
+  }]);
+  // The hold-all variant keeps the same posture.
+  const holdAll = convert(root, { params: { P3_ROOT_DIVERGENT: 'NINGUNA_HASTA_597' } });
+  assert.equal(holdAll.entries.length, 0);
+  assert.equal(holdAll.report.sections.onlyNonCanonical.length, 1);
+  // The alphabetical variant is the only one that promotes a copy, and the
+  // group stays reported either way.
+  const promoted = convert(root,
+    { params: { P3_ROOT_DIVERGENT: 'ALFABETICA_PRIMERA' } });
+  assert.deepEqual(promoted.entries.map((e) => e.id), ['gamma']);
+  assert.equal(promoted.rows[0].sourcePath, '.agents/skills/gamma/SKILL.md');
+  assert.equal(promoted.report.sections.onlyNonCanonical.length, 1);
+});
+
+test('skill support files pass the same gates as the primary', () => {
+  const outside = eccTree({ 'payload.md': '# Outside\n' });
+  const root = eccTree({
+    'skills/gated/SKILL.md': skillMd('gated'),
+    'skills/gated/references/ok.md': '# Ok\n',
+    'skills/gated/references/template.md': 'Use {{ args }}.\n',
+    'skills/gated/scripts/run.sh': 'echo hi\n',
+  });
+  const linked = trySymlink(outside,
+    path.join(root, 'skills', 'gated', 'references', 'linked'));
+  const plan = convert(root);
+  const row = plan.rows.find((r) => r.raw === 'gated');
+  assert.deepEqual(row.supportFiles.map((s) => s.sourcePath),
+    ['skills/gated/references/ok.md']);
+  // A support file carrying an unresolved marker never travels silently.
+  assert.deepEqual(row.supportSkipped, [{
+    sourcePath: 'skills/gated/references/template.md', reason: 'placeholder',
+  }]);
+  assert.equal(plan.report.counts.supportFilesSkipped, 1);
+  // An executable support file is payload, already reported as such.
+  assert.ok(plan.nonConvertibles.some((n) =>
+    n.path === 'skills/gated/scripts/run.sh'
+    && n.category === 'skill-embedded-executable'));
+  // A linked support directory is never descended (when links are allowed).
+  if (linked) {
+    assert.ok(!row.supportFiles.some((s) => s.sourcePath.includes('linked')));
+    assert.ok(!row.supportSkipped.some((s) => s.sourcePath.includes('linked')));
+  }
+});
+
+test('an unreadable support file fails the skill closed, not the whole conversion', () => {
+  const root = eccTree({
+    'agents/fine.md': agentMd('fine'),
+    'skills/bounded/SKILL.md': skillMd('bounded'),
+    'skills/bounded/references/big.md': `# Big\n\n${'x'.repeat(4096)}\n`,
+  });
+  const plan = convert(root, { limits: { maxFileBytes: 1024 } });
+  assert.deepEqual(plan.entries.map((e) => e.id), ['fine']);
+  const row = plan.rows.find((r) => r.raw === 'bounded');
+  assert.equal(row.entry, null);
+  assert.equal(row.reason, 'support-invalid');
+  assert.equal(row.error.code, 'ECC_FILE_TOO_LARGE');
+  assert.ok(plan.errors.some((e) => e.code === 'ECC_FILE_TOO_LARGE'));
+});
+
+test('ordering is exact code-unit order, not ICU collation', () => {
+  // ICU collation puts 'alpha' before 'Zeta'; code-unit order puts the
+  // uppercase 'Z' (90) before the lowercase 'a' (97).
+  assert.equal(compareEccStrings('Zeta', 'alpha'), -1);
+  assert.equal(compareEccStrings('alpha', 'Zeta'), 1);
+  assert.equal(compareEccStrings('a', 'a'), 0);
+  const root = eccTree({
+    'agents/alpha.md': agentMd('alpha'),
+    'agents/Zeta.md': agentMd('Zeta'),
+    'agents/beta.md': agentMd('beta'),
+  });
+  const plan = convert(root);
+  // Literal expectation over the id sort (case preserved).
+  assert.deepEqual(plan.entries.map((e) => e.id), ['Zeta', 'alpha', 'beta']);
+  // Structural guard: no locale-dependent comparison may creep back in.
+  const source = fs.readFileSync(
+    new URL('../src/core/ecc-converter.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\.localeCompare\(/);
+});
+
+test('resource ecc-convert previews the classified report and writes the plan with --apply', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  dirs.push(dir);
+  // One workspace-snapshot entry so the command binds the live catalog.
+  writeFile(dir, '.scopegrain/resources/skills/base-skill/SKILL.md', '# Base\n');
+  writeFile(dir, '.scopegrain/catalog.json', `${JSON.stringify({
+    schemaVersion: 2,
+    entries: [{
+      kind: 'skill', id: 'base-skill', description: 'Base skill.',
+      path: 'resources/skills/base-skill/SKILL.md', sha256: sha('# Base\n'),
+    }],
+    aliases: [],
+  }, null, 2)}\n`);
+  const ecc = eccTree({
+    'agents/probe-736.md': agentMd('probe-736'),
+    'commands/probe-736-cmd.md': commandMd('A probe command.'),
+    'scripts/run.js': 'export default 1;\n',
+  });
+  const io = fakeIO();
+  assert.equal(await run(
+    ['resource', 'ecc-convert', '--project', dir, '--source', ecc], io), 0);
+  const preview = JSON.parse(io.out.stdout.at(-1));
+  assert.equal(preview.mode, 'dry-run');
+  assert.equal(preview.applied, false);
+  assert.equal(preview.source.root, path.resolve(ecc));
+  assert.equal(preview.summary.emitted, 2);
+  assert.equal(preview.report.counts.walkedFiles, 3);
+  assert.equal(preview.params.P1_PRECEDENCE, 'SG_GANA_NAMESPACIA');
+  assert.deepEqual(preview.errors, []);
+
+  const outRel = '.scopegrain/reports/ecc-plan-736.json';
+  const outAbs = path.join(dir, ...outRel.split('/'));
+  const io2 = fakeIO();
+  assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
+    '--source', ecc, '--out', outRel], io2), 0);
+  const planned = JSON.parse(io2.out.stdout.at(-1));
+  assert.equal(planned.out, outRel);
+  assert.ok(planned.bytes > 0);
+  assert.match(planned.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(fs.existsSync(outAbs), false); // preview never writes
+
+  const io3 = fakeIO();
+  assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
+    '--source', ecc, '--out', outRel, '--apply'], io3), 0);
+  const applied = JSON.parse(io3.out.stdout.at(-1));
+  assert.equal(applied.mode, 'applied');
+  assert.equal(applied.applied, true);
+  assert.equal(applied.sha256, planned.sha256);
+  const plan = JSON.parse(fs.readFileSync(outAbs, 'utf8'));
+  assert.equal(plan.schemaVersion, 1);
+  assert.deepEqual(plan.entries.map((e) => `${e.kind}/${e.id}`), [
+    'agent/probe-736', 'command/probe-736-cmd',
+  ]);
+  assert.equal(plan.files.length, 2);
+  assert.ok(Array.isArray(plan.rows));
+  assert.ok(Array.isArray(plan.report.sections.excluded));
+
+  // Create-only: a second apply never overwrites the existing plan.
+  const io4 = fakeIO();
+  assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
+    '--source', ecc, '--out', outRel, '--apply'], io4), 1);
+  assert.equal(JSON.parse(io4.out.stderr.at(-1)).error.code, 'CONFLICT');
+
+  // The plan destination stays inside the project root.
+  const io5 = fakeIO();
+  assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
+    '--source', ecc, '--out', '../escape.json', '--apply'], io5), 1);
+  assert.equal(JSON.parse(io5.out.stderr.at(-1)).error.code, 'INVALID_PATH');
+
+  // --apply without --out is a usage error (nothing to write).
+  const io6 = fakeIO();
+  assert.equal(await run(['resource', 'ecc-convert', '--project', dir,
+    '--source', ecc, '--apply'], io6), 2);
 });
