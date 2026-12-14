@@ -33,7 +33,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { lstatOrNull } from '../core/fsx.mjs';
 
-export const DEFAULT_SCAN_CACHE_TTL_MS = 2000;
+// 743: the viewer polls its fast-moving endpoints every 10 s
+// (viewer/src/components/viz.tsx, usePoll default). A TTL at or below that
+// never serves the next poll - the 549 default of 2 s made every burst a
+// full rescan - so the default sits just above one poll with margin for a
+// slow burst. The fingerprint is the freshness mechanism for real store
+// changes (records are replaced atomically, logs appended); the TTL is only
+// the backstop for edits the fingerprint cannot see, and stays near one
+// poll so such an edit cannot hide for long.
+export const DEFAULT_SCAN_CACHE_TTL_MS = 12000;
 const DEFAULT_MAX_ENTRIES = 64;
 
 // Directory fingerprint over a list of specs. Each spec is either
@@ -134,18 +142,24 @@ export function createScanCache(options = {}) {
     : DEFAULT_MAX_ENTRIES;
   const now = typeof options.now === 'function' ? options.now : Date.now;
   const entries = new Map();
+  // Hit/miss counters are diagnostics only (743 tests assert that a repeated
+  // poll read is served from the cache and a store change is not).
+  let hits = 0;
+  let misses = 0;
 
   function getOrCompute(key, fingerprint, compute) {
     if (ttlMs > 0) {
       const hit = entries.get(key);
       if (hit && hit.fingerprint === fingerprint
           && now() - hit.at < ttlMs) {
+        hits += 1;
         // Refresh recency so hot keys survive eviction.
         entries.delete(key);
         entries.set(key, hit);
         return clonePayload(hit.value);
       }
     }
+    misses += 1;
     const value = compute();
     if (ttlMs > 0) {
       entries.delete(key);
@@ -163,5 +177,7 @@ export function createScanCache(options = {}) {
     getOrCompute,
     clear: () => entries.clear(),
     get size() { return entries.size; },
+    get hits() { return hits; },
+    get misses() { return misses; },
   });
 }

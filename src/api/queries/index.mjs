@@ -21,7 +21,7 @@ import {
 import { getTask, listTasks } from '../../core/tasks.mjs';
 import { suggestTaskLinks } from '../../core/link-suggest.mjs';
 import {
-  readStructureIndex, structureGraphDeclaration,
+  readStructureIndex, structureGraphDeclaration, structureIndexRel,
 } from '../../discovery/structure.mjs';
 import { srcStamp } from '../stamp.mjs';
 import { createScanCache, fingerprintPaths } from '../scan-cache.mjs';
@@ -550,6 +550,33 @@ export function createApiQueries(ctx, options = {}) {
     resolveInside(ctx.projectRoot, ctx.config.paths.tasks, 'paths.tasks');
   const plansDirAbs = () =>
     resolveInside(ctx.projectRoot, ctx.config.paths.plans, 'paths.plans');
+  const memoryDirAbs = () =>
+    resolveInside(ctx.projectRoot, ctx.config.paths.memory, 'paths.memory');
+
+  // 743: the four endpoints GraphView polls every 10 s derive from these
+  // stores. Records are persisted by atomic rename, so the directory
+  // fingerprint (mtime + entry names) sees every record write at once;
+  // worklogs are appended in place, so their files are statted directly;
+  // the structure index is one file.
+  const tasksSpec = () => ({ dir: tasksDirAbs(), exts: ['.json'] });
+  const plansSpec = () => ({ dir: plansDirAbs(), exts: ['.json'] });
+  const graphFileSpecs = () => {
+    const memoryAbs = memoryDirAbs();
+    return [
+      tasksSpec(),
+      plansSpec(),
+      // goals is read whole (active + archive segments); progress and
+      // activity by tail. The dirs catch creates/rotations, the file stats
+      // catch in-place appends.
+      { dir: memoryAbs, exts: ['.jsonl'] },
+      { dir: path.join(memoryAbs, 'archive'), exts: ['.jsonl'] },
+      { file: path.join(memoryAbs, 'goals.jsonl') },
+      { file: path.join(memoryAbs, 'progress.jsonl') },
+      { file: path.join(memoryAbs, 'activity.jsonl') },
+      { file: resolveInside(stateRootAbs(), structureIndexRel(ctx),
+        'structure index') },
+    ];
+  };
 
   const stateDirRel = (rel) =>
     `${ctx.config.paths.state}/${rel}`;
@@ -711,6 +738,12 @@ export function createApiQueries(ctx, options = {}) {
   // record — read-only hints for `task link --apply` (see
   // src/core/link-suggest.mjs for the heuristic contract).
   function linkSuggestions() {
+    // 743: polled by GraphView; the pair of store scans is coalesced.
+    return scanCache.getOrCompute('link-suggest',
+      fingerprint([tasksSpec(), plansSpec()]), linkSuggestionsScan);
+  }
+
+  function linkSuggestionsScan() {
     const { tasks: all } = listTasks(ctx);
     const { plans: allPlans } = listPlans(ctx);
     const suggestions = suggestTaskLinks({ tasks: all, plans: allPlans });
@@ -1004,7 +1037,16 @@ export function createApiQueries(ctx, options = {}) {
     };
   }
 
-  function plans({ limit, offset } = {}) {
+  function plans(listOptions = {}) {
+    // 743: polled by GraphView. The response (readiness + member breakdown
+    // per page) is derived from the plan and task stores, so one cached
+    // scan serves every poll until either store changes.
+    const key = `plans:${listOptions.limit ?? 'all'}:${listOptions.offset ?? 0}`;
+    return scanCache.getOrCompute(key,
+      fingerprint([tasksSpec(), plansSpec()]), () => plansPage(listOptions));
+  }
+
+  function plansPage({ limit, offset } = {}) {
     const { plans: found, malformed } = listPlans(ctx);
     const page = limit === undefined
       ? found : found.slice(offset, offset + limit);
@@ -1436,15 +1478,14 @@ export function createApiQueries(ctx, options = {}) {
   // (taskMetrics), the journal operations (outcome snapshots, one level
   // deep) and the outcomes worklog (live file + archive segments).
   function metrics() {
-    const memoryDirAbs = resolveInside(ctx.projectRoot,
-      ctx.config.paths.memory, 'paths.memory');
+    const memoryAbs = memoryDirAbs();
     const specs = [
       { dir: tasksDirAbs(), exts: ['.json'] },
       { dir: sessionsDirAbs(ctx), exts: ['.json'] },
       { dir: journalOpsDirAbs(), depth: 1 },
       { dir: journalArchiveOpsDirAbs(), depth: 1 },
-      { dir: memoryDirAbs, namePrefix: 'outcomes' },
-      { dir: path.join(memoryDirAbs, 'archive'), namePrefix: 'outcomes' },
+      { dir: memoryAbs, namePrefix: 'outcomes' },
+      { dir: path.join(memoryAbs, 'archive'), namePrefix: 'outcomes' },
     ];
     return scanCache.getOrCompute('metrics', fingerprint(specs), metricsScan);
   }
@@ -2154,7 +2195,17 @@ export function createApiQueries(ctx, options = {}) {
   // `matched`/`indexed` is null.
   const FILES_PER_TASK_CAP = 200;
   const SCOPE_SAMPLE_CAP = 10;
-  function graphFiles({ limit, offset }) {
+  function graphFiles(listOptions) {
+    // 743: polled by GraphView (one page of 500). Everything the page
+    // derives from - task/plan records, worklogs, goals and the structure
+    // index - is in the fingerprint, so a poll after a store change is
+    // fresh and an idle poll is a hit.
+    const key = `graph-files:${listOptions.limit}:${listOptions.offset}`;
+    return scanCache.getOrCompute(key,
+      fingerprint(graphFileSpecs()), () => graphFilesScan(listOptions));
+  }
+
+  function graphFilesScan({ limit, offset }) {
     let index = null;
     try {
       index = readStructureIndex(ctx);
@@ -2310,5 +2361,9 @@ export function createApiQueries(ctx, options = {}) {
     catalogDocWrite, writeToken: writeTokenHandout, verifyCommands,
     vantadb, workflow, checklists, constitution, activeTask,
     graphFiles, rulesIndex, linkSuggestions,
+    // Diagnostics only (not routed): the 743 tests assert cache hits.
+    cacheStats: () => ({
+      size: scanCache.size, hits: scanCache.hits, misses: scanCache.misses,
+    }),
   });
 }
