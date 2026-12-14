@@ -42,7 +42,9 @@ const DEP_KIND = {
   agents: 'agent', skills: 'skill', rules: 'rule', references: 'reference',
   prompts: 'prompt', mcps: 'mcp',
 };
-const ID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+// Exported for the ECC converter (566), which must validate every final id
+// against the same grammar the catalog enforces.
+export const ID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 // Per-kind required component folder; skills may also live in templates/.
 const KIND_DIR = {
   command: 'commands', agent: 'agents', skill: 'skills', rule: 'rules',
