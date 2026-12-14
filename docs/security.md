@@ -238,6 +238,53 @@ el código y está fijada por `tests/airgap.test.mjs`.
    credenciales del helper Devin. La suite completa
    (`npm test`) debe pasar igual en una VPC sin salida.
 
+## Identidad federada (OIDC/OAuth): se consume, nunca se emite
+
+Scopegrain no es un IdP ni emite tokens: consume la identidad que el IdP del
+cliente ya emite. `policy/operation-limits.json` declara el bloque
+`federatedIdentity` con `mode` (`local` | `oidc`), la allowlist cerrada de
+`algorithms` (`RS256`, `ES256`, `EdDSA`), `clockSkewSeconds`, el nombre del
+claim de grupos (`groupsClaim`) y el `groupRoleMapping` hacia los roles
+existentes (`author`, `reviewer`, `owner`). El defecto es `mode: "local"` con
+mapeo vacío: no hay IdP configurado.
+
+**Verificación offline y fail-closed.** `src/core/evidence.mjs` expone
+`verifyFederatedIdToken`, que verifica la firma de un ID token contra un JWKS
+inyectado por el anfitrión/operador (el núcleo nunca lo descarga), con
+allowlist de algoritmos (sin `none` ni HMAC), `kid` obligatorio, rechazo de
+claves embebidas (`jku`/`jwk`/`x5u`), de `crit` y de material privado en el
+JWKS, y comprobación exacta de `iss`, `aud` (y `azp`), `exp`, `nbf`, `iat`,
+`nonce` y `sub`. `validateOidcDiscovery` valida el documento de discovery
+aportado (issuer y `jwks_uri` https, algoritmos del IdP intersectados con la
+allowlist) sin hacer la petición. `mapGroupsToPolicyRoles` mapea grupos
+exactos a roles: un grupo pertenece a un solo rol y un grupo desconocido no
+concede nada.
+
+**Qué se registra y qué no.** Solo se registran claims normalizados y un
+`tokenDigest` sha256: nunca el token, un secreto ni credenciales del IdP. La
+attestation registrada es `identity: {source: "declared"}` en modo local, o
+`identity: {source: "oidc", issuer, subject, audience, groups, roles,
+algorithm, keyId, expiresAt, verifiedAt, tokenDigest}`. Sigue siendo una
+attestation: `authenticatesEvidence` permanece `false`, porque la firma se
+comprueba contra claves que aporta el operador y no prueba quién está detrás
+de la sesión del anfitrión. `review.identity` exige `schemaVersion: 2`; las
+reviews legacy sin `identity` siguen siendo válidas.
+
+**Criterio de aceptación enterprise.** Un despliegue enterprise se acepta
+cuando: (1) el documento de discovery y el JWKS del IdP del cliente los
+aporta el anfitrión/operador por un canal confiable (fichero, secreto
+montado o adaptador del host), nunca el núcleo; (2) `federatedIdentity`
+declara `mode: "oidc"`, la allowlist de algoritmos y el `groupRoleMapping`
+revisados, y el anfitrión fija `issuer`/`audience` del tenant; (3) un token
+válido del IdP se verifica offline y mapea a al menos un rol, mientras que
+uno inválido, expirado o de issuer/audiencia ajenos falla cerrado; (4) la
+evidencia registrada no contiene tokens ni credenciales; (5) el modo local
+sin IdP registra `declared` y nunca finge autenticación; y (6)
+`authenticatesEvidence` sigue siendo `false` y la decisión humana sigue
+siendo la confianza final. Quedan fuera: la elección de proveedor de IdP,
+las credenciales reales del tenant y el cableado del host hacia approvals;
+son decisiones del owner.
+
 ## Lo que el codigo NO garantiza
 
 - **Markdown no es enforcement.** Las instrucciones generadas son

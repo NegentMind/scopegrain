@@ -34,6 +34,17 @@
   "extraContractPaths": [
     "resources/manifest.json"
   ],
+  "federatedIdentity": {
+    "mode": "local",
+    "algorithms": ["RS256", "ES256", "EdDSA"],
+    "clockSkewSeconds": 60,
+    "groupsClaim": "groups",
+    "groupRoleMapping": {
+      "author": [],
+      "reviewer": [],
+      "owner": []
+    }
+  },
   "budgetMeasures": "explicitly-recorded-operations-only",
   "tokenMeasures": "self-reported-unverified",
   "executesProjectCommands": false,

@@ -243,6 +243,50 @@ the code and pinned by `tests/airgap.test.mjs`.
    without credentials from the Devin helper. The full suite
    (`npm test`) must pass the same way in an egress-free VPC.
 
+## Federated identity (OIDC/OAuth): consumed, never issued
+
+Scopegrain is not an IdP and never issues tokens: it consumes the identity the
+client's IdP already issues. `policy/operation-limits.json` declares the
+`federatedIdentity` block with `mode` (`local` | `oidc`), the closed
+`algorithms` allowlist (`RS256`, `ES256`, `EdDSA`), `clockSkewSeconds`, the
+groups claim name (`groupsClaim`) and the `groupRoleMapping` onto the existing
+roles (`author`, `reviewer`, `owner`). The default is `mode: "local"` with an
+empty mapping: no IdP configured.
+
+**Offline, fail-closed verification.** `src/core/evidence.mjs` exposes
+`verifyFederatedIdToken`, which verifies an ID token signature against a JWKS
+injected by the host/operator (the core never downloads it), with an
+algorithm allowlist (no `none`, no HMAC), a mandatory `kid`, rejection of
+embedded keys (`jku`/`jwk`/`x5u`), `crit`, and private material in the JWKS,
+and exact checks of `iss`, `aud` (and `azp`), `exp`, `nbf`, `iat`, `nonce` and
+`sub`. `validateOidcDiscovery` validates the supplied discovery document
+(https issuer and `jwks_uri`, IdP algorithms intersected with the allowlist)
+without making the request. `mapGroupsToPolicyRoles` maps exact groups to
+roles: one group belongs to one role and an unknown group grants nothing.
+
+**What is recorded and what is not.** Only normalized claims and a sha256
+`tokenDigest` are recorded: never the token, a secret or IdP credentials. The
+recorded attestation is `identity: {source: "declared"}` in local mode, or
+`identity: {source: "oidc", issuer, subject, audience, groups, roles,
+algorithm, keyId, expiresAt, verifiedAt, tokenDigest}`. It remains an
+attestation: `authenticatesEvidence` stays `false`, because the signature is
+checked against keys the operator supplies and does not prove who is behind
+the host session. `review.identity` requires `schemaVersion: 2`; legacy
+reviews without `identity` stay valid.
+
+**Enterprise acceptance criterion.** An enterprise deployment is accepted
+when: (1) the client IdP's discovery document and JWKS are supplied by the
+host/operator through a trusted channel (file, mounted secret or host
+adapter), never by the core; (2) `federatedIdentity` declares `mode: "oidc"`,
+the reviewed algorithm allowlist and `groupRoleMapping`, and the host pins the
+tenant `issuer`/`audience`; (3) a valid IdP token verifies offline and maps to
+at least one role, while an invalid, expired or foreign-issuer/audience one
+fails closed; (4) recorded evidence contains no tokens or credentials; (5)
+local mode without an IdP records `declared` and never fakes authentication;
+and (6) `authenticatesEvidence` stays `false` and the human decision remains
+the final trust. Out of scope: IdP vendor choice, real tenant credentials and
+host wiring into approvals; those are owner decisions.
+
 ## What the code does NOT guarantee
 
 - **Markdown is not enforcement.** Generated instructions are
