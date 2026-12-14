@@ -23,6 +23,7 @@ import { useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, SortOrderToggle } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import {
+  RowDisclosureButton,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -133,12 +134,20 @@ export function ReportsView() {
                     selected={selected === name}
                     onSelect={() => setSelected(name)}
                     tabIndex={i === stopIdx ? 0 : -1}
-                    aria-expanded={selected === name}
-                    aria-controls={
-                      selected === name ? REPORT_DETAIL_ID : undefined
-                    }
                   >
-                    <TableCell className="font-mono text-xs">{name}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {/* 734: disclosure on a real button, not on the
+                          <tr> (axe aria-conditional-attr); tabIndex -1
+                          keeps the 448 roving stop on the row. */}
+                      <RowDisclosureButton
+                        expanded={selected === name}
+                        controls={selected === name ? REPORT_DETAIL_ID : undefined}
+                        label={`${name} — ${t('reports.detail')}`}
+                        onToggle={() => setSelected(name)}
+                      >
+                        {name}
+                      </RowDisclosureButton>
+                    </TableCell>
                   </SelectableRow>
                 ))}
               </TableBody>

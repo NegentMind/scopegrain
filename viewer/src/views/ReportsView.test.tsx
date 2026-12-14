@@ -195,15 +195,19 @@ describe('ReportsView malformed surfacing', () => {
     expect(await screen.findByText('database')).toBeInTheDocument();
     const detail = document.getElementById('report-detail');
     expect(detail).not.toBeNull();
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(row).toHaveAttribute('aria-controls', 'report-detail');
+    // 734: expansion is exposed by the row's disclosure button, not by
+    // the <tr> (axe aria-conditional-attr).
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAttribute('aria-controls', 'report-detail');
+    expect(row).not.toHaveAttribute('aria-expanded');
     await waitFor(() => expect(document.activeElement).toBe(detail));
 
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(document.activeElement).toBe(row));
     expect(screen.queryByText('database')).not.toBeInTheDocument();
-    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('recovers the first-row tab stop when a reload removes the selected report (345)', async () => {
@@ -240,7 +244,10 @@ describe('ReportsView malformed surfacing', () => {
     expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
     expect(rows[0].tabIndex).toBe(0);
     expect(rows[0].id).toBe(`report-row-${jan}`);
-    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    // 734: no aria-expanded on the <tr>; the disclosure button carries it.
+    expect(rows[0]).not.toHaveAttribute('aria-expanded');
+    expect(rows[0].querySelector('[data-slot="row-disclosure"]'))
+      .toHaveAttribute('aria-expanded', 'false');
     for (const el of document.querySelectorAll('[aria-controls]')) {
       expect(document.getElementById(el.getAttribute('aria-controls') as string))
         .not.toBeNull();

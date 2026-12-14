@@ -43,6 +43,7 @@ import {
 } from '@/components/StatusBits';
 import {
   hasRecentRovingIntent,
+  RowDisclosureButton,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -222,19 +223,28 @@ export function ArtifactsView() {
                         <SelectableRow
                           key={a.id}
                           id={`artifact-row-${a.id}`}
-                          aria-expanded={sel?.type === 'artifact' && sel.id === a.id}
-                          aria-controls={
-                            sel?.type === 'artifact' && sel.id === a.id
-                              ? 'artifact-detail'
-                              : undefined
-                          }
                           selected={sel?.type === 'artifact' && sel.id === a.id}
                           onSelect={() => setSel({ type: 'artifact', id: a.id })}
                           tabIndex={i === stopIdx ? 0 : -1}
                           className="animate-in fade-in-50 duration-200"
                         >
                           <TableCell className="whitespace-nowrap">
-                            <ShortId id={a.id} />
+                            {/* 734: disclosure on a real button, not on
+                                the <tr> (axe aria-conditional-attr);
+                                tabIndex -1 keeps the 448 roving stop on
+                                the row. */}
+                            <RowDisclosureButton
+                              expanded={sel?.type === 'artifact' && sel.id === a.id}
+                              controls={
+                                sel?.type === 'artifact' && sel.id === a.id
+                                  ? 'artifact-detail'
+                                  : undefined
+                              }
+                              label={`${a.id.slice(0, 8)} — ${t('artifacts.detail')}: ${a.title}`}
+                              onToggle={() => setSel({ type: 'artifact', id: a.id })}
+                            >
+                              <ShortId id={a.id} />
+                            </RowDisclosureButton>
                           </TableCell>
                           <TableCell className="font-medium">{a.title}</TableCell>
                           <TableCell className="whitespace-nowrap font-mono tabular-nums text-xs">

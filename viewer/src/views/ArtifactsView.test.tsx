@@ -393,8 +393,12 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
     expect(detail).not.toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(detail));
     const row = document.getElementById(`artifact-row-${VALID_ARTIFACT.id}`);
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(row).toHaveAttribute('aria-controls', 'artifact-detail');
+    // 734: expansion lives on the row's disclosure button, never on the
+    // <tr> (axe aria-conditional-attr).
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAttribute('aria-controls', 'artifact-detail');
+    expect(row).not.toHaveAttribute('aria-expanded');
 
     await user.keyboard('{Escape}');
 
@@ -403,7 +407,7 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
         screen.queryByRole('heading', { name: 'Valid spec' }),
       ).not.toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toBe(row));
-    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('moves focus into the doc detail on selection and back to its row on Escape', async () => {
@@ -467,8 +471,11 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
     await user.keyboard('{ArrowDown}');
     // Selection roved to the second artifact: expanded row + detail
     // region named after it (the panel body has no title heading).
-    await waitFor(() =>
-      expect(secondRow).toHaveAttribute('aria-expanded', 'true'));
+    // 734: the expansion is on the row's disclosure button.
+    await waitFor(() => expect(
+      secondRow.querySelector('[data-slot="row-disclosure"]'),
+    ).toHaveAttribute('aria-expanded', 'true'));
+    expect(secondRow).not.toHaveAttribute('aria-expanded');
     expect(screen.getByRole('region', { name: /Second spec/ }))
       .toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toBe(secondRow));
@@ -558,7 +565,10 @@ describe('ArtifactsView detail focus (BC-VI-009)', () => {
       document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
     expect(rows[0].tabIndex).toBe(0);
     expect(rows[0].id).toBe(`artifact-row-${VALID_ARTIFACT.id}`);
-    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    // 734: no aria-expanded on the <tr>; the disclosure button carries it.
+    expect(rows[0]).not.toHaveAttribute('aria-expanded');
+    expect(rows[0].querySelector('[data-slot="row-disclosure"]'))
+      .toHaveAttribute('aria-expanded', 'false');
     for (const el of document.querySelectorAll('[aria-controls]')) {
       expect(document.getElementById(el.getAttribute('aria-controls') as string))
         .not.toBeNull();

@@ -77,15 +77,15 @@ export function handleRovingKeys(
 // stays keyboard-reachable when the selection is filtered out (views
 // compute that stop index; see BC-VI-013). Selection state is announced
 // via data-state="selected" (which also paints the selected background
-// through TableRow's own styles) plus aria-expanded/aria-controls from
-// the view; aria-selected is deliberately NOT used because a bare <tr>
-// outside a grid has no row-selection semantics to attach it to.
-// NOTE (729, H1 de la 710): forwarding aria-expanded onto this <tr>
+// through TableRow's own styles); aria-selected is deliberately NOT used
+// because a bare <tr> outside a grid has no row-selection semantics to
+// attach it to.
+// NOTE (729/734, H1 de la 710): forwarding aria-expanded onto this <tr>
 // violates axe aria-conditional-attr — aria-expanded is supported on
-// treegrid rows, not on table rows. TasksView therefore exposes the
-// expansion on a real button in its first cell (tabIndex -1, so the
-// roving stop stays on the row) instead of passing aria-expanded here;
-// new views should follow that pattern rather than forwarding it.
+// treegrid rows, not on table rows. Expansion is exposed on a real
+// RowDisclosureButton inside a cell instead (tabIndex -1, so the 448
+// roving stop stays on the row); this component also strips a stray
+// aria-expanded so the invalid pattern cannot regress silently.
 // Enter/Space activate; arrows move focus and selection together (see
 // handleRovingKeys) and are handled here so button rows can share them.
 export function SelectableRow({
@@ -95,11 +95,19 @@ export function SelectableRow({
   onClick,
   onKeyDown,
   tabIndex,
+  'aria-expanded': ariaExpanded,
   ...props
 }: React.ComponentProps<'tr'> & {
   selected: boolean;
   onSelect: () => void;
 }) {
+  if (import.meta.env.DEV && ariaExpanded !== undefined) {
+    console.warn(
+      'SelectableRow: aria-expanded is not valid on a <tr> (axe '
+      + 'aria-conditional-attr). Render a RowDisclosureButton inside a '
+      + 'cell and keep the roving tab stop on the row instead.',
+    );
+  }
   return (
     <TableRow
       data-slot="selectable-row"
@@ -124,6 +132,55 @@ export function SelectableRow({
       )}
       {...props}
     />
+  );
+}
+
+// Disclosure button for selectable rows (729 TasksView pattern,
+// generalized in 734): the row's expansion lives on this real button
+// inside a cell, never as aria-expanded/aria-controls on the <tr>.
+// tabIndex={-1} adds no tab stop, so the 448 roving contract is intact:
+// the row keeps the single tab stop, arrows/Home/End and Enter/Space are
+// handled by SelectableRow's onKeyDown (a bubbled Enter is
+// preventDefaulted there, so the button's default click never
+// double-fires the toggle), and AT users reach the button through the
+// accessibility tree. stopPropagation keeps the row's own click handler
+// from running the toggle a second time. The accessible name must start
+// with the cell's visible text (axe label-content-name-mismatch).
+export function RowDisclosureButton({
+  expanded,
+  controls,
+  label,
+  onToggle,
+  className,
+  children,
+}: {
+  expanded: boolean;
+  /** Id of the detail region; omit while it is not rendered. */
+  controls?: string;
+  label: string;
+  onToggle: () => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="row-disclosure"
+      tabIndex={-1}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className={cn(
+        'cursor-pointer rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring',
+        className,
+      )}
+    >
+      {children}
+    </button>
   );
 }
 

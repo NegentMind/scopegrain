@@ -37,6 +37,7 @@ import {
   SortOrderToggle,
 } from '@/components/StatusBits';
 import {
+  RowDisclosureButton,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -147,12 +148,21 @@ export function JournalView() {
                     selected={selected === op.operationId}
                     onSelect={() => setSelected(op.operationId)}
                     tabIndex={i === stopIdx ? 0 : -1}
-                    aria-expanded={selected === op.operationId}
-                    aria-controls="journal-detail"
                     className="animate-in fade-in-50 duration-200"
                   >
                     <TableCell className="whitespace-nowrap">
-                      <ShortId id={op.operationId} />
+                      {/* 734: disclosure on a real button, not on the
+                          <tr> (axe aria-conditional-attr); tabIndex -1
+                          keeps the 448 roving stop on the row. The detail
+                          card below is always mounted. */}
+                      <RowDisclosureButton
+                        expanded={selected === op.operationId}
+                        controls="journal-detail"
+                        label={`${op.operationId.slice(0, 8)} — ${t('journal.operation')}`}
+                        onToggle={() => setSelected(op.operationId)}
+                      >
+                        <ShortId id={op.operationId} />
+                      </RowDisclosureButton>
                     </TableCell>
                     <TableCell>
                       <JournalStateBadge state={op.state} />

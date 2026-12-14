@@ -129,9 +129,12 @@ describe('ApprovalsView history rendering', () => {
     await user.keyboard('{ArrowDown}');
 
     // The detail region for the second approval mounts; the region id
-    // is the observable that selection moved.
-    await waitFor(() => expect(rows()[1])
-      .toHaveAttribute('aria-expanded', 'true'));
+    // is the observable that selection moved. 734: the expansion lives
+    // on the disclosure button inside the row, never on the <tr>.
+    await waitFor(() => expect(
+      rows()[1].querySelector('button[aria-controls]'),
+    ).toHaveAttribute('aria-expanded', 'true'));
+    expect(rows()[1]).not.toHaveAttribute('aria-expanded');
     expect(document.getElementById(`approval-detail-${second.id}`))
       .not.toBeNull();
     // Fresh open (BC-VI-009, smoke 434): focus moves into the detail
@@ -176,9 +179,15 @@ describe('ApprovalsView history rendering', () => {
 
     expect(await screen.findByText(APPROVAL_ID.slice(0, 8), { selector: '[aria-hidden="true"]' }))
       .toBeInTheDocument();
-    // No <button> wraps the truncated id (the old TooltipTrigger did).
+    // 734: the truncated id sits inside the row's real disclosure
+    // button (729 pattern) with tabIndex -1, so it is an action with an
+    // accessible name, not an inert focusable trigger, and adds no tab
+    // stop to the 448 roving contract.
     const visible = screen.getByText(APPROVAL_ID.slice(0, 8), { selector: '[aria-hidden="true"]' });
-    expect(visible.closest('button')).toBeNull();
+    const disclosure = visible.closest('button');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure?.tabIndex).toBe(-1);
     // Full id available to assistive tech as sr-only text.
     expect(screen.getByText(APPROVAL_ID, { selector: '.sr-only' }))
       .toBeInTheDocument();

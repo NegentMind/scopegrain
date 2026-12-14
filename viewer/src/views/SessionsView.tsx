@@ -15,6 +15,7 @@ import { usePagedList } from '@/lib/usePagedList';
 import { useLocale, useT } from '@/lib/i18n';
 import { EmptyBox, ErrorBox, ListSkeleton, ShortId, SortOrderToggle, StateBadge } from '@/components/StatusBits';
 import {
+  RowDisclosureButton,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -372,6 +373,14 @@ export function SessionsView() {
   const sessions = list.items;
   const malformed = list.malformed;
   const stopIdx = Math.max(0, sessions.findIndex((s) => s.id === openId));
+  const toggleSession = (id: string) => {
+    if (openId === id) {
+      setOpenId(null);
+      focusRowById(`session-row-${id}`);
+    } else {
+      setOpenId(id);
+    }
+  };
 
   return (
     <div>
@@ -415,20 +424,23 @@ export function SessionsView() {
                     key={s.id}
                     id={`session-row-${s.id}`}
                     selected={openId === s.id}
-                    onSelect={() => {
-                      if (openId === s.id) {
-                        setOpenId(null);
-                        focusRowById(`session-row-${s.id}`);
-                      } else {
-                        setOpenId(s.id);
-                      }
-                    }}
+                    onSelect={() => toggleSession(s.id)}
                     tabIndex={i === stopIdx ? 0 : -1}
-                    aria-expanded={openId === s.id}
-                    aria-controls={openId === s.id ? 'session-detail' : undefined}
                     className="animate-in fade-in-50 duration-200"
                   >
-                    <TableCell className="whitespace-nowrap"><ShortId id={s.id} className="text-foreground" /></TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {/* 734: disclosure on a real button, not on the
+                          <tr> (axe aria-conditional-attr); tabIndex -1
+                          keeps the 448 roving stop on the row. */}
+                      <RowDisclosureButton
+                        expanded={openId === s.id}
+                        controls={openId === s.id ? 'session-detail' : undefined}
+                        label={`${s.id.slice(0, 8)} — ${t('sessions.detail')}`}
+                        onToggle={() => toggleSession(s.id)}
+                      >
+                        <ShortId id={s.id} className="text-foreground" />
+                      </RowDisclosureButton>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap"><ShortId id={s.taskId} className="text-foreground" /></TableCell>
                     <TableCell className="tabular-nums">{s.events}</TableCell>
                     <TableCell className="hidden whitespace-nowrap font-mono tabular-nums text-xs md:table-cell">{s.used}/{s.limit}</TableCell>

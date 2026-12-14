@@ -318,15 +318,19 @@ describe('CapturesView detail rendering', () => {
       .toBeInTheDocument();
     const detail = document.getElementById('capture-detail');
     expect(detail).not.toBeNull();
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(row).toHaveAttribute('aria-controls', 'capture-detail');
+    // 734: expansion is exposed by the row's disclosure button, not by
+    // the <tr> (axe aria-conditional-attr).
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAttribute('aria-controls', 'capture-detail');
+    expect(row).not.toHaveAttribute('aria-expanded');
     await waitFor(() => expect(document.activeElement).toBe(detail));
 
     await user.keyboard('{Escape}');
 
     await waitFor(() =>
       expect(document.getElementById('capture-detail')).toBeNull());
-    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
@@ -474,14 +478,18 @@ describe('CapturesView detail rendering', () => {
       .closest('tr') as HTMLElement;
     row.focus();
     expect(document.activeElement).toBe(row);
-    expect(row).toHaveAttribute('aria-expanded', 'false');
+    // 734: no aria-expanded on the <tr>; the disclosure button carries it.
+    expect(row).not.toHaveAttribute('aria-expanded');
+    const disclosure = row.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
 
     await user.keyboard('{Enter}');
 
     expect(await screen.findByText('Prefer Spanish answers.'))
       .toBeInTheDocument();
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(row).toHaveAttribute('aria-controls', 'capture-detail');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAttribute('aria-controls', 'capture-detail');
+    expect(row).not.toHaveAttribute('aria-expanded');
   });
 
   it('shows a dash for a missing locator when the record is present (346)', async () => {

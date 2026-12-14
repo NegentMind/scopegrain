@@ -36,6 +36,7 @@ import {
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { DocPanel } from '@/components/DocPanel';
 import {
+  RowDisclosureButton,
   SelectableRow,
   useRovingTabindex,
 } from '@/components/SelectableRow';
@@ -205,6 +206,14 @@ export function CapturesView() {
     filteredCaptures.findIndex((c) => c.id === openId),
   );
   const selected = captures.find((c) => c.id === openId) ?? null;
+  const toggleCapture = (id: string) => {
+    if (openId === id) {
+      setOpenId(null);
+      focusRowById(`capture-row-${id}`);
+    } else {
+      setOpenId(id);
+    }
+  };
   // 345: a reload that removes the open capture resolves `selected` to
   // null (the panel unmounts and the first row regains the tab stop).
   // Clear the stale openId too, so a later reappearance of the same id
@@ -295,20 +304,21 @@ export function CapturesView() {
                     key={c.id}
                     id={`capture-row-${c.id}`}
                     selected={openId === c.id}
-                    onSelect={() => {
-                      if (openId === c.id) {
-                        setOpenId(null);
-                        focusRowById(`capture-row-${c.id}`);
-                      } else {
-                        setOpenId(c.id);
-                      }
-                    }}
+                    onSelect={() => toggleCapture(c.id)}
                     tabIndex={i === stopIdx ? 0 : -1}
-                    aria-expanded={openId === c.id}
-                    aria-controls={openId === c.id ? 'capture-detail' : undefined}
                   >
                     <TableCell className="whitespace-nowrap">
-                      <ShortId id={c.id} />
+                      {/* 734: disclosure on a real button, not on the
+                          <tr> (axe aria-conditional-attr); tabIndex -1
+                          keeps the 448 roving stop on the row. */}
+                      <RowDisclosureButton
+                        expanded={openId === c.id}
+                        controls={openId === c.id ? 'capture-detail' : undefined}
+                        label={`${c.id.slice(0, 8)} — ${t('captures.titleSingular')}`}
+                        onToggle={() => toggleCapture(c.id)}
+                      >
+                        <ShortId id={c.id} />
+                      </RowDisclosureButton>
                     </TableCell>
                     <TableCell>
                       <OwnershipBadge status={c.status} />

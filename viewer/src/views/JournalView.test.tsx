@@ -345,15 +345,20 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     expect(document.activeElement).not.toBe(detailEl);
     const row = document.getElementById(`journal-row-${OPERATION_ID}`);
     expect(row).not.toBeNull();
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    expect(row).toHaveAttribute('aria-controls', 'journal-detail');
+    // 734: expansion is exposed by the row's disclosure button, not by
+    // the <tr> (axe aria-conditional-attr). The detail card is always
+    // mounted, so aria-controls is always resolvable.
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure).toHaveAttribute('aria-controls', 'journal-detail');
+    expect(row).not.toHaveAttribute('aria-expanded');
 
     await user.click(row as HTMLElement);
 
     expect(await screen.findByText(EVENT_ID)).toBeInTheDocument();
     await waitFor(() =>
       expect(document.activeElement).toBe(document.getElementById('journal-detail')));
-    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
 
     await user.keyboard('{Escape}');
 
@@ -361,7 +366,7 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
       expect(screen.getByText('Select an operation from the list.'))
         .toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toBe(row));
-    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('recovers the first-row tab stop when a reload removes the selected operation (345)', async () => {
@@ -388,7 +393,10 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
       document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
     expect(rows[0].tabIndex).toBe(0);
     expect(rows[0].id).toBe(`journal-row-${other.operationId}`);
-    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    // 734: no aria-expanded on the <tr>; disclosure carries it.
+    expect(rows[0]).not.toHaveAttribute('aria-expanded');
+    expect(rows[0].querySelector('[data-slot="row-disclosure"]'))
+      .toHaveAttribute('aria-expanded', 'false');
     for (const el of document.querySelectorAll('[aria-controls]')) {
       expect(document.getElementById(el.getAttribute('aria-controls') as string))
         .not.toBeNull();

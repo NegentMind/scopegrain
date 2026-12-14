@@ -433,8 +433,12 @@ describe('SessionsView malformed surfacing', () => {
     await user.click(await screen.findByText(SESSION_ID.slice(0, 8)));
 
     const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
-    expect(row).toHaveAttribute('aria-controls', 'session-detail');
-    expect(row).toHaveAttribute('aria-expanded', 'true');
+    // 734: expansion is exposed by the row's disclosure button, not by
+    // the <tr> (axe aria-conditional-attr).
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-controls', 'session-detail');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(row).not.toHaveAttribute('aria-expanded');
     // The panel container must exist in every detail state, so the
     // controls reference never dangles at an absent element.
     expect(document.getElementById('session-detail')).not.toBeNull();
@@ -452,7 +456,12 @@ describe('SessionsView malformed surfacing', () => {
 
     expect(await screen.findByText(/boom/)).toBeInTheDocument();
     const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
-    expect(row).toHaveAttribute('aria-controls', 'session-detail');
+    // 734: the disclosure button keeps the controls reference; the
+    // <tr> carries no aria-expanded.
+    const disclosure = row?.querySelector('[data-slot="row-disclosure"]');
+    expect(disclosure).toHaveAttribute('aria-controls', 'session-detail');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(row).not.toHaveAttribute('aria-expanded');
     expect(document.getElementById('session-detail')).not.toBeNull();
   });
 
@@ -488,7 +497,10 @@ describe('SessionsView malformed surfacing', () => {
       document.querySelectorAll<HTMLElement>('[data-slot="selectable-row"]'));
     expect(rows).toHaveLength(1);
     expect(rows[0].tabIndex).toBe(0);
-    expect(rows[0]).toHaveAttribute('aria-expanded', 'false');
+    // 734: no aria-expanded on the <tr>; the disclosure button carries it.
+    expect(rows[0]).not.toHaveAttribute('aria-expanded');
+    expect(rows[0].querySelector('[data-slot="row-disclosure"]'))
+      .toHaveAttribute('aria-expanded', 'false');
     for (const el of document.querySelectorAll('[aria-controls]')) {
       expect(document.getElementById(el.getAttribute('aria-controls') as string))
         .not.toBeNull();

@@ -16,7 +16,11 @@ import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { CopyValue, EmptyBox, ErrorBox, ListSkeleton, ShortId } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { RefreshDot } from '@/components/ViewSection';
-import { SelectableRow, useRovingTabindex } from '@/components/SelectableRow';
+import {
+  RowDisclosureButton,
+  SelectableRow,
+  useRovingTabindex,
+} from '@/components/SelectableRow';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { usePoll } from '@/components/viz';
 import { toneClasses, type Tone } from '@/lib/tones';
@@ -279,6 +283,14 @@ export function ApprovalsView() {
   const approvals = list.items;
   const malformed = list.malformed;
   const stopIdx = Math.max(0, approvals.findIndex((a) => a.id === openId));
+  const toggleApproval = (id: string) => {
+    if (openId === id) {
+      setOpenId(null);
+      focusRowById(`approval-row-${id}`);
+    } else {
+      setOpenId(id);
+    }
+  };
 
   return (
     <div>
@@ -310,23 +322,26 @@ export function ApprovalsView() {
                     id={`approval-row-${a.id}`}
                     selected={openId === a.id}
                     tabIndex={i === stopIdx ? 0 : -1}
-                    aria-expanded={openId === a.id}
-                    aria-controls={openId === a.id ? `approval-detail-${a.id}` : undefined}
-                    onSelect={() => {
-                      if (openId === a.id) {
-                        setOpenId(null);
-                        focusRowById(`approval-row-${a.id}`);
-                      } else {
-                        setOpenId(a.id);
-                      }
-                    }}
+                    onSelect={() => toggleApproval(a.id)}
                   >
                     <TableCell>
                       <Badge variant="outline" className={cn(toneClasses(TONE[a.status] ?? 'neutral').badge)}>
                         {te('appr', a.status)}
                       </Badge>
                     </TableCell>
-                    <TableCell><ShortId id={a.id} /></TableCell>
+                    <TableCell>
+                      {/* 734: disclosure on a real button, not on the <tr>
+                          (axe aria-conditional-attr); tabIndex -1 keeps
+                          the 448 roving stop on the row. */}
+                      <RowDisclosureButton
+                        expanded={openId === a.id}
+                        controls={openId === a.id ? `approval-detail-${a.id}` : undefined}
+                        label={`${a.id.slice(0, 8)} — ${t('approvals.title')}`}
+                        onToggle={() => toggleApproval(a.id)}
+                      >
+                        <ShortId id={a.id} />
+                      </RowDisclosureButton>
+                    </TableCell>
                     <TableCell className="text-xs">{a.target?.kind ?? t('common.none')}</TableCell>
                     <TableCell className="tabular-nums">{a.answersCount ?? a.answers}</TableCell>
                     <TableCell className="text-xs text-muted-foreground" title={a.updatedAt}>
