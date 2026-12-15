@@ -37,12 +37,14 @@ requires either the explicit init-time consent `scopegrain init --project . --in
 or the later explicit `scopegrain host activate --project . --host NAME --gate-only`
 command for that host with `--apply` after owner review.
 
-The installed hook evaluates edit-class native tools through
-`scopegrain task gate` before execution. When its bridge can run, gate errors
+The installed hook evaluates edit-class native tools and —where the host
+surface is wired— exec-class tools through `scopegrain task gate` before
+execution (OpenCode wires edit+exec; Devin and Antigravity wire edit only
+and declare exec not-wired). When its bridge can run, gate errors
 translate to deny/block; host-level disablement or an outer host timeout cannot
 be converted into a client-side guarantee. It uses the project active task (or
 `SCOPEGRAIN_TASK`), is not bound to concurrent host sessions, does not
-intercept shell execution, network calls, MCP tools or host UI actions, and is
+intercept network calls, MCP tools or host UI actions, and is
 non-adversarial workflow control rather than a sandbox. Read-class tools remain
 ungated; the host's own permission prompt still applies when a gate allows the
 action.

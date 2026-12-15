@@ -3,7 +3,7 @@
 Scopegrain is a local-first engineering harness. Its trust model — what
 the code guarantees locally, and what it explicitly does **not**
 guarantee (it is not a sandbox, it does not authenticate evidence, and
-native host tools outside the edit-class gate are not intercepted) — is
+native host tools outside the wired edit/exec gate are not intercepted) — is
 documented in [`docs/security.md`](docs/security.md) (canonical, in
 Spanish) and [`docs/en/security.md`](docs/en/security.md). This file
 only covers how to report a vulnerability in this repository. Nothing
@@ -66,8 +66,9 @@ In scope for private reporting:
 Out of scope:
 
 - host tools, shells, MCP servers and other software outside this
-  repository: Scopegrain's gate covers edit-class tools only (see
-  `docs/security.md`); flaws in those tools belong to their vendors;
+  repository: Scopegrain's gate covers edit-class and —where a hook
+  surface is wired— exec-class tools (see `docs/security.md`); flaws in
+  those tools belong to their vendors;
 - vulnerabilities in third-party dependencies with an upstream fix:
   report upstream, or let Dependabot propose the update;
 - the `legacy/` archive: it is not part of the distributed product

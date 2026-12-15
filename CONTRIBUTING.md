@@ -275,8 +275,9 @@ Breaking these is not a style issue; it changes the product contract.
    optional VantaDB integration spawns the enrolled verified binary, and
    the opt-in viewer binds a loopback HTTP server. Do not broaden these
    exceptions by convenience.
-10. **Gate scope honesty.** Native hook gates cover edit-class tools only.
-    Shell, network, MCP calls and host UI actions are outside the gate.
+10. **Gate scope honesty.** Native hook gates cover edit-class tools and
+    —where a host surface is wired— exec-class tools. Network, MCP calls
+    and host UI actions are outside the gate.
     Never describe instructions, hooks or Markdown as a sandbox.
 
 ## Changing the CLI surface

@@ -26,7 +26,7 @@ Statuses:
 |---|---|---|---|
 | C-01 | Scopegrain 0.1.1; Node.js ≥22 — `README.md:5` (ES `README.es.md:5`) | `package.json:3` (`"version": "0.1.1"`), `engines.node >=22` | Evidence in repo |
 | C-02 | Apache-2.0 license — `README.md:446-447` | `LICENSE`, `NOTICE`, `AUTHORS`; `package.json` `license: Apache-2.0` | Evidence in repo |
-| C-03 | The core executes no models or agents; Scopegrain is not a sandbox — `README.md:9,20,374-376` | `docs/en/product-contract.md` (contract); no executor in `src/`; edit-class-only gates (C-12) | Evidence in repo |
+| C-03 | The core executes no models or agents; Scopegrain is not a sandbox — `README.md:9,20,374-376` | `docs/en/product-contract.md` (contract); no executor in `src/`; edit+exec-where-wired gates (C-12) | Evidence in repo |
 | C-04 | Local state under `.scopegrain/`; config at `.scopegrain/config.json` — `README.md:9,181-182` | `src/core/config*.mjs`, tests `tests/config.test.mjs`, `tests/paths.test.mjs` | Evidence in repo |
 | C-05 | Web viewer: 17 views EN/ES, read-only by default — `README.md:175-177,198` (GENERATED block) | Derived from `viewer/src/App.tsx:69-85` (17 lazy imports) + i18n labels in `viewer/src/lib/i18n.ts` via `scripts/generate-docs.mjs` (derive `viewer.views`); read-only/`--allow-write`: `src/api/server.mjs`, `tests/api-server.test.mjs` | Generated evidence |
 | C-06 | 50-tool `scopegrain_*` MCP server (read-mostly, no shell) — `README.md:176,381-386` | 50 `name: 'scopegrain_` literals in `src/mcp/server.mjs`; derived by `scripts/generate-docs.mjs:146-159`; inventory `src/core/mcp-inventory.mjs`; `tests/mcp.test.mjs` | Generated evidence |

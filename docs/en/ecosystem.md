@@ -278,4 +278,4 @@ pin by itself. See also [compatibility and official
 sources](compatibility.md) and [security and trust
 model](security.md) for the limits this stack does not exceed: the
 host remains the executor, Scopegrain executes no models or agents,
-and the native gates cover edit-class tools only.
+and the native gates cover the edit class and —where wired— the exec class.

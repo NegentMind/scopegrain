@@ -277,5 +277,5 @@ una versión más nueva, por sí solo, no mueve ningún pin. Ver también
 [compatibilidad y fuentes oficiales](compatibility.md) y
 [seguridad y modelo de confianza](security.md) para los límites que
 este stack no supera: el host sigue siendo el ejecutor, Scopegrain no
-ejecuta modelos ni agentes y las puertas nativas cubren solo
-herramientas de clase edición.
+ejecuta modelos ni agentes y las puertas nativas cubren la clase edición
+y —donde está cableado— la de ejecución.

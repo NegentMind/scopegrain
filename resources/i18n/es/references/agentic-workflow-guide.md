@@ -34,7 +34,8 @@ La posición de Scopegrain es más estrecha y está en
 como artefactos revisables, se listan en un plan de activación y solo se
 instalan con consentimiento explícito
 (`scopegrain host activate --project . --host NAME --gate-only --apply`);
-evalúan herramientas de clase edición mediante `scopegrain task gate` y son
+evalúan herramientas de clase edición y —donde una superficie de host está
+cableada— de clase ejecución mediante `scopegrain task gate` y son
 control de workflow, no un sandbox. La lección conservada: la automatización
 en un límite del ciclo de vida solo es útil cuando el límite está declarado,
 es revisable y es revocable - y un hook nunca es un control de seguridad.

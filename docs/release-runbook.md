@@ -348,5 +348,6 @@ scopegrain context --project <fixture>   # smoke sobre un proyecto de prueba
   sin resultados. No hacer afirmaciones de adopción, productividad o mejora
   de outputs en notas de release.
 - **Hooks nativos acotados**: los hook-gates instalables son control de
-  workflow no adversarial limitado a tools de clase edición; no son sandbox
-  ni cubren shell, red, MCP ni UI del host.
+  workflow no adversarial para tools de clase edición y —donde está
+  cableado— de clase ejecución; no son sandbox
+  ni cubren red, MCP ni UI del host.

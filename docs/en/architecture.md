@@ -78,7 +78,7 @@ src/discovery/inspect.mjs Bounded manifest scan
 src/discovery/semantic.mjs Bounded read-only semantic investigation
 src/hosts/render.mjs      Per-host integration fragments
 src/hosts/native.mjs      Versioned native proposals for fourteen hosts (generic = scaffold)
-src/hosts/gate-proposal.mjs Edit-class hook-gate proposals/artifacts for Devin, OpenCode and Antigravity
+src/hosts/gate-proposal.mjs Edit+exec (where wired) hook-gate proposals/artifacts for Devin, OpenCode, Antigravity and Claude
 src/hosts/activation.mjs  Opt-in create-only activation of project-local proposals
 src/hosts/host-manifest.mjs Per-host manifest: sha256 + ownership (whole/partial/shared)
 src/core/managed-section.mjs SCOPEGRAIN:BEGIN/END sections in AGENTS.md/CLAUDE.md
@@ -471,12 +471,14 @@ the subset fails loudly.
   not install them on its own initiative. Devin, OpenCode and Antigravity
   have installable hook-gate artifacts only through explicit consent
   (`host activate --gate-only --apply` or `init --install-hooks --apply`). Once installed
-  they evaluate edit-class tools through `task gate` before the edit; they are
+  they evaluate edit-class tools and —where wired (OpenCode; Claude as an
+  experimental manual proposal)— exec-class tools through `task gate`
+  before execution; Devin and Antigravity wire edit only. They are
   non-adversarial workflow control, not a sandbox. Read-class tools are
-  ungated by design and shell, network, MCP or host UI actions are not
+  ungated by design and network, MCP or host UI actions are not
   intercepted; host disablement or timeout exhaustion is not a client-side
   guarantee.
-- Outside that explicit edit-class channel, state is controlled only for
+- Outside that explicit edit/exec channel, state is controlled only for
   operations that go through Scopegrain; other native tools are not
   intercepted.
 - Containment checks reject links at validation points, but do not

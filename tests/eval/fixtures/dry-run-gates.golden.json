@@ -1013,6 +1013,42 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/rules/constitution.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/dev.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/ecc-research.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/prompts/ecc-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/workflows-readme.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/agent-instruction-files.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/agentic-workflow-guide.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/agentic-security-guide.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/orch-review.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/catalog.json",
             "action": "create"
           },
@@ -1333,6 +1369,10 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-orch-review/SKILL.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
             "action": "create"
           },
@@ -1446,7 +1486,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 271,
+        "created": 281,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -1618,6 +1658,15 @@
           ".scopegrain/references/opencode-backend-executor.md",
           ".scopegrain/references/tool-risk-gate.md",
           ".scopegrain/references/verifier-policy.md",
+          ".scopegrain/rules/constitution.md",
+          ".scopegrain/prompts/dev.md",
+          ".scopegrain/prompts/ecc-research.md",
+          ".scopegrain/prompts/ecc-review.md",
+          ".scopegrain/references/workflows-readme.md",
+          ".scopegrain/references/agent-instruction-files.md",
+          ".scopegrain/references/agentic-workflow-guide.md",
+          ".scopegrain/references/agentic-security-guide.md",
+          ".scopegrain/commands/orch-review.md",
           ".scopegrain/catalog.json",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
@@ -1698,6 +1747,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work-unit-commits/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-chained-pr/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-amend-spec/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-orch-review/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
@@ -1722,7 +1772,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 271,
+          "create": 281,
           "noop": 0,
           "conflict": 0
         }
@@ -1975,5 +2025,5 @@
       }
     }
   ],
-  "storeHash": "ce522500ed1275a0d02c4f21ba0076d1855eb77bcc2f854a3b76f592339ab3c1"
+  "storeHash": "6566cd96b5b625bff97600135896cb494fc810758dc04d9e9b069b9844ecc833"
 }

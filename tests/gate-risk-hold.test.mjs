@@ -223,10 +223,12 @@ test('rendering: risk hold is opt-in and off by default', () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const off = renderOpenCode(dir, ctx, null);
-    assert.match(off.pluginContent, /RISK_HOLD_ENABLED = false/);
+    // The plugin carries no risk flag (606 review N1): it forwards
+    // every edit/exec event and the opt-in lives only in the bridge.
+    assert.ok(!off.pluginContent.includes('RISK_HOLD_ENABLED'));
     assert.match(off.bridgeContent, /RISK_MIN_RISK = null/);
     const on = renderOpenCode(dir, ctx, { minRisk: 'high' });
-    assert.match(on.pluginContent, /RISK_HOLD_ENABLED = true/);
+    assert.ok(!on.pluginContent.includes('RISK_HOLD_ENABLED'));
     assert.match(on.bridgeContent, /RISK_MIN_RISK = "high"/);
     assert.throws(() => renderGateArtifacts({
       configRel: ctx.configPath, projectRoot: dir, hosts: ['opencode'],

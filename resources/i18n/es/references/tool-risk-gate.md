@@ -32,10 +32,11 @@ solo para OpenCode:
 
 - `renderGateArtifacts({ hosts: ['opencode'], toolRisk: { minRisk: 'high' } })`
   incrusta `RISK_MIN_RISK = "high"` y el código del scorer en el bridge
-  generado, y `RISK_HOLD_ENABLED = true` en el plugin generado. Sin
-  `toolRisk`, ambos se renderizan desactivados (`null`/`false`) y el
-  comportamiento es el gate previo a la 370. Un `minRisk` inválido hace
-  fallar el render.
+  generado. El plugin generado no lleva ningún flag de riesgo: reenvía
+  cada evento edit/exec al bridge, donde el scoring solo endurece la
+  decisión del gate. Sin `toolRisk`, el bridge se renderiza desactivado
+  (`null`) y el comportamiento es el gate previo a la 370. Un `minRisk`
+  inválido hace fallar el render.
 - `permission.evaluate`: eventos edit como antes; los eventos `bash`
   también se reenvían para scoring cuando está activado. Una retención
   endurece el efecto del host (`allow` -> `ask`, o `deny` para crítico) y

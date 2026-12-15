@@ -126,6 +126,17 @@ test('606 declarations: per-host wired surfaces and honest tiers (605-R1)', () =
     assert.match(s.degradation.hostDisabled, /intercepts nothing/, host);
     assert.match(s.degradation.bridgeFailure, /never authorizes/, host);
     assert.match(s.delegation, /never authorizes by itself/, host);
+    // O3: the delegation sentence names only wired classes; a host
+    // with nothing wired must not read as if `task gate` were consulted.
+    const wired = ['edit', 'exec']
+      .filter((klass) => s.preToolUse[klass].wired === true);
+    if (wired.length === 0) {
+      assert.match(s.delegation, /not consulted and decides nothing/, host);
+    } else {
+      assert.match(s.delegation,
+        new RegExp(`always decides for wired classes \\(${wired.join('\\+')}\\)`),
+        host);
+    }
   }
 });
 
@@ -348,6 +359,16 @@ test('606 opencode plugin: exec forwarded always (no risk opt-in needed); reads 
     await evaluate(denied);
     assert.equal(denied.effect, 'deny');
     assert.match(denied.message, /scopegrain gate/i);
+
+    // O1: `shell` actions take the same primary-surface path as `bash`
+    // (the bridge classifier maps both names to exec).
+    const shellDenied = {
+      action: 'shell', effect: 'allow', resources: [],
+      command: 'ls src', sessionID: 'ses606',
+    };
+    await evaluate(shellDenied);
+    assert.equal(shellDenied.effect, 'deny');
+    assert.match(shellDenied.message, /scopegrain gate/i);
 
     // ACT: exec allowed by the gate; the host's pre-existing ask posture
     // is preserved (allow never weakens it).

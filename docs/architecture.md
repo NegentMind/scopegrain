@@ -77,7 +77,7 @@ src/discovery/inspect.mjs Escaneo acotado de manifiestos
 src/discovery/semantic.mjs Investigacion semantica acotada de solo lectura
 src/hosts/render.mjs      Fragmentos de integracion por anfitrion
 src/hosts/native.mjs      Propuestas nativas versionadas para catorce hosts (generic = scaffold)
-src/hosts/gate-proposal.mjs Propuestas/artefactos hook-gate edit-class para Devin, OpenCode y Antigravity
+src/hosts/gate-proposal.mjs Propuestas/artefactos hook-gate edit+exec (donde cableado) para Devin, OpenCode, Antigravity y Claude
 src/hosts/activation.mjs  Activacion opt-in create-only de propuestas locales al proyecto
 src/hosts/host-manifest.mjs Manifesto por host: sha256 + ownership (whole/partial/shared)
 src/adapters/            Entradas compatibles hacia src/hosts
@@ -470,12 +470,14 @@ un esquema editado con keywords fuera del subconjunto falla en voz alta.
   los instala por iniciativa propia. Para Devin, OpenCode y Antigravity
   existen artefactos hook-gate instalables solo por consentimiento explicito
   (`host activate --gate-only --apply` o `init --install-hooks --apply`). Cuando estan
-  instalados evaluan tools de clase edicion mediante `task gate` antes de la
-  edicion; son control de workflow no adversarial, no sandbox. Las tools de
-  lectura quedan fuera por diseno y shell, red, MCP o UI del host no se
-  interceptan; desactivar el host o agotar su timeout no es una garantia
-  cliente.
-- Fuera de ese canal edit-class explicito, el estado se controla solo para
+  instalados evaluan tools de clase edicion y —donde esta cableado
+  (OpenCode; Claude como propuesta manual experimental)— de clase
+  ejecucion mediante `task gate` antes de su ejecucion; Devin y
+  Antigravity cablean solo edicion. Son control de workflow no
+  adversarial, no sandbox. Las tools de lectura quedan fuera por diseno
+  y red, MCP o UI del host no se interceptan; desactivar el host o
+  agotar su timeout no es una garantia cliente.
+- Fuera de ese canal edit/exec explicito, el estado se controla solo para
   operaciones que pasan por Scopegrain; el resto de herramientas nativas no
   se intercepta.
 - Las comprobaciones de contencion rechazan enlaces en los puntos de

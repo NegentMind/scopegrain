@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Native gate-channel proposals and generated hook artifacts. `task gate`
 // is the machine decision endpoint; this module owns the narrow translation
-// layer that lets a supported host ask it BEFORE an edit-class tool runs.
+// layer that lets a supported host ask it BEFORE an edit-class tool runs
+// — and, where the host surface is wired, an exec-class tool.
 // Generated artifacts stay proposals under <configDir>/integrations/native;
 // installation happens only through the explicit `host activate --apply`
 // consent path. Nothing here writes a host root directly.
@@ -723,13 +724,12 @@ function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
   }, 'gate bridge');
 }
 
-function renderOpencodePlugin({ bridgeAbs, installRoot, toolRisk }) {
+function renderOpencodePlugin({ bridgeAbs, installRoot }) {
   const template = readGateTemplate(
     installRoot, 'templates/hosts/opencode-gate-plugin.js');
   return fillTemplate(template, {
     bridgePath: jsStringContent(bridgeAbs),
     nodePath: jsStringContent(process.execPath),
-    riskHoldEnabled: toolRisk?.enabled ? 'true' : 'false',
   }, 'opencode gate plugin');
 }
 
@@ -923,7 +923,7 @@ export function renderGateArtifacts({
     const rel = `${prefix}integrations/native/opencode/.opencode/plugins/scopegrain-gate.js`;
     files.push({
       rel,
-      content: renderOpencodePlugin({ bridgeAbs, installRoot, toolRisk: risk }),
+      content: renderOpencodePlugin({ bridgeAbs, installRoot }),
     });
     entries.push(gateEntry({
       host: 'opencode', source: rel, variant: 'v2', selectionRequired: false,

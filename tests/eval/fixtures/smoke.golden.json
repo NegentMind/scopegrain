@@ -325,7 +325,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 271,
+        "created": 281,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -497,6 +497,15 @@
           ".scopegrain/references/opencode-backend-executor.md",
           ".scopegrain/references/tool-risk-gate.md",
           ".scopegrain/references/verifier-policy.md",
+          ".scopegrain/rules/constitution.md",
+          ".scopegrain/prompts/dev.md",
+          ".scopegrain/prompts/ecc-research.md",
+          ".scopegrain/prompts/ecc-review.md",
+          ".scopegrain/references/workflows-readme.md",
+          ".scopegrain/references/agent-instruction-files.md",
+          ".scopegrain/references/agentic-workflow-guide.md",
+          ".scopegrain/references/agentic-security-guide.md",
+          ".scopegrain/commands/orch-review.md",
           ".scopegrain/catalog.json",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
@@ -577,6 +586,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work-unit-commits/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-chained-pr/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-amend-spec/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-orch-review/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
@@ -601,7 +611,7 @@
         ],
         "noop": [],
         "counts": {
-          "create": 271,
+          "create": 281,
           "noop": 0,
           "conflict": 0
         }
@@ -698,7 +708,11 @@
           "open": 0,
           "byState": {},
           "ready": [],
-          "blocked": []
+          "readyTotal": 0,
+          "readyTruncated": false,
+          "blocked": [],
+          "blockedTotal": 0,
+          "blockedTruncated": false
         },
         "progress": {
           "truncated": false,
@@ -726,10 +740,21 @@
           "summary": {
             "generatedAt": "<TS>",
             "files": 3,
-            "bytes": 5310,
-            "lines": 131,
+            "bytes": 5708,
+            "lines": 135,
             "languages": 2,
-            "filesTruncated": false
+            "filesTruncated": false,
+            "graph": {
+              "languages": {
+                "markdown": {
+                  "importResolution": "none"
+                },
+                "json": {
+                  "importResolution": "none"
+                }
+              },
+              "unresolvedLanguages": []
+            }
           },
           "liveFiles": null
         },
@@ -1030,7 +1055,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 40,
+          "ok": 41,
           "warnings": 0,
           "failures": 0
         },
@@ -1046,12 +1071,12 @@
           {
             "name": "catalog",
             "ok": true,
-            "detail": "159 catalog entries validated"
+            "detail": "168 catalog entries validated"
           },
           {
             "name": "workspace-catalog",
             "ok": true,
-            "detail": "snapshot integrity hash-verified (159 entries)"
+            "detail": "snapshot integrity hash-verified (168 entries)"
           },
           {
             "name": "rule-overlay",
@@ -1130,8 +1155,8 @@
           {
             "name": "policy",
             "ok": true,
-            "detail": "11 policy files parse; gateCoverage=edit-class (shell, network and MCP tools are not intercepted)",
-            "gateCoverage": "edit-class"
+            "detail": "12 policy files parse; gateCoverage=full (edit+exec tools are evaluated where a hook surface is wired; network, MCP and host UI tools are not intercepted)",
+            "gateCoverage": "full"
           },
           {
             "name": "integrity-key",
@@ -1174,6 +1199,13 @@
             "detail": "not enrolled"
           },
           {
+            "name": "constitution",
+            "ok": true,
+            "detail": "no constitution adopted",
+            "jsonPresent": false,
+            "mdPresent": false
+          },
+          {
             "name": "git-hook",
             "ok": true,
             "detail": "not a git worktree"
@@ -1186,7 +1218,7 @@
           {
             "name": "host-fragments",
             "ok": true,
-            "detail": "claude: 0 ok, 96 pending",
+            "detail": "claude: 0 ok, 97 pending",
             "supportTiers": {
               "claude": "experimental"
             }
@@ -1260,5 +1292,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "841d90ddf41d30f78d1a47d6356f9d1413eaeddd9f03cc97233a09280d1d7fbb"
+  "storeHash": "877075161032afeec11aa35965a09ba98ec9da23a48cb5bc8a1ee67b201efe66"
 }

@@ -26,12 +26,12 @@ const EDIT_TOOLS = new Set(['edit', 'write', 'patch']);
 // Task 606 (owner decision 605): exec-class tools are ALWAYS forwarded to
 // the bridge, which delegates to `task gate` (edit+verify) — coverage is
 // edit + exec; reads stay ungated and are never forwarded. Task 370
-// opt-in (rendered per machine): RISK_HOLD_ENABLED only switches the
-// deterministic risk scoring inside the bridge on top of that gate
-// evaluation; it never widens, skips or replaces the gate decision.
-const RISK_HOLD_ENABLED = {{riskHoldEnabled}};
+// opt-in risk scoring lives inside the bridge (its rendered minRisk),
+// never in this plugin: the plugin forwards every edit/exec event to
+// the bridge unconditionally, and scoring there can only tighten the
+// gate decision — it never widens, skips or replaces it.
 const EXEC_TOOLS = new Set(['bash', 'shell']);
-const EXEC_EVALUATE_ACTIONS = new Set(['bash']);
+const EXEC_EVALUATE_ACTIONS = new Set(['bash', 'shell']);
 
 function fail(reason) {
   return { decision: 'deny', reason: `scopegrain gate: ${reason}` };

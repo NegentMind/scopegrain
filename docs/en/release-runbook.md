@@ -352,5 +352,6 @@ scopegrain context --project <fixture>   # smoke test on a trial project
   still have no results. Do not claim adoption, productivity or output
   improvement in release notes.
 - **Bounded native hooks**: installable hook-gates are non-adversarial
-  workflow control limited to edit-class tools; they are not a sandbox and
-  do not cover shell, network, MCP or host UI actions.
+  workflow control covering edit-class tools and —where wired—
+  exec-class tools; they are not a sandbox and
+  do not cover network, MCP or host UI actions.

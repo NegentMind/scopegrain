@@ -22,10 +22,12 @@ mientras sostiene algo valioso.
 Scopegrain añade su propia frontera honesta: el texto de instrucciones y las
 puertas moldean el comportamiento, pero no son un sandbox (`rules/safety`
 regla 7). El núcleo no intercepta herramientas nativas; la puerta nativa
-instalada cubre solo herramientas de clase edición (`gateCoverage:
-edit-class` en `policy/operation-limits.json`), y shell, red y MCP son del
-host. La seguridad vive, por tanto, en las aprobaciones y en el entorno
-alrededor del agente, no en la promesa de que el modelo no pueda portarse
+instalada cubre herramientas de clase edición y ejecución donde una
+superficie de host está cableada (`gateCoverage: full` en
+`policy/operation-limits.json`, ADR 0008), las lecturas quedan fuera por
+diseño y red, MCP y las llamadas de UI del host son del host. La seguridad
+vive, por tanto, en las aprobaciones y en el entorno alrededor del agente,
+no en la promesa de que el modelo no pueda portarse
 mal.
 
 ## Superficies de ataque

@@ -31,7 +31,8 @@ Scopegrain's position is narrower and stated in `templates/project-instructions.
 native host hooks are projected as reviewable artifacts, listed in an
 activation plan, and installed only with explicit consent
 (`scopegrain host activate --project . --host NAME --gate-only --apply`);
-they evaluate edit-class tools through `scopegrain task gate` and are
+they evaluate edit-class and —where a host surface is wired— exec-class
+tools through `scopegrain task gate` and are
 workflow control, not a sandbox. The lesson kept: automation at a lifecycle
 boundary is useful only when the boundary is declared, reviewable and
 revocable - and a hook is never a security control.

@@ -1479,8 +1479,10 @@ valor desconocido es un error de uso (`INVALID_ARGS`) que no emite
 propuesta. Detalle por host en
 [native-hosts](native-hosts.md).
 
-El alcance es solo clase edicion; shell, red, MCP y UI nativa quedan
-fuera. El mecanismo usa la tarea activa del proyecto (o `SCOPEGRAIN_TASK`),
+El alcance es clase edicion y —donde la superficie del host esta
+cableada— clase ejecucion (OpenCode cablea edit+exec; Claude, como
+propuesta manual experimental, tambien edit+exec; Devin y Antigravity
+solo edit); red, MCP y UI nativa quedan fuera. El mecanismo usa la tarea activa del proyecto (o `SCOPEGRAIN_TASK`),
 no esta aislado por sesiones concurrentes del host y es control de workflow
 no adversarial, no una frontera de seguridad. `interceptsNativeTools` sigue
 `false` en la propuesta: la intercepcion existe solo despues de la

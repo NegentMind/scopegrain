@@ -578,10 +578,23 @@ export function runtimeHookSurface(host) {
     throw err('INVALID_VALUE',
       `no runtime hook surface declared for host '${String(host)}'`);
   }
+  const surface = HOOK_RUNTIME_SURFACES[host];
+  // The delegation sentence must never imply a gate consultation that
+  // no wired hook performs (606 review O3): hosts without any wired
+  // pre-tool class (codex, documented-only, …) declare no delegation,
+  // and partially wired hosts name only the classes actually delegated.
+  const wiredClasses = ['edit', 'exec']
+    .filter((klass) => surface.preToolUse?.[klass]?.wired === true);
+  const delegation = wiredClasses.length === 0
+    ? 'no wired pre-tool hook for this host: task gate / checkAction '
+      + 'is not consulted and decides nothing here; a hook never '
+      + 'authorizes by itself'
+    : 'task gate / checkAction always decides for wired classes ('
+      + `${wiredClasses.join('+')}); unwired classes are not delegated `
+      + 'and decide nothing here; a hook never authorizes by itself';
   return hookFreeze({
-    ...HOOK_RUNTIME_SURFACES[host],
-    delegation: 'task gate / checkAction always decides; a hook never '
-      + 'authorizes by itself',
+    ...surface,
+    delegation,
     degradation: HOOK_DEGRADATION,
   });
 }

@@ -29,9 +29,10 @@ Rendering is opt-in per host surface and wired for OpenCode only:
 
 - `renderGateArtifacts({ hosts: ['opencode'], toolRisk: { minRisk: 'high' } })`
   bakes `RISK_MIN_RISK = "high"` and the scorer source into the generated
-  bridge and `RISK_HOLD_ENABLED = true` into the generated plugin.
-  Without `toolRisk`, both render disabled (`null`/`false`) and behaviour
-  is the pre-370 gate. An invalid `minRisk` fails rendering.
+  bridge. The generated plugin carries no risk flag: it forwards every
+  edit/exec event to the bridge, where scoring only tightens the gate
+  decision. Without `toolRisk`, the bridge renders disabled (`null`) and
+  behaviour is the pre-370 gate. An invalid `minRisk` fails rendering.
 - `permission.evaluate`: edit events as before; `bash` events are also
   forwarded for scoring when enabled. A hold tightens the host effect
   (`allow` -> `ask`, or `deny` for critical) and never weakens an

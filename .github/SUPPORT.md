@@ -133,8 +133,9 @@ which the first FAQ entries are promoted.
   unpatched vulnerability details, exploit code or credentials in a
   public issue or discussion.
 - Flaws in external host tools, shells or MCP servers: report them to
-  their vendors; Scopegrain's native gate covers edit-class tools only
-  (see [docs/security.md](../docs/security.md)).
+  their vendors; Scopegrain's native gate covers edit-class and —where a
+  hook surface is wired— exec-class tools (see
+  [docs/security.md](../docs/security.md)).
 - The `legacy/` archive: it is not part of the distributed product and
   receives no support.
 - Machine-local configuration with no product flaw (for example a

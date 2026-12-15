@@ -1478,8 +1478,10 @@ rendering machine's platform inference is unchanged, and an unknown
 value is a usage error (`INVALID_ARGS`) that emits no proposal. Per-host
 detail in [native-hosts](../native-hosts.md).
 
-The scope is edit-class only; shell, network, MCP and native UI actions
-are out of scope. The mechanism uses the project active task (or
+The scope is edit-class and —where the host surface is wired—
+exec-class (OpenCode wires edit+exec; Claude, as an experimental manual
+proposal, also edit+exec; Devin and Antigravity edit only); network,
+MCP and native UI actions are out of scope. The mechanism uses the project active task (or
 `SCOPEGRAIN_TASK`), is not session-isolated for concurrent host sessions,
 and is non-adversarial workflow control rather than a security boundary.
 `interceptsNativeTools` stays `false` in the proposal: interception exists
