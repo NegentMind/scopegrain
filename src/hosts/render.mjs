@@ -418,6 +418,29 @@ function renderGemini(launch, projectRoot, configRel) {
   }, null, 2) + '\n';
 }
 
+// Zed (task 590): no project-level MCP surface is verified in this
+// repository, so the fragment DECLARES the absence instead of proposing a
+// server entry. .zed/settings.json is host policy (agent tool permissions)
+// and is never copied, merged or written. The JSON stays a review document
+// under the harness integrations tree; no host root is touched.
+function renderZed() {
+  return JSON.stringify({
+    format: 'minimal-profile',
+    verified: false,
+    host: 'zed',
+    mcpServers: null,
+    surfaces: {
+      skills: 'absent', commands: 'absent', agents: 'absent',
+      hooks: 'absent', mcp: 'absent', gate: 'absent',
+    },
+    note: 'No MCP server entry is proposed for Zed: no project-level MCP '
+      + 'configuration format is verified in this repository, and an '
+      + 'unverified shape is never emitted as paste-ready. '
+      + '.zed/settings.json is host policy and is never written by '
+      + 'Scopegrain.',
+  }, null, 2) + '\n';
+}
+
 // Windsurf / Devin Desktop (~/.codeium/windsurf/mcp_config.json): the
 // documented Cascade MCP file is GLOBAL — never written. The fragment is
 // a manual-merge proposal; disabled:true keeps it opt-in.
@@ -469,6 +492,8 @@ const RENDERERS = {
   kilo: { file: 'kilo-mcp.json', format: 'json', render: renderKilo },
   'gemini-cli': { file: 'gemini-cli-mcp.json', format: 'json',
     render: renderGemini },
+  zed: { file: 'zed-profile.json', format: 'minimal-profile',
+    render: renderZed },
   windsurf: { file: 'windsurf-mcp.json', format: 'json',
     render: renderWindsurf },
 };

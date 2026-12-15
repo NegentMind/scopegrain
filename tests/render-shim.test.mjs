@@ -23,6 +23,8 @@ const ALL_HOSTS = [
   'hermes', 'copilot', 'cursor', 'cline', 'roo', 'kilo', 'gemini-cli',
   'windsurf',
 ];
+// zed is deliberately absent: its fragment declares the absence of an MCP
+// surface instead of a launch (task 590).
 const CFG = '.scopegrain/config.json';
 
 // Extract {command, args} in launch-token form from any fragment shape:

@@ -20,7 +20,7 @@ de doctor (ver [proyecciones de hosts nativos](native-hosts.md)).
 
 | Host | Superficies cubiertas |
 | --- | --- |
-| copilot | `.github/copilot-instructions.md` (entrypoint con seccion gestionada), `.agents/skills/<n>/SKILL.md`, `.github/agents/<n>.md`, merge `.vscode/mcp.json` (`servers`) |
+| copilot | `.github/copilot-instructions.md` (entrypoint con seccion gestionada), `.agents/skills/<n>/SKILL.md`, `.github/agents/<n>.md`, `.github/prompts/<n>.prompt.md` (prompts reutilizables), merge `.vscode/mcp.json` (`servers`) y `.vscode/settings.json` (`chat.promptFiles`) |
 | cursor | `AGENTS.md`, `.cursor/skills/<n>/SKILL.md`, `.cursor/agents/<n>.md` (`readonly` para roles de solo lectura), `.cursor/rules/scopegrain.mdc` (`alwaysApply`), merge `.cursor/mcp.json` (`mcpServers`) |
 
 ## Candidatos

@@ -18,6 +18,10 @@ export const KNOWN_HOSTS = [
   'claude', 'codex', 'opencode', 'devin', 'antigravity', 'copilot',
   'cursor', 'hermes', 'generic',
   'cline', 'roo', 'kilo', 'gemini-cli', 'windsurf',
+  // Task 590: Zed is admitted with the minimal profile only - no verified
+  // project-level skill/command/agent/hook/MCP format, and its settings
+  // file is host policy that is never written.
+  'zed',
 ];
 // Hosts that read the root AGENTS.md rules entrypoint. Antigravity's
 // documented rules surfaces include AGENTS.md; generic is the scaffold

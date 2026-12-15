@@ -19,6 +19,8 @@ export const EXTERNAL_MCP_PROPOSAL_VERSION = 1;
 // already document for the Scopegrain server itself. `disable` is the
 // documented per-server switch that keeps a merged entry off; null means the
 // host has no such switch, so a proposal for it must stay manual-merge only.
+// A null HOST entry declares that the host has no verified MCP surface at
+// all: renderExternalMcpProposals fails closed instead of guessing a shape.
 export const EXTERNAL_MCP_HOST_SURFACES = Object.freeze({
   claude: Object.freeze({
     format: 'json', container: 'mcpServers', disable: null,
@@ -70,6 +72,10 @@ export const EXTERNAL_MCP_HOST_SURFACES = Object.freeze({
     format: 'json', container: 'mcpServers',
     disable: Object.freeze({ key: 'disabled', value: true }),
   }),
+  // Task 590: Zed is a minimal-profile host - no project-level MCP surface is
+  // verified, so none is proposed (null is a declaration of absence, not a
+  // shape guess). The settings file is host policy and is never written.
+  zed: null,
 });
 
 const MERGE_WARNING = 'host has no documented per-server disable key: merging '

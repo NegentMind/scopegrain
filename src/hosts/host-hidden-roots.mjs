@@ -205,8 +205,9 @@ export const HOST_HIDDEN_ROOT_VERDICTS = Object.freeze([
   row('.zed', 1, 'renderer', {
     adapters: ['590'],
     reason: 'Zed agent tool-permission settings (host policy, T5) - never ' +
-      'copied. Zed has no SG host today and 590 creates the ' +
-      'minimal-profile adapter.',
+      'copied. 590 owns the minimal-profile zed adapter (provisional: no ' +
+      'verified project-level skill/command/agent/hook/MCP format); the ' +
+      'settings file is never written, so this root stays a renderer root.',
   }),
 ]);
 

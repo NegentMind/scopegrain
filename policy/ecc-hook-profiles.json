@@ -230,6 +230,10 @@
     "windsurf": {
       "gateArtifacts": [], "destinations": {},
       "activation": "documented-only", "command": null
+    },
+    "zed": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
     }
   },
   "events": {

@@ -24,7 +24,7 @@ doctor `host-fragments` check (see
 
 | Host | Covered surfaces |
 | --- | --- |
-| copilot | `.github/copilot-instructions.md` (managed-section entrypoint), `.agents/skills/<n>/SKILL.md`, `.github/agents/<n>.md`, `.vscode/mcp.json` merge (`servers`) |
+| copilot | `.github/copilot-instructions.md` (managed-section entrypoint), `.agents/skills/<n>/SKILL.md`, `.github/agents/<n>.md`, `.github/prompts/<n>.prompt.md` (reusable prompts), `.vscode/mcp.json` merge (`servers`) and `.vscode/settings.json` merge (`chat.promptFiles`) |
 | cursor | `AGENTS.md`, `.cursor/skills/<n>/SKILL.md`, `.cursor/agents/<n>.md` (`readonly` for read-only roles), `.cursor/rules/scopegrain.mdc` (`alwaysApply`), `.cursor/mcp.json` merge (`mcpServers`) |
 
 ## Candidates

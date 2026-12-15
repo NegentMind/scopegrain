@@ -33,7 +33,8 @@ auto-discovered the 72 `scopegrain-*` skills and 15 subagents under
 2026-11-23 against `opencode v2.3.2` as detailed below. The other hosts and
 surfaces — Claude, Codex, the Antigravity IDE surface, provisional Hermes,
 GitHub Copilot, Cursor and the tier-2b set (Cline, Roo Code, Kilo Code,
-Gemini CLI, Windsurf) — still lack a native pilot. `self-run` means executed
+Gemini CLI, Windsurf) plus Zed (minimal profile, no verified format) —
+still lack a native pilot. `self-run` means executed
 by the project team, not independent validation or an endorsement by the host
 vendor. The foundation suite completed locally with one test file at a time;
 see [verification](verification.md) for its scope and separate earlier runs.
@@ -69,6 +70,7 @@ automatically.
 | Gemini CLI | `/scopegrain-NAME` | `.gemini/skills/<name>/SKILL.md` | None documented at project level |
 | Windsurf (legacy Cascade) | `/scopegrain-NAME` | `.windsurf/skills/<name>/SKILL.md` | None documented under `.windsurf/` |
 | Hermes Agent (provisional) | None verified | `~/.hermes/skills/` (global; never written) | None assumed |
+| Zed (minimal profile) | None verified | None verified | None assumed |
 
 OpenCode native command bridges additionally target `.opencode/commands/`,
 which the host dispatches only from its interactive composer; a
@@ -76,6 +78,19 @@ non-interactive `opencode run` does not expand them. Commands, skills and
 roles still refer to the same configured canonical resources and runtime.
 Copying a bridge without its project configuration and snapshot is
 insufficient.
+
+The GitHub Copilot adapter also covers the reusable prompt files under
+`.github/prompts/<name>.prompt.md` (invoked as `/<name>`): every catalog
+`prompt` resource is projected as a bridge with the namespaced
+`scopegrain-<id>` name, and activation can create them create-only. The
+`chat.promptFiles` key that enables them lives in `.vscode/settings.json`,
+which is user-owned shared configuration: it is emitted as a manual-merge
+fragment and activation never writes it. `.github/skills` is another root
+documented by Copilot but is not written: the skill root is the shared
+`.agents/skills` (codex and antigravity declare it too), and duplicating
+the same ids into two roots would shadow them at discovery time; content
+discovered there comes from the declared catalog or clone through the
+converter, never from raw copies.
 
 ## Tier-2b surfaces
 
@@ -122,6 +137,30 @@ differences, verified against current official documentation:
 Hosts without a documented markdown agent surface omit `agentRoot` in
 policy: the absence of `agent/*` bridges is structural (a documented
 host limitation), never a fabricated root.
+
+## Minimal profile: Gemini CLI and Zed
+
+Both hosts use the minimal profile by default
+(`src/hosts/minimal-profile.mjs`): every surface is declared, and whatever
+the host does not have is declared ABSENT instead of fabricated. In
+particular `hooks` and the gate command do not exist for either host: the
+`documented-only` row in `policy/ecc-hook-profiles.json` records them with
+no `gateArtifacts`, no destinations and `command: null`, and `gateProposal`
+reports them as documented-only.
+
+- **Gemini CLI**: only the documented surfaces are kept - `.gemini/skills/`,
+  TOML commands `.gemini/commands/` and the managed `GEMINI.md` bridge; no
+  agents and no hooks. ECC's `.gemini/GEMINI.md` (1 file) projects through
+  that managed bridge and is never copied. MCP remains a manual merge into
+  `.gemini/settings.json` with `trust` never emitted.
+- **Zed**: a pure minimal profile. No project-level skill, command, agent,
+  hook or MCP format is verified in this repository, so none is projected;
+  the descriptor `<configDir>/integrations/native/zed/zed-proposal.json`
+  declares each surface absent. `.zed/settings.json` is host policy (agent
+  tool permissions) and is never copied, merged or written. ECC's `.zed`
+  root (1 file) stays a `renderer` root in the host-hidden table (597).
+
+Both stay `experimental` until a native pilot validates them.
 
 ## Explicit Variants
 
@@ -199,6 +238,69 @@ owner must point at manually. Its output contract:
 under the project, create-only and without global writes — like any
 other host. No pilot: there is no certification that any binary
 discovers or enforces these roots.
+
+## Qoder: Plugin Renderer Without an Admitted Host (experimental)
+
+Qoder is not a Scopegrain host today: it is absent from `KNOWN_HOSTS` and
+has no block in `policy/native-adapters.json`, so `host activate` cannot
+select it. What exists is a proposal renderer, `src/hosts/qoder.mjs`
+(re-exported in `src/adapters/qoder.mjs`), which produces a reviewable
+native plugin for CLI and IDE under
+`.scopegrain/integrations/native/qoder/`. Admitting `qoder` as a host is
+the owner's decision (literal question at the end of this section).
+
+- **Root.** `.qoder-plugin` is the manifest root (reconciled host-hidden
+  root table). Manifest pointers resolve against the bundle root, not
+  against `.qoder-plugin/`: the ECC evidence is its own manifest, which
+  declares `./hooks/qoder-hooks.json` while its hooks live at the
+  repository root. For a Scopegrain project the bundle root would be the
+  project root, which is why the projection declares no `skills`,
+  `commands`, `agents` or `mcpServers`.
+- **`SessionStart` hook in exec form.** `command` is the Node executable
+  and `args` is a literal array: no shell, no `${...}` expansion, no stdin
+  read and no network. The command loads the context packet (`context`,
+  read-only) with `--compact`, `--no-vantadb` and a bounded `--timeout`.
+  There is no permission decision and no tool interception: this is
+  context loading, not a gate. The matcher
+  `startup|resume|clear|compact|new` is ECC-observed usage, not
+  independently verified.
+- **Declared limited scope.** Only ECC's reviewed `SessionStart` is
+  projected. The Claude hook profile is not ported: no blocking
+  `PreToolUse`, no `PostToolUse`, no asynchronous `Stop`/`SubagentStop`
+  jobs, no Claude-specific matchers or tool vocabulary, and no ECC hook
+  profiles with their consent runtime. The failure policy is unasserted:
+  the exit code is passed through, but how Qoder treats a failing
+  `SessionStart` (warn or block) is not verified.
+- **`chrome-devtools` MCP pinned, never wired.** The launch comes from the
+  external inventory (task 583) and must be an exact pin
+  (`chrome-devtools-mcp@1.10.1`); without an exact pin the render fails.
+  It stays a review document with `enabled: false`, `autoEnable: false`
+  and `activation: manual-review-only`, with no pointer from the
+  manifest: Qoder documents no per-server switch, so wiring it would
+  enable it at install time and `npx` would download it on first use
+  (network).
+- **CLI and IDE.** One projection serves both surfaces; the IDE installs
+  the same bundle as a ZIP (per ECC's README), so no surface selector is
+  emitted.
+- **Pilot.** Tier `experimental`: no real Qoder CLI/IDE session has
+  validated the projection. The repository tests model only the
+  structural contract of `qoder plugins validate/install/list` with a
+  fixture CLI (`tests/fixtures/qoder-cli.mjs`, which is NOT Qoder) in
+  temporary directories; that is not host acceptance. A real pilot
+  follows this guide's seven-step procedure and remains queued for the
+  owner.
+
+Owner decision pending (recorded, not adjudicated):
+
+> Do we admit qoder as a host in `KNOWN_HOSTS` with `.qoder-plugin` as the
+> canonical project-local root (hooks and proposed MCP only), or do we wait
+> for a verified specification of its skills/commands/agents roots before
+> projecting content?
+
+Closed options: `admit-hooks-only` (recommended), `wait-for-spec`,
+`full-plugin`. The recommendation is to admit hooks only while no verified
+specification exists: projecting skills would require writing the project
+root, which the harness never occupies with host content.
 
 ## Permissions And Models
 
@@ -394,7 +496,7 @@ generated native proposals into project-local host destinations:
     still has no pilot).
   - `activationPlan.entries[].supportTier` — the effective tier of each
     entry; variant-derived entries resolve through their variant
-    (`app-cli` → `supported`, `ide` → `experimental`) and entries without
+    (`app-cli` â†’ `supported`, `ide` â†’ `experimental`) and entries without
     a variant carry the host-level tier.
   - `supportTier` in the `prepareActivation`/`applyActivation` responses —
     the effective tier for the selected host/surface (e.g. `--surface ide`
@@ -410,7 +512,8 @@ generated native proposals into project-local host destinations:
   `host activate --apply` may create), `merge` (fragment merged by hand
   into shared host configuration — Claude `.mcp.json`, Codex
   `.codex/config.toml`, OpenCode `opencode.jsonc`, Copilot
-  `.vscode/mcp.json`, Cursor `.cursor/mcp.json`, Roo `.roo/mcp.json`,
+  `.vscode/mcp.json` and `.vscode/settings.json` (`chat.promptFiles`),
+  Cursor `.cursor/mcp.json`, Roo `.roo/mcp.json`,
   Kilo `kilo.jsonc` and Gemini CLI `.gemini/settings.json` — listed under
   `skipped` by activation) or `manual` (disclosure/review only). The
   legacy `manualMerge` key is retained only for consumers of the older
@@ -592,6 +695,21 @@ doctor's `host-fragments` check lists it as divergent. That is expected,
 not a regression — do not rerun `--apply` for that host without reviewing
 the destination.
 
+### ECC content on Cursor (experimental)
+
+When ECC content is mounted through the converter's bundle id
+(`ecc-integration`), the Cursor adapter also projects it locally: ECC agents
+and skills through the normal `.cursor/agents/` and `.cursor/skills/` bridges
+(ids stay `scopegrain-ecc-<raw>`), and each ECC rule as an agent-requested
+`.cursor/rules/<name>.mdc` (`alwaysApply: false`). It also generates a
+declarative hook descriptor (`hooks-adapter.json`) that maps ECC's Cursor hook
+events without copying a single command: `.cursor/hooks.json` is never
+written, and Cursor exposes no pre-edit event, so no Cursor event is wired to
+the edit-class gate. Cursor's loading behavior varies by build and none is
+verified against a live build here, so the host stays `experimental` until a
+native pilot exists. The root `AGENTS.md` stays at the project root: the
+adapter never installs `AGENTS.md` inside `.cursor`.
+
 ## Native Enforcement Hooks
 
 For the three hosts with a documented hook surface and a validated adapter
@@ -772,7 +890,8 @@ MCP configuration is machine-local. Relocation can leave absolute paths
 pointing to the old project or installation; `doctor` reports that condition.
 The `host-merge-targets` check also inspects every declared `merge`/`manual`
 destination (`.mcp.json`, `.codex/config.toml`, `.devin/config.json`,
-`opencode.jsonc`, `.vscode/mcp.json`, `.cursor/mcp.json`,
+`opencode.jsonc`, `.vscode/mcp.json`, `.vscode/settings.json`,
+`.cursor/mcp.json`,
 `.roo/mcp.json`, `kilo.jsonc`, `.gemini/settings.json`, ...) and
 verifies the merged `scopegrain` block is still
 present and intact — a missing destination or a lost merge fails the check.

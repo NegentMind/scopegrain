@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Native host adapter PROPOSALS: thin bridge files projected under
 // <configDir>/integrations/native/<host>/... mirroring the intended host
-// target path. Everything here is a reviewable proposal — destination
+// target path. Everything here is a reviewable proposal â€” destination
 // metadata never becomes a write outside the project workspace.
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
@@ -18,8 +18,12 @@ import {
 } from '../core/agent-routing.mjs';
 import { renderTemplate } from '../core/bootstrap.mjs';
 import { wrapManaged } from '../core/managed-section.mjs';
-import { renderGateArtifacts } from './gate-proposal.mjs';
+import {
+  loadEccHookProfileMatrix, renderGateArtifacts,
+} from './gate-proposal.mjs';
+import { ECC_BUNDLE_ID } from './ecc.mjs';
 import { deriveLaunch } from './render.mjs';
+import { MINIMAL_PROFILE_HOSTS, declaredAbsences } from './minimal-profile.mjs';
 
 const POLICY_REL = 'policy/native-adapters.json';
 const TPL_RESOURCE = 'templates/hosts/native-resource.md';
@@ -28,7 +32,7 @@ const TPL_AGENT = 'templates/hosts/native-agent.md';
 // Provenance stamp for generated host artifacts (spec-kit upstream C1):
 // every projected file identifies the generator + version so a stale or
 // hand-copied artifact is instantly diagnosable without re-rendering.
-// Deterministic — no timestamps, version comes from the install package.
+// Deterministic â€” no timestamps, version comes from the install package.
 function harnessVersion(installRoot) {
   try {
     const l = readFileLimited(
@@ -69,9 +73,9 @@ const PROVISIONAL_HOSTS = {
 // Host support tiers: machine-readable classification of native pilot
 // validation. `supported` means the host integration was validated by a
 // real-session native pilot (devin 2026-11-17, antigravity app-cli
-// 2026-11-19, opencode v2 2026-11-23 — see docs/native-hosts.md);
+// 2026-11-19, opencode v2 2026-11-23 â€” see docs/native-hosts.md);
 // `experimental` means documented-only projection with no validated
-// pilot. The tier is metadata for operators and consumers — it never
+// pilot. The tier is metadata for operators and consumers â€” it never
 // changes activation behavior, permission scope or write authority.
 // Every KNOWN_HOSTS entry is classified explicitly; the fallback for an
 // unmapped host is conservative (`experimental`).
@@ -90,6 +94,7 @@ export const HOST_SUPPORT_TIERS = Object.freeze({
   kilo: 'experimental',
   'gemini-cli': 'experimental',
   windsurf: 'experimental',
+  zed: 'experimental',
 });
 
 // Surface-level overrides, keyed by host then by surface/variant selector.
@@ -164,6 +169,31 @@ vida en su \`hooks.json\`. La raiz global propuesta para Scopegrain es
 `;
 }
 
+// Copilot reads several roots per surface. This note is appended INSIDE the
+// managed copilot-instructions entrypoint (never a host write by itself): it
+// declares which roots the adapter writes and which ones stay documented-only
+// so the operator does not double-project the same ids into two roots, where
+// discovery would shadow one copy with the other.
+function copilotRootsNote() {
+  return `
+## Copilot host roots
+
+- Skills: \`.agents/skills\` is the shared root (codex and antigravity declare
+  it too) and the only skill root this harness writes. \`.github/skills\` is
+  also documented by Copilot but is intentionally NOT written here: the same
+  namespaced ids in two roots would shadow each other at discovery time.
+  Skill content discovered under \`.agents/skills\` comes from the declared
+  catalog/clone through the converter - raw clone files are never projected
+  into a host root.
+- Custom agents: \`.github/agents/<name>.md\`.
+- Reusable prompts: \`.github/prompts/<name>.prompt.md\`, invoked as
+  \`/<name>\`. Enable them with the workspace setting \`chat.promptFiles\`;
+  \`.vscode/settings.json\` is user-owned, so the merge is disclosed and
+  performed by hand, never written by this harness.
+- MCP: merge \`servers.scopegrain\` into \`.vscode/mcp.json\` by hand.
+`;
+}
+
 function provisionalInstructions(host, cfgPrefix) {
   const spec = PROVISIONAL_HOSTS[host];
   const srcs = spec.sources.map((s) => `- ${s}`).join('\n');
@@ -201,6 +231,76 @@ ${srcs}
 
 A separate native pilot remains required, exactly as for every host.
 `;
+}
+
+// Minimal-profile hosts (task 590): the profile, every absent surface and
+// the never-written host settings file, as a review document. No resource
+// bridge is fabricated - the host has no verified project-level format for
+// one.
+function minimalProfileInstructions(host, cfgPrefix) {
+  const spec = MINIMAL_PROFILE_HOSTS[host];
+  const absent = declaredAbsences(host);
+  const rows = Object.entries(spec.surfaces)
+    .map(([k, v]) => `- \`${k}\`: \`${v}\``).join('\n');
+  const srcs = spec.sources.map((s) => `- ${s}`).join('\n');
+  return `# ${host} - perfil minimo (propuesta)
+
+Perfil minimo por defecto: ninguna superficie ausente se fabrica. El
+descriptor machine-readable vive en
+\`${cfgPrefix}integrations/native/${host}/${host}-proposal.json\`.
+
+## Superficies declaradas
+
+${rows}
+
+Ausentes declaradas: ${absent.map((a) => `\`${a}\``).join(', ')}. En
+particular no existe artefacto de hook nativo ni comando de gate para este
+host: la fila \`documented-only\` de \`policy/ecc-hook-profiles.json\` lo
+declara (sin \`gateArtifacts\`, sin destinos y \`command: null\`).
+
+## Raiz ECC
+
+\`${spec.eccRoot}\` (${spec.eccFiles} fichero(s); veredicto \`${spec.eccVerdict}\`
+en la tabla 597 de raices host-ocultas): ${spec.projection}
+
+\`${spec.settingsFile}\` es politica del host (permisos de herramientas del
+agente): nunca se copia, fusiona ni escribe.
+
+## Activacion
+
+\`host activate --host ${host} --apply\` solo materializa esta propuesta
+dentro de \`${cfgPrefix}integrations/native/${host}/\` (create-only: un destino
+identico es noop; uno divergente es CONFLICT y bloquea todo el apply).
+Ninguna ruta global se toca.
+
+## Fuentes consultadas (no verificadas contra una instalacion viva)
+
+${srcs}
+
+Un piloto nativo sigue siendo necesario antes de cualquier graduacion.
+`;
+}
+
+function minimalProfileDescriptor(host, version) {
+  const spec = MINIMAL_PROFILE_HOSTS[host];
+  return JSON.stringify({
+    format: 'minimal-profile',
+    profile: spec.profile,
+    verified: false,
+    host,
+    generatedBy: `scopegrain v${version}`,
+    eccRoot: spec.eccRoot,
+    settingsFile: spec.settingsFile,
+    settingsPolicy: spec.settingsPolicy,
+    surfaces: { ...spec.surfaces },
+    declaredAbsent: declaredAbsences(host),
+    permissionScope: spec.permissionScope,
+    sources: [...spec.sources],
+    note: 'Review document only. The settings file is host policy and is '
+      + 'never copied, merged or written; no hook artifact, gate command, '
+      + 'skill, command, agent or MCP server is proposed for an absent '
+      + 'surface.',
+  }, null, 2) + '\n';
 }
 
 export function loadNativePolicy({ installRoot = INSTALL_ROOT } = {}) {
@@ -316,8 +416,8 @@ function validateNativePolicy(p) {
     }
     assertCanonicalRoot(h.skillRoot, `hosts.${name}.skillRoot`);
     // agentRoot is OPTIONAL: hosts without a documented markdown agent
-    // surface omit it and emit no agent bridges (the alternative — a
-    // fabricated root — is worse than structural absence, which parity
+    // surface omit it and emit no agent bridges (the alternative â€” a
+    // fabricated root â€” is worse than structural absence, which parity
     // already classifies as a documented host limitation).
     if (h.agentRoot !== undefined) {
       assertCanonicalRoot(h.agentRoot, `hosts.${name}.agentRoot`);
@@ -375,7 +475,7 @@ const frontmatter = (pairs, extras = '') =>
 // 258: 57 of the 90 frontmatter-bearing entries had drifted and the
 // bridges silently preferred the file text for skill/command while
 // agents were emitted from the manifest). Drift is now a typed error
-// at projection time — never a silent preference for either text. The
+// at projection time â€” never a silent preference for either text. The
 // manifest stays the source for every other kind and metadata field,
 // and for frontmatter-bearing files that carry no description scalar
 // (flat fixtures/bundles) or cannot be read through the catalog's own
@@ -411,8 +511,8 @@ function frontmatterDescription(text) {
   return undefined;
 }
 
-// The resource file's own frontmatter description — the canonical
-// text the manifest must mirror — or the manifest text when the file
+// The resource file's own frontmatter description â€” the canonical
+// text the manifest must mirror â€” or the manifest text when the file
 // carries no description scalar (or cannot be read through the
 // catalog's own containment/integrity checks). Both texts present but
 // different is CATALOG_DESCRIPTION_MISMATCH, never a silent fallback
@@ -551,7 +651,7 @@ export function loadNativeVariants({ installRoot = INSTALL_ROOT } = {}) {
       }
     }
   }
-  // Hosts with emptied base permissions MUST have explicit variants —
+  // Hosts with emptied base permissions MUST have explicit variants â€”
   // no silent fallback to empty frontmatter.
   for (const required of ['opencode', 'antigravity']) {
     if (!v.hosts[required]) {
@@ -574,7 +674,7 @@ export function configDirPrefix(configRel) {
 
 // Hosts preprocess interpolations before permission flow (OpenCode expands
 // !`...` shell blocks; commands expand $ARGUMENTS/$N). A literal containing
-// such a marker must abort generation — never auto-execute or 'escape'
+// such a marker must abort generation â€” never auto-execute or 'escape'
 // uncertain host syntax. Authored templates/policy contain none by design.
 const UNSAFE_LITERAL = /!`|\$ARGUMENTS|\$\d+/;
 function assertSafeLiteral(value, label) {
@@ -583,6 +683,115 @@ function assertSafeLiteral(value, label) {
       `${label} contains a host-interpolated sequence: ${value}`);
   }
   return value;
+}
+
+// ---- Cursor ECC adapter (task 589) ---------------------------------------
+// ECC content enters only through the converter's fixed bundle id (562/566),
+// so an entry is ECC-derived exactly when its mounted `bundle` is that id.
+// The adapter projects that content onto Cursor's project-local surfaces
+// (.cursor/agents, .cursor/skills, .cursor/rules) and translates ECC's Cursor
+// hook declarations into a declarative descriptor - never a hook. The root
+// AGENTS.md entrypoint stays at the project root (Cursor reads it there), so
+// a second copy inside .cursor is never installed.
+export const CURSOR_ECC_NEVER_DESTINATIONS = Object.freeze([
+  '.cursor/AGENTS.md',
+]);
+
+// Cursor's loading behavior varies by build: rules are the stable surface,
+// skills/agents are newer optional ones. Declared, never assumed verified.
+export const CURSOR_LOADING_VARIABILITY = Object.freeze([
+  '.cursor/rules/*.mdc is the stable documented rule surface',
+  '.cursor/skills and .cursor/agents are newer optional surfaces and may not load in every Cursor build',
+  'no loading behavior is verified against a live Cursor build here; a native pilot remains required',
+]);
+
+// Declarative translation of ECC's Cursor hook declarations (604 matrix)
+// into what Scopegrain would accept: event names and classes only. No ECC
+// command, matcher or timeout crosses the boundary, and nothing is installed.
+export function cursorEccHookAdapter(matrix) {
+  const group = matrix.events.cursor;
+  const events = Object.entries(group.events).map(([name, e]) => ({
+    event: name,
+    entries: e.entries,
+    class: e.class,
+    sgCounterpart: e.sgCounterpart,
+    command: 'never-copied',
+  }));
+  const gateEvents = events
+    .filter((e) => e.class === 'gate-edit-class')
+    .map((e) => e.event);
+  return {
+    schemaVersion: 1,
+    format: 'cursor-hook-adapter.v1',
+    host: 'cursor',
+    authority: 'scopegrain',
+    eccSource: {
+      repo: matrix.source.repo,
+      ref: matrix.source.ref,
+      trust: matrix.source.trust,
+      execution: matrix.source.execution,
+    },
+    eventsFile: '.cursor/hooks.json',
+    installed: false,
+    runtime: 'never',
+    preEditEvent: 'not-exposed-by-cursor',
+    gateEvents,
+    events,
+    loadingVariability: [...CURSOR_LOADING_VARIABILITY],
+    note: 'Declarative mapping only: no ECC hook command, matcher or timeout '
+      + 'is copied, installed or executed, and .cursor/hooks.json is never '
+      + 'written. Cursor exposes no pre-edit interception event, so no Cursor '
+      + 'event is wired to the edit-class gate; hook runtime coverage stays '
+      + 'pending 605/606.',
+  };
+}
+
+// Human-readable declaration for the Cursor ECC adapter proposal. It states
+// the build-variable loading behavior, the root-AGENTS.md boundary and the
+// declarative-only hook scope instead of implying any of them.
+export function cursorEccInstructions(cfgPrefix) {
+  return [
+    '# Cursor - ECC adapter (project-local, experimental)',
+    '',
+    'Tier: experimental. No native Cursor pilot has validated this',
+    'projection, so nothing here claims `supported`.',
+    '',
+    '## Loading behavior varies by Cursor build (declared, not verified)',
+    ...CURSOR_LOADING_VARIABILITY.map((v) => `- ${v}.`),
+    '',
+    '## Projected surfaces',
+    '- ECC-derived resources keep the one native naming rule',
+    '  (`scopegrain-ecc-<raw>`: policy namespace + converter id): agents in',
+    '  `.cursor/agents/`, skills in `.cursor/skills/` and each ECC rule as',
+    '  `.cursor/rules/<name>.mdc` with `alwaysApply: false` (agent-requested;',
+    '  add globs only by owner decision).',
+    '- Agents honor the policy `readonly` frontmatter for the read-only agent',
+    '  ids; `readonly` is not a tool allowlist and does not isolate MCP from',
+    '  the parent.',
+    '',
+    '## Root AGENTS.md stays at the project root',
+    'Cursor reads the project-root `AGENTS.md`. This adapter never installs',
+    '`AGENTS.md` inside `.cursor` (`.cursor/AGENTS.md` is a forbidden',
+    'destination): a second copy would duplicate or shadow the root',
+    'entrypoint. The Cursor rule bridge is `.cursor/rules/scopegrain.mdc`.',
+    '',
+    '## Hooks are declarative only',
+    '- `.cursor/hooks.json` is never written. The generated',
+    `  \`${cfgPrefix}integrations/native/cursor/hooks-adapter.json\` maps every`,
+    '  ECC Cursor hook event to its Scopegrain class and counterpart without',
+    '  copying a single command.',
+    '- Cursor exposes no pre-edit interception event (its file-edit hook is',
+    '  post-edit), so no Cursor event is wired to the edit-class gate. The',
+    '  only gate-capable ECC event is Claude PreToolUse. Hook runtime',
+    '  coverage is decided by 605/606; ECC hook consent is never Scopegrain',
+    '  consent.',
+    '',
+    '## MCP and global roots',
+    '- MCP stays a manual merge into `.cursor/mcp.json` (machine-local',
+    '  absolute paths; keep it unversioned).',
+    '- Global Cursor configuration is never written.',
+    '',
+  ].join('\n');
 }
 
 // renderNativeAdapters(config, {configRel, installRoot}) ->
@@ -613,12 +822,12 @@ export function renderNativeAdapters(config, {
   const policy = loadNativePolicy({ installRoot });
   const catalog = givenCatalog ?? loadCatalog({ installRoot });
   // Devin/Antigravity MCP descriptors and all supported native gate hooks
-  // embed real machine-local paths — never placeholders.
+  // embed real machine-local paths â€” never placeholders.
   const pathHost = config.hosts.find(
     (h) => h === 'devin' || h === 'antigravity' || h === 'opencode');
   // Whole-file launch derivation (task 529, parity with task 404 in
   // render.mjs): the Devin/Antigravity descriptors reuse deriveLaunch
-  // verbatim — injected resolver / explicit launch / useScopegrainShim
+  // verbatim â€” injected resolver / explicit launch / useScopegrainShim
   // win, otherwise the default PATH resolver decides. Global (shim)
   // mode emits the bare `scopegrain` token with machineLocal:false and
   // ignores serverPath entirely; dev mode (launch null) stays
@@ -667,7 +876,7 @@ export function renderNativeAdapters(config, {
 
   // Project model lanes (tasks 359/360; single-source decision 397):
   // the one live routing source is the project
-  // policy/agent-routing.json — there is no parallel models.json.
+  // policy/agent-routing.json â€” there is no parallel models.json.
   // Lanes resolve per agent role for the OpenCode markdown projection
   // only. Every other host is a deliberate no-op (documented in
   // docs/native-hosts.md): those formats carry no per-agent model field
@@ -677,7 +886,7 @@ export function renderNativeAdapters(config, {
   // leaving the OpenCode output byte-equivalent to the pre-lane
   // rendering. A malformed project routing policy fails closed
   // (POLICY_MALFORMED) instead of silently dropping declared lanes, and
-  // an injected policy is re-validated through the same lane resolver —
+  // an injected policy is re-validated through the same lane resolver â€”
   // the adapter never emits a model the policy did not declare.
   const roleModelLanes = new Map();
   if (config.hosts.includes('opencode')) {
@@ -730,10 +939,14 @@ export function renderNativeAdapters(config, {
 
   const readOnly = new Set(policy.readOnlyAgentIds);
   const variants = loadNativeVariants({ installRoot });
+  // ECC-derived entries: mounted through the converter's fixed bundle id
+  // (562/566). Nothing else is treated as ECC content.
+  const eccDerived = catalog.entries.filter(
+    (e) => e.bundle === ECC_BUNDLE_ID);
 
   // Canonical file descriptions are resolved once per entry and reused
   // across hosts and variants; only kinds that carry frontmatter
-  // (skills, commands) read the resource file — everything else keeps
+  // (skills, commands) read the resource file â€” everything else keeps
   // the manifest text.
   const descCache = new Map();
   const descFor = (e) => {
@@ -749,7 +962,7 @@ export function renderNativeAdapters(config, {
   // lazily through descFor, but agents are emitted from the manifest
   // text and prompts are not emitted here at all, so validate every
   // frontmatter-bearing kind up front. Flat kinds (rule, reference,
-  // mcp, profile) carry no frontmatter description — the manifest is
+  // mcp, profile) carry no frontmatter description â€” the manifest is
   // their only text and there is nothing to differ from.
   for (const e of catalog.entries) {
     if (e.kind === 'skill' || e.kind === 'command'
@@ -759,6 +972,39 @@ export function renderNativeAdapters(config, {
   }
 
   for (const host of config.hosts) {
+    // Minimal-profile hosts (task 590): declare the profile, every absent
+    // surface and the never-written host settings file. Gemini CLI keeps its
+    // documented adapter below; Zed has no policy block, so the declaration
+    // is its whole projection.
+    if (host in MINIMAL_PROFILE_HOSTS) {
+      const spec = MINIMAL_PROFILE_HOSTS[host];
+      const base = `${cfgPrefix}integrations/native/${host}`;
+      const proposalRel = `${base}/${host}-proposal.json`;
+      files.push({
+        rel: proposalRel,
+        content: minimalProfileDescriptor(host, version),
+      });
+      const instructionsRel = `${base}/instructions.md`;
+      files.push({
+        rel: instructionsRel,
+        content: wrapManaged(`<!-- generated-by: scopegrain v${version} -->\n`
+          + minimalProfileInstructions(host, cfgPrefix)),
+      });
+      const meta = {
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: spec.permissionScope,
+        manualMerge: true, activationMode: 'apply',
+      };
+      entries.push({
+        host, kind: 'proposal', id: 'profile', ...meta,
+        source: proposalRel, destination: proposalRel,
+      });
+      entries.push({
+        host, kind: 'instructions', id: 'activation', ...meta,
+        source: instructionsRel, destination: instructionsRel,
+      });
+      if (!(host in policy.hosts)) continue;
+    }
     // Provisional hosts: minimal marked proposal only. Skipping the
     // per-resource bridge machinery avoids fabricating an unverified
     // format; the descriptor points at the machine-local MCP fragment.
@@ -900,7 +1146,7 @@ export function renderNativeAdapters(config, {
           // lane as model/variant frontmatter pairs when the routing
           // policy declares one. A chain lane emits only its first
           // entry (model + that entry's variant): the remaining chain
-          // entries stay declared data in the policy — no host executes
+          // entries stay declared data in the policy â€” no host executes
           // a fallback chain by field. Hosts/forms without a documented
           // per-agent model field are a deliberate no-op: `modelLane` stays
           // undefined and the emitted bytes are exactly the pre-lane
@@ -916,7 +1162,7 @@ export function renderNativeAdapters(config, {
           }
           // Devin subagents reject `metadata` frontmatter (CFG005 per
           // profile in `devin doctor`); their provenance stamp moves to
-          // a body comment. Devin skills keep `metadata:` — that loader
+          // a body comment. Devin skills keep `metadata:` â€” that loader
           // accepts it and doctor warns only about agents.
           const devinAgent = host === 'devin';
           emitV('agent', e.id,
@@ -955,7 +1201,7 @@ export function renderNativeAdapters(config, {
             (hp.commandFrontmatter || '') + provFm('command', a.id)) + body);
       }
     }
-    // Codex: ONE declaration fragment outside the agent dir — it must not
+    // Codex: ONE declaration fragment outside the agent dir â€” it must not
     // autodiscover as a role. `host activate` synthesizes it together
     // with the MCP fragment into the project .codex/config.toml when
     // that file does not exist yet (activation.mjs, task 537); against
@@ -993,13 +1239,55 @@ export function renderNativeAdapters(config, {
         'TEMPLATE_MALFORMED', 'entrypoint template'), v);
       const rel = `${cfgPrefix}integrations/native/copilot/`
         + '.github/copilot-instructions.md';
-      files.push({ rel, content: wrapManaged(body) });
+      files.push({ rel, content: wrapManaged(body + copilotRootsNote()) });
       entries.push({
         host, kind: 'instructions', id: 'entrypoint',
         compatibility: 'documented-only', modelSelection: 'host-policy',
         permissionScope: hp.permissionScope,
         source: rel, destination: '.github/copilot-instructions.md',
         manualMerge: true, activationMode: 'apply',
+      });
+      // Reusable prompt files (.github/prompts/<name>.prompt.md): the Copilot
+      // CLI/IDE prompt surface, enabled by the workspace setting
+      // `chat.promptFiles`. Every catalog `prompt` resource gets one bridge;
+      // ids stay namespaced like every other native name, so an existing user
+      // prompt file is never shadowed (the bridge would CONFLICT instead).
+      const promptTpl = decodeUtf8Strict(
+        tplResource, 'TEMPLATE_MALFORMED', 'native template');
+      for (const e of catalog.entries) {
+        if (e.kind !== 'prompt') continue;
+        const name = nativeName(policy, e.id);
+        const hostRel = `.github/prompts/${name}.prompt.md`;
+        const rel = `${cfgPrefix}integrations/native/copilot/${hostRel}`;
+        const pv = vars(e.kind, e.id, catalogDestRel(e));
+        files.push({
+          rel,
+          content: frontmatter([['description', descFor(e)]],
+            provFm('prompt', e.id)) + renderTemplate(promptTpl, pv),
+        });
+        entries.push({
+          host, kind: 'prompt', id: e.id,
+          compatibility: 'documented-only', modelSelection: 'host-policy',
+          permissionScope: hp.permissionScope,
+          source: rel, destination: hostRel,
+          manualMerge: true, activationMode: 'apply',
+        });
+      }
+      // Settings merge fragment: `chat.promptFiles` turns the prompt files on.
+      // .vscode/settings.json is user-owned shared configuration - activation
+      // discloses it as a manual merge and never writes it.
+      const sRel = `${cfgPrefix}integrations/native/copilot/`
+        + '.vscode/settings.json';
+      files.push({
+        rel: sRel,
+        content: JSON.stringify({ 'chat.promptFiles': true }, null, 2) + '\n',
+      });
+      entries.push({
+        host, kind: 'settings', id: 'prompt-files',
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: sRel, destination: '.vscode/settings.json',
+        manualMerge: true, activationMode: 'merge',
       });
     }
     if (host === 'cursor') {
@@ -1024,11 +1312,77 @@ export function renderNativeAdapters(config, {
         manualMerge: true, activationMode: 'apply',
       });
     }
+    // Cursor ECC adapter (task 589): only when ECC content is actually
+    // mounted in this workspace - a bare Cursor project keeps its pre-589
+    // projection byte for byte. Agents and skills already flow through the
+    // generic per-resource loop above (their ids carry the converter's
+    // ecc- prefix); ECC rules and the hook declaration do not exist there.
+    if (host === 'cursor' && eccDerived.length > 0) {
+      for (const e of eccDerived.filter((x) => x.kind === 'rule')) {
+        const name = nativeName(policy, e.id);
+        const rel = `${cfgPrefix}integrations/native/cursor/`
+          + `.cursor/rules/${name}.mdc`;
+        if (seenDest.has(rel.toLowerCase())) {
+          throw err('POLICY_MALFORMED',
+            `native output collision at ${rel}`);
+        }
+        seenDest.add(rel.toLowerCase());
+        const v = vars(e.kind, e.id, catalogDestRel(e));
+        const body = renderTemplate(
+          decodeUtf8Strict(tplResource, 'TEMPLATE_MALFORMED', 'native template'),
+          v);
+        files.push({
+          rel,
+          content: frontmatter([
+            ['description', descFor(e) ?? `ECC ${e.kind}/${e.id}`],
+            ['alwaysApply', false],
+          ], provFm('rule', e.id)) + body,
+        });
+        entries.push({
+          host, kind: 'rule', id: e.id,
+          compatibility: 'documented-only', modelSelection: 'host-policy',
+          permissionScope: hp.permissionScope,
+          source: rel, destination: `.cursor/rules/${name}.mdc`,
+          manualMerge: true, activationMode: 'apply',
+        });
+      }
+      const adapterRel = `${cfgPrefix}integrations/native/cursor/`
+        + 'hooks-adapter.json';
+      files.push({
+        rel: adapterRel,
+        content: JSON.stringify(cursorEccHookAdapter(
+          loadEccHookProfileMatrix({ installRoot })), null, 2) + '\n',
+      });
+      entries.push({
+        host, kind: 'hook-adapter', id: 'ecc',
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: adapterRel, destination: adapterRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'declarative hook mapping only; .cursor/hooks.json is never '
+          + 'written and no ECC hook command is copied or executed',
+      });
+      const instrRel = `${cfgPrefix}integrations/native/cursor/`
+        + 'instructions.md';
+      files.push({
+        rel: instrRel,
+        content: wrapManaged(cursorEccInstructions(cfgPrefix)),
+      });
+      entries.push({
+        host, kind: 'instructions', id: 'ecc-adapter',
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: instrRel, destination: instrRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'declares Cursor build-variable loading behavior, the '
+          + 'root-AGENTS.md boundary and the declarative-only hook scope',
+      });
+    }
     // Plain-markdown rule bridges (no documented frontmatter): one
     // managed-block file per host rules directory, mirroring the cursor
     // .mdc mechanism. Kilo uses the documented backward-compat auto-load
     // directory (.kilocode/rules/) because .kilo/rules files only load
-    // through an `instructions` glob in kilo.jsonc — a shared-config merge
+    // through an `instructions` glob in kilo.jsonc â€” a shared-config merge
     // the harness never writes.
     const RULES_BRIDGE = {
       cline: '.cline/rules/scopegrain.md',
@@ -1073,8 +1427,25 @@ export function renderNativeAdapters(config, {
     }
   }
 
+  // Root-AGENTS.md boundary (task 589): Cursor reads AGENTS.md at the project
+  // root, so the adapter must never install it inside .cursor. A tripwire for
+  // future edits, not a runtime condition today: both the generated files and
+  // the activation entries are checked.
+  const cursorAgentsMd = (rel) => {
+    const segs = String(rel).replace(/\\/g, '/').toLowerCase().split('/');
+    return segs.length >= 2 && segs.at(-2) === '.cursor'
+      && segs.at(-1) === 'agents.md';
+  };
+  for (const rel of [...files.map((f) => f.rel),
+    ...entries.filter((e) => e.host === 'cursor').map((e) => e.destination)]) {
+    if (cursorAgentsMd(rel)) {
+      throw err('INVALID_ADAPTER_INPUT',
+        `cursor adapter must never install ${rel}`);
+    }
+  }
+
   // MCP merge targets: unlike Devin and Antigravity there is NO dedicated
-  // whole file for these hosts — each `integrations/<host>-mcp.*` fragment
+  // whole file for these hosts â€” each `integrations/<host>-mcp.*` fragment
   // (emitted by render.mjs at init) declares an MCP server block that is
   // merged by hand into the shared project host config. Declaring the merge
   // target here keeps the manual review visible instead of silent:
@@ -1157,10 +1528,10 @@ export function renderNativeAdapters(config, {
     });
   }
   // Tier-2b MCP merge targets. Project-level destinations (roo, kilo,
-  // gemini-cli) use kind 'mcp' — disclosed merge fragments like every
+  // gemini-cli) use kind 'mcp' â€” disclosed merge fragments like every
   // other shared host config. Cline and Windsurf have NO project-level
   // MCP config: their settings files are global (~), so their entries
-  // use kind 'mcp-global' — it is NOT in activation's MERGE_KINDS, so the
+  // use kind 'mcp-global' â€” it is NOT in activation's MERGE_KINDS, so the
   // GLOBAL_DEST skip classifies it manual-only and doctor never tries to
   // resolve a `~` destination as a project merge target (mirroring the
   // hermes global-root contract).
@@ -1179,7 +1550,7 @@ export function renderNativeAdapters(config, {
         + 'named by CLINE_MCP_SETTINGS_PATH); the VS Code extension edits '
         + 'its own cline_mcp_settings.json under globalStorage via the '
         + 'MCP Servers panel. Fragment embeds machine-local absolute '
-        + 'paths — regenerate per machine after relocating the project '
+        + 'paths â€” regenerate per machine after relocating the project '
         + 'or installation',
     });
   }
@@ -1237,15 +1608,15 @@ export function renderNativeAdapters(config, {
       manualMerge: true, activationMode: 'merge',
       note: 'GLOBAL file, never written: Windsurf (legacy Cascade / '
         + 'Devin Desktop) keeps MCP servers in the per-user '
-        + '~/.codeium/windsurf/mcp_config.json — merge '
+        + '~/.codeium/windsurf/mcp_config.json â€” merge '
         + 'mcpServers.scopegrain manually or use the MCP panel. Fragment '
-        + 'embeds machine-local absolute paths — regenerate per machine '
+        + 'embeds machine-local absolute paths â€” regenerate per machine '
         + 'after relocating the project or installation',
     });
   }
 
   // Generic: the scaffold fragment exists (render.mjs emits it at init)
-  // but no canonical merge target is defined for an unknown host — the
+  // but no canonical merge target is defined for an unknown host â€” the
   // entry is registered with a null destination so `host manifest`
   // discloses the merge target as `shared` instead of staying silent.
   if (config.hosts.includes('generic')) {
@@ -1257,7 +1628,7 @@ export function renderNativeAdapters(config, {
       source: rel, destination: null,
       manualMerge: true, activationMode: 'merge', machineLocal: true,
       note: 'generic scaffold: merge mcpServers.scopegrain into the '
-        + 'host\'s own MCP configuration — no canonical destination file '
+        + 'host\'s own MCP configuration â€” no canonical destination file '
         + 'exists for an unspecified host. The fragment embeds '
         + 'machine-local absolute paths; keep the merged file unversioned '
         + 'and regenerate per machine after relocating the project or '
@@ -1266,7 +1637,7 @@ export function renderNativeAdapters(config, {
   }
 
   // Antigravity project-scope MCP (.agents/mcp_config.json): dedicated whole
-  // file under the .agents harness root — create-only applyable with the same
+  // file under the .agents harness root â€” create-only applyable with the same
   // conflict semantics as every projected file. Launch parity with
   // render.mjs (task 529): dev mode embeds node + absolute serverPath
   // (regenerate per machine after relocating project/installation);
@@ -1341,8 +1712,8 @@ export function renderNativeAdapters(config, {
   // Devin project-scope MCP. Devin v3000.3+ reads the dedicated
   // `.devin/mcp_config.json`; older versions read `mcpServers` inside the
   // shared `.devin/config.json` and migrate it automatically on startup.
-  // The dedicated file is a WHOLE new file — create-only applyable with
-  // the same conflict semantics as every projected file — while the
+  // The dedicated file is a WHOLE new file â€” create-only applyable with
+  // the same conflict semantics as every projected file â€” while the
   // legacy destination stays a manual-merge proposal (kind 'mcp'). Launch
   // parity with render.mjs (task 529): dev mode embeds node + absolute
   // serverPath in both files (regenerate per machine after relocating the
@@ -1411,7 +1782,7 @@ export function renderNativeAdapters(config, {
   // Support-tier normalization: every entry carries the effective tier for
   // its host+variant. Entries without a variant carry the host-level tier;
   // entries shared across surfaces (e.g. the antigravity mcp-config) keep
-  // the host-level default — the effective tier for a SELECTED surface is
+  // the host-level default â€” the effective tier for a SELECTED surface is
   // resolved at activation time (prepareActivation/applyActivation).
   for (const e of entries) {
     e.supportTier = effectiveSupportTier(e.host, e.variant);
@@ -1424,6 +1795,11 @@ export function renderNativeAdapters(config, {
       permissionScope: PROVISIONAL_HOSTS[host].permissionScope,
       compatibility: 'provisional', modelSelection: 'host-policy',
       format: 'provisional',
+    } : host in MINIMAL_PROFILE_HOSTS && !(host in policy.hosts) ? {
+      sources: [...MINIMAL_PROFILE_HOSTS[host].sources],
+      permissionScope: MINIMAL_PROFILE_HOSTS[host].permissionScope,
+      compatibility: 'documented-only', modelSelection: 'host-policy',
+      format: 'minimal-profile',
     } : {
       sources: policy.hosts[host].sources,
       permissionScope: policy.hosts[host].permissionScope,
@@ -1450,7 +1826,7 @@ export function renderNativeAdapters(config, {
       hosts: perHost,
       entries,
       note: 'reviewable proposals; activationMode decides the contract per '
-        + 'entry — "apply" destinations may be written by the explicit '
+        + 'entry â€” "apply" destinations may be written by the explicit '
         + '`host activate --apply` opt-in, "merge"/"manual" destinations are '
         + 'never written. `manualMerge` is retained only for consumers of '
         + 'the legacy schema and is deprecated in favor of activationMode.',

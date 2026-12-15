@@ -37,7 +37,7 @@ import { renderAdapters } from './render.mjs';
 // when it does not exist yet (or is already byte-identical) — see
 // synthesizeCodexProjectConfig below. An existing divergent file stays a
 // manual merge, exactly like every other MERGE_KINDS entry.
-const MERGE_KINDS = new Set(['agent-declaration', 'mcp']);
+const MERGE_KINDS = new Set(['agent-declaration', 'mcp', 'settings']);
 // Shell home expansion: '~' or '~/...' denotes a global path.
 const GLOBAL_DEST = /^~([/\\]|$)/;
 
@@ -65,6 +65,10 @@ const SHARED_CONFIG_MERGE = Object.freeze({
     + 'embeds machine-local absolute paths, then trust the project in '
     + 'your user Codex config (~/.codex/config.toml) — Scopegrain never '
     + 'writes that file (see docs/native-hosts.md, Codex section)',
+  '.vscode/settings.json': 'merge {"chat.promptFiles": true} from '
+    + 'integrations/native/copilot/.vscode/settings.json into your '
+    + 'workspace settings by hand, keeping every existing user setting '
+    + 'untouched — Scopegrain never rewrites an editor settings file',
 });
 
 function sharedConfigGuidance(rel) {

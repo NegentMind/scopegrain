@@ -30,7 +30,7 @@ function pairs(value, out = []) {
 }
 
 test('every known host has a declared MCP surface', () => {
-  assert.equal(KNOWN_HOSTS.length, 14);
+  assert.equal(KNOWN_HOSTS.length, 15);
   assert.deepEqual(Object.keys(EXTERNAL_MCP_HOST_SURFACES).sort(),
     [...KNOWN_HOSTS].sort());
 });
@@ -38,8 +38,17 @@ test('every known host has a declared MCP surface', () => {
 test('the default proposal is one disabled default connector per host', () => {
   const inv = inventory();
   for (const host of KNOWN_HOSTS) {
-    const proposal = renderExternalMcpProposals(inv, { host });
     const surface = EXTERNAL_MCP_HOST_SURFACES[host];
+    if (surface === null) {
+      // Declared absence (zed, task 590): no host MCP shape is verified, so
+      // none is guessed - the renderer fails closed instead.
+      assert.throws(() => renderExternalMcpProposals(inv, { host }),
+        (e) => e.code === 'INVALID_ARGS'
+          && new RegExp(`no MCP surface declared for host '${host}'`)
+            .test(e.message), host);
+      continue;
+    }
+    const proposal = renderExternalMcpProposals(inv, { host });
     assert.equal(proposal.kind, EXTERNAL_MCP_PROPOSAL_KIND, host);
     assert.equal(proposal.schemaVersion, EXTERNAL_MCP_PROPOSAL_VERSION, host);
     assert.equal(proposal.host, host);
@@ -108,6 +117,7 @@ test('unknown host, unknown server and missing inventory fail closed', () => {
 
 test('proposal data is inert: no enabling key, no execution surface', () => {
   for (const host of KNOWN_HOSTS) {
+    if (EXTERNAL_MCP_HOST_SURFACES[host] === null) continue;
     const proposal = renderExternalMcpProposals(inventory(), { host });
     assert.deepEqual(JSON.parse(JSON.stringify(proposal)), proposal, host);
     for (const [key, value] of pairs(proposal)) {

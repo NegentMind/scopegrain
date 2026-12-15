@@ -40,6 +40,7 @@ const EXPECTED = {
   kilo: 'experimental',
   'gemini-cli': 'experimental',
   windsurf: 'experimental',
+  zed: 'experimental',
 };
 
 function cfg(hosts) {
