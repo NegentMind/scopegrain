@@ -95,6 +95,9 @@ export const HOST_SUPPORT_TIERS = Object.freeze({
   'gemini-cli': 'experimental',
   windsurf: 'experimental',
   zed: 'experimental',
+  // Task 594: minimal-profile adapters with no native pilot yet.
+  codebuddy: 'experimental',
+  joycode: 'experimental',
 });
 
 // Surface-level overrides, keyed by host then by surface/variant selector.
@@ -243,6 +246,20 @@ function minimalProfileInstructions(host, cfgPrefix) {
   const rows = Object.entries(spec.surfaces)
     .map(([k, v]) => `- \`${k}\`: \`${v}\``).join('\n');
   const srcs = spec.sources.map((s) => `- ${s}`).join('\n');
+  const eccSection = spec.eccRoot === null
+    ? `Este host no aparece en el censo de raices host-ocultas de ECC (597):
+no hay raiz ECC que proyectar ni reconciliar, y ningun byte ECC entra.
+`
+    : `\`${spec.eccRoot}\` (${spec.eccFiles} fichero(s); veredicto \`${spec.eccVerdict}\`
+en la tabla 597 de raices host-ocultas): ${spec.projection}
+`;
+  const settingsSection = spec.settingsFile === null
+    ? `No hay fichero de settings verificado para ${host} en este
+repositorio: no se nombra ninguno y nada del host se escribe.
+`
+    : `\`${spec.settingsFile}\` es politica del host (permisos de herramientas
+del agente): nunca se copia, fusiona ni escribe.
+`;
   return `# ${host} - perfil minimo (propuesta)
 
 Perfil minimo por defecto: ninguna superficie ausente se fabrica. El
@@ -260,12 +277,8 @@ declara (sin \`gateArtifacts\`, sin destinos y \`command: null\`).
 
 ## Raiz ECC
 
-\`${spec.eccRoot}\` (${spec.eccFiles} fichero(s); veredicto \`${spec.eccVerdict}\`
-en la tabla 597 de raices host-ocultas): ${spec.projection}
-
-\`${spec.settingsFile}\` es politica del host (permisos de herramientas del
-agente): nunca se copia, fusiona ni escribe.
-
+${eccSection}
+${settingsSection}
 ## Activacion
 
 \`host activate --host ${host} --apply\` solo materializa esta propuesta
@@ -296,7 +309,10 @@ function minimalProfileDescriptor(host, version) {
     declaredAbsent: declaredAbsences(host),
     permissionScope: spec.permissionScope,
     sources: [...spec.sources],
-    note: 'Review document only. The settings file is host policy and is '
+    note: 'Review document only. '
+      + (spec.settingsFile === null
+        ? 'No settings file is verified for this host, so none is named or '
+        : `The settings file (${spec.settingsFile}) is host policy and `)
       + 'never copied, merged or written; no hook artifact, gate command, '
       + 'skill, command, agent or MCP server is proposed for an absent '
       + 'surface.',

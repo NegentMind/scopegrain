@@ -41,6 +41,8 @@ const EXPECTED = {
   'gemini-cli': 'experimental',
   windsurf: 'experimental',
   zed: 'experimental',
+  codebuddy: 'experimental',
+  joycode: 'experimental',
 };
 
 function cfg(hosts) {

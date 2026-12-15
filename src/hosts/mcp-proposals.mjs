@@ -76,6 +76,10 @@ export const EXTERNAL_MCP_HOST_SURFACES = Object.freeze({
   // verified, so none is proposed (null is a declaration of absence, not a
   // shape guess). The settings file is host policy and is never written.
   zed: null,
+  // Task 594: same declaration for CodeBuddy and JoyCode - no project-level
+  // MCP surface is verified for either, so the renderer fails closed.
+  codebuddy: null,
+  joycode: null,
 });
 
 const MERGE_WARNING = 'host has no documented per-server disable key: merging '

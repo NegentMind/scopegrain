@@ -22,6 +22,10 @@ export const KNOWN_HOSTS = [
   // project-level skill/command/agent/hook/MCP format, and its settings
   // file is host policy that is never written.
   'zed',
+  // Task 594: CodeBuddy and JoyCode are admitted with the minimal profile
+  // only - no verified project-level format is documented in this
+  // repository for either, so every surface stays declared absent.
+  'codebuddy', 'joycode',
 ];
 // Hosts that read the root AGENTS.md rules entrypoint. Antigravity's
 // documented rules surfaces include AGENTS.md; generic is the scaffold

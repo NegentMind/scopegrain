@@ -5,7 +5,7 @@ kind: guide
 # Proyecciones de hosts nativos
 
 Scopegrain comparte procedimientos canonicos y snapshots de proyecto entre
-doce hosts documentados, mas un host provisional admitido (Hermes) y un
+catorce hosts documentados, mas un host provisional admitido (Hermes) y un
 adaptador de reserva `generic` no certificado (scaffold para hosts MCP
 stdio sin adaptador dedicado). Los
 archivos nativos son puentes delgados, no implementaciones mantenidas de
@@ -30,8 +30,9 @@ subagentes bajo `.agents/`, activo el MCP `scopegrain` desde
 completo su piloto el 2026-11-23 contra `opencode v2.3.2` como se detalla
 abajo. Los demas hosts y superficies — Claude, Codex, la superficie IDE de
 Antigravity, el provisional Hermes, GitHub Copilot, Cursor y la tier 2b
-(Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf) y Zed (perfil
-minimo, sin formato verificado) — aun carecen de piloto nativo. `self-run` significa ejecutado por el equipo del proyecto, no una
+(Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf), Zed y los adaptadores
+CodeBuddy y JoyCode (perfil minimo, sin formato verificado) — aun carecen de
+piloto nativo. `self-run` significa ejecutado por el equipo del proyecto, no una
 validacion independiente ni un aval del proveedor del anfitrion. La suite de
 fundacion completo localmente con un archivo de test a la vez; ver
 [verificacion](verification.md) para su alcance y ejecuciones anteriores
@@ -69,6 +70,8 @@ escriben automaticamente.
 | Windsurf (legacy Cascade) | `/scopegrain-NAME` | `.windsurf/skills/<name>/SKILL.md` | Ninguna documentada bajo `.windsurf/` |
 | Hermes Agent (provisional) | Ninguna verificada | `~/.hermes/skills/` (global; nunca escrita) | Ninguna asumida |
 | Zed (perfil minimo) | Ninguna verificada | Ninguna verificada | Ninguna asumida |
+| CodeBuddy (perfil minimo) | Ninguna verificada | Ninguna verificada | Ninguna asumida |
+| JoyCode (perfil minimo) | Ninguna verificada | Ninguna verificada | Ninguna asumida |
 
 Los puentes de comandos nativos de OpenCode apuntan adicionalmente a
 `.opencode/commands/`, que el host despacha solo desde su composer
@@ -135,12 +138,12 @@ Los hosts sin superficie de agente markdown documentada omiten `agentRoot`
 en la policy: la ausencia de puentes `agent/*` es estructural (limitacion
 documentada del host), nunca una raiz fabricada.
 
-## Perfil minimo: Gemini CLI y Zed
+## Perfil minimo: Gemini CLI, Zed, CodeBuddy y JoyCode
 
-Ambos hosts usan el perfil minimo por defecto
+Los cuatro hosts usan el perfil minimo por defecto
 (`src/hosts/minimal-profile.mjs`): cada superficie se declara, y lo que el
 host no tiene se declara AUSENTE en vez de fabricarse. En particular,
-`hooks` y el comando de gate no existen para ninguno de los dos: la fila
+`hooks` y el comando de gate no existen para ninguno: la fila
 `documented-only` de `policy/ecc-hook-profiles.json` los registra sin
 `gateArtifacts`, sin destinos y con `command: null`, y `gateProposal` los
 reporta como documented-only.
@@ -158,8 +161,18 @@ reporta como documented-only.
   herramientas del agente) y nunca se copia, fusiona ni escribe. La raiz
   ECC `.zed` (1 fichero) sigue clasificada como `renderer` en la tabla de
   raices host-ocultas (597).
+- **CodeBuddy**: perfil minimo puro. La raiz ECC `.codebuddy` (6 ficheros,
+  4 ejecutables de instalacion/desinstalacion) esta clasificada como
+  `renderer` en la tabla 597 y la posee esta tarea; los ejecutables nunca
+  se ejecutan y no se copia ningun byte ECC. No hay formato project-local
+  ni fichero de settings verificado para el host, asi que cada superficie
+  se declara ausente y nada del host se escribe.
+- **JoyCode**: perfil minimo puro. No tiene raiz ECC en el censo 597 y no
+  se inventa ninguna. Tampoco hay formato project-local ni fichero de
+  settings verificado: cada superficie se declara ausente y nada del host
+  se escribe.
 
-Ambos quedan en tier `experimental` hasta que un piloto nativo los valide.
+Los cuatro quedan en tier `experimental` hasta que un piloto nativo los valide.
 
 ## Variantes explicitas
 

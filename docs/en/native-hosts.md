@@ -8,7 +8,7 @@ kind: guide
 > English translation of the canonical Spanish document
 > (`../native-hosts.md`). The Spanish version prevails.
 
-Scopegrain shares canonical procedures and project snapshots across twelve
+Scopegrain shares canonical procedures and project snapshots across fourteen
 documented hosts, plus one admitted provisional host (Hermes) and an
 uncertified `generic` fallback adapter (scaffold for stdio MCP hosts
 without a dedicated adapter). Native
@@ -33,7 +33,8 @@ auto-discovered the 72 `scopegrain-*` skills and 15 subagents under
 2026-11-23 against `opencode v2.3.2` as detailed below. The other hosts and
 surfaces — Claude, Codex, the Antigravity IDE surface, provisional Hermes,
 GitHub Copilot, Cursor and the tier-2b set (Cline, Roo Code, Kilo Code,
-Gemini CLI, Windsurf) plus Zed (minimal profile, no verified format) —
+Gemini CLI, Windsurf), Zed and the CodeBuddy and JoyCode adapters (minimal
+profile, no verified format) —
 still lack a native pilot. `self-run` means executed
 by the project team, not independent validation or an endorsement by the host
 vendor. The foundation suite completed locally with one test file at a time;
@@ -71,6 +72,8 @@ automatically.
 | Windsurf (legacy Cascade) | `/scopegrain-NAME` | `.windsurf/skills/<name>/SKILL.md` | None documented under `.windsurf/` |
 | Hermes Agent (provisional) | None verified | `~/.hermes/skills/` (global; never written) | None assumed |
 | Zed (minimal profile) | None verified | None verified | None assumed |
+| CodeBuddy (minimal profile) | None verified | None verified | None assumed |
+| JoyCode (minimal profile) | None verified | None verified | None assumed |
 
 OpenCode native command bridges additionally target `.opencode/commands/`,
 which the host dispatches only from its interactive composer; a
@@ -138,12 +141,12 @@ Hosts without a documented markdown agent surface omit `agentRoot` in
 policy: the absence of `agent/*` bridges is structural (a documented
 host limitation), never a fabricated root.
 
-## Minimal profile: Gemini CLI and Zed
+## Minimal profile: Gemini CLI, Zed, CodeBuddy and JoyCode
 
-Both hosts use the minimal profile by default
+All four hosts use the minimal profile by default
 (`src/hosts/minimal-profile.mjs`): every surface is declared, and whatever
 the host does not have is declared ABSENT instead of fabricated. In
-particular `hooks` and the gate command do not exist for either host: the
+particular `hooks` and the gate command do not exist for any of them: the
 `documented-only` row in `policy/ecc-hook-profiles.json` records them with
 no `gateArtifacts`, no destinations and `command: null`, and `gateProposal`
 reports them as documented-only.
@@ -159,8 +162,18 @@ reports them as documented-only.
   declares each surface absent. `.zed/settings.json` is host policy (agent
   tool permissions) and is never copied, merged or written. ECC's `.zed`
   root (1 file) stays a `renderer` root in the host-hidden table (597).
+- **CodeBuddy**: a pure minimal profile. ECC's `.codebuddy` root (6 files,
+  4 install/uninstall executables) is a `renderer` root in the 597 table
+  owned by this task; the executables are never run and no ECC byte is
+  copied. No project-level format or settings file is verified for the
+  host, so every surface is declared absent and nothing of the host is
+  written.
+- **JoyCode**: a pure minimal profile. It has no ECC root in the 597
+  census and none is invented. No project-level format or settings file is
+  verified either: every surface is declared absent and nothing of the host
+  is written.
 
-Both stay `experimental` until a native pilot validates them.
+All four stay `experimental` until a native pilot validates them.
 
 ## Explicit Variants
 

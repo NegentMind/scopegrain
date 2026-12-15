@@ -30,7 +30,7 @@ function pairs(value, out = []) {
 }
 
 test('every known host has a declared MCP surface', () => {
-  assert.equal(KNOWN_HOSTS.length, 15);
+  assert.equal(KNOWN_HOSTS.length, 17);
   assert.deepEqual(Object.keys(EXTERNAL_MCP_HOST_SURFACES).sort(),
     [...KNOWN_HOSTS].sort());
 });

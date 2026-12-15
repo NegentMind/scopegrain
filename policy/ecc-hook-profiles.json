@@ -234,6 +234,14 @@
     "zed": {
       "gateArtifacts": [], "destinations": {},
       "activation": "documented-only", "command": null
+    },
+    "codebuddy": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "joycode": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
     }
   },
   "events": {

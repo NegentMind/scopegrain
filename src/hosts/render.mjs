@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { isInside, toCanonicalRelative } from '../core/paths.mjs';
+import { minimalProfile } from './minimal-profile.mjs';
 
 // JSON.stringify output is compatible with TOML basic strings (both escape
 // backslash, quote and control characters), so reuse it for TOML quoting.
@@ -473,6 +474,24 @@ function renderGeneric(launch, projectRoot, configRel) {
   }, null, 2) + '\n';
 }
 
+// CodeBuddy / JoyCode (task 594): minimal-profile hosts with no verified
+// project-level MCP surface in this repository. The fragment DECLARES the
+// absence instead of proposing a server entry; no host root is touched.
+function renderMinimalProfile(host) {
+  const spec = minimalProfile(host);
+  return JSON.stringify({
+    format: 'minimal-profile',
+    verified: false,
+    host,
+    mcpServers: null,
+    surfaces: { ...spec.surfaces },
+    note: `No MCP server entry is proposed for ${host}: no project-level `
+      + 'MCP configuration format is verified in this repository, and an '
+      + 'unverified shape is never emitted as paste-ready. No host settings '
+      + 'file is verified for this host, and none is written by Scopegrain.',
+  }, null, 2) + '\n';
+}
+
 const RENDERERS = {
   claude: { file: 'claude-mcp.json', format: 'json', render: renderClaude },
   generic: { file: 'generic-mcp.json', format: 'json', render: renderGeneric },
@@ -494,6 +513,10 @@ const RENDERERS = {
     render: renderGemini },
   zed: { file: 'zed-profile.json', format: 'minimal-profile',
     render: renderZed },
+  codebuddy: { file: 'codebuddy-profile.json', format: 'minimal-profile',
+    render: () => renderMinimalProfile('codebuddy') },
+  joycode: { file: 'joycode-profile.json', format: 'minimal-profile',
+    render: () => renderMinimalProfile('joycode') },
   windsurf: { file: 'windsurf-mcp.json', format: 'json',
     render: renderWindsurf },
 };
