@@ -32,7 +32,7 @@ export const isUUID = (v) => typeof v === 'string' && UUID_RE.test(v);
 // importEccMemory: it is a declared-data store, not a lessons feed, so the
 // proposal producers keep reading their own logs and nothing auto-promotes.
 const LOG_NAMES = new Set(['lessons', 'outcomes', 'progress', 'goals',
-  'activity', 'error-signatures', 'ecc-memory']);
+  'activity', 'error-signatures', 'ecc-memory', 'learnings']);
 const MAX_LINE_BYTES = 16 * 1024;
 const MAX_TAIL = 1000;
 // Lessons/outcomes/progress/activity are episodic evidence streams: their
@@ -346,6 +346,11 @@ export function appendWorklog(ctx, name, fields) {
     // provenance and a content digest that is re-verified here, so a
     // hand-written entry cannot claim content it does not hold.
     entry = validateEccMemoryEntry(fields);
+  } else if (name === LEARNING_LOG) {
+    // Continuous-learning ledger (610): a declared lifecycle record, never
+    // an authenticated statement. `at` is stamped by this append below.
+    entry = validateLearningEntry(fields,
+      { label: 'learning', allowAt: false });
   } else if (name === 'goals') {
     validateEntryFields(fields,
       new Set(['id', 'title', 'description', 'status', 'horizon', 'metrics',
@@ -1521,4 +1526,204 @@ export function importEccMemory(ctx, options = {}) {
   }
   if (failure) throw failure;
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Continuous-learning ledger (task 610): the `learnings` log is an
+// append-only, latest-entry-per-id record of DECLARED learning lifecycle
+// states. A record is a declaration, never an authenticated identity: the
+// approval it may carry is a recorded claim by the gate that produced it.
+//
+// Every transition appends a new line with the same learningId; the newest
+// line per id is the effective state (like goals). A rollback is recorded as
+// a NEW lineage whose `rollbackOf` names the active learning it reverts, so
+// the reverted id is derived as deprecated without rewriting history.
+//
+// The log never carries executable content and is screened for credential
+// material at ingest like the ECC memory log. It is deliberately NOT an
+// episodic stream: correctness depends on older lines staying visible, so
+// readers take tail:Infinity and rotation is size-triggered only.
+// ---------------------------------------------------------------------------
+
+export const LEARNING_LOG = 'learnings';
+export const LEARNING_SCHEMA = 1;
+export const LEARNING_STATUSES = Object.freeze([
+  'draft', 'in-review', 'active', 'deprecated', 'expired',
+]);
+export const LEARNING_SOURCES = Object.freeze([
+  'lessons', 'ecc-memory', 'journal', 'manual',
+]);
+export const LEARNING_RISKS = Object.freeze(['low', 'normal', 'high']);
+// The automation levels of the owner decision (task 609). They exist here as
+// the record's closed vocabulary only: nothing in this module decides which
+// one is in force, and no rule is ever activated silently.
+export const LEARNING_APPROVAL_LEVELS = Object.freeze([
+  'proposals-only', 'low-risk-audit', 'auto-activate',
+]);
+const LEARNING_STATEMENT_MAX = 8 * 1024;
+const LEARNING_REF_MAX = 200;
+const LEARNING_EVIDENCE_MAX = 16;
+const LEARNING_ACTOR_MAX = 120;
+const LEARNING_REASON_MAX = 2000;
+const LEARNING_RULE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+const LEARNING_ENTRY_KEYS = new Set([
+  'schemaVersion', 'learningId', 'proposalId', 'statement', 'status',
+  'source', 'ruleId', 'risk', 'evidence', 'approval', 'reason', 'expiresAt',
+  'supersedes', 'rollbackOf', 'at',
+]);
+const LEARNING_SOURCE_KEYS = new Set(['producer', 'ref']);
+const LEARNING_APPROVAL_KEYS = new Set(['level', 'actor']);
+
+function learningObject(value, allowed, label) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err('INVALID_VALUE', `${label} must be an object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) {
+      throw err('UNKNOWN_KEY', `${label} received unknown key '${key}'`);
+    }
+  }
+  return value;
+}
+
+function learningText(value, max, label) {
+  if (typeof value !== 'string' || value.trim() === ''
+      || value.length > max) {
+    throw err('INVALID_VALUE',
+      `${label} must be a non-empty string of at most ${max} chars`);
+  }
+  return value;
+}
+
+function learningCanonicalTime(value, label) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))
+      || new Date(Date.parse(value)).toISOString() !== value) {
+    throw err('INVALID_VALUE',
+      `${label} must be a canonical ISO-8601 UTC timestamp`);
+  }
+  return value;
+}
+
+function learningRef(value, label) {
+  if (value === null) return null;
+  if (typeof value !== 'string' || value.trim() === ''
+      || value.length > LEARNING_REF_MAX) {
+    throw err('INVALID_VALUE',
+      `${label} must be null or a non-empty string of at most `
+      + `${LEARNING_REF_MAX} chars`);
+  }
+  return value;
+}
+
+function learningOptionalId(value, label, ownId) {
+  if (value === null) return null;
+  if (!isUUID(value)) {
+    throw err('INVALID_ID', `${label} must be null or a UUID`);
+  }
+  if (ownId !== null && value === ownId) {
+    throw err('INVALID_VALUE',
+      `${label} must not name the record's own learningId`);
+  }
+  return value;
+}
+
+function assertNoLearningSecret(text, label) {
+  const tag = secretPatternTag(text, 'learnings');
+  if (tag !== null) rejectSecretMaterial(tag, label);
+}
+
+// Closed shape of one learning ledger entry. Returns an independent
+// normalized clone with every optional field explicit (null when absent).
+// `allowAt:false` is the append contract: the timestamp is stamped by
+// appendWorklog, never supplied by the caller.
+export function validateLearningEntry(value,
+    { label = 'learning entry', allowAt = true } = {}) {
+  const allowed = allowAt ? LEARNING_ENTRY_KEYS
+    : new Set([...LEARNING_ENTRY_KEYS].filter((key) => key !== 'at'));
+  learningObject(value, allowed, label);
+  if (value.schemaVersion !== LEARNING_SCHEMA) {
+    throw err('INVALID_VALUE', `${label} schemaVersion must be ${LEARNING_SCHEMA}`);
+  }
+  if (!isUUID(value.learningId)) {
+    throw err('INVALID_ID', `${label} learningId must be a UUID`);
+  }
+  const proposalId = learningOptionalId(
+    value.proposalId ?? null, `${label} proposalId`, value.learningId);
+  const statement = learningText(
+    value.statement, LEARNING_STATEMENT_MAX, `${label} statement`);
+  if (!LEARNING_STATUSES.includes(value.status)) {
+    throw err('INVALID_VALUE',
+      `${label} status must be one of ${LEARNING_STATUSES.join(', ')}`);
+  }
+  learningObject(value.source, LEARNING_SOURCE_KEYS, `${label} source`);
+  if (!Object.hasOwn(value.source, 'producer')
+      || !Object.hasOwn(value.source, 'ref')) {
+    throw err('INVALID_VALUE', `${label} source is incomplete`);
+  }
+  if (!LEARNING_SOURCES.includes(value.source.producer)) {
+    throw err('INVALID_VALUE',
+      `${label} source.producer must be one of ${LEARNING_SOURCES.join(', ')}`);
+  }
+  const sourceRef = learningRef(value.source.ref, `${label} source.ref`);
+  const ruleId = value.ruleId ?? null;
+  if (ruleId !== null && (typeof ruleId !== 'string'
+      || !LEARNING_RULE_ID_RE.test(ruleId))) {
+    throw err('INVALID_ID',
+      `${label} ruleId must be null or a rule id slug`);
+  }
+  if (!LEARNING_RISKS.includes(value.risk)) {
+    throw err('INVALID_VALUE',
+      `${label} risk must be one of ${LEARNING_RISKS.join(', ')}`);
+  }
+  const rawEvidence = eccDeclarativeValues(value.evidence, `${label} evidence`);
+  if (rawEvidence.length === 0 || rawEvidence.length > LEARNING_EVIDENCE_MAX) {
+    throw err('INVALID_VALUE',
+      `${label} evidence must hold 1..${LEARNING_EVIDENCE_MAX} entries`);
+  }
+  const evidence = rawEvidence.map(
+    (ref, i) => learningText(ref, LEARNING_REF_MAX, `${label} evidence[${i}]`));
+  let approval = null;
+  if ((value.approval ?? null) !== null) {
+    learningObject(value.approval, LEARNING_APPROVAL_KEYS, `${label} approval`);
+    if (!LEARNING_APPROVAL_LEVELS.includes(value.approval.level)) {
+      throw err('INVALID_VALUE',
+        `${label} approval.level must be one of `
+        + `${LEARNING_APPROVAL_LEVELS.join(', ')}`);
+    }
+    const actor = value.approval.actor ?? null;
+    if (actor !== null) learningText(actor, LEARNING_ACTOR_MAX,
+      `${label} approval.actor`);
+    approval = { level: value.approval.level, actor };
+  }
+  const expiresAt = (value.expiresAt ?? null) === null ? null
+    : learningCanonicalTime(value.expiresAt, `${label} expiresAt`);
+  const reason = (value.reason ?? null) === null ? null
+    : learningText(value.reason, LEARNING_REASON_MAX, `${label} reason`);
+  const supersedes = learningOptionalId(
+    value.supersedes ?? null, `${label} supersedes`, value.learningId);
+  const rollbackOf = learningOptionalId(
+    value.rollbackOf ?? null, `${label} rollbackOf`, value.learningId);
+  assertNoLearningSecret([statement, sourceRef ?? '', ...evidence].join('\n'),
+    label);
+  const out = {
+    schemaVersion: LEARNING_SCHEMA,
+    learningId: value.learningId,
+    proposalId,
+    statement,
+    status: value.status,
+    source: { producer: value.source.producer, ref: sourceRef },
+    ruleId,
+    risk: value.risk,
+    evidence: [...evidence],
+    approval,
+    reason,
+    expiresAt,
+    supersedes,
+    rollbackOf,
+  };
+  if (allowAt && value.at !== undefined) {
+    out.at = learningCanonicalTime(value.at, `${label} at`);
+  }
+  return out;
 }

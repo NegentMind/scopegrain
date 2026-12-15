@@ -30,6 +30,11 @@ import {
 import {
   bindWorkspace, getWorkspace, resolveWorkspaceState,
 } from './workspaces.mjs';
+import {
+  LEARNING_APPROVAL_LEVELS, LEARNING_LOG, appendWorklog,
+  eccDeclarativeValues, readWorklog, validateEccMemoryEntry,
+  validateLearningEntry,
+} from './worklog.mjs';
 
 const CODE = 'INVALID_PROPOSAL';
 const SEED_PREFIX = 'scopegrain:capture-proposal:v1:';
@@ -66,12 +71,16 @@ function nonblank(value) {
 
 // Deterministic name-based UUID: sha256 of a namespaced seed rendered with
 // version-5/variant bits. An identifier, never randomness or identity proof.
-function digestUUID(seed) {
+function uuidFromSeed(prefix, seed) {
   const h = crypto.createHash('sha256')
-    .update(SEED_PREFIX + seed, 'utf8').digest('hex');
+    .update(prefix + seed, 'utf8').digest('hex');
   const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}`
     + `-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+function digestUUID(seed) {
+  return uuidFromSeed(SEED_PREFIX, seed);
 }
 
 // Dense array of distinct canonical UUIDs; empties allowed (init answers
@@ -710,4 +719,548 @@ export function filterRejectedProposals(proposals, decisions) {
     return !(d && d.action === 'reject'
       && d.proposalHash === canonicalDigest(p));
   });
+}
+
+// --- Continuous learning cycle (task 610) -----------------------------------
+//
+// The capture gate decides WHAT a recorded signal means; this cycle decides
+// whether a learning may become ACTIVE and records that declaration in the
+// append-only `learnings` ledger (worklog.mjs). The ledger is
+// latest-entry-per-id: review, promotion, rejection and expiration append a
+// new state line for the same learningId, and a rollback appends a NEW
+// lineage whose rollbackOf names the active learning it reverts. Nothing here
+// authenticates an actor: an approval is a declared gate outcome, and the
+// only thing it proves is that the configured level accepted it.
+//
+// The automation level belongs to the owner decision (task 609). Until that
+// decision is recorded the cycle runs the fail-closed default
+// `proposals-only`, where activation needs an explicit approve decision in
+// the capture-proposal decisions log. Levels (b)/(c) only relax that check;
+// they never bypass recording the approval and its evidence.
+
+export const LEARNING_GATE_LEVELS = LEARNING_APPROVAL_LEVELS;
+export const DEFAULT_LEARNING_GATE = 'proposals-only';
+export const LEARNING_ACTIONS = Object.freeze([
+  'review', 'promote', 'reject', 'expire', 'rollback',
+]);
+// The rule lifecycle each learning state maps to (documented in
+// resources/core/references/rules-format.md). Draft and In review both stay
+// 'proposed'; Deprecated and Expired archive the rule, never reactivate it.
+export const LEARNING_RULE_STATUS = Object.freeze({
+  draft: 'proposed',
+  'in-review': 'proposed',
+  active: 'active',
+  deprecated: 'archived',
+  expired: 'archived',
+});
+
+const LEARNING_SEED_PREFIX = 'scopegrain:learning:v1:';
+const LEARNING_DAY_MS = 24 * 60 * 60 * 1000;
+const LEARNING_DEFAULT_TTL_DAYS = 30;
+const LEARNING_MAX_TTL_DAYS = 365;
+const LEARNING_MIN_COUNT = 2;
+const LEARNING_MAX_PROPOSALS = 50;
+const LEARNING_FROM_OPTION_KEYS = ['now', 'ttlDays', 'risk', 'ruleId'];
+const LEARNING_PROPOSE_OPTION_KEYS = ['tail', 'minCount', 'now', 'ttlDays',
+  'risk', 'gateLevel'];
+const LEARNING_TRANSITION_OPTION_KEYS = ['gateLevel', 'decisions', 'now',
+  'actor'];
+const LEARNING_TRANSITION_KEYS = ['action', 'reason', 'evidence'];
+
+function learningUUID(seed) {
+  return uuidFromSeed(LEARNING_SEED_PREFIX, seed);
+}
+
+const normLearningText = (s) => String(s ?? '').toLowerCase()
+  .replace(/\s+/g, ' ').trim();
+
+function learningNow(now) {
+  if (now === undefined) return new Date().toISOString();
+  if (now instanceof Date) {
+    if (!Number.isFinite(now.getTime())) {
+      throw err('INVALID_VALUE', 'now must be a valid Date');
+    }
+    return now.toISOString();
+  }
+  if (typeof now === 'string' && Number.isFinite(Date.parse(now))
+      && new Date(Date.parse(now)).toISOString() === now) {
+    return now;
+  }
+  throw err('INVALID_VALUE',
+    'now must be a canonical ISO-8601 UTC timestamp or a Date');
+}
+
+function learningExpiry(nowIso, ttlDays) {
+  const days = ttlDays ?? LEARNING_DEFAULT_TTL_DAYS;
+  if (!Number.isSafeInteger(days) || days < 1 || days > LEARNING_MAX_TTL_DAYS) {
+    throw err('INVALID_VALUE',
+      `ttlDays must be an integer in 1..${LEARNING_MAX_TTL_DAYS}`);
+  }
+  return new Date(Date.parse(nowIso) + days * LEARNING_DAY_MS).toISOString();
+}
+
+// The level is always explicit in the returned object, and `decided` states
+// whether the owner decision is recorded. The default is enforced, never
+// silently upgraded.
+export function resolveLearningGate(level) {
+  if (level === undefined) {
+    return { level: DEFAULT_LEARNING_GATE, decided: false };
+  }
+  if (!LEARNING_GATE_LEVELS.includes(level)) {
+    throw err('INVALID_LEARNING_GATE',
+      `unknown learning automation level '${String(level)}': the owner `
+      + `decision (task 609) records one of ${LEARNING_GATE_LEVELS.join(', ')}`);
+  }
+  return { level, decided: true };
+}
+
+function learningRisk(risk) {
+  if (!['low', 'normal', 'high'].includes(risk)) {
+    throw err('INVALID_VALUE', 'risk must be low, normal or high');
+  }
+  return risk;
+}
+
+function learningEvidence(base, extra) {
+  const out = [];
+  for (const ref of [...base, ...extra]) {
+    if (!out.includes(ref)) out.push(ref);
+  }
+  if (out.length > 16) {
+    throw err('INVALID_VALUE',
+      'learning evidence would exceed 16 entries; drop stale refs first');
+  }
+  return out;
+}
+
+// Draft learning from an existing capture proposal (journal or memory-rules):
+// the gate proposal is the source of truth for statement, provenance and
+// evidence, and its proposalId keys the approval decision. No promotion.
+export function learningFromProposal(proposalValue, options = {}) {
+  const p = validateProposal(proposalValue);
+  assertRecordObject(options, LEARNING_FROM_OPTION_KEYS, [], CODE,
+    'learning proposal options');
+  const nowIso = learningNow(options.now);
+  const producer = p.provenance.producer === 'journal' ? 'journal'
+    : p.provenance.producer === 'memory-rules' ? 'lessons' : 'manual';
+  const ruleId = Object.hasOwn(options, 'ruleId')
+    ? options.ruleId
+    : (p.category === 'rule' ? p.suggestedSubjectId : null);
+  return validateLearningEntry({
+    schemaVersion: 1,
+    learningId: learningUUID(`proposal:${p.proposalId}`),
+    proposalId: p.proposalId,
+    statement: p.statement.text,
+    status: 'draft',
+    source: {
+      producer,
+      ref: p.provenance.recordId ?? p.provenance.operationId ?? null,
+    },
+    ruleId,
+    risk: learningRisk(options.risk ?? 'normal'),
+    evidence: learningEvidence(p.evidence, [`proposal:${p.proposalId}`]),
+    approval: null,
+    reason: null,
+    expiresAt: learningExpiry(nowIso, options.ttlDays),
+    supersedes: null,
+    rollbackOf: null,
+  }, { label: 'learning from proposal' });
+}
+
+// Draft learning from an imported ECC vault record: only the declarative
+// 'learning' kind, addressed by its ECC id and content digest. The ECC scope
+// stays foreign metadata (it is not in the learning shape) and nothing is
+// promoted: the record enters the same review cycle as local learnings.
+export function learningFromEccEntry(entry, options = {}) {
+  const e = validateEccMemoryEntry(entry, { label: 'ECC memory entry' });
+  if (e.eccKind !== 'learning') {
+    throw err('INVALID_KIND',
+      'only ECC learning records become learning proposals');
+  }
+  assertRecordObject(options, LEARNING_FROM_OPTION_KEYS, [], CODE,
+    'learning proposal options');
+  const nowIso = learningNow(options.now);
+  return validateLearningEntry({
+    schemaVersion: 1,
+    learningId: learningUUID(`ecc-memory:${e.eccId}:${e.contentSha256}`),
+    proposalId: null,
+    statement: e.text,
+    status: 'draft',
+    source: { producer: 'ecc-memory', ref: e.eccId },
+    ruleId: Object.hasOwn(options, 'ruleId') ? options.ruleId : null,
+    risk: learningRisk(options.risk ?? 'normal'),
+    evidence: [`ecc-memory:${e.eccId}`, `content:${e.contentSha256}`],
+    approval: null,
+    reason: null,
+    expiresAt: learningExpiry(nowIso, options.ttlDays),
+    supersedes: null,
+    rollbackOf: null,
+  }, { label: 'learning from ECC entry' });
+}
+
+// Effective state of the ledger: newest line per learningId, with the
+// rollback lineage applied as a derived deprecation (history is never
+// rewritten). Superseded ids keep their own state but name the replacement.
+export function deriveEffectiveLearnings(records) {
+  if (!Array.isArray(records)) {
+    throw err('INVALID_VALUE', 'learning records must be an array');
+  }
+  const clean = records.map(
+    (record) => validateLearningEntry(record, { label: 'learning record' }));
+  const latest = new Map();
+  for (const record of clean) latest.set(record.learningId, record);
+  const revertedBy = new Map();
+  const supersededBy = new Map();
+  for (const record of clean) {
+    if (record.rollbackOf !== null) revertedBy.set(record.rollbackOf, record.learningId);
+    if (record.supersedes !== null) supersededBy.set(record.supersedes, record.learningId);
+  }
+  return [...latest.values()].map((record) => {
+    const rolledBackBy = revertedBy.get(record.learningId) ?? null;
+    return {
+      ...record,
+      effectiveStatus: rolledBackBy !== null ? 'deprecated' : record.status,
+      rolledBackBy,
+      supersededBy: supersededBy.get(record.learningId) ?? null,
+    };
+  });
+}
+
+// Bounded whole-ledger read. Malformed lines are reported, never trusted;
+// `truncated` means dedupe/state cannot be proven and callers that decide
+// must fail closed.
+export function listLearnings(target, options = {}) {
+  assertRecordObject(options, [], [], CODE, 'learning list options');
+  const read = readWorklog(target, LEARNING_LOG, {
+    tail: Infinity, archives: true,
+  });
+  const records = [];
+  const malformed = [...read.malformed];
+  for (const entry of read.entries) {
+    try {
+      records.push(validateLearningEntry(entry));
+    } catch (e) {
+      malformed.push({ code: e.code ?? 'INTERNAL', message: String(e.message ?? e) });
+    }
+  }
+  return {
+    path: `${target.config.paths.memory}/${LEARNING_LOG}.jsonl`,
+    records,
+    effective: deriveEffectiveLearnings(records),
+    malformed,
+    truncated: read.truncated,
+  };
+}
+
+// Deterministic draft proposals from recorded worklog signals (lessons and
+// imported ECC learnings). Pure: it never writes, never promotes and never
+// invents an approval. A statement already recorded in the ledger is
+// suppressed; an EXPIRED one is not, so recurrence reopens a fresh cycle.
+export function proposeLearnings(target, options = {}) {
+  assertRecordObject(options, LEARNING_PROPOSE_OPTION_KEYS, [], CODE,
+    'learning proposal options');
+  const gate = resolveLearningGate(options.gateLevel);
+  const nowIso = learningNow(options.now);
+  const minCount = options.minCount ?? LEARNING_MIN_COUNT;
+  if (!Number.isSafeInteger(minCount) || minCount < 1) {
+    throw err('INVALID_VALUE', 'minCount must be a positive safe integer');
+  }
+  const risk = learningRisk(options.risk ?? 'normal');
+  const ttlDays = options.ttlDays;
+  const tail = options.tail ?? 1000;
+  if (!Number.isSafeInteger(tail) || tail < 0 || tail > 1000) {
+    throw err('INVALID_VALUE', 'tail must be 0..1000');
+  }
+  const lessons = readWorklog(target, 'lessons', { tail, archives: true });
+  const ledger = listLearnings(target);
+  if (ledger.truncated || ledger.malformed.length > 0) {
+    throw err('INVALID_STATE',
+      'learning ledger cannot prove dedupe (truncated or malformed); '
+      + 'repair it before proposing');
+  }
+  const known = new Map(
+    ledger.effective.map((record) => [record.learningId, record]));
+  const proposals = [];
+  const suppressed = [];
+  const push = (candidate) => {
+    const prior = known.get(candidate.learningId);
+    if (prior !== undefined && prior.effectiveStatus !== 'expired') {
+      suppressed.push({
+        statement: candidate.statement.slice(0, 120),
+        reason: `already recorded as ${prior.effectiveStatus}`,
+      });
+      return;
+    }
+    if (proposals.length >= LEARNING_MAX_PROPOSALS) {
+      suppressed.push({
+        statement: candidate.statement.slice(0, 120),
+        reason: `proposal cap ${LEARNING_MAX_PROPOSALS} reached`,
+      });
+      return;
+    }
+    proposals.push(candidate);
+  };
+  const groups = new Map();
+  let skipped = 0;
+  for (const entry of lessons.entries) {
+    if (entry === null || typeof entry !== 'object'
+        || typeof entry.text !== 'string' || entry.text.trim() === '') {
+      skipped += 1;
+      continue;
+    }
+    const key = normLearningText(entry.text);
+    if (!groups.has(key)) {
+      groups.set(key, {
+        text: entry.text,
+        topic: typeof entry.topic === 'string' ? entry.topic : null,
+        count: 0,
+      });
+    }
+    groups.get(key).count += 1;
+  }
+  for (const [key, group] of [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))) {
+    if (group.count < minCount) {
+      suppressed.push({
+        statement: group.text.slice(0, 120),
+        reason: `below minCount ${minCount}`,
+      });
+      continue;
+    }
+    push(validateLearningEntry({
+      schemaVersion: 1,
+      learningId: learningUUID(`lessons:${key}`),
+      proposalId: null,
+      statement: group.text,
+      status: 'draft',
+      source: { producer: 'lessons', ref: group.topic },
+      ruleId: null,
+      risk,
+      evidence: ['worklog:lessons', `lessons-count:${group.count}`,
+        ...(group.topic !== null ? [`lesson-topic:${group.topic}`] : [])],
+      approval: null,
+      reason: null,
+      expiresAt: learningExpiry(nowIso, ttlDays),
+      supersedes: null,
+      rollbackOf: null,
+    }, { label: 'learning proposal' }));
+  }
+  // Imported ECC learnings are declared data: the bridge validates the stored
+  // shape and maps only the 'learning' kind. Malformed lines are counted and
+  // skipped, never guessed at.
+  const ecc = readWorklog(target, 'ecc-memory', {
+    tail: Infinity, archives: true,
+  });
+  let eccMalformed = ecc.malformed.length;
+  for (const entry of ecc.entries) {
+    let valid;
+    try {
+      valid = validateEccMemoryEntry(entry);
+    } catch {
+      eccMalformed += 1;
+      continue;
+    }
+    if (valid.eccKind !== 'learning') continue;
+    push(learningFromEccEntry(valid, { now: nowIso, ttlDays, risk }));
+  }
+  return {
+    schemaVersion: 1,
+    mode: 'suggestions',
+    gate: { level: gate.level, decided: gate.decided },
+    source: {
+      lessons: {
+        entries: lessons.entries.length, skipped,
+        malformed: lessons.malformed.length, truncated: lessons.truncated,
+      },
+      eccMemory: {
+        entries: ecc.entries.length, malformed: eccMalformed,
+        truncated: ecc.truncated,
+      },
+      learnings: {
+        records: ledger.records.length,
+        effective: ledger.effective.length,
+      },
+    },
+    proposals,
+    suppressed,
+  };
+}
+
+function promotionGate(learning, gate, decisions) {
+  const approved = learning.proposalId !== null && decisions.some(
+    (d) => d !== null && typeof d === 'object'
+      && d.proposalId === learning.proposalId && d.action === 'approve');
+  if (gate.level === 'auto-activate') {
+    return { allowed: true, reason: null };
+  }
+  if (gate.level === 'low-risk-audit' && learning.risk === 'low') {
+    return { allowed: true, reason: null };
+  }
+  if (approved) return { allowed: true, reason: null };
+  return {
+    allowed: false,
+    reason: (gate.level === 'proposals-only'
+      ? 'proposals-only: an explicit approve decision for this proposal is '
+        + 'required before a rule may become active'
+      : 'an approve decision is required for a non-low-risk learning')
+      + (gate.decided ? '' : ' (the owner automation-level decision 609 is '
+        + 'not recorded; the fail-closed default applies)'),
+  };
+}
+
+// Pure transition plan for one learning. `allowed:false` means nothing may be
+// appended: apply refuses instead of writing a state the gate did not accept.
+// `ruleStatus` is the rule lifecycle the resulting state maps to; this module
+// never writes a rule file (rule approve remains the separate write surface).
+export function planLearningTransition(learning, transition, options = {}) {
+  const current = validateLearningEntry(learning);
+  // The ledger record carries its append timestamp; the next state line gets
+  // a fresh one from appendWorklog, so it is never copied forward.
+  const { at: _recordedAt, ...base } = current;
+  assertRecordObject(transition, LEARNING_TRANSITION_KEYS, ['action'], CODE,
+    'learning transition');
+  assertRecordObject(options, LEARNING_TRANSITION_OPTION_KEYS, [], CODE,
+    'learning transition options');
+  const action = transition.action;
+  if (!LEARNING_ACTIONS.includes(action)) {
+    throw err('INVALID_VALUE',
+      `learning action must be one of ${LEARNING_ACTIONS.join(', ')}`);
+  }
+  const gate = resolveLearningGate(options.gateLevel);
+  const nowIso = learningNow(options.now);
+  const nowMs = Date.parse(nowIso);
+  const decisions = options.decisions ?? [];
+  if (!Array.isArray(decisions)) {
+    throw err('INVALID_VALUE', 'decisions must be an array of decision records');
+  }
+  let reason = null;
+  if (transition.reason !== undefined && transition.reason !== null) {
+    if (typeof transition.reason !== 'string'
+        || transition.reason.trim() === ''
+        || transition.reason.length > 2000) {
+      throw err('INVALID_VALUE',
+        'transition reason must be a non-empty string of at most 2000 chars');
+    }
+    reason = transition.reason;
+  }
+  const extraEvidence = transition.evidence === undefined ? []
+    : eccDeclarativeValues(transition.evidence, 'transition evidence');
+  const evidence = learningEvidence(current.evidence, extraEvidence);
+
+  const refuse = (why) => ({
+    schemaVersion: 1, action,
+    from: current.status, to: current.status,
+    allowed: false, reason: why,
+    gate: { level: gate.level, decided: gate.decided },
+    approval: null,
+    ruleStatus: LEARNING_RULE_STATUS[current.status],
+    fields: null,
+  });
+
+  const expired = current.expiresAt !== null
+    && nowMs >= Date.parse(current.expiresAt);
+  if (expired && !['reject', 'expire', 'rollback'].includes(action)) {
+    return refuse(`learning expired at ${current.expiresAt}; run the expire `
+      + 'action and let recurrence re-propose it');
+  }
+
+  let to;
+  let approval = null;
+  let fields;
+  if (action === 'review') {
+    if (current.status !== 'draft') {
+      return refuse(`review requires status draft, found '${current.status}'`);
+    }
+    to = 'in-review';
+    fields = { ...base, status: to, reason, evidence };
+  } else if (action === 'promote') {
+    if (!['draft', 'in-review'].includes(current.status)) {
+      return refuse(`promote requires draft or in-review, found `
+        + `'${current.status}'`);
+    }
+    const verdict = promotionGate(current, gate, decisions);
+    if (!verdict.allowed) return refuse(verdict.reason);
+    to = 'active';
+    approval = { level: gate.level, actor: options.actor ?? null };
+    fields = {
+      ...base, status: to, approval, reason,
+      evidence: learningEvidence(evidence, [`gate:${gate.level}`]),
+    };
+  } else if (action === 'reject') {
+    if (!['draft', 'in-review'].includes(current.status)) {
+      return refuse(`reject requires draft or in-review, found `
+        + `'${current.status}'`
+        + (current.status === 'active' ? ' (use rollback)' : ''));
+    }
+    if (reason === null) return refuse('reject requires a reason');
+    to = 'deprecated';
+    fields = { ...base, status: to, approval: null, reason, evidence };
+  } else if (action === 'expire') {
+    if (!['draft', 'in-review'].includes(current.status)) {
+      return refuse(`expire requires draft or in-review, found `
+        + `'${current.status}'`);
+    }
+    if (!expired) {
+      return refuse(current.expiresAt === null
+        ? 'learning has no expiresAt'
+        : `learning does not expire before ${current.expiresAt}`);
+    }
+    to = 'expired';
+    fields = { ...base, status: to, approval: null, reason, evidence };
+  } else { // rollback
+    if (current.status !== 'active') {
+      return refuse(`rollback requires an active learning, found `
+        + `'${current.status}'`);
+    }
+    if (reason === null) return refuse('rollback requires a reason');
+    if (extraEvidence.length === 0) {
+      return refuse('rollback requires evidence of the reverted promotion');
+    }
+    to = 'deprecated';
+    const lineage = learningUUID(
+      `rollback:${current.learningId}:${reason}`);
+    fields = {
+      ...base,
+      learningId: lineage,
+      status: to,
+      approval: null,
+      reason,
+      evidence: learningEvidence(evidence, [`rollback-of:${current.learningId}`]),
+      expiresAt: null,
+      supersedes: current.learningId,
+      rollbackOf: current.learningId,
+    };
+  }
+  const validated = validateLearningEntry(fields,
+    { allowAt: false, label: 'planned learning' });
+  return {
+    schemaVersion: 1, action,
+    from: current.status, to,
+    allowed: true, reason: null,
+    gate: { level: gate.level, decided: gate.decided },
+    approval,
+    ruleStatus: LEARNING_RULE_STATUS[to],
+    fields: validated,
+  };
+}
+
+// Apply one plan: read the decisions log when the gate may need it, refuse
+// when the plan denies, then append the state line. `target` is a resolved
+// context (the ledger lives under paths.memory); the decisions log resolves
+// through the bound workspace exactly like the capture gate.
+export function applyLearningTransition(target, learning, transition,
+    options = {}) {
+  const opts = { ...options };
+  if (!Object.hasOwn(opts, 'decisions') && transition?.action === 'promote') {
+    const gate = resolveLearningGate(opts.gateLevel);
+    if (gate.level !== 'auto-activate') {
+      opts.decisions = listProposalDecisions(resolveBound(target)).decisions;
+    }
+  }
+  const plan = planLearningTransition(learning, transition, opts);
+  if (!plan.allowed) {
+    throw err('LEARNING_TRANSITION_REFUSED', plan.reason);
+  }
+  const record = appendWorklog(target, LEARNING_LOG, plan.fields);
+  return { plan, record };
 }

@@ -130,6 +130,45 @@ text, and resolving the ref is a lookup, not a run.
 `origin.evidenceRefs` may point at the journal operations, lessons or
 import source sections that motivated the rule.
 
+## Continuous learning
+
+Learnings recorded in the worklog `learnings` ledger (closed shape owned by
+`src/core/worklog.mjs`, cycle owned by `src/core/capture-proposals.mjs`) are
+the evidence trail behind machine-assisted rule drafts. The ledger is
+append-only and latest-entry-per-id; every record is a declaration, never an
+authenticated identity or proof that an actor approved anything.
+
+The learning state is authoritative; the rule header is its projection:
+
+| Learning state | Rule `status` | Header fallback |
+|---|---|---|
+| `draft` | `proposed` | `> **Status:** Draft` |
+| `in-review` | `proposed` | `> **Status:** In review` |
+| `active` | `active` | `> **Status:** Active` |
+| `deprecated` | `archived` | `> **Status:** Deprecated` |
+| `expired` | `archived` | `> **Status:** Archived` |
+
+- **Promotion evidence.** An `active` learning records `approval` (the gate
+  level that accepted it) and its `evidence` refs; `origin.evidenceRefs` may
+  cite the learningId. No rule becomes `active` without the approval level
+  the owner decision records (task 609). Until that decision is recorded the
+  fail-closed default is `proposals-only`: an explicit approve decision in
+  the capture-proposal decisions log is required.
+- **Review.** A draft moves to `in-review` before promotion; promotion from
+  `draft` or `in-review` is the only path to `active`.
+- **Expiration.** `expiresAt` bounds a non-active learning. Past it the
+  record can only be rejected or expired, never promoted; recurrence
+  re-proposes the statement as a fresh cycle. An active learning does not
+  expire silently — it is reverted deliberately.
+- **Rollback.** An `active` learning is reverted by appending a NEW lineage
+  whose `rollbackOf` names it: the reverted id derives as `deprecated`, the
+  rule returns to `archived`, and history is never rewritten.
+
+The automation level (proposals only, low-risk auto-activation with audit,
+or full auto-activation) is an owner decision; levels beyond
+`proposals-only` are never assumed. Nothing here executes: a learning record
+carries no commands, and the harness never activates a rule by itself.
+
 ## Non-goals
 
 - No inline commands, no `auto_fix`, no execution hooks. Verification

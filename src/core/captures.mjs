@@ -15,7 +15,7 @@ import {
 } from './capture-data.mjs';
 import { isRecordUUID } from './record-ownership-data.mjs';
 import { createOwnedRecordStore } from './owned-store.mjs';
-import { validateEccMemoryRecord } from './worklog.mjs';
+import { validateEccMemoryRecord, validateLearningEntry } from './worklog.mjs';
 
 const PROOF_CODES = { missing: 'CAPTURE_NOT_FOUND',
   malformed: 'CAPTURE_MALFORMED', notCommitted: 'CAPTURE_NOT_COMMITTED',
@@ -144,6 +144,35 @@ export function eccMemoryCaptureInput(value, { areaIds } = {}) {
     areaIds,
     basis: 'declared',
     subjectId: null,
+    supersedes: null,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Learning -> capture input (task 610): only a TERMINAL learning state is
+// worth a durable capture note - an active learning (the promotion evidence)
+// or a deprecated one (the rollback/rejection evidence). Drafts and
+// in-review states stay in the bounded ledger; expiring them needs no note.
+// This is a pure mapping: the caller still submits it to an explicit
+// store.create, and the note is a supplied assertion, never proof that the
+// gate ran or that an actor approved anything.
+// ---------------------------------------------------------------------------
+
+const LEARNING_CAPTURE_STATUSES = new Set(['active', 'deprecated']);
+
+export function learningCaptureInput(value, { areaIds } = {}) {
+  const record = validateLearningEntry(value);
+  if (!LEARNING_CAPTURE_STATUSES.has(record.status)) {
+    throw err('INVALID_CAPTURE_INPUT',
+      'learning capture requires an active or deprecated learning record');
+  }
+  return normalizeCaptureInput({
+    category: record.ruleId === null ? 'lesson' : 'rule',
+    title: `Learning ${record.status}: ${record.ruleId ?? record.source.producer}`,
+    summary: record.statement,
+    areaIds,
+    basis: 'declared',
+    subjectId: record.ruleId,
     supersedes: null,
   });
 }

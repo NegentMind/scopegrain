@@ -142,6 +142,49 @@ texto ejecutable, y resolver el ref es un lookup, no una ejecución.
 lecciones o secciones de la fuente de importación que motivaron la
 regla.
 
+## Aprendizaje continuo
+
+Los aprendizajes registrados en el ledger `learnings` del worklog (forma
+cerrada definida por `src/core/worklog.mjs`, ciclo definido por
+`src/core/capture-proposals.mjs`) son la pista de evidencia detrás de los
+borradores de regla asistidos por máquina. El ledger es append-only y
+latest-entry-per-id; cada registro es una declaración, nunca una identidad
+autenticada ni prueba de que un actor aprobó algo.
+
+El estado del aprendizaje es autoritativo; la cabecera de la regla es su
+proyección:
+
+| Estado del aprendizaje | `status` de la regla | Cabecera de reserva |
+|---|---|---|
+| `draft` | `proposed` | `> **Status:** Draft` |
+| `in-review` | `proposed` | `> **Status:** In review` |
+| `active` | `active` | `> **Status:** Active` |
+| `deprecated` | `archived` | `> **Status:** Deprecated` |
+| `expired` | `archived` | `> **Status:** Archived` |
+
+- **Evidencia de promoción.** Un aprendizaje `active` registra `approval`
+  (el nivel de gate que lo aceptó) y sus referencias `evidence`;
+  `origin.evidenceRefs` puede citar el learningId. Ninguna regla pasa a
+  `active` sin el nivel de aprobación que registre la decisión del owner
+  (tarea 609). Mientras esa decisión no esté registrada, el defecto
+  fail-closed es `proposals-only`: se exige una decisión explícita de
+  aprobación en el log de decisiones de capture-proposal.
+- **Revisión.** Un borrador pasa a `in-review` antes de la promoción; la
+  promoción desde `draft` o `in-review` es el único camino a `active`.
+- **Expiración.** `expiresAt` acota un aprendizaje no activo. Pasada esa
+  fecha, el registro solo puede rechazarse o expirar, nunca promoverse; la
+  recurrencia re-propone el enunciado como ciclo nuevo. Un aprendizaje
+  activo no expira en silencio: se revierte de forma deliberada.
+- **Rollback.** Un aprendizaje `active` se revierte añadiendo un linaje
+  NUEVO cuyo `rollbackOf` lo nombra: el id revertido deriva a `deprecated`,
+  la regla vuelve a `archived` y la historia nunca se reescribe.
+
+El nivel de automatización (solo propuestas, auto-activación de bajo riesgo
+con auditoría, o auto-activación total) es una decisión del owner; los
+niveles más allá de `proposals-only` nunca se asumen. Nada de esto ejecuta:
+un registro de aprendizaje no lleva comandos, y el harness nunca activa una
+regla por sí mismo.
+
 ## No-objetivos
 
 - Sin comandos inline, sin `auto_fix`, sin hooks de ejecución. La
