@@ -74,6 +74,29 @@ packs. Pieces screened by the shared secret catalog are excluded
 whole and reported by pattern tag and path only -- never waived and
 never staged -- and no executable or auto-activated payload is packed.
 
+Mounting those packs is verified end to end (task 569): pack catalog
+entries carry `description` and `modes` (commands with no declared
+mode axis map to the single conventional `default` mode, which the
+mounted-catalog loader requires), bundle `requires` are
+kind-qualified, and the bundle document retains the source snapshot
+pin (`source.pinnedSha`), which install records in bundle provenance
+and the dist journal (`sourcePin` beside the CAS sha256 anchors) and
+mount records per mounted entry. `mountBundle` re-hashes and
+re-screens **every** installed file -- mains and support pieces alike,
+per `provenance.files` -- before persisting anything; a tampered
+support file, or a provenance edited to bless one, fails closed with
+the previous mounted state untouched. Precedence is fail-closed:
+snapshot and other bundles keep their ids (`CATALOG_DUPLICATE` on
+same-kind collisions, alias shadowing, and cross-domain bare-id
+collisions -- the first mount wins a bare id across kinds, because
+host projection flattens kinds), while re-mounting a bundle's own
+entries refreshes them in place. Doctor's `mounted-bundles` check
+audits the mounted layer against provenance and the dist-journal
+chain, and reports a warning-level upgrade signal when the staged
+`ecc-packs/manifest.json` pin differs from a mounted bundle's pin;
+host support tiers are never upgraded by mounting or by CLI presence
+(`supported` remains only the native-pilot classification).
+
 ### Extensions
 
 | Verb | What it does |

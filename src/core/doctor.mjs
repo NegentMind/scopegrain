@@ -2,6 +2,7 @@
 // Read-only health check: validates config, paths, generated file CONTENTS,
 // installed templates, discovery freshness and warnings. Executes nothing
 // and never asserts that a host or service is installed.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -42,6 +43,9 @@ import {
 } from './managed-section.mjs';
 import { loadUserConfig } from './user-config.mjs';
 import { getConstitution } from './constitution.mjs';
+import {
+  loadMounted, loadProvenance, readDistJournal,
+} from './distribution.mjs';
 
 const MAX_LIST = 100000;
 const WORKLOG_NAMES = ['lessons', 'outcomes', 'progress', 'goals',
@@ -113,6 +117,12 @@ const CHECK_FIX = {
     + 'live writer holds them',
   'host-fragments': 'inspect with `scopegrain host manifest --host '
     + '<name>`, then `scopegrain host activate --host <name> --apply`',
+  'mounted-bundles': 'inspect the named bundle with '
+    + '`scopegrain dist bundle-mount` / `dist bundle-unmount`; a '
+    + 'source-pin upgrade is applied by uninstalling the mounted '
+    + 'bundle, then installing and mounting the newly staged pack '
+    + '(`dist bundle-install --input ... --apply`); doctor is '
+    + 'read-only and never re-pins, mounts or unmounts anything',
   'host-merge-targets': 'the project or install was relocated: re-merge '
     + 'the named host config files with current absolute paths',
   'host-cli': 'install the missing host CLI or remove the host from '
@@ -446,6 +456,7 @@ export function runDoctor(ctx, opts = {}) {
   // an old-but-valid pin is an upgrade notice, never corruption.
   let workspace = null;
   let upgradeAvailable = null;
+  let eccPinUpgradeAvailable = null;
   try {
     workspace = loadWorkspaceCatalog({ projectRoot, configDir: ctx.configDir });
     push('workspace-catalog', true,
@@ -543,6 +554,176 @@ export function runDoctor(ctx, opts = {}) {
     }
   } else if (workspace && workspace.snapshotVersion === 1) {
     upgradeAvailable = null;
+  }
+
+  // Mounted bundles audit (task 569): the mounted layer is proven by
+  // three records that must agree — mounted-catalog.json (what the
+  // workspace catalog merged), each bundle's install provenance (what
+  // was installed, incl. its source pin), and the dist journal (the
+  // CAS-chained append-only trail whose newest mounted-catalog sha256
+  // must equal the file's current bytes). A staged ECC packs manifest
+  // at a NEWER source pin than a mounted bundle is an upgrade signal
+  // (warning, never corruption): the mounted pin stays until the
+  // owner uninstalls and re-mounts.
+  {
+    try {
+      const mounted = loadMounted(ctx);
+      const byBundle = new Map();
+      for (const e of mounted.entries) {
+        if (!byBundle.has(e.bundle)) byBundle.set(e.bundle, []);
+        byBundle.get(e.bundle).push(e);
+      }
+      const journal = readDistJournal(ctx);
+      const problems = [];
+      if (journal.chain !== 'valid' && journal.chain !== 'empty') {
+        problems.push(`dist journal chain is ${journal.chain}`);
+      }
+      const mountedAbs = resolveInside(projectRoot,
+        configRel(ctx, 'mounted-catalog.json'), 'mounted catalog');
+      const mst = lstatOrNull(mountedAbs);
+      const latestMounted = [...journal.entries].reverse()
+        .find((e) => e.registry === 'mounted-catalog');
+      if (mst && latestMounted) {
+        const limited = readFileLimited(mountedAbs,
+          loadLimits().maxDocumentBytes);
+        const digest = limited.exceeded ? null
+          : crypto.createHash('sha256').update(limited.content)
+            .digest('hex');
+        if (digest !== latestMounted.newSha256) {
+          problems.push('mounted-catalog.json sha256 diverges from '
+            + 'the latest dist-journal mounted-catalog entry');
+        }
+      } else if (!mst && latestMounted) {
+        problems.push('mounted-catalog.json is missing while the '
+          + 'dist journal records mounted-catalog writes');
+      } else if (mst && !latestMounted && mounted.entries.length > 0) {
+        problems.push('mounted-catalog.json has entries but no dist-'
+          + 'journal record; the mounted layer is not auditable');
+      }
+      // Staged ECC packs (default staging only): a manifest whose pin
+      // differs from a mounted bundle's pin signals an available
+      // upgrade. Absent staging means nothing to compare — declared,
+      // never guessed.
+      let stagedPin = null;
+      const stagedPacks = new Map();
+      const manAbs = resolveInside(projectRoot,
+        configRel(ctx, 'ecc-packs/manifest.json'), 'ECC packs manifest');
+      const manSt = lstatOrNull(manAbs);
+      if (manSt && manSt.isFile() && !manSt.isSymbolicLink()) {
+        try {
+          const limited = readFileLimited(manAbs,
+            loadLimits().maxDocumentBytes);
+          if (limited.exceeded) throw new Error('exceeds limit');
+          const man = JSON.parse(decodeUtf8Strict(limited.content,
+            'MALFORMED', 'ecc-packs/manifest.json'));
+          if (man === null || typeof man !== 'object'
+              || !Array.isArray(man.packs)
+              || typeof man.source?.pinnedSha !== 'string') {
+            throw new Error('invalid shape');
+          }
+          stagedPin = man.source.pinnedSha;
+          for (const p of man.packs) {
+            if (p && typeof p.id === 'string') stagedPacks.set(p.id, p);
+          }
+        } catch (e) {
+          problems.push(`ecc-packs/manifest.json malformed: ${e.message}`);
+        }
+      }
+      const bundles = [];
+      const upgrades = [];
+      for (const bundleId of [...byBundle.keys()].sort()) {
+        const entries = byBundle.get(bundleId);
+        const pins = [...new Set(entries
+          .map((e) => e.sourcePin).filter((p) => typeof p === 'string'))];
+        if (pins.length > 1) {
+          problems.push(`bundle '${bundleId}' mounted entries carry `
+            + `divergent source pins (${pins.join(', ')})`);
+        }
+        const mountedPin = pins.length === 1 ? pins[0] : null;
+        let prov = null;
+        let provPin = null;
+        try {
+          prov = loadProvenance(ctx, bundleId);
+        } catch (e) {
+          problems.push(`bundle '${bundleId}': ${e.code}: ${e.message}`);
+        }
+        if (prov) {
+          provPin = typeof prov.source?.pinnedSha === 'string'
+            ? prov.source.pinnedSha : null;
+          if (mountedPin !== null && provPin !== null
+              && mountedPin !== provPin) {
+            problems.push(`bundle '${bundleId}' mounted sourcePin `
+              + `${mountedPin} diverges from provenance pin ${provPin}`);
+          }
+          const provEntries = Array.isArray(prov.entries)
+            ? prov.entries : [];
+          for (const e of entries) {
+            const pe = provEntries.find((x) => x !== null
+              && typeof x === 'object'
+              && `${x.kind}/${x.id}`.toLowerCase()
+                === `${e.kind}/${e.id}`.toLowerCase());
+            if (!pe) {
+              problems.push(`mounted ${e.kind}/${e.id} absent from `
+                + `bundle '${bundleId}' provenance`);
+            } else if (pe.sha256 !== e.sha256) {
+              problems.push(`mounted ${e.kind}/${e.id} sha256 diverges `
+                + `from bundle '${bundleId}' provenance`);
+            }
+          }
+          const mountEntry = [...journal.entries].reverse().find(
+            (x) => x.op === 'bundle-mount' && x.id === bundleId);
+          if (!mountEntry) {
+            problems.push(`bundle '${bundleId}' is mounted without a `
+              + 'dist-journal bundle-mount record');
+          } else if (provPin !== null
+              && typeof mountEntry.sourcePin === 'string'
+              && mountEntry.sourcePin !== provPin) {
+            problems.push(`bundle '${bundleId}' dist-journal mount `
+              + `sourcePin ${mountEntry.sourcePin} diverges from `
+              + `provenance pin ${provPin}`);
+          }
+        }
+        const pin = mountedPin ?? provPin;
+        bundles.push({ id: bundleId, entries: entries.length,
+          sourcePin: pin });
+        if (stagedPacks.has(bundleId) && pin !== null
+            && stagedPin !== null && pin !== stagedPin) {
+          upgrades.push(`bundle '${bundleId}' mounted at pin ${pin}; `
+            + `staged ECC packs at pin ${stagedPin}`);
+        }
+      }
+      eccPinUpgradeAvailable = bundles.length === 0 ? null
+        : upgrades.length > 0;
+      const extra = {
+        bundles,
+        journalChain: journal.chain,
+        upgradeAvailable: upgrades.length > 0,
+        ...(stagedPin !== null ? { stagedPin } : {}),
+      };
+      if (problems.length > 0) {
+        push('mounted-bundles', false, problems.join(' | '), extra);
+      } else if (upgrades.length > 0) {
+        // A newer staged pin is an available upgrade, not corruption:
+        // warning severity so it never counts as a failure.
+        push('mounted-bundles', false,
+          'upgrade available when the source pin changed: '
+            + `${upgrades.join(' | ')}; mounted pins are unchanged `
+            + 'until the bundle is reinstalled and remounted',
+          { ...extra, severity: 'warning' });
+      } else if (bundles.length === 0) {
+        push('mounted-bundles', true, 'no mounted bundles', extra);
+      } else {
+        const pinned = bundles.filter((b) => b.sourcePin !== null)
+          .map((b) => `${b.id} @ ${b.sourcePin}`);
+        push('mounted-bundles', true,
+          `${bundles.length} mounted bundle(s) auditable in the dist `
+            + `journal (chain ${journal.chain})`
+            + (pinned.length > 0 ? `; source pins: ${pinned.join(', ')}` : ''),
+          extra);
+      }
+    } catch (e) {
+      push('mounted-bundles', false, `${e.code}: ${e.message}`);
+    }
   }
 
   // Required installed templates must exist to produce/verify generated files.
@@ -2065,6 +2246,7 @@ export function runDoctor(ctx, opts = {}) {
     changedDiscovery,
     discoveryDiff,
     upgradeAvailable,
+    eccPinUpgradeAvailable,
     checks,
     warnings,
   };

@@ -39,6 +39,7 @@
         },
         "sha256": {"$ref": "#/$defs/sha256"},
         "bundle": {"$ref": "#/$defs/id"},
+        "sourcePin": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
         "tier": {"enum": ["core", "advanced", "experimental"]},
         "agents": {"$ref": "#/$defs/stringList"},
         "skills": {"$ref": "#/$defs/stringList"},
