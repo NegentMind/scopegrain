@@ -490,7 +490,20 @@ export function prepareInit({ projectRoot, configRel, answers }) {
   });
   // CONFLICT before any write if a planned destination would land on a file
   // the ECC ownership manifest already governs: the second writer never
-  // stacks silently (562 §5).
+  // stacks silently (562 §5). Unreachable today BY DESIGN, kept as a guard:
+  // governed files live only under <configDir>/bundles/<id>/ -- bundleRel is
+  // configRel(ctx, `bundles/${bundleId}`) (ecc.mjs detectGovernedEccContent
+  // :517-532) and provenanceFileEntry rejects any pin outside the bundle dir
+  // (ecc.mjs:456-471); governed.files holds only those pins, mounted entries
+  // are reported separately (ecc.mjs:689-695) -- while init only plans
+  // configDir-root names that never start with
+  // `bundles/` (buildInitPlan bootstrap.mjs:157-283; generatedFilePaths
+  // config.mjs:231-267) plus root AGENTS.md/CLAUDE.md. `bundles` is not a
+  // declared artifact path (PATH_KEYS config.mjs:43-45; it is always
+  // <configDir>/bundles, lifecycle.mjs configRel), so assertNoCollisions
+  // does not cover it: the disjointness is by the shape of the generated
+  // set. Relaxing either side must not silently reintroduce the double
+  // write.
   const plannedKeys = new Set(planned.map((f) => portableKey(f.rel)));
   const collisions = ecc.governed.files.filter(
     (f) => plannedKeys.has(portableKey(f.rel)));

@@ -383,6 +383,36 @@ test('uninstall keeps the ownership manifest when a bundle file diverged', () =>
   } finally { cleanup(dir); }
 });
 
+test('uninstall retires dist registries only together with their journal', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx();
+  try {
+    const ecc = installEccBundle(dir, ctx);
+    registerExtension(ctx, { id: 'demo-ext', version: '1.0.0' });
+    const journalRel = '.scopegrain/dist-journal.jsonl';
+    const extRel = '.scopegrain/extensions.json';
+    // A broken per-file CAS chain keeps the trail in place (the trail is
+    // never rewritten by uninstall): the bundle itself is still fully
+    // retirable, so this preview is a MIXED retirement.
+    fs.appendFileSync(path.join(dir, '.scopegrain', 'dist-journal.jsonl'),
+      JSON.stringify({ revision: 9999, rel: extRel,
+        previousSha256: 'f'.repeat(64), newSha256: 'e'.repeat(64) }) + '\n');
+    const preview = prepareUninstall(ctx, { installRoot });
+    const rels = preview.candidates.map((c) => c.rel);
+    assert.ok(rels.includes(ecc.provRel), 'the bundle itself still retires');
+    // Registries trail through the journal (per-rel CAS): retiring them
+    // while the trail remains would make the next append start from null
+    // and report the chain as broken.
+    assert.ok(!rels.includes(extRel));
+    assert.ok(!rels.includes(journalRel));
+    assert.ok(byRel(preview.leftBehind, extRel));
+    assert.ok(byRel(preview.leftBehind, journalRel));
+    applyUninstall(ctx, { installRoot });
+    assert.ok(exists(dir, extRel));
+    assert.ok(exists(dir, journalRel));
+    assert.ok(!exists(dir, ecc.provRel));
+  } finally { cleanup(dir); }
+});
+
 test('uninstall never deletes a mounted catalog that keeps foreign entries', () => {
   const { dir, ctx, installRoot } = bootstrappedMiniCtx();
   try {

@@ -433,6 +433,14 @@ non-regular files are also left behind. Artifact paths
 (`plans`/`tasks`/`reports`/`research`/`decisions`/`memory`) contain
 user and agent work: they are never enumerated.
 
+The distribution plane (bundles, mounted catalog, extension/preset
+registries and `dist-journal.jsonl`) retires with the same byte-identity
+authority. Extension and preset registries retire only together with the
+journal, because their mutations chain through it by CAS: if the journal
+stays behind (broken chain, state it still references, or a bundle that
+cannot be retired), the registries stay too, with reason
+`dist journal it trails is still present`.
+
 `applyUninstall(ctx, {installRoot?}?)` re-enumerates, rereads and
 rehashes each candidate and deletes only regular files whose bytes
 still match the preview hash. A file that changed stays in

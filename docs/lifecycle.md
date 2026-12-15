@@ -426,6 +426,14 @@ regulares tambien quedan atras. Las rutas de artefactos
 (`plans`/`tasks`/`reports`/`research`/`decisions`/`memory`) contienen
 trabajo del usuario y del agente: nunca se enumeran.
 
+El plano de distribucion (bundles, mounted catalog, registros de
+extensiones/presets y `dist-journal.jsonl`) se retira con la misma
+autoridad de identidad de bytes. Los registros de extensiones y presets
+solo se retiran junto con el journal, porque sus mutaciones se encadenan
+en ese trail por CAS: si el journal queda atras (cadena rota, estado que aun
+referencia o un bundle no retirable), los registros tambien quedan, con
+motivo `dist journal it trails is still present`.
+
 `applyUninstall(ctx, {installRoot?}?)` reenumera, vuelve a leer y rehashea
 cada candidato y borra solo archivos regulares cuyos bytes siguen
 coincidiendo con el hash de la vista previa. Un archivo que cambio queda en

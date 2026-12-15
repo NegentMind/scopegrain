@@ -1558,7 +1558,9 @@ function generatedCandidates(ctx, options) {
 //  - mounted-catalog.json only when every entry belongs to a fully retired
 //    bundle -- deleting their files while keeping the catalog would break the
 //    workspace catalog for whatever remains;
-//  - dist registries only while they still parse as their own closed shape;
+//  - dist registries only together with the journal: they trail through its
+//    per-rel CAS chain, so deleting them while the trail remains would make
+//    the next append start from null and report the chain as broken;
 //  - the dist journal only when its CAS chain is valid AND every registry it
 //    trails is retired.
 // Foreign, diverged or unreadable distribution state is leftBehind: never
@@ -1848,6 +1850,10 @@ function planDistributionRetirement(ctx) {
     addCandidate(r.provRel, r.provContent, 'bundle-provenance');
   }
 
+  // Validate the registries here but do NOT commit them yet: their mutations
+  // trail through the journal (per-rel CAS), so they may only retire together
+  // with it (decided below).
+  const registryCandidates = [];
   let registriesRetired = true;
   for (const [kind, name] of [['extensions', 'extensions.json'],
     ['presets', 'presets.json']]) {
@@ -1880,12 +1886,14 @@ function planDistributionRetirement(ctx) {
       registriesRetired = false;
       continue;
     }
-    addCandidate(rel, limited.content, 'dist-registry');
+    registryCandidates.push({ rel, content: limited.content });
   }
 
   const journalRel = configRelOf(ctx, 'dist-journal.jsonl');
   const journalAbs = resolveInside(root, journalRel, 'dist journal');
   const journalSt = lstatOrNull(journalAbs);
+  let journalRetired = journalSt === null;
+  let journalContent = null;
   if (journalSt) {
     if (journalSt.isSymbolicLink() || !journalSt.isFile()) {
       leftBehind.push({ rel: journalRel, reason: 'not-regular' });
@@ -1905,13 +1913,30 @@ function planDistributionRetirement(ctx) {
             leftBehind.push({ rel: journalRel,
               reason: 'unreadable:oversized' });
           } else {
-            addCandidate(journalRel, limited.content, 'dist-journal');
+            journalContent = limited.content;
+            journalRetired = true;
           }
         }
       } catch (e) {
         leftBehind.push({ rel: journalRel,
           reason: `unreadable:${e.code ?? 'ERROR'}` });
       }
+    }
+  }
+  if (journalRetired) {
+    if (journalContent !== null) {
+      addCandidate(journalRel, journalContent, 'dist-journal');
+    }
+    for (const r of registryCandidates) {
+      addCandidate(r.rel, r.content, 'dist-registry');
+    }
+  } else {
+    // The journal trails every registry mutation: retiring a registry while
+    // the trail remains would make its next append start from null and
+    // report the chain as broken. Retired together or not at all.
+    for (const r of registryCandidates) {
+      leftBehind.push({ rel: r.rel,
+        reason: 'dist journal it trails is still present' });
     }
   }
   const lockRel = configRelOf(ctx, 'dist.lock');
