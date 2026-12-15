@@ -80,17 +80,17 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.1.25`)
-contains **160 entries**:
+The active manifest inventory (`resources/manifest.json` v`0.1.26`)
+contains **165 entries**:
 
 | Type | Count |
 | --- | ---: |
 | `agent` | 15 |
-| `command` | 20 |
+| `command` | 21 |
 | `mcp` | 1 |
 | `profile` | 5 |
-| `prompt` | 11 |
-| `reference` | 38 |
+| `prompt` | 14 |
+| `reference` | 39 |
 | `rule` | 26 |
 | `skill` | 44 |
 
@@ -103,12 +103,12 @@ do not authorize tool activation.
 
 ### Procedures
 
-The <!-- GENERATED:catalog-command-count -->20<!-- /GENERATED:catalog-command-count --> catalog commands are grouped by responsibility:
+The <!-- GENERATED:catalog-command-count -->21<!-- /GENERATED:catalog-command-count --> catalog commands are grouped by responsibility:
 
 - Planning and execution: `plan-work`, `implement-task`,
   `coordinate-plan`, `specify-change`, `triage-work`.
 - Status and quality: `report-status`, `verify-work`, `review-change`,
-  `audit-project`, `audit-harness`.
+  `orch-review`, `audit-project`, `audit-harness`.
 - Investigation and decisions: `investigate`, `compare-options`,
   `assess-release`, `plan-recovery`.
 - Technical improvement: `simplify-code`, `analyze-structure`,

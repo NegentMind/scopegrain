@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.25",
+  "version": "0.1.26",
   "entries": [
     {
       "kind": "command",
@@ -1791,6 +1791,69 @@
       "path": "resources/core/rules/constitution.md",
       "description": "Project constitution: one owner-adopted document of governing principles that catalog rules map to without duplicating authority; versioned amendments, contradictions stop at STALL or a recorded owner waiver.",
       "tier": "core"
+    },
+    {
+      "kind": "prompt",
+      "id": "dev",
+      "path": "resources/core/prompts/dev.md",
+      "description": "Development context - active implementation posture: code first, tests after, working before perfect.",
+      "tier": "core"
+    },
+    {
+      "kind": "prompt",
+      "id": "ecc-research",
+      "path": "resources/core/prompts/ecc-research.md",
+      "description": "Research context - exploration before action: read widely, verify with evidence, findings before recommendations.",
+      "tier": "core"
+    },
+    {
+      "kind": "prompt",
+      "id": "ecc-review",
+      "path": "resources/core/prompts/ecc-review.md",
+      "description": "Review context - severity-ordered findings grouped by file, with security and test coverage checked.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "workflows-readme",
+      "path": "resources/core/references/workflows-readme.md",
+      "description": "ECC workflows README as declarative documentation: orch-review phases, invocation contract, returns and fail-closed guarantees; the workflow script is never executed.",
+      "tier": "core"
+    },
+    {
+      "kind": "command",
+      "id": "orch-review",
+      "path": "resources/core/commands/orch-review.md",
+      "description": "Run the orch-review workflow declaratively: dimension reviews, evidence-keyed dedup, adversarial verification and a fail-closed Gate 2 verdict.",
+      "tier": "core",
+      "modes": [
+        "default"
+      ],
+      "agents": [
+        "reviewer"
+      ],
+      "skills": [
+        "code-review-and-quality",
+        "independent-review",
+        "review-deep",
+        "security-and-hardening",
+        "session-handoff",
+        "unified-review"
+      ],
+      "rules": [
+        "evidence",
+        "review"
+      ],
+      "references": [
+        "parallel-scope-guard",
+        "review-gate-contract",
+        "workflows-readme"
+      ],
+      "prompts": [
+        "finding-record",
+        "review-request",
+        "session-recitation"
+      ]
     }
   ],
   "aliases": [
