@@ -15,7 +15,8 @@ import { createCaptureStore, learningCaptureInput } from '../src/core/captures.m
 import {
   LEARNING_RULE_STATUS, applyLearningTransition, learningFromProposal,
   listLearnings, listProposalDecisions, persistProposalDecision,
-  planLearningTransition, proposeLearnings, resolveLearningGate,
+  planLearningTransition, proposeLearnings, readLearningGate,
+  recordLearningGate, resolveLearningGate,
   ruleProposalsFromMemory,
 } from '../src/core/capture-proposals.mjs';
 import {
@@ -233,21 +234,31 @@ test('gate: promotion only with the approval level in force', () => {
     assert.equal(planLearningTransition(stored,
       { action: 'promote' }, { now: NOW, decisions: rejectedOnly }).allowed,
     false);
-    // Level (b): low risk auto-activates with the audit level recorded,
-    // normal risk still needs the decision.
+    // Levels (b)/(c) requested by the caller alone never authorize: only a
+    // persisted gate record (surfaced here as persistedGateLevel evidence)
+    // backs them. Without it the fail-closed proposals-only level applies.
     const low = { ...stored, risk: 'low' };
+    assert.equal(planLearningTransition(low, { action: 'promote' },
+      { now: NOW, gateLevel: 'low-risk-audit', decisions: [] }).allowed,
+    false);
+    assert.equal(planLearningTransition(stored, { action: 'promote' },
+      { now: NOW, gateLevel: 'auto-activate', actor: 'owner',
+        decisions: [] }).allowed, false);
+    // Level (b) with persisted evidence: low risk auto-activates with the
+    // audit level recorded, normal risk still needs the decision.
     const autoLow = planLearningTransition(low, { action: 'promote' },
-      { now: NOW, gateLevel: 'low-risk-audit', decisions: [] });
+      { now: NOW, persistedGateLevel: 'low-risk-audit', decisions: [] });
     assert.equal(autoLow.allowed, true);
     assert.deepEqual(autoLow.approval,
       { level: 'low-risk-audit', actor: null });
     assert.equal(planLearningTransition({ ...stored, risk: 'normal' },
       { action: 'promote' },
-      { now: NOW, gateLevel: 'low-risk-audit', decisions: [] }).allowed,
-    false);
-    // Level (c): always allowed, always recorded.
+      { now: NOW, persistedGateLevel: 'low-risk-audit',
+        decisions: [] }).allowed, false);
+    // Level (c) with persisted evidence: always allowed, always recorded.
     const auto = planLearningTransition(stored, { action: 'promote' },
-      { now: NOW, gateLevel: 'auto-activate', actor: 'owner', decisions: [] });
+      { now: NOW, persistedGateLevel: 'auto-activate', actor: 'owner',
+        decisions: [] });
     assert.equal(auto.allowed, true);
     assert.deepEqual(auto.approval,
       { level: 'auto-activate', actor: 'owner' });
@@ -384,5 +395,189 @@ test('capture bridge: terminal learnings project onto capture inputs', () => {
     }));
     assert.throws(() => learningCaptureInput(draft, { areaIds }),
       (e) => e.code === 'INVALID_CAPTURE_INPUT');
+  } finally { cleanup(dir); }
+});
+
+test('learning ledger: reason and approval actor are secret-screened', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    // Construido en runtime, igual que en el cribado de statement: el
+    // patron dispara pero el literal no vive en el fuente.
+    const secret = 'token sk-' + 'abcdefghijklmnopqrstuvwx leaked';
+    assert.throws(() => learned(ctx, learningFields({
+      status: 'deprecated', reason: secret,
+    })), (e) => e.code === 'SECRET_INGEST_BLOCKED'
+      && !e.message.includes('abcdefghijklmnopqrstuvwx'));
+    assert.throws(() => learned(ctx, learningFields({
+      status: 'active',
+      approval: { level: 'proposals-only', actor: secret },
+    })), (e) => e.code === 'SECRET_INGEST_BLOCKED'
+      && !e.message.includes('abcdefghijklmnopqrstuvwx'));
+    assert.equal(readWorklog(ctx, LEARNING_LOG, { tail: Infinity })
+      .entries.length, 0);
+  } finally { cleanup(dir); }
+});
+
+test('gate: latest decision wins and the approve hash must match (R1)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const areaIds = enrolled(ctx, dir);
+    lesson(ctx, { topic: 'lint-style', text: 'First lint lesson.' });
+    lesson(ctx, { topic: 'lint-style', text: 'Second lint lesson.' });
+    const [proposal] = ruleProposalsFromMemory(
+      proposeMemoryRules(ctx), { areaIds });
+    const draft = learningFromProposal(proposal, { now: NOW });
+    // The creation binds the canonical proposal digest into evidence.
+    const hashRefs = draft.evidence.filter(
+      (ref) => ref.startsWith('proposal-hash:'));
+    assert.equal(hashRefs.length, 1);
+    assert.match(hashRefs[0], /^proposal-hash:[0-9a-f]{64}$/);
+    const stored = learned(ctx, draft);
+    persistProposalDecision(ctx, proposal, { action: 'approve' });
+    const approvedDecisions = listProposalDecisions(ctx).decisions;
+    assert.equal(planLearningTransition(stored, { action: 'promote' },
+      { now: NOW, decisions: approvedDecisions }).allowed, true);
+    // An approve recorded for a different proposal revision (hash
+    // mismatch) never authorizes this learning.
+    const forged = approvedDecisions.map(
+      (d) => ({ ...d, proposalHash: '0'.repeat(64) }));
+    const mismatch = planLearningTransition(stored, { action: 'promote' },
+      { now: NOW, decisions: forged });
+    assert.equal(mismatch.allowed, false);
+    assert.match(mismatch.reason, /hash/);
+    // A learning without the bound digest cannot be approved at all.
+    const unbound = {
+      ...stored,
+      evidence: stored.evidence.filter(
+        (ref) => !ref.startsWith('proposal-hash:')),
+    };
+    const unboundPlan = planLearningTransition(unbound, { action: 'promote' },
+      { now: NOW, decisions: approvedDecisions });
+    assert.equal(unboundPlan.allowed, false);
+    assert.match(unboundPlan.reason, /proposal-hash/);
+    // Sequence approve -> reject: latest wins, promotion is denied even
+    // though an approve exists in history.
+    persistProposalDecision(ctx, proposal, { action: 'reject' });
+    const afterReject = planLearningTransition(stored, { action: 'promote' },
+      { now: NOW, decisions: listProposalDecisions(ctx).decisions });
+    assert.equal(afterReject.allowed, false);
+    assert.match(afterReject.reason, /latest/);
+    // A newer approve wins back.
+    persistProposalDecision(ctx, proposal, { action: 'approve' });
+    assert.equal(planLearningTransition(stored, { action: 'promote' },
+      { now: NOW, decisions: listProposalDecisions(ctx).decisions }).allowed,
+    true);
+    // A malformed decisions log line fails the apply closed instead of
+    // being silently ignored.
+    const decisionsFile = path.join(ctx.projectRoot, ctx.config.paths.state,
+      'capture-proposal-decisions.jsonl');
+    fs.appendFileSync(decisionsFile, 'not a decision record\n', 'utf8');
+    assert.throws(() => applyLearningTransition(ctx, stored,
+      { action: 'promote' }, { now: NOW }),
+    (e) => e.code === 'INVALID_STATE' && /malformed/.test(e.message));
+  } finally { cleanup(dir); }
+});
+
+test('gate: caller-requested level never authorizes without a persisted record (R2)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const stored = learned(ctx, learningFields());
+    // Resolution: a requested level alone resolves to the fail-closed
+    // default with decided:false; only persisted evidence backs a level.
+    assert.deepEqual(resolveLearningGate('auto-activate'),
+      { level: 'proposals-only', decided: false });
+    assert.deepEqual(resolveLearningGate('low-risk-audit', 'low-risk-audit'),
+      { level: 'low-risk-audit', decided: true });
+    assert.deepEqual(resolveLearningGate(undefined, 'auto-activate'),
+      { level: 'auto-activate', decided: true });
+    const absent = readLearningGate(ctx);
+    assert.equal(absent.level, null);
+    assert.equal(absent.decided, false);
+    assert.equal(absent.records, 0);
+    // The caller asks for auto-activation: plan and apply both refuse.
+    assert.equal(planLearningTransition(stored, { action: 'promote' },
+      { now: NOW, gateLevel: 'auto-activate', decisions: [] }).allowed, false);
+    assert.throws(() => applyLearningTransition(ctx, stored,
+      { action: 'promote' },
+      { now: NOW, gateLevel: 'auto-activate', decisions: [] }),
+    (e) => e.code === 'LEARNING_TRANSITION_REFUSED');
+    assert.equal(listLearnings(ctx).records.length, 1);
+    // Recording is an explicit, separate declaration.
+    assert.throws(() => recordLearningGate(ctx, { level: 'bogus' }),
+      (e) => e.code === 'INVALID_LEARNING_GATE');
+    const recorded = recordLearningGate(ctx, {
+      level: 'auto-activate', actor: 'owner', reason: 'recorded for test',
+    });
+    assert.equal(recorded.level, 'auto-activate');
+    assert.ok(Number.isFinite(Date.parse(recorded.at)));
+    const present = readLearningGate(ctx);
+    assert.equal(present.level, 'auto-activate');
+    assert.equal(present.decided, true);
+    // With the record in force, the apply promotes and records the level.
+    const applied = applyLearningTransition(ctx, stored,
+      { action: 'promote' }, { now: NOW, decisions: [] });
+    assert.equal(applied.record.status, 'active');
+    assert.equal(applied.record.approval.level, 'auto-activate');
+    // Suggestions now report the persisted level, not the requested one.
+    assert.deepEqual(proposeLearnings(ctx, { now: NOW,
+      gateLevel: 'proposals-only' }).gate,
+    { level: 'auto-activate', decided: true });
+  } finally { cleanup(dir); }
+});
+
+test('apply: plans against the ledger effective record, never the snapshot (R3)', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const idA = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaaa';
+    const storedA = learned(ctx, learningFields({ learningId: idA }));
+    const rejected = applyLearningTransition(ctx, storedA,
+      { action: 'reject', reason: 'not generalizable' }, { now: NOW });
+    assert.equal(rejected.record.status, 'deprecated');
+    // Promoting from the old draft snapshot after rejection is denied:
+    // planning ran against the effective deprecated record.
+    const stalePromote = () => applyLearningTransition(ctx, storedA,
+      { action: 'promote' }, { now: NOW, decisions: [] });
+    assert.throws(stalePromote,
+      (e) => e.code === 'LEARNING_TRANSITION_REFUSED'
+        && /promote requires/.test(e.message));
+    assert.equal(listLearnings(ctx).records.length, 2);
+    // Expire -> promote deny, same effective-record planning.
+    const idB = 'bbbbbbbb-bbbb-5bbb-8bbb-bbbbbbbbbbbb';
+    const storedB = learned(ctx, learningFields({
+      learningId: idB, expiresAt: later(1),
+    }));
+    const expired = applyLearningTransition(ctx, storedB,
+      { action: 'expire' }, { now: later(2) });
+    assert.equal(expired.record.status, 'expired');
+    assert.throws(() => applyLearningTransition(ctx, storedB,
+      { action: 'promote' }, { now: later(2), decisions: [] }),
+    (e) => e.code === 'LEARNING_TRANSITION_REFUSED');
+    assert.equal(listLearnings(ctx).records.length, 4);
+    // A fabricated snapshot with no ledger line is refused outright.
+    const fabricated = learningFields({
+      learningId: 'cccccccc-cccc-5ccc-8ccc-cccccccccccc',
+    });
+    assert.throws(() => applyLearningTransition(ctx, fabricated,
+      { action: 'review' }, { now: NOW }),
+    (e) => e.code === 'LEARNING_NOT_FOUND');
+    assert.equal(listLearnings(ctx).records.length, 4);
+    // A tampered snapshot cannot smuggle fields: the transition runs on
+    // the effective record and keeps its statement.
+    const idD = 'dddddddd-dddd-5ddd-8ddd-dddddddddddd';
+    const storedD = learned(ctx, learningFields({ learningId: idD }));
+    const tampered = { ...storedD, statement: 'Caller-tampered text.',
+      risk: 'low' };
+    const reviewed = applyLearningTransition(ctx, tampered,
+      { action: 'review' }, { now: NOW });
+    assert.equal(reviewed.record.status, 'in-review');
+    assert.equal(reviewed.record.statement, storedD.statement);
+    assert.equal(reviewed.record.risk, 'normal');
+    // A malformed ledger line fails the apply closed.
+    const ledgerFile = path.join(ctx.projectRoot, ctx.config.paths.memory,
+      'learnings.jsonl');
+    fs.appendFileSync(ledgerFile, 'not a learning record\n', 'utf8');
+    assert.throws(() => applyLearningTransition(ctx, reviewed.record,
+      { action: 'reject', reason: 'too late' }, { now: NOW }),
+    (e) => e.code === 'INVALID_STATE' && /cannot prove state/.test(e.message));
   } finally { cleanup(dir); }
 });
