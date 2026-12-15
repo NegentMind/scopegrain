@@ -330,6 +330,22 @@ test('rollback: new lineage, evidence required, reverted id derives deprecated',
     } finally { cleanup(dir); }
   });
 
+test('rollback: a second rollback of the same id is refused', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const active = learned(ctx, learningFields({ status: 'active' }));
+    const first = applyLearningTransition(ctx, active,
+      { action: 'rollback', reason: 'regression', evidence: ['journal:op-1'] },
+      { now: NOW });
+    assert.equal(first.record.status, 'deprecated');
+    const before = listLearnings(ctx).records.length;
+    assert.throws(() => applyLearningTransition(ctx, active,
+      { action: 'rollback', reason: 'again', evidence: ['journal:op-2'] },
+      { now: NOW }), /already rolled back/);
+    assert.equal(listLearnings(ctx).records.length, before);
+  } finally { cleanup(dir); }
+});
+
 test('rule lifecycle mapping is total and matches the header fallback', () => {
   const labels = { draft: 'Draft', 'in-review': 'In review', active: 'Active',
     deprecated: 'Deprecated', expired: 'Archived' };

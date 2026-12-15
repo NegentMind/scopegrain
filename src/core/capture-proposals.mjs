@@ -1409,6 +1409,11 @@ export function applyLearningTransition(target, learning, transition,
       `learning ${snapshot.learningId} is not recorded in the ledger; `
       + 'refusing to transition a caller-supplied snapshot');
   }
+  if (transition?.action === 'rollback' && effectiveRow.rolledBackBy) {
+    throw err('INVALID_STATE',
+      `learning ${snapshot.learningId} already rolled back by `
+      + `${effectiveRow.rolledBackBy}; refusing a second rollback`);
+  }
   const { effectiveStatus: _status, rolledBackBy: _by,
     supersededBy: _s, ...core } = effectiveRow;
   const effective = validateLearningEntry(core);
@@ -1421,6 +1426,9 @@ export function applyLearningTransition(target, learning, transition,
         + 'or malformed); repair it before promoting');
     }
     opts.persistedGateLevel = persistedGate.level ?? undefined;
+    // opts.decisions/persistedGateLevel inyectados por el caller son evidencia
+    // de caller confiable local (no hay superficie CLI/MCP que los exponga);
+    // sin inyección, ambos se cargan de disco y mandan ellos.
     if (!Object.hasOwn(opts, 'decisions')) {
       const loaded = listProposalDecisions(resolveBound(target));
       if (loaded.malformed.length > 0) {
