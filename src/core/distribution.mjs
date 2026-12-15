@@ -27,6 +27,10 @@ import {
 import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
+import {
+  ECC_TARGET_KINDS, classifyEccNature, convertEccSnapshot,
+  eccLicenseState, eccNoticeGroup,
+} from './ecc-converter.mjs';
 
 const SEMVER_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
@@ -896,6 +900,468 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
     return Object.freeze({ mode: 'applied', applied: true,
       bundle: { id: bundle.id, version: bundle.version },
       files: plan, provenance: `${destRel}/provenance.json` });
+  });
+}
+
+// ---- ECC packs (task 568): pinned file:// packs by domain ----------------
+// Builds installable packs from the pinned ECC snapshot through the 566
+// converter (which already applies the 558 license closed lists and the
+// 560(a) declarative frontier) and splits them BY DOMAIN (destination
+// kind) under the CURRENT bundle-install cap — 256 files / 16 MiB per
+// pack, never raised here (owner decision on task 567: split packs by
+// domain instead of lifting the cap). Each pack is a staging directory
+// holding payload files, a per-pack NOTICE, a catalog document, a bundle
+// document (green under validateBundle and consumable by installBundle)
+// and a provenance manifest with a sha256 pin per file and per pack.
+// Nothing is executed: ECC bytes are read as untrusted data, screened
+// with the shared 616 secret catalog, and credential-shaped pieces fail
+// closed OUT of the packs (reported by tag + path only, never waived,
+// never copied). Dry-run by default; apply is create-only under the dist
+// lock, mirroring installBundle.
+export const ECC_PACK_SCHEMA = 1;
+export const ECC_PACK_LIMITS = Object.freeze({
+  maxFiles: MAX_BUNDLE_FILES,
+  maxTotalBytes: MAX_BUNDLE_TOTAL,
+  maxDepth: MAX_BUNDLE_DEPTH,
+});
+const ECC_PIN_RE = /^[0-9a-f]{40}$/;
+// NOTICE rows per license group present in a pack (558 §3; holder and
+// license only — the row text is generated, never copied from ECC).
+const ECC_PACK_NOTICE_GROUPS = Object.freeze({
+  base: Object.freeze({
+    holder: 'Affaan Mustafa', license: 'MIT',
+    note: 'ECC repository license (pinned snapshot)',
+  }),
+  'matt-pocock': Object.freeze({
+    holder: 'Matt Pocock', license: 'MIT',
+    note: 'own LICENSE in context-and-decisions pieces',
+  }),
+  supabase: Object.freeze({
+    holder: 'Supabase team (credit preserved)', license: 'MIT',
+    note: 'adapted postgres-patterns / database-reviewer pieces',
+  }),
+  vercel: Object.freeze({
+    holder: 'Vercel Engineering', license: 'MIT',
+    note: 'adapted react-performance pieces',
+  }),
+  evos: Object.freeze({
+    holder: 'evos', license: 'Apache-2.0',
+    note: 'frontmatter license/author declarations preserved',
+  }),
+  insaits: Object.freeze({
+    holder: 'Cristi Bogdan / YuyAI (InsAIts)', license: 'Apache-2.0',
+    note: 'module docstring author/license preserved',
+  }),
+});
+
+function eccPackNoticeGroupOf(file) {
+  if (file.licenseState === 'incluida-condicionada-NOTICE') {
+    return eccNoticeGroup(file.sourcePath) ?? 'base';
+  }
+  return 'base';
+}
+
+function buildEccPackNotice(packId, source, entries) {
+  const groups = new Map();
+  for (const e of entries) {
+    for (const f of e.files) {
+      const g = eccPackNoticeGroupOf(f);
+      groups.set(g, (groups.get(g) ?? 0) + 1);
+    }
+  }
+  const lines = [
+    `# ECC pack NOTICE - ${packId}`,
+    '',
+    `Source: ${source.uri} @ ${source.pinnedSha} (pinned snapshot, file://)`,
+    'Content is untrusted imported data, packed as declarative documents',
+    'only: nothing in this pack is executed, installed as code or',
+    'auto-activated. License state is recorded per piece in',
+    'provenance.json (558 closed lists: excluded pieces are absent).',
+    '',
+    '## Licenses present in this pack',
+    '',
+  ];
+  for (const g of [...groups.keys()].sort()) {
+    const row = ECC_PACK_NOTICE_GROUPS[g] ?? ECC_PACK_NOTICE_GROUPS.base;
+    lines.push(
+      `- ${row.holder} - ${row.license} (${groups.get(g)} files; `
+      + `${row.note})`);
+  }
+  lines.push('', '## Pieces', '');
+  for (const e of entries) {
+    lines.push(
+      `- ${e.kind}/${e.id} [${e.licenseState}] sha256 ${e.sha256}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+// Pure plan: converted snapshot -> packs within ECC_PACK_LIMITS, chunked
+// greedily per domain (kind) in deterministic kind/id order. An entry is
+// never split across packs (the mount main-file contract needs the whole
+// entry in one bundle); an entry that alone breaks the cap fails closed.
+// Secret-shaped entries are excluded whole and reported, never waived.
+export function planEccPacks({
+  converted, sourceRoot, pinnedSha, version = '0.1.0',
+} = {}) {
+  if (!pinnedSha) {
+    throw err('PIN_REQUIRED', 'ECC packs require a pinned snapshot SHA');
+  }
+  if (!ECC_PIN_RE.test(pinnedSha)) {
+    throw err('INVALID_VALUE',
+      'pinnedSha must be a 40-hex git commit SHA');
+  }
+  if (!SEMVER_RE.test(version ?? '')) {
+    throw err('INVALID_VALUE', 'ECC pack version must be semver x.y.z');
+  }
+  if (converted === null || typeof converted !== 'object'
+      || !Array.isArray(converted.entries)
+      || !Array.isArray(converted.files)) {
+    throw err('INVALID_VALUE', 'converted ECC plan (entries/files) required');
+  }
+  const rootAbs = path.resolve(String(sourceRoot ?? ''));
+  const uri = converted.source?.uri
+    ?? `file://${rootAbs.split(path.sep).join('/')}`;
+  const source = Object.freeze({ uri, pinnedSha });
+  const renderedByRel = new Map(converted.files.map((f) => [f.rel, f.content]));
+  const rowByEntry = new Map();
+  for (const row of converted.rows ?? []) {
+    if (row?.entry) rowByEntry.set(row.entry, row);
+  }
+  const limits = loadLimits();
+  const excludedBySecret = [];
+  const payloads = []; // {kind,id,path,sha256,sourcePath,licenseState,files:[{rel,bytes,sha256,sourcePath,licenseState}]}
+  const seen = new Set();
+  const entries = converted.entries.slice().sort((a, b) => {
+    const ka = `${a.kind}/${a.id}`;
+    const kb = `${b.kind}/${b.id}`;
+    return ka < kb ? -1 : (ka > kb ? 1 : 0);
+  });
+  for (const entry of entries) {
+    if (!ECC_TARGET_KINDS.includes(entry.kind)) {
+      throw err('INVALID_VALUE',
+        `ECC pack entry kind outside frontier: ${entry.kind}`);
+    }
+    assertSafeId(entry.id, 'ECC pack entry id');
+    const key = `${entry.kind}/${entry.id}`.toLowerCase();
+    if (seen.has(key)) {
+      throw err('CONFLICT', `duplicate ECC pack entry: ${key}`);
+    }
+    seen.add(key);
+    const row = rowByEntry.get(entry);
+    if (!row) {
+      throw err('INVALID_VALUE',
+        `converted row missing for entry ${entry.kind}/${entry.id}`);
+    }
+    const primaryText = renderedByRel.get(entry.path);
+    if (typeof primaryText !== 'string') {
+      throw err('NOT_FOUND',
+        `rendered content missing for entry ${entry.kind}/${entry.id}`);
+    }
+    const primaryBytes = Buffer.from(primaryText, 'utf8');
+    const primarySha = sha256Buf(primaryBytes);
+    if (entry.sha256 !== undefined && entry.sha256 !== primarySha) {
+      throw err('HASH_MISMATCH',
+        `ECC pack entry '${entry.id}' rendered sha256 mismatch`);
+    }
+    const sourcePath = row.sourcePath;
+    if (typeof sourcePath !== 'string' || sourcePath === '') {
+      throw err('INVALID_VALUE',
+        `ECC pack entry '${entry.id}' has no sourcePath`);
+    }
+    if (eccLicenseState(sourcePath) === 'excluida') {
+      throw err('CONFLICT',
+        `excluded-558 piece reached ECC packs: ${sourcePath}`);
+    }
+    const ext = path.posix.extname(entry.path).toLowerCase();
+    if (ext !== '.md' && ext !== '.json') {
+      throw err('INVALID_VALUE',
+        `ECC pack entry '${entry.id}' is not a declarative document`);
+    }
+    const licenseState = row.licenseState
+      ?? eccLicenseState(sourcePath);
+    const files = [{
+      rel: entry.path, bytes: primaryBytes, sha256: primarySha,
+      sourcePath, licenseState,
+    }];
+    for (const sup of row.supportFiles ?? []) {
+      if (classifyEccNature(sup.rel) !== 'declarativo') {
+        throw err('INVALID_VALUE',
+          `executable support payload must not pack ECC: ${sup.rel}`);
+      }
+      if (eccLicenseState(sup.sourcePath) === 'excluida') {
+        throw err('CONFLICT',
+          `excluded-558 support reached ECC packs: ${sup.sourcePath}`);
+      }
+      const supAbs = path.resolve(rootAbs, ...sup.sourcePath.split('/'));
+      const st = lstatOrNull(supAbs);
+      if (!st || st.isSymbolicLink() || !st.isFile()) {
+        throw err('NOT_FOUND', `ECC support piece missing: ${sup.sourcePath}`);
+      }
+      const l = readFileLimited(supAbs, limits.maxDocumentBytes);
+      if (l.exceeded) {
+        throw err('DOCUMENT_TOO_LARGE',
+          `ECC support piece exceeds limit: ${sup.sourcePath}`);
+      }
+      const supSha = sha256Buf(l.content);
+      if (sup.sha256 !== undefined && sup.sha256 !== supSha) {
+        throw err('HASH_MISMATCH',
+          `ECC support piece sha256 mismatch: ${sup.sourcePath}`);
+      }
+      files.push({
+        rel: sup.rel, bytes: l.content, sha256: supSha,
+        sourcePath: sup.sourcePath,
+        licenseState: eccLicenseState(sup.sourcePath),
+      });
+    }
+    // 616 secret screen over every payload byte before packing; a hit
+    // drops the whole entry (tag + path reported, bytes never echoed).
+    let secretTag = null;
+    for (const f of files) {
+      secretTag = secretPatternTag(f.bytes.toString('utf8'), f.rel);
+      if (secretTag !== null) break;
+    }
+    if (secretTag !== null) {
+      excludedBySecret.push(Object.freeze({
+        kind: entry.kind, id: entry.id, path: entry.path,
+        sourcePath, tag: secretTag,
+      }));
+      continue;
+    }
+    payloads.push({
+      kind: entry.kind, id: entry.id, path: entry.path,
+      sha256: primarySha, sourcePath, licenseState, files,
+    });
+  }
+  // Chunk per domain in deterministic order; ids are `ecc-<kind>` then
+  // `ecc-<kind>-2`, `-3`, ... so the same input always names the same packs.
+  const byKind = new Map();
+  for (const p of payloads) {
+    if (!byKind.has(p.kind)) byKind.set(p.kind, []);
+    byKind.get(p.kind).push(p);
+  }
+  const packs = [];
+  for (const kind of [...byKind.keys()].sort()) {
+    let chunk = null;
+    let n = 0;
+    const close = () => {
+      if (!chunk || chunk.entries.length === 0) return;
+      n += 1;
+      const id = n === 1 ? `ecc-${kind}` : `ecc-${kind}-${n}`;
+      const fileLines = chunk.entries
+        .flatMap((e) => e.files.map((f) => `${f.rel} ${f.sha256}`))
+        .sort();
+      chunk.id = id;
+      chunk.kind = kind;
+      chunk.version = version;
+      chunk.packSha256 = sha256Buf(
+        Buffer.from(`${fileLines.join('\n')}\n`, 'utf8'));
+      packs.push(chunk);
+      chunk = null;
+    };
+    for (const p of byKind.get(kind)) {
+      const fBytes = p.files.reduce((s, f) => s + f.bytes.length, 0);
+      if (p.files.length > ECC_PACK_LIMITS.maxFiles
+          || fBytes > ECC_PACK_LIMITS.maxTotalBytes) {
+        throw err('BUNDLE_TOO_LARGE',
+          `ECC entry '${p.kind}/${p.id}' alone exceeds pack limits`);
+      }
+      const depth = Math.max(
+        ...p.files.map((f) => f.rel.split('/').length - 1));
+      if (depth > ECC_PACK_LIMITS.maxDepth) {
+        throw err('BUNDLE_TOO_LARGE',
+          `ECC entry '${p.kind}/${p.id}' exceeds pack depth`);
+      }
+      if (chunk && (chunk.fileCount + p.files.length
+            > ECC_PACK_LIMITS.maxFiles
+          || chunk.totalBytes + fBytes > ECC_PACK_LIMITS.maxTotalBytes)) {
+        close();
+      }
+      if (!chunk) chunk = { entries: [], fileCount: 0, totalBytes: 0 };
+      chunk.entries.push(p);
+      chunk.fileCount += p.files.length;
+      chunk.totalBytes += fBytes;
+    }
+    close();
+  }
+  return Object.freeze({
+    schemaVersion: ECC_PACK_SCHEMA, source,
+    limits: ECC_PACK_LIMITS, version,
+    packs, excludedBySecret,
+  });
+}
+
+// Per-pack staging documents (pure): catalog + bundle + provenance +
+// NOTICE bytes. The bundle source pin is the catalog digest; the pack
+// digest binds every payload file hash in sorted rel order.
+function eccPackDocuments(plan, pack, outRel) {
+  const packRel = `${outRel}/${pack.id}`;
+  const catalogEntries = pack.entries.map((e) => {
+    const main = KIND_MAIN[e.kind];
+    const base = path.posix.basename(e.path);
+    const srcRel = main && base === main
+      ? `${packRel}/payload/${path.posix.dirname(e.path)}`
+      : `${packRel}/payload/${e.path}`;
+    return {
+      id: e.id, kind: e.kind,
+      source: { uri: `file://${srcRel}` },
+    };
+  });
+  const catalog = { entries: catalogEntries };
+  const catalogBytes = Buffer.from(`${JSON.stringify(catalog, null, 2)}\n`,
+    'utf8');
+  const catalogSha = sha256Buf(catalogBytes);
+  const bundle = {
+    id: pack.id, version: pack.version,
+    source: {
+      uri: `file://${packRel}/catalog.json`, sha256: catalogSha,
+    },
+    requires: pack.entries.map((e) => ({ id: e.id, sha256: e.sha256 })),
+    contributes: pack.entries.map((e) => `${e.kind}/${e.id}`),
+  };
+  // Fail fast in the packer itself: a pack that bundle-validate would
+  // reject must never reach disk.
+  validateBundle(bundle);
+  const provenance = {
+    schemaVersion: 1, pack: pack.id, domain: pack.kind,
+    version: pack.version,
+    source: { uri: plan.source.uri, pinnedSha: plan.source.pinnedSha },
+    limits: {
+      maxFiles: ECC_PACK_LIMITS.maxFiles,
+      maxTotalBytes: ECC_PACK_LIMITS.maxTotalBytes,
+      maxDepth: ECC_PACK_LIMITS.maxDepth,
+    },
+    fileCount: pack.fileCount, totalBytes: pack.totalBytes,
+    packSha256: pack.packSha256, catalogSha256: catalogSha,
+    entries: pack.entries.map((e) => ({
+      kind: e.kind, id: e.id, path: e.path, sha256: e.sha256,
+      sourcePath: e.sourcePath, licenseState: e.licenseState,
+    })),
+    files: pack.entries.flatMap((e) => e.files.map((f) => ({
+      rel: f.rel, sha256: f.sha256, bytes: f.bytes.length,
+      entry: e.id, sourcePath: f.sourcePath,
+      licenseState: f.licenseState,
+    }))),
+  };
+  return {
+    packRel, catalog, catalogBytes, bundle, provenance,
+    notice: buildEccPackNotice(pack.id, plan.source, pack.entries),
+  };
+}
+
+function writeEccPackFile(ctx, rel, bytes) {
+  const abs = resolveInside(ctx.projectRoot, rel, 'ECC pack staging');
+  const st = lstatOrNull(abs);
+  if (st) {
+    if (!st.isFile() || st.isSymbolicLink()
+        || sha256Buf(fs.readFileSync(abs)) !== sha256Buf(bytes)) {
+      throw err('CONFLICT', `ECC pack staging diverged: ${rel}`);
+    }
+    return; // identical bytes already staged — reproducible re-pack
+  }
+  atomicWriteFile(abs, bytes);
+}
+
+// Pack a pinned ECC snapshot into file:// packs by domain. Dry-run by
+// default (plan + digests only); apply stages the pack directories under
+// outRel (project-relative; default <configDir>/ecc-packs) create-only.
+// The summary carries everything needed to drive `dist bundle-validate`
+// and `dist bundle-install` over the staged bundle/catalog documents.
+export function packEccSnapshot(ctx, {
+  sourceRoot, pinnedSha, converted = null, outRel = null,
+  version = '0.1.0', apply = false,
+} = {}) {
+  if (typeof sourceRoot !== 'string' || sourceRoot === '') {
+    throw err('INVALID_VALUE', 'ECC pack sourceRoot required');
+  }
+  const rootAbs = path.isAbsolute(sourceRoot)
+    ? sourceRoot
+    : resolveInside(ctx.projectRoot, sourceRoot, 'ECC pack source');
+  const st = lstatOrNull(rootAbs);
+  if (!st || st.isSymbolicLink() || !st.isDirectory()) {
+    throw err('ECC_SOURCE_INVALID',
+      `sourceRoot must be an existing real directory: ${rootAbs}`);
+  }
+  const rel = outRel ?? configRel(ctx, 'ecc-packs');
+  const outAbs = resolveInside(ctx.projectRoot, rel, 'ECC pack staging');
+  if (!isInside(ctx.projectRoot, outAbs)) {
+    throw err('INVALID_PATH', 'ECC pack staging must stay in the project');
+  }
+  const plan = planEccPacks({
+    converted: converted
+      ?? convertEccSnapshot({ sourceRoot: rootAbs, pinnedSha }),
+    sourceRoot: rootAbs, pinnedSha, version,
+  });
+  const summarize = (docs) => ({
+    source: plan.source, outRel: rel,
+    limits: plan.limits,
+    packs: plan.packs.map((p, i) => ({
+      id: p.id, domain: p.kind, version: p.version,
+      entries: p.entries.length,
+      fileCount: p.fileCount, totalBytes: p.totalBytes,
+      packSha256: p.packSha256,
+      ...(docs ? {
+        bundle: `${docs[i].packRel}/bundle.json`,
+        catalog: `${docs[i].packRel}/catalog.json`,
+        provenance: `${docs[i].packRel}/provenance.json`,
+        notice: `${docs[i].packRel}/NOTICE.md`,
+      } : {}),
+    })),
+    excludedBySecret: plan.excludedBySecret,
+    totals: {
+      packs: plan.packs.length,
+      entries: plan.packs.reduce((s, p) => s + p.entries.length, 0),
+      files: plan.packs.reduce((s, p) => s + p.fileCount, 0),
+      bytes: plan.packs.reduce((s, p) => s + p.totalBytes, 0),
+      secretExcluded: plan.excludedBySecret.length,
+    },
+  });
+  if (!apply) {
+    return Object.freeze({
+      mode: 'dry-run', applied: false, ...summarize(null),
+    });
+  }
+  // Documents are built (and bundle-validated) before any write, so a
+  // bad pack fails before staging anything.
+  const docs = plan.packs.map((p) => eccPackDocuments(plan, p, rel));
+  return withDistLock(ctx, () => {
+    for (const [i, pack] of plan.packs.entries()) {
+      const d = docs[i];
+      for (const e of pack.entries) {
+        for (const f of e.files) {
+          writeEccPackFile(ctx, `${d.packRel}/payload/${f.rel}`, f.bytes);
+        }
+      }
+      writeEccPackFile(ctx, `${d.packRel}/NOTICE.md`,
+        Buffer.from(d.notice, 'utf8'));
+      writeEccPackFile(ctx, `${d.packRel}/catalog.json`, d.catalogBytes);
+      writeEccPackFile(ctx, `${d.packRel}/bundle.json`,
+        Buffer.from(`${JSON.stringify(d.bundle, null, 2)}\n`, 'utf8'));
+      writeEccPackFile(ctx, `${d.packRel}/provenance.json`,
+        Buffer.from(`${JSON.stringify(d.provenance, null, 2)}\n`, 'utf8'));
+    }
+    const manifest = {
+      schemaVersion: 1,
+      source: { uri: plan.source.uri, pinnedSha: plan.source.pinnedSha },
+      limits: plan.limits,
+      packs: plan.packs.map((p, i) => ({
+        id: p.id, domain: p.kind, version: p.version,
+        entries: p.entries.map((e) => `${e.kind}/${e.id}`),
+        fileCount: p.fileCount, totalBytes: p.totalBytes,
+        packSha256: p.packSha256,
+        bundle: `${docs[i].packRel}/bundle.json`,
+        catalog: `${docs[i].packRel}/catalog.json`,
+        provenance: `${docs[i].packRel}/provenance.json`,
+        notice: `${docs[i].packRel}/NOTICE.md`,
+      })),
+      excludedBySecret: plan.excludedBySecret,
+    };
+    writeEccPackFile(ctx, `${rel}/manifest.json`,
+      Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
+    return Object.freeze({
+      mode: 'applied', applied: true, ...summarize(docs),
+      manifest: `${rel}/manifest.json`,
+    });
   });
 }
 

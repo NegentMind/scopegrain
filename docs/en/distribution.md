@@ -56,6 +56,24 @@ installation and distribution tooling.
 | `dist bundle-uninstall --project PATH ID [--keep-files] [--apply]` | Removes the installed bundle; `--keep-files` keeps the copied files. Preview by default: without `--apply` it lists the unmount and the candidate files without deleting anything; `--apply` performs the removal (journaled). |
 | `dist mounted-list --project PATH` | Lists the active mounted entries. |
 
+Pinned packs from an external snapshot are produced by the core API
+`packEccSnapshot(ctx, {sourceRoot, pinnedSha, apply})` (task 568): it
+runs the ECC converter over a SHA-pinned `file://` source tree and
+stages one pack per domain (destination kind) under
+`<configDir>/ecc-packs/<pack-id>/`, splitting a domain into numbered
+packs (`ecc-skill`, `ecc-skill-2`, ...) whenever the current
+256-file / 16 MiB bundle cap would be exceeded -- the cap is never
+raised to fit a domain. Each staged pack carries its payload files, a
+per-pack `NOTICE.md`, a `catalog.json`, a `bundle.json` (green under
+`dist bundle-validate`, consumable by `dist bundle-install` with a
+sha256 pin per entry) and a `provenance.json` manifest (source pin,
+per-file sha256 and license state, per-pack digest); a top-level
+`manifest.json` indexes every pack. Packing is dry-run by default and
+create-only on `--apply`; identical inputs restage byte-identical
+packs. Pieces screened by the shared secret catalog are excluded
+whole and reported by pattern tag and path only -- never waived and
+never staged -- and no executable or auto-activated payload is packed.
+
 ### Extensions
 
 | Verb | What it does |

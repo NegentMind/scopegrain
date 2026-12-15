@@ -53,6 +53,25 @@ manifiesto, a la instalacion canonica y a herramientas de distribucion.
 | `dist bundle-uninstall --project PATH ID [--keep-files] [--apply]` | Retira el bundle instalado; `--keep-files` conserva los archivos copiados. Vista previa por defecto: sin `--apply` lista el desmontaje y los archivos candidatos sin borrar nada; `--apply` ejecuta la retirada (journaled). |
 | `dist mounted-list --project PATH` | Lista las entradas montadas activas. |
 
+Los packs pineados desde un snapshot externo se producen con la API
+core `packEccSnapshot(ctx, {sourceRoot, pinnedSha, apply})` (tarea
+568): ejecuta el converter ECC sobre un arbol fuente `file://` pineado
+por SHA y deja un pack por dominio (kind destino) en
+`<configDir>/ecc-packs/<pack-id>/`, partiendo el dominio en packs
+numerados (`ecc-skill`, `ecc-skill-2`, ...) cuando se superaria el cap
+vigente de 256 ficheros / 16 MiB -- el cap nunca se eleva para que
+quepa un dominio. Cada pack incluye sus ficheros payload, un
+`NOTICE.md` por pack, un `catalog.json`, un `bundle.json` (verde en
+`dist bundle-validate`, consumible por `dist bundle-install` con pin
+sha256 por entrada) y un manifiesto `provenance.json` (pin de fuente,
+sha256 y estado de licencia por fichero, digest por pack); un
+`manifest.json` superior indexa todos los packs. El empaquetado es
+dry-run por defecto y create-only al aplicar; mismas entradas
+reempaquetan packs byte-identicos. Las piezas que dispara el catalogo
+compartido de secretos se excluyen enteras y se reportan solo por tag
+de patron y ruta -- nunca se dispensan ni se ponen en staging -- y no
+se empaqueta payload ejecutable ni autoactivable.
+
 ### Extensiones
 
 | Verbo | Que hace |
