@@ -766,9 +766,23 @@ El bridge invoca `scopegrain task gate` con la accion abstracta `edit` y,
 cuando el payload del hook trae la ruta de la edicion, la pasa como
 `--path` para que el gate la contraste contra el scope de la tarea activa
 (tarea 552; ver los limites explicitos mas abajo).
-Solo herramientas de clase edicion (`edit`/`write`/`patch` y equivalentes
-documentados) entran en el gate. Shell, red, herramientas MCP y acciones
-de UI quedan fuera de alcance; esto no es un sandbox. Cuando el bridge puede ejecutarse, su decision es
+Cobertura runtime (tarea 606, decision 605 corregida en 605-R; ADR 0008):
+las herramientas de clase edicion (`edit`/`write`/`patch` y equivalentes
+documentados) y —donde esta cableado— las de clase ejecucion
+(bash/shell) delegan siempre en `task gate`; exec evalua las acciones
+`edit`+`verify` (el workflow no tiene una accion exec de primera clase)
+y en PLAN se deniega. Hoy cablean edit+exec OpenCode y la propuesta
+manual de Claude (tier experimental, sin piloto en vivo que la
+confirme); Devin y Antigravity cablean solo edit y declaran exec y
+SessionStart no cableados (vocabulario shell no verificado aqui). Las
+lecturas quedan fuera por diseño; red, herramientas MCP y acciones de
+UI quedan fuera de alcance incluso con edit+exec; esto no es un
+sandbox, y el posture de permisos propio del host sigue aplicando
+siempre. Los equivalentes SessionStart son solo-contexto (sin decision
+de permiso) y los post-tool solo-registro (nunca enforcement): una
+herramienta que ya corrio no se autoriza ni se deniega retroactivamente.
+Duplicar el `hooks.json` del plugin ECC esta prohibido; ningun hook ECC
+autoriza por si solo ni repara codigo en PLAN. Cuando el bridge puede ejecutarse, su decision es
 fail-closed: cualquier error del gate se traduce a `block`/`deny` nativo.
 En OpenCode un `allow` del gate no degrada un `ask` preexistente del host;
 la aprobacion humana del host sigue aplicando. Antigravity IDE no instala
@@ -848,8 +862,9 @@ del owner antes de repetir `host activate --apply`.
 
 Limites explicitos del modelo: el gate usa la tarea activa del proyecto (o
 `SCOPEGRAIN_TASK`) y no esta ligado a sesiones concurrentes del host. Es
-control de workflow no adversarial, no una frontera de seguridad: shell,
-herramientas fuera de la clase edicion y la auto-modificacion de archivos
+control de workflow no adversarial, no una frontera de seguridad: red,
+MCP, UI del host, herramientas fuera de las clases cableadas en cada
+host (606/ADR 0008) y la auto-modificacion de archivos
 del gate quedan fuera de su autoridad. Por ruta (verificado en vivo en el
 smoke 541 y corregido en la 552): cuando el payload del hook trae la ruta
 de la edicion — Devin y Antigravity `PreToolUse` (`tool_input.file_path`

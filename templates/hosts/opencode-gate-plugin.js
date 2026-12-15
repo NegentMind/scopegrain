@@ -23,13 +23,15 @@ const NODE_PATH = "{{nodePath}}";
 // either constant requires re-deciding this margin in both templates.
 const TIMEOUT_MS = 12000;
 const EDIT_TOOLS = new Set(['edit', 'write', 'patch']);
-// Task 370 (opt-in, rendered per machine): when true, bash-class surfaces
-// are additionally forwarded to the bridge for deterministic risk scoring.
-// When false (the default render) this plugin behaves exactly as before:
-// edit-class tools only, shell execution out of scope.
+// Task 606 (owner decision 605): exec-class tools are ALWAYS forwarded to
+// the bridge, which delegates to `task gate` (edit+verify) — coverage is
+// edit + exec; reads stay ungated and are never forwarded. Task 370
+// opt-in (rendered per machine): RISK_HOLD_ENABLED only switches the
+// deterministic risk scoring inside the bridge on top of that gate
+// evaluation; it never widens, skips or replaces the gate decision.
 const RISK_HOLD_ENABLED = {{riskHoldEnabled}};
-const RISK_SHELL_TOOLS = new Set(['bash', 'shell']);
-const RISK_EVALUATE_ACTIONS = new Set(['bash']);
+const EXEC_TOOLS = new Set(['bash', 'shell']);
+const EXEC_EVALUATE_ACTIONS = new Set(['bash']);
 
 function fail(reason) {
   return { decision: 'deny', reason: `scopegrain gate: ${reason}` };
@@ -76,7 +78,7 @@ export default {
         await permissionHook.call(ctx.permission, 'evaluate', (event) => {
           try {
             if (event.action !== 'edit'
-                && !(RISK_HOLD_ENABLED && RISK_EVALUATE_ACTIONS.has(event.action))) return;
+                && !EXEC_EVALUATE_ACTIONS.has(event.action)) return;
             const decision = bridgeDecision({
               action: event.action,
               tool: event.tool ?? event.action,
@@ -115,7 +117,7 @@ export default {
       try {
         await toolHook.call(ctx.tool, 'execute.before', (event) => {
           if (!EDIT_TOOLS.has(event.tool)
-              && !(RISK_HOLD_ENABLED && RISK_SHELL_TOOLS.has(event.tool))) return;
+              && !EXEC_TOOLS.has(event.tool)) return;
           const decision = bridgeDecision({ tool: event.tool, input: event.input });
           if (decision.decision !== 'allow') {
             throw new Error(decision.reason || 'scopegrain task gate denied the edit');

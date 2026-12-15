@@ -865,8 +865,12 @@ export function runDoctor(ctx, opts = {}) {
           ?? GATE_COVERAGE_DEFAULT;
         push('policy', true,
           `${policyFiles.length} policy files parse; `
-          + `gateCoverage=${gateCoverage} (shell, network and MCP tools `
-          + 'are not intercepted)', { gateCoverage });
+          + `gateCoverage=${gateCoverage} `
+          + (gateCoverage === 'full'
+            ? '(edit+exec tools are evaluated where a hook surface is '
+              + 'wired; network, MCP and host UI tools are not intercepted)'
+            : '(shell, network and MCP tools are not intercepted)'),
+          { gateCoverage });
       } catch (e) {
         push('policy', false,
           `policy schema invalid: ${e.code ?? 'ERROR'}: ${e.message}`);

@@ -19,7 +19,7 @@ superficie; no certifican lo que el anfitrión haga fuera del flujo.
   `maxDocumentBytes`, `maxPlanTasks` y `maxSessionEvents`.
 - Integridad local fail-closed para escrituras harness-owned — create-only,
   lock/CAS y rename descritos abajo — cuya cobertura externa queda limitada
-  por `gateCoverage` = `"edit-class"`.
+  por `gateCoverage` = `"full"` (edit+exec donde una superficie de hook está cableada).
 - Disciplina advisory para flujos de agentes: instrucciones, attestations y
   gates estructuran el trabajo, pero la evidencia no se autentica
   (`authenticatesEvidence` = `false`) y el núcleo no intercepta herramientas
@@ -27,9 +27,12 @@ superficie; no certifican lo que el anfitrión haga fuera del flujo.
 
 **Qué no es**
 
-- No es un sandbox: shell, red, llamadas MCP, UI del anfitrión y herramientas
-  no-edit ejecutan sin mediación de Scopegrain porque `interceptsNativeTools`
-  = `false` y `gateCoverage` = `"edit-class"`.
+- No es un sandbox: red, llamadas MCP, UI del anfitrión y herramientas de
+  lectura ejecutan sin mediación de Scopegrain porque
+  `interceptsNativeTools` = `false`; los hook-gates instalados evalúan
+  herramientas edit+exec solo donde una superficie del host está cableada
+  (ADR 0008), y las herramientas exec en hosts que declaran exec no
+  cableado (hoy devin/antigravity) también ejecutan sin mediación del gate.
 - No es un sistema de autenticación: la política declara
   `authenticatesEvidence` = `false`; las identidades de autor/revisor son
   declaraciones y la evidencia se registra sin autenticación. El sello
@@ -101,13 +104,28 @@ alcance probado y las limitaciones se registran en
   antes de persistir solicitudes sensibles.
 - **Sin flags de bypass:** `--yes` y `--force` se rechazan; no hay escritura
   implicita en sesiones sin TTY.
-- **Gate de clase edicion, no sandbox:** los hook-gates nativos instalados
-  evaluan solo herramientas de clase edicion (`Edit`, `Write`, `MultiEdit`,
-  `NotebookEdit`) mediante `task gate`; shell, red y MCP **no** se
-  interceptan. El alcance se declara de forma legible por maquina en
+- **Gate edit+exec, no sandbox (ADR 0008, tarea 606):** los hook-gates
+  nativos instalados evalúan herramientas de clase edición (`Edit`,
+  `Write`, `MultiEdit`, `NotebookEdit`) y —donde está cableado—
+  herramientas de clase ejecución (bash/shell) mediante `task gate`,
+  delegando siempre la decisión (exec evalúa `edit` y `verify`; un hook
+  nunca autoriza por sí solo ni repara código en PLAN). Cableado
+  implementado hoy: OpenCode (edit+exec vía su plugin/bridge); Claude
+  Code (propuesta manual experimental: edit vía wrapper, exec vía el
+  bridge renderizado, SessionStart solo-contexto —sin evidencia de
+  piloto en vivo todavía, sin afirmación supported—); Devin y
+  Antigravity (solo edit —exec y SessionStart declarados no cableados,
+  vocabulario shell no verificado). Las lecturas quedan fuera por
+  diseño; red, MCP y acciones de UI **no** se interceptan, y el posture
+  de permisos propio del host sigue aplicando siempre. El fail-closed
+  vale solo cuando el hook llega a ejecutarse: un kill por deadline del
+  host o hooks deshabilitados significan sin garantía. El alcance se
+  declara de forma legible por máquina en
   `policy/operation-limits.json` (`gateCoverage`: `edit-class` | `full`,
-  enum cerrado validado por `loadLimits`) y `doctor` lo reporta en el check
-  `policy` junto con las clases no cubiertas.
+  enviado como `full`, enum cerrado validado por `loadLimits`) y
+  `doctor` lo reporta en el check `policy` junto con las clases no
+  cubiertas. Las banderas cableadas por host viven en
+  `runtimeHookSurface` (`src/core/hooks-policy.mjs`).
 
 ## Rutas de entrada externas: aviso uniforme y excepciones de operador
 

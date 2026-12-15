@@ -18,10 +18,17 @@ import {
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
 import { GATE_COVERAGE_DEFAULT, loadLimits } from '../core/policy.mjs';
+import {
+  classifyHookTool, runtimeHookSurface,
+} from '../core/hooks-policy.mjs';
 
 // Hosts whose native pre-edit interception surface has a documented,
-// machine-decidable contract. The scope is deliberately edit-class only:
-// shell execution is a separate threat model and is not claimed here.
+// machine-decidable contract. Runtime coverage (task 606, owner decision
+// 605) is edit + exec delegating always in `task gate`: OpenCode wires
+// both classes through its plugin/bridge; Devin and Antigravity artifacts
+// keep their validated edit-class wiring and declare exec/SessionStart
+// not-wired (their shell tool-name vocabulary is not verified here), so
+// no artifact claims a surface it cannot prove. Reads are ungated.
 export const GATE_HOSTS = Object.freeze(['devin', 'opencode', 'antigravity']);
 const SURFACES = new Set(['claude', 'opencode', 'codex', 'devin', 'antigravity']);
 
@@ -710,6 +717,9 @@ function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
     // minRisk is null unless the caller explicitly opted in for this host.
     riskMinRisk: JSON.stringify(toolRisk?.minRisk ?? null),
     riskScorerSource: TOOL_RISK_SCORER_SOURCE,
+    // Task 606 tool-class classifier, injected from its single source in
+    // hooks-policy.mjs (same pattern as the risk scorer above).
+    hookClassifierSource: classifyHookTool.toString() + '\n',
   }, 'gate bridge');
 }
 
@@ -809,8 +819,9 @@ function gateEntry({
     ...(selectionRequired === undefined ? {} : { selectionRequired }),
     compatibility: 'documented-only',
     modelSelection: 'host-policy',
-    permissionScope: 'project-local hook file; evaluates edit-class tools '
-      + 'through `task gate` before execution',
+    permissionScope: 'project-local hook file; evaluates '
+      + (host === 'opencode' ? 'edit+exec-class tools' : 'edit-class tools')
+      + ' through `task gate` before execution',
     source,
     destination,
     manualMerge: true,
@@ -844,8 +855,7 @@ export function renderGateArtifacts({
   const entries = [];
   const regen = 'machine-local absolute paths; after relocation review the '
     + 'destination, reconcile dedicated generated files or explicitly replace '
-    + 'shared hook config before re-running host activation; edit-class tools '
-    + 'only, shell execution is out of scope';
+    + 'shared hook config before re-running host activation';
   // Command-hook hosts share one deadline pair; opencode gates in-process
   // through the plugin, so it never needs the host hook margin.
   const margin = selected.some((host) => host !== 'opencode')
@@ -881,8 +891,10 @@ export function renderGateArtifacts({
     entries.push(gateEntry({
       host: 'devin', source: rel, destination: '.devin/hooks.v1.json',
       sharedConfig: true,
-      note: regen + '; Devin blocks through the emitted decision JSON because '
-        + 'non-zero exits other than 2 are non-blocking; '
+      note: regen + '; edit-class tools only in this artifact (606: exec '
+        + 'and SessionStart declared not-wired, shell vocabulary '
+        + 'unverified here); Devin blocks through the emitted decision '
+        + 'JSON because non-zero exits other than 2 are non-blocking; '
         + `${shellKind(grammar)} shell wrapper; ${marginNote(margin)}`,
     }));
   }
@@ -897,8 +909,11 @@ export function renderGateArtifacts({
     entries.push(gateEntry({
       host: 'antigravity', source: rel, destination: '.agents/hooks.json',
       variant: 'app-cli', surfaces: ['app', 'cli'], sharedConfig: true,
-      note: regen + '; Antigravity command hooks are fail-open on non-zero, '
-        + 'so the bridge always exits 0 with an explicit allow/deny/force_ask decision; '
+      note: regen + '; edit-class tools only in this artifact (606: exec '
+        + 'and SessionStart declared not-wired, shell vocabulary '
+        + 'unverified here); Antigravity command hooks are fail-open on '
+        + 'non-zero, so the bridge always exits 0 with an explicit '
+        + 'allow/deny/force_ask decision; '
         + `${shellKind(grammar)} shell wrapper; ${marginNote(margin)}`,
     }));
   }
@@ -913,8 +928,8 @@ export function renderGateArtifacts({
     entries.push(gateEntry({
       host: 'opencode', source: rel, variant: 'v2', selectionRequired: false,
       destination: '.opencode/plugins/scopegrain-gate.js',
-      note: regen + '; OpenCode permission.evaluate enforces edit-class tools '
-        + 'and never weakens an existing host ask posture'
+      note: regen + '; OpenCode permission.evaluate enforces edit+exec-class '
+        + 'tools (606) and never weakens an existing host ask posture'
         + (risk.enabled
           ? `; opt-in tool-risk hold enabled (min_risk ${risk.minRisk}): `
             + 'high surfaces are held as ask, critical denied, recorded in '
@@ -958,15 +973,76 @@ export function claudeGateCommand(
   return `${head}; s=$?; [ "$s" -eq 0 ] || exit 2`;
 }
 
+// Claude exec-class delegation (task 606): the rendered gate bridge
+// speaks Claude's exit protocol directly (allow = silent exit 0; deny/
+// ask/error = exit 2 with the reason on stderr) and evaluates the dual
+// edit+verify gate inside one shared deadline, so no per-shell dual-exit
+// juggling is needed. The wrapper still remaps every non-zero launch
+// failure to 2. Experimental until a live Claude pilot confirms the host
+// semantics (605-R1): the 2026-11-24 audit left a latent fail-open note
+// (only exit 2 blocks), which this remap addresses on paper and in stub
+// tests, but no pilot evidence in this repository confirms it yet.
+export function claudeExecGateCommand(
+  bridgeAbs, platform = process.platform,
+) {
+  const head = `${quoteFor(platform, process.execPath)} `
+    + `${quoteFor(platform, bridgeAbs)} claude exec`;
+  if (isPowerShellShell(platform)) {
+    return `& ${head}; if ($LASTEXITCODE -ne 0) { exit 2 }`;
+  }
+  if (isWindowsShell(platform)) return `${head} || exit /b 2`;
+  return `${head}; s=$?; [ "$s" -eq 0 ] || exit 2`;
+}
+
+// Claude SessionStart equivalent (task 606): the read-only context packet
+// in exec form, no shell string interpolation beyond the quoted paths.
+// It carries no permission decision: whether it succeeds, fails, times
+// out or is disabled by the host, nothing is authorized or denied by it.
+export function claudeSessionStartCommand(
+  projectRoot, configRel, platform = process.platform,
+  installRoot = INSTALL_ROOT,
+) {
+  const bin = path.resolve(installRoot, 'bin/scopegrain.mjs');
+  return `${quoteFor(platform, process.execPath)} `
+    + `${quoteFor(platform, bin)} context`
+    + ` --project ${quoteFor(platform, projectRoot)}`
+    + ` --config ${quoteFor(platform, configRel)}`
+    + ' --compact --no-vantadb --timeout 20000';
+}
+
 function claudeProposal(ctx, shell) {
   const grammar = resolveExplicitShell(shell);
+  // The exec hook needs the rendered bridge as a project-local file the
+  // owner copies by hand; generation re-checks the deadline margin so a
+  // template edit can never silently turn a host kill into a fail-open.
+  assertGateTimeoutMargin(
+    readGateTemplate(INSTALL_ROOT, 'templates/hosts/gate-bridge.mjs'));
+  const bridgeAbs = path.resolve(
+    ctx.projectRoot, '.claude/scopegrain-gate-bridge.mjs');
+  const bridgeContent = renderBridge({
+    installRoot: INSTALL_ROOT,
+    projectRoot: ctx.projectRoot,
+    configRel: ctx.configPath,
+  });
   return {
-    surface: 'settings.json hooks.PreToolUse',
+    surface: 'settings.json hooks.SessionStart + hooks.PreToolUse',
     mergeTarget: '.claude/settings.json',
     gateKind: 'executable',
     shell: grammar,
     fragment: {
       hooks: {
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: 'command',
+                command: claudeSessionStartCommand(
+                  ctx.projectRoot, ctx.configPath, grammar),
+                timeout: 30,
+              },
+            ],
+          },
+        ],
         PreToolUse: [
           {
             matcher: 'Edit|Write|MultiEdit|NotebookEdit',
@@ -977,7 +1053,21 @@ function claudeProposal(ctx, shell) {
               },
             ],
           },
+          {
+            matcher: 'Bash',
+            hooks: [
+              {
+                type: 'command',
+                command: claudeExecGateCommand(bridgeAbs, grammar),
+                timeout: 15,
+              },
+            ],
+          },
         ],
+      },
+      bridge: {
+        path: '.claude/scopegrain-gate-bridge.mjs',
+        content: bridgeContent,
       },
     },
     note: 'manual merge proposal only; the wrapper is generated for the shell '
@@ -994,7 +1084,26 @@ function claudeProposal(ctx, shell) {
           + 'POSIX one. ')
       + 'Exit contract: '
       + '0 allow, 2 deny, 3 require-gate. Claude blocks only on exit 2, so '
-      + 'the wrapper remaps {1,3} to 2.',
+      + 'the wrapper remaps {1,3} to 2. '
+      + 'Runtime hooks (606, decision 605 as corrected by 605-R1/R2/R3): '
+      + 'the Bash PreToolUse group delegates through the rendered bridge '
+      + 'at .claude/scopegrain-gate-bridge.mjs (copy fragment.bridge '
+      + 'verbatim; regenerate per machine like every machine-local '
+      + 'artifact) and evaluates task gate edit+verify inside the '
+      + 'bridge; the SessionStart group runs only the read-only context '
+      + 'packet and carries no permission decision whether it succeeds, '
+      + 'fails, times out or is disabled. PostToolUse is record-only by '
+      + 'design and intentionally not emitted as an executable hook: a '
+      + 'tool that already ran cannot be retroactively denied. Claude '
+      + 'stays tier experimental here — the 640 GA target (supported '
+      + 'OpenCode + Claude Code) is not claimed until a live pilot '
+      + 'confirms the host honors exit 2 (2026-11-24 audit: latent '
+      + 'fail-open on exits 1/3); the remap above is implemented and '
+      + 'stub-tested, not pilot-verified. Network, MCP and host UI '
+      + 'actions stay outside coverage, and the host\'s own permission '
+      + 'posture still applies. A host timeout/kill or disabled hooks '
+      + 'mean no guarantee. Merge only this fragment: duplicating the '
+      + 'ECC plugin hooks.json is prohibited.',
   };
 }
 
@@ -1040,9 +1149,15 @@ function nativeHookProposal(ctx, host, toolRisk, shell) {
     ...(host === 'opencode' ? { toolRisk: normalizeToolRisk(toolRisk) } : {}),
     fragment,
     note: 'installable only through explicit `host activate --apply`; '
-      + 'the bridge fails closed when it can run and gates edit-class tools '
-      + 'only. Shell execution is not intercepted; this is non-adversarial '
-      + 'workflow control, not a sandbox.',
+      + 'the bridge fails closed when it can run and gates '
+      + (host === 'opencode'
+        ? 'edit+exec-class tools (606: exec delegates to task gate '
+          + 'edit+verify; reads ungated). '
+        : 'edit-class tools only in this artifact; exec and '
+          + 'SessionStart surfaces are declared not-wired for this host '
+          + '(606, shell tool-name vocabulary unverified here). ')
+      + 'Network, MCP and host UI actions are not intercepted; this is '
+      + 'non-adversarial workflow control, not a sandbox.',
   };
 }
 
@@ -1086,6 +1201,11 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
   // unrecognised name fails typed here instead of emitting a wrapper in
   // whichever grammar the rendering machine happens to use.
   if (shell !== undefined) resolveExplicitShell(shell);
+  // Runtime hook declaration (606): what this host actually wires today,
+  // with the degradation limits travelling beside it so no consumer can
+  // present timeout/disable behaviour as a guarantee. `wired` flags, not
+  // the tier label, govern coverage.
+  const hookRuntime = runtimeHookSurface(host);
   const base = {
     host,
     channel: 'gate-proposal',
@@ -1094,10 +1214,25 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
     gateKind: null,
     shell: null,
     exitContract: GATE_EXIT,
+    hookRuntime,
+    coverage: {
+      edit: hookRuntime.preToolUse.edit.wired ? 'task gate (edit)' : 'not-wired',
+      exec: hookRuntime.preToolUse.exec.wired
+        ? 'task gate (edit+verify)' : 'not-wired',
+      read: 'ungated-by-design',
+      sessionStart: hookRuntime.sessionStart.wired
+        ? 'context-only (no permission decision)' : 'absent-or-unwired',
+      postTool: 'record-only (never enforcement)',
+    },
+    degradation: hookRuntime.degradation,
     actionMapping: {
       'edit-class host tools (edit/write/patch-class)': 'edit',
+      'exec-class host tools (bash/shell-class)':
+        'edit+verify dual gate evaluation where wired (606); '
+        + 'declared not-wired otherwise',
       'read-class host tools': 'ungated by design',
-      'shell execution': 'out of scope for this hook contract',
+      'network, MCP and host UI actions':
+        'out of scope even with edit+exec coverage',
     },
   };
   if (!SURFACES.has(host)) {
@@ -1135,9 +1270,11 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
 // The matrix is DATA (policy/ecc-hook-profiles.json) pinned to an ECC ref that
 // is treated as untrusted content: this module never copies, installs or runs
 // an ECC hook. `eccHookProjection` only derives what a profile would mean for
-// one host; the sole runtime consumer would be 606, and it cannot materialize
-// anything until 605 decides coverage, 606 implements it and the owner
-// consents through `host activate --gate-only --apply`.
+// one host; it cannot materialize anything until the owner consents through
+// `host activate --gate-only --apply`. Scopegrain's OWN runtime hooks
+// (606, edit+exec delegating in `task gate`) are a separate surface from
+// this ECC profile projection: an ECC profile still installs no runtime,
+// and `runtimeGate.installed` below keeps meaning exactly that.
 // ---------------------------------------------------------------------------
 const ECC_POLICY_REL = 'policy/ecc-hook-profiles.json';
 export const ECC_HOOK_PROFILES = Object.freeze([
@@ -1261,12 +1398,15 @@ function validateEccHookProfileMatrix(doc) {
   eccObject(doc.classes, 'classes', ECC_CLASS_IDS);
   for (const id of ECC_CLASS_IDS) eccString(doc.classes[id], `classes.${id}`);
 
-  // Runtime gate: a hook runtime is a claim this harness cannot make today.
+  // Runtime gate: an ECC hook runtime is a claim this harness never makes;
+  // Scopegrain's own 606 runtime hooks are declared in hooks-policy.mjs,
+  // not through this ECC matrix.
   eccObject(doc.runtimeGate, 'runtimeGate',
     ['installed', 'decision', 'requires', 'consentCommand', 'never']);
   if (doc.runtimeGate.installed !== false) {
-    throw eccBad('runtimeGate.installed must be false: no hook runtime exists '
-      + 'until 605/606 decide and the owner consents');
+    throw eccBad('runtimeGate.installed must be false: no ECC hook runtime '
+      + 'may be installed through this matrix (Scopegrain\'s own 606 '
+      + 'runtime hooks live in hooks-policy.mjs, never here)');
   }
   if (doc.runtimeGate.decision !== 'mandatory-before-materialization') {
     throw eccBad("runtimeGate.decision must be 'mandatory-before-materialization'");
@@ -1531,7 +1671,8 @@ export function loadEccHookProfileMatrix({ installRoot = INSTALL_ROOT } = {}) {
 // Derives what one ECC profile means for one host. `consent` is the owner's
 // explicit decision and defaults to false: nothing is ever inferred from the
 // ECC profile, the ECC flags or the presence of ECC hooks on disk. Even with
-// consent, `runtime.installed` stays false (605/606 own that), and a host
+// consent, the ECC `runtime.installed` stays false — an ECC profile never
+// installs a runtime (Scopegrain's own 606 hooks are separate) — and a host
 // whose activation is manual or documented-only never materializes a gate
 // through this projection.
 export function eccHookProjection({

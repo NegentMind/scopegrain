@@ -49,6 +49,20 @@
     "shell": "manual",
     "network": "ask",
     "gitPush": "ask",
-    "globalInterception": false
+    "globalInterception": false,
+    "hookRuntime": {
+      "note": "Runtime hook coverage (task 606, owner decision 605, corrected 605-R): installed host hook artifacts evaluate edit-class and exec-class tools by delegating ALWAYS to `task gate` / checkAction (workflow, methodology and approvals decide; a hook never authorizes by itself and never repairs code in PLAN). Reads are ungated by design; network, MCP and host UI actions stay outside even with edit+exec coverage. The workflow vocabulary has no first-class exec action, so exec delegates to task gate for both `edit` and `verify` (allowed only when at least one allows and none asks or errors). SessionStart equivalents are context-only with no permission decision; post-tool counterparts are record-only and never enforcement. Hook tiers mirror the native pilot tiers (devin/opencode/antigravity supported; claude and the rest experimental): the 640 GA target (supported OpenCode + Claude Code) is not claimed for claude until a real-session pilot supplies evidence, and per-host wired flags govern actual coverage. Timeout/kill or disabling hooks on the host means no guarantee: a hook that runs fails closed, a hook that never runs intercepts nothing, and the host's own permission posture always still applies.",
+      "coverage": ["edit", "exec"],
+      "reads": "ungated-by-design",
+      "gateActions": {
+        "edit": ["edit"],
+        "exec": ["edit", "verify"]
+      },
+      "supportedTierHosts": ["devin", "opencode", "antigravity"],
+      "delegation": "task gate / checkAction always decides; a hook never authorizes by itself",
+      "sessionStart": "context-only where declared; no permission decision",
+      "postTool": "record-only where declared; never enforcement",
+      "degradation": "host timeout/kill or disabled hooks: no guarantee; a running hook fails closed"
+    }
   }
 }

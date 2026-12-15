@@ -57,9 +57,12 @@ test('the shipped matrix pins ECC as untrusted, non-executed content', () => {
 test('an ECC profile never widens SG coverage and off projects no gate', () => {
   const m = loadEccHookProfileMatrix();
   assert.deepEqual(Object.keys(m.profiles), [...ECC_HOOK_PROFILES]);
-  // Shipped posture: the only gate class is edit-class.
+  // Shipped posture (606/ADR 0008): gateCoverage is `full` (edit+exec
+  // where wired) — an ECC profile still never widens or narrows it; the
+  // matrix projection below stays edit-class because ECC profiles map
+  // only the edit-class gate, never the SG runtime surface.
   assert.equal(loadLimits().gateCoverage ?? GATE_COVERAGE_DEFAULT,
-    'edit-class');
+    'full');
   for (const profile of ECC_HOOK_PROFILES) {
     const p = m.profiles[profile];
     assert.equal(p.sg.widens, false, profile);

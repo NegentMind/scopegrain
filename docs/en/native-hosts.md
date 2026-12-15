@@ -739,9 +739,22 @@ Antigravity still need a live enforcement pilot:
 The bridge invokes `scopegrain task gate` with the abstract `edit`
 action and, when the hook payload carries the edited path, passes it as
 `--path` so the gate contrasts it against the active task's declared
-scope (task 552). Only edit-class tools (`edit`/`write`/`patch` and
-documented equivalents) enter the gate. Shell execution, network use,
-MCP tools and host UI actions are out of scope; this is not a sandbox.
+scope (task 552). Runtime coverage (task 606, decision 605 as corrected
+by 605-R; ADR 0008): edit-class tools (`edit`/`write`/`patch` and
+documented equivalents) and —where wired— exec-class tools (bash/shell)
+always delegate to `task gate`; exec evaluates both `edit` and `verify`
+(the workflow has no first-class exec action) and is denied in PLAN.
+Today OpenCode and Claude's manual proposal wire edit+exec (Claude
+stays tier `experimental`: no live pilot confirms it yet); Devin and
+Antigravity wire edit only and declare exec and SessionStart not-wired
+(shell vocabulary unverified here). Reads stay ungated by design;
+network use, MCP tools and host UI actions stay out of scope even with
+edit+exec; this is not a sandbox, and the host's own permission posture
+always still applies. SessionStart equivalents are context-only (no
+permission decision) and post-tool counterparts record-only (never
+enforcement): a tool that already ran is neither retroactively
+authorized nor denied. Duplicating the ECC plugin `hooks.json` is
+prohibited; no ECC hook authorizes by itself or repairs code in PLAN.
 By path (verified live in smoke 541 and corrected in 552): when the
 hook payload carries the edited path — Devin and Antigravity
 `PreToolUse` (`tool_input.file_path` and known variants), OpenCode
@@ -853,9 +866,9 @@ explicit owner replacement before rerunning `host activate --apply`.
 
 Explicit model limits: the gate uses the project active task (or
 `SCOPEGRAIN_TASK`) and is not bound to concurrent host sessions. It is
-non-adversarial workflow control, not a security boundary: shell execution,
-tools outside the edit class and self-modification of gate files remain
-outside its authority. The bridge fails closed when it can run and the
+non-adversarial workflow control, not a security boundary: network, MCP,
+host UI, tools outside the classes wired on each host (606/ADR 0008) and
+self-modification of gate files remain outside its authority. The bridge fails closed when it can run and the
 command includes a deny fallback for launch failures and, on POSIX, for a
 bridge that prints no decision; an outer host kill timeout, disabled hooks
 or a host that does not load the configuration remain host-dependent — the

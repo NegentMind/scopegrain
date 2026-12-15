@@ -286,6 +286,311 @@ export function applyPreActionHooks(task, permitted,
 }
 
 // ---------------------------------------------------------------------------
+// Runtime hook coverage (task 606, owner decision 605): which native-tool
+// classes the installed host hook artifacts evaluate, and through which
+// `task gate` / checkAction actions. A hook NEVER authorizes by itself: an
+// allow exists only where a gate evaluation returned allow for the class's
+// declared action(s); every error path fails closed (deny/block/ask per
+// host protocol) when the hook actually runs. Coverage is edit + exec;
+// reads are ungated by design (605). SessionStart equivalents are
+// context-only (no permission decision) and post-tool counterparts are
+// record-only (a tool that already ran cannot be retroactively denied) —
+// neither ever grants, repairs or blocks anything. Duplicating the ECC
+// plugin hooks.json is prohibited: nothing here copies, installs or runs
+// an ECC hook command.
+//
+// The exec mapping is declared, not borrowed silently: the workflow
+// vocabulary has no first-class exec action today (policy/workflow.json
+// actions are read|research|propose|edit|verify|evaluate|review), so an
+// exec-class tool delegates to `task gate` for BOTH `edit` and `verify`
+// and is allowed only when at least one evaluation allows and none asks
+// (require-gate) or errors. Consequences, all decided by the gate alone:
+// PLAN denies exec (neither action is permitted — an ECC-style repair
+// script can never run there), ACT allows via edit, VERIFY allows via
+// verify. The hook adds no permission source of its own: it can only
+// combine gate answers, never upgrade deny/ask/error into allow.
+// ---------------------------------------------------------------------------
+
+// Self-contained by design: gate-proposal.mjs injects this function's
+// source text into the generated bridge (single source of truth, the same
+// pattern as scoreToolRisk), so it must not reference module-scope state.
+export function classifyHookTool(toolName) {
+  const editTools = [
+    'edit', 'write', 'patch', 'multi_edit', 'multiedit', 'notebook_edit',
+    'notebookedit', 'apply_patch', 'write_file', 'edit_file',
+    'replace_file_content', 'write_to_file', 'multi_replace_file_content',
+  ];
+  const execTools = [
+    'bash', 'shell', 'sh', 'zsh', 'powershell', 'pwsh', 'exec', 'execute',
+    'run_command', 'shell_execution',
+  ];
+  const readTools = [
+    'read', 'view', 'grep', 'glob', 'search', 'cat', 'list_files',
+    'read_file', 'before_read_file',
+  ];
+  const tool = String(toolName ?? '').toLowerCase().trim();
+  if (tool === '') return 'other';
+  if (editTools.includes(tool)) return 'edit';
+  if (execTools.includes(tool)) return 'exec';
+  if (readTools.includes(tool)) return 'read';
+  return 'other';
+}
+
+// Gate actions an installed hook evaluates per tool class. Read maps to
+// none: ungated by design (605), decision recorded nowhere because no
+// evaluation happens.
+export const HOOK_GATE_ACTIONS = Object.freeze({
+  edit: Object.freeze(['edit']),
+  exec: Object.freeze(['edit', 'verify']),
+  read: Object.freeze([]),
+});
+
+function hookFreeze(value) {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const item of Object.values(value)) hookFreeze(item);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const HOOK_DEGRADATION = Object.freeze({
+  timeout: 'If the host kills the hook at its deadline, no decision is '
+    + 'printed and Scopegrain cannot recover it; the margin between the '
+    + 'host deadline and the bridge deadline only reduces the probability. '
+    + 'No guarantee under host timeout/kill.',
+  hostDisabled: 'If the host has hooks disabled, the artifact is not '
+    + 'installed, or the host does not load the configuration, Scopegrain '
+    + 'intercepts nothing: coverage is zero, never silently partial. '
+    + 'No guarantee when hooks are disabled or not loaded.',
+  bridgeFailure: 'When the hook runs, a bridge or gate failure is '
+    + 'fail-closed (deny/block per host protocol, ask only where the gate '
+    + 'itself answered require-gate). A hook never authorizes by itself.',
+});
+
+const POST_TOOL_RECORD_ONLY = Object.freeze({
+  wired: false,
+  enforcement: 'none',
+  counterpart: 'declarative record only (policy/hooks.json after entries / '
+    + 'activity record); a post-tool counterpart can never authorize, '
+    + 'repair or retroactively deny a tool that already ran',
+});
+
+function absentHookSurface(reason) {
+  return Object.freeze({ wired: false, surface: null, reason });
+}
+
+function unwiredHookSurface(surface, reason) {
+  return Object.freeze({ wired: false, surface, reason });
+}
+
+// Per-host runtime hook surface declaration (606). `tier` mirrors the
+// native pilot tiers in src/hosts/native.mjs HOST_SUPPORT_TIERS (605-R1
+// correction 2026-12-15): devin/opencode/antigravity are supported there;
+// claude/codex and the rest are experimental. The 640 GA target
+// (supported OpenCode + Claude Code) is NOT claimed for claude here: no
+// real-session pilot evidence exists in this repository yet, so claude
+// stays experimental with its limits declared until a pilot confirms it.
+// The per-class `wired` flags below govern actual coverage — a supported
+// tier never implies exec wiring where `wired: false`. Every KNOWN_HOSTS
+// entry is classified explicitly; the parity test pins this table against
+// KNOWN_HOSTS so a new host can never silently inherit a surface.
+const HOOK_RUNTIME_SURFACES = {
+  opencode: {
+    host: 'opencode',
+    tier: 'supported',
+    sessionStart: absentHookSurface(
+      'No verified session-start plugin surface is documented for OpenCode '
+      + 'in this repository; the context packet stays an explicit '
+      + 'owner-invoked `scopegrain context` command. Absence declared, '
+      + 'never fabricated.'),
+    preToolUse: {
+      edit: {
+        wired: true,
+        via: 'generated plugin permission.evaluate (primary) / '
+          + 'execute.before (fallback) -> gate bridge -> task gate edit',
+      },
+      exec: {
+        wired: true,
+        via: 'generated plugin forwards bash-class tools -> gate bridge '
+          + 'exec evaluation (task gate edit+verify, see HOOK_GATE_ACTIONS)',
+      },
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  },
+  claude: {
+    host: 'claude',
+    // Experimental (605-R1): the 640 GA target names claude supported, but
+    // no real-session pilot evidence exists in this repository, and the
+    // 2026-11-24 audit left a latent fail-open note on Claude exit-code
+    // semantics (only exit 2 blocks). The wrapper remaps every non-zero
+    // gate exit to 2 and is stub-tested, but until a live pilot confirms
+    // the host honors it, exec coverage here is a manual proposal with
+    // declared limits — never a supported claim.
+    tier: 'experimental',
+    sessionStart: {
+      wired: true,
+      surface: 'settings.json hooks.SessionStart (manual proposal)',
+      permissionDecision: 'none',
+      failurePolicy: 'context-only: the hook runs the read-only context '
+        + 'packet and carries no permission decision whether it succeeds, '
+        + 'fails, times out or is disabled',
+    },
+    preToolUse: {
+      edit: {
+        wired: true,
+        via: 'manual settings.json PreToolUse Edit|Write|MultiEdit|'
+          + 'NotebookEdit -> task gate edit (shell wrapper remaps every '
+          + 'non-zero exit to blocking 2)',
+      },
+      exec: {
+        wired: true,
+        via: 'manual settings.json PreToolUse Bash -> rendered gate bridge '
+          + '(claude protocol: exit 2 on deny/ask/error) -> task gate '
+          + 'edit+verify',
+      },
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  },
+  devin: {
+    host: 'devin',
+    tier: 'supported',
+    sessionStart: absentHookSurface(
+      'No verified SessionStart surface is documented for Devin in this '
+      + 'repository; none is emitted or promised.'),
+    preToolUse: {
+      edit: {
+        wired: true,
+        via: 'generated .devin/hooks.v1.json PreToolUse command hook -> '
+          + 'gate bridge -> task gate edit',
+      },
+      exec: unwiredHookSurface(
+        '.devin/hooks.v1.json PreToolUse',
+        'The PreToolUse surface exists, but the shell tool-name vocabulary '
+        + 'for Devin is not verified in this repository, so no exec matcher '
+        + 'is emitted in this slice. Declared absence, never a guess.'),
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  },
+  antigravity: {
+    host: 'antigravity',
+    tier: 'supported',
+    sessionStart: absentHookSurface(
+      'No verified lifecycle hook surface is documented for the '
+      + 'project-local App/CLI route in this repository; none is emitted '
+      + 'or promised. The IDE surface installs no gate hook at all.'),
+    preToolUse: {
+      edit: {
+        wired: true,
+        via: 'generated .agents/hooks.json PreToolUse command hook -> '
+          + 'gate bridge -> task gate edit (App/CLI only)',
+      },
+      exec: unwiredHookSurface(
+        '.agents/hooks.json PreToolUse',
+        'The PreToolUse surface exists, but the shell tool-name vocabulary '
+        + 'for Antigravity is not verified in this repository, so no exec '
+        + 'matcher is emitted in this slice. Declared absence, never a '
+        + 'guess.'),
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  },
+  codex: {
+    host: 'codex',
+    tier: 'experimental',
+    sessionStart: absentHookSurface(
+      'Codex has no verified hook surface documented in this repository; '
+      + 'no SessionStart hook is emitted or promised.'),
+    preToolUse: {
+      edit: unwiredHookSurface(
+        'config.toml approval_policy',
+        'Declarative host approval only (on-request): the proposal never '
+        + 'calls task gate, so edit/exec coverage is the host posture, '
+        + 'not a Scopegrain decision.'),
+      exec: unwiredHookSurface(
+        'config.toml approval_policy',
+        'Declarative host approval only (on-request): never calls task '
+        + 'gate.'),
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  },
+  cursor: {
+    host: 'cursor',
+    tier: 'experimental',
+    sessionStart: unwiredHookSurface(
+      '.cursor/hooks.json sessionStart (documented in the ECC matrix)',
+      'The surface is documented, but the adapter stays declarative-only '
+      + '(task 589): .cursor/hooks.json is never written and no runtime '
+      + 'hook is wired in this slice.'),
+    preToolUse: {
+      edit: unwiredHookSurface(
+        'none exposed by Cursor (its file-edit hook is post-edit)',
+        'No pre-edit interception event is exposed, so no Cursor event is '
+        + 'wired to the edit gate.'),
+      exec: unwiredHookSurface(
+        '.cursor/hooks.json beforeShellExecution (documented in the ECC '
+        + 'matrix)',
+        'The surface is documented, but the adapter stays declarative-only '
+        + '(task 589): .cursor/hooks.json is never written and no runtime '
+        + 'hook is wired in this slice.'),
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  },
+};
+
+// Hosts with no verified hook surface documented in this repository. The
+// absence is declared per host; a future verified surface changes the row
+// through this table plus tests, never by silent fallback.
+for (const host of [
+  'copilot', 'hermes', 'generic', 'cline', 'roo', 'kilo', 'gemini-cli',
+  'windsurf', 'zed', 'codebuddy', 'joycode',
+]) {
+  const reason = `No verified hook surface is documented for '${host}' in `
+    + 'this repository; absence is declared, never fabricated.';
+  HOOK_RUNTIME_SURFACES[host] = hookFreeze({
+    host,
+    tier: 'experimental',
+    sessionStart: absentHookSurface(reason),
+    preToolUse: {
+      edit: absentHookSurface(reason),
+      exec: absentHookSurface(reason),
+    },
+    postToolUse: POST_TOOL_RECORD_ONLY,
+    reads: 'ungated-by-design',
+  });
+}
+hookFreeze(HOOK_RUNTIME_SURFACES);
+
+// Declared runtime hook surface for one host (606): opencode wires
+// edit+exec pre-tool hooks delegating in `task gate`; claude wires the
+// same classes as an experimental manual proposal; devin/antigravity
+// wire edit only and declare exec/SessionStart not-wired; every other
+// host is experimental with whatever adapter exists today, or an
+// explicit declared absence. The degradation block always travels with
+// the declaration so no consumer can present timeout/disable behaviour as
+// a guarantee the harness cannot make.
+export function runtimeHookSurface(host) {
+  if (typeof host !== 'string' || !Object.hasOwn(HOOK_RUNTIME_SURFACES, host)) {
+    throw err('INVALID_VALUE',
+      `no runtime hook surface declared for host '${String(host)}'`);
+  }
+  return hookFreeze({
+    ...HOOK_RUNTIME_SURFACES[host],
+    delegation: 'task gate / checkAction always decides; a hook never '
+      + 'authorizes by itself',
+    degradation: HOOK_DEGRADATION,
+  });
+}
+
+export function runtimeHookHosts() {
+  return Object.keys(HOOK_RUNTIME_SURFACES);
+}
+
+// ---------------------------------------------------------------------------
 // Declarative kill switch: `hooks halt` inserts a marked preAction rule
 // (`id: scopegrain-halt`, `when:{action:'*'}`) that blocks or gates every
 // action for every task; `hooks resume` removes it. Atomic write under a

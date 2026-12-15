@@ -22,7 +22,7 @@ they do not certify what the host does outside the flow.
   `maxDocumentBytes`, `maxPlanTasks` and `maxSessionEvents`.
 - Fail-closed local integrity for harness-owned writes — create-only,
   lock/CAS and rename described below — whose external coverage is limited
-  by `gateCoverage` = `"edit-class"`.
+  by `gateCoverage` = `"full"` (edit+exec where a hook surface is wired).
 - Advisory discipline for agent workflows: instructions, attestations and
   gates structure the work, but evidence is not authenticated
   (`authenticatesEvidence` = `false`) and the core does not intercept native
@@ -30,9 +30,12 @@ they do not certify what the host does outside the flow.
 
 **What this is not**
 
-- Not a sandbox: shell, network, MCP calls, host UI and non-edit tools
-  execute unmediated by Scopegrain because `interceptsNativeTools` = `false`
-  and `gateCoverage` = `"edit-class"`.
+- Not a sandbox: network, MCP calls, host UI and read-class tools
+  execute unmediated by Scopegrain because `interceptsNativeTools` =
+  `false`; installed hook-gates evaluate edit+exec tools only where a
+  host surface is wired (ADR 0008), and exec-class tools on hosts that
+  declare no exec wiring (currently devin/antigravity) also execute
+  unmediated by the gate.
 - Not an authentication system: the policy declares
   `authenticatesEvidence` = `false`; author/reviewer identities are
   declarations and evidence is recorded without authentication. The opt-in
@@ -105,13 +108,26 @@ not amount to a security certification.
   persisting sensitive requests.
 - **No bypass flags:** `--yes` and `--force` are rejected; there is no
   implicit writing in non-TTY sessions.
-- **Edit-class gate, not a sandbox:** the installed native hook-gates
-  evaluate edit-class tools only (`Edit`, `Write`, `MultiEdit`,
-  `NotebookEdit`) through `task gate`; shell, network and MCP are **not**
-  intercepted. The scope is declared machine-readably in
-  `policy/operation-limits.json` (`gateCoverage`: `edit-class` | `full`, a
-  closed enum validated by `loadLimits`) and `doctor` reports it in the
-  `policy` check together with the uncovered classes.
+- **Edit+exec gate, not a sandbox (ADR 0008, task 606):** the installed
+  native hook-gates evaluate edit-class tools (`Edit`, `Write`,
+  `MultiEdit`, `NotebookEdit`) and — where wired — exec-class tools
+  (bash/shell class) through `task gate`, always delegating the decision
+  (exec evaluates both `edit` and `verify`; a hook never authorizes by
+  itself and never repairs code in PLAN). Implemented wiring today:
+  OpenCode (edit+exec through its plugin/bridge); Claude Code
+  (experimental manual proposal: edit via wrapper, exec via the rendered
+  bridge, SessionStart context-only — no live pilot evidence yet, so no
+  supported claim); Devin and Antigravity (edit only — exec and
+  SessionStart are declared not-wired, shell vocabulary unverified).
+  Reads stay ungated by design; network, MCP and host UI actions are
+  **not** intercepted, and the host's own permission posture always still
+  applies. Fail-closed holds only when the hook runs: a host deadline
+  kill or disabled hooks mean no guarantee. The scope is declared
+  machine-readably in `policy/operation-limits.json` (`gateCoverage`:
+  `edit-class` | `full`, shipped as `full`, a closed enum validated by
+  `loadLimits`) and `doctor` reports it in the `policy` check together
+  with the uncovered classes. Per-host wired flags live in
+  `runtimeHookSurface` (`src/core/hooks-policy.mjs`).
 
 ## External input paths: uniform warning and operator exceptions
 

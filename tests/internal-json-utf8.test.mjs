@@ -486,10 +486,10 @@ test('operation-limits gateCoverage is a closed enum with a legacy default', () 
   } finally { cleanup(dir); }
 });
 
-test('canonical operation-limits declares edit-class gate coverage', () => {
+test('canonical operation-limits declares full gate coverage (606/ADR 0008)', () => {
   resetPolicyCaches();
-  assert.equal(loadLimits().gateCoverage, 'edit-class',
-    'the shipped scope is edit-class; docs and doctor state it verbatim');
+  assert.equal(loadLimits().gateCoverage, 'full',
+    'the shipped scope is edit+exec where wired; docs and doctor state it verbatim');
 });
 
 // --- doctor.mjs: stored-record readers (MALFORMED_JSON / JOURNAL_MALFORMED) ---
