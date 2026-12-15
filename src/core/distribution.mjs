@@ -22,6 +22,9 @@ import {
   renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 import {
+  rejectSecretMaterial, secretPatternTag,
+} from './secret-patterns.mjs';
+import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
 
@@ -678,6 +681,30 @@ function sha256File(abs, maxBytes) {
   }
 }
 
+// Secret gate for bundle packs (task 616): pack payload is imported
+// content, so every file that would be installed or mounted is screened
+// with the shared 446 catalog (core/secret-patterns.mjs) BEFORE any bytes
+// are copied or a catalog entry is written. A hit fails closed carrying
+// the pattern TAG and the path only -- the matched bytes are never copied
+// into the error (same no-echo contract as the journal ingest). Shape
+// only: a clean result never proves a value is not a secret, and a
+// placeholder-shaped false positive is adjudicated by the owner with
+// path evidence, never auto-waived here.
+function assertPackSecretClean(abs, rel, limits) {
+  const l = readFileLimited(abs, limits.maxDocumentBytes);
+  if (l.exceeded) {
+    throw err('DOCUMENT_TOO_LARGE', `bundle file exceeds limit: ${rel}`);
+  }
+  const text = l.content.toString('utf8');
+  // The installed rel is the catalog entry id, so a file source named
+  // `id_rsa` would lose its credential name: screen the source basename
+  // too when it differs from the rel it is stored under.
+  const sourceName = path.basename(abs);
+  const tag = secretPatternTag(text, rel)
+    ?? (sourceName === rel ? null : secretPatternTag('', sourceName));
+  if (tag !== null) rejectSecretMaterial(tag, `bundle pack '${rel}'`);
+}
+
 // Collect the regular files of a file:// source (file or dir), bounded
 // in count, depth and bytes — incrementally, so a hostile wide tree
 // aborts DURING traversal instead of after materializing it.
@@ -743,6 +770,7 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
         throw err('DOCUMENT_TOO_LARGE',
           `bundle file exceeds limit: ${f.rel}`);
       }
+      assertPackSecretClean(f.abs, f.rel, limits);
       const sha = sha256File(f.abs, limits.maxDocumentBytes);
       files.push({ rel: f.rel, abs: f.abs, sha256: sha });
     }
@@ -934,6 +962,7 @@ export function mountBundle(ctx, bundleId) {
       && typeof e === 'object' && RESOURCE_KINDS.has(e.kind));
     const mounted = loadMounted(ctx);
     const snapshot = loadWorkspaceCatalog(ctx);
+    const limits = loadLimits();
     const unmounted = [];
     for (const e of typed) {
       const key = `${e.kind}/${e.id}`.toLowerCase();
@@ -970,6 +999,10 @@ export function mountBundle(ctx, bundleId) {
         throw err('HASH_MISMATCH',
           `bundle file diverged for ${key}: ${e.file}`);
       }
+      // Mount is the last gate before the catalog consumes the pack:
+      // re-screen the bytes even when provenance was hand-edited, so a
+      // pack can never mount credential-shaped material.
+      assertPackSecretClean(fileAbs, `${bundleId}/${e.file}`, limits);
       const entry = { kind: e.kind, id: e.id,
         path: `bundles/${bundleId}/${e.file}`, sha256: sha,
         bundle: bundleId,

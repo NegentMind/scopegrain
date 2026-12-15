@@ -274,6 +274,68 @@ test('bundle install: file:// bounded copy, sha256 pin, provenance', () => {
   } finally { cleanup(dir); }
 });
 
+test('bundle secret gate: credential-shaped pack bytes fail closed, tag only', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  try {
+    // Assembled at runtime so this file carries no complete secret shape.
+    const value = 'a'.repeat(16);
+    const body = `api_key = "${value}"`;
+    fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'pack/secret.md'), body);
+    writeJson(dir, 'cats/pack-cat.json', {
+      entries: [{ id: 'entry-s', source: { uri: 'file://pack/secret.md' } }] });
+    const bundle = { id: 'pkg-s', version: '1.0.0',
+      requires: [{ id: 'entry-s' }] };
+    const sources = [{ uri: 'file://cats/pack-cat.json' }];
+    const blocked = (e) => {
+      assert.equal(e.code, 'SECRET_INGEST_BLOCKED');
+      assert.match(e.message, /secret-pattern-9/);
+      assert.match(e.message, /entry-s/);
+      assert.ok(!e.message.includes(value), 'the matched bytes must not leak');
+      return true;
+    };
+    // Dry-run and apply both fail closed; nothing is written.
+    assert.throws(() => installBundle(ctx, bundle, sources), blocked);
+    assert.throws(
+      () => installBundle(ctx, bundle, sources, { apply: true }), blocked);
+    assert.ok(!fs.existsSync(path.join(dir, '.scopegrain/bundles/pkg-s')));
+    // Credential-named files are caught by name even with inert bytes.
+    fs.writeFileSync(path.join(dir, 'pack/id_rsa'), 'inert');
+    writeJson(dir, 'cats/name-cat.json', {
+      entries: [{ id: 'entry-n', source: { uri: 'file://pack/id_rsa' } }] });
+    assert.throws(() => installBundle(ctx,
+      { id: 'pkg-n', version: '1.0.0', requires: [{ id: 'entry-n' }] },
+      [{ uri: 'file://cats/name-cat.json' }]),
+    (e) => e.code === 'SECRET_INGEST_BLOCKED'
+      && /secret-filename/.test(e.message));
+  } finally { cleanup(dir); }
+});
+
+test('bundle secret gate: mount re-screens pack bytes before the catalog', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  try {
+    const value = 'b'.repeat(16);
+    const body = `password = "${value}"`;
+    const sha = crypto.createHash('sha256').update(body).digest('hex');
+    const dirRel = '.scopegrain/bundles/pkg-m';
+    fs.mkdirSync(path.join(dir, dirRel), { recursive: true });
+    fs.writeFileSync(path.join(dir, `${dirRel}/entry-m`), body);
+    writeJson(dir, `${dirRel}/provenance.json`, {
+      schemaVersion: 1, id: 'pkg-m', version: '1.0.0',
+      requires: [], contributes: [],
+      entries: [{ id: 'entry-m', kind: 'command', file: 'entry-m', sha256: sha }],
+      files: [{ rel: `${dirRel}/entry-m`, sha256: sha }],
+    });
+    // Provenance is consistent (sha matches); only the secret gate blocks.
+    assert.throws(() => mountBundle(ctx, 'pkg-m'), (e) => {
+      assert.equal(e.code, 'SECRET_INGEST_BLOCKED');
+      assert.match(e.message, /secret-pattern-9/);
+      assert.ok(!e.message.includes(value), 'the matched bytes must not leak');
+      return true;
+    });
+  } finally { cleanup(dir); }
+});
+
 test('bundle mount: entries join workspace catalog, sha-verified', () => {
   const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
