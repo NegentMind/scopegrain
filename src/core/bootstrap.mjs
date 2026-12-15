@@ -22,6 +22,7 @@ import { catalogFiles, loadCatalog } from './catalog.mjs';
 import { loadLimits } from './policy.mjs';
 import { buildVersioningFiles } from './versioning.mjs';
 import { renderNativeAdapters } from '../hosts/native.mjs';
+import { eccLifecycleReport, eccWarnings } from '../hosts/ecc.mjs';
 import { wrapManaged } from './managed-section.mjs';
 
 export const BOOTSTRAP_POLICY_FILES = Object.freeze([
@@ -480,7 +481,30 @@ export function prepareInit({ projectRoot, configRel, answers }) {
     configContent, discovery, discoveryContent, rootEntrypoints,
   });
   const planned = preflightPlan(projectRoot, plan.files);
-  return { ...plan, discovery, files: planned };
+  // ECC content already living in Scopegrain's own planes is DETECTED here,
+  // never re-registered: init keeps the single bundle/mounted registry and
+  // reports it. A preexisting ECC install-state is diagnosed read-only and
+  // never adopted (562 §4). No ECC byte is planned, written or migrated.
+  const ecc = eccLifecycleReport({
+    projectRoot, configDir: configDirOf(cfgRel), configPath: cfgRel,
+  });
+  // CONFLICT before any write if a planned destination would land on a file
+  // the ECC ownership manifest already governs: the second writer never
+  // stacks silently (562 §5).
+  const plannedKeys = new Set(planned.map((f) => portableKey(f.rel)));
+  const collisions = ecc.governed.files.filter(
+    (f) => plannedKeys.has(portableKey(f.rel)));
+  if (collisions.length > 0) {
+    const e = err('PLAN_CONFLICT',
+      'ECC-governed files block init; reconcile manually (no overwrite)');
+    /** @type {any} */ (e).conflicts = collisions.map(
+      (f) => ({ path: f.rel, reason: 'destination is governed by ECC bundle' }));
+    throw e;
+  }
+  return {
+    ...plan, discovery, files: planned, ecc,
+    warnings: [...(plan.warnings ?? []), ...eccWarnings(ecc)],
+  };
 }
 
 // Crash-atomic overwrite for harness-owned files: exclusive fsync'd temp

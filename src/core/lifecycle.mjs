@@ -12,14 +12,18 @@ import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
   removeIfExists, renameSyncWithRetry } from './fsx.mjs';
 import {
-  assertDestination, isSameOrAncestor, portableKey, projectGlobalRel,
-  resolveGlobalStateRoot, resolveInside, resolveOperationalState,
-  resolveProjectRoot, toCanonicalRelative,
+  assertDestination, configRel as configRelOf, isInside, isSameOrAncestor,
+  portableKey, projectGlobalRel, resolveGlobalStateRoot, resolveInside,
+  resolveOperationalState, resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
   configDirOf, loadConfig, PATH_KEYS, resolveConfigPath,
 } from './config.mjs';
 import { applyPlan, buildInitPlan } from './bootstrap.mjs';
+import {
+  listRegistry, loadMounted, readDistJournal,
+} from './distribution.mjs';
+import { eccLifecycleReport, eccWarnings } from '../hosts/ecc.mjs';
 import {
   hasManagedSection, managedBody, managedEquals, upsertManaged,
 } from './managed-section.mjs';
@@ -495,9 +499,17 @@ export function prepareAdopt(projectRoot, options = {}) {
     || operationalBlocked
     || journalState === 'active' || journalState === 'attention'
     || journalState === 'unknown';
+  // Preexisting ECC content/state is DIAGNOSED read-only and never adopted
+  // (562 §4): it never becomes an adoptable action and never blocks binding
+  // the workspace. Reported so the owner sees it before deciding.
+  const ecc = eccLifecycleReport({
+    projectRoot: root,
+    configDir: configDirOf(configRel ?? '.scopegrain/config.json'),
+  });
   return Object.freeze({
     mode: 'dry-run', projectRoot: root, configRel, config, workspace,
     journalState, status: attention ? 'attention' : 'adoptable', issues,
+    ecc,
     // Additive only with an explicit home/operational ctx (720): the
     // resolved root is declared in the output. Without one the field
     // is absent and the report shape is exactly the pre-720 one.
@@ -781,8 +793,15 @@ export function prepareUpdate(ctx, options = {}) {
           : {}) });
     }
   }
+  // ECC content already living in Scopegrain's own planes (bundle
+  // provenance -> mounted catalog) is verified here, never refreshed: a
+  // diverged bundle file stays a CONFLICT (create-only), and a preexisting
+  // ECC install-state is diagnosed read-only, never adopted (562 §4).
+  const ecc = eccLifecycleReport(ctx);
+  const warnings = [...plan.warnings,
+    ...eccWarnings(ecc)];
   return Object.freeze({
-    mode: 'dry-run', files, counts, conflicts, warnings: [...plan.warnings],
+    mode: 'dry-run', files, counts, conflicts, warnings, ecc,
     ...(hostBridges !== null
       ? { hostBridges: hostBridgeReport(hostBridges) } : {}),
   });
@@ -934,10 +953,12 @@ export function applyUpdate(ctx, options = {}) {
   const applied = creates.length
     ? applyPlan(ctx.projectRoot, creates)
     : { created: 0, files: [] };
+  const ecc = eccLifecycleReport(ctx);
   return Object.freeze({
     mode: 'applied', created: applied.created, files: applied.files,
     managed: managedRefreshed,
-    reconciled, conflicts, warnings: [...plan.warnings],
+    reconciled, conflicts, warnings: [...plan.warnings, ...eccWarnings(ecc)],
+    ecc,
     ...(hostBridges !== null ? {
       hostBridges: hostBridgeReport(hostBridges,
         { reconciled: hostReconciled, conflicts: hostConflicts }),
@@ -987,6 +1008,28 @@ function backupExclusion(rel, stateRel) {
   return null;
 }
 
+// Distribution plane files a backup carries so a restore reconstructs the
+// same single registry: bundle trees (payload + provenance), the mounted
+// catalog layer, the dist registries and the mutation trail. The transient
+// dist.lock is never a source.
+const DIST_SINGLE_RELS = Object.freeze(['mounted-catalog.json',
+  'extensions.json', 'presets.json', 'dist-journal.jsonl']);
+
+function distributionBackupSources(ctx) {
+  const single = [];
+  for (const name of DIST_SINGLE_RELS) {
+    const rel = configRelOf(ctx, name);
+    if (lstatOrNull(resolveInside(ctx.projectRoot, rel,
+      `distribution source ${name}`))) {
+      single.push(rel);
+    }
+  }
+  const bundlesRel = configRelOf(ctx, 'bundles');
+  const trees = lstatOrNull(resolveInside(ctx.projectRoot, bundlesRel,
+    'distribution bundles')) ? [bundlesRel] : [];
+  return { single, trees };
+}
+
 // Manifest of everything to export: the config file, the discovery and
 // catalog snapshot files that sit next to it (fingerprint-verified state
 // a restore must not lose) and every regular file under the seven
@@ -1008,8 +1051,10 @@ export function prepareBackup(ctx, options = {}) {
     ? 'discovery.json' : `${cfgDir}/discovery.json`;
   const catalogRel = cfgDir === '.'
     ? 'catalog.json' : `${cfgDir}/catalog.json`;
+  const dist = distributionBackupSources(ctx);
   const sources = [ctx.configPath, discoveryRel, catalogRel,
-    ...PATH_KEYS.map((key) => ctx.config.paths[key])];
+    ...PATH_KEYS.map((key) => ctx.config.paths[key]),
+    ...dist.single, ...dist.trees];
   for (const src of sources) {
     if (isSameOrAncestor(destRel, src) || isSameOrAncestor(src, destRel)) {
       throw err('BACKUP_DESTINATION_OVERLAP',
@@ -1044,13 +1089,15 @@ export function prepareBackup(ctx, options = {}) {
   addEntry(discoveryRel);
   addEntry(catalogRel);
   const counter = { count: 0 };
-  for (const key of PATH_KEYS) {
+  for (const key of [...PATH_KEYS.map((k) => ctx.config.paths[k]),
+    ...dist.trees]) {
     const files = [];
-    walkTree(root, ctx.config.paths[key], counter, files, issues);
+    walkTree(root, key, counter, files, issues);
     for (const rel of files) {
       addEntry(rel);
     }
   }
+  for (const rel of dist.single) addEntry(rel);
   const totalBytes = entries.reduce((sum, e) => sum + e.bytes, 0);
   return Object.freeze({
     mode: 'dry-run', destination: destRel, status, entries, issues,
@@ -1500,6 +1547,381 @@ function generatedCandidates(ctx, options) {
   return { candidates, leftBehind };
 }
 
+// --- distribution plane retirement -------------------------------------
+// Bundle payloads, the mounted catalog layer and the distribution trail are
+// Scopegrain-owned state under the config dir, written only through
+// installBundle/mountBundle/commitRegistryFile under the dist lock. Project
+// uninstall retires them with the SAME byte-identity authority as every
+// other candidate (there is no second deletion path):
+//  - bundle files only when provenance pins them AND disk still matches;
+//  - a bundle's provenance only when nothing of that bundle is left behind;
+//  - mounted-catalog.json only when every entry belongs to a fully retired
+//    bundle -- deleting their files while keeping the catalog would break the
+//    workspace catalog for whatever remains;
+//  - dist registries only while they still parse as their own closed shape;
+//  - the dist journal only when its CAS chain is valid AND every registry it
+//    trails is retired.
+// Foreign, diverged or unreadable distribution state is leftBehind: never
+// deleted, never rewritten, never merged.
+function planDistributionRetirement(ctx) {
+  const root = ctx.projectRoot;
+  const candidates = [];
+  const leftBehind = [];
+  const issues = [];
+  const relOf = (abs) => path.relative(root, abs).split(path.sep).join('/');
+  const addCandidate = (rel, content, reason) => {
+    candidates.push({ rel, sha256: sha256(content),
+      bytes: content.length, reason });
+  };
+  // Mounted catalog first: without a trustworthy view of it no bundle file
+  // may be deleted, because its entries point into the bundle dirs.
+  const mountedRel = configRelOf(ctx, 'mounted-catalog.json');
+  const mountedAbs = resolveInside(root, mountedRel, 'mounted catalog');
+  const mountedSt = lstatOrNull(mountedAbs);
+  let mountedBuf = null;
+  /** @type {any} */
+  let mountedDoc = { entries: [] };
+  if (mountedSt) {
+    if (mountedSt.isSymbolicLink() || !mountedSt.isFile()) {
+      leftBehind.push({ rel: mountedRel, reason: 'not-regular' });
+      return { candidates, leftBehind, issues };
+    }
+    let limited;
+    try {
+      limited = readFileLimited(mountedAbs, loadLimits().maxDocumentBytes);
+    } catch (e) {
+      leftBehind.push({ rel: mountedRel,
+        reason: `unreadable:${e.code ?? 'ERROR'}` });
+      return { candidates, leftBehind, issues };
+    }
+    if (limited.exceeded) {
+      leftBehind.push({ rel: mountedRel, reason: 'unreadable:oversized' });
+      return { candidates, leftBehind, issues };
+    }
+    try {
+      mountedDoc = loadMounted(ctx);
+      mountedBuf = limited.content;
+    } catch (e) {
+      leftBehind.push({ rel: mountedRel,
+        reason: `malformed:${e.code ?? 'ERROR'}` });
+      return { candidates, leftBehind, issues };
+    }
+  }
+  const mountedByBundle = new Map();
+  let mountedForeign = 0;
+  for (const entry of mountedDoc.entries ?? []) {
+    if (entry === null || typeof entry !== 'object'
+        || typeof entry.bundle !== 'string') {
+      mountedForeign += 1;
+      continue;
+    }
+    if (!mountedByBundle.has(entry.bundle)) {
+      mountedByBundle.set(entry.bundle, []);
+    }
+    mountedByBundle.get(entry.bundle).push(entry);
+  }
+
+  const bundlesRel = configRelOf(ctx, 'bundles');
+  const bundlesAbs = resolveInside(root, bundlesRel, 'bundles dir');
+  const bundleIds = [];
+  const bundlesSt = lstatOrNull(bundlesAbs);
+  if (bundlesSt) {
+    if (bundlesSt.isSymbolicLink() || !bundlesSt.isDirectory()) {
+      leftBehind.push({ rel: bundlesRel, reason: 'not-a-directory' });
+    } else {
+      const listing = readDirBounded(bundlesAbs, MAX_MANIFEST_ENTRIES);
+      if (listing.truncated) {
+        issues.push({ code: 'BACKUP_CAPACITY', rel: bundlesRel,
+          message: 'bundle directory exceeds entry bound; nothing retired' });
+        return { candidates, leftBehind, issues };
+      }
+      for (const ent of listing.entries) {
+        if (ent.isSymbolicLink() || !ent.isDirectory()) {
+          leftBehind.push({ rel: `${bundlesRel}/${ent.name}`,
+            reason: 'not-a-bundle-directory' });
+          continue;
+        }
+        bundleIds.push(ent.name);
+      }
+    }
+  }
+  bundleIds.sort();
+  // id -> {provRel, provContent, files}: fully verified bundles, NOT yet
+  // committed to the candidate list. The mounted catalog decides below
+  // whether their entries can go too.
+  const ready = new Map();
+  for (const id of bundleIds) {
+    const bundleRel = `${bundlesRel}/${id}`;
+    const provRel = `${bundleRel}/provenance.json`;
+    const provAbs = resolveInside(root, provRel, 'bundle provenance');
+    const provSt = lstatOrNull(provAbs);
+    const blocked = [];
+    if (!provSt) {
+      if ((mountedByBundle.get(id) ?? []).length > 0) {
+        blocked.push({ rel: mountedRel,
+          reason: `mounted entries for '${id}' have no provenance` });
+      }
+      leftBehind.push({ rel: bundleRel, reason: 'bundle without provenance' });
+      leftBehind.push(...blocked);
+      continue;
+    }
+    if (provSt.isSymbolicLink() || !provSt.isFile()) {
+      leftBehind.push({ rel: provRel, reason: 'not-regular' });
+      continue;
+    }
+    let limited;
+    try {
+      limited = readFileLimited(provAbs, loadLimits().maxDocumentBytes);
+    } catch (e) {
+      leftBehind.push({ rel: provRel,
+        reason: `unreadable:${e.code ?? 'ERROR'}` });
+      continue;
+    }
+    if (limited.exceeded) {
+      leftBehind.push({ rel: provRel, reason: 'unreadable:oversized' });
+      continue;
+    }
+    let provDoc;
+    try {
+      provDoc = JSON.parse(decodeUtf8Strict(limited.content,
+        'MALFORMED', provRel));
+    } catch {
+      leftBehind.push({ rel: provRel, reason: 'malformed' });
+      continue;
+    }
+    if (provDoc === null || typeof provDoc !== 'object'
+        || Array.isArray(provDoc) || !Array.isArray(provDoc.files)) {
+      leftBehind.push({ rel: provRel, reason: 'malformed:no-files' });
+      continue;
+    }
+    const bundleAbs = resolveInside(root, bundleRel, 'bundle dir');
+    const retirableFiles = [];
+    const pinnedKeys = new Set();
+    for (const [i, f] of provDoc.files.entries()) {
+      if (f === null || typeof f !== 'object'
+          || typeof f.rel !== 'string'
+          || typeof f.sha256 !== 'string'
+          || !/^[0-9a-f]{64}$/i.test(f.sha256)) {
+        blocked.push({ rel: provRel, reason: `files[${i}] invalid` });
+        continue;
+      }
+      let abs;
+      try {
+        abs = resolveInside(root, f.rel, 'bundle file');
+      } catch (e) {
+        blocked.push({ rel: provRel, reason: `files[${i}]: ${e.message}` });
+        continue;
+      }
+      if (!isInside(bundleAbs, abs)) {
+        blocked.push({ rel: provRel,
+          reason: `files[${i}] escapes the bundle dir` });
+        continue;
+      }
+      const rel = relOf(abs);
+      pinnedKeys.add(rel.toLowerCase());
+      const st = lstatOrNull(abs);
+      if (!st) continue; // already gone: nothing to delete
+      if (st.isSymbolicLink() || !st.isFile()) {
+        blocked.push({ rel, reason: 'not-regular' });
+        continue;
+      }
+      let fileLimited;
+      try {
+        fileLimited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+      } catch (e) {
+        blocked.push({ rel, reason: `unreadable:${e.code ?? 'ERROR'}` });
+        continue;
+      }
+      if (fileLimited.exceeded) {
+        blocked.push({ rel, reason: 'unreadable:oversized' });
+        continue;
+      }
+      if (sha256(fileLimited.content) !== f.sha256.toLowerCase()) {
+        blocked.push({ rel, reason: 'diverged from provenance' });
+        continue;
+      }
+      retirableFiles.push({ rel, content: fileLimited.content });
+    }
+    // Foreign files inside the bundle dir are reported, never retired: the
+    // uninstall authority covers only provenance-pinned bytes.
+    {
+      const ownedKeys = new Set(pinnedKeys);
+      ownedKeys.add(provRel.toLowerCase());
+      const stack = [{ abs: bundleAbs, rel: bundleRel }];
+      let walked = 0;
+      while (stack.length > 0) {
+        const dir = stack.pop();
+        let listing;
+        try {
+          listing = readDirBounded(dir.abs, MAX_MANIFEST_ENTRIES);
+        } catch (e) {
+          leftBehind.push({ rel: dir.rel,
+            reason: `unreadable:${e.code ?? 'ERROR'}` });
+          continue;
+        }
+        for (const ent of listing.entries) {
+          walked += 1;
+          if (walked > MAX_MANIFEST_ENTRIES) break;
+          const rel = `${dir.rel}/${ent.name}`;
+          if (ent.isSymbolicLink()) {
+            leftBehind.push({ rel, reason: 'foreign link; not retired' });
+          } else if (ent.isDirectory()) {
+            stack.push({ abs: path.join(dir.abs, ent.name), rel });
+          } else if (!ent.isFile() || !ownedKeys.has(rel.toLowerCase())) {
+            leftBehind.push({ rel, reason: 'foreign file; not retired' });
+          }
+        }
+      }
+    }
+    for (const entry of mountedByBundle.get(id) ?? []) {
+      const label = `${entry.kind ?? '?'}/${entry.id ?? '?'}`;
+      if (typeof entry.path !== 'string' || typeof entry.sha256 !== 'string'
+          || !/^[0-9a-f]{64}$/i.test(entry.sha256)) {
+        blocked.push({ rel: mountedRel,
+          reason: `${label}: invalid mounted entry` });
+        continue;
+      }
+      let fileAbs;
+      try {
+        // Mounted entry paths are configDir-relative (mergeMounted reads
+        // them under the config dir), never project-relative.
+        const mountedPath = ctx.configDir === '.'
+          ? entry.path : `${ctx.configDir}/${entry.path}`;
+        fileAbs = resolveInside(root, mountedPath, 'mounted resource');
+      } catch (e) {
+        blocked.push({ rel: mountedRel, reason: `${label}: ${e.message}` });
+        continue;
+      }
+      if (!isInside(bundleAbs, fileAbs)) {
+        blocked.push({ rel: mountedRel,
+          reason: `${label}: outside the bundle dir` });
+        continue;
+      }
+      const st = lstatOrNull(fileAbs);
+      if (!st || st.isSymbolicLink() || !st.isFile()) {
+        blocked.push({ rel: mountedRel,
+          reason: `${label}: file missing or not regular` });
+        continue;
+      }
+      const fileLimited = readFileLimited(fileAbs, loadLimits().maxDocumentBytes);
+      if (fileLimited.exceeded
+          || sha256(fileLimited.content) !== entry.sha256.toLowerCase()) {
+        blocked.push({ rel: mountedRel,
+          reason: `${label}: file diverges from mounted sha` });
+      }
+    }
+    if (blocked.length > 0) {
+      leftBehind.push(...blocked);
+      leftBehind.push({ rel: provRel, reason: 'bundle has unretired files' });
+      continue;
+    }
+    ready.set(id, { provRel, provContent: limited.content,
+      files: retirableFiles });
+  }
+
+  let mountedRetired = mountedBuf === null;
+  if (mountedBuf !== null) {
+    const remaining = [...mountedByBundle.keys()]
+      .filter((id) => !ready.has(id));
+    if (mountedForeign > 0 || remaining.length > 0) {
+      // Keeping the catalog while deleting files it points at would break
+      // every later workspace load: a bundle with mounted entries is only
+      // retired together with the catalog entries naming it.
+      for (const id of mountedByBundle.keys()) {
+        if (!ready.has(id)) continue;
+        ready.delete(id);
+      }
+      leftBehind.push({ rel: mountedRel,
+        reason: `mounted entries remain${remaining.length > 0
+          ? ` for ${remaining.join(', ')}` : ''}`
+          + `${mountedForeign > 0
+            ? ` (+${mountedForeign} unnamed entr(ies))` : ''}` });
+    } else {
+      addCandidate(mountedRel, mountedBuf, 'mounted-catalog');
+      mountedRetired = true;
+    }
+  }
+  const retirable = new Set(ready.keys());
+  for (const [, r] of [...ready].sort(
+    (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
+    for (const f of r.files) addCandidate(f.rel, f.content, 'bundle-provenance');
+    addCandidate(r.provRel, r.provContent, 'bundle-provenance');
+  }
+
+  let registriesRetired = true;
+  for (const [kind, name] of [['extensions', 'extensions.json'],
+    ['presets', 'presets.json']]) {
+    const rel = configRelOf(ctx, name);
+    const abs = resolveInside(root, rel, `${kind} registry`);
+    const st = lstatOrNull(abs);
+    if (!st) continue;
+    if (st.isSymbolicLink() || !st.isFile()) {
+      leftBehind.push({ rel, reason: 'not-regular' });
+      registriesRetired = false;
+      continue;
+    }
+    let limited;
+    try {
+      limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+    } catch (e) {
+      leftBehind.push({ rel, reason: `unreadable:${e.code ?? 'ERROR'}` });
+      registriesRetired = false;
+      continue;
+    }
+    if (limited.exceeded) {
+      leftBehind.push({ rel, reason: 'unreadable:oversized' });
+      registriesRetired = false;
+      continue;
+    }
+    try {
+      listRegistry(ctx, kind);
+    } catch (e) {
+      leftBehind.push({ rel, reason: `malformed:${e.code ?? 'ERROR'}` });
+      registriesRetired = false;
+      continue;
+    }
+    addCandidate(rel, limited.content, 'dist-registry');
+  }
+
+  const journalRel = configRelOf(ctx, 'dist-journal.jsonl');
+  const journalAbs = resolveInside(root, journalRel, 'dist journal');
+  const journalSt = lstatOrNull(journalAbs);
+  if (journalSt) {
+    if (journalSt.isSymbolicLink() || !journalSt.isFile()) {
+      leftBehind.push({ rel: journalRel, reason: 'not-regular' });
+    } else {
+      try {
+        const trail = readDistJournal(ctx);
+        const chainOk = trail.chain === 'valid' || trail.chain === 'empty';
+        const bundlesRetired = bundleIds.every((id) => retirable.has(id));
+        if (!chainOk) {
+          leftBehind.push({ rel: journalRel, reason: `chain ${trail.chain}` });
+        } else if (!mountedRetired || !bundlesRetired || !registriesRetired) {
+          leftBehind.push({ rel: journalRel,
+            reason: 'distribution state it trails is still present' });
+        } else {
+          const limited = readFileLimited(journalAbs, 8 * 1024 * 1024);
+          if (limited.exceeded) {
+            leftBehind.push({ rel: journalRel,
+              reason: 'unreadable:oversized' });
+          } else {
+            addCandidate(journalRel, limited.content, 'dist-journal');
+          }
+        }
+      } catch (e) {
+        leftBehind.push({ rel: journalRel,
+          reason: `unreadable:${e.code ?? 'ERROR'}` });
+      }
+    }
+  }
+  const lockRel = configRelOf(ctx, 'dist.lock');
+  if (lstatOrNull(resolveInside(root, lockRel, 'dist lock'))) {
+    leftBehind.push({ rel: lockRel,
+      reason: 'lock file present; uninstall never deletes a lock' });
+  }
+  return { candidates, leftBehind, issues };
+}
+
 // Enumerates ONLY files provably created by the harness: the config file,
 // byte-matched generated files (or snapshot-pinned older ones) and every
 // regular file under paths.state. User artifact paths are never enumerated.
@@ -1534,6 +1956,13 @@ export function prepareUninstall(ctx, options = {}) {
   candidates.push(...gen.candidates);
   leftBehind.push(...gen.leftBehind);
 
+  // Distribution plane (bundles/mounted catalog/registries/trail): same
+  // byte-identity authority, no second deletion path.
+  const dist = planDistributionRetirement(ctx);
+  candidates.push(...dist.candidates);
+  leftBehind.push(...dist.leftBehind);
+  issues.push(...dist.issues);
+
   const seen = new Set(candidates.map((c) => c.rel.toLowerCase()));
   const counter = { count: 0 };
   const stateFiles = [];
@@ -1557,18 +1986,29 @@ export function prepareUninstall(ctx, options = {}) {
       bytes: limited.content.length, reason: 'state' });
   }
 
-  return Object.freeze({ mode: 'dry-run', candidates, leftBehind, issues });
+  return Object.freeze({ mode: 'dry-run', candidates, leftBehind, issues,
+    ecc: eccLifecycleReport(ctx) });
 }
 
 // Harness-owned directory scopes: the config dir, paths.state and every
 // ancestor directory of a generated file. Used to remove emptied dirs
 // bottom-up after deletion; the project root is never touched.
-function harnessDirScopes(ctx, options) {
+function harnessDirScopes(ctx, options, extraRels = []) {
   const scopes = new Set();
   if (ctx.configDir !== '.') scopes.add(ctx.configDir);
   scopes.add(ctx.config.paths.state);
   for (const rel0 of generatedPlanFiles(ctx, options).keys()) {
     let rel = rel0;
+    while (rel.includes('/')) {
+      rel = rel.slice(0, rel.lastIndexOf('/'));
+      scopes.add(rel);
+    }
+  }
+  // Retirement candidates (bundle payloads, mounted catalog, registries,
+  // trail) live under the config dir but outside the generated plan: their
+  // ancestors are scopes too. Only EMPTY directories are ever removed below.
+  for (const rel0 of extraRels) {
+    let rel = String(rel0);
     while (rel.includes('/')) {
       rel = rel.slice(0, rel.lastIndexOf('/'));
       scopes.add(rel);
@@ -1612,7 +2052,8 @@ export function applyUninstall(ctx, options = {}) {
     fs.unlinkSync(abs);
     deleted.push(c.rel);
   }
-  const scopes = harnessDirScopes(ctx, options);
+  const scopes = harnessDirScopes(ctx, options,
+    preview.candidates.map((c) => c.rel));
   const eligible = new Set();
   for (const rel of deleted) {
     let r = rel;
@@ -1633,5 +2074,6 @@ export function applyUninstall(ctx, options = {}) {
       removedDirs.push(rel);
     } catch { /* non-empty or foreign: left in place */ }
   }
-  return Object.freeze({ mode: 'applied', deleted, leftBehind, removedDirs });
+  return Object.freeze({ mode: 'applied', deleted, leftBehind, removedDirs,
+    ecc: preview.ecc });
 }
