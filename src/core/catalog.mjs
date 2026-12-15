@@ -13,6 +13,7 @@ import {
 } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 import { parseRuleMeta, stripRuleFrontmatter } from './rule-meta.mjs';
+import { estimateTokens, TOKEN_ESTIMATOR } from './tokens.mjs';
 
 export const INSTALL_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -1188,10 +1189,50 @@ export function resolveInvocation(catalog, { command, mode }) {
 // entries: it never reaches into ECC content, and `full` is bounded by this
 // governed catalog rather than by the 328 upstream skills. Unknown presets,
 // families or names fail closed before any entry is selected.
+//
+// 612: a selection is also a CONTEXT PACKAGE, so it reports the two figures
+// the ECC context-budget discipline (and 744) separates:
+//  - the EAGER index a host actually puts in front of the model: the
+//    projected catalog.json document catalogFiles would write (id,
+//    description, path, tier, modes, dependencies, sha256, aliases);
+//  - the BODIES, on-demand material: resource contents stay available on
+//    disk and are only read when a resource is served.
+// `budgetTokens` (opt-in positive integer, same utf8-bytes/4 estimator as
+// every packet) bounds ONLY the eager index. Entries are kept in priority
+// order - explicitly requested profile/capability targets and their
+// dependency closure first, then core > advanced > experimental tier, then
+// catalog order - and untrimmed totals, the per-kind summary and every drop
+// stay declared. Without `budgetTokens` the previous fields keep their exact
+// meaning (every selected entry, counts, bytes) and the breakdown is additive.
+const TIER_PRIORITY = Object.freeze({ core: 0, advanced: 1, experimental: 2 });
+const INDEX_INDENT = 4;
+
+const entryKey = (e) => `${e.kind}/${e.id}`.toLowerCase();
+
+function indexRowText(value) {
+  return JSON.stringify(value, null, 2)
+    .split('\n').map((l) => ' '.repeat(INDEX_INDENT) + l).join('\n');
+}
+
+// Exact projected catalog.json document for a row set: the same shape the
+// mount writes (schemaVersion 2 + entries + aliases), so the measured figure
+// is the real eager index, never an invented one.
+function renderCatalogIndex(rows, aliases) {
+  const block = (items) => (items.length === 0
+    ? '[]' : `[\n${items.join(',\n')}\n  ]`);
+  return `{\n  "schemaVersion": 2,\n  "entries": ${block(rows)},\n`
+    + `  "aliases": ${block(aliases)}\n}\n`;
+}
+
 export function resolveEccSelection(catalog,
-  { profile = 'core', with: withList = [] } = {}) {
+  { profile = 'core', with: withList = [], budgetTokens } = {}) {
   if (typeof profile !== 'string' || profile === '') {
     throw err('INVALID_ARGS', 'profile must be a non-empty id');
+  }
+  if (budgetTokens !== undefined
+      && (!Number.isInteger(budgetTokens) || budgetTokens <= 0)) {
+    throw err('INVALID_ARGS',
+      'budgetTokens must be a positive integer when present');
   }
   if (catalog.selection === undefined) {
     throw err('INVALID_ARGS', 'catalog carries no selection metadata');
@@ -1232,42 +1273,52 @@ export function resolveEccSelection(catalog,
       requested.push(raw);
     }
   }
-  const named = [...new Set(requested)];
-  const targets = [preset, ...named.map((n) => capabilities.get(n))];
+  const caps = [...new Set(requested)];
+  const targets = [preset, ...caps.map((n) => capabilities.get(n))];
   const tierSet = new Set();
   for (const t of targets) for (const tier of t.tiers ?? []) tierSet.add(tier);
   const tiers = CATALOG_TIERS.filter((t) => tierSet.has(t));
 
   const chosen = new Set();
-  const add = (kind, id) => {
+  // Entries reached from an explicitly requested target (or from its
+  // dependency closure) outrank tier-only entries when a budget trims.
+  const direct = new Set();
+  const add = (kind, id, isDirect) => {
     const { entry } = resolveCatalogEntry(catalog, kind, id);
     if (!entry) {
       throw err('CATALOG_UNKNOWN_ID',
         `selection references unknown ${kind} '${id}'`);
     }
-    chosen.add(`${entry.kind}/${entry.id}`.toLowerCase());
+    const key = entryKey(entry);
+    chosen.add(key);
+    if (isDirect) direct.add(key);
     return entry;
   };
   // A profile target mounts the profile; its authored body lists are pulled
   // in by the dependency closure below, like any other declared dependency.
   for (const e of catalog.entries) {
-    if (tierSet.has(e.tier)) chosen.add(`${e.kind}/${e.id}`.toLowerCase());
+    if (tierSet.has(e.tier)) chosen.add(entryKey(e));
   }
   for (const t of targets) {
-    for (const pid of t.profiles ?? []) add('profile', pid);
+    for (const pid of t.profiles ?? []) add('profile', pid, true);
     for (const ref of t.resources ?? []) {
       const [kind, id] = ref.split('/');
-      add(kind, id);
+      add(kind, id, true);
     }
   }
   // Dependency closure: a mounted subset is only useful if every declared
   // dependency of a selected entry travels with it. Profile bodies declare
   // their resources in the authored document, not on the manifest entry, so
   // a selected profile is expanded here regardless of how it was selected.
-  const queue = [...chosen];
+  // `direct` propagates: a dependency required by a requested target is as
+  // requested as its parent, while tier-only entries stay tier-only.
+  const queue = [...chosen].map(
+    (key) => ({ key, fromDirect: direct.has(key) }));
   while (queue.length > 0) {
-    const entry = catalog.byKey.get(queue.pop());
+    const { key, fromDirect } = queue.pop();
+    const entry = catalog.byKey.get(key);
     if (!entry) continue;
+    if (fromDirect) direct.add(key);
     const deps = [];
     for (const dk of DEP_KEYS) {
       for (const dep of entry[dk] ?? []) deps.push([DEP_KIND[dk], dep]);
@@ -1286,28 +1337,159 @@ export function resolveEccSelection(catalog,
         throw err('CATALOG_MISSING_DEP',
           `${entry.kind}/${entry.id} references unknown ${kind} '${dep}'`);
       }
-      const key = `${target.kind}/${target.id}`.toLowerCase();
-      if (!chosen.has(key)) {
-        chosen.add(key);
-        queue.push(key);
+      const targetKey = entryKey(target);
+      if (!chosen.has(targetKey)) {
+        chosen.add(targetKey);
+        queue.push({ key: targetKey, fromDirect });
+      } else if (fromDirect && !direct.has(targetKey)) {
+        direct.add(targetKey);
+        queue.push({ key: targetKey, fromDirect: true });
       }
     }
   }
-  const entries = catalog.entries.filter(
-    (e) => chosen.has(`${e.kind}/${e.id}`.toLowerCase()));
-  const byKind = {};
-  const byTier = {};
-  let bytes = 0;
-  for (const e of entries) {
-    byKind[e.kind] = (byKind[e.kind] ?? 0) + 1;
-    byTier[e.tier] = (byTier[e.tier] ?? 0) + 1;
-    bytes += readEntryContent(
+
+  const order = new Map(catalog.entries.map((e, i) => [entryKey(e), i]));
+  const selected = catalog.entries.filter((e) => chosen.has(entryKey(e)));
+  const records = [];
+  let bodyBytesTotal = 0;
+  for (const e of selected) {
+    const content = readEntryContent(
       catalog.contentRoot ?? catalog.installRoot, e.path,
-      catalog.containmentRoot).length;
+      catalog.containmentRoot);
+    bodyBytesTotal += content.length;
+    records.push({
+      entry: e, bodyBytes: content.length,
+      sha256: crypto.createHash('sha256').update(content).digest('hex'),
+    });
+  }
+  const rowText = new Map(records.map((r) => [entryKey(r.entry), indexRowText({
+    ...r.entry, path: catalogDestRel(r.entry), sha256: r.sha256,
+  })]));
+  const aliasRecords = (catalog.aliases ?? [])
+    .filter((a) => chosen.has(`${a.kind}/${a.target}`.toLowerCase()))
+    .map((a) => ({ target: `${a.kind}/${a.target}`.toLowerCase(),
+      text: indexRowText(a) }));
+  const tierRank = (e) => TIER_PRIORITY[e.tier] ?? CATALOG_TIERS.length;
+  const priority = [...records].sort((a, b) =>
+    (direct.has(entryKey(a.entry)) ? 0 : 1)
+    - (direct.has(entryKey(b.entry)) ? 0 : 1)
+    || tierRank(a.entry) - tierRank(b.entry)
+    || order.get(entryKey(a.entry)) - order.get(entryKey(b.entry)));
+  const fullIndex = estimateTokens(renderCatalogIndex(
+    priority.map((r) => rowText.get(entryKey(r.entry))),
+    aliasRecords.map((a) => a.text)));
+
+  let kept = priority;
+  let budget = null;
+  if (budgetTokens !== undefined) {
+    const maxBytes = budgetTokens * 4;
+    // Every alias is reserved up front (they are filtered by the kept set at
+    // the end), so the running figure never under-counts the final document.
+    let running = Buffer.byteLength(
+      renderCatalogIndex([], aliasRecords.map((a) => a.text)), 'utf8');
+    const keptRows = [];
+    const keptRecords = [];
+    for (const r of priority) {
+      const row = rowText.get(entryKey(r.entry));
+      const rowBytes = Buffer.byteLength(row, 'utf8');
+      const delta = keptRows.length === 0 ? rowBytes + 4 : rowBytes + 2;
+      if (running + delta > maxBytes) continue;
+      keptRecords.push(r);
+      keptRows.push(row);
+      running += delta;
+    }
+    const keptSet = new Set(keptRecords.map((r) => entryKey(r.entry)));
+    const eager = estimateTokens(renderCatalogIndex(keptRows,
+      aliasRecords.filter((a) => keptSet.has(a.target)).map((a) => a.text)));
+    budget = {
+      requestedTokens: budgetTokens,
+      estimatedTokens: eager.estimatedTokens,
+      estimator: TOKEN_ESTIMATOR,
+      basis: 'projected-catalog-index',
+      withinBudget: eager.estimatedTokens <= budgetTokens,
+    };
+    kept = keptRecords;
+  }
+
+  const keptSet = new Set(kept.map((r) => entryKey(r.entry)));
+  const entries = selected.filter((e) => keptSet.has(entryKey(e)));
+  let keptBytes = 0;
+  const keptByKind = {};
+  const keptByTier = {};
+  const totalByKind = {};
+  const totalByTier = {};
+  const bytesByKind = {};
+  for (const r of records) {
+    const k = r.entry.kind;
+    const t = r.entry.tier;
+    totalByKind[k] = (totalByKind[k] ?? 0) + 1;
+    totalByTier[t] = (totalByTier[t] ?? 0) + 1;
+    if (!keptSet.has(entryKey(r.entry))) continue;
+    keptBytes += r.bodyBytes;
+    keptByKind[k] = (keptByKind[k] ?? 0) + 1;
+    keptByTier[t] = (keptByTier[t] ?? 0) + 1;
+    bytesByKind[k] = (bytesByKind[k] ?? 0) + r.bodyBytes;
+  }
+  const droppedRecords = records.filter(
+    (r) => !keptSet.has(entryKey(r.entry)));
+  const droppedByKind = {};
+  const droppedByTier = {};
+  for (const r of droppedRecords) {
+    droppedByKind[r.entry.kind] = (droppedByKind[r.entry.kind] ?? 0) + 1;
+    droppedByTier[r.entry.tier] = (droppedByTier[r.entry.tier] ?? 0) + 1;
+  }
+  const droppedIndex = droppedRecords.length === 0 ? null : estimateTokens(
+    renderCatalogIndex(
+      droppedRecords.map((r) => rowText.get(entryKey(r.entry))),
+      aliasRecords.filter((a) => !keptSet.has(a.target)).map((a) => a.text)));
+  const summaryByKind = {};
+  for (const k of Object.keys(totalByKind).sort()) {
+    summaryByKind[k] = {
+      total: totalByKind[k], kept: keptByKind[k] ?? 0,
+      bytes: bytesByKind[k] ?? 0,
+    };
+  }
+  const summaryByTier = {};
+  for (const t of CATALOG_TIERS) {
+    if (!totalByTier[t]) continue;
+    summaryByTier[t] = { total: totalByTier[t], kept: keptByTier[t] ?? 0 };
+  }
+  const warnings = [];
+  if (budget !== null && droppedRecords.length > 0) {
+    warnings.push(
+      `catalog selection truncated for budgetTokens=${budgetTokens}: `
+      + `kept ${kept.length} of ${records.length} entries `
+      + `(${budget.estimatedTokens} estTok projected index, estimator `
+      + `${TOKEN_ESTIMATOR}); dropped ${droppedRecords.length} entries `
+      + `(${droppedIndex.estimatedTokens} estTok); `
+      + `${bodyBytesTotal} B of resource bodies stay available on demand`);
+  }
+  if (budget !== null && !budget.withinBudget) {
+    warnings.push(
+      `catalog selection is still over budgetTokens=${budgetTokens}: `
+      + `${budget.estimatedTokens} estTok with no lower-priority entry left`);
   }
   return {
-    profile, capabilities: named, tiers, entries,
-    counts: { total: entries.length, byKind, byTier }, bytes,
+    profile, capabilities: caps, tiers, entries,
+    counts: { total: entries.length, byKind: keptByKind, byTier: keptByTier },
+    bytes: keptBytes,
+    totals: {
+      entries: records.length, byKind: totalByKind, byTier: totalByTier,
+      bytes: bodyBytesTotal, index: fullIndex,
+    },
+    summary: { byKind: summaryByKind, byTier: summaryByTier },
+    truncated: {
+      entries: kept.length < records.length,
+      byKind: Object.fromEntries(Object.entries(summaryByKind)
+        .map(([k, v]) => [k, v.kept < v.total])),
+    },
+    dropped: droppedRecords.length === 0 ? null : {
+      entries: droppedRecords.length, byKind: droppedByKind,
+      byTier: droppedByTier, bytes: bodyBytesTotal - keptBytes,
+      index: droppedIndex,
+    },
+    budget,
+    warnings,
   };
 }
 

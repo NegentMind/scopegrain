@@ -412,3 +412,121 @@ test('694 gate: grown representative default context packet fits 16000', async (
     assert.equal(out.goals.length, 1);
   } finally { cleanup(dir); }
 });
+
+// --- 612 catalog package budget -----------------------------------------
+// The eager catalog index is the injected context cost of a mounted ECC
+// catalog; resource bodies stay on-demand material (744's available vs
+// injected split). The full-init fixture projects every governed manifest
+// entry, so these tests run against the complete catalog mounted.
+test('612 gate: complete catalog mounted, minimal/core packets fit 16000', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    for (const profile of ['minimal', 'core']) {
+      const out = await assembleContextPacket(ctx,
+        { noVantadb: true, catalogBudget: { profile } });
+      const s = out.catalogBudget;
+      assert.equal(s.profile, profile);
+      assert.equal(s.index.requestedTokens, 16000);
+      assert.equal(s.index.basis, 'projected-catalog-index');
+      assert.equal(s.index.withinBudget, true,
+        `${profile} eager index must fit 16000, got ${s.index.estimatedTokens}`);
+      assert.equal(s.entries.truncated, false);
+      assert.equal(s.entries.kept, s.entries.total);
+      assert.deepEqual(s.warnings, []);
+      // The whole packet stays under the advisory ceiling as well.
+      assert.ok(out.tokenEstimate.wire.estimatedTokens <= 16000,
+        `${profile} packet wire must fit 16000`);
+      // 694 caps unchanged: capped lists keep their declared totals.
+      assert.equal(typeof out.tasks.readyTotal, 'number');
+      assert.equal(typeof out.tasks.blockedTotal, 'number');
+      assert.equal(typeof out.tasks.readyTruncated, 'boolean');
+      assert.equal(typeof out.tasks.blockedTruncated, 'boolean');
+      assert.ok(out.tasks.ready.length <= 25);
+      assert.ok(out.tasks.blocked.length <= 20);
+      assert.equal(out.tasks.total, 0);
+    }
+    const full = await assembleContextPacket(ctx,
+      { noVantadb: true, catalogBudget: { profile: 'full' } });
+    const s = full.catalogBudget;
+    assert.ok(s.entries.total > 100);
+    assert.equal(s.entries.truncated, true);
+    assert.ok(s.entries.kept < s.entries.total);
+    assert.equal(s.index.withinBudget, true);
+    assert.ok(s.warnings.length >= 1);
+    // Priority: every core-tier entry survives before advanced ones.
+    assert.equal(s.byTier.core.kept, s.byTier.core.total);
+    assert.ok(s.byTier.advanced.kept < s.byTier.advanced.total);
+    // Bodies are declared as available material, never injected context.
+    assert.equal(s.bodies.onDemand, true);
+    assert.ok(s.bodies.bytes > 0);
+    // Per-section summary: the figure in tokenEstimate is the section's.
+    assert.equal(full.tokenEstimate.sections.catalogBudget.estimatedTokens,
+      estimateJson(s).estimatedTokens);
+  } finally { cleanup(dir); }
+});
+
+test('612: tokenBudget shares one number and the adaptive trim declares drops', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    // The catalog budget reads the 306 opt-in number instead of a new flag.
+    const shared = await assembleContextPacket(ctx, {
+      noVantadb: true, catalogBudget: { profile: 'full' }, tokenBudget: 100000,
+    });
+    assert.equal(shared.catalogBudget.index.requestedTokens, 100000);
+    assert.equal(shared.budget.requestedTokens, 100000);
+    // Force an over-budget packet with an irreducible section (~80 KiB task
+    // title): the catalog summary is trimmed first, and every drop stays
+    // declared instead of being silently dropped.
+    createTask(ctx, { title: 'x'.repeat(80 * 1024), contract: 'c',
+      authorContext: 'a', scope: [] });
+    const p = await assembleContextPacket(ctx, {
+      noVantadb: true, catalogBudget: { profile: 'full' }, tokenBudget: 5000,
+    });
+    assert.equal(p.catalogBudget.byKind, undefined);
+    assert.equal(p.catalogBudget.byKindDroppedForBudget, true);
+    assert.equal(p.catalogBudget.droppedForBudget, true);
+    assert.equal(p.budget.withinBudget, false);
+  } finally { cleanup(dir); }
+});
+
+test('612: a synthetic large catalog stays bounded with declared totals', async () => {
+  const { dir, ctx } = ctxWithWorkspace();
+  try {
+    const catalogAbs = path.join(dir, '.scopegrain', 'catalog.json');
+    const doc = JSON.parse(fs.readFileSync(catalogAbs, 'utf8'));
+    const baseEntries = doc.entries.length;
+    const baseSkills = doc.entries.filter((e) => e.kind === 'skill').length;
+    const added = 200;
+    for (let i = 0; i < added; i++) {
+      const rel = `skills/synth-${i}/SKILL.md`;
+      const content = `# synthetic skill ${i}\n`;
+      writeFile(dir, `.scopegrain/${rel}`, content);
+      doc.entries.push({
+        kind: 'skill', id: `synth-${i}`, path: rel,
+        description: `synthetic scaling entry ${i} for catalog budget`,
+        sha256: sha(Buffer.from(content, 'utf8')), tier: 'advanced',
+      });
+    }
+    fs.writeFileSync(catalogAbs, JSON.stringify(doc, null, 2) + '\n');
+    const out = await assembleContextPacket(ctx,
+      { noVantadb: true, catalogBudget: { profile: 'full' } });
+    const s = out.catalogBudget;
+    assert.equal(s.entries.total, baseEntries + added);
+    assert.equal(s.byKind.skill.total, baseSkills + added);
+    assert.equal(s.entries.truncated, true);
+    assert.ok(s.entries.kept < s.entries.total);
+    assert.equal(s.index.withinBudget, true);
+    assert.equal(s.byTier.core.kept, s.byTier.core.total,
+      'priority content survives a growing catalog');
+    assert.ok(s.warnings.some((w) => w.includes('truncated')));
+    // The packet itself stays bounded although the catalog grew.
+    assert.ok(out.tokenEstimate.wire.estimatedTokens <= 16000);
+    // minimal/core are untouched by the advanced frontier growth.
+    for (const profile of ['minimal', 'core']) {
+      const small = await assembleContextPacket(ctx,
+        { noVantadb: true, catalogBudget: { profile } });
+      assert.equal(small.catalogBudget.entries.truncated, false);
+      assert.equal(small.catalogBudget.index.withinBudget, true);
+    }
+  } finally { cleanup(dir); }
+});

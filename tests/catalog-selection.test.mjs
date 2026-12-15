@@ -382,3 +382,98 @@ test('cli: catalog select exposes --profile/--with and fails closed', async () =
   assert.equal(await run(['catalog', 'select', '--with', 'a,,b'], badWith), 2);
   assert.equal(JSON.parse(badWith.out.stderr[0]).error.code, 'INVALID_ARGS');
 });
+
+// --- 612: selection as a bounded context package -------------------------
+// The eager index (the projected catalog.json a mount writes) is the
+// injected context cost; resource bodies are on-demand material reported
+// separately (the available-vs-injected split of 744). budgetTokens is
+// opt-in and bounds only the index.
+test('612: package budget is opt-in and preserves the unbudgeted contract', () => {
+  const catalog = loadCatalog({});
+  const raw = resolveEccSelection(catalog, { profile: 'core' });
+  assert.equal(raw.budget, null);
+  assert.equal(raw.truncated.entries, false);
+  assert.equal(raw.dropped, null);
+  assert.deepEqual(raw.warnings, []);
+  assert.equal(raw.counts.total, raw.totals.entries);
+  assert.equal(raw.bytes, raw.totals.bytes);
+  assert.deepEqual(raw.counts.byKind, raw.totals.byKind);
+  assert.ok(raw.totals.index.estimatedTokens > 0);
+  for (const [kind, s] of Object.entries(raw.summary.byKind)) {
+    assert.equal(s.total, raw.totals.byKind[kind]);
+    assert.equal(s.kept, raw.counts.byKind[kind]);
+  }
+  // A budget too large to bind changes nothing.
+  const generous = resolveEccSelection(catalog,
+    { profile: 'core', budgetTokens: 10_000_000 });
+  assert.equal(generous.counts.total, raw.counts.total);
+  assert.equal(generous.budget.withinBudget, true);
+  assert.equal(generous.truncated.entries, false);
+  // Malformed budgets fail closed; a string never coerces.
+  for (const bad of [0, -1, 1.5, '16000', null]) {
+    assert.throws(() => resolveEccSelection(catalog,
+      { profile: 'core', budgetTokens: bad }),
+    (e) => e.code === 'INVALID_ARGS',
+    `budgetTokens ${JSON.stringify(bad)} must be rejected`);
+  }
+});
+
+test('612: complete catalog fits minimal/core; full is bounded and declared', () => {
+  const catalog = loadCatalog({});
+  const minimal = resolveEccSelection(catalog,
+    { profile: 'minimal', budgetTokens: 16000 });
+  const core = resolveEccSelection(catalog,
+    { profile: 'core', budgetTokens: 16000 });
+  for (const sel of [minimal, core]) {
+    assert.equal(sel.budget.withinBudget, true);
+    assert.equal(sel.truncated.entries, false);
+    assert.equal(sel.dropped, null);
+    assert.deepEqual(sel.warnings, []);
+    assert.equal(sel.counts.total, sel.totals.entries);
+  }
+  assert.ok(minimal.budget.estimatedTokens < core.budget.estimatedTokens);
+  assert.equal(core.budget.basis, 'projected-catalog-index');
+  assert.equal(core.budget.estimator, 'utf8-bytes/4');
+
+  const full = resolveEccSelection(catalog,
+    { profile: 'full', budgetTokens: 16000 });
+  assert.equal(full.totals.entries, catalog.entries.length);
+  assert.ok(full.counts.total < full.totals.entries);
+  assert.equal(full.truncated.entries, true);
+  assert.equal(full.budget.withinBudget, true);
+  assert.ok(full.budget.estimatedTokens <= 16000);
+  assert.equal(full.dropped.entries, full.totals.entries - full.counts.total);
+  assert.ok(full.dropped.index.estimatedTokens > 0);
+  assert.ok(full.warnings.some((w) => w.includes('budgetTokens=16000')
+    && w.includes('available on demand')), 'the drop is declared, not silent');
+  // Totals stay untrimmed: the summary still accounts for every entry.
+  assert.equal(Object.values(full.summary.byKind)
+    .reduce((a, s) => a + s.total, 0), catalog.entries.length);
+  assert.equal(full.summary.byTier.core.kept, full.summary.byTier.core.total);
+  // Priority preserved: every core-tier entry survives before advanced.
+  const kept = new Set(full.entries.map(key));
+  for (const e of catalog.entries.filter((x) => x.tier === 'core')) {
+    assert.ok(kept.has(key(e)), `core-tier ${key(e)} must outrank advanced`);
+  }
+  // The minimal package is a subset of what full keeps.
+  for (const e of minimal.entries) assert.ok(kept.has(key(e)), key(e));
+  // A bounded selection mounts exactly what it kept.
+  assert.equal(catalogFiles({ catalog, selection: full }).length,
+    full.counts.total + 1);
+});
+
+test('612: the budget is monotonic — a tighter budget keeps a subset', () => {
+  const catalog = loadCatalog({});
+  const tight = resolveEccSelection(catalog,
+    { profile: 'full', budgetTokens: 4000 });
+  const loose = resolveEccSelection(catalog,
+    { profile: 'full', budgetTokens: 16000 });
+  assert.ok(tight.counts.total <= loose.counts.total);
+  assert.ok(tight.counts.total < tight.totals.entries);
+  assert.ok(tight.budget.estimatedTokens <= 4000);
+  const looseKeys = new Set(loose.entries.map(key));
+  for (const e of tight.entries) {
+    assert.ok(looseKeys.has(key(e)),
+      `${key(e)} kept under 4000 must stay kept under 16000`);
+  }
+});

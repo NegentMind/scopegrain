@@ -8,6 +8,7 @@
 // so both hosts always see the same packet shape.
 import fs from 'node:fs';
 import path from 'node:path';
+import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
 import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
   from './tokens.mjs';
@@ -30,7 +31,9 @@ const TASKS_BLOCKED_CAP = 20;
 
 // opts: { tail?: number, timeoutMs?: number, noVantadb?: boolean,
 //   noStructure?: boolean, structureDebounceMs?: number,
-//   explain?: boolean, fields?: string, compact?: boolean }
+//   explain?: boolean, fields?: string, compact?: boolean,
+//   tokenBudget?: number,
+//   catalogBudget?: { profile?: string, with?: string[], tokens?: number } }
 export async function assembleContextPacket(ctx, opts = {}) {
   const noVantadb = opts.noVantadb === true;
   const noStructure = opts.noStructure === true;
@@ -317,11 +320,72 @@ export async function assembleContextPacket(ctx, opts = {}) {
             message: String(e.message ?? e) } };
       }
     })(),
+    // Opt-in catalog package budget (612): with a large ECC catalog mounted,
+    // the eager index a host discovers is the injected context cost while
+    // resource bodies stay on-demand material (744's available-vs-injected
+    // split). The section carries the bounded summary only - never the index
+    // rows themselves - so it scales with the catalog, not with the packet.
+    // Absent by default: this is strictly opt-in like tokenBudget.
+    ...(opts.catalogBudget === undefined ? {} : {
+      catalogBudget: await (async () => {
+        const req = opts.catalogBudget;
+        if (req === null || typeof req !== 'object' || Array.isArray(req)) {
+          throw err('INVALID_ARGS', 'catalogBudget must be an object');
+        }
+        try {
+          const { loadWorkspaceCatalog, resolveEccSelection } =
+            await import('./catalog.mjs');
+          const { loadLimits } = await import('./policy.mjs');
+          const catalog = loadWorkspaceCatalog(ctx,
+            { requireSelection: true });
+          // One budget number across the packet: an explicit request wins,
+          // then the shared --token-budget opt-in (306), then the advisory
+          // packetBudgetTokens ceiling from policy.
+          const shared = Number.isInteger(opts.tokenBudget)
+              && opts.tokenBudget > 0 ? opts.tokenBudget : undefined;
+          const tokens = req.tokens ?? shared
+            ?? loadLimits().packetBudgetTokens;
+          const sel = resolveEccSelection(catalog, {
+            profile: req.profile,
+            with: req.with ?? [],
+            budgetTokens: tokens,
+          });
+          return {
+            profile: sel.profile,
+            capabilities: sel.capabilities,
+            entries: {
+              total: sel.totals.entries,
+              kept: sel.counts.total,
+              truncated: sel.truncated.entries,
+            },
+            index: {
+              estimatedTokens: sel.budget.estimatedTokens,
+              requestedTokens: sel.budget.requestedTokens,
+              estimator: sel.budget.estimator,
+              basis: sel.budget.basis,
+              withinBudget: sel.budget.withinBudget,
+            },
+            // Bodies are material available on disk, not injected context.
+            bodies: { bytes: sel.totals.bytes, onDemand: true },
+            byKind: sel.summary.byKind,
+            byTier: sel.summary.byTier,
+            warnings: sel.warnings,
+          };
+        } catch (e) {
+          // A malformed request stays a caller error; an unreadable catalog
+          // degrades to a declared marker like the rest of the packet.
+          if (e.code === 'INVALID_ARGS') throw e;
+          return { error: { code: e.code ?? 'INTERNAL',
+            message: String(e.message ?? e) } };
+        }
+      })(),
+    }),
   };
   // Adaptive trim (opt-in via tokenBudget): shed the lowest-value payload
   // until the rough estimate fits, then the block below reports the exact
   // result. Sections are dropped in ascending value: shared-memory
-  // rehydration, worklog tails, then session records. Every drop is
+  // rehydration, the opt-in catalog summary (per-kind rows first, then the
+  // whole section), worklog tails, then session records. Every drop is
   // declared in the packet, never silent; what cannot be dropped (tasks,
   // workspace identity) stays and is reported as over budget.
   if (Number.isInteger(opts.tokenBudget) && opts.tokenBudget > 0) {
@@ -330,6 +394,21 @@ export async function assembleContextPacket(ctx, opts = {}) {
     if (over() && packet.vantadb) {
       packet.vantadb = { enrolled: packet.vantadb.enrolled ?? null,
         recall: null, skipped: true, droppedForBudget: true };
+    }
+    if (over() && packet.catalogBudget?.index !== undefined) {
+      if (packet.catalogBudget.byKind !== undefined) {
+        delete packet.catalogBudget.byKind;
+        packet.catalogBudget.byKindDroppedForBudget = true;
+      }
+      if (over()) {
+        packet.catalogBudget = {
+          ...(packet.catalogBudget.byKindDroppedForBudget
+            ? { byKindDroppedForBudget: true } : {}),
+          droppedForBudget: true,
+          entries: packet.catalogBudget.entries,
+          index: packet.catalogBudget.index,
+        };
+      }
     }
     for (const key of ['activity', 'progress']) {
       const section = packet[key];
@@ -583,6 +662,33 @@ function explainPacket(ctx, packet, opts) {
         }
         push(k, 'src/integrations/vantadb-rehydrate.mjs',
           'project-scoped memory rehydration (optional backend)', notes);
+        break;
+      }
+      case 'catalogBudget': {
+        const notes = [];
+        if (packet.catalogBudget.error) {
+          notes.push(`degraded: ${packet.catalogBudget.error.code}`);
+        } else {
+          notes.push(`${packet.catalogBudget.entries.kept} of `
+            + `${packet.catalogBudget.entries.total} entries kept, `
+            + `${packet.catalogBudget.index.estimatedTokens} estTok eager `
+            + 'index (bodies on demand)');
+          if (packet.catalogBudget.entries.truncated) {
+            notes.push('truncated by budgetTokens — untrimmed totals declared');
+          }
+          if (packet.catalogBudget.index.withinBudget === false) {
+            notes.push('still over budget after truncation');
+          }
+        }
+        if (packet.catalogBudget.byKindDroppedForBudget) {
+          notes.push('per-kind summary dropped by --token-budget');
+        }
+        if (packet.catalogBudget.droppedForBudget) {
+          notes.push('section trimmed by --token-budget');
+        }
+        push(k, 'workspace catalog + resolveEccSelection',
+          'projected-index budget: injected metadata vs on-demand bodies',
+          notes);
         break;
       }
       case 'budget': {
