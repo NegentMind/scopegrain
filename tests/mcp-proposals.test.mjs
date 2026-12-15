@@ -96,6 +96,22 @@ test('a selected id excluded by ECC_DISABLED_MCPS is skipped, never proposed', (
   assert.equal(both.skipped.length, 2);
 });
 
+test('an inventory entry marked excluded is skipped without repeating the disabled list', () => {
+  const inv = inventory({ disabled: 'github' });
+  assert.deepEqual(inv.entries.find((e) => e.id === 'github').excluded,
+    { by: 'ECC_DISABLED_MCPS' });
+  const proposal = renderExternalMcpProposals(inv,
+    { host: 'claude', selected: ['github', 'memory'] });
+  assert.deepEqual(proposal.servers.map((s) => s.id), ['memory']);
+  assert.deepEqual(proposal.skipped,
+    [{ id: 'github', reason: 'excluded by ECC_DISABLED_MCPS' }]);
+  // Repeating the exclusion in `disabled` does not duplicate the skip.
+  const repeated = renderExternalMcpProposals(inv,
+    { host: 'claude', selected: ['github'], disabled: 'github' });
+  assert.deepEqual(repeated.servers, []);
+  assert.equal(repeated.skipped.length, 1);
+});
+
 test('unknown host, unknown server and missing inventory fail closed', () => {
   const code = (fn) => {
     try {

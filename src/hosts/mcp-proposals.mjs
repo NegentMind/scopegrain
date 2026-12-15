@@ -118,7 +118,8 @@ function selection(selected, inventory) {
 //    autoEnable, defaultConnector, note, servers, skipped}
 // `selected` defaults to the single default connector; `disabled` accepts the
 // raw ECC_DISABLED_MCPS value or a parsed array. A selected id excluded by
-// ECC_DISABLED_MCPS is reported in `skipped`, never silently dropped and never
+// ECC_DISABLED_MCPS - passed here or already recorded on the inventory entry
+// (`excluded`) - is reported in `skipped`, never silently dropped and never
 // proposed. The result is a review document: no host file is written and no
 // server is started or registered.
 export function renderExternalMcpProposals(inventory, {
@@ -142,6 +143,12 @@ export function renderExternalMcpProposals(inventory, {
     if (disabledSet.has(id)) {
       skipped.push(Object.freeze({
         id, reason: 'excluded by ECC_DISABLED_MCPS',
+      }));
+      continue;
+    }
+    if (entry.excluded) {
+      skipped.push(Object.freeze({
+        id, reason: `excluded by ${entry.excluded.by}`,
       }));
       continue;
     }

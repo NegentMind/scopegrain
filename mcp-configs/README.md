@@ -23,11 +23,11 @@ verbatim as `upstreamNotes`.
 
 ## Normalization applied on import
 
-- `env` and `headers` keep **key names only**; values (including
-  `YOUR_*_HERE` placeholders) are never copied, so no credential-shaped text
-  enters this repository.
+- `env` and `headers` keep **key names only**; values are never copied, so
+  no credential value enters this repository.
 - Descriptions are upstream text kept verbatim for review, including their
-  placeholder guidance.
+  placeholder guidance (`YOUR_*_HERE`, `Bearer <redacted-placeholder>`):
+  placeholders mark where a credential would go, they are not credentials.
 - Argument placeholders (`YOUR_PROJECT_REF`, `/absolute/path/...`) are kept
   because they are part of the launch spec a reviewer must see.
 - Order is the upstream order, with the default connector first.
