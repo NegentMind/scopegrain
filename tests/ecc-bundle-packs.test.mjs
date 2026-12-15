@@ -255,6 +255,203 @@ test('fail-closed: pin required and well-formed, hash mismatch, oversized entry'
     (e) => e.code === 'BUNDLE_TOO_LARGE' && /huge/.test(e.message));
 });
 
+// ---- R1 injection re-verification --------------------------------------
+// `converted` is a public parameter of planEccPacks/packEccSnapshot, so
+// the packer must re-derive licenseState from the source path (never
+// trust the row), apply the converter header sniff to extensionless
+// support, and require the entry sha256 pin.
+const shaOf = (content) =>
+  crypto.createHash('sha256').update(content).digest('hex');
+
+function syntheticConverted({
+  id, sourcePath, content, kind = 'skill', rowLicenseState = 'incluida',
+  supportFiles = [],
+}) {
+  const rel = `resources/advanced/skills/${id}/SKILL.md`;
+  const entry = { kind, id, path: rel, sha256: shaOf(content) };
+  const row = { entry, sourcePath, licenseState: rowLicenseState, supportFiles };
+  return {
+    entries: [entry],
+    files: [{ rel, content, sourcePath }],
+    rows: [row],
+    source: { uri: 'file:///synthetic' },
+  };
+}
+
+test('R1(i): injected excluded-558 primary is rejected despite an incluida row', () => {
+  const root = makeTempDir('eccpack-inject');
+  dirs.push(root);
+  const converted = syntheticConverted({
+    id: 'osint-investigation',
+    sourcePath: 'skills/osint-investigation/SKILL.md',
+    content: skillMd('osint-investigation'),
+    rowLicenseState: 'incluida',
+  });
+  assert.throws(
+    () => planEccPacks({ converted, sourceRoot: root, pinnedSha: PIN }),
+    (e) => e.code === 'CONFLICT'
+      && /skills\/osint-investigation\/SKILL\.md/.test(e.message));
+  // A merely divergent declaration on an included path also fails closed.
+  const divergent = syntheticConverted({
+    id: 'beta',
+    sourcePath: 'skills/beta/SKILL.md',
+    content: skillMd('beta'),
+    rowLicenseState: 'incluida-condicionada-NOTICE',
+  });
+  assert.throws(
+    () => planEccPacks({ converted: divergent, sourceRoot: root, pinnedSha: PIN }),
+    (e) => e.code === 'CONFLICT'
+      && /licenseState mismatch/.test(e.message)
+      && /skills\/beta\/SKILL\.md/.test(e.message));
+});
+
+test('R1(ii): injected conditioned primary without its NOTICE group does not pack', () => {
+  const root = makeTempDir('eccpack-inject');
+  dirs.push(root);
+  const converted = syntheticConverted({
+    id: 'postgres-patterns',
+    sourcePath: 'skills/postgres-patterns/SKILL.md',
+    content: skillMd('postgres-patterns'),
+    // Honest declaration: isolates the NOTICE-group gate itself (a lying
+    // 'incluida' declaration is already covered by the mismatch above).
+    rowLicenseState: 'incluida-condicionada-NOTICE',
+  });
+  assert.throws(
+    () => planEccPacks({ converted, sourceRoot: root, pinnedSha: PIN }),
+    (e) => e.code === 'CONFLICT'
+      && /without NOTICE group 'supabase'/.test(e.message)
+      && /skills\/postgres-patterns\/SKILL\.md/.test(e.message));
+  // Positive control: with the NOTICE group allowed, the same piece
+  // packs and carries the derived conditioned state.
+  const plan = planEccPacks({
+    converted, sourceRoot: root, pinnedSha: PIN, noticeGroups: ['supabase'],
+  });
+  assert.equal(plan.packs.length, 1);
+  assert.equal(plan.packs[0].entries[0].licenseState,
+    'incluida-condicionada-NOTICE');
+  assert.equal(plan.packs[0].entries[0].files[0].licenseState,
+    'incluida-condicionada-NOTICE');
+});
+
+test('R1(ii): injected conditioned support without its NOTICE group does not pack', () => {
+  const root = eccTree({
+    'skills/beta/SKILL.md': skillMd('beta'),
+    'skills/context-and-decisions/references/source.md': '# Source\n',
+  });
+  const converted = syntheticConverted({
+    id: 'beta',
+    sourcePath: 'skills/beta/SKILL.md',
+    content: skillMd('beta'),
+    supportFiles: [{
+      rel: 'resources/advanced/skills/beta/references/source.md',
+      sourcePath: 'skills/context-and-decisions/references/source.md',
+      sha256: shaOf('# Source\n'),
+    }],
+  });
+  assert.throws(
+    () => planEccPacks({ converted, sourceRoot: root, pinnedSha: PIN }),
+    (e) => e.code === 'CONFLICT'
+      && /without NOTICE group 'matt-pocock'/.test(e.message)
+      && /skills\/context-and-decisions\/references\/source\.md/
+        .test(e.message));
+  const plan = planEccPacks({
+    converted, sourceRoot: root, pinnedSha: PIN,
+    noticeGroups: ['matt-pocock'],
+  });
+  const sup = plan.packs[0].entries[0].files
+    .find((f) => f.rel.endsWith('references/source.md'));
+  assert.equal(sup.licenseState, 'incluida-condicionada-NOTICE');
+});
+
+test('R1(iii): extensionless shebang support is rejected; plain extensionless packs', () => {
+  const shebang = '#!/usr/bin/env node\nconsole.log(1);\n';
+  const root = eccTree({
+    'skills/beta/SKILL.md': skillMd('beta'),
+    'skills/beta/scripts/run': shebang,
+    'skills/beta/notes': 'plain note\n',
+  });
+  const evil = syntheticConverted({
+    id: 'beta',
+    sourcePath: 'skills/beta/SKILL.md',
+    content: skillMd('beta'),
+    supportFiles: [{
+      rel: 'resources/advanced/skills/beta/scripts/run',
+      sourcePath: 'skills/beta/scripts/run',
+      sha256: shaOf(shebang),
+    }],
+  });
+  assert.throws(
+    () => planEccPacks({ converted: evil, sourceRoot: root, pinnedSha: PIN }),
+    (e) => e.code === 'INVALID_VALUE'
+      && /executable support payload/.test(e.message)
+      && /scripts\/run/.test(e.message));
+  const plain = syntheticConverted({
+    id: 'beta',
+    sourcePath: 'skills/beta/SKILL.md',
+    content: skillMd('beta'),
+    supportFiles: [{
+      rel: 'resources/advanced/skills/beta/notes',
+      sourcePath: 'skills/beta/notes',
+      sha256: shaOf('plain note\n'),
+    }],
+  });
+  const plan = planEccPacks({
+    converted: plain, sourceRoot: root, pinnedSha: PIN,
+  });
+  assert.equal(plan.packs[0].entries[0].files.length, 2);
+});
+
+test('R1(iv): converted entry without sha256 pin fails naming the piece', () => {
+  const root = makeTempDir('eccpack-inject');
+  dirs.push(root);
+  const converted = syntheticConverted({
+    id: 'beta',
+    sourcePath: 'skills/beta/SKILL.md',
+    content: skillMd('beta'),
+  });
+  delete converted.entries[0].sha256;
+  assert.throws(
+    () => planEccPacks({ converted, sourceRoot: root, pinnedSha: PIN }),
+    (e) => e.code === 'INVALID_VALUE'
+      && /skill\/beta/.test(e.message)
+      && /no sha256 pin/.test(e.message));
+});
+
+test('O1: a pack saturated at exactly 256 files stages and installs for real', () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  dirs.push(dir);
+  const root = makeTempDir('eccpack-saturated');
+  dirs.push(root);
+  const entries = [];
+  const files = [];
+  const rows = [];
+  for (let i = 0; i < 256; i += 1) {
+    const id = `skill-${String(i).padStart(3, '0')}`;
+    const rel = `resources/advanced/skills/${id}/SKILL.md`;
+    const content = `body ${id}\n`;
+    const entry = { kind: 'skill', id, path: rel, sha256: shaOf(content) };
+    entries.push(entry);
+    files.push({ rel, content, sourcePath: `skills/${id}/SKILL.md` });
+    rows.push({
+      entry, sourcePath: `skills/${id}/SKILL.md`,
+      licenseState: 'incluida', supportFiles: [],
+    });
+  }
+  const converted = { entries, files, rows, source: { uri: 'file:///synthetic' } };
+  const done = packEccSnapshot(ctx,
+    { sourceRoot: root, pinnedSha: PIN, converted, apply: true });
+  assert.equal(done.packs.length, 1);
+  assert.equal(done.packs[0].id, 'ecc-skill');
+  assert.equal(done.packs[0].fileCount, 256);
+  const bundleDoc = JSON.parse(fs.readFileSync(
+    path.join(dir, done.packs[0].bundle), 'utf8'));
+  assert.equal(validateBundle(bundleDoc).id, 'ecc-skill');
+  const inst = installBundle(ctx, bundleDoc,
+    [{ uri: `file://${done.packs[0].catalog}` }], { apply: true });
+  assert.equal(inst.mode, 'applied');
+  assert.equal(inst.files.length, 256);
+});
+
 test('top-level manifest indexes every pack with its provenance digests', () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   dirs.push(dir);

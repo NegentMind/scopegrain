@@ -552,8 +552,10 @@ function readSourceFile(rootAbs, rel, limits) {
 }
 
 // Bounded first-128-bytes peek for extensionless files: decides shebang
-// scripts vs plain text without ever loading the whole file.
-function sniffHeader(rootAbs, rel) {
+// scripts vs plain text without ever loading the whole file. Exported so
+// the ECC packer re-verification (distribution.mjs) applies the identical
+// sniff instead of a divergent local copy.
+export function sniffHeader(rootAbs, rel) {
   const abs = sourceAbs(rootAbs, rel);
   const st = lstatOrNull(abs);
   if (!st || st.isSymbolicLink() || !st.isFile()) return '';

@@ -29,7 +29,7 @@ import {
 } from './locks.mjs';
 import {
   ECC_TARGET_KINDS, classifyEccNature, convertEccSnapshot,
-  eccLicenseState, eccNoticeGroup,
+  eccLicenseState, eccNoticeGroup, sniffHeader,
 } from './ecc-converter.mjs';
 
 const SEMVER_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -1002,7 +1002,7 @@ function buildEccPackNotice(packId, source, entries) {
 // entry in one bundle); an entry that alone breaks the cap fails closed.
 // Secret-shaped entries are excluded whole and reported, never waived.
 export function planEccPacks({
-  converted, sourceRoot, pinnedSha, version = '0.1.0',
+  converted, sourceRoot, pinnedSha, version = '0.1.0', noticeGroups = [],
 } = {}) {
   if (!pinnedSha) {
     throw err('PIN_REQUIRED', 'ECC packs require a pinned snapshot SHA');
@@ -1019,6 +1019,38 @@ export function planEccPacks({
       || !Array.isArray(converted.files)) {
     throw err('INVALID_VALUE', 'converted ECC plan (entries/files) required');
   }
+  if (!Array.isArray(noticeGroups)) {
+    throw err('INVALID_VALUE',
+      'ECC pack noticeGroups must be an array of NOTICE group names');
+  }
+  const noticeSet = new Set(noticeGroups);
+  // Re-verification (R1): `converted` is a public parameter, so the
+  // packer never trusts the row's declared licenseState. The state is
+  // derived from the source path via the converter's own 558 lists
+  // (eccLicenseState), a divergent declaration fails closed, and a
+  // conditioned piece without its NOTICE group in `noticeSet` is
+  // rejected outright instead of slipping the converter gate.
+  const checkPackLicense = (sourcePath, declaredState, subject) => {
+    const derived = eccLicenseState(sourcePath);
+    if (derived === 'excluida') {
+      throw err('CONFLICT',
+        `excluded-558 ${subject} reached ECC packs: ${sourcePath}`);
+    }
+    if (declaredState !== undefined && declaredState !== derived) {
+      throw err('CONFLICT',
+        `ECC pack licenseState mismatch for ${sourcePath}: `
+        + `declared '${declaredState}', path derives '${derived}'`);
+    }
+    if (derived === 'incluida-condicionada-NOTICE') {
+      const group = eccNoticeGroup(sourcePath);
+      if (!noticeSet.has(group)) {
+        throw err('CONFLICT',
+          `conditioned-558 ${subject} without NOTICE group '${group}' `
+          + `reached ECC packs: ${sourcePath}`);
+      }
+    }
+    return derived;
+  };
   const rootAbs = path.resolve(String(sourceRoot ?? ''));
   const uri = converted.source?.uri
     ?? `file://${rootAbs.split(path.sep).join('/')}`;
@@ -1060,7 +1092,11 @@ export function planEccPacks({
     }
     const primaryBytes = Buffer.from(primaryText, 'utf8');
     const primarySha = sha256Buf(primaryBytes);
-    if (entry.sha256 !== undefined && entry.sha256 !== primarySha) {
+    if (typeof entry.sha256 !== 'string' || entry.sha256 === '') {
+      throw err('INVALID_VALUE',
+        `ECC pack entry '${entry.kind}/${entry.id}' has no sha256 pin`);
+    }
+    if (entry.sha256 !== primarySha) {
       throw err('HASH_MISMATCH',
         `ECC pack entry '${entry.id}' rendered sha256 mismatch`);
     }
@@ -1069,35 +1105,38 @@ export function planEccPacks({
       throw err('INVALID_VALUE',
         `ECC pack entry '${entry.id}' has no sourcePath`);
     }
-    if (eccLicenseState(sourcePath) === 'excluida') {
-      throw err('CONFLICT',
-        `excluded-558 piece reached ECC packs: ${sourcePath}`);
-    }
+    const licenseState = checkPackLicense(
+      sourcePath, row.licenseState, 'piece');
     const ext = path.posix.extname(entry.path).toLowerCase();
     if (ext !== '.md' && ext !== '.json') {
       throw err('INVALID_VALUE',
         `ECC pack entry '${entry.id}' is not a declarative document`);
     }
-    const licenseState = row.licenseState
-      ?? eccLicenseState(sourcePath);
     const files = [{
       rel: entry.path, bytes: primaryBytes, sha256: primarySha,
       sourcePath, licenseState,
     }];
     for (const sup of row.supportFiles ?? []) {
-      if (classifyEccNature(sup.rel) !== 'declarativo') {
-        throw err('INVALID_VALUE',
-          `executable support payload must not pack ECC: ${sup.rel}`);
-      }
-      if (eccLicenseState(sup.sourcePath) === 'excluida') {
-        throw err('CONFLICT',
-          `excluded-558 support reached ECC packs: ${sup.sourcePath}`);
-      }
       const supAbs = path.resolve(rootAbs, ...sup.sourcePath.split('/'));
       const st = lstatOrNull(supAbs);
       if (!st || st.isSymbolicLink() || !st.isFile()) {
         throw err('NOT_FOUND', `ECC support piece missing: ${sup.sourcePath}`);
       }
+      // Same bounded header sniff as the converter (first 128 bytes of
+      // the source file): an extensionless shebang script classifies as
+      // ejecutable, never as a declarative document, on either the
+      // source or the destination rel.
+      const needsSniff = path.posix.extname(sup.rel) === ''
+        || path.posix.extname(sup.sourcePath) === '';
+      const supHeader = needsSniff
+        ? sniffHeader(rootAbs, sup.sourcePath) : null;
+      if (classifyEccNature(sup.rel, supHeader) !== 'declarativo'
+          || classifyEccNature(sup.sourcePath, supHeader) !== 'declarativo') {
+        throw err('INVALID_VALUE',
+          `executable support payload must not pack ECC: ${sup.rel}`);
+      }
+      const supLicenseState = checkPackLicense(
+        sup.sourcePath, sup.licenseState, 'support piece');
       const l = readFileLimited(supAbs, limits.maxDocumentBytes);
       if (l.exceeded) {
         throw err('DOCUMENT_TOO_LARGE',
@@ -1111,7 +1150,7 @@ export function planEccPacks({
       files.push({
         rel: sup.rel, bytes: l.content, sha256: supSha,
         sourcePath: sup.sourcePath,
-        licenseState: eccLicenseState(sup.sourcePath),
+        licenseState: supLicenseState,
       });
     }
     // 616 secret screen over every payload byte before packing; a hit
@@ -1269,7 +1308,7 @@ function writeEccPackFile(ctx, rel, bytes) {
 // and `dist bundle-install` over the staged bundle/catalog documents.
 export function packEccSnapshot(ctx, {
   sourceRoot, pinnedSha, converted = null, outRel = null,
-  version = '0.1.0', apply = false,
+  version = '0.1.0', apply = false, noticeGroups = [],
 } = {}) {
   if (typeof sourceRoot !== 'string' || sourceRoot === '') {
     throw err('INVALID_VALUE', 'ECC pack sourceRoot required');
@@ -1289,8 +1328,8 @@ export function packEccSnapshot(ctx, {
   }
   const plan = planEccPacks({
     converted: converted
-      ?? convertEccSnapshot({ sourceRoot: rootAbs, pinnedSha }),
-    sourceRoot: rootAbs, pinnedSha, version,
+      ?? convertEccSnapshot({ sourceRoot: rootAbs, pinnedSha, noticeGroups }),
+    sourceRoot: rootAbs, pinnedSha, version, noticeGroups,
   });
   const summarize = (docs) => ({
     source: plan.source, outRel: rel,
