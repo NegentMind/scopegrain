@@ -20,13 +20,19 @@ import {
 import {
   SIGNATURE_RECORD_KEYS, validateSignatureRecord,
 } from './error-signature.mjs';
+import {
+  rejectSecretMaterial, secretPatternTag,
+} from './secret-patterns.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUUID = (v) => typeof v === 'string' && UUID_RE.test(v);
 
+// ecc-memory (608) holds ONLY imported ECC vault records, written through
+// importEccMemory: it is a declared-data store, not a lessons feed, so the
+// proposal producers keep reading their own logs and nothing auto-promotes.
 const LOG_NAMES = new Set(['lessons', 'outcomes', 'progress', 'goals',
-  'activity', 'error-signatures']);
+  'activity', 'error-signatures', 'ecc-memory']);
 const MAX_LINE_BYTES = 16 * 1024;
 const MAX_TAIL = 1000;
 // Lessons/outcomes/progress/activity are episodic evidence streams: their
@@ -335,6 +341,11 @@ export function appendWorklog(ctx, name, fields) {
     validateEntryFields(fields,
       new Set(SIGNATURE_RECORD_KEYS), 'error-signature record');
     entry = validateSignatureRecord(fields, 'error-signature record');
+  } else if (name === 'ecc-memory') {
+    // Imported ECC vault records only (608): the stored shape carries its
+    // provenance and a content digest that is re-verified here, so a
+    // hand-written entry cannot claim content it does not hold.
+    entry = validateEccMemoryEntry(fields);
   } else if (name === 'goals') {
     validateEntryFields(fields,
       new Set(['id', 'title', 'description', 'status', 'horizon', 'metrics',
@@ -1068,4 +1079,446 @@ export function taskMetrics(ctx) {
     skillOutcomes: skillRates,
     malformed,
   };
+}
+
+// ---------------------------------------------------------------------------
+// ECC memory import (task 608): the ECC Memory Vault is a foreign, unified
+// store shared by several harnesses (Claude, Codex, Hermes, Cursor, OpenCode,
+// ...). Its records enter Scopegrain ONLY as declared data appended to the
+// `ecc-memory` log: validated by closed shape, screened for credential
+// material, bounded, and never executed. Nothing auto-promotes: lessons,
+// goals, rules and capture proposals keep reading their own logs, so an
+// imported record stays a declared memory entry until an owner-run surface
+// explicitly acts on it.
+//
+// The pinned ECC snapshot is not vendored in this checkout, so the accepted
+// subset is a DECLARED contract (flat object, closed keys) rather than a
+// claim about every ECC record: anything outside it fails closed, and a
+// re-pin of the ECC source must re-check this contract. ECC scope is kept as
+// declared metadata (project|team|user); it is never mapped onto Scopegrain
+// areas, which come from the enrolled workspace alone. User-scope memory is
+// refused unless the caller passes allowUserScope, mirroring ECC's own
+// operator gate (ECC_MEMORY_ALLOW_USER_SCOPE).
+// ---------------------------------------------------------------------------
+
+export const ECC_MEMORY_LOG = 'ecc-memory';
+export const ECC_MEMORY_SCHEMA = 1;
+export const ECC_MEMORY_KINDS = Object.freeze(['memory', 'learning', 'decision']);
+export const ECC_MEMORY_SCOPES = Object.freeze(['project', 'team', 'user']);
+export const ECC_MEMORY_MAX_RECORDS = 200;
+export const ECC_MEMORY_SOURCE_DEFAULT = Object.freeze({
+  repository: 'affaan-m/ECC', ref: null,
+});
+const ECC_MEMORY_TEXT_MAX = 8 * 1024;
+const ECC_MEMORY_TITLE_MAX = 200;
+const ECC_MEMORY_TAG_MAX = 64;
+const ECC_MEMORY_TAGS_MAX = 16;
+// Opaque ECC id: a bounded token used only as a dedupe key and a label, never
+// as a path segment, so no traversal shape can escape into the filesystem.
+const ECC_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const ECC_HARNESS_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ECC_SOURCE_REPOSITORY_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const ECC_SHA_RE = /^[0-9a-f]{40}$/;
+const HASH64_RE = /^[0-9a-f]{64}$/;
+const ECC_MEMORY_RECORD_KEYS = new Set([
+  'schemaVersion', 'kind', 'id', 'scope', 'title', 'text', 'tags',
+  'createdAt', 'harness',
+]);
+const ECC_MEMORY_ENTRY_KEYS = new Set([
+  'schemaVersion', 'eccId', 'eccKind', 'scope', 'title', 'text', 'tags',
+  'eccCreatedAt', 'harness', 'eccSource', 'contentSha256', 'at',
+]);
+const ECC_SOURCE_KEYS = new Set(['repository', 'ref']);
+// Keys that name an executable, networked or installable ECC surface. They
+// are rejected as a KIND error (never copied as memory), every other
+// undeclared key as an unknown key. Classification is by declared field, never
+// by text: memory prose may legitimately mention a command.
+const ECC_EXECUTABLE_KEYS = new Set([
+  'command', 'commands', 'args', 'argv', 'script', 'scripts', 'code', 'exec',
+  'execute', 'hook', 'hooks', 'mcp', 'mcpServers', 'env', 'environment',
+  'url', 'urls', 'install', 'installs', 'run', 'runs', 'shell', 'bin',
+  'binary', 'payload', 'tools', 'toolCalls', 'permissions', 'settings',
+]);
+export const ECC_EXECUTABLE_SURFACE_KEYS = Object.freeze(
+  [...ECC_EXECUTABLE_KEYS].sort());
+
+// Plain JSON object with only declared, enumerable data properties: accessors,
+// symbols, exotic prototypes and non-enumerables are rejected without ever
+// being invoked (untrusted content must not run during validation).
+export function assertEccDeclarativeKeys(value, allowed, label) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+      || Object.getOwnPropertySymbols(value).length) {
+    throw err('INVALID_VALUE', `${label} must be a plain JSON object`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const [key, descriptor] of Object.entries(descriptors)) {
+    if (!descriptor.enumerable || !Object.hasOwn(descriptor, 'value')) {
+      throw err('UNKNOWN_KEY', `${label} has invalid property '${key}'`);
+    }
+    if (allowed.has(key)) continue;
+    if (ECC_EXECUTABLE_KEYS.has(key)) {
+      throw err('INVALID_KIND',
+        `${label}: executable surface '${key}' is never imported`);
+    }
+    throw err('UNKNOWN_KEY', `${label} received unknown key '${key}'`);
+  }
+  return value;
+}
+
+// Dense array of primitive values, read through descriptors: holes,
+// accessors, extra properties and subclasses are rejected unread.
+export function eccDeclarativeValues(value, label) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype
+      || Object.getOwnPropertySymbols(value).length
+      || Object.getOwnPropertyNames(value).length !== value.length + 1) {
+    throw err('INVALID_VALUE', `${label} must be a dense array`);
+  }
+  const out = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+    if (!descriptor || !descriptor.enumerable
+        || !Object.hasOwn(descriptor, 'value')) {
+      throw err('INVALID_VALUE', `${label} must contain only values`);
+    }
+    out.push(descriptor.value);
+  }
+  return out;
+}
+
+const eccBoundedString = (value, max, label) => {
+  if (typeof value !== 'string' || value.trim() === '' || value.length > max) {
+    throw err('INVALID_VALUE',
+      `${label} must be a non-empty string of at most ${max} chars`);
+  }
+  return value;
+};
+const eccCanonicalTime = (value, label) => {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))
+      || new Date(Date.parse(value)).toISOString() !== value) {
+    throw err('INVALID_VALUE',
+      `${label} must be a canonical ISO-8601 UTC timestamp`);
+  }
+  return value;
+};
+
+function assertNoEccSecret(text, label) {
+  const tag = secretPatternTag(text, 'ecc-memory');
+  if (tag !== null) rejectSecretMaterial(tag, label);
+}
+
+// Closed record shape of one ECC vault note as the bridge accepts it.
+// Returns an independent normalized clone; the caller's object is never kept.
+export function validateEccMemoryRecord(value,
+    { allowUserScope = false, label = 'ECC memory record' } = {}) {
+  assertEccDeclarativeKeys(value, ECC_MEMORY_RECORD_KEYS, label);
+  for (const key of ECC_MEMORY_RECORD_KEYS) {
+    if (!Object.hasOwn(value, key) && !['tags', 'harness'].includes(key)) {
+      throw err('INVALID_VALUE', `${label} is missing '${key}'`);
+    }
+  }
+  if (value.schemaVersion !== ECC_MEMORY_SCHEMA) {
+    throw err('INVALID_VALUE',
+      `${label} schemaVersion must be ${ECC_MEMORY_SCHEMA}`);
+  }
+  if (!ECC_MEMORY_KINDS.includes(value.kind)) {
+    throw err('INVALID_VALUE',
+      `${label} kind must be one of ${ECC_MEMORY_KINDS.join(', ')}`);
+  }
+  if (typeof value.id !== 'string' || !ECC_ID_RE.test(value.id)) {
+    throw err('INVALID_ID',
+      `${label} id must be an opaque token of 1..128 [A-Za-z0-9._:-] chars`);
+  }
+  if (!ECC_MEMORY_SCOPES.includes(value.scope)) {
+    throw err('INVALID_VALUE',
+      `${label} scope must be one of ${ECC_MEMORY_SCOPES.join(', ')}`);
+  }
+  if (value.scope === 'user' && allowUserScope !== true) {
+    throw err('SCOPE_DENIED',
+      `${label}: user-scope memory requires explicit allowUserScope`);
+  }
+  const title = eccBoundedString(value.title, ECC_MEMORY_TITLE_MAX,
+    `${label} title`);
+  const text = eccBoundedString(value.text, ECC_MEMORY_TEXT_MAX,
+    `${label} text`);
+  const rawTags = value.tags === undefined ? [] : eccDeclarativeValues(
+    value.tags, `${label} tags`);
+  if (rawTags.length > ECC_MEMORY_TAGS_MAX) {
+    throw err('INVALID_VALUE',
+      `${label} tags must hold at most ${ECC_MEMORY_TAGS_MAX} entries`);
+  }
+  const tags = rawTags.map((tag, i) =>
+    eccBoundedString(tag, ECC_MEMORY_TAG_MAX, `${label} tags[${i}]`));
+  const createdAt = eccCanonicalTime(value.createdAt, `${label} createdAt`);
+  let harness = null;
+  if (value.harness !== undefined && value.harness !== null) {
+    if (typeof value.harness !== 'string'
+        || !ECC_HARNESS_RE.test(value.harness)) {
+      throw err('INVALID_VALUE',
+        `${label} harness must be a lowercase identity slug`);
+    }
+    harness = value.harness;
+  }
+  assertNoEccSecret([title, text, harness ?? '', ...tags].join('\n'), label);
+  return {
+    schemaVersion: ECC_MEMORY_SCHEMA, kind: value.kind, id: value.id,
+    scope: value.scope, title, text, tags, createdAt, harness,
+  };
+}
+
+// Canonical digest of a normalized record's substantive fields. It is the
+// idempotence key half: the same ECC id with a different digest is a
+// divergence, never a silent overwrite.
+function eccRecordDigest(record) {
+  return crypto.createHash('sha256').update(JSON.stringify([
+    ECC_MEMORY_SCHEMA, record.id, record.kind, record.scope, record.title,
+    record.text, record.tags, record.createdAt, record.harness,
+  ]), 'utf8').digest('hex');
+}
+
+export function eccMemoryContentSha256(value) {
+  return eccRecordDigest(
+    validateEccMemoryRecord(value, { allowUserScope: true }));
+}
+
+function normalizeEccImportSource(source) {
+  const value = source === undefined ? ECC_MEMORY_SOURCE_DEFAULT : source;
+  assertEccDeclarativeKeys(value, ECC_SOURCE_KEYS, 'ECC import source');
+  if (typeof value.repository !== 'string'
+      || !ECC_SOURCE_REPOSITORY_RE.test(value.repository)) {
+    throw err('INVALID_VALUE',
+      'ECC import source repository must be <owner>/<name>');
+  }
+  const ref = value.ref === undefined ? null : value.ref;
+  if (ref !== null && (typeof ref !== 'string' || !ECC_SHA_RE.test(ref))) {
+    throw err('INVALID_VALUE',
+      'ECC import source ref must be a 40-hex pinned sha or null');
+  }
+  return { repository: value.repository, ref };
+}
+
+function eccMemoryEntryOf(record, source) {
+  return {
+    schemaVersion: ECC_MEMORY_SCHEMA,
+    eccId: record.id,
+    eccKind: record.kind,
+    scope: record.scope,
+    title: record.title,
+    text: record.text,
+    tags: [...record.tags],
+    eccCreatedAt: record.createdAt,
+    harness: record.harness,
+    eccSource: { repository: source.repository, ref: source.ref },
+    contentSha256: eccRecordDigest(record),
+  };
+}
+
+// Stored-entry validator: closed shape, provenance, and a digest that is
+// recomputed from the entry's own fields, so a hand-written line cannot claim
+// content it does not hold.
+export function validateEccMemoryEntry(value,
+    { label = 'ECC memory entry' } = {}) {
+  assertEccDeclarativeKeys(value, ECC_MEMORY_ENTRY_KEYS, label);
+  for (const key of ECC_MEMORY_ENTRY_KEYS) {
+    if (key !== 'at' && !Object.hasOwn(value, key)) {
+      throw err('INVALID_VALUE', `${label} is missing '${key}'`);
+    }
+  }
+  if (value.at !== undefined) {
+    eccCanonicalTime(value.at, `${label} at`);
+  }
+  if (value.schemaVersion !== ECC_MEMORY_SCHEMA) {
+    throw err('INVALID_VALUE',
+      `${label} schemaVersion must be ${ECC_MEMORY_SCHEMA}`);
+  }
+  const record = {
+    schemaVersion: ECC_MEMORY_SCHEMA,
+    kind: value.eccKind, id: value.eccId, scope: value.scope,
+    title: value.title, text: value.text, tags: value.tags,
+    createdAt: value.eccCreatedAt, harness: value.harness,
+  };
+  if (!ECC_MEMORY_KINDS.includes(record.kind)
+      || !ECC_MEMORY_SCOPES.includes(record.scope)
+      || typeof record.id !== 'string' || !ECC_ID_RE.test(record.id)
+      || record.harness !== null && (typeof record.harness !== 'string'
+        || !ECC_HARNESS_RE.test(record.harness))) {
+    throw err('INVALID_VALUE', `${label} has invalid fields`);
+  }
+  eccBoundedString(record.title, ECC_MEMORY_TITLE_MAX, `${label} title`);
+  eccBoundedString(record.text, ECC_MEMORY_TEXT_MAX, `${label} text`);
+  const tags = eccDeclarativeValues(record.tags, `${label} tags`);
+  if (tags.length > ECC_MEMORY_TAGS_MAX) {
+    throw err('INVALID_VALUE', `${label} tags are out of bounds`);
+  }
+  for (const [i, tag] of tags.entries()) {
+    eccBoundedString(tag, ECC_MEMORY_TAG_MAX, `${label} tags[${i}]`);
+  }
+  // Ingest screening applies to the stored shape too: `memory add --log
+  // ecc-memory` must not become a side door for credential material.
+  assertNoEccSecret([record.title, record.text, record.harness ?? '',
+    ...tags].join('\n'), label);
+  eccCanonicalTime(record.createdAt, `${label} eccCreatedAt`);
+  const source = { repository: null, ref: null };
+  assertEccDeclarativeKeys(value.eccSource, ECC_SOURCE_KEYS,
+    `${label} eccSource`);
+  if (!Object.hasOwn(value.eccSource, 'repository')
+      || !Object.hasOwn(value.eccSource, 'ref')) {
+    throw err('INVALID_VALUE', `${label} eccSource is incomplete`);
+  }
+  ({ repository: source.repository, ref: source.ref } = value.eccSource);
+  normalizeEccImportSource(source);
+  if (typeof value.contentSha256 !== 'string'
+      || !HASH64_RE.test(value.contentSha256)) {
+    throw err('INVALID_VALUE', `${label} contentSha256 must be a sha256`);
+  }
+  const expected = eccMemoryEntryOf({ ...record, tags },
+    source).contentSha256;
+  if (value.contentSha256 !== expected) {
+    throw err('HASH_MISMATCH',
+      `${label} contentSha256 does not match its content`);
+  }
+  return {
+    schemaVersion: ECC_MEMORY_SCHEMA, eccId: record.id,
+    eccKind: record.kind, scope: record.scope, title: record.title,
+    text: record.text, tags: [...tags], eccCreatedAt: record.createdAt,
+    harness: record.harness,
+    eccSource: { repository: source.repository, ref: source.ref },
+    contentSha256: value.contentSha256,
+  };
+}
+
+// Idempotence plan over the whole readable log (active + archives). A
+// truncated or unreadable store cannot prove absence, so it fails closed
+// instead of importing a possible duplicate.
+function planEccMemoryImport(ctx, entries) {
+  const stored = readWorklog(ctx, ECC_MEMORY_LOG, {
+    tail: Infinity, archives: true,
+  });
+  if (stored.truncated) {
+    throw err('DOCUMENT_TOO_LARGE',
+      'ECC memory log exceeds the readable window; idempotence cannot be '
+      + 'proven');
+  }
+  if (stored.malformed.length > 0) {
+    throw err('INVALID_STATE',
+      'ECC memory log contains unreadable lines; idempotence cannot be proven');
+  }
+  const seen = new Map();
+  for (const entry of stored.entries) {
+    let valid;
+    try {
+      valid = validateEccMemoryEntry(entry);
+    } catch (e) {
+      throw err('INVALID_STATE',
+        `ECC memory log contains an invalid entry (${e.code}); idempotence `
+        + 'cannot be proven');
+    }
+    seen.set(valid.eccId, valid.contentSha256);
+  }
+  const pending = [];
+  const skipped = [];
+  for (const entry of entries) {
+    const prior = seen.get(entry.eccId);
+    if (prior === undefined) {
+      pending.push(entry);
+      seen.set(entry.eccId, entry.contentSha256);
+    } else if (prior === entry.contentSha256) {
+      skipped.push({ eccId: entry.eccId, reason: 'duplicate' });
+    } else {
+      skipped.push({ eccId: entry.eccId, reason: 'content-changed' });
+    }
+  }
+  return { pending, skipped };
+}
+
+// Import ECC vault records as declared memory. Dry-run reads and classifies;
+// apply appends under the log lock only after the whole batch is validated
+// and deduplicated. Rejected records are reported with a typed code and are
+// never written (a partial batch writes only its accepted records).
+export function importEccMemory(ctx, options = {}) {
+  assertEccDeclarativeKeys(options,
+    new Set(['records', 'source', 'apply', 'allowUserScope']),
+    'ECC memory import options');
+  const { records, source, apply = false, allowUserScope = false } = options;
+  if (!Array.isArray(records) || records.length === 0
+      || records.length > ECC_MEMORY_MAX_RECORDS) {
+    throw err('INVALID_VALUE',
+      `records must be an array of 1..${ECC_MEMORY_MAX_RECORDS} ECC memory `
+      + 'records');
+  }
+  if (typeof apply !== 'boolean' || typeof allowUserScope !== 'boolean') {
+    throw err('INVALID_VALUE', 'apply/allowUserScope must be booleans');
+  }
+  const normalizedSource = normalizeEccImportSource(source);
+  const accepted = [];
+  const rejected = [];
+  // Rejected ids are read through descriptors only: a failed record may still
+  // carry an accessor that validation refused to invoke.
+  const idOf = (value) => {
+    if (value === null || typeof value !== 'object') return null;
+    const descriptor = Object.getOwnPropertyDescriptor(value, 'id');
+    return descriptor && Object.hasOwn(descriptor, 'value')
+      && typeof descriptor.value === 'string' ? descriptor.value : null;
+  };
+  eccDeclarativeValues(records, 'ECC memory records').forEach((value, index) => {
+    try {
+      const record = validateEccMemoryRecord(value, { allowUserScope });
+      const entry = eccMemoryEntryOf(record, normalizedSource);
+      if (Buffer.byteLength(
+        JSON.stringify({ at: '1970-01-01T00:00:00.000Z', ...entry }) + '\n',
+        'utf8') > MAX_LINE_BYTES) {
+        throw err('DOCUMENT_TOO_LARGE',
+          `ECC memory record ${record.id} does not fit a ${MAX_LINE_BYTES}`
+          + '-byte log line');
+      }
+      accepted.push(entry);
+    } catch (e) {
+      rejected.push({
+        index,
+        eccId: idOf(value),
+        code: e.code ?? 'INTERNAL',
+        message: String(e.message ?? e),
+      });
+    }
+  });
+  const result = {
+    schemaVersion: 1,
+    mode: apply ? 'applied' : 'dry-run',
+    applied: apply,
+    source: normalizedSource,
+    accepted,
+    rejected,
+    skipped: [],
+    written: 0,
+    promotion: 'none',
+  };
+  if (!apply) {
+    const planned = planEccMemoryImport(ctx, accepted);
+    result.skipped = planned.skipped;
+    result.planned = planned.pending.length;
+    return result;
+  }
+  const file = logPath(ctx, ECC_MEMORY_LOG);
+  mkdirpSync(path.dirname(file));
+  const lock = acquireVerifiedLock(`${file}.lock`, 'ECC_MEMORY_LOCKED',
+    'ECC memory log is locked by another live operation');
+  let failure;
+  try {
+    const planned = planEccMemoryImport(ctx, accepted);
+    result.skipped = planned.skipped;
+    for (const entry of planned.pending) {
+      appendWorklog(ctx, ECC_MEMORY_LOG, entry);
+      result.written += 1;
+    }
+  } catch (e) {
+    failure = e;
+  } finally {
+    try {
+      releaseVerifiedLock(lock);
+    } catch (e) {
+      if (!failure) failure = e; // a domain failure is never masked
+    }
+  }
+  if (failure) throw failure;
+  return result;
 }

@@ -15,6 +15,7 @@ import {
 } from './capture-data.mjs';
 import { isRecordUUID } from './record-ownership-data.mjs';
 import { createOwnedRecordStore } from './owned-store.mjs';
+import { validateEccMemoryRecord } from './worklog.mjs';
 
 const PROOF_CODES = { missing: 'CAPTURE_NOT_FOUND',
   malformed: 'CAPTURE_MALFORMED', notCommitted: 'CAPTURE_NOT_COMMITTED',
@@ -114,4 +115,35 @@ const SPEC = {
 
 export function createCaptureStore(ctx, options) {
   return createOwnedRecordStore(ctx, options, SPEC);
+}
+
+// ---------------------------------------------------------------------------
+// ECC memory -> capture input (task 608): a declarative ECC vault record is
+// classified by its DECLARED ECC kind (never by its text) and projected onto
+// the existing capture input contract. This is a pure mapping: nothing is
+// written and nothing is promoted. The caller must still submit the input to
+// an explicit store.create, and should build that store with origin
+// ECC_CAPTURE_ORIGIN so the persisted note's provenance names the import
+// instead of pretending the note was locally authored. ECC scope
+// (project|team|user) is metadata of the foreign store and is never mapped
+// onto Scopegrain areaIds: areas come from the enrolled workspace only.
+// ---------------------------------------------------------------------------
+
+export const ECC_CAPTURE_ORIGIN = 'ecc-import';
+
+const ECC_CAPTURE_CATEGORY = Object.freeze({
+  memory: 'event', learning: 'lesson', decision: 'decision',
+});
+
+export function eccMemoryCaptureInput(value, { areaIds } = {}) {
+  const record = validateEccMemoryRecord(value);
+  return normalizeCaptureInput({
+    category: ECC_CAPTURE_CATEGORY[record.kind],
+    title: record.title,
+    summary: record.text,
+    areaIds,
+    basis: 'declared',
+    subjectId: null,
+    supersedes: null,
+  });
 }

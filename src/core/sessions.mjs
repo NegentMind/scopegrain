@@ -35,6 +35,12 @@ import {
   assertRecordObject, cloneRecordJSON, isRecordTime, isRecordUUID,
   validateRecordScope,
 } from './record-ownership-data.mjs';
+import {
+  rejectSecretMaterial, secretPatternTag,
+} from './secret-patterns.mjs';
+import {
+  assertEccDeclarativeKeys, eccDeclarativeValues, validateEccMemoryRecord,
+} from './worklog.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1038,4 +1044,282 @@ export function createOwnedSessionStore(ctx, options) {
   }
 
   return Object.freeze({ prepare, create, prepareRecord, record, get, resume });
+}
+
+// ---------------------------------------------------------------------------
+// ECC session bridge (task 608): ECC save-session/resume-session/learn-eval
+// and context-budget documents are DECLARED data. This layer validates them
+// against a closed declarative subset and maps them onto the Scopegrain
+// surfaces that already own the invariants: a savepoint input (hypotheses,
+// pending decisions, next step), a resume summary, the session token budget
+// and declared ECC memory records for learnings. It never executes ECC,
+// never contacts a harness and never promotes anything: writing the savepoint
+// stays an explicit saveSavepoint call by the owner, and the token figure is
+// mapped as 'estimated' (a session can never register 'real' metering).
+// ---------------------------------------------------------------------------
+
+export const ECC_SESSION_SCHEMA = 1;
+const ECC_SESSION_KEYS = new Set(['schemaVersion', 'kind', 'id', 'title',
+  'summary', 'hypotheses', 'decisions', 'nextStep', 'learnings',
+  'contextBudget', 'createdAt', 'harness']);
+const ECC_LEARNING_KEYS = new Set(['topic', 'text']);
+const ECC_CONTEXT_BUDGET_KEYS = new Set(['tokenLimit', 'used']);
+const ECC_SESSION_MAX_LIST = 100;
+const ECC_SESSION_TEXT_MAX = 2 * 1024;
+const ECC_SESSION_SUMMARY_MAX = 8 * 1024;
+const ECC_SESSION_LIST_BYTES_MAX = 8 * 1024;
+const ECC_HARNESS_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+function assertNoEccSecret(value, label) {
+  const tag = secretPatternTag(String(value ?? ''), 'ecc-session');
+  if (tag !== null) rejectSecretMaterial(tag, label);
+}
+
+function eccSessionText(value, label, max = ECC_SESSION_TEXT_MAX) {
+  if (typeof value !== 'string' || value.trim() === ''
+      || value.length > max) {
+    throw err('INVALID_VALUE',
+      `${label} must be a non-empty string of at most ${max} chars`);
+  }
+  assertNoEccSecret(value, label);
+  return value;
+}
+
+function eccSessionList(value, label) {
+  const items = eccDeclarativeValues(value, label);
+  if (items.length > ECC_SESSION_MAX_LIST) {
+    throw err('INVALID_VALUE',
+      `${label} must hold at most ${ECC_SESSION_MAX_LIST} entries`);
+  }
+  const out = items.map((item, i) =>
+    eccSessionText(item, `${label}[${i}]`));
+  if (Buffer.byteLength(out.join('\n'), 'utf8') > ECC_SESSION_LIST_BYTES_MAX) {
+    throw err('INVALID_VALUE',
+      `${label} exceeds ${ECC_SESSION_LIST_BYTES_MAX} bytes`);
+  }
+  return out;
+}
+
+// Closed declarative subset of an ECC session document. Executable surfaces
+// (hooks, commands, tool calls, env, urls, ...) are rejected by the shared key
+// classifier; unknown keys fail closed; every retained string is secret-
+// screened and bounded.
+export function validateEccSessionDocument(value,
+    { label = 'ECC session document' } = {}) {
+  assertEccDeclarativeKeys(value, ECC_SESSION_KEYS, label);
+  for (const key of ECC_SESSION_KEYS) {
+    if (!['hypotheses', 'decisions', 'learnings', 'contextBudget', 'harness']
+      .includes(key) && !Object.hasOwn(value, key)) {
+      throw err('INVALID_VALUE', `${label} is missing '${key}'`);
+    }
+  }
+  if (value.schemaVersion !== ECC_SESSION_SCHEMA) {
+    throw err('INVALID_VALUE',
+      `${label} schemaVersion must be ${ECC_SESSION_SCHEMA}`);
+  }
+  if (value.kind !== 'session') {
+    throw err('INVALID_VALUE', `${label} kind must be 'session'`);
+  }
+  if (!isRecordUUID(value.id)) {
+    throw err('INVALID_ID', `${label} id must be a canonical UUID`);
+  }
+  if (!isCanon(value.createdAt)) {
+    throw err('INVALID_VALUE', `${label} createdAt must be canonical ISO-8601`);
+  }
+  let harness = null;
+  if (value.harness !== undefined && value.harness !== null) {
+    if (typeof value.harness !== 'string'
+        || !ECC_HARNESS_RE.test(value.harness)) {
+      throw err('INVALID_VALUE',
+        `${label} harness must be a lowercase identity slug`);
+    }
+    harness = value.harness;
+  }
+  const title = eccSessionText(value.title, `${label} title`, 200);
+  const summary = eccSessionText(value.summary, `${label} summary`,
+    ECC_SESSION_SUMMARY_MAX);
+  const nextStep = eccSessionText(value.nextStep, `${label} nextStep`);
+  const hypotheses = value.hypotheses === undefined ? []
+    : eccSessionList(value.hypotheses, `${label} hypotheses`);
+  const decisions = value.decisions === undefined ? []
+    : eccSessionList(value.decisions, `${label} decisions`);
+  const rawLearnings = value.learnings === undefined ? []
+    : eccDeclarativeValues(value.learnings, `${label} learnings`);
+  if (rawLearnings.length > ECC_SESSION_MAX_LIST) {
+    throw err('INVALID_VALUE',
+      `${label} learnings must hold at most ${ECC_SESSION_MAX_LIST} entries`);
+  }
+  const learnings = rawLearnings.map((entry, i) => {
+    const entryLabel = `${label} learnings[${i}]`;
+    assertEccDeclarativeKeys(entry, ECC_LEARNING_KEYS, entryLabel);
+    if (!Object.hasOwn(entry, 'text')) {
+      throw err('INVALID_VALUE', `${entryLabel} is missing 'text'`);
+    }
+    const topic = entry.topic === undefined ? null
+      : eccSessionText(entry.topic, `${entryLabel}.topic`, 200);
+    return { topic, text: eccSessionText(entry.text, `${entryLabel}.text`) };
+  });
+  const contextBudget = value.contextBudget === undefined
+    || value.contextBudget === null
+    ? null
+    : validateEccContextBudget(value.contextBudget, `${label} contextBudget`);
+  return {
+    schemaVersion: ECC_SESSION_SCHEMA, kind: 'session', id: value.id,
+    title, summary, hypotheses, decisions, nextStep, learnings,
+    contextBudget, createdAt: value.createdAt, harness,
+  };
+}
+
+function validateEccContextBudget(value, label) {
+  assertEccDeclarativeKeys(value, ECC_CONTEXT_BUDGET_KEYS, label);
+  for (const key of ECC_CONTEXT_BUDGET_KEYS) {
+    if (!Object.hasOwn(value, key)) {
+      throw err('INVALID_VALUE', `${label} is missing '${key}'`);
+    }
+  }
+  const tokenLimit = value.tokenLimit;
+  if (tokenLimit !== null
+      && (!Number.isSafeInteger(tokenLimit) || tokenLimit < 1)) {
+    throw err('INVALID_VALUE', `${label} tokenLimit must be null or >= 1`);
+  }
+  if (!Number.isSafeInteger(value.used) || value.used < 0) {
+    throw err('INVALID_VALUE', `${label} used must be a non-negative integer`);
+  }
+  if (tokenLimit !== null && value.used > tokenLimit) {
+    throw err('INVALID_VALUE', `${label} used exceeds tokenLimit`);
+  }
+  return { tokenLimit, used: value.used };
+}
+
+// ECC context-budget -> Scopegrain budget reading. Always 'estimated': ECC's
+// figure is another harness's self-report, never observed metering, and
+// estimated tokens are never charged to a declared session budget.
+export function eccContextBudget(value = null) {
+  const budget = value === null
+    ? null : validateEccContextBudget(value, 'ECC context budget');
+  const measures = loadLimits().tokenMeasures;
+  if (budget === null) {
+    return { tokenLimit: null, reported: null, posture: 'estimated',
+      remaining: null, percent: null, measures };
+  }
+  const { tokenLimit, used } = budget;
+  return {
+    tokenLimit, reported: used, posture: 'estimated',
+    remaining: tokenLimit === null ? null
+      : Math.max(0, tokenLimit - used),
+    percent: tokenLimit === null ? null
+      : Math.min(100, Math.round((used / tokenLimit) * 100)),
+    measures,
+  };
+}
+
+// Map one ECC session document onto the SG surfaces it belongs to. Pure and
+// deterministic: no writes, no clock, no randomness. `savepoint` is exactly a
+// saveSavepoint input; `memory` are declared ECC memory records (validated by
+// worklog's closed contract) for the session's learnings; `promotion` states
+// that nothing here becomes a rule, goal, capture or session event by itself.
+export function mapEccSession(value, { sessionId = null } = {}) {
+  const doc = validateEccSessionDocument(value);
+  if (sessionId !== null && !isRecordUUID(sessionId)) {
+    throw err('INVALID_ID', 'sessionId must be null or a canonical UUID');
+  }
+  const memory = doc.learnings.map((learning, index) => {
+    const seed = `${doc.id}:${index}:${learning.topic ?? ''}:${learning.text}`;
+    const eccId = `ecc-learn-${
+      crypto.createHash('sha256').update(seed, 'utf8').digest('hex').slice(0, 24)}`;
+    return validateEccMemoryRecord({
+      schemaVersion: 1, kind: 'learning', id: eccId, scope: 'project',
+      title: learning.topic ?? 'session learning', text: learning.text,
+      tags: [], createdAt: doc.createdAt, harness: doc.harness,
+    });
+  });
+  return {
+    schemaVersion: 1,
+    kind: 'scopegrain.ecc-session-map',
+    mode: 'declared',
+    promotion: 'none',
+    ecc: { id: doc.id, createdAt: doc.createdAt, harness: doc.harness },
+    savepoint: {
+      sessionId,
+      activeTask: null,
+      hypotheses: [...doc.hypotheses],
+      pendingDecisions: [...doc.decisions],
+      nextStep: doc.nextStep,
+    },
+    summary: {
+      title: doc.title,
+      summary: doc.summary,
+      learnings: doc.learnings.map((l) => ({ topic: l.topic, text: l.text })),
+      budget: eccContextBudget(doc.contextBudget),
+    },
+    memory,
+  };
+}
+
+// Render the resumable session summary from a mapped document plus, when
+// available, the SAVEPOINT read back from disk and the live resumeSession
+// output. With a savepoint the summary is built from the persisted record
+// (proving the round-trip), never from the import DTO alone.
+export function renderEccResumeSummary(mapped, { savepoint = null,
+  resume = null } = {}) {
+  if (mapped === null || typeof mapped !== 'object'
+      || mapped.kind !== 'scopegrain.ecc-session-map') {
+    throw err('INVALID_VALUE',
+      'mapped session must come from mapEccSession');
+  }
+  let hypotheses = mapped.savepoint.hypotheses;
+  let pendingDecisions = mapped.savepoint.pendingDecisions;
+  let nextStep = mapped.savepoint.nextStep;
+  let source = 'import';
+  if (savepoint !== null) {
+    const valid = typeof savepoint === 'object' && !Array.isArray(savepoint)
+      && Array.isArray(savepoint.hypotheses)
+      && savepoint.hypotheses.every((s) => typeof s === 'string')
+      && Array.isArray(savepoint.pendingDecisions)
+      && savepoint.pendingDecisions.every((s) => typeof s === 'string')
+      && typeof savepoint.nextStep === 'string'
+      && savepoint.nextStep.trim() !== '';
+    if (!valid) {
+      throw err('INVALID_VALUE',
+        'savepoint does not carry a resumable summary');
+    }
+    hypotheses = savepoint.hypotheses;
+    pendingDecisions = savepoint.pendingDecisions;
+    nextStep = savepoint.nextStep;
+    source = 'savepoint';
+  }
+  let usage = null;
+  if (resume !== null) {
+    const ok = resume !== null && typeof resume === 'object'
+      && resume.session !== null && typeof resume.session === 'object'
+      && isRecordUUID(resume.session.id)
+      && resume.usage !== null && typeof resume.usage === 'object'
+      && Number.isInteger(resume.usage.used)
+      && Number.isInteger(resume.usage.limit);
+    if (!ok) {
+      throw err('INVALID_VALUE',
+        'resume must be the output of resumeSession');
+    }
+    usage = {
+      sessionId: resume.session.id,
+      used: resume.usage.used,
+      limit: resume.usage.limit,
+      remaining: resume.usage.remaining,
+      tokenUsage: resume.usage.tokenUsage ?? null,
+    };
+    source = source === 'savepoint' ? 'savepoint+session' : 'session';
+  }
+  return {
+    schemaVersion: 1,
+    source,
+    title: mapped.summary.title,
+    summary: mapped.summary.summary,
+    hypotheses: [...hypotheses],
+    pendingDecisions: [...pendingDecisions],
+    nextStep,
+    learnings: mapped.summary.learnings.map((l) => ({ ...l })),
+    budget: { ...mapped.summary.budget },
+    usage,
+    ecc: { ...mapped.ecc },
+  };
 }
