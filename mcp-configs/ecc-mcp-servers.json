@@ -1,0 +1,593 @@
+{
+  "schemaVersion": 1,
+  "kind": "mcp-server-inventory",
+  "provenance": {
+    "source": "affaan-m/ECC",
+    "repository": "https://github.com/affaan-m/ECC",
+    "ref": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+    "sourceFiles": [
+      {
+        "path": "mcp-configs/mcp-servers.json",
+        "bytes": 12425,
+        "sha256": "f2ee1f7cce2ec842180e03cfc64e0d9024e26d4a56c753ad046b9f931ae1d174"
+      },
+      {
+        "path": ".mcp.json",
+        "bytes": 132,
+        "sha256": "dcba600bfb519438e259c9670bd465157418bcb85bc71abb3f586d8c27dbb288"
+      }
+    ],
+    "license": "MIT",
+    "copyright": "Copyright (c) 2026 Affaan Mustafa",
+    "normalization": "env/headers keep KEY NAMES only, never values; descriptions are upstream text kept verbatim for review; ECC order preserved",
+    "execution": "never: this file is declarative data; reading it starts, installs, registers or connects nothing"
+  },
+  "defaultConnector": "chrome-devtools",
+  "upstreamNotes": {
+    "usage": "Copy the servers you need to your ~/.claude.json mcpServers section",
+    "env_vars": "Replace YOUR_*_HERE placeholders with actual values",
+    "disabling": "Use ECC_DISABLED_MCPS=github,context7,... to disable bundled ECC MCPs during install/sync, or use disabledMcpServers in project config for per-project overrides",
+    "context_warning": "Keep under 10 MCPs enabled to preserve context window"
+  },
+  "servers": [
+    {
+      "id": "chrome-devtools",
+      "source": ".mcp.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "chrome-devtools-mcp@1.10.1"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": null
+    },
+    {
+      "id": "nexus",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "nexus",
+        "args": [
+          "mcp"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Local cost/privacy proxy - query your own usage & savings, route to the cheapest capable model, and mask secrets/PII before egress (nexus_stats, nexus_savings, nexus_recent, nexus_providers, nexus_cost_breakdown)"
+    },
+    {
+      "id": "ito-compute",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "/absolute/path/to/ito-cloud-runtime/cli/ito-compute-cli/dist/bin/ito-mcp.js"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Opt-in local Itô compute MCP. The canonical package is unpublished and must be built from Ito-Markets/ito-cloud-runtime/cli/ito-compute-cli. Exposes ito_auth, ito_find, ito_status, and ito_accept. ito_auth validates existing credentials; it does not start device login. Use ecc ito login [--no-browser] for device authorization, which stores tokens in macOS Keychain by default; explicit file fallback must retain owner-only settings. ECC itself performs no browser automation. ITO_API_KEY is forwarded directly to auth, find, status, and accept when configured; ITO_AUTH_MODE=legacy is not required."
+    },
+    {
+      "id": "jira",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "uvx",
+        "args": [
+          "mcp-atlassian==0.21.0"
+        ]
+      },
+      "envKeys": [
+        "JIRA_API_TOKEN",
+        "JIRA_EMAIL",
+        "JIRA_URL"
+      ],
+      "headerKeys": [],
+      "description": "Jira issue tracking — search, create, update, comment, transition issues"
+    },
+    {
+      "id": "github",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-github"
+        ]
+      },
+      "envKeys": [
+        "GITHUB_PERSONAL_ACCESS_TOKEN"
+      ],
+      "headerKeys": [],
+      "description": "GitHub operations - PRs, issues, repos"
+    },
+    {
+      "id": "firecrawl",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "firecrawl-mcp"
+        ]
+      },
+      "envKeys": [
+        "FIRECRAWL_API_KEY"
+      ],
+      "headerKeys": [],
+      "description": "Web scraping and crawling"
+    },
+    {
+      "id": "supabase",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@supabase/mcp-server-supabase@latest",
+          "--project-ref=YOUR_PROJECT_REF"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Supabase database operations"
+    },
+    {
+      "id": "ecc-memory-vault",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "ecc-memory-mcp",
+        "args": []
+      },
+      "envKeys": [
+        "ECC_MEMORY_HARNESS"
+      ],
+      "headerKeys": [],
+      "description": "Opt-in local ECC Memory Vault shared by Claude, Codex, Hermes, Cursor, OpenCode, and other MCP clients. Replace ECC_MEMORY_HARNESS with this server's lowercase identity; callers cannot override it. Normal search recall is active project+team memory. To permit explicitly requested user scope, the operator may also set ECC_MEMORY_ALLOW_USER_SCOPE=1. Writes are create-only and always unreviewed. Install ECC globally or make its bin available on PATH. Not enabled by default."
+    },
+    {
+      "id": "memory",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-memory"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Persistent memory across sessions"
+    },
+    {
+      "id": "omega-memory",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "uvx",
+        "args": [
+          "omega-memory",
+          "serve"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Persistent agent memory with semantic search, multi-agent coordination, and knowledge graphs — run via uvx (richer than the basic memory store)"
+    },
+    {
+      "id": "longhand",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "longhand",
+        "args": [
+          "mcp-server"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Lossless Claude Code session history — indexes raw tool calls, file edits, and thinking blocks from ~/.claude/projects/*.jsonl into local SQLite + ChromaDB before Claude Code rotates them. Complements memory/omega-memory (synthesized) with verbatim recall. Install: pip install longhand && longhand setup"
+    },
+    {
+      "id": "deja-vu",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@vshulcz/deja-vu@0.24.0",
+          "mcp"
+        ]
+      },
+      "envKeys": [
+        "DEJA_OFFLINE"
+      ],
+      "headerKeys": [],
+      "description": "Opt-in recall over local coding-session transcripts, including older sessions and other projects. Index persists under ~/.cache/deja; recalled text is sent to the connected model. Enable only with permission to read those histories; configure source/project exclusions for private sessions. Reviewed package version is pinned and offline mode is set. No LLM, embeddings or API key required by the local index. Not enabled by default."
+    },
+    {
+      "id": "sequential-thinking",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-sequential-thinking"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Chain-of-thought reasoning"
+    },
+    {
+      "id": "vercel",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://mcp.vercel.com"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Vercel deployments and projects"
+    },
+    {
+      "id": "railway",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@railway/mcp-server"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Railway deployments"
+    },
+    {
+      "id": "cloudflare-docs",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://docs.mcp.cloudflare.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Cloudflare documentation search"
+    },
+    {
+      "id": "cloudflare-workers-builds",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://builds.mcp.cloudflare.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Cloudflare Workers builds"
+    },
+    {
+      "id": "cloudflare-workers-bindings",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://bindings.mcp.cloudflare.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Cloudflare Workers bindings"
+    },
+    {
+      "id": "cloudflare-observability",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://observability.mcp.cloudflare.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Cloudflare observability/logs"
+    },
+    {
+      "id": "clickhouse",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://mcp.clickhouse.cloud/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "ClickHouse analytics queries"
+    },
+    {
+      "id": "exa-web-search",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "exa-mcp-server"
+        ]
+      },
+      "envKeys": [
+        "EXA_API_KEY"
+      ],
+      "headerKeys": [],
+      "description": "Web search, research, and data ingestion via Exa API — prefer task-scoped use for broader research after GitHub search and primary docs"
+    },
+    {
+      "id": "parallel-search",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://search.parallel.ai/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Parallel Web Search — LLM-optimized web_search and web_fetch tools that take an objective + queries and return citation-backed excerpts in a single call (replaces multiple keyword searches). Works key-free for anonymous use. For higher rate limits, add a headers block: { \"Authorization\": \"Bearer <redacted-placeholder>\" } using a key from platform.parallel.ai."
+    },
+    {
+      "id": "arcmira",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://mcp.arcmira.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [
+        "Authorization"
+      ],
+      "description": "YouTube transcript search and monitoring for your AI: exact quotes, full transcripts and speakers. Needs an Arcmira API key, or drop the headers block on hosts that sign in with MCP OAuth."
+    },
+    {
+      "id": "context7",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@upstash/context7-mcp@latest"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Live documentation lookup — use with /docs command and documentation-lookup skill (resolve-library-id, query-docs)."
+    },
+    {
+      "id": "codescene",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@codescene/codehealth-mcp"
+        ]
+      },
+      "envKeys": [
+        "CS_ACCESS_TOKEN"
+      ],
+      "headerKeys": [],
+      "description": "Optional. CodeScene Code Health MCP (community skill: codehealth-mcp). Not enabled by default — copy only if you opt in. Requires your own CS_ACCESS_TOKEN (no bundled credentials). See skills/codehealth-mcp/SKILL.md for data boundaries and failure behavior."
+    },
+    {
+      "id": "magic",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@magicuidesign/mcp@latest"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Magic UI components"
+    },
+    {
+      "id": "memxus",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://mcp.memxus.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [
+        "Authorization"
+      ],
+      "description": "Universal persistent memory across Claude Code, Cursor, Gemini CLI and any AI tool — save context once, auto-recalled in every session. Note: review stored memories before use in production agents to avoid prompt-injection via memory-poisoning. Free at memxus.com"
+    },
+    {
+      "id": "filesystem",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-filesystem",
+          "/path/to/your/projects"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Filesystem operations (set your path)"
+    },
+    {
+      "id": "playwright",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@playwright/mcp",
+          "--browser",
+          "chrome"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Browser automation and testing via Playwright"
+    },
+    {
+      "id": "fal-ai",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "fal-ai-mcp-server"
+        ]
+      },
+      "envKeys": [
+        "FAL_KEY"
+      ],
+      "headerKeys": [],
+      "description": "AI image/video/audio generation via fal.ai models"
+    },
+    {
+      "id": "browserbase",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@browserbasehq/mcp-server-browserbase"
+        ]
+      },
+      "envKeys": [
+        "BROWSERBASE_API_KEY"
+      ],
+      "headerKeys": [],
+      "description": "Cloud browser sessions via Browserbase"
+    },
+    {
+      "id": "browser-use",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://api.browser-use.com/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [
+        "x-browser-use-api-key"
+      ],
+      "description": "AI browser agent for web tasks"
+    },
+    {
+      "id": "devfleet",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "http://localhost:18801/mcp"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Multi-agent orchestration — dispatch parallel Claude Code agents in isolated worktrees. Plan projects, auto-chain missions, read structured reports. Repo: https://github.com/LEC-AI/claude-devfleet"
+    },
+    {
+      "id": "token-optimizer",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "token-optimizer-mcp"
+        ]
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Token optimization for 95%+ context reduction via content deduplication and compression"
+    },
+    {
+      "id": "laraplugins",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "http",
+        "url": "https://laraplugins.io/mcp/plugins"
+      },
+      "envKeys": [],
+      "headerKeys": [],
+      "description": "Laravel plugin discovery — search packages by keyword, health score, Laravel/PHP version compatibility. Use with laravel-plugin-discovery skill."
+    },
+    {
+      "id": "confluence",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "confluence-mcp-server"
+        ]
+      },
+      "envKeys": [
+        "CONFLUENCE_API_TOKEN",
+        "CONFLUENCE_BASE_URL",
+        "CONFLUENCE_EMAIL"
+      ],
+      "headerKeys": [],
+      "description": "Confluence Cloud integration — search pages, retrieve content, explore spaces"
+    },
+    {
+      "id": "evalview",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "python3",
+        "args": [
+          "-m",
+          "evalview",
+          "mcp",
+          "serve"
+        ]
+      },
+      "envKeys": [
+        "OPENAI_API_KEY"
+      ],
+      "headerKeys": [],
+      "description": "AI agent regression testing — snapshot behavior, detect regressions in tool calls and output quality. 8 tools: create_test, run_snapshot, run_check, list_tests, validate_skill, generate_skill_tests, run_skill_test, generate_visual_report. API key optional — deterministic checks (tool diff, output hash) work without it. Install: pip install \"evalview>=0.5,<1\""
+    },
+    {
+      "id": "mnemosyne-os",
+      "source": "mcp-configs/mcp-servers.json",
+      "launch": {
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "-p",
+          "@mnemosyne_os/mcp@2.4.0",
+          "mnemosyne-mcp"
+        ]
+      },
+      "envKeys": [
+        "MNEMO_DEFAULT_VAULT",
+        "MNEMO_VAULTS"
+      ],
+      "headerKeys": [],
+      "description": "Opt-in Mnemosyne OS desktop-app memory and dashboard. Replace MNEMO_VAULTS with approved vault names before enabling; the app ingests selected folders into persistent vaults, and memory_ingest can save content for later agents. Vault scope does not restrict session tools, which read local coding-agent transcripts. Review folder and transcript access before enabling. Memory tools use the app at ws://127.0.0.1:7799. Tool results, including private memory and session data, go to the MCP client and its model provider. Version 2.4.0 adds mnemosyne_telegram_send, which uploads a local media or PDF file to the Telegram chat configured in the app, and on macOS mnemosyne_mac_update_install, which downloads the latest GitHub release and replaces the installed app; require client approval for both, or deny them if unused. Not enabled by default."
+    }
+  ]
+}
