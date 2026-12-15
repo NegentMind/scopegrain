@@ -17,7 +17,7 @@ import {
 } from '../core/paths.mjs';
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
-import { loadLimits } from '../core/policy.mjs';
+import { GATE_COVERAGE_DEFAULT, loadLimits } from '../core/policy.mjs';
 
 // Hosts whose native pre-edit interception surface has a documented,
 // machine-decidable contract. The scope is deliberately edit-class only:
@@ -1124,5 +1124,449 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
     ...proposal,
     merge: 'owner installs or merges the proposal explicitly; the harness '
       + 'never writes shared host configuration without consent',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ECC hook profile matrix (task 604): the declarative translation of ECC hook
+// profiles (off/minimal/standard/strict, --enable-hooks/--no-hooks) onto the
+// Scopegrain model - a consented per-host edit-class gate, an owner-declared
+// hooks policy and an explicit decision before any hook runtime could exist.
+// The matrix is DATA (policy/ecc-hook-profiles.json) pinned to an ECC ref that
+// is treated as untrusted content: this module never copies, installs or runs
+// an ECC hook. `eccHookProjection` only derives what a profile would mean for
+// one host; the sole runtime consumer would be 606, and it cannot materialize
+// anything until 605 decides coverage, 606 implements it and the owner
+// consents through `host activate --gate-only --apply`.
+// ---------------------------------------------------------------------------
+const ECC_POLICY_REL = 'policy/ecc-hook-profiles.json';
+export const ECC_HOOK_PROFILES = Object.freeze([
+  'off', 'minimal', 'standard', 'strict',
+]);
+const ECC_CLASS_IDS = Object.freeze([
+  'gate-edit-class', 'declarative-record', 'out-of-scope', 'future-runtime',
+]);
+const ECC_ACTIVATIONS = new Set(['consent', 'manual', 'documented-only']);
+// Closed set of effects an ECC install control may have on Scopegrain: none
+// of them enables anything. Consent is always a separate, explicit decision.
+const ECC_INSTALL_EFFECTS = new Set([
+  'confirm-intent-only', 'same-as-off', 'no-effect', 'profile-alias',
+  'never-read',
+]);
+const ECC_GATE_KINDS = new Set([
+  'hook-gate', 'hook-gate-bridge', 'hook-gate-manual',
+  'declarative-approval-policy',
+]);
+// The six capability groups ECC discloses before its hook runtime is enabled
+// (scripts/lib/install/hook-consent.js at the pinned ref).
+const ECC_CAPABILITY_IDS = Object.freeze([
+  'automatic-source-writes',
+  'command-rewrite-and-process-control',
+  'transcript-derived-llm-egress',
+  'mcp-network-and-process-activity',
+  'automatic-permission-gates',
+  'session-observation-and-cost-records',
+]);
+const ECC_CONTROL_IDS = Object.freeze([
+  '--enable-hooks', '--no-hooks', '--consent-hooks', '--hooks',
+  '--claude-hooks', 'ECC_HOOKS_ENABLED', 'ECC_HOOK_PROFILE',
+  'ECC_DISABLED_HOOKS',
+]);
+const ECC_SHA_RE = /^[0-9a-f]{40}$/;
+const ECC_TASK_REF_RE = /^\d{3}$/;
+
+function eccBad(message) {
+  return err('POLICY_MALFORMED', `ECC hook profile matrix: ${message}`);
+}
+
+function eccObject(value, label, keys) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw eccBad(`${label} must be an object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!keys.includes(key)) throw eccBad(`${label} has unknown key '${key}'`);
+  }
+  for (const key of keys) {
+    if (!Object.hasOwn(value, key)) throw eccBad(`${label} is missing '${key}'`);
+  }
+}
+
+function eccString(value, label) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw eccBad(`${label} must be a non-empty string`);
+  }
+  return value;
+}
+
+function eccStringList(value, label) {
+  if (!Array.isArray(value) || value.length === 0
+      || !value.every((v) => typeof v === 'string' && v.trim() !== '')
+      || new Set(value).size !== value.length) {
+    throw eccBad(`${label} must be unique non-empty strings`);
+  }
+  return value;
+}
+
+function eccCanonicalRel(value, label) {
+  if (typeof value !== 'string') throw eccBad(`${label} must be a string`);
+  try {
+    toCanonicalRelative(value, label);
+  } catch {
+    throw eccBad(`${label} is not a canonical project-relative path: '${value}'`);
+  }
+  return value;
+}
+
+function validateEccHookProfileMatrix(doc) {
+  eccObject(doc, 'matrix', ['schemaVersion', 'source', 'authority', 'classes',
+    'runtimeGate', 'profiles', 'installControls', 'capabilities', 'hosts',
+    'events']);
+  if (doc.schemaVersion !== 1) throw eccBad('schemaVersion must be 1');
+
+  // Provenance: the ECC ref is pinned, treated as untrusted content and never
+  // executed. File paths stay canonical relative strings - they are labels of
+  // what was read, never filesystem targets for Scopegrain to open.
+  eccObject(doc.source, 'source',
+    ['repo', 'ref', 'trust', 'execution', 'files', 'measured']);
+  if (!/^https:\/\/[^\s]+$/.test(doc.source.repo)) {
+    throw eccBad('source.repo must be an https URL');
+  }
+  if (!ECC_SHA_RE.test(doc.source.ref)) {
+    throw eccBad('source.ref must be a 40-hex commit SHA pin');
+  }
+  if (doc.source.trust !== 'untrusted-content') {
+    throw eccBad("source.trust must be 'untrusted-content'");
+  }
+  if (doc.source.execution !== 'never') {
+    throw eccBad("source.execution must be 'never'");
+  }
+  eccStringList(doc.source.files, 'source.files');
+  for (const rel of doc.source.files) eccCanonicalRel(rel, 'source.files entry');
+  eccObject(doc.source.measured, 'source.measured',
+    ['claudeCodeCommandHooks', 'cursorHookEvents', 'hookCapabilityGroups']);
+  for (const [key, value] of Object.entries(doc.source.measured)) {
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      throw eccBad(`source.measured.${key} must be a positive integer`);
+    }
+  }
+  if (doc.source.measured.hookCapabilityGroups !== ECC_CAPABILITY_IDS.length) {
+    throw eccBad('source.measured.hookCapabilityGroups must match the '
+      + `declared capability table (${ECC_CAPABILITY_IDS.length})`);
+  }
+
+  if (doc.authority !== 'scopegrain-decides-ecc-never-authorizes') {
+    throw eccBad("authority must be 'scopegrain-decides-ecc-never-authorizes'");
+  }
+
+  eccObject(doc.classes, 'classes', ECC_CLASS_IDS);
+  for (const id of ECC_CLASS_IDS) eccString(doc.classes[id], `classes.${id}`);
+
+  // Runtime gate: a hook runtime is a claim this harness cannot make today.
+  eccObject(doc.runtimeGate, 'runtimeGate',
+    ['installed', 'decision', 'requires', 'consentCommand', 'never']);
+  if (doc.runtimeGate.installed !== false) {
+    throw eccBad('runtimeGate.installed must be false: no hook runtime exists '
+      + 'until 605/606 decide and the owner consents');
+  }
+  if (doc.runtimeGate.decision !== 'mandatory-before-materialization') {
+    throw eccBad("runtimeGate.decision must be 'mandatory-before-materialization'");
+  }
+  const requires = eccStringList(doc.runtimeGate.requires, 'runtimeGate.requires');
+  if (!requires.every((r) => ECC_TASK_REF_RE.test(r))) {
+    throw eccBad('runtimeGate.requires entries must be three-digit task refs');
+  }
+  for (const id of ['605', '606']) {
+    if (!requires.includes(id)) {
+      throw eccBad(`runtimeGate.requires must include ${id}`);
+    }
+  }
+  if (typeof doc.runtimeGate.consentCommand !== 'string'
+      || !doc.runtimeGate.consentCommand.includes('--gate-only')
+      || !doc.runtimeGate.consentCommand.includes('--apply')) {
+    throw eccBad('runtimeGate.consentCommand must be the explicit '
+      + 'host activate --gate-only --apply form');
+  }
+  eccStringList(doc.runtimeGate.never, 'runtimeGate.never');
+
+  // Profiles: the ECC profile selects which ECC hooks run; it never selects
+  // Scopegrain coverage (that is operation-limits.gateCoverage + 605) and it
+  // never installs a runtime.
+  eccObject(doc.profiles, 'profiles', ECC_HOOK_PROFILES);
+  for (const name of ECC_HOOK_PROFILES) {
+    const p = doc.profiles[name];
+    eccObject(p, `profiles.${name}`, ['ecc', 'sg']);
+    eccObject(p.ecc, `profiles.${name}.ecc`, ['hooksEnabled', 'profile']);
+    if (typeof p.ecc.hooksEnabled !== 'boolean') {
+      throw eccBad(`profiles.${name}.ecc.hooksEnabled must be boolean`);
+    }
+    if (!['minimal', 'standard', 'strict'].includes(p.ecc.profile)) {
+      throw eccBad(`profiles.${name}.ecc.profile must be minimal|standard|strict`);
+    }
+    if (name === 'off' && p.ecc.hooksEnabled !== false) {
+      throw eccBad('profiles.off.ecc.hooksEnabled must be false');
+    }
+    if (name !== 'off'
+        && (p.ecc.hooksEnabled !== true || p.ecc.profile !== name)) {
+      throw eccBad(`profiles.${name}.ecc must be enabled with profile '${name}'`);
+    }
+    eccObject(p.sg, `profiles.${name}.sg`,
+      ['gate', 'consent', 'hooksPolicy', 'runtime', 'widens']);
+    if (name === 'off' && p.sg.gate !== 'none') {
+      throw eccBad('profiles.off must project no gate: no hooks, no gate');
+    }
+    if (!['none', 'edit-class'].includes(p.sg.gate)) {
+      throw eccBad(`profiles.${name}.sg.gate must be none|edit-class`);
+    }
+    if (!['not-requested', 'required'].includes(p.sg.consent)) {
+      throw eccBad(`profiles.${name}.sg.consent must be not-requested|required`);
+    }
+    if ((p.sg.gate === 'none') !== (p.sg.consent === 'not-requested')) {
+      throw eccBad(`profiles.${name}.sg.consent must be required exactly when `
+        + 'a gate is projected');
+    }
+    if (p.sg.hooksPolicy !== 'owner-declared-only') {
+      throw eccBad(`profiles.${name}.sg.hooksPolicy must be owner-declared-only: `
+        + 'an ECC profile never writes policy/hooks.json');
+    }
+    if (p.sg.runtime !== 'none') {
+      throw eccBad(`profiles.${name}.sg.runtime must be none: no hook runtime `
+        + 'exists (605/606)');
+    }
+    if (p.sg.widens !== false) {
+      throw eccBad(`profiles.${name}.sg.widens must be false: an ECC profile `
+        + 'never widens Scopegrain gate coverage');
+    }
+  }
+
+  // Install controls: every effect is non-enabling by construction.
+  eccObject(doc.installControls, 'installControls', ECC_CONTROL_IDS);
+  for (const name of ECC_CONTROL_IDS) {
+    const c = doc.installControls[name];
+    eccObject(c, `installControls['${name}']`, ['ecc', 'sg', 'note']);
+    eccString(c.ecc, `installControls['${name}'].ecc`);
+    eccString(c.note, `installControls['${name}'].note`);
+    if (!ECC_INSTALL_EFFECTS.has(c.sg)) {
+      throw eccBad(`installControls['${name}'].sg must be one of `
+        + `${[...ECC_INSTALL_EFFECTS].join('|')}`);
+    }
+  }
+  if (doc.installControls['--enable-hooks'].sg !== 'confirm-intent-only') {
+    throw eccBad("installControls['--enable-hooks'].sg must be "
+      + "'confirm-intent-only': it never replaces the explicit consent");
+  }
+  if (doc.installControls['--no-hooks'].sg !== 'same-as-off') {
+    throw eccBad("installControls['--no-hooks'].sg must be 'same-as-off'");
+  }
+  for (const env of ['ECC_HOOKS_ENABLED', 'ECC_HOOK_PROFILE',
+    'ECC_DISABLED_HOOKS']) {
+    if (doc.installControls[env].sg !== 'never-read') {
+      throw eccBad(`installControls['${env}'].sg must be 'never-read'`);
+    }
+  }
+
+  // Capability groups: exactly one may reach the SG gate, and it is the
+  // permission-gate group; everything else is record or out of scope.
+  eccObject(doc.capabilities, 'capabilities', ECC_CAPABILITY_IDS);
+  let gatedCapabilities = 0;
+  for (const id of ECC_CAPABILITY_IDS) {
+    const c = doc.capabilities[id];
+    eccObject(c, `capabilities.${id}`, ['sgClass', 'ownerTask', 'note']);
+    if (!['gate-edit-class', 'declarative-record', 'out-of-scope']
+      .includes(c.sgClass)) {
+      throw eccBad(`capabilities.${id}.sgClass is not a closed class`);
+    }
+    if (c.ownerTask !== null
+        && !(typeof c.ownerTask === 'string'
+          && ECC_TASK_REF_RE.test(c.ownerTask))) {
+      throw eccBad(`capabilities.${id}.ownerTask must be null or a task ref`);
+    }
+    eccString(c.note, `capabilities.${id}.note`);
+    if (c.sgClass === 'gate-edit-class') gatedCapabilities += 1;
+  }
+  if (gatedCapabilities !== 1
+      || doc.capabilities['automatic-permission-gates'].sgClass
+        !== 'gate-edit-class') {
+    throw eccBad('exactly the permission-gate capability group may map to '
+      + 'the SG edit-class gate');
+  }
+
+  // Hosts: one closed row per known host. Consent activation is only where a
+  // native pre-edit surface exists (GATE_HOSTS); manual proposals only where
+  // gateProposal has a surface; everything else stays documented-only.
+  eccObject(doc.hosts, 'hosts', KNOWN_HOSTS);
+  for (const host of KNOWN_HOSTS) {
+    const h = doc.hosts[host];
+    eccObject(h, `hosts.${host}`,
+      ['gateArtifacts', 'destinations', 'activation', 'command']);
+    if (!Array.isArray(h.gateArtifacts)
+        || !h.gateArtifacts.every((k) => ECC_GATE_KINDS.has(k))
+        || new Set(h.gateArtifacts).size !== h.gateArtifacts.length) {
+      throw eccBad(`hosts.${host}.gateArtifacts must be unique known kinds`);
+    }
+    if (h.destinations === null || typeof h.destinations !== 'object'
+        || Array.isArray(h.destinations)) {
+      throw eccBad(`hosts.${host}.destinations must be an object`);
+    }
+    for (const [key, rel] of Object.entries(h.destinations)) {
+      if (!['bridge', 'config'].includes(key)) {
+        throw eccBad(`hosts.${host}.destinations has unknown key '${key}'`);
+      }
+      eccCanonicalRel(rel, `hosts.${host}.destinations.${key}`);
+    }
+    if (!ECC_ACTIVATIONS.has(h.activation)) {
+      throw eccBad(`hosts.${host}.activation must be `
+        + `${[...ECC_ACTIVATIONS].join('|')}`);
+    }
+    if (h.activation === 'consent') {
+      if (!h.gateArtifacts.includes('hook-gate')
+          || !h.gateArtifacts.includes('hook-gate-bridge')
+          || h.destinations.bridge === undefined
+          || h.destinations.config === undefined) {
+        throw eccBad(`hosts.${host} must declare the gate, its bridge and both `
+          + 'destinations');
+      }
+      if (typeof h.command !== 'string' || !h.command.includes('--gate-only')
+          || !h.command.includes('--apply')) {
+        throw eccBad(`hosts.${host}.command must be the explicit `
+          + 'host activate --gate-only --apply form');
+      }
+    } else if (h.activation === 'manual') {
+      if (h.gateArtifacts.length === 0) {
+        throw eccBad(`hosts.${host} manual proposal must declare an artifact`);
+      }
+      if (typeof h.command !== 'string' || !h.command.includes('host gate')) {
+        throw eccBad(`hosts.${host}.command must be a host gate proposal`);
+      }
+    } else if (h.gateArtifacts.length !== 0
+        || Object.keys(h.destinations).length !== 0 || h.command !== null) {
+      throw eccBad(`hosts.${host} documented-only row must declare nothing`);
+    }
+  }
+  const consentHosts = KNOWN_HOSTS.filter(
+    (host) => doc.hosts[host].activation === 'consent');
+  if (consentHosts.length !== GATE_HOSTS.length
+      || !GATE_HOSTS.every((host) => consentHosts.includes(host))) {
+    throw eccBad('consent activation must cover exactly the gate hosts: '
+      + GATE_HOSTS.join(', '));
+  }
+  for (const host of [...SURFACES].filter((h) => !GATE_HOSTS.includes(h))) {
+    if (doc.hosts[host].activation !== 'manual') {
+      throw eccBad(`hosts.${host} must stay a manual proposal`);
+    }
+  }
+  for (const host of KNOWN_HOSTS) {
+    if (!GATE_HOSTS.includes(host) && !SURFACES.has(host)
+        && doc.hosts[host].activation !== 'documented-only') {
+      throw eccBad(`hosts.${host} must stay documented-only: no verified `
+        + 'pre-action surface');
+    }
+  }
+
+  // Events: every ECC hook event is classified, counts match the measured
+  // totals, and only the edit-class pre-tool event reaches the SG gate.
+  eccObject(doc.events, 'events', ['claudeCode', 'cursor']);
+  const gateEvents = [];
+  for (const group of ['claudeCode', 'cursor']) {
+    const g = doc.events[group];
+    eccObject(g, `events.${group}`, ['posture', 'events']);
+    eccString(g.posture, `events.${group}.posture`);
+    if (g.events === null || typeof g.events !== 'object'
+        || Array.isArray(g.events) || Object.keys(g.events).length === 0) {
+      throw eccBad(`events.${group}.events must be a non-empty object`);
+    }
+    let total = 0;
+    for (const [name, e] of Object.entries(g.events)) {
+      eccObject(e, `events.${group}.${name}`,
+        ['entries', 'class', 'sgCounterpart']);
+      if (!Number.isSafeInteger(e.entries) || e.entries <= 0) {
+        throw eccBad(`events.${group}.${name}.entries must be a positive integer`);
+      }
+      if (!ECC_CLASS_IDS.includes(e.class)) {
+        throw eccBad(`events.${group}.${name}.class is not a closed class`);
+      }
+      if (e.class === 'future-runtime') {
+        throw eccBad(`events.${group}.${name}: future-runtime is reserved until `
+          + '605/606 decide');
+      }
+      eccString(e.sgCounterpart, `events.${group}.${name}.sgCounterpart`);
+      if (e.class === 'gate-edit-class') gateEvents.push(`${group}.${name}`);
+      total += e.entries;
+    }
+    const measured = group === 'claudeCode'
+      ? doc.source.measured.claudeCodeCommandHooks
+      : doc.source.measured.cursorHookEvents;
+    if (total !== measured) {
+      throw eccBad(`events.${group} declares ${total} entries but `
+        + `source.measured says ${measured}`);
+    }
+  }
+  if (gateEvents.length !== 1 || gateEvents[0] !== 'claudeCode.PreToolUse') {
+    throw eccBad('only the PreToolUse edit-class event may map to the SG gate');
+  }
+}
+
+export function loadEccHookProfileMatrix({ installRoot = INSTALL_ROOT } = {}) {
+  const abs = resolveInside(installRoot, ECC_POLICY_REL,
+    'ECC hook profile matrix');
+  const st = lstatOrNull(abs);
+  if (!st || st.isSymbolicLink() || !st.isFile()) {
+    throw err('POLICY_MALFORMED', `${ECC_POLICY_REL} missing`);
+  }
+  const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('POLICY_MALFORMED', `${ECC_POLICY_REL} exceeds document limit`);
+  }
+  const text = decodeUtf8Strict(
+    limited.content, 'POLICY_MALFORMED', 'ECC hook profile matrix');
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw err('POLICY_MALFORMED', `${ECC_POLICY_REL} is not valid JSON`);
+  }
+  validateEccHookProfileMatrix(doc);
+  return doc;
+}
+
+// Derives what one ECC profile means for one host. `consent` is the owner's
+// explicit decision and defaults to false: nothing is ever inferred from the
+// ECC profile, the ECC flags or the presence of ECC hooks on disk. Even with
+// consent, `runtime.installed` stays false (605/606 own that), and a host
+// whose activation is manual or documented-only never materializes a gate
+// through this projection.
+export function eccHookProjection({
+  profile, host, consent = false, installRoot = INSTALL_ROOT,
+} = {}) {
+  const matrix = loadEccHookProfileMatrix({ installRoot });
+  if (typeof profile !== 'string' || !Object.hasOwn(matrix.profiles, profile)) {
+    throw err('INVALID_VALUE', `unknown ECC hook profile '${String(profile)}'; `
+      + `known: ${ECC_HOOK_PROFILES.join(', ')}`);
+  }
+  if (typeof host !== 'string' || !KNOWN_HOSTS.includes(host)
+      || !Object.hasOwn(matrix.hosts, host)) {
+    throw err('UNKNOWN_HOST',
+      `unknown host '${String(host)}'; known: ${KNOWN_HOSTS.join(', ')}`);
+  }
+  if (typeof consent !== 'boolean') {
+    throw err('INVALID_VALUE',
+      'consent must be boolean: an explicit owner decision, never inferred');
+  }
+  const posture = matrix.profiles[profile].sg;
+  const hostRow = matrix.hosts[host];
+  const materializes = consent && posture.gate === 'edit-class'
+    && hostRow.activation === 'consent';
+  return {
+    profile,
+    host,
+    consent: consent ? 'granted' : 'not-granted',
+    gate: posture.gate,
+    coverage: loadLimits({ policyDir: path.join(installRoot, 'policy') })
+      .gateCoverage ?? GATE_COVERAGE_DEFAULT,
+    activation: hostRow.activation,
+    artifacts: posture.gate === 'none' ? [] : [...hostRow.gateArtifacts],
+    destinations: materializes ? { ...hostRow.destinations } : {},
+    materializes,
+    runtime: { installed: false, requires: [...matrix.runtimeGate.requires] },
+    authority: 'scopegrain',
   };
 }

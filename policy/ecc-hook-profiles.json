@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repo": "https://github.com/affaan-m/ECC",
+    "ref": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+    "trust": "untrusted-content",
+    "execution": "never",
+    "files": [
+      "hooks/hooks.json",
+      "hooks/hooks.metadata.json",
+      ".cursor/hooks.json",
+      "scripts/lib/hook-flags.js",
+      "scripts/lib/claude-plugin-setup.js",
+      "scripts/lib/install/hook-consent.js",
+      "scripts/install-apply.js",
+      "scripts/setup.js"
+    ],
+    "measured": {
+      "claudeCodeCommandHooks": 28,
+      "cursorHookEvents": 15,
+      "hookCapabilityGroups": 6
+    }
+  },
+  "authority": "scopegrain-decides-ecc-never-authorizes",
+  "classes": {
+    "gate-edit-class": "Pre-action on edit-class tools: Scopegrain serves it through `task gate` plus consented host gate artifacts; the ECC command is never copied or run.",
+    "declarative-record": "Advisory or bookkeeping: Scopegrain serves it as data (policy/hooks.json before/after entry, activity/worklog/session/journal record); the harness never executes it.",
+    "out-of-scope": "Pre-action on shell, MCP, read-class or OS surfaces, process control, source writes or notifications: no Scopegrain counterpart today; 605 decides coverage and 606 any runtime.",
+    "future-runtime": "Reserved for a host runtime hook that delegates to `task gate`; unusable until 605 decides coverage, 606 implements it and the owner consents. No ECC event maps here yet."
+  },
+  "runtimeGate": {
+    "installed": false,
+    "decision": "mandatory-before-materialization",
+    "requires": ["605", "606"],
+    "consentCommand": "scopegrain host activate --project <root> --host <host> --gate-only --apply",
+    "never": [
+      "execute an ECC hook command, script or plugin",
+      "install an ECC hook runtime",
+      "treat ECC hook consent as Scopegrain consent"
+    ]
+  },
+  "profiles": {
+    "off": {
+      "ecc": { "hooksEnabled": false, "profile": "standard" },
+      "sg": {
+        "gate": "none",
+        "consent": "not-requested",
+        "hooksPolicy": "owner-declared-only",
+        "runtime": "none",
+        "widens": false
+      }
+    },
+    "minimal": {
+      "ecc": { "hooksEnabled": true, "profile": "minimal" },
+      "sg": {
+        "gate": "edit-class",
+        "consent": "required",
+        "hooksPolicy": "owner-declared-only",
+        "runtime": "none",
+        "widens": false
+      }
+    },
+    "standard": {
+      "ecc": { "hooksEnabled": true, "profile": "standard" },
+      "sg": {
+        "gate": "edit-class",
+        "consent": "required",
+        "hooksPolicy": "owner-declared-only",
+        "runtime": "none",
+        "widens": false
+      }
+    },
+    "strict": {
+      "ecc": { "hooksEnabled": true, "profile": "strict" },
+      "sg": {
+        "gate": "edit-class",
+        "consent": "required",
+        "hooksPolicy": "owner-declared-only",
+        "runtime": "none",
+        "widens": false
+      }
+    }
+  },
+  "installControls": {
+    "--enable-hooks": {
+      "ecc": "confirm-hook-runtime-consent",
+      "sg": "confirm-intent-only",
+      "note": "ECC materializes its hook runtime; Scopegrain still requires an explicit host activate --gate-only --apply (or init --install-hooks) and installs no runtime (606)."
+    },
+    "--no-hooks": {
+      "ecc": "decline-and-strip-hook-runtime",
+      "sg": "same-as-off",
+      "note": "Same Scopegrain projection as profile off: proposals preview only, no host gate artifacts, no runtime."
+    },
+    "--consent-hooks": {
+      "ecc": "allow-grok-hooks",
+      "sg": "no-effect",
+      "note": "Grok is not a known Scopegrain host and has no matrix row; the flag grants nothing here."
+    },
+    "--hooks": {
+      "ecc": "select-hook-profile",
+      "sg": "profile-alias",
+      "note": "setup.js --hooks off|minimal|standard|strict selects the profile axis; off is the same as hooks disabled."
+    },
+    "--claude-hooks": {
+      "ecc": "select-hook-profile",
+      "sg": "profile-alias",
+      "note": "install-guided.js --claude-hooks <mode> is the same profile axis for the claude harness."
+    },
+    "ECC_HOOKS_ENABLED": {
+      "ecc": "runtime-enablement-switch",
+      "sg": "never-read",
+      "note": "ECC environment switches are not Scopegrain consent (562: ECC consents are not read)."
+    },
+    "ECC_HOOK_PROFILE": {
+      "ecc": "runtime-profile-switch",
+      "sg": "never-read",
+      "note": "A profile name never selects Scopegrain gate coverage; that is operation-limits.gateCoverage plus owner decision 605."
+    },
+    "ECC_DISABLED_HOOKS": {
+      "ecc": "per-hook-disable-list",
+      "sg": "never-read",
+      "note": "No ECC hook id exists on the Scopegrain side to disable."
+    }
+  },
+  "capabilities": {
+    "automatic-source-writes": {
+      "sgClass": "out-of-scope",
+      "ownerTask": "606",
+      "note": "Formatting or rewriting project sources is a host runtime action; Scopegrain core writes only its own journaled artifacts."
+    },
+    "command-rewrite-and-process-control": {
+      "sgClass": "out-of-scope",
+      "ownerTask": "605",
+      "note": "Shell execution is outside the edit-class gate; coverage is 605, runtime 606."
+    },
+    "transcript-derived-llm-egress": {
+      "sgClass": "out-of-scope",
+      "ownerTask": null,
+      "note": "Scopegrain core has no LLM egress; any network surface stays an explicit owner authorization."
+    },
+    "mcp-network-and-process-activity": {
+      "sgClass": "out-of-scope",
+      "ownerTask": "583",
+      "note": "MCP servers are inventory and proposals only; 583 owns the connector decision."
+    },
+    "automatic-permission-gates": {
+      "sgClass": "gate-edit-class",
+      "ownerTask": null,
+      "note": "The one group Scopegrain serves: `task gate` decides edit-class tools; broader classes are 605."
+    },
+    "session-observation-and-cost-records": {
+      "sgClass": "declarative-record",
+      "ownerTask": null,
+      "note": "Sessions, worklogs and journal records exist as data; no automatic observer runs in core."
+    }
+  },
+  "hosts": {
+    "devin": {
+      "gateArtifacts": ["hook-gate-bridge", "hook-gate"],
+      "destinations": {
+        "bridge": ".devin/scopegrain-gate-bridge.mjs",
+        "config": ".devin/hooks.v1.json"
+      },
+      "activation": "consent",
+      "command": "scopegrain host activate --project <root> --host devin --gate-only --apply"
+    },
+    "opencode": {
+      "gateArtifacts": ["hook-gate-bridge", "hook-gate"],
+      "destinations": {
+        "bridge": ".opencode/scopegrain-gate-bridge.mjs",
+        "config": ".opencode/plugins/scopegrain-gate.js"
+      },
+      "activation": "consent",
+      "command": "scopegrain host activate --project <root> --host opencode --gate-only --apply"
+    },
+    "antigravity": {
+      "gateArtifacts": ["hook-gate-bridge", "hook-gate"],
+      "destinations": {
+        "bridge": ".agents/scopegrain-gate-bridge.mjs",
+        "config": ".agents/hooks.json"
+      },
+      "activation": "consent",
+      "command": "scopegrain host activate --project <root> --host antigravity --surface app-cli --gate-only --apply"
+    },
+    "claude": {
+      "gateArtifacts": ["hook-gate-manual"],
+      "destinations": { "config": ".claude/settings.json" },
+      "activation": "manual",
+      "command": "scopegrain host gate --project <root> --host claude"
+    },
+    "codex": {
+      "gateArtifacts": ["declarative-approval-policy"],
+      "destinations": { "config": ".codex/config.toml" },
+      "activation": "manual",
+      "command": "scopegrain host gate --project <root> --host codex"
+    },
+    "copilot": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "cursor": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "hermes": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "generic": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "cline": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "roo": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "kilo": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "gemini-cli": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    },
+    "windsurf": {
+      "gateArtifacts": [], "destinations": {},
+      "activation": "documented-only", "command": null
+    }
+  },
+  "events": {
+    "claudeCode": {
+      "posture": "Declared from hooks/hooks.json at the pinned ref (8 events, 28 command hooks); every command is ECC payload and is never executed from the Scopegrain core.",
+      "events": {
+        "PreToolUse": {
+          "entries": 10,
+          "class": "gate-edit-class",
+          "sgCounterpart": "task gate edit through consented host gate artifacts; only the edit-class subset maps, shell/MCP/wildcard entries are out of scope (605/606)"
+        },
+        "UserPromptSubmit": {
+          "entries": 2,
+          "class": "declarative-record",
+          "sgCounterpart": "request intake and context packet"
+        },
+        "PreCompact": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "savepoint or capture, owner-invoked"
+        },
+        "SessionStart": {
+          "entries": 2,
+          "class": "declarative-record",
+          "sgCounterpart": "scopegrain context session packet"
+        },
+        "PostToolUse": {
+          "entries": 2,
+          "class": "declarative-record",
+          "sgCounterpart": "activity or worklog record"
+        },
+        "PostToolUseFailure": {
+          "entries": 2,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; MCP health reconnect is process control (583/606)"
+        },
+        "Stop": {
+          "entries": 8,
+          "class": "declarative-record",
+          "sgCounterpart": "worklog or journal record; format/typecheck writes, notifications and plan-canvas delivery are out of scope (606)"
+        },
+        "SessionEnd": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "session end record"
+        }
+      }
+    },
+    "cursor": {
+      "posture": "Declared from .cursor/hooks.json at the pinned ref (15 events, one command each); the adapter scripts are ECC payload and are never executed from the Scopegrain core.",
+      "events": {
+        "sessionStart": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "scopegrain context session packet"
+        },
+        "sessionEnd": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "session end record"
+        },
+        "beforeShellExecution": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; shell execution is outside the edit-class gate (605)"
+        },
+        "afterShellExecution": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; shell class is out of scope (605)"
+        },
+        "afterFileEdit": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "activity or worklog record"
+        },
+        "beforeMCPExecution": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; MCP tools are out of scope (583/605)"
+        },
+        "afterMCPExecution": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; MCP tools are out of scope (583/605)"
+        },
+        "beforeReadFile": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; read-class tools are ungated by design"
+        },
+        "beforeSubmitPrompt": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; prompt hooks are out of scope (606)"
+        },
+        "subagentStart": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "worklog record only"
+        },
+        "subagentStop": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "worklog record only"
+        },
+        "beforeTabFileRead": {
+          "entries": 1,
+          "class": "out-of-scope",
+          "sgCounterpart": "none; read-class tools are ungated by design"
+        },
+        "afterTabFileEdit": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "activity record only"
+        },
+        "preCompact": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "savepoint or capture, owner-invoked"
+        },
+        "stop": {
+          "entries": 1,
+          "class": "declarative-record",
+          "sgCounterpart": "worklog or journal record"
+        }
+      }
+    }
+  }
+}
