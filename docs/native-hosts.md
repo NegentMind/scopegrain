@@ -136,6 +136,15 @@ dedicado `.agents/mcp_config.json` queda listo para activarse con
 `host activate --host antigravity --surface <app-cli|ide> --apply`. No
 ocurre ninguna instalacion automatica de agentes, workflows o MCP.
 
+La misma adaptacion Antigravity cubre dos rutas: la project-local bajo
+`.agents/` (la unica que el harness escribe) y el plugin global de usuario
+bajo `~/.gemini/config/plugins/` (precedente ECC: `.../ecc`, con hooks de
+ciclo de vida en su `hooks.json`). La ruta global se emite solo como
+propuesta manual (`<configDir>/integrations/native/antigravity/global-plugin.md`,
+entrada `plugin-global` clasificada en `skipped`): nunca se escribe, y no
+debe duplicar ids de skill `scopegrain-*` ya proyectados, que quedarian
+sombreados en el descubrimiento.
+
 Las declaraciones de roles de Codex se recopilan fuera de los archivos
 de rol descubribles en `agents-fragment.toml`. Junto con el fragmento
 MCP, la activacion las sintetiza en el `.codex/config.toml` del proyecto

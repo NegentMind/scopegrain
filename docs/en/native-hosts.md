@@ -137,6 +137,15 @@ file is ready to apply via
 `host activate --host antigravity --surface <app-cli|ide> --apply`. No
 automatic agent, workflow or MCP installation occurs.
 
+The same Antigravity adapter covers two routes: the project-local one under
+`.agents/` (the only one the harness writes) and the user-global plugin under
+`~/.gemini/config/plugins/` (ECC precedent: `.../ecc`, with lifecycle hooks
+in its `hooks.json`). The global route is emitted only as a manual proposal
+(`<configDir>/integrations/native/antigravity/global-plugin.md`, a
+`plugin-global` entry classified in `skipped`): it is never written, and it
+must not duplicate `scopegrain-*` skill ids already projected, which would be
+shadowed at discovery time.
+
 Codex role declarations are collected outside discoverable role files in
 `agents-fragment.toml`. Together with the MCP fragment, activation
 synthesizes them into the project's `.codex/config.toml` when that file

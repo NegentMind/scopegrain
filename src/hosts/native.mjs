@@ -112,6 +112,58 @@ export function effectiveSupportTier(host, surface) {
   return HOST_SUPPORT_TIERS[host] ?? 'experimental';
 }
 
+// Antigravity reaches the same product through TWO configuration routes.
+// This constant is the single declaration of the user-global one:
+// - project-local: the roots in policy/native-adapters.json
+//   (`.agents/...`), the only route host activation ever writes;
+// - user-global: the Antigravity plugin tree under the user's
+//   Gemini-family config dir; ECC's pinned plugin lives at
+//   ~/.gemini/config/plugins/ecc with lifecycle hooks. Scopegrain never
+//   writes it - it only renders manual steps - and the global route must
+//   never restate a project root or duplicate the project's
+//   `scopegrain-*` skill ids (that would shadow them at discovery time).
+export const ANTIGRAVITY_GLOBAL_PLUGIN_ROOT =
+  '~/.gemini/config/plugins/scopegrain';
+
+function antigravityGlobalInstructions(cfgPrefix) {
+  return `# Antigravity - ruta global (plugin de usuario) y ruta project-local
+
+Propuesta MANUAL de la ruta GLOBAL de Antigravity. El harness nunca escribe
+fuera del proyecto: no crea, modifica ni fusiona nada en el directorio de
+usuario ni en la configuracion global del host.
+
+## Ruta project-local (la unica automatizada)
+
+\`host activate --host antigravity --surface <app-cli|ide> --apply\` proyecta
+las propuestas nativas bajo \`.agents/\` (skills, agentes de App/CLI, comandos)
+y, para App/CLI, el MCP dedicado \`.agents/mcp_config.json\`, el hook del gate
+\`.agents/hooks.json\` y su bridge \`.agents/scopegrain-gate-bridge.mjs\`.
+Create-only: un destino existente e identico es noop; uno divergente es
+CONFLICT y bloquea todo el apply.
+
+## Ruta global (pasos manuales, nunca automatica)
+
+Precedente ECC (inventario fijado): el plugin de Antigravity vive en el
+directorio de usuario \`~/.gemini/config/plugins/ecc\`, con hooks de ciclo de
+vida en su \`hooks.json\`. La raiz global propuesta para Scopegrain es
+\`${ANTIGRAVITY_GLOBAL_PLUGIN_ROOT}\`.
+
+1. Revisa lo generado en \`${cfgPrefix}integrations/native/antigravity/\` antes
+   de copiar nada.
+2. Crea el directorio del plugin a mano y copia solo lo revisado. NO
+   dupliques ids de skill \`scopegrain-*\` ya proyectados por la ruta
+   project-local: esa ruta es la canonica y un id repetido se sombrea en el
+   descubrimiento (colision).
+3. Manten los hooks de ciclo de vida del plugin en su archivo global propio.
+   No fusiones la clave \`scopegrain-gate\` del gate project-local alli, ni
+   copies hooks globales a \`.agents/hooks.json\`: ese archivo es compartido y
+   create-only, y un merge a mano puede desactivar el gate en silencio.
+4. No ejecutes instaladores, scripts ni hooks de ECC durante la copia; el
+   contenido importado no es de confianza hasta revisarlo.
+5. Regenera esta propuesta tras reubicar el proyecto o la instalacion.
+`;
+}
+
 function provisionalInstructions(host, cfgPrefix) {
   const spec = PROVISIONAL_HOSTS[host];
   const srcs = spec.sources.map((s) => `- ${s}`).join('\n');
@@ -1255,6 +1307,34 @@ export function renderNativeAdapters(config, {
         : 'machine-local absolute paths; regenerate per machine with '
           + 'host activate --host antigravity --surface <app-cli|ide> --apply '
           + 'after relocating the project or installation',
+    });
+    // Global Antigravity plugin route (same product, user-level scope).
+    // The project-local entries above are the only ones ever written; the
+    // global root is disclosed as a manual-only destination with its exact
+    // steps, never merged and never a second copy of the project's
+    // `scopegrain-*` ids (which would shadow them at discovery time).
+    const globalRel =
+      `${cfgPrefix}integrations/native/antigravity/global-plugin.md`;
+    files.push({
+      rel: globalRel,
+      content: wrapManaged(antigravityGlobalInstructions(cfgPrefix)),
+    });
+    entries.push({
+      host: 'antigravity', kind: 'instructions', id: 'global-plugin',
+      compatibility: 'documented-only', modelSelection: 'host-policy',
+      permissionScope: policy.hosts.antigravity.permissionScope,
+      source: globalRel, destination: globalRel,
+      manualMerge: true, activationMode: 'manual',
+    });
+    entries.push({
+      host: 'antigravity', kind: 'plugin-global', id: 'scopegrain',
+      compatibility: 'documented-only', modelSelection: 'host-policy',
+      permissionScope: policy.hosts.antigravity.permissionScope,
+      source: globalRel, destination: ANTIGRAVITY_GLOBAL_PLUGIN_ROOT,
+      manualMerge: true, activationMode: 'manual',
+      note: 'GLOBAL plugin root, never written: review the generated steps '
+        + 'and install the Antigravity plugin by hand; the project-local '
+        + '.agents route stays canonical',
     });
   }
 
