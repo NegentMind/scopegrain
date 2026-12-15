@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scopegrain ECC install-state diagnosis",
+  "description": "Closed, read-only projection of an ECC ecc.install.v1 document produced by diagnoseEccInstallState (src/hosts/ecc.mjs, task 599). It reports the foreign state as evidence only: authority read-only, adoption never, consents not read, migration always re-import through Scopegrain bundle layers. ECC's request/consent block, resolution and operations' module/strategy/scaffold fields are deliberately absent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format", "stateRel", "authority", "adoption", "consents", "migration",
+    "status", "stateSha256", "stateBytes", "target", "source", "operations",
+    "counts", "issues"
+  ],
+  "properties": {
+    "format": {"const": "ecc.install.v1"},
+    "stateRel": {"type": "string", "minLength": 1},
+    "authority": {"const": "read-only"},
+    "adoption": {"const": "never"},
+    "consents": {"const": "not-read"},
+    "migration": {"const": "re-import-through-bundle-layers"},
+    "status": {
+      "enum": [
+        "absent", "not-regular", "unreadable", "oversized", "malformed",
+        "not-ecc-install-state", "diagnosed"
+      ]
+    },
+    "marker": {"type": "string", "minLength": 1},
+    "reason": {"type": "string", "minLength": 1},
+    "stateSha256": {
+      "oneOf": [
+        {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        {"type": "null"}
+      ]
+    },
+    "stateBytes": {
+      "oneOf": [
+        {"type": "integer", "minimum": 0},
+        {"type": "null"}
+      ]
+    },
+    "target": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/target"}
+      ]
+    },
+    "source": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/source"}
+      ]
+    },
+    "operations": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/operation"}
+    },
+    "counts": {"$ref": "#/$defs/counts"},
+    "issues": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/issue"}
+    }
+  },
+  "$defs": {
+    "nullableString": {
+      "oneOf": [
+        {"type": "string"},
+        {"type": "null"}
+      ]
+    },
+    "nullableSha256": {
+      "oneOf": [
+        {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        {"type": "null"}
+      ]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "rootScope"],
+      "properties": {
+        "kind": {"enum": ["home", "project"]},
+        "id": {"$ref": "#/$defs/nullableString"},
+        "rootScope": {
+          "enum": ["project", "outside-project", "undeclared", "relative-undeclared"]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repoCommit", "repoUrl"],
+      "properties": {
+        "repoCommit": {
+          "oneOf": [
+            {"type": "string", "pattern": "^[0-9a-f]{7,64}$"},
+            {"type": "null"}
+          ]
+        },
+        "repoUrl": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index", "kind", "scope", "destinationRel", "eccDeclaredOwnership",
+        "declaredSha256", "actualSha256", "bytes", "status"
+      ],
+      "properties": {
+        "index": {"type": "integer", "minimum": 0},
+        "kind": {"$ref": "#/$defs/nullableString"},
+        "scope": {"enum": ["project", "outside-project", "unresolved", "invalid"]},
+        "destinationRel": {"$ref": "#/$defs/nullableString"},
+        "eccDeclaredOwnership": {"$ref": "#/$defs/nullableString"},
+        "declaredSha256": {"$ref": "#/$defs/nullableSha256"},
+        "actualSha256": {"$ref": "#/$defs/nullableSha256"},
+        "bytes": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0},
+            {"type": "null"}
+          ]
+        },
+        "status": {
+          "enum": [
+            "project", "outside-project", "unresolved", "invalid",
+            "unsafe-path", "absent", "link-or-non-file", "unreadable",
+            "hash-undeclared", "identical", "diverged"
+          ]
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operations", "insideProject", "outsideProject", "identical",
+        "diverged", "absent", "hashUndeclared", "linkOrNonFile", "unreadable"
+      ],
+      "properties": {
+        "operations": {"type": "integer", "minimum": 0},
+        "insideProject": {"type": "integer", "minimum": 0},
+        "outsideProject": {"type": "integer", "minimum": 0},
+        "identical": {"type": "integer", "minimum": 0},
+        "diverged": {"type": "integer", "minimum": 0},
+        "absent": {"type": "integer", "minimum": 0},
+        "hashUndeclared": {"type": "integer", "minimum": 0},
+        "linkOrNonFile": {"type": "integer", "minimum": 0},
+        "unreadable": {"type": "integer", "minimum": 0}
+      }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "message": {"type": "string"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["status"],
+        "properties": {"status": {"const": "diagnosed"}}
+      },
+      "then": {"required": ["marker"]}
+    },
+    {
+      "if": {
+        "required": ["status"],
+        "properties": {"status": {"const": "not-ecc-install-state"}}
+      },
+      "then": {"required": ["reason"]}
+    }
+  ]
+}

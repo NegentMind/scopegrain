@@ -4,12 +4,18 @@
 // No ajv dependency — a bounded draft-2020-12 subset checker covers exactly
 // the keywords these schemas use and throws on anything else, so a schema
 // edit that outgrows the subset fails loudly instead of passing vacuously.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { applyPlan } from '../src/core/bootstrap.mjs';
+import { installBundle, mountBundle } from '../src/core/distribution.mjs';
+import { diagnoseEccInstallState } from '../src/hosts/ecc.mjs';
+import {
+  bootstrappedMiniCtx, destroyLifecycleInstall,
+} from './helpers/lifecycle-fixture.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { bindWorkspace, getWorkspace, prepareWorkspace }
@@ -31,6 +37,10 @@ import { prepareMigrationArtifact } from '../src/core/migrations.mjs';
 import { assessment } from './methodology-fixtures.mjs';
 import { VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, readJson,
   writeJson } from './helpers.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+after(() => destroyLifecycleInstall());
 
 const IGNORED_KEYWORDS = new Set([
   '$schema', '$id', '$defs', 'title', 'description',
@@ -542,4 +552,140 @@ test('the checker and schemas reject records the runtime rejects', () => {
     projectId: crypto.randomUUID(), repositoryId: crypto.randomUUID(),
     revision: 0, createdAt: now, updatedAt: now, areas: [area],
   }, defs(workspace)).length, 0);
+});
+
+// ---------- reconciled contracts (task 582: ECC schemas/manifests/config) ----
+// These pin Scopegrain-owned shapes, not ECC's: the ECC counterparts are
+// mapped as evidence in the 582 artifact and are never adopted wholesale.
+
+test('resource manifest conforms to its schema', () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'resources', 'manifest.json'), 'utf8'));
+  conform('resource-manifest', manifest, 'resources/manifest.json');
+  // Commands are selectable per mode: a command entry without modes is
+  // invalid even though the other kinds have no modes at all.
+  const doc = schema('resource-manifest');
+  assert.notEqual(errorsFor(doc, {
+    schemaVersion: 1,
+    entries: [{ kind: 'command', id: 'x', path: 'resources/core/commands/x.md',
+      description: 'd', tier: 'core' }],
+  }, doc.$defs ?? {}).length, 0, 'command entry without modes must fail');
+});
+
+test('authored profiles conform to profile schema', () => {
+  const profiles = [];
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(abs);
+      else if (ent.isFile() && ent.name.endsWith('.json')
+          && path.basename(dir) === 'profiles') profiles.push(abs);
+    }
+  };
+  walk(path.join(ROOT, 'resources'));
+  assert.ok(profiles.length > 0, 'no profile JSON under resources/');
+  for (const abs of profiles.sort()) {
+    conform('profile', JSON.parse(fs.readFileSync(abs, 'utf8')),
+      path.relative(ROOT, abs));
+  }
+  const doc = schema('profile');
+  assert.notEqual(errorsFor(doc, {
+    schemaVersion: 1, id: 'p', description: 'd', skills: [], rules: [],
+    references: [], externalServices: [],
+  }, doc.$defs ?? {}).length, 0, 'missing activation must fail');
+});
+
+test('declarative hooks policy conforms to hooks policy schema', () => {
+  conform('hooks-policy',
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'policy', 'hooks.json'), 'utf8')),
+    'policy/hooks.json');
+  const doc = schema('hooks-policy');
+  assert.notEqual(errorsFor(doc, {
+    schemaVersion: 1, hooks: {},
+    preAction: [{ id: 'x', when: { action: 'edit' }, then: 'allow' }],
+  }, doc.$defs ?? {}).length, 0, 'unknown preAction effect must fail');
+});
+
+test('installed bundle provenance conforms to bundle provenance schema', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  try {
+    fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'pack/content.md'), 'hello bundle');
+    const sha = sha256Hex('hello bundle');
+    writeJson(dir, 'cats/pack-cat.json', {
+      entries: [{ id: 'entry-a', source: { uri: 'file://pack/content.md' } }],
+    });
+    installBundle(ctx, {
+      id: 'pkg', version: '1.0.0',
+      requires: [{ id: 'entry-a', sha256: sha }],
+    }, [{ uri: 'file://cats/pack-cat.json' }], { apply: true });
+    const prov = JSON.parse(fs.readFileSync(path.join(dir,
+      '.scopegrain/bundles/pkg/provenance.json'), 'utf8'));
+    conform('bundle-provenance', prov, 'installed bundle provenance.json');
+    assert.equal(prov.files[0].sha256, sha);
+  } finally { cleanup(dir); }
+});
+
+test('mounted catalog layer conforms to mounted catalog schema', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  try {
+    const body = '---\ndescription: mounted cmd\n---\nbody';
+    fs.mkdirSync(path.join(dir, 'pack'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'pack/cmd.md'), body);
+    const sha = sha256Hex(body);
+    writeJson(dir, 'cats/pack-cat.json', {
+      entries: [{ id: 'entry-c', kind: 'command', modes: ['default'],
+        source: { uri: 'file://pack/cmd.md' } }],
+    });
+    installBundle(ctx, {
+      id: 'pkg2', version: '1.0.0',
+      requires: [{ id: 'entry-c', sha256: sha }],
+    }, [{ uri: 'file://cats/pack-cat.json' }], { apply: true });
+    mountBundle(ctx, 'pkg2');
+    const mounted = JSON.parse(fs.readFileSync(path.join(dir,
+      '.scopegrain/mounted-catalog.json'), 'utf8'));
+    conform('mounted-catalog', mounted, 'mounted-catalog.json');
+  } finally { cleanup(dir); }
+});
+
+test('ECC install-state diagnosis conforms to its read-only projection', () => {
+  const dir = makeTempDir('ecc-diag');
+  try {
+    const insideRel = '.claude/agents/ecc-agent.md';
+    fs.mkdirSync(path.join(dir, '.claude/agents'), { recursive: true });
+    fs.writeFileSync(path.join(dir, insideRel), 'ecc agent');
+    const stateRel = '.ecc/install-state.json';
+    writeJson(dir, stateRel, {
+      format: 'ecc.install.v1',
+      target: { id: 'ecc', kind: 'project', root: dir,
+        installStatePath: path.join(dir, stateRel) },
+      source: { repoUrl: 'https://github.com/affaan-m/ECC',
+        repoVersion: '2.2.3',
+        repoCommit: '4adeee6732a12d1540f49a4d50a38ce8c97f9a53' },
+      request: { profile: 'full', hookConsent: true, trust: true,
+        consentMcp: true },
+      operations: [
+        { kind: 'copy', moduleId: 'agents',
+          destinationPath: path.join(dir, insideRel),
+          ownership: 'managed', contentSha256: sha256Hex('ecc agent') },
+        { kind: 'copy', moduleId: 'home',
+          destinationPath: path.join(path.dirname(dir), 'outside.md'),
+          ownership: 'managed' },
+      ],
+    });
+    const report = diagnoseEccInstallState(dir, stateRel);
+    conform('ecc-install-state-diagnosis', report,
+      'diagnosed ECC install-state');
+    assert.equal(report.adoption, 'never');
+    assert.equal(report.consents, 'not-read');
+    // Every status shares the same closed projection, including absence.
+    conform('ecc-install-state-diagnosis',
+      diagnoseEccInstallState(dir, '.ecc/missing.json'),
+      'absent ECC install-state');
+    // The ECC consent block is never transcribed.
+    const text = JSON.stringify(report);
+    for (const key of ['hookConsent', 'trust', 'consentMcp']) {
+      assert.ok(!text.includes(key), `${key} must not be transcribed`);
+    }
+  } finally { cleanup(dir); }
 });

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scopegrain bundle provenance",
+  "description": "Content-addressed <configDir>/bundles/<id>/provenance.json written by installBundle (src/core/distribution.mjs). It is the only record of what an installed bundle contributes; entries carry the sha256 pin mountBundle re-verifies and files carry the sha256 pin uninstallBundle re-verifies before deleting. This is Scopegrain's own format: it never mirrors or adopts an ECC install-state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "id", "version", "requires", "contributes",
+    "entries", "files"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "id": {"$ref": "#/$defs/bundleId"},
+    "version": {"type": "string", "minLength": 1},
+    "requires": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/requirement"}
+    },
+    "contributes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(agent|command|mcp|profile|prompt|reference|rule|skill)/[A-Za-z0-9][A-Za-z0-9-]{0,63}$"
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/entry"}
+    },
+    "files": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/file"}
+    }
+  },
+  "$defs": {
+    "bundleId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$"
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "nullableString": {
+      "oneOf": [
+        {"type": "string"},
+        {"type": "null"}
+      ]
+    },
+    "requirement": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/bundleId"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "file", "sha256"],
+      "properties": {
+        "id": {"$ref": "#/$defs/bundleId"},
+        "kind": {"$ref": "#/$defs/nullableString"},
+        "file": {"$ref": "#/$defs/nullableString"},
+        "sha256": {
+          "oneOf": [
+            {"$ref": "#/$defs/sha256"},
+            {"type": "null"}
+          ]
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "description": {"type": "string"}
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rel", "sha256"],
+      "properties": {
+        "rel": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ConfigDir-relative POSIX path of the copied file, under bundles/<id>/."
+        },
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}
