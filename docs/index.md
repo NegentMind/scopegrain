@@ -60,6 +60,10 @@ tareas y recuperación cuando algo queda a medias.
 - [Stack global instalado (ecosistema)](ecosystem.md) — componentes y
   versiones declaradas del stack global del operador, procedimiento
   resumido de sincronización y rollback; sin valores ni secretos.
+- [Guías heredadas de ECC (adaptadas)](ecc-guides.md) — guías de trabajo
+  adaptadas de los documentos raíz de ECC, con procedencia fijada por SHA,
+  sin contenido ejecutable ni reglas de otro producto y con aviso de
+  no-apilado de instaladores.
 
 ## Contribuidor
 

@@ -168,4 +168,7 @@ export const CATALOG_DESC_ES: Record<string, string> = {
   'prompt:ecc-review': 'Contexto de revisión - hallazgos ordenados por severidad y agrupados por fichero, con seguridad y cobertura de tests comprobadas.',
   'reference:workflows-readme': 'README de workflows nativos de ECC como documentación declarativa: fases de orch-review, contrato de invocación, retornos y garantías fail-closed; el script del workflow nunca se ejecuta.',
   'command:orch-review': 'Ejecuta el workflow orch-review de forma declarativa: revisiones por dimensión, deduplicación por evidencia, verificación adversarial y veredicto fail-closed para Gate 2.',
+  'reference:agent-instruction-files': 'Sustancia adaptada de AGENTS.md, CLAUDE.md, SOUL.md y agent.yaml de ECC: línea base de defensa de prompts, principios mapeados a autoridades existentes de Scopegrain, delegación sin copiar el elenco y el mecanismo de secciones gestionadas.',
+  'reference:agentic-workflow-guide': 'Guía adaptada de los documentos corto, largo y de referencia de comandos de ECC: automatización en el ciclo de vida con consentimiento, alcance de subagentes, higiene de memoria, presupuesto de contexto MCP, continuidad de sesión, bucles de eval, worktrees en paralelo y mapa de familias de comandos.',
+  'reference:agentic-security-guide': 'Guía adaptada de la guía de seguridad de ECC: superficies de ataque, la tríada letal, separación de identidad, aislamiento, sanitización, mínima agencia, observabilidad, interruptores de parada, higiene de memoria y la regla de no apilar instaladores.',
 };

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.26",
+  "version": "0.1.27",
   "entries": [
     {
       "kind": "command",
@@ -1818,6 +1818,27 @@
       "id": "workflows-readme",
       "path": "resources/core/references/workflows-readme.md",
       "description": "ECC workflows README as declarative documentation: orch-review phases, invocation contract, returns and fail-closed guarantees; the workflow script is never executed.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "agent-instruction-files",
+      "path": "resources/core/references/agent-instruction-files.md",
+      "description": "Adapted substance of ECC's AGENTS.md, CLAUDE.md, SOUL.md and agent.yaml: prompt defense baseline, principles mapped to existing Scopegrain authorities, delegation without a copied roster and the managed-section mechanism.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "agentic-workflow-guide",
+      "path": "resources/core/references/agentic-workflow-guide.md",
+      "description": "Adapted guide from ECC's shortform, longform and command-reference docs: lifecycle automation with consent, subagent scope, memory hygiene, MCP context budget, session continuity, eval loops, parallel worktrees and a command-family map.",
+      "tier": "core"
+    },
+    {
+      "kind": "reference",
+      "id": "agentic-security-guide",
+      "path": "resources/core/references/agentic-security-guide.md",
+      "description": "Adapted guide from ECC's security guide: attack surfaces, the lethal trifecta, identity separation, isolation, sanitization, least agency, observability, kill switches, memory hygiene and the rule against stacking installers.",
       "tier": "core"
     },
     {

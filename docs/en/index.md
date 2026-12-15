@@ -68,6 +68,10 @@ work and recovery when something is left halfway.
 - [Installed global stack (ecosystem)](ecosystem.md) — operator's global
   stack components and declared versions, summarized synchronization
   procedure and rollback; no values or secrets.
+- [Inherited ECC guides (adapted)](ecc-guides.md) - working guides adapted
+  from ECC's root documents, with SHA-pinned provenance, no executable
+  content, no other product's rules and a warning against stacking
+  installers.
 
 ## Contributor
 
