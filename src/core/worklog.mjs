@@ -32,7 +32,7 @@ export const isUUID = (v) => typeof v === 'string' && UUID_RE.test(v);
 // importEccMemory: it is a declared-data store, not a lessons feed, so the
 // proposal producers keep reading their own logs and nothing auto-promotes.
 const LOG_NAMES = new Set(['lessons', 'outcomes', 'progress', 'goals',
-  'activity', 'error-signatures', 'ecc-memory', 'learnings']);
+  'activity', 'error-signatures', 'ecc-memory', 'learnings', 'learning-gate']);
 const MAX_LINE_BYTES = 16 * 1024;
 const MAX_TAIL = 1000;
 // Lessons/outcomes/progress/activity are episodic evidence streams: their
@@ -351,6 +351,11 @@ export function appendWorklog(ctx, name, fields) {
     // an authenticated statement. `at` is stamped by this append below.
     entry = validateLearningEntry(fields,
       { label: 'learning', allowAt: false });
+  } else if (name === LEARNING_GATE_LOG) {
+    // Persisted learning automation level (610 fix): the declared gate
+    // record the promotion path reads. `at` is stamped by this append.
+    entry = validateLearningGateEntry(fields,
+      { label: 'learning gate', allowAt: false });
   } else if (name === 'goals') {
     validateEntryFields(fields,
       new Set(['id', 'title', 'description', 'status', 'horizon', 'metrics',
@@ -1704,8 +1709,8 @@ export function validateLearningEntry(value,
     value.supersedes ?? null, `${label} supersedes`, value.learningId);
   const rollbackOf = learningOptionalId(
     value.rollbackOf ?? null, `${label} rollbackOf`, value.learningId);
-  assertNoLearningSecret([statement, sourceRef ?? '', ...evidence].join('\n'),
-    label);
+  assertNoLearningSecret([statement, sourceRef ?? '', reason ?? '',
+    approval?.actor ?? '', ...evidence].join('\n'), label);
   const out = {
     schemaVersion: LEARNING_SCHEMA,
     learningId: value.learningId,
@@ -1721,6 +1726,51 @@ export function validateLearningEntry(value,
     expiresAt,
     supersedes,
     rollbackOf,
+  };
+  if (allowAt && value.at !== undefined) {
+    out.at = learningCanonicalTime(value.at, `${label} at`);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Persisted learning gate (610 fix): the `learning-gate` log holds the
+// DECLARED automation level in force. Recording is an explicit act separate
+// from any promotion; the latest entry wins. Absence of any entry means no
+// level beyond the fail-closed `proposals-only` default is in force, and a
+// caller-supplied level is never, by itself, this record. Entries are
+// declarations screened for credential material like the ledger above.
+// ---------------------------------------------------------------------------
+
+export const LEARNING_GATE_LOG = 'learning-gate';
+const LEARNING_GATE_ENTRY_KEYS = new Set([
+  'schemaVersion', 'level', 'actor', 'reason', 'at',
+]);
+
+// Closed shape of one learning-gate record. `allowAt:false` is the append
+// contract: the timestamp is stamped by appendWorklog, never supplied.
+export function validateLearningGateEntry(value,
+    { label = 'learning gate entry', allowAt = true } = {}) {
+  const allowed = allowAt ? LEARNING_GATE_ENTRY_KEYS
+    : new Set([...LEARNING_GATE_ENTRY_KEYS].filter((key) => key !== 'at'));
+  learningObject(value, allowed, label);
+  if (value.schemaVersion !== LEARNING_SCHEMA) {
+    throw err('INVALID_VALUE', `${label} schemaVersion must be ${LEARNING_SCHEMA}`);
+  }
+  if (!LEARNING_APPROVAL_LEVELS.includes(value.level)) {
+    throw err('INVALID_VALUE',
+      `${label} level must be one of ${LEARNING_APPROVAL_LEVELS.join(', ')}`);
+  }
+  const actor = (value.actor ?? null) === null ? null
+    : learningText(value.actor, LEARNING_ACTOR_MAX, `${label} actor`);
+  const reason = (value.reason ?? null) === null ? null
+    : learningText(value.reason, LEARNING_REASON_MAX, `${label} reason`);
+  assertNoLearningSecret([actor ?? '', reason ?? ''].join('\n'), label);
+  const out = {
+    schemaVersion: LEARNING_SCHEMA,
+    level: value.level,
+    actor,
+    reason,
   };
   if (allowAt && value.at !== undefined) {
     out.at = learningCanonicalTime(value.at, `${label} at`);

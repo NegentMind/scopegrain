@@ -31,9 +31,9 @@ import {
   bindWorkspace, getWorkspace, resolveWorkspaceState,
 } from './workspaces.mjs';
 import {
-  LEARNING_APPROVAL_LEVELS, LEARNING_LOG, appendWorklog,
+  LEARNING_APPROVAL_LEVELS, LEARNING_GATE_LOG, LEARNING_LOG, appendWorklog,
   eccDeclarativeValues, readWorklog, validateEccMemoryEntry,
-  validateLearningEntry,
+  validateLearningEntry, validateLearningGateEntry,
 } from './worklog.mjs';
 
 const CODE = 'INVALID_PROPOSAL';
@@ -732,10 +732,14 @@ export function filterRejectedProposals(proposals, decisions) {
 // authenticates an actor: an approval is a declared gate outcome, and the
 // only thing it proves is that the configured level accepted it.
 //
-// The automation level belongs to the owner decision (task 609). Until that
-// decision is recorded the cycle runs the fail-closed default
-// `proposals-only`, where activation needs an explicit approve decision in
-// the capture-proposal decisions log. Levels (b)/(c) only relax that check;
+// The automation level belongs to the owner decision (task 609, recorded
+// 2026-12-15): level (a) `proposals-only` — activation needs an explicit
+// approve decision in the capture-proposal decisions log, bound to the
+// proposal by hash. The level in force is read from the persisted
+// `learning-gate` record (latest entry wins, see recordLearningGate); a
+// caller-supplied level is a request, never the record, and absent any
+// record the fail-closed `proposals-only` level applies. Levels (b)/(c)
+// only ever relax the approve check when a persisted gate record says so;
 // they never bypass recording the approval and its evidence.
 
 export const LEARNING_GATE_LEVELS = LEARNING_APPROVAL_LEVELS;
@@ -763,8 +767,10 @@ const LEARNING_MAX_PROPOSALS = 50;
 const LEARNING_FROM_OPTION_KEYS = ['now', 'ttlDays', 'risk', 'ruleId'];
 const LEARNING_PROPOSE_OPTION_KEYS = ['tail', 'minCount', 'now', 'ttlDays',
   'risk', 'gateLevel'];
-const LEARNING_TRANSITION_OPTION_KEYS = ['gateLevel', 'decisions', 'now',
-  'actor'];
+const LEARNING_TRANSITION_OPTION_KEYS = ['gateLevel', 'persistedGateLevel',
+  'decisions', 'now', 'actor'];
+const LEARNING_GATE_RECORD_OPTION_KEYS = ['level', 'actor', 'reason'];
+const PROPOSAL_HASH_PREFIX = 'proposal-hash:';
 const LEARNING_TRANSITION_KEYS = ['action', 'reason', 'evidence'];
 
 function learningUUID(seed) {
@@ -800,18 +806,78 @@ function learningExpiry(nowIso, ttlDays) {
 }
 
 // The level is always explicit in the returned object, and `decided` states
-// whether the owner decision is recorded. The default is enforced, never
-// silently upgraded.
-export function resolveLearningGate(level) {
-  if (level === undefined) {
-    return { level: DEFAULT_LEARNING_GATE, decided: false };
-  }
-  if (!LEARNING_GATE_LEVELS.includes(level)) {
+// whether a persisted gate record backs it. A caller-supplied `level` is
+// only a request: it is vocabulary-checked and then set aside unless a
+// persisted record (`persistedLevel`, read from the `learning-gate` log by
+// the apply/propose surfaces) names the same enforcement. Without that
+// record the fail-closed default applies — decided:false, never silently
+// upgraded by the caller.
+export function resolveLearningGate(level, persistedLevel) {
+  if (level !== undefined && !LEARNING_GATE_LEVELS.includes(level)) {
     throw err('INVALID_LEARNING_GATE',
       `unknown learning automation level '${String(level)}': the owner `
       + `decision (task 609) records one of ${LEARNING_GATE_LEVELS.join(', ')}`);
   }
-  return { level, decided: true };
+  if (persistedLevel !== undefined && persistedLevel !== null) {
+    if (!LEARNING_GATE_LEVELS.includes(persistedLevel)) {
+      throw err('INVALID_LEARNING_GATE',
+        `unknown persisted learning automation level `
+        + `'${String(persistedLevel)}': expected one of `
+        + `${LEARNING_GATE_LEVELS.join(', ')}`);
+    }
+    return { level: persistedLevel, decided: true };
+  }
+  return { level: DEFAULT_LEARNING_GATE, decided: false };
+}
+
+// Persisted gate registry: latest valid `learning-gate` entry wins. A
+// truncated or malformed log cannot prove any level, so surfaces that
+// decide fail closed on it (the reported flags travel with the result).
+export function readLearningGate(target) {
+  const read = readWorklog(target, LEARNING_GATE_LOG, {
+    tail: Infinity, archives: true,
+  });
+  const malformed = [...read.malformed];
+  let latest = null;
+  let records = 0;
+  for (const entry of read.entries) {
+    try {
+      latest = validateLearningGateEntry(entry);
+      records += 1;
+    } catch (e) {
+      malformed.push({ code: e.code ?? 'INTERNAL', message: String(e.message ?? e) });
+    }
+  }
+  return {
+    path: `${target.config.paths.memory}/${LEARNING_GATE_LOG}.jsonl`,
+    level: latest?.level ?? null,
+    decided: latest !== null,
+    record: latest,
+    records,
+    malformed,
+    truncated: read.truncated,
+  };
+}
+
+// Record the automation level in force. This is an explicit declaration,
+// separate from any promotion: recording a level never promotes a learning,
+// and promoting never records a level. The recorded owner decision (task
+// 609) is `proposals-only`; absent any record the same level applies by
+// default, fail-closed.
+export function recordLearningGate(target, options = {}) {
+  assertRecordObject(options, LEARNING_GATE_RECORD_OPTION_KEYS, ['level'],
+    CODE, 'learning gate record options');
+  if (!LEARNING_GATE_LEVELS.includes(options.level)) {
+    throw err('INVALID_LEARNING_GATE',
+      `unknown learning automation level '${String(options.level)}': `
+      + `expected one of ${LEARNING_GATE_LEVELS.join(', ')}`);
+  }
+  return appendWorklog(target, LEARNING_GATE_LOG, {
+    schemaVersion: 1,
+    level: options.level,
+    actor: Object.hasOwn(options, 'actor') ? options.actor : null,
+    reason: Object.hasOwn(options, 'reason') ? options.reason : null,
+  });
 }
 
 function learningRisk(risk) {
@@ -835,7 +901,10 @@ function learningEvidence(base, extra) {
 
 // Draft learning from an existing capture proposal (journal or memory-rules):
 // the gate proposal is the source of truth for statement, provenance and
-// evidence, and its proposalId keys the approval decision. No promotion.
+// evidence, and its proposalId keys the approval decision. The canonical
+// proposal digest is recorded as `proposal-hash:<digest>` evidence so the
+// promotion gate can bind the latest approve decision to this exact
+// proposal revision. No promotion.
 export function learningFromProposal(proposalValue, options = {}) {
   const p = validateProposal(proposalValue);
   assertRecordObject(options, LEARNING_FROM_OPTION_KEYS, [], CODE,
@@ -858,7 +927,8 @@ export function learningFromProposal(proposalValue, options = {}) {
     },
     ruleId,
     risk: learningRisk(options.risk ?? 'normal'),
-    evidence: learningEvidence(p.evidence, [`proposal:${p.proposalId}`]),
+    evidence: learningEvidence(p.evidence,
+      [`proposal:${p.proposalId}`, `${PROPOSAL_HASH_PREFIX}${canonicalDigest(p)}`]),
     approval: null,
     reason: null,
     expiresAt: learningExpiry(nowIso, options.ttlDays),
@@ -959,7 +1029,6 @@ export function listLearnings(target, options = {}) {
 export function proposeLearnings(target, options = {}) {
   assertRecordObject(options, LEARNING_PROPOSE_OPTION_KEYS, [], CODE,
     'learning proposal options');
-  const gate = resolveLearningGate(options.gateLevel);
   const nowIso = learningNow(options.now);
   const minCount = options.minCount ?? LEARNING_MIN_COUNT;
   if (!Number.isSafeInteger(minCount) || minCount < 1) {
@@ -978,6 +1047,16 @@ export function proposeLearnings(target, options = {}) {
       'learning ledger cannot prove dedupe (truncated or malformed); '
       + 'repair it before proposing');
   }
+  // The reported gate is the persisted one; a caller-requested level is
+  // vocabulary-checked by resolveLearningGate but never trusted as the
+  // record. An unreadable gate log fails closed like the ledger.
+  const persistedGate = readLearningGate(target);
+  if (persistedGate.truncated || persistedGate.malformed.length > 0) {
+    throw err('INVALID_STATE',
+      'learning gate record cannot prove the level in force (truncated '
+      + 'or malformed); repair it before proposing');
+  }
+  const gate = resolveLearningGate(options.gateLevel, persistedGate.level ?? undefined);
   const known = new Map(
     ledger.effective.map((record) => [record.learningId, record]));
   const proposals = [];
@@ -1086,26 +1165,81 @@ export function proposeLearnings(target, options = {}) {
   };
 }
 
+// The proposal hash bound to this learning at creation: exactly one
+// well-formed `proposal-hash:<64-hex>` evidence ref, or null when the
+// learning carries none (or an ambiguous/malformed set). Null fails closed:
+// without the bound digest no approve decision can be matched to this exact
+// proposal revision.
+function proposalHashOf(learning) {
+  const hits = learning.evidence.filter(
+    (ref) => typeof ref === 'string' && ref.startsWith(PROPOSAL_HASH_PREFIX));
+  if (hits.length !== 1) return null;
+  const digest = hits[0].slice(PROPOSAL_HASH_PREFIX.length);
+  return HASH_RE.test(digest) ? digest : null;
+}
+
 function promotionGate(learning, gate, decisions) {
-  const approved = learning.proposalId !== null && decisions.some(
-    (d) => d !== null && typeof d === 'object'
-      && d.proposalId === learning.proposalId && d.action === 'approve');
-  if (gate.level === 'auto-activate') {
+  // Levels (b)/(c) authorize only when a persisted gate record backs them
+  // (gate.decided); a caller-requested level resolves to proposals-only
+  // before reaching here, so this branch is unreachable on caller assertion.
+  if (gate.decided && gate.level === 'auto-activate') {
     return { allowed: true, reason: null };
   }
-  if (gate.level === 'low-risk-audit' && learning.risk === 'low') {
+  if (gate.decided && gate.level === 'low-risk-audit'
+      && learning.risk === 'low') {
     return { allowed: true, reason: null };
   }
-  if (approved) return { allowed: true, reason: null };
-  return {
-    allowed: false,
-    reason: (gate.level === 'proposals-only'
-      ? 'proposals-only: an explicit approve decision for this proposal is '
-        + 'required before a rule may become active'
-      : 'an approve decision is required for a non-low-risk learning')
-      + (gate.decided ? '' : ' (the owner automation-level decision 609 is '
-        + 'not recorded; the fail-closed default applies)'),
-  };
+  const required = 'an explicit approve decision for this proposal is '
+    + 'required before a rule may become active';
+  if (learning.proposalId === null) {
+    return {
+      allowed: false,
+      reason: `proposals-only: ${required}; this learning names no `
+        + 'proposal to approve (owner decision 609 selects proposals-only)',
+    };
+  }
+  // Latest decision per proposalId wins — the same reduction the decisions
+  // log compaction and filterRejectedProposals apply. Every supplied record
+  // is shape-validated first: a malformed record cannot be skipped over to
+  // reach an older approve.
+  const validated = decisions.map(
+    (record) => validateDecisionRecord(record));
+  let latest = null;
+  for (const record of validated) {
+    if (record.proposalId === learning.proposalId) latest = record;
+  }
+  if (latest === null) {
+    return {
+      allowed: false,
+      reason: `proposals-only: ${required} (no decision recorded for `
+        + 'this proposal)',
+    };
+  }
+  if (latest.action !== 'approve') {
+    return {
+      allowed: false,
+      reason: `proposals-only: ${required}; the latest decision for this `
+        + `proposal is '${latest.action}', not 'approve' (latest wins)`,
+    };
+  }
+  const storedHash = proposalHashOf(learning);
+  if (storedHash === null) {
+    return {
+      allowed: false,
+      reason: 'proposals-only: this learning carries no single '
+        + 'proposal-hash evidence ref; the approve decision cannot be '
+        + `bound to its proposal revision (${required})`,
+    };
+  }
+  if (latest.proposalHash !== storedHash) {
+    return {
+      allowed: false,
+      reason: 'proposals-only: the latest approve decision hash does not '
+        + 'match the proposal-hash recorded in this learning; it approved '
+        + `a different proposal revision (${required})`,
+    };
+  }
+  return { allowed: true, reason: null };
 }
 
 // Pure transition plan for one learning. `allowed:false` means nothing may be
@@ -1126,7 +1260,11 @@ export function planLearningTransition(learning, transition, options = {}) {
     throw err('INVALID_VALUE',
       `learning action must be one of ${LEARNING_ACTIONS.join(', ')}`);
   }
-  const gate = resolveLearningGate(options.gateLevel);
+  // `gateLevel` is the caller's request; `persistedGateLevel` is registry
+  // evidence (read from disk by applyLearningTransition). Only the latter
+  // can back a level beyond proposals-only.
+  const gate = resolveLearningGate(options.gateLevel,
+    options.persistedGateLevel);
   const nowIso = learningNow(options.now);
   const nowMs = Date.parse(nowIso);
   const decisions = options.decisions ?? [];
@@ -1244,20 +1382,56 @@ export function planLearningTransition(learning, transition, options = {}) {
   };
 }
 
-// Apply one plan: read the decisions log when the gate may need it, refuse
-// when the plan denies, then append the state line. `target` is a resolved
-// context (the ledger lives under paths.memory); the decisions log resolves
-// through the bound workspace exactly like the capture gate.
+// Apply one plan against the ledger, never against the caller's snapshot:
+// the effective record for the snapshot's learningId is re-read whole
+// (truncated or malformed logs fail closed) and planning runs on it, so a
+// stale or tampered snapshot cannot resurrect a rejected/expired learning
+// or smuggle altered fields into the next state line. The snapshot supplies
+// only the learningId. On promote, the persisted gate record is read from
+// disk (a caller-requested level never substitutes for it) and the
+// decisions log is loaded whole — malformed lines fail closed instead of
+// being ignored. `target` is a resolved context (the ledger lives under
+// paths.memory); the decisions log resolves through the bound workspace
+// exactly like the capture gate.
 export function applyLearningTransition(target, learning, transition,
     options = {}) {
+  const snapshot = validateLearningEntry(learning);
+  const ledger = listLearnings(target);
+  if (ledger.truncated || ledger.malformed.length > 0) {
+    throw err('INVALID_STATE',
+      'learning ledger cannot prove state (truncated or malformed); '
+      + 'repair it before transitioning');
+  }
+  const effectiveRow = ledger.effective.find(
+    (record) => record.learningId === snapshot.learningId);
+  if (effectiveRow === undefined) {
+    throw err('LEARNING_NOT_FOUND',
+      `learning ${snapshot.learningId} is not recorded in the ledger; `
+      + 'refusing to transition a caller-supplied snapshot');
+  }
+  const { effectiveStatus: _status, rolledBackBy: _by,
+    supersededBy: _s, ...core } = effectiveRow;
+  const effective = validateLearningEntry(core);
   const opts = { ...options };
-  if (!Object.hasOwn(opts, 'decisions') && transition?.action === 'promote') {
-    const gate = resolveLearningGate(opts.gateLevel);
-    if (gate.level !== 'auto-activate') {
-      opts.decisions = listProposalDecisions(resolveBound(target)).decisions;
+  if (transition?.action === 'promote') {
+    const persistedGate = readLearningGate(target);
+    if (persistedGate.truncated || persistedGate.malformed.length > 0) {
+      throw err('INVALID_STATE',
+        'learning gate record cannot prove the level in force (truncated '
+        + 'or malformed); repair it before promoting');
+    }
+    opts.persistedGateLevel = persistedGate.level ?? undefined;
+    if (!Object.hasOwn(opts, 'decisions')) {
+      const loaded = listProposalDecisions(resolveBound(target));
+      if (loaded.malformed.length > 0) {
+        throw err('INVALID_STATE',
+          'capture-proposal decisions log contains malformed lines; '
+          + 'the approval cannot be proven — repair it before promoting');
+      }
+      opts.decisions = loaded.decisions;
     }
   }
-  const plan = planLearningTransition(learning, transition, opts);
+  const plan = planLearningTransition(effective, transition, opts);
   if (!plan.allowed) {
     throw err('LEARNING_TRANSITION_REFUSED', plan.reason);
   }

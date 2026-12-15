@@ -164,13 +164,19 @@ proyección:
 
 - **Evidencia de promoción.** Un aprendizaje `active` registra `approval`
   (el nivel de gate que lo aceptó) y sus referencias `evidence`;
-  `origin.evidenceRefs` puede citar el learningId. Ninguna regla pasa a
-  `active` sin el nivel de aprobación que registre la decisión del owner
-  (tarea 609). Mientras esa decisión no esté registrada, el defecto
-  fail-closed es `proposals-only`: se exige una decisión explícita de
-  aprobación en el log de decisiones de capture-proposal.
-- **Revisión.** Un borrador pasa a `in-review` antes de la promoción; la
-  promoción desde `draft` o `in-review` es el único camino a `active`.
+  `origin.evidenceRefs` puede citar el learningId. La decisión del owner
+  (tarea 609, registrada el 2026-12-15) selecciona el nivel (a),
+  `proposals-only`: la promoción exige que la ÚLTIMA decisión para la
+  propuesta sea un `approve` cuyo `proposalHash` coincida con la evidencia
+  `proposal-hash:` registrada en el aprendizaje al crearlo — un approve
+  anterior sustituido por un reject posterior nunca autoriza. El nivel de
+  gate efectivo se lee del registro persistido `learning-gate` (la última
+  entrada gana); sin registro aplica el nivel fail-closed
+  `proposals-only`, pida el nivel que pida el caller.
+- **Revisión.** La acción `review` mueve `draft` a `in-review`; no es un
+  prerrequisito para la promoción: la promoción desde `draft` o
+  `in-review` es el único camino a `active` (la revisión es un checkpoint
+  explícito, no una compuerta).
 - **Expiración.** `expiresAt` acota un aprendizaje no activo. Pasada esa
   fecha, el registro solo puede rechazarse o expirar, nunca promoverse; la
   recurrencia re-propone el enunciado como ciclo nuevo. Un aprendizaje
@@ -180,8 +186,10 @@ proyección:
   la regla vuelve a `archived` y la historia nunca se reescribe.
 
 El nivel de automatización (solo propuestas, auto-activación de bajo riesgo
-con auditoría, o auto-activación total) es una decisión del owner; los
-niveles más allá de `proposals-only` nunca se asumen. Nada de esto ejecuta:
+con auditoría, o auto-activación total) es una decisión del owner registrada
+en el registro persistido `learning-gate`; los niveles más allá de
+`proposals-only` nunca se asumen por petición del caller. La decisión del
+owner registrada (tarea 609) es `proposals-only`. Nada de esto ejecuta:
 un registro de aprendizaje no lleva comandos, y el harness nunca activa una
 regla por sí mismo.
 

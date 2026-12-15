@@ -150,12 +150,17 @@ The learning state is authoritative; the rule header is its projection:
 
 - **Promotion evidence.** An `active` learning records `approval` (the gate
   level that accepted it) and its `evidence` refs; `origin.evidenceRefs` may
-  cite the learningId. No rule becomes `active` without the approval level
-  the owner decision records (task 609). Until that decision is recorded the
-  fail-closed default is `proposals-only`: an explicit approve decision in
-  the capture-proposal decisions log is required.
-- **Review.** A draft moves to `in-review` before promotion; promotion from
-  `draft` or `in-review` is the only path to `active`.
+  cite the learningId. The owner decision (task 609, recorded 2026-12-15)
+  selects level (a), `proposals-only`: promotion requires the LATEST
+  decision for the proposal to be an `approve` whose `proposalHash` matches
+  the `proposal-hash:` evidence recorded in the learning at creation — an
+  earlier approve superseded by a later reject never authorizes. The
+  effective gate level is read from the persisted `learning-gate` record
+  (latest entry wins); absent a record the fail-closed `proposals-only`
+  level applies, whatever level a caller requests.
+- **Review.** The `review` action moves `draft` to `in-review`; it is not a
+  prerequisite for promotion — promotion from `draft` or `in-review` is the
+  only path to `active` (review is an explicit checkpoint, not a gate).
 - **Expiration.** `expiresAt` bounds a non-active learning. Past it the
   record can only be rejected or expired, never promoted; recurrence
   re-proposes the statement as a fresh cycle. An active learning does not
@@ -165,8 +170,10 @@ The learning state is authoritative; the rule header is its projection:
   rule returns to `archived`, and history is never rewritten.
 
 The automation level (proposals only, low-risk auto-activation with audit,
-or full auto-activation) is an owner decision; levels beyond
-`proposals-only` are never assumed. Nothing here executes: a learning record
+or full auto-activation) is an owner decision recorded in the persisted
+`learning-gate` record; levels beyond `proposals-only` are never assumed
+from a caller request. The owner decision recorded (task 609) is
+`proposals-only`. Nothing here executes: a learning record
 carries no commands, and the harness never activates a rule by itself.
 
 ## Non-goals
