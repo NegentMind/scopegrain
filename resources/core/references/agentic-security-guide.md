@@ -19,9 +19,10 @@ eventually read something hostile while holding something valuable.
 
 Scopegrain adds its own honest boundary: instruction text and gates shape
 behavior, but they are not a sandbox (`rules/safety` rule 7). The core does
-not intercept native tools; the installed native gate covers edit-class
-tools only (`gateCoverage: edit-class` in `policy/operation-limits.json`),
-and shell, network and MCP calls are the host's. Security therefore lives in
+not intercept native tools; the installed native gate covers edit+exec
+classes where a host surface is wired (`gateCoverage: full` in
+`policy/operation-limits.json`, ADR 0008), reads stay ungated by design,
+and network, MCP and host UI calls are the host's. Security therefore lives in
 the approvals and in the environment around the agent, not in a promise that
 the model cannot misbehave.
 

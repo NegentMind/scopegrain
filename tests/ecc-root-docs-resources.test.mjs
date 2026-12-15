@@ -118,7 +118,7 @@ const PARITY = [
       "Never run one product's installer",
       'One writer per surface',
       'not a sandbox',
-      'gateCoverage: edit-class',
+      'gateCoverage: full',
     ],
   },
 ];

@@ -170,9 +170,10 @@ native integrations are activated.
 - **Explicit authority, fail-closed integrity:** nothing writes without
   `--apply`, discovered manifest commands never auto-run, locks/CAS and a
   local journal prevent silent corruption, and every mutation leaves an
-  auditable trail. The installed host gates cover edit-class tools only
-  (`gateCoverage` in `policy/operation-limits.json`); shell, network and
-  MCP tools stay outside the gate.
+  auditable trail. The installed host gates cover edit+exec tools where
+  a host surface is wired (`gateCoverage` in
+  `policy/operation-limits.json`, ADR 0008); network, MCP and host UI
+  tools stay outside the gate, and reads stay ungated by design.
 <!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
   17 views, EN/ES) and a 50-tool MCP server keep human operators and agents
@@ -376,10 +377,13 @@ Cloud is not considered equivalent to Local/CLI. See
 - There is no model executor and no automatic execution of agents or
   host SDKs. The instructions are not a sandbox and do not intercept
   every native tool.
-- Explicitly installed Devin/OpenCode/Antigravity hook-gates only evaluate
-  edit-class tools through `task gate`. They are non-adversarial workflow
-  control, not a sandbox: read-class tools are ungated and shell, network,
-  MCP or host UI actions are not intercepted.
+- Explicitly installed hook-gates evaluate edit-class tools through
+  `task gate` and — where wired (today OpenCode; Claude as an
+  experimental manual proposal) — exec-class tools, always delegating
+  the decision to the gate. They are non-adversarial workflow control,
+  not a sandbox: read-class tools are ungated, network, MCP and host UI
+  actions are not intercepted, and Devin/Antigravity artifacts currently
+  wire edit only (exec declared not-wired).
 - The optional MCP is read-mostly: queries plus a small set of bounded
   journaled mutations (task create/transition/meta/disposition, goal
   create/transition, memory adds, next-task claiming and migration

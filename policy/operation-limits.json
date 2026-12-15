@@ -50,5 +50,5 @@
   "executesProjectCommands": false,
   "authenticatesEvidence": false,
   "interceptsNativeTools": false,
-  "gateCoverage": "edit-class"
+  "gateCoverage": "full"
 }

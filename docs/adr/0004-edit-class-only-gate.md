@@ -1,6 +1,7 @@
 # ADR 0004: Native gates limited to edit-class tools; no shell mediation
 
-- Status: accepted
+- Status: superseded
+- Superseded by: [ADR 0008](0008-edit-exec-gate-coverage.md)
 - Rationale: mixed
 - Date: 2026-11 (first native gate channel in `67a7c17`; enforcement work in `c504d87`)
 

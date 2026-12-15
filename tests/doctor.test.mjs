@@ -283,13 +283,15 @@ test('policy check reports the declared gate coverage and its gaps', () => {
   try {
     const check = doctor(ctx).checks.find((c) => c.name === 'policy');
     assert.ok(check && check.ok, 'policy check stays green');
-    assert.equal(check.gateCoverage, 'edit-class');
+    // Task 606/ADR 0008: the shipped declaration is `full` (edit+exec
+    // where wired); the uncovered classes are still named in the line.
+    assert.equal(check.gateCoverage, 'full');
     assert.match(check.detail, /policy files parse/);
-    assert.match(check.detail, /gateCoverage=edit-class/);
+    assert.match(check.detail, /gateCoverage=full/);
     // A declared coverage must never read as a sandbox: the uncovered
     // classes are named in the same line the count lives in.
     assert.match(check.detail,
-      /shell, network and MCP tools are not intercepted/);
+      /network, MCP and host UI tools are not intercepted/);
   } finally { cleanup(dir); }
 });
 

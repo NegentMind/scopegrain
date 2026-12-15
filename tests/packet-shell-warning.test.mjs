@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Workflow-packet gate-coverage warning for command-execution expectations.
+//
+// Task 606 / ADR 0008 flipped the shipped declaration to
+// `gateCoverage: "full"` (edit+exec where a hook surface is wired), so
+// the canonical installs exercised here emit NO gate-coverage warning.
+// The warning branch in workflows.mjs is unchanged: it still fires for
+// legacy/absent declarations that fall back to the historical edit-class
+// posture (GATE_COVERAGE_DEFAULT), but the shipped policy no longer
+// takes that path, so these tests pin the shipped behavior instead of
+// forcing a fixture policy the packet builder cannot inject.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildWorkflowPacket } from '../src/core/workflows.mjs';
@@ -7,8 +16,6 @@ import { createTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { bootstrappedCtx, cleanup } from './helpers.mjs';
 
-const GATE_WARNING = 'gate-coverage: shell execution is not intercepted;'
-  + ' commands run outside the edit-class gate';
 const gateWarnings = (packet) =>
   packet.warnings.filter((w) => w.startsWith('gate-coverage:'));
 
@@ -24,7 +31,7 @@ function baseTask(ctx, extra = {}) {
   });
 }
 
-test('task with a pending verification command carries the gate-coverage warning', () => {
+test('shipped full gate coverage (606): pending verification command emits no shell warning', () => {
   const { dir, ctx } = fixture();
   try {
     const task = baseTask(ctx, {
@@ -33,7 +40,7 @@ test('task with a pending verification command carries the gate-coverage warning
     const packet = buildWorkflowPacket(ctx, {
       command: 'implement-task', taskId: task.id,
     });
-    assert.deepEqual(gateWarnings(packet), [GATE_WARNING]);
+    assert.deepEqual(gateWarnings(packet), []);
   } finally { cleanup(dir); }
 });
 
@@ -48,7 +55,7 @@ test('task without shell execution expectation omits the gate-coverage warning',
   } finally { cleanup(dir); }
 });
 
-test('VERIFY lifecycle action implies command execution and uses stable warning text', () => {
+test('VERIFY lifecycle action implies command execution under shipped full coverage without warning', () => {
   const { dir, ctx } = fixture();
   try {
     const task = baseTask(ctx);
@@ -58,16 +65,14 @@ test('VERIFY lifecycle action implies command execution and uses stable warning 
       command: 'implement-task', taskId: task.id,
     });
     assert.ok(packet.allowedActions.includes('verify'));
-    assert.deepEqual(gateWarnings(packet), [GATE_WARNING]);
-    assert.ok(GATE_WARNING.startsWith('gate-coverage:'));
-    assert.ok(GATE_WARNING.includes('edit-class gate'));
+    assert.deepEqual(gateWarnings(packet), []);
   } finally { cleanup(dir); }
 });
 
-test('verify-work workflow declares the same coverage limit even without a task', () => {
+test('verify-work workflow under shipped full coverage emits no gate-coverage warning even without a task', () => {
   const { dir, ctx } = fixture();
   try {
     const packet = buildWorkflowPacket(ctx, { command: 'verify-work' });
-    assert.deepEqual(gateWarnings(packet), [GATE_WARNING]);
+    assert.deepEqual(gateWarnings(packet), []);
   } finally { cleanup(dir); }
 });

@@ -80,14 +80,15 @@ or `Date` line, its cell here reads `(sin declarar)` until the ADR
 itself declares one — never infer either value in the index from code,
 commits or behavior. `accepted` means currently in force; `superseded`
 and `deprecated` rows are no longer current decisions. Every ADR listed
-below currently declares `accepted`.
+below currently declares `accepted`, except 0004 (superseded).
 
 | ADR | Decision | Status | Date | Rationale |
 |---|---|---|---|---|
 | [0001](0001-journal-write-ahead-intent.md) | Journal mutations as write-ahead intents with fail-closed recovery | accepted | unknown (journal kernel introduced in `bea6efc`) | reconstructed |
 | [0002](0002-preview-first-apply-writes.md) | Preview-first mutation with explicit `--apply` | accepted | unknown (present since early consent-based onboarding) | mixed |
 | [0003](0003-core-dependency-boundary.md) | Dependency-free core with optional MCP dependencies isolated | accepted | unknown | reconstructed |
-| [0004](0004-edit-class-only-gate.md) | Native gates limited to edit-class tools; no shell mediation | accepted | 2026-11 (first native gate channel in `67a7c17`; enforcement work in `c504d87`) | mixed |
+| [0004](0004-edit-class-only-gate.md) | Native gates limited to edit-class tools; no shell mediation (superseded by [0008](0008-edit-exec-gate-coverage.md)) | superseded | 2026-11 (first native gate channel in `67a7c17`; enforcement work in `c504d87`) | mixed |
 | [0005](0005-generated-surface-documentation.md) | Generate public-surface documentation and check it in CI | accepted | 2026-12-02 (`f6315b1`) | documented |
 | [0006](0006-opt-in-checkpoint-signing.md) | Ed25519 journal checkpoint signing is opt-in | accepted | 2026-11 (`ac9bfbb`) | mixed |
 | [0007](0007-atomic-writes-platform-retry.md) | Atomic create-only writes with bounded Windows rename retries | accepted | 2026-11 (`0d42158`), hardened in 2026-12 (`3967e38`) | documented |
+| [0008](0008-edit-exec-gate-coverage.md) | Los gates nativos cubren clases edit+exec delegando en `task gate` | accepted | 2026-12-15 (owner decision 605; correction 605-R1/R2/R3; task 606) | documented |

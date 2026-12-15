@@ -27,9 +27,17 @@ const CONFIG_REL = "{{configRel}}";
 // yields an error result, emitted as deny/block — never an allow; an
 // ask survives only when the gate answers ask inside the budget.
 // Changing this constant requires re-deciding both margins in both
-// templates together.
+// templates together. The Claude manual proposal reuses the same pair:
+// its rendered exec hook declares timeout 15 s against this budget.
+// Runtime hook coverage (task 606, owner decision 605): edit-class tools
+// delegate to `task gate` action `edit`; exec-class tools delegate to
+// BOTH `edit` and `verify` and allow only when at least one allows and
+// none asks or errors (the workflow has no first-class exec action);
+// read-class tools are ungated by design and never reach the gate. A
+// hook never authorizes by itself: every allow below derives from a
+// positive `task gate` answer, and every failure fails closed.
 const TIMEOUT_MS = 8000;
-const HOSTS = new Set(['devin', 'antigravity', 'opencode']);
+const HOSTS = new Set(['devin', 'antigravity', 'opencode', 'claude']);
 
 // Task 370 opt-in tool-risk hold (rendered per machine; OpenCode only):
 // RISK_MIN_RISK is null unless the rendering caller opted in with an
@@ -37,6 +45,9 @@ const HOSTS = new Set(['devin', 'antigravity', 'opencode']);
 // src/hosts/gate-proposal.mjs at render time (single source of truth).
 const RISK_MIN_RISK = {{riskMinRisk}};
 {{riskScorerSource}}
+// Task 606 tool-class classifier, injected verbatim from
+// src/core/hooks-policy.mjs at render time (single source of truth).
+{{hookClassifierSource}}
 const RISK_HOLD_TTL_MS = { medium: 1800000, high: 900000, critical: 300000 };
 const RISK_SHELL_TOOLS = new Set(['bash', 'shell', 'sh', 'zsh', 'powershell', 'pwsh', 'exec']);
 
@@ -160,7 +171,8 @@ function payloadCommands(payload) {
 }
 
 function payloadToolName(payload, fallbackAction) {
-  const value = payload?.tool ?? payload?.action ?? fallbackAction ?? '';
+  const value = payload?.tool ?? payload?.tool_name ?? payload?.toolName
+    ?? payload?.action ?? fallbackAction ?? '';
   return String(value).toLowerCase();
 }
 
@@ -318,6 +330,18 @@ function emit(host, result) {
     }
     return;
   }
+  if (host === 'claude') {
+    // Claude PreToolUse blocks ONLY on exit 2 (stderr feeds back to the
+    // model); allow stays silent at exit 0. The generated shell wrapper
+    // remaps every other non-zero (launch failure included) to 2 as well.
+    if (result.kind !== 'allow') {
+      process.stderr.write(`scopegrain gate: ${reason}\n`);
+      process.exitCode = 2;
+    } else if (notRecorded) {
+      process.stderr.write(`scopegrain gate: ${reason}\n`);
+    }
+    return;
+  }
   writeDecision({
     decision: result.kind === 'allow' ? 'allow' : result.kind === 'ask' ? 'ask' : 'deny',
     reason: `scopegrain gate: ${reason}`,
@@ -371,10 +395,45 @@ function evaluateAll(action, paths, host, timeoutMs = TIMEOUT_MS, now = Date.now
     : final;
 }
 
+// Exec-class evaluation (task 606): the workflow vocabulary has no
+// first-class exec action, so an exec tool delegates to `task gate` for
+// BOTH `edit` and `verify` under one shared deadline. Combination, all
+// decided by the gate answers alone (the hook adds no permission source
+// and can never upgrade deny/ask/error into allow):
+//   error > ask (require-gate on an allowed action) > allow (at least one
+//   evaluation allowed) > deny (neither action permitted, e.g. PLAN).
+// timeoutMs/now are injectable ONLY as a test seam, mirroring evaluateAll.
+function evaluateExec(host, timeoutMs = TIMEOUT_MS, now = Date.now) {
+  const startedAt = now();
+  const editResult = evaluate('edit', null, host, timeoutMs);
+  const remainingMs = timeoutMs - (now() - startedAt);
+  if (remainingMs <= 0) {
+    return {
+      kind: 'error',
+      reason: 'exec gate (edit+verify): deadline exceeded after the edit '
+        + 'evaluation; failing closed instead of approving an unevaluated '
+        + 'exec class',
+    };
+  }
+  const verifyResult = evaluate('verify', null, host, remainingMs);
+  const describe = (name, r) => `${name}=${r.kind} (${clip(r.reason || 'scopegrain task gate')})`;
+  const text = `exec gate (edit+verify): ${describe('edit', editResult)}; ${describe('verify', verifyResult)}`;
+  if (editResult.kind === 'error' || verifyResult.kind === 'error') {
+    return { kind: 'error', reason: text };
+  }
+  if (editResult.kind === 'ask' || verifyResult.kind === 'ask') {
+    return { kind: 'ask', reason: text };
+  }
+  if (editResult.kind === 'allow' || verifyResult.kind === 'allow') {
+    return { kind: 'allow', reason: text };
+  }
+  return { kind: 'deny', reason: text };
+}
+
 // Hosts always execute this file as a script; importing it (the
 // task 644(4) test seam above) must have no side effects, so the
 // entrypoint runs only when this module is the process entry.
-export { evaluateAll };
+export { evaluateAll, evaluateExec };
 
 const isMainEntry = process.argv[1] !== undefined
   && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
@@ -396,15 +455,36 @@ if (isMainEntry) {
       });
     } else {
       const pathsList = extractPaths(payload);
-      const risk = riskForPayload(payload, pathsList, action);
-      // Shell-class payloads (only forwarded when the opt-in plugin render
-      // enabled them) are scored WITHOUT an edit gate evaluation: `task
-      // gate` action semantics are edit-class and must not be borrowed for
-      // a shell surface. Below threshold the risk gate allows; the host's
-      // own permission posture still applies downstream in the plugin.
-      let result = risk && risk.shell
-        ? { kind: 'allow', reason: 'scopegrain risk gate: shell surface below threshold' }
-        : evaluateAll(action, pathsList, host);
+      // Tool-class routing (task 606): the class comes from the payload
+      // tool name (or the argv action fallback for payload-less calls).
+      // Edit delegates to `task gate` edit; exec delegates to BOTH edit
+      // and verify under evaluateExec; read is ungated by design (605) and
+      // never reaches the gate; anything unclassifiable fails closed.
+      // The opt-in risk hold, when rendered, still tightens edit/exec
+      // results below — it can only narrow a gate answer, never widen it.
+      const toolName = payloadToolName(payload, action);
+      const toolClass = classifyHookTool(toolName);
+      let result;
+      if (toolClass === 'read') {
+        result = {
+          kind: 'allow',
+          reason: 'scopegrain hook runtime: read-class tools are ungated '
+            + 'by design (605); no gate evaluation ran',
+        };
+      } else if (toolClass === 'exec') {
+        result = evaluateExec(host);
+      } else if (toolClass === 'edit') {
+        result = evaluateAll('edit', pathsList, host);
+      } else {
+        result = {
+          kind: 'error',
+          reason: `unclassified tool '${clip(toolName)}': failing closed; `
+            + 'a hook never authorizes a surface it cannot classify (606)',
+        };
+      }
+      const risk = (toolClass === 'edit' || toolClass === 'exec')
+        ? riskForPayload(payload, pathsList, action)
+        : null;
       if (risk && risk.decision !== 'none') {
         try {
           appendRiskHold(payload, risk.score, pathsList, host);
@@ -440,6 +520,10 @@ if (isMainEntry) {
     const reason = clip(error?.message ?? error);
     if (host === 'devin') writeDecision({ decision: 'block', reason });
     else if (host === 'antigravity') writeDecision({ decision: 'deny', reason });
+    else if (host === 'claude') {
+      process.stderr.write(`scopegrain gate: ${reason}\n`);
+      process.exitCode = 2;
+    }
     else writeDecision({ decision: 'deny', reason });
   }
 }

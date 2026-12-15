@@ -168,9 +168,10 @@ vigencia. No se activan productores, hooks ni integraciones nativas.
 - **Autoridad explicita e integridad fail-closed:** nada escribe sin
   `--apply`, los comandos descubiertos nunca se autoejecutan, locks/CAS y el
   journal local evitan corrupcion silenciosa y toda mutacion deja traza. Los
-  gates instalados en el anfitrion cubren solo tools de clase edicion
-  (`gateCoverage` en `policy/operation-limits.json`); shell, red y MCP quedan
-  fuera del gate.
+  gates instalados en el anfitrion cubren tools edit+exec donde una
+  superficie del anfitrion esta cableada (`gateCoverage` en
+  `policy/operation-limits.json`, ADR 0008); red, MCP y UI del anfitrion
+  quedan fuera del gate y las lecturas fuera por diseño.
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
   (`scopegrain view`, 17 vistas, ES/EN) y un servidor MCP de 50 tools
@@ -379,10 +380,13 @@ comportamiento. Devin Cloud no se considera equivalente a Local/CLI. Ver
 - No hay ejecutor de modelos ni ejecucion automatica de agentes o SDK de
   anfitriones. Las instrucciones no son un sandbox ni interceptan todas las
   herramientas nativas.
-- Los hook-gates de Devin/OpenCode/Antigravity instalados explicitamente solo
-  evaluan tools de clase edicion mediante `task gate`. Son control de workflow
-  no adversarial, no sandbox: las tools de lectura quedan fuera y shell, red,
-  MCP o UI del anfitrion no se interceptan.
+- Los hook-gates instalados explicitamente evaluan tools de clase edicion
+  mediante `task gate` y —donde esta cableado (hoy OpenCode; Claude como
+  propuesta manual experimental)— tools de clase ejecucion, delegando
+  siempre la decision en el gate. Son control de workflow no adversarial,
+  no sandbox: las tools de lectura quedan fuera, red, MCP y UI del
+  anfitrion no se interceptan, y los artefactos de Devin/Antigravity hoy
+  cablean solo edit (exec declarado no cableado).
 - El MCP opcional es mayoritariamente de lectura: consultas mas un conjunto
   acotado de mutaciones journaled (creacion/transicion/meta/disposicion de
   tareas, creacion/transicion de metas, anadidos de memoria, claim de la

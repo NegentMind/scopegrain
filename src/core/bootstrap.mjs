@@ -145,8 +145,10 @@ function buildNativeGateOffers(activationPlan, projectRoot, configRel) {
         argv,
         command: argv.map(shellDisplayArg).join(' '),
       },
-      limits: 'edit-class native tools only; shell, network, MCP tools and '
-        + 'host UI actions are out of scope; machine-local paths require review after relocation',
+      limits: 'edit+exec native tools where a hook surface is wired '
+        + '(per-host declarations govern; reads ungated); network, MCP '
+        + 'tools and host UI actions are out of scope; machine-local '
+        + 'paths require review after relocation',
     };
   });
 }

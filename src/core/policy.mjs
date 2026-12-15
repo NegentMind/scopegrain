@@ -184,12 +184,15 @@ export const BUDGET_LIMIT_KEYS = Object.freeze([
 ]);
 
 // Declared gate coverage (operation-limits.gateCoverage): which native-tool
-// classes the installed host hook-gates actually evaluate. `edit-class` is
-// the shipped scope (Edit/Write/MultiEdit/NotebookEdit through `task gate`);
-// `full` is the reserved declaration for a future intercepting layer.
-// Closed enum, and absence keeps the historical edit-class posture so
-// pinned project copies and fixtures authored before the field stay
-// loadable.
+// classes the installed host hook-gates actually evaluate. `edit-class` was
+// the original shipped scope (Edit/Write/MultiEdit/NotebookEdit through
+// `task gate`, ADR 0004). Since task 606 (owner decision 605, ADR 0008),
+// the shipped declaration is `full`: edit-class AND exec-class tools
+// delegating always in `task gate` where a host surface is wired — per-host
+// wired flags in hooks-policy.mjs govern, network/MCP/UI/reads stay out,
+// and `full` never claims a sandbox. Closed enum, and absence keeps the
+// historical edit-class posture so pinned project copies and fixtures
+// authored before the field stay loadable.
 export const GATE_COVERAGE_VALUES = Object.freeze(['edit-class', 'full']);
 export const GATE_COVERAGE_DEFAULT = 'edit-class';
 
