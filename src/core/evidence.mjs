@@ -94,6 +94,35 @@ export function validateVerifyRunRef(value, label = 'verifyRun') {
   };
 }
 
+// AgentShield diagnostic evidence pointer (task 615): the evidence string
+// of a verification check may carry the doctor diagnostic digest as
+// `agentshield-diagnostic:<sha256>`, binding the check textually to the
+// bounded read-only diagnostic output (rule+path findings, never matched
+// bytes). This is a pure format contract only: it does not execute ECC
+// code, does not authenticate anything, and the journaled verify-run
+// binding (validateVerifyRunRef + verify-runs.mjs) remains the execution
+// proof. The generic `evidence` field elsewhere stays free text.
+export const AGENTSHIELD_DIAGNOSTIC_PREFIX = 'agentshield-diagnostic:';
+
+export function agentShieldDiagnosticEvidence(digest) {
+  if (typeof digest !== 'string' || !HASH_RE.test(digest)) {
+    throw err('INVALID_EVIDENCE',
+      'agentshield diagnostic digest must be a sha256 hex digest');
+  }
+  return `${AGENTSHIELD_DIAGNOSTIC_PREFIX}${digest}`;
+}
+
+export function parseAgentShieldDiagnosticEvidence(text) {
+  if (typeof text !== 'string'
+      || !text.startsWith(AGENTSHIELD_DIAGNOSTIC_PREFIX)) {
+    throw err('INVALID_EVIDENCE',
+      'evidence is not an agentshield-diagnostic reference');
+  }
+  return agentShieldDiagnosticEvidence(
+    text.slice(AGENTSHIELD_DIAGNOSTIC_PREFIX.length))
+    .slice(AGENTSHIELD_DIAGNOSTIC_PREFIX.length);
+}
+
 export function validateVerification(verification) {
   const acceptance = loadPolicy().acceptance;
   checkKeys(verification, VERIFICATION_KEYS, 'verification');

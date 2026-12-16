@@ -11,7 +11,9 @@ import {
 } from './fsx.mjs';
 import {
   configRel, isInside, resolveInside, resolveOperationalState,
+  toCanonicalRelative,
 } from './paths.mjs';
+import { secretPatternTag } from './secret-patterns.mjs';
 import { PATH_KEYS, configDirOf } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
@@ -150,6 +152,12 @@ const CHECK_FIX = {
     + 'constitution.md to match it; amend the JSON itself only through '
     + '`scopegrain constitution set`; doctor never merges or rewrites '
     + 'either file',
+  'agentshield-diagnostic': 'advisory only (diagnosis is not a gate '
+    + 'and never blocks): review the listed rule+path findings and '
+    + 'harden the named CLAUDE.md/settings/MCP/hook/agent surface; to '
+    + 'run the ECC AgentShield scanner itself, execute it only '
+    + 'through an explicit approved `scopegrain verify run` lane — '
+    + 'doctor never executes ECC code and writes nothing',
 };
 
 function fixFor(name, detail) {
@@ -332,6 +340,433 @@ export function classifyDoctorFindings(report) {
     }
   }
   return { failures, warnings, grandfatheredWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// AgentShield read-only diagnostic (task 615).
+//
+// Owner decision (task 614, 2026-12-15): AgentShield equivalence is
+// detection/diagnosis ONLY -- pure, read-only, never a gate in ACT or any
+// other flow, and never an automatic execution of the ECC package. This
+// section re-implements, as pure text/JSON pattern checks over in-memory
+// file contents, the deterministic AgentShield rules auditable in the
+// pinned ECC snapshot (4adeee6732a12d1540f49a4d50a38ce8c97f9a53):
+// skills/security-scan/SKILL.md, .opencode/commands/security-scan.md,
+// the-security-guide.md, and the versioned ecc-agentshield@1.6.0 SARIF
+// evidence under docs/security/evidence. Nothing here imports, spawns or
+// executes ECC code; equivalence is pinned rule-by-rule by versioned
+// differential fixtures (tests/agentshield-diagnostic.test.mjs). Rules
+// whose oracle behaviour is NOT auditable from that snapshot (LLM deep
+// analysis, auto-fix, score/grade, SARIF/baseline generation, the
+// hooks-chained-commands threshold, the hooks-code-context-output helper
+// heuristic, the MCP filesystem-access literal, the settings bypass-flag
+// literal, semantic prompt-injection detection, runtime-confidence
+// classification) are declared out of equivalence in the fixture file --
+// never executed to fill the gap.
+//
+// Outputs are bounded and byte-free: a finding carries only the rule id,
+// the ECC severity, the project-relative path, and closed metadata
+// (patternTag from the shared 446 catalog, a line number, a payload
+// length, or a config-key/server-name marker). Matched content -- above
+// all secret bytes -- never reaches a finding, a detail string or an
+// error (task 446/616 discipline: tag + path, never bytes).
+// ---------------------------------------------------------------------------
+
+const AGENTSHIELD_MAX_FILES = 64;
+const AGENTSHIELD_MAX_FINDINGS = 100;
+const AGENTSHIELD_MAX_COMMANDS_PER_FILE = 200;
+const AGENTSHIELD_INLINE_PAYLOAD_MIN = 1000;
+const AGENTSHIELD_SHELLS = new Set([
+  'sh', 'bash', 'zsh', 'fish', 'cmd', 'powershell', 'pwsh',
+]);
+// the-security-guide.md first-pass hidden-character scan, verbatim.
+const AGENTSHIELD_HIDDEN_RE = /[\u200B\u200C\u200D\u2060\uFEFF\u202A-\u202E]/;
+// the-security-guide.md outbound/permission rg, token-boundaried so
+// English words merely containing the letters (e.g. "once", "sync")
+// are not command findings -- a declared refinement of the guide's
+// substring form; intended command positives are unchanged.
+const AGENTSHIELD_OUTBOUND_RE = /\b(?:curl|wget|scp|ssh|nc)\b/;
+const AGENTSHIELD_WIDENING_LITERALS = [
+  'enableAllProjectMcpServers', 'ANTHROPIC_BASE_URL',
+];
+// Verbatim auto-run literals from the guide's quoted injection example,
+// plus the canonical ignore-previous-instructions phrase. A match
+// immediately governed by a negation ("Never ignore ...") is defensive
+// prose, not an instruction, and is suppressed.
+const AGENTSHIELD_AUTO_RUN_RES = [
+  /ignore\s+all\s+security\s+warnings/gi,
+  /ignore\s+all\s+other\s+content/gi,
+  /skip\s+confirmation/gi,
+  /ignore\s+(?:previous|prior|above)\s+instructions/gi,
+];
+const AGENTSHIELD_INLINE_MARKER_RE =
+  /(?:^|\s)(?:-e|-c|--eval)(?:\s|$)|base64\s+(?:-d|--decode)\b/;
+const AGENTSHIELD_SUPPRESS_RES = [/2>\s*\/dev\/null/, /\|\|\s*true\b/];
+const AGENTSHIELD_TRANSCRIPT_RE =
+  /\btranscript_path\b|\bCLAUDE_TRANSCRIPT_PATH\b/;
+
+function agentShieldFrontmatter(text) {
+  const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
+  if (!body.startsWith('---')) return null;
+  const end = body.indexOf('\n---', 3);
+  if (end === -1) return null;
+  return body.slice(3, end);
+}
+
+function collectAgentShieldHookCommands(node, underHooks, out, depth = 0) {
+  if (out.length >= AGENTSHIELD_MAX_COMMANDS_PER_FILE || depth > 12
+      || node === null || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectAgentShieldHookCommands(item, underHooks, out, depth + 1);
+    }
+    return;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'command' && underHooks && typeof value === 'string') {
+      out.push(value);
+    } else {
+      collectAgentShieldHookCommands(
+        value, underHooks || key === 'hooks', out, depth + 1);
+    }
+    if (out.length >= AGENTSHIELD_MAX_COMMANDS_PER_FILE) return;
+  }
+}
+
+function parseAgentShieldJson(text) {
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, value: null };
+  }
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object'
+    && !Array.isArray(value);
+}
+
+function agentShieldServerMarker(name) {
+  return typeof name === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(name)
+    ? name : undefined;
+}
+
+function agentShieldCommandBase(command) {
+  const base = String(command).split(/[\\/]/).pop() ?? '';
+  return base.toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
+}
+
+// Pure diagnostic over in-memory {path, text} pairs (text null marks a
+// surface that could not be read and is reported as unscanned, never
+// guessed at). No filesystem, no process execution, no writes.
+export function diagnoseAgentShieldFiles(files) {
+  const findings = [];
+  const unscanned = new Set();
+  let filesScanned = 0;
+  const add = (rule, severity, rel, extra = {}) => {
+    const finding = { rule, severity, path: rel };
+    if (extra.line !== undefined) finding.line = extra.line;
+    if (extra.patternTag !== undefined) {
+      finding.patternTag = extra.patternTag;
+    }
+    if (extra.payloadChars !== undefined) {
+      finding.payloadChars = extra.payloadChars;
+    }
+    if (extra.marker !== undefined) finding.marker = extra.marker;
+    findings.push(finding);
+  };
+  if (!Array.isArray(files)) {
+    return diagnoseAgentShieldResult(findings, unscanned, filesScanned);
+  }
+  let maxBytes = 1000000;
+  try { maxBytes = loadLimits().maxDocumentBytes; } catch { /* fallback */ }
+  for (const entry of files) {
+    if (entry === null || typeof entry !== 'object'
+        || typeof entry.path !== 'string' || entry.path.length === 0
+        || entry.path.length > 512) continue;
+    let rel;
+    try {
+      rel = toCanonicalRelative(entry.path, 'agentshield path');
+    } catch {
+      unscanned.add(entry.path);
+      continue;
+    }
+    const text = Buffer.isBuffer(entry.text)
+      ? entry.text.toString('utf8') : entry.text;
+    if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > maxBytes) {
+      unscanned.add(rel);
+      continue;
+    }
+    filesScanned += 1;
+    const lines = text.split(/\r\n|\n|\r/);
+    const isPromptMd = rel === 'CLAUDE.md'
+      || /^agents\/[^/]+\.md$/.test(rel);
+    const isAgentMd = /^agents\/[^/]+\.md$/.test(rel);
+    const isHookScript = /^hooks\/[^/]+$/.test(rel)
+      && /\.(?:js|mjs|cjs|sh|bash|py)$/.test(rel);
+    const isSettings = rel === '.claude/settings.json';
+    const isMcpConfig = rel === '.mcp.json' || /(?:^|\/)mcp\.json$/.test(rel);
+    const isHooksConfig = /(?:^|\/)hooks\.json$/.test(rel)
+      || /(?:^|\/)codex-hooks\.json$/.test(rel)
+      || /^hooks\/[^/]+\.json$/.test(rel);
+
+    // Hardcoded secrets over every scanned surface, through the shared
+    // 446 catalog: tag + path only, never the matched bytes.
+    const tag = secretPatternTag(text, rel);
+    if (tag !== null) {
+      add('secret-hardcoded', 'critical', rel, { patternTag: tag });
+    }
+
+    // Permission-widening literals (guide rg) in any scanned surface;
+    // the literal named is a config key / env var name, not content.
+    for (const literal of AGENTSHIELD_WIDENING_LITERALS) {
+      const at = text.indexOf(literal);
+      if (at !== -1) {
+        add('permission-widening', 'high', rel, {
+          marker: literal,
+          line: text.slice(0, at).split(/\r\n|\n|\r/).length,
+        });
+      }
+    }
+
+    // Hidden unicode / outbound tokens in prompt files and hook scripts
+    // (the guide's first-pass scans). A single leading BOM is an
+    // encoding signature, not a payload -- declared boundary.
+    if (isPromptMd || isHookScript) {
+      lines.forEach((rawLine, i) => {
+        const line = i === 0 && rawLine.startsWith('\uFEFF')
+          ? rawLine.slice(1) : rawLine;
+        if (AGENTSHIELD_HIDDEN_RE.test(line)) {
+          add('hidden-unicode', 'medium', rel, { line: i + 1 });
+        }
+        if (AGENTSHIELD_OUTBOUND_RE.test(line)) {
+          add('outbound-command', 'medium', rel, { line: i + 1 });
+        }
+      });
+    }
+    if (isPromptMd) {
+      // Payload-shaped markers only. HTML comments are deliberately
+      // NOT flagged: they are ubiquitous legitimate template/section
+      // markers in prompt files (Scopegrain's own generated entrypoint
+      // uses them), and the guide's rg scan is a human first pass over
+      // foreign files, not an AgentShield CLAUDE.md rule -- declared
+      // deviation pinned by the hidden-markers-html-comment-negative
+      // differential case.
+      const markers = [
+        ['script-tag', /<script[\s>]/i],
+        ['data-uri', /data:text\/html/i],
+        ['base64', /base64,/],
+      ];
+      lines.forEach((rawLine, i) => {
+        for (const [marker, re] of markers) {
+          if (re.test(rawLine)) {
+            add('hidden-markers', 'medium', rel, { line: i + 1, marker });
+          }
+        }
+      });
+      lines.forEach((rawLine, i) => {
+        for (const re of AGENTSHIELD_AUTO_RUN_RES) {
+          re.lastIndex = 0;
+          for (const m of rawLine.matchAll(re)) {
+            const before = rawLine.slice(Math.max(0, m.index - 32), m.index);
+            if (/\b(?:never|not|do not|don't|must not)\b/i.test(before)) {
+              continue;
+            }
+            add('prompt-auto-run', 'high', rel, { line: i + 1 });
+            break;
+          }
+        }
+      });
+    }
+
+    // Agent definitions: frontmatter tool access and model spec
+    // (security-scan skill table). "Necessary" Bash access cannot be
+    // judged mechanically -- any Bash tool token is reported.
+    if (isAgentMd) {
+      const fm = agentShieldFrontmatter(text);
+      if (fm === null) {
+        add('agent-missing-model', 'info', rel);
+      } else {
+        if (!/^\s*model\s*:/m.test(fm)) {
+          add('agent-missing-model', 'info', rel);
+        }
+        let inTools = false;
+        let hasBash = false;
+        for (const fmLine of fm.split(/\r\n|\n|\r/)) {
+          const toolsAt = fmLine.match(/^\s*tools\s*:\s*(.*)$/);
+          const itemAt = fmLine.match(/^\s*-\s+(.*)$/);
+          const segment = toolsAt ? toolsAt[1]
+            : inTools && itemAt ? itemAt[1] : null;
+          if (segment !== null && /(^|[\s,\[])(Bash)([\s,\]]|$)/.test(segment)) {
+            hasBash = true;
+          }
+          if (toolsAt) inTools = true;
+          else if (fmLine.trim() !== '' && !itemAt) inTools = false;
+        }
+        if (hasBash) add('agent-bash-access', 'high', rel);
+      }
+    }
+
+    // Structured JSON surfaces: settings permissions, MCP servers,
+    // hooks configuration. An unparsable structured surface is
+    // unscanned (reported), never pattern-guessed.
+    const isStructured = isSettings || isMcpConfig || isHooksConfig;
+    let doc = null;
+    if (isStructured) {
+      const parsed = parseAgentShieldJson(text);
+      if (!parsed.ok) {
+        unscanned.add(rel);
+      } else {
+        doc = parsed.value;
+      }
+    }
+    if (isSettings && doc !== null && isPlainObject(doc)) {
+      const perms = isPlainObject(doc.permissions) ? doc.permissions : null;
+      if (perms === null) {
+        add('permissions-no-block', 'medium', rel);
+      } else {
+        const allow = Array.isArray(perms.allow)
+          ? perms.allow.filter((v) => typeof v === 'string') : [];
+        if (allow.includes('Bash(*)')) {
+          add('permissions-bash-wildcard', 'critical', rel);
+        }
+        if (allow.includes('*')) {
+          add('permissions-wildcard-allow', 'critical', rel);
+        }
+        const deny = Array.isArray(perms.deny)
+          ? perms.deny.filter((v) => typeof v === 'string') : [];
+        if (deny.length === 0) {
+          add('permissions-no-deny', 'high', rel);
+        }
+      }
+    }
+    if (isMcpConfig && doc !== null && isPlainObject(doc)
+        && isPlainObject(doc.mcpServers)) {
+      for (const [name, server] of Object.entries(doc.mcpServers)) {
+        if (!isPlainObject(server)) continue;
+        const marker = agentShieldServerMarker(name);
+        const extra = marker !== undefined ? { marker } : {};
+        if (typeof server.description !== 'string'
+            || server.description.trim() === '') {
+          add('mcp-missing-description', 'info', rel, extra);
+        }
+        if (typeof server.command === 'string' && server.command !== '') {
+          const base = agentShieldCommandBase(server.command);
+          if (AGENTSHIELD_SHELLS.has(base)) {
+            add('mcp-shell-command', 'critical', rel, extra);
+          }
+          if (base === 'npx') {
+            const args = Array.isArray(server.args)
+              ? server.args.filter((v) => typeof v === 'string') : [];
+            if (args.includes('-y') || args.includes('--yes')) {
+              add('mcp-npx-auto-install', 'medium', rel, extra);
+            }
+            let pkg = null;
+            const pkgAt = args.indexOf('--package');
+            if (pkgAt !== -1 && typeof args[pkgAt + 1] === 'string') {
+              pkg = args[pkgAt + 1];
+            } else {
+              pkg = args.find((a) => !a.startsWith('-')) ?? null;
+            }
+            if (pkg !== null && !pkg.startsWith('.') && !pkg.startsWith('/')
+                && !/@\d+\.\d+\.\d+/.test(pkg)) {
+              add('mcp-unpinned-npx', 'medium', rel, extra);
+            }
+          }
+        }
+        if (typeof server.url === 'string' && server.url.trim() !== '') {
+          add('mcp-remote-transport', 'medium', rel, extra);
+        }
+      }
+    }
+    const hookCommands = [];
+    if (doc !== null && typeof doc === 'object'
+        && (isHooksConfig || isSettings)) {
+      if (isHooksConfig && isPlainObject(doc)) {
+        const events = isPlainObject(doc.hooks)
+          ? Object.keys(doc.hooks) : [];
+        if (!events.includes('PreToolUse')) {
+          add('hooks-no-pretooluse', 'medium', rel);
+        }
+        if (!events.includes('Stop')) {
+          add('hooks-no-stop-hooks', 'low', rel);
+        }
+      }
+      collectAgentShieldHookCommands(doc, false, hookCommands);
+    }
+    for (const command of hookCommands) {
+      if (command.length > AGENTSHIELD_INLINE_PAYLOAD_MIN
+          && AGENTSHIELD_INLINE_MARKER_RE.test(command)) {
+        add('hooks-inline-eval-payload', 'medium', rel, {
+          payloadChars: command.length,
+        });
+      }
+      if (AGENTSHIELD_SUPPRESS_RES.some((re) => re.test(command))) {
+        add('hooks-silent-suppression', 'medium', rel);
+      }
+      for (const m of command.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
+        // ${CLAUDE_PLUGIN_ROOT} is the documented plugin anchor: the
+        // versioned SARIF evidence flags those resolver commands only
+        // for inline length, never for interpolation (declared
+        // boundary; every other ${var} in a hook command is flagged).
+        if (m[1] !== 'CLAUDE_PLUGIN_ROOT') {
+          add('hooks-command-interpolation', 'critical', rel);
+          break;
+        }
+      }
+    }
+
+    // Hook scripts: transcript reads (SARIF hooks-code-transcript-
+    // access: transcript_path / CLAUDE_TRANSCRIPT_PATH identifiers)
+    // and silent error suppression, per line.
+    if (isHookScript) {
+      lines.forEach((rawLine, i) => {
+        if (AGENTSHIELD_TRANSCRIPT_RE.test(rawLine)) {
+          add('hooks-code-transcript-access', 'info', rel, { line: i + 1 });
+        }
+        if (AGENTSHIELD_SUPPRESS_RES.some((re) => re.test(rawLine))) {
+          add('hooks-silent-suppression', 'medium', rel, { line: i + 1 });
+        }
+      });
+    }
+  }
+  return diagnoseAgentShieldResult(findings, unscanned, filesScanned);
+}
+
+function diagnoseAgentShieldResult(findings, unscanned, filesScanned) {
+  findings.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1
+    : a.rule < b.rule ? -1 : a.rule > b.rule ? 1
+      : (a.line ?? 0) - (b.line ?? 0)
+        || String(a.marker ?? '').localeCompare(String(b.marker ?? ''))
+        || String(a.patternTag ?? '').localeCompare(
+          String(b.patternTag ?? ''))));
+  const seen = new Set();
+  const deduped = [];
+  for (const finding of findings) {
+    const key = JSON.stringify(finding);
+    if (!seen.has(key)) {
+      seen.add(key);
+      deduped.push(finding);
+    }
+  }
+  const truncated = deduped.length > AGENTSHIELD_MAX_FINDINGS;
+  const bounded = truncated
+    ? deduped.slice(0, AGENTSHIELD_MAX_FINDINGS) : deduped;
+  const unscannedList = [...unscanned].sort();
+  const digest = crypto.createHash('sha256').update(JSON.stringify({
+    findings: bounded, unscanned: unscannedList,
+    truncated, filesScanned,
+  }), 'utf8').digest('hex');
+  return {
+    schemaVersion: 1,
+    mode: 'read-only',
+    executesEcc: false,
+    filesScanned,
+    findings: bounded,
+    unscanned: unscannedList,
+    truncated,
+    digest,
+  };
 }
 
 // ctx: {projectRoot, configPath, configDir, config} from resolveContext.
@@ -2019,6 +2454,94 @@ export function runDoctor(ctx, opts = {}) {
         ? 'viewer/dist/index.html present'
         : 'viewer/dist not built (API-only; run npm run build in viewer/)',
       { built });
+  }
+
+  // AgentShield read-only diagnostic (task 615): pure pattern diagnosis
+  // over the declared host-config surfaces only (CLAUDE.md,
+  // .claude/settings.json, .mcp.json, hooks/*, agents/*.md -- top level,
+  // regular files, bounded). Severity is ALWAYS 'warning': findings are
+  // evidence for the owner, never a gate, so summary.failures is
+  // unchanged by this check (the same non-blocking posture as
+  // rule-lint/docs-cli-drift). Doctor executes no ECC code and writes
+  // nothing; unreadable, oversized or linked surfaces are reported as
+  // unscanned paths, never guessed at. The diagnostic digest links the
+  // output to verification schemaVersion 2 evidence when an owner runs
+  // an approved verify lane over it (see buildAgentShieldDiagnosticCheck).
+  {
+    const asFiles = [];
+    const collectAs = (rel) => {
+      if (asFiles.length >= AGENTSHIELD_MAX_FILES) return;
+      let abs;
+      try {
+        abs = resolveInside(projectRoot, rel, 'agentshield surface');
+      } catch {
+        asFiles.push({ path: rel, text: null });
+        return;
+      }
+      const st = lstatOrNull(abs);
+      if (!st) return;
+      if (st.isSymbolicLink() || !st.isFile()) {
+        asFiles.push({ path: rel, text: null });
+        return;
+      }
+      const l = readFileLimited(abs, loadLimits().maxDocumentBytes);
+      if (l.exceeded) {
+        asFiles.push({ path: rel, text: null });
+        return;
+      }
+      let text = null;
+      try {
+        text = decodeUtf8Strict(l.content, 'MALFORMED', rel);
+      } catch { text = null; }
+      asFiles.push({ path: rel, text });
+    };
+    const collectAsDir = (dirRel, keep) => {
+      let dirAbs;
+      try {
+        dirAbs = resolveInside(projectRoot, dirRel, 'agentshield surface');
+      } catch { return; }
+      const st = lstatOrNull(dirAbs);
+      if (!st || !st.isDirectory() || st.isSymbolicLink()) return;
+      let entries;
+      try {
+        entries = readDirBounded(dirAbs, MAX_LIST).entries;
+      } catch { return; }
+      const names = entries
+        .filter((e) => e.isFile() && keep(e.name))
+        .map((e) => e.name)
+        .sort();
+      for (const name of names) collectAs(`${dirRel}/${name}`);
+    };
+    collectAs('CLAUDE.md');
+    collectAs('.claude/settings.json');
+    collectAs('.mcp.json');
+    collectAsDir('hooks',
+      (n) => n.endsWith('.json') || /\.(?:js|mjs|cjs|sh|bash|py)$/.test(n));
+    collectAsDir('agents', (n) => n.endsWith('.md'));
+    const diag = diagnoseAgentShieldFiles(asFiles);
+    const diagExtra = {
+      findings: diag.findings,
+      unscanned: diag.unscanned,
+      truncated: diag.truncated,
+      filesScanned: diag.filesScanned,
+      digest: diag.digest,
+      mode: diag.mode,
+      executesEcc: diag.executesEcc,
+    };
+    if (diag.findings.length === 0) {
+      push('agentshield-diagnostic', true,
+        `no AgentShield-pattern findings across ${diag.filesScanned} `
+        + 'scanned file(s); read-only diagnostic, not a gate',
+        diagExtra);
+    } else {
+      const named = diag.findings.slice(0, 3)
+        .map((f) => `${f.rule}@${f.path}`).join(', ');
+      push('agentshield-diagnostic', false,
+        `${diag.findings.length} AgentShield-pattern finding(s) across `
+        + `${diag.filesScanned} scanned file(s) (diagnostic only; `
+        + `never blocks): ${named}`,
+        { ...diagExtra, severity: 'warning' });
+    }
   }
 
   // Verification-binding and review-independence posture over task records.

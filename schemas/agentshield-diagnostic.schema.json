@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scopegrain AgentShield read-only diagnostic",
+  "description": "Closed projection produced by diagnoseAgentShieldFiles (src/core/doctor.mjs, task 615). Pure read-only diagnosis of AgentShield-pattern surfaces audited in the pinned ECC snapshot: mode is always read-only, executesEcc is always false (no ECC package code is imported or spawned), and findings carry rule+path plus closed metadata only (446 patternTag, line, payloadChars, marker) -- never matched content bytes. The digest commits to the bounded findings/unscanned lists and links the output to verification schemaVersion 2 evidence (agentshield-diagnostic:<digest>).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "mode", "executesEcc", "filesScanned", "findings",
+    "unscanned", "truncated", "digest"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "mode": {"const": "read-only"},
+    "executesEcc": {"const": false},
+    "filesScanned": {"type": "integer", "minimum": 0},
+    "findings": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"$ref": "#/$defs/finding"}
+    },
+    "unscanned": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 512}
+    },
+    "truncated": {"type": "boolean"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "severity", "path"],
+      "properties": {
+        "rule": {"type": "string", "minLength": 1, "maxLength": 64},
+        "severity": {
+          "enum": ["critical", "high", "medium", "low", "info"]
+        },
+        "path": {"type": "string", "minLength": 1, "maxLength": 512},
+        "line": {"type": "integer", "minimum": 1},
+        "patternTag": {
+          "type": "string",
+          "pattern": "^(secret-pattern-[0-9]{1,2}|secret-filename)$"
+        },
+        "payloadChars": {"type": "integer", "minimum": 0},
+        "marker": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    }
+  }
+}

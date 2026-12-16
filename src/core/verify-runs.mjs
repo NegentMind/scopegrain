@@ -14,7 +14,9 @@ import {
   applyJournaledRecordCreation, getJournalEvent, readJournalSnapshot,
 } from './journal.mjs';
 import { assertRecordObject, isRecordTime, isRecordUUID } from './record-ownership-data.mjs';
-import { validateVerifyRunRef } from './evidence.mjs';
+import {
+  agentShieldDiagnosticEvidence, validateVerifyRunRef,
+} from './evidence.mjs';
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COMMAND_ID_RE = /^vc[0-9a-f]{12}$/;
@@ -291,6 +293,36 @@ export function inspectVerifyRunBinding(ctx, check) {
     return { state: 'invalid', ok: false, code: e.code ?? 'VERIFY_RUN_INVALID',
       detail: e.message };
   }
+}
+
+// Build a schemaVersion-2-ready check that links a bounded AgentShield
+// read-only diagnostic (task 615, doctor.mjs diagnoseAgentShieldFiles) to
+// an already-journaled verify-run artifact. The diagnostic digest travels
+// in the check's evidence string (`agentshield-diagnostic:<sha256>`); the
+// verifyRun reference stays the execution proof validated by
+// inspectVerifyRunBinding. This helper executes nothing: running any ECC
+// scanner remains possible only through an explicit approved verify lane,
+// never automatically from doctor or from this binding.
+export function buildAgentShieldDiagnosticCheck({
+  diagnostic, verifyRun, command, cwd = '.', status = 'pass',
+} = {}) {
+  if (diagnostic === null || typeof diagnostic !== 'object'
+      || Array.isArray(diagnostic) || !Array.isArray(diagnostic.findings)) {
+    throw err('INVALID_EVIDENCE',
+      'diagnostic must be an AgentShield diagnostic object');
+  }
+  const evidence = agentShieldDiagnosticEvidence(diagnostic.digest);
+  const ref = validateVerifyRunRef(verifyRun, 'verifyRun');
+  if (typeof command !== 'string' || command.trim() === '') {
+    throw err('INVALID_EVIDENCE', 'check.command must be non-empty');
+  }
+  if (!['pass', 'fail', 'error'].includes(status)) {
+    throw err('INVALID_EVIDENCE',
+      "check.status must be one of: pass, fail, error");
+  }
+  const cwdOut = cwd === '.' ? '.'
+    : toCanonicalRelative(cwd, 'check.cwd');
+  return { command, cwd: cwdOut, status, evidence, verifyRun: ref };
 }
 
 // Strict Schema-2 verification evidence: every check carries a reference and

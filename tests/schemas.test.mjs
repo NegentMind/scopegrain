@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { installBundle, mountBundle } from '../src/core/distribution.mjs';
 import { diagnoseEccInstallState } from '../src/hosts/ecc.mjs';
+import { diagnoseAgentShieldFiles } from '../src/core/doctor.mjs';
 import {
   bootstrappedMiniCtx, destroyLifecycleInstall,
 } from './helpers/lifecycle-fixture.mjs';
@@ -688,4 +689,27 @@ test('ECC install-state diagnosis conforms to its read-only projection', () => {
       assert.ok(!text.includes(key), `${key} must not be transcribed`);
     }
   } finally { cleanup(dir); }
+});
+
+test('AgentShield diagnostic conforms to its read-only projection (task 615)', () => {
+  const diagnostic = diagnoseAgentShieldFiles([
+    { path: 'CLAUDE.md', text: `# P\nKey: sk-${'x'.repeat(24)}\n` },
+    { path: '.claude/settings.json', text: '{"permissions":{"allow":["Bash(*)"]}}' },
+    { path: 'hooks/hooks.json', text: '{"hooks":{"SessionStart":[]}}' },
+  ]);
+  conform('agentshield-diagnostic', diagnostic, 'diagnosed AgentShield surfaces');
+  assert.equal(diagnostic.mode, 'read-only');
+  assert.equal(diagnostic.executesEcc, false);
+  assert.ok(diagnostic.findings.length > 0);
+  // The empty diagnosis shares the same closed projection.
+  conform('agentshield-diagnostic',
+    diagnoseAgentShieldFiles([]), 'absent AgentShield surfaces');
+  // Matched secret bytes never reach the projection.
+  assert.ok(!JSON.stringify(diagnostic)
+    .includes(`sk-${'x'.repeat(24)}`));
+  const doc = schema('agentshield-diagnostic');
+  assert.notEqual(errorsFor(doc, { ...diagnostic, executesEcc: true },
+    doc.$defs ?? {}).length, 0, 'executesEcc must stay false');
+  assert.notEqual(errorsFor(doc, { ...diagnostic, extra: true },
+    doc.$defs ?? {}).length, 0, 'schema must remain closed');
 });
