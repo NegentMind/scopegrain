@@ -7,7 +7,7 @@ import { err, toErrorPayload } from './core/errors.mjs';
 import { resolveContext } from './core/context.mjs';
 import { detectProjectRoot } from './core/paths.mjs';
 import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, describeCommand, helpResult,
-  isMutatingCommand }
+  intentionHelpResult, isAdvancedCommand, isMutatingCommand }
   from './cli/surface.mjs';
 import { projectFlag, readInputFile, requireFlag, warnInputOutsideProject,
   withAncestorProjectRoot }
@@ -393,10 +393,10 @@ export async function run(argv, io) {
     }
 
     const { flags, positional, unknownFlags } = parseArgs(argv);
-    if (positional.length === 0) {
-      // A bare flag is not a command: `scopegrain -x` must fail, not help.
-      if (unknownFlags.length > 0) throw unknownFlags[0];
-      io.stdout(JSON.stringify(helpResult(), null, 2));
+    if (positional.length === 0 || positional[0] === 'help') {
+      // A bare flag is not a command (`scopegrain -x` fails, not helps); `help [words...]` is the intention guide, not a surface verb.
+      if (unknownFlags.length > 0 && positional[0] !== 'help') throw unknownFlags[0];
+      io.stdout(JSON.stringify(positional[0] === 'help' ? intentionHelpResult(positional.slice(1)) : helpResult(), null, 2));
       return 0;
     }
     // An empty --project is malformed argv: reject it before resolution or
@@ -470,7 +470,7 @@ export async function run(argv, io) {
       io.stdout(JSON.stringify({
         command: cmdKey,
         usage: `scopegrain ${spec.usage}`,
-        flags: [...spec.flags],
+        flags: [...spec.flags], advanced: isAdvancedCommand(cmdKey),
         description: aliasCommand !== null
           ? 'catalog command alias resolved to a workflow packet'
           : describeCommand(cmdKey),

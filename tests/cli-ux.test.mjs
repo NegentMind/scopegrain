@@ -9,7 +9,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
-import { COMMAND_SPECS, isMutatingCommand } from '../src/cli/surface.mjs';
+import {
+  COMMAND_SPECS, DAILY_FAVORITES, INTENTIONS, advancedCommands,
+  describeCommand, intentionHelpResult, isAdvancedCommand, isMutatingCommand,
+} from '../src/cli/surface.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
@@ -400,4 +403,198 @@ test('every canonical command spec is dispatchable', async () => {
     assert.equal(lastJson(io).command, PROBE);
   } finally { delete COMMAND_SPECS[PROBE]; }
   assert.equal(Object.hasOwn(COMMAND_SPECS, PROBE), false);
+});
+
+// --- intention guide: `scopegrain help [words...]` -------------------------
+// Discovery layer over the unchanged 194-verb surface: daily favorites,
+// intent-to-exact-command mapping, and advanced marks. `help` is a guide
+// handled by the dispatcher, never a COMMAND_SPECS verb.
+
+const guideCommandNames = (guide) =>
+  guide.intentions.flatMap((i) => i.commands.map((c) => c.command));
+
+test('help prints daily favorites and every intention with exact commands', async () => {
+  const io = fakeIO();
+  assert.equal(await run(['help'], io), 0);
+  assert.deepEqual(io.out.stderr, []);
+  const guide = lastJson(io);
+  assert.equal(guide.query, null);
+  assert.deepEqual(
+    guide.dailyFavorites.map((f) => f.command),
+    DAILY_FAVORITES.map((f) => f.command));
+  for (const name of ['context', 'doctor', 'task list', 'task create',
+    'task transition', 'verify run', 'init']) {
+    assert.ok(guide.dailyFavorites.some((f) => f.command === name),
+      `daily favorite missing: ${name}`);
+  }
+  assert.equal(guide.intentions.length, INTENTIONS.length);
+  const byIntent = new Map(guide.intentions.map((i) => [i.intent, i.commands]));
+  assert.deepEqual(
+    byIntent.get('Set up a new project').map((c) => c.command),
+    ['inspect', 'init']);
+  assert.deepEqual(
+    byIntent.get('Check project health').map((c) => c.command),
+    ['doctor', 'structure status']);
+  assert.deepEqual(
+    byIntent.get('Assemble or mount a distribution pack')
+      .map((c) => c.command),
+    ['dist pack', 'dist bundle-validate', 'dist bundle-mount',
+      'dist mounted-list']);
+  // An unmatched query keeps the favorites and says so instead of failing.
+  const miss = fakeIO();
+  assert.equal(await run(['help', 'zzzz'], miss), 0);
+  const missGuide = lastJson(miss);
+  assert.deepEqual(missGuide.intentions, []);
+  assert.equal(missGuide.dailyFavorites.length, DAILY_FAVORITES.length);
+  assert.match(missGuide.hint, /no intention matches "zzzz"/);
+});
+
+test('help filters intentions by words in English and Spanish', async () => {
+  const cases = [
+    [['help', 'crear', 'proyecto'], 'init'],
+    [['help', 'new', 'project'], 'init'],
+    [['help', 'salud'], 'doctor'],
+    [['help', 'health'], 'doctor'],
+    [['help', 'pack'], 'dist pack'],
+    [['help', 'sesión'], 'context'],
+    [['help', 'journal'], 'journal verify'],
+    [['help', 'workspace', 'register'], 'workspace register'],
+  ];
+  for (const [args, verb] of cases) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 0, JSON.stringify(args));
+    assert.ok(guideCommandNames(lastJson(io)).includes(verb),
+      `${args.join(' ')} should map to ${verb}: `
+      + `${guideCommandNames(lastJson(io)).join(', ')}`);
+  }
+  // Token matching: `pack` must not land on the catalog "packet" intention.
+  const io = fakeIO();
+  assert.equal(await run(['help', 'pack'], io), 0);
+  const guide = lastJson(io);
+  assert.equal(guide.intentions.length, 1);
+  assert.equal(guide.intentions[0].intent,
+    'Assemble or mount a distribution pack');
+});
+
+test('guide data references only real verbs, favorites stay non-advanced', () => {
+  const referenced = new Set([
+    ...DAILY_FAVORITES.map((f) => f.command),
+    ...INTENTIONS.flatMap((i) => i.commands),
+  ]);
+  for (const name of referenced) {
+    assert.ok(Object.hasOwn(COMMAND_SPECS, name),
+      `guide references unknown verb: ${name}`);
+  }
+  assert.equal(new Set(DAILY_FAVORITES.map((f) => f.command)).size,
+    DAILY_FAVORITES.length);
+  for (const { command } of DAILY_FAVORITES) {
+    assert.equal(isAdvancedCommand(command), false,
+      `daily favorite must not be advanced: ${command}`);
+  }
+  for (const { intent, commands } of INTENTIONS) {
+    assert.ok(commands.length > 0, `empty intention: ${intent}`);
+  }
+  // Every rendered guide entry agrees with the classifier.
+  const guide = intentionHelpResult([]);
+  for (const entry of [...guide.dailyFavorites,
+    ...guide.intentions.flatMap((i) => i.commands)]) {
+    assert.equal(entry.advanced, isAdvancedCommand(entry.command), entry.command);
+    assert.equal(entry.usage, COMMAND_SPECS[entry.command].usage, entry.command);
+    assert.equal(entry.description, describeCommand(entry.command), entry.command);
+  }
+});
+
+test('advanced marks plumbing/expert verbs and stays visible, never hidden', async () => {
+  // Criterion: outside the daily task lifecycle (journal integrity, dist
+  // packs, host/catalog plumbing, optional backends, formal records...).
+  for (const name of ['dist pack', 'journal verify', 'journal list',
+    'vantadb recall', 'host activate', 'workspace register', 'eval replay',
+    'catalog legacy', 'resource ecc-convert', 'verify discover']) {
+    assert.equal(isAdvancedCommand(name), true, name);
+  }
+  for (const name of ['doctor', 'context', 'task list', 'task create',
+    'init', 'inspect', 'catalog list', 'verify run', 'workspace show',
+    'workspace init', 'no-such-verb']) {
+    assert.equal(isAdvancedCommand(name), false, name);
+  }
+  const advanced = advancedCommands();
+  assert.equal(advanced.length, 92);
+  assert.equal(new Set(advanced).size, advanced.length);
+  for (const entry of intentionHelpResult(['pack']).intentions[0].commands) {
+    assert.equal(entry.advanced, true, entry.command);
+  }
+  // The mark also rides per-verb --help; the verb itself is unaffected.
+  for (const [args, expected] of [
+    [['dist', 'pack', '--help'], true],
+    [['journal', 'verify', '--help'], true],
+    [['doctor', '--help'], false],
+    [['task', 'list', '--help'], false],
+  ]) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 0, JSON.stringify(args));
+    assert.equal(lastJson(io).advanced, expected, JSON.stringify(args));
+  }
+});
+
+test('full --help list stays the same 194 entries; guide sections are additive', async () => {
+  const io = fakeIO();
+  assert.equal(await run(['--help'], io), 0);
+  const help = lastJson(io);
+  assert.equal(help.commands.length, 194);
+  assert.deepEqual(help.commands.map((c) => c.command),
+    Object.values(COMMAND_SPECS).map((s) => s.usage));
+  for (const entry of help.commands) {
+    assert.deepEqual(Object.keys(entry).sort(), ['command', 'description']);
+  }
+  // Additive sections reuse the exact guide builders, so the two views
+  // can never drift apart.
+  const guide = intentionHelpResult([]);
+  assert.deepEqual(help.dailyFavorites, guide.dailyFavorites);
+  assert.deepEqual(help.intentions, guide.intentions);
+  assert.deepEqual(help.advancedCommands, advancedCommands());
+  assert.ok(help.advancedCommands.includes('dist pack'));
+  assert.ok(!help.advancedCommands.includes('doctor'));
+  // Advanced verbs remain in the flat list, unhidden.
+  const usages = new Set(help.commands.map((c) => c.command));
+  for (const name of help.advancedCommands) {
+    assert.ok(usages.has(COMMAND_SPECS[name].usage), name);
+  }
+});
+
+test('workspace show/init/register carry distinct honest descriptions', async () => {
+  const show = describeCommand('workspace show');
+  const initDesc = describeCommand('workspace init');
+  const register = describeCommand('workspace register');
+  assert.equal(new Set([show, initDesc, register]).size, 3);
+  for (const d of [show, initDesc, register]) {
+    assert.notEqual(d, 'workspace enrollment records');
+  }
+  // Read from the handlers (src/cli/workspace.mjs): show reads the local
+  // descriptor and writes nothing; init creates it (preview unless
+  // --apply); register mirrors into SCOPEGRAIN_HOME and fails closed
+  // without it.
+  assert.match(show, /read the local workspace enrollment descriptor/);
+  assert.match(show, /writes nothing/);
+  assert.match(initDesc, /create the local workspace enrollment descriptor/);
+  assert.match(initDesc, /preview unless --apply/);
+  assert.match(register, /global state home \(SCOPEGRAIN_HOME\)/);
+  assert.match(register, /mirror/);
+  assert.match(register, /fails closed/);
+  // The same texts surface in per-verb help and in the flat list.
+  for (const [args, expected] of [
+    [['workspace', 'show', '--help'], show],
+    [['workspace', 'init', '--help'], initDesc],
+    [['workspace', 'register', '--help'], register],
+  ]) {
+    const io = fakeIO();
+    assert.equal(await run(args, io), 0, JSON.stringify(args));
+    assert.equal(lastJson(io).description, expected, JSON.stringify(args));
+  }
+  const io = fakeIO();
+  assert.equal(await run(['--help'], io), 0);
+  const byUsage = new Map(lastJson(io).commands
+    .map((c) => [c.command, c.description]));
+  assert.equal(byUsage.get(COMMAND_SPECS['workspace show'].usage), show);
+  assert.equal(byUsage.get(COMMAND_SPECS['workspace init'].usage), initDesc);
+  assert.equal(byUsage.get(COMMAND_SPECS['workspace register'].usage), register);
 });

@@ -886,7 +886,7 @@ const FAMILY_DESCRIPTIONS = {
   investigate: 'semantic project investigation and init suggestions',
   assess: 'evidence-only risk classification of a unified diff',
   view: 'serve the loopback project API/viewer',
-  workspace: 'workspace enrollment records',
+  workspace: 'local workspace descriptor (show/init) and global-home enrollment (register)',
   journal: 'pending journal operations, recovery and integrity anchors',
   migration: 'governed first-time formal-binding migration artifacts',
   structure: 'structural code index (scan/status/show/refresh)',
@@ -921,21 +921,161 @@ const FAMILY_DESCRIPTIONS = {
 };
 
 export function describeCommand(name) {
-  return FAMILY_DESCRIPTIONS[name] ?? FAMILY_DESCRIPTIONS[name.split(' ')[0]] ?? name;
+  return EXACT_DESCRIPTIONS[name]
+    ?? FAMILY_DESCRIPTIONS[name] ?? FAMILY_DESCRIPTIONS[name.split(' ')[0]] ?? name;
+}
+
+// Exact per-verb descriptions override the family fallback where the
+// family text would hide what the handler actually does. The workspace
+// trio shares a family but three distinct contracts (src/cli/workspace.mjs):
+// show reads the local descriptor, init creates it, register mirrors the
+// project into the global state home.
+const EXACT_DESCRIPTIONS = {
+  'workspace show': 'read the local workspace enrollment descriptor (<state>/workspace.json: workspace/project/repository ids and areas); writes nothing',
+  'workspace init': 'create the local workspace enrollment descriptor (<state>/workspace.json) with fresh workspace/project/repository ids and areas (--input {areas}, or the default project area); preview unless --apply',
+  'workspace register': 'enroll this project in the global state home (SCOPEGRAIN_HOME) and mirror its local state tree under it; preview unless --apply, fails closed when SCOPEGRAIN_HOME is unset',
+};
+
+// Advanced = not needed for the daily single-project task lifecycle
+// (context/tasks/plan/verify/memory basics). Advanced verbs operate the
+// plumbing around that lifecycle: journal integrity and recovery, pack
+// distribution, catalog/host/gate plumbing, optional backends, session
+// continuity, or governed formal records. Advanced is a discovery mark
+// only: the verbs stay in --help and keep their exact surface.
+const ADVANCED_FAMILIES = new Set([
+  'journal', 'dist', 'vantadb', 'host', 'migration', 'eval', 'hooks',
+  'helper', 'session', 'savepoint',
+]);
+const ADVANCED_COMMANDS = new Set([
+  'workspace register',
+  'catalog legacy', 'catalog legacy-show',
+  'resource diagnose', 'resource restore-plan', 'resource restore',
+  'resource ecc-convert',
+  'verify approve', 'verify discover', 'verify approve-discovered',
+  'specification clarify', 'specification create', 'specification show',
+  'design create', 'design show', 'outcome create', 'outcome show',
+  'approval target', 'approval create', 'approval show', 'approval answer',
+  'methodology check', 'constitution set',
+]);
+
+export function isAdvancedCommand(name) {
+  return ADVANCED_COMMANDS.has(name)
+    || ADVANCED_FAMILIES.has(String(name).split(' ')[0]);
+}
+
+export function advancedCommands() {
+  return Object.keys(COMMAND_SPECS).filter(isAdvancedCommand);
+}
+
+function commandEntry(name) {
+  return {
+    command: name,
+    usage: COMMAND_SPECS[name].usage,
+    description: describeCommand(name),
+    advanced: isAdvancedCommand(name),
+  };
+}
+
+// Daily favorites: the verbs a human reaches for in almost every session,
+// in the order a session usually meets them.
+export const DAILY_FAVORITES = [
+  { command: 'context', why: 'start every session: instructions, tasks, goals, journal' },
+  { command: 'doctor', why: 'check project health before and after work' },
+  { command: 'task list', why: 'see the backlog' },
+  { command: 'task active', why: 'see the task claimed for this session' },
+  { command: 'task show', why: 'open one task by id or slug' },
+  { command: 'task create', why: 'capture new work as a task record' },
+  { command: 'task transition', why: 'move a task through its lifecycle states' },
+  { command: 'verify run', why: 'run an explicitly approved verification command' },
+  { command: 'catalog list', why: 'find an available command, skill or rule' },
+  { command: 'workflow', why: 'build the packet for a catalog command' },
+  { command: 'inspect', why: 'scan a directory read-only before init' },
+  { command: 'init', why: 'bootstrap a new project (once)' },
+];
+
+function favoriteEntries() {
+  return DAILY_FAVORITES.map(({ command, why }) => (
+    { ...commandEntry(command), why }));
+}
+
+// Intentions map what a human is trying to do to the exact verb(s) that do
+// it. Keywords are matched token-wise after diacritic stripping, so the
+// Spanish phrasings ("crear proyecto", "salud", "pack") land on the same
+// entries as the English ones.
+export const INTENTIONS = [
+  { intent: 'Set up a new project', keywords: ['new project', 'bootstrap', 'setup', 'crear proyecto', 'proyecto nuevo', 'empezar proyecto'], commands: ['inspect', 'init'] },
+  { intent: 'Check project health', keywords: ['health', 'diagnose', 'check project', 'broken', 'salud', 'revisar salud'], commands: ['doctor', 'structure status'] },
+  { intent: 'Start a work session or resume work', keywords: ['start session', 'resume', 'continue', 'next task', 'sesion', 'empezar', 'seguir trabajando'], commands: ['context', 'task active', 'task list'] },
+  { intent: 'Create and track a task', keywords: ['task', 'new task', 'track work', 'tarea', 'crear tarea'], commands: ['task create', 'task show', 'task transition'] },
+  { intent: 'Break work into a plan', keywords: ['plan', 'roadmap', 'multi task', 'planificar', 'dividir trabajo'], commands: ['plan create', 'plan next', 'plan run'] },
+  { intent: 'Verify your work', keywords: ['verify', 'tests', 'checks', 'comprobar', 'verificar', 'pruebas'], commands: ['verify list', 'verify run', 'verify discover'] },
+  { intent: 'Remember what happened', keywords: ['remember', 'memory log', 'log', 'record activity', 'memoria', 'recordar', 'anotar'], commands: ['memory add', 'memory list', 'activity record'] },
+  { intent: 'Find a catalog resource or build a command packet', keywords: ['catalog', 'find command', 'skill', 'packet', 'catalogo', 'buscar comando'], commands: ['catalog list', 'catalog show', 'workflow'] },
+  { intent: 'Assemble or mount a distribution pack', keywords: ['pack', 'bundle', 'distribution', 'mount pack', 'distribuir', 'montar pack', 'paquete'], commands: ['dist pack', 'dist bundle-validate', 'dist bundle-mount', 'dist mounted-list'] },
+  { intent: 'Protect or restore the project', keywords: ['backup', 'restore', 'protect', 'copia de seguridad', 'restaurar', 'proteger'], commands: ['backup', 'restore'] },
+  { intent: 'Enroll the workspace (local descriptor or global home)', keywords: ['workspace', 'enroll', 'global home', 'scopegrain home', 'enrolar', 'registrar workspace'], commands: ['workspace show', 'workspace init', 'workspace register'] },
+  { intent: 'Inspect journal integrity or recover operations', keywords: ['journal', 'integrity', 'audit trail', 'recover', 'integridad', 'recuperar'], commands: ['journal verify', 'journal list', 'journal recover'] },
+  { intent: 'Use the optional memory backend', keywords: ['vantadb', 'memory backend', 'recall', 'backend de memoria', 'memoria opcional'], commands: ['vantadb status', 'vantadb recall', 'vantadb search'] },
+  { intent: 'Serve the viewer or the MCP server', keywords: ['viewer', 'dashboard', 'mcp', 'serve', 'visor', 'servir'], commands: ['view', 'mcp'] },
+];
+
+function intentionEntries(list) {
+  return list.map(({ intent, commands }) => ({
+    intent,
+    commands: commands.map(commandEntry),
+  }));
+}
+
+function intentTokens(text) {
+  return String(text).toLowerCase().normalize('NFD')
+    .replace(/\p{M}/gu, '').split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+// The `scopegrain help [words...]` guide: daily favorites first, then the
+// intentions matching every query word (all intentions without words).
+// `help` is a guide surface handled in cli.mjs, not a COMMAND_SPECS verb,
+// so the 194-verb list in --help stays exactly as it was.
+export function intentionHelpResult(words = []) {
+  const raw = (Array.isArray(words) ? words : [words])
+    .filter((w) => typeof w === 'string' && !w.startsWith('-'));
+  const queryTokens = [...new Set(raw.flatMap((w) => intentTokens(w)))];
+  const matched = INTENTIONS.filter(({ intent, keywords, commands }) => {
+    if (queryTokens.length === 0) return true;
+    const haystack = new Set([
+      ...intentTokens(intent),
+      ...keywords.flatMap((k) => intentTokens(k)),
+      ...commands.flatMap((c) => intentTokens(c)),
+    ]);
+    return queryTokens.every((t) => haystack.has(t));
+  });
+  const total = Object.keys(COMMAND_SPECS).length;
+  return {
+    usage: 'scopegrain help [words...]  |  scopegrain --help  |  scopegrain <command> --help',
+    query: queryTokens.length > 0 ? queryTokens.join(' ') : null,
+    dailyFavorites: favoriteEntries(),
+    intentions: intentionEntries(matched),
+    advancedNote: 'advanced: true marks plumbing/expert verbs (journal integrity, distribution packs, catalog/host plumbing, optional backends, governed formal records). They stay in --help unhidden; run scopegrain <command> --help for exact flags.',
+    hint: matched.length > 0
+      ? `scopegrain help <words> filters by intention (e.g. "crear proyecto", "salud", "pack"); scopegrain --help lists all ${total} commands`
+      : `no intention matches "${queryTokens.join(' ')}"; try fewer words (e.g. "pack", "salud", "sesion") or scopegrain --help for the full list of ${total}`,
+  };
 }
 
 export function helpResult() {
   return {
-    usage: 'scopegrain <command> [options]  |  scopegrain --help  |  scopegrain <command> --help',
+    usage: 'scopegrain <command> [options]  |  scopegrain --help  |  scopegrain help [words...]  |  scopegrain <command> --help',
     commands: Object.entries(COMMAND_SPECS).map(([name, c]) => ({
       command: c.usage,
       description: describeCommand(name),
     })),
+    dailyFavorites: favoriteEntries(),
+    intentions: intentionEntries(INTENTIONS),
+    advancedCommands: advancedCommands(),
     notes: [
       '--yes and --force are not supported; confirmation is always explicit',
       'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code, journal verify|verify-anchor|verify-telemetry --fail-on-error exits 1 when the result is not ok, plan merge-step --apply exits 1 when the step rolls back or conflicts, and doctor|journal verify --programmed exit 1 only at level error (doctor failures or journal integrity failure; warnings incl. grandfathered legacy exit 0) while recording state/programmed last-run + jsonl (success-path io.exitCode)',
       'GNU forms: --flag=value equals --flag value; a bare -- ends flag parsing and everything after it is positional; -h is --help',
-      'scopegrain <command> --help prints {command, usage, flags, description} for that verb',
+      'scopegrain <command> --help prints {command, usage, flags, description, advanced} for that verb; scopegrain help [words...] is the intention guide (daily favorites + intent-to-command mapping, advanced verbs marked) — the full list above and the advancedCommands section hide nothing',
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize; a mutating verb that binds its project this way adds top-level projectRoot + projectRootSource:"ancestor" to its preview and applied JSON (explicit --project and read-only verbs add nothing)',
       'JSON creation previews do not reserve IDs; use IDs returned by --apply',
       'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
