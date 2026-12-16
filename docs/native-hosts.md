@@ -749,6 +749,45 @@ verifica contra un build real, asi que el host sigue `experimental` hasta que
 exista un piloto nativo. El `AGENTS.md` raiz se queda en la raiz del proyecto:
 el adaptador nunca instala `AGENTS.md` dentro de `.cursor`.
 
+### Contenido ECC en Claude Code (experimental, tarea 585)
+
+Cuando hay contenido ECC montado (`ecc-integration`), el adaptador de Claude
+proyecta el plugin `ecc@ecc` como fragmentos nativos equivalentes de
+Scopegrain, nunca como el plugin: skills, agentes y comandos ECC por los
+puentes normales de `.claude/skills/` y `.claude/agents/` (ids
+`scopegrain-ecc-<raw>`; los comandos en forma skill con
+`disable-model-invocation`), y cada regla ECC —solo cuando el pack separado
+`ecc-rule` esta montado— como puente skill silenciado por descripcion bajo
+`.claude/skills/` (no hay directorio de reglas documentado para Claude en
+este repositorio: una regla asi NO es memoria siempre-activa). Genera ademas
+un descriptor de proyeccion (`claude-ecc-projection.json`) y un adaptador de
+hooks declarativo (`hooks-adapter.json`) que mapea los 8 eventos Claude de la
+matriz 604 (28 hooks de comando ECC) sin copiar ni un comando: el
+`hooks.json` del plugin nunca se duplica (prohibido en 606) y el unico gate
+ejecutable sigue siendo la propuesta manual 606 separada
+(`host gate --host claude`, merge a mano en `.claude/settings.json`).
+
+Apilar esta instalacion con el plugin `ecc@ecc` habilitado —o con una
+instalacion manual completa de ECC— esta prohibido: duplicaria ids y hooks
+(562 §5). El flujo guiado `configure-ecc` (paso 1: el propietario confirma
+que el plugin no esta habilitado; el harness nunca edita la configuracion
+global del usuario en `~/.claude`) precede al `host activate --host claude`
+habitual, y un guard del renderer falla cerrado si una propuesta reclama una
+ruta `.claude-plugin/` o una copia del `hooks.json` de ECC.
+
+Tier honesto: Claude sigue `experimental` y asi se declara en el descriptor
+y en las instrucciones generadas. No existe piloto en sesion real: el runtime
+de implementacion de 585 no tenia binario `claude` en PATH
+(`claude --version`: no encontrado), asi que no hay evidencia de piloto que
+citar ni se fabrica ninguna. La version minima declarada es un suelo de
+capacidades (descubrimiento de skills `.claude/skills/<name>/SKILL.md` y
+subagentes `.claude/agents/<name>.md`, invocacion `/scopegrain-*`), no una
+version numerica: ningun suelo numerico se afirma hasta que un piloto real
+registre la salida literal de `claude --version` junto con la evidencia de
+descubrimiento/invocacion por superficie y la confirmacion de no-apilado
+(protocolo en `CLAUDE_MINIMUM`, `src/hosts/claude-ecc.mjs`). Las fixtures de
+proyeccion fijan el contrato; no son aceptacion del host.
+
 ## Hooks nativos de enforcement
 
 Para los tres hosts con superficie de hooks documentada y piloto de adaptador

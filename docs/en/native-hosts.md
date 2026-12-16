@@ -723,6 +723,44 @@ verified against a live build here, so the host stays `experimental` until a
 native pilot exists. The root `AGENTS.md` stays at the project root: the
 adapter never installs `AGENTS.md` inside `.cursor`.
 
+### ECC content on Claude Code (experimental, task 585)
+
+When ECC content is mounted (`ecc-integration`), the Claude adapter projects
+the `ecc@ecc` plugin as equivalent native Scopegrain fragments, never as the
+plugin: ECC skills, agents and commands through the normal `.claude/skills/`
+and `.claude/agents/` bridges (ids `scopegrain-ecc-<raw>`; commands in skill
+form with `disable-model-invocation`), and each ECC rule — only when the
+separate `ecc-rule` pack is mounted — as a description-matched skill bridge
+under `.claude/skills/` (no Claude rules directory is documented in this
+repository: such a rule is NOT always-on memory). It also generates a
+projection descriptor (`claude-ecc-projection.json`) and a declarative hook
+adapter (`hooks-adapter.json`) mapping the 8 Claude events of the 604 matrix
+(28 ECC command hooks) without copying a single command: the plugin
+`hooks.json` is never duplicated (prohibited in 606), and the only executable
+gate remains the separate 606 manual proposal (`host gate --host claude`,
+merged by hand into `.claude/settings.json`).
+
+Stacking this installation with the `ecc@ecc` plugin enabled — or with a
+full manual ECC install — is prohibited: it would duplicate ids and hooks
+(562 §5). The guided `configure-ecc` flow (step 1: the owner confirms the
+plugin is not enabled; the harness never edits user-global configuration under
+`~/.claude`) precedes the usual `host activate --host claude`, and a renderer
+guard fails closed if a proposal ever claims a `.claude-plugin/` path or a
+copy of the ECC `hooks.json`.
+
+Honest tier: Claude stays `experimental`, declared as such in the descriptor
+and the generated instructions. No real-session pilot exists: the 585
+implementation runtime had no `claude` binary on PATH (`claude --version`: not
+found), so there is no pilot evidence to quote and none is fabricated. The
+declared minimum version is a capability floor (discovery of
+`.claude/skills/<name>/SKILL.md` skills and `.claude/agents/<name>.md`
+subagents, `/scopegrain-*` invocation), not a numeric version: no numeric
+floor is claimed until a live pilot records the literal `claude --version`
+output together with per-surface discovery/invocation evidence and the
+no-stacking confirmation (protocol in `CLAUDE_MINIMUM`,
+`src/hosts/claude-ecc.mjs`). The projection fixtures pin the contract; they
+are not host acceptance.
+
 ## Native Enforcement Hooks
 
 For the three hosts with a documented hook surface and a validated adapter

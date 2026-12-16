@@ -22,6 +22,10 @@ import {
   loadEccHookProfileMatrix, renderGateArtifacts,
 } from './gate-proposal.mjs';
 import { ECC_BUNDLE_ID } from './ecc.mjs';
+import {
+  assertClaudeEccProjectionClean, buildClaudeEccProjection,
+  claudeEccHookAdapter, claudeEccInstructions,
+} from './claude-ecc.mjs';
 import { deriveLaunch } from './render.mjs';
 import { MINIMAL_PROFILE_HOSTS, declaredAbsences } from './minimal-profile.mjs';
 
@@ -1392,6 +1396,105 @@ export function renderNativeAdapters(config, {
         manualMerge: true, activationMode: 'manual',
         note: 'declares Cursor build-variable loading behavior, the '
           + 'root-AGENTS.md boundary and the declarative-only hook scope',
+      });
+    }
+    // Claude ECC projection (task 585): the `ecc@ecc` plugin rendered as
+    // equivalent native fragments. Skills, agents and commands already
+    // flow through the generic per-resource loop above; this block adds
+    // only what that loop cannot express: ECC rules from the SEPARATE
+    // ecc-rule pack (as skill-form bridges - no Claude rules directory is
+    // documented in this repository), a declarative hook adapter (never
+    // the plugin hooks.json; 606 owns the executable gate), the machine-
+    // readable projection descriptor and configure-ecc instructions. The
+    // guard fails the render closed if a plugin manifest path or an ECC
+    // hooks.json copy ever leaks in (stacking prohibition, 562 §5). A
+    // bare Claude project keeps its pre-585 projection byte for byte.
+    if (host === 'claude' && eccDerived.length > 0) {
+      for (const e of eccDerived.filter((x) => x.kind === 'rule')) {
+        const name = nativeName(policy, e.id);
+        const hostRel = `${hp.skillRoot}/${name}/SKILL.md`;
+        const rel = `${cfgPrefix}integrations/native/claude/${hostRel}`;
+        if (seenDest.has(rel.toLowerCase())) {
+          throw err('POLICY_MALFORMED',
+            `native output collision at ${rel}`);
+        }
+        seenDest.add(rel.toLowerCase());
+        const v = vars(e.kind, e.id, catalogDestRel(e));
+        const body = renderTemplate(
+          decodeUtf8Strict(tplResource, 'TEMPLATE_MALFORMED', 'native template'),
+          v);
+        files.push({
+          rel,
+          content: frontmatter([
+            ['name', name],
+            ['description', descFor(e) ?? `ECC ${e.kind}/${e.id}`],
+          ], provFm('rule', e.id)) + body,
+        });
+        entries.push({
+          host, kind: 'rule', id: e.id,
+          compatibility: 'documented-only', modelSelection: 'host-policy',
+          permissionScope: hp.permissionScope,
+          source: rel, destination: hostRel,
+          manualMerge: true, activationMode: 'apply',
+          note: 'ECC rule from the separate ecc-rule pack, projected as a '
+            + 'description-matched skill bridge; not always-on memory',
+        });
+      }
+      const matrix = loadEccHookProfileMatrix({ installRoot });
+      const counts = {};
+      for (const e of eccDerived) {
+        counts[e.kind] = (counts[e.kind] ?? 0) + 1;
+      }
+      const adapterRel = `${cfgPrefix}integrations/native/claude/`
+        + 'hooks-adapter.json';
+      files.push({
+        rel: adapterRel,
+        content: JSON.stringify(claudeEccHookAdapter(matrix), null, 2) + '\n',
+      });
+      entries.push({
+        host, kind: 'hook-adapter', id: 'ecc',
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: adapterRel, destination: adapterRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'declarative hook mapping only; ECC plugin hooks.json is '
+          + 'never copied (606) and no ECC hook command is executed',
+      });
+      const projectionRel = `${cfgPrefix}integrations/native/claude/`
+        + 'claude-ecc-projection.json';
+      files.push({
+        rel: projectionRel,
+        content: JSON.stringify(
+          buildClaudeEccProjection({ counts, matrix }), null, 2) + '\n',
+      });
+      entries.push({
+        host, kind: 'projection', id: 'ecc',
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: projectionRel, destination: projectionRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'ecc@ecc equivalence via native fragments; plugin+fragment '
+          + 'stacking prohibited; tier experimental pending a live pilot',
+      });
+      const instrRel = `${cfgPrefix}integrations/native/claude/`
+        + 'instructions.md';
+      files.push({
+        rel: instrRel,
+        content: wrapManaged(claudeEccInstructions(cfgPrefix)),
+      });
+      entries.push({
+        host, kind: 'instructions', id: 'ecc-projection',
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: instrRel, destination: instrRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'declares plugin/fragment equivalence, the stacking '
+          + 'prohibition, the separate ecc-rule pack, the declarative-only '
+          + 'hook scope and the pending-pilot tier',
+      });
+      assertClaudeEccProjectionClean({
+        files: files.filter((f) => f.rel.includes('/integrations/native/claude/')),
+        entries: entries.filter((e) => e.host === 'claude'),
       });
     }
     // Plain-markdown rule bridges (no documented frontmatter): one
