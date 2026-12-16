@@ -5,7 +5,7 @@ import { decodeUtf8Strict } from '../core/fsx.mjs';
 
 // --with is a comma-separated list (one value flag, like --scope/--skills):
 // an empty element is malformed argv, never silently dropped.
-function withSelection(raw) {
+export function withSelection(raw) {
   if (raw === undefined) return [];
   const parts = raw.split(',').map((s) => s.trim());
   if (parts.some((p) => p === '')) {
