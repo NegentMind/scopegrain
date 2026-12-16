@@ -29,6 +29,9 @@ import {
 import { renderCodexPlugin } from './codex.mjs';
 import { deriveLaunch } from './render.mjs';
 import { MINIMAL_PROFILE_HOSTS, declaredAbsences } from './minimal-profile.mjs';
+import {
+  opencodeEccAdapter, opencodeEccInstructions,
+} from './opencode-ecc.mjs';
 
 const POLICY_REL = 'policy/native-adapters.json';
 const TPL_RESOURCE = 'templates/hosts/native-resource.md';
@@ -1520,6 +1523,52 @@ export function renderNativeAdapters(config, {
         files.push(f);
       }
       entries.push(...plugin.entries);
+    }
+    // OpenCode ECC adapter (task 588): only when ECC content is actually
+    // mounted in this workspace - a bare OpenCode project keeps its
+    // pre-588 projection byte for byte (V2 pilot regression). ECC skills,
+    // commands and agents already flow through the generic loop above;
+    // this block adds the declarative map (opencode-ecc.mjs) declaring
+    // projected vs not-projected kinds, skill-root precedence and the
+    // gate-plugin boundary. The 606 gate plugin entries are untouched.
+    if (host === 'opencode' && eccDerived.length > 0) {
+      const eccMapped = eccDerived.map((e) => {
+        const hit = entries.find((x) => x.host === 'opencode'
+          && x.kind === e.kind && x.id === e.id);
+        return { kind: e.kind, id: e.id, destination: hit?.destination ?? null };
+      });
+      const adapterRel = `${cfgPrefix}integrations/native/opencode/`
+        + 'ecc-adapter.json';
+      files.push({
+        rel: adapterRel,
+        content: JSON.stringify(opencodeEccAdapter(eccMapped), null, 2) + '\n',
+      });
+      entries.push({
+        host, kind: 'ecc-adapter', id: 'ecc',
+        variant: 'v2', selectionRequired: false,
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: adapterRel, destination: adapterRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'declarative ECC projection map only; no ECC plugin, tool '
+          + 'or hook is copied and the 606 gate plugin is untouched',
+      });
+      const instrRel = `${cfgPrefix}integrations/native/opencode/`
+        + 'instructions.md';
+      files.push({
+        rel: instrRel,
+        content: wrapManaged(opencodeEccInstructions(cfgPrefix)),
+      });
+      entries.push({
+        host, kind: 'instructions', id: 'ecc-adapter',
+        variant: 'v2', selectionRequired: false,
+        compatibility: 'documented-only', modelSelection: 'host-policy',
+        permissionScope: hp.permissionScope,
+        source: instrRel, destination: instrRel,
+        manualMerge: true, activationMode: 'manual',
+        note: 'declares OpenCode skill-root precedence, ECC subagent '
+          + 'naming and the not-projected ECC kinds',
+      });
     }
     // Plain-markdown rule bridges (no documented frontmatter): one
     // managed-block file per host rules directory, mirroring the cursor
