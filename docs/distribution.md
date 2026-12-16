@@ -72,6 +72,31 @@ compartido de secretos se excluyen enteras y se reportan solo por tag
 de patron y ruta -- nunca se dispensan ni se ponen en staging -- y no
 se empaqueta payload ejecutable ni autoactivable.
 
+El montaje de esos packs esta verificado de extremo a extremo (tarea
+569): las entradas del catalogo del pack llevan `description` y
+`modes` (los comandos sin eje de modos declarado mapean al unico modo
+convencional `default`, que el loader del catalogo montado exige),
+los `requires` del bundle van cualificados por kind, y el documento
+del bundle conserva el pin del snapshot de fuente
+(`source.pinnedSha`), que install registra en la provenance del
+bundle y en el journal dist (`sourcePin` junto a las anclas sha256
+CAS) y mount registra por entrada montada. `mountBundle` re-hashea y
+re-escanea **todos** los ficheros instalados -- principales y soportes,
+segun `provenance.files` -- antes de persistir nada; un soporte
+manipulado, o una provenance editada para bendecirlo, falla cerrado
+con el estado montado previo intacto. La precedencia es fail-closed:
+el snapshot y otros bundles conservan sus ids (`CATALOG_DUPLICATE`
+en colisiones del mismo kind, sombra de alias y colisiones de bare id
+entre dominios -- el primer montaje gana el bare id entre kinds,
+porque la proyeccion a hosts aplana los kinds), mientras remontar las
+entradas propias de un bundle las refresca en sitio. El check
+`mounted-bundles` de doctor audita la capa montada contra la
+provenance y la cadena del journal dist, y reporta una senal de
+upgrade de severidad warning cuando el pin de
+`ecc-packs/manifest.json` staged difiere del pin montado; los tiers
+de soporte de host nunca se elevan por montar ni por presencia de CLI
+(`supported` sigue siendo solo la clasificacion por piloto nativo).
+
 ### Extensiones
 
 | Verbo | Que hace |

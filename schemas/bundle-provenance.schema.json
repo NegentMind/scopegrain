@@ -12,6 +12,7 @@
     "schemaVersion": {"const": 1},
     "id": {"$ref": "#/$defs/bundleId"},
     "version": {"type": "string", "minLength": 1},
+    "source": {"$ref": "#/$defs/source"},
     "requires": {
       "type": "array",
       "items": {"$ref": "#/$defs/requirement"}
@@ -44,11 +45,23 @@
         {"type": "null"}
       ]
     },
+    "source": {
+      "type": "object",
+      "description": "Present only when the bundle declared a pinned source snapshot (ECC packs, task 569): the file:// source it was installed from plus the 40-hex snapshot pin. Absent for ordinary bundles.",
+      "additionalProperties": false,
+      "required": ["uri", "pinnedSha"],
+      "properties": {
+        "uri": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/nullableString"},
+        "pinnedSha": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
     "requirement": {
       "type": "object",
       "required": ["id"],
       "properties": {
         "id": {"$ref": "#/$defs/bundleId"},
+        "kind": {"enum": ["agent", "command", "mcp", "profile", "prompt", "reference", "rule", "skill"]},
         "sha256": {"$ref": "#/$defs/sha256"}
       }
     },

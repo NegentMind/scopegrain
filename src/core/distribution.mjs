@@ -12,7 +12,9 @@ import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { assertSafeId } from './identifiers.mjs';
 import { configRel, isInside, resolveInside } from './paths.mjs';
-import { loadWorkspaceCatalog } from './catalog.mjs';
+import {
+  CATALOG_TIERS, ID_RE, loadCatalog, loadWorkspaceCatalog,
+} from './catalog.mjs';
 import {
   applyJournaledCreation, applyJournaledRecordUpdate,
 } from './journal.mjs';
@@ -22,7 +24,7 @@ import {
   renameSyncWithRetry } from './fsx.mjs';
 import { loadLimits } from './policy.mjs';
 import {
-  rejectSecretMaterial, secretPatternTag,
+  SECRET_INGEST_CODE, secretPatternTag,
 } from './secret-patterns.mjs';
 import {
   acquireVerifiedLock, releaseVerifiedLock,
@@ -71,9 +73,19 @@ export function validateSubmission(doc, label = 'submission', extraKeys = []) {
   if (s.sha256 !== undefined && !SHA_RE.test(s.sha256)) {
     throw err('INVALID_VALUE', `${label}.source.sha256 must be 64 hex`);
   }
+  // Optional source-snapshot pin (ECC packs, task 569): a 40-hex git
+  // commit SHA of the pinned snapshot the source bytes were packed from.
+  // It is distinct from the sha256 content pin above and is carried
+  // through install provenance, the mounted layer and the dist journal
+  // so a later re-pin is detectable instead of silent. Absent is fine
+  // for ordinary submissions; present-but-malformed fails closed.
+  if (s.pinnedSha !== undefined && !/^[0-9a-f]{40}$/.test(s.pinnedSha)) {
+    throw err('INVALID_VALUE', `${label}.source.pinnedSha must be 40 hex`);
+  }
   return {
     id: doc.id, version: doc.version,
-    source: { uri: s.uri, sha256: s.sha256 ?? null, remote },
+    source: { uri: s.uri, sha256: s.sha256 ?? null, remote,
+      ...(s.pinnedSha !== undefined ? { pinnedSha: s.pinnedSha } : {}) },
     description: typeof doc.description === 'string' ? doc.description : '',
   };
 }
@@ -120,11 +132,21 @@ export function loadCatalogStack(ctx, sources) {
       })),
     });
   }
-  // Highest priority wins per id; stable order by layer then entry.
+  // Highest priority wins per entry identity; stable order by layer
+  // then entry. Identity is kind-qualified when the entry declares a
+  // kind (task 569): the same bare id in two domains (e.g. the ECC
+  // cross-kind pairs `skill/<id>` and `command/<id>`) is two entries,
+  // never a silent priority collapse onto whichever layer ran last.
+  // Kind-less legacy entries keep the historical bare-id merge.
   layers.sort((a, b) => a.priority - b.priority);
   const merged = new Map();
   for (const layer of layers) {
-    for (const e of layer.entries) merged.set(e.id, e);
+    for (const e of layer.entries) {
+      const key = typeof e.kind === 'string' && e.kind !== ''
+        ? `${e.kind}/${String(e.id).toLowerCase()}`
+        : e.id;
+      merged.set(key, e);
+    }
   }
   return Object.freeze({ layers: layers.length,
     entries: [...merged.values()] });
@@ -264,6 +286,13 @@ export function validateBundle(doc, catalogIds) {
       throw err('INVALID_VALUE', `bundle.requires[${i}].id invalid`);
     }
     assertSafeId(r.id, `bundle.requires[${i}].id`);
+    // Optional kind (task 569): ECC packs declare it so a bare id that
+    // exists in several domains resolves deterministically to the kind
+    // the pack was cut from; a bare require against such a stack fails
+    // closed at install time instead of guessing a domain.
+    if (r.kind !== undefined && !RESOURCE_KINDS.has(r.kind)) {
+      throw err('INVALID_VALUE', `bundle.requires[${i}].kind invalid`);
+    }
     if (r.sha256 !== undefined && !SHA_RE.test(r.sha256)) {
       throw err('INVALID_VALUE', `bundle.requires[${i}].sha256 invalid`);
     }
@@ -450,7 +479,8 @@ function tryBindDist(ctx) {
 // kernel enforces CAS (previousHash == current bytes) and emits events.
 // Unbound: temp+rename directly. Either way the mutation lands in the
 // dist journal with its previous/new hashes.
-function commitRegistryFile(ctx, { registry, rel, bytes, op, id = null }) {
+function commitRegistryFile(ctx, { registry, rel, bytes, op, id = null,
+  journalExtra = null }) {
   const cfgRel = configRel(ctx, rel);
   const abs = resolveInside(ctx.projectRoot, cfgRel, `${registry} registry`);
   const st = lstatOrNull(abs);
@@ -484,6 +514,7 @@ function commitRegistryFile(ctx, { registry, rel, bytes, op, id = null }) {
   distJournalAppend(ctx, {
     at: new Date().toISOString(), op, registry, id, rel: cfgRel,
     previousSha256: prevSha, newSha256: sha256Buf(bytes), journaled,
+    ...(journalExtra ?? {}),
   }, state);
   return { journaled };
 }
@@ -493,6 +524,7 @@ function saveRegistry(ctx, kind, doc, meta) {
     registry: kind, rel: REGISTRY_RELS[kind],
     bytes: Buffer.from(JSON.stringify(doc, null, 2) + '\n', 'utf8'),
     op: meta?.op ?? 'registry-write', id: meta?.id ?? null,
+    journalExtra: meta?.journalExtra ?? null,
   });
 }
 
@@ -706,7 +738,18 @@ function assertPackSecretClean(abs, rel, limits) {
   const sourceName = path.basename(abs);
   const tag = secretPatternTag(text, rel)
     ?? (sourceName === rel ? null : secretPatternTag('', sourceName));
-  if (tag !== null) rejectSecretMaterial(tag, `bundle pack '${rel}'`);
+  if (tag !== null) {
+    // Scoped wording (task 569, optional point of the 616 R1 review):
+    // the shared catalog message offers registering a waiver, a path
+    // the journal ingest honors but bundle install/mount do NOT (owner
+    // decision 616: no waiver). The pack gate therefore states its own
+    // fail-closed text here — same stable code and tag-only contract,
+    // without touching the 446 mechanism or its other callers.
+    throw err(SECRET_INGEST_CODE,
+      `bundle pack '${rel}' matched ${tag}; credential-shaped material `
+      + 'is blocked before persistence — remove and rotate it; bundle '
+      + 'install/mount registers no waiver (task 616)');
+  }
 }
 
 // Collect the regular files of a file:// source (file or dir), bounded
@@ -741,6 +784,36 @@ function collectSourceFiles(abs, relBase, state, depth = 0) {
   }
 }
 
+// Resolve one bundle require against the merged stack (task 569). A
+// kind-qualified require (what ECC packs emit) binds exactly that
+// domain's entry. A bare require binds only when every match agrees on
+// a single kind: the same bare id in several domains is the cross-
+// domain collision the stack now keeps visible, and guessing a domain
+// here would install another kind's bytes under this bundle's pin —
+// fail closed with CATALOG_DUPLICATE instead.
+function resolveStackEntry(stack, req) {
+  const byId = stack.entries.filter((e) => e.id === req.id);
+  if (req.kind) {
+    const typed = byId.filter((e) => e.kind === req.kind);
+    if (typed.length === 1) return typed[0];
+    if (typed.length === 0) {
+      throw err('NOT_FOUND',
+        `bundle entry '${req.kind}/${req.id}' not found in catalog stack`);
+    }
+    throw err('CATALOG_DUPLICATE',
+      `catalog stack duplicates ${req.kind}/${req.id}`);
+  }
+  const kinds = [...new Set(byId
+    .map((e) => e.kind).filter((k) => typeof k === 'string' && k !== ''))]
+    .sort();
+  if (kinds.length > 1) {
+    throw err('CATALOG_DUPLICATE',
+      `bundle entry id '${req.id}' is ambiguous across kinds `
+      + `(${kinds.join(', ')}); declare kind in requires`);
+  }
+  return byId.at(-1);
+}
+
 // Resolve the bundle's requires against the local stack and produce an
 // install plan: [{id, rel, sha256}]. Dry-run by default; apply copies the
 // files under <configDir>/bundles/<bundle-id>/ and records provenance.
@@ -758,7 +831,7 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
   const state = { count: 0, bytes: 0, out: [] };
   const files = [];
   for (const req of bundle.requires) {
-    const entry = stack.entries.find((e) => e.id === req.id);
+    const entry = resolveStackEntry(stack, req);
     const uri = entry?.source?.uri ?? '';
     if (!uri.startsWith('file://')) {
       throw err('INVALID_VALUE',
@@ -784,7 +857,7 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
   // closed — a pin that silently binds nothing is worse than no pin.
   for (const req of bundle.requires) {
     if (!req.sha256) continue;
-    const entry = stack.entries.find((e) => e.id === req.id);
+    const entry = resolveStackEntry(stack, req);
     const reqFiles = files.filter(
       (f) => f.rel === req.id || f.rel.startsWith(`${req.id}/`));
     const single = reqFiles.find((f) => f.rel === req.id);
@@ -842,9 +915,17 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
     // half-written provenance document.
     const provenance = {
       schemaVersion: 1, id: bundle.id, version: bundle.version,
+      // Source pin (task 569): recorded only when the bundle declares
+      // one (ECC packs), so ordinary bundles keep their exact legacy
+      // provenance shape. Its hash is inside provBytes, hence inside
+      // the dist-journal CAS anchor below.
+      ...(bundle.source.pinnedSha !== undefined ? { source: {
+        uri: bundle.source.uri, sha256: bundle.source.sha256,
+        pinnedSha: bundle.source.pinnedSha,
+      } } : {}),
       requires: bundle.requires, contributes: bundle.contributes,
       entries: bundle.requires.map((r) => {
-        const e = stack.entries.find((x) => x.id === r.id);
+        const e = resolveStackEntry(stack, r);
         // File sources resolve to themselves; directory sources resolve
         // to the kind's conventional main file (else file stays null and
         // the entry cannot be mounted — reported, not guessed).
@@ -896,6 +977,8 @@ export function installBundle(ctx, bundleDoc, sources, { apply = false } = {}) {
       previousSha256: prevProvSha,
       newSha256: sha256Buf(Buffer.from(provBytes, 'utf8')),
       journaled: false,
+      ...(bundle.source.pinnedSha !== undefined
+        ? { sourcePin: bundle.source.pinnedSha } : {}),
     }, distJournalState(ctx, 'bundles'));
     return Object.freeze({ mode: 'applied', applied: true,
       bundle: { id: bundle.id, version: bundle.version },
@@ -1170,6 +1253,12 @@ export function planEccPacks({
     payloads.push({
       kind: entry.kind, id: entry.id, path: entry.path,
       sha256: primarySha, sourcePath, licenseState, files,
+      // Catalog-facing metadata (task 569): the converter entry carries
+      // the description the mounted catalog requires; modes travel when
+      // the converted entry declares them (commands synthesized below).
+      ...(typeof entry.description === 'string'
+        ? { description: entry.description } : {}),
+      ...(Array.isArray(entry.modes) ? { modes: entry.modes } : {}),
     });
   }
   // Chunk per domain in deterministic order; ids are `ecc-<kind>` then
@@ -1244,6 +1333,18 @@ function eccPackDocuments(plan, pack, outRel) {
     return {
       id: e.id, kind: e.kind,
       source: { uri: `file://${srcRel}` },
+      // Description/modes (task 569): installBundle copies both into
+      // provenance and mountBundle into the mounted catalog, whose
+      // loader REQUIRES modes on commands. The converter emits no mode
+      // axis for ECC commands, so a command without declared modes
+      // maps to the single conventional mode 'default' — the same
+      // implicit mode resolveInvocation assumes.
+      ...(typeof e.description === 'string'
+        ? { description: e.description } : {}),
+      ...(e.kind === 'command'
+        ? { modes: Array.isArray(e.modes) && e.modes.length > 0
+            ? e.modes : ['default'] }
+        : (Array.isArray(e.modes) ? { modes: e.modes } : {})),
     };
   });
   const catalog = { entries: catalogEntries };
@@ -1254,8 +1355,17 @@ function eccPackDocuments(plan, pack, outRel) {
     id: pack.id, version: pack.version,
     source: {
       uri: `file://${packRel}/catalog.json`, sha256: catalogSha,
+      // Pinned snapshot the pack was cut from (task 569): carried
+      // through install provenance and the dist journal so doctor can
+      // signal when a re-pin stages newer packs than the mounted ones.
+      pinnedSha: plan.source.pinnedSha,
     },
-    requires: pack.entries.map((e) => ({ id: e.id, sha256: e.sha256 })),
+    // Kind-qualified requires: ECC bare ids repeat across domains
+    // (cross-kind pairs), and a pack is one domain — the require binds
+    // exactly the kind this pack cut.
+    requires: pack.entries.map((e) => ({
+      id: e.id, kind: e.kind, sha256: e.sha256,
+    })),
     contributes: pack.entries.map((e) => `${e.kind}/${e.id}`),
   };
   // Fail fast in the packer itself: a pack that bundle-validate would
@@ -1301,6 +1411,16 @@ function writeEccPackFile(ctx, rel, bytes) {
   atomicWriteFile(abs, bytes);
 }
 
+// Precedence baseline for a self-converted pack (task 569): the
+// workspace catalog (snapshot + mounted + local layers — exactly what
+// mountBundle will collide against), else the installation catalog.
+// Null only when neither loads (a project too broken to pack into);
+// the converter then sees empty sets, which is the pre-569 behavior.
+function eccPrecedenceCatalog(ctx) {
+  try { return loadWorkspaceCatalog(ctx); } catch { /* fall through */ }
+  try { return loadCatalog(); } catch { return null; }
+}
+
 // Pack a pinned ECC snapshot into file:// packs by domain. Dry-run by
 // default (plan + digests only); apply stages the pack directories under
 // outRel (project-relative; default <configDir>/ecc-packs) create-only.
@@ -1327,8 +1447,17 @@ export function packEccSnapshot(ctx, {
     throw err('INVALID_PATH', 'ECC pack staging must stay in the project');
   }
   const plan = planEccPacks({
+    // Precedence baseline (565 phase 0, task 569): when the packer
+    // converts the snapshot itself it must classify ids against the
+    // LIVE catalog — the workspace catalog this pack will mount into,
+    // falling back to the installation catalog — so exact/alias
+    // collisions are namespaced (`architect` -> `ecc-architect`)
+    // instead of staging packs that mountBundle must refuse whole.
+    // An explicitly supplied `converted` plan is the caller's own
+    // precedence responsibility and is used as-is.
     converted: converted
-      ?? convertEccSnapshot({ sourceRoot: rootAbs, pinnedSha, noticeGroups }),
+      ?? convertEccSnapshot({ sourceRoot: rootAbs, pinnedSha, noticeGroups,
+        catalog: eccPrecedenceCatalog(ctx) }),
     sourceRoot: rootAbs, pinnedSha, version, noticeGroups,
   });
   const summarize = (docs) => ({
@@ -1433,10 +1562,14 @@ function saveMounted(ctx, doc, meta) {
     registry: 'mounted-catalog', rel: MOUNTED_REL,
     bytes: Buffer.from(JSON.stringify(doc, null, 2) + '\n', 'utf8'),
     op: meta?.op ?? 'mounted-write', id: meta?.id ?? null,
+    journalExtra: meta?.journalExtra ?? null,
   });
 }
 
-function loadProvenance(ctx, bundleId) {
+// Exported for doctor's mounted-bundle audit (task 569): provenance is
+// the only record of what an installed bundle contributes and of its
+// source pin when it declared one.
+export function loadProvenance(ctx, bundleId) {
   const rel = configRel(ctx, `bundles/${bundleId}/provenance.json`);
   const abs = resolveInside(ctx.projectRoot, rel, 'bundle provenance');
   const st = lstatOrNull(abs);
@@ -1448,11 +1581,83 @@ function loadProvenance(ctx, bundleId) {
   return JSON.parse(decodeUtf8Strict(l.content, 'MALFORMED', rel));
 }
 
+// Re-verify and re-screen EVERY installed file of a bundle before it
+// can mount (tasks 569 + 616-R1): provenance.files is the install-time
+// manifest covering main files AND support pieces of directory
+// entries, so a support file tampered with after install — or a
+// provenance edited to bless tampered bytes — still fails closed
+// here, before saveMounted, with the same tag-only secret gate
+// install used. An absent/malformed files manifest, a record escaping
+// the bundle dir, a missing file or a sha mismatch all refuse the
+// mount, and every mountable entry's main file must be covered by
+// the manifest. Returns the number of files scanned.
+function rescanBundleFiles(ctx, bundleId, prov, typed, limits) {
+  if (!Array.isArray(prov.files)) {
+    throw err('MALFORMED',
+      `bundle '${bundleId}' provenance lacks a files manifest; `
+      + 'refusing to mount an unverified pack');
+  }
+  const mountable = typed.filter((e) => typeof e.file === 'string');
+  if (mountable.length > 0 && prov.files.length === 0) {
+    throw err('MALFORMED',
+      `bundle '${bundleId}' provenance files manifest is empty `
+      + 'but entries declare files');
+  }
+  const bundleAbs = resolveInside(ctx.projectRoot,
+    configRel(ctx, `bundles/${bundleId}`), 'bundle dir');
+  const covered = new Set();
+  for (const f of prov.files) {
+    if (f === null || typeof f !== 'object'
+        || typeof f.rel !== 'string' || f.rel === ''
+        || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) {
+      throw err('MALFORMED',
+        `bundle '${bundleId}' provenance file record is malformed`);
+    }
+    const abs = resolveInside(ctx.projectRoot, f.rel, 'bundle file');
+    if (!isInside(bundleAbs, abs)) {
+      throw err('MALFORMED',
+        `provenance file outside bundle dir: ${f.rel}`);
+    }
+    const fst = lstatOrNull(abs);
+    if (!fst || fst.isSymbolicLink() || !fst.isFile()) {
+      throw err('NOT_FOUND', `bundle file missing: ${f.rel}`);
+    }
+    if (sha256File(abs, limits.maxDocumentBytes) !== f.sha256) {
+      throw err('HASH_MISMATCH', `bundle file diverged: ${f.rel}`);
+    }
+    assertPackSecretClean(abs, f.rel, limits);
+    covered.add(abs);
+  }
+  for (const e of mountable) {
+    const abs = resolveInside(ctx.projectRoot,
+      configRel(ctx, `bundles/${bundleId}/${e.file}`),
+      'mounted resource');
+    if (!covered.has(abs)) {
+      throw err('MALFORMED',
+        `bundle entry ${e.kind}/${e.id} file is not covered by the `
+        + `provenance files manifest: ${e.file}`);
+    }
+  }
+  return prov.files.length;
+}
+
 // Mount an installed bundle: its typed entries join the workspace catalog
 // so workflow packets and hosts resolve them like any snapshot resource.
 // Directory sources mount their kind's conventional main file (recorded
 // in provenance at install time); entries without one are reported, not
-// silently dropped.
+// silently dropped. Precedence is fail-closed and deterministic: the
+// snapshot (and other bundles' mounts) keep their ids — a same-kind
+// collision, a same-kind alias shadow, or a bare id already taken in
+// ANOTHER kind is CATALOG_DUPLICATE, never a silent overwrite — while
+// re-mounting THIS bundle's own entry refreshes it in place. The
+// cross-kind bare-id rule (task 569) exists because host projection
+// flattens kinds (commands project as skills on several hosts), so
+// `skill/<id>` + `command/<id>` mounted together collide downstream
+// even though the catalog keys them apart; the first mount wins the
+// bare id and a later domain pack is refused until the holder is
+// unmounted. Every check runs before saveMounted, so a refused mount
+// leaves the previous mounted state untouched and can never persist
+// a mounted-catalog the loader would reject.
 export function mountBundle(ctx, bundleId) {
   assertSafeId(bundleId, 'bundle id');
   return withDistLock(ctx, () => {
@@ -1465,15 +1670,48 @@ export function mountBundle(ctx, bundleId) {
     }
     const typed = prov.entries.filter((e) => e !== null
       && typeof e === 'object' && RESOURCE_KINDS.has(e.kind));
+    const limits = loadLimits();
+    // Source pin (task 569): provenance is disk data, so a present pin
+    // must be a well-formed snapshot SHA or the mount refuses to
+    // bless it into the mounted layer and the dist journal.
+    const sourcePin = prov.source?.pinnedSha ?? null;
+    if (sourcePin !== null && !ECC_PIN_RE.test(sourcePin)) {
+      throw err('MALFORMED',
+        `bundle '${bundleId}' provenance source.pinnedSha is malformed`);
+    }
     const mounted = loadMounted(ctx);
     const snapshot = loadWorkspaceCatalog(ctx);
-    const limits = loadLimits();
+    // Mount is the last gate before the catalog consumes the pack:
+    // every installed file (mains and supports alike) is re-hashed
+    // against provenance.files and re-screened here, before anything
+    // is written — a pack whose bytes drifted after install, or whose
+    // provenance was edited to match drifted bytes, cannot mount.
+    // (After the snapshot load so an already-mounted tampered entry
+    // still surfaces RESOURCE_INTEGRITY_MISMATCH from the catalog
+    // loader, the established mount-remount contract.)
+    const filesScanned = rescanBundleFiles(ctx, bundleId, prov, typed,
+      limits);
     const unmounted = [];
+    const addedPaths = new Set();
+    const newEntries = [];
+    // Bare-id index over everything already catalogued (snapshot,
+    // prior mounts, local overlay) plus entries added by this mount:
+    // bare id (lowercased) -> Map(kind -> id as catalogued).
+    const bareKinds = new Map();
+    const indexBare = (x) => {
+      const bare = String(x.id).toLowerCase();
+      if (!bareKinds.has(bare)) bareKinds.set(bare, new Map());
+      bareKinds.get(bare).set(x.kind, x.id);
+    };
+    for (const x of snapshot.entries) indexBare(x);
     for (const e of typed) {
       const key = `${e.kind}/${e.id}`.toLowerCase();
       if (typeof e.file !== 'string') {
         unmounted.push(key);
         continue;
+      }
+      if (typeof e.id !== 'string' || !ID_RE.test(e.id)) {
+        throw err('MALFORMED', `bundle entry ${key} has invalid id`);
       }
       // A mounted entry without a recorded sha would skip integrity
       // verification — provenance tampering to null must fail closed.
@@ -1486,12 +1724,54 @@ export function mountBundle(ctx, bundleId) {
       // real collisions.
       const existing = snapshot.byKey.get(key);
       if (existing && existing.bundle !== bundleId) {
-        throw err('CONFLICT',
+        throw err('CATALOG_DUPLICATE',
           `mounted entry ${key} collides with catalog`);
+      }
+      if (snapshot.aliases.some((a) => a.kind === e.kind
+          && a.id.toLowerCase() === e.id.toLowerCase())) {
+        throw err('CATALOG_DUPLICATE',
+          `mounted ${key} shadows a catalog alias`);
+      }
+      // Cross-domain bare-id collision (task 569): the same bare id
+      // under a different kind already catalogued (or added earlier
+      // in this very mount) fails closed here, at the governed
+      // writer, instead of surfacing as a downstream projection
+      // collision. Own-bundle same-kind refresh is exempt.
+      const clash = bareKinds.get(e.id.toLowerCase());
+      if (clash) {
+        for (const [kind, id] of clash) {
+          if (kind !== e.kind) {
+            throw err('CATALOG_DUPLICATE',
+              `mounted entry ${key} bare id '${e.id}' already exists `
+              + `as ${kind}/${id}; cross-domain bare-id collisions `
+              + 'fail closed (unmount the holder or rename the entry)');
+          }
+        }
+      }
+      // The mounted loader requires modes on commands: refuse here
+      // instead of persisting a mounted-catalog every later load
+      // would reject. (After the collision checks above: precedence
+      // errors name the colliding entry, not its shape.)
+      if (e.kind === 'command'
+          && (!Array.isArray(e.modes) || e.modes.length === 0
+            || !e.modes.every((m) => typeof m === 'string' && m.trim() !== '')
+            || new Set(e.modes).size !== e.modes.length)) {
+        throw err('MALFORMED',
+          `mounted command/${e.id} requires unique non-empty modes`);
+      }
+      if (e.tier !== undefined && !CATALOG_TIERS.includes(e.tier)) {
+        throw err('MALFORMED',
+          `bundle entry ${key} has invalid tier '${e.tier}'`);
       }
       const i = mounted.entries.findIndex(
         (x) => `${x.kind}/${x.id}`.toLowerCase() === key);
-      const fileRel = configRel(ctx, `bundles/${bundleId}/${e.file}`);
+      const pathRel = `bundles/${bundleId}/${e.file}`;
+      if (addedPaths.has(pathRel.toLowerCase())) {
+        throw err('CATALOG_DUPLICATE',
+          `duplicate mounted path ${pathRel}`);
+      }
+      addedPaths.add(pathRel.toLowerCase());
+      const fileRel = configRel(ctx, pathRel);
       const fileAbs = resolveInside(
         ctx.projectRoot, fileRel, 'mounted resource');
       const fst = lstatOrNull(fileAbs);
@@ -1500,28 +1780,29 @@ export function mountBundle(ctx, bundleId) {
           `bundle file missing for ${key}: ${e.file}`);
       }
       const sha = sha256File(fileAbs);
-      if (e.sha256 && sha !== e.sha256) {
+      if (sha !== e.sha256) {
         throw err('HASH_MISMATCH',
           `bundle file diverged for ${key}: ${e.file}`);
       }
-      // Mount is the last gate before the catalog consumes the pack:
-      // re-screen the bytes even when provenance was hand-edited, so a
-      // pack can never mount credential-shaped material.
-      assertPackSecretClean(fileAbs, `${bundleId}/${e.file}`, limits);
       const entry = { kind: e.kind, id: e.id,
-        path: `bundles/${bundleId}/${e.file}`, sha256: sha,
+        path: pathRel, sha256: sha,
         bundle: bundleId,
         ...(Array.isArray(e.modes) ? { modes: e.modes } : {}),
         ...(typeof e.description === 'string'
-          ? { description: e.description } : {}) };
+          ? { description: e.description } : {}),
+        ...(e.tier !== undefined ? { tier: e.tier } : {}),
+        ...(sourcePin !== null ? { sourcePin } : {}) };
+      newEntries.push(entry);
+      indexBare(entry);
       if (i >= 0) mounted.entries[i] = entry;
       else mounted.entries.push(entry);
     }
-    saveMounted(ctx, mounted, { op: 'bundle-mount', id: bundleId });
+    saveMounted(ctx, mounted, { op: 'bundle-mount', id: bundleId,
+      journalExtra: sourcePin !== null ? { sourcePin } : null });
     return Object.freeze({ bundle: bundleId,
       mounted: typed.filter((e) => typeof e.file === 'string')
         .map((e) => `${e.kind}/${e.id}`),
-      unmounted });
+      unmounted, filesScanned });
   });
 }
 

@@ -771,8 +771,10 @@ export function catalogFiles(
 // Missing -> WORKSPACE_CATALOG_MISSING; never falls back to installation.
 const MOUNTED_KEYS = new Set([
   'kind', 'id', 'path', 'description', 'modes', 'sha256', 'bundle', 'tier',
+  'sourcePin',
   ...DEP_KEYS,
 ]);
+const SOURCE_PIN_RE = /^[0-9a-f]{40}$/;
 
 // Mounted bundle layer: entries installed by `dist bundle-mount` live in
 // <configDir>/mounted-catalog.json, confined to paths under bundles/ and
@@ -814,6 +816,15 @@ function mergeMounted(cat, configDir, containmentRoot, verify) {
     if (typeof e.sha256 !== 'string' || !SHA_RE.test(e.sha256)) {
       throw err('CATALOG_MALFORMED',
         `mounted ${e.kind}/${e.id} requires sha256`);
+    }
+    // Optional source-snapshot pin (task 569): when a bundle declared
+    // one at install time, mount records it per entry; a present but
+    // malformed value is hand-edited state and fails closed.
+    if (e.sourcePin !== undefined
+        && (typeof e.sourcePin !== 'string'
+          || !SOURCE_PIN_RE.test(e.sourcePin))) {
+      throw err('CATALOG_MALFORMED',
+        `mounted ${e.kind}/${e.id} has malformed sourcePin`);
     }
     const tier = catalogTier(e.tier, `mounted ${e.kind}/${e.id}`, 'advanced');
     // The owning bundle must be a safe id AND the path must live under
