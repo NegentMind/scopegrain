@@ -602,6 +602,14 @@ locales: esas capas amplian el catalogo, nunca el namespace de seleccion.
 
 Ejemplo: `node bin/scopegrain.mjs catalog select --project P --profile minimal --with capability:database`
 
+Las familias declaradas de `--with` son `domain:*` (`domain:web`,
+`domain:database`), `lang:*` (`lang:rust`, `lang:python`) y `capability:*`
+(`capability:database`); cada familia expande solo sus perfiles declarados.
+Un proyecto con `--profile minimal` monta exactamente el subconjunto que
+declara el perfil `core` (su clausura de dependencias), nunca el catálogo
+completo: el índice proyectado y los bytes de cuerpo crecen minimal < core
+< full, con `full` acotado por este catálogo gobernado.
+
 ## Recuperacion de recursos del catalogo
 
 Los cuatro subcomandos leen el snapshot del workspace y nunca descargan

@@ -6,5 +6,10 @@
   "rules": ["safety", "frontend-web", "js-ecosystem"],
   "references": ["frontend-web", "accessibility-checklist", "performance-checklist"],
   "activation": "explicit",
-  "externalServices": []
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "domain:web": { "profiles": ["web"] }
+    }
+  }
 }

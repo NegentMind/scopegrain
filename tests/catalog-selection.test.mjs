@@ -477,3 +477,141 @@ test('612: the budget is monotonic — a tighter budget keeps a subset', () => {
       `${key(e)} kept under 4000 must stay kept under 16000`);
   }
 });
+
+// --- 570: domain/language/capability families and the declared subset ---
+// The ECC axes (--profile preset, --with capability:* plus the language and
+// domain modules behind it) map onto three declared families over THIS
+// catalog: lang:* (rust, python), domain:* (web, database) and
+// capability:* (database). A minimal project must mount exactly the subset
+// the core profile body declares - never the whole catalog - and the
+// context-package size is measured from the projected files, not asserted
+// from a hand-written number.
+test('570: domain/language/capability families select declared profiles only', () => {
+  const catalog = loadCatalog({});
+  const minimal = resolveEccSelection(catalog, { profile: 'minimal' });
+  const base = new Set(minimal.entries.map(key));
+
+  const web = resolveEccSelection(catalog,
+    { profile: 'minimal', with: ['domain:web'] });
+  assert.deepEqual(web.capabilities, ['domain:web']);
+  assert.ok(web.entries.some((e) => key(e) === 'profile/web'));
+  assert.ok(!web.entries.some((e) => key(e) === 'profile/rust'
+    || key(e) === 'profile/python' || key(e) === 'profile/database'),
+  'domain:web never leaks another domain profile');
+  for (const k of base) assert.ok(web.entries.some((e) => key(e) === k), k);
+
+  const domainStar = resolveEccSelection(catalog,
+    { profile: 'minimal', with: ['domain:*'] });
+  assert.deepEqual(domainStar.capabilities,
+    ['domain:database', 'domain:web'],
+    'domain:* expands exactly the domain family');
+  assert.ok(domainStar.entries.some((e) => key(e) === 'profile/web'));
+  assert.ok(domainStar.entries.some((e) => key(e) === 'profile/database'));
+  assert.ok(!domainStar.entries.some((e) => key(e) === 'profile/rust'
+    || key(e) === 'profile/python'), 'domain:* never leaks a language');
+
+  const langStar = resolveEccSelection(catalog,
+    { profile: 'minimal', with: ['lang:*'] });
+  assert.deepEqual(langStar.capabilities, ['lang:python', 'lang:rust']);
+  assert.ok(!langStar.entries.some((e) => key(e) === 'profile/web'
+    || key(e) === 'profile/database'), 'lang:* never leaks a domain');
+
+  const capStar = resolveEccSelection(catalog,
+    { profile: 'minimal', with: ['capability:*'] });
+  assert.deepEqual(capStar.capabilities, ['capability:database'],
+    'capability:* still expands only the capability family');
+});
+
+test('570: every non-core profile is reachable through a declared capability', () => {
+  const catalog = loadCatalog({});
+  const reachable = new Set();
+  for (const target of catalog.selection.capabilities.values()) {
+    for (const pid of target.profiles ?? []) reachable.add(pid);
+  }
+  for (const e of catalog.entries) {
+    if (e.kind !== 'profile' || e.tier === 'core') continue;
+    assert.ok(reachable.has(e.id),
+      `profile/${e.id} (${e.tier}) must be selectable via --with`);
+  }
+});
+
+test('570: minimal mounts exactly the subset declared by the core profile', () => {
+  const catalog = loadCatalog({});
+  const byKeyMap = new Map(catalog.entries.map((e) => [key(e), e]));
+  const bodyOf = (entry) => JSON.parse(fs.readFileSync(
+    path.join(catalog.installRoot, entry.path), 'utf8'));
+  const depKind = { agents: 'agent', skills: 'skill', rules: 'rule',
+    references: 'reference', prompts: 'prompt', mcps: 'mcp' };
+  // Independent closure: seed from the core profile body, then walk the
+  // manifest dependency keys (and nested profile bodies) to a fixpoint.
+  const expected = new Set(['profile/core']);
+  const queue = ['profile/core'];
+  while (queue.length > 0) {
+    const entry = byKeyMap.get(queue.pop());
+    assert.ok(entry, 'declared reference must exist in the catalog');
+    const deps = [];
+    for (const [dk, kind] of Object.entries(depKind)) {
+      for (const dep of entry[dk] ?? []) deps.push(`${kind}/${dep}`);
+    }
+    if (entry.kind === 'profile') {
+      const body = bodyOf(entry);
+      for (const dk of ['skills', 'rules', 'references', 'mcps']) {
+        for (const dep of body[dk] ?? []) deps.push(`${depKind[dk]}/${dep}`);
+      }
+    }
+    for (const dk of deps) {
+      if (!expected.has(dk)) { expected.add(dk); queue.push(dk); }
+    }
+  }
+  const minimal = resolveEccSelection(catalog, { profile: 'minimal' });
+  assert.deepEqual(minimal.entries.map(key).sort(), [...expected].sort(),
+    'the minimal subset is exactly the declared core-profile closure');
+  assert.ok(minimal.entries.every((e) => e.tier === 'core'),
+    'no advanced/experimental entry rides along in a minimal project');
+  assert.deepEqual(minimal.entries.filter((e) => e.kind === 'profile')
+    .map((e) => e.id), ['core']);
+});
+
+test('570: context-package size per profile is measured from projected files', () => {
+  const catalog = loadCatalog({});
+  const measured = {};
+  for (const profile of ['minimal', 'core', 'full']) {
+    const sel = resolveEccSelection(catalog, { profile });
+    const files = catalogFiles({ catalog, selection: sel });
+    assert.equal(files.length, sel.counts.total + 1,
+      `${profile}: one projected file per entry plus catalog.json`);
+    const index = files.find((f) => f.rel === 'catalog.json');
+    assert.ok(index, `${profile}: catalog.json is projected`);
+    // Same deterministic estimator as every packet: utf8 bytes / 4.
+    const estTok = Math.ceil(Buffer.byteLength(
+      index.content.toString('utf8').replace(/\r\n/g, '\n'), 'utf8') / 4);
+    assert.equal(estTok, sel.totals.index.estimatedTokens,
+      `${profile}: declared index size must equal the measured projection`);
+    const bodyBytes = files.filter((f) => f.rel !== 'catalog.json')
+      .reduce((a, f) => a + f.content.length, 0);
+    assert.equal(bodyBytes, sel.bytes,
+      `${profile}: declared body bytes must equal the measured files`);
+    measured[profile] = { estTok, bodyBytes, total: sel.counts.total };
+  }
+  assert.ok(measured.minimal.estTok < measured.core.estTok
+    && measured.core.estTok < measured.full.estTok,
+    'eager index grows minimal < core < full');
+  assert.ok(measured.minimal.bodyBytes < measured.core.bodyBytes
+    && measured.core.bodyBytes < measured.full.bodyBytes,
+    'body bytes grow minimal < core < full');
+  assert.equal(measured.full.total, catalog.entries.length,
+    'full is exactly the governed catalog, bounded by it');
+});
+
+test('570: a minimal mount projects no advanced-tier file', () => {
+  const catalog = loadCatalog({});
+  const sel = resolveEccSelection(catalog, { profile: 'minimal' });
+  const rels = new Set(catalogFiles({ catalog, selection: sel })
+    .map((f) => f.rel));
+  for (const e of catalog.entries) {
+    if (e.tier === 'advanced' || e.tier === 'experimental') {
+      assert.ok(!rels.has(catalogDestRel(e)),
+        `${key(e)} (${e.tier}) must not be mounted by a minimal project`);
+    }
+  }
+});

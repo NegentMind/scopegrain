@@ -9,7 +9,8 @@
   "externalServices": [],
   "selection": {
     "capabilities": {
-      "capability:database": { "profiles": ["database"] }
+      "capability:database": { "profiles": ["database"] },
+      "domain:database": { "profiles": ["database"] }
     }
   }
 }
