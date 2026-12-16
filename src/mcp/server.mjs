@@ -439,33 +439,18 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_context',
       config: {
         title: 'Session Context Packet',
-        description: 'Session-start packet for the bound project: '
-          + 'instructions pointer, workspace identity, task distribution, '
-          + 'ready work, recent progress, open goals, pending journal '
-          + 'events, active task and memory rehydration. Same bounded '
-          + 'read as the CLI `context` command — call it at the top of '
-          + 'a session before the first task action. When the VantaDB '
-          + 'backend is enrolled this tool spawns the enrolled '
-          + 'vantadb-server binary and sends a bounded project-scoped '
-          + 'memory_search to it (per-project namespace); pass noVantadb '
-          + 'to keep the call fully local.',
+        description: 'Session-start packet (instructions, tasks, worklog, '
+          + 'goals, journal, rehydration); call first in a session. Spawns '
+          + 'enrolled vantadb-server backend unless noVantadb.',
         inputSchema: {
           tail: z.number().int().min(1).max(100).optional()
-            .describe('worklog tail size (default 5)'),
-          timeoutMs: z.number().int().min(1).max(60000).optional()
-            .describe('memory rehydration timeout in ms'),
-          noVantadb: z.boolean().optional()
-            .describe('skip the VantaDB rehydration section'),
-          noStructure: z.boolean().optional()
-            .describe('serve the persisted structure index without rescanning'),
+            .describe('worklog tail (default 5)'),
+          timeoutMs: z.number().int().min(1).max(60000).optional(),
+          noVantadb: z.boolean().optional(),
+          noStructure: z.boolean().optional(),
           structureDebounceMs: z.number().int().min(1).max(3600000).optional()
-            .describe('serve a cached structure status younger than this '
-              + 'window and refresh the cache record under <state>/cache '
-              + '(small derived write); omit for a strictly read-only '
-              + 'stat-only rescan'),
-          explain: z.boolean().optional()
-            .describe('append per-section provenance (source, selection '
-              + 'rule, flag-driven exclusions, estimatedTokens)'),
+            .describe('structure cache window ms; omit = read-only rescan'),
+          explain: z.boolean().optional(),
         },
         annotations: READ_BACKEND,
       },
@@ -479,12 +464,11 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_list_tasks',
       config: {
         title: 'List Tasks',
-        description: 'List stored tasks and malformed entries, one page at a time',
+        description: 'List tasks page by page (limit/cursor)',
         inputSchema: {
           limit: z.number().int().min(1).max(1000).optional()
-            .describe('page size, default 100'),
-          cursor: z.string().max(64).optional()
-            .describe('nextCursor from the previous page'),
+            .describe('page size (default 100)'),
+          cursor: z.string().max(64).optional().describe('page cursor'),
         },
         annotations: READ_ONLY,
       },
@@ -498,8 +482,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_get_task',
       config: {
         title: 'Get Task',
-        description: 'Get one task by UUID',
-        inputSchema: { id: z.string().max(MAX_ARG_CHARS).describe('task UUID') },
+        description: 'Get task by UUID',
+        inputSchema: { id: z.string().max(MAX_ARG_CHARS) },
         annotations: READ_ONLY,
       },
       handler: wrap(async ({ id }) => getTask(ctx, id)),
@@ -508,10 +492,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_check_action',
       config: {
         title: 'Check Action',
-        description: 'Check whether policy allows an action in the task state',
+        description: 'Check whether policy allows an action in a task state',
         inputSchema: {
-          taskId: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
-          action: z.string().max(MAX_ARG_CHARS).describe('action name, e.g. read, edit, verify'),
+          taskId: z.string().max(MAX_ARG_CHARS),
+          action: z.string().max(MAX_ARG_CHARS),
         },
         annotations: READ_ONLY,
       },
@@ -521,9 +505,9 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_suggest',
       config: {
         title: 'Suggest Task Capabilities',
-        description: 'Suggest capabilities from task metadata (type/title/contract/scope). Suggestive only — never mutates task.skills; declaration stays explicit.',
+        description: 'Suggest capabilities from task metadata; read-only, never writes task.skills',
         inputSchema: {
-          taskId: z.string().max(MAX_ARG_CHARS).describe('task UUID or slug'),
+          taskId: z.string().max(MAX_ARG_CHARS),
           limit: z.number().int().min(1).max(50).optional().describe('max suggestions (default 5)'),
         },
         annotations: READ_ONLY,
@@ -537,7 +521,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       config: {
         title: 'Suggest Task Links',
         description:
-          'Read-only candidate edges between task records (plan-DAG gaps, similar titles). Suggestive only — applying a hint stays an explicit `task link` write.',
+          'Suggest candidate task-link edges (plan gaps, similar titles); read-only',
         inputSchema: {},
         annotations: READ_ONLY,
       },
@@ -552,13 +536,12 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_catalog_list',
       config: {
         title: 'List Catalog Entries',
-        description: 'List catalog entries, optionally filtered by kind, one page at a time',
+        description: 'List catalog entries, optionally by kind, page by page',
         inputSchema: {
-          kind: z.string().max(MAX_ARG_CHARS).optional().describe('entry kind'),
+          kind: z.string().max(MAX_ARG_CHARS).optional(),
           limit: z.number().int().min(1).max(1000).optional()
-            .describe('page size, default 100'),
-          cursor: z.string().max(64).optional()
-            .describe('nextCursor from the previous page'),
+            .describe('page size (default 100)'),
+          cursor: z.string().max(64).optional().describe('page cursor'),
         },
         annotations: READ_ONLY,
       },
@@ -589,10 +572,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_catalog_get',
       config: {
         title: 'Get Catalog Resource',
-        description: 'Get one catalog resource with verbatim content',
+        description: 'Get one catalog resource verbatim (untrusted content)',
         inputSchema: {
-          kind: z.string().max(MAX_ARG_CHARS).describe('entry kind'),
-          id: z.string().max(MAX_ARG_CHARS).describe('entry id'),
+          kind: z.string().max(MAX_ARG_CHARS),
+          id: z.string().max(MAX_ARG_CHARS),
         },
         annotations: READ_ONLY,
       },
@@ -614,7 +597,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_workflow_packet',
       config: {
         title: 'Workflow Packet',
-        description: 'Read-only workflow packet for a catalog command',
+        description: 'Workflow packet for a catalog command (lazy index by default; full:true inlines bodies)',
         inputSchema: {
           command: z.string().max(MAX_ARG_CHARS),
           mode: z.string().max(MAX_ARG_CHARS).optional(),
@@ -622,11 +605,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
           host: z.string().max(MAX_ARG_CHARS).optional(),
           profile: z.string().max(MAX_ARG_CHARS).optional(),
           interaction: z.enum(['direct', 'guided']).optional(),
-          lazy: z.boolean().optional()
-            .describe('binding index without bodies (the default); hydrate '
-              + 'via scopegrain_catalog_get'),
-          full: z.boolean().optional()
-            .describe('opt-in: inline resource bodies into the packet'),
+          lazy: z.boolean().optional().describe('lazy index only (default)'),
+          full: z.boolean().optional().describe('inline bodies'),
         },
         annotations: READ_ONLY,
       },
@@ -651,7 +631,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_resource_diagnose',
       config: {
         title: 'Diagnose Resource',
-        description: 'Diagnose one snapshot resource vs its pinned hash (read-only)',
+        description: 'Diagnose a snapshot resource against its pinned hash (read-only)',
         inputSchema: { kind: z.string().max(MAX_ARG_CHARS), id: z.string().max(MAX_ARG_CHARS) },
         annotations: READ_ONLY,
       },
@@ -682,8 +662,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_plan_preview',
       config: {
         title: 'Plan Preview',
-        description: 'Pre-execution x-ray: readiness, waves, ordering '
-          + 'risks and aggregate token estimate; read-only',
+        description: 'Plan pre-execution x-ray: readiness, waves, risks, token estimate (read-only)',
         inputSchema: { key: z.string().max(MAX_ARG_CHARS) },
         annotations: READ_ONLY,
       },
@@ -693,30 +672,24 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_plan_update',
       config: {
         title: 'Update Plan Governance',
-        description: 'Targeted governance patch on a proven owned plan: '
-          + 'resolve or declare owner-decision blockings and/or set the '
-          + 'closeContract posture (task 254) — the same CAS surface as '
-          + 'CLI `plan update`. Dry-run by default (returns the exact '
-          + 'document the write would store); apply:true commits. '
-          + 'Blockings cannot be erased or reopened and closeContract '
-          + 'machine-checkable postures cannot be weakened; a rejected '
-          + 'patch leaves the plan byte-identical. Legacy (unproven) '
-          + 'plans are never adopted.',
+        description: 'Governance patch (resolve/declare blockings, '
+          + 'closeContract) on an owned plan; CAS, dry-run unless '
+          + 'apply:true. Never weakens blockings/closeContract; legacy '
+          + 'plans refused.',
         inputSchema: {
-          key: z.string().max(MAX_ARG_CHARS).describe('owned plan key'),
+          key: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
-            .max(Number.MAX_SAFE_INTEGER)
-            .describe('CAS revision of the proven owned plan'),
+            .max(Number.MAX_SAFE_INTEGER),
           resolveBlocking: z.array(z.object({
             memberKey: z.string().max(MAX_ARG_CHARS),
             resolution: z.string().max(MAX_ARG_CHARS),
           }).passthrough()).max(1000).optional()
-            .describe('pending blockings to resolve (resolution required)'),
+            .describe('blockings to resolve'),
           declareBlocking: z.array(z.object({
             memberKey: z.string().max(MAX_ARG_CHARS),
             blocking: z.record(z.unknown()),
           }).passthrough()).max(1000).optional()
-            .describe('new pending blockings to declare on free members'),
+            .describe('blockings to declare'),
           closeContract: z.object({
             appliesTo: z.enum(['all-members']).optional(),
             verification: z.enum(['required', 'optional']).nullable()
@@ -728,10 +701,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
               .nullable().optional(),
             notes: z.string().max(MAX_ARG_CHARS).nullable().optional(),
           }).passthrough().optional()
-            .describe('replacement closeContract posture object (omit to '
-              + 'leave unchanged)'),
-          apply: z.boolean().optional()
-            .describe('commit the update; omitted/false previews'),
+            .describe('replacement closeContract; omit = unchanged'),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -757,13 +728,12 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_proposals',
       config: {
         title: 'Memory Rule Proposals',
-        description: 'Recurrent or duplicated lessons mapped to rule '
-          + 'promotion/merge proposals; suggestive only, read-only',
+        description: 'Recurrent/duplicated lessons as rule promotion/merge proposals (read-only)',
         inputSchema: {
           minCount: z.number().int().min(1).max(1000).optional()
-            .describe('minimum lesson count per group (default 2, max 1000)'),
+            .describe('min count per group (default 2)'),
           tail: z.number().int().min(0).max(1000).optional()
-            .describe('lessons log tail size (default 1000)'),
+            .describe('lessons tail (default 1000)'),
         },
         annotations: READ_ONLY,
       },
@@ -803,8 +773,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_migration_get',
       config: {
         title: 'Get Migration',
-        description: 'Inspect one migration artifact and its current application state without writing.',
-        inputSchema: { id: z.string().max(MAX_ARG_CHARS).describe('migration artifact UUID') },
+        description: 'Inspect a migration artifact and its apply state (read-only)',
+        inputSchema: { id: z.string().max(MAX_ARG_CHARS) },
         annotations: READ_ONLY,
       },
       handler: wrap(async ({ id }) => inspectMigration(ctx, allAreasBinding(), id)),
@@ -813,12 +783,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_migration_create',
       config: {
         title: 'Create Migration',
-        description: 'Prepare a governed first-time formal-binding migration artifact for a pristine legacy task. Dry-run by default; apply:true writes the create-only artifact. `input` uses the same closed document as CLI `migration create --input`.',
+        description: 'Prepare a formal-binding migration for a pristine legacy task. Dry-run unless apply:true; input matches CLI migration create --input.',
         inputSchema: {
-          input: z.record(z.unknown())
-            .describe('migration create input document'),
-          apply: z.boolean().optional()
-            .describe('write the artifact; omitted/false previews'),
+          input: z.record(z.unknown()),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -846,13 +814,12 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_migration_apply',
       config: {
         title: 'Apply Migration',
-        description: 'Apply an approved migration artifact through the journaled CAS path. Dry-run by default; apply:true commits exactly one task update when the current lineage still matches.',
+        description: 'Apply an approved migration via journaled CAS. Dry-run unless apply:true.',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('migration artifact UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
-            .max(Number.MAX_SAFE_INTEGER).describe('task CAS revision observed by the migration'),
-          apply: z.boolean().optional()
-            .describe('commit the journaled update; omitted/false previews'),
+            .max(Number.MAX_SAFE_INTEGER),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -891,13 +858,13 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_session_resume',
       config: {
         title: 'Resume Session',
-        description: 'Restore operational session state only — NOT conversation history: session usage plus actual task state, guidance reference and automatic record-level VantaDB rehydration (degradable); when enrolled it spawns the enrolled vantadb-server binary and sends the record ID to the configured memory backend; pass noVantadb to keep the call fully local and timeoutMs to bound the backend wait (15 s default)',
+        description: 'Restore operational session state only (NOT conversation history). Spawns vantadb-server backend unless noVantadb; timeoutMs bounds the wait.',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('session UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
           noVantadb: z.boolean().optional()
-            .describe('skip the record-level VantaDB rehydration spawn'),
+            .describe('skip VantaDB rehydration'),
           timeoutMs: z.number().int().min(1).max(60000).optional()
-            .describe('rehydration timeout in ms'),
+            .describe('rehydration timeout ms'),
         },
         annotations: READ_BACKEND,
       },
@@ -917,7 +884,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_status',
       config: {
         title: 'Memory Status',
-        description: 'VantaDB enrollment, binary/storage presence and pending committed journal events (read-only)',
+        description: 'VantaDB enrollment and pending journal events (read-only)',
         inputSchema: {},
         annotations: READ_ONLY,
       },
@@ -933,10 +900,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_get',
       config: {
         title: 'Get Memory Record',
-        description: 'Read one record from the enrolled VantaDB memory backend by namespace and key; spawns the enrolled vantadb-server binary and sends namespace+key to the backend',
+        description: 'Read one VantaDB record by namespace+key; spawns vantadb-server backend',
         inputSchema: {
-          namespace: z.string().max(MAX_ARG_CHARS).describe('memory record namespace'),
-          key: z.string().max(MAX_ARG_CHARS).describe('memory record key'),
+          namespace: z.string().max(MAX_ARG_CHARS),
+          key: z.string().max(MAX_ARG_CHARS),
         },
         annotations: READ_BACKEND,
       },
@@ -949,15 +916,14 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_search',
       config: {
         title: 'Search Memory',
-        description: 'Hybrid search over one namespace of the enrolled VantaDB memory backend; spawns the enrolled vantadb-server binary and sends the query to it',
+        description: 'Hybrid search in one VantaDB namespace; spawns vantadb-server backend',
         inputSchema: {
-          namespace: z.string().max(MAX_ARG_CHARS).describe('memory record namespace'),
-          query: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('optional text query for hybrid search'),
+          namespace: z.string().max(MAX_ARG_CHARS),
+          query: z.string().max(MAX_ARG_CHARS).optional(),
           topK: z.number().int().min(1).max(100).optional()
-            .describe('maximum hits, default server-side'),
+            .describe('max hits'),
           mode: z.enum(['keyword', 'vector', 'hybrid']).optional()
-            .describe('search profile mode; keyword works without an embedding provider'),
+            .describe('search mode'),
         },
         annotations: READ_BACKEND,
       },
@@ -975,15 +941,13 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_recall',
       config: {
         title: 'Recall Memory',
-        description: 'L1 recall over the enrolled VantaDB backend. Default: project-scoped memory_search at l1/sg-<projectHash> (only this project\'s records); an explicit scope opts into the engine\'s memory_recall pool, machine-global at agent/team. WARNING: with an explicit scope, recalled hits can include OTHER projects\' memories stored under the same agent/team id — content leaves the project isolation boundary and is untrusted. Returns recalled hits plus prepend_context',
+        description: 'Project-scoped recall by default. WARNING: explicit scope uses the machine-global agent/team pool; hits may include other projects\' memories (cross-project leak). Spawns vantadb-server backend.',
         inputSchema: {
-          query: z.string().max(MAX_ARG_CHARS).describe('raw recall query text'),
+          query: z.string().max(MAX_ARG_CHARS),
           scope: z.enum(['session', 'agent', 'team']).optional()
-            .describe('opt into the engine memory_recall pool reach; '
-              + 'machine-global at agent/team (cross-project leak); '
-              + 'omit for the project-scoped default'),
+            .describe('machine-global cross-project pool; omit = project-scoped'),
           topK: z.number().int().min(1).max(100).optional()
-            .describe('maximum memories returned, default 5'),
+            .describe('max hits (default 5)'),
         },
         annotations: READ_BACKEND,
       },
@@ -1004,14 +968,13 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_context',
       config: {
         title: 'Memory Record Context',
-        description: 'Rehydrate one record: searches every projected sg-formal-v1-* namespace for journal events mentioning the record ID; spawns the enrolled vantadb-server binary and sends the record ID to the configured memory backend',
+        description: 'Rehydrate a record from projected sg-formal-v1-* namespaces; spawns vantadb-server backend',
         inputSchema: {
-          recordId: z.string().max(MAX_ARG_CHARS)
-            .describe('task/capture/spec record UUID to look up remotely'),
+          recordId: z.string().max(MAX_ARG_CHARS),
           topK: z.number().int().min(1).max(50).optional()
-            .describe('hits per namespace, default 10'),
+            .describe('hits per namespace (default 10)'),
           maxNamespaces: z.number().int().min(1).max(256).optional()
-            .describe('namespace scan cap, default 32'),
+            .describe('namespace cap (default 32)'),
         },
         annotations: READ_BACKEND,
       },
@@ -1028,12 +991,11 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_next_task',
       config: {
         title: 'Next Task',
-        description: 'Select the next ready task (PLAN + active + deps met), optionally claiming it with a note',
+        description: 'Next ready task (PLAN, active, deps met); claimBy appends a claim note',
         inputSchema: {
-          backlog: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('restrict to a named backlog'),
+          backlog: z.string().max(MAX_ARG_CHARS).optional(),
           claimBy: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('actor name; appends a claim note via CAS update'),
+            .describe('claim actor (CAS note)'),
         },
         // Selection is read-only, but claimBy performs a CAS write, so the
         // tool is advertised as mutating.
@@ -1074,13 +1036,13 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_meta',
       config: {
         title: 'Update Task Metadata',
-        description: 'CAS metadata patch on a task: set semantic fields, append a note, or update a step status. Setting backlog to a named value (new or existing) requires `set.source` to bound-reference a registered decision mentioning that backlog, else BACKLOG_CREATION_FROZEN.',
+        description: 'CAS task patch: set fields, append note, or set step status. Named backlog requires set.source bound decision (BACKLOG_CREATION_FROZEN).',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
-            .max(Number.MAX_SAFE_INTEGER).describe('CAS revision'),
+            .max(Number.MAX_SAFE_INTEGER),
           set: z.record(z.unknown()).optional()
-            .describe('semantic fields patch (backlog, priority, type, ...)'),
+            .describe('fields patch'),
           addNote: z.string().max(MAX_ARG_CHARS).optional(),
           stepIndex: z.number().int().min(0).max(1000000).optional(),
           stepStatus: z.enum(STEP_STATUSES).optional(),
@@ -1107,11 +1069,11 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_disposition',
       config: {
         title: 'Set Task Disposition',
-        description: 'Set or clear a task disposition (deferred|icebox|future|discarded|cancelled; active clears)',
+        description: 'Set/clear task disposition (deferred|icebox|future|discarded|cancelled; active clears)',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
-            .max(Number.MAX_SAFE_INTEGER).describe('CAS revision'),
+            .max(Number.MAX_SAFE_INTEGER),
           kind: z.enum(DISPOSITION_KINDS),
           reason: z.string().max(MAX_ARG_CHARS).optional(),
           by: z.string().max(MAX_ARG_CHARS).optional(),
@@ -1131,22 +1093,16 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_transition',
       config: {
         title: 'Transition Task',
-        description: 'Drive the task FSM with the same CAS transition the '
-          + 'CLI `task transition` runs: dry-run by default (returns the '
-          + 'exact record the write would store, methodology gates '
-          + 'included); apply:true commits. On CLOSE the outcome is '
-          + 'archived to the progress log (best-effort), same as the CLI.',
+        description: 'CAS task FSM transition (same as CLI). Dry-run unless apply:true; CLOSE archives outcome to progress log.',
         inputSchema: {
-          taskId: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
-          to: z.enum(knownStates()).describe('target workflow state'),
+          taskId: z.string().max(MAX_ARG_CHARS),
+          to: z.enum(knownStates()),
           expectedRevision: z.number().int().min(0)
-            .max(Number.MAX_SAFE_INTEGER).describe('CAS revision'),
+            .max(Number.MAX_SAFE_INTEGER),
           verification: z.record(z.unknown()).optional()
-            .describe('verification evidence payload'),
-          review: z.record(z.unknown()).optional()
-            .describe('review evidence payload'),
-          apply: z.boolean().optional()
-            .describe('commit the transition; omitted/false previews'),
+            .describe('verification evidence'),
+          review: z.record(z.unknown()).optional(),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1181,29 +1137,16 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_repair',
       config: {
         title: 'Repair Task Evidence',
-        description: 'Clear invalid stored verification/review evidence '
-          + 'on a task record wedged by TASK_MALFORMED evidence, with '
-          + 'the same bounded CAS repair the CLI `task repair` runs: '
-          + 'dry-run by default (returns the exact record the write '
-          + 'would store); apply:true commits. Only fields that '
-          + 'actually fail validation are cleared — valid evidence is '
-          + 'refused, never cleared — and the audit entry '
-          + '`evidence-repair` records actor and reason. Records in '
-          + 'the owned store (record-ownership sidecar present) fail '
-          + 'closed with OWNED_TASK_REPAIR_UNSUPPORTED on both paths.',
+        description: 'Clear invalid verification/review evidence wedging a task (CAS, audited with actor+reason). Dry-run unless apply:true; valid evidence refused; owned records fail closed.',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
-            .max(Number.MAX_SAFE_INTEGER).describe('CAS revision'),
+            .max(Number.MAX_SAFE_INTEGER),
           clear: z.array(z.string().max(MAX_ARG_CHARS)).min(1).max(2)
-            .describe("evidence fields to clear if invalid; only "
-              + "'verification'|'review' (core validates the domain)"),
-          reason: z.string().max(MAX_ARG_CHARS)
-            .describe('why the stored evidence is being cleared'),
-          actor: z.string().max(MAX_ARG_CHARS)
-            .describe('who performs the repair'),
-          apply: z.boolean().optional()
-            .describe('commit the repair; omitted/false previews'),
+            .describe("invalid evidence fields: 'verification'|'review'"),
+          reason: z.string().max(MAX_ARG_CHARS),
+          actor: z.string().max(MAX_ARG_CHARS),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1226,46 +1169,28 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_task_create',
       config: {
         title: 'Create Task',
-        description: 'Create a task record in the initial workflow state '
-          + 'with the same normalization the CLI `task create` runs: '
-          + 'dry-run by default; apply:true writes the record. Pass '
-          + '`input` for the full task input document (methodology '
-          + 'assessment, V3 fields) or the flat fields '
-          + '(title/contract/authorContext/scope plus optional '
-          + 'specId/designId/planKey/scenarioRefs/dependsOn/goalIds); '
-          + '`input` is mutually exclusive with the flat fields. '
-          + 'Setting a named backlog (new or existing) requires '
-          + '`input.source` to bound-reference a registered decision '
-          + 'mentioning that backlog (a different task by slug/id '
-          + 'whose title/contract/notes mention it, or a file under '
-          + 'the decisions path whose content mentions it), else '
-          + 'BACKLOG_CREATION_FROZEN.',
+        description: 'Create a task (same normalization as CLI). Dry-run unless apply:true. input XOR flat fields. Named backlog requires input.source bound decision mentioning it.',
         inputSchema: {
           input: z.record(z.unknown()).optional()
-            .describe('full task input document (task create --input keys)'),
+            .describe('full input document'),
           title: z.string().max(MAX_ARG_CHARS).optional(),
           contract: z.string().max(MAX_ARG_CHARS).optional(),
           authorContext: z.string().max(MAX_ARG_CHARS).optional(),
-          scope: z.array(z.string().max(MAX_ARG_CHARS)).max(256).optional()
-            .describe('relative scope paths inside the project'),
-          specId: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('structured specification UUID'),
-          designId: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('design artifact UUID bound to specId'),
+          scope: z.array(z.string().max(MAX_ARG_CHARS)).max(256).optional(),
+          specId: z.string().max(MAX_ARG_CHARS).optional(),
+          designId: z.string().max(MAX_ARG_CHARS).optional(),
           planKey: z.string().max(MAX_ARG_CHARS).optional(),
           scenarioRefs: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
             .optional(),
-          methodology: z.record(z.unknown()).optional()
-            .describe('methodology assessment (organic-sdd)'),
+          methodology: z.record(z.unknown()).optional(),
           dependsOn: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
-            .optional().describe('task UUIDs this task depends on'),
+            .optional().describe('dependency task UUIDs'),
           relations: z.record(
             z.array(z.string().max(MAX_ARG_CHARS)).max(256))
-            .optional().describe('typed edges: see|supersedes|duplicateOf|blocks'),
+            .optional().describe('typed edges'),
           goalIds: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
             .optional(),
-          apply: z.boolean().optional()
-            .describe('write the record; omitted/false previews'),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1319,11 +1244,10 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_memory_add',
       config: {
         title: 'Append Memory Entry',
-        description: 'Append an entry to an operational memory log (lessons|outcomes|progress|activity)',
+        description: 'Append to a memory log: lessons|outcomes|progress|activity',
         inputSchema: {
           log: z.enum(WORKLOG_APPEND),
-          entry: z.record(z.unknown())
-            .describe('log entry fields; validated by the core'),
+          entry: z.record(z.unknown()).describe('log entry fields'),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1348,9 +1272,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_note_create',
       config: {
         title: 'Create Note',
-        description: 'Create an owned free-text note under the project '
-          + 'memory paths (journaled two-event creation with ownership '
-          + 'sidecar); previews by default, only apply:true writes',
+        description: 'Create an owned note (journaled, with ownership sidecar). Dry-run unless apply:true',
         inputSchema: {
           title: z.string().max(MAX_ARG_CHARS),
           body: z.string().max(16000),
@@ -1358,11 +1280,8 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
           links: z.array(z.object({
             kind: z.enum(NOTE_LINK_KINDS),
             id: z.string().max(64),
-          })).max(64).optional()
-            .describe('links to proven notes: {kind: see|supersedes|'
-              + 'duplicateOf|blocks, id: note UUID}'),
-          apply: z.boolean().optional()
-            .describe('commit the note; omitted previews read-only'),
+          })).max(64).optional().describe('note links'),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1380,7 +1299,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
         title: 'Get Note',
         description: 'Read one proven owned note by UUID',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('note UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
         },
         annotations: READ_ONLY,
       },
@@ -1391,8 +1310,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_note_list',
       config: {
         title: 'List Notes',
-        description: 'List proven owned notes, newest first; unproven '
-          + 'files surface as malformed, never adopted',
+        description: 'List owned notes, newest first; unproven files are malformed, never adopted',
         inputSchema: {},
         annotations: READ_ONLY,
       },
@@ -1402,9 +1320,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_note_search',
       config: {
         title: 'Search Notes',
-        description: 'Case-insensitive substring search over proven note '
-          + 'titles, bodies and tags (local text search; semantic search '
-          + 'stays with the memory backend sync)',
+        description: 'Substring search over owned note titles/bodies/tags (local text search)',
         inputSchema: {
           query: z.string().max(MAX_ARG_CHARS),
         },
@@ -1417,10 +1333,9 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_note_links',
       config: {
         title: 'Note Links',
-        description: 'Resolved outbound links and inbound references '
-          + 'for one proven note',
+        description: 'Outbound/inbound links for one owned note',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('note UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
         },
         annotations: READ_ONLY,
       },
@@ -1440,22 +1355,20 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
           status: z.enum(GOAL_STATUSES).optional()
             .describe('initial status (default open)'),
           successMetrics: z.array(z.record(z.unknown())).max(64).optional()
-            .describe('{name, operator, target, current?, source?} items; '
-              + 'validated by the core'),
+            .describe('metric items'),
           guardrails: z.array(
             z.union([z.string().max(MAX_ARG_CHARS), z.record(z.unknown())]))
             .max(64).optional()
-            .describe('non-empty strings or metric items; validated by '
-              + 'the core'),
+            .describe('guardrail items'),
           priority: z.enum(GOAL_PRIORITIES).optional(),
           deadline: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('ISO date YYYY-MM-DD[THH:mm]; validated by the core'),
+            .describe('ISO deadline'),
           modality: z.enum(GOAL_MODALITIES).optional(),
           parentGoalId: z.string().max(MAX_ARG_CHARS).optional()
-            .describe('existing goal UUID; a dangling parent is rejected'),
+            .describe('parent goal UUID'),
           linkedPlanKeys: z.array(z.string().max(MAX_ARG_CHARS)).max(64)
             .optional()
-            .describe('plan slugs; deduplicated by the core'),
+            .describe('plan keys'),
           notes: z.string().max(MAX_ARG_CHARS).optional(),
         },
         annotations: WRITE_LOCAL,
@@ -1466,12 +1379,11 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_goal_list',
       config: {
         title: 'List Goals',
-        description: 'List goals; latest entry per id wins, one page at a time',
+        description: 'List goals (latest per id), page by page',
         inputSchema: {
           limit: z.number().int().min(1).max(1000).optional()
-            .describe('page size, default 100'),
-          cursor: z.string().max(64).optional()
-            .describe('nextCursor from the previous page'),
+            .describe('page size (default 100)'),
+          cursor: z.string().max(64).optional().describe('page cursor'),
         },
         annotations: READ_ONLY,
       },
@@ -1485,10 +1397,9 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_goal_transition',
       config: {
         title: 'Transition Goal',
-        description: 'Change a goal status (open|proposed|active|at-risk|'
-          + 'verifying|achieved|stalled|abandoned|dropped)',
+        description: 'Change a goal status',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('goal UUID'),
+          id: z.string().max(MAX_ARG_CHARS),
           to: z.enum(GOAL_STATUSES),
         },
         annotations: WRITE_DISCARD,
@@ -1499,7 +1410,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_metrics',
       config: {
         title: 'Task Metrics',
-        description: 'Derived task metrics: state/backlog/priority/disposition counts, verification and first-try rates, close-time percentiles, per-skill outcomes',
+        description: 'Derived task metrics (counts, rates, percentiles, skill outcomes)',
         inputSchema: {},
         annotations: READ_ONLY,
       },
@@ -1512,10 +1423,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       name: 'scopegrain_mcp_inventory',
       config: {
         title: 'MCP Tool Inventory',
-        description: 'Formal MCP tool inventory: every registered tool '
-          + 'with its disposition (read-only | local-write), contract '
-          + 'version, argument capability list and network posture. '
-          + 'Derived from the live descriptors.',
+        description: 'Live MCP inventory: tools, dispositions, contract versions, network posture',
         inputSchema: {},
         annotations: READ_ONLY,
       },
