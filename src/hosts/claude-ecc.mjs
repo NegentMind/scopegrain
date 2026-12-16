@@ -13,10 +13,13 @@
 //    `installPlugins: false`, so no `.claude-plugin/` path is ever
 //    projected or written.
 //  - 565/568/569/570: ECC content enters only through the converter's
-//    fixed bundle id (`ecc-integration`) and the per-domain packs
-//    (`ecc-<kind>`). Skills, agents and commands flow through the generic
-//    native loop; rules enter only when the separate `ecc-rule` pack is
-//    mounted, so omitting that pack projects zero ECC rules.
+//    fixed bundle id (`ecc-integration`, 566) and the per-domain packs
+//    (`ecc-<kind>`, 568/569); the native derivation recognizes both
+//    routes. Skills, agents and commands flow through the generic
+//    native loop; rules enter only through a rule-bearing route (the
+//    separate `ecc-rule` pack, or rule entries in the bundle-unique
+//    route), so omitting the `ecc-rule` pack while no rule-bearing
+//    bundle is mounted projects zero ECC rules.
 //  - 606 (not reopened): the only executable Claude hooks Scopegrain may
 //    propose are the manual gate proposal (PreToolUse edit direct, Bash via
 //    the rendered bridge with exit {1,3} remapped to 2, SessionStart
@@ -119,7 +122,7 @@ export const CLAUDE_ECC_SURFACES = Object.freeze({
     plugin: 'ECC .claude rules (597 root verdict)',
     pack: 'ecc-rule',
     fragment: '.claude/skills/scopegrain-ecc-<raw>/SKILL.md',
-    via: 'separate ecc-rule pack only; rule-kind bridges emitted by renderNativeAdapters when that pack is mounted',
+    via: 'separate ecc-rule pack (or rule entries in the ecc-integration bundle); rule-kind bridges emitted by renderNativeAdapters when a rule-bearing route is mounted',
     note: 'Claude has no documented rules directory in this repository: ECC rules project as description-matched skill bridges, NOT always-on memory. A rule therefore does not fire on every request.',
   }),
   hooks: Object.freeze({
@@ -147,10 +150,12 @@ export const CLAUDE_ECC_CONFIGURE_STEPS = Object.freeze([
     + 'these fragments/next to the enabled plugin (or next to a full ECC '
     + 'manual install) is prohibited stacked double installation: it '
     + 'duplicates skill/agent/command ids and hook definitions.',
-  '2. Diagnose foreign ECC state: `scopegrain doctor --project <root>` '
-    + 'reports any preexisting ecc.install.v1 state read-only (599). Such '
-    + 'state is never adopted; reconcile it through the bundle layers '
-    + 'before applying, never by copying over it.',
+  '2. Diagnose foreign ECC state: `scopegrain update --project <root>` '
+    + '(dry-run: never pass --apply for this check) reports any '
+    + 'preexisting ecc.install.v1 state read-only through the '
+    + 'eccLifecycleReport warnings (599). Such state is never adopted; '
+    + 'reconcile it through the bundle layers before applying, never by '
+    + 'copying over it.',
   '3. Preview (writes nothing): `scopegrain host activate --host claude`. '
     + 'Review created files and skipped manual merges, and confirm which '
     + 'packs are mounted: ECC rules project only when the separate '
@@ -172,9 +177,13 @@ export const CLAUDE_ECC_CONFIGURE_STEPS = Object.freeze([
 ]);
 
 // Renderer tripwire: no generated proposal file or activation destination
-// for this projection may claim a plugin-manifest path or an ECC
-// hooks.json copy. Candidate paths are the proposal `rel`s and the entry
-// `destination`s of the Claude projection only.
+// for this projection may claim a plugin-manifest path, an ECC
+// hooks.json copy, or a `.claude/settings.json` write (the executable
+// gate merge stays the separate manual 606 flow). Candidate paths are
+// the proposal `rel`s and the entry `destination`s of the Claude
+// projection only. Detection of the ecc@ecc plugin being enabled in
+// the user's Claude configuration is NOT enforced here: it remains
+// configure-ecc step 1, a manual operator check.
 export function assertClaudeEccProjectionClean({ files = [], entries = [] } = {}) {
   const candidates = [
     ...files.map((f) => f.rel),
@@ -192,6 +201,13 @@ export function assertClaudeEccProjectionClean({ files = [], entries = [] } = {}
       throw err('INVALID_ADAPTER_INPUT',
         `claude ECC projection must never copy an ECC hooks.json `
         + `(606 prohibits duplicating the plugin hooks): ${candidate}`);
+    }
+    if (segments.at(-1) === 'settings.json'
+        && segments.at(-2) === '.claude') {
+      throw err('INVALID_ADAPTER_INPUT',
+        `claude ECC projection must never write .claude/settings.json `
+        + `(the executable gate merge is the separate manual 606 flow): `
+        + `${candidate}`);
     }
   }
   return true;
@@ -282,8 +298,10 @@ export function buildClaudeEccProjection({ counts = {}, matrix } = {}) {
       Object.entries(CLAUDE_ECC_SURFACES).map(([k, v]) => [k, { ...v }])),
     packs: {
       rulePack: 'ecc-rule',
-      ruleSeparation: 'ECC rules enter only through the separate ecc-rule '
-        + 'domain pack (568); omitting that pack projects zero ECC rules '
+      ruleSeparation: 'ECC rules enter only through a rule-bearing route: '
+        + 'the separate ecc-rule domain pack (568) or rule entries in the '
+        + 'ecc-integration bundle (566). Omitting the ecc-rule pack while '
+        + 'no rule-bearing bundle is mounted projects zero ECC rules '
         + 'while skills, agents and commands still project.',
       mountedEccDerived: perKind,
     },

@@ -10,6 +10,7 @@ import { decodeUtf8Strict, lstatOrNull, readFileLimited }
 import {
   catalogDestRel, getResource, INSTALL_ROOT, loadCatalog,
 } from '../core/catalog.mjs';
+import { ECC_TARGET_KINDS } from '../core/ecc-converter.mjs';
 import { resolveInside, toCanonicalRelative } from '../core/paths.mjs';
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { loadLimits } from '../core/policy.mjs';
@@ -964,9 +965,17 @@ export function renderNativeAdapters(config, {
   const readOnly = new Set(policy.readOnlyAgentIds);
   const variants = loadNativeVariants({ installRoot });
   // ECC-derived entries: mounted through the converter's fixed bundle id
-  // (562/566). Nothing else is treated as ECC content.
+  // (562/566) OR through the per-domain packs cut by the 568 packer and
+  // mounted by 569 (`ecc-<kind>`, then `ecc-<kind>-N` for chunks; kinds
+  // are exactly ECC_TARGET_KINDS). mountBundle records the pack id
+  // verbatim in `bundle`, and the catalog dedups by kind/id, so a pack
+  // entry projects exactly like the equivalent bundle-unique entry for
+  // every host block below (Claude rules, Cursor rules, Codex plugin,
+  // OpenCode map) with no double emission. Nothing else is ECC content.
+  const eccPackId = new RegExp(
+    `^ecc-(?:${ECC_TARGET_KINDS.join('|')})(?:-\\d+)?$`);
   const eccDerived = catalog.entries.filter(
-    (e) => e.bundle === ECC_BUNDLE_ID);
+    (e) => e.bundle === ECC_BUNDLE_ID || eccPackId.test(e.bundle ?? ''));
 
   // Canonical file descriptions are resolved once per entry and reused
   // across hosts and variants; only kinds that carry frontmatter

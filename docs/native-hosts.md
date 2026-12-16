@@ -794,13 +794,14 @@ el adaptador nunca instala `AGENTS.md` dentro de `.cursor`.
 
 ### Contenido ECC en Claude Code (experimental, tarea 585)
 
-Cuando hay contenido ECC montado (`ecc-integration`), el adaptador de Claude
+Cuando hay contenido ECC montado (bundle unico `ecc-integration` o packs por
+dominio `ecc-<kind>`/`ecc-<kind>-N` de 568/569), el adaptador de Claude
 proyecta el plugin `ecc@ecc` como fragmentos nativos equivalentes de
 Scopegrain, nunca como el plugin: skills, agentes y comandos ECC por los
 puentes normales de `.claude/skills/` y `.claude/agents/` (ids
 `scopegrain-ecc-<raw>`; los comandos en forma skill con
-`disable-model-invocation`), y cada regla ECC —solo cuando el pack separado
-`ecc-rule` esta montado— como puente skill silenciado por descripcion bajo
+`disable-model-invocation`), y cada regla ECC —solo por una ruta con reglas
+(pack separado `ecc-rule` o reglas en el bundle unico)— como puente skill silenciado por descripcion bajo
 `.claude/skills/` (no hay directorio de reglas documentado para Claude en
 este repositorio: una regla asi NO es memoria siempre-activa). Genera ademas
 un descriptor de proyeccion (`claude-ecc-projection.json`) y un adaptador de
@@ -814,7 +815,10 @@ Apilar esta instalacion con el plugin `ecc@ecc` habilitado —o con una
 instalacion manual completa de ECC— esta prohibido: duplicaria ids y hooks
 (562 §5). El flujo guiado `configure-ecc` (paso 1: el propietario confirma
 que el plugin no esta habilitado; el harness nunca edita la configuracion
-global del usuario en `~/.claude`) precede al `host activate --host claude`
+global del usuario en `~/.claude`; paso 2: `scopegrain update` en seco
+(sin `--apply`) reporta el estado ECC preexistente `ecc.install.v1` en solo
+lectura via los warnings `eccLifecycleReport` — `doctor` no lo diagnostica)
+precede al `host activate --host claude`
 habitual, y un guard del renderer falla cerrado si una propuesta reclama una
 ruta `.claude-plugin/` o una copia del `hooks.json` de ECC.
 

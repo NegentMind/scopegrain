@@ -26,6 +26,9 @@ import {
 } from '../src/hosts/claude-ecc.mjs';
 import { loadWorkspaceCatalog } from '../src/core/catalog.mjs';
 import {
+  installBundle, loadMounted, mountBundle, packEccSnapshot,
+} from '../src/core/distribution.mjs';
+import {
   DEFAULT_ANSWERS, cleanup, exists, makeTempDir, withEnv, writeFile, writeJson,
 } from './helpers.mjs';
 import {
@@ -72,6 +75,51 @@ function fixture({ withEcc = true } = {}) {
     { ...DEFAULT_ANSWERS, hosts: ['claude'] });
   if (withEcc) mountEccBundle(dir);
   return { dir, ctx, installRoot };
+}
+
+// Real 568/569 pack route (R1): a synthetic ECC source tree is packed by
+// packEccSnapshot into per-domain packs (`ecc-rule`, `ecc-skill`),
+// installed with installBundle and mounted with mountBundle, exactly as
+// production does; mountBundle records `bundle: <packId>` verbatim in
+// the mounted catalog. Mounted ids are read back from the mounted layer
+// (loadMounted), never guessed from converter internals. Callers clean
+// up both `dir` and `srcDir`.
+const PIN_585_PACK = '585' + 'a'.repeat(37);
+
+function packMountedFixture({ mountRulePack }) {
+  const { dir, ctx, installRoot } = fixture({ withEcc: false });
+  const srcDir = makeTempDir('ecc585-src');
+  try {
+    writeFile(srcDir, 'rules/common/zz585-coding.md',
+      '# ZZ585 Coding\n\nBe careful.\n');
+    writeFile(srcDir, 'skills/zz585-skill/SKILL.md',
+      '---\nname: zz585-skill\ndescription: ZZ585 skill.\n---\n\n'
+      + '# ZZ585 Skill\n');
+    const packed = packEccSnapshot(ctx,
+      { sourceRoot: srcDir, pinnedSha: PIN_585_PACK, apply: true });
+    const packIds = packed.packs.map((p) => p.id);
+    assert.ok(packIds.includes('ecc-rule'),
+      `expected an ecc-rule pack, got: ${packIds.join(', ')}`);
+    assert.ok(packIds.includes('ecc-skill'),
+      `expected an ecc-skill pack, got: ${packIds.join(', ')}`);
+    for (const pack of packed.packs) {
+      const bundleDoc = JSON.parse(fs.readFileSync(
+        path.join(dir, pack.bundle), 'utf8'));
+      installBundle(ctx, bundleDoc,
+        [{ uri: `file://${pack.catalog}` }], { apply: true });
+    }
+    mountBundle(ctx, 'ecc-skill');
+    if (mountRulePack) mountBundle(ctx, 'ecc-rule');
+    const mounted = loadMounted(ctx).entries;
+    return {
+      dir, ctx, installRoot, srcDir,
+      ruleIds: mounted.filter((e) => e.bundle === 'ecc-rule').map((e) => e.id),
+      skillIds: mounted.filter((e) => e.bundle === 'ecc-skill').map((e) => e.id),
+    };
+  } catch (e) {
+    cleanup(srcDir);
+    throw e;
+  }
 }
 
 function render(ctx, installRoot) {
@@ -159,6 +207,11 @@ test('585 stacking prohibition: no plugin manifest path, no ECC hooks.json, guar
       files: [{ rel: '.scopegrain/integrations/native/claude/.claude/hooks.json' }],
     }), (e) => e.code === 'INVALID_ADAPTER_INPUT'
       && /never copy an ECC hooks\.json/.test(e.message));
+    // O1: the projection never writes settings either (606 manual merge).
+    assert.throws(() => assertClaudeEccProjectionClean({
+      entries: [{ destination: '.claude/settings.json' }],
+    }), (e) => e.code === 'INVALID_ADAPTER_INPUT'
+      && /never write \.claude\/settings\.json/.test(e.message));
     assert.equal(assertClaudeEccProjectionClean({ files, entries: [] }), true);
 
     // Descriptor + instructions declare the prohibition for the operator.
@@ -208,6 +261,13 @@ test('585 configure-ecc: guided host-activate steps, separate from the 606 gate 
   assert.match(steps, /host activate --host claude` \(writes nothing\)|Preview \(writes nothing\)/);
   assert.match(steps, /separate ecc-rule pack/);
   assert.match(steps, /host gate --host claude/);
+  // R2: step 2 points at the real read-only diagnosis verb. The
+  // eccLifecycleReport (diagnoseEccInstallation) warnings are exposed
+  // by the dry-run update/init/adopt plans, never by `doctor`.
+  assert.match(steps, /scopegrain update --project <root>/);
+  assert.match(steps, /eccLifecycleReport/);
+  assert.match(steps, /preexisting ecc\.install\.v1 state read-only/);
+  assert.doesNotMatch(steps, /scopegrain doctor/);
   assert.match(steps, /NOT part of configure-ecc/);
   assert.match(steps, /duplicating the ECC plugin hooks\.json is prohibited/i);
   const instr = claudeEccInstructions('.scopegrain/');
@@ -247,17 +307,116 @@ test('585 honest tier: claude stays experimental, capability floor declared, no 
   } finally { cleanup(dir); }
 });
 
-test('585 bare Claude project (no ECC mounted) keeps the pre-585 projection', () => {
+// R3 golden pin (byte-for-byte claim): the bare-Claude projection of
+// the mini fixture with NO ECC mounted, captured from the actual bare
+// output at the 585-fix base. Determinism was verified empirically:
+// two separate processes produced byte-identical sorted rel+sha256
+// lines and entry tuples, so the golden path (not a claim downgrade)
+// is the honest fix. If an intentional change alters the bare
+// projection, regenerate from the actual bare output and review the
+// diff -- never relax this pin to silence a regression.
+const BARE_CLAUDE_GOLDEN_FILES = [
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-architect.md 68320a7ac7e3726ba8ae6ce48e14be96b9cb42f1a6ca10a6e40040be209dc788',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-harness-maintainer.md dde5de3ae45374b6578019ab03b48c09a744ff09dbf4a25e95a3e76a0f8eb912',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-release-engineer.md f94d55d20e4da04713ed140cf8e3aa231920410c83f9ecda4b216cb8086430ca',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-requirements-analyst.md 3e434081d12cc22ec723bdb1b119d9f753fbc5074ff061c2564c89d7f14c500e',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-researcher.md 995fe8f99e36069d05c8ce9f52a947a013d181252272e29b4bb8c3a0eacbd3e6',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-reviewer.md a3d3a35d576ccef93d20044574237fd955fe038e2db01025e336c113cd71f198',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-security-auditor.md 8ffd0a52727afab71a0a69a68763b07ac3ec872363d91a2ac79076fc497a0e51',
+  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-mini-skill/SKILL.md 8dc6ee066ec8e09a253a0678e4d12777ca9bf0d0f3856ff76a1048472729e02d',
+  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md 90eb1f710c200f6f74201075b211797c3ada56a5be2d7f00219dd01e1c4dc6bb',
+  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md 8e8f3e07db4272a0bdc0ee5472f7ceeb9d15c1f512fb9f73dbfdb32eaf4bf5c5',
+  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-planning-and-task-breakdown/SKILL.md f8dfdb17d0022dd4df586f202d60d0b5ba1dded7206495ddb2c2c54494a2e020',
+  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-test-driven-development/SKILL.md 7cc074458be03da09616454064b970518f227914b0d2de1d86182ce4c765ead0',
+];
+const BARE_CLAUDE_GOLDEN_ENTRIES = [
+  ['claude', 'command', 'plan-work', '.claude/skills/scopegrain-plan-work/SKILL.md'],
+  ['claude', 'skill', 'mini-skill', '.claude/skills/scopegrain-mini-skill/SKILL.md'],
+  ['claude', 'skill', 'planning-and-task-breakdown', '.claude/skills/scopegrain-planning-and-task-breakdown/SKILL.md'],
+  ['claude', 'skill', 'test-driven-development', '.claude/skills/scopegrain-test-driven-development/SKILL.md'],
+  ['claude', 'agent', 'reviewer', '.claude/agents/scopegrain-reviewer.md'],
+  ['claude', 'agent', 'architect', '.claude/agents/scopegrain-architect.md'],
+  ['claude', 'agent', 'security-auditor', '.claude/agents/scopegrain-security-auditor.md'],
+  ['claude', 'agent', 'researcher', '.claude/agents/scopegrain-researcher.md'],
+  ['claude', 'agent', 'harness-maintainer', '.claude/agents/scopegrain-harness-maintainer.md'],
+  ['claude', 'agent', 'requirements-analyst', '.claude/agents/scopegrain-requirements-analyst.md'],
+  ['claude', 'agent', 'release-engineer', '.claude/agents/scopegrain-release-engineer.md'],
+  ['claude', 'command-alias', 'pipeline', '.claude/skills/scopegrain-pipeline/SKILL.md'],
+  ['claude', 'mcp', 'scopegrain', '.mcp.json'],
+];
+
+test('585 bare Claude project (no ECC mounted) is byte-for-byte the pre-585 projection (golden pin)', () => {
   const { dir, ctx, installRoot } = fixture({ withEcc: false });
   try {
     const { files, activationPlan } = render(ctx, installRoot);
-    assert.ok(!files.some((f) => f.rel.includes('claude-ecc-projection')
-      || f.rel.endsWith('/claude/instructions.md')
-      || f.rel.endsWith('/claude/hooks-adapter.json')));
-    assert.ok(!activationPlan.entries.some((e) => e.host === 'claude'
-      && (e.kind === 'rule' || e.kind === 'projection'
-        || e.kind === 'hook-adapter')));
+    const fileLines = files.map((f) => `${f.rel} ${sha256(f.content)}`).sort();
+    assert.deepEqual(fileLines, BARE_CLAUDE_GOLDEN_FILES);
+    assert.deepEqual(
+      activationPlan.entries.map((e) => [e.host, e.kind, e.id, e.destination]),
+      BARE_CLAUDE_GOLDEN_ENTRIES);
   } finally { cleanup(dir); }
+});
+
+test('585 R1 pack route: ecc-rule pack mounted via the real 568/569 packs projects rule bridges + descriptor + hook adapter', () => {
+  const fx = packMountedFixture({ mountRulePack: true });
+  try {
+    const { dir, ctx, installRoot, ruleIds, skillIds } = fx;
+    assert.ok(ruleIds.length >= 1,
+      'the ecc-rule pack mounted at least one rule entry');
+    assert.ok(skillIds.length >= 1,
+      'the ecc-skill pack mounted at least one skill entry');
+    const { files, activationPlan } = render(ctx, installRoot);
+    const rels = files.map((f) => f.rel);
+    // Rule bridges: one per mounted ecc-rule entry, skill-form under the
+    // policy namespace -- the same shape the bundle-unique route emits.
+    const ruleDests = activationPlan.entries
+      .filter((e) => e.host === 'claude' && e.kind === 'rule')
+      .map((e) => e.destination).sort();
+    assert.deepEqual(ruleDests,
+      ruleIds.map((id) => `.claude/skills/scopegrain-${id}/SKILL.md`).sort());
+    for (const dest of ruleDests) {
+      assert.ok(rels.includes(`${BASE}/${dest}`),
+        `missing rule bridge file for ${dest}`);
+    }
+    // Descriptor + declarative hook adapter ride the same derivation.
+    const descriptor = JSON.parse(files.find(
+      (f) => f.rel === `${BASE}/claude-ecc-projection.json`).content.toString('utf8'));
+    assert.equal(descriptor.packs.mountedEccDerived.rule, ruleIds.length);
+    assert.equal(descriptor.packs.mountedEccDerived.skill, skillIds.length);
+    assert.ok(rels.includes(`${BASE}/hooks-adapter.json`));
+    assert.ok(activationPlan.entries.some((e) => e.host === 'claude'
+      && e.kind === 'hook-adapter'));
+    assert.ok(activationPlan.entries.some((e) => e.host === 'claude'
+      && e.kind === 'projection'));
+  } finally { cleanup(fx.dir); cleanup(fx.srcDir); }
+});
+
+test('585 R1 pack separation: ecc-rule pack omitted (ecc-skill mounted) -> zero rule bridges, descriptor + hook adapter present', () => {
+  const fx = packMountedFixture({ mountRulePack: false });
+  try {
+    const { ctx, installRoot, ruleIds, skillIds } = fx;
+    assert.deepEqual(ruleIds, [], 'no ecc-rule entry is mounted');
+    assert.ok(skillIds.length >= 1,
+      'the ecc-skill pack mounted at least one skill entry');
+    const { files, activationPlan } = render(ctx, installRoot);
+    const rels = files.map((f) => f.rel);
+    // The separation is real, not a tautology: other ECC content is
+    // mounted and projects, yet zero rule bridges appear.
+    assert.ok(!activationPlan.entries.some((e) => e.host === 'claude'
+      && e.kind === 'rule'),
+      'zero rule bridges when the ecc-rule pack is not mounted');
+    for (const id of skillIds) {
+      assert.ok(rels.includes(
+        `${BASE}/.claude/skills/scopegrain-${id}/SKILL.md`),
+        `mounted ecc-skill ${id} still projects via the generic loop`);
+    }
+    const descriptor = JSON.parse(files.find(
+      (f) => f.rel === `${BASE}/claude-ecc-projection.json`).content.toString('utf8'));
+    assert.equal(descriptor.packs.mountedEccDerived.rule, 0);
+    assert.equal(descriptor.packs.mountedEccDerived.skill, skillIds.length);
+    assert.ok(rels.includes(`${BASE}/hooks-adapter.json`),
+      'hook adapter is present even without the rule pack');
+  } finally { cleanup(fx.dir); cleanup(fx.srcDir); }
 });
 
 test('585 activation: create-only apply is idempotent, settings/hooks never written, homes untouched', () => {
