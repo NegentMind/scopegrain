@@ -32,8 +32,8 @@ import {
 } from '../src/hosts/activation.mjs';
 import { loadWorkspaceCatalog } from '../src/core/catalog.mjs';
 import {
-  DEFAULT_ANSWERS, cleanup, exists, makeTempDir, withEnv, writeFile,
-  writeJson,
+  DEFAULT_ANSWERS, cleanup, exists, makeTempDir, trySymlink, withEnv,
+  writeFile, writeJson,
 } from './helpers.mjs';
 import {
   bootstrappedMiniCtx, destroyLifecycleInstall,
@@ -440,4 +440,158 @@ test('586 direct renderer: deterministic, typed refusals, adapter re-export', ()
     assert.equal(adaptersCodex.uninstallCodexPlugin, uninstallCodexPlugin);
     assert.equal(adaptersCodex.checkCodexPluginCache, checkCodexPluginCache);
   } finally { cleanup(dir); }
+});
+
+// ---- 586 F1: cache verification must never read through a junction ----
+// A planted intermediate junction inside a declared cache root must be
+// classified link-or-non-file WITHOUT opening, reading or hashing the
+// file it points at outside the root; an absolute cacheRoot whose own
+// path crosses a junction must be refused unread. The sentinel carries
+// plugin-shaped bytes plus a unique marker: proof of non-reading is
+// that neither the marker nor the sentinel sha256 appears anywhere in
+// the serialized report (a pre-fix traversal would have hashed it into
+// actualSha256).
+const F1_MARKER = 'SG586F1-SENTINEL-DO-NOT-READ-7c4d9a21e6';
+
+function seedManagedCache(dir, cacheRel) {
+  for (const dest of CODEX_PLUGIN_DESTINATIONS) {
+    const bytes = fs.readFileSync(path.join(dir, ...dest.split('/')));
+    writeFile(dir, `${cacheRel}/${dest}`, bytes);
+  }
+}
+
+function makeJunction(target, linkAbs) {
+  assert.equal(trySymlink(target, linkAbs, 'junction'), true,
+    'junction creation must succeed for the F1 fixtures '
+      + '(fs.symlinkSync with type junction needs no privilege)');
+}
+
+function assertSentinelNeverRead(report, sentinelBytes) {
+  const serialized = JSON.stringify(report);
+  assert.ok(!serialized.includes(F1_MARKER),
+    'sentinel marker must never appear in the report');
+  assert.ok(!serialized.includes(sha256(sentinelBytes)),
+    'sentinel bytes must never be hashed into the report');
+}
+
+function removeJunctionQuietly(linkAbs) {
+  try { fs.unlinkSync(linkAbs); } catch { /* already gone */ }
+}
+
+test('586 F1 cache check: intermediate junction in declared root is link-or-non-file, sentinel never read (relative and absolute cacheRoot)', () => {
+  for (const absolute of [false, true]) {
+    const { dir, ctx, installRoot } = fixture();
+    const outside = makeTempDir('codex-cache-sentinel-586f1');
+    const cacheRel = '.scopegrain/codex-managed-cache';
+    const linkAbs = path.join(dir, ...`${cacheRel}/.codex-plugin`.split('/'));
+    try {
+      applyActivation(ctx, { host: 'codex', installRoot });
+      seedManagedCache(dir, cacheRel);
+      // Positive control on the very same clean fixture shape: both
+      // spellings of the root verify before the junction is planted.
+      const cleanRoot = absolute
+        ? path.join(dir, ...cacheRel.split('/')) : cacheRel;
+      const clean = checkCodexPluginCache(ctx,
+        { cacheRoot: cleanRoot, installRoot });
+      assert.equal(clean.ok, true,
+        `clean control must verify (absolute=${absolute})`);
+      assert.equal(clean.counts.verified, 2);
+
+      // External sentinel with plugin-shaped bytes + unique marker,
+      // reached only through <cache>/.codex-plugin -> outside junction.
+      const realManifest = fs.readFileSync(path.join(
+        dir, ...CODEX_PLUGIN_MANIFEST_DESTINATION.split('/')));
+      const sentinelBytes = Buffer.concat([
+        realManifest, Buffer.from(`\n// ${F1_MARKER}\n`),
+      ]);
+      writeFile(outside, '.codex-plugin/plugin.json', sentinelBytes);
+      fs.rmSync(path.join(
+        dir, ...`${cacheRel}/${CODEX_PLUGIN_MANIFEST_DESTINATION}`.split('/')),
+      { recursive: true, force: true });
+      fs.rmdirSync(path.join(dir, ...`${cacheRel}/.codex-plugin`.split('/')));
+      makeJunction(path.join(outside, '.codex-plugin'), linkAbs);
+
+      const report = checkCodexPluginCache(ctx,
+        { cacheRoot: cleanRoot, installRoot });
+      assert.equal(report.ok, false);
+      assert.equal(report.writes, 'none');
+      assert.equal(report.hostCacheTouched, false);
+      assert.equal(report.conversationsTouched, false);
+      const entry = report.entries.find((e) =>
+        e.destination === CODEX_PLUGIN_MANIFEST_DESTINATION);
+      assert.equal(entry.status, 'link-or-non-file',
+        `junction traversal must classify link-or-non-file (absolute=${absolute})`);
+      assert.equal(entry.actualSha256, null,
+        'no hash may be taken from behind the junction');
+      assert.equal(entry.bytes, null);
+      assert.equal(report.counts.linkOrNonFile, 1);
+      assert.equal(report.counts.verified, 1,
+        'the untouched clean marketplace copy still verifies');
+      assertSentinelNeverRead(report, sentinelBytes);
+      // Foreign enumeration lists the link itself and never follows it.
+      assert.ok(report.foreign.some((f) => f.rel === '.codex-plugin'),
+        'the junction is enumerated as a foreign link, not walked');
+      assertSentinelNeverRead(report, sentinelBytes);
+    } finally {
+      removeJunctionQuietly(linkAbs);
+      cleanup(dir); cleanup(outside);
+    }
+  }
+});
+
+test('586 F1 cache check: absolute cacheRoot whose own path crosses a junction is refused unread', () => {
+  const { dir, ctx, installRoot } = fixture();
+  const outside = makeTempDir('codex-cache-root-junction-586f1');
+  const linkAbs = path.join(dir, 'codex-link');
+  try {
+    applyActivation(ctx, { host: 'codex', installRoot });
+    // A fully plugin-shaped cache living entirely OUTSIDE the project,
+    // reachable (lexically inside) only through a junction segment in
+    // the declared absolute cacheRoot path itself.
+    const sentinelBytesList = [];
+    for (const dest of CODEX_PLUGIN_DESTINATIONS) {
+      const bytes = fs.readFileSync(path.join(dir, ...dest.split('/')));
+      const withMarker = dest === CODEX_PLUGIN_MANIFEST_DESTINATION
+        ? Buffer.concat([bytes, Buffer.from(`\n// ${F1_MARKER}\n`)])
+        : bytes;
+      sentinelBytesList.push(withMarker);
+      writeFile(outside, `cache/${dest}`, withMarker);
+    }
+    makeJunction(outside, linkAbs);
+    const cacheRootAbs = path.join(linkAbs, 'cache');
+    const report = checkCodexPluginCache(ctx,
+      { cacheRoot: cacheRootAbs, installRoot });
+    assert.equal(report.ok, false);
+    assert.equal(report.status, 'outside-project',
+      'a root crossing a junction is refused like an outside root');
+    assert.deepEqual(report.entries, []);
+    assert.equal(report.counts.expected, 0);
+    assert.equal(report.hostCacheTouched, false);
+    assert.equal(report.conversationsTouched, false);
+    assert.equal(report.writes, 'none');
+    for (const bytes of sentinelBytesList) {
+      assertSentinelNeverRead(report, bytes);
+    }
+  } finally {
+    removeJunctionQuietly(linkAbs);
+    cleanup(dir); cleanup(outside);
+  }
+});
+
+test('586 N1 generated wording: marketplace install step is owned by this fragment, not attributed to docs/native-hosts.md', () => {
+  const rendered = renderCodexPlugin(
+    { configPath: CFG }, { installRoot: REPO_ROOT });
+  const instr = rendered.files.find((f) => f.rel.endsWith('instructions.md'))
+    .content.replace(/\s+/g, ' ');
+  assert.ok(instr.includes('described in this fragment'),
+    'instructions name this fragment as the source of the manual step');
+  assert.ok(instr.includes('does not cover the marketplace install'),
+    'instructions must not claim the docs Codex section covers it');
+  assert.ok(!instr.includes('see docs/native-hosts.md, Codex'),
+    'the old false pointer to the docs Codex section is gone');
+  const flow = CODEX_CONFIGURE_FLOW.ownerSteps.join('\n');
+  assert.ok(flow.includes('described in this fragment'));
+  assert.ok(flow.includes('does not cover the marketplace install'));
+  assert.ok(!flow.includes('(documented in docs/native-hosts.md, Codex section)'),
+    'the configure flow must not attribute the step to the docs section');
 });

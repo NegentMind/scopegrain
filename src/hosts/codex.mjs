@@ -42,7 +42,9 @@ import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
 } from '../core/fsx.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
-import { isInside, resolveInside, toCanonicalRelative } from '../core/paths.mjs';
+import {
+  assertNoSymlinkChain, isInside, resolveInside, toCanonicalRelative,
+} from '../core/paths.mjs';
 import { loadLimits } from '../core/policy.mjs';
 import { wrapManaged } from '../core/managed-section.mjs';
 
@@ -158,9 +160,10 @@ export const CODEX_CONFIGURE_FLOW = Object.freeze({
     'review the generated fragments under integrations/native/codex/',
     'run `host activate --host codex --apply` (create-only: an identical '
       + 'destination is a noop, a divergent one is a CONFLICT)',
-    'install the local marketplace plugin in Codex by hand and trust the '
-      + 'project in the user Codex config (documented in docs/native-hosts'
-      + '.md, Codex section) - Scopegrain never writes either',
+    'install the local marketplace plugin in Codex by hand (manual step '
+      + 'described in this fragment; docs/native-hosts.md, Codex section '
+      + 'does not cover the marketplace install) and trust the project '
+      + 'in the user Codex config - Scopegrain never writes either',
     'verify a managed cache copy with checkCodexPluginCache; the real '
       + 'Codex cache is never inspected by Scopegrain',
   ]),
@@ -266,6 +269,25 @@ function boundedAbsFile(abs) {
   };
 }
 
+// Bounded, link-refusing read of one expected cache file, mirroring
+// ecc.mjs boundedFile (586 F1): the destination is resolved through
+// resolveInside rooted at the declared cache root, so EVERY ancestor
+// segment and the leaf are chain-checked before anything is opened. A
+// junction/symlink planted as an intermediate subdirectory inside the
+// declared root (or a non-directory ancestor) is captured here as
+// 'not-regular' - the caller classifies it link-or-non-file - and the
+// unresolved path is never opened, so bytes outside the declared root
+// are neither read nor hashed.
+function boundedCacheFile(cacheAbs, destination) {
+  let abs;
+  try {
+    abs = resolveInside(cacheAbs, destination, 'codex managed cache file');
+  } catch {
+    return { status: 'not-regular' };
+  }
+  return boundedAbsFile(abs);
+}
+
 // Bounded walk collecting project-relative files that are NOT in the
 // owned set. Links are never followed and are reported as foreign too:
 // nothing foreign is ever modified, only enumerated for the report.
@@ -342,9 +364,10 @@ Owner steps, in order:
    destination is a noop; a divergent one (for example a user-owned
    \`.agents/plugins/marketplace.json\` with other plugins) is a CONFLICT
    that blocks the whole apply and is reconciled by hand, never merged.
-3. Install the local marketplace plugin in Codex by hand, and trust the
-   project in the user Codex config (see docs/native-hosts.md, Codex
-   section). Scopegrain never runs the Codex CLI, never writes
+3. Install the local marketplace plugin in Codex by hand (manual step
+   described in this fragment; docs/native-hosts.md, Codex section does
+   not cover the marketplace install), and trust the project in the user
+   Codex config. Scopegrain never runs the Codex CLI, never writes
    \`~/.codex/config.toml\` and never writes under CODEX_HOME.
 
 ## Hooks: explicit trust, nothing wired (606)
@@ -583,7 +606,16 @@ export function checkCodexPluginCache(ctx, {
   if (path.isAbsolute(cacheRoot)) {
     cacheAbs = path.resolve(cacheRoot);
     if (isInside(projectRoot, cacheAbs)) {
-      cacheRel = path.relative(projectRoot, cacheAbs).split(path.sep).join('/');
+      // Mirror the relative branch (resolveInside): lexical containment
+      // alone is not enough - a junction/symlink segment in the cache
+      // root's own path must refuse the check unread, exactly like the
+      // outside-project refusal below (586 F1).
+      try {
+        assertNoSymlinkChain(projectRoot, cacheAbs);
+        cacheRel = path.relative(projectRoot, cacheAbs).split(path.sep).join('/');
+      } catch {
+        cacheAbs = null;
+      }
     }
   } else {
     try {
@@ -609,8 +641,10 @@ export function checkCodexPluginCache(ctx, {
   }
   const expected = expectedPluginFiles(rendered);
   const entries = expected.map((f) => {
-    const abs = path.join(cacheAbs, ...f.destination.split('/'));
-    const disk = boundedAbsFile(abs);
+    // Resolved per file rooted at the cache root (boundedCacheFile):
+    // a chain rejection is classified below as link-or-non-file and the
+    // bytes behind an intermediate junction are never opened or hashed.
+    const disk = boundedCacheFile(cacheAbs, f.destination);
     /** @type {any} */
     const row = {
       destination: f.destination,
