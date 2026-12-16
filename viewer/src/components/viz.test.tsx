@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setLocale } from '@/lib/i18n';
 import { StagedStatus, TaskDag, useStagedCount } from './viz';
 
 // BC-VI-024: Kahn layering over precomputed adjacency + barycenter
@@ -92,6 +93,9 @@ describe('useStagedCount + StagedStatus (742)', () => {
   });
 
   it('is busy during staging and announces the final count once', () => {
+    // El default del viewer es español (rediseño slice 1); este anuncio se
+    // fija en inglés de forma explícita.
+    setLocale('en', { persist: false });
     vi.useFakeTimers();
     const { getByTestId, getByRole } = render(
       <StagedHarness total={3} step={1} />);

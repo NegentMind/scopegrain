@@ -75,7 +75,7 @@ describe('App shell navigation', () => {
   it('keeps a single section header when switching sidebar tabs repeatedly', { timeout: 15000 }, async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
 
     const assertSingleHeader = (title: string) => {
       const headings = screen.getAllByRole('heading', { level: 2 });
@@ -83,9 +83,9 @@ describe('App shell navigation', () => {
       expect(headings[0]).toHaveTextContent(title);
     };
 
-    assertSingleHeader('Workspace');
+    assertSingleHeader('Summary');
 
-    const sequence = ['Work items', 'Plans', 'System', 'Workspace', 'Work items'];
+    const sequence = ['Tasks', 'Plans', 'System', 'Summary', 'Tasks'];
     for (const label of sequence) {
       await user.click(screen.getByRole('tab', { name: label }));
       assertSingleHeader(label);
@@ -100,7 +100,7 @@ describe('App shell navigation', () => {
   it('moves focus to the view heading after activating a tab (BC-VD-002)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
 
     await user.click(screen.getByRole('tab', { name: 'Plans' }));
 
@@ -114,13 +114,13 @@ describe('App shell navigation', () => {
   it('moves focus to the view heading after keyboard tab activation (BC-VD-002)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
 
-    screen.getByRole('tab', { name: 'Work items' }).focus();
+    screen.getByRole('tab', { name: 'Tasks' }).focus();
     await user.keyboard('{ArrowDown}');
 
-    // 420: Board sits between Work items and Plans in the Work section,
-    // so the first ArrowDown from Work items now activates Board.
+    // 420: Board sits between Tasks and Plans in the Today section,
+    // so the first ArrowDown from Tasks now activates Board.
     const heading = screen.getByRole('heading', { level: 2 });
     expect(heading).toHaveTextContent('Board');
     await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -128,7 +128,7 @@ describe('App shell navigation', () => {
 
   it('does not move focus on a plain initial load without a route (BC-VD-002)', async () => {
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
 
     const heading = screen.getByRole('heading', { level: 2 });
     await waitFor(() => expect(heading).toBeInTheDocument());
@@ -139,7 +139,7 @@ describe('App shell navigation', () => {
     window.location.hash = '#/plans';
     try {
       render(<App />);
-      await screen.findByText('api ok');
+      await screen.findByText('API connected');
 
       const heading = await screen.findByRole('heading', { level: 2 });
       expect(heading).toHaveTextContent('Plans');
@@ -152,10 +152,10 @@ describe('App shell navigation', () => {
   it('resets ErrorBoundary when switching to another sidebar tab', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
 
     throwInTasks = true;
-    await user.click(screen.getByRole('tab', { name: 'Work items' }));
+    await user.click(screen.getByRole('tab', { name: 'Tasks' }));
     expect(screen.getByRole('alert')).toHaveTextContent('tasks crash');
 
     throwInTasks = false;
@@ -164,10 +164,21 @@ describe('App shell navigation', () => {
     expect(screen.getByText('plans-content')).toBeInTheDocument();
   });
 
+  it('filters sidebar navigation by localized label (nav filter)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('API connected');
+
+    const filters = screen.getAllByLabelText('Filter navigation');
+    await user.type(filters[0], 'plan');
+    expect(screen.getByRole('tab', { name: 'Plans' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'System' })).toBeNull();
+  });
+
   it('registers the derived kanban board as a work view (420)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
 
     await user.click(screen.getByRole('tab', { name: 'Board' }));
     expect(await screen.findByText('board-content')).toBeInTheDocument();
@@ -216,7 +227,7 @@ describe('App unpersisted draft guard (711)', () => {
   ) {
     window.location.hash = '#/catalog';
     render(<App />);
-    await screen.findByText('api ok');
+    await screen.findByText('API connected');
     // First lazy CatalogView chunk load can exceed the 1 s findBy default.
     await user.click(await screen.findByRole(
       'radio', { name: /Prompts/ }, { timeout: 10000 }));
@@ -283,7 +294,7 @@ describe('App unpersisted draft guard (711)', () => {
     expect(screen.getByText(/back\/forward/)).toBeInTheDocument();
 
     // First sidebar switch only arms: still on Catalog, text intact.
-    await user.click(screen.getByRole('tab', { name: 'Workspace' }));
+    await user.click(screen.getByRole('tab', { name: 'Summary' }));
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('app-level memory draft');
     expect(screen.getByRole('heading', { level: 2, name: 'Catalog' }))
@@ -297,7 +308,7 @@ describe('App unpersisted draft guard (711)', () => {
       .toHaveValue('app-level memory draft');
 
     // Re-attempt + explicit confirmation performs the switch for real.
-    await user.click(screen.getByRole('tab', { name: 'Workspace' }));
+    await user.click(screen.getByRole('tab', { name: 'Summary' }));
     await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
     expect(await screen.findByText('workspace-content'))
       .toBeInTheDocument();
@@ -357,7 +368,7 @@ describe('App unpersisted draft guard (711)', () => {
     expect(screen.queryByText(/kept only in memory/)).toBeNull();
 
     // No arming: one tab click switches straight away.
-    await user.click(screen.getByRole('tab', { name: 'Workspace' }));
+    await user.click(screen.getByRole('tab', { name: 'Summary' }));
     expect(await screen.findByText('workspace-content'))
       .toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirm discard' }))

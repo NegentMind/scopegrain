@@ -12,9 +12,11 @@ import {
   LayoutDashboard,
   ListChecks,
   ListTodo,
+  Menu,
   MonitorCog,
   Newspaper,
   ScrollText,
+  Search,
   Share2,
   SquareKanban,
   Timer,
@@ -32,12 +34,12 @@ import { Separator } from '@/components/ui/separator';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   Alert,
@@ -204,6 +206,34 @@ function LocaleSelect({
   );
 }
 
+function NavFilterInput({
+  value,
+  onChange,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <div className={cn('relative', className)}>
+      <Search
+        className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t('app.navFilter')}
+        aria-label={t('app.navFilter')}
+        className="pl-8"
+      />
+    </div>
+  );
+}
+
 function HealthBadge({ healthy }: { healthy: boolean | null }) {
   const t = useT();
   return (
@@ -255,6 +285,12 @@ export default function App() {
   // stays untouched so a typo does not silently rewrite the URL.
   const view: NavValue = isNavValue(route.view) ? route.view : 'workspace';
   const viewTitleRef = useRef<HTMLHeadingElement>(null);
+  const [navFilter, setNavFilter] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Conteos del lateral SOLO desde la API real: totales del resumen del
+  // workspace (tasks/plans, no paginados) y pendientes acotados de
+  // approvals (con '+' si la página viene truncada). Sin dato, sin insignia.
+  const [navCounts, setNavCounts] = useState<Partial<Record<NavValue, string>>>({});
 
   // 711: a dirty catalog draft storage refused to persist (496) lives
   // only in the panel's memory. Switching view unmounts it and
@@ -329,7 +365,14 @@ export default function App() {
   useEffect(() => {
     api
       .workspace()
-      .then((ws) => adoptProjectLocale(ws.project.locale))
+      .then((ws) => {
+        adoptProjectLocale(ws.project.locale);
+        setNavCounts((prev) => ({
+          ...prev,
+          ...(ws.counts.tasks > 0 ? { tasks: String(ws.counts.tasks) } : {}),
+          ...(ws.counts.plans > 0 ? { plans: String(ws.counts.plans) } : {}),
+        }));
+      })
       .catch(() => undefined);
   }, []);
 
@@ -349,6 +392,39 @@ export default function App() {
     [],
   );
 
+  // Buscador-filtro de navegación (DESIGN.md): filtra por etiqueta y
+  // descripción localizadas; las secciones sin coincidencias desaparecen.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .approvals()
+      .then((list) => {
+        if (cancelled) return;
+        const bounded = list.truncated === true || list.scanTruncated === true;
+        const pending = list.approvals.filter((a) => a.status === 'pending').length;
+        if (pending > 0) {
+          setNavCounts((prev) => ({
+            ...prev,
+            approvals: `${pending}${bounded ? '+' : ''}`,
+          }));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const navQuery = navFilter.trim().toLowerCase();
+  const matchesFilter = (labelKey: string, descKey: string) =>
+    navQuery.length === 0 ||
+    t(labelKey).toLowerCase().includes(navQuery) ||
+    t(descKey).toLowerCase().includes(navQuery);
+  const anyNavMatch = NAV.some((n) => matchesFilter(n.labelKey, n.descKey));
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [view]);
+
   const current = NAV.find((n) => n.value === view) ?? NAV[0];
   const CurrentIcon = current.icon;
 
@@ -367,12 +443,12 @@ export default function App() {
         >
           {t('app.skip')}
         </a>
-        <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+        <header className="sticky top-0 z-10 border-b bg-background">
           <ErrorBoundary compact locale={locale}>
           <div className="mx-auto flex flex-wrap max-w-[88rem] items-center gap-3 px-4 py-3">
             <div className="flex items-center gap-2.5">
               <div
-                className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-sm"
+                className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"
                 aria-hidden
               >
                 <Activity className="size-4.5" />
@@ -381,6 +457,11 @@ export default function App() {
                 {t('app.title')}
               </h1>
             </div>
+            <NavFilterInput
+              value={navFilter}
+              onChange={setNavFilter}
+              className="mx-auto hidden w-full max-w-xs flex-1 lg:block"
+            />
             <div className="ml-auto flex items-center gap-2">
               <LocaleSelect onLocaleChange={requestLocale} />
               <Separator orientation="vertical" className="h-5" />
@@ -443,22 +524,31 @@ export default function App() {
               }}
               aria-label={t('nav.views')}
             >
+              <div className="px-2 pt-2 lg:hidden">
+                <NavFilterInput value={navFilter} onChange={setNavFilter} />
+              </div>
               <TabsList
                 variant="line"
                 className="h-auto w-full flex-col items-stretch gap-0.5 rounded-none p-2"
               >
-                {NAV_SECTIONS.map((section: NavSection, i) => (
-                  <div key={section} className="flex flex-col gap-0.5">
-                    <div
-                      className={cn(
-                        'px-3 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground',
-                        i === 0 ? 'pt-1' : 'pt-3',
-                      )}
-                    >
-                      {t(`nav.section.${section}`)}
-                    </div>
-                    {NAV.filter((n) => n.section === section).map(
-                      ({ value, labelKey, icon: Icon }) => (
+                {NAV_SECTIONS.map((section: NavSection, i) => {
+                  const items = NAV.filter(
+                    (n) =>
+                      n.section === section &&
+                      matchesFilter(n.labelKey, n.descKey),
+                  );
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={section} className="flex flex-col gap-0.5">
+                      <div
+                        className={cn(
+                          'px-3 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground',
+                          i === 0 ? 'pt-1' : 'pt-3',
+                        )}
+                      >
+                        {t(`nav.section.${section}`)}
+                      </div>
+                      {items.map(({ value, labelKey, icon: Icon }) => (
                         <TabsTrigger
                           key={value}
                           value={value}
@@ -467,48 +557,30 @@ export default function App() {
                         >
                           <Icon className="h-4 w-4" aria-hidden />
                           {t(labelKey)}
+                          {navCounts[value] ? (
+                            <Badge
+                              variant="secondary"
+                              className="ml-auto font-mono tabular-nums"
+                            >
+                              {navCounts[value]}
+                            </Badge>
+                          ) : null}
                         </TabsTrigger>
-                      ),
-                    )}
-                  </div>
-                ))}
+                      ))}
+                    </div>
+                  );
+                })}
+                {!anyNavMatch ? (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">
+                    {t('app.navNoMatch')}
+                  </p>
+                ) : null}
               </TabsList>
             </nav>
             </ErrorBoundary>
           </aside>
 
-          <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6">
-            <ErrorBoundary compact locale={locale}>
-            <div className="mb-4 md:hidden">
-              <Select
-                value={view}
-                onValueChange={(v) => requestView(v as NavValue)}
-              >
-                <SelectTrigger
-                  className="w-full"
-                  aria-label={t('nav.views')}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {NAV_SECTIONS.map((section) => (
-                    <SelectGroup key={section}>
-                      <SelectLabel>
-                        {t(`nav.section.${section}`)}
-                      </SelectLabel>
-                      {NAV.filter((n) => n.section === section).map(
-                        ({ value, labelKey }) => (
-                          <SelectItem key={value} value={value}>
-                            {t(labelKey)}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectGroup>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            </ErrorBoundary>
+          <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 pb-28 md:pb-6">
 
             <ErrorBoundary key={`view-header-${view}`} compact locale={locale}>
             <div
@@ -525,7 +597,7 @@ export default function App() {
                 <h2
                   ref={viewTitleRef}
                   tabIndex={-1}
-                  className="text-base font-semibold leading-tight tracking-tight outline-none"
+                  className="text-xl font-semibold leading-tight tracking-tight outline-none"
                 >
                   {t(current.labelKey)}
                 </h2>
@@ -548,9 +620,14 @@ export default function App() {
                       <div
                         role="status"
                         aria-busy="true"
-                        className="py-6 text-sm text-muted-foreground"
+                        aria-label={t('common.loading')}
+                        className="space-y-3 py-2"
                       >
-                        {t('common.loading')}
+                        <span className="sr-only">{t('common.loading')}</span>
+                        <Skeleton className="h-8 w-56" aria-hidden />
+                        <Skeleton className="h-28 w-full" aria-hidden />
+                        <Skeleton className="h-14 w-full" aria-hidden />
+                        <Skeleton className="h-14 w-full" aria-hidden />
                       </div>
                     }
                   >
@@ -561,6 +638,94 @@ export default function App() {
             </ErrorBoundary>
           </main>
         </Tabs>
+
+        <nav
+          aria-label={t('nav.views')}
+          className="fixed inset-x-0 bottom-0 z-20 border-t bg-background md:hidden"
+        >
+          {mobileMenuOpen ? (
+            <div id="sg-mobile-nav-panel" className="max-h-[62vh] overflow-y-auto border-b px-3 py-3">
+              <NavFilterInput value={navFilter} onChange={setNavFilter} className="mb-3" />
+              {NAV_SECTIONS.map((section) => {
+                const items = NAV.filter(
+                  (n) =>
+                    n.section === section &&
+                    matchesFilter(n.labelKey, n.descKey),
+                );
+                if (items.length === 0) return null;
+                return (
+                  <div key={section} className="mb-3 last:mb-0">
+                    <div className="px-1 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      {t(`nav.section.${section}`)}
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      {items.map(({ value, labelKey, icon: Icon }) => (
+                        <Button
+                          key={value}
+                          type="button"
+                          variant="ghost"
+                          aria-current={value === view ? 'page' : undefined}
+                          className="justify-start gap-2.5 px-3 py-2 text-sm data-[current=page]:text-primary"
+                          data-current={value === view ? 'page' : undefined}
+                          onClick={() => requestView(value)}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden />
+                          {t(labelKey)}
+                          {navCounts[value] ? (
+                            <Badge
+                              variant="secondary"
+                              className="ml-auto font-mono tabular-nums"
+                            >
+                              {navCounts[value]}
+                            </Badge>
+                          ) : null}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              {!anyNavMatch ? (
+                <p className="px-1 py-2 text-sm text-muted-foreground">
+                  {t('app.navNoMatch')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="flex items-stretch justify-around pb-[env(safe-area-inset-bottom)]">
+            {(['workspace', 'tasks', 'board', 'approvals'] as const).map(
+              (value) => {
+                const item = NAV.find((n) => n.value === value)!;
+                const Icon = item.icon;
+                return (
+                  <Button
+                    key={value}
+                    type="button"
+                    variant="ghost"
+                    aria-current={value === view ? 'page' : undefined}
+                    className="h-14 flex-1 flex-col gap-1 rounded-none text-xs data-[current=page]:text-primary"
+                    data-current={value === view ? 'page' : undefined}
+                    onClick={() => requestView(value)}
+                  >
+                    <Icon className="size-5" aria-hidden />
+                    {t(item.labelKey)}
+                  </Button>
+                );
+              },
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="sg-mobile-nav-panel"
+              className="h-14 flex-1 flex-col gap-1 rounded-none text-xs"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              <Menu className="size-5" aria-hidden />
+              {t('app.mobileMenu')}
+            </Button>
+          </div>
+        </nav>
       </div>
     </TooltipProvider>
   );

@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { DaySummary } from '@/components/DaySummary';
 import { PlansCard } from '@/components/PlansCard';
 import { WorkspaceDomainGrid } from '@/components/WorkspaceDomainGrid';
 import { WorkspaceSummaryCard } from '@/components/WorkspaceSummaryCard';
@@ -21,6 +22,7 @@ export function WorkspaceView() {
 
   return (
     <div className="space-y-6">
+      <DaySummary summary={workspace.data} plansQuery={plans} />
       <WorkspaceSummaryCard summary={workspace.data} />
       <WorkspaceDomainGrid summary={workspace.data} plansQuery={plans} />
       <PlansCard query={plans} />

@@ -63,6 +63,22 @@ describe('dictionary parity', () => {
   });
 });
 
+describe('redesign labels (slice 1)', () => {
+  it('ships the DESIGN.md view map in Spanish first', () => {
+    expect(t('es', 'nav.workspace')).toBe('Resumen');
+    expect(t('en', 'nav.workspace')).toBe('Summary');
+    expect(t('es', 'nav.graph')).toBe('Mapa');
+    expect(t('en', 'nav.tasks')).toBe('Tasks');
+    expect(t('es', 'nav.section.work')).toBe('Hoy');
+  });
+
+  it('never truncates the API pill to a bare api…', () => {
+    expect(t('en', 'app.api.unknown')).not.toBe('api…');
+    expect(t('es', 'app.api.unknown')).not.toBe('api…');
+    expect(t('es', 'app.api.ok')).toBe('API conectada');
+  });
+});
+
 describe('t()', () => {
   it('returns the localized string for a known key', () => {
     expect(t('en', 'app.title')).toBe('Scopegrain Viewer');

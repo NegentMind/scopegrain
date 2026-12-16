@@ -259,9 +259,9 @@ describe('WorkspaceView', () => {
     expect(screen.getByText('Domain overview')).toBeInTheDocument();
 
     for (const label of [
-      'Work items', 'Plans', 'Goals', 'State', 'Sessions', 'Approvals',
+      'Tasks', 'Plans', 'Goals', 'State', 'Sessions', 'Approvals',
       'Journal', 'Artifacts', 'Captures', 'Memory', 'Reports',
-      'Graph', 'Metrics', 'Catalog', 'System',
+      'Map', 'Metrics', 'Catalog', 'System',
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
@@ -271,11 +271,22 @@ describe('WorkspaceView', () => {
     expect(await screen.findByText('No saved reports')).toBeInTheDocument();
     expect(await screen.findByText('1 open tasks')).toBeInTheDocument();
     // BC-VI-004: the grid reads checksPassed/checksTotal from the real payload.
-    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect((await screen.findAllByText('75.0%')).length).toBeGreaterThan(0);
     expect(screen.getByText('3/4 Checks')).toBeInTheDocument();
     // BC-VI-006: metrics and graph malformed badges surface on the cards.
     expect(screen.getByText('1 malformed')).toBeInTheDocument();
     expect(screen.getByText('2 malformed')).toBeInTheDocument();
+  });
+
+  it('renders the day summary widgets from existing endpoints (slice 1)', async () => {
+    render(<WorkspaceView />);
+
+    // Abiertas por estado: el stub trae PLAN 1 + CLOSE 1 -> abiertas = 1.
+    expect(await screen.findByText('Open tasks')).toBeInTheDocument();
+    expect(screen.getByText('Awaiting approval')).toBeInTheDocument();
+    expect(screen.getByText('Health')).toBeInTheDocument();
+    expect(screen.getByText('Recent activity')).toBeInTheDocument();
+    expect(await screen.findByText('No recent activity recorded.')).toBeInTheDocument();
   });
 
   it('renders the workspace copy in Spanish', async () => {

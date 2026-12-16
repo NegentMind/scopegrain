@@ -1,14 +1,14 @@
 // Minimal locale store + dictionary for the viewer (read-only unless the
 // API was started with --allow-write, which enables catalog editing).
 // Precedence: explicit user choice (localStorage) > project config locale
-// (api.workspace().project.locale, adopted on first load) > 'en'.
+// (api.workspace().project.locale, adopted on first load) > 'es'.
 import { useSyncExternalStore } from 'react';
 
 export type Locale = 'en' | 'es';
 
 const STORAGE_KEY = 'scopegrain-viewer-locale';
 const listeners = new Set<() => void>();
-let current: Locale = 'en';
+let current: Locale = 'es';
 let adopted = false;
 
 try {
@@ -18,7 +18,7 @@ try {
     adopted = true; // explicit choice always wins over project default
   }
 } catch {
-  // storage unavailable (private mode) — fall back to 'en'
+  // storage unavailable (private mode) — fall back to 'es'
 }
 
 function emit() {
@@ -66,9 +66,9 @@ export function currentLocale(): Locale {
 const DICT: Record<Locale, Record<string, string>> = {
   en: {
     'app.title': 'Scopegrain Viewer',
-    'app.api.unknown': 'api…',
-    'app.api.ok': 'api ok',
-    'app.api.down': 'api down',
+    'app.api.unknown': 'Checking API…',
+    'app.api.ok': 'API connected',
+    'app.api.down': 'API disconnected',
     'app.api.aria.unknown': 'API status unknown',
     'app.api.aria.ok': 'API connected',
     'app.api.aria.down': 'API unreachable',
@@ -76,11 +76,11 @@ const DICT: Record<Locale, Record<string, string>> = {
       'API is serving older code — restart `scopegrain view` to pick up the changes.',
     'app.locale': 'Language',
     'app.skip': 'Skip to content',
-    'nav.section.work': 'Work',
+    'nav.section.work': 'Today',
     'nav.section.log': 'Log',
     'nav.section.system': 'System',
-    'nav.workspace': 'Workspace',
-    'nav.tasks': 'Work items',
+    'nav.workspace': 'Summary',
+    'nav.tasks': 'Tasks',
     'nav.board': 'Board',
     'nav.journal': 'Journal',
     'nav.artifacts': 'Artifacts',
@@ -311,7 +311,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.approvals': 'Approvals',
     'nav.catalog': 'Catalog',
     'nav.system': 'System',
-    'nav.graph': 'Graph',
+    'nav.graph': 'Map',
     'common.id': 'Id',
     'common.description': 'Description',
     'common.at': 'At',
@@ -548,11 +548,11 @@ const DICT: Record<Locale, Record<string, string>> = {
     'viz.dag': 'Task dependency diagram (horizontally scrollable)',
     'viz.dagSummary': '{n} tasks, {m} dependencies',
     'nav.workspace.desc':
-      'Quick overview of every Scopegrain domain, enrollment state and plan execution.',
+      'Today at a glance: open tasks by state, blocked work, pending approvals, health and recent activity.',
     'nav.tasks.desc':
-      'Work contracts with C0 lifecycle, semantic metadata and history.',
+      'All recorded tasks with their lifecycle state, contract and verification history.',
     'nav.board.desc':
-      'Kanban board derived from task records, one column per lifecycle state.',
+      'Every task arranged by lifecycle state, one column per state.',
     'board.title': 'Board',
     'board.dragHint': 'Drag a card onto a column to propose a state change',
     'board.renderNote':
@@ -877,12 +877,28 @@ const DICT: Record<Locale, Record<string, string>> = {
     'plans.close.outcome.optional': 'optional',
     'check.pending': 'pending',
     'check.na': 'n/a',
+    'app.navFilter': 'Filter navigation',
+    'app.navNoMatch': 'No matching views.',
+    'app.mobileMenu': 'More views',
+    'summary.openTasks': 'Open tasks',
+    'summary.byState': 'By state',
+    'summary.blocked': 'Blocked',
+    'summary.blockedPlans': 'blocked in plans',
+    'summary.stalled': 'stalled',
+    'summary.awaitingApproval': 'Awaiting approval',
+    'summary.pendingApprovals': 'pending approvals',
+    'summary.health': 'Health',
+    'summary.verification': 'verification checks passed',
+    'summary.healthEmpty': 'No verification checks recorded yet.',
+    'summary.recentActivity': 'Recent activity',
+    'summary.noActivity': 'No recent activity recorded.',
+    'summary.openNote': 'Open = not closed or abandoned.',
   },
   es: {
     'app.title': 'Visor de Scopegrain',
-    'app.api.unknown': 'api…',
-    'app.api.ok': 'api ok',
-    'app.api.down': 'api caída',
+    'app.api.unknown': 'Comprobando API…',
+    'app.api.ok': 'API conectada',
+    'app.api.down': 'API sin conexión',
     'app.api.aria.unknown': 'Estado de la API desconocido',
     'app.api.aria.ok': 'API conectada',
     'app.api.aria.down': 'API inalcanzable',
@@ -890,12 +906,12 @@ const DICT: Record<Locale, Record<string, string>> = {
       'La API sirve código antiguo — reinicia `scopegrain view` para recoger los cambios.',
     'app.locale': 'Idioma',
     'app.skip': 'Saltar al contenido',
-    'nav.section.work': 'Trabajo',
+    'nav.section.work': 'Hoy',
     'nav.section.log': 'Registro',
     'nav.section.system': 'Sistema',
-    'nav.workspace': 'Espacio de trabajo',
+    'nav.workspace': 'Resumen',
     'nav.tasks': 'Tareas',
-    'nav.board': 'Tablero kanban',
+    'nav.board': 'Tablero',
     'nav.journal': 'Diario',
     'nav.artifacts': 'Artefactos',
     'nav.captures': 'Capturas',
@@ -1125,7 +1141,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.approvals': 'Aprobaciones',
     'nav.catalog': 'Catálogo',
     'nav.system': 'Sistema',
-    'nav.graph': 'Grafo',
+    'nav.graph': 'Mapa',
     'common.id': 'Id',
     'common.description': 'Descripción',
     'common.at': 'Fecha',
@@ -1364,11 +1380,11 @@ const DICT: Record<Locale, Record<string, string>> = {
     'viz.dag': 'Diagrama de dependencias de tareas (desplazable horizontalmente)',
     'viz.dagSummary': '{n} tareas, {m} dependencias',
     'nav.workspace.desc':
-      'Resumen rápido de todos los dominios de Scopegrain, inscripción y ejecución de planes.',
+      'El día de un vistazo: tareas abiertas por estado, trabajo bloqueado, aprobaciones pendientes, salud y actividad reciente.',
     'nav.tasks.desc':
-      'Contratos de trabajo con ciclo de vida C0, metadatos semánticos e historial.',
+      'Todas las tareas registradas con su estado, contrato e historial de verificación.',
     'nav.board.desc':
-      'Tablero kanban derivado de los registros de tareas, una columna por estado.',
+      'Todas las tareas ordenadas por estado, una columna por estado.',
     'board.title': 'Tablero kanban',
     'board.dragHint': 'Arrastra una tarjeta a una columna para proponer un cambio de estado',
     'board.renderNote':
@@ -1693,6 +1709,22 @@ const DICT: Record<Locale, Record<string, string>> = {
     'plans.close.outcome.optional': 'opcional',
     'check.pending': 'pendiente',
     'check.na': 'n/a',
+    'app.navFilter': 'Filtrar navegación',
+    'app.navNoMatch': 'Sin vistas coincidentes.',
+    'app.mobileMenu': 'Más vistas',
+    'summary.openTasks': 'Tareas abiertas',
+    'summary.byState': 'Por estado',
+    'summary.blocked': 'Bloqueadas',
+    'summary.blockedPlans': 'bloqueadas en planes',
+    'summary.stalled': 'detenidas',
+    'summary.awaitingApproval': 'Esperando aprobación',
+    'summary.pendingApprovals': 'aprobaciones pendientes',
+    'summary.health': 'Salud',
+    'summary.verification': 'comprobaciones de verificación superadas',
+    'summary.healthEmpty': 'Aún no hay comprobaciones de verificación registradas.',
+    'summary.recentActivity': 'Actividad reciente',
+    'summary.noActivity': 'Sin actividad reciente registrada.',
+    'summary.openNote': 'Abiertas = no cerradas ni abandonadas.',
   },
 };
 
