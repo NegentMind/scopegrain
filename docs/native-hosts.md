@@ -497,6 +497,49 @@ de mayor precedencia. El efecto practico es que activar OpenCode no agrega
 IDs nuevos cuando Antigravity ya proyecto las mismas skills, pero si
 reemplaza la copia cargada.
 
+### Contenido ECC montado en el adaptador OpenCode (tarea 588)
+
+Cuando el catalogo montado contiene entradas derivadas de ECC (bundle
+`ecc-integration`, 562/566), el adaptador OpenCode anade dos propuestas
+declarativas manuales bajo `integrations/native/opencode/`:
+`ecc-adapter.json` (el mapa de proyeccion) e `instructions.md` (la
+declaracion para el operador). Sin contenido ECC montado, la proyeccion
+OpenCode es byte-equivalente a la anterior a 588.
+
+- Las skills, comandos y agentes ECC fluian ya por el bucle generico; el
+  mapa los declara proyectados con su destino (`.opencode/skills/<name>/SKILL.md`,
+  `.opencode/commands/<name>.md`, `.opencode/agents/<name>.md`). El naming
+  es el unico de la policy (`scopegrain-<id>`): los ids ECC que
+  colisionaron con Scopegrain llevan el prefijo `ecc-` del conversor
+  (565), asi que el `architect` de Scopegrain y el `ecc-architect` de ECC
+  son subagentes distintos, y los ids ECC sin colision conservan su id
+  bare bajo el mismo prefijo. Ningun destino se duplica; una colision de
+  nombre nativo falla cerrada antes de escribir. El frontmatter de
+  denegacion de solo lectura sigue aplicando solo a los ids de agente de
+  Scopegrain declarados en la policy, nunca por similitud de nombre con
+  un agente ECC.
+- La precedencia entre raices es la medida el 2026-11-23:
+  `.opencode/skills` primero, luego `.agents/skills`, luego
+  `.claude/skills`, con deduplicacion por nombre de skill. Activar un
+  segundo host que comparte `.agents/skills` (codex, antigravity,
+  copilot) expone los mismos nombres nativos alli; la copia de
+  `.opencode/skills` es la que se carga.
+- Las rules, prompts, references y profiles ECC no tienen superficie
+  nativa documentada en OpenCode: el mapa los declara `notProjected` con
+  su razon en vez de descartarlos en silencio. Siguen siendo recursos del
+  catalogo accesibles por MCP; los globs de activacion de las rules
+  quedan como datos inertes.
+- El plugin de gate de Scopegrain (`.opencode/plugins/scopegrain-gate.js`,
+  tarea 606, edit+exec delegando en `task gate`) no se toca: ningun
+  contenido ECC puede dirigirse a `.opencode/plugins/` ni a
+  `.opencode/tools/`, porque los plugins y tools de ECC son ejecutables
+  y nunca se copian (560a). El tier `supported` del host se conserva
+  apoyado en la regresion del piloto V2 existente (activacion,
+  adaptadores nativos y hooks 606 en verde, mas la equivalencia
+  byte a byte sin ECC); esta capa no ejecuto una sesion viva nueva de
+  OpenCode, asi que no afirma evidencia de sesion en vivo mas alla del
+  piloto del 2026-11-23.
+
 ## Contrato de activacion
 
 `src/hosts/activation.mjs` proporciona la maquinaria opt-in que
