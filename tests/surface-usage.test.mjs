@@ -236,3 +236,20 @@ test('metrics --usage exposes the section; window flags need --usage', async () 
       ['metrics', '--project', dir, '--days', '30'], bad), 2);
   } finally { cleanup(dir); }
 });
+
+test('metrics --usage ignores SCOPEGRAIN_MCP_TOOLS env leak (full catalog)', async () => {
+  const dir = tempProject();
+  const prev = process.env.SCOPEGRAIN_MCP_TOOLS;
+  try {
+    process.env.SCOPEGRAIN_MCP_TOOLS = 'core';
+    const io = fakeIO();
+    assert.equal(await run(
+      ['metrics', '--project', dir, '--usage'], io), 0);
+    const result = JSON.parse(io.out.stdout.join(''));
+    assert.equal(result.surfaceUsage.mcp.catalogSize, 50);
+  } finally {
+    if (prev === undefined) delete process.env.SCOPEGRAIN_MCP_TOOLS;
+    else process.env.SCOPEGRAIN_MCP_TOOLS = prev;
+    cleanup(dir);
+  }
+});

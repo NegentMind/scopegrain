@@ -33,7 +33,7 @@ export async function cmdMetrics(flags) {
     surfaceUsage: surfaceUsageReport(ctx, {
       catalog: {
         cli: Object.keys(COMMAND_SPECS),
-        mcp: createMCPTools(ctx, z, { allowWrite: false })
+        mcp: createMCPTools(ctx, z, { allowWrite: false, profile: 'full' })
           .map((tool) => tool.name),
       },
       days: flags['--days'] !== undefined

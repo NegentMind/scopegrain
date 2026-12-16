@@ -49,6 +49,18 @@ test('find_tool discovers by query and by exact name (direct descriptors)', asyn
     assert.equal(typeof info.inputSchema, 'object');
     assert.equal(info.inputSchema.type, 'object');
 
+    // Pinned-deps probe (zod 4 toJSONSchema path): a tool with nested
+    // object arguments must return a real converted schema, not just
+    // an empty shell or the null fallback.
+    const planInfo = parse(await find.handler({ name: 'scopegrain_plan_update' }));
+    assert.equal(planInfo.inputSchema.type, 'object');
+    assert.ok(Object.keys(planInfo.inputSchema.properties || {}).length > 0,
+      'plan_update schema carries converted properties');
+    const goalInfo = parse(await find.handler({ name: 'scopegrain_goal_create' }));
+    assert.equal(goalInfo.inputSchema.type, 'object');
+    assert.ok(Object.keys(goalInfo.inputSchema.properties || {}).length > 0,
+      'goal_create schema carries converted properties');
+
     const coreHit = await find.handler({ name: 'scopegrain_get_task' });
     const coreInfo = parse(coreHit);
     assert.equal(coreInfo.inCore, true);
