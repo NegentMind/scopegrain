@@ -1032,11 +1032,19 @@ y percent, o `{error}` si no existe), histograma `counts` por estado,
 
 ### metrics
 
-`metrics --project PATH`
+`metrics --project PATH [--usage [--days N] [--tail N]]`
 
 Agregados derivados al leer (nada precomputado al escribir): conteos por
 estado/backlog/tipo/prioridad/disposicion, tasas de verificacion y
 first-try, duraciones de cierre p50/p95/p99 y tasas ok/fail por skill.
+Con `--usage` agrega la seccion `surfaceUsage`: uso por comando CLI y
+herramienta MCP derivado solo de senales ya registradas (gate-decisions,
+activity, resto de worklogs y eventos journal commiteados), con ventana
+acotable por `--days`/`--tail` y clasificacion `core|occasional|never`
+de umbrales declarados en el reporte. Ninguna senal registrada distingue
+el verbo CLI de la herramienta MCP que comparten nucleo, ni los verbos
+de solo lectura dejan rastro: los ceros significan "sin senal atribuida
+en la ventana", nunca no-uso probado.
 
 ### report save / report list
 

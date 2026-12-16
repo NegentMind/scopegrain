@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: Apache-2.0
+// Surface-usage report (task 3ebdd6df): which CLI commands and MCP tools
+// are actually exercised, derived ONLY from signals already recorded in
+// operational state. No new telemetry is written and no payloads, titles
+// or free text are read into the report — only names, counts and dates.
+//
+// Attribution honesty (the reason this module exists in this shape):
+// - Journal events carry sourceKind/recordId/operation (create|update)
+//   only. They record record mutations, never the invoking verb, and
+//   READ-ONLY verbs leave no journal trace at all. Journal buckets are
+//   therefore reported as unknown-origin `journal:<kind>:<operation>`
+//   counts, never attributed to a specific command or tool.
+// - Worklog entries (activity/progress/outcomes/lessons/goals) carry no
+//   origin surface either: the CLI and the MCP tools that share a core
+//   function write indistinguishable entries. Only activity entries of
+//   kind commit|action|note are attributed, to CLI `activity record`
+//   (the post-commit hook shells that CLI and `activity record` is its
+//   only entry point); every other worklog entry stays an unknown-origin
+//   `worklog:<log>` bucket.
+// - Gate decisions are the one direct CLI signal: every record is one
+//   `task gate` invocation by a host bridge (see gate-decisions.mjs).
+// - Consequently MCP tool counts are zero unless a caller supplies
+//   attributed events: zero MCP rows mean "no attributed signal", never
+//   proven non-use. The aggregator accepts MCP events so a future
+//   origin-recording signal can light them up without a rewrite.
+//
+// Classification is frequency only, declared below and echoed in every
+// report. Criticality is a separate, declared axis: install/bootstrap
+// verbs are once-per-project by design, so a never-attributed critical
+// verb is evidence of nothing about dispensability.
+import { err } from './errors.mjs';
+import { readDirBounded } from './fsx.mjs';
+import { readGateDecisions } from './gate-decisions.mjs';
+import { getJournalOperation } from './journal.mjs';
+import { resolveInside } from './paths.mjs';
+import { bindWorkspace, getWorkspace, resolveWorkspaceState }
+  from './workspaces.mjs';
+import { readWorklog } from './worklog.mjs';
+
+const DAY_MS = 86400000;
+const MAX_JOURNAL_OPERATIONS = 10000;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CONTROL_RE = /[\u0000-\u001f\u007f]/;
+const SAFE_KIND_RE = /^[a-z0-9-]{1,32}$/;
+const SURFACES = new Set(['cli', 'mcp', 'unknown']);
+
+// Declared frequency thresholds (echoed in every report): a surface entry
+// is 'core' only when it clears BOTH bars inside the window, so a burst
+// on one day cannot masquerade as daily nucleus use, and a slow trickle
+// below the use bar stays occasional however many days it spans.
+export const SURFACE_USAGE_THRESHOLDS = Object.freeze({
+  coreMinUses: 10,
+  coreMinActiveDays: 3,
+});
+
+// Declared critical CLI verbs whose low frequency is expected by design
+// (install/bootstrap/rotation happen once per project or per incident).
+// `criticalNeverUsed` in a report lists these with zero attributed
+// events so frequency is never silently read as dispensability. An
+// owner may amend this list; the aggregator never infers criticality.
+export const DECLARED_CRITICAL_CLI_COMMANDS = Object.freeze([
+  'helper install',
+  'hooks install',
+  'hooks uninstall',
+  'host activate',
+  'init',
+  'journal rotate-key',
+  'restore',
+  'uninstall',
+  'update',
+  'workspace init',
+]);
+
+export function classifySurfaceUses(uses, activeDays,
+  thresholds = SURFACE_USAGE_THRESHOLDS) {
+  if (!Number.isSafeInteger(uses) || uses < 0
+    || !Number.isSafeInteger(activeDays) || activeDays < 0) {
+    throw err('INVALID_ARGS',
+      'uses and activeDays must be non-negative integers');
+  }
+  if (uses === 0) return 'never';
+  if (uses >= thresholds.coreMinUses
+    && activeDays >= thresholds.coreMinActiveDays) return 'core';
+  return 'occasional';
+}
+
+function resolveThresholds(overrides) {
+  const merged = { ...SURFACE_USAGE_THRESHOLDS, ...(overrides ?? {}) };
+  for (const key of Object.keys(merged)) {
+    if (!Object.hasOwn(SURFACE_USAGE_THRESHOLDS, key)) {
+      throw err('INVALID_ARGS', `unknown threshold '${key}'`);
+    }
+  }
+  for (const key of ['coreMinUses', 'coreMinActiveDays']) {
+    if (!Number.isSafeInteger(merged[key]) || merged[key] < 1) {
+      throw err('INVALID_ARGS', `threshold ${key} must be a positive integer`);
+    }
+  }
+  return merged;
+}
+
+function resolveWindowCount(value, label) {
+  if (value === null || value === undefined) return null;
+  if (!Number.isSafeInteger(value) || value < 1 || value > 36500) {
+    throw err('INVALID_ARGS',
+      `${label} must be a positive integer or null`);
+  }
+  return value;
+}
+
+function resolveTop(value) {
+  if (value === undefined) return 25;
+  if (value === Infinity) return Infinity;
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw err('INVALID_ARGS', 'top must be a non-negative integer');
+  }
+  return value;
+}
+
+function resolveCatalogList(value, label) {
+  if (!Array.isArray(value)) {
+    throw err('INVALID_ARGS', `catalog.${label} must be an array`);
+  }
+  const seen = new Set();
+  for (const name of value) {
+    if (typeof name !== 'string' || name.trim() === ''
+      || name.length > 256 || CONTROL_RE.test(name)) {
+      throw err('INVALID_ARGS',
+        `catalog.${label} entries must be non-empty strings`);
+    }
+    if (seen.has(name)) {
+      throw err('INVALID_ARGS',
+        `catalog.${label} contains duplicate '${name}'`);
+    }
+    seen.add(name);
+  }
+  return [...seen].sort();
+}
+
+function resolveCriticalSet(value, fallback, label) {
+  const list = value === undefined ? fallback : value;
+  if (!Array.isArray(list)
+    || list.some((n) => typeof n !== 'string' || n.trim() === '')) {
+    throw err('INVALID_ARGS', `${label} must be an array of names`);
+  }
+  return new Set(list);
+}
+
+function normalizeEvent(event) {
+  if (event === null || typeof event !== 'object' || Array.isArray(event)) {
+    return null;
+  }
+  const { at, surface, name, signal } = event;
+  if (typeof at !== 'string') return null;
+  const ts = Date.parse(at);
+  if (!Number.isFinite(ts)) return null;
+  if (!SURFACES.has(surface)) return null;
+  if (typeof name !== 'string' || name.trim() === ''
+    || name.length > 256 || CONTROL_RE.test(name)) return null;
+  if (signal !== undefined
+    && (typeof signal !== 'string' || signal.length > 128
+      || CONTROL_RE.test(signal))) return null;
+  return {
+    ts,
+    at: new Date(ts).toISOString(),
+    surface,
+    name,
+    signal: signal ?? '',
+  };
+}
+
+function compareRows(a, b) {
+  if (a.uses !== b.uses) return b.uses - a.uses;
+  if (a.activeDays !== b.activeDays) return b.activeDays - a.activeDays;
+  return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+}
+
+// aggregateSurfaceUsage(events, catalog, options): pure, deterministic
+// aggregation over normalized usage events {at, surface, name, signal}.
+// Same inputs (in any event order) produce the same report. Options:
+// {now (required for reproducible windows in tests; defaults to the
+// current instant), days, tail, top, thresholds, criticalCli,
+// criticalMcp}. `days` keeps [now-days, now]; `tail` then keeps the
+// newest N of what remains, ordered by (at, surface, name, signal) so
+// ties never depend on input order. Malformed events are counted in
+// coverage.skippedMalformed, never fatal: a diagnostic report must stay
+// readable over imperfect recorded state.
+export function aggregateSurfaceUsage(events, catalog, options = {}) {
+  if (!Array.isArray(events)) {
+    throw err('INVALID_ARGS', 'events must be an array');
+  }
+  if (catalog === null || typeof catalog !== 'object'
+    || Array.isArray(catalog)) {
+    throw err('INVALID_ARGS', 'catalog must be an object {cli, mcp}');
+  }
+  const catalogs = {
+    cli: resolveCatalogList(catalog.cli, 'cli'),
+    mcp: resolveCatalogList(catalog.mcp, 'mcp'),
+  };
+  const thresholds = resolveThresholds(options.thresholds);
+  const days = resolveWindowCount(options.days, 'days');
+  const tail = resolveWindowCount(options.tail, 'tail');
+  const top = resolveTop(options.top);
+  const critical = {
+    cli: resolveCriticalSet(options.criticalCli,
+      DECLARED_CRITICAL_CLI_COMMANDS, 'criticalCli'),
+    mcp: resolveCriticalSet(options.criticalMcp, [], 'criticalMcp'),
+  };
+  const nowRaw = options.now === undefined ? new Date() : options.now;
+  const nowTs = nowRaw instanceof Date ? nowRaw.getTime() : Date.parse(nowRaw);
+  if (!Number.isFinite(nowTs)) {
+    throw err('INVALID_ARGS', 'now must be a valid date');
+  }
+  const nowIso = new Date(nowTs).toISOString();
+  const fromTs = days === null ? null : nowTs - days * DAY_MS;
+
+  const coverage = {
+    eventsTotal: events.length,
+    skippedMalformed: 0,
+    afterNow: 0,
+    beforeWindow: 0,
+    droppedByTail: 0,
+    inWindow: 0,
+    signals: {},
+  };
+  const candidates = [];
+  for (const raw of events) {
+    const event = normalizeEvent(raw);
+    if (event === null) {
+      coverage.skippedMalformed += 1;
+      continue;
+    }
+    if (event.ts > nowTs) {
+      coverage.afterNow += 1;
+      continue;
+    }
+    if (fromTs !== null && event.ts < fromTs) {
+      coverage.beforeWindow += 1;
+      continue;
+    }
+    candidates.push(event);
+  }
+  let windowed = candidates;
+  if (tail !== null && candidates.length > tail) {
+    const ordered = [...candidates].sort((a, b) => (a.ts - b.ts)
+      || (a.surface < b.surface ? -1 : a.surface > b.surface ? 1 : 0)
+      || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+      || (a.signal < b.signal ? -1 : a.signal > b.signal ? 1 : 0));
+    coverage.droppedByTail = ordered.length - tail;
+    windowed = ordered.slice(ordered.length - tail);
+  }
+  coverage.inWindow = windowed.length;
+
+  const buckets = new Map();
+  for (const event of windowed) {
+    const key = `${event.surface}\u0000${event.name}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        surface: event.surface, name: event.name, uses: 0,
+        days: new Set(), firstAt: event.at, lastAt: event.at,
+        signals: new Set(),
+      };
+      buckets.set(key, bucket);
+    }
+    bucket.uses += 1;
+    bucket.days.add(event.at.slice(0, 10));
+    if (event.at < bucket.firstAt) bucket.firstAt = event.at;
+    if (event.at > bucket.lastAt) bucket.lastAt = event.at;
+    bucket.signals.add(event.signal);
+    const signalKey = event.signal === '' ? 'none' : event.signal;
+    coverage.signals[signalKey] = (coverage.signals[signalKey] ?? 0) + 1;
+  }
+  coverage.signals = Object.fromEntries(
+    Object.entries(coverage.signals).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+  function toRow(bucket) {
+    const activeDays = bucket.days.size;
+    return {
+      name: bucket.name,
+      uses: bucket.uses,
+      activeDays,
+      firstAt: bucket.firstAt,
+      lastAt: bucket.lastAt,
+      classification: classifySurfaceUses(bucket.uses, activeDays, thresholds),
+      criticality: critical[bucket.surface]?.has(bucket.name)
+        ? 'declared-critical' : 'undeclared',
+      signals: [...bucket.signals].sort(),
+    };
+  }
+
+  function surfaceSection(surface) {
+    const rowsByName = new Map();
+    for (const bucket of buckets.values()) {
+      if (bucket.surface === surface) rowsByName.set(bucket.name, toRow(bucket));
+    }
+    const used = [];
+    const neverUsed = [];
+    const criticalNeverUsed = [];
+    const byClass = { core: 0, occasional: 0, never: 0 };
+    for (const name of catalogs[surface]) {
+      const row = rowsByName.get(name);
+      rowsByName.delete(name);
+      if (!row) {
+        neverUsed.push(name);
+        byClass.never += 1;
+        if (critical[surface].has(name)) criticalNeverUsed.push(name);
+        continue;
+      }
+      used.push(row);
+      byClass[row.classification] += 1;
+    }
+    used.sort(compareRows);
+    return {
+      catalogSize: catalogs[surface].length,
+      usedCount: used.length,
+      neverCount: neverUsed.length,
+      byClass,
+      top: top === Infinity ? used : used.slice(0, top),
+      neverUsed,
+      criticalNeverUsed,
+      orphans: [...rowsByName.values()].sort(compareRows),
+    };
+  }
+
+  const unknownBuckets = [];
+  for (const bucket of buckets.values()) {
+    if (bucket.surface === 'unknown') unknownBuckets.push(toRow(bucket));
+  }
+  unknownBuckets.sort(compareRows);
+
+  return {
+    schemaVersion: 1,
+    window: {
+      mode: days === null && tail === null ? 'all' : 'bounded',
+      now: nowIso,
+      from: fromTs === null ? null : new Date(fromTs).toISOString(),
+      days,
+      tail,
+    },
+    thresholds,
+    coverage,
+    cli: surfaceSection('cli'),
+    mcp: surfaceSection('mcp'),
+    unknown: {
+      bucketCount: unknownBuckets.length,
+      buckets: top === Infinity
+        ? unknownBuckets : unknownBuckets.slice(0, top),
+    },
+  };
+}
+
+// Bounded text rendering of a report: thresholds, window, top rows per
+// surface and never-used counts. Names and counts only — the same
+// payload-free contract as the JSON report.
+export function formatSurfaceUsageText(report) {
+  const lines = [
+    `surface usage window=${report.window.mode} now=${report.window.now}`
+      + (report.window.from ? ` from=${report.window.from}` : '')
+      + ` thresholds=core>=${report.thresholds.coreMinUses} uses`
+      + ` on >=${report.thresholds.coreMinActiveDays} days`,
+    `events inWindow=${report.coverage.inWindow}`
+      + ` skippedMalformed=${report.coverage.skippedMalformed}`,
+  ];
+  for (const surface of ['cli', 'mcp']) {
+    const section = report[surface];
+    lines.push(`${surface}: catalog=${section.catalogSize}`
+      + ` used=${section.usedCount} never=${section.neverCount}`
+      + ` core=${section.byClass.core}`
+      + ` occasional=${section.byClass.occasional}`);
+    for (const row of section.top) {
+      lines.push(`  ${row.uses}\t${row.activeDays}d\t${row.classification}`
+        + `\t${row.name}${row.criticality === 'declared-critical' ? ' [critical]' : ''}`);
+    }
+    if (section.criticalNeverUsed.length > 0) {
+      lines.push(`  critical never-attributed: `
+        + section.criticalNeverUsed.join(', '));
+    }
+  }
+  lines.push(`unknown-origin buckets=${report.unknown.bucketCount}`);
+  for (const row of report.unknown.buckets) {
+    lines.push(`  ${row.uses}\t${row.activeDays}d\t${row.classification}`
+      + `\t${row.name}`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+// ---------------------------------------------------------------------------
+// Reader: recorded signals -> normalized events (see header for the
+// attribution contract). Worklog reads use the newest-1000 bounded
+// reader (archives included); the coverage block marks truncated reads
+// so a partial window is never presented as whole history.
+// ---------------------------------------------------------------------------
+
+const WORKLOG_LOGS = ['activity', 'progress', 'outcomes', 'lessons', 'goals'];
+const ACTIVITY_CLI_KINDS = new Set(['commit', 'action', 'note']);
+const READER_TAIL = 1000;
+
+// Same operational-root scan discipline as outcomes.mjs journalIndex:
+// committed operations only, metadata never snapshot bytes. A project
+// without an enrolled workspace simply has no journal signal.
+function collectJournalEvents(ctx) {
+  let bound;
+  let base;
+  let rootAbs;
+  try {
+    const workspace = getWorkspace(ctx);
+    bound = bindWorkspace(ctx, {
+      areaIds: workspace.areas.map((area) => area.id),
+    });
+    const ws = resolveWorkspaceState(bound);
+    rootAbs = typeof ws.operationalRootAbs === 'string'
+      ? ws.operationalRootAbs : ws.projectRoot;
+    base = `${ws.stateRel}/journal`;
+  } catch (e) {
+    if (e && e.code === 'WORKSPACE_NOT_FOUND') {
+      return {
+        events: [],
+        coverage: {
+          status: 'unavailable', reasonCode: e.code, operations: 0,
+          committedOperations: 0, skippedNonCommittedOperations: 0,
+          events: 0,
+        },
+      };
+    }
+    throw e;
+  }
+  const operationIds = new Set();
+  for (const sub of ['operations', 'archive/operations']) {
+    const dir = resolveInside(rootAbs, `${base}/${sub}`, 'journal path');
+    let scanned;
+    try {
+      scanned = readDirBounded(dir, MAX_JOURNAL_OPERATIONS);
+    } catch (e) {
+      if (e && e.code === 'ENOENT') continue;
+      throw e;
+    }
+    if (scanned.truncated) {
+      throw err('JOURNAL_CAPACITY',
+        'journal operations exceed the surface-usage scan limit');
+    }
+    for (const entry of scanned.entries) {
+      if (entry.isDirectory() && UUID_RE.test(entry.name)) {
+        operationIds.add(entry.name);
+      }
+    }
+  }
+  const events = [];
+  let committedOperations = 0;
+  let skippedNonCommittedOperations = 0;
+  for (const operationId of [...operationIds].sort()) {
+    const loaded = getJournalOperation(bound, operationId);
+    if (loaded.state !== 'committed') {
+      skippedNonCommittedOperations += 1;
+      continue;
+    }
+    committedOperations += 1;
+    for (const event of loaded.intent.events) {
+      events.push({
+        at: event.createdAt,
+        surface: 'unknown',
+        name: `journal:${event.sourceKind}:${event.operation}`,
+        signal: 'journal',
+      });
+    }
+  }
+  return {
+    events,
+    coverage: {
+      status: 'ok', operations: operationIds.size, committedOperations,
+      skippedNonCommittedOperations, events: events.length,
+    },
+  };
+}
+
+function activityEvent(entry) {
+  if (ACTIVITY_CLI_KINDS.has(entry.kind)) {
+    return {
+      at: entry.at, surface: 'cli', name: 'activity record',
+      signal: 'worklog-activity',
+    };
+  }
+  const kind = typeof entry.kind === 'string' && SAFE_KIND_RE.test(entry.kind)
+    ? entry.kind : 'other';
+  return {
+    at: entry.at, surface: 'unknown',
+    name: `worklog:activity:${kind}`, signal: 'worklog-activity',
+  };
+}
+
+export function collectSurfaceUsageEvents(ctx) {
+  const events = [];
+  const logs = {};
+  for (const name of WORKLOG_LOGS) {
+    const read = readWorklog(ctx, name, { tail: READER_TAIL, archives: true });
+    logs[name] = {
+      entries: read.entries.length,
+      malformed: read.malformed.length,
+      truncated: read.truncated,
+    };
+    for (const entry of read.entries) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+        events.push({ at: entry?.at, surface: 'unknown', name: `worklog:${name}`, signal: `worklog-${name}` });
+        continue;
+      }
+      events.push(name === 'activity' ? activityEvent(entry) : {
+        at: entry.at, surface: 'unknown', name: `worklog:${name}`,
+        signal: `worklog-${name}`,
+      });
+    }
+  }
+  const gate = readGateDecisions(ctx, { tail: READER_TAIL, archives: true });
+  for (const entry of gate.entries) {
+    events.push({
+      at: entry.at, surface: 'cli', name: 'task gate',
+      signal: 'gate-decisions',
+    });
+  }
+  const journal = collectJournalEvents(ctx);
+  events.push(...journal.events);
+  return {
+    events,
+    reader: {
+      logs,
+      gateDecisions: {
+        count: gate.count,
+        entries: gate.entries.length,
+        malformed: gate.malformed.length,
+        truncated: gate.truncated,
+      },
+      journal: journal.coverage,
+    },
+  };
+}
+
+const REPORT_LIMITS = Object.freeze([
+  'No recorded signal distinguishes a CLI verb from the MCP tool sharing'
+    + ' the same core function: journal events carry'
+    + ' sourceKind/recordId/operation only and worklog entries carry no'
+    + ' origin surface, so MCP rows are zero unless a caller supplies'
+    + ' attributed events. Zero means no attributed signal, not proven'
+    + ' non-use.',
+  'Read-only invocations (list/show/context/doctor/metrics and similar)'
+    + ' leave no journal or worklog trace; their zero rows are'
+    + ' uninformative about real use.',
+  'Activity entries of kind commit|action|note are attributed to CLI'
+    + ' `activity record` (the post-commit hook shells that CLI); other'
+    + ' activity kinds (e.g. plan-conclusion, policy-halt) are core-side'
+    + ' writes and stay in unknown-origin buckets.',
+  'Gate counts are per recorded decision (host bridges invoking'
+    + ' `task gate`), not per edit session.',
+  'Journal counts cover committed operations only, bucketed by'
+    + ' sourceKind:operation; ownership sidecar records inflate their'
+    + ' own bucket and name no verb.',
+  'Worklog and gate readers return the newest 1000 records per log',
+]);
+
+// surfaceUsageReport(ctx, options): reader + aggregator for one resolved
+// project context. `options.catalog` ({cli: string[], mcp: string[]}) is
+// supplied by the surface layer (CLI COMMAND_SPECS keys and the MCP tool
+// registry) so core never imports a host surface.
+export function surfaceUsageReport(ctx, options = {}) {
+  if (ctx === null || typeof ctx !== 'object' || Array.isArray(ctx)) {
+    throw err('INVALID_ARGS', 'ctx must be a resolved project context');
+  }
+  if (options.catalog === undefined) {
+    throw err('INVALID_ARGS',
+      'surfaceUsageReport requires options.catalog {cli, mcp}');
+  }
+  const { events, reader } = collectSurfaceUsageEvents(ctx);
+  const report = aggregateSurfaceUsage(events, options.catalog, options);
+  return { ...report, reader, limits: [...REPORT_LIMITS] };
+}
