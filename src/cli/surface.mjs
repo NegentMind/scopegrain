@@ -400,8 +400,8 @@ export const COMMAND_SPECS = {
     usage: 'goal transition --project PATH ID --to STATUS [--apply]',
   },
   metrics: {
-    flags: ['--project', '--config'], pos: 0,
-    usage: 'metrics --project PATH',
+    flags: ['--project', '--config', '--usage', '--days', '--tail'], pos: 0,
+    usage: 'metrics --project PATH [--usage [--days N] [--tail N]]',
   },
   'report save': {
     flags: ['--project', '--config', '--apply'], pos: 0,

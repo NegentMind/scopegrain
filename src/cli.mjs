@@ -38,6 +38,7 @@ const cmdCapture = lazyCmd('./cli/capture.mjs', 'cmdCapture');
 const cmdNote = lazyCmd('./cli/note.mjs', 'cmdNote');
 const cmdReport = lazyCmd('./cli/report.mjs', 'cmdReport');
 const cmdMemory = lazyCmd('./cli/memory.mjs', 'cmdMemory');
+const cmdMetrics = lazyCmd('./cli/metrics.mjs', 'cmdMetrics');
 const cmdActivity = lazyCmd('./cli/activity.mjs', 'cmdActivity');
 const cmdHooks = lazyCmd('./cli/hooks.mjs', 'cmdHooks');
 const cmdGoal = lazyCmd('./cli/goal.mjs', 'cmdGoal');
@@ -278,14 +279,14 @@ const VALUE_FLAGS = new Set([
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr', '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
-  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile',
+  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided',
+  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--usage',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
@@ -612,10 +613,7 @@ export async function run(argv, io) {
     } else if (cmdKey.startsWith('goal ')) {
       result = await cmdGoal(cmdKey.slice(5), rest, flags);
     } else if (cmdKey === 'metrics') {
-      result = (await import('./core/worklog.mjs')).taskMetrics(resolveContext({
-        project: projectFlag(flags),
-        config: flags['--config'],
-      }));
+      result = await cmdMetrics(flags);
     } else if (cmdKey.startsWith('report ')) {
       result = await cmdReport(cmdKey.slice(7), flags);
     } else if (cmdKey.startsWith('activity ')) {

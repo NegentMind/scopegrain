@@ -1009,11 +1009,19 @@ percent, or `{error}` when missing), a per-state `counts` histogram,
 
 ### metrics
 
-`metrics --project PATH`
+`metrics --project PATH [--usage [--days N] [--tail N]]`
 
 Aggregates derived on read (nothing precomputed on write): counts by
 state/backlog/type/priority/disposition, verification and first-try
-rates, close-time p50/p95/p99 and per-skill ok/fail rates.
+rates, close-time p50/p95/p99 and per-skill ok/fail rates. With
+`--usage` it adds the `surfaceUsage` section: per-CLI-command and
+per-MCP-tool use derived only from already-recorded signals
+(gate-decisions, activity, the remaining worklogs and committed journal
+events), windowable via `--days`/`--tail`, classified
+`core|occasional|never` under thresholds declared in the report. No
+recorded signal distinguishes the CLI verb from the MCP tool sharing a
+core, and read-only verbs leave no trace: zeroes mean "no attributed
+signal in the window", never proven non-use.
 
 ### report save / report list
 
