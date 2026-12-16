@@ -14,6 +14,7 @@
 // the fixture's outOfEquivalence list, pinned by a test below.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,16 +126,42 @@ test('615 diagnostic output is bounded (findings cap truncates)', () => {
   assert.equal(diagnostic.filesScanned, 150);
 });
 
-test('615 digest is deterministic and content-bound', () => {
+function recomputeDigest(diagnostic) {
+  return crypto.createHash('sha256').update(JSON.stringify({
+    findings: diagnostic.findings,
+    unscanned: diagnostic.unscanned,
+    truncated: diagnostic.truncated,
+    filesScanned: diagnostic.filesScanned,
+  }), 'utf8').digest('hex');
+}
+
+test('615 digest is deterministic, content-bound and independently recomputable', () => {
   const files = expandedFiles(FIXTURE.cases[0]);
   const a = diagnoseAgentShieldFiles(files);
   const b = diagnoseAgentShieldFiles(files);
   assert.equal(a.digest, b.digest);
   assert.match(a.digest, /^[0-9a-f]{64}$/);
+  assert.equal(recomputeDigest(a), a.digest,
+    'digest must recompute from findings/unscanned/truncated/filesScanned');
   const changed = diagnoseAgentShieldFiles([
     { path: 'CLAUDE.md', text: '# Project\nClean text.\n' },
   ]);
   assert.notEqual(changed.digest, a.digest);
+  assert.equal(recomputeDigest(changed), changed.digest);
+});
+
+test('615 unparsable structured surfaces are unscanned and not counted as scanned', () => {
+  const diagnostic = diagnoseAgentShieldFiles([
+    { path: 'CLAUDE.md', text: '# Project\nClean text.\n' },
+    { path: '.claude/settings.json', text: '{broken json' },
+    { path: '.mcp.json', text: '{broken too' },
+  ]);
+  assert.deepEqual(diagnostic.unscanned,
+    ['.claude/settings.json', '.mcp.json']);
+  assert.equal(diagnostic.filesScanned, 1,
+    'only the actually diagnosed CLAUDE.md counts as scanned');
+  assert.deepEqual(diagnostic.findings, []);
+  assert.equal(recomputeDigest(diagnostic), diagnostic.digest);
 });
 
 // --- zero automatic ECC execution ----------------------------------------
@@ -222,14 +249,66 @@ test('615 doctor stays green on a freshly generated fixture', () => {
   } finally { cleanup(dir); }
 });
 
-test('615 doctor reports unparsable settings as unscanned, not guessed', () => {
+test('615 doctor reports unparsable settings as unscanned warning, not green, not guessed', () => {
   const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
+    const clean = agentShieldCheck(doctor(ctx));
+    assert.ok(clean);
+    assert.equal(clean.ok, true);
     writeFile(dir, '.claude/settings.json', '{broken json');
-    const check = agentShieldCheck(doctor(ctx));
+    const report = doctor(ctx);
+    const check = agentShieldCheck(report);
     assert.ok(check);
-    assert.equal(check.ok, true);
+    assert.equal(check.ok, false,
+      'a corrupt surface must never render as a clean scan');
+    assert.equal(check.severity, 'warning',
+      'unscanned surfaces are diagnostic evidence, never a gate');
+    assert.deepEqual(check.findings, []);
     assert.deepEqual(check.unscanned, ['.claude/settings.json']);
+    assert.equal(check.filesScanned, clean.filesScanned,
+      'an unparseable surface must not be counted as scanned '
+      + '(the mini fixture ships no settings.json, so the real '
+      + 'scanned count is unchanged by adding the corrupt surface)');
+    assert.match(check.detail,
+      new RegExp(`${check.filesScanned} scanned file\\(s\\), but `
+        + '1 unscanned surface\\(s\\) could not be diagnosed'));
+    assert.equal(report.summary.failures,
+      report.checks.filter((c) => !c.ok && c.name !== 'agentshield-diagnostic'
+        && c.severity !== 'warning').length,
+      'an unscanned surface must not increment summary.failures');
+  } finally { cleanup(dir); }
+});
+
+test('615 doctor combines findings and unscanned counts in one warning detail', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  try {
+    const clean = agentShieldCheck(doctor(ctx));
+    assert.ok(clean);
+    assert.equal(clean.ok, true);
+    writeFile(dir, 'CLAUDE.md', '# P\nHello\u200bWorld\n');
+    writeFile(dir, '.claude/settings.json', '{broken json');
+    const report = doctor(ctx);
+    const check = agentShieldCheck(report);
+    assert.ok(check);
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, 'warning',
+      'findings plus unscanned surfaces stay warning severity');
+    assert.ok(check.findings.some(
+      (f) => f.rule === 'hidden-unicode'),
+    'the CLAUDE.md finding is still reported');
+    assert.deepEqual(check.unscanned, ['.claude/settings.json']);
+    assert.equal(check.filesScanned, clean.filesScanned,
+      'the corrupt settings surface is not counted as scanned '
+      + '(the mini fixture ships no settings.json, so the real '
+      + 'scanned count is unchanged)');
+    assert.match(check.detail,
+      /finding\(s\) across \d+ scanned file\(s\) \(diagnostic only; /);
+    assert.match(check.detail,
+      /; 1 unscanned surface\(s\) could not be diagnosed: \.claude\/settings\.json/);
+    assert.equal(report.summary.failures,
+      report.checks.filter((c) => !c.ok && c.name !== 'agentshield-diagnostic'
+        && c.severity !== 'warning').length,
+      'findings plus unscanned surfaces must not increment summary.failures');
   } finally { cleanup(dir); }
 });
 
