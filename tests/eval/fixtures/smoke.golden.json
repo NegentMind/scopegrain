@@ -1055,7 +1055,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 42,
+          "ok": 43,
           "warnings": 0,
           "failures": 0
         },
@@ -1265,6 +1265,18 @@
           {
             "name": "viewer-build",
             "detail": "<VOLATILE>"
+          },
+          {
+            "name": "agentshield-diagnostic",
+            "ok": true,
+            "detail": "no AgentShield-pattern findings across 1 scanned file(s); read-only diagnostic, not a gate",
+            "findings": [],
+            "unscanned": [],
+            "truncated": false,
+            "filesScanned": 1,
+            "digest": "<SHA256>",
+            "mode": "read-only",
+            "executesEcc": false
           },
           {
             "name": "verification-evidence",
