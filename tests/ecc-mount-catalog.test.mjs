@@ -385,6 +385,28 @@ test('duplicates fail closed with deterministic precedence (snapshot > bundle, k
   }, layered), (e) => e.code === 'HASH_MISMATCH');
 });
 
+test('569-R2: bare id colliding with a snapshot alias of another kind fails closed', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  dirs.push(dir);
+  // Mini fixture alias: command/pipeline -> plan-work. A generic
+  // skill/pipeline pack passes the same-kind checks (no skill entry,
+  // no skill alias) but its bare id 'pipeline' is held by the command
+  // alias — mounting it would collide at host projection, where
+  // commands project as skills. The alias must count in the bare-id
+  // index; namespaced ids (ecc-pipeline) stay unaffected (covered by
+  // the packEccSnapshot test below).
+  genericInstall(ctx, dir, { bundleId: 'pkg-pipe-skill',
+    entryId: 'pipeline', kind: 'skill', body: '# pipeline skill\n' });
+  assert.throws(() => mountBundle(ctx, 'pkg-pipe-skill'), (e) => {
+    assert.equal(e.code, 'CATALOG_DUPLICATE');
+    assert.match(e.message, /bare id 'pipeline' already exists as command\/pipeline/);
+    return true;
+  });
+  assert.deepEqual(loadMounted(ctx).entries, [],
+    'nothing from the refused pack is persisted');
+  assert.ok(loadWorkspaceCatalog(ctx).byKey.has('command/plan-work'));
+});
+
 test('packEccSnapshot namespaces against the live workspace catalog so packs actually mount (565 precedence)', () => {
   const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   dirs.push(dir);
@@ -481,4 +503,228 @@ test('doctor audits mounted ECC bundles in the dist journal, signals pin upgrade
     (c) => c.name === 'mounted-bundles');
   assert.equal(checkTampered.ok, false);
   assert.match(checkTampered.detail, /diverges from/);
+});
+
+test('569-R1: manifest omission and planted files fail closed at mount, prior state intact', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  dirs.push(dir);
+  const root = eccTree({
+    'agents/alpha.md': agentMd('alpha'),
+    'skills/beta/SKILL.md': skillMd('beta'),
+    'skills/beta/references/note.md': '# Note\n',
+  });
+  const done = packEccSnapshot(ctx,
+    { sourceRoot: root, pinnedSha: PIN_A, apply: true });
+  const installPack = (packId) => {
+    const pack = done.packs.find((p) => p.id === packId);
+    const bundleDoc = JSON.parse(fs.readFileSync(
+      path.join(dir, pack.bundle), 'utf8'));
+    installBundle(ctx, bundleDoc,
+      [{ uri: `file://${pack.catalog}` }], { apply: true });
+  };
+  installPack('ecc-agent');
+  installPack('ecc-skill');
+  mountBundle(ctx, 'ecc-agent');
+  const priorMounted = loadMounted(ctx).entries;
+  assert.equal(priorMounted.length, 1);
+
+  const supportRel = '.scopegrain/bundles/ecc-skill/beta/references/note.md';
+  const supportAbs = path.join(dir, supportRel);
+  const provRel = '.scopegrain/bundles/ecc-skill/provenance.json';
+  const provAbs = path.join(dir, provRel);
+  const cleanSupport = fs.readFileSync(supportAbs, 'utf8');
+  const cleanProv = fs.readFileSync(provAbs, 'utf8');
+  const journalBefore = readDistJournal(ctx).entries.length;
+
+  // (a) Support record deleted from provenance.files AND the support
+  // replaced with credential-shaped material: the manifest no longer
+  // enumerates the payload, so the on-disk inventory (task 569-R1)
+  // must refuse the mount before anything is scanned or persisted —
+  // the secret bytes escape neither into the catalog nor the error.
+  const tampered = ['api', '_key'].join('')
+    + ' = "' + 'x'.repeat(24) + '"\n';
+  fs.writeFileSync(supportAbs, tampered);
+  const provOmit = JSON.parse(cleanProv);
+  provOmit.files = provOmit.files.filter(
+    (f) => !f.rel.endsWith('references/note.md'));
+  writeJson(dir, provRel, provOmit);
+  assert.throws(() => mountBundle(ctx, 'ecc-skill'), (e) => {
+    assert.equal(e.code, 'MALFORMED');
+    assert.match(e.message, /unlisted file/);
+    assert.match(e.message, /note\.md/);
+    assert.ok(!e.message.includes('xxxx'),
+      'the unlisted bytes must not leak into the error');
+    return true;
+  });
+  assert.deepEqual(loadMounted(ctx).entries, priorMounted);
+  assert.equal(readDistJournal(ctx).entries.length, journalBefore,
+    'a refused mount appends nothing to the dist journal');
+
+  // Restoring the clean bytes + manifest mounts again (positive
+  // control), then unmounting restores the prior state.
+  fs.writeFileSync(supportAbs, cleanSupport);
+  fs.writeFileSync(provAbs, cleanProv);
+  mountBundle(ctx, 'ecc-skill');
+  assert.equal(loadMounted(ctx).entries.length, 2);
+  unmountBundle(ctx, 'ecc-skill');
+  assert.deepEqual(loadMounted(ctx).entries, priorMounted);
+
+  // (b) A clean extra file planted in the bundle dir is equally
+  // unlisted: inventory equality refuses the remount even though the
+  // planted bytes carry no secret pattern.
+  const plantedAbs = path.join(dir,
+    '.scopegrain/bundles/ecc-skill/beta/planted.txt');
+  fs.writeFileSync(plantedAbs, '# planted\n');
+  assert.throws(() => mountBundle(ctx, 'ecc-skill'), (e) => {
+    assert.equal(e.code, 'MALFORMED');
+    assert.match(e.message, /unlisted file/);
+    assert.match(e.message, /planted\.txt/);
+    return true;
+  });
+  assert.deepEqual(loadMounted(ctx).entries, priorMounted);
+  fs.unlinkSync(plantedAbs);
+  mountBundle(ctx, 'ecc-skill');
+  assert.equal(loadMounted(ctx).entries.length, 2,
+    'removing the plant restores mountability');
+});
+
+test('569-R3: re-blessed provenance blocks mount and doctor reports the anchor divergence', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  dirs.push(dir);
+  const root = eccTree({
+    'agents/alpha.md': agentMd('alpha'),
+    'skills/beta/SKILL.md': skillMd('beta'),
+    'skills/beta/references/note.md': '# Note\n',
+  });
+  const done = packEccSnapshot(ctx,
+    { sourceRoot: root, pinnedSha: PIN_A, apply: true });
+  const installPack = (packId) => {
+    const pack = done.packs.find((p) => p.id === packId);
+    const bundleDoc = JSON.parse(fs.readFileSync(
+      path.join(dir, pack.bundle), 'utf8'));
+    installBundle(ctx, bundleDoc,
+      [{ uri: `file://${pack.catalog}` }], { apply: true });
+  };
+  installPack('ecc-agent');
+  installPack('ecc-skill');
+  mountBundle(ctx, 'ecc-agent');
+  const priorMounted = loadMounted(ctx).entries;
+
+  const supportRel = '.scopegrain/bundles/ecc-skill/beta/references/note.md';
+  const supportAbs = path.join(dir, supportRel);
+  const provRel = '.scopegrain/bundles/ecc-skill/provenance.json';
+  const provAbs = path.join(dir, provRel);
+  const cleanSupport = fs.readFileSync(supportAbs, 'utf8');
+  const cleanProv = fs.readFileSync(provAbs, 'utf8');
+  const journalBefore = readDistJournal(ctx).entries.length;
+
+  // Clean-but-different support bytes, re-blessed by editing the
+  // provenance hash to match: the rescan passes (hash + secret gate
+  // both clean), so only the dist-journal bundle-install CAS anchor
+  // over the provenance bytes can stop the mount (task 569-R3).
+  const drifted = '# Note v2 (clean but different)\n';
+  const blessDrift = () => {
+    fs.writeFileSync(supportAbs, drifted);
+    const prov = JSON.parse(cleanProv);
+    const rec = prov.files.find((f) => f.rel.endsWith('references/note.md'));
+    assert.ok(rec);
+    rec.sha256 = shaOf(drifted);
+    writeJson(dir, provRel, prov);
+  };
+  blessDrift();
+  assert.throws(() => mountBundle(ctx, 'ecc-skill'), (e) => {
+    assert.equal(e.code, 'HASH_MISMATCH');
+    assert.match(e.message, /provenance\.json bytes diverge/);
+    assert.match(e.message, /bundle-install anchor/);
+    return true;
+  });
+  assert.deepEqual(loadMounted(ctx).entries, priorMounted);
+  assert.equal(readDistJournal(ctx).entries.length, journalBefore,
+    'a refused mount appends nothing to the dist journal');
+
+  // Doctor phase: mount the clean pack, then drift + re-bless again —
+  // the mounted-bundles audit must report the anchor divergence
+  // instead of staying green on the edited provenance.
+  fs.writeFileSync(supportAbs, cleanSupport);
+  fs.writeFileSync(provAbs, cleanProv);
+  mountBundle(ctx, 'ecc-skill');
+  assert.equal(loadMounted(ctx).entries.length, 2);
+  blessDrift();
+  const doctor = runDoctor(ctx, { installRoot: lifecycleInstallRoot() });
+  const check = doctor.checks.find((c) => c.name === 'mounted-bundles');
+  assert.ok(check, 'mounted-bundles check exists');
+  assert.equal(check.ok, false);
+  assert.match(check.detail, /provenance anchor: HASH_MISMATCH/);
+  assert.match(check.detail, /bundle-install anchor/);
+});
+
+test('569-R3: mount without a bundle-install journal anchor fails closed', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  dirs.push(dir);
+  // Hand-built bundle (no installBundle ran for this id, so the dist
+  // journal holds no bundle-install anchor for its rel): bytes and
+  // manifest agree, rescan passes — the missing anchor alone refuses.
+  const body = '# noanchor skill\n';
+  const sha = shaOf(body);
+  const dirRel = '.scopegrain/bundles/pkg-noanchor';
+  fs.mkdirSync(path.join(dir, dirRel), { recursive: true });
+  fs.writeFileSync(path.join(dir, `${dirRel}/noanchor`), body);
+  writeJson(dir, `${dirRel}/provenance.json`, {
+    schemaVersion: 1, id: 'pkg-noanchor', version: '1.0.0',
+    requires: [], contributes: [],
+    entries: [{ id: 'noanchor', kind: 'skill', file: 'noanchor',
+      sha256: sha }],
+    files: [{ rel: `${dirRel}/noanchor`, sha256: sha }],
+  });
+  assert.throws(() => mountBundle(ctx, 'pkg-noanchor'), (e) => {
+    assert.equal(e.code, 'MALFORMED');
+    assert.match(e.message, /no dist-journal bundle-install anchor/);
+    return true;
+  });
+  assert.deepEqual(loadMounted(ctx).entries, []);
+  assert.equal(loadWorkspaceCatalog(ctx).mounted, 0);
+});
+
+test('569-R3: pin deleted from provenance makes doctor mounted-bundles non-green', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  dirs.push(dir);
+  packInstallMount(ctx, dir, plainTree(), PIN_A);
+  const doctor = () => runDoctor(ctx,
+    { installRoot: lifecycleInstallRoot() });
+  const before = doctor().checks.find((c) => c.name === 'mounted-bundles');
+  assert.equal(before.ok, true, before.detail);
+
+  const provRel = '.scopegrain/bundles/ecc-skill/provenance.json';
+  const prov = JSON.parse(fs.readFileSync(path.join(dir, provRel), 'utf8'));
+  delete prov.source;
+  writeJson(dir, provRel, prov);
+  const check = doctor().checks.find((c) => c.name === 'mounted-bundles');
+  assert.equal(check.ok, false);
+  assert.match(check.detail, /no pin declared/);
+  assert.match(check.detail, /provenance anchor/);
+});
+
+test('569-R3: pin deleted from the journal bundle-mount record makes doctor non-green', () => {
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
+  dirs.push(dir);
+  packInstallMount(ctx, dir, plainTree(), PIN_A);
+  const doctor = () => runDoctor(ctx,
+    { installRoot: lifecycleInstallRoot() });
+  assert.equal(doctor().checks.find(
+    (c) => c.name === 'mounted-bundles').ok, true);
+
+  const journalAbs = path.join(dir, ctx.configDir, 'dist-journal.jsonl');
+  const lines = fs.readFileSync(journalAbs, 'utf8')
+    .split('\n').filter((x) => x.trim()).map((x) => JSON.parse(x));
+  for (const e of lines) {
+    if (e.op === 'bundle-mount' && e.id === 'ecc-skill') {
+      delete e.sourcePin;
+    }
+  }
+  fs.writeFileSync(journalAbs,
+    lines.map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const check = doctor().checks.find((c) => c.name === 'mounted-bundles');
+  assert.equal(check.ok, false);
+  assert.match(check.detail, new RegExp(
+    `dist-journal mount sourcePin absent diverges from provenance pin ${PIN_A}`));
 });

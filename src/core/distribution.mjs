@@ -1581,16 +1581,124 @@ export function loadProvenance(ctx, bundleId) {
   return JSON.parse(decodeUtf8Strict(l.content, 'MALFORMED', rel));
 }
 
+function bundleProvenanceRel(ctx, bundleId) {
+  return configRel(ctx, `bundles/${bundleId}/provenance.json`);
+}
+
+// The install-time CAS anchor (task 569-R3): installBundle journals
+// the sha256 of the provenance.json bytes (op bundle-install) — the
+// anchor for the whole pack, because provenance carries every file
+// hash and the source pin. Editing provenance to bless drifted bytes
+// changes its hash, so mount and doctor both verify the live bytes
+// against the NEWEST bundle-install anchor for that exact rel in the
+// dist journal. No anchor in the retained (bounded, compactable)
+// journal fails closed (MALFORMED): an unanchored provenance is not
+// auditable, and silently mounting it would re-open the re-bless
+// bypass. A malformed or divergent anchor sha is HASH_MISMATCH.
+export function verifyBundleProvenanceAnchor(ctx, bundleId,
+    journal = null) {
+  assertSafeId(bundleId, 'bundle id');
+  const rel = bundleProvenanceRel(ctx, bundleId);
+  const abs = resolveInside(ctx.projectRoot, rel, 'bundle provenance');
+  const st = lstatOrNull(abs);
+  if (!st || st.isSymbolicLink() || !st.isFile()) {
+    throw err('NOT_FOUND', `bundle '${bundleId}' is not installed`);
+  }
+  const l = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  if (l.exceeded) throw err('DOCUMENT_TOO_LARGE', rel);
+  const sha256 = sha256Buf(l.content);
+  const trail = journal ?? readDistJournal(ctx);
+  const anchor = [...trail.entries].reverse().find(
+    (e) => e.op === 'bundle-install' && e.id === bundleId && e.rel === rel);
+  if (!anchor) {
+    throw err('MALFORMED',
+      `bundle '${bundleId}' provenance.json has no dist-journal `
+      + 'bundle-install anchor; refusing an unanchored pack (task 569)');
+  }
+  if (typeof anchor.newSha256 !== 'string' || !SHA_RE.test(anchor.newSha256)
+      || anchor.newSha256 !== sha256) {
+    throw err('HASH_MISMATCH',
+      `bundle '${bundleId}' provenance.json bytes diverge from the `
+      + 'dist-journal bundle-install anchor');
+  }
+  return Object.freeze({ rel, sha256, anchor });
+}
+
+// Bounded on-disk inventory of a bundle dir (task 569-R1): walk real
+// directories only — symlinks and non-regular entries fail closed,
+// never followed — under the same count/depth bounds install used
+// (payload cap plus provenance.json itself). Returns absolute paths
+// of every regular file actually present.
+function listBundleDiskFiles(ctx, bundleId, bundleAbs) {
+  const out = [];
+  const shownRel = (abs) => path.relative(ctx.projectRoot, abs)
+    .split(path.sep).join('/');
+  const walk = (dirAbs, depth) => {
+    if (depth > MAX_BUNDLE_DEPTH) {
+      throw err('MALFORMED',
+        `bundle '${bundleId}' directory exceeds depth `
+        + `${MAX_BUNDLE_DEPTH}: ${shownRel(dirAbs)}`);
+    }
+    let names;
+    try {
+      names = fs.readdirSync(dirAbs).sort();
+    } catch (e) {
+      if (e.code === 'ENOENT') {
+        throw err('NOT_FOUND', `bundle '${bundleId}' directory missing`);
+      }
+      throw e;
+    }
+    for (const name of names) {
+      const abs = path.join(dirAbs, name);
+      const st = lstatOrNull(abs);
+      if (!st) {
+        throw err('MALFORMED',
+          `bundle '${bundleId}' file vanished during scan: ${shownRel(abs)}`);
+      }
+      if (st.isSymbolicLink()) {
+        throw err('MALFORMED',
+          `bundle '${bundleId}' contains a link: ${shownRel(abs)}`);
+      }
+      if (st.isDirectory()) {
+        walk(abs, depth + 1);
+        continue;
+      }
+      if (!st.isFile()) {
+        throw err('MALFORMED',
+          `bundle '${bundleId}' contains a non-regular file: `
+          + shownRel(abs));
+      }
+      out.push(abs);
+      if (out.length > MAX_BUNDLE_FILES + 1) {
+        throw err('MALFORMED',
+          `bundle '${bundleId}' directory exceeds the installed-file `
+          + `bound: ${shownRel(abs)}`);
+      }
+    }
+  };
+  walk(bundleAbs, 0);
+  return out;
+}
+
 // Re-verify and re-screen EVERY installed file of a bundle before it
 // can mount (tasks 569 + 616-R1): provenance.files is the install-time
 // manifest covering main files AND support pieces of directory
 // entries, so a support file tampered with after install — or a
 // provenance edited to bless tampered bytes — still fails closed
 // here, before saveMounted, with the same tag-only secret gate
-// install used. An absent/malformed files manifest, a record escaping
-// the bundle dir, a missing file or a sha mismatch all refuse the
-// mount, and every mountable entry's main file must be covered by
-// the manifest. Returns the number of files scanned.
+// install used. The manifest alone is never trusted as the inventory
+// (task 569-R1): the bundle directory is walked (bounded, links
+// refused) and the on-disk regular-file set must equal
+// provenance.files ∪ {provenance.json} — installBundle writes exactly
+// the payload files plus provenance.json (tmp staging is renamed away
+// under the lock), so any other regular file is unlisted by
+// construction. Deleting a support record from the manifest while
+// replacing the support on disk, or planting an extra file in the
+// bundle dir, therefore fails closed (MALFORMED) instead of escaping
+// the re-screen. An absent/malformed files manifest, a record
+// escaping the bundle dir, a missing file or a sha mismatch all
+// refuse the mount, and every mountable entry's main file must be
+// covered by the manifest. Returns the number of files scanned.
 function rescanBundleFiles(ctx, bundleId, prov, typed, limits) {
   if (!Array.isArray(prov.files)) {
     throw err('MALFORMED',
@@ -1606,6 +1714,7 @@ function rescanBundleFiles(ctx, bundleId, prov, typed, limits) {
   const bundleAbs = resolveInside(ctx.projectRoot,
     configRel(ctx, `bundles/${bundleId}`), 'bundle dir');
   const covered = new Set();
+  const records = [];
   for (const f of prov.files) {
     if (f === null || typeof f !== 'object'
         || typeof f.rel !== 'string' || f.rel === ''
@@ -1618,15 +1727,47 @@ function rescanBundleFiles(ctx, bundleId, prov, typed, limits) {
       throw err('MALFORMED',
         `provenance file outside bundle dir: ${f.rel}`);
     }
-    const fst = lstatOrNull(abs);
-    if (!fst || fst.isSymbolicLink() || !fst.isFile()) {
-      throw err('NOT_FOUND', `bundle file missing: ${f.rel}`);
-    }
-    if (sha256File(abs, limits.maxDocumentBytes) !== f.sha256) {
-      throw err('HASH_MISMATCH', `bundle file diverged: ${f.rel}`);
-    }
-    assertPackSecretClean(abs, f.rel, limits);
+    records.push({ rel: f.rel, abs, sha256: f.sha256 });
     covered.add(abs);
+  }
+  // Disk-set equality (task 569-R1): every regular file in the bundle
+  // dir must be listed in provenance.files, and every listed file (and
+  // provenance.json itself) must be present. An unlisted regular file
+  // is an unscanned payload path; a listed-but-absent record means the
+  // manifest no longer describes the bytes that would mount. Both are
+  // MALFORMED, before any hash/secret verdict and before saveMounted.
+  const provAbs = resolveInside(ctx.projectRoot,
+    bundleProvenanceRel(ctx, bundleId), 'bundle provenance');
+  const expected = new Set(covered);
+  expected.add(provAbs);
+  const shownRel = (abs) => path.relative(ctx.projectRoot, abs)
+    .split(path.sep).join('/');
+  const onDisk = listBundleDiskFiles(ctx, bundleId, bundleAbs);
+  const diskSet = new Set(onDisk);
+  for (const abs of onDisk) {
+    if (!expected.has(abs)) {
+      throw err('MALFORMED',
+        `bundle '${bundleId}' contains unlisted file: ${shownRel(abs)}; `
+        + 'the on-disk set must equal provenance.files plus '
+        + 'provenance.json');
+    }
+  }
+  for (const abs of expected) {
+    if (!diskSet.has(abs)) {
+      throw err('MALFORMED',
+        `bundle '${bundleId}' provenance lists a file absent on disk: `
+        + shownRel(abs));
+    }
+  }
+  for (const rec of records) {
+    const fst = lstatOrNull(rec.abs);
+    if (!fst || fst.isSymbolicLink() || !fst.isFile()) {
+      throw err('NOT_FOUND', `bundle file missing: ${rec.rel}`);
+    }
+    if (sha256File(rec.abs, limits.maxDocumentBytes) !== rec.sha256) {
+      throw err('HASH_MISMATCH', `bundle file diverged: ${rec.rel}`);
+    }
+    assertPackSecretClean(rec.abs, rec.rel, limits);
   }
   for (const e of mountable) {
     const abs = resolveInside(ctx.projectRoot,
@@ -1648,7 +1789,8 @@ function rescanBundleFiles(ctx, bundleId, prov, typed, limits) {
 // silently dropped. Precedence is fail-closed and deterministic: the
 // snapshot (and other bundles' mounts) keep their ids — a same-kind
 // collision, a same-kind alias shadow, or a bare id already taken in
-// ANOTHER kind is CATALOG_DUPLICATE, never a silent overwrite — while
+// ANOTHER kind (by an entry OR by a snapshot alias of another kind,
+// task 569-R2) is CATALOG_DUPLICATE, never a silent overwrite — while
 // re-mounting THIS bundle's own entry refreshes it in place. The
 // cross-kind bare-id rule (task 569) exists because host projection
 // flattens kinds (commands project as skills on several hosts), so
@@ -1686,17 +1828,26 @@ export function mountBundle(ctx, bundleId) {
     // against provenance.files and re-screened here, before anything
     // is written — a pack whose bytes drifted after install, or whose
     // provenance was edited to match drifted bytes, cannot mount.
+    // The rescan runs first so its HASH_MISMATCH/SECRET verdicts keep
+    // precedence; the provenance CAS anchor then closes the remaining
+    // re-bless case — clean-but-different bytes whose hashes were
+    // edited into provenance pass the rescan, but the edited
+    // provenance.json bytes no longer match the dist-journal
+    // bundle-install anchor (task 569-R3). No anchor in the retained
+    // journal is MALFORMED, fail closed.
     // (After the snapshot load so an already-mounted tampered entry
     // still surfaces RESOURCE_INTEGRITY_MISMATCH from the catalog
     // loader, the established mount-remount contract.)
     const filesScanned = rescanBundleFiles(ctx, bundleId, prov, typed,
       limits);
+    verifyBundleProvenanceAnchor(ctx, bundleId);
     const unmounted = [];
     const addedPaths = new Set();
     const newEntries = [];
-    // Bare-id index over everything already catalogued (snapshot,
-    // prior mounts, local overlay) plus entries added by this mount:
-    // bare id (lowercased) -> Map(kind -> id as catalogued).
+    // Bare-id index over everything already catalogued (snapshot
+    // entries and aliases, prior mounts, local overlay) plus entries
+    // added by this mount: bare id (lowercased) -> Map(kind -> id as
+    // catalogued).
     const bareKinds = new Map();
     const indexBare = (x) => {
       const bare = String(x.id).toLowerCase();
@@ -1704,6 +1855,14 @@ export function mountBundle(ctx, bundleId) {
       bareKinds.get(bare).set(x.kind, x.id);
     };
     for (const x of snapshot.entries) indexBare(x);
+    // Snapshot aliases hold bare ids too (task 569-R2): a native
+    // command alias pipeline->plan-work occupies bare 'pipeline' in
+    // kind command, so a mounted skill/pipeline must fail closed as a
+    // cross-kind bare-id collision instead of colliding with the
+    // alias at host projection (commands project as skills). Bare ids
+    // are matched whole: namespaced ids (ecc-pipeline) never clash
+    // with the bare alias they were namespaced away from.
+    for (const a of snapshot.aliases ?? []) indexBare(a);
     for (const e of typed) {
       const key = `${e.kind}/${e.id}`.toLowerCase();
       if (typeof e.file !== 'string') {

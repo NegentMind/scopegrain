@@ -83,16 +83,28 @@ pin (`source.pinnedSha`), which install records in bundle provenance
 and the dist journal (`sourcePin` beside the CAS sha256 anchors) and
 mount records per mounted entry. `mountBundle` re-hashes and
 re-screens **every** installed file -- mains and support pieces alike,
-per `provenance.files` -- before persisting anything; a tampered
-support file, or a provenance edited to bless one, fails closed with
-the previous mounted state untouched. Precedence is fail-closed:
+per `provenance.files` -- before persisting anything, and the bundle
+directory itself is inventoried: the on-disk regular-file set must
+equal `provenance.files` plus `provenance.json`, so a support record
+deleted from the manifest while the support is replaced on disk, or
+an extra file planted in the bundle dir, fails closed instead of
+escaping the re-screen. The live `provenance.json` bytes must also
+match the newest `bundle-install` CAS anchor recorded for that file
+in the dist journal (no retained anchor fails closed), so a
+provenance edited to bless drifted clean bytes cannot mount; a
+tampered support file likewise fails closed with the previous
+mounted state untouched. Precedence is fail-closed:
 snapshot and other bundles keep their ids (`CATALOG_DUPLICATE` on
 same-kind collisions, alias shadowing, and cross-domain bare-id
-collisions -- the first mount wins a bare id across kinds, because
+collisions -- including bare ids held by a snapshot alias of another
+kind; the first mount wins a bare id across kinds, because
 host projection flattens kinds), while re-mounting a bundle's own
 entries refreshes them in place. Doctor's `mounted-bundles` check
-audits the mounted layer against provenance and the dist-journal
-chain, and reports a warning-level upgrade signal when the staged
+audits the mounted layer against provenance (including the
+bundle-install anchor above and symmetric source-pin agreement
+across provenance, mounted entries and the journal mount/install
+records) and the dist-journal chain, and reports a warning-level
+upgrade signal when the staged
 `ecc-packs/manifest.json` pin differs from a mounted bundle's pin;
 host support tiers are never upgraded by mounting or by CLI presence
 (`supported` remains only the native-pilot classification).
