@@ -372,7 +372,7 @@ export function TasksView() {
                 </Button>
               </EmptyBox>
             ) : (
-              <EmptyBox>{t('tasks.empty')}</EmptyBox>
+              <EmptyBox hint={t('tasks.emptyHint')}>{t('tasks.empty')}</EmptyBox>
             )
           ) : (
             <ScrollArea className="w-full">

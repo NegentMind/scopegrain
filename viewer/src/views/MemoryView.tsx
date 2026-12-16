@@ -58,8 +58,6 @@ export function MemoryView() {
     `memory:${log}:${tail}:${archives ? 'arch' : 'live'}`,
   );
 
-  if (loading) return <ListSkeleton />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
   const entries = data?.entries ?? [];
   const malformed = data?.malformed ?? [];
 
@@ -90,7 +88,7 @@ export function MemoryView() {
           >
             {LOGS.map((l) => (
               <ToggleGroupItem key={l} value={l}>
-                {l}
+                {t(`memory.log.${l}`)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -123,8 +121,12 @@ export function MemoryView() {
         </div>
       </CardHeader>
       <CardContent>
-        {entries.length === 0 ? (
-          <EmptyBox>{t('memory.empty')}</EmptyBox>
+        {loading ? (
+          <ListSkeleton />
+        ) : error ? (
+          <ErrorBox error={error} onRetry={reload} />
+        ) : entries.length === 0 ? (
+          <EmptyBox hint={t('memory.emptyHint')}>{t('memory.empty')}</EmptyBox>
         ) : goalsView ? (
           <GoalsTable entries={entries} locale={locale} />
         ) : (

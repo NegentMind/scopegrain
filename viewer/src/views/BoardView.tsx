@@ -153,7 +153,7 @@ export function BoardView() {
         ) : list.error && !list.hasLoaded ? (
           <ErrorBox error={list.error} onRetry={list.reload} />
         ) : all.length === 0 && list.malformed.length === 0 ? (
-          <EmptyBox>{t('tasks.empty')}</EmptyBox>
+          <EmptyBox hint={t('board.emptyHint')}>{t('tasks.empty')}</EmptyBox>
         ) : (
           <div className="flex gap-3 overflow-x-auto pb-2">
             {columns.map((column) => {

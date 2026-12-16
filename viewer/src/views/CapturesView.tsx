@@ -283,9 +283,9 @@ export function CapturesView() {
           ) : list.error && captures.length === 0 ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : captures.length === 0 ? (
-            <EmptyBox>{t('captures.empty')}</EmptyBox>
+            <EmptyBox hint={t('captures.emptyHint')}>{t('captures.empty')}</EmptyBox>
           ) : filteredCaptures.length === 0 ? (
-            <EmptyBox>{t('captures.noCategoryMatch')}</EmptyBox>
+            <EmptyBox hint={t('captures.noCategoryHint')}>{t('captures.noCategoryMatch')}</EmptyBox>
           ) : (
             <Table>
               <TableHeader>

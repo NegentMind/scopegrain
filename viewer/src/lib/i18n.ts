@@ -141,7 +141,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'captures.titleSingular': 'Capture',
     'captures.allCategories': 'All categories',
     'captures.noCategoryMatch': 'No captures in this category.',
-    'captures.proof': 'Proof',
+    'captures.proof': 'Ownership',
     'captures.category': 'Category',
     'captures.summary': 'Summary',
     'captures.provenance': 'Provenance',
@@ -258,7 +258,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'artifacts.kind': 'Kind',
     'captures.empty': 'No captures recorded.',
     'captures.description':
-      'Typed notes with journal-proved ownership. proved = sidecar + committed two-event operation + current bytes match snapshot; drifted = current source differs from its snapshot.',
+      'Notes with ownership checked against the journal. Verified: sidecar plus a confirmed two-event operation and current bytes matching the snapshot. Drifted: the current source differs from its snapshot.',
     'captures.unreadable': 'unreadable',
     'workspace.methodology': 'methodology',
     'workspace.locale': 'locale',
@@ -572,13 +572,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.graph.desc':
       'Dependency graph between recorded tasks.',
     'nav.journal.desc':
-      'Hash-chained journal: prepared and committed operations with their events.',
+      'The journal: prepared and confirmed operations with their events.',
     'nav.artifacts.desc':
       'Formal artifacts by kind: specs, designs, reports, decisions and more.',
     'nav.captures.desc':
-      'Typed notes with journal-verified provenance and drift detection.',
+      'Notes with ownership verified against the journal, including drift detection.',
     'nav.memory.desc':
-      'Operational worklogs: lessons, outcomes, progress, activity and goals.',
+      'Work records: lessons, outcomes, progress, activity and goals.',
     'nav.goals.desc': 'Recorded project goals and their linked tasks.',
     'nav.sessions.desc':
       'Bounded agent sessions with resumable handoff context.',
@@ -671,7 +671,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'memory.ref': 'Reference',
     'memory.task': 'Task',
     'memory.outcome': 'Outcome',
-    'memory.skills': 'Skills',
+    'memory.skills': 'Capacidades',
     'memory.action': 'Action',
     'state.PLAN': 'To do',
     'state.ACT': 'Active',
@@ -791,7 +791,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'common.warn': 'warn',
     'common.fail': 'fail',
     'journal.desc':
-      'Create-only record operations; committed / prepared / abandoned.',
+      'Create-only record operations: confirmed, prepared or abandoned.',
     'journal.recovery': 'Recovery receipt',
     'nav.state': 'State',
     'nav.state.desc':
@@ -893,6 +893,18 @@ const DICT: Record<Locale, Record<string, string>> = {
     'summary.recentActivity': 'Recent activity',
     'summary.noActivity': 'No recent activity recorded.',
     'summary.openNote': 'Open = not closed or abandoned.',
+    'tasks.emptyHint': 'New tasks appear here as soon as they are recorded.',
+    'board.emptyHint': 'Tasks appear here grouped by state once any are recorded.',
+    'journal.emptyHint': 'Operations appear here once the workspace is enrolled and the first one commits.',
+    'journal.pendingHint': 'Nothing waiting: the journal is up to date.',
+    'memory.emptyHint': 'Entries appear here when a lesson, outcome or activity is recorded.',
+    'captures.emptyHint': 'Captures appear here once the first note is recorded.',
+    'captures.noCategoryHint': 'Change the category filter above to see other captures.',
+    'memory.log.lessons': 'Lessons',
+    'memory.log.outcomes': 'Outcomes',
+    'memory.log.progress': 'Progress',
+    'memory.log.activity': 'Activity',
+    'memory.log.goals': 'Goals',
   },
   es: {
     'app.title': 'Visor de Scopegrain',
@@ -971,7 +983,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'captures.titleSingular': 'Captura',
     'captures.allCategories': 'Todas las categorías',
     'captures.noCategoryMatch': 'Sin capturas en esta categoría.',
-    'captures.proof': 'Prueba',
+    'captures.proof': 'Propiedad',
     'captures.category': 'Categoría',
     'captures.summary': 'Resumen',
     'captures.provenance': 'Procedencia',
@@ -1079,16 +1091,16 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.records': 'Registros',
     'journal.seq': 'seq',
     'journal.sha256': 'sha256',
-    'journal.snapshotShow': 'Ver snapshot',
-    'journal.snapshotHide': 'Ocultar snapshot',
-    'journal.snapshotTruncated': 'Contenido del snapshot truncado',
-    'journal.snapshotFailed': 'No se pudo cargar el contenido del snapshot.',
+    'journal.snapshotShow': 'Ver instantánea',
+    'journal.snapshotHide': 'Ocultar instantánea',
+    'journal.snapshotTruncated': 'Contenido de la instantánea truncado',
+    'journal.snapshotFailed': 'No se pudo cargar el contenido de la instantánea.',
     'artifacts.empty': 'Sin artefactos de este tipo.',
     'artifacts.selectPrompt': 'Selecciona un artefacto para inspeccionarlo.',
     'artifacts.kind': 'Tipo',
     'captures.empty': 'Sin capturas registradas.',
     'captures.description':
-      'Notas tipadas con propiedad probada en el diario. proved = sidecar + operación de dos eventos confirmada + bytes actuales coinciden con el snapshot; drifted = el origen actual difiere de su snapshot.',
+      'Notas con propiedad comprobada contra el diario. Verificada: sidecar más una operación confirmada de dos eventos y bytes actuales que coinciden con la instantánea. Desviada: el origen actual difiere de su instantánea.',
     'captures.unreadable': 'ilegible',
     'workspace.methodology': 'metodología',
     'workspace.locale': 'idioma',
@@ -1385,7 +1397,7 @@ const DICT: Record<Locale, Record<string, string>> = {
       'Todas las tareas registradas con su estado, contrato e historial de verificación.',
     'nav.board.desc':
       'Todas las tareas ordenadas por estado, una columna por estado.',
-    'board.title': 'Tablero kanban',
+    'board.title': 'Tablero',
     'board.dragHint': 'Arrastra una tarjeta a una columna para proponer un cambio de estado',
     'board.renderNote':
       'Como máximo {cap} tarjetas por columna se renderizan a la vez; amplía una columna para ver más — los conteos siempre cubren todas las tareas cargadas.',
@@ -1404,13 +1416,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.graph.desc':
       'Grafo de dependencias entre tareas registradas.',
     'nav.journal.desc':
-      'Diario con cadena hash: operaciones prepared y committed con sus eventos.',
+      'El diario: operaciones preparadas y confirmadas con sus eventos.',
     'nav.artifacts.desc':
       'Artefactos formales por tipo: specs, diseños, informes, decisiones y más.',
     'nav.captures.desc':
-      'Notas tipadas con provenance verificada contra el diario y detección de drift.',
+      'Notas con propiedad verificada contra el diario, con detección de desvíos.',
     'nav.memory.desc':
-      'Worklogs operativos: lecciones, resultados, progreso, actividad y metas.',
+      'Registros de trabajo: lecciones, resultados, progreso, actividad y metas.',
     'nav.goals.desc': 'Metas registradas del proyecto y sus tareas enlazadas.',
     'nav.sessions.desc':
       'Sesiones de agente acotadas con contexto de handoff reanudable.',
@@ -1623,7 +1635,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'common.warn': 'avisos',
     'common.fail': 'fallos',
     'journal.desc':
-      'Operaciones de registro de solo creación; committed / prepared / abandoned.',
+      'Operaciones de registro de solo creación: confirmadas, preparadas o abandonadas.',
     'journal.recovery': 'Recibo de recuperación',
     'nav.state': 'Estado',
     'nav.state.desc':
@@ -1725,6 +1737,18 @@ const DICT: Record<Locale, Record<string, string>> = {
     'summary.recentActivity': 'Actividad reciente',
     'summary.noActivity': 'Sin actividad reciente registrada.',
     'summary.openNote': 'Abiertas = no cerradas ni abandonadas.',
+    'tasks.emptyHint': 'Las tareas nuevas aparecerán aquí en cuanto se registren.',
+    'board.emptyHint': 'Las tareas aparecerán aquí agrupadas por estado en cuanto se registre alguna.',
+    'journal.emptyHint': 'Las operaciones aparecerán aquí cuando el espacio de trabajo esté inscrito y se confirme la primera.',
+    'journal.pendingHint': 'Nada pendiente: el diario está al día.',
+    'memory.emptyHint': 'Las entradas aparecerán aquí cuando se registre una lección, un resultado o una actividad.',
+    'captures.emptyHint': 'Las capturas aparecerán aquí cuando se registre la primera nota.',
+    'captures.noCategoryHint': 'Cambia el filtro de categoría de arriba para ver otras capturas.',
+    'memory.log.lessons': 'Lecciones',
+    'memory.log.outcomes': 'Resultados',
+    'memory.log.progress': 'Progreso',
+    'memory.log.activity': 'Actividad',
+    'memory.log.goals': 'Metas',
   },
 };
 

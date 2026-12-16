@@ -10,8 +10,6 @@ import {
   ToggleGroupItem,
 } from '@/components/ui/toggle-group';
 
-const LOGS = ['lessons', 'outcomes', 'progress', 'activity', 'goals'];
-
 describe('MemoryView log toggle group', () => {
   beforeEach(() => {
     clearApiCache();
@@ -51,7 +49,10 @@ describe('MemoryView log toggle group', () => {
 
     const items = within(group).getAllByRole('radio');
     expect(items).toHaveLength(5);
-    expect(items.map((item) => item.textContent)).toEqual(LOGS);
+    // Etiquetas humanas localizadas (slice 2), no los nombres crudos del log.
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Lessons', 'Outcomes', 'Progress', 'Activity', 'Goals',
+    ]);
 
     // The window-size group carries the same wrapping contract.
     const windowGroup = await screen.findByRole('radiogroup', {

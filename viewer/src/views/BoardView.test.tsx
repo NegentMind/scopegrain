@@ -176,7 +176,7 @@ describe('BoardView (420 kanban derivado)', () => {
     vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A]));
     render(<TooltipProvider><BoardView /></TooltipProvider>);
 
-    expect(await screen.findByText('Tablero kanban')).toBeInTheDocument();
+    expect(await screen.findByText('Tablero')).toBeInTheDocument();
     expect(screen.getByTestId('board-column-PLAN')).toBeInTheDocument();
     expect(screen.getByTestId('board-column-PLAN')).toHaveTextContent('Por hacer');
   });

@@ -127,7 +127,7 @@ export function JournalView() {
           ) : list.error && ops.length === 0 ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : ops.length === 0 ? (
-            <EmptyBox>{t('journal.empty')}</EmptyBox>
+            <EmptyBox hint={t('journal.emptyHint')}>{t('journal.empty')}</EmptyBox>
           ) : (
             <Table>
               <TableHeader>
@@ -355,7 +355,7 @@ function PendingSection() {
         {error && items.length === 0 ? (
           <ErrorBox error={error} onRetry={retryFailed} />
         ) : items.length === 0 ? (
-          <EmptyBox>{t('journal.pendingEmpty')}</EmptyBox>
+          <EmptyBox hint={t('journal.pendingHint')}>{t('journal.pendingEmpty')}</EmptyBox>
         ) : (
           <>
             <ul className="space-y-1 text-xs">
