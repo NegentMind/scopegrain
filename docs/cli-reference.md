@@ -605,9 +605,12 @@ Ejemplo: `node bin/scopegrain.mjs catalog select --project P --profile minimal -
 Las familias declaradas de `--with` son `domain:*` (`domain:web`,
 `domain:database`), `lang:*` (`lang:rust`, `lang:python`) y `capability:*`
 (`capability:database`); cada familia expande solo sus perfiles declarados.
-Un proyecto con `--profile minimal` monta exactamente el subconjunto que
+Con `--profile minimal`, la selección proyecta exactamente el subconjunto que
 declara el perfil `core` (su clausura de dependencias), nunca el catálogo
-completo: el índice proyectado y los bytes de cuerpo crecen minimal < core
+completo — la selección la aplican `catalog select` y la primitiva
+`catalogFiles({selection})`; cablear el preset en el bootstrap de `init` es
+una tarea derivada registrada de la 570 y hoy `init` monta el catálogo
+completo gobernado. El índice proyectado y los bytes de cuerpo crecen minimal < core
 < full, con `full` acotado por este catálogo gobernado.
 
 ## Recuperacion de recursos del catalogo
