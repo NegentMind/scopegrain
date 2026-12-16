@@ -14,9 +14,9 @@ export const COMMAND_SPECS = {
     usage: 'doctor --project PATH [--config REL] [--programmed]',
   },
   mcp: {
-    flags: ['--project', '--config', '--http', '--allow-write'],
+    flags: ['--project', '--config', '--http', '--allow-write', '--tools'],
     pos: 0,
-    usage: 'mcp --project PATH [--config REL] [--http] [--allow-write]',
+    usage: 'mcp --project PATH [--config REL] [--http] [--allow-write] [--tools core|full]',
   },
   'workspace show': {
     flags: ['--project', '--config'], pos: 0,
@@ -874,7 +874,7 @@ const FAMILY_DESCRIPTIONS = {
   inspect: 'read-only manifest scan of a directory (pre-init snapshot)',
   init: 'bootstrap a directory into a Scopegrain project',
   doctor: 'health report for a configured project',
-  mcp: 'start the stdio MCP server bound to a project (--http serves loopback HTTP; write tools over HTTP require --allow-write)',
+  mcp: 'start the stdio MCP server bound to a project (--http serves loopback HTTP; write tools over HTTP require --allow-write; --tools core advertises only the daily subset, default full)',
   workflow: 'build a read-only workflow packet for a catalog command',
   context: 'session-start packet (instructions, tasks, goals, journal)',
   metrics: 'task metrics derived from the operational worklog',

@@ -118,6 +118,56 @@ const GOAL_PRIORITIES = ['p0', 'p1', 'p2', 'p3'];
 const GOAL_MODALITIES = ['milestone', 'continuous'];
 const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
 
+// MCP tool profiles (task 752): 'full' advertises every registered tool
+// (the historic default — installed clients keep working unchanged);
+// 'core' advertises only the daily lifecycle subset, so a session does
+// not pay the full schema listing. Selection precedence: explicit
+// profile option / --tools flag > SCOPEGRAIN_MCP_TOOLS env > 'full'.
+// CORE_TOOL_NAMES is the justified daily set; tests/mcp-profiles.test.mjs
+// pins both profiles (counts, absence of non-core tools, live handlers).
+export const MCP_TOOL_PROFILES = ['full', 'core'];
+export const CORE_TOOL_NAMES = [
+  'scopegrain_context',
+  'scopegrain_status',
+  'scopegrain_list_tasks',
+  'scopegrain_get_task',
+  'scopegrain_next_task',
+  'scopegrain_task_create',
+  'scopegrain_task_transition',
+  'scopegrain_task_meta',
+  'scopegrain_task_disposition',
+  'scopegrain_check_action',
+  'scopegrain_memory_read',
+  'scopegrain_memory_add',
+  'scopegrain_note_create',
+  'scopegrain_note_get',
+  'scopegrain_note_list',
+  'scopegrain_note_search',
+  'scopegrain_plan_next',
+  'scopegrain_catalog_list',
+  'scopegrain_catalog_get',
+];
+const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
+
+// Resolves the effective profile. `env` is the SCOPEGRAIN_MCP_TOOLS value
+// (defaults to process.env); empty values fall through to the next source.
+// Unknown values fail closed instead of silently widening or narrowing.
+export function resolveMcpToolProfile({ profile, env } = {}) {
+  const candidates = [profile, env,
+    env === undefined ? process.env.SCOPEGRAIN_MCP_TOOLS : undefined];
+  for (const raw of candidates) {
+    if (typeof raw !== 'string' || raw.trim() === '') continue;
+    const wanted = raw.trim();
+    if (!MCP_TOOL_PROFILES.includes(wanted)) {
+      throw err('INVALID_ARGS',
+        `unknown MCP tool profile '${wanted}' ` +
+        `(expected one of: ${MCP_TOOL_PROFILES.join(' | ')})`);
+    }
+    return wanted;
+  }
+  return 'full';
+}
+
 // Task 400 backlog freeze (surface guard, CLI/MCP parity: keep with the
 // twin in src/cli.mjs). Any write that sets backlog to a named value
 // (new OR existing: create in it, move to it, create it) requires a
@@ -301,8 +351,12 @@ function strictify(tools) {
 // write handler (readOnlyHint:false — WRITE_LOCAL/WRITE_DISCARD) with a typed
 // WRITE_DISABLED refusal before any backend call; read tools are untouched.
 // Default (stdio and direct handler probes) keeps writes enabled, so the
-// stdio transport's behavior is unchanged.
-export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
+// stdio transport's behavior is unchanged. `profile` selects the advertised
+// tool set ('full' = all 50, the default; 'core' = CORE_TOOL_NAMES only);
+// handlers of non-advertised tools are not built for direct callers either.
+export function createMCPTools(ctx, z,
+  { allowWrite = true, profile } = {}) {
+  const resolvedProfile = resolveMcpToolProfile({ profile });
   const OBJECT = z.object({}).passthrough();
   const TASK = z.object({
     id: z.string(), title: z.string(), state: z.string(),
@@ -1433,8 +1487,11 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
   for (const t of tools) {
     t.config.outputSchema = OUTPUT[t.name] ?? OBJECT;
   }
+  const visible = resolvedProfile === 'core'
+    ? tools.filter((t) => CORE_TOOL_SET.has(t.name))
+    : tools;
   if (allowWrite === false) {
-    for (const t of tools) {
+    for (const t of visible) {
       if (t.config.annotations?.readOnlyHint === false) {
         t.handler = async () => errorResult(err('WRITE_DISABLED',
           'writes over MCP HTTP are disabled without the --allow-write '
@@ -1442,7 +1499,7 @@ export function createMCPTools(ctx, z, { allowWrite = true } = {}) {
       }
     }
   }
-  return strictify(tools);
+  return strictify(visible);
 }
 
 // Server version reported to MCP clients — read from the package
@@ -1452,12 +1509,13 @@ const PKG_VERSION = JSON.parse(fs.readFileSync(
 
 // Constructs the MCP server and registers all tools WITHOUT connecting a
 // transport. Returns {server, ctx} so callers/tests can inspect registration.
-export async function createMCPServer({ project, config, allowWrite }) {
+export async function createMCPServer({ project, config, allowWrite, profile }) {
   const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
   const { z } = await import('zod');
   const ctx = resolveContext({ project, config });
+  const resolvedProfile = resolveMcpToolProfile({ profile });
   const server = new McpServer({ name: 'scopegrain', version: PKG_VERSION });
-  for (const tool of createMCPTools(ctx, z, { allowWrite })) {
+  for (const tool of createMCPTools(ctx, z, { allowWrite, profile: resolvedProfile })) {
     // Explicit strict object schema: the SDK preserves it, so unknown wire
     // args are rejected BEFORE the handler (raw shape would strip them).
     server.registerTool(tool.name, {
@@ -1498,7 +1556,7 @@ export async function createMCPServer({ project, config, allowWrite }) {
       }],
     };
   });
-  return { server, ctx };
+  return { server, ctx, profile: resolvedProfile };
 }
 
 // Fixed loopback port for the opt-in HTTP transport (the local API owns
@@ -1543,12 +1601,12 @@ export const MCP_HTTP_PORT = 7732;
 // (`mcp --http --allow-write`); without it they answer WRITE_DISABLED and
 // never reach a backend, while read tools keep working. The stdio
 // transport does not take this gate (see startMCPServer).
-export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT, allowWrite = false }) {
+export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT, allowWrite = false, profile }) {
   const { StreamableHTTPServerTransport } =
     await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
   const http = await import('node:http');
   const { server } = await createMCPServer({
-    project, config, allowWrite: allowWrite === true,
+    project, config, allowWrite: allowWrite === true, profile,
   });
   // Stateless: one transport serves every request; no session id needed for
   // a single local operator. enableJsonResponse keeps replies plain JSON
@@ -1589,19 +1647,21 @@ export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT
   return httpServer;
 }
 
-export async function startMCPServer({ project, config, http: useHttp = false, allowWrite = false }) {
+export async function startMCPServer({ project, config, http: useHttp = false, allowWrite = false, profile }) {
   // The write opt-in gates HTTP only; stdio keeps its existing behavior.
-  if (useHttp) return startMCPHttpServer({ project, config, allowWrite });
+  if (useHttp) return startMCPHttpServer({ project, config, allowWrite, profile });
   const { StdioServerTransport } =
     await import('@modelcontextprotocol/sdk/server/stdio.js');
-  const { server } = await createMCPServer({ project, config });
+  const { server } = await createMCPServer({ project, config, profile });
   process.stderr.write(`scopegrain mcp: ${PROTOCOL_NOTE}\n`);
   await server.connect(new StdioServerTransport());
   return server;
 }
 
-// Main guard: running `node src/mcp/server.mjs --project P [--config C]`
-// starts the server; importing the module does not.
+// Main guard: running `node src/mcp/server.mjs --project P [--config C]
+// [--tools core|full]` starts the server; importing does not. --tools
+// defaults to SCOPEGRAIN_MCP_TOOLS, then 'full' (installed clients keep
+// advertising all 50 tools unless they opt in).
 const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
@@ -1620,10 +1680,19 @@ if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
     process.exitCode = 1;
   } else {
     const config = flagValue('--config');
-    startMCPServer({
+    let toolsProfile;
+    try {
+      toolsProfile = resolveMcpToolProfile({ profile: flagValue('--tools') });
+    } catch (e) {
+      const payload = toErrorPayload(e);
+      process.stderr.write(JSON.stringify({ error: payload }) + '\n');
+      process.exitCode = 1;
+    }
+    if (toolsProfile !== undefined) startMCPServer({
       project, config,
       http: argv.includes('--http'),
       allowWrite: argv.includes('--allow-write'),
+      profile: toolsProfile,
     }).catch((e) => {
       const payload = toErrorPayload(e);
       process.stderr.write(JSON.stringify({ error: payload }) + '\n');
