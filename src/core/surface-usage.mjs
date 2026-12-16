@@ -12,11 +12,16 @@
 //   counts, never attributed to a specific command or tool.
 // - Worklog entries (activity/progress/outcomes/lessons/goals) carry no
 //   origin surface either: the CLI and the MCP tools that share a core
-//   function write indistinguishable entries. Only activity entries of
-//   kind commit|action|note are attributed, to CLI `activity record`
-//   (the post-commit hook shells that CLI and `activity record` is its
-//   only entry point); every other worklog entry stays an unknown-origin
-//   `worklog:<log>` bucket.
+//   function write indistinguishable entries. The single exception is a
+//   heuristic, not proof: activity entries of kind commit|action|note
+//   whose `domain` is exactly `activity:<kind>` — the form only
+//   recordActivity stamps, reached in practice via the post-commit hook
+//   shelling CLI `activity record` — are attributed to that CLI verb.
+//   Direct appends (CLI `memory add`, MCP `memory_add`) with the same
+//   kind but without that domain stay unknown-origin `worklog:<log>`
+//   buckets; a forged domain would be indistinguishable in principle
+//   and is declared as such. Every other worklog entry is likewise an
+//   unknown-origin bucket.
 // - Gate decisions are the one direct CLI signal: every record is one
 //   `task gate` invocation by a host bridge (see gate-decisions.mjs).
 // - Consequently MCP tool counts are zero unless a caller supplies
@@ -475,7 +480,14 @@ function collectJournalEvents(ctx) {
 }
 
 function activityEvent(entry) {
-  if (ACTIVITY_CLI_KINDS.has(entry.kind)) {
+  // Attribution heuristic, not proof of origin: only the recordActivity
+  // form (kind commit|action|note AND domain stamped `activity:<kind>`,
+  // which the post-commit hook's CLI write always carries) counts as
+  // CLI `activity record`. Direct worklog appends (memory add, the
+  // memory_add MCP tool) carrying the same kind stay unknown-origin
+  // buckets; a forged domain would be indistinguishable in principle.
+  if (ACTIVITY_CLI_KINDS.has(entry.kind)
+    && entry.domain === `activity:${entry.kind}`) {
     return {
       at: entry.at, surface: 'cli', name: 'activity record',
       signal: 'worklog-activity',
@@ -544,10 +556,14 @@ const REPORT_LIMITS = Object.freeze([
   'Read-only invocations (list/show/context/doctor/metrics and similar)'
     + ' leave no journal or worklog trace; their zero rows are'
     + ' uninformative about real use.',
-  'Activity entries of kind commit|action|note are attributed to CLI'
-    + ' `activity record` (the post-commit hook shells that CLI); other'
-    + ' activity kinds (e.g. plan-conclusion, policy-halt) are core-side'
-    + ' writes and stay in unknown-origin buckets.',
+  'Activity entries are attributed to CLI `activity record` only when'
+    + ' kind is commit|action|note AND domain is exactly'
+    + ' `activity:<kind>` (the recordActivity form the post-commit hook'
+    + ' writes via that CLI); direct appends with the same kind but no'
+    + ' such domain (e.g. memory add / memory_add) stay unknown-origin'
+    + ' buckets, and a forged domain is indistinguishable in principle.'
+    + ' Other activity kinds (e.g. plan-conclusion, policy-halt) are'
+    + ' core-side writes and stay in unknown-origin buckets.',
   'Gate counts are per recorded decision (host bridges invoking'
     + ' `task gate`), not per edit session.',
   'Journal counts cover committed operations only, bucketed by'

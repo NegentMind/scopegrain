@@ -184,9 +184,11 @@ test('reader attributes activity/gate and buckets the rest unknown', () => {
     const ctx = resolveContext({ project: dir });
     appendWorklog(ctx, 'activity', {
       taskId: null, title: 'fixture commit', kind: 'commit',
+      domain: 'activity:commit',
     });
     appendWorklog(ctx, 'activity', {
       taskId: null, title: 'fixture action', kind: 'action',
+      domain: 'activity:action',
     });
     appendGateDecision(ctx, {
       taskId: null, taskSlug: null, host: null, action: 'edit',
@@ -213,6 +215,7 @@ test('metrics --usage exposes the section; window flags need --usage', async () 
     const ctx = resolveContext({ project: dir });
     appendWorklog(ctx, 'activity', {
       taskId: null, title: 'fixture commit', kind: 'commit',
+      domain: 'activity:commit',
     });
     const plain = fakeIO();
     assert.equal(await run(['metrics', '--project', dir], plain), 0);
@@ -252,4 +255,25 @@ test('metrics --usage ignores SCOPEGRAIN_MCP_TOOLS env leak (full catalog)', asy
     else process.env.SCOPEGRAIN_MCP_TOOLS = prev;
     cleanup(dir);
   }
+});
+
+test('reader does not attribute direct activity appends without the recordActivity domain', () => {
+  const dir = tempProject();
+  try {
+    const ctx = resolveContext({ project: dir });
+    // Simulates a memory_add / memory add direct append: same kind,
+    // no stamped domain -> unknown-origin bucket, never CLI-attributed.
+    appendWorklog(ctx, 'activity', {
+      taskId: null, title: 'direct append', kind: 'commit',
+    });
+    appendWorklog(ctx, 'activity', {
+      taskId: null, title: 'hook form', kind: 'commit',
+      domain: 'activity:commit',
+    });
+    const report = surfaceUsageReport(ctx, { catalog: CATALOG });
+    const byName = new Map(report.cli.top.map((r) => [r.name, r]));
+    assert.equal(byName.get('activity record')?.uses, 1);
+    assert.ok(report.unknown.buckets
+      .some((b) => b.name === 'worklog:activity:commit'));
+  } finally { cleanup(dir); }
 });
