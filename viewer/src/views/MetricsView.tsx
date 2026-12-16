@@ -274,7 +274,7 @@ export function MetricsView() {
               double as the tasks-empty signal. The skillOutcomeCoverage
               counts line further down already renders .malformed (486). */}
           {(m?.tasks.total ?? 0) === 0 ? (
-            <EmptyBox>{t('tasks.empty')}</EmptyBox>
+            <EmptyBox hint={t('metrics.emptyHint')}>{t('tasks.empty')}</EmptyBox>
           ) : null}
           <CountTable title={t('metrics.byState')} rows={sorted(m?.tasks.byState)} />
           <CountTable

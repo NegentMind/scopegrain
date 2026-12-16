@@ -243,7 +243,7 @@ function SessionDetail({ id, onClose, focusOnOpen }: {
           </div>
         ) : null}
         {s.events.length === 0 ? (
-          <EmptyBox>{t('sessions.noEvents')}</EmptyBox>
+          <EmptyBox hint={t('sessions.noEventsHint')}>{t('sessions.noEvents')}</EmptyBox>
         ) : (
           <Table>
             <TableHeader>
@@ -406,7 +406,7 @@ export function SessionsView() {
           ) : list.error && sessions.length === 0 ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : sessions.length === 0 ? (
-            <EmptyBox>{t('sessions.empty')}</EmptyBox>
+            <EmptyBox hint={t('sessions.emptyHint')}>{t('sessions.empty')}</EmptyBox>
           ) : (
             <Table>
               <TableHeader>

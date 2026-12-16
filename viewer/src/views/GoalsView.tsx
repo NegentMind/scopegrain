@@ -94,7 +94,7 @@ export function GoalsView() {
         </p>
       ) : null}
       {goals.length === 0 ? (
-        <EmptyBox>{t('goals.empty')}</EmptyBox>
+        <EmptyBox hint={t('goals.emptyHint')}>{t('goals.empty')}</EmptyBox>
       ) : (
         goals.map((g) => {
           const progress = g.progress;

@@ -319,7 +319,7 @@ export function ApprovalsView() {
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi').trim() : null}
           </div>
           {approvals.length === 0 ? (
-            <EmptyBox>{t('approvals.empty')}</EmptyBox>
+            <EmptyBox hint={t('approvals.emptyHint')}>{t('approvals.empty')}</EmptyBox>
           ) : (
             <Table>
               <TableHeader>

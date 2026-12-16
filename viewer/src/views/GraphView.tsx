@@ -299,7 +299,7 @@ function DagSection({
           ) : null}
           {readinessNote}
           {empty ? (
-            !hasDagError ? <EmptyBox>{t('graph.empty')}</EmptyBox> : null
+            !hasDagError ? <EmptyBox hint={t('graph.emptyHint')}>{t('graph.empty')}</EmptyBox> : null
           ) : (
             <>
               <div className="space-y-6" aria-busy={stagedDags.pending}>

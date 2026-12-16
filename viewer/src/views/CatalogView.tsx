@@ -1276,7 +1276,7 @@ export function CatalogView() {
               </Button>
             </EmptyBox>
           ) : (
-            <EmptyBox>{t('catalog.empty')}</EmptyBox>
+            <EmptyBox hint={t('catalog.emptyHint')}>{t('catalog.empty')}</EmptyBox>
           )
         ) : (
           <Table>

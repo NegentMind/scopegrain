@@ -207,7 +207,7 @@ export function ArtifactsView() {
                 ) : list.error && all.length === 0 ? (
                   <ErrorBox error={list.error} onRetry={list.reload} />
                 ) : artifactCount === 0 ? (
-                  <EmptyBox>{t('artifacts.empty')}</EmptyBox>
+                  <EmptyBox hint={t('artifacts.emptyHint')}>{t('artifacts.empty')}</EmptyBox>
                 ) : (
                   <Table>
                     <TableHeader>

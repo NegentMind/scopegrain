@@ -158,7 +158,7 @@ export function PlansView() {
           ) : plans.error && !plans.hasLoaded ? (
             <ErrorBox error={plans.error} onRetry={plans.reload} />
           ) : semantic.length === 0 ? (
-            <EmptyBox>{t('plans.empty')}</EmptyBox>
+            <EmptyBox hint={t('plans.emptyHint')}>{t('plans.empty')}</EmptyBox>
           ) : (
             <ul className="space-y-1.5" {...plansRoving}>
               {semantic.map((p, i) => (

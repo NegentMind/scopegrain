@@ -118,7 +118,7 @@ export function StateView() {
           ) : cons.error ? (
             <ErrorBox error={cons.error} onRetry={cons.reload} />
           ) : !constitution ? (
-            <EmptyBox>{t('const.empty')}</EmptyBox>
+            <EmptyBox hint={t('state.constHint')}>{t('const.empty')}</EmptyBox>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -183,7 +183,7 @@ export function StateView() {
           ) : (
             <>
               {checklists.length === 0 ? (
-                <EmptyBox>{t('checklists.empty')}</EmptyBox>
+                <EmptyBox hint={t('state.checklistsHint')}>{t('checklists.empty')}</EmptyBox>
               ) : (
                 checklists.map((c) => (
                   <div key={c.id} className="rounded-md border px-3 py-2">

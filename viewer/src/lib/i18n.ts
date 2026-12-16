@@ -570,25 +570,25 @@ const DICT: Record<Locale, Record<string, string>> = {
     'board.loadedOnly':
       'The board derives from loaded tasks; more may exist beyond this page.',
     'nav.graph.desc':
-      'Dependency graph between recorded tasks.',
+      'Map of dependencies between recorded tasks.',
     'nav.journal.desc':
       'The journal: prepared and confirmed operations with their events.',
     'nav.artifacts.desc':
-      'Formal artifacts by kind: specs, designs, reports, decisions and more.',
+      'Formal documents by kind: specifications, designs, reports, decisions and more.',
     'nav.captures.desc':
       'Notes with ownership verified against the journal, including drift detection.',
     'nav.memory.desc':
       'Work records: lessons, outcomes, progress, activity and goals.',
     'nav.goals.desc': 'Recorded project goals and their linked tasks.',
     'nav.sessions.desc':
-      'Bounded agent sessions with resumable handoff context.',
+      'Work sessions with their context, ready to resume.',
     'nav.approvals.desc':
-      'HITL approval queue with digest-scoped answers.',
+      'Decisions waiting for a person, with their scope and answers.',
     'nav.catalog.desc':
       'Integrity-checked inventory of harness resources by kind.',
     'nav.metrics.desc':
-      'Read-time derived metrics: states, verification, durations and skills.',
-    'nav.reports.desc': 'Persisted doctor/status reports with their detail.',
+      'Derived metrics: states, verification, durations and skills.',
+    'nav.reports.desc': 'Saved system reports with their detail.',
     'nav.system.desc':
       'Lifecycle policy, verified commands and the optional VantaDB backend.',
     'common.areas': 'Areas',
@@ -600,7 +600,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'common.created': 'Created',
     'nav.plans': 'Plans',
     'nav.plans.desc':
-      'Semantic plans, dependency readiness and human-readable plan files.',
+      'Plans and their readiness by dependency: what is ready, blocked or closed.',
     'plans.title': 'Plan detail',
     'plans.semantic': 'Semantic plans',
     'plans.docs': 'Plan files',
@@ -671,7 +671,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'memory.ref': 'Reference',
     'memory.task': 'Task',
     'memory.outcome': 'Outcome',
-    'memory.skills': 'Capacidades',
+    'memory.skills': 'Skills',
     'memory.action': 'Action',
     'state.PLAN': 'To do',
     'state.ACT': 'Active',
@@ -795,7 +795,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.recovery': 'Recovery receipt',
     'nav.state': 'State',
     'nav.state.desc':
-      'Active-task pointer, governing constitution and reviewer checklists.',
+      'Active task, governing constitution and reviewer checklists.',
     'active.title': 'Active task',
     'active.desc':
       'Task pointer resolved from SCOPEGRAIN_TASK or the persisted file.',
@@ -905,6 +905,19 @@ const DICT: Record<Locale, Record<string, string>> = {
     'memory.log.progress': 'Progress',
     'memory.log.activity': 'Activity',
     'memory.log.goals': 'Goals',
+    'plans.emptyHint': 'Plans appear here once one is recorded.',
+    'goals.emptyHint': 'Goals appear here once one is recorded.',
+    'state.constHint': 'The constitution appears here once it is adopted.',
+    'state.checklistsHint': 'Checklists appear here once a reviewer creates one.',
+    'sessions.emptyHint': 'Sessions appear here once an agent session is recorded.',
+    'sessions.noEventsHint': 'Events appear here as the session progresses.',
+    'approvals.emptyHint': 'Approvals appear here when a human decision is requested.',
+    'artifacts.emptyHint': 'Artifacts appear here grouped by kind once one is formalized.',
+    'reports.emptyHint': 'Reports appear here once a check run saves one.',
+    'graph.emptyHint': 'Links appear here once tasks declare dependencies or relations.',
+    'metrics.emptyHint': 'Metrics appear here once tasks and verification checks exist.',
+    'catalog.emptyHint': 'Entries appear here for the selected kind.',
+    'system.verifyEmptyHint': 'Approved commands will appear here.',
   },
   es: {
     'app.title': 'Visor de Scopegrain',
@@ -1240,7 +1253,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.matches': 'coincidencias',
     'catalog.kind.command': 'Comandos',
     'catalog.kind.agent': 'Agentes',
-    'catalog.kind.skill': 'Skills',
+    'catalog.kind.skill': 'Capacidades',
     'catalog.kind.prompt': 'Prompts',
     'catalog.kind.rule': 'Reglas',
     'catalog.kind.reference': 'Referencias',
@@ -1414,25 +1427,25 @@ const DICT: Record<Locale, Record<string, string>> = {
     'board.loadedOnly':
       'El tablero se deriva de las tareas cargadas; puede haber más fuera de esta página.',
     'nav.graph.desc':
-      'Grafo de dependencias entre tareas registradas.',
+      'Mapa de dependencias entre tareas registradas.',
     'nav.journal.desc':
       'El diario: operaciones preparadas y confirmadas con sus eventos.',
     'nav.artifacts.desc':
-      'Artefactos formales por tipo: specs, diseños, informes, decisiones y más.',
+      'Documentos formales por tipo: especificaciones, diseños, informes, decisiones y más.',
     'nav.captures.desc':
       'Notas con propiedad verificada contra el diario, con detección de desvíos.',
     'nav.memory.desc':
       'Registros de trabajo: lecciones, resultados, progreso, actividad y metas.',
     'nav.goals.desc': 'Metas registradas del proyecto y sus tareas enlazadas.',
     'nav.sessions.desc':
-      'Sesiones de agente acotadas con contexto de handoff reanudable.',
+      'Sesiones de trabajo con su contexto, listas para retomar.',
     'nav.approvals.desc':
-      'Cola de aprobaciones HITL con respuestas acotadas por digest.',
+      'Decisiones a la espera de una persona, con su alcance y respuestas.',
     'nav.catalog.desc':
       'Inventario verificado de recursos del harness por tipo.',
     'nav.metrics.desc':
-      'Métricas derivadas al leer: estados, verificación, duraciones y skills.',
-    'nav.reports.desc': 'Informes persistidos de doctor/status con su detalle.',
+      'Métricas derivadas: estados, verificación, duraciones y capacidades.',
+    'nav.reports.desc': 'Informes guardados del sistema con su detalle.',
     'nav.system.desc':
       'Política de ciclo de vida, comandos verificados y el backend opcional VantaDB.',
     'common.areas': 'Áreas',
@@ -1444,7 +1457,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'common.created': 'Creado',
     'nav.plans': 'Planes',
     'nav.plans.desc':
-      'Planes semánticos, disponibilidad por dependencias y archivos de plan legibles.',
+      'Planes y su preparación según dependencias: qué está listo, bloqueado o cerrado.',
     'plans.title': 'Detalle del plan',
     'plans.semantic': 'Planes semánticos',
     'plans.docs': 'Archivos de plan',
@@ -1515,7 +1528,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'memory.ref': 'Referencia',
     'memory.task': 'Tarea',
     'memory.outcome': 'Resultado',
-    'memory.skills': 'Skills',
+    'memory.skills': 'Capacidades',
     'memory.action': 'Acción',
     'state.PLAN': 'Por hacer',
     'state.ACT': 'En curso',
@@ -1639,7 +1652,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.recovery': 'Recibo de recuperación',
     'nav.state': 'Estado',
     'nav.state.desc':
-      'Puntero de tarea activa, constitución rectora y checklists de revisión.',
+      'Tarea activa, constitución rectora y listas de verificación del revisor.',
     'active.title': 'Tarea activa',
     'active.desc':
       'Puntero resuelto desde SCOPEGRAIN_TASK o el archivo persistido.',
@@ -1650,7 +1663,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'const.empty': 'Sin constitución registrada.',
     'const.principles': 'principios',
     'const.history': 'entradas de historial',
-    'checklists.title': 'Checklists',
+    'checklists.title': 'Listas de verificación',
     'checklists.desc': 'Listas de verificación del revisor vinculadas a tareas.',
     'checklists.empty': 'Sin checklists registrados.',
     'checklists.task': 'tarea',
@@ -1749,6 +1762,19 @@ const DICT: Record<Locale, Record<string, string>> = {
     'memory.log.progress': 'Progreso',
     'memory.log.activity': 'Actividad',
     'memory.log.goals': 'Metas',
+    'plans.emptyHint': 'Los planes aparecerán aquí cuando se registre alguno.',
+    'goals.emptyHint': 'Las metas aparecerán aquí cuando se registre alguna.',
+    'state.constHint': 'La constitución aparecerá aquí cuando se adopte.',
+    'state.checklistsHint': 'Las listas de verificación aparecerán aquí cuando un revisor cree una.',
+    'sessions.emptyHint': 'Las sesiones aparecerán aquí cuando se registre una sesión de agente.',
+    'sessions.noEventsHint': 'Los eventos aparecerán aquí a medida que avance la sesión.',
+    'approvals.emptyHint': 'Las aprobaciones aparecerán aquí cuando se pida una decisión humana.',
+    'artifacts.emptyHint': 'Los artefactos aparecerán aquí por tipo cuando se formalice alguno.',
+    'reports.emptyHint': 'Los informes aparecerán aquí cuando una comprobación guarde alguno.',
+    'graph.emptyHint': 'Los enlaces aparecerán aquí cuando las tareas declaren dependencias o relaciones.',
+    'metrics.emptyHint': 'Las métricas aparecerán aquí cuando existan tareas y comprobaciones.',
+    'catalog.emptyHint': 'Las entradas aparecerán aquí para el tipo seleccionado.',
+    'system.verifyEmptyHint': 'Los comandos aprobados aparecerán aquí.',
   },
 };
 

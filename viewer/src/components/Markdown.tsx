@@ -96,7 +96,7 @@ export function Markdown({
           ),
           li: ({ children }) => <li className="leading-relaxed">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="mb-3 border-l-4 border-muted-foreground/30 pl-3 italic text-muted-foreground">
+            <blockquote className="mb-3 rounded-md bg-muted/50 px-3 py-2 italic text-muted-foreground">
               {children}
             </blockquote>
           ),

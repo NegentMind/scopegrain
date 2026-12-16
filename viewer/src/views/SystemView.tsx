@@ -154,7 +154,7 @@ export function SystemView() {
           ) : (
             <>
               {commands.length === 0 ? (
-                <EmptyBox>{t('system.verifyEmpty')}</EmptyBox>
+                <EmptyBox hint={t('system.verifyEmptyHint')}>{t('system.verifyEmpty')}</EmptyBox>
               ) : (
                 <Table>
                   <TableHeader>

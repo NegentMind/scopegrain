@@ -118,7 +118,7 @@ export function ReportsView() {
           ) : list.error && reports.length === 0 ? (
             <ErrorBox error={list.error} onRetry={list.reload} />
           ) : reports.length === 0 ? (
-            <EmptyBox>{t('reports.empty')}</EmptyBox>
+            <EmptyBox hint={t('reports.emptyHint')}>{t('reports.empty')}</EmptyBox>
           ) : (
             <Table>
               <TableHeader>
