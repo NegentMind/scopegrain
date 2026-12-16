@@ -117,6 +117,7 @@ distribución, procedencia y publicación.
 - [ADR 0003: Dependency-free core with optional MCP dependencies isolated](adr/0003-core-dependency-boundary.md)
   — núcleo sin dependencias externas, con las dependencias MCP opcionales aisladas.
 - [ADR 0004: Native gates limited to edit-class tools; no shell mediation](adr/0004-edit-class-only-gate.md)
+- [ADR 0008: los gates nativos cubren clases edit+exec delegando en `task gate`](adr/0008-edit-exec-gate-coverage.md)
   — gates nativos limitados a herramientas de clase edición, sin mediación de shell.
 - [ADR 0005: Generate public-surface documentation and check it in CI](adr/0005-generated-surface-documentation.md)
   — generar la documentación de la superficie pública y comprobarla en CI.

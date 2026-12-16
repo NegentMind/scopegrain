@@ -1055,13 +1055,14 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 41,
+          "ok": 42,
           "warnings": 0,
           "failures": 0
         },
         "changedDiscovery": false,
         "discoveryDiff": null,
         "upgradeAvailable": false,
+        "eccPinUpgradeAvailable": null,
         "checks": [
           {
             "name": "config",
@@ -1087,6 +1088,14 @@
             "name": "rule-lint",
             "ok": true,
             "detail": "no rule contradictions or stale deps"
+          },
+          {
+            "name": "mounted-bundles",
+            "ok": true,
+            "detail": "no mounted bundles",
+            "bundles": [],
+            "journalChain": "empty",
+            "upgradeAvailable": false
           },
           {
             "name": "templates",
@@ -1292,5 +1301,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "877075161032afeec11aa35965a09ba98ec9da23a48cb5bc8a1ee67b201efe66"
+  "storeHash": "93f519ca68368464f450c6c4ada927c96e09d9e2560a8e0140698ae30ff3f356"
 }

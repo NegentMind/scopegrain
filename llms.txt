@@ -58,6 +58,7 @@ generated blocks (capability map, system report) are regenerated with
 - [ADR 0002: Preview-first mutation with explicit `--apply`](docs/adr/0002-preview-first-apply-writes.md)
 - [ADR 0003: Dependency-free core with optional MCP dependencies isolated](docs/adr/0003-core-dependency-boundary.md)
 - [ADR 0004: Native gates limited to edit-class tools; no shell mediation](docs/adr/0004-edit-class-only-gate.md)
+- [ADR 0008: los gates nativos cubren clases edit+exec delegando en `task gate`](docs/adr/0008-edit-exec-gate-coverage.md)
 - [ADR 0005: Generate public-surface documentation and check it in CI](docs/adr/0005-generated-surface-documentation.md)
 - [ADR 0006: Ed25519 journal checkpoint signing is opt-in](docs/adr/0006-opt-in-checkpoint-signing.md)
 - [ADR 0007: Atomic create-only writes with bounded Windows rename retries](docs/adr/0007-atomic-writes-platform-retry.md)

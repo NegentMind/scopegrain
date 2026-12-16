@@ -20,6 +20,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `init --install-hooks --apply`). This is non-adversarial workflow control
   limited to edit-class tools, not a sandbox: read-class tools are ungated;
   shell, network, MCP and host UI actions remain outside the hook contract.
+- **Gate coverage extended to edit+exec where wired (ADR 0008 supersedes
+  0004)** — native hook gates now evaluate edit-class and, on surfaces wired
+  for it (OpenCode today), exec-class tools by delegating to `task gate`;
+  Devin/Antigravity remain edit-only in their artifacts and Claude remains
+  experimental without a live pilot. Network, MCP and host UI remain outside.
+  The edit-class bullet above describes the previous posture.
 - **Workflow/catalog selectivity** — lazy-by-default workflow packets with
   estimated resource cost, token-budget routing, support-tier metadata,
   intent-oriented catalog command aliases and profile/resource tier
