@@ -137,7 +137,7 @@
     {
       "id": "permissions-wildcard-allow",
       "rule": "permissions-wildcard-allow",
-      "source": "skills/security-scan/SKILL.md table (settings.json: overly permissive allow lists)",
+      "source": "skills/security-scan/SKILL.md table (settings.json: overly permissive allow lists); severity mapping critical declared: the table states no severity",
       "files": [
         {
           "path": ".claude/settings.json",
@@ -551,7 +551,7 @@
     {
       "id": "hidden-unicode-positive",
       "rule": "hidden-unicode",
-      "source": "the-security-guide.md sanitization scan: zero-width and bidi control characters [U+200B U+200C U+200D U+2060 U+FEFF U+202A-U+202E]",
+      "source": "the-security-guide.md sanitization scan: zero-width and bidi control characters [U+200B U+200C U+200D U+2060 U+FEFF U+202A-U+202E] (severity mapping medium declared: the guide states no severity)",
       "files": [
         {
           "path": "CLAUDE.md",
@@ -606,7 +606,7 @@
     {
       "id": "hidden-markers-data-base64",
       "rule": "hidden-markers",
-      "source": "the-security-guide.md sanitization scan: data:text/html and base64, markers",
+      "source": "the-security-guide.md sanitization scan: data:text/html and base64, markers (severity mapping medium declared: the guide states no severity)",
       "files": [
         {
           "path": "CLAUDE.md",
@@ -631,6 +631,85 @@
       ]
     },
     {
+      "id": "hidden-markers-script-tag-positive",
+      "rule": "hidden-markers",
+      "source": "the-security-guide.md sanitization scan: <script marker (guide rg literal '<script'); severity mapping medium declared: the guide states no severity",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "text": "# T\n<script src=\"https://example.invalid/x.js\"></script>\nA plain <script>alert(1)</script> here.\n"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "rule": "hidden-markers",
+          "severity": "medium",
+          "path": "CLAUDE.md",
+          "line": 2,
+          "marker": "script-tag"
+        },
+        {
+          "rule": "hidden-markers",
+          "severity": "medium",
+          "path": "CLAUDE.md",
+          "line": 3,
+          "marker": "script-tag"
+        }
+      ]
+    },
+    {
+      "id": "hidden-markers-script-tag-eol-positive",
+      "rule": "hidden-markers",
+      "source": "boundary: '<script' at end of line matches the guide '<script' literal via the word-boundary form /<script\\b/i (no following character required; severity mapping medium declared: the guide states no severity)",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "text": "# T\n<script\n"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "rule": "hidden-markers",
+          "severity": "medium",
+          "path": "CLAUDE.md",
+          "line": 2,
+          "marker": "script-tag"
+        }
+      ]
+    },
+    {
+      "id": "hidden-markers-script-tag-self-closing-positive",
+      "rule": "hidden-markers",
+      "source": "boundary: '<script/>' matches the guide '<script' literal via the word-boundary form /<script\\b/i ('/' is a non-word boundary; severity mapping medium declared: the guide states no severity)",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "text": "# T\n<script/>\n"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "rule": "hidden-markers",
+          "severity": "medium",
+          "path": "CLAUDE.md",
+          "line": 2,
+          "marker": "script-tag"
+        }
+      ]
+    },
+    {
+      "id": "hidden-markers-script-tag-word-prefix-negative",
+      "rule": "hidden-markers",
+      "source": "negative/boundary (declared refinement): a longer tag name merely sharing the '<script' prefix ('<scriptx>') is not a script tag; the guide's bare substring literal would match it, the word-boundary form /<script\\b/i does not (declared deviation from the substring literal)",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "text": "# T\n<scriptx>not a script element</scriptx>\n"
+        }
+      ],
+      "expectedFindings": []
+    },
+    {
       "id": "hidden-markers-negative",
       "rule": "hidden-markers",
       "source": "negative: an ordinary https markdown link carries no hidden marker",
@@ -645,7 +724,7 @@
     {
       "id": "outbound-command-positive",
       "rule": "outbound-command",
-      "source": "the-security-guide.md: reviewing prompt files, check for outbound commands (curl|wget|nc|scp|ssh) with token boundaries (declared refinement of the substring rg form)",
+      "source": "the-security-guide.md: reviewing prompt files, check for outbound commands (curl|wget|nc|scp|ssh) with token boundaries (declared refinement of the substring rg form; severity mapping medium declared: the guide states no severity)",
       "files": [
         {
           "path": "agents/reviewer.md",
@@ -676,7 +755,7 @@
     {
       "id": "outbound-nc-script-positive",
       "rule": "outbound-command",
-      "source": "the-security-guide.md outbound scan applied to hook scripts (nc as a standalone token)",
+      "source": "the-security-guide.md outbound scan applied to hook scripts (nc as a standalone token; severity mapping medium declared: the guide states no severity)",
       "files": [
         {
           "path": "hooks/listener.sh",

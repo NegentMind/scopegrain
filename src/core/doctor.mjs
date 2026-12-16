@@ -456,9 +456,11 @@ function agentShieldCommandBase(command) {
   return base.toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
 }
 
-// Pure diagnostic over in-memory {path, text} pairs (text null marks a
+// Diagnostic over in-memory {path, text} pairs (text null marks a
 // surface that could not be read and is reported as unscanned, never
-// guessed at). No filesystem, no process execution, no writes.
+// guessed at). No writes, no network and no process execution; the
+// only filesystem access in this function is loadLimits() reading
+// policy/operation-limits.json, cached after the first call.
 export function diagnoseAgentShieldFiles(files) {
   const findings = [];
   const unscanned = new Set();
@@ -552,8 +554,14 @@ export function diagnoseAgentShieldFiles(files) {
       // foreign files, not an AgentShield CLAUDE.md rule -- declared
       // deviation pinned by the hidden-markers-html-comment-negative
       // differential case.
+      // script-tag uses a word boundary rather than the guide's bare
+      // `<script` substring: `<script` at end of line, `<script>`,
+      // `<script/>` and `<script src=` all match, while a longer tag
+      // name merely sharing the prefix (e.g. `<scriptx`) does not --
+      // declared refinement pinned by the script-tag differential
+      // cases (hidden-markers-script-tag-*).
       const markers = [
-        ['script-tag', /<script[\s>]/i],
+        ['script-tag', /<script\b/i],
         ['data-uri', /data:text\/html/i],
         ['base64', /base64,/],
       ];
@@ -609,13 +617,16 @@ export function diagnoseAgentShieldFiles(files) {
 
     // Structured JSON surfaces: settings permissions, MCP servers,
     // hooks configuration. An unparsable structured surface is
-    // unscanned (reported), never pattern-guessed.
+    // unscanned (reported), never pattern-guessed for its structured
+    // rules, and is not counted as scanned: the increment above ran
+    // before the parse attempt, so it is rolled back here.
     const isStructured = isSettings || isMcpConfig || isHooksConfig;
     let doc = null;
     if (isStructured) {
       const parsed = parseAgentShieldJson(text);
       if (!parsed.ok) {
         unscanned.add(rel);
+        filesScanned -= 1;
       } else {
         doc = parsed.value;
       }
@@ -2464,7 +2475,10 @@ export function runDoctor(ctx, opts = {}) {
   // unchanged by this check (the same non-blocking posture as
   // rule-lint/docs-cli-drift). Doctor executes no ECC code and writes
   // nothing; unreadable, oversized or linked surfaces are reported as
-  // unscanned paths, never guessed at. The diagnostic digest links the
+  // unscanned paths, never guessed at. A non-empty unscanned list is
+  // likewise warning-visible (ok=false, severity 'warning') even with
+  // zero findings, so a corrupt surface never renders as a clean scan.
+  // The diagnostic digest links the
   // output to verification schemaVersion 2 evidence when an owner runs
   // an approved verify lane over it (see buildAgentShieldDiagnosticCheck).
   {
@@ -2528,18 +2542,30 @@ export function runDoctor(ctx, opts = {}) {
       mode: diag.mode,
       executesEcc: diag.executesEcc,
     };
-    if (diag.findings.length === 0) {
+    if (diag.findings.length === 0 && diag.unscanned.length === 0) {
       push('agentshield-diagnostic', true,
         `no AgentShield-pattern findings across ${diag.filesScanned} `
         + 'scanned file(s); read-only diagnostic, not a gate',
         diagExtra);
+    } else if (diag.findings.length === 0) {
+      const namedUnscanned = diag.unscanned.slice(0, 3).join(', ');
+      push('agentshield-diagnostic', false,
+        `no AgentShield-pattern findings across ${diag.filesScanned} `
+        + `scanned file(s), but ${diag.unscanned.length} unscanned `
+        + 'surface(s) could not be diagnosed (diagnostic only; '
+        + `never blocks): ${namedUnscanned}`,
+        { ...diagExtra, severity: 'warning' });
     } else {
       const named = diag.findings.slice(0, 3)
         .map((f) => `${f.rule}@${f.path}`).join(', ');
       push('agentshield-diagnostic', false,
         `${diag.findings.length} AgentShield-pattern finding(s) across `
         + `${diag.filesScanned} scanned file(s) (diagnostic only; `
-        + `never blocks): ${named}`,
+        + `never blocks): ${named}`
+        + (diag.unscanned.length > 0
+          ? `; ${diag.unscanned.length} unscanned surface(s) could not `
+            + `be diagnosed: ${diag.unscanned.slice(0, 3).join(', ')}`
+          : ''),
         { ...diagExtra, severity: 'warning' });
     }
   }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Scopegrain AgentShield read-only diagnostic",
-  "description": "Closed projection produced by diagnoseAgentShieldFiles (src/core/doctor.mjs, task 615). Pure read-only diagnosis of AgentShield-pattern surfaces audited in the pinned ECC snapshot: mode is always read-only, executesEcc is always false (no ECC package code is imported or spawned), and findings carry rule+path plus closed metadata only (446 patternTag, line, payloadChars, marker) -- never matched content bytes. The digest commits to the bounded findings/unscanned lists and links the output to verification schemaVersion 2 evidence (agentshield-diagnostic:<digest>).",
+  "description": "Closed projection produced by diagnoseAgentShieldFiles (src/core/doctor.mjs, task 615). Pure read-only diagnosis of AgentShield-pattern surfaces audited in the pinned ECC snapshot: mode is always read-only, executesEcc is always false (no ECC package code is imported or spawned), and findings carry rule+path plus closed metadata only (446 patternTag, line, payloadChars, marker) -- never matched content bytes. filesScanned counts only surfaces actually diagnosed; unscanned surfaces (unreadable, oversized, linked or unparseable structured JSON) are listed in unscanned and never counted as scanned. The digest commits to the bounded findings/unscanned lists and links the output to verification schemaVersion 2 evidence (agentshield-diagnostic:<digest>).",
   "type": "object",
   "additionalProperties": false,
   "required": [
