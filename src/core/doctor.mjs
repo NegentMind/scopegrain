@@ -45,6 +45,7 @@ import { loadUserConfig } from './user-config.mjs';
 import { getConstitution } from './constitution.mjs';
 import {
   loadMounted, loadProvenance, readDistJournal,
+  verifyBundleProvenanceAnchor,
 } from './distribution.mjs';
 
 const MAX_LIST = 100000;
@@ -557,14 +558,20 @@ export function runDoctor(ctx, opts = {}) {
   }
 
   // Mounted bundles audit (task 569): the mounted layer is proven by
-  // three records that must agree — mounted-catalog.json (what the
+  // records that must agree — mounted-catalog.json (what the
   // workspace catalog merged), each bundle's install provenance (what
   // was installed, incl. its source pin), and the dist journal (the
   // CAS-chained append-only trail whose newest mounted-catalog sha256
-  // must equal the file's current bytes). A staged ECC packs manifest
-  // at a NEWER source pin than a mounted bundle is an upgrade signal
-  // (warning, never corruption): the mounted pin stays until the
-  // owner uninstalls and re-mounts.
+  // must equal the file's current bytes). The provenance bytes
+  // themselves must match the newest bundle-install CAS anchor for
+  // that rel in the journal (task 569-R3) — a provenance edited to
+  // bless drifted bytes diverges from its anchor — and a declared
+  // source pin must agree symmetrically on the mounted entries and
+  // the journal mount/install records (deleting the pin on any side
+  // is reported, never a silent pass). A staged ECC packs manifest
+  // whose pin differs from a mounted bundle's pin is an upgrade
+  // signal (warning, never corruption): the mounted pin stays until
+  // the owner uninstalls and re-mounts.
   {
     try {
       const mounted = loadMounted(ctx);
@@ -650,10 +657,18 @@ export function runDoctor(ctx, opts = {}) {
         if (prov) {
           provPin = typeof prov.source?.pinnedSha === 'string'
             ? prov.source.pinnedSha : null;
-          if (mountedPin !== null && provPin !== null
-              && mountedPin !== provPin) {
-            problems.push(`bundle '${bundleId}' mounted sourcePin `
-              + `${mountedPin} diverges from provenance pin ${provPin}`);
+          // Provenance CAS anchor (task 569-R3): the live
+          // provenance.json bytes must equal the newest bundle-install
+          // anchor for that rel; a re-blessed provenance (edited to
+          // bless drifted clean bytes) or a missing anchor in the
+          // retained journal is reported, never silently trusted.
+          let anchorEntry = null;
+          try {
+            anchorEntry = verifyBundleProvenanceAnchor(ctx, bundleId,
+              journal).anchor;
+          } catch (e) {
+            problems.push(`bundle '${bundleId}' provenance anchor: `
+              + `${e.code}: ${e.message}`);
           }
           const provEntries = Array.isArray(prov.entries)
             ? prov.entries : [];
@@ -675,12 +690,51 @@ export function runDoctor(ctx, opts = {}) {
           if (!mountEntry) {
             problems.push(`bundle '${bundleId}' is mounted without a `
               + 'dist-journal bundle-mount record');
-          } else if (provPin !== null
-              && typeof mountEntry.sourcePin === 'string'
-              && mountEntry.sourcePin !== provPin) {
-            problems.push(`bundle '${bundleId}' dist-journal mount `
-              + `sourcePin ${mountEntry.sourcePin} diverges from `
-              + `provenance pin ${provPin}`);
+          }
+          // Pin symmetry (task 569-R3): a pin declared in provenance
+          // must appear identically on every mounted entry and on the
+          // journal bundle-mount and bundle-install records. A pin
+          // deleted from provenance while mounted/journal records
+          // still carry one is the same asymmetry in reverse. Absence
+          // or divergence on any side is reported — deleting the pin
+          // on one side no longer evades the check.
+          const pinShown = (v) => typeof v === 'string' ? v : 'absent';
+          if (provPin !== null) {
+            for (const e of entries) {
+              if (e.sourcePin !== provPin) {
+                problems.push(`bundle '${bundleId}' mounted `
+                  + `${e.kind}/${e.id} sourcePin ${pinShown(e.sourcePin)} `
+                  + `diverges from provenance pin ${provPin}`);
+              }
+            }
+            if (mountEntry && mountEntry.sourcePin !== provPin) {
+              problems.push(`bundle '${bundleId}' dist-journal mount `
+                + `sourcePin ${pinShown(mountEntry.sourcePin)} diverges `
+                + `from provenance pin ${provPin}`);
+            }
+            if (anchorEntry && anchorEntry.sourcePin !== provPin) {
+              problems.push(`bundle '${bundleId}' dist-journal install `
+                + `sourcePin ${pinShown(anchorEntry.sourcePin)} diverges `
+                + `from provenance pin ${provPin}`);
+            }
+          } else {
+            if (mountedPin !== null) {
+              problems.push(`bundle '${bundleId}' mounted sourcePin `
+                + `${mountedPin} diverges from provenance `
+                + '(no pin declared)');
+            }
+            if (mountEntry
+                && typeof mountEntry.sourcePin === 'string') {
+              problems.push(`bundle '${bundleId}' dist-journal mount `
+                + `sourcePin ${mountEntry.sourcePin} diverges from `
+                + 'provenance (no pin declared)');
+            }
+            if (anchorEntry
+                && typeof anchorEntry.sourcePin === 'string') {
+              problems.push(`bundle '${bundleId}' dist-journal install `
+                + `sourcePin ${anchorEntry.sourcePin} diverges from `
+                + 'provenance (no pin declared)');
+            }
           }
         }
         const pin = mountedPin ?? provPin;
@@ -703,8 +757,9 @@ export function runDoctor(ctx, opts = {}) {
       if (problems.length > 0) {
         push('mounted-bundles', false, problems.join(' | '), extra);
       } else if (upgrades.length > 0) {
-        // A newer staged pin is an available upgrade, not corruption:
-        // warning severity so it never counts as a failure.
+        // A staged pin that differs is an available upgrade signal,
+        // not corruption: warning severity so it never counts as a
+        // failure.
         push('mounted-bundles', false,
           'upgrade available when the source pin changed: '
             + `${upgrades.join(' | ')}; mounted pins are unchanged `

@@ -82,16 +82,30 @@ del bundle conserva el pin del snapshot de fuente
 bundle y en el journal dist (`sourcePin` junto a las anclas sha256
 CAS) y mount registra por entrada montada. `mountBundle` re-hashea y
 re-escanea **todos** los ficheros instalados -- principales y soportes,
-segun `provenance.files` -- antes de persistir nada; un soporte
-manipulado, o una provenance editada para bendecirlo, falla cerrado
-con el estado montado previo intacto. La precedencia es fail-closed:
+segun `provenance.files` -- antes de persistir nada, y el propio
+directorio del bundle se inventaria: el conjunto de ficheros
+regulares en disco debe ser igual a `provenance.files` mas
+`provenance.json`, de modo que un registro de soporte borrado del
+manifiesto mientras el soporte se sustituye en disco, o un fichero
+extra plantado en el dir del bundle, falla cerrado en vez de escapar
+al re-escaneo. Los bytes vivos de `provenance.json` deben coincidir
+ademas con el ancla CAS `bundle-install` mas reciente registrada para
+ese fichero en el journal dist (sin ancla retenida, falla cerrado),
+de modo que una provenance editada para bendecir bytes limpios
+alterados no puede montar; un soporte manipulado tambien falla
+cerrado con el estado montado previo intacto. La precedencia es
+fail-closed:
 el snapshot y otros bundles conservan sus ids (`CATALOG_DUPLICATE`
 en colisiones del mismo kind, sombra de alias y colisiones de bare id
-entre dominios -- el primer montaje gana el bare id entre kinds,
+entre dominios -- incluidos los bare ids ocupados por un alias del
+snapshot de otro kind; el primer montaje gana el bare id entre kinds,
 porque la proyeccion a hosts aplana los kinds), mientras remontar las
 entradas propias de un bundle las refresca en sitio. El check
 `mounted-bundles` de doctor audita la capa montada contra la
-provenance y la cadena del journal dist, y reporta una senal de
+provenance (incluida el ancla bundle-install anterior y la
+concordancia simetrica del pin de fuente entre provenance, entradas
+montadas y registros journal de mount/install) y la cadena del
+journal dist, y reporta una senal de
 upgrade de severidad warning cuando el pin de
 `ecc-packs/manifest.json` staged difiere del pin montado; los tiers
 de soporte de host nunca se elevan por montar ni por presencia de CLI
