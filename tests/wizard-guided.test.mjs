@@ -69,6 +69,10 @@ test('guided dry-run is byte-clean and reports inventory plus stacking prohibiti
       assert.match(plan.stackingProhibition, /never both \(562\)/);
       assert.match(plan.stackingProhibition, /never runs host CLIs/);
       assert.ok(plan.notices.some((n) => /global \(user\) destinations/.test(n)));
+      // O-A: the guided result declares that apply never seeds the
+      // structure index (unlike cmdInit), with the refresh remedy.
+      assert.ok(plan.notices.some((n) => /does not seed the structure index/.test(n)
+        && /structure refresh/.test(n)), plan.notices.join('\n'));
       // Catalog selection defaults to a declared no-op inventory.
       assert.equal(plan.catalogSelection.requested, false);
       assert.equal(plan.catalogSelection.appliedToScaffold, false);
@@ -90,6 +94,9 @@ test('guided apply is create-only and a re-run is a byte-identical noop', async 
       assert.equal(first.applied, true);
       assert.ok(first.createdTotal > 0);
       assert.deepEqual(first.errors, []);
+      // O-A pinned on the applied result too, not only the dry-run plan.
+      assert.ok(first.notices.some((n) => /does not seed the structure index/.test(n)
+        && /structure refresh/.test(n)), first.notices.join('\n'));
       assert.ok(exists(dir, '.scopegrain/config.json'));
       assert.ok(exists(dir, '.claude/skills/scopegrain-plan-work/SKILL.md'));
       assert.ok(!exists(dir, '.devin/hooks.v1.json'),
@@ -183,6 +190,15 @@ test('guided --scope local|user on an uninitialized project fails closed without
         ['--hosts', 'claude', '--scope', scope, '--apply']), io), 1);
       assert.equal(lastError(io).code, 'CONFIG_NOT_FOUND');
     }
+    // R1 (task 600 review): WITHOUT --hosts the hosts derivation must
+    // not dereference the absent config -- the declared
+    // CONFIG_NOT_FOUND check fires, with zero writes either way.
+    for (const scope of ['local', 'user']) {
+      const io = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--scope', scope, '--apply']), io), 1, scope);
+      assert.equal(lastError(io).code, 'CONFIG_NOT_FOUND', scope);
+    }
     assert.deepEqual(snapshot(dir), before);
   } finally { cleanup(dir); }
 });
@@ -212,6 +228,97 @@ test('guided --scope user writes nothing and lists global routes as manual propo
       assert.deepEqual(snapshot(dir), before,
         'user scope is inventory-only: zero automatic writes');
     });
+  } finally { cleanup(dir); }
+});
+
+test('guided --scope user delivers manual proposals despite a local conflict and a failed host preview (O-B)', async () => {
+  const dir = makeTempDir('guided-user-conflict');
+  try {
+    await withEnv(NO_USER_CFG, async () => {
+      const io = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--hosts', 'antigravity,cline', '--surface', 'app-cli',
+          '--scope', 'project', '--hook-profile', 'off', '--apply']), io), 0);
+      // A divergent project-local destination: a conflict for any
+      // project/local apply, but irrelevant to user-scope inventory.
+      const target = '.cline/skills/scopegrain-plan-work/SKILL.md';
+      writeFile(dir, target, 'foreign bytes\n');
+      const before = snapshot(dir);
+
+      // A local PLAN_CONFLICT must not bury the manual proposals:
+      // user --apply still returns manual-only with zero writes.
+      const io2 = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--hosts', 'antigravity,cline', '--surface', 'app-cli',
+          '--scope', 'user', '--hook-profile', 'off', '--apply']), io2), 0);
+      const conflicted = lastJson(io2);
+      assert.equal(conflicted.mode, 'manual-only');
+      assert.equal(conflicted.writes, 0);
+      assert.equal(conflicted.preflight.ok, false);
+      assert.ok(conflicted.preflight.conflicts.some((c) => c.path === target),
+        JSON.stringify(conflicted.preflight));
+      let globals = conflicted.manualProposals
+        .filter((m) => m.scopeClass === 'user').map((m) => m.destination);
+      assert.ok(globals.includes('~/.gemini/config/plugins/scopegrain'), globals.join(', '));
+      assert.ok(globals.includes('~/.cline/data/settings/cline_mcp_settings.json'), globals.join(', '));
+      assert.deepEqual(snapshot(dir), before, 'user scope wrote nothing');
+
+      // A failed host preview (antigravity without --surface) must
+      // not drop that host's global proposals either: they are
+      // harvested from the declared-surface previews, while the
+      // argv error stays declared in preflight/hosts.
+      const io3 = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--hosts', 'antigravity,cline',
+          '--scope', 'user', '--hook-profile', 'off', '--apply']), io3), 0);
+      const previewFailed = lastJson(io3);
+      assert.equal(previewFailed.mode, 'manual-only');
+      assert.equal(previewFailed.writes, 0);
+      assert.equal(previewFailed.preflight.ok, false);
+      assert.ok(previewFailed.preflight.argvErrors.some(
+        (a) => a.host === 'antigravity' && a.code === 'INVALID_ARGS'),
+      JSON.stringify(previewFailed.preflight));
+      const anti = previewFailed.hosts.find((h) => h.host === 'antigravity');
+      assert.equal(anti.error.code, 'INVALID_ARGS');
+      globals = previewFailed.manualProposals
+        .filter((m) => m.scopeClass === 'user').map((m) => m.destination);
+      assert.ok(globals.includes('~/.gemini/config/plugins/scopegrain'), globals.join(', '));
+      assert.ok(globals.includes('~/.cline/data/settings/cline_mcp_settings.json'), globals.join(', '));
+      assert.deepEqual(snapshot(dir), before, 'user scope wrote nothing');
+    });
+  } finally { cleanup(dir); }
+});
+
+test('guided missing --surface is INVALID_ARGS on --apply, not PLAN_CONFLICT (O-C)', async () => {
+  const dir = makeTempDir('guided-surface-args');
+  try {
+    const before = snapshot(dir);
+    await withEnv(NO_USER_CFG, async () => {
+      // Dry-run keeps the distinction visible in the plan: the argv
+      // error is listed under preflight.argvErrors, never folded
+      // into the destination-conflict aggregate.
+      const dryIo = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--hosts', 'antigravity', '--scope', 'project']), dryIo), 0);
+      const dry = lastJson(dryIo);
+      assert.equal(dry.preflight.ok, false);
+      assert.ok(dry.preflight.argvErrors.some((a) => a.host === 'antigravity'
+        && a.code === 'INVALID_ARGS' && /requires --surface/.test(a.message)),
+      JSON.stringify(dry.preflight));
+      assert.ok(!dry.preflight.conflicts.some((c) => /requires --surface/.test(c.reason)),
+        JSON.stringify(dry.preflight.conflicts));
+
+      // Apply re-throws the argv error as-is (exit 2): an operator
+      // omission is not a destination conflict, and nothing is written.
+      const io = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--hosts', 'antigravity', '--scope', 'project', '--apply']), io), 2);
+      const error = lastError(io);
+      assert.equal(error.code, 'INVALID_ARGS');
+      assert.match(error.message, /requires --surface/);
+      assert.ok(!exists(dir, '.scopegrain/config.json'));
+    });
+    assert.deepEqual(snapshot(dir), before, 'invalid argv writes nothing');
   } finally { cleanup(dir); }
 });
 
@@ -258,7 +365,12 @@ test('guided catalog --profile resolves the 570 selection but stays inventory-on
       assert.ok(selected.catalogSelection.counts.total > 0);
       assert.ok(selected.catalogSelection.bytes > 0);
       assert.equal(selected.catalogSelection.appliedToScaffold, false);
-      assert.match(selected.catalogSelection.frontier, /O1 \(cfd8d790\)/);
+      // N-B: persisted output carries the full O1 task UUID, not the
+      // short prefix -- in the frontier field and in the notice alike.
+      assert.match(selected.catalogSelection.frontier,
+        /O1 \(cfd8d790-0478-4d55-9f4f-c4287eed55c4\)/);
+      assert.ok(selected.notices.some((n) =>
+        /cfd8d790-0478-4d55-9f4f-c4287eed55c4/.test(n)), selected.notices.join('\n'));
       assert.equal(selected.scaffold.files.length,
         lastJson(plain).scaffold.files.length,
         'profile must not change the scaffold projection in this task');
@@ -270,6 +382,9 @@ test('guided rejects conflicting/unknown selections without writes', async () =>
   const dir = makeTempDir('guided-invalid');
   try {
     const cases = [
+      // O-D: --yes is rejected by the global parser; pinned here so the
+      // guided surface never silently grows an auto-confirm flag.
+      [['--guided', '--yes'], 2, 'INVALID_ARGS'],
       [['--guided', '--defaults'], 2, 'INVALID_ARGS'],
       [['--guided', '--answers', path.join(dir, 'a.json')], 2, 'INVALID_ARGS'],
       [['--guided', '--install-hooks'], 2, 'INVALID_ARGS'],

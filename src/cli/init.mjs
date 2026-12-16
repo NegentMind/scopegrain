@@ -395,7 +395,7 @@ async function nativeGateInstallation(projectRoot, configRel, config, apply) {
 // resolveEccSelection read path. The wizard never executes a host CLI
 // (detection is the pure PATH probe) and never installs a host plugin.
 // Catalog --profile is inventory-only here: projecting only the selected
-// preset inside bootstrap/init is task O1 (cfd8d790), a separate task whose
+// preset inside bootstrap/init is task O1 (cfd8d790-0478-4d55-9f4f-c4287eed55c4), a separate task whose
 // frontier this flow stops at and declares in its own output.
 const GUIDED_SCOPES = ['user', 'project', 'local'];
 const GUIDED_GATE_KINDS = new Set(['hook-gate', 'hook-gate-bridge']);
@@ -533,7 +533,12 @@ async function guidedSetup(flags, io, projectRoot) {
   const needsAnswers = scopeFlag === undefined || scopeFlag === 'project' || interactive;
   const baseAnswers = needsAnswers
     ? await defaultAnswers(projectRoot, configRel, {}) : null;
-  const defaultHosts = hostsFlag ?? baseAnswers?.hosts ?? existing.hosts;
+  // Guarded derivation (task 600 review R1): in non-interactive
+  // local/user scope without --hosts and without a prior config,
+  // baseAnswers and existing are both null; falling through to []
+  // lets the declared CONFIG_NOT_FOUND check below fire instead of a
+  // TypeError crash on `existing.hosts`.
+  const defaultHosts = hostsFlag ?? baseAnswers?.hosts ?? existing?.hosts ?? [];
   let selectedHosts = [...defaultHosts];
   let scope = scopeFlag ?? 'project';
   let hookProfile = hookFlag ?? 'off';
@@ -589,7 +594,7 @@ async function guidedSetup(flags, io, projectRoot) {
 
   // Catalog selection inventory (570 read path). --profile/--with resolve
   // and report the selection; they do NOT bound the scaffold projection
-  // (preset-in-bootstrap is task O1, cfd8d790 -- declared, not improvised).
+  // (preset-in-bootstrap is task O1, cfd8d790-0478-4d55-9f4f-c4287eed55c4 -- declared, not improvised).
   let catalog;
   let catalogSource = 'installation';
   if (existing) {
@@ -613,7 +618,7 @@ async function guidedSetup(flags, io, projectRoot) {
     with: catalogWith,
     availableProfiles,
     appliedToScaffold: false,
-    frontier: 'preset-in-bootstrap is task O1 (cfd8d790), not implemented '
+    frontier: 'preset-in-bootstrap is task O1 (cfd8d790-0478-4d55-9f4f-c4287eed55c4), not implemented '
       + 'by the guided wizard; the scaffold projects the full catalog',
   };
   if (catalogSelection.requested) {
@@ -666,7 +671,7 @@ async function guidedSetup(flags, io, projectRoot) {
 
   // Surfaces: an explicit --surface wins for every host; interactive runs
   // ask per multi-variant host; otherwise the host preview fails closed
-  // into the conflict list below (never a partial apply).
+  // into the preflight error lists below (never a partial apply).
   const surfacesByHost = new Map();
   if (interactive && !surfaceFlag) {
     for (const host of selectedHosts) {
@@ -685,7 +690,12 @@ async function guidedSetup(flags, io, projectRoot) {
   // Total preflight, part 2: per-host activation previews (read-only).
   // Conflicts are collected across ALL hosts before anything is written,
   // so a blocked host can never leave a half-applied wizard behind.
+  // INVALID_ARGS preview failures (e.g. a missing --surface) are argv
+  // problems, not destination conflicts: they are collected separately
+  // in argvErrors and, outside user scope, re-thrown as-is on apply
+  // instead of being aggregated into PLAN_CONFLICT (task 600 O-C).
   const conflicts = [];
+  const argvErrors = [];
   const manualProposals = [];
   const hostPreviews = [];
   for (const host of selectedHosts) {
@@ -735,8 +745,44 @@ async function guidedSetup(flags, io, projectRoot) {
       }
     }
     if (hostError) {
-      conflicts.push({ host, path: host,
-        reason: `${hostError.code ?? 'INTERNAL'}: ${hostError.message}` });
+      if (hostError.code === 'INVALID_ARGS') {
+        argvErrors.push({ host, error: hostError });
+      } else {
+        conflicts.push({ host, path: host,
+          reason: `${hostError.code ?? 'INTERNAL'}: ${hostError.message}` });
+      }
+      if (scope === 'user') {
+        // User scope delivers inventory/manual proposals only, so a
+        // failed preview must not silently drop that host's global
+        // proposals (task 600 O-B): harvest the skipped entries by
+        // previewing each declared surface (the activation's own
+        // classification, never a guessed destination). The original
+        // error stays declared in argvErrors/conflicts and the host
+        // preview below; retries that also fail add nothing.
+        const seenProposal = new Set(manualProposals.map((m) =>
+          `${m.host}\n${m.source ?? ''}\n${m.destination ?? ''}\n${m.reason ?? ''}`));
+        for (const surface of declaredSurfacesFor(planEntries, host)) {
+          let retry = null;
+          try {
+            retry = prepareActivation(ctxPreview, { host, surface });
+          } catch { retry = null; }
+          if (!retry) continue;
+          for (const s of retry.skipped) {
+            const proposal = {
+              host, source: s.source ?? null,
+              destination: s.destination ?? null,
+              scopeClass: typeof s.destination === 'string'
+                && s.destination.startsWith('~/') ? 'user' : 'project',
+              reason: s.reason,
+            };
+            const key = `${proposal.host}\n${proposal.source ?? ''}\n`
+              + `${proposal.destination ?? ''}\n${proposal.reason ?? ''}`;
+            if (seenProposal.has(key)) continue;
+            seenProposal.add(key);
+            manualProposals.push(proposal);
+          }
+        }
+      }
       hostPreviews.push({ host, surface: surfaceFor(host) ?? null, error: {
         code: hostError.code ?? 'INTERNAL', message: hostError.message,
       }, hook });
@@ -811,9 +857,16 @@ async function guidedSetup(flags, io, projectRoot) {
     'global (user) destinations are manual proposals, never automatic writes',
     'hook profile never widens gate coverage; ECC hooks are never copied or executed',
     'the wizard never executes host CLIs and never installs host plugins',
+    // Declared divergence from cmdInit (task 600 O-A): the guided apply
+    // intentionally does not seed the structure index -- seeding stays
+    // out so guided re-runs stay byte-identical. Say so in the output
+    // instead of leaving the operator to discover a missing index.
+    'guided apply does not seed the structure index; run '
+      + `\`scopegrain structure refresh --project ${guidedShellArg(projectRoot)} --apply\` `
+      + 'to seed it if wanted',
     ...(catalogSelection.requested
       ? ['catalog --profile/--with is inventory-only in the guided wizard '
-        + '(preset-in-bootstrap is task O1 cfd8d790); scaffold projection is unchanged']
+        + '(preset-in-bootstrap is task O1 cfd8d790-0478-4d55-9f4f-c4287eed55c4); scaffold projection is unchanged']
       : []),
   ];
   const plan = {
@@ -834,7 +887,13 @@ async function guidedSetup(flags, io, projectRoot) {
     },
     hosts: hostPreviews,
     manualProposals,
-    preflight: { ok: conflicts.length === 0, conflicts },
+    preflight: {
+      ok: conflicts.length === 0 && argvErrors.length === 0,
+      conflicts,
+      argvErrors: argvErrors.map(({ host, error }) => ({
+        host, code: error.code ?? 'INTERNAL', message: error.message,
+      })),
+    },
   };
   const failConflicts = () => {
     const e = err('PLAN_CONFLICT',
@@ -850,12 +909,28 @@ async function guidedSetup(flags, io, projectRoot) {
     io.stderr(GUIDED_STACKING_NOTICE);
     io.stderr(`${manualProposals.length} manual proposal(s) are listed in `
       + 'the plan; global routes are never written automatically');
-    if (conflicts.length > 0) throw failConflicts();
+    // User scope writes nothing automatic, so local conflicts and
+    // preview argv errors do not fail it: the manual proposals are
+    // the deliverable and stay visible in the plan (task 600 O-B).
+    // Project/local scopes fail closed before the confirmation gate.
+    if (scope !== 'user') {
+      if (argvErrors.length > 0) throw argvErrors[0].error;
+      if (conflicts.length > 0) throw failConflicts();
+    }
     const reply = await io.ask(t.guidedConfirm, 'no');
     confirmed = reply.trim().toLowerCase() === 'yes';
     if (!confirmed) return { mode: 'dry-run', applied: false, confirmed: false, ...plan };
   } else {
-    if (conflicts.length > 0 && flags['--apply']) throw failConflicts();
+    // Same user-scope exemption as the interactive path (O-B): with
+    // --apply the manual proposals survive in the manual-only result
+    // instead of dying inside a PLAN_CONFLICT error payload, and the
+    // local/preview failures stay declared in plan.preflight. For
+    // project/local, an INVALID_ARGS preview error is re-thrown as-is
+    // (exit 2, operator-fixable argv) ahead of the conflict aggregate.
+    if (flags['--apply'] && scope !== 'user') {
+      if (argvErrors.length > 0) throw argvErrors[0].error;
+      if (conflicts.length > 0) throw failConflicts();
+    }
     confirmed = flags['--apply'] === true;
     if (!confirmed) return { mode: 'dry-run', applied: false, confirmed: false, ...plan };
   }
