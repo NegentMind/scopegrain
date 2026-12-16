@@ -279,7 +279,7 @@ const VALUE_FLAGS = new Set([
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr', '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
-  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days',
+  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -528,6 +528,7 @@ export async function run(argv, io) {
         config: flags['--config'],
         http: flags['--http'] === true,
         allowWrite: flags['--allow-write'] === true,
+        profile: flags['--tools'],
       });
       return 0;
     } else if (isAlias) {
