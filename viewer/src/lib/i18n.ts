@@ -831,6 +831,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'workspace.overviewDesc':
       'Compact status and shortcuts across every Scopegrain store. Open a card for the full view.',
     'plans.noMemberTasks': 'This plan has no member tasks.',
+    'plans.noMemberTasksHint': 'Add tasks to this plan to see its member table.',
     'plans.readiness': 'Readiness',
     'plans.workspaceDesc':
       'Collapsible execution DAGs with per-task state and dependency readiness.',
@@ -882,6 +883,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'app.mobileMenu': 'More views',
     'summary.openTasks': 'Open tasks',
     'summary.byState': 'By state',
+    'summary.byStateTop': 'By state (top states)',
     'summary.blocked': 'Blocked',
     'summary.blockedPlans': 'blocked in plans',
     'summary.stalled': 'stalled',
@@ -1053,7 +1055,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'metrics.ratePerOutcome': 'por outcome',
     'metrics.outcomeDuration': 'Duración de outcomes',
     'metrics.estTokens': 'Tokens estimados',
-    'metrics.estTokensNote': 'Estimación por tamaño del snapshot registrado (utf8 bytes/4, último snapshot por documento), no consumo observado.',
+    'metrics.estTokensNote': 'Estimación por tamaño de la instantánea registrada (utf8 bytes/4, última instantánea por documento), no consumo observado.',
     'metrics.interventions': 'Intervenciones',
     'metrics.realTokens': 'Tokens reales',
     'metrics.realCoverage': 'Cobertura de tokens reales',
@@ -1096,7 +1098,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.selectPrompt': 'Selecciona una operación para ver sus eventos.',
     'journal.kind': 'Tipo',
     'journal.operation': 'Operación',
-    'journal.digest': 'digest',
+    'journal.digest': 'huella',
     'journal.confirmedAt': 'Confirmada',
     'journal.pendingTitle': 'Confirmaciones pendientes',
     'journal.pendingEmpty': 'Sin confirmaciones pendientes.',
@@ -1113,7 +1115,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'artifacts.kind': 'Tipo',
     'captures.empty': 'Sin capturas registradas.',
     'captures.description':
-      'Notas con propiedad comprobada contra el diario. Verificada: sidecar más una operación confirmada de dos eventos y bytes actuales que coinciden con la instantánea. Desviada: el origen actual difiere de su instantánea.',
+      'Notas con propiedad comprobada contra el diario. Verificada: fichero auxiliar más una operación confirmada de dos eventos y bytes actuales que coinciden con la instantánea. Desviada: el origen actual difiere de su instantánea.',
     'captures.unreadable': 'ilegible',
     'workspace.methodology': 'metodología',
     'workspace.locale': 'idioma',
@@ -1135,7 +1137,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'plans.readiness.triaged': 'clasificada',
     'plans.tasks': 'tareas',
     'plans.empty': 'Sin planes registrados.',
-    'plans.description': 'DAGs de dependencias con disponibilidad según el estado actual de las tareas.',
+    'plans.description': 'Dependencias con disponibilidad según el estado actual de las tareas.',
     'plans.blockedBy': 'bloqueada por',
     'plans.readinessUnavailable': 'preparación no disponible:',
     'journal.selectPromptFull': 'Selecciona una operación de la lista.',
@@ -1223,7 +1225,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'sessions.ref.spec': 'spec',
     'sessions.ref.design': 'design',
     'approvals.title': 'Aprobaciones',
-    'approvals.desc': 'Cola HITL de aprobaciones: respuestas acotadas por digest.',
+    'approvals.desc': 'Cola HITL de aprobaciones: respuestas acotadas por huella.',
     'approvals.empty': 'Sin aprobaciones registradas.',
     'approvals.status': 'Estado',
     'approvals.target': 'Objetivo',
@@ -1236,7 +1238,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'approvals.notice': 'Aviso',
     'approvals.options': 'Opciones',
     'approvals.effects': 'Efectos',
-    'approvals.digest': 'Digest',
+    'approvals.digest': 'Huella',
     'approvals.revision': 'Revisión',
     'approvals.command': 'Comando',
     'approvals.openTask': 'Abrir tarea',
@@ -1307,15 +1309,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.rules.title': 'Índice de reglas',
     'catalog.rules.desc':
       'Metadatos de ciclo de vida hidratados desde cada archivo de regla: '
-      + 'estado, origen, activation y enforcement. Este índice es de solo lectura — las '
+      + 'estado, origen, activación y aplicación. Este índice es de solo lectura — las '
       + 'propuestas se revisan en la bandeja de Capturas.',
     'catalog.rules.openCaptures': 'Abrir Capturas',
     'catalog.rules.capturesHint':
       'Las propuestas de regla pendientes de revisión viven en Capturas',
     'catalog.rules.status': 'Estado',
     'catalog.rules.origin': 'Origen',
-    'catalog.rules.activation': 'Activation',
-    'catalog.rules.enforcement': 'Enforcement',
+    'catalog.rules.activation': 'Activación',
+    'catalog.rules.enforcement': 'Aplicación',
     'catalog.rules.local': 'local',
     'catalog.rules.transversal': 'transversal',
     'catalog.rules.empty': 'Sin reglas en el catálogo del workspace.',
@@ -1688,6 +1690,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'workspace.overviewDesc':
       'Estado compacto y accesos directos a todos los almacenes de Scopegrain. Abre una tarjeta para ver el detalle completo.',
     'plans.noMemberTasks': 'Este plan no tiene tareas miembro.',
+    'plans.noMemberTasksHint': 'Añade tareas a este plan para ver su tabla de miembros.',
     'plans.readiness': 'Preparación',
     'plans.workspaceDesc':
       'Grafos de ejecución desplegables con estado por tarea y preparación de dependencias.',
@@ -1739,6 +1742,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'app.mobileMenu': 'Más vistas',
     'summary.openTasks': 'Tareas abiertas',
     'summary.byState': 'Por estado',
+    'summary.byStateTop': 'Por estado (mayores estados)',
     'summary.blocked': 'Bloqueadas',
     'summary.blockedPlans': 'bloqueadas en planes',
     'summary.stalled': 'detenidas',

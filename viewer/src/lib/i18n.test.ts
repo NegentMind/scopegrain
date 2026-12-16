@@ -72,6 +72,23 @@ describe('redesign labels (slice 1)', () => {
     expect(t('es', 'nav.section.work')).toBe('Hoy');
   });
 
+  it('ships the de-jargoned Spanish detail strings (viewer polish)', () => {
+    expect(t('es', 'approvals.digest')).toBe('Huella');
+    expect(t('es', 'journal.digest')).toBe('huella');
+    expect(t('es', 'approvals.desc')).toContain('huella');
+    expect(t('es', 'plans.description')).toBe(
+      'Dependencias con disponibilidad según el estado actual de las tareas.',
+    );
+    expect(t('es', 'captures.description')).toContain('fichero auxiliar');
+    expect(t('es', 'catalog.rules.activation')).toBe('Activación');
+    expect(t('es', 'catalog.rules.enforcement')).toBe('Aplicación');
+    expect(t('es', 'catalog.rules.desc')).toContain('activación y aplicación');
+    expect(t('es', 'metrics.estTokensNote')).toContain('instantánea');
+    expect(t('es', 'metrics.estTokensNote')).not.toContain('snapshot');
+    // EN store label is the one English string left as-is.
+    expect(t('en', 'workspace.storeCounts')).toBe('Store snapshot');
+  });
+
   it('never truncates the API pill to a bare api…', () => {
     expect(t('en', 'app.api.unknown')).not.toBe('api…');
     expect(t('es', 'app.api.unknown')).not.toBe('api…');

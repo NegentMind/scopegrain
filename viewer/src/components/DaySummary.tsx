@@ -117,9 +117,10 @@ function OpenTasksWidget({ summary }: { summary: WorkspaceSummary }) {
   const byState = Object.entries(summary.counts.tasksByState).sort(
     (a, b) => b[1] - a[1],
   );
-  const open = byState
-    .filter(([state]) => !TERMINAL_STATES.has(state))
-    .reduce((sum, [, count]) => sum + count, 0);
+  const openByState = byState.filter(
+    ([state]) => !TERMINAL_STATES.has(state),
+  );
+  const open = openByState.reduce((sum, [, count]) => sum + count, 0);
   return (
     <WidgetCard
       title={t('summary.openTasks')}
@@ -128,13 +129,13 @@ function OpenTasksWidget({ summary }: { summary: WorkspaceSummary }) {
     >
       <BigValue>{open}</BigValue>
       <p className="mt-1 text-xs text-muted-foreground">{t('summary.openNote')}</p>
-      {byState.length > 0 ? (
+      {openByState.length > 0 ? (
         <p className="mt-2 text-xs font-medium text-muted-foreground">
-          {t('summary.byState')}
+          {t(openByState.length > 4 ? 'summary.byStateTop' : 'summary.byState')}
         </p>
       ) : null}
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {byState.slice(0, 4).map(([state, count]) => (
+        {openByState.slice(0, 4).map(([state, count]) => (
           <span key={state} className="inline-flex items-center gap-1">
             <StateBadge state={state} />
             <span className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -203,13 +204,13 @@ function ApprovalsWidget() {
     >
       <BigValue>
         {pending}
-        {bounded && pending > 0 ? '+' : ''}
+        {bounded ? '+' : ''}
       </BigValue>
       <p className="mt-1 text-xs text-muted-foreground">
         {pending}
         {bounded ? '+' : ''} {t('summary.pendingApprovals')}
       </p>
-      {pending > 0 ? (
+      {pending > 0 || bounded ? (
         <Badge variant="outline" className={toneClasses('warn').badge}>
           {t('appr.pending')}
         </Badge>

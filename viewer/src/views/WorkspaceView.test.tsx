@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -287,6 +287,41 @@ describe('WorkspaceView', () => {
     expect(screen.getByText('Health')).toBeInTheDocument();
     expect(screen.getByText('Recent activity')).toBeInTheDocument();
     expect(await screen.findByText('No recent activity recorded.')).toBeInTheDocument();
+  });
+
+  it('breaks down only open states and declares the top-4 cut (viewer polish)', async () => {
+    vi.spyOn(api, 'workspace').mockResolvedValue({
+      ...WORKSPACE,
+      counts: {
+        ...WORKSPACE.counts,
+        tasksByState: {
+          PLAN: 2, ACT: 1, VERIFY: 1, REVIEW: 1, STALL: 1, CLOSE: 9, ABANDON: 7,
+        },
+      },
+    });
+    render(<WorkspaceView />);
+
+    const openCard = (await screen.findByText('Open tasks'))
+      .closest('[data-slot="card"]') as HTMLElement;
+    expect(within(openCard).getByText('6')).toBeInTheDocument();
+    expect(within(openCard).getByText('By state (top states)')).toBeInTheDocument();
+    expect(within(openCard).queryByText('Closed')).toBeNull();
+    expect(within(openCard).queryByText('Abandoned')).toBeNull();
+    expect(openCard.textContent).not.toContain('×9');
+    expect(openCard.textContent).not.toContain('×7');
+  });
+
+  it('shows 0+ and the pending badge when approvals are truncated at zero (viewer polish)', async () => {
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [], malformed: [], truncated: true,
+    });
+    render(<WorkspaceView />);
+
+    const approvalsCard = (await screen.findByText('Awaiting approval'))
+      .closest('[data-slot="card"]') as HTMLElement;
+    expect(await within(approvalsCard).findByText('0+')).toBeInTheDocument();
+    expect(within(approvalsCard).getByText('0+ pending approvals')).toBeInTheDocument();
+    expect(within(approvalsCard).getByText('pending')).toBeInTheDocument();
   });
 
   it('renders the workspace copy in Spanish', async () => {

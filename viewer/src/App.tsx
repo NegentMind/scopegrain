@@ -376,7 +376,7 @@ export default function App() {
       .catch(() => undefined);
   }, []);
 
-  // Keep <html lang> in sync with the active locale (index.html ships 'en').
+  // Keep <html lang> in sync with the active locale (index.html ships 'es').
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -392,8 +392,8 @@ export default function App() {
     [],
   );
 
-  // Buscador-filtro de navegación (DESIGN.md): filtra por etiqueta y
-  // descripción localizadas; las secciones sin coincidencias desaparecen.
+  // Conteo de aprobaciones pendientes para el badge de navegación:
+  // acotado con '+' cuando la página viene truncada.
   useEffect(() => {
     let cancelled = false;
     api
@@ -414,6 +414,8 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+  // Buscador-filtro de navegación (DESIGN.md): filtra por etiqueta y
+  // descripción localizadas; las secciones sin coincidencias desaparecen.
   const navQuery = navFilter.trim().toLowerCase();
   const matchesFilter = (labelKey: string, descKey: string) =>
     navQuery.length === 0 ||

@@ -1,6 +1,6 @@
 // Single semantic-tone system for the whole viewer. The audit calls for a
 // triad + neutral instead of the ~10 competing hues: ok→emerald,
-// warn→amber, err→rose, info→the single cold accent (primary),
+// warn→amber, err→rose, info→the single warm amber accent (primary),
 // neutral→muted. Colors resolve through the --ok/--warn/--err tokens in
 // index.css, so dark/light adaptation is automatic.
 import type {

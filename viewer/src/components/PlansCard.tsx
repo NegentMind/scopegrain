@@ -108,7 +108,11 @@ function PlanTaskTable({ plan }: { plan: PlanSummary }) {
   );
 
   if (plan.tasks.length === 0) {
-    return <EmptyBox>{t('plans.noMemberTasks')}</EmptyBox>;
+    return (
+      <EmptyBox hint={t('plans.noMemberTasksHint')}>
+        {t('plans.noMemberTasks')}
+      </EmptyBox>
+    );
   }
 
   return (
@@ -212,7 +216,7 @@ export function PlansCard({ query }: { query: ApiState<PlanList> }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {plans.length === 0 ? (
-          <EmptyBox>{t('plans.empty')}</EmptyBox>
+          <EmptyBox hint={t('plans.emptyHint')}>{t('plans.empty')}</EmptyBox>
         ) : (
           plans.map((plan) => (
             <Collapsible key={plan.key} className="rounded-lg border bg-card">
