@@ -278,14 +278,14 @@ const VALUE_FLAGS = new Set([
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr', '--skills', '--phase', '--token-budget', '--clear',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
-  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with',
+  '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed',
+  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);

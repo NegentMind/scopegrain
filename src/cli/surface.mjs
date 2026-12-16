@@ -4,9 +4,9 @@
 export const COMMAND_SPECS = {
   inspect: { flags: ['--project'], pos: 0, usage: 'inspect --project PATH' },
   init: {
-    flags: ['--project', '--config', '--answers', '--defaults', '--all-hosts', '--apply', '--repin', '--install-hooks'],
+    flags: ['--project', '--config', '--answers', '--defaults', '--all-hosts', '--apply', '--repin', '--install-hooks', '--guided', '--scope', '--hosts', '--hook-profile', '--surface', '--profile', '--with'],
     pos: 0,
-    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults [--all-hosts]] [--repin] [--install-hooks] [--apply]',
+    usage: 'init --project PATH [--config REL] [--answers FILE | --defaults [--all-hosts]] [--repin] [--install-hooks] [--guided [--scope user|project|local] [--hosts CSV] [--hook-profile off|minimal|standard|strict] [--surface X] [--profile PRESET] [--with FAMILY:NAME]] [--apply]',
   },
   doctor: {
     flags: ['--project', '--config', '--programmed'],
@@ -949,6 +949,7 @@ export function helpResult() {
       'init --defaults skips the prompt loop: answers come from the existing config (noop re-init) or from the investigation suggestions plus the wizard defaults; --apply still gates writes; mutually exclusive with --answers; host selection is narrow by default (repo host signals, then user-global hosts, then CLIs detected on this machine, then the declared minimum generic) and --all-hosts widens it to every known host',
       'inspect is the bounded manifest-scan snapshot init stores as discovery.json; investigate is the deeper semantic analysis that adds init-answer suggestions',
       'init --install-hooks is explicit consent to project gate-only hook artifacts for the configured hosts; without --apply it previews, with --apply it installs only hook-gate files',
+      'init --guided is the guided multi-host setup wizard (inventory, total preflight without writes, one confirmation): --scope project scaffolds and activates project-local host destinations, --scope local refreshes host activation on an already initialized project without touching the scaffold, and --scope user writes nothing automatic (global ~/ destinations stay manual proposals); --hook-profile off|minimal|standard|strict bounds gate artifacts (off installs none, a profile never widens gate coverage and manual/documented-only hosts stay proposals); stacking a host plugin or full manual install next to Scopegrain activation is prohibited and the wizard never runs host CLIs or installs host plugins; --profile/--with only report the catalog selection (preset-in-bootstrap is a separate task), and non-interactive --apply is the single explicit confirmation',
       'investigate is read-only; --save writes one research record under paths.research when a config resolves',
       'host activate writes project-local destinations only; global host paths and shared merges are never written',
       'capture proposals lists review proposals; capture review --apply creates an owned capture only from an approved decision',

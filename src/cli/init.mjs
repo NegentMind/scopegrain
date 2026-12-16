@@ -3,7 +3,8 @@ import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, PATH_KEYS, VERSIONING_KEYS, configDirOf, loadConfig, resolveConfigPath, validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { resolveProjectRoot } from '../core/paths.mjs';
+import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
+import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { loadMethodologyPolicy } from '../core/policy.mjs';
 import { detectHostClis } from '../core/host-cli.mjs';
 import { readInputFile, requireFlag } from './args.mjs';
@@ -35,6 +36,18 @@ const WIZARD_STRINGS = {
     resumeStale: 'Sesion previa de init incompatible con el esquema actual; '
       + 'reanudar respuestas compatibles? (yes/no)',
     confirmCreate: 'Crear estos archivos? (yes/no)',
+    guidedScope:
+      'Alcance guiado: project (andamio+hosts), local (hosts en proyecto ya '
+      + 'inicializado), user (solo propuestas manuales globales)',
+    guidedScopeInvalid: 'Alcance invalido: use project, local o user.',
+    guidedHooks:
+      'Perfil de hooks: off, minimal, standard, strict (ningun perfil '
+      + 'amplia la cobertura del gate)',
+    guidedHooksInvalid:
+      'Perfil de hooks invalido: use off, minimal, standard o strict.',
+    guidedSurface: (host, list) => `Superficie de ${host} (${list})`,
+    guidedSurfaceInvalid: 'Superficie invalida',
+    guidedConfirm: 'Aplicar esta configuracion guiada? (yes/no)',
   },
   en: {
     name: 'Project name',
@@ -58,6 +71,18 @@ const WIZARD_STRINGS = {
     resumeStale: 'Previous init session is incompatible with the current '
       + 'schema; resume compatible answers? (yes/no)',
     confirmCreate: 'Create these files? (yes/no)',
+    guidedScope:
+      'Guided scope: project (scaffold+hosts), local (hosts on an already '
+      + 'initialized project), user (manual global proposals only)',
+    guidedScopeInvalid: 'Invalid scope: use project, local or user.',
+    guidedHooks:
+      'Hook profile: off, minimal, standard, strict (no profile widens '
+      + 'gate coverage)',
+    guidedHooksInvalid:
+      'Invalid hook profile: use off, minimal, standard or strict.',
+    guidedSurface: (host, list) => `Surface for ${host} (${list})`,
+    guidedSurfaceInvalid: 'Invalid surface',
+    guidedConfirm: 'Apply this guided setup? (yes/no)',
   },
 };
 
@@ -346,6 +371,553 @@ async function nativeGateInstallation(projectRoot, configRel, config, apply) {
   return { mode: apply ? 'applied' : 'dry-run', hosts };
 }
 
+// --- Guided multi-host setup (task 600) ------------------------------------
+// Scopegrain equivalent of the ecc-universal `setup` / `install --guided`
+// wizard: prior inventory, total preflight without writes, ONE confirmation
+// gate, then a create-only apply bounded by scope and hook profile.
+//
+// Scope mapping is Scopegrain-native (declared in every result, not a claim
+// of byte parity with ecc-universal scope semantics):
+// - project: init scaffold (prepareInit/applyPlan) plus project-local host
+//   activation for the selected hosts;
+// - local: already-initialized projects only; host activation refresh with
+//   the init scaffold untouched (the idempotent re-run / change-scope path);
+// - user: inventory and manual global proposals only. The wizard writes
+//   NOTHING automatic in user scope: `~/...` destinations, shared-config
+//   merges and host plugin installs are printed as manual proposals for the
+//   operator, because global routes are never automatic writes here.
+//
+// Reuse boundary: this flow owns no writer of its own. Scaffold writes go
+// through bootstrap applyPlan (create-only, re-preflighted), host writes
+// through hosts/activation prepare/apply (or buildActivation filtered by
+// hook profile, still published by applyPlan), hook meaning through the 606
+// eccHookProjection matrix, and catalog selection through the 570
+// resolveEccSelection read path. The wizard never executes a host CLI
+// (detection is the pure PATH probe) and never installs a host plugin.
+// Catalog --profile is inventory-only here: projecting only the selected
+// preset inside bootstrap/init is task O1 (cfd8d790), a separate task whose
+// frontier this flow stops at and declares in its own output.
+const GUIDED_SCOPES = ['user', 'project', 'local'];
+const GUIDED_GATE_KINDS = new Set(['hook-gate', 'hook-gate-bridge']);
+// Stacking prohibition, in the language the host ECC projections already
+// use (585 configure-ecc step 1, 562): one writer per content, never both.
+const GUIDED_STACKING_NOTICE = 'Stacking is prohibited: never enable a host '
+  + 'plugin (for example ecc@ecc in Claude) or a full manual ECC install '
+  + 'for the same content next to Scopegrain fragments or host activation. '
+  + 'One writer only: either the host plugin/manual install or Scopegrain '
+  + 'activation, never both (562). The guided wizard never installs host '
+  + 'plugins, never runs host CLIs and never edits user-global host '
+  + 'configuration (~/.claude, ~/.codex, plugin state): confirm plugin '
+  + 'state by hand before applying.';
+
+function parseGuidedHosts(raw) {
+  if (raw === undefined) return null;
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw err('INVALID_ARGS', '--hosts expects a non-empty comma-separated list');
+  }
+  const hosts = [];
+  for (const part of raw.split(',')) {
+    const host = part.trim();
+    if (host === '') {
+      throw err('INVALID_ARGS', '--hosts expects comma-separated host names');
+    }
+    if (!KNOWN_HOSTS.includes(host)) {
+      throw err('UNKNOWN_HOST',
+        `unknown host '${host}'; known: ${KNOWN_HOSTS.join(', ')}`);
+    }
+    if (!hosts.includes(host)) hosts.push(host);
+  }
+  return hosts;
+}
+
+function guidedShellArg(value) {
+  const text = String(value);
+  return /^[A-Za-z0-9_./\\:-]+$/.test(text) ? text : JSON.stringify(text);
+}
+
+// Declared surfaces for one host, read from an activation-plan entries list
+// (the prepared scaffold plan for scope project, the on-disk proposal for
+// local/user). Multi-variant hosts mark every variant selectionRequired.
+function declaredSurfacesFor(entries, host) {
+  const out = [];
+  for (const e of entries ?? []) {
+    if (e.host !== host || e.selectionRequired !== true) continue;
+    for (const s of [e.variant, ...(e.surfaces ?? [])]) {
+      if (typeof s === 'string' && s !== '' && !out.includes(s)) out.push(s);
+    }
+  }
+  return out;
+}
+
+function activationEntriesFromPrepared(prepared) {
+  const file = prepared?.files?.find((f) => f.rel.endsWith('activation-plan.json'));
+  if (!file) return [];
+  try {
+    const doc = JSON.parse(Buffer.isBuffer(file.content)
+      ? file.content.toString('utf8') : String(file.content));
+    return Array.isArray(doc?.entries) ? doc.entries : [];
+  } catch { return []; }
+}
+
+function activationEntriesFromDisk(projectRoot, configRel) {
+  try {
+    const dir = configDirOf(configRel);
+    const rel = dir === '.' ? 'integrations/native/activation-plan.json'
+      : `${dir}/integrations/native/activation-plan.json`;
+    const abs = resolveInside(projectRoot, rel, 'activation plan');
+    const st = lstatOrNull(abs);
+    if (!st || !st.isFile() || st.isSymbolicLink()) return [];
+    const limited = readFileLimited(abs, 4 * 1024 * 1024);
+    if (limited.exceeded) return [];
+    const doc = JSON.parse(limited.content.toString('utf8'));
+    return Array.isArray(doc?.entries) ? doc.entries : [];
+  } catch { return []; }
+}
+
+function countActions(files) {
+  const counts = { create: 0, noop: 0, conflict: 0 };
+  for (const f of files) if (counts[f.action] !== undefined) counts[f.action] += 1;
+  return counts;
+}
+
+async function guidedSetup(flags, io, projectRoot) {
+  for (const flag of ['--answers', '--defaults', '--all-hosts', '--repin', '--install-hooks']) {
+    if (flags[flag]) {
+      throw err('INVALID_ARGS',
+        `--guided conflicts with ${flag}; the guided wizard derives its own answers`);
+    }
+  }
+  const configRel = resolveConfigPath(projectRoot, flags['--config']);
+  let existing = null;
+  try {
+    existing = loadConfig(projectRoot, configRel).config;
+  } catch (e) {
+    if (e.code !== 'CONFIG_NOT_FOUND') throw e;
+  }
+  const interactive = io.isTTY === true;
+  let userLocale = null;
+  if (!existing) {
+    try {
+      const { loadUserConfig } = await import('../core/user-config.mjs');
+      userLocale = loadUserConfig().config?.locale ?? null;
+    } catch { userLocale = null; }
+  }
+  const t = WIZARD_STRINGS[existing?.locale ?? userLocale ?? 'es']
+    ?? WIZARD_STRINGS.en;
+  const scopeFlag = flags['--scope'];
+  if (scopeFlag !== undefined && !GUIDED_SCOPES.includes(scopeFlag)) {
+    throw err('INVALID_ARGS',
+      `--scope must be one of ${GUIDED_SCOPES.join(', ')}; got '${scopeFlag}'`);
+  }
+  const hookFlag = flags['--hook-profile'];
+  const hostsFlag = parseGuidedHosts(flags['--hosts']);
+  const surfaceFlag = flags['--surface'];
+  const bootstrap = await import('../core/bootstrap.mjs');
+  const { prepareActivation, applyActivation, buildActivation } =
+    await import('../hosts/activation.mjs');
+  const { ECC_HOOK_PROFILES, eccHookProjection } =
+    await import('../hosts/gate-proposal.mjs');
+  const { eccLifecycleReport, eccWarnings } = await import('../hosts/ecc.mjs');
+  const { loadCatalog, loadWorkspaceCatalog, resolveEccSelection } =
+    await import('../core/catalog.mjs');
+  const { withSelection } = await import('./catalog.mjs');
+  if (hookFlag !== undefined && !ECC_HOOK_PROFILES.includes(hookFlag)) {
+    throw err('INVALID_ARGS',
+      `--hook-profile must be one of ${ECC_HOOK_PROFILES.join(', ')}; got '${hookFlag}'`);
+  }
+  const catalogWith = withSelection(flags['--with']);
+
+  // Answers/hosts defaults are the --defaults derivation (read-only): an
+  // existing config replays, otherwise investigation suggestions fill in.
+  // The guided questions only override hosts/scope/hook profile/surface.
+  const needsAnswers = scopeFlag === undefined || scopeFlag === 'project' || interactive;
+  const baseAnswers = needsAnswers
+    ? await defaultAnswers(projectRoot, configRel, {}) : null;
+  const defaultHosts = hostsFlag ?? baseAnswers?.hosts ?? existing.hosts;
+  let selectedHosts = [...defaultHosts];
+  let scope = scopeFlag ?? 'project';
+  let hookProfile = hookFlag ?? 'off';
+  if (interactive) {
+    for (;;) {
+      const raw = await io.ask(t.hosts(KNOWN_HOSTS.join(',')), selectedHosts.join(','));
+      try {
+        selectedHosts = parseGuidedHosts(raw);
+        break;
+      } catch (e) {
+        io.stderr(`${t.invalidValue}: ${e.message}`);
+      }
+    }
+    for (;;) {
+      const reply = (await io.ask(t.guidedScope, scope)).trim();
+      if (GUIDED_SCOPES.includes(reply)) { scope = reply; break; }
+      io.stderr(t.guidedScopeInvalid);
+    }
+    for (;;) {
+      const reply = (await io.ask(t.guidedHooks, hookProfile)).trim();
+      if (ECC_HOOK_PROFILES.includes(reply)) { hookProfile = reply; break; }
+      io.stderr(t.guidedHooksInvalid);
+    }
+  }
+  if (scope !== 'project') {
+    if (!existing) {
+      throw err('CONFIG_NOT_FOUND',
+        `guided setup --scope ${scope} requires an existing config at `
+        + `${configRel}; run --guided --scope project first`);
+    }
+    const outside = selectedHosts.filter((h) => !existing.hosts.includes(h));
+    if (outside.length > 0) {
+      throw err('HOST_NOT_SELECTED',
+        `host(s) ${outside.join(', ')} are not in config.hosts `
+        + `(${existing.hosts.join(', ')}); guided --scope ${scope} activates `
+        + 'selected configured hosts only');
+    }
+  }
+  let answers = null;
+  if (scope === 'project') {
+    if (existing) {
+      const same = existing.hosts.length === selectedHosts.length
+        && selectedHosts.every((h) => existing.hosts.includes(h));
+      if (!same) {
+        throw err('INIT_CONFLICT',
+          'guided setup cannot change config.hosts on an initialized '
+          + 'project; reconcile the host list manually with init --answers');
+      }
+    }
+    answers = { ...(baseAnswers ?? await defaultAnswers(projectRoot, configRel, {})),
+      hosts: [...selectedHosts] };
+  }
+
+  // Catalog selection inventory (570 read path). --profile/--with resolve
+  // and report the selection; they do NOT bound the scaffold projection
+  // (preset-in-bootstrap is task O1, cfd8d790 -- declared, not improvised).
+  let catalog;
+  let catalogSource = 'installation';
+  if (existing) {
+    try {
+      catalog = loadWorkspaceCatalog(
+        resolveContext({ project: projectRoot, config: configRel }));
+      catalogSource = 'workspace-snapshot';
+    } catch (e) {
+      if (e.code !== 'WORKSPACE_CATALOG_MISSING') throw e;
+      catalog = loadCatalog({});
+    }
+  } else {
+    catalog = loadCatalog({});
+  }
+  const availableProfiles = catalog.selection
+    ? [...catalog.selection.profiles.keys()].sort() : [];
+  let catalogSelection = {
+    source: catalogSource,
+    requested: flags['--profile'] !== undefined || catalogWith.length > 0,
+    profile: flags['--profile'] ?? null,
+    with: catalogWith,
+    availableProfiles,
+    appliedToScaffold: false,
+    frontier: 'preset-in-bootstrap is task O1 (cfd8d790), not implemented '
+      + 'by the guided wizard; the scaffold projects the full catalog',
+  };
+  if (catalogSelection.requested) {
+    const selection = resolveEccSelection(catalog, {
+      profile: flags['--profile'] ?? 'core',
+      with: catalogWith,
+    });
+    catalogSelection = {
+      ...catalogSelection,
+      profile: selection.profile,
+      tiers: selection.tiers,
+      counts: selection.counts,
+      bytes: selection.bytes,
+    };
+  }
+
+  // Total preflight, part 1: the scaffold plan. prepareInit preflights
+  // every destination and throws PLAN_CONFLICT/INIT_CONFLICT before any
+  // write; nothing in this flow has written yet.
+  const prepared = scope === 'project'
+    ? bootstrap.prepareInit({ projectRoot, configRel, answers }) : null;
+  const ctxPreview = prepared ? {
+    projectRoot,
+    configPath: configRel,
+    config: prepared.config,
+    configDir: configDirOf(configRel),
+  } : resolveContext({ project: projectRoot, config: configRel });
+  const ecc = prepared ? prepared.ecc
+    : eccLifecycleReport({ projectRoot, configPath: configRel,
+        configDir: configDirOf(configRel) });
+  const planEntries = prepared ? activationEntriesFromPrepared(prepared)
+    : activationEntriesFromDisk(projectRoot, configRel);
+
+  const detected = detectHostClis(KNOWN_HOSTS);
+  const inventory = {
+    projectRoot,
+    config: existing ? {
+      path: configRel, exists: true, hosts: [...existing.hosts],
+      locale: existing.locale, methodology: existing.methodology,
+    } : { path: configRel, exists: false },
+    detectedHostClis: KNOWN_HOSTS.filter((h) => detected[h].found),
+    selectedHosts: [...selectedHosts],
+    ...(answers ? { scaffoldAnswers: answers } : {}),
+    ecc: {
+      warnings: eccWarnings(ecc),
+      governedInstalled: ecc.governed.installed === true,
+      installationStates: ecc.installation.states.length,
+    },
+  };
+
+  // Surfaces: an explicit --surface wins for every host; interactive runs
+  // ask per multi-variant host; otherwise the host preview fails closed
+  // into the conflict list below (never a partial apply).
+  const surfacesByHost = new Map();
+  if (interactive && !surfaceFlag) {
+    for (const host of selectedHosts) {
+      const declared = declaredSurfacesFor(planEntries, host);
+      if (declared.length === 0) continue;
+      for (;;) {
+        const reply = (await io.ask(t.guidedSurface(host, declared.join(', ')),
+          declared[0])).trim();
+        if (declared.includes(reply)) { surfacesByHost.set(host, reply); break; }
+        io.stderr(t.guidedSurfaceInvalid);
+      }
+    }
+  }
+  const surfaceFor = (host) => surfacesByHost.get(host) ?? surfaceFlag ?? undefined;
+
+  // Total preflight, part 2: per-host activation previews (read-only).
+  // Conflicts are collected across ALL hosts before anything is written,
+  // so a blocked host can never leave a half-applied wizard behind.
+  const conflicts = [];
+  const manualProposals = [];
+  const hostPreviews = [];
+  for (const host of selectedHosts) {
+    let preview = null;
+    let hostError = null;
+    try {
+      preview = prepareActivation(ctxPreview,
+        { host, ...(surfaceFor(host) ? { surface: surfaceFor(host) } : {}) });
+    } catch (e) {
+      hostError = e;
+      // Interactive fallback: a multi-variant host whose declared surfaces
+      // the disk/prepared plan did not carry still gets its one question.
+      const declared = /declared surfaces: ([^)]+)\)/
+        .exec(String(e.message))?.[1]?.split(',').map((s) => s.trim()).filter(Boolean);
+      if (interactive && !surfaceFlag && declared?.length) {
+        for (;;) {
+          const reply = (await io.ask(t.guidedSurface(host, declared.join(', ')),
+            declared[0])).trim();
+          if (declared.includes(reply)) { surfacesByHost.set(host, reply); break; }
+          io.stderr(t.guidedSurfaceInvalid);
+        }
+        try {
+          preview = prepareActivation(ctxPreview,
+            { host, surface: surfacesByHost.get(host) });
+          hostError = null;
+        } catch (e2) { hostError = e2; }
+      }
+    }
+    const hook = hookProfile === 'off' ? {
+      profile: 'off', gate: 'none', activation: 'not-requested',
+      materializes: false, destinations: {},
+    } : eccHookProjection({ profile: hookProfile, host, consent: true });
+    if (hookProfile !== 'off' && !hook.materializes) {
+      if (hook.activation === 'manual') {
+        manualProposals.push({
+          host, destination: null, scopeClass: 'project',
+          reason: 'manual gate proposal only: review '
+            + `\`scopegrain host gate --project ${guidedShellArg(projectRoot)} --host ${host}\` `
+            + 'and merge the fragment by hand under its own consent flow',
+        });
+      } else if (hook.activation === 'documented-only') {
+        manualProposals.push({
+          host, destination: null, scopeClass: 'project',
+          reason: 'documented-only: this host declares no native gate '
+            + 'surface (606); no hook artifact exists to install',
+        });
+      }
+    }
+    if (hostError) {
+      conflicts.push({ host, path: host,
+        reason: `${hostError.code ?? 'INTERNAL'}: ${hostError.message}` });
+      hostPreviews.push({ host, surface: surfaceFor(host) ?? null, error: {
+        code: hostError.code ?? 'INTERNAL', message: hostError.message,
+      }, hook });
+      continue;
+    }
+    const files = hookProfile === 'off'
+      ? preview.files.filter((f) => !GUIDED_GATE_KINDS.has(f.kind))
+      : preview.files;
+    for (const f of files) {
+      if (f.action === 'conflict') {
+        conflicts.push({ host, path: f.rel,
+          reason: f.reason ?? 'destination exists with different content' });
+      }
+    }
+    for (const s of preview.skipped) {
+      manualProposals.push({
+        host, source: s.source ?? null, destination: s.destination ?? null,
+        scopeClass: typeof s.destination === 'string' && s.destination.startsWith('~/')
+          ? 'user' : 'project',
+        reason: s.reason,
+      });
+    }
+    hostPreviews.push({
+      host,
+      surface: surfaceFor(host) ?? null,
+      supportTier: preview.supportTier,
+      format: preview.format,
+      counts: countActions(files),
+      files,
+      skipped: preview.skipped,
+      warnings: preview.warnings,
+      hook,
+    });
+  }
+  // Scaffold and activation must never claim the same path with different
+  // bytes. Identical bytes are a documented dedupe (the scaffold proposal
+  // and the activation whole file render the same source, e.g. the
+  // antigravity global-plugin instructions): the activation then lands as
+  // a create-only noop after the scaffold write. Divergent bytes are a
+  // total-preflight conflict, caught here before anything is written.
+  if (prepared) {
+    const scaffoldByRel = new Map(prepared.files.map((f) => [f.rel,
+      Buffer.isBuffer(f.content) ? f.content : Buffer.from(f.content)]));
+    for (const hp of hostPreviews) {
+      if (hp.error) continue;
+      let built;
+      try {
+        built = buildActivation(ctxPreview, { host: hp.host,
+          ...(surfaceFor(hp.host) ? { surface: surfaceFor(hp.host) } : {}) });
+      } catch { continue; }
+      for (const f of built.applyable) {
+        if (hookProfile === 'off' && GUIDED_GATE_KINDS.has(f.kind)) continue;
+        const scaffoldBytes = scaffoldByRel.get(f.rel);
+        if (!scaffoldBytes) continue;
+        const incoming = Buffer.isBuffer(f.content)
+          ? f.content : Buffer.from(f.content);
+        if (!scaffoldBytes.equals(incoming)) {
+          conflicts.push({ host: hp.host, path: f.rel,
+            reason: 'destination planned with divergent bytes by both '
+              + 'the init scaffold and host activation' });
+        }
+      }
+    }
+  }
+
+  const notices = [
+    scope === 'project'
+      ? 'scope project: init scaffold (create-only) plus project-local host activation'
+      : scope === 'local'
+        ? 'scope local: existing project only; host activation refresh, init scaffold untouched'
+        : 'scope user: inventory and manual global proposals only; the wizard writes nothing automatic in user scope',
+    'global (user) destinations are manual proposals, never automatic writes',
+    'hook profile never widens gate coverage; ECC hooks are never copied or executed',
+    'the wizard never executes host CLIs and never installs host plugins',
+    ...(catalogSelection.requested
+      ? ['catalog --profile/--with is inventory-only in the guided wizard '
+        + '(preset-in-bootstrap is task O1 cfd8d790); scaffold projection is unchanged']
+      : []),
+  ];
+  const plan = {
+    guided: true,
+    scope,
+    hookProfile,
+    surface: surfaceFlag ?? null,
+    inventory,
+    notices,
+    stackingProhibition: GUIDED_STACKING_NOTICE,
+    catalogSelection,
+    scaffold: prepared ? {
+      counts: countActions(prepared.files),
+      files: prepared.files.map((f) => ({ path: f.rel, action: f.action })),
+    } : {
+      skipped: true,
+      reason: `scope ${scope} never plans the init scaffold`,
+    },
+    hosts: hostPreviews,
+    manualProposals,
+    preflight: { ok: conflicts.length === 0, conflicts },
+  };
+  const failConflicts = () => {
+    const e = err('PLAN_CONFLICT',
+      'guided setup preflight conflicts; nothing was written — reconcile '
+      + 'each destination by hand, then re-run (re-runs are idempotent)');
+    /** @type {any} */ (e).conflicts = conflicts;
+    return e;
+  };
+
+  let confirmed;
+  if (interactive) {
+    io.stdout(JSON.stringify({ mode: 'plan', ...plan }, null, 2));
+    io.stderr(GUIDED_STACKING_NOTICE);
+    io.stderr(`${manualProposals.length} manual proposal(s) are listed in `
+      + 'the plan; global routes are never written automatically');
+    if (conflicts.length > 0) throw failConflicts();
+    const reply = await io.ask(t.guidedConfirm, 'no');
+    confirmed = reply.trim().toLowerCase() === 'yes';
+    if (!confirmed) return { mode: 'dry-run', applied: false, confirmed: false, ...plan };
+  } else {
+    if (conflicts.length > 0 && flags['--apply']) throw failConflicts();
+    confirmed = flags['--apply'] === true;
+    if (!confirmed) return { mode: 'dry-run', applied: false, confirmed: false, ...plan };
+  }
+
+  // Single confirmation passed. User scope stops here by contract: manual
+  // proposals above are the deliverable, and no byte is written.
+  if (scope === 'user') {
+    return { mode: 'manual-only', applied: false, confirmed: true, writes: 0, ...plan };
+  }
+
+  const scaffoldResult = prepared
+    ? bootstrap.applyPlan(projectRoot, prepared.files) : null;
+  const ctxLive = resolveContext({ project: projectRoot, config: configRel });
+  const hostResults = [];
+  const errors = [];
+  let createdTotal = scaffoldResult?.created ?? 0;
+  for (const host of selectedHosts) {
+    try {
+      let result;
+      if (hookProfile === 'off') {
+        // Bounded apply: the 606 activation is filtered to non-gate kinds
+        // and still published by bootstrap applyPlan (create-only, total
+        // re-preflight inside), so `off` installs no gate artifact while
+        // sharing/conflict semantics stay the activation contract.
+        const built = buildActivation(ctxLive,
+          { host, ...(surfaceFor(host) ? { surface: surfaceFor(host) } : {}) });
+        const files = built.applyable
+          .filter((f) => !GUIDED_GATE_KINDS.has(f.kind));
+        const applied = bootstrap.applyPlan(projectRoot,
+          files.map((f) => ({ rel: f.rel, content: f.content })));
+        result = {
+          host, applied: applied.created, files: applied.files,
+          noop: applied.noop, skipped: built.skipped, warnings: built.warnings,
+        };
+      } else {
+        result = applyActivation(ctxLive,
+          { host, ...(surfaceFor(host) ? { surface: surfaceFor(host) } : {}) });
+      }
+      hostResults.push(result);
+      createdTotal += result.applied ?? 0;
+    } catch (e) {
+      // A mid-apply failure (race after total preflight) is reported per
+      // host, never converted into success. Create-only applies make the
+      // re-run converge: already-written identical files are noop.
+      errors.push({ host, code: e.code ?? 'INTERNAL', message: e.message });
+      hostResults.push({ host, error: {
+        code: e.code ?? 'INTERNAL', message: e.message,
+      } });
+    }
+  }
+  return {
+    mode: 'applied',
+    applied: createdTotal > 0,
+    confirmed: true,
+    createdTotal,
+    scaffoldResult,
+    hostResults,
+    errors,
+    ...plan,
+  };
+}
+
 export async function cmdInit(flags, io) {
   const { prepareInit, applyPlan } = await import('../core/bootstrap.mjs');
   const { openInitSession, status: sessionStatus, discard: discardInitSession } = await import('../core/init-session.mjs');
@@ -359,6 +931,15 @@ export async function cmdInit(flags, io) {
     throw err('INVALID_ARGS',
       '--all-hosts requires --defaults (it widens the --defaults host '
       + 'selection; use --answers to choose hosts explicitly)');
+  }
+  if (flags['--guided'] === true) {
+    return guidedSetup(flags, io, projectRoot);
+  }
+  if (flags['--scope'] !== undefined || flags['--hosts'] !== undefined
+      || flags['--hook-profile'] !== undefined || flags['--surface'] !== undefined
+      || flags['--profile'] !== undefined || flags['--with'] !== undefined) {
+    throw err('INVALID_ARGS',
+      '--scope/--hosts/--hook-profile/--surface/--profile/--with require --guided');
   }
   if (flags['--repin'] === true) {
     if (flags['--answers'] || flags['--defaults']) {
