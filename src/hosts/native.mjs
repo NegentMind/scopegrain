@@ -26,6 +26,7 @@ import {
   assertClaudeEccProjectionClean, buildClaudeEccProjection,
   claudeEccHookAdapter, claudeEccInstructions,
 } from './claude-ecc.mjs';
+import { renderCodexPlugin } from './codex.mjs';
 import { deriveLaunch } from './render.mjs';
 import { MINIMAL_PROFILE_HOSTS, declaredAbsences } from './minimal-profile.mjs';
 
@@ -1496,6 +1497,29 @@ export function renderNativeAdapters(config, {
         files: files.filter((f) => f.rel.includes('/integrations/native/claude/')),
         entries: entries.filter((e) => e.host === 'claude'),
       });
+    }
+    // Codex ECC marketplace plugin (task 586): only when ECC content is
+    // actually mounted in this workspace - a bare Codex project keeps its
+    // pre-586 projection byte for byte. The renderer (./codex.mjs) emits
+    // the native marketplace plugin manifest + index fragments, the
+    // ownership manifest, and review instructions declaring the explicit
+    // hook-trust boundary (606: Codex stays declarative, no hook wired),
+    // the managed-cache verification scope and the compatibility-only
+    // legacy sync. Activation stays create-only via host activate; the
+    // harness never installs into Codex or its cache.
+    if (host === 'codex' && eccDerived.length > 0) {
+      const plugin = renderCodexPlugin(
+        { projectRoot, configPath: configRel },
+        { installRoot, version });
+      for (const f of plugin.files) {
+        if (seenDest.has(f.rel.toLowerCase())) {
+          throw err('POLICY_MALFORMED',
+            `native output collision at ${f.rel}`);
+        }
+        seenDest.add(f.rel.toLowerCase());
+        files.push(f);
+      }
+      entries.push(...plugin.entries);
     }
     // Plain-markdown rule bridges (no documented frontmatter): one
     // managed-block file per host rules directory, mirroring the cursor
