@@ -148,6 +148,10 @@ export const CORE_TOOL_NAMES = [
   'scopegrain_catalog_get',
 ];
 const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
+// Progressive-disclosure meta-tool (task 753), advertised only in the
+// core profile (full keeps the exact 50-tool contract). See the
+// discovery descriptor in createMCPTools and createMCPServer.
+export const DISCOVERY_TOOL_NAME = 'scopegrain_find_tool';
 
 // Resolves the effective profile. `env` is the SCOPEGRAIN_MCP_TOOLS value
 // (defaults to process.env); empty values fall through to the next source.
@@ -345,6 +349,26 @@ function strictify(tools) {
   return tools;
 }
 
+// Best-effort JSON Schema for a descriptor's input shape, used by the
+// discovery meta-tool. zod v4 exposes z.toJSONSchema; older zod needs
+// the optional zod-to-json-schema package. Returns null when neither is
+// available (the meta-tool then reports argument names only).
+async function toolInputSchemaJson(z, tool) {
+  const shape = tool.config.inputSchema ?? {};
+  try {
+    if (typeof z.toJSONSchema === 'function') {
+      return z.toJSONSchema(z.object(shape));
+    }
+  } catch { /* fall through to the optional converter */ }
+  try {
+    const mod = await import('zod-to-json-schema');
+    const convert = mod.zodToJsonSchema ?? mod.default;
+    return convert(z.object(shape), { $refStrategy: 'none' });
+  } catch {
+    return null;
+  }
+}
+
 // Tool descriptors shared by the real server and tests. Every handler closes
 // over the bound ctx; no tool argument can redirect to another path.
 // `allowWrite: false` (the HTTP transport without its opt-in) replaces every
@@ -352,10 +376,12 @@ function strictify(tools) {
 // WRITE_DISABLED refusal before any backend call; read tools are untouched.
 // Default (stdio and direct handler probes) keeps writes enabled, so the
 // stdio transport's behavior is unchanged. `profile` selects the advertised
-// tool set ('full' = all 50, the default; 'core' = CORE_TOOL_NAMES only);
-// handlers of non-advertised tools are not built for direct callers either.
+// tool set ('full' = all 50, the default; 'core' = CORE_TOOL_NAMES plus the
+// scopegrain_find_tool discovery meta-tool); descriptors for direct callers
+// are filtered the same way, and `activateTool` (server-bound) lets the
+// meta-tool enable a pending tool in the live session.
 export function createMCPTools(ctx, z,
-  { allowWrite = true, profile } = {}) {
+  { allowWrite = true, profile, activateTool } = {}) {
   const resolvedProfile = resolveMcpToolProfile({ profile });
   const OBJECT = z.object({}).passthrough();
   const TASK = z.object({
@@ -1487,8 +1513,111 @@ export function createMCPTools(ctx, z,
   for (const t of tools) {
     t.config.outputSchema = OUTPUT[t.name] ?? OBJECT;
   }
+  // Progressive disclosure (task 753): discovery meta-tool, advertised
+  // only in the core profile. Its handler closes over the complete
+  // descriptor list; activation is delegated to the live server via
+  // the `activateTool` hook when one is bound (createMCPServer
+  // registers non-core tools disabled and enables them on request,
+  // which sends tools/list_changed). Without a live server the handler
+  // reports the full-profile restart path instead of simulating an
+  // activation no client would ever see.
+  const discoveryTool = {
+    name: DISCOVERY_TOOL_NAME,
+    config: {
+      title: 'Find MCP Tool',
+      description: 'Discover a tool outside core (exact name or substring query) and optionally activate it in this session',
+      inputSchema: {
+        name: z.string().max(MAX_ARG_CHARS).optional()
+          .describe('exact tool name, e.g. scopegrain_metrics'),
+        query: z.string().max(MAX_ARG_CHARS).optional()
+          .describe('substring over names/descriptions'),
+        activate: z.boolean().optional()
+          .describe('activate the named tool now'),
+      },
+      outputSchema: z.object({
+        name: z.string().optional(), title: z.string().optional(),
+        description: z.string().optional(),
+        arguments: z.array(z.string()).optional(),
+        inputSchema: z.unknown().nullable().optional(),
+        matches: z.array(z.record(z.unknown())).optional(),
+        inCore: z.boolean().optional(), active: z.boolean().optional(),
+        activated: z.boolean().optional(),
+        activation: z.string().optional(), hint: z.string().optional(),
+        query: z.string().optional(),
+      }).passthrough(),
+      annotations: READ_ONLY,
+    },
+    handler: wrap(async (a) => {
+      const byName = new Map(tools.map((t) => [t.name, t]));
+      const summary = (t) => ({
+        name: t.name, title: t.config.title,
+        description: t.config.description,
+        inCore: CORE_TOOL_SET.has(t.name),
+      });
+      if (a.query !== undefined && a.name === undefined) {
+        if (a.activate === true) {
+          throw err('INVALID_ARGS',
+            'activate requires an exact tool name (not a query)');
+        }
+        const q = a.query.toLowerCase();
+        const matches = tools.filter((t) =>
+          t.name.toLowerCase().includes(q)
+          || (t.config.description ?? '').toLowerCase().includes(q))
+          .slice(0, 50).map(summary);
+        return {
+          query: a.query, matches, activation: 'full-profile',
+          hint: 'Call again with an exact name and activate:true to '
+            + 'enable one in this session, or restart with --tools full.',
+        };
+      }
+      if (a.name === undefined) {
+        throw err('INVALID_ARGS',
+          'provide name (exact tool) or query (substring)');
+      }
+      const t = byName.get(a.name);
+      if (t === undefined) {
+        throw err('INVALID_ARGS', `unknown tool '${a.name}'`);
+      }
+      const inCore = CORE_TOOL_SET.has(t.name);
+      let activated = false;
+      let activeNow = inCore;
+      let activation = 'full-profile';
+      if (inCore) {
+        activation = 'core';
+      } else if (a.activate === true
+        && typeof activateTool === 'function') {
+        const r = activateTool(t.name);
+        if (r === 'activated') {
+          activated = true; activeNow = true; activation = 'dynamic';
+        } else if (r === 'already') {
+          activeNow = true; activation = 'dynamic';
+        }
+      }
+      return {
+        ...summary(t),
+        annotations: t.config.annotations,
+        arguments: Object.keys(t.config.inputSchema ?? {}),
+        inputSchema: await toolInputSchemaJson(z, t),
+        active: activeNow,
+        activated,
+        activation,
+        hint: activation === 'dynamic'
+          ? (activated
+            ? 'Activated in this session; the tool now appears in tools/list.'
+            : 'Already active in this session; it appears in tools/list.')
+          : activation === 'core'
+            ? 'Already part of the core profile.'
+            : 'Restart with --tools full to advertise it from the start'
+              + (a.activate === true
+                ? '; no live server registration is bound to these '
+                  + 'descriptors, so dynamic activation is unavailable here.'
+                : '; or call again with activate:true inside a '
+                  + 'core-profile server session.'),
+      };
+    }),
+  };
   const visible = resolvedProfile === 'core'
-    ? tools.filter((t) => CORE_TOOL_SET.has(t.name))
+    ? [...tools.filter((t) => CORE_TOOL_SET.has(t.name)), discoveryTool]
     : tools;
   if (allowWrite === false) {
     for (const t of visible) {
@@ -1507,21 +1636,55 @@ export function createMCPTools(ctx, z,
 const PKG_VERSION = JSON.parse(fs.readFileSync(
   new URL('../../package.json', import.meta.url), 'utf8')).version;
 
-// Constructs the MCP server and registers all tools WITHOUT connecting a
-// transport. Returns {server, ctx} so callers/tests can inspect registration.
+// Constructs the MCP server and registers tools WITHOUT connecting a
+// transport. Returns {server, ctx, profile} so callers/tests can inspect
+// registration. In the core profile every full-profile tool is registered
+// disabled and only the core subset (plus the discovery meta-tool) is
+// enabled; listTools advertises enabled tools only.
 export async function createMCPServer({ project, config, allowWrite, profile }) {
   const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
   const { z } = await import('zod');
   const ctx = resolveContext({ project, config });
   const resolvedProfile = resolveMcpToolProfile({ profile });
   const server = new McpServer({ name: 'scopegrain', version: PKG_VERSION });
-  for (const tool of createMCPTools(ctx, z, { allowWrite, profile: resolvedProfile })) {
+  const registered = new Map();
+  const activateTool = (name) => {
+    const reg = registered.get(name);
+    if (!reg) return 'unavailable';
+    if (reg.enabled) return 'already';
+    reg.enable();
+    return 'activated';
+  };
+  const registerTool = (tool, enabled) => {
     // Explicit strict object schema: the SDK preserves it, so unknown wire
     // args are rejected BEFORE the handler (raw shape would strip them).
-    server.registerTool(tool.name, {
+    const reg = server.registerTool(tool.name, {
       ...tool.config,
       inputSchema: z.object(tool.config.inputSchema ?? {}).strict(),
     }, tool.handler);
+    if (!enabled) reg.update({ enabled: false });
+    registered.set(tool.name, reg);
+  };
+  if (resolvedProfile === 'core') {
+    // Progressive disclosure (task 753): McpServer advertises
+    // tools.listChanged and sends notifications/tools/list_changed on
+    // register/update, and its list handler filters disabled tools —
+    // so enabling a pending tool from scopegrain_find_tool is visible
+    // to a connected client without a restart.
+    const coreTools = createMCPTools(ctx, z,
+      { allowWrite, profile: 'core', activateTool });
+    const coreNames = new Set(coreTools.map((t) => t.name));
+    const pending = createMCPTools(ctx, z,
+      { allowWrite, profile: 'full', activateTool });
+    for (const tool of pending) {
+      if (!coreNames.has(tool.name)) registerTool(tool, false);
+    }
+    for (const tool of coreTools) registerTool(tool, true);
+  } else {
+    for (const tool of createMCPTools(ctx, z,
+      { allowWrite, profile: resolvedProfile })) {
+      registerTool(tool, true);
+    }
   }
   // Read-only MCP resources: the same data the tools return, addressable by
   // URI so a host can attach them directly (no tool round-trip). They never

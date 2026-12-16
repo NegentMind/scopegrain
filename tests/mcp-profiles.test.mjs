@@ -69,6 +69,10 @@ const EXPECTED_CORE = [
   'scopegrain_catalog_get',
 ];
 
+// Advertised core surface: the daily subset plus the progressive-
+// disclosure meta-tool (task 753), 20 tools in total.
+const EXPECTED_CORE_ADVERTISED = [...EXPECTED_CORE, 'scopegrain_find_tool'];
+
 const sorted = (xs) => [...xs].sort();
 
 test('profile resolution: default full, env selects, explicit beats env, unknown fails closed', async () => {
@@ -99,8 +103,9 @@ test('core profile: exactly the daily subset, no non-core tool advertised', asyn
   const { dir, ctx } = bootstrappedCtx();
   try {
     const core = createMCPTools(ctx, z, { profile: 'core' });
-    assert.equal(core.length, EXPECTED_CORE.length);
-    assert.deepEqual(sorted(core.map((t) => t.name)), sorted(EXPECTED_CORE));
+    assert.equal(core.length, EXPECTED_CORE_ADVERTISED.length);
+    assert.deepEqual(sorted(core.map((t) => t.name)),
+      sorted(EXPECTED_CORE_ADVERTISED));
     const nonCore = EXPECTED_FULL.filter((n) => !EXPECTED_CORE.includes(n));
     assert.equal(nonCore.length, EXPECTED_FULL.length - EXPECTED_CORE.length);
     for (const name of nonCore) {
@@ -187,7 +192,7 @@ test('server default is full (documented): wrong-env-free start advertises 50', 
   }
 });
 
-test('server core profile over in-memory transport: 19 tools, calls work, non-core refused', async () => {
+test('server core profile over in-memory transport: 20 tools, calls work, non-core refused', async () => {
   const { createMCPServer } = await import('../src/mcp/server.mjs');
   const dir = makeTempDir('mcp-profile-core');
   let server;
@@ -200,20 +205,21 @@ test('server core profile over in-memory transport: 19 tools, calls work, non-co
     assert.equal(created.profile, 'core');
     const linked = await listOverTransport(created, 'profile-core');
     client = linked.client;
-    assert.deepEqual(sorted(linked.names), sorted(EXPECTED_CORE));
+    assert.deepEqual(sorted(linked.names), sorted(EXPECTED_CORE_ADVERTISED));
     const res = await client.callTool({
       name: 'scopegrain_list_tasks', arguments: {},
     });
     assert.notEqual(res.isError, true);
     assert.ok(Array.isArray(JSON.parse(res.content[0].text).tasks));
-    // A non-core tool is not advertised and cannot be called: the SDK
-    // answers an unknown-tool error (isError result over this transport).
+    // A non-core tool is not advertised and cannot be called: it is
+    // registered disabled (progressive disclosure, task 753), so the
+    // SDK answers a disabled-tool error instead of running the handler.
     const refused = await client.callTool({
       name: 'scopegrain_plan_update',
       arguments: { key: 'p', expectedRevision: 0 },
     });
     assert.equal(refused.isError, true);
-    assert.match(JSON.stringify(refused), /not found|unknown|method/i);
+    assert.match(JSON.stringify(refused), /disabled|not found|unknown/i);
   } finally {
     try { if (client) await client.close(); }
     finally {
@@ -253,7 +259,8 @@ test('CLI --tools core over stdio advertises only the core subset', async (t) =>
       { capabilities: {} });
     await client.connect(transport);
     const { tools } = await client.listTools();
-    assert.deepEqual(sorted(tools.map((x) => x.name)), sorted(EXPECTED_CORE));
+    assert.deepEqual(sorted(tools.map((x) => x.name)),
+      sorted(EXPECTED_CORE_ADVERTISED));
     const res = await client.callTool({
       name: 'scopegrain_list_tasks', arguments: {},
     });
