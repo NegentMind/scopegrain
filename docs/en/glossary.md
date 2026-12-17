@@ -24,6 +24,7 @@ source.
 | Who answers for the project | **owner** | "propietario", owner | In roles, decisions and the `owner` field use `owner`; "propietario" is prose only. |
 | Decision point of an operation | **gate** | "puerta", "compuerta" | It is not a test or an approval: it is the `task gate` decision (allow/deny/require-gate) combining state, methodology and `preAction` policy. Do not translate it in command names. |
 | Enrolled working space | **workspace** | "espacio de trabajo", "área inscrita" | `workspace` is the `.scopegrain/state/workspace.json` descriptor (enrolled project and its areas); "área" is a logical area inside it. "espacio de trabajo" is used only as an interface label (`workspace.id`), and `nav.workspace` is the "Summary" view. Enroll is the action that registers it; "Inscripción" and "Enrolamiento" are UI labels for the same fact. |
+| Content distribution | **pack** (installable unit) · **bundle** (on-disk package) · **preset** (saved selection) · **mount** (catalog enrollment) | "paquete", "extensión", "montaje" | A *pack* is packaged as a domain *bundle* (id `ecc-<kind>`), installed and mounted into the workspace catalog; a *preset* groups sources and priorities. Bare "paquete" is ambiguous: `dist pack` produces the bundle, and the session context packet is a different thing. |
 
 ## Notes
 

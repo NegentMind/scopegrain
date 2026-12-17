@@ -215,6 +215,9 @@ cannot-do matrix and all endpoints.
 
 - Walkthrough recording (EN + ES): [`docs/assets/viewer-walkthrough.webm`](docs/assets/viewer-walkthrough.webm)
 
+> Pending recapture: the screenshots and the walkthrough below predate the
+> 2026-12-16 viewer redesign; the files are kept as historical evidence.
+
 ![Scopegrain Viewer — Workspace](docs/assets/viewer-workspace-en.png)
 
 ![Scopegrain Viewer — Work items and detail](docs/assets/viewer-task-detail-en.png)

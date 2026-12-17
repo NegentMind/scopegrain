@@ -23,6 +23,7 @@ este documento como fuente.
 | Quién responde por el proyecto | **owner** | «propietario», owner | En roles, decisiones y el campo `owner`, usar `owner`; «propietario» solo en prosa. |
 | Punto de decisión de una operación | **gate** | «puerta», «compuerta» | No es un test ni una aprobación: es la decisión de `task gate` (permitir/denegar/requiere-gate) que combina estado, metodología y política `preAction`. No traducir en nombres de comando. |
 | Espacio de trabajo enrolado | **workspace** | «espacio de trabajo», «área inscrita» | `workspace` es el descriptor `.scopegrain/state/workspace.json` (proyecto enrolado y sus áreas); «área» es un área lógica dentro de él. «espacio de trabajo» se usa solo como etiqueta de interfaz (`workspace.id`), y `nav.workspace` es la vista «Resumen». Enrolar/enroll es la acción de registrarlo; «Inscripción» y «Enrolamiento» son etiquetas de UI del mismo hecho. |
+| Distribución de contenido | **pack** (unidad instalable) · **bundle** (paquete en disco) · **preset** (selección guardada) · **mount** (alta en el catálogo) | «paquete», «extensión», «montaje» | Un *pack* se empaqueta como *bundle* de un dominio (id `ecc-<kind>`), se instala (install) y se monta (mount) en el catálogo del workspace; un *preset* agrupa fuentes y prioridades. «Paquete» a secas es ambiguo: en la CLI `dist pack` produce el bundle, y el paquete de contexto de sesión es otra cosa. |
 
 ## Notas
 

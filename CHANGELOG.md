@@ -11,20 +11,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `metrics`/`successMetrics`/`guardrails` on an existing goal with a closed
   shape, CAS by revision (stale revisions fail with `REVISION_MISMATCH`),
   immutable fields preserved, and the MCP tool delegating to the same core.
-
-### Removed
-
-- **`src/runner` retired (task 760)** — the process-execution sandbox
-  (local provider, backend routing, verifier policy, session goals,
-  workspace seed/sync) and the docker/remote stubs are gone. It had no CLI
-  or MCP entry point and was absent from the architecture map; the
-  architecture document now lists every remaining execution exception
-  (merge-step/worktree git, verify run, VantaDB runtime, post-commit hook,
-  ACL probes). The verifier-policy contract survives as written guidance
-  for an external runner.
-
-### Added
-
 - **Suggestive task heuristic (`task suggest`, MCP `scopegrain_task_suggest`)** —
   deterministic scoring of catalog skills against task metadata
   (type/title/contract/scope) with declared `reasons`. Suggestive only:
@@ -78,6 +64,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Declared gate coverage** — `policy/operation-limits.json` gains
   `gateCoverage` (`edit-class` | `full`, closed enum with a legacy default);
   `doctor` reports it and names the classes it does not intercept.
+
+### Removed
+
+- **`src/runner` retired (task 760)** — the process-execution sandbox
+  (local provider, backend routing, verifier policy, session goals,
+  workspace seed/sync) and the docker/remote stubs are gone. It had no CLI
+  or MCP entry point and was absent from the architecture map; the
+  architecture document now lists every remaining execution exception
+  (merge-step/worktree git, verify run, VantaDB runtime, post-commit hook,
+  ACL probes). The verifier-policy contract survives as written guidance
+  for an external runner.
 
 ### Changed
 

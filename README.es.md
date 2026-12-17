@@ -213,6 +213,8 @@ puede/no puede hacer el usuario y los endpoints.
 
 - Video recorrido completo (EN + ES): [`docs/assets/viewer-walkthrough.webm`](docs/assets/viewer-walkthrough.webm)
 
+> Pendiente de recaptura: las capturas y el video siguientes son anteriores al rediseño del visor del 2026-12-16; los ficheros se conservan como evidencia histórica.
+
 ![Visor de Scopegrain — Espacio de trabajo](docs/assets/viewer-workspace-es.png)
 
 ![Visor de Scopegrain — Tareas](docs/assets/viewer-tasks-es.png)
