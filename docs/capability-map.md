@@ -62,7 +62,7 @@ ejecución).
 | Comando | Qué hace |
 |---|---|
 | `task create/list/show` | Records V3 con dependencias, scope, metodología; extensión aditiva `tags` (≤32 etiquetas libres acotadas) y `blastRadius` estructurado (`summary`, `affectedPaths` canónicas, `riskNote`) |
-| `task meta` | Actualiza campos (patch controlado, bump de revisión), incluidos set/clear CAS de `tags` y `blastRadius` |
+| `task meta` | Actualiza campos (patch controlado, bump de revisión), incluidos set/clear CAS de `tags` y `blastRadius`; bajar `dataClassification` exige `approvalRef` de una aprobación registrada |
 | `task disposition` | `deferred\|icebox\|future\|discarded\|cancelled`; discarded/cancelled bloquean todo salvo ABANDON |
 | `task note` / `task step` | Notas y estado por paso (pending/done/skipped) |
 | `task transition` | CAS + evidencia + gates metodológicos/terminales + enforcement owner-decision y closeContract del plan |

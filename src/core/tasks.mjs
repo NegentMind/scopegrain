@@ -76,8 +76,10 @@ const TASK_EXECUTION_TYPES = new Set(['atomic', 'delegated', 'hitl']);
 const TASK_FALLBACK_ON_FAIL = new Set(['stall', 'abandon', 'needs-human']);
 const TASK_CONTEXT_INHERITANCE = new Set(['isolated', 'summary', 'full']);
 const TASK_MODEL_TIERS = new Set(['fast', 'standard', 'reasoning']);
-export const DATA_CLASSIFICATIONS = new Set(
-  ['public', 'internal', 'confidential', 'pii']);
+// The enum and its monotonic order live together in classification.mjs;
+// re-exported here because this module is the task-record surface.
+import { DATA_CLASSIFICATIONS } from './classification.mjs';
+export { DATA_CLASSIFICATIONS };
 const SHARED_CONTEXT_MAX_KEYS = 32;
 const SHARED_CONTEXT_MAX_VALUE_BYTES = 1024;
 // Closed string->string dict shared between plan and task records. Used

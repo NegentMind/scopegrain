@@ -173,6 +173,24 @@ las capas superiores: el `budget` del plan (aplicado por el loader donde
 la tarea no declara un techo mas estricto) y el presupuesto declarado
 al crear la tarea.
 
+`dataClassification` es una escalera ordenada y monotona
+(`public` < `internal` < `confidential` < `pii`, declarada una sola vez en
+`src/core/classification.mjs`). `task meta` puede subirla o mantenerla
+libremente, pero BAJARLA se rechaza con `CLASSIFICATION_DOWNGRADE` sin
+efectos: incluye vaciarla (`null`) cuando eso reduce el valor efectivo y
+sombrear con un valor menor la clasificacion heredada del plan. La unica
+excepcion es aportar
+`approvalRef` en el input de `task meta`: el digest sha256 de una
+aprobacion `approved` del ledger de aprobaciones (`approval target/create/
+answer`) cuyo target sea esta tarea y su proyeccion estatica actual. La
+bajada aprobada queda en la historia de la tarea con `approvalRef` y
+`downgrade {field,from,to}`; cada aprobacion autoriza una sola bajada (la
+misma referencia no se puede reutilizar). Limite declarado: el ledger
+registra consentimiento sobre el contenido de la tarea, no sobre una
+mutacion concreta, y el actor de la aprobacion es una etiqueta declarada,
+no identidad autenticada. `sideEffects` y `blastRadius` no llevan guarda:
+sus esquemas no declaran orden alguno que comparar.
+
 Las medidas cuentan solo operaciones registradas — nunca tool calls
 nativos (`budgetMeasures: explicitly-recorded-operations-only`). El
 consumo automatico existe hoy en dos operaciones reales:

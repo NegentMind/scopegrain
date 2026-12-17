@@ -178,6 +178,24 @@ through the layers above the task: the plan `budget` (honored by the
 loader where the task declares no stricter cap) and the budget
 declared at task creation.
 
+`dataClassification` is an ordered, monotonic ladder
+(`public` < `internal` < `confidential` < `pii`, declared once in
+`src/core/classification.mjs`). `task meta` may raise or keep it freely,
+but LOWERING it is refused with `CLASSIFICATION_DOWNGRADE` and no effects:
+that includes clearing it (`null`) when that reduces the effective value
+and shadowing with a lower value the classification inherited from the
+plan. The only exception is presenting
+`approvalRef` in the `task meta` input: the sha256 digest of an `approved`
+approval in the approvals ledger (`approval target/create/answer`) whose
+target is this task and its current static projection. The approved
+downgrade is recorded in task history with `approvalRef` and
+`downgrade {field,from,to}`; each approval authorizes exactly one
+downgrade (the same reference cannot be replayed). Declared limit: the
+ledger records consent to the task content, not to one specific mutation,
+and the approval actor is a declared label, not authenticated identity.
+`sideEffects` and `blastRadius` are not guarded: their schemas declare no
+order to compare.
+
 Counts cover recorded operations only — never native tool calls
 (`budgetMeasures: explicitly-recorded-operations-only`). Automatic
 consumption currently exists in two real operation paths:

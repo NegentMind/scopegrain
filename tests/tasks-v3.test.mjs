@@ -532,12 +532,18 @@ test('dataClassification: bounded enum or null, meta-settable', () => {
         ...BASE, dataClassification: bad,
       }), (e) => e.code === 'INVALID_VALUE', JSON.stringify(bad));
     }
-    const applied = createTask(ctx, { ...BASE, dataClassification: 'pii' });
+    const applied = createTask(ctx, { ...BASE, dataClassification: 'internal' });
     const next = updateTaskMeta(ctx, {
       id: applied.id, expectedRevision: 0,
-      set: { dataClassification: 'internal' },
+      set: { dataClassification: 'pii' },
     });
-    assert.equal(next.dataClassification, 'internal');
+    assert.equal(next.dataClassification, 'pii');
+    // Lowering the ladder is refused without a registered approval
+    // (task 761); the dedicated suite covers the full guard.
+    assert.throws(() => updateTaskMeta(ctx, {
+      id: applied.id, expectedRevision: 1,
+      set: { dataClassification: 'internal' },
+    }), (e) => e.code === 'CLASSIFICATION_DOWNGRADE');
     const file = taskFilePath(ctx, applied.id);
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     data.dataClassification = 'top-secret';
