@@ -80,7 +80,23 @@ node eval/benchmarks/v1/runner.mjs validate --fixtures
 node eval/benchmarks/v1/runner.mjs dry-run
 node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/devin-api.mjs --out results.json
 node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/devin-cli.mjs --confirm-spend --out results.json
+node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/opencode.mjs --confirm-spend --out results.json
 ```
+
+### OpenCode executor
+
+`executors/opencode.mjs` drives one `opencode run` session per run with the
+provider already configured on the host (no new credentials):
+`--model subq/subq-savant-1.4` by default (`OPENCODE_BENCH_MODEL` overrides),
+`--format json`, `--standalone` (a private server per run, so the fixture
+workspace is not left locked), `--auto` and `--archived`. Iterations and
+tokens are summed from the CLI's `step_finish` events (`tokenPosture: real`);
+a session that never reaches a model step is `blocked`, one that fails after
+steps is `failed`, and `interventions` stays `null` (no human observer). The
+CLI is version-gated: `OPENCODE_BENCH_BIN`, then `OPENCODE_BIN` only if it
+reports v2+, then `opencode` on PATH, then the npm-global v2 location on
+Windows. `maxIterations` is not enforceable through the CLI; the runner
+timeout bounds the run.
 
 `validate` prints the pinned sample size and per-class counts.
 `validate --fixtures` adds, per scenario, `initiallyFails`, `failureKind` and
