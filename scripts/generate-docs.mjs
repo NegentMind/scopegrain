@@ -62,7 +62,11 @@ function sameMembers(a, b) {
 // fails closed instead of producing a confident but wrong inventory.
 function extractMcpDispositions(source) {
   const start = source.indexOf('  const tools = [');
-  const end = start < 0 ? -1 : source.indexOf('\n  return strictify(tools);', start);
+  // Anchor on the descriptor array's own closing bracket: the discovery
+  // meta-tool lives after it (task 753) with its own annotations line, and
+  // the returned array was renamed (tools -> visible) with profiles. A
+  // missing block still fails closed below.
+  const end = start < 0 ? -1 : source.indexOf('\n  ];', start);
   invariant(start >= 0 && end > start, 'cannot locate the MCP tools descriptor array');
   const body = source.slice(start, end);
   const tools = [];

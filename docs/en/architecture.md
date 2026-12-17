@@ -8,16 +8,19 @@ Scopegrain is an Apache-2.0 Node.js ESM package (Node >=22). The storage/control
 core is synchronous, with no external dependencies and no sockets; it does
 not spawn processes on its own initiative. The bounded exceptions are explicit:
 `verify run` executes one previously approved command as a literal argv
-(no shell), the VantaDB integration spawns the enrolled binary per operation
-(extracting it with `tar` during `setup`), the installed `post-commit` hook
-runs `git` after each commit, `plan merge-step` runs `git`
+(no shell; `src/core/verify-commands.mjs:1003`), the VantaDB integration spawns
+the enrolled binary per operation (extracting it with `tar` during `setup`;
+`src/integrations/vantadb-runtime.mjs:373,478`), the installed `post-commit`
+hook runs `git` after each commit (`src/core/hooks.mjs:78-85`),
+`plan merge-step` runs `git`
 (`src/core/merge-step.mjs:52`, over `runGitTry` in `src/core/worktree.mjs:74`),
 the task's approved verification commands as literal argv
 (`src/core/merge-step.mjs:293`) and, only with `--pr` and `gh` available, `gh`
 (`src/core/merge-step.mjs:326`, `src/core/merge-step.mjs:365`), `worktree
 create|list|remove|sync` runs `git` (`src/core/worktree.mjs:74`) and the
 journal ACL verification invokes `icacls` on win32
-(`src/core/integrity/checkpoints.mjs:715`, calls at `:863` and `:918`).
+(`src/core/integrity/checkpoints.mjs:715`, calls at `:863` and `:918`) and
+`whoami /user` (`:749`, calls at `:858` and `:909`).
 Writes stay limited to the explicitly indicated project (other than
 optional user onboarding defaults at `~/.config/scopegrain/config.json` via
 `config set --apply`, which never override a workspace). The MCP

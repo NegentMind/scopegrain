@@ -4,16 +4,19 @@ Scopegrain es un paquete Node.js ESM bajo licencia Apache-2.0 (Node >=22). El nu
 almacenamiento/control es sincronico, sin dependencias externas y sin sockets;
 no lanza procesos por iniciativa propia. Las excepciones acotadas son explicitas:
 `verify run` ejecuta un unico comando previamente aprobado como argv literal
-(sin shell), la integracion VantaDB spawnea el binario enrolado por operacion
-(extrayendolo con `tar` durante `setup`), el hook `post-commit` instalado por
-el harness ejecuta `git` tras cada commit, `plan merge-step` ejecuta `git`
+(sin shell; `src/core/verify-commands.mjs:1003`), la integracion VantaDB spawnea
+el binario enrolado por operacion (extrayendolo con `tar` durante `setup`;
+`src/integrations/vantadb-runtime.mjs:373,478`), el hook `post-commit` instalado
+por el harness ejecuta `git` tras cada commit (`src/core/hooks.mjs:78-85`),
+`plan merge-step` ejecuta `git`
 (`src/core/merge-step.mjs:52`, sobre `runGitTry` en `src/core/worktree.mjs:74`),
 los comandos de verificacion aprobados de la tarea como argv literal
 (`src/core/merge-step.mjs:293`) y, solo con `--pr` y `gh` disponible, `gh`
 (`src/core/merge-step.mjs:326`, `src/core/merge-step.mjs:365`), `worktree
 create|list|remove|sync` ejecuta `git` (`src/core/worktree.mjs:74`) y la
 verificacion de ACL del journal invoca `icacls` en win32
-(`src/core/integrity/checkpoints.mjs:715`, llamadas en `:863` y `:918`).
+(`src/core/integrity/checkpoints.mjs:715`, llamadas en `:863` y `:918`) y
+`whoami /user` (`:749`, llamadas en `:858` y `:909`).
 La escritura queda limitada al proyecto explicitamente indicado (salvo la configuracion
 global opcional de onboarding en `~/.config/scopegrain/config.json` mediante
 `config set --apply`, que nunca sobreescribe un workspace). El servidor MCP es

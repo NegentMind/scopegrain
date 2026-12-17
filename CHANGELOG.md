@@ -5,6 +5,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed
+
+- **`src/runner` retired (task 760)** — the process-execution sandbox
+  (local provider, backend routing, verifier policy, session goals,
+  workspace seed/sync) and the docker/remote stubs are gone. It had no CLI
+  or MCP entry point and was absent from the architecture map; the
+  architecture document now lists every remaining execution exception
+  (merge-step/worktree git, verify run, VantaDB runtime, post-commit hook,
+  ACL probes). The verifier-policy contract survives as written guidance
+  for an external runner.
+
 ### Added
 
 - **Suggestive task heuristic (`task suggest`, MCP `scopegrain_task_suggest`)** —
