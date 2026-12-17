@@ -156,6 +156,12 @@ export function classify({
     toolCalls: parsed.toolCalls,
   });
   if (errorCode !== null) {
+    // A timeout (or any spawn error) after model steps is a failed run, not a
+    // session that never started: the README promises exactly that split.
+    if (parsed.iterations > 0) {
+      return { ...base, status: 'failed', exitCode: status,
+        reason: `opencode run failed after ${parsed.iterations} step(s): ${errorCode}` };
+    }
     return { ...base, status: 'blocked',
       reason: `opencode CLI unavailable: ${errorCode}` };
   }
@@ -164,6 +170,14 @@ export function classify({
       reason: `opencode run terminated by ${signal}` };
   }
   if (status === 0) {
+    if (parsed.iterations === 0) {
+      // Exit 0 without a single model step: nothing ran (README: blocked).
+      const detail = parsed.errors.length > 0
+        ? parsed.errors.join('; ')
+        : (tail(stderr) || tail(stdout) || 'no output');
+      return { ...base, status: 'blocked', exitCode: 0,
+        reason: `opencode session never reached a model step: ${detail}` };
+    }
     return { ...base, status: 'completed', exitCode: 0 };
   }
   if (parsed.iterations === 0) {

@@ -1,12 +1,27 @@
 # Scopegrain paired benchmark v1
 
-Status: **runner ready, execution blocked in this environment**.
+Status: **executed once with the OpenCode executor (SubQ 1.4) on 2026-12-17;
+the Devin executors remain blocked in this environment**.
 
-`DEVIN_API_KEY` and `DEVIN_API_BASE_URL` are absent. The Devin CLI is
+`results.json` is the raw record of that run (60 runs, 30 pairs) and is never
+edited by hand. Two honesty notes about it:
+
+- **The corpus is saturated for that model:** both arms succeeded 30/30, so
+  the run cannot discriminate outcome quality. No superiority judgement is
+  published; the paired tokens/iterations are the only deltas (the harness
+  used a median of 1,002 more tokens per run, ~2.3%, and the baseline was
+  cheaper in 21 of 30 pairs).
+- **The executor identity is attested, not embedded:** the runner persists
+  only status/iterations/tokens/tokenPosture/interventions, so the model
+  (`subq/subq-savant-1.4`), CLI version (v2.3.2) and binary live in the
+  executor header and the host environment, not in `results.json`.
+
+`DEVIN_API_KEY` and `DEVIN_API_BASE_URL` are still absent. The Devin CLI is
 authenticated locally, but executing the benchmark spends real agent time
 and credits, so the runner refuses to start without explicit
-`--confirm-spend`. No result in this directory is simulated: the checked-in
-artifacts are a corpus, a runner and a blocked-status record only.
+`--confirm-spend`. Nothing in this directory is simulated: the checked-in
+artifacts are a corpus, a runner, the OpenCode executor, the raw results and
+the blocked-status record for the Devin executors.
 
 ## Corpus
 
@@ -132,6 +147,8 @@ The v1 blocked status is recorded in
 - API executor: blocked because `DEVIN_API_KEY` is absent and the public
   create/poll contract is not documented in this repository;
 - CLI executor: available but requires owner `--confirm-spend`;
+- OpenCode executor: executed 2026-12-17 (see the status note); the result
+  is recorded but not published as a benchmark claim.
 - no benchmark result has been published.
 
 ## Re-running when credentials exist

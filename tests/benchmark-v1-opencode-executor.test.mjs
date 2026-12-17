@@ -101,6 +101,20 @@ test('classify maps a killed process to failed', () => {
   assert.match(out.reason, /SIGTERM/);
 });
 
+test('classify maps exit 0 without any model step to blocked', () => {
+  const out = classify({ status: 0, stdout: '' });
+  assert.equal(out.status, 'blocked');
+  assert.equal(out.iterations, 0);
+  assert.match(out.reason, /never reached a model step/);
+});
+
+test('classify maps a timeout after steps to failed, not blocked', () => {
+  const out = classify({ status: null, errorCode: 'ETIMEDOUT', stdout: NDJSON });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.tokens.total, 335);
+  assert.match(out.reason, /failed after 2 step/);
+});
+
 test('runJob refuses an unconfirmed job before spawning anything', () => {
   const out = runJob({ workspace: os.tmpdir(), prompt: 'x' }, {
     spawn: () => { throw new Error('spawn must not be called'); },
