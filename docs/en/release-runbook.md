@@ -1,4 +1,4 @@
-<!-- translated-from: docs/release-runbook.md @ 2026-12-11 -->
+<!-- translated-from: docs/release-runbook.md @ 2026-12-17 -->
 # npm release runbook
 
 > English translation of the canonical Spanish document
@@ -17,9 +17,9 @@
 |---|---|---|
 | npm name | `scopegrain` (unscoped). `npm view scopegrain` returned **404 as of 2026-11-24** — it was free at that check; current availability is not assumed and must be re-verified at every release | `package.json:name` |
 | Version | `0.1.1` (`package.json`, `server.json`, `viewer/package.json`) | — |
-| Catalog version | `resources/manifest.json` carries `version: 0.1.21` — **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` (full policy in [versioning.md](versioning.md)). The canonical physical layout is tiered: `core/` (101), `advanced/` (55) and `experimental/` (4); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
+| Catalog version | `resources/manifest.json` carries `version: 0.1.31` — **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` (full policy in [versioning.md](versioning.md)). The canonical physical layout is tiered: `core/` (109), `advanced/` (55) and `experimental/` (4); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
 | Local operational evidence | Separate local executions: post-roadmap Node suite `npm run test:fast` 1995/1995 pass; post-reconcile `doctor` 38 ok / 2 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from local operational evidence under `.scopegrain/reports/` (Git-ignored); not reproducible from a clone and not a substitute for fresh release gates |
-| Product validation | Benchmark v1 blocked with no empirical result; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |
+| Product validation | Benchmarks v1 and v2 executed on 2026-12-17 with the OpenCode executor (SubQ 1.4): saturated result in both arms, no improvement claim; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |
 | `prepack` | `npm run build:viewer && npm test` — **runs automatically** on `npm pack` and `npm publish` | `package.json:scripts` |
 | `files[]` | `bin src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` is EXCLUDED** — the audit already flagged that `catalog legacy` is inoperable in the published package; keep the exclusion until the license review resolves (`AGENTS.md`: "initial archive is local-only pending provenance and license review") | `package.json:files` |
 | Lockfile | `package-lock.json` exists at root (commit `75b55e0`) | root |

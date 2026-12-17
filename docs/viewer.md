@@ -267,26 +267,28 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). La unica excepcion opt-in es la edicion de documentos del catalogo — un PUT acotado con verificacion CAS — disponible solo cuando la API se inicio con `--allow-write`; sin ese opt-in la API no acepta ningun metodo distinto de GET. Soporta cambio inmediato de idioma **Español / English** en la barra superior (337+ claves con paridad 100%).
+El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). La unica excepcion opt-in es la edicion de documentos del catalogo — un PUT acotado con verificacion CAS — disponible solo cuando la API se inicio con `--allow-write`; sin ese opt-in la API no acepta ningun metodo distinto de GET. Soporta cambio inmediato de idioma **Español / English** en la barra superior (797 claves con paridad 100%).
 
-### Que SI puede hacer el usuario en las 15 vistas
+### Que SI puede hacer el usuario en las 17 vistas
 
 | Vista | Qué inspecciona y qué acciones ofrece |
 |---|---|
-| **Espacio de trabajo (`Workspace`)** | Identidad del proyecto, metodologia activa, hosts configurados, conteos de stores, tareas por estado, resumen de planes y areas enroladas. |
-| **Tareas (`Work items`)** | Filtrado combinado por texto, estado, backlog, prioridad, tipo y disposicion; detalle completo de contrato, ruta/metodologia (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verificacion, review, pasos, dependencias, notas, historial y documento Markdown. |
+| **Resumen (`Summary`)** | Identidad del proyecto, metodologia activa, hosts configurados, conteos de stores, tareas por estado, resumen de planes y areas enroladas. |
+| **Tareas (`Tasks`)** | Filtrado combinado por texto, estado, backlog, prioridad, tipo y disposicion; detalle completo de contrato, ruta/metodologia (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verificacion, review, pasos, dependencias, notas, historial y documento Markdown. |
+| **Tablero (`Board`)** | Kanban derivado de los registros por estado del ciclo de vida: columnas por estado, tarjetas acotadas por columna y propuesta de movimiento validada contra las transiciones permitidas (la propuesta imprime el comando; el visor no escribe). |
 | **Planes (`Plans`)** | Planes semanticos DAG (estado, porcentaje, `specId`/`designId`, `appetite`, `cynefin`, readiness por tarea, dependencias, olas ejecutables con chips clickeables hacia cada tarea, progreso persistido `runState` con checkpoints) y lectura Markdown de archivos `*.md` de planes. |
-| **Grafo (`Graph`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y grafo SVG de dependencias entre tareas. |
 | **Metas (`Goals`)** | Metas abiertas/logradas/descartadas, horizonte, barra de progreso y listado interactivo de tareas enlazadas a cada meta. |
+| **Estado (`State`)** | Tarea activa, constitucion del proyecto y checklists del revisor con el estado de cada item (icono + palabra, nunca solo color). |
 | **Sesiones (`Sessions`)** | Sesiones acotadas con presupuesto de operaciones, detalle con panel de contexto y reanudacion (`resumeContext`: tarea vinculada, barra de uso/restante, referencias `plan`/`spec`/`design`, ultimo evento y comando exacto de `session resume`). |
 | **Aprobaciones (`Approvals`)** | Cola HITL de aprobaciones por digest, estado, rutas acotadas e historial de respuestas/revocaciones. |
-| **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
+| **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Capturas (`Captures`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas. |
-| **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Con `--allow-write` en la API: edicion del documento proyectado con CAS (`expectedSha256`), aviso de conflicto 409 con recarga; el pin `sha256` del manifest se actualiza al guardar. |
-| **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |
 | **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
+| **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y grafo SVG de dependencias entre tareas. |
+| **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |
+| **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Con `--allow-write` en la API: edicion del documento proyectado con CAS (`expectedSha256`), aviso de conflicto 409 con recarga; el pin `sha256` del manifest se actualiza al guardar. |
 | **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB y comandos de verificacion aprobados/descubiertos. |
 
 ### Que NO puede hacer desde la interfaz (y su comando equivalente)
@@ -302,6 +304,12 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). L
 ## Capturas y recorrido grabado
 
 Capturas verificadas en navegador real (Chromium 1440×900, 0 errores de consola/red, 0 overflow en escritorio y movil):
+
+> **Pendiente de recaptura:** estas imagenes de `docs/assets` (y el
+> recorrido en video) son anteriores al rediseno del viewer del
+> 2026-12-16 y no muestran el sistema visual «grano» ni las 17 vistas
+> actuales. Se conservan como referencia historica hasta recapturarlas en
+> navegador; no se han borrado.
 
 - Video recorrido completo (EN + ES): [`assets/viewer-walkthrough.webm`](assets/viewer-walkthrough.webm)
 - Espacio de trabajo (ES): ![Workspace ES](assets/viewer-workspace-es.png)
@@ -320,7 +328,8 @@ viewer/
   src/lib/useApi.ts    hook de carga/error/refresco
   src/components/ui/   componentes shadcn/ui
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
-  src/views/           15 vistas (Workspace, Tasks, Plans, Graph, Journal,
-                       Artifacts, Captures, Memory, Goals, Sessions,
-                       Approvals, Catalog, Metrics, Reports, System)
+  src/views/           17 vistas (Summary, Tasks, Board, Plans, Goals,
+                       State, Sessions, Approvals, Journal, Artifacts,
+                       Captures, Memory, Reports, Map, Metrics, Catalog,
+                       System)
 ```

@@ -812,7 +812,7 @@ minimo declarado `generic`. Antes, sin senales, `--defaults` sembraba
 los 14 hosts conocidos (1471 ficheros en el plan, 1304 bajo
 `integrations/`); ahora siembra solo los hosts seleccionados y sus
 artefactos. `--all-hosts` es el opt-in explicito que restaura el
-conjunto amplio de los 14 hosts; exige `--defaults` y, sobre un
+conjunto amplio de los 17 hosts; exige `--defaults` y, sobre un
 proyecto ya inicializado con un conjunto mas estrecho, falla con
 `INIT_CONFLICT` en vez de ignorarse. El modo interactivo y `--answers`
 no cambian: el wizard sigue proponiendo su lista editable y mostrando

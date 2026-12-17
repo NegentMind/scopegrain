@@ -1,4 +1,4 @@
-<!-- translated-from: docs/versioning.md @ 2026-12-11 -->
+<!-- translated-from: docs/versioning.md @ 2026-12-17 -->
 # Versioning policy
 
 > English translation of the canonical Spanish document
@@ -30,7 +30,7 @@ coordinated bump of the three happens only when preparing a release
 
 `resources/manifest.json` carries its own `version`, **independent** of
 the package version. There is no lockstep: the package at `0.1.1` and
-the catalog at `0.1.21` (verified at 2026-12-11) is correct design, not
+the catalog at `0.1.31` (verified at 2026-12-17) is correct design, not
 an inconsistency.
 
 The catalog version only rises when `resources/` content changes. The

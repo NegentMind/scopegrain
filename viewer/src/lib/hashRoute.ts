@@ -1,7 +1,7 @@
 // Minimal hash router for the viewer's tab shell. Routes look like
 // `#/tasks` or `#/tasks/<id>`; an empty or unknown hash resolves to the
 // caller's default view. No dependency — ~50 LOC covers deep-linking,
-// F5 persistence and back/forward for a 16-view local console.
+// F5 persistence and back/forward for a 17-view local console.
 import { useSyncExternalStore } from 'react';
 
 export interface Route {

@@ -9,6 +9,15 @@ Los documentos que incluyen bloques generados —el mapa de capacidades y el
 informe del sistema— se regeneran con `scripts/generate-docs.mjs`; esos
 bloques no se editan a mano.
 
+## Producto y diseño
+
+- [Producto (PRODUCT.md)](../PRODUCT.md) — qué es Scopegrain y para quién,
+  en palabras del propietario.
+- [Diseño (DESIGN.md)](../DESIGN.md) — lenguaje visual y reglas de diseño
+  del viewer.
+- [Glosario](glossary.md) — un término canónico por concepto para las
+  colisiones de nombres.
+
 ## Operador
 
 Para quien usa Scopegrain en un proyecto: instalación, trabajo diario con

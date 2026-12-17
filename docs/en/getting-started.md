@@ -1,4 +1,4 @@
-<!-- translated-from: docs/getting-started.md @ 2026-12-11 -->
+<!-- translated-from: docs/getting-started.md @ 2026-12-17 -->
 # Getting started: end-to-end tutorial
 
 > English translation of the canonical Spanish document
@@ -73,6 +73,9 @@ Read-only: returns instructions, config, `locale`, the owner's
 knowledge file `.scopegrain/context.md`, a task summary, open goals,
 resumable sessions and pending journal events. It is the entry point
 of every agent session.
+`context` reads `.scopegrain/state/workspace.json`: if the project is not
+enrolled it fails with `WORKSPACE_NOT_FOUND`. Enroll it once with
+`node .\bin\scopegrain.mjs workspace init --project . --apply`.
 
 ## 4. Create the first task
 
@@ -205,7 +208,7 @@ manifests (it never runs them without approval).
 node .\bin\scopegrain.mjs view --project .
 ```
 
-Local web dashboard (15 views, EN/ES) on loopback: tasks, DAG plans,
+Local web dashboard (17 views, EN/ES) on loopback: tasks, DAG plans,
 sessions, approvals, journal and system health. It never mutates state
 except catalog editing with --allow-write; other mutations go through
 the CLI or the MCP tools.

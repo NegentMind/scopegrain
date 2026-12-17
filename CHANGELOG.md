@@ -54,9 +54,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   eval replay and viewer cache/reload improvements.
 - **Telemetry and evaluation scaffolding** — Devin consumption adapter with
   explicit real/estimated/unavailable postures, terminal outcome telemetry,
-  and the paired benchmark v1 corpus/runner. The benchmark has **no empirical
-  result yet**: API execution is blocked without credentials and CLI execution
-  requires explicit spend confirmation.
+  and the paired benchmark v1/v2 corpus/runner. Both benchmarks were
+  **executed on 2026-12-17** with the OpenCode executor (SubQ 1.4): v1 60/60
+  runs (30 pairs) and v2 60/60 runs (10 scenarios x 2 arms x 3 repetitions),
+  both **saturated at 30/30 success per arm**, so they publish no quality
+  claim; the raw records live under `eval/benchmarks/`. The Devin executors
+  remain blocked without credentials or explicit spend confirmation.
 - **External pilot package** — `docs/pilots/` contains preparation,
   validation criteria and opt-in telemetry forms. It contains no external
   participants, field metrics or validation outcome.
@@ -81,10 +84,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Canonical catalog layout restructured by tier** — canonical manifest
   entries now live under `resources/core/`, `resources/advanced/` and
   `resources/experimental/`; `resources/i18n/` holds translations outside
-  that count. `resources/manifest.json` is v0.1.10 with 145 entries and
-  36 aliases (44 skills, 23 rules, 18 commands, 15 agents, 27 references,
-  11 prompts, 5 profiles, 1 MCP descriptor). Tier guides selective loading,
+  that count. `resources/manifest.json` is v0.1.31 with 168 entries and
+  36 aliases (44 skills, 26 rules, 21 commands, 15 agents, 42 references,
+  14 prompts, 5 profiles, 1 MCP descriptor). Tier guides selective loading,
   not permissions.
+- **Viewer redesign ("grano" visual system)** — new design tokens, a shell
+  grouped into Today/Log/System sections and a day-oriented Summary; all 17
+  views (including the kanban Board and the State view) restyled, with 797
+  EN/ES i18n keys at 100% parity. The viewer stays read-only by default.
 - **Core packaging boundaries** — CLI dispatch split into cohesive modules;
   plans, journal and API queries expose public `index.mjs` domain packages
   while legacy modules remain re-export shims.
@@ -97,9 +104,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   E2E evidence measured 8.17 s from init to a task in `CLOSE`; this is a
   disposable-fixture automation result, not human onboarding validation.
 - **Documentation and evidence resynchronized** — current public counts are
-  175 CLI subcommands, 43 MCP tools (27 read-only local, 6 backend-read,
-  8 local-write, 2 discard-write), 38 local API GET routes (one opt-in PUT),
-  16 viewer views and the tiered 145-entry catalog. Separate local operational
+  195 CLI subcommands, 51 MCP tools (31 read-only local, 6 backend-read,
+  12 local-write, 2 discard-write), 41 local API GET routes (one opt-in PUT),
+  17 viewer views and the tiered 168-entry catalog. Separate local operational
   executions reported post-roadmap `npm run test:fast` at 1995/1995 passing
   and post-reconciliation `doctor` at 38 ok / 2 warnings / 0 failures; both are
   maintainer-machine evidence under Git-ignored `.scopegrain/reports/`, not reproducible release

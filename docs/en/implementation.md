@@ -1,4 +1,4 @@
-<!-- translated-from: docs/implementation.md @ 2026-12-11 -->
+<!-- translated-from: docs/implementation.md @ 2026-12-17 -->
 # Scopegrain: implementation contract
 
 > English translation of the canonical Spanish document
@@ -48,7 +48,7 @@ manual execution by the owner or explicit scoped authorization.
 
 A private Node.js ESM package, Node >=22. CLI with no external
 dependencies. Optional MCP: use the already-copied dependencies
-@modelcontextprotocol/sdk 1.27.1 and zod 4.5.4; do not install.
+@modelcontextprotocol/sdk 1.32.2 and zod 4.6.7; do not install.
 Do not implement JSON-RPC by hand.
 Small synchronous core with {code,message} errors; CLI errors to stderr
 and exitCode=1, result JSON to stdout. Do not call child_process.

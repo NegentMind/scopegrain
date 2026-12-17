@@ -1,4 +1,4 @@
-<!-- translated-from: docs/viewer.md @ 2026-12-11 -->
+<!-- translated-from: docs/viewer.md @ 2026-12-17 -->
 # Viewer (block G)
 
 > English translation of the canonical Spanish document
@@ -256,26 +256,28 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, no authentication). The single opt-in exception is catalog document editing — a bounded, CAS-checked PUT — available only when the API was started with `--allow-write`; without that opt-in the API accepts no method other than GET. It supports instant **English / Español** language switching from the top bar with 100% key parity.
+The viewer is **read-only by design** (loopback-only, no authentication). The single opt-in exception is catalog document editing — a bounded, CAS-checked PUT — available only when the API was started with `--allow-write`; without that opt-in the API accepts no method other than GET. It supports instant **English / Español** language switching from the top bar (797 keys, 100% parity).
 
-### What users CAN do across the 15 views
+### What users CAN do across the 17 views
 
 | View | Inspected data & interactions |
 |---|---|
-| **Workspace** | Project identity, active methodology, configured hosts, store counts, tasks by state, plan readiness and enrolled logical areas. |
-| **Work items (`Tasks`)** | Combined filters (text, state, backlog, priority, type, disposition); full task detail with contract, methodology assessment (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verification, review, steps, dependencies, notes, history and rendered Markdown doc. |
+| **Summary** | Project identity, active methodology, configured hosts, store counts, tasks by state, plan summary and enrolled logical areas. |
+| **Tasks** | Combined filters (text, state, backlog, priority, type, disposition); full task detail with contract, methodology assessment (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verification, review, steps, dependencies, notes, history and rendered Markdown doc. |
+| **Board** | Kanban derived from the lifecycle-state records: one column per state, cards capped per column and a move proposal validated against the allowed transitions (the proposal prints the command; the viewer never writes). |
 | **Plans** | Semantic DAG plans (status, progress %, `specId`/`designId`, `appetite`, `cynefin`, per-task readiness, dependencies, clickable wave task chips, persisted `runState` checkpoints) and rendered Markdown plan files (`*.md`). |
-| **Graph** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency graph. |
 | **Goals** | Open/achieved/dropped goals, horizon, progress bars and clickable linked tasks per goal. |
+| **State** | Active task, project constitution and reviewer checklists with each item's state (icon + word, never color alone). |
 | **Sessions** | Bounded operation-budget sessions; detail card includes `resumeContext` (linked task state/refs, budget progress bar, last action, exact `session resume` CLI command). |
 | **Approvals** | HITL digest-bound approval queue, scoped paths and answer/revocation history. |
-| **Artifacts** | Per-kind tabs (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`) covering both structured JSON artifacts with bindings and Markdown documents. |
 | **Journal** | Journal operations (`committed`/`prepared`/`abandoned`), event lists, hashes and recovery receipts. |
+| **Artifacts** | Per-kind tabs (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`) covering both structured JSON artifacts with bindings and Markdown documents. |
 | **Captures** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
 | **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links. |
-| **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. With `--allow-write` on the API: CAS (`expectedSha256`) editing of the projected document, 409 conflict notice with reload; the manifest `sha256` pin updates on save. |
-| **Metrics** | Store breakdowns by state/backlog/priority/type/disposition and verification rates. |
 | **Reports** | Historical status snapshots saved via `report save`. |
+| **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency graph. |
+| **Metrics** | Store breakdowns by state/backlog/priority/type/disposition and verification rates. |
+| **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. With `--allow-write` on the API: CAS (`expectedSha256`) editing of the projected document, 409 conflict notice with reload; the manifest `sha256` pin updates on save. |
 | **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status and approved/discovered verification commands. |
 
 ### What users CANNOT do from the UI (and the CLI/MCP equivalent)
@@ -291,6 +293,12 @@ The viewer is **read-only by design** (loopback-only, no authentication). The si
 ## Screenshots and recorded walkthrough
 
 Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/page/HTTP errors, 0 horizontal overflow):
+
+> **Pending recapture:** these `docs/assets` images (and the walkthrough
+> video) predate the 2026-12-16 viewer redesign and do not show the
+> "grano" visual system or the current 17 views. They are kept as
+> historical reference until recaptured in a browser; they have not been
+> deleted.
 
 - Full walkthrough video (EN + ES): [`../assets/viewer-walkthrough.webm`](../assets/viewer-walkthrough.webm)
 - Workspace (EN): ![Workspace EN](../assets/viewer-workspace-en.png)
@@ -309,7 +317,8 @@ viewer/
   src/lib/useApi.ts    loading/error/reload fetch hook
   src/components/ui/   shadcn/ui components
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
-  src/views/           15 views (Workspace, Tasks, Plans, Graph, Journal,
-                       Artifacts, Captures, Memory, Goals, Sessions,
-                       Approvals, Catalog, Metrics, Reports, System)
+  src/views/           17 views (Summary, Tasks, Board, Plans, Goals,
+                       State, Sessions, Approvals, Journal, Artifacts,
+                       Captures, Memory, Reports, Map, Metrics, Catalog,
+                       System)
 ```

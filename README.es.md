@@ -67,11 +67,12 @@ El build del visor es necesario para que `view` sirva la interfaz
 npm: instala desde un clon hasta que haya una release publicada (ver
 el [runbook de release](docs/release-runbook.md)).
 
-### Inicio rapido en cualquier proyecto (3 comandos, directorio de destino)
+### Inicio rapido en cualquier proyecto (4 comandos, directorio de destino)
 
 ```powershell
 scopegrain init --project "C:\ruta\mi-proyecto" --defaults --install-hooks --apply
 scopegrain doctor --project "C:\ruta\mi-proyecto"
+scopegrain workspace init --project "C:\ruta\mi-proyecto" --apply
 scopegrain view --project "C:\ruta\mi-proyecto"
 ```
 
@@ -80,6 +81,7 @@ En Unix (bash/zsh), desde el proyecto de destino:
 ```bash
 scopegrain init --project "path/to/my-project" --defaults --install-hooks --apply
 scopegrain doctor --project "path/to/my-project"
+scopegrain workspace init --project "path/to/my-project" --apply
 scopegrain view --project "path/to/my-project"
 ```
 

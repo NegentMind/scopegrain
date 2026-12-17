@@ -34,7 +34,7 @@ ejecucion manual del propietario o autorizacion explicita acotada.
 
 Un paquete Node.js ESM, privado, Node >=22. CLI sin dependencias externas.
 MCP opcional: usar las dependencias ya copiadas @modelcontextprotocol/sdk
-1.27.1 y zod 4.5.4; no instalar. No implementar JSON-RPC a mano.
+1.32.2 y zod 4.6.7; no instalar. No implementar JSON-RPC a mano.
 Nucleo sincronico pequeno con errores {code,message}; errores de CLI a stderr
 y exitCode=1, JSON de resultados a stdout. No llamar child_process.
 

@@ -260,8 +260,8 @@ declarativa de skills desde metadatos de tarea y nunca escribe `task.skills`.
 <!-- /GENERATED:mcp-inventory -->
 
 El transporte opcional es stdio. La carga del SDK es perezosa; las
-dependencias declaradas son `@modelcontextprotocol/sdk` 1.27.1 y `zod`
-4.5.4. Las herramientas no ejecutan shell ni inician red autonoma; los
+dependencias declaradas son `@modelcontextprotocol/sdk` 1.32.2 y `zod`
+4.6.7. Las herramientas no ejecutan shell ni inician red autonoma; los
 argumentos van acotados en dos capas (esquema anunciado + techo de bytes
 serializados) y los contenidos los valida el nucleo. La existencia de la
 interfaz no implica arrancar un servidor ni certificar una integracion
