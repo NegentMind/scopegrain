@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`goal update` (CLI) and `scopegrain_goal_update` (MCP)** — set
+  `metrics`/`successMetrics`/`guardrails` on an existing goal with a closed
+  shape, CAS by revision (stale revisions fail with `REVISION_MISMATCH`),
+  immutable fields preserved, and the MCP tool delegating to the same core.
+
 ### Removed
 
 - **`src/runner` retired (task 760)** — the process-execution sandbox

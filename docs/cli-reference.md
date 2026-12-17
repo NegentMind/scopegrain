@@ -1018,7 +1018,7 @@ cap + una linea maxima) o que el listado de archivo se trunco (`tail` se
 mantiene por compatibilidad). Las operaciones que necesitan el log
 COMPLETO para resolver un id no leen ausencia como inexistencia: con
 `truncated: true` responden `GOAL_LOG_TRUNCATED` (`goal create` con
-`parentGoalId` y `goal transition`), y la accion es compactar el log por
+`parentGoalId`, `goal update` y `goal transition`), y la accion es compactar el log por
 debajo de la ventana y reintentar. El paquete de contexto
 (`scopegrain context`) lista las metas no terminales
 (open/proposed/active/at-risk/verifying/stalled) con su estado. En el
