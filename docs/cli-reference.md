@@ -1436,7 +1436,6 @@ no declara una) esta en la lista; una tarea sin clasificacion nunca
 coincide. La escalera es monotona: `task meta` no puede bajar ese valor
 efectivo sin `approvalRef` de una aprobacion registrada (ver
 `docs/task-workflow.md`). Las entradas que coinciden quedan trazadas en
-en la entrada applied. Las entradas que coinciden quedan trazadas en
 `packet.actionHooks.applied` y `task check-action`/`scopegrain_check_action`
 exponen `actionHooks` + `gate`.
 
