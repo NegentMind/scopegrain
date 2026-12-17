@@ -5,8 +5,15 @@ almacenamiento/control es sincronico, sin dependencias externas y sin sockets;
 no lanza procesos por iniciativa propia. Las excepciones acotadas son explicitas:
 `verify run` ejecuta un unico comando previamente aprobado como argv literal
 (sin shell), la integracion VantaDB spawnea el binario enrolado por operacion
-(extrayendolo con `tar` durante `setup`) y el hook `post-commit` instalado por
-el harness ejecuta `git` tras cada commit.
+(extrayendolo con `tar` durante `setup`), el hook `post-commit` instalado por
+el harness ejecuta `git` tras cada commit, `plan merge-step` ejecuta `git`
+(`src/core/merge-step.mjs:52`, sobre `runGitTry` en `src/core/worktree.mjs:74`),
+los comandos de verificacion aprobados de la tarea como argv literal
+(`src/core/merge-step.mjs:293`) y, solo con `--pr` y `gh` disponible, `gh`
+(`src/core/merge-step.mjs:326`, `src/core/merge-step.mjs:365`), `worktree
+create|list|remove|sync` ejecuta `git` (`src/core/worktree.mjs:74`) y la
+verificacion de ACL del journal invoca `icacls` en win32
+(`src/core/integrity/checkpoints.mjs:715`, llamadas en `:863` y `:918`).
 La escritura queda limitada al proyecto explicitamente indicado (salvo la configuracion
 global opcional de onboarding en `~/.config/scopegrain/config.json` mediante
 `config set --apply`, que nunca sobreescribe un workspace). El servidor MCP es
@@ -308,10 +315,12 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   clientes LLM ni ejecuta subagentes por tener una definicion de rol.
   Las unicas ejecuciones del propio harness son las acotadas y ya
   aprobadas de esta arquitectura: `verify run` (argv aprobado), el
-  binario VantaDB enrolado y `dist run` (primitivas declarativas del
-  propio harness, sin modelos). El runner externo de la ruta 2 vive
-  fuera del core y consume el contrato de runner externo; no altera
-  esta frontera (ver [contrato de producto](product-contract.md)).
+  binario VantaDB enrolado, `dist run` (primitivas declarativas del
+  propio harness, sin modelos), `plan merge-step` y `worktree` sobre
+  `git`/`gh` y la sonda `icacls` del journal (ver el encabezado). El
+  runner externo de la ruta 2 vive fuera del core y consume el contrato
+  de runner externo; no altera esta frontera (ver
+  [contrato de producto](product-contract.md)).
 - La politica de onboarding propone todos los artefactos dentro de
   `.scopegrain/`; las ocho preferencias de versionado no autorizan
   modificar el Git del proyecto ni publicar datos privados.

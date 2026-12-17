@@ -18,8 +18,10 @@ Statements are labelled:
 ## What this spike is and is not
 
 - **Is**: a disposable, repeatable process-lifecycle experiment
-  (`tests/runner-backend-spike.test.mjs`, 6 tests) plus read-only CLI
-  probes (`--version` / `--help`), executed 2026-12-11 on win32.
+  (the spike test `tests/runner-backend-spike.test.mjs` was retired with
+  the in-repo runner, task 760; its 6 tests are recorded below) plus
+  read-only CLI probes (`--version` / `--help`), executed 2026-12-11 on
+  win32.
 - **Is not**: runner code (contract: "sin codigo de runner en este lote"),
   an HTTP session driver, or a pinned `@opencode/client` integration.
   No OpenCode service was started or contacted, and no package was
@@ -70,9 +72,9 @@ return which shapes is **not verified** by this spike.
 
 ## Process lifecycle (Observed, executed — the spike test)
 
-`node --test tests/runner-backend-spike.test.mjs` — **6/6 pass, twice**
-(1.6 s and 2.2 s wall). The test spawns real `node -e` children; no
-mocks. Literal observations on win32:
+Spike test (retired with the in-repo runner, task 760) — **6/6 pass,
+twice** (1.6 s and 2.2 s wall). The test spawned real `node -e` children;
+no mocks. Literal observations on win32:
 
 | Case | Observed `{code, signal, elapsedMs}` | Meaning |
 |---|---|---|
@@ -150,8 +152,9 @@ observable (`--version` in ~tens of ms, no service needed).
 ## Backend routing by task (Declared — task 410)
 
 The choice of where a task runs travels in the task/plan record, not in
-global config, and the runner honors it without silent downgrade
-(`src/runner/backend-routing.mjs`, task 372 sandbox interface beneath):
+global config, and an external runner honors it without silent downgrade
+(the in-repo routing module was retired with the runner, task 760; the
+external runner contract keeps the declaration discipline):
 
 - Declaration forms (exactly one per record): `backend` (+ optional
   top-level `endpoint`), or nested `routing: { backend, endpoint? }`.
@@ -184,8 +187,6 @@ unauthorized and unverified (§Open gaps, task 367 STALL).
 ## Reproduction
 
 ```
-node --test tests/runner-backend-spike.test.mjs        # 6/6, ~2 s
-node --test tests/runner-backend-routing.test.mjs      # 10/10 (task 410)
 opencode --version                                       # opencode v2.3.2
 opencode run --help                                      # flag surface above
 npm ls @opencode/client                                  # (empty) in this project

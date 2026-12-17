@@ -2,9 +2,9 @@
 
 The independent verifier is a fresh session with a verification-only,
 bounded mission and no executor context. This reference is the written
-contract for that verifier over the sandbox job interface
-(`src/runner/sandbox.mjs`, task 372) and for the deterministic policy
-module that disposes of its checks (`src/runner/verifier-policy.mjs`).
+contract for that verifier over bounded job evidence: the terminal job
+result, the declared artifacts observed in the workspace and the
+declared test evidence.
 
 It instantiates the shared primitive in `references/fresh-judge`
 (fresh session, bounded evidence, typed verdict per check, external
@@ -53,7 +53,7 @@ stat'ed outside it; they are recorded as a blocking security finding.
 
 Evidence stays bounded: a capped diff, declared test output, exit
 codes and declared commands. Declared test evidence arrives as data
-from outside the policy module; the module itself never runs a shell
+from outside the policy; the policy itself never runs a shell
 and never executes a declared command.
 
 ## Typed checks
@@ -133,65 +133,6 @@ The verdict shape is:
 }
 ```
 
-## Module surface (`src/runner/verifier-policy.mjs`)
-
-- `evaluateVerifierPolicy(input)` — pure evaluation over one bounded
-  evidence packet (`jobResult`, `expected`, `workspace` and/or
-  `artifactEvidence`, `testEvidence`, `assessments`, `needsHuman`,
-  `attempts`, `securityFlags`). A `jobNarrative` field is accepted and
-  ignored (`evidence.narrativeConsidered` is always `false`).
-- `collectArtifactEvidence(workspace, declaredArtifacts)` — verifier-side
-  presence observation; presence/kind only, never content.
-- `VERIFIER_CHECKS`, `VERIFIER_DECISIONS`, `VERIFIER_POLICY_VERSION`.
-
-## Session goals per turn (task 409 extension)
-
-`src/runner/session-goals.mjs` registers one typed goal per turn of a
-session **before** the turn runs and checks completion **after** it, on
-top of this policy — without changing its five checks or its decision
-matrix. The store is a single append-only `session-goals.jsonl` log in a
-caller-declared host directory (in project use, a path under
-`.scopegrain`): the check survives viewer/runner closure because it lives
-on the host workspace, not in session memory or in the sandbox.
-
-- A goal entry carries `sessionId`, `taskId`, `turn`, the declared
-  `actor`, a bounded `statement`, the predeclared `expected` contract
-  (verbatim `exitCode`, declared `artifacts`, duration/output bounds),
-  and `evidencePointers` — pointers only, never volatile content
-  (executor stdout/narrative keys are rejected at registration).
-- Turns append in strict order per `(sessionId, taskId)` identity; the
-  store assigns a per-identity `goalVersion` to each goal and a
-  `checkVersion` to each recorded turn check. Goals of another
-  session/task never leak into a read or an evaluation.
-- `evaluateSessionGoalTurn` reads the goal for exactly that turn, feeds
-  its predeclared `expected` contract to `evaluateVerifierPolicy`
-  (predeclared wins per field over a caller-supplied `expected`), and
-  appends the turn-check record (decision, typed checks, evidence
-  pointers) **before** returning — no turn driven through this helper is
-  taken as good without a recorded check. A turn with no registered goal
-  passes the packet through unchanged: prior task-369 behavior intact.
-- The executor never declares its own goal fulfilled. A goal may carry
-  an `executorClaim` (`fulfilled`/`blocked`/`incomplete`); it is recorded
-  as a claim and is never copied into the verifier packet nor consulted.
-  Verdicts come only from `evaluateVerifierPolicy` over the terminal
-  `JobResult`, verifier-observed artifacts and declared test evidence.
-- Continuation is derived from the verdict RESULT: `CONTINUE`/`STEER`/
-  `RETRY` name the next step, `needs_human` high escalates (the blocked
-  case — only the human gate advances), and the hard caps close the
-  cycle through the existing matrix: exhausted `attempts` (or the
-  `maxTurns` turn cap) and the declared expected bounds dispose `STOP`.
-  No new decision is introduced and **FINISH is still never emitted**:
-  a verified goal at best reaches `PROPOSE_REVIEW`.
-
-**Sandbox frontier (task 372).** Goal persistence is host-side and does
-not depend on sandbox `pause`/`checkpoint`/`restore`/`sync`. The local
-run-to-completion provider rejects those operations with
-`SANDBOX_OPERATION_NOT_SUPPORTED`, and goals persist and read back
-regardless; this module never calls them and never fakes a checkpoint.
-Identity fields (`sessionId`, `taskId`, `actor`) are declared
-attestations, not authenticated identity, and turns are written by a
-single serialized writer (no inter-process locking in this slice).
-
 ## Limits
 
 - A verdict is an attestation over the bounded packet seen, not
@@ -202,6 +143,7 @@ single serialized writer (no inter-process locking in this slice).
 - The policy decides only the next bounded step (continue, steer,
   retry, stop, escalate, propose review). It never accepts, merges,
   publishes or grants a waiver, and it never executes jobs or shells:
-  execution stays with the sandbox providers of task 372.
+  execution stays with the external runner or host that provides the
+  job evidence.
 - Evidence the packet did not cover stays `not-exercised` with its
   reason. Bounded evidence bounds the claim.

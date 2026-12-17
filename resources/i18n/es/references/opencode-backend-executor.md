@@ -18,9 +18,10 @@ de servicio ni activación de host. Las afirmaciones se etiquetan:
 ## Qué es y qué no es este spike
 
 - **Es**: un experimento de ciclo de vida de procesos desechable y
-  repetible (`tests/runner-backend-spike.test.mjs`, 6 tests) más probes
-  de CLI de solo lectura (`--version` / `--help`), ejecutado el
-  2026-12-11 en win32.
+  repetible (el test del spike `tests/runner-backend-spike.test.mjs` se
+  retiró con el runner interno, tarea 760; sus 6 tests se registran
+  abajo) más probes de CLI de solo lectura (`--version` / `--help`),
+  ejecutado el 2026-12-11 en win32.
 - **No es**: código de runner (contrato: «sin codigo de runner en este
   lote»), un driver de sesiones HTTP, ni una integración pineada de
   `@opencode/client`. No se arrancó ni se contactó ningún servicio de
@@ -73,9 +74,9 @@ streaming o devuelven qué formas **no está verificado** por este spike.
 
 ## Ciclo de vida de procesos (Observado, ejecutado — el test del spike)
 
-`node --test tests/runner-backend-spike.test.mjs` — **6/6 pass, dos
-veces** (1,6 s y 2,2 s de pared). El test spawna hijos `node -e` reales;
-sin mocks. Observaciones literales en win32:
+Test del spike (retirado con el runner interno, tarea 760) — **6/6 pass,
+dos veces** (1,6 s y 2,2 s de pared). El test spawneaba hijos `node -e`
+reales; sin mocks. Observaciones literales en win32:
 
 | Caso | Observado `{code, signal, elapsedMs}` | Significado |
 |---|---|---|
@@ -156,9 +157,10 @@ este spike solo prueba que las entradas del predicado son observables
 ## Routing de backend por tarea (Declarado — tarea 410)
 
 La elección de dónde corre una tarea viaja en el registro de la
-tarea/plan, no en config global, y el runner la respeta sin downgrade
-silencioso (`src/runner/backend-routing.mjs`, sobre la interfaz sandbox
-de la tarea 372):
+tarea/plan, no en config global, y un runner externo la respeta sin
+downgrade silencioso (el módulo de routing interno se retiró con el
+runner, tarea 760; el contrato de runner externo conserva la disciplina
+de declaración):
 
 - Formas de declaración (exactamente una por registro): `backend` (+
   `endpoint` opcional en el nivel superior), o anidado
@@ -194,8 +196,6 @@ que sigue sin autorizar y sin verificar (§Huecos abiertos, 367 STALL).
 ## Reproducción
 
 ```
-node --test tests/runner-backend-spike.test.mjs        # 6/6, ~2 s
-node --test tests/runner-backend-routing.test.mjs      # 10/10 (tarea 410)
 opencode --version                                       # opencode v2.3.2
 opencode run --help                                      # superficie de flags arriba
 npm ls @opencode/client                                  # (vacío) en este proyecto

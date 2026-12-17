@@ -8,7 +8,16 @@ Scopegrain is an Apache-2.0 Node.js ESM package (Node >=22). The storage/control
 core is synchronous, with no external dependencies and no sockets; it does
 not spawn processes on its own initiative. The bounded exceptions are explicit:
 `verify run` executes one previously approved command as a literal argv
-(no shell), and the VantaDB integration spawns the enrolled binary per operation.
+(no shell), the VantaDB integration spawns the enrolled binary per operation
+(extracting it with `tar` during `setup`), the installed `post-commit` hook
+runs `git` after each commit, `plan merge-step` runs `git`
+(`src/core/merge-step.mjs:52`, over `runGitTry` in `src/core/worktree.mjs:74`),
+the task's approved verification commands as literal argv
+(`src/core/merge-step.mjs:293`) and, only with `--pr` and `gh` available, `gh`
+(`src/core/merge-step.mjs:326`, `src/core/merge-step.mjs:365`), `worktree
+create|list|remove|sync` runs `git` (`src/core/worktree.mjs:74`) and the
+journal ACL verification invokes `icacls` on win32
+(`src/core/integrity/checkpoints.mjs:715`, calls at `:863` and `:918`).
 Writes stay limited to the explicitly indicated project (other than
 optional user onboarding defaults at `~/.config/scopegrain/config.json` via
 `config set --apply`, which never override a workspace). The MCP
@@ -315,6 +324,14 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   for another installation's.
 - Procedures are interpreted by the host. Scopegrain does not create
   LLM clients or execute subagents because a role definition exists.
+  The only executions of the harness itself are the bounded, already
+  approved ones of this architecture: `verify run` (approved argv), the
+  enrolled VantaDB binary, `dist run` (declarative primitives of the
+  harness itself, no models), `plan merge-step` and `worktree` over
+  `git`/`gh`, and the journal's `icacls` probe (see the header). The
+  route-2 external runner lives outside the core and consumes the
+  external runner contract; it does not alter this boundary (see
+  [product contract](product-contract.md)).
 - The onboarding policy proposes all artifacts inside `.scopegrain/`;
   the eight versioning preferences do not authorize modifying the
   project's Git or publishing private data.
