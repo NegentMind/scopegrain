@@ -1,0 +1,2236 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-harness-v1",
+  "status": "completed",
+  "startedAt": "2026-12-17T17:58:34.010Z",
+  "finishedAt": "2026-12-17T18:48:36.687Z",
+  "executor": "C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-wt-bench\\eval\\benchmarks\\v1\\executors\\opencode.mjs",
+  "runs": [
+    {
+      "runId": "p01-pagination--harness",
+      "scenarioId": "p01-pagination",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 27450,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 47338,
+          "completion": 547,
+          "total": 47885
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p01-pagination--baseline",
+      "scenarioId": "p01-pagination",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 31299,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 44992,
+          "completion": 604,
+          "total": 45596
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p02-csv-quotes--harness",
+      "scenarioId": "p02-csv-quotes",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 100767,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 13,
+        "tokens": {
+          "prompt": 52606,
+          "completion": 3814,
+          "total": 56420
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p02-csv-quotes--baseline",
+      "scenarioId": "p02-csv-quotes",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 28661,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 45625,
+          "completion": 903,
+          "total": 46528
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p03-retry-backoff--harness",
+      "scenarioId": "p03-retry-backoff",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 24575,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 8460,
+          "completion": 668,
+          "total": 9128
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p03-retry-backoff--baseline",
+      "scenarioId": "p03-retry-backoff",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 23710,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 53204,
+          "completion": 426,
+          "total": 53630
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p04-idempotency--harness",
+      "scenarioId": "p04-idempotency",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 30222,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 48138,
+          "completion": 1028,
+          "total": 49166
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p04-idempotency--baseline",
+      "scenarioId": "p04-idempotency",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 16463,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 43451,
+          "completion": 573,
+          "total": 44024
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p05-listener-leak--harness",
+      "scenarioId": "p05-listener-leak",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 47717,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 49833,
+          "completion": 1982,
+          "total": 51815
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p05-listener-leak--baseline",
+      "scenarioId": "p05-listener-leak",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 26494,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 12126,
+          "completion": 1059,
+          "total": 13185
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p06-utc-date--harness",
+      "scenarioId": "p06-utc-date",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 27335,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46941,
+          "completion": 805,
+          "total": 47746
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p06-utc-date--baseline",
+      "scenarioId": "p06-utc-date",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 35820,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 45818,
+          "completion": 827,
+          "total": 46645
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p07-cache-invalidation--harness",
+      "scenarioId": "p07-cache-invalidation",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 809748,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 29,
+        "tokens": {
+          "prompt": 105294,
+          "completion": 20328,
+          "total": 125622
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p07-cache-invalidation--baseline",
+      "scenarioId": "p07-cache-invalidation",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 259378,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 9,
+        "tokens": {
+          "prompt": 61521,
+          "completion": 15534,
+          "total": 77055
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p08-path-traversal--harness",
+      "scenarioId": "p08-path-traversal",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 43148,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 47802,
+          "completion": 2681,
+          "total": 50483
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p08-path-traversal--baseline",
+      "scenarioId": "p08-path-traversal",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 118122,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 52793,
+          "completion": 7982,
+          "total": 60775
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p09-graceful-shutdown--harness",
+      "scenarioId": "p09-graceful-shutdown",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 31467,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46522,
+          "completion": 1067,
+          "total": 47589
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p09-graceful-shutdown--baseline",
+      "scenarioId": "p09-graceful-shutdown",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 32120,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 45882,
+          "completion": 902,
+          "total": 46784
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p10-object-dedupe--harness",
+      "scenarioId": "p10-object-dedupe",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 15803,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 52166,
+          "completion": 746,
+          "total": 52912
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p10-object-dedupe--baseline",
+      "scenarioId": "p10-object-dedupe",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 18550,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 7556,
+          "completion": 711,
+          "total": 8267
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p11-slug-diacritics--harness",
+      "scenarioId": "p11-slug-diacritics",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 30691,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 46739,
+          "completion": 1355,
+          "total": 48094
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p11-slug-diacritics--baseline",
+      "scenarioId": "p11-slug-diacritics",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 29254,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 45979,
+          "completion": 990,
+          "total": 46969
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p12-round-epsilon--harness",
+      "scenarioId": "p12-round-epsilon",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 112750,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 8,
+        "tokens": {
+          "prompt": 99553,
+          "completion": 8381,
+          "total": 107934
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p12-round-epsilon--baseline",
+      "scenarioId": "p12-round-epsilon",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 147654,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 56850,
+          "completion": 11776,
+          "total": 68626
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p13-order-preserving--harness",
+      "scenarioId": "p13-order-preserving",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 31110,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46353,
+          "completion": 835,
+          "total": 47188
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p13-order-preserving--baseline",
+      "scenarioId": "p13-order-preserving",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 19982,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 89907,
+          "completion": 855,
+          "total": 90762
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p14-deep-merge--harness",
+      "scenarioId": "p14-deep-merge",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 34295,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46884,
+          "completion": 1463,
+          "total": 48347
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p14-deep-merge--baseline",
+      "scenarioId": "p14-deep-merge",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 22880,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 6608,
+          "completion": 1157,
+          "total": 7765
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p15-cli-flags--harness",
+      "scenarioId": "p15-cli-flags",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 26924,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 8284,
+          "completion": 1739,
+          "total": 10023
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p15-cli-flags--baseline",
+      "scenarioId": "p15-cli-flags",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 17116,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 43311,
+          "completion": 946,
+          "total": 44257
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p16-error-cause--harness",
+      "scenarioId": "p16-error-cause",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 34375,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 46107,
+          "completion": 711,
+          "total": 46818
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p16-error-cause--baseline",
+      "scenarioId": "p16-error-cause",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 28447,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 45632,
+          "completion": 711,
+          "total": 46343
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p17-numeric-rank--harness",
+      "scenarioId": "p17-numeric-rank",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 13943,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 15261,
+          "completion": 413,
+          "total": 15674
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p17-numeric-rank--baseline",
+      "scenarioId": "p17-numeric-rank",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 13928,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 6537,
+          "completion": 601,
+          "total": 7138
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p18-template-render--harness",
+      "scenarioId": "p18-template-render",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 35015,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 47381,
+          "completion": 1689,
+          "total": 49070
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p18-template-render--baseline",
+      "scenarioId": "p18-template-render",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 30827,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 7593,
+          "completion": 1258,
+          "total": 8851
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p19-rate-limiter--harness",
+      "scenarioId": "p19-rate-limiter",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 19532,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 7517,
+          "completion": 1020,
+          "total": 8537
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p19-rate-limiter--baseline",
+      "scenarioId": "p19-rate-limiter",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 35986,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 45624,
+          "completion": 855,
+          "total": 46479
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p20-queue-drain--harness",
+      "scenarioId": "p20-queue-drain",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 16794,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 15043,
+          "completion": 683,
+          "total": 15726
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p20-queue-drain--baseline",
+      "scenarioId": "p20-queue-drain",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 16317,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 6641,
+          "completion": 729,
+          "total": 7370
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p21-cli-json-summary--harness",
+      "scenarioId": "p21-cli-json-summary",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 18934,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 7853,
+          "completion": 1073,
+          "total": 8926
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p21-cli-json-summary--baseline",
+      "scenarioId": "p21-cli-json-summary",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 41050,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 47172,
+          "completion": 1935,
+          "total": 49107
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p22-validate-user--harness",
+      "scenarioId": "p22-validate-user",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 18209,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 14787,
+          "completion": 815,
+          "total": 15602
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p22-validate-user--baseline",
+      "scenarioId": "p22-validate-user",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 25579,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 45746,
+          "completion": 1044,
+          "total": 46790
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p23-fixed-width--harness",
+      "scenarioId": "p23-fixed-width",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 30007,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 7292,
+          "completion": 928,
+          "total": 8220
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p23-fixed-width--baseline",
+      "scenarioId": "p23-fixed-width",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 33513,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46044,
+          "completion": 1266,
+          "total": 47310
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p24-state-machine--harness",
+      "scenarioId": "p24-state-machine",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 18030,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 14993,
+          "completion": 813,
+          "total": 15806
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p24-state-machine--baseline",
+      "scenarioId": "p24-state-machine",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 18075,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 6872,
+          "completion": 670,
+          "total": 7542
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p25-pure-cart--harness",
+      "scenarioId": "p25-pure-cart",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 20239,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 46939,
+          "completion": 543,
+          "total": 47482
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p25-pure-cart--baseline",
+      "scenarioId": "p25-pure-cart",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 22870,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 46132,
+          "completion": 586,
+          "total": 46718
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p26-build-filter--harness",
+      "scenarioId": "p26-build-filter",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 26105,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 7428,
+          "completion": 1713,
+          "total": 9141
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p26-build-filter--baseline",
+      "scenarioId": "p26-build-filter",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 25580,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 6768,
+          "completion": 1471,
+          "total": 8239
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p27-error-taxonomy--harness",
+      "scenarioId": "p27-error-taxonomy",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 18441,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 45665,
+          "completion": 482,
+          "total": 46147
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p27-error-taxonomy--baseline",
+      "scenarioId": "p27-error-taxonomy",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 10988,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 6393,
+          "completion": 300,
+          "total": 6693
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p28-env-injection--harness",
+      "scenarioId": "p28-env-injection",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 14153,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 7256,
+          "completion": 779,
+          "total": 8035
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p28-env-injection--baseline",
+      "scenarioId": "p28-env-injection",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 19761,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 6881,
+          "completion": 940,
+          "total": 7821
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p29-shared-normalizer--harness",
+      "scenarioId": "p29-shared-normalizer",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 13068,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 13989,
+          "completion": 496,
+          "total": 14485
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p29-shared-normalizer--baseline",
+      "scenarioId": "p29-shared-normalizer",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 30930,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46247,
+          "completion": 965,
+          "total": 47212
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p30-status-table--harness",
+      "scenarioId": "p30-status-table",
+      "arm": "harness",
+      "status": "completed",
+      "success": true,
+      "durationMs": 25000,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46358,
+          "completion": 934,
+          "total": 47292
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "p30-status-table--baseline",
+      "scenarioId": "p30-status-table",
+      "arm": "baseline",
+      "status": "completed",
+      "success": true,
+      "durationMs": 25090,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 45842,
+          "completion": 1050,
+          "total": 46892
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    }
+  ],
+  "summary": {
+    "total": 60,
+    "success": 60,
+    "blocked": 0,
+    "failed": 0
+  }
+}
