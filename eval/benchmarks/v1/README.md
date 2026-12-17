@@ -9,8 +9,10 @@ edited by hand. Two honesty notes about it:
 - **The corpus is saturated for that model:** both arms succeeded 30/30, so
   the run cannot discriminate outcome quality. No superiority judgement is
   published; the paired tokens/iterations are the only deltas (the harness
-  used a median of 1,002 more tokens per run, ~2.3%, and the baseline was
-  cheaper in 21 of 30 pairs).
+  used a median of 1,002 more tokens per run, ~2.2% of the median baseline,
+  and the baseline was cheaper in 21 of 30 pairs; iteration medians match,
+  6 vs 6, but differ per pair in 21 of 30, and the corpus `maxIterations`
+  is not enforceable through the CLI).
 - **The executor identity is attested, not embedded:** the runner persists
   only status/iterations/tokens/tokenPosture/interventions, so the model
   (`subq/subq-savant-1.4`), CLI version (v2.3.2) and binary live in the
@@ -149,7 +151,7 @@ The v1 blocked status is recorded in
 - CLI executor: available but requires owner `--confirm-spend`;
 - OpenCode executor: executed 2026-12-17 (see the status note); the result
   is recorded but not published as a benchmark claim.
-- no benchmark result has been published.
+- no benchmark claim has been published (a raw run is recorded).
 
 ## Re-running when credentials exist
 
