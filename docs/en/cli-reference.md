@@ -1426,7 +1426,9 @@ Matched peer ids are traced as `with` on the applied entry.
 `when.dataClassificationIn` a level list
 (`public|internal|confidential|pii`) — matches when the task's effective
 classification (its own, or the parent plan's when the task declares
-none) is in the list; an unclassified task never matches.
+none) is in the list; an unclassified task never matches. The ladder is
+monotonic: `task meta` cannot lower that effective value without
+`approvalRef` of a registered approval (see `docs/en/task-workflow.md`).
 Matching entries are traced on `packet.actionHooks.applied` and
 `task check-action`/`scopegrain_check_action` expose `actionHooks` + `gate`.
 

@@ -1116,7 +1116,7 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_task_meta',
       config: {
         title: 'Update Task Metadata',
-        description: 'CAS task patch: set fields, append note, or set step status. Named backlog requires set.source bound decision (BACKLOG_CREATION_FROZEN).',
+        description: 'CAS task patch: set fields, append note, or set step status. Named backlog requires set.source bound decision (BACKLOG_CREATION_FROZEN). Lowering dataClassification requires approvalRef of an approved task approval.',
         inputSchema: {
           id: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
@@ -1126,6 +1126,8 @@ export function createMCPTools(ctx, z,
           addNote: z.string().max(MAX_ARG_CHARS).optional(),
           stepIndex: z.number().int().min(0).max(1000000).optional(),
           stepStatus: z.enum(STEP_STATUSES).optional(),
+          approvalRef: z.string().regex(/^[0-9a-f]{64}$/).optional()
+            .describe('approval digest authorizing a dataClassification downgrade'),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1139,6 +1141,7 @@ export function createMCPTools(ctx, z,
         };
         if (a.set !== undefined) input.set = a.set;
         if (a.addNote !== undefined) input.addNote = a.addNote;
+        if (a.approvalRef !== undefined) input.approvalRef = a.approvalRef;
         if (a.stepIndex !== undefined || a.stepStatus !== undefined) {
           input.stepStatus = { index: a.stepIndex, status: a.stepStatus };
         }

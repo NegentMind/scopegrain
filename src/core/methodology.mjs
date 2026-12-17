@@ -637,6 +637,31 @@ export function checkMethodology(ctx, input) {
 }
 
 /**
+ * Effective data classification of a task: its own declared value, else the
+ * one its parent plan declares (plan members already inherit it at
+ * materialization; the fallback covers members written before the plan
+ * declared one). Formal members carry `planKey`; informal membership lives
+ * only in plan.tasks[].id, so the plan scan is the reverse lookup.
+ * `when.dataClassificationIn` and the monotonic task-meta guard both rank
+ * exactly this value, so they can never disagree about what "effective"
+ * means. An unreadable plan yields no inherited classification (the caller
+ * that needs fail-closed governance reads it elsewhere).
+ * @param {any} ctx
+ * @param {any} task
+ * @returns {string | undefined}
+ */
+export function effectiveTaskDataClassification(ctx, task) {
+  const own = task?.dataClassification;
+  if (own !== null && own !== undefined) return own;
+  try {
+    const plan = typeof task?.planKey === 'string' && task.planKey !== ''
+      ? getPlan(ctx, task.planKey)
+      : listPlans(ctx).plans.find((p) => p.tasks.some((m) => m.id === task?.id));
+    return plan?.dataClassification ?? undefined;
+  } catch { return undefined; } // unreadable plan: no inherited classification
+}
+
+/**
  * @param {any} ctx
  * @param {any} task
  * @param {{installRoot?: string}} [options]
@@ -658,24 +683,11 @@ export function evaluateTaskActions(ctx, task, { installRoot } = {}) {
     ? listTasks(ctx).tasks.map((t) =>
         ({ id: t.id, state: t.state, scope: t.scope ?? [] }))
     : undefined;
-  // `when.dataClassificationIn` resolves the effective classification:
-  // the task's own value, else the one its parent plan declares (plan
-  // members already inherit it at materialization; the fallback covers
-  // members written before the plan declared one). Formal members carry
-  // `planKey`; informal membership lives only in plan.tasks[].id, so the
-  // plan scan is the reverse lookup — lazy like the peer scan.
+  // `when.dataClassificationIn` resolves the effective classification
+  // lazily, only when a policy rule declares the condition.
   let classification;
   if (policy.preAction.some((h) => h.when.dataClassificationIn)) {
-    classification = task.dataClassification ?? undefined;
-    if (classification === undefined) {
-      try {
-        const plan = typeof task.planKey === 'string' && task.planKey !== ''
-          ? getPlan(ctx, task.planKey)
-          : listPlans(ctx).plans.find((p) =>
-              p.tasks.some((m) => m.id === task.id));
-        classification = plan?.dataClassification ?? undefined;
-      } catch { /* unreadable plan: no inherited classification */ }
-    }
+    classification = effectiveTaskDataClassification(ctx, task);
   }
   // `when.budgetExhausted` reads the journaled ledger lazily and only when
   // a policy rule declares the condition. Legacy unenrolled projects report

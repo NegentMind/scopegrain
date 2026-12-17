@@ -67,7 +67,7 @@ every run).
 | Command | What it does |
 |---|---|
 | `task create/list/show` | V3 records with dependencies, scope, methodology; additive `tags` extension (≤32 bounded free-form labels) and structured `blastRadius` (`summary`, canonical `affectedPaths`, `riskNote`) |
-| `task meta` | Updates fields (controlled patch, revision bump), including CAS set/clear of `tags` and `blastRadius` |
+| `task meta` | Updates fields (controlled patch, revision bump), including CAS set/clear of `tags` and `blastRadius`; lowering `dataClassification` requires `approvalRef` of a registered approval |
 | `task disposition` | `deferred\|icebox\|future\|discarded\|cancelled`; discarded/cancelled block everything except ABANDON |
 | `task note` / `task step` | Notes and per-step state (pending/done/skipped) |
 | `task transition` | CAS + evidence + methodological/terminal gates + plan owner-decision and closeContract enforcement |

@@ -36,6 +36,7 @@ import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { checklistFindings } from './checklists.mjs';
 import {
   evaluateCloseContract, evaluateMethodology, evaluateTaskActions,
+  effectiveTaskDataClassification,
 } from './methodology.mjs';
 import {
   OWNER_DECISION_BLOCKING_CLASS, planMembershipsForTask,
@@ -44,10 +45,14 @@ import {
   prepareComposedBudgetConsumption,
   assertTaskBudgetChangeNotElevating,
 } from './budgets.mjs';
+import { getApproval } from './approvals.mjs';
+import { dataClassificationRank } from './classification.mjs';
 import {
   classifyWork, validateMethodologyData,
 } from './methodology-data.mjs';
-import { canonicalJSON } from './digests.mjs';
+import {
+  canonicalDigest, canonicalJSON, taskStaticProjection,
+} from './digests.mjs';
 import {
   applyJournaledRecordCreation, applyJournaledRecordUpdate,
 } from './journal.mjs';
@@ -516,7 +521,13 @@ export function transitionTask(ctx, input) {
 
 const META_UPDATE_KEYS = new Set([
   'id', 'expectedRevision', 'set', 'addNote', 'stepStatus', 'disposition',
+  // Approval reference consumed only by the monotonic classification
+  // guard; never stored as a task field.
+  'approvalRef',
 ]);
+// Lowercase only: the approvals ledger names records by the lowercase
+// digest and getApproval rejects anything else.
+const APPROVAL_REF_RE = /^[0-9a-f]{64}$/;
 const META_SETTABLE = new Set([
   'backlog', 'priority', 'severity', 'type', 'effort', 'estimate', 'source',
   'relations', 'dependsOn', 'goalIds', 'analysis', 'steps', 'notes',
@@ -600,6 +611,69 @@ export function validateMetaUpdateInput(input) {
         'disposition must be null or {kind:deferred|icebox|future|discarded|cancelled,reason?,by?}; discarded/cancelled require a non-empty reason');
     }
   }
+  if (input.approvalRef !== undefined
+      && (typeof input.approvalRef !== 'string'
+        || !APPROVAL_REF_RE.test(input.approvalRef))) {
+    throw err('INVALID_VALUE',
+      'approvalRef must be a lowercase sha256 hex digest');
+  }
+}
+
+// Monotonic guard for dataClassification (task 761, audit finding R-1).
+// dataClassification is an ordered exposure ladder (classification.mjs)
+// and methodology rules can be declared against it
+// (`when.dataClassificationIn`, e.g. pii -> require-gate). A task lowering
+// its own effective level would silently dodge those rules, so a downgrade
+// is refused unless the caller presents `approvalRef`: the digest of an
+// approved approval in the content-bound approvals ledger that targets
+// THIS task's current static projection. Raising (or keeping) the level is
+// free. The approval is purpose-agnostic (the ledger records consent to the
+// task content, not to one mutation), so each ref is single-use here: it is
+// written into history and a later downgrade cannot replay it.
+//
+// sideEffects and blastRadius are deliberately NOT guarded: sideEffects'
+// none|reversible|irreversible enum declares no order anywhere (an invented
+// severity ladder would also reject legitimate corrections of a wrong
+// declaration), and blastRadius is a structured {summary, affectedPaths,
+// riskNote} object with no total order to compare. Both changes stay
+// visible through history like every other meta field.
+function assertTaskClassificationChangeNotLowering(ctx, task, patch,
+    approvalRef) {
+  if (!patch || !Object.hasOwn(patch, 'dataClassification')) return null;
+  const before = effectiveTaskDataClassification(ctx, task);
+  const after = effectiveTaskDataClassification(ctx,
+    { ...task, dataClassification: patch.dataClassification });
+  if (dataClassificationRank(after) >= dataClassificationRank(before)) {
+    return null;
+  }
+  const refuse = (why) => err('CLASSIFICATION_DOWNGRADE',
+    `a task cannot lower its own dataClassification via meta update `
+    + `without a registered approval (${why})`);
+  if (approvalRef === undefined) {
+    throw refuse('approvalRef is required');
+  }
+  let approval;
+  try {
+    approval = getApproval(ctx, approvalRef);
+  } catch (e) {
+    // Underlying code only: never the record path or any stored content.
+    throw refuse(`approvalRef does not resolve (${e?.code ?? 'APPROVAL_INVALID'})`);
+  }
+  if (approval.status !== 'approved') {
+    throw refuse(`approval status is '${approval.status}', not approved`);
+  }
+  const target = approval.target;
+  if (target.kind !== 'task'
+      || String(target.id).toLowerCase() !== String(task.id).toLowerCase()) {
+    throw refuse('approval does not target this task');
+  }
+  if (target.digest !== canonicalDigest(taskStaticProjection(task))) {
+    throw refuse('approval target digest is stale for this task');
+  }
+  if (task.history.some((h) => h && h.approvalRef === approvalRef)) {
+    throw refuse('approval was already consumed by an earlier downgrade');
+  }
+  return { approvalRef, from: before ?? null, to: after ?? null };
 }
 
 // Pure meta update: same CAS revision and history discipline as
@@ -612,6 +686,7 @@ export function evaluateTaskMeta(ctx, task, input,
   }
   let next = task;
   const fields = [];
+  let classificationApproval = null;
   if (next.schemaVersion !== 3) {
     // Upgrade V1/V2 to the canonical V3 shape: V2 keeps its methodology
     // bundle, V1 nulls it out; all semantic fields start at defaults.
@@ -645,6 +720,10 @@ export function evaluateTaskMeta(ctx, task, input,
     if (patch && Object.hasOwn(patch, 'budget')) {
       assertTaskBudgetChangeNotElevating(ctx, task, patch.budget);
     }
+    // Same shape for the classification ladder (task 761): a lowering needs
+    // a registered approval; the returned trace lands in history below.
+    classificationApproval = assertTaskClassificationChangeNotLowering(
+      ctx, task, patch, input.approvalRef);
     next = { ...next, ...content, ...(patch ?? {}) };
     fields.push(...Object.keys(content), ...Object.keys(patch ?? {}));
   }
@@ -683,6 +762,16 @@ export function evaluateTaskMeta(ctx, task, input,
     history: [...task.history, {
       at, event: 'meta-update', fields,
       revision: task.revision + 1, runId,
+      // Downgrade trace: which approval authorized it and the effective
+      // level before/after (the replay check reads approvalRef back).
+      ...(classificationApproval ? {
+        approvalRef: classificationApproval.approvalRef,
+        downgrade: {
+          field: 'dataClassification',
+          from: classificationApproval.from,
+          to: classificationApproval.to,
+        },
+      } : {}),
     }],
   };
   validateTaskShape(next, `task ${input.id}`);
