@@ -1,4 +1,4 @@
-<!-- translated-from: docs/system-report.md @ 2026-12-11 -->
+<!-- translated-from: docs/system-report.md @ 2026-12-17 -->
 # Scopegrain system report
 
 > English translation of the canonical Spanish document
@@ -267,8 +267,8 @@ suggestion from task metadata and never writes `task.skills`.
 <!-- /GENERATED:mcp-inventory -->
 
 The optional transport is stdio. SDK loading is lazy; the declared
-dependencies are `@modelcontextprotocol/sdk` 1.27.1 and `zod`
-4.5.4. The tools never execute shell or start an autonomous network;
+dependencies are `@modelcontextprotocol/sdk` 1.32.2 and `zod`
+4.6.7. The tools never execute shell or start an autonomous network;
 arguments are bounded in two layers (advertised schema plus a serialized
 bytes ceiling) and contents are validated by the core. The existence of
 the interface does not imply starting a server or certifying a native

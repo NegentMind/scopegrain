@@ -1,4 +1,4 @@
-<!-- translated-from: docs/index.md @ 2026-12-14 -->
+<!-- translated-from: docs/index.md @ 2026-12-17 -->
 # Documentation index
 
 This index links the public documents under `docs/` in English, organized by
@@ -18,6 +18,15 @@ changed either side of the pair. Refresh the stamp in the same change
 whenever the Spanish source or the mirror's content changes, so no stamp
 is older than the last change to its pair without an explanatory note in
 the document; stamp-only refreshes do not move the date.
+
+## Product and design
+
+- [Product (PRODUCT.md)](../../PRODUCT.md) — what Scopegrain is and who it
+  is for, in the owner's words.
+- [Design (DESIGN.md)](../../DESIGN.md) — visual language and design rules
+  of the viewer.
+- [Glossary](glossary.md) — one canonical term per concept for the naming
+  collisions.
 
 ## Operator
 

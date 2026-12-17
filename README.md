@@ -70,11 +70,12 @@ only the API responds). The package is not yet published to npm:
 install from a clone until a release is published (see the
 [release runbook](docs/en/release-runbook.md)).
 
-### Quickstart on any project (3 commands, destination directory)
+### Quickstart on any project (4 commands, destination directory)
 
 ```powershell
 scopegrain init --project "C:\path\my-project" --defaults --install-hooks --apply
 scopegrain doctor --project "C:\path\my-project"
+scopegrain workspace init --project "C:\path\my-project" --apply
 scopegrain view --project "C:\path\my-project"
 ```
 
@@ -83,6 +84,7 @@ On Unix (bash/zsh), from the destination project:
 ```bash
 scopegrain init --project "path/to/my-project" --defaults --install-hooks --apply
 scopegrain doctor --project "path/to/my-project"
+scopegrain workspace init --project "path/to/my-project" --apply
 scopegrain view --project "path/to/my-project"
 ```
 

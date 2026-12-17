@@ -27,7 +27,7 @@ anfitriones, i18n — y ademas imprime las propuestas de
 respuestas no interactivas cuando existe investigacion guardada; sin
 ella, la seleccion por defecto es estrecha (hosts senalados en el repo,
 config global del usuario o CLIs detectados, con minimo `generic`; el
-conjunto amplio de 14 hosts requiere `--all-hosts`).
+conjunto amplio de 17 hosts requiere `--all-hosts`).
 
 ### investigateProject
 

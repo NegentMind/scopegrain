@@ -2,16 +2,16 @@
 title: Native host projections and limits
 kind: guide
 ---
-<!-- translated-from: docs/native-hosts.md @ 2026-12-11 -->
+<!-- translated-from: docs/native-hosts.md @ 2026-12-17 -->
 # Native Host Projections
 
 > English translation of the canonical Spanish document
 > (`../native-hosts.md`). The Spanish version prevails.
 
-Scopegrain shares canonical procedures and project snapshots across fourteen
-documented hosts, plus one admitted provisional host (Hermes) and an
-uncertified `generic` fallback adapter (scaffold for stdio MCP hosts
-without a dedicated adapter). Native
+Scopegrain shares canonical procedures and project snapshots across
+seventeen known hosts (the `KNOWN_HOSTS` registry), including the admitted
+provisional host (Hermes) and the uncertified `generic` fallback adapter
+(scaffold for stdio MCP hosts without a dedicated adapter). Native
 files are thin bridges, not independently maintained implementations.
 The `scopegrain-` namespace avoids replacing built-ins.
 

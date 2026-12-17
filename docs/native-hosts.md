@@ -5,9 +5,9 @@ kind: guide
 # Proyecciones de hosts nativos
 
 Scopegrain comparte procedimientos canonicos y snapshots de proyecto entre
-catorce hosts documentados, mas un host provisional admitido (Hermes) y un
-adaptador de reserva `generic` no certificado (scaffold para hosts MCP
-stdio sin adaptador dedicado). Los
+diecisiete hosts conocidos (registro `KNOWN_HOSTS`), incluidos el host
+provisional admitido (Hermes) y el adaptador de reserva `generic` no
+certificado (scaffold para hosts MCP stdio sin adaptador dedicado). Los
 archivos nativos son puentes delgados, no implementaciones mantenidas de
 forma independiente. El namespace `scopegrain-` evita reemplazar built-ins.
 

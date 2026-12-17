@@ -15,7 +15,8 @@ evidencia local en un gate remoto.
 | Eval declarativo | `node --test tests/eval/` exit 0: **5 pass, 0 fail** | Golden re-grabado tras cambiar `project.root` a forma relativa y anadir `goalsTruncated`; mide paridad proceso/in-process, no calidad del modelo |
 | `doctor` local | resumen **38 ok / 2 warnings / 0 failures** | Estado local tras `update --reconcile`; los dos warnings residuales son truncamiento/profundidad parcial del scan de discovery. El falso positivo `docs-cli-drift` de `--flag(span)` ya esta corregido. Es salud de una maquina concreta, no certificacion portable |
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
-| Benchmark pareado v1 | **bloqueado, sin resultado empirico** | Corpus y runner existen y sus gates internos pasaron; la ejecucion API quedo bloqueada por credencial ausente y la CLI por falta de confirmacion explicita de gasto |
+| Benchmark pareado v1 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (30 pares), saturado 30/30 en ambos brazos**; sin claim publicado | La saturacion no discrimina calidad de resultado. Los executors Devin siguen bloqueados (API sin credencial y CLI sin `--confirm-spend`). Crudo en `eval/benchmarks/v1/results.json` |
+| Benchmark pareado v2 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (10 escenarios x 2 brazos x 3 repeticiones), saturado 30/30 por brazo**; sin claim publicado | Los IC bootstrap de tokens, iteraciones y duracion cruzan cero: no se afirma que el harness cueste mas ni menos. Detalle en `eval/benchmarks/v2/REPORT.md` |
 | Benchmark minimo interno (432) | `node eval/benchmarks/mini/runner.mjs run --executor reference` exit 0: **12/12 PASS verificado por el runner** (6 pareados, `bothPass: 6`), 2026-12-12 | Executor de referencia **simulado y determinista** (`model: null`): mide la tuberia del harness y cifras literales por brazo (intentos/rework, bytes disponibles con estimacion `utf8-bytes/4`, duraciones); no mide mejora de ningun modelo real. Detalle y limites abajo |
 | Piloto externo | **inconcluso** | El paquete documental existe, pero no hay participantes externos, metricas de campo ni informe de validacion/refutacion |
 
@@ -73,6 +74,31 @@ tareas-fixture en una maquina; las duraciones son una unica pasada.
 Sin red ni participantes externos: el piloto externo sigue en su tarea
 propia. Procedimiento completo y limites en
 [`eval/benchmarks/mini/README.md`](../eval/benchmarks/mini/README.md).
+
+### Benchmark pareado v1/v2 (2026-12-17) — corridas reales, resultado saturado
+
+Ultima corrida canonica por comando y fecha (crudo versionado en
+`eval/benchmarks/`, nunca editado a mano):
+
+```text
+node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/opencode.mjs --confirm-spend --out eval/benchmarks/v1/results.json   # 2026-12-17
+node eval/benchmarks/v2/runner.mjs run --executor eval/benchmarks/v1/executors/opencode.mjs --confirm-spend --out eval/benchmarks/v2/results.json   # 2026-12-17
+node eval/benchmarks/v2/analyze.mjs --results eval/benchmarks/v2/results.json                                                                      # 2026-12-17
+```
+
+- **v1:** 30 escenarios x 2 brazos = 60 corridas; exito **30/30 en `harness`
+  y 30/30 en `baseline`**. La saturacion no permite publicar juicio de
+  superioridad; solo quedan registrados los deltas pareados de tokens e
+  iteraciones.
+- **v2:** 10 escenarios x 2 brazos x 3 repeticiones = 60 corridas; mismo
+  resultado saturado (30/30 por brazo) y los IC bootstrap de tokens,
+  iteraciones y duracion cruzan cero.
+- Modelo `subq/subq-savant-1.4` con OpenCode v2.3.2. La identidad del
+  executor se atestigua en la cabecera del executor y el entorno del host,
+  no se embebe en `results.json`.
+- **No se publica ningun claim de mejora:** son corridas reales saturadas
+  para ese modelo y corpus. Detalle y limites en
+  [`eval/benchmarks/v2/REPORT.md`](../eval/benchmarks/v2/REPORT.md).
 
 ### Piloto nativo de OpenCode V2 (2026-11-23) — validado en una sesion real (self-run)
 
@@ -1131,9 +1157,10 @@ Esta nota fija que evidencia la sostiene y que no:
   eso sigue siendo `needs-attention` normal y no bloqueante en
   operacion diaria y solo la postura estricta de release exige migrar.
   Nada de lo anadido por la 471 cambia ese estado.
-- **Comprobaciones literales de la 471 (2026-12-12):** conteo del
-  manifiesto por ejecucion (`resources/manifest.json` version `0.1.21`,
-  160 entradas, 36 alias; tiers `core` 101 / `advanced` 55 /
+- **Comprobaciones literales de la 471 (2026-12-12, conteos re-verificados
+  a 2026-12-17):** conteo del
+  manifiesto por ejecucion (`resources/manifest.json` version `0.1.31`,
+  168 entradas, 36 alias; tiers `core` 109 / `advanced` 55 /
   `experimental` 4); enlaces locales de la seccion nueva en ambos
   `product-contract.md`, 22 revisados y 0 ausentes;
   `node scripts/generate-docs.mjs --check` en verde («generated

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/verification.md @ 2026-12-12 -->
+<!-- translated-from: docs/verification.md @ 2026-12-17 -->
 # Verification
 
 > English translation of the canonical Spanish document
@@ -19,7 +19,8 @@ that local evidence into a remote gate.
 | Declarative eval | `node --test tests/eval/` exit 0: **5 pass, 0 fail** | Golden re-recorded after `project.root` became relative and `goalsTruncated` was added; it measures process/in-process parity, not model quality |
 | Local `doctor` | summary **38 ok / 2 warnings / 0 failures** | Local state after `update --reconcile`; the two residual warnings are discovery-scan truncation/partial depth. The former `docs-cli-drift` false positive for `--flag(span)` is fixed. This is one machine's health, not portable certification |
 | Scripted quickstart E2E | `elapsedMs` **8170** (**8.17 s**), init applied, Devin/OpenCode hook-gates installed (2 files per host) and final task in `CLOSE` revision 6 | Scripted measurement in a disposable fixture; neither human onboarding time nor external validation |
-| Paired benchmark v1 | **blocked, no empirical result** | Corpus and runner exist and their internal gates passed; API execution stayed blocked by an absent credential and CLI execution by the missing explicit spend confirmation |
+| Paired benchmark v1 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (30 pairs), saturated 30/30 in both arms**; no published claim | Saturation cannot discriminate outcome quality. The Devin executors remain blocked (API credential absent, CLI without `--confirm-spend`). Raw record in `eval/benchmarks/v1/results.json` |
+| Paired benchmark v2 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (10 scenarios x 2 arms x 3 repetitions), saturated 30/30 per arm**; no published claim | Bootstrap CIs for tokens, iterations and duration cross zero: the harness is not claimed to cost more or less. Detail in `eval/benchmarks/v2/REPORT.md` |
 | Minimal internal benchmark (432) | `node eval/benchmarks/mini/runner.mjs run --executor reference` exit 0: **12/12 runner-verified PASS** (6 pairs, `bothPass: 6`), 2026-12-12 | **Simulated deterministic** reference executor (`model: null`): it measures harness plumbing and literal per-arm figures (attempts/rework, available bytes with a declared `utf8-bytes/4` estimate, durations); it measures no real model's improvement. Detail and limits below |
 | External pilot | **inconclusive** | The documentation package exists, but there are no external participants, field metrics or validation/refutation report |
 
@@ -76,6 +77,30 @@ on one machine; durations are a single pass. No network and no external
 participants: the external pilot remains its own task. Full procedure
 and limits in
 [`eval/benchmarks/mini/README.md`](../../eval/benchmarks/mini/README.md).
+
+### Paired benchmark v1/v2 (2026-12-17) — real runs, saturated result
+
+Last canonical run per command and date (raw records versioned under
+`eval/benchmarks/`, never hand-edited):
+
+```text
+node eval/benchmarks/v1/runner.mjs run --executor eval/benchmarks/v1/executors/opencode.mjs --confirm-spend --out eval/benchmarks/v1/results.json   # 2026-12-17
+node eval/benchmarks/v2/runner.mjs run --executor eval/benchmarks/v1/executors/opencode.mjs --confirm-spend --out eval/benchmarks/v2/results.json   # 2026-12-17
+node eval/benchmarks/v2/analyze.mjs --results eval/benchmarks/v2/results.json                                                                      # 2026-12-17
+```
+
+- **v1:** 30 scenarios x 2 arms = 60 runs; success **30/30 in `harness` and
+  30/30 in `baseline`**. Saturation does not support a superiority
+  judgement; only the paired token/iteration deltas are recorded.
+- **v2:** 10 scenarios x 2 arms x 3 repetitions = 60 runs; the same
+  saturated result (30/30 per arm), with bootstrap CIs for tokens,
+  iterations and duration crossing zero.
+- Model `subq/subq-savant-1.4` with OpenCode v2.3.2. The executor identity
+  is attested in the executor header and the host environment; it is not
+  embedded in `results.json`.
+- **No improvement claim is published:** these are real, saturated runs for
+  that model and corpus. Detail and limits in
+  [`eval/benchmarks/v2/REPORT.md`](../../eval/benchmarks/v2/REPORT.md).
 
 ### OpenCode V2 native pilot (2026-11-23) — validated in a real session (self-run)
 
@@ -1118,9 +1143,10 @@ This note pins what evidence backs it and what does not:
   that remains normal, non-blocking `needs-attention` in daily
   operation, and only the strict release posture requires migrating.
   Nothing added by task 471 changes that state.
-- **Literal task-471 checks (2026-12-12):** manifest count by execution
-  (`resources/manifest.json` version `0.1.21`, 160 entries, 36 aliases;
-  tiers `core` 101 / `advanced` 55 / `experimental` 4); local links of
+- **Literal task-471 checks (2026-12-12, counts re-verified on 2026-12-17):**
+  manifest count by execution
+  (`resources/manifest.json` version `0.1.31`, 168 entries, 36 aliases;
+  tiers `core` 109 / `advanced` 55 / `experimental` 4); local links of
   the new section in both `product-contract.md` files, 22 reviewed and
   0 missing; `node scripts/generate-docs.mjs --check` green
   ("generated documentation is up to date"); and

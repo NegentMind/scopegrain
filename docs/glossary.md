@@ -1,0 +1,35 @@
+# Glosario
+
+Un término canónico por concepto. Este glosario fija cómo se nombran los
+conceptos en la documentación, el CLI y el viewer: cuando un concepto
+tiene varios nombres en uso, aquí se declara cuál es canónico y cuáles
+son alias históricos o traducciones. Es un glosario documental: **no
+renombra código ni etiquetas de la interfaz**. Los renombres propuestos
+del viewer (Estado→Gobierno, Capturas→Propuestas, grafo→Mapa) se anotan
+como pendientes y se aplican, si se aprueban, en su propia tarea usando
+este documento como fuente.
+
+| Concepto | Término canónico | Alias y nombres en uso | Regla |
+|---|---|---|---|
+| Situación de una tarea o plan en el ciclo de vida | **estado** | state, status, «Estado» | Minúscula y cualificado: «estado de la tarea», «estado del plan» (`PLAN`, `ACT`, `VERIFY`…). |
+| Vista de la tarea activa, la constitución y los checklists | **vista Estado** | `nav.state`, «Estado», State | «Estado» con mayúscula solo para la vista. Renombre propuesto a «Gobierno», no aplicado. |
+| Nota tipada e inmutable con ownership probado por el journal | **captura** | capture, «Capturas» (vista) | La vista que las lista es «Capturas» (`nav.captures`). Renombre propuesto a «Propuestas», no aplicado. |
+| Imagen del producto tomada con el navegador | **captura de pantalla** | screenshot, «captura» | Siempre completo: «captura de pantalla», nunca «captura» a secas. |
+| Vista del DAG de dependencias y el embudo de ciclo de vida | **Mapa** | «Grafo», `nav.graph`, Graph, `graph.dag` | «Mapa» es la vista; «grafo» (minúscula) es la estructura de datos DAG/aristas, no el nombre de la vista. |
+| Si una tarea o plan puede ejecutarse ya | **preparación** | readiness, «disponibilidad» | «disponibilidad» se reserva para la disponibilidad operativa de un servicio o backend; no para readiness de tareas o planes. |
+| Resultado registrado de una unidad de trabajo | **outcome** | «Resultado», «resultado» | Se cualifica siempre: `outcome` de sesión, de plan, de meta. «Resultado» suelto es ambiguo y no es el término canónico. |
+| Punto guardado para recuperación o progreso | **checkpoint** | savepoint, «checkpoint de corrida» | Se cualifica: **checkpoint de journal** (integridad: hash/firma de la cadena), **checkpoint de corrida** (progreso de un plan) o **savepoint** (punto de reanudación del trabajo). |
+| Máquina o producto que ejecuta al agente | **host** | «anfitrión», host name | El término del producto es `host` (`host activate`, `KNOWN_HOSTS`); «anfitrión» solo como traducción en prosa. |
+| Quién responde por el proyecto | **owner** | «propietario», owner | En roles, decisiones y el campo `owner`, usar `owner`; «propietario» solo en prosa. |
+| Punto de decisión de una operación | **gate** | «puerta», «compuerta» | No es un test ni una aprobación: es la decisión de `task gate` (permitir/denegar/requiere-gate) que combina estado, metodología y política `preAction`. No traducir en nombres de comando. |
+| Espacio de trabajo enrolado | **workspace** | «espacio de trabajo», «área inscrita» | `workspace` es el descriptor `.scopegrain/state/workspace.json` (proyecto enrolado y sus áreas); «área» es un área lógica dentro de él. «espacio de trabajo» se usa solo como etiqueta de interfaz (`workspace.id`), y `nav.workspace` es la vista «Resumen». Enrolar/enroll es la acción de registrarlo; «Inscripción» y «Enrolamiento» son etiquetas de UI del mismo hecho. |
+
+## Notas
+
+- Los términos en inglés (`outcome`, `host`, `owner`, `gate`, `workspace`)
+  se mantienen tal cual en español cuando nombran un registro, un rol o un
+  comando; su traducción es prosa, no un término.
+- «Captura» sin cualificar nunca significa una imagen; para la imagen se
+  escribe «captura de pantalla».
+- Este glosario no cambia etiquetas visibles: la UI sigue mostrando
+  «Estado» y «Capturas» hasta que el renombre se apruebe y ejecute.
