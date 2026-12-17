@@ -1,0 +1,2433 @@
+{
+  "schemaVersion": 2,
+  "benchmark": "scopegrain-harness-v2",
+  "status": "completed",
+  "startedAt": "2026-12-17T19:56:24.564Z",
+  "finishedAt": "2026-12-17T20:57:17.300Z",
+  "executor": "C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-wt-bench2\\eval\\benchmarks\\v1\\executors\\opencode.mjs",
+  "seed": 20261217,
+  "repetitions": 3,
+  "corpus": {
+    "scenarios": 10,
+    "pairs": 10,
+    "arms": 2,
+    "repetitions": 3,
+    "runs": 60,
+    "classes": {
+      "bugfix": 3,
+      "feature": 3,
+      "refactor": 2,
+      "unclassified": 2
+    }
+  },
+  "order": [
+    "d03-refactor-pure-report--baseline--r1",
+    "d08-store-undo--harness--r3",
+    "d04-refactor-single-predicate--baseline--r2",
+    "d02-multifile-router--harness--r3",
+    "d06-epsilon-compare--harness--r2",
+    "d04-refactor-single-predicate--harness--r1",
+    "d02-multifile-router--harness--r2",
+    "d03-refactor-pure-report--baseline--r2",
+    "d08-store-undo--baseline--r3",
+    "d01-multifile-invoice--baseline--r1",
+    "d06-epsilon-compare--harness--r1",
+    "d08-store-undo--baseline--r1",
+    "d01-multifile-invoice--harness--r3",
+    "d10-legacy-lru--baseline--r2",
+    "d05-window-boundary--harness--r3",
+    "d04-refactor-single-predicate--harness--r3",
+    "d02-multifile-router--baseline--r3",
+    "d07-csv-roundtrip--harness--r2",
+    "d09-legacy-pagination--harness--r2",
+    "d07-csv-roundtrip--baseline--r2",
+    "d02-multifile-router--baseline--r1",
+    "d04-refactor-single-predicate--baseline--r3",
+    "d09-legacy-pagination--baseline--r2",
+    "d02-multifile-router--harness--r1",
+    "d09-legacy-pagination--harness--r3",
+    "d10-legacy-lru--harness--r1",
+    "d06-epsilon-compare--harness--r3",
+    "d01-multifile-invoice--baseline--r2",
+    "d03-refactor-pure-report--baseline--r3",
+    "d03-refactor-pure-report--harness--r3",
+    "d06-epsilon-compare--baseline--r2",
+    "d07-csv-roundtrip--baseline--r1",
+    "d04-refactor-single-predicate--baseline--r1",
+    "d01-multifile-invoice--baseline--r3",
+    "d01-multifile-invoice--harness--r1",
+    "d04-refactor-single-predicate--harness--r2",
+    "d05-window-boundary--baseline--r3",
+    "d03-refactor-pure-report--harness--r2",
+    "d07-csv-roundtrip--baseline--r3",
+    "d09-legacy-pagination--baseline--r3",
+    "d02-multifile-router--baseline--r2",
+    "d03-refactor-pure-report--harness--r1",
+    "d08-store-undo--baseline--r2",
+    "d05-window-boundary--baseline--r2",
+    "d05-window-boundary--harness--r2",
+    "d01-multifile-invoice--harness--r2",
+    "d06-epsilon-compare--baseline--r3",
+    "d10-legacy-lru--harness--r3",
+    "d09-legacy-pagination--harness--r1",
+    "d10-legacy-lru--baseline--r1",
+    "d10-legacy-lru--harness--r2",
+    "d05-window-boundary--harness--r1",
+    "d07-csv-roundtrip--harness--r3",
+    "d09-legacy-pagination--baseline--r1",
+    "d06-epsilon-compare--baseline--r1",
+    "d08-store-undo--harness--r1",
+    "d10-legacy-lru--baseline--r3",
+    "d08-store-undo--harness--r2",
+    "d05-window-boundary--baseline--r1",
+    "d07-csv-roundtrip--harness--r1"
+  ],
+  "runs": [
+    {
+      "runId": "d01-multifile-invoice--baseline--r1",
+      "scenarioId": "d01-multifile-invoice",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:05:01.804Z",
+      "durationMs": 76064,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 51361,
+          "completion": 4723,
+          "total": 56084
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d01-multifile-invoice--baseline--r2",
+      "scenarioId": "d01-multifile-invoice",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:23:45.654Z",
+      "durationMs": 63474,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 51405,
+          "completion": 4698,
+          "total": 56103
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d01-multifile-invoice--baseline--r3",
+      "scenarioId": "d01-multifile-invoice",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:27:59.988Z",
+      "durationMs": 58345,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 50304,
+          "completion": 4318,
+          "total": 54622
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d01-multifile-invoice--harness--r1",
+      "scenarioId": "d01-multifile-invoice",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:28:58.395Z",
+      "durationMs": 99013,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 58824,
+          "completion": 8652,
+          "total": 67476
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d01-multifile-invoice--harness--r2",
+      "scenarioId": "d01-multifile-invoice",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:42:39.933Z",
+      "durationMs": 105708,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 8,
+        "tokens": {
+          "prompt": 61272,
+          "completion": 7782,
+          "total": 69054
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d01-multifile-invoice--harness--r3",
+      "scenarioId": "d01-multifile-invoice",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:07:41.653Z",
+      "durationMs": 41190,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 9554,
+          "completion": 3312,
+          "total": 12866
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d02-multifile-router--baseline--r1",
+      "scenarioId": "d02-multifile-router",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:16:39.256Z",
+      "durationMs": 153999,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 57589,
+          "completion": 11863,
+          "total": 69452
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d02-multifile-router--baseline--r2",
+      "scenarioId": "d02-multifile-router",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:35:29.791Z",
+      "durationMs": 131235,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 9,
+        "tokens": {
+          "prompt": 57436,
+          "completion": 10329,
+          "total": 67765
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d02-multifile-router--baseline--r3",
+      "scenarioId": "d02-multifile-router",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:10:12.598Z",
+      "durationMs": 89041,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 54345,
+          "completion": 7793,
+          "total": 62138
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d02-multifile-router--harness--r1",
+      "scenarioId": "d02-multifile-router",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:20:27.176Z",
+      "durationMs": 90262,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 8358,
+          "completion": 8261,
+          "total": 16619
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d02-multifile-router--harness--r2",
+      "scenarioId": "d02-multifile-router",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:01:28.898Z",
+      "durationMs": 114520,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 143187,
+          "completion": 8657,
+          "total": 151844
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d02-multifile-router--harness--r3",
+      "scenarioId": "d02-multifile-router",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T19:58:48.997Z",
+      "durationMs": 77393,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 8378,
+          "completion": 7607,
+          "total": 15985
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d03-refactor-pure-report--baseline--r1",
+      "scenarioId": "d03-refactor-pure-report",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T19:56:24.565Z",
+      "durationMs": 34305,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 46661,
+          "completion": 1357,
+          "total": 48018
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d03-refactor-pure-report--baseline--r2",
+      "scenarioId": "d03-refactor-pure-report",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:03:27.921Z",
+      "durationMs": 31590,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 47271,
+          "completion": 1136,
+          "total": 48407
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d03-refactor-pure-report--baseline--r3",
+      "scenarioId": "d03-refactor-pure-report",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:24:49.204Z",
+      "durationMs": 28058,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 46842,
+          "completion": 1446,
+          "total": 48288
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d03-refactor-pure-report--harness--r1",
+      "scenarioId": "d03-refactor-pure-report",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:39:33.559Z",
+      "durationMs": 35247,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 27804,
+          "completion": 1394,
+          "total": 29198
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d03-refactor-pure-report--harness--r2",
+      "scenarioId": "d03-refactor-pure-report",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:32:31.745Z",
+      "durationMs": 30031,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 10371,
+          "completion": 1337,
+          "total": 11708
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d03-refactor-pure-report--harness--r3",
+      "scenarioId": "d03-refactor-pure-report",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:25:17.345Z",
+      "durationMs": 25754,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 47400,
+          "completion": 1266,
+          "total": 48666
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d04-refactor-single-predicate--baseline--r1",
+      "scenarioId": "d04-refactor-single-predicate",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:27:33.419Z",
+      "durationMs": 26503,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 7726,
+          "completion": 1854,
+          "total": 9580
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d04-refactor-single-predicate--baseline--r2",
+      "scenarioId": "d04-refactor-single-predicate",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T19:58:11.975Z",
+      "durationMs": 36951,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 48178,
+          "completion": 2067,
+          "total": 50245
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d04-refactor-single-predicate--baseline--r3",
+      "scenarioId": "d04-refactor-single-predicate",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:19:13.333Z",
+      "durationMs": 43293,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 10193,
+          "completion": 2725,
+          "total": 12918
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d04-refactor-single-predicate--harness--r1",
+      "scenarioId": "d04-refactor-single-predicate",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:00:38.010Z",
+      "durationMs": 48087,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 49672,
+          "completion": 2437,
+          "total": 52109
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d04-refactor-single-predicate--harness--r2",
+      "scenarioId": "d04-refactor-single-predicate",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:30:39.372Z",
+      "durationMs": 72701,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 10,
+        "tokens": {
+          "prompt": 53354,
+          "completion": 3875,
+          "total": 57229
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d04-refactor-single-predicate--harness--r3",
+      "scenarioId": "d04-refactor-single-predicate",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:09:36.633Z",
+      "durationMs": 29884,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 99900,
+          "completion": 1602,
+          "total": 101502
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d05-window-boundary--baseline--r1",
+      "scenarioId": "d05-window-boundary",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:54:47.394Z",
+      "durationMs": 33107,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47557,
+          "completion": 1600,
+          "total": 49157
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d05-window-boundary--baseline--r2",
+      "scenarioId": "d05-window-boundary",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:41:29.931Z",
+      "durationMs": 32621,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47385,
+          "completion": 1356,
+          "total": 48741
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d05-window-boundary--baseline--r3",
+      "scenarioId": "d05-window-boundary",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:31:54.827Z",
+      "durationMs": 36682,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47821,
+          "completion": 1141,
+          "total": 48962
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d05-window-boundary--harness--r1",
+      "scenarioId": "d05-window-boundary",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:47:42.029Z",
+      "durationMs": 31458,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 48089,
+          "completion": 1387,
+          "total": 49476
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d05-window-boundary--harness--r2",
+      "scenarioId": "d05-window-boundary",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:42:02.689Z",
+      "durationMs": 34519,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47671,
+          "completion": 1033,
+          "total": 48704
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d05-window-boundary--harness--r3",
+      "scenarioId": "d05-window-boundary",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:08:57.596Z",
+      "durationMs": 32034,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47904,
+          "completion": 1143,
+          "total": 49047
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d06-epsilon-compare--baseline--r1",
+      "scenarioId": "d06-epsilon-compare",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:50:36.819Z",
+      "durationMs": 23368,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46783,
+          "completion": 1344,
+          "total": 48127
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d06-epsilon-compare--baseline--r2",
+      "scenarioId": "d06-epsilon-compare",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:25:45.033Z",
+      "durationMs": 24023,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 46757,
+          "completion": 1216,
+          "total": 47973
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d06-epsilon-compare--baseline--r3",
+      "scenarioId": "d06-epsilon-compare",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:44:28.571Z",
+      "durationMs": 28192,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 7885,
+          "completion": 1275,
+          "total": 9160
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d06-epsilon-compare--harness--r1",
+      "scenarioId": "d06-epsilon-compare",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:06:17.963Z",
+      "durationMs": 17560,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 7381,
+          "completion": 994,
+          "total": 8375
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d06-epsilon-compare--harness--r2",
+      "scenarioId": "d06-epsilon-compare",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:00:10.441Z",
+      "durationMs": 25323,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46643,
+          "completion": 1123,
+          "total": 47766
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d06-epsilon-compare--harness--r3",
+      "scenarioId": "d06-epsilon-compare",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:22:57.690Z",
+      "durationMs": 38446,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46953,
+          "completion": 1185,
+          "total": 48138
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d07-csv-roundtrip--baseline--r1",
+      "scenarioId": "d07-csv-roundtrip",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:26:09.116Z",
+      "durationMs": 84248,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 52857,
+          "completion": 6468,
+          "total": 59325
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d07-csv-roundtrip--baseline--r2",
+      "scenarioId": "d07-csv-roundtrip",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:14:50.900Z",
+      "durationMs": 48910,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 43697,
+          "completion": 2926,
+          "total": 46623
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d07-csv-roundtrip--baseline--r3",
+      "scenarioId": "d07-csv-roundtrip",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:33:08.492Z",
+      "durationMs": 110588,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 6164,
+          "completion": 8407,
+          "total": 14571
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d07-csv-roundtrip--harness--r1",
+      "scenarioId": "d07-csv-roundtrip",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:55:20.670Z",
+      "durationMs": 110763,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 55390,
+          "completion": 7730,
+          "total": 63120
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d07-csv-roundtrip--harness--r2",
+      "scenarioId": "d07-csv-roundtrip",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:11:41.708Z",
+      "durationMs": 147298,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 10,
+        "tokens": {
+          "prompt": 56844,
+          "completion": 7968,
+          "total": 64812
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d07-csv-roundtrip--harness--r3",
+      "scenarioId": "d07-csv-roundtrip",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:48:17.385Z",
+      "durationMs": 111669,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 10,
+        "tokens": {
+          "prompt": 59631,
+          "completion": 9688,
+          "total": 69319
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d08-store-undo--baseline--r1",
+      "scenarioId": "d08-store-undo",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:06:44.406Z",
+      "durationMs": 56975,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 50521,
+          "completion": 3218,
+          "total": 53739
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d08-store-undo--baseline--r2",
+      "scenarioId": "d08-store-undo",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:40:13.947Z",
+      "durationMs": 75856,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 51475,
+          "completion": 5211,
+          "total": 56686
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d08-store-undo--baseline--r3",
+      "scenarioId": "d08-store-undo",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:03:59.593Z",
+      "durationMs": 62140,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 49058,
+          "completion": 3605,
+          "total": 52663
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d08-store-undo--harness--r1",
+      "scenarioId": "d08-store-undo",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:51:00.309Z",
+      "durationMs": 83494,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 6,
+        "tokens": {
+          "prompt": 72899,
+          "completion": 5375,
+          "total": 78274
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d08-store-undo--harness--r2",
+      "scenarioId": "d08-store-undo",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:53:01.633Z",
+      "durationMs": 99724,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 8,
+        "tokens": {
+          "prompt": 20222,
+          "completion": 6719,
+          "total": 26941
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d08-store-undo--harness--r3",
+      "scenarioId": "d08-store-undo",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T19:56:58.967Z",
+      "durationMs": 70257,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 49464,
+          "completion": 6801,
+          "total": 56265
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d09-legacy-pagination--baseline--r1",
+      "scenarioId": "d09-legacy-pagination",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:50:12.066Z",
+      "durationMs": 24601,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46537,
+          "completion": 901,
+          "total": 47438
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d09-legacy-pagination--baseline--r2",
+      "scenarioId": "d09-legacy-pagination",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:19:56.718Z",
+      "durationMs": 30392,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46503,
+          "completion": 1520,
+          "total": 48023
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d09-legacy-pagination--baseline--r3",
+      "scenarioId": "d09-legacy-pagination",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:34:59.148Z",
+      "durationMs": 30581,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47560,
+          "completion": 1756,
+          "total": 49316
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d09-legacy-pagination--harness--r1",
+      "scenarioId": "d09-legacy-pagination",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:46:01.672Z",
+      "durationMs": 39730,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47359,
+          "completion": 1852,
+          "total": 49211
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d09-legacy-pagination--harness--r2",
+      "scenarioId": "d09-legacy-pagination",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:14:12.844Z",
+      "durationMs": 30726,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 5,
+        "tokens": {
+          "prompt": 8528,
+          "completion": 1075,
+          "total": 9603
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d09-legacy-pagination--harness--r3",
+      "scenarioId": "d09-legacy-pagination",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:22:01.354Z",
+      "durationMs": 21570,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47661,
+          "completion": 1140,
+          "total": 48801
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d10-legacy-lru--baseline--r1",
+      "scenarioId": "d10-legacy-lru",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:46:44.487Z",
+      "durationMs": 19993,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 7414,
+          "completion": 1029,
+          "total": 8443
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d10-legacy-lru--baseline--r2",
+      "scenarioId": "d10-legacy-lru",
+      "arm": "baseline",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:08:33.249Z",
+      "durationMs": 24264,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 46952,
+          "completion": 1005,
+          "total": 47957
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d10-legacy-lru--baseline--r3",
+      "scenarioId": "d10-legacy-lru",
+      "arm": "baseline",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:52:26.797Z",
+      "durationMs": 34609,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 7439,
+          "completion": 1493,
+          "total": 8932
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d10-legacy-lru--harness--r1",
+      "scenarioId": "d10-legacy-lru",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:22:25.364Z",
+      "durationMs": 29790,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47211,
+          "completion": 1486,
+          "total": 48697
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d10-legacy-lru--harness--r2",
+      "scenarioId": "d10-legacy-lru",
+      "arm": "harness",
+      "repetition": 2,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:47:04.617Z",
+      "durationMs": 34372,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 4,
+        "tokens": {
+          "prompt": 47885,
+          "completion": 1399,
+          "total": 49284
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    },
+    {
+      "runId": "d10-legacy-lru--harness--r3",
+      "scenarioId": "d10-legacy-lru",
+      "arm": "harness",
+      "repetition": 3,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-17T20:44:56.907Z",
+      "durationMs": 60237,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "executor": {
+        "status": "completed",
+        "iterations": 7,
+        "tokens": {
+          "prompt": 55828,
+          "completion": 3249,
+          "total": 59077
+        },
+        "tokenPosture": "real",
+        "interventions": null,
+        "reason": null
+      }
+    }
+  ],
+  "summary": {
+    "total": 60,
+    "success": 60,
+    "blocked": 0,
+    "failed": 0
+  }
+}

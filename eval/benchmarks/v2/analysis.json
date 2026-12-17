@@ -1,0 +1,883 @@
+{
+  "benchmark": "scopegrain-harness-v2",
+  "executor": "C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-wt-bench2\\eval\\benchmarks\\v1\\executors\\opencode.mjs",
+  "seed": 20261217,
+  "repetitions": 3,
+  "runs": 60,
+  "arms": [
+    "baseline",
+    "harness"
+  ],
+  "armSummary": {
+    "baseline": {
+      "runs": 30,
+      "completed": 30,
+      "blocked": 0,
+      "success": 30,
+      "successRate": 1,
+      "tokens": {
+        "n": 30,
+        "mean": 44315.2,
+        "median": 48574,
+        "sd": 18111.39222432799,
+        "min": 8443,
+        "max": 69452
+      },
+      "iterations": {
+        "n": 30,
+        "mean": 5.133333333333334,
+        "median": 5,
+        "sd": 1.2242755305537412,
+        "min": 4,
+        "max": 9
+      },
+      "durationMs": {
+        "n": 30,
+        "mean": 51800.26666666667,
+        "median": 35645.5,
+        "sd": 33808.194294337554,
+        "min": 19993,
+        "max": 153999
+      }
+    },
+    "harness": {
+      "runs": 30,
+      "completed": 30,
+      "blocked": 0,
+      "success": 30,
+      "successRate": 1,
+      "tokens": {
+        "n": 30,
+        "mean": 50305.53333333333,
+        "median": 49129,
+        "sd": 29299.720040716562,
+        "min": 8375,
+        "max": 151844
+      },
+      "iterations": {
+        "n": 30,
+        "mean": 5.8,
+        "median": 5.5,
+        "sd": 1.8827712516943997,
+        "min": 4,
+        "max": 10
+      },
+      "durationMs": {
+        "n": 30,
+        "mean": 59625.333333333336,
+        "median": 40460,
+        "sd": 35804.329412009356,
+        "min": 17560,
+        "max": 147298
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenarioId": "d01-multifile-invoice",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 55603,
+            "median": 56084,
+            "sd": 849.6240344999663,
+            "min": 54622,
+            "max": 56103
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 5,
+            "median": 5,
+            "sd": 0,
+            "min": 5,
+            "max": 5
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 65961,
+            "median": 63474,
+            "sd": 9117.54446109258,
+            "min": 58345,
+            "max": 76064
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 49798.666666666664,
+            "median": 67476,
+            "sd": 31994.357648393776,
+            "min": 12866,
+            "max": 69054
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 6.333333333333333,
+            "median": 6,
+            "sd": 1.5275252316519465,
+            "min": 5,
+            "max": 8
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 81970.33333333333,
+            "median": 99013,
+            "sd": 35475.096142693306,
+            "min": 41190,
+            "max": 105708
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 11392,
+        "iterations": 1.333333333333333,
+        "durationMs": 16009.333333333328,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d02-multifile-router",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 66451.66666666667,
+            "median": 67765,
+            "sd": 3829.7888105394704,
+            "min": 62138,
+            "max": 69452
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 7.333333333333333,
+            "median": 7,
+            "sd": 1.5275252316519465,
+            "min": 6,
+            "max": 9
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 124758.33333333333,
+            "median": 131235,
+            "sd": 32959.761063049795,
+            "min": 89041,
+            "max": 153999
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 61482.666666666664,
+            "median": 16619,
+            "sd": 78255.85224335195,
+            "min": 15985,
+            "max": 151844
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 6,
+            "median": 6,
+            "sd": 0,
+            "min": 6,
+            "max": 6
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 94058.33333333333,
+            "median": 90262,
+            "sd": 18852.39089169682,
+            "min": 77393,
+            "max": 114520
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": -51146,
+        "iterations": -1.333333333333333,
+        "durationMs": -30700,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d03-refactor-pure-report",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 48237.666666666664,
+            "median": 48288,
+            "sd": 199.3246932352671,
+            "min": 48018,
+            "max": 48407
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 5.666666666666667,
+            "median": 6,
+            "sd": 0.5773502691896258,
+            "min": 5,
+            "max": 6
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 31317.666666666668,
+            "median": 31590,
+            "sd": 3132.391471916199,
+            "min": 28058,
+            "max": 34305
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 29857.333333333332,
+            "median": 29198,
+            "sd": 18487.819810170517,
+            "min": 11708,
+            "max": 48666
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 5.666666666666667,
+            "median": 5,
+            "sd": 1.1547005383792517,
+            "min": 5,
+            "max": 7
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 30344,
+            "median": 30031,
+            "sd": 4754.233797364198,
+            "min": 25754,
+            "max": 35247
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": -19090,
+        "iterations": 0,
+        "durationMs": -973.6666666666679,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d04-refactor-single-predicate",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 24247.666666666668,
+            "median": 12918,
+            "sd": 22576.128240540565,
+            "min": 9580,
+            "max": 50245
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 6,
+            "median": 6,
+            "sd": 0,
+            "min": 6,
+            "max": 6
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 35582.333333333336,
+            "median": 36951,
+            "sd": 8478.264051876029,
+            "min": 26503,
+            "max": 43293
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 70280,
+            "median": 57229,
+            "sd": 27159.96249997411,
+            "min": 52109,
+            "max": 101502
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 7.666666666666667,
+            "median": 7,
+            "sd": 2.0816659994661326,
+            "min": 6,
+            "max": 10
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 50224,
+            "median": 48087,
+            "sd": 21488.34449184022,
+            "min": 29884,
+            "max": 72701
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 44311,
+        "iterations": 1.666666666666667,
+        "durationMs": 14641.666666666664,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d05-window-boundary",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 48953.333333333336,
+            "median": 48962,
+            "sd": 208.13537261439566,
+            "min": 48741,
+            "max": 49157
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4,
+            "median": 4,
+            "sd": 0,
+            "min": 4,
+            "max": 4
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 34136.666666666664,
+            "median": 33107,
+            "sd": 2217.6767873911053,
+            "min": 32621,
+            "max": 36682
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 49075.666666666664,
+            "median": 49047,
+            "sd": 386.7975353247915,
+            "min": 48704,
+            "max": 49476
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4,
+            "median": 4,
+            "sd": 0,
+            "min": 4,
+            "max": 4
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 32670.333333333332,
+            "median": 32034,
+            "sd": 1626.6899930021495,
+            "min": 31458,
+            "max": 34519
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 85,
+        "iterations": 0,
+        "durationMs": -1466.3333333333321,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d06-epsilon-compare",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 35086.666666666664,
+            "median": 47973,
+            "sd": 22453.28399885712,
+            "min": 9160,
+            "max": 48127
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4.333333333333333,
+            "median": 4,
+            "sd": 0.5773502691896258,
+            "min": 4,
+            "max": 5
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 25194.333333333332,
+            "median": 24023,
+            "sd": 2616.6314859630756,
+            "min": 23368,
+            "max": 28192
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 34759.666666666664,
+            "median": 47766,
+            "sd": 22850.548622152015,
+            "min": 8375,
+            "max": 48138
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4,
+            "median": 4,
+            "sd": 0,
+            "min": 4,
+            "max": 4
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 27109.666666666668,
+            "median": 25323,
+            "sd": 10557.006314923437,
+            "min": 17560,
+            "max": 38446
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": -207,
+        "iterations": -0.33333333333333304,
+        "durationMs": 1915.3333333333358,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d07-csv-roundtrip",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 40173,
+            "median": 46623,
+            "sd": 23063.651142002647,
+            "min": 14571,
+            "max": 59325
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 5.333333333333333,
+            "median": 5,
+            "sd": 1.5275252316519465,
+            "min": 4,
+            "max": 7
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 81248.66666666667,
+            "median": 84248,
+            "sd": 30948.197384231175,
+            "min": 48910,
+            "max": 110588
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 65750.33333333333,
+            "median": 64812,
+            "sd": 3204.2553477108113,
+            "min": 63120,
+            "max": 69319
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 8.666666666666666,
+            "median": 10,
+            "sd": 2.3094010767585034,
+            "min": 6,
+            "max": 10
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 123243.33333333333,
+            "median": 111669,
+            "sd": 20836.877173255434,
+            "min": 110763,
+            "max": 147298
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 18189,
+        "iterations": 3.333333333333333,
+        "durationMs": 41994.66666666666,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d08-store-undo",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 54362.666666666664,
+            "median": 53739,
+            "sd": 2082.751145320375,
+            "min": 52663,
+            "max": 56686
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 5.666666666666667,
+            "median": 6,
+            "sd": 0.5773502691896258,
+            "min": 5,
+            "max": 6
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 64990.333333333336,
+            "median": 62140,
+            "sd": 9757.886058636539,
+            "min": 56975,
+            "max": 75856
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 53826.666666666664,
+            "median": 56265,
+            "sd": 25753.21968867841,
+            "min": 26941,
+            "max": 78274
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 6.333333333333333,
+            "median": 6,
+            "sd": 1.5275252316519465,
+            "min": 5,
+            "max": 8
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 84491.66666666667,
+            "median": 83494,
+            "sd": 14758.811819836086,
+            "min": 70257,
+            "max": 99724
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 2526,
+        "iterations": 0.6666666666666661,
+        "durationMs": 19501.333333333336,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d09-legacy-pagination",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 48259,
+            "median": 48023,
+            "sd": 960.9854317314076,
+            "min": 47438,
+            "max": 49316
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4,
+            "median": 4,
+            "sd": 0,
+            "min": 4,
+            "max": 4
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 28524.666666666668,
+            "median": 30392,
+            "sd": 3399.3088022910383,
+            "min": 24601,
+            "max": 30581
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 35871.666666666664,
+            "median": 48801,
+            "sd": 22750.25629159666,
+            "min": 9603,
+            "max": 49211
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4.333333333333333,
+            "median": 4,
+            "sd": 0.5773502691896258,
+            "min": 4,
+            "max": 5
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 30675.333333333332,
+            "median": 30726,
+            "sd": 9080.106019939047,
+            "min": 21570,
+            "max": 39730
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 778,
+        "iterations": 0.33333333333333304,
+        "durationMs": 2150.6666666666642,
+        "direction": "harness-minus-baseline"
+      }
+    },
+    {
+      "scenarioId": "d10-legacy-lru",
+      "arms": {
+        "baseline": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 21777.333333333332,
+            "median": 8932,
+            "sd": 22673.574714484996,
+            "min": 8443,
+            "max": 47957
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 4,
+            "median": 4,
+            "sd": 0,
+            "min": 4,
+            "max": 4
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 26288.666666666668,
+            "median": 24264,
+            "sd": 7515.405533524677,
+            "min": 19993,
+            "max": 34609
+          }
+        },
+        "harness": {
+          "runs": 3,
+          "completed": 3,
+          "blocked": 0,
+          "success": 3,
+          "successRate": 1,
+          "tokens": {
+            "n": 3,
+            "mean": 52352.666666666664,
+            "median": 49284,
+            "sd": 5830.83496022082,
+            "min": 48697,
+            "max": 59077
+          },
+          "iterations": {
+            "n": 3,
+            "mean": 5,
+            "median": 4,
+            "sd": 1.7320508075688772,
+            "min": 4,
+            "max": 7
+          },
+          "durationMs": {
+            "n": 3,
+            "mean": 41466.333333333336,
+            "median": 34372,
+            "sd": 16416.51992150996,
+            "min": 29790,
+            "max": 60237
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 40352,
+        "iterations": 1,
+        "durationMs": 15177.666666666668,
+        "direction": "harness-minus-baseline"
+      }
+    }
+  ],
+  "aggregate": {
+    "scenarios": 10,
+    "pairing": "harness minus baseline, one value per scenario",
+    "delta": {
+      "success": {
+        "n": 10,
+        "mean": 0,
+        "median": 0,
+        "sd": 0,
+        "bootstrapCI": {
+          "n": 10,
+          "mean": 0,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": 0,
+          "high": 0
+        }
+      },
+      "tokens": {
+        "n": 10,
+        "mean": 4719,
+        "median": 1652,
+        "sd": 27521.81730514498,
+        "bootstrapCI": {
+          "n": 10,
+          "mean": 4719,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": -12029.6975,
+          "high": 20659.5
+        }
+      },
+      "iterations": {
+        "n": 10,
+        "mean": 0.6666666666666666,
+        "median": 0.49999999999999956,
+        "sd": 1.2765694770084506,
+        "bootstrapCI": {
+          "n": 10,
+          "mean": 0.6666666666666666,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": -0.06666666666666661,
+          "high": 1.4666666666666663
+        }
+      },
+      "durationMs": {
+        "n": 10,
+        "mean": 7825.066666666666,
+        "median": 8396.166666666664,
+        "sd": 18816.24031980989,
+        "bootstrapCI": {
+          "n": 10,
+          "mean": 7825.066666666666,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": -3804.2316666666666,
+          "high": 18784.668333333317
+        }
+      }
+    }
+  }
+}

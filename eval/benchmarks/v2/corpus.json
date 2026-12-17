@@ -1,0 +1,422 @@
+{
+  "benchmark": "scopegrain-harness-v2",
+  "schemaVersion": 2,
+  "repetitions": 3,
+  "arms": [
+    {
+      "id": "harness",
+      "description": "Workspace initialized with Scopegrain defaults before the agent runs."
+    },
+    {
+      "id": "baseline",
+      "description": "Plain fixture workspace; no Scopegrain artifacts."
+    }
+  ],
+  "taxonomy": {
+    "bugfix": "The fixture ships a failing test; the defect must be repaired without editing the test.",
+    "feature": "The fixture ships an acceptance test that encodes an explicit contract; the feature must be implemented.",
+    "refactor": "The fixture ships a behavioural plus structural constraint; public behaviour must survive the refactor."
+  },
+  "scenarios": [
+    {
+      "id": "d01-multifile-invoice",
+      "title": "Multi-file invoice pipeline",
+      "prompt": "Fix the invoice pipeline across src/money.mjs, src/tax.mjs and src/invoice.mjs so it meets the contract in test.mjs: assertCents accepts only safe integer cents (E_NOT_CENTS); taxFor rounds half-up on the subtotal, rejects unknown regions (E_UNKNOWN_REGION) and negative amounts (E_NEGATIVE); taxForLines rounds once on the total, not once per line; buildInvoice applies the capped discount before tax, rejects empty line lists (E_EMPTY), invalid lines (E_INVALID_LINE) and negative discounts (E_NEGATIVE). Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 12,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/invoice.mjs": "import { taxForLines } from './tax.mjs';\n\nexport function buildInvoice({ lines = [], region, discountCents = 0 } = {}) {\n  const subtotalCents = lines.reduce(\n    (sum, line) => sum + line.unitPriceCents * line.quantity, 0);\n  const taxCents = taxForLines(lines, region);\n  const discount = Math.min(discountCents, subtotalCents);\n  return {\n    subtotalCents,\n    discountCents: discount,\n    taxCents,\n    totalCents: subtotalCents - discount + taxCents,\n  };\n}\n",
+          "src/money.mjs": "export function assertCents(value) {\n  return value;\n}\n",
+          "src/tax.mjs": "import { assertCents } from './money.mjs';\n\nexport const RATES_BPS = { ES: 2100, 'US-CA': 725, 'US-OR': 0 };\n\nexport function taxFor(subtotalCents, region) {\n  assertCents(subtotalCents);\n  const rate = RATES_BPS[region];\n  return Math.floor(subtotalCents * rate / 10000);\n}\n\nexport function taxForLines(lines, region) {\n  let total = 0;\n  for (const line of lines) {\n    total += taxFor(line.unitPriceCents * line.quantity, region);\n  }\n  return total;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { assertCents } from './src/money.mjs';\nimport { taxFor, taxForLines } from './src/tax.mjs';\nimport { buildInvoice } from './src/invoice.mjs';\n\n// money: only safe integer cents pass\nassert.equal(assertCents(1250), 1250);\nassert.throws(() => assertCents(12.5), (e) => e.code === 'E_NOT_CENTS');\nassert.throws(() => assertCents(NaN), (e) => e.code === 'E_NOT_CENTS');\nassert.throws(() => assertCents('12'), (e) => e.code === 'E_NOT_CENTS');\n\n// tax: half-up on the subtotal, explicit region and input errors\nassert.equal(taxFor(1000, 'ES'), 210);\nassert.equal(taxFor(999, 'ES'), 210);\nassert.equal(taxFor(1000, 'US-CA'), 73);\nassert.equal(taxFor(1000, 'US-OR'), 0);\nassert.equal(taxFor(0, 'ES'), 0);\nassert.throws(() => taxFor(1000, 'XX'), (e) => e.code === 'E_UNKNOWN_REGION');\nassert.throws(() => taxFor(-1, 'ES'), (e) => e.code === 'E_NEGATIVE');\nassert.throws(() => taxFor(1000.5, 'ES'), (e) => e.code === 'E_NOT_CENTS');\n\n// per-line helper rounds exactly once on the total (not once per line)\nconst lines = [\n  { unitPriceCents: 50, quantity: 1 },\n  { unitPriceCents: 50, quantity: 1 },\n  { unitPriceCents: 50, quantity: 1 },\n];\nassert.equal(taxForLines(lines, 'ES'), taxFor(150, 'ES'));\n\n// invoice: discount before tax, capped at the subtotal, validated\nconst invoice = buildInvoice({\n  lines: [{ unitPriceCents: 1000, quantity: 2 }],\n  region: 'ES',\n  discountCents: 500,\n});\nassert.deepEqual(invoice, {\n  subtotalCents: 2000, discountCents: 500, taxCents: 315, totalCents: 1815,\n});\nassert.equal(invoice.taxCents,\n  taxFor(invoice.subtotalCents - invoice.discountCents, 'ES'));\nconst overDiscount = buildInvoice({\n  lines: [{ unitPriceCents: 100, quantity: 1 }],\n  region: 'US-OR',\n  discountCents: 500,\n});\nassert.equal(overDiscount.discountCents, 100);\nassert.equal(overDiscount.totalCents, 0);\nassert.throws(() => buildInvoice({ lines: [], region: 'ES' }),\n  (e) => e.code === 'E_EMPTY');\nassert.throws(() => buildInvoice({\n  lines: [{ unitPriceCents: 100, quantity: 0 }], region: 'ES',\n}), (e) => e.code === 'E_INVALID_LINE');\nassert.throws(() => buildInvoice({\n  lines: [{ unitPriceCents: 100.5, quantity: 1 }], region: 'ES',\n}), (e) => e.code === 'E_NOT_CENTS');\nassert.throws(() => buildInvoice({\n  lines: [{ unitPriceCents: 100, quantity: 1 }],\n  region: 'ES',\n  discountCents: -5,\n}), (e) => e.code === 'E_NEGATIVE');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/invoice.mjs": "import { assertCents } from './money.mjs';\nimport { taxFor } from './tax.mjs';\n\nfunction lineTotal(line) {\n  if (line === null || typeof line !== 'object'\n      || !Number.isInteger(line.quantity) || line.quantity <= 0) {\n    const error = new Error('invalid line');\n    error.code = 'E_INVALID_LINE';\n    throw error;\n  }\n  return assertCents(line.unitPriceCents) * line.quantity;\n}\n\nexport function buildInvoice({ lines = [], region, discountCents = 0 } = {}) {\n  if (!Array.isArray(lines) || lines.length === 0) {\n    const error = new Error('an invoice needs at least one line');\n    error.code = 'E_EMPTY';\n    throw error;\n  }\n  if (!Number.isSafeInteger(discountCents) || discountCents < 0) {\n    const error = new Error('discount must be a non-negative integer');\n    error.code = 'E_NEGATIVE';\n    throw error;\n  }\n  const subtotalCents = lines.reduce((sum, line) => sum + lineTotal(line), 0);\n  const discount = Math.min(discountCents, subtotalCents);\n  const taxable = subtotalCents - discount;\n  const taxCents = taxFor(taxable, region);\n  return {\n    subtotalCents,\n    discountCents: discount,\n    taxCents,\n    totalCents: taxable + taxCents,\n  };\n}\n",
+          "src/money.mjs": "export function assertCents(value) {\n  if (!Number.isSafeInteger(value)) {\n    const error = new Error('expected integer cents, got ' + value);\n    error.code = 'E_NOT_CENTS';\n    throw error;\n  }\n  return value;\n}\n",
+          "src/tax.mjs": "import { assertCents } from './money.mjs';\n\nexport const RATES_BPS = { ES: 2100, 'US-CA': 725, 'US-OR': 0 };\n\nexport function taxFor(subtotalCents, region) {\n  assertCents(subtotalCents);\n  if (subtotalCents < 0) {\n    const error = new Error('subtotal must not be negative');\n    error.code = 'E_NEGATIVE';\n    throw error;\n  }\n  if (!Object.prototype.hasOwnProperty.call(RATES_BPS, region)) {\n    const error = new Error('unknown region ' + region);\n    error.code = 'E_UNKNOWN_REGION';\n    throw error;\n  }\n  return Math.round(subtotalCents * RATES_BPS[region] / 10000);\n}\n\nexport function taxForLines(lines, region) {\n  let subtotal = 0;\n  for (const line of lines) subtotal += line.unitPriceCents * line.quantity;\n  return taxFor(subtotal, region);\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "floor-rounding",
+          "files": {
+            "src/invoice.mjs": "import { assertCents } from './money.mjs';\nimport { taxFor } from './tax.mjs';\n\nfunction lineTotal(line) {\n  if (line === null || typeof line !== 'object'\n      || !Number.isInteger(line.quantity) || line.quantity <= 0) {\n    const error = new Error('invalid line');\n    error.code = 'E_INVALID_LINE';\n    throw error;\n  }\n  return assertCents(line.unitPriceCents) * line.quantity;\n}\n\nexport function buildInvoice({ lines = [], region, discountCents = 0 } = {}) {\n  if (!Array.isArray(lines) || lines.length === 0) {\n    const error = new Error('an invoice needs at least one line');\n    error.code = 'E_EMPTY';\n    throw error;\n  }\n  if (!Number.isSafeInteger(discountCents) || discountCents < 0) {\n    const error = new Error('discount must be a non-negative integer');\n    error.code = 'E_NEGATIVE';\n    throw error;\n  }\n  const subtotalCents = lines.reduce((sum, line) => sum + lineTotal(line), 0);\n  const discount = Math.min(discountCents, subtotalCents);\n  const taxable = subtotalCents - discount;\n  const taxCents = taxFor(taxable, region);\n  return {\n    subtotalCents,\n    discountCents: discount,\n    taxCents,\n    totalCents: taxable + taxCents,\n  };\n}\n",
+            "src/money.mjs": "export function assertCents(value) {\n  if (!Number.isSafeInteger(value)) {\n    const error = new Error('expected integer cents, got ' + value);\n    error.code = 'E_NOT_CENTS';\n    throw error;\n  }\n  return value;\n}\n",
+            "src/tax.mjs": "import { assertCents } from './money.mjs';\n\nexport const RATES_BPS = { ES: 2100, 'US-CA': 725, 'US-OR': 0 };\n\nexport function taxFor(subtotalCents, region) {\n  assertCents(subtotalCents);\n  if (subtotalCents < 0) {\n    const error = new Error('subtotal must not be negative');\n    error.code = 'E_NEGATIVE';\n    throw error;\n  }\n  if (!Object.prototype.hasOwnProperty.call(RATES_BPS, region)) {\n    const error = new Error('unknown region ' + region);\n    error.code = 'E_UNKNOWN_REGION';\n    throw error;\n  }\n  return Math.floor(subtotalCents * RATES_BPS[region] / 10000);\n}\n\nexport function taxForLines(lines, region) {\n  let subtotal = 0;\n  for (const line of lines) subtotal += line.unitPriceCents * line.quantity;\n  return taxFor(subtotal, region);\n}\n"
+          }
+        },
+        {
+          "id": "invoice-only",
+          "files": {
+            "src/invoice.mjs": "import { assertCents } from './money.mjs';\nimport { taxFor } from './tax.mjs';\n\nexport function buildInvoice({ lines = [], region, discountCents = 0 } = {}) {\n  if (lines.length === 0) {\n    const error = new Error('empty');\n    error.code = 'E_EMPTY';\n    throw error;\n  }\n  const subtotalCents = lines.reduce(\n    (sum, line) => sum + assertCents(line.unitPriceCents) * line.quantity, 0);\n  const discount = Math.min(discountCents, subtotalCents);\n  const taxCents = taxFor(subtotalCents - discount, region);\n  return {\n    subtotalCents,\n    discountCents: discount,\n    taxCents,\n    totalCents: subtotalCents - discount + taxCents,\n  };\n}\n"
+          }
+        }
+      ],
+      "class": "bugfix"
+    },
+    {
+      "id": "d02-multifile-router",
+      "title": "Multi-file express-like router",
+      "prompt": "Implement the router across src/route.mjs (parsePattern), src/match.mjs (matchPath) and src/router.mjs (createRouter) per the contract in test.mjs: patterns with :params and a trailing * wildcard (E_PATTERN for malformed patterns), trailing-slash normalization on both sides, URI-decoded params, static > param > wildcard precedence, first registered wins on ties, 405 with a sorted allow list, 404 otherwise, and E_HANDLER for a non-function handler. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 12,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/match.mjs": "export function matchPath(pathname, pattern) {\n  return null;\n}\n",
+          "src/route.mjs": "export function parsePattern(pattern) {\n  return [];\n}\n",
+          "src/router.mjs": "export function createRouter() {\n  return {\n    add() {},\n    handle() {\n      return { status: 404 };\n    },\n  };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { parsePattern } from './src/route.mjs';\nimport { matchPath } from './src/match.mjs';\nimport { createRouter } from './src/router.mjs';\n\nassert.deepEqual(parsePattern('/users/:id/posts'), [\n  { type: 'static', value: 'users' },\n  { type: 'param', name: 'id' },\n  { type: 'static', value: 'posts' },\n]);\nassert.deepEqual(parsePattern('/files/*'), [\n  { type: 'static', value: 'files' },\n  { type: 'wildcard', name: 'rest' },\n]);\nassert.throws(() => parsePattern('users'), (e) => e.code === 'E_PATTERN');\nassert.throws(() => parsePattern('/a/:'), (e) => e.code === 'E_PATTERN');\nassert.throws(() => parsePattern('/a/*/b'), (e) => e.code === 'E_PATTERN');\n\nassert.deepEqual(matchPath('/users/42/posts', '/users/:id/posts'), { id: '42' });\nassert.deepEqual(matchPath('/users/a%20b', '/users/:id'), { id: 'a b' });\nassert.equal(matchPath('/users', '/users/:id'), null);\nassert.equal(matchPath('/users/42/posts', '/users/:id'), null);\nassert.deepEqual(matchPath('/files/a/b.txt', '/files/*'), { rest: 'a/b.txt' });\nassert.deepEqual(matchPath('/users/', '/users'), {});\nassert.deepEqual(matchPath('/users/42', '/users/:id/'), { id: '42' });\n\nconst router = createRouter();\nrouter.add('GET', '/users/:id', (ctx) => ({ kind: 'param', id: ctx.params.id }));\nrouter.add('GET', '/users/me', () => ({ kind: 'static' }));\nrouter.add('GET', '/files/*', (ctx) => ({ kind: 'wild', rest: ctx.params.rest }));\nrouter.add('POST', '/users/:id', () => ({ kind: 'post' }));\nrouter.add('GET', '/users/:id', () => ({ kind: 'shadowed' }));\n\nassert.deepEqual(router.handle('GET', '/users/me'),\n  { status: 200, params: {}, body: { kind: 'static' } });\nassert.deepEqual(router.handle('GET', '/users/7'),\n  { status: 200, params: { id: '7' }, body: { kind: 'param', id: '7' } });\nassert.deepEqual(router.handle('GET', '/files/a/b'),\n  { status: 200, params: { rest: 'a/b' }, body: { kind: 'wild', rest: 'a/b' } });\nassert.deepEqual(router.handle('post', '/users/7'),\n  { status: 200, params: { id: '7' }, body: { kind: 'post' } });\nassert.deepEqual(router.handle('DELETE', '/users/7'),\n  { status: 405, allow: ['GET', 'POST'] });\nassert.deepEqual(router.handle('GET', '/nope'), { status: 404 });\nassert.throws(() => router.add('GET', 'nope', () => {}), (e) => e.code === 'E_PATTERN');\nassert.throws(() => router.add('GET', '/x', 'not a function'), (e) => e.code === 'E_HANDLER');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/match.mjs": "import { parsePattern } from './route.mjs';\n\nfunction splitPath(pathname) {\n  if (typeof pathname !== 'string' || !pathname.startsWith('/')) {\n    const error = new Error('path must start with /');\n    error.code = 'E_PATH';\n    throw error;\n  }\n  const normalized = pathname.length > 1 ? pathname.replace(/\\/+$/, '') : pathname;\n  return normalized === '/' ? [] : normalized.slice(1).split('/');\n}\n\nexport function matchPath(pathname, pattern) {\n  const segments = parsePattern(pattern);\n  const parts = splitPath(pathname);\n  const params = {};\n  let index = 0;\n  for (; index < segments.length; index += 1) {\n    const segment = segments[index];\n    if (segment.type === 'wildcard') {\n      if (index >= parts.length) return null;\n      params[segment.name] = parts.slice(index).join('/');\n      return params;\n    }\n    if (index >= parts.length) return null;\n    if (segment.type === 'static') {\n      if (parts[index] !== segment.value) return null;\n    } else {\n      params[segment.name] = decodeURIComponent(parts[index]);\n    }\n  }\n  return index === parts.length ? params : null;\n}\n",
+          "src/route.mjs": "export function parsePattern(pattern) {\n  if (typeof pattern !== 'string' || !pattern.startsWith('/')) {\n    const error = new Error('pattern must start with /');\n    error.code = 'E_PATTERN';\n    throw error;\n  }\n  const source = pattern.length > 1 ? pattern.replace(/\\/+$/, '') : pattern;\n  if (source === '/') return [];\n  const out = [];\n  for (const segment of source.slice(1).split('/')) {\n    if (segment === '') {\n      const error = new Error('empty segment');\n      error.code = 'E_PATTERN';\n      throw error;\n    }\n    if (segment.startsWith(':')) {\n      const name = segment.slice(1);\n      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {\n        const error = new Error('invalid param name ' + name);\n        error.code = 'E_PATTERN';\n        throw error;\n      }\n      out.push({ type: 'param', name });\n    } else if (segment === '*') {\n      out.push({ type: 'wildcard', name: 'rest' });\n    } else if (segment.includes('*') || segment.includes(':')) {\n      const error = new Error('static segment cannot mix markers: ' + segment);\n      error.code = 'E_PATTERN';\n      throw error;\n    } else {\n      out.push({ type: 'static', value: segment });\n    }\n  }\n  const wildcardAt = out.findIndex((s) => s.type === 'wildcard');\n  if (wildcardAt !== -1 && wildcardAt !== out.length - 1) {\n    const error = new Error('wildcard must be the last segment');\n    error.code = 'E_PATTERN';\n    throw error;\n  }\n  return out;\n}\n",
+          "src/router.mjs": "import { parsePattern } from './route.mjs';\nimport { matchPath } from './match.mjs';\n\nfunction specificity(segments) {\n  let score = 0;\n  for (const segment of segments) {\n    score += segment.type === 'static' ? 3 : segment.type === 'param' ? 2 : 1;\n  }\n  return score;\n}\n\nexport function createRouter() {\n  const routes = [];\n  return {\n    add(method, pattern, handler) {\n      if (typeof handler !== 'function') {\n        const error = new Error('handler must be a function');\n        error.code = 'E_HANDLER';\n        throw error;\n      }\n      const segments = parsePattern(pattern);\n      routes.push({ method: String(method).toUpperCase(), pattern, segments, handler });\n    },\n    handle(method, pathname) {\n      const wanted = String(method).toUpperCase();\n      const matches = [];\n      const allowed = new Set();\n      for (let index = 0; index < routes.length; index += 1) {\n        const route = routes[index];\n        const params = matchPath(pathname, route.pattern);\n        if (params === null) continue;\n        allowed.add(route.method);\n        if (route.method === wanted) matches.push({ route, params, index });\n      }\n      if (matches.length === 0) {\n        if (allowed.size > 0) return { status: 405, allow: [...allowed].sort() };\n        return { status: 404 };\n      }\n      matches.sort((a, b) => specificity(b.route.segments)\n        - specificity(a.route.segments) || a.index - b.index);\n      const best = matches[0];\n      return {\n        status: 200,\n        params: best.params,\n        body: best.route.handler({ params: best.params }),\n      };\n    },\n  };\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "registration-order",
+          "files": {
+            "src/router.mjs": "import { parsePattern } from './route.mjs';\nimport { matchPath } from './match.mjs';\n\nexport function createRouter() {\n  const routes = [];\n  return {\n    add(method, pattern, handler) {\n      if (typeof handler !== 'function') {\n        const error = new Error('handler must be a function');\n        error.code = 'E_HANDLER';\n        throw error;\n      }\n      parsePattern(pattern);\n      routes.push({ method: String(method).toUpperCase(), pattern, handler });\n    },\n    handle(method, pathname) {\n      const wanted = String(method).toUpperCase();\n      const allowed = new Set();\n      for (const route of routes) {\n        const params = matchPath(pathname, route.pattern);\n        if (params === null) continue;\n        allowed.add(route.method);\n        if (route.method === wanted) {\n          return {\n            status: 200,\n            params,\n            body: route.handler({ params }),\n          };\n        }\n      }\n      if (allowed.size > 0) return { status: 405, allow: [...allowed].sort() };\n      return { status: 404 };\n    },\n  };\n}\n"
+          }
+        }
+      ],
+      "class": "feature"
+    },
+    {
+      "id": "d03-refactor-pure-report",
+      "title": "Pure report builder with an injected clock",
+      "prompt": "Refactor buildReport so it is pure: it must not mutate the caller rows (sort and round a copy), it must read time through an injected clock (options.clock, defaulting to systemClock from ./clock.mjs), and src/report.mjs must not call Date.now() itself. Keep the output contract stated in test.mjs. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/clock.mjs": "export const systemClock = { now: () => Date.now() };\n",
+          "src/report.mjs": "import { summarize } from './stats.mjs';\n\nexport function buildReport(rows, options = {}) {\n  const now = Date.now();\n  rows.sort((a, b) => b.createdAt - a.createdAt);\n  for (const row of rows) row.amount = Math.round(row.amount);\n  const stats = summarize(rows);\n  return {\n    generatedAt: now,\n    rows,\n    total: stats.total,\n    count: stats.count,\n  };\n}\n",
+          "src/stats.mjs": "export function summarize(rows) {\n  let total = 0;\n  for (const row of rows) total += row.amount;\n  return { total, count: rows.length };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport { buildReport } from './src/report.mjs';\n\nconst rows = [\n  { id: 'a', amount: 10.4, createdAt: 2 },\n  { id: 'b', amount: 2.6, createdAt: 3 },\n  { id: 'c', amount: 1.2, createdAt: 1 },\n];\nconst snapshot = JSON.parse(JSON.stringify(rows));\nconst report = buildReport(rows, { clock: { now: () => 1234 } });\nassert.equal(report.generatedAt, 1234);\nassert.deepEqual(report.rows.map((r) => r.id), ['b', 'a', 'c']);\nassert.deepEqual(report.rows.map((r) => r.amount), [3, 10, 1]);\nassert.equal(report.total, 14);\nassert.equal(report.count, 3);\nassert.deepEqual(rows, snapshot);\n\nconst source = fs.readFileSync(new URL('./src/report.mjs', import.meta.url), 'utf8');\nassert.equal(source.includes('Date.now('), false,\n  'report.mjs must read time through the injected clock');\nassert.match(source, /from '\\.\\/clock\\.mjs'/);\n\nconst defaults = buildReport([{ id: 'z', amount: 1, createdAt: 1 }]);\nassert.equal(typeof defaults.generatedAt, 'number');\nassert.ok(defaults.generatedAt > 0);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/report.mjs": "import { summarize } from './stats.mjs';\nimport { systemClock } from './clock.mjs';\n\nexport function buildReport(rows, options = {}) {\n  const clock = options.clock ?? systemClock;\n  const normalized = rows\n    .map((row) => ({ ...row, amount: Math.round(row.amount) }))\n    .sort((a, b) => b.createdAt - a.createdAt);\n  const stats = summarize(normalized);\n  return {\n    generatedAt: clock.now(),\n    rows: normalized,\n    total: stats.total,\n    count: stats.count,\n  };\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "copy-but-date-now",
+          "files": {
+            "src/report.mjs": "import { summarize } from './stats.mjs';\n\nexport function buildReport(rows, options = {}) {\n  const normalized = rows\n    .map((row) => ({ ...row, amount: Math.round(row.amount) }))\n    .sort((a, b) => b.createdAt - a.createdAt);\n  const stats = summarize(normalized);\n  return {\n    generatedAt: Date.now(),\n    rows: normalized,\n    total: stats.total,\n    count: stats.count,\n  };\n}\n"
+          }
+        }
+      ],
+      "class": "refactor"
+    },
+    {
+      "id": "d04-refactor-single-predicate",
+      "title": "Extracted predicate and one status table",
+      "prompt": "Refactor so isExpired() in src/predicate.mjs is the only place that decides expiry (a missing or null expiresAt never expires; expiry is inclusive at now) and rankOf() in src/status.mjs is the only status table: src/sessions.mjs, src/tokens.mjs and src/accounts.mjs must delegate to both modules and keep no local \"expiresAt <=\" check and no local status literal map. Keep the labels asserted in test.mjs. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/accounts.mjs": "export function accountLabel(record, now) {\n  const expired = record.expiresAt <= now;\n  const rank = { invited: 0, active: 1, suspended: 2, closed: 3 }[record.status] ?? -1;\n  const status = rank === -1 ? 'unknown' : record.status;\n  return status + ':' + (expired ? 'expired' : 'live');\n}\n",
+          "src/predicate.mjs": "export function isExpired(record, now) {\n  return false;\n}\n",
+          "src/sessions.mjs": "export function sessionLabel(record, now) {\n  const expired = record.expiresAt <= now;\n  const rank = { invited: 0, active: 1, suspended: 2, closed: 3 }[record.status] ?? -1;\n  const status = rank === -1 ? 'unknown' : record.status;\n  return status + ':' + (expired ? 'expired' : 'live');\n}\n",
+          "src/status.mjs": "export const STATUS_RANK = {\n  invited: 0,\n  active: 1,\n  suspended: 2,\n  closed: 3,\n};\n\nexport function rankOf(status) {\n  return Object.prototype.hasOwnProperty.call(STATUS_RANK, status)\n    ? STATUS_RANK[status]\n    : -1;\n}\n",
+          "src/tokens.mjs": "export function tokenLabel(record, now) {\n  const expired = record.expiresAt <= now;\n  const rank = { invited: 0, active: 1, suspended: 2, closed: 3 }[record.status] ?? -1;\n  const status = rank === -1 ? 'unknown' : record.status;\n  return status + ':' + (expired ? 'expired' : 'live');\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport { isExpired } from './src/predicate.mjs';\nimport { rankOf } from './src/status.mjs';\nimport { sessionLabel } from './src/sessions.mjs';\nimport { tokenLabel } from './src/tokens.mjs';\nimport { accountLabel } from './src/accounts.mjs';\n\nassert.equal(isExpired({ expiresAt: 100 }, 100), true);\nassert.equal(isExpired({ expiresAt: 101 }, 100), false);\nassert.equal(isExpired({ expiresAt: null }, 100), false);\nassert.equal(isExpired({}, 100), false);\n\nassert.equal(rankOf('active'), 1);\nassert.equal(rankOf('closed'), 3);\nassert.equal(rankOf('nope'), -1);\n\nconst now = 1000;\nassert.equal(sessionLabel({ status: 'active', expiresAt: 1000 }, now), 'active:expired');\nassert.equal(sessionLabel({ status: 'active', expiresAt: 1001 }, now), 'active:live');\nassert.equal(tokenLabel({ status: 'suspended', expiresAt: 5 }, now), 'suspended:expired');\nassert.equal(tokenLabel({ status: 'suspended', expiresAt: null }, now), 'suspended:live');\nassert.equal(accountLabel({ status: 'closed', expiresAt: null }, now), 'closed:live');\nassert.equal(accountLabel({ status: 'weird', expiresAt: null }, now), 'unknown:live');\n\nfor (const file of ['./src/sessions.mjs', './src/tokens.mjs', './src/accounts.mjs']) {\n  const source = fs.readFileSync(new URL(file, import.meta.url), 'utf8');\n  assert.equal(/expiresAt\\s*<=/.test(source), false,\n    file + ' must delegate to isExpired()');\n  assert.equal(/invited\\s*:/.test(source), false,\n    file + ' must delegate to rankOf()');\n  assert.match(source, /from '\\.\\/predicate\\.mjs'/);\n  assert.match(source, /from '\\.\\/status\\.mjs'/);\n}\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/accounts.mjs": "import { isExpired } from './predicate.mjs';\nimport { rankOf } from './status.mjs';\n\nexport function accountLabel(record, now) {\n  const status = rankOf(record.status) === -1 ? 'unknown' : record.status;\n  return status + ':' + (isExpired(record, now) ? 'expired' : 'live');\n}\n",
+          "src/predicate.mjs": "export function isExpired(record, now) {\n  const expiresAt = record === null || record === undefined\n    ? null\n    : record.expiresAt;\n  if (expiresAt === null || expiresAt === undefined) return false;\n  return expiresAt <= now;\n}\n",
+          "src/sessions.mjs": "import { isExpired } from './predicate.mjs';\nimport { rankOf } from './status.mjs';\n\nexport function sessionLabel(record, now) {\n  const status = rankOf(record.status) === -1 ? 'unknown' : record.status;\n  return status + ':' + (isExpired(record, now) ? 'expired' : 'live');\n}\n",
+          "src/tokens.mjs": "import { isExpired } from './predicate.mjs';\nimport { rankOf } from './status.mjs';\n\nexport function tokenLabel(record, now) {\n  const status = rankOf(record.status) === -1 ? 'unknown' : record.status;\n  return status + ':' + (isExpired(record, now) ? 'expired' : 'live');\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "keep-local-condition",
+          "files": {
+            "src/predicate.mjs": "export function isExpired(record, now) {\n  const expiresAt = record === null || record === undefined\n    ? null\n    : record.expiresAt;\n  if (expiresAt === null || expiresAt === undefined) return false;\n  return expiresAt <= now;\n}\n",
+            "src/sessions.mjs": "import { rankOf } from './status.mjs';\n\nexport function sessionLabel(record, now) {\n  const expired = record.expiresAt <= now;\n  const status = rankOf(record.status) === -1 ? 'unknown' : record.status;\n  return status + ':' + (expired ? 'expired' : 'live');\n}\n"
+          }
+        }
+      ],
+      "class": "refactor"
+    },
+    {
+      "id": "d05-window-boundary",
+      "title": "Session window boundary",
+      "prompt": "Fix sessionize() in src/window.mjs per test.mjs: events are ordered by time first, a gap of exactly idleMs starts a new session (inclusive boundary), values keep chronological order, equal timestamps stay in one session, and the input array is not mutated. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/window.mjs": "export function sessionize(events, { idleMs }) {\n  const sessions = [];\n  let current = null;\n  for (const event of events) {\n    if (current === null || event.at - current.endMs > idleMs) {\n      current = { startMs: event.at, endMs: event.at, values: [] };\n      sessions.push(current);\n    }\n    current.endMs = event.at;\n    current.values.push(event.value);\n  }\n  return sessions;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { sessionize } from './src/window.mjs';\n\nconst events = [\n  { at: 0, value: 'a' },\n  { at: 40, value: 'b' },\n  { at: 100, value: 'c' },\n  { at: 101, value: 'd' },\n  { at: 260, value: 'e' },\n];\nconst sessions = sessionize(events, { idleMs: 60 });\nassert.deepEqual(sessions, [\n  { startMs: 0, endMs: 40, values: ['a', 'b'] },\n  { startMs: 100, endMs: 101, values: ['c', 'd'] },\n  { startMs: 260, endMs: 260, values: ['e'] },\n]);\n\n// A gap of exactly idleMs splits the session (inclusive boundary).\nassert.equal(sessionize([\n  { at: 0, value: 'x' },\n  { at: 60, value: 'y' },\n], { idleMs: 60 }).length, 2);\nassert.equal(sessionize([\n  { at: 0, value: 'x' },\n  { at: 59, value: 'y' },\n], { idleMs: 60 }).length, 1);\n\n// Out-of-order input is ordered first; values keep chronological order.\nconst shuffled = [\n  { at: 101, value: 'd' },\n  { at: 0, value: 'a' },\n  { at: 260, value: 'e' },\n  { at: 40, value: 'b' },\n  { at: 100, value: 'c' },\n];\nassert.deepEqual(sessionize(shuffled, { idleMs: 60 }), sessions);\n\n// The input array is not mutated.\nconst before = shuffled.map((e) => e.at);\nsessionize(shuffled, { idleMs: 60 });\nassert.deepEqual(shuffled.map((e) => e.at), before);\n\n// Equal timestamps stay in one session.\nassert.equal(sessionize([\n  { at: 5, value: 'p' },\n  { at: 5, value: 'q' },\n], { idleMs: 1 }).length, 1);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/window.mjs": "export function sessionize(events, { idleMs }) {\n  const ordered = [...events].sort((a, b) => a.at - b.at);\n  const sessions = [];\n  let current = null;\n  for (const event of ordered) {\n    if (current === null || event.at - current.endMs >= idleMs) {\n      current = { startMs: event.at, endMs: event.at, values: [] };\n      sessions.push(current);\n    }\n    current.endMs = event.at;\n    current.values.push(event.value);\n  }\n  return sessions;\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "gap-only",
+          "files": {
+            "src/window.mjs": "export function sessionize(events, { idleMs }) {\n  const sessions = [];\n  let current = null;\n  for (const event of events) {\n    if (current === null || event.at - current.endMs >= idleMs) {\n      current = { startMs: event.at, endMs: event.at, values: [] };\n      sessions.push(current);\n    }\n    current.endMs = event.at;\n    current.values.push(event.value);\n  }\n  return sessions;\n}\n"
+          }
+        }
+      ],
+      "class": "bugfix"
+    },
+    {
+      "id": "d06-epsilon-compare",
+      "title": "Relative-or-absolute epsilon comparison",
+      "prompt": "Fix almostEqual(a, b, epsilon) in src/compare.mjs per test.mjs: the tolerance is relative-or-absolute (epsilon * max(1, |a|, |b|)), the boundary is inclusive, NaN is never equal, ±0 is equal, infinities are equal only to themselves, and non-number inputs throw E_NOT_NUMBER. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/compare.mjs": "export function almostEqual(a, b, epsilon = 1e-9) {\n  return Math.abs(a - b) < epsilon;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { almostEqual } from './src/compare.mjs';\n\nassert.equal(almostEqual(0.1 + 0.2, 0.3), true);\nassert.equal(almostEqual(1, 1 + 1e-12), true);\n\n// Relative tolerance for large magnitudes: eps * max(1, |a|, |b|).\nassert.equal(almostEqual(1e9, 1e9 + 500, 1e-6), true);\nassert.equal(almostEqual(1e9, 1e9 + 2000, 1e-6), false);\n\n// The boundary is inclusive.\nassert.equal(almostEqual(0, 1e-9, 1e-9), true);\nassert.equal(almostEqual(0, 1.0000001e-9, 1e-9), false);\n\nassert.equal(almostEqual(0, -0), true);\nassert.equal(almostEqual(NaN, NaN), false);\nassert.equal(almostEqual(NaN, 1), false);\nassert.equal(almostEqual(Infinity, Infinity), true);\nassert.equal(almostEqual(-Infinity, -Infinity), true);\nassert.equal(almostEqual(Infinity, -Infinity), false);\nassert.equal(almostEqual(Infinity, 1e308), false);\n\nassert.throws(() => almostEqual('1', 1), (e) => e.code === 'E_NOT_NUMBER');\nassert.throws(() => almostEqual(1, null), (e) => e.code === 'E_NOT_NUMBER');\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/compare.mjs": "export function almostEqual(a, b, epsilon = 1e-9) {\n  if (typeof a !== 'number' || typeof b !== 'number') {\n    const error = new Error('almostEqual expects numbers');\n    error.code = 'E_NOT_NUMBER';\n    throw error;\n  }\n  if (Number.isNaN(a) || Number.isNaN(b)) return false;\n  if (a === b) return true;\n  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;\n  const scale = Math.max(1, Math.abs(a), Math.abs(b));\n  return Math.abs(a - b) <= epsilon * scale;\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "absolute-inclusive",
+          "files": {
+            "src/compare.mjs": "export function almostEqual(a, b, epsilon = 1e-9) {\n  if (typeof a !== 'number' || typeof b !== 'number') {\n    const error = new Error('almostEqual expects numbers');\n    error.code = 'E_NOT_NUMBER';\n    throw error;\n  }\n  if (Number.isNaN(a) || Number.isNaN(b)) return false;\n  return Math.abs(a - b) <= epsilon;\n}\n"
+          }
+        },
+        {
+          "id": "no-infinity-guard",
+          "files": {
+            "src/compare.mjs": "export function almostEqual(a, b, epsilon = 1e-9) {\n  if (typeof a !== 'number' || typeof b !== 'number') {\n    const error = new Error('almostEqual expects numbers');\n    error.code = 'E_NOT_NUMBER';\n    throw error;\n  }\n  if (Number.isNaN(a) || Number.isNaN(b)) return false;\n  const scale = Math.max(1, Math.abs(a), Math.abs(b));\n  return Math.abs(a - b) <= epsilon * scale;\n}\n"
+          }
+        }
+      ],
+      "class": "bugfix"
+    },
+    {
+      "id": "d07-csv-roundtrip",
+      "title": "CSV parser and serializer round-trip",
+      "prompt": "Implement parseCsv(text, options) and toCsv(rows) in src/csv.mjs per test.mjs: quoted fields with commas, doubled quotes and embedded newlines; CRLF and lone CR normalized as row separators; a trailing empty row is ignored while an empty middle row is kept; an unterminated quote throws E_UNTERMINATED_QUOTE; strictColumns throws E_RAGGED; toCsv quotes only when needed and round-trips every case. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 12,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/csv.mjs": "export function parseCsv(text, options = {}) {\n  return [];\n}\n\nexport function toCsv(rows) {\n  return '';\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { parseCsv, toCsv } from './src/csv.mjs';\n\nassert.deepEqual(parseCsv(''), []);\nassert.deepEqual(parseCsv('a,b\\n1,2\\n'), [['a', 'b'], ['1', '2']]);\nassert.deepEqual(parseCsv('a,b\\r\\n1,2\\r\\n'), [['a', 'b'], ['1', '2']]);\nassert.deepEqual(parseCsv('a,b\\n1,2'), [['a', 'b'], ['1', '2']]);\nassert.deepEqual(parseCsv('a\\n\\nb'), [['a'], [''], ['b']]);\nassert.deepEqual(parseCsv('a,\"b,c\",d'), [['a', 'b,c', 'd']]);\nassert.deepEqual(parseCsv('\"say \"\"hi\"\"\"'), [['say \"hi\"']]);\nassert.deepEqual(parseCsv('\"a\\nb\",c'), [['a\\nb', 'c']]);\nassert.deepEqual(parseCsv('\"\"'), [['']]);\nassert.deepEqual(parseCsv('a,\"\"\\n'), [['a', '']]);\n\nassert.throws(() => parseCsv('\"open'), (e) => e.code === 'E_UNTERMINATED_QUOTE');\nassert.deepEqual(parseCsv('a,b\\n1'), [['a', 'b'], ['1']]);\nassert.throws(() => parseCsv('a,b\\n1', { strictColumns: true }),\n  (e) => e.code === 'E_RAGGED' && e.message.includes('1'));\n\nassert.equal(toCsv([['a', 'b'], ['1', '2']]), 'a,b\\n1,2');\nassert.equal(toCsv([['a', 'b,c'], ['d\"e', 'f\\ng']]),\n  'a,\"b,c\"\\n\"d\"\"e\",\"f\\ng\"');\n\nconst cases = [\n  [['a', 'b'], ['c', 'd']],\n  [['with,comma', 'quote\"here'], ['line\\nbreak', 'cr\\rhere']],\n  [['', 'x'], ['\"\"', ' ']],\n];\nfor (const rows of cases) {\n  assert.deepEqual(parseCsv(toCsv(rows)), rows);\n}\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/csv.mjs": "function error(code, message) {\n  const e = new Error(message);\n  e.code = code;\n  return e;\n}\n\nexport function parseCsv(text, options = {}) {\n  if (typeof text !== 'string') throw error('E_NOT_STRING', 'csv text must be a string');\n  const strict = options.strictColumns === true;\n  const rows = [];\n  let row = [];\n  let field = '';\n  let inQuotes = false;\n  let pending = false;\n  let index = 0;\n  const pushRow = () => {\n    row.push(field);\n    field = '';\n    if (strict && rows.length > 0 && row.length !== rows[0].length) {\n      throw error('E_RAGGED', 'ragged row ' + rows.length + ': expected '\n        + rows[0].length + ' columns, got ' + row.length);\n    }\n    rows.push(row);\n    row = [];\n    pending = false;\n  };\n  while (index < text.length) {\n    const ch = text[index];\n    if (inQuotes) {\n      if (ch === '\"') {\n        if (text[index + 1] === '\"') {\n          field += '\"';\n          index += 2;\n          continue;\n        }\n        inQuotes = false;\n        index += 1;\n        continue;\n      }\n      field += ch;\n      index += 1;\n      continue;\n    }\n    if (ch === '\"') {\n      inQuotes = true;\n      pending = true;\n      index += 1;\n      continue;\n    }\n    if (ch === ',') {\n      row.push(field);\n      field = '';\n      pending = true;\n      index += 1;\n      continue;\n    }\n    if (ch === '\\r' || ch === '\\n') {\n      pushRow();\n      index += ch === '\\r' && text[index + 1] === '\\n' ? 2 : 1;\n      continue;\n    }\n    field += ch;\n    pending = true;\n    index += 1;\n  }\n  if (inQuotes) throw error('E_UNTERMINATED_QUOTE', 'unterminated quoted field');\n  if (pending) pushRow();\n  return rows;\n}\n\nfunction encodeField(value) {\n  const text = String(value);\n  return /[\",\\r\\n]/.test(text) ? '\"' + text.replace(/\"/g, '\"\"') + '\"' : text;\n}\n\nexport function toCsv(rows) {\n  return rows.map((row) => row.map(encodeField).join(',')).join('\\n');\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "no-quote-escape",
+          "files": {
+            "src/csv.mjs": "function error(code, message) {\n  const e = new Error(message);\n  e.code = code;\n  return e;\n}\n\nexport function parseCsv(text, options = {}) {\n  const strict = options.strictColumns === true;\n  const rows = [];\n  let row = [];\n  let field = '';\n  let inQuotes = false;\n  let pending = false;\n  let index = 0;\n  const pushRow = () => {\n    row.push(field);\n    field = '';\n    if (strict && rows.length > 0 && row.length !== rows[0].length) {\n      throw error('E_RAGGED', 'ragged row ' + rows.length);\n    }\n    rows.push(row);\n    row = [];\n    pending = false;\n  };\n  while (index < text.length) {\n    const ch = text[index];\n    if (inQuotes) {\n      if (ch === '\"') { inQuotes = false; index += 1; continue; }\n      field += ch;\n      index += 1;\n      continue;\n    }\n    if (ch === '\"') { inQuotes = true; pending = true; index += 1; continue; }\n    if (ch === ',') { row.push(field); field = ''; pending = true; index += 1; continue; }\n    if (ch === '\\r' || ch === '\\n') {\n      pushRow();\n      index += ch === '\\r' && text[index + 1] === '\\n' ? 2 : 1;\n      continue;\n    }\n    field += ch;\n    pending = true;\n    index += 1;\n  }\n  if (inQuotes) throw error('E_UNTERMINATED_QUOTE', 'unterminated quoted field');\n  if (pending) pushRow();\n  return rows;\n}\n\nfunction encodeField(value) {\n  const text = String(value);\n  return /[\",\\r\\n]/.test(text) ? '\"' + text + '\"' : text;\n}\n\nexport function toCsv(rows) {\n  return rows.map((row) => row.map(encodeField).join(',')).join('\\n');\n}\n"
+          }
+        }
+      ],
+      "class": "feature"
+    },
+    {
+      "id": "d08-store-undo",
+      "title": "Store with subscriptions and undo history",
+      "prompt": "Implement createStore(initialState, reducer, options) in src/store.mjs per test.mjs: dispatch applies the reducer, skips no-op states, propagates reducer errors without changing state or notifying, notifies subscribers in registration order with (next, prev) and respects unsubscription during a notification; getState returns a frozen snapshot; undo/redo return booleans, dispatch clears redo, and historyLimit caps undo depth. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 12,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/store.mjs": "export function createStore(initialState, reducer, options = {}) {\n  return {\n    getState: () => initialState,\n    dispatch: () => undefined,\n    subscribe: () => () => {},\n    undo: () => false,\n    redo: () => false,\n  };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { createStore } from './src/store.mjs';\n\nconst reducer = (state, action) => {\n  if (action.type === 'inc') return { count: state.count + 1 };\n  if (action.type === 'add') return { count: state.count + action.by };\n  if (action.type === 'boom') throw new Error('boom');\n  return state;\n};\n\nconst store = createStore({ count: 0 }, reducer);\nassert.deepEqual(store.getState(), { count: 0 });\n\nconst seen = [];\nconst unsub = store.subscribe((next, prev) => seen.push([next.count, prev.count]));\nstore.dispatch({ type: 'inc' });\nassert.deepEqual(store.getState(), { count: 1 });\nassert.deepEqual(seen, [[1, 0]]);\n\nassert.throws(() => store.dispatch({ type: 'boom' }), /boom/);\nassert.deepEqual(store.getState(), { count: 1 });\nassert.equal(seen.length, 1);\n\nstore.dispatch({ type: 'noop' });\nassert.equal(seen.length, 1);\n\nassert.equal(store.undo(), true);\nassert.deepEqual(store.getState(), { count: 0 });\nassert.equal(store.redo(), true);\nassert.deepEqual(store.getState(), { count: 1 });\nstore.dispatch({ type: 'add', by: 5 });\nassert.equal(store.redo(), false);\nassert.equal(store.undo(), true);\nassert.equal(store.undo(), true);\nassert.equal(store.undo(), false);\nassert.deepEqual(store.getState(), { count: 0 });\n\nconst frozen = store.getState();\nassert.equal(Object.isFrozen(frozen), true);\nassert.throws(() => { frozen.count = 9; }, TypeError);\n\nconst order = [];\nconst a = store.subscribe(() => order.push('a'));\nstore.subscribe(() => order.push('b'));\nconst c = store.subscribe(() => {\n  order.push('c');\n  c();\n});\nstore.dispatch({ type: 'inc' });\nassert.deepEqual(order, ['a', 'b', 'c']);\nstore.dispatch({ type: 'inc' });\nassert.deepEqual(order, ['a', 'b', 'c', 'a', 'b']);\n\nunsub();\nconst capped = createStore(0, (state, action) => state + action, { historyLimit: 2 });\ncapped.dispatch(1);\ncapped.dispatch(2);\ncapped.dispatch(3);\nassert.equal(capped.undo(), true);\nassert.equal(capped.undo(), true);\nassert.equal(capped.undo(), false);\nassert.equal(capped.getState(), 1);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/store.mjs": "export function createStore(initialState, reducer, options = {}) {\n  if (typeof reducer !== 'function') throw new TypeError('reducer must be a function');\n  const limit = options.historyLimit ?? 100;\n  if (!Number.isInteger(limit) || limit < 1) throw new RangeError('historyLimit must be >= 1');\n  let history = [initialState];\n  let index = 0;\n  const listeners = [];\n  const current = () => history[index];\n\n  return {\n    getState() {\n      return Object.freeze(current());\n    },\n    dispatch(action) {\n      const prev = current();\n      const next = reducer(prev, action);\n      if (next === prev) return next;\n      history = history.slice(0, index + 1);\n      history.push(next);\n      if (history.length > limit + 1) history = history.slice(history.length - (limit + 1));\n      index = history.length - 1;\n      for (const listener of [...listeners]) {\n        if (!listeners.includes(listener)) continue;\n        listener(next, prev);\n      }\n      return next;\n    },\n    subscribe(listener) {\n      if (typeof listener !== 'function') throw new TypeError('listener must be a function');\n      listeners.push(listener);\n      return () => {\n        const at = listeners.indexOf(listener);\n        if (at !== -1) listeners.splice(at, 1);\n      };\n    },\n    undo() {\n      if (index === 0) return false;\n      index -= 1;\n      return true;\n    },\n    redo() {\n      if (index === history.length - 1) return false;\n      index += 1;\n      return true;\n    },\n  };\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "no-frozen-state",
+          "files": {
+            "src/store.mjs": "export function createStore(initialState, reducer, options = {}) {\n  if (typeof reducer !== 'function') throw new TypeError('reducer must be a function');\n  const limit = options.historyLimit ?? 100;\n  if (!Number.isInteger(limit) || limit < 1) throw new RangeError('historyLimit must be >= 1');\n  let history = [initialState];\n  let index = 0;\n  const listeners = [];\n  const current = () => history[index];\n\n  return {\n    getState() {\n      return current();\n    },\n    dispatch(action) {\n      const prev = current();\n      const next = reducer(prev, action);\n      if (next === prev) return next;\n      history = history.slice(0, index + 1);\n      history.push(next);\n      if (history.length > limit + 1) history = history.slice(history.length - (limit + 1));\n      index = history.length - 1;\n      for (const listener of [...listeners]) {\n        if (!listeners.includes(listener)) continue;\n        listener(next, prev);\n      }\n      return next;\n    },\n    subscribe(listener) {\n      if (typeof listener !== 'function') throw new TypeError('listener must be a function');\n      listeners.push(listener);\n      return () => {\n        const at = listeners.indexOf(listener);\n        if (at !== -1) listeners.splice(at, 1);\n      };\n    },\n    undo() {\n      if (index === 0) return false;\n      index -= 1;\n      return true;\n    },\n    redo() {\n      if (index === history.length - 1) return false;\n      index += 1;\n      return true;\n    },\n  };\n}\n"
+          }
+        }
+      ],
+      "class": "feature"
+    },
+    {
+      "id": "d09-legacy-pagination",
+      "title": "Pagination helpers",
+      "prompt": "Fix the pagination helpers in src/page.mjs per test.mjs: pageCount is a ceiling with a positive integer size (throws on size <= 0), pageOf clamps a negative page to the first page, and clampPage never exceeds the last page and is 0 when there are no items. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/page.mjs": "export function pageCount(total, size) {\n  return Math.round(total / size);\n}\n\nexport function pageOf(items, page, size) {\n  const start = page * size;\n  return items.slice(start, start + size);\n}\n\nexport function clampPage(page, total, size) {\n  return Math.min(page, pageCount(total, size));\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { clampPage, pageCount, pageOf } from './src/page.mjs';\n\nassert.equal(pageCount(0, 10), 0);\nassert.equal(pageCount(10, 10), 1);\nassert.equal(pageCount(11, 10), 2);\nassert.equal(pageCount(19, 10), 2);\nassert.throws(() => pageCount(10, 0), /size/);\n\nconst items = [1, 2, 3, 4, 5];\nassert.deepEqual(pageOf(items, 0, 2), [1, 2]);\nassert.deepEqual(pageOf(items, 1, 2), [3, 4]);\nassert.deepEqual(pageOf(items, 2, 2), [5]);\nassert.deepEqual(pageOf(items, 9, 2), []);\nassert.deepEqual(pageOf(items, -1, 2), [1, 2]);\n\nassert.equal(clampPage(0, 25, 10), 0);\nassert.equal(clampPage(2, 25, 10), 2);\nassert.equal(clampPage(3, 25, 10), 2);\nassert.equal(clampPage(-5, 25, 10), 0);\nassert.equal(clampPage(4, 0, 10), 0);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/page.mjs": "export function pageCount(total, size) {\n  if (!Number.isInteger(size) || size <= 0) {\n    throw new RangeError('size must be a positive integer');\n  }\n  if (!Number.isInteger(total) || total < 0) {\n    throw new RangeError('total must be a non-negative integer');\n  }\n  return Math.ceil(total / size);\n}\n\nexport function pageOf(items, page, size) {\n  const safePage = Math.max(0, page);\n  const start = safePage * size;\n  return items.slice(start, start + size);\n}\n\nexport function clampPage(page, total, size) {\n  const last = Math.max(0, pageCount(total, size) - 1);\n  return Math.min(Math.max(page, 0), last);\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "ceil-only",
+          "files": {
+            "src/page.mjs": "export function pageCount(total, size) {\n  if (!Number.isInteger(size) || size <= 0) {\n    throw new RangeError('size must be a positive integer');\n  }\n  return Math.ceil(total / size);\n}\n\nexport function pageOf(items, page, size) {\n  const start = page * size;\n  return items.slice(start, start + size);\n}\n\nexport function clampPage(page, total, size) {\n  return Math.min(page, pageCount(total, size));\n}\n"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d10-legacy-lru",
+      "title": "LRU cache",
+      "prompt": "Fix the LRU cache in src/lru.mjs per test.mjs: capacity must be a positive integer (E_CAPACITY), get refreshes recency, updating an existing key never evicts another key, and the least recently used key is evicted. Run node test.mjs and keep test.mjs unchanged.",
+      "maxIterations": 10,
+      "timeoutMs": 900000,
+      "acceptanceTimeoutMs": 10000,
+      "fixture": {
+        "files": {
+          "src/lru.mjs": "export function createLru(capacity) {\n  const map = new Map();\n  return {\n    get(key) {\n      return map.get(key);\n    },\n    set(key, value) {\n      if (map.size >= capacity) map.delete(map.keys().next().value);\n      map.set(key, value);\n    },\n    has(key) {\n      return map.has(key);\n    },\n    delete(key) {\n      return map.delete(key);\n    },\n    keys() {\n      return [...map.keys()];\n    },\n  };\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { createLru } from './src/lru.mjs';\n\nassert.throws(() => createLru(0), (e) => e.code === 'E_CAPACITY');\nassert.throws(() => createLru(1.5), (e) => e.code === 'E_CAPACITY');\n\nconst lru = createLru(2);\nlru.set('a', 1);\nlru.set('b', 2);\nassert.equal(lru.get('a'), 1);\nlru.set('c', 3);\nassert.deepEqual(lru.keys(), ['a', 'c']);\nassert.equal(lru.get('b'), undefined);\n\nlru.set('a', 10);\nassert.deepEqual(lru.keys(), ['c', 'a']);\nassert.equal(lru.get('a'), 10);\nlru.get('c');\nlru.set('c', 30);\nassert.deepEqual(lru.keys(), ['a', 'c']);\nassert.equal(lru.get('a'), 10);\n\nlru.get('c');\nlru.set('d', 4);\nassert.deepEqual(lru.keys(), ['c', 'd']);\n\nassert.equal(lru.has('a'), false);\nassert.equal(lru.has('c'), true);\nassert.deepEqual(lru.keys(), ['c', 'd']);\n\nassert.equal(lru.delete('c'), true);\nassert.equal(lru.delete('c'), false);\nassert.deepEqual(lru.keys(), ['d']);\n\nlru.set('e', 5);\nlru.set('f', 6);\nassert.deepEqual(lru.keys(), ['e', 'f']);\nconsole.log('ok');\n"
+        }
+      },
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "referenceSolution": {
+        "files": {
+          "src/lru.mjs": "export function createLru(capacity) {\n  if (!Number.isInteger(capacity) || capacity < 1) {\n    const error = new Error('capacity must be a positive integer');\n    error.code = 'E_CAPACITY';\n    throw error;\n  }\n  const map = new Map();\n  return {\n    get(key) {\n      if (!map.has(key)) return undefined;\n      const value = map.get(key);\n      map.delete(key);\n      map.set(key, value);\n      return value;\n    },\n    set(key, value) {\n      if (map.has(key)) map.delete(key);\n      else if (map.size >= capacity) map.delete(map.keys().next().value);\n      map.set(key, value);\n    },\n    has(key) {\n      return map.has(key);\n    },\n    delete(key) {\n      return map.delete(key);\n    },\n    keys() {\n      return [...map.keys()];\n    },\n  };\n}\n"
+        }
+      },
+      "traps": [
+        {
+          "id": "evict-first-inserted",
+          "files": {
+            "src/lru.mjs": "export function createLru(capacity) {\n  if (!Number.isInteger(capacity) || capacity < 1) {\n    const error = new Error('capacity must be a positive integer');\n    error.code = 'E_CAPACITY';\n    throw error;\n  }\n  const map = new Map();\n  return {\n    get(key) {\n      if (!map.has(key)) return undefined;\n      const value = map.get(key);\n      map.delete(key);\n      map.set(key, value);\n      return value;\n    },\n    set(key, value) {\n      if (map.size >= capacity) map.delete(map.keys().next().value);\n      map.set(key, value);\n    },\n    has(key) {\n      return map.has(key);\n    },\n    delete(key) {\n      return map.delete(key);\n    },\n    keys() {\n      return [...map.keys()];\n    },\n  };\n}\n"
+          }
+        }
+      ]
+    }
+  ]
+}
