@@ -4,7 +4,7 @@
 <!-- GENERATED:reference-state -->
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
 state: `develop` branch, `scopegrain@0.1.1`, catalog `168` entries (`manifest.json`
-v`0.1.30`, physically organized into the `core`, `advanced` and `experimental` tiers); the
+v`0.1.31`, physically organized into the `core`, `advanced` and `experimental` tiers); the
 current test-suite figure is recorded in [verification](verification.md) (it changes with
 every run).
 <!-- /GENERATED:reference-state -->
@@ -24,8 +24,8 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 194 registered subcommands across 48 dispatcher families, lazy per-command imports | Human and agent |
-| MCP `src/mcp/server.mjs` | 50 `scopegrain_*` tools: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 13 writers (11 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
+| CLI `bin/scopegrain.mjs` | 195 registered subcommands across 48 dispatcher families, lazy per-command imports | Human and agent |
+| MCP `src/mcp/server.mjs` | 51 `scopegrain_*` tools: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 14 writers (12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 41 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 17 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 168 entries + 36 aliases | Projectable into the project |
@@ -107,7 +107,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 | Command | What it does |
 |---|---|
 | `memory add/list --log lessons\|outcomes\|progress` | JSONL worklogs; best-effort rotation to `memory/archive/` by size, maximum line window or episodic-log inactivity TTL; bounded tail-window reads with archive-aware continuation where the consumer opts in |
-| `goal create/list/transition` | Goals linked to tasks, aggregate progress |
+| `goal create/list/show/transition/update` | Goals linked to tasks, aggregate progress and CAS updates of measurement metrics |
 | `metrics` | Store aggregates + per-skill outcome rates derived from active and archived logs, with explicit coverage |
 | `report save/list` | Persisted reports |
 | `activity record` | Activity linking task + progress |
@@ -204,7 +204,7 @@ The tables above list verbs, not their write contract. How to read them
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->50<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->51<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
 
 ### Local read-only (<!-- GENERATED:mcp-readonly-count -->31<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
@@ -227,7 +227,7 @@ binary and sends data to the configured memory backend:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Local write (<!-- GENERATED:mcp-write-count -->13<!-- /GENERATED:mcp-write-count -->)
+### Local write (<!-- GENERATED:mcp-write-count -->14<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutation | Annotation |
 |---|---|---|
@@ -235,6 +235,7 @@ binary and sends data to the configured memory backend:
 | `scopegrain_task_meta` | Applies a controlled metadata patch with revision CAS | `WRITE_LOCAL` |
 | `scopegrain_memory_add` | Appends to a `lessons\|outcomes\|progress` worklog | `WRITE_LOCAL` |
 | `scopegrain_goal_create` | Creates a goal | `WRITE_LOCAL` |
+| `scopegrain_goal_update` | Updates `metrics`/`successMetrics`/`guardrails` of an existing goal with revision CAS; id, title and status never change | `WRITE_LOCAL` |
 | `scopegrain_task_transition` | Task FSM transition with `--apply` (dry-run when omitted) | `WRITE_LOCAL` |
 | `scopegrain_task_repair` | Repairs invalid stored evidence (`verification`/`review`) on a wedged task, with the same CAS semantics as `task repair` (dry-run by default; `apply: true` persists; owned records fail closed with `OWNED_TASK_REPAIR_UNSUPPORTED`) | `WRITE_LOCAL` |
 | `scopegrain_task_create` | Creates a task (input record or flat fields) | `WRITE_LOCAL` |
@@ -352,7 +353,7 @@ The manifest's canonical entries are physically organized by tier: `core/` = 109
 `advanced/` = 55 and `experimental/` = 4 catalog resources; `resources/i18n/` holds
 translations outside that count. Inventory by kind: 44 skills · 26 rules · 21 commands · 15
 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **168 entries** + 36 aliases.
-`manifest.json` v`0.1.30` is the catalog with SHA snapshots (`catalog check` verifies drift;
+`manifest.json` v`0.1.31` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via `init`/`update`, opt-in versioning
 per category. Required profile keys are `skills`/`rules`/`references`; `mcps` is optional
 (per-profile MCP descriptor gating — `core` declares `mcp/scopegrain`, supplementing every

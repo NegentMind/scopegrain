@@ -1,6 +1,6 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 50
+MCP queries are bound to the selected project. The server registers 51
 `scopegrain_*` tools in four annotation classes:
 
 - **Read-only local (31)** — `readOnlyHint:true, openWorldHint:false`:
@@ -24,16 +24,17 @@ MCP queries are bound to the selected project. The server registers 50
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (11)** — `WRITE_LOCAL`: `next_task` (writes only when
+- **Local write (12)** — `WRITE_LOCAL`: `next_task` (writes only when
   `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
   patch), `task_transition` (task FSM CAS transition), `task_repair`
   (CAS repair of invalid stored evidence), `task_create`
   (task record creation), `memory_add`, `note_create` (owned note under
   the project memory paths; dry-run unless `apply:true`),
   `migration_create`,
-  `migration_apply`, `goal_create`, `plan_update` (governance patch on a
-  proven owned plan). All bounded journaled or create-only
-  mutations.
+  `migration_apply`, `goal_create`, `goal_update` (CAS patch of a goal's
+  measurement fields, same core as `goal update`), `plan_update`
+  (governance patch on a proven owned plan). All bounded journaled or
+  create-only mutations.
 - **Discard write (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Discard semantics — a
   `discarded`/`cancelled` disposition or a `dropped` goal shelves work —
@@ -120,6 +121,7 @@ same set derived from the live descriptors.
 | `memory_search` | backend | Hybrid search over one namespace of the enrolled VantaDB backend |
 | `session_resume` | backend | Restore operational session state (usage, task state, guidance, record-level rehydration) — not conversation history |
 | `goal_create` | write | Create a goal/objective record tasks can link to via goalIds, Goals V2 fields included |
+| `goal_update` | write | Update metrics, successMetrics or guardrails of an existing goal (CAS by revision; id, title and status never change) |
 | `memory_add` | write | Append an entry to an operational memory log (lessons\|outcomes\|progress\|activity) |
 | `migration_apply` | write | Apply an approved migration artifact through the journaled CAS path; dry-run unless `apply:true` |
 | `migration_create` | write | Create a governed first-time formal-binding migration artifact; dry-run unless `apply:true` |

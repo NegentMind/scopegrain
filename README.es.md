@@ -174,7 +174,7 @@ vigencia. No se activan productores, hooks ni integraciones nativas.
   quedan fuera del gate y las lecturas fuera por diseño.
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local de solo lectura por defecto
-  (`scopegrain view`, 17 vistas, ES/EN) y un servidor MCP de 50 tools
+  (`scopegrain view`, 17 vistas, ES/EN) y un servidor MCP de 51 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 <!-- /GENERATED:readme-visibility -->
 
@@ -313,7 +313,7 @@ presupuesto explicito; reanudarlas recupera contexto, no repite acciones.
 Las creaciones JSON usan vista previa por defecto y requieren `--apply`;
 todo verbo mutante previsualiza en seco salvo `--apply` — incluido
 `task create` en ambas formas, meta/disposition/note/step/transition,
-goal create/transition, memory add, journal compact, constitution set y
+goal create/transition/update, memory add, journal compact, constitution set y
 los verbos VantaDB.
 
 La superficie CLI completa de un vistazo — cada verbo usa vista previa

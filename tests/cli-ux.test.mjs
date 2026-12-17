@@ -406,7 +406,7 @@ test('every canonical command spec is dispatchable', async () => {
 });
 
 // --- intention guide: `scopegrain help [words...]` -------------------------
-// Discovery layer over the unchanged 194-verb surface: daily favorites,
+// Discovery layer over the unchanged 195-verb surface: daily favorites,
 // intent-to-exact-command mapping, and advanced marks. `help` is a guide
 // handled by the dispatcher, never a COMMAND_SPECS verb.
 
@@ -536,11 +536,11 @@ test('advanced marks plumbing/expert verbs and stays visible, never hidden', asy
   }
 });
 
-test('full --help list stays the same 194 entries; guide sections are additive', async () => {
+test('full --help list stays the same 195 entries; guide sections are additive', async () => {
   const io = fakeIO();
   assert.equal(await run(['--help'], io), 0);
   const help = lastJson(io);
-  assert.equal(help.commands.length, 194);
+  assert.equal(help.commands.length, 195);
   assert.deepEqual(help.commands.map((c) => c.command),
     Object.values(COMMAND_SPECS).map((s) => s.usage));
   for (const entry of help.commands) {

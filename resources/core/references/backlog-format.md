@@ -280,8 +280,8 @@ correctness depends on older goal records.
   `skillOutcomes` success rates in `metrics`.
 - `progress.jsonl` — `{taskId, title, result, summary?, domain?, ref?}`
   written automatically when a task reaches `CLOSE`.
-- `goals.jsonl` — meta/objectives; `goal create|list|transition`, latest
-  entry per `id` wins; tasks link via `goalIds`.
+- `goals.jsonl` — meta/objectives; `goal create|list|transition|update`,
+  latest entry per `id` wins; tasks link via `goalIds`.
 
 ## Derived metrics
 

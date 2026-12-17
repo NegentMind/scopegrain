@@ -158,6 +158,7 @@ export const COMMANDS = {
   'goal list': COMMAND_SPECS['goal list'],
   'goal show': COMMAND_SPECS['goal show'],
   'goal transition': COMMAND_SPECS['goal transition'],
+  'goal update': COMMAND_SPECS['goal update'],
   metrics: COMMAND_SPECS['metrics'],
   'report save': COMMAND_SPECS['report save'],
   'report list': COMMAND_SPECS['report list'],

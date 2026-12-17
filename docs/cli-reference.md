@@ -252,7 +252,7 @@ sus usos sale de `scopegrain --help`):
 | `NOT_FOUND`, `*_NOT_FOUND`, `INPUT_NOT_FOUND` | Recurso, registro o fichero inexistente |
 | `CONFLICT`, `*_CONFLICT`, `INIT_CONFLICT`, `CAS_MISMATCH`, `REVISION_MISMATCH`, `STATE_CONFLICT` | Colision de estado/version; los `*MISMATCH`, `STATE_CONFLICT`, `WRITE_FAILED` y `JOURNAL_BUSY` son `retryable: true` |
 | `READ_FAILED`, `WRITE_FAILED`, `INVALID_PATH`, `DOCUMENT_TOO_LARGE`, `INPUT_TOO_LARGE` | Problemas de acceso o tamano en disco |
-| `GOAL_LOG_TRUNCATED` | La ventana legible de `goals.jsonl` no cubre el log: las operaciones que resuelven ids de meta (`goal create` con `parentGoalId`, `goal transition`) fallan cerrado en lugar de responder `INVALID_ID` |
+| `GOAL_LOG_TRUNCATED` | La ventana legible de `goals.jsonl` no cubre el log: las operaciones que resuelven ids de meta (`goal create` con `parentGoalId`, `goal transition`, `goal update`) fallan cerrado en lugar de responder `INVALID_ID` |
 | `WORKSPACE_*`, `JOURNAL_*` | Enrolamiento y kernel del journal |
 | `SESSION_*` | Sesiones acotadas (presupuesto, revision, esquema) |
 | `APPROVAL_*` | Registro de aprobaciones (CAS, estado, esquema) |
@@ -915,7 +915,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
   rehidratacion por record. La superficie MCP es mayoritariamente de
-  lectura (37 de 50 tools); sus 13 tools de escritura locales mutan
+  lectura (37 de 51 tools); sus 14 tools de escritura locales mutan
   solo records del proyecto, con dry-run por defecto y `--apply`
   explicito, y nunca ejecutan shell (ver capability-map).
 
@@ -977,19 +977,37 @@ entradas JSON validas pero estructuralmente invalidas (sin `text`),
 separadas del `malformed` de parseo. `scopegrain_memory_proposals`
 expone el mismo resultado via MCP.
 
-### goal create / goal list / goal show / goal transition
+### goal create / goal list / goal show / goal transition / goal update
 
 ```text
 goal create --project PATH --input FILE
 goal list --project PATH
 goal show --project PATH ID
 goal transition --project PATH ID --to STATUS
+goal update --project PATH ID --revision N --input FILE [--apply]
 ```
 
 Metas/objetivos generales: registros `{id,title,description?,status,
 horizon?,metrics?}` en `goals.jsonl`; el ultimo registro por `id` gana.
 Las tareas enlazan via `task.goalIds`. `create` exige `title` y genera el
 UUID; `transition` re-anexa la entrada actual con el nuevo estado.
+
+`goal update` cambia SOLO los campos de medicion de una meta existente:
+el fichero `--input` es un objeto con un subconjunto no vacio de
+`metrics`, `successMetrics` y `guardrails` (mismas formas que en
+`create`; `metrics` admite `null` o un array de etiquetas string no
+vacias u objetos de metrica, con maximo 64 elementos;
+`successMetrics`/`guardrails` admiten `null` para limpiar en CLI/core — el
+esquema MCP acepta las listas y las omite para conservarlas). Cualquier
+otra clave (`title`, `status`, `id`, `priority`...) se rechaza con
+`UNKNOWN_KEY`: los campos no listados NO se tocan y se copian intactos
+en la nueva entrada. `--revision N` es obligatorio y hace CAS sobre el
+token derivado `revision` (0 al crear, +1 por cada re-anexado; visible en
+`goal list`/`goal show`): si otra transicion o update escribio antes, la
+escritura falla con `REVISION_MISMATCH` en vez de perder la actualizacion.
+Sin `--apply` solo previsualiza el plan (validando la forma del patch);
+con `--apply` persiste y devuelve la meta actualizada con su `revision`
+nueva. MCP `scopegrain_goal_update` ejecuta el mismo verbo del core.
 
 `goal list` (y `GET /api/goals`, MCP `scopegrain_goal_list`) devuelve
 `{goals, malformed, truncated, tail}`. `goals.jsonl` se lee COMPLETO —

@@ -25,7 +25,7 @@ import { resolveTaskRef } from '../core/active.mjs';
 import { suggestCapabilities } from '../core/task-suggest.mjs';
 import {
   appendWorklog, readWorklog, listGoals, createGoal, transitionGoal,
-  taskMetrics,
+  updateGoal, taskMetrics,
 } from '../core/worklog.mjs';
 import { catalogDestRel, getResource, loadWorkspaceCatalog } from '../core/catalog.mjs';
 import { diagnoseResource, findResources } from '../core/resource-recovery.mjs';
@@ -149,7 +149,7 @@ export const CORE_TOOL_NAMES = [
 ];
 const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
 // Progressive-disclosure meta-tool (task 753), advertised only in the
-// core profile (full keeps the exact 50-tool contract). See the
+// core profile (full keeps the exact 51-tool contract). See the
 // discovery descriptor in createMCPTools and createMCPServer.
 export const DISCOVERY_TOOL_NAME = 'scopegrain_find_tool';
 
@@ -376,7 +376,7 @@ async function toolInputSchemaJson(z, tool) {
 // WRITE_DISABLED refusal before any backend call; read tools are untouched.
 // Default (stdio and direct handler probes) keeps writes enabled, so the
 // stdio transport's behavior is unchanged. `profile` selects the advertised
-// tool set ('full' = all 50, the default; 'core' = CORE_TOOL_NAMES plus the
+// tool set ('full' = all 51, the default; 'core' = CORE_TOOL_NAMES plus the
 // scopegrain_find_tool discovery meta-tool); descriptors for direct callers
 // are filtered the same way, and `activateTool` (server-bound) lets the
 // meta-tool enable a pending tool in the live session.
@@ -470,6 +470,9 @@ export function createMCPTools(ctx, z,
     }).passthrough(),
     scopegrain_goal_create: z.object({ at: z.string() }).passthrough(),
     scopegrain_goal_transition: z.object({ at: z.string() }).passthrough(),
+    scopegrain_goal_update: z.object({
+      id: z.string(), at: z.string(), revision: z.number().int(),
+    }).passthrough(),
     scopegrain_goal_list: z.object({
       goals: z.array(z.record(z.unknown())),
       malformed: z.array(z.record(z.unknown())),
@@ -1490,6 +1493,37 @@ export function createMCPTools(ctx, z,
       handler: wrap(async ({ id, to }) => transitionGoal(ctx, id, to)),
     },
     {
+      name: 'scopegrain_goal_update',
+      config: {
+        title: 'Update Goal',
+        description: 'Update metrics, successMetrics or guardrails of an '
+          + 'existing goal (CAS by revision; id, title and status never change)',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('goal UUID'),
+          revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
+            .describe('current goal revision (from goal_list/goal_show); a '
+              + 'stale revision is rejected'),
+          metrics: z.array(z.union([
+            z.string().max(MAX_ARG_CHARS), z.record(z.unknown())]))
+            .max(64).optional()
+            .describe('legacy metric items (label string or metric object); '
+              + 'omit to keep, [] to clear'),
+          successMetrics: z.array(z.record(z.unknown())).max(64)
+            .optional()
+            .describe('metric items {name,operator,target,current?,source?}; '
+              + 'omit to keep, [] to clear'),
+          guardrails: z.array(
+            z.union([z.string().max(MAX_ARG_CHARS), z.record(z.unknown())]))
+            .max(64).optional()
+            .describe('guardrail items (string or metric object); '
+              + 'omit to keep, [] to clear'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async ({ id, revision, ...patch }) =>
+        updateGoal(ctx, id, { revision, patch })),
+    },
+    {
       name: 'scopegrain_metrics',
       config: {
         title: 'Task Metrics',
@@ -1827,7 +1861,7 @@ export async function startMCPServer({ project, config, http: useHttp = false, a
 // Main guard: running `node src/mcp/server.mjs --project P [--config C]
 // [--tools core|full]` starts the server; importing does not. --tools
 // defaults to SCOPEGRAIN_MCP_TOOLS, then 'full' (installed clients keep
-// advertising all 50 tools unless they opt in).
+// advertising all 51 tools unless they opt in).
 const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);

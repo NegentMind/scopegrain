@@ -144,7 +144,7 @@ and simply stop being silent.
 
 - `--input` on every project-bound verb that reads operator JSON through
   the CLI reader: `task create/meta/reassess/checklist`, `plan create`,
-  `goal create`, `memory add`, `activity record`, `capture create/review`,
+  `goal create/update`, `memory add`, `activity record`, `capture create/review`,
   `migration create`, `workspace init`, `journal recover`,
   `specification/design/outcome create` and `clarify`, `constitution set`,
   `approval target/create/answer`, `resource restore-plan/restore`, the

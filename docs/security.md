@@ -142,7 +142,7 @@ típico: funcionan igual y simplemente dejan de ser silenciosos.
 
 - `--input` en todo verbo ligado a proyecto que lee JSON del operador con
   el lector CLI: `task create/meta/reassess/checklist`, `plan create`,
-  `goal create`, `memory add`, `activity record`, `capture create/review`,
+  `goal create/update`, `memory add`, `activity record`, `capture create/review`,
   `migration create`, `workspace init`, `journal recover`,
   `specification/design/outcome create` y `clarify`, `constitution set`,
   `approval target/create/answer`, `resource restore-plan/restore`, los

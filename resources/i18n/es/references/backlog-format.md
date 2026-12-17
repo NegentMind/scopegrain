@@ -181,7 +181,7 @@ Logs JSONL acotados append-only; `memory add --log X --input FILE`,
   tasas de éxito `skillOutcomes` en `metrics`.
 - `progress.jsonl` — `{taskId, title, result, summary?, domain?, ref?}`
   escrito automáticamente cuando una tarea alcanza `CLOSE`.
-- `goals.jsonl` — meta/objetivos; `goal create|list|transition`, gana la
+- `goals.jsonl` — meta/objetivos; `goal create|list|transition|update`, gana la
   última entrada por `id`; las tareas enlazan vía `goalIds`.
 
 ## Métricas derivadas

@@ -130,6 +130,47 @@ test('goal_create carries the Goals V2 fields and transition drives V2 states', 
   } finally { cleanup(dir); }
 });
 
+test('goal_update runs the same core verb: CAS by revision, closed patch', async () => {
+  const { dir, ctx, tools } = await setup();
+  try {
+    const g = await call(tools, 'scopegrain_goal_create', {
+      title: 'Update over MCP', priority: 'p2', notes: 'keep',
+      successMetrics: [{ name: 'old', operator: 'lt', target: 1 }],
+    });
+    const listed = (await call(tools, 'scopegrain_goal_list', {}))
+      .goals.find((x) => x.id === g.id);
+    assert.equal(listed.revision, 0);
+    const updated = await call(tools, 'scopegrain_goal_update', {
+      id: g.id, revision: 0,
+      successMetrics: [{ name: 'coverage', operator: 'gte', target: 80 }],
+      guardrails: ['no PII'],
+    });
+    assert.equal(updated.revision, 1);
+    assert.equal(updated.title, 'Update over MCP');
+    assert.equal(updated.priority, 'p2');
+    assert.equal(updated.notes, 'keep');
+    assert.equal(updated.successMetrics[0].name, 'coverage');
+    assert.deepEqual(updated.guardrails, ['no PII']);
+    // Same core error codes as the CLI, never a second validator.
+    const stale = await tools.get('scopegrain_goal_update').handler({
+      id: g.id, revision: 0, metrics: ['x'],
+    });
+    assert.equal(stale.isError, true);
+    assert.match(stale.content[0].text, /REVISION_MISMATCH/);
+    const badShape = await tools.get('scopegrain_goal_update').handler({
+      id: g.id, revision: 1,
+      successMetrics: [{ name: 'x', operator: 'neq', target: 1 }],
+    });
+    assert.equal(badShape.isError, true);
+    assert.match(badShape.content[0].text, /INVALID_VALUE/);
+    const immutable = await tools.get('scopegrain_goal_update').handler({
+      id: g.id, revision: 1, title: 'rewritten',
+    });
+    assert.equal(immutable.isError, true);
+    assert.match(immutable.content[0].text, /INVALID_ARGS/);
+  } finally { cleanup(dir); }
+});
+
 test('task_meta, disposition and memory/goal/metrics via handlers', async (t) => {
   const { dir, ctx, tools } = await setup();
   try {

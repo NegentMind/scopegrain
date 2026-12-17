@@ -399,6 +399,11 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--to', '--apply'], pos: 1,
     usage: 'goal transition --project PATH ID --to STATUS [--apply]',
   },
+  'goal update': {
+    flags: ['--project', '--config', '--revision', '--input', '--apply'],
+    pos: 1,
+    usage: 'goal update --project PATH ID --revision N --input FILE [--apply]',
+  },
   metrics: {
     flags: ['--project', '--config', '--usage', '--days', '--tail'], pos: 0,
     usage: 'metrics --project PATH [--usage [--days N] [--tail N]]',
@@ -1034,7 +1039,7 @@ function intentTokens(text) {
 // The `scopegrain help [words...]` guide: daily favorites first, then the
 // intentions matching every query word (all intentions without words).
 // `help` is a guide surface handled in cli.mjs, not a COMMAND_SPECS verb,
-// so the 194-verb list in --help stays exactly as it was.
+// so the 195-verb list in --help stays exactly as it was.
 export function intentionHelpResult(words = []) {
   const raw = (Array.isArray(words) ? words : [words])
     .filter((w) => typeof w === 'string' && !w.startsWith('-'));

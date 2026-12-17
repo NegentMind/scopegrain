@@ -67,6 +67,12 @@ const GOAL_OPERATORS = new Set(['lt', 'lte', 'eq', 'gte', 'gt']);
 const GOAL_PRIORITIES = new Set(['p0', 'p1', 'p2', 'p3']);
 const GOAL_MODALITIES = new Set(['milestone', 'continuous']);
 const GOAL_PLAN_KEY_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+// Fields an owner may change on an existing goal through the update verb.
+// Everything else (id, title, status, hierarchy, priority...) is immutable
+// there by construction: the re-appended record copies it from the stored
+// latest entry, and an input naming it is rejected as an unknown key.
+const GOAL_UPDATE_KEYS = new Set(['metrics', 'successMetrics', 'guardrails']);
+const GOAL_UPDATE_MAX_ITEMS = 64;
 
 function validateGoalMetric(m, label) {
   if (m === null || typeof m !== 'object' || Array.isArray(m)) {
@@ -114,7 +120,9 @@ function validateGoalMetrics(v, label) {
   return v.map((m, i) => validateGoalMetric(m, `${label}[${i}]`));
 }
 
-function validateGuardrails(v, label) {
+// One declarative item list shared by guardrails and the legacy metrics
+// slot: each item is a non-empty label string or a closed metric object.
+function validateMetricOrStringList(v, label) {
   if (!Array.isArray(v)) {
     throw err('INVALID_VALUE', `${label} must be an array`);
   }
@@ -128,6 +136,72 @@ function validateGuardrails(v, label) {
     }
     return validateGoalMetric(g, `${label}[${i}]`);
   });
+}
+
+function validateGuardrails(v, label) {
+  return validateMetricOrStringList(v, label);
+}
+
+function boundedGoalList(v, label, validate) {
+  if (!Array.isArray(v)) {
+    throw err('INVALID_VALUE', `${label} must be an array`);
+  }
+  if (v.length > GOAL_UPDATE_MAX_ITEMS) {
+    throw err('INVALID_VALUE',
+      `${label} accepts at most ${GOAL_UPDATE_MAX_ITEMS} items`);
+  }
+  return validate(v, label);
+}
+
+// `metrics` is the legacy free-form metric slot: stored logs hold string
+// labels, and the structured successor (successMetrics) uses the closed
+// metric object. Update accepts null or a bounded list in which each item is
+// one of those two declarative forms — never arbitrary JSON. Null clears it.
+function validateGoalMetricsSlot(v, label) {
+  if (v === null) return null;
+  return boundedGoalList(v, label, validateMetricOrStringList);
+}
+
+// The update patch is a closed subset: at least one of the three measuring
+// fields, nothing else. It never carries identity, title or lifecycle state.
+export function validateGoalUpdatePatch(patch, label = 'goal update') {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
+    throw err('INVALID_VALUE', `${label} must be an object`);
+  }
+  for (const k of Object.keys(patch)) {
+    if (!GOAL_UPDATE_KEYS.has(k)) {
+      throw err('UNKNOWN_KEY',
+        `${label} received unknown key '${k}' (updatable fields: `
+        + 'metrics, successMetrics, guardrails)');
+    }
+  }
+  if (Object.keys(patch).length === 0) {
+    throw err('INVALID_VALUE',
+      `${label} must set at least one of metrics, successMetrics, guardrails`);
+  }
+  const out = {};
+  if (patch.metrics !== undefined) {
+    out.metrics = validateGoalMetricsSlot(patch.metrics, `${label}.metrics`);
+  }
+  if (patch.successMetrics !== undefined) {
+    out.successMetrics = patch.successMetrics === null
+      ? null
+      : boundedGoalList(patch.successMetrics,
+        `${label}.successMetrics`, validateGoalMetrics);
+  }
+  if (patch.guardrails !== undefined) {
+    out.guardrails = patch.guardrails === null
+      ? null
+      : boundedGoalList(patch.guardrails,
+        `${label}.guardrails`, validateGuardrails);
+  }
+  // A key explicitly set to undefined validates to nothing: reject it
+  // instead of appending an identical copy of the goal.
+  if (Object.keys(out).length === 0) {
+    throw err('INVALID_VALUE',
+      `${label} must set at least one of metrics, successMetrics, guardrails`);
+  }
+  return out;
 }
 
 // V2 optional fields, closed-form: each validated only when present,
@@ -724,15 +798,28 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
 // or the archive listing itself was bounded. Callers that
 // need the WHOLE log to answer (existence checks) must fail closed on it,
 // never read absence as non-existence.
+//
+// Each returned goal carries a derived `revision`: the number of stored
+// entries for its id minus one (0 at creation, +1 per re-append). Goals
+// have no persisted revision field, and the append-only log is exactly
+// what the update CAS compares against under the store lock. It is added
+// on read only and never written back into goals.jsonl.
 export function listGoals(ctx) {
   const { entries, malformed, truncated, tail } =
     readWorklog(ctx, 'goals', { tail: Infinity, archives: true });
   const byId = new Map();
+  const revisions = new Map();
   for (const e of entries) {
-    if (e && isUUID(e.id)) byId.set(e.id.toLowerCase(), e);
+    if (e && isUUID(e.id)) {
+      const key = e.id.toLowerCase();
+      byId.set(key, e);
+      revisions.set(key, (revisions.get(key) ?? 0) + 1);
+    }
   }
   return {
-    goals: [...byId.values()],
+    goals: [...byId.entries()].map(([key, goal]) => ({
+      ...goal, revision: revisions.get(key) - 1,
+    })),
     malformed,
     truncated,
     // Effective window actually read (Infinity for the whole log):
@@ -926,6 +1013,74 @@ export function transitionGoal(ctx, id, status) {
       linkedPlanKeys: current.linkedPlanKeys,
       notes: current.notes,
     });
+  } catch (e) {
+    failure = e;
+  } finally {
+    try {
+      releaseVerifiedLock(lock);
+    } catch (e) {
+      if (!failure) failure = e; // a domain failure is never masked
+    }
+  }
+  if (failure) throw failure;
+  return result;
+}
+
+// Measurement update for an existing goal: only metrics, successMetrics and
+// guardrails move; every other stored field is copied verbatim into the new
+// entry, so a patch can never rewrite identity, title or lifecycle state.
+// The CAS token is the derived revision from listGoals (entry count - 1):
+// the caller passes the revision it read, and the compare happens under the
+// same store lock as the append, so a concurrent transition/update turns a
+// stale write into REVISION_MISMATCH instead of a lost update.
+export function updateGoal(ctx, id, { revision, patch } = {}) {
+  if (!isUUID(id)) {
+    throw err('INVALID_ID', 'goal id must be a UUID');
+  }
+  if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw err('INVALID_ARGS',
+      'goal update revision must be a non-negative safe integer');
+  }
+  const validated = validateGoalUpdatePatch(patch);
+  const file = logPath(ctx, 'goals');
+  mkdirpSync(path.dirname(file));
+  const lock = acquireVerifiedLock(`${file}.lock`, 'GOAL_LOCKED',
+    'goals log is locked by another live operation');
+  let result;
+  let failure;
+  try {
+    const { goals } = completeGoalsWindow(ctx, 'goal update');
+    const current = goals.find(
+      (g) => g.id.toLowerCase() === id.toLowerCase());
+    if (!current) {
+      throw err('INVALID_ID', `goal ${id} not found`);
+    }
+    if (current.revision !== revision) {
+      throw err('REVISION_MISMATCH',
+        `expected revision ${revision} but stored ${current.revision}`);
+    }
+    result = {
+      ...appendWorklog(ctx, 'goals', {
+        id: current.id,
+        title: current.title,
+        description: current.description,
+        status: current.status,
+        horizon: current.horizon,
+        metrics: 'metrics' in validated
+          ? validated.metrics : current.metrics,
+        successMetrics: 'successMetrics' in validated
+          ? validated.successMetrics : current.successMetrics,
+        guardrails: 'guardrails' in validated
+          ? validated.guardrails : current.guardrails,
+        priority: current.priority,
+        deadline: current.deadline,
+        modality: current.modality,
+        parentGoalId: current.parentGoalId,
+        linkedPlanKeys: current.linkedPlanKeys,
+        notes: current.notes,
+      }),
+      revision: revision + 1,
+    };
   } catch (e) {
     failure = e;
   } finally {

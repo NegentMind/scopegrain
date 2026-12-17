@@ -176,7 +176,7 @@ native integrations are activated.
   tools stay outside the gate, and reads stay ungated by design.
 <!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
-  17 views, EN/ES) and a 50-tool MCP server keep human operators and agents
+  17 views, EN/ES) and a 51-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
 
@@ -311,7 +311,7 @@ designs, reports and other records. Sessions register operations and an
 explicit budget; resuming them recovers context, it does not repeat
 actions. Every mutating verb previews by default and requires `--apply`
 — including `task create` (both forms), task meta/disposition/note/
-step/transition, goal create/transition, memory add, journal compact,
+step/transition, goal create/transition/update, memory add, journal compact,
 constitution set and the VantaDB verbs.
 
 The full CLI surface at a glance — every verb previews by default and

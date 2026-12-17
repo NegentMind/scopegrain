@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// MCP tool profiles (task 752): 'full' advertises all 50 tools (default —
+// MCP tool profiles (task 752): 'full' advertises all 51 tools (default —
 // installed clients unchanged); 'core' advertises only the justified
 // daily lifecycle subset. Selection: explicit profile / --tools flag >
 // SCOPEGRAIN_MCP_TOOLS env > 'full'. SDK/zod are hard dependencies.
@@ -39,6 +39,7 @@ const EXPECTED_FULL = [
   'scopegrain_note_list', 'scopegrain_note_search', 'scopegrain_note_links',
   'scopegrain_goal_create',
   'scopegrain_goal_list', 'scopegrain_goal_transition',
+  'scopegrain_goal_update',
   'scopegrain_metrics', 'scopegrain_mcp_inventory',
 ];
 
@@ -113,7 +114,7 @@ test('core profile: exactly the daily subset, no non-core tool advertised', asyn
         `${name} must not be advertised in core`);
     }
     const full = createMCPTools(ctx, z, { profile: 'full' });
-    assert.equal(full.length, 50);
+    assert.equal(full.length, 51);
     assert.deepEqual(sorted(full.map((t) => t.name)), sorted(EXPECTED_FULL));
     // Omitted profile = documented default: full.
     const dflt = createMCPTools(ctx, z);
@@ -166,7 +167,7 @@ async function listOverTransport(created, clientName) {
   }
 }
 
-test('server default is full (documented): wrong-env-free start advertises 50', async () => {
+test('server default is full (documented): wrong-env-free start advertises 51', async () => {
   const { createMCPServer } = await import('../src/mcp/server.mjs');
   const dir = makeTempDir('mcp-profile-default');
   let server;
@@ -180,7 +181,7 @@ test('server default is full (documented): wrong-env-free start advertises 50', 
       assert.equal(created.profile, 'full');
       const linked = await listOverTransport(created, 'profile-default');
       client = linked.client;
-      assert.equal(linked.names.length, 50);
+      assert.equal(linked.names.length, 51);
       assert.deepEqual(sorted(linked.names), sorted(EXPECTED_FULL));
     });
   } finally {

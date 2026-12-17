@@ -1,7 +1,7 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 50 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 51 herramientas `scopegrain_*` en cuatro clases de anotación:
 
 - **Solo lectura local (31)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
@@ -26,14 +26,16 @@ registra 50 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (11)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
+- **Escritura local (12)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
   `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
   `task_repair` (reparación CAS de evidencia almacenada inválida),
   `task_create` (creación de registros de tarea), `memory_add`,
   `note_create` (nota owned bajo las rutas de memoria del proyecto;
   dry-run salvo `apply:true`),
-  `migration_create`, `migration_apply`, `goal_create`, `plan_update`
+  `migration_create`, `migration_apply`, `goal_create`, `goal_update`
+  (parche CAS de los campos de medición de un goal, mismo core que
+  `goal update`), `plan_update`
   (parche de gobernanza sobre un plan owned probado). Todas son mutaciones
   acotadas registradas en journal o escrituras create-only.
 - **Escritura de descarte (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
@@ -126,6 +128,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `memory_search` | backend | Búsqueda híbrida sobre un namespace del backend VantaDB enrolado |
 | `session_resume` | backend | Restaura el estado operativo de la sesión (uso, estado de tareas, guía, rehidratación por registro), no el historial de conversación |
 | `goal_create` | write | Crea un registro de goal/objetivo al que las tareas se vinculan vía goalIds, con los campos de Goals V2 |
+| `goal_update` | write | Actualiza metrics, successMetrics o guardrails de un goal existente (CAS por revisión; id, título y estado nunca cambian) |
 | `memory_add` | write | Añade una entrada a un log de memoria operativa (lessons\|outcomes\|progress\|activity) |
 | `migration_apply` | write | Aplica un artefacto de migración aprobado por la ruta CAS registrada en journal; dry-run salvo `apply:true` |
 | `migration_create` | write | Crea un artefacto gobernado de migración de primer vínculo formal; dry-run salvo `apply:true` |
