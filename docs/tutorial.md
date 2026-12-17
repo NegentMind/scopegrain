@@ -35,8 +35,7 @@ interactivo. Si ya existen archivos con otro contenido, falla con
 
 ## 3. Enrolar el workspace
 
-`context` necesita un workspace enrolado: sin este paso, `context`
-falla con `WORKSPACE_NOT_FOUND`:
+`context` funciona sin workspace (la seccion `workspace` es un marcador declarado con `fix`), pero enrollarlo una vez habilita registros owned, savepoints y operaciones de journal:
 
 ```powershell
 scopegrain workspace init --project "C:\path\demo" --apply
@@ -111,5 +110,5 @@ cambia: allí las escrituras siguen disponibles sin flag adicional.
 ## Errores comunes
 
 - `PLAN_CONFLICT`: ya hay archivos con otro contenido; no se sobrescribe.
-- `WORKSPACE_NOT_FOUND`: falta el paso 3 (`workspace init --apply`).
+- `WORKSPACE_NOT_FOUND`: lo devuelven los registros owned, savepoints y operaciones de journal sin workspace enrolado (`workspace init --apply`, paso 3); `context` ya no falla por ello: declara el marcador.
 - `INVALID_ARGS` (exit 2): flag desconocido o positional de más.

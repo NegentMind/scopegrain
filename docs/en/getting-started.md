@@ -73,9 +73,6 @@ Read-only: returns instructions, config, `locale`, the owner's
 knowledge file `.scopegrain/context.md`, a task summary, open goals,
 resumable sessions and pending journal events. It is the entry point
 of every agent session.
-`context` reads `.scopegrain/state/workspace.json`: if the project is not
-enrolled it fails with `WORKSPACE_NOT_FOUND`. Enroll it once with
-`node .\bin\scopegrain.mjs workspace init --project . --apply`.
 
 It works without a workspace: with no descriptor, the packet's
 `workspace` section is a declared marker (`enrolled:false`, `reason` and

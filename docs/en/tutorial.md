@@ -36,8 +36,7 @@ with `PLAN_CONFLICT` and does **not** overwrite: reconcile by hand.
 
 ## 3. Enroll the workspace
 
-`context` needs an enrolled workspace: without this step, `context`
-fails with `WORKSPACE_NOT_FOUND`:
+`context` works without a workspace (its `workspace` section becomes a declared marker with a `fix`), but enrolling once enables owned records, savepoints and journal operations:
 
 ```powershell
 scopegrain workspace init --project "C:\path\demo" --apply
@@ -114,5 +113,5 @@ writes there stay available with no extra flag.
 
 - `PLAN_CONFLICT`: files with other content already exist; nothing is
   overwritten.
-- `WORKSPACE_NOT_FOUND`: step 3 is missing (`workspace init --apply`).
+- `WORKSPACE_NOT_FOUND`: returned by owned records, savepoints and journal operations without an enrolled workspace (`workspace init --apply`, step 3); `context` no longer fails on it and declares the marker instead.
 - `INVALID_ARGS` (exit 2): unknown flag or extra positional.

@@ -69,9 +69,6 @@ Solo lectura: devuelve instrucciones, config, `locale`, el archivo de
 conocimiento del propietario `.scopegrain/context.md`, resumen de
 tareas, metas abiertas, sesiones reanudables y eventos pendientes del
 journal. Es el punto de entrada de cada sesion de agente.
-`context` lee `.scopegrain/state/workspace.json`: si el proyecto no esta
-enrolado, falla con `WORKSPACE_NOT_FOUND`. Enrolalo una vez con
-`node .\bin\scopegrain.mjs workspace init --project . --apply`.
 
 Funciona sin workspace: si no hay descriptor, la seccion `workspace` del
 paquete es un marcador declarado (`enrolled:false`, `reason` y `fix`) en
