@@ -149,7 +149,10 @@ function readWorkspace(ctx) {
   const rel = workspaceFileRel(ctx);
   const abs = resolveInside(operationalForCtx(ctx).rootAbs, rel, 'workspace file');
   const st = lstatOrNull(abs);
-  if (!st) throw err('WORKSPACE_NOT_FOUND', `workspace not found: ${rel}`);
+  if (!st) {
+    throw err('WORKSPACE_NOT_FOUND', `workspace not found: ${rel} `
+      + `(run 'scopegrain workspace init --project . --apply' to enroll it)`);
+  }
   if (!st.isFile()) throw err('WORKSPACE_NOT_FILE', `workspace is not a file: ${rel}`);
   let limited;
   try {

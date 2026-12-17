@@ -48,7 +48,17 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const { terminalStates } = await import('./policy.mjs');
   const { structureStatus, storedStructureStatus, readStructureIndex } =
     await import('../discovery/structure.mjs');
-  const workspace = getWorkspace(ctx);
+  // Workspace identity is degradable like the savepoint below: `init`
+  // never creates the descriptor and AGENTS.md orders `context` at session
+  // start, so a freshly initialized project must still get a usable
+  // packet. Only declared absence degrades; a malformed, unreadable or
+  // oversized descriptor keeps failing with its own code.
+  let workspace = null;
+  try {
+    workspace = getWorkspace(ctx);
+  } catch (e) {
+    if (!e || e.code !== 'WORKSPACE_NOT_FOUND') throw e;
+  }
   const { tasks } = listTasks(ctx);
   const byState = {};
   for (const t of tasks) byState[t.state] = (byState[t.state] ?? 0) + 1;
@@ -57,17 +67,28 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const tail = opts.tail ?? 5;
   let pendingJournal = 0;
   let pendingJournalError = null;
-  try {
-    const bound = bindWorkspace(ctx,
-      { areaIds: workspace.areas.map((a) => a.id) });
-    pendingJournal = countJournalPending(bound);
-  } catch (e) {
-    // An unreadable journal is not "nothing pending": it can be the very
-    // state that blocks every write. Keep the historical numeric field at
-    // 0 but declare the degradation explicitly instead of hiding it.
+  if (workspace === null) {
+    // No workspace, no journal to read. Keep the historical numeric field
+    // at 0 but declare the reason, so a host never mistakes it for
+    // "nothing pending".
     pendingJournalError = {
-      code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
+      code: 'WORKSPACE_NOT_FOUND',
+      message: 'journal is unavailable without an enrolled workspace; '
+        + 'run `scopegrain workspace init --project . --apply`',
     };
+  } else {
+    try {
+      const bound = bindWorkspace(ctx,
+        { areaIds: workspace.areas.map((a) => a.id) });
+      pendingJournal = countJournalPending(bound);
+    } catch (e) {
+      // An unreadable journal is not "nothing pending": it can be the very
+      // state that blocks every write. Keep the historical numeric field at
+      // 0 but declare the degradation explicitly instead of hiding it.
+      pendingJournalError = {
+        code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
+      };
+    }
   }
   // User-owned session-start knowledge: .scopegrain/context.md, bounded.
   const contextMdPath = configRel(ctx, `context.md`);
@@ -142,10 +163,17 @@ export async function assembleContextPacket(ctx, opts = {}) {
     // basename; `rootAbsolute` says so explicitly.
     project: { name: ctx.projectName ?? null,
       root: path.basename(ctx.projectRoot), rootAbsolute: false },
-    workspace: {
-      revision: workspace.revision, areas: workspace.areas.length,
-      areaKeys: workspace.areas.map((a) => a.key),
-    },
+    // Enrolled identity keeps its historical shape; absence is a declared
+    // marker (never invented data) carrying the one repair command.
+    workspace: workspace === null
+      ? {
+        enrolled: false, reason: 'WORKSPACE_NOT_FOUND',
+        fix: 'scopegrain workspace init --project . --apply',
+      }
+      : {
+        revision: workspace.revision, areas: workspace.areas.length,
+        areaKeys: workspace.areas.map((a) => a.key),
+      },
     activeTask,
     // Structured context save point: the journaled working-state snapshot
     // (active task, open hypotheses, pending decisions, next step) left by
@@ -153,6 +181,9 @@ export async function assembleContextPacket(ctx, opts = {}) {
     // uncommitted tip degrades to a structured error, never aborts the
     // packet and is never silently adopted as resume state.
     savepoint: await (async () => {
+      // No enrolled workspace means no journaled save point can exist:
+      // null is the honest answer, not degradation.
+      if (workspace === null) return null;
       try {
         const { readVerifiedSavepoint } = await import('./savepoints.mjs');
         const bound = bindWorkspace(ctx,
@@ -160,10 +191,11 @@ export async function assembleContextPacket(ctx, opts = {}) {
         const current = readVerifiedSavepoint(ctx, bound);
         return current === null ? null : current.savepoint;
       } catch (e) {
-        // No enrolled workspace means no journaled save point can exist:
-        // null is the honest answer, not degradation. Every other failure
-        // (missing proof for existing bytes, tamper, malformed store) IS
-        // degradation and surfaces as a structured error marker.
+        // A descriptor removed between the read above and this bind is
+        // still declared absence (no save point can exist), not
+        // degradation. Every other failure (missing proof for existing
+        // bytes, tamper, malformed store) IS degradation and surfaces as a
+        // structured error marker.
         if (e && e.code === 'WORKSPACE_NOT_FOUND') return null;
         return { error: { code: e.code ?? 'INTERNAL',
           message: String(e.message ?? e) } };
@@ -555,9 +587,15 @@ function explainPacket(ctx, packet, opts) {
       case 'project':
         push(k, 'project.root', 'project identity'); break;
       case 'workspace':
-        push(k, `${state}/workspace.json`,
-          `${packet.workspace.areas} area(s), revision `
-            + `${packet.workspace.revision}`);
+        if (packet.workspace.enrolled === false) {
+          push(k, `${state}/workspace.json`, 'workspace identity (not enrolled)',
+            [`absent: ${packet.workspace.reason}`,
+              `fix: ${packet.workspace.fix}`]);
+        } else {
+          push(k, `${state}/workspace.json`,
+            `${packet.workspace.areas} area(s), revision `
+              + `${packet.workspace.revision}`);
+        }
         break;
       case 'activeTask': {
         const notes = [];

@@ -116,8 +116,8 @@ test('policy declares network: ask (workflow policy, not a sandbox)', () => {
 
 test('representative local verbs succeed with every outbound stubbed shut', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();
-  // A workspace record is what context/journal verify fold over; without
-  // it they fail with a local WORKSPACE_NOT_FOUND (also zero-network, but
+  // A workspace record is what journal verify folds over; without it that
+  // command fails with a local WORKSPACE_NOT_FOUND (also zero-network, but
   // the green path is the representative one).
   const prepared = prepareWorkspace(ctx, {
     areas: [{ key: 'alpha', name: 'Alpha' }],

@@ -169,9 +169,12 @@ Con la configuracion y los archivos generados sanos, el orden habitual es:
 
 3. **Identidad de workspace (opcional)** — `workspace init` enrola el
    descriptor de workspace (areas, bindings internos) que exigen los
-   registros owned (`capture`, `specification`, `design`, `outcome`).
-   Con solo tareas ligeras no hace falta; conviene crearlo antes de la
-   primera captura o spec owned. Detalles en la seccion siguiente.
+   registros owned (`capture`, `specification`, `design`, `outcome`),
+   los savepoints y las operaciones de journal. `context` no lo exige:
+   sin descriptor declara `workspace.enrolled:false` con el `fix` en vez
+   de fallar. Con solo tareas ligeras no hace falta; conviene crearlo
+   antes de la primera captura o spec owned. Detalles en la seccion
+   siguiente.
 
 4. **Primera tarea** — `task create` (vista previa, luego `--apply`)
    crea el registro en `PLAN`, revision 0. Las transiciones avanzan el
@@ -216,9 +219,11 @@ incluida una ruta de estado personalizada. `show` no lo crea.
 
 Si ya existe, una solicitud vacia o con las mismas areas por clave y nombre
 conserva sus bytes; una especificacion distinta produce `WORKSPACE_CONFLICT`.
-`WORKSPACE_NOT_FOUND` indica ausencia; un binding interno cuya metadata haya
-cambiado o desaparecido falla con `WORKSPACE_STALE`. Los IDs y las areas son
-declaraciones de alcance, no identidad autenticada ni permisos del sistema.
+`WORKSPACE_NOT_FOUND` indica ausencia (el paquete `context` la declara como
+marcador; los comandos que exigen binding fallan con el codigo); un binding
+interno cuya metadata haya cambiado o desaparecido falla con
+`WORKSPACE_STALE`. Los IDs y las areas son declaraciones de alcance, no
+identidad autenticada ni permisos del sistema.
 Este bloque no conecta VantaDB, journal, sincronizacion o autorizacion MCP.
 
 ## Personalizacion

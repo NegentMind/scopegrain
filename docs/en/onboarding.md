@@ -173,9 +173,12 @@ With the configuration and generated files healthy, the usual order is:
 
 3. **Workspace identity (optional)** — `workspace init` enrolls the
    workspace descriptor (areas, internal bindings) required by the
-   owned records (`capture`, `specification`, `design`, `outcome`).
-   Lightweight tasks alone do not need it; create it before the first
-   owned capture or spec. Details in the next section.
+   owned records (`capture`, `specification`, `design`, `outcome`),
+   savepoints and journal operations. `context` does not require it:
+   without a descriptor it declares `workspace.enrolled:false` with the
+   `fix` instead of failing. Lightweight tasks alone do not need it;
+   create it before the first owned capture or spec. Details in the next
+   section.
 
 4. **First task** — `task create` (preview, then `--apply`) creates the
    record in `PLAN`, revision 0. Transitions advance the
@@ -222,10 +225,12 @@ state path. `show` does not create it.
 
 If it already exists, an empty request or one with the same areas by key
 and name preserves its bytes; a different specification produces
-`WORKSPACE_CONFLICT`. `WORKSPACE_NOT_FOUND` indicates absence; an
-internal binding whose metadata has changed or disappeared fails with
-`WORKSPACE_STALE`. IDs and areas are scope declarations, not
-authenticated identity or system permissions. This block does not
+`WORKSPACE_CONFLICT`. `WORKSPACE_NOT_FOUND` indicates absence (the
+`context` packet declares it as a marker; commands that require a
+binding fail with the code); an internal binding whose metadata has
+changed or disappeared fails with `WORKSPACE_STALE`. IDs and areas are
+scope declarations, not authenticated identity or system permissions.
+This block does not
 connect VantaDB, journal, synchronization or MCP authorization.
 
 ## Customization

@@ -74,6 +74,12 @@ knowledge file `.scopegrain/context.md`, a task summary, open goals,
 resumable sessions and pending journal events. It is the entry point
 of every agent session.
 
+It works without a workspace: with no descriptor, the packet's
+`workspace` section is a declared marker (`enrolled:false`, `reason` and
+`fix`) instead of an error. `workspace init --project . --apply` is
+optional for the lightweight flow and required before owned records,
+savepoints or journal operations (see [quickstart](quickstart.md)).
+
 ## 4. Create the first task
 
 Create `task.json` (under `organic-sdd`, the `methodology` assessment

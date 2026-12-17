@@ -93,6 +93,11 @@ At the start of every session, load the session-start packet with
 read-only: instructions, user knowledge, task counts and ready tasks, open
 goals, recent progress entries, resumable sessions and pending journal events.
 
+`workspace.enrolled: false` in the packet means no workspace descriptor is
+enrolled yet: the packet stays readable, but run
+`scopegrain workspace init --project . --apply` before owned-record or
+journal-backed work (captures, specifications, designs, outcomes, savepoints).
+
 `{{configPath}}`'s directory may hold `context.md`, the owner's persistent
 session knowledge (facts, preferences, standing decisions). Read it every
 session. It is user-owned: never rewrite, truncate or relocate it; propose

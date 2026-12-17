@@ -273,8 +273,9 @@ test('scopegrain_context returns the shared session-start packet', async () => {
   const { applyPlan } = await import('../src/core/bootstrap.mjs');
   const { dir, ctx } = bootstrappedCtx();
   try {
-    // getWorkspace is intentionally fatal (same as the CLI): materialize
-    // a minimal workspace before comparing packets.
+    // Enroll a workspace so the parity packet carries the real identity
+    // section; declared absence is covered by
+    // tests/context-workspace-degradation.test.mjs.
     const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
     applyPlan(dir, [ws.file]);
     const tools = createMCPTools(ctx, z);

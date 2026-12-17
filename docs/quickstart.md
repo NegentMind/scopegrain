@@ -54,10 +54,14 @@ Comprueba el estado:
 scopegrain doctor --project .
 ```
 
-Antes del primer `context` enrola el workspace. `context` (el paquete de
-inicio de sesion que los anfitriones invocan segun la instruccion generada
-en `AGENTS.md`/`CLAUDE.md`) lee `.scopegrain/state/workspace.json`, y sin ese
-descriptor falla con `WORKSPACE_NOT_FOUND`:
+`context` (el paquete de inicio de sesion que los anfitriones invocan segun
+la instruccion generada en `AGENTS.md`/`CLAUDE.md`) funciona sin workspace:
+si falta `.scopegrain/state/workspace.json`, la seccion `workspace` es un
+marcador declarado (`enrolled:false`, `reason:"WORKSPACE_NOT_FOUND"` y el
+`fix`) en vez de abortar el paquete. Enrolar el workspace es opcional para
+el flujo ligero de tareas de este quickstart y necesario antes de registros
+owned (`capture`, `specification`, `design`, `outcome`), savepoints u
+operaciones de journal:
 
 ```powershell
 scopegrain workspace init --project . --apply

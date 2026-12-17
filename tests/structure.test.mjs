@@ -172,7 +172,8 @@ test('CLI: scan previews, --apply persists, status reports freshness', async () 
 test('CLI: context packet surfaces index freshness read-only', async () => {
   const { dir } = bootstrappedCtx();
   try {
-    // context requires an enrolled workspace.
+    // Enroll a workspace so the packet also exercises workspace-bound
+    // sections (context itself tolerates its absence).
     const ioWs = fakeIO();
     assert.equal(await run(
       ['workspace', 'init', '--project', dir, '--apply'], ioWs), 0);

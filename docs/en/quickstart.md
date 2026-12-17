@@ -58,10 +58,14 @@ Check the state:
 scopegrain doctor --project .
 ```
 
-Before the first `context`, enroll the workspace. `context` (the
-session-start packet hosts invoke per the instruction generated in
-`AGENTS.md`/`CLAUDE.md`) reads `.scopegrain/state/workspace.json`, and
-without that descriptor it fails with `WORKSPACE_NOT_FOUND`:
+`context` (the session-start packet hosts invoke per the instruction
+generated in `AGENTS.md`/`CLAUDE.md`) works without a workspace: when
+`.scopegrain/state/workspace.json` is missing, the `workspace` section is a
+declared marker (`enrolled:false`, `reason:"WORKSPACE_NOT_FOUND"` and the
+`fix`) instead of aborting the packet. Enrolling the workspace is optional
+for this quickstart's lightweight task flow and required before owned
+records (`capture`, `specification`, `design`, `outcome`), savepoints or
+journal operations:
 
 ```powershell
 scopegrain workspace init --project . --apply

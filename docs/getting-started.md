@@ -70,6 +70,12 @@ conocimiento del propietario `.scopegrain/context.md`, resumen de
 tareas, metas abiertas, sesiones reanudables y eventos pendientes del
 journal. Es el punto de entrada de cada sesion de agente.
 
+Funciona sin workspace: si no hay descriptor, la seccion `workspace` del
+paquete es un marcador declarado (`enrolled:false`, `reason` y `fix`) en
+vez de un error. `workspace init --project . --apply` es opcional para el
+flujo ligero y necesario antes de registros owned, savepoints u
+operaciones de journal (ver [quickstart](quickstart.md)).
+
 ## 4. Crear la primera tarea
 
 Crear `task.json` (en `organic-sdd`, la evaluacion `methodology` es
