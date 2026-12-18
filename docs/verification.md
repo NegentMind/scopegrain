@@ -17,6 +17,9 @@ evidencia local en un gate remoto.
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
 | Benchmark pareado v1 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (30 pares), saturado 30/30 en ambos brazos**; sin claim publicado | La saturacion no discrimina calidad de resultado. Los executors Devin siguen bloqueados (API sin credencial y CLI sin `--confirm-spend`). Crudo en `eval/benchmarks/v1/results.json` |
 | Benchmark pareado v2 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (10 escenarios x 2 brazos x 3 repeticiones), saturado 30/30 por brazo**; sin claim publicado | Los IC bootstrap de tokens, iteraciones y duracion cruzan cero: no se afirma que el harness cueste mas ni menos. Detalle en `eval/benchmarks/v2/REPORT.md` |
+| Auditoria de evidencia (B4) | `node eval/audit/evidence-audit.mjs --project .` sobre el registro real, 2026-12-18: **822 tareas legibles (0 malformadas)**, **1110 checks**, **20 con referencia a verify-run (1.8%)**, **20/20 enlazados a evidencia comprometida, 0 invalidos**; revisiones **417 registradas / 215 legacy** (66.0%); **190 tareas sin verification ni review** | Medicion de solo lectura del estado local (`.scopegrain/` esta ignorado por Git y no acompana un clon); no es un gate y no demuestra que un comando documentado se reproduzca desde un clon limpio |
+| Eficiencia de contexto (B5) | `node eval/benchmarks/context/measure.mjs`: catalogo real 168 entradas/36 alias; indice eager **1396 (minimal) / 13717 (core) / 19786 (full) estTok** - full supera el techo declarado de 16000 y con presupuesto queda en **15911 estTok (124/168 entradas)**; paquete de inicio **992 / 1038 / 1103 estTok** por perfil, muy por debajo del techo de 5000 | `estimatedTokens` es la heuristica local `utf8-bytes/4`, no el tokenizador del proveedor; el paquete se midio sobre un proyecto de fixture inicializado y el contenido de tareas/sesiones lo altera |
+| Continuidad multi-sesion (B2) | Piloto real 2026-12-18, 1 escenario x 2 brazos x 3 segmentos (`c01-amounts`, OpenCode v2.3.2 / SubQ 1.4): **2/2 corridas con exito verificado por el runner**; tokens 167 697 (baseline) vs 268 381 (harness); iteraciones 22 vs 42; retrabajo 13 vs 6; duracion 252 s vs 282 s | Saturado con n=1 escenario: no discrimina y no se publica claim. El retrabajo es una cota inferior extraida de eventos de tools. En el brazo harness los 480 archivos de `.scopegrain` persistieron entre segmentos; el agente no los modifico en este piloto |
 | Benchmark minimo interno (432) | `node eval/benchmarks/mini/runner.mjs run --executor reference` exit 0: **12/12 PASS verificado por el runner** (6 pareados, `bothPass: 6`), 2026-12-12 | Executor de referencia **simulado y determinista** (`model: null`): mide la tuberia del harness y cifras literales por brazo (intentos/rework, bytes disponibles con estimacion `utf8-bytes/4`, duraciones); no mide mejora de ningun modelo real. Detalle y limites abajo |
 | Piloto externo | **inconcluso** | El paquete documental existe, pero no hay participantes externos, metricas de campo ni informe de validacion/refutacion |
 
@@ -99,6 +102,47 @@ node eval/benchmarks/v2/analyze.mjs --results eval/benchmarks/v2/results.json   
 - **No se publica ningun claim de mejora:** son corridas reales saturadas
   para ese modelo y corpus. Detalle y limites en
   [`eval/benchmarks/v2/REPORT.md`](../eval/benchmarks/v2/REPORT.md).
+
+El estandar de medicion (principios, instrumentos por dimension y regla de
+«sin claim») vive en [`eval/benchmarks/README.md`](../eval/benchmarks/README.md).
+
+### Benchmarks propios B2/B4/B5 (2026-12-18) — instrumentos nuevos
+
+Tres instrumentos propios completan la tabla dimension -> instrumento del
+programa de medicion. Los tres tienen tests unitarios que no llaman al
+modelo; solo B2 necesita un modelo para su corrida real.
+
+- **B2 · Continuidad multi-sesion** (`eval/benchmarks/continuity/`): tres
+  sesiones interrumpidas por corrida. La sesion 1 enuncia un requisito
+  oculto dentro de un brief largo; las sesiones 2 y 3 deben reanudar desde
+  disco y aplicarlo. Brazos `harness` (`.scopegrain` reanudable) y
+  `baseline` (solo ficheros); el runner decide el exito por aceptacion
+  final y ficheros protegidos, y tras cada segmento registra un checkpoint
+  determinista de lo persistido. Metricas: exito final, tokens,
+  iteraciones, duracion y retrabajo (lecturas/reescrituras repetidas,
+  cota inferior declarada). Piloto real del 2026-12-18 con 1 escenario x 2
+  brazos x 1 repeticion: ambas corridas exitosas (saturado, sin claim);
+  detalle y limites en `eval/benchmarks/continuity/REPORT.md`.
+- **B4 · Evidencia reproducible** (`eval/audit/evidence-audit.mjs`):
+  auditoria de solo lectura del registro real de tareas. Salida JSON
+  determinista + markdown; nunca es gate (exit 0 salvo error de entrada).
+  Cifras de esta maquina el 2026-12-18: 822 tareas legibles, 1110 checks de
+  verificacion, 20 atados a un `verify-run` ejecutado (1.8% del total,
+  100% de las 20 referencias resueltas como comprometidas, 0 invalidas),
+  417 revisiones registradas frente a 215 legacy (66.0%), y 190 tareas sin
+  `verification` ni `review`. El limite: mide el registro local, que no
+  viaja con un clon, y no prueba reproducibilidad de comandos documentados.
+- **B5 · Eficiencia de contexto** (`eval/benchmarks/context/measure.mjs`):
+  mide `estTok` del indice eager y del paquete de inicio por perfil
+  (`minimal`/`core`/`full`) y por seccion, con las APIs existentes
+  (`resolveEccSelection`, `catalogFiles`, `assembleContextPacket`) y el
+  estimador local `utf8-bytes/4`. Techos declarados: 5000 intake y 16000
+  indice; superarlos produce un aviso explicito, nunca un recorte
+  silencioso. Catalogo real (168 entradas, 36 alias): indice 1396 / 13717 /
+  19786 estTok; `full` supera el techo y con presupuesto de 16000 queda en
+  15911 estTok con 124/168 entradas. Paquete de inicio en un proyecto de
+  fixture: 992 / 1038 / 1103 estTok por perfil. El limite: es una heuristica
+  de tokens, no el tokenizador del proveedor.
 
 ### Piloto nativo de OpenCode V2 (2026-11-23) — validado en una sesion real (self-run)
 

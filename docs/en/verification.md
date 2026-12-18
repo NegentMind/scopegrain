@@ -22,6 +22,9 @@ that local evidence into a remote gate.
 | Paired benchmark v1 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (30 pairs), saturated 30/30 in both arms**; no published claim | Saturation cannot discriminate outcome quality. The Devin executors remain blocked (API credential absent, CLI without `--confirm-spend`). Raw record in `eval/benchmarks/v1/results.json` |
 | Paired benchmark v2 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (10 scenarios x 2 arms x 3 repetitions), saturated 30/30 per arm**; no published claim | Bootstrap CIs for tokens, iterations and duration cross zero: the harness is not claimed to cost more or less. Detail in `eval/benchmarks/v2/REPORT.md` |
 | Minimal internal benchmark (432) | `node eval/benchmarks/mini/runner.mjs run --executor reference` exit 0: **12/12 runner-verified PASS** (6 pairs, `bothPass: 6`), 2026-12-12 | **Simulated deterministic** reference executor (`model: null`): it measures harness plumbing and literal per-arm figures (attempts/rework, available bytes with a declared `utf8-bytes/4` estimate, durations); it measures no real model's improvement. Detail and limits below |
+| Evidence audit (B4) | `node eval/audit/evidence-audit.mjs --project .` over the real registry, 2026-12-18: **822 readable tasks (0 malformed)**, **1110 checks**, **20 carrying a verify-run reference (1.8%)**, **20/20 bound to committed evidence, 0 invalid**; reviews **417 registered / 215 legacy** (66.0%); **190 tasks without verification or review** | Read-only measurement of local state (`.scopegrain/` is git-ignored and does not travel with a clone); it is not a gate and does not prove a documented command reproduces from a clean clone |
+| Context efficiency (B5) | `node eval/benchmarks/context/measure.mjs`: real catalog 168 entries/36 aliases; eager index **1396 (minimal) / 13717 (core) / 19786 (full) estTok** - full exceeds the declared 16000 ceiling and is trimmed to **15911 estTok (124/168 entries)** under budget; session packet **992 / 1038 / 1103 estTok** per profile, well under the 5000 ceiling | `estimatedTokens` is the local `utf8-bytes/4` heuristic, not the provider tokenizer; the packet was measured on an initialized fixture project and task/session content changes it |
+| Multi-session continuity (B2) | Real pilot 2026-12-18, 1 scenario x 2 arms x 3 segments (`c01-amounts`, OpenCode v2.3.2 / SubQ 1.4): **2/2 runs with runner-verified success**; tokens 167 697 (baseline) vs 268 381 (harness); iterations 22 vs 42; rework 13 vs 6; duration 252 s vs 282 s | Saturated with n=1 scenario: it does not discriminate and no claim is published. Rework is a lower bound extracted from tool events. In the harness arm the 480 `.scopegrain` files persisted across segments; the agent did not modify them in this pilot |
 | External pilot | **inconclusive** | The documentation package exists, but there are no external participants, field metrics or validation/refutation report |
 
 Do not sum scoped runs or historic results. The figures above are dated
@@ -101,6 +104,47 @@ node eval/benchmarks/v2/analyze.mjs --results eval/benchmarks/v2/results.json   
 - **No improvement claim is published:** these are real, saturated runs for
   that model and corpus. Detail and limits in
   [`eval/benchmarks/v2/REPORT.md`](../../eval/benchmarks/v2/REPORT.md).
+
+The measurement standard (principles, instruments per dimension and the
+"no claim" rule) lives in
+[`eval/benchmarks/README.md`](../../eval/benchmarks/README.md).
+
+### Own benchmarks B2/B4/B5 (2026-12-18) — new instruments
+
+Three own instruments complete the dimension -> instrument table of the
+measurement program. All three have unit tests that never call a model; only
+B2 needs a model for its real run.
+
+- **B2 - multi-session continuity** (`eval/benchmarks/continuity/`): three
+  interrupted sessions per run. Session 1 states a hidden requirement inside
+  a long brief; sessions 2 and 3 must resume from disk and apply it. Arms
+  `harness` (resumable `.scopegrain`) and `baseline` (files only); the runner
+  decides success from final acceptance and protected files, and records a
+  deterministic checkpoint of what persisted after every segment. Metrics:
+  final success, tokens, iterations, duration and rework (repeated
+  reads/rewrites, a declared lower bound). Real pilot on 2026-12-18 with 1
+  scenario x 2 arms x 1 repetition: both runs succeeded (saturated, no
+  claim); detail and limits in `eval/benchmarks/continuity/REPORT.md`.
+- **B4 - evidence reproducibility** (`eval/audit/evidence-audit.mjs`):
+  read-only audit of the real task registry. Deterministic JSON + markdown;
+  never a gate (exit 0 except input errors). Figures on this machine on
+  2026-12-18: 822 readable tasks, 1110 verification checks, 20 bound to an
+  executed `verify-run` (1.8% of all checks, 100% of the 20 references
+  resolved as committed, 0 invalid), 417 registered reviews vs 215 legacy
+  (66.0%), and 190 tasks without `verification` or `review`. Limit: it
+  measures the local registry, which does not travel with a clone, and does
+  not prove documented commands reproduce.
+- **B5 - context efficiency** (`eval/benchmarks/context/measure.mjs`):
+  measures `estTok` of the eager index and the session packet per profile
+  (`minimal`/`core`/`full`) and per section with the existing APIs
+  (`resolveEccSelection`, `catalogFiles`, `assembleContextPacket`) and the
+  local `utf8-bytes/4` estimator. Declared ceilings: 5000 intake and 16000
+  index; exceeding one produces an explicit warning, never a silent
+  truncation. Real catalog (168 entries, 36 aliases): index 1396 / 13717 /
+  19786 estTok; `full` exceeds the ceiling and with a 16000 budget stays at
+  15911 estTok with 124/168 entries. Session packet on a fixture project:
+  992 / 1038 / 1103 estTok per profile. Limit: it is a token heuristic, not
+  the provider tokenizer.
 
 ### OpenCode V2 native pilot (2026-11-23) — validated in a real session (self-run)
 
