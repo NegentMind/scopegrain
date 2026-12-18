@@ -83,7 +83,7 @@ export function resolveHostHome(env = process.env, platform = process.platform) 
 }
 
 // Platform spelling of a home token for operator-facing text.
-// '~/.claude' -> '%USERPROFILE%\\claude' on win32, unchanged on POSIX.
+// '~/.claude' -> '%USERPROFILE%\\.claude' on win32, unchanged on POSIX.
 export function renderHostHome(token = '~', platform = process.platform) {
   const canonical = canonicalHomeToken(token);
   if (platform !== 'win32') return canonical;

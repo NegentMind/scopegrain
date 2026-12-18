@@ -671,7 +671,7 @@ function quoteFor(platform, absPath) {
     // escapes the closing quote and merges the next token into this
     // argument. Fail typed instead of emitting a command that would run a
     // different path; PowerShell and POSIX quoting have no such rule.
-    if (absPath.length > 1 && absPath.endsWith('\\')) {
+    if (absPath.endsWith('\\')) {
       throw err('INVALID_ADAPTER_INPUT',
         'hook bridge path ending in a backslash cannot be quoted for cmd.exe');
     }
@@ -1189,7 +1189,10 @@ function gateInstalled(ctx, host, shell) {
       const abs = resolveInside(
         ctx.projectRoot, entry.destination, 'gate destination');
       const l = readFileLimited(abs, loadLimits().maxDocumentBytes);
-      if (l.exceeded || l.content.toString('utf8') !== source) return false;
+      // Byte identity, not decoded text: invalid UTF-8 would decode to
+      // U+FFFD and could equal a source containing U+FFFD.
+      if (l.exceeded
+        || !l.content.equals(Buffer.from(source, 'utf8'))) return false;
     } catch { return false; }
   }
   return true;

@@ -531,7 +531,8 @@ the subset fails loudly.
   exclusive `wx` create) but does not eliminate it: the guarantee is
   detection (conflict/drift), not mutual exclusion with actors outside
   the lock. On Windows, path identity comparison follows the
-  filesystem's case-insensitive semantics.
+  filesystem's case-insensitive semantics; an attacker able to alternate
+  the case of a component inside the window stays outside the model.
 - Verified catalog reuse: `loadWorkspaceCatalog` re-runs the full
   sha256 pass only when a fingerprint changes (manifest and
   mounted-catalog hashes plus size+mtimeMs tuples for every covered
