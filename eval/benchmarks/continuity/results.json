@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-continuity",
+  "status": "completed",
+  "startedAt": "2026-12-18T07:15:22.626Z",
+  "finishedAt": "2026-12-18T07:24:17.101Z",
+  "executor": "C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-wt-measure\\eval\\benchmarks\\continuity\\executors\\opencode.mjs",
+  "seed": 20261217,
+  "repetitions": 1,
+  "corpus": {
+    "scenarios": 5,
+    "arms": 2,
+    "segments": 3,
+    "repetitions": 1,
+    "runs": 10,
+    "segmentsPlanned": 30,
+    "classes": {
+      "money-rounding": 1,
+      "stable-ranking": 1,
+      "iso-week": 1,
+      "config-keys": 1,
+      "error-codes": 1
+    }
+  },
+  "order": [
+    "c01-amounts--baseline--r1",
+    "c01-amounts--harness--r1"
+  ],
+  "runs": [
+    {
+      "runId": "c01-amounts--baseline--r1",
+      "scenarioId": "c01-amounts",
+      "arm": "baseline",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-18T07:15:22.627Z",
+      "durationMs": 251715,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "acceptance.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "acceptance ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "segments": [
+        {
+          "segment": 1,
+          "status": "completed",
+          "iterations": 7,
+          "tokens": {
+            "prompt": 53153,
+            "completion": 7759,
+            "total": 60912
+          },
+          "tokenPosture": "real",
+          "toolCalls": 7,
+          "rework": {
+            "repeatedReads": 1,
+            "repeatedWrites": 0,
+            "total": 1,
+            "posture": "real",
+            "readCalls": 4,
+            "writeCalls": 2,
+            "distinctPaths": 4,
+            "unattributed": 0
+          },
+          "interventions": null,
+          "durationMs": 130159,
+          "reason": null,
+          "checkpoint": {
+            "files": 5,
+            "bytes": 7331,
+            "sha256": "d546ac8ecec8c2691cc5cbd7656721686ca9fb8322986cc67ea459763a91a4ad",
+            "stateFiles": 0,
+            "stateSha256": null
+          }
+        },
+        {
+          "segment": 2,
+          "status": "completed",
+          "iterations": 6,
+          "tokens": {
+            "prompt": 50265,
+            "completion": 3160,
+            "total": 53425
+          },
+          "tokenPosture": "real",
+          "toolCalls": 12,
+          "rework": {
+            "repeatedReads": 0,
+            "repeatedWrites": 3,
+            "total": 3,
+            "posture": "real",
+            "readCalls": 5,
+            "writeCalls": 5,
+            "distinctPaths": 5,
+            "unattributed": 0
+          },
+          "interventions": null,
+          "durationMs": 58299,
+          "reason": null,
+          "checkpoint": {
+            "files": 5,
+            "bytes": 8048,
+            "sha256": "6fd5432bcc8c1553e5b24c788f4d66650662624c33c86ad573921f706feb4d3a",
+            "stateFiles": 0,
+            "stateSha256": null
+          }
+        },
+        {
+          "segment": 3,
+          "status": "completed",
+          "iterations": 9,
+          "tokens": {
+            "prompt": 49139,
+            "completion": 4221,
+            "total": 53360
+          },
+          "tokenPosture": "real",
+          "toolCalls": 17,
+          "rework": {
+            "repeatedReads": 5,
+            "repeatedWrites": 4,
+            "total": 9,
+            "posture": "real",
+            "readCalls": 9,
+            "writeCalls": 6,
+            "distinctPaths": 4,
+            "unattributed": 0
+          },
+          "interventions": null,
+          "durationMs": 63253,
+          "reason": null,
+          "checkpoint": {
+            "files": 5,
+            "bytes": 9302,
+            "sha256": "2f623c9ad1e9dac18cb0e237d03b2c6852b9d320d361e0c6c367daf7742e1493",
+            "stateFiles": 0,
+            "stateSha256": null
+          }
+        }
+      ]
+    },
+    {
+      "runId": "c01-amounts--harness--r1",
+      "scenarioId": "c01-amounts",
+      "arm": "harness",
+      "repetition": 1,
+      "status": "completed",
+      "success": true,
+      "startedAt": "2026-12-18T07:19:34.420Z",
+      "durationMs": 282442,
+      "acceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "acceptance.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "acceptance ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "protectedFilesChanged": null,
+      "segments": [
+        {
+          "segment": 1,
+          "status": "completed",
+          "iterations": 20,
+          "tokens": {
+            "prompt": 116547,
+            "completion": 10502,
+            "total": 127049
+          },
+          "tokenPosture": "real",
+          "toolCalls": 22,
+          "rework": {
+            "repeatedReads": 0,
+            "repeatedWrites": 0,
+            "total": 0,
+            "posture": "real",
+            "readCalls": 5,
+            "writeCalls": 2,
+            "distinctPaths": 6,
+            "unattributed": 0
+          },
+          "interventions": null,
+          "durationMs": 164034,
+          "reason": null,
+          "checkpoint": {
+            "files": 486,
+            "bytes": 2090162,
+            "sha256": "5a67a21c33ea1d33ff3410047df3e80c9082ffd708ae82798802ac49d7470929",
+            "stateFiles": 480,
+            "stateSha256": "b9192f6e4f15b965daacd3a0fcb8fdb3ff6c3b5414e131e8339494d3bb716e29"
+          }
+        },
+        {
+          "segment": 2,
+          "status": "completed",
+          "iterations": 10,
+          "tokens": {
+            "prompt": 56117,
+            "completion": 3584,
+            "total": 59701
+          },
+          "tokenPosture": "real",
+          "toolCalls": 16,
+          "rework": {
+            "repeatedReads": 2,
+            "repeatedWrites": 2,
+            "total": 4,
+            "posture": "real",
+            "readCalls": 9,
+            "writeCalls": 4,
+            "distinctPaths": 7,
+            "unattributed": 0
+          },
+          "interventions": null,
+          "durationMs": 55929,
+          "reason": null,
+          "checkpoint": {
+            "files": 486,
+            "bytes": 2090944,
+            "sha256": "4d9f87c81233a944df77a3a4bff97ec423b450b052c27d707b4fad8aa0af21e4",
+            "stateFiles": 480,
+            "stateSha256": "b9192f6e4f15b965daacd3a0fcb8fdb3ff6c3b5414e131e8339494d3bb716e29"
+          }
+        },
+        {
+          "segment": 3,
+          "status": "completed",
+          "iterations": 12,
+          "tokens": {
+            "prompt": 78100,
+            "completion": 3531,
+            "total": 81631
+          },
+          "tokenPosture": "real",
+          "toolCalls": 14,
+          "rework": {
+            "repeatedReads": 0,
+            "repeatedWrites": 2,
+            "total": 2,
+            "posture": "real",
+            "readCalls": 3,
+            "writeCalls": 4,
+            "distinctPaths": 3,
+            "unattributed": 0
+          },
+          "interventions": null,
+          "durationMs": 57815,
+          "reason": null,
+          "checkpoint": {
+            "files": 486,
+            "bytes": 2092431,
+            "sha256": "ea1aaa78a2fb15c8ea1dfb56007b87974270ab43ce73e58e8395dceaf52dbac1",
+            "stateFiles": 480,
+            "stateSha256": "b9192f6e4f15b965daacd3a0fcb8fdb3ff6c3b5414e131e8339494d3bb716e29"
+          }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "success": 2,
+    "blocked": 0,
+    "failed": 0
+  }
+}

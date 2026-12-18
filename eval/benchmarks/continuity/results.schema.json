@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scopegrain.dev/eval/continuity/results.schema.json",
+  "title": "Continuity benchmark results",
+  "description": "Raw record written by eval/benchmarks/continuity/runner.mjs. The runner owns success (acceptance + protected files); the executor fields are observations, never claims.",
+  "type": "object",
+  "required": [
+    "schemaVersion", "benchmark", "status", "startedAt", "executor",
+    "seed", "repetitions", "order", "runs", "summary"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "benchmark": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["in-progress", "completed", "blocked"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+    "executor": { "type": "string", "minLength": 1 },
+    "seed": { "type": "integer" },
+    "repetitions": { "type": "integer", "minimum": 1, "maximum": 3 },
+    "corpus": {
+      "type": "object",
+      "required": ["scenarios", "arms", "segments", "repetitions", "runs"],
+      "properties": {
+        "scenarios": { "type": "integer", "minimum": 5 },
+        "arms": { "const": 2 },
+        "segments": { "const": 3 },
+        "repetitions": { "type": "integer", "minimum": 1 },
+        "runs": { "type": "integer", "minimum": 1 },
+        "segmentsPlanned": { "type": "integer", "minimum": 1 },
+        "classes": { "type": "object" }
+      }
+    },
+    "order": { "type": "array", "items": { "type": "string" } },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["runId", "scenarioId", "arm", "repetition", "status"],
+        "properties": {
+          "runId": { "type": "string", "minLength": 1 },
+          "scenarioId": { "type": "string", "minLength": 1 },
+          "arm": { "enum": ["harness", "baseline"] },
+          "repetition": { "type": "integer", "minimum": 1 },
+          "status": { "enum": ["completed", "blocked"] },
+          "success": { "type": "boolean" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "durationMs": { "type": "integer", "minimum": 0 },
+          "reason": { "type": "string" },
+          "protectedFilesChanged": { "type": ["string", "null"] },
+          "acceptance": {
+            "type": ["object", "null"],
+            "required": ["pass", "checks"],
+            "properties": {
+              "pass": { "type": "boolean" },
+              "checks": { "type": "array" }
+            }
+          },
+          "segments": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": ["segment", "status", "durationMs", "checkpoint"],
+              "properties": {
+                "segment": { "type": "integer", "minimum": 1, "maximum": 3 },
+                "status": {
+                  "enum": ["completed", "failed", "blocked", "executor-error"]
+                },
+                "iterations": { "type": ["integer", "null"] },
+                "tokens": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "prompt": { "type": "integer" },
+                    "completion": { "type": "integer" },
+                    "total": { "type": "integer" }
+                  }
+                },
+                "tokenPosture": { "enum": ["real", "estimated", "unavailable"] },
+                "toolCalls": { "type": ["integer", "null"] },
+                "rework": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "repeatedReads": { "type": ["integer", "null"] },
+                    "repeatedWrites": { "type": ["integer", "null"] },
+                    "total": { "type": ["integer", "null"] },
+                    "posture": { "enum": ["real", "lower-bound", "unavailable"] }
+                  }
+                },
+                "interventions": { "type": ["integer", "null"] },
+                "durationMs": { "type": "integer", "minimum": 0 },
+                "reason": { "type": ["string", "null"] },
+                "checkpoint": {
+                  "type": "object",
+                  "required": ["files", "bytes", "sha256", "stateFiles", "stateSha256"],
+                  "properties": {
+                    "files": { "type": "integer", "minimum": 0 },
+                    "bytes": { "type": "integer", "minimum": 0 },
+                    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                    "stateFiles": { "type": "integer", "minimum": 0 },
+                    "stateSha256": {
+                      "type": ["string", "null"],
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "success", "blocked", "failed"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "success": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,291 @@
+{
+  "benchmark": "scopegrain-continuity",
+  "executor": "C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-wt-measure\\eval\\benchmarks\\continuity\\executors\\opencode.mjs",
+  "seed": 20261217,
+  "repetitions": 1,
+  "runs": 2,
+  "arms": [
+    "baseline",
+    "harness"
+  ],
+  "armSummary": {
+    "baseline": {
+      "runs": 1,
+      "completed": 1,
+      "blocked": 0,
+      "success": 1,
+      "successRate": 1,
+      "tokens": {
+        "n": 1,
+        "mean": 167697,
+        "median": 167697,
+        "sd": null,
+        "min": 167697,
+        "max": 167697
+      },
+      "iterations": {
+        "n": 1,
+        "mean": 22,
+        "median": 22,
+        "sd": null,
+        "min": 22,
+        "max": 22
+      },
+      "durationMs": {
+        "n": 1,
+        "mean": 251715,
+        "median": 251715,
+        "sd": null,
+        "min": 251715,
+        "max": 251715
+      },
+      "rework": {
+        "n": 1,
+        "mean": 13,
+        "median": 13,
+        "sd": null,
+        "min": 13,
+        "max": 13
+      }
+    },
+    "harness": {
+      "runs": 1,
+      "completed": 1,
+      "blocked": 0,
+      "success": 1,
+      "successRate": 1,
+      "tokens": {
+        "n": 1,
+        "mean": 268381,
+        "median": 268381,
+        "sd": null,
+        "min": 268381,
+        "max": 268381
+      },
+      "iterations": {
+        "n": 1,
+        "mean": 42,
+        "median": 42,
+        "sd": null,
+        "min": 42,
+        "max": 42
+      },
+      "durationMs": {
+        "n": 1,
+        "mean": 282442,
+        "median": 282442,
+        "sd": null,
+        "min": 282442,
+        "max": 282442
+      },
+      "rework": {
+        "n": 1,
+        "mean": 6,
+        "median": 6,
+        "sd": null,
+        "min": 6,
+        "max": 6
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenarioId": "c01-amounts",
+      "arms": {
+        "baseline": {
+          "runs": 1,
+          "completed": 1,
+          "blocked": 0,
+          "success": 1,
+          "successRate": 1,
+          "tokens": {
+            "n": 1,
+            "mean": 167697,
+            "median": 167697,
+            "sd": null,
+            "min": 167697,
+            "max": 167697
+          },
+          "iterations": {
+            "n": 1,
+            "mean": 22,
+            "median": 22,
+            "sd": null,
+            "min": 22,
+            "max": 22
+          },
+          "durationMs": {
+            "n": 1,
+            "mean": 251715,
+            "median": 251715,
+            "sd": null,
+            "min": 251715,
+            "max": 251715
+          },
+          "rework": {
+            "n": 1,
+            "mean": 13,
+            "median": 13,
+            "sd": null,
+            "min": 13,
+            "max": 13
+          }
+        },
+        "harness": {
+          "runs": 1,
+          "completed": 1,
+          "blocked": 0,
+          "success": 1,
+          "successRate": 1,
+          "tokens": {
+            "n": 1,
+            "mean": 268381,
+            "median": 268381,
+            "sd": null,
+            "min": 268381,
+            "max": 268381
+          },
+          "iterations": {
+            "n": 1,
+            "mean": 42,
+            "median": 42,
+            "sd": null,
+            "min": 42,
+            "max": 42
+          },
+          "durationMs": {
+            "n": 1,
+            "mean": 282442,
+            "median": 282442,
+            "sd": null,
+            "min": 282442,
+            "max": 282442
+          },
+          "rework": {
+            "n": 1,
+            "mean": 6,
+            "median": 6,
+            "sd": null,
+            "min": 6,
+            "max": 6
+          }
+        }
+      },
+      "delta": {
+        "success": 0,
+        "tokens": 100684,
+        "iterations": 20,
+        "durationMs": 30727,
+        "rework": -7,
+        "direction": "harness-minus-baseline"
+      }
+    }
+  ],
+  "aggregate": {
+    "scenarios": 1,
+    "pairing": "harness minus baseline, one value per scenario",
+    "noClaimRule": "a claim requires the bootstrap CI to exclude zero; this analysis never asserts one",
+    "delta": {
+      "success": {
+        "n": 1,
+        "mean": 0,
+        "median": 0,
+        "sd": null,
+        "bootstrapCI": {
+          "n": 1,
+          "mean": 0,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": 0,
+          "high": 0
+        },
+        "posture": {
+          "claim": "none",
+          "reason": "insufficient-n",
+          "intervalExcludesZero": null
+        }
+      },
+      "tokens": {
+        "n": 1,
+        "mean": 100684,
+        "median": 100684,
+        "sd": null,
+        "bootstrapCI": {
+          "n": 1,
+          "mean": 100684,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": 100684,
+          "high": 100684
+        },
+        "posture": {
+          "claim": "none",
+          "reason": "insufficient-n",
+          "intervalExcludesZero": null
+        }
+      },
+      "iterations": {
+        "n": 1,
+        "mean": 20,
+        "median": 20,
+        "sd": null,
+        "bootstrapCI": {
+          "n": 1,
+          "mean": 20,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": 20,
+          "high": 20
+        },
+        "posture": {
+          "claim": "none",
+          "reason": "insufficient-n",
+          "intervalExcludesZero": null
+        }
+      },
+      "durationMs": {
+        "n": 1,
+        "mean": 30727,
+        "median": 30727,
+        "sd": null,
+        "bootstrapCI": {
+          "n": 1,
+          "mean": 30727,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": 30727,
+          "high": 30727
+        },
+        "posture": {
+          "claim": "none",
+          "reason": "insufficient-n",
+          "intervalExcludesZero": null
+        }
+      },
+      "rework": {
+        "n": 1,
+        "mean": -7,
+        "median": -7,
+        "sd": null,
+        "bootstrapCI": {
+          "n": 1,
+          "mean": -7,
+          "resamples": 2000,
+          "seed": 20261217,
+          "alpha": 0.05,
+          "low": -7,
+          "high": -7
+        },
+        "posture": {
+          "claim": "none",
+          "reason": "insufficient-n",
+          "intervalExcludesZero": null
+        }
+      }
+    }
+  }
+}
