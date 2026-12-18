@@ -72,6 +72,10 @@ A trimmed index is reported as trimmed - never as if the profile were small.
 this repository (regenerate with the same command; never edit it by hand).
 It records the ceilings, the per-profile index figures and the packet
 sections so the prose in `docs/verification.md` is backed by an artifact.
+Note the honest split it documents: on an initialized fixture the packet is
+992/1038/1103 estTok, while on this repository it is 6116/6161/6227 estTok,
+over the decided 5000 intake ceiling (the measurer warns). The artifact is the
+real-repository measurement; the fixture figures come from the test suite.
 
 ## Limits
 
