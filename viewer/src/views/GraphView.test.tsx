@@ -451,7 +451,7 @@ describe('GraphView malformed surfacing', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Something went wrong');
-    expect(alert).toHaveTextContent('Dependency graph');
+    expect(alert).toHaveTextContent('Dependency map');
     expect(alert).toHaveTextContent(/tasks/);
     // The rest of the view survives: file impact renders its empty state.
     expect(screen.getByText('File impact')).toBeInTheDocument();
@@ -671,12 +671,12 @@ describe('GraphView staged mount accessibility (742)', () => {
     expect(screen.queryByText('Plan Two')).toBeNull();
     const dagBox = screen.getByText('Plan One').closest('[aria-busy]');
     expect(dagBox).toHaveAttribute('aria-busy', 'true');
-    expect(screen.queryByText(/Dependency graph complete/)).toBeNull();
+    expect(screen.queryByText(/Dependency map complete/)).toBeNull();
 
     act(() => { vi.advanceTimersByTime(1); });
     expect(screen.getByText('Plan Two')).toBeInTheDocument();
     expect(dagBox).toHaveAttribute('aria-busy', 'false');
-    expect(screen.getAllByText('Dependency graph complete: 2 plan DAGs shown.'))
+    expect(screen.getAllByText('Dependency map complete: 2 plan DAGs shown.'))
       .toHaveLength(1);
   });
 

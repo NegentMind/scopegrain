@@ -27,7 +27,7 @@ every run).
 | CLI `bin/scopegrain.mjs` | 195 registered subcommands across 48 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 51 `scopegrain_*` tools: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 14 writers (12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 41 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
-| Viewer `viewer/` (`scopegrain view`) | 17 views, React 19 + TS + Vite + Tailwind | Read-only, human |
+| Viewer `viewer/` (`scopegrain view`) | 18 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 168 entries + 36 aliases | Projectable into the project |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -278,13 +278,13 @@ PUT receives 403 `WRITE_DISABLED` instead of 405, so callers can tell a
 disabled capability apart from a nonexistent method. The viewer static
 surface stays GET-only in every mode.
 
-## 5. Viewer — <!-- GENERATED:viewer-count -->17<!-- /GENERATED:viewer-count --> views
+## 5. Viewer — <!-- GENERATED:viewer-count -->18<!-- /GENERATED:viewer-count --> views
 
 <!-- GENERATED:viewer-list -->
-Summary · Tasks · Board · Plans · Goals · State · Sessions · Approvals · Journal ·
-Artifacts · Captures · Memory · Reports · Map · Metrics · Catalog · System
+Summary · Domains · Tasks · Board · Plans · Goals · Governance · Sessions · Approvals ·
+Journal · Artifacts · Proposals · Memory · Reports · Map · Metrics · Catalog · System
 <!-- /GENERATED:viewer-list -->
-(Graph = dependency DAG + lifecycle funnel).
+(Map = dependency DAG + lifecycle funnel).
 
 Product: rendered Markdown (react-markdown+GFM), EN/ES i18n, per-tab
 `ErrorBoundary` with retry and collapsible details, a11y (keyboard rows,

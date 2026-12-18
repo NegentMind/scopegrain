@@ -146,7 +146,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/workspace` | resumen del proyecto, descriptor de workspace (o `null` cuando no esta enrolado), conteos de stores, areas |
 | `GET /api/tasks?limit=&offset=&order=` | resumenes de tareas + `malformed[]` + `total` (registros validos paginables) + `truncated`/`scanTruncated` |
 | `GET /api/tasks/:id` | registro de tarea completo (`contract`/`authorContext` truncados) |
-| `GET /api/tasks/link-suggest` | aristas candidatas no registradas (huecos del DAG de plan, títulos similares): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — solo lectura, se aplican con `task link --apply`; la vista Grafos las lista |
+| `GET /api/tasks/link-suggest` | aristas candidatas no registradas (huecos del DAG de plan, títulos similares): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` - solo lectura, se aplican con `task link --apply`; la vista Mapa las lista |
 | `GET /api/tasks/:id/doc` | documento de tarea renderizado (`<paths.tasks>/<uuid>.md` via `task doc`) o `doc: null` |
 | `GET /api/plans` | planes + readiness por tarea (o `readinessError`) + `malformed[]`; paginacion opt-in `?limit=&offset=` con `total`/`truncated`/`scanTruncated` (sin params, lista completa legacy) |
 | `GET /api/plan-docs` | listado de archivos de plan (`<paths.plans>/*.md`: nombre, bytes, updatedAt); paginacion opt-in `?limit=&offset=` con `total`/`truncated` (has-next-page) y `scanTruncated` (cap de escaneo, 501) separados; sin params, lista completa escaneada |
@@ -162,7 +162,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/journal/operations/:id` | intent completo con eventos + recibo de recuperacion + `commitConfirmedAt` (instante de confirmacion del commit, `null` si el registro no lo trae) |
 | `GET /api/journal/pending?limit=&afterSequence=` | eventos confirmados/preparados sin ack remoto (outbox del journal) paginados por cursor de secuencia: `{pending, nextAfterSequence}`; la vista Diario los lista con conteo cargado (`+` si hay mas paginas) |
 | `GET /api/journal/operations/:id/events/:eventId/snapshot` | contenido acotado del snapshot de un evento, resuelto solo dentro del journal por `(operationId, eventId)` y verificado por hash (`readJournalSnapshot`): `{content, contentType, encoding, truncated, bytes, servedBytes, maxBytes=262144}`; pasado el cap sirve un prefijo con `truncated:true` y los totales reales; JSON/UTF-8 como `utf8`, binario como `base64` `application/octet-stream`; ids malformados 400 `INVALID_ID`, evento/operacion desconocidos o de otra operacion 404 `JOURNAL_NOT_FOUND`, ref fuera de `journal/snapshots` 422 `JOURNAL_SNAPSHOT_REF_INVALID`, blob alterado 422 `JOURNAL_SNAPSHOT_MISMATCH`; la vista Diario lo muestra bajo demanda en el detalle de la operacion |
-| `GET /api/captures?limit=&offset=&order=` | `status` por captura + `ownershipConfirmed` + registro acotado o error; la vista Capturas filtra por `category` sobre lo cargado (las propuestas de regla son capturas con `category='rule'`) |
+| `GET /api/captures?limit=&offset=&order=` | `status` por captura + `ownershipConfirmed` + registro acotado o error; la vista Propuestas filtra por `category` sobre lo cargado (las propuestas de regla son capturas con `category='rule'`) |
 | `GET /api/memory?log=&tail=&archives=` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; `archives=1` incluye los segmentos archivados; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
@@ -173,7 +173,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/catalog/:kind/:id` | cuerpo del archivo proyectado de una entrada (confinado al configDir, acotado, `sha256` incluido); resuelve aliases; `writable` indica si PUT esta habilitado para este doc. `?locale=xx` sirve la variante de `resources/i18n/<locale>/<entry.path>` cuando existe (solo lectura, `writable:false`); `doc.locale` en la respuesta indica el idioma servido |
 | `PUT /api/catalog/:kind/:id` | edicion del archivo proyectado, solo con `--allow-write` y la cabecera `X-Scopegrain-Write-Token`: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
 | `GET /api/write-token` | token por arranque exigido por el PUT opt-in (`{writeToken}`, mismo valor que el campo `writeToken` del JSON de arranque); sin `--allow-write` → 403 `WRITE_DISABLED` |
-| `GET /api/rules` | indice de reglas (snapshot, mounted y overlay local): `{id, status, origin, category, activation, enforcement, path}` hidratado desde bytes verificados; una regla cuyo meta falla cerrada sale en `malformed` con su codigo — nunca fabrica un status. El panel Reglas de la vista Catalogo lo muestra y enlaza las propuestas a la bandeja Capturas |
+| `GET /api/rules` | indice de reglas (snapshot, mounted y overlay local): `{id, status, origin, category, activation, enforcement, path}` hidratado desde bytes verificados; una regla cuyo meta falla cerrada sale en `malformed` con su codigo - nunca fabrica un status. El panel Reglas de la vista Catalogo lo muestra y enlaza las propuestas a la bandeja Propuestas |
 | `GET /api/verify` | comandos de verificacion descubiertos y aprobados |
 | `GET /api/vantadb` | estado de enrolamiento VantaDB (sin spawnear binario) |
 | `GET /api/workflow` | maquina de estados canonica y transiciones permitidas |
@@ -267,28 +267,29 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). La unica excepcion opt-in es la edicion de documentos del catalogo — un PUT acotado con verificacion CAS — disponible solo cuando la API se inicio con `--allow-write`; sin ese opt-in la API no acepta ningun metodo distinto de GET. Soporta cambio inmediato de idioma **Español / English** en la barra superior (797 claves con paridad 100%).
+El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): no muta estado, y la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (777 claves con paridad 100%) y tema claro/oscuro/sistema.
 
-### Que SI puede hacer el usuario en las 17 vistas
+### Que SI puede hacer el usuario en las 18 vistas
 
 | Vista | Qué inspecciona y qué acciones ofrece |
 |---|---|
-| **Resumen (`Summary`)** | Identidad del proyecto, metodologia activa, hosts configurados, conteos de stores, tareas por estado, resumen de planes y areas enroladas. |
+| **Resumen (`Summary`)** | Cockpit del día: abiertas por estado, bloqueadas, esperando aprobación, salud, actividad reciente y planes; identidad del proyecto y conteos de stores. |
+| **Dominios (`Domains`)** | Vista compacta de cada dominio con accesos directos: tareas, planes, metas, gobierno, sesiones, aprobaciones, diario, artefactos, propuestas, memoria, informes, mapa, métricas, catálogo y sistema. |
 | **Tareas (`Tasks`)** | Filtrado combinado por texto, estado, backlog, prioridad, tipo y disposicion; detalle completo de contrato, ruta/metodologia (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verificacion, review, pasos, dependencias, notas, historial y documento Markdown. |
 | **Tablero (`Board`)** | Kanban derivado de los registros por estado del ciclo de vida: columnas por estado, tarjetas acotadas por columna y propuesta de movimiento validada contra las transiciones permitidas (la propuesta imprime el comando; el visor no escribe). |
 | **Planes (`Plans`)** | Planes semanticos DAG (estado, porcentaje, `specId`/`designId`, `appetite`, `cynefin`, readiness por tarea, dependencias, olas ejecutables con chips clickeables hacia cada tarea, progreso persistido `runState` con checkpoints) y lectura Markdown de archivos `*.md` de planes. |
 | **Metas (`Goals`)** | Metas abiertas/logradas/descartadas, horizonte, barra de progreso y listado interactivo de tareas enlazadas a cada meta. |
-| **Estado (`State`)** | Tarea activa, constitucion del proyecto y checklists del revisor con el estado de cada item (icono + palabra, nunca solo color). |
+| **Gobierno (`Governance`)** | Tarea activa, constitucion del proyecto y checklists del revisor con el estado de cada item (icono + palabra, nunca solo color). |
 | **Sesiones (`Sessions`)** | Sesiones acotadas con presupuesto de operaciones, detalle con panel de contexto y reanudacion (`resumeContext`: tarea vinculada, barra de uso/restante, referencias `plan`/`spec`/`design`, ultimo evento y comando exacto de `session resume`). |
 | **Aprobaciones (`Approvals`)** | Cola HITL de aprobaciones por digest, estado, rutas acotadas e historial de respuestas/revocaciones. |
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
 | **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
-| **Capturas (`Captures`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
+| **Propuestas (`Proposals`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas. |
 | **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
-| **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y grafo SVG de dependencias entre tareas. |
+| **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
 | **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |
-| **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Con `--allow-write` en la API: edicion del documento proyectado con CAS (`expectedSha256`), aviso de conflicto 409 con recarga; el pin `sha256` del manifest se actualiza al guardar. |
+| **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
 | **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB y comandos de verificacion aprobados/descubiertos. |
 
 ### Que NO puede hacer desde la interfaz (y su comando equivalente)
@@ -307,7 +308,7 @@ Capturas verificadas en navegador real (Chromium 1440×900, 0 errores de consola
 
 > **Pendiente de recaptura:** estas imagenes de `docs/assets` (y el
 > recorrido en video) son anteriores al rediseno del viewer del
-> 2026-12-16 y no muestran el sistema visual «grano» ni las 17 vistas
+> 2026-12-16 y no muestran el sistema visual «grano» ni las 18 vistas
 > actuales. Se conservan como referencia historica hasta recapturarlas en
 > navegador; no se han borrado.
 
@@ -316,20 +317,19 @@ Capturas verificadas en navegador real (Chromium 1440×900, 0 errores de consola
 - Tareas y detalle (ES): ![Tareas ES](assets/viewer-tasks-es.png)
 - Metas y tareas vinculadas (ES): ![Metas ES](assets/viewer-goals-es.png)
 - Sesion y panel de contexto/reanudacion (EN): ![Sessions EN](assets/viewer-session-detail-en.png)
-- Grafo de ciclo de vida y dependencias (EN): ![Graph EN](assets/viewer-graph-en.png)
+- Grafo de ciclo de vida y dependencias (EN): ![Graph EN](assets/viewer-graph-en.png) — el grafo es la estructura; la vista se llama Mapa.
 
 ## Estructura del visor
 
 ```text
 viewer/
-  src/lib/api.ts       cliente tipado de la superficie API usada por el visor,
-                       incluido el PUT opt-in de edicion del catalogo
+  src/lib/api.ts       cliente tipado de la superficie API usada por el visor
   src/lib/i18n.ts      diccionarios EN/ES con paridad 100%
   src/lib/useApi.ts    hook de carga/error/refresco
   src/components/ui/   componentes shadcn/ui
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
-  src/views/           17 vistas (Summary, Tasks, Board, Plans, Goals,
-                       State, Sessions, Approvals, Journal, Artifacts,
-                       Captures, Memory, Reports, Map, Metrics, Catalog,
-                       System)
+  src/views/           18 vistas (Summary, Domains, Tasks, Board, Plans,
+                       Goals, Governance, Sessions, Approvals, Journal,
+                       Artifacts, Proposals, Memory, Reports, Map, Metrics,
+                       Catalog, System)
 ```

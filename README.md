@@ -177,8 +177,8 @@ native integrations are activated.
   `policy/operation-limits.json`, ADR 0008); network, MCP and host UI
   tools stay outside the gate, and reads stay ungated by design.
 <!-- GENERATED:readme-visibility -->
-- **Instant visibility:** a local, read-only-by-default web dashboard (`scopegrain view`,
-  17 views, EN/ES) and a 51-tool MCP server keep human operators and agents
+- **Instant visibility:** a local, read-only web dashboard (`scopegrain view`,
+  18 views, EN/ES) and a 51-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
 
@@ -200,7 +200,7 @@ only the verbs below.
 | Health check | `doctor` | Diagnoses configuration, generated files, journal, stores, hooks, MCP deps, user artifacts and optional integrations — read-only, never repairs silently |
 | Re-investigation | `investigate --diff` | Compares the current project evidence with the recorded discovery decisions and reports what changed |
 | Code structure | `structure status` / `refresh` | Checks freshness stat-only or rebuilds the persisted structural index when stale (`context` stays strictly read-only) |
-| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->17<!-- /GENERATED:readme-viewer-count --> views, EN/ES); it is read-only by default and never mutates state unless catalog editing is explicitly enabled with `--allow-write` |
+| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->18<!-- /GENERATED:readme-viewer-count --> views, EN/ES); it is read-only and never mutates state — catalog resources are edited from the CLI |
 | Verification | `verify approve` + `verify run` | Whitelists a verification command, then runs only approved commands with bounded output |
 | Decisions | `approval answer` | Resolves pending human-in-the-loop approvals |
 | Request intake | `intake.mode` in `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — classifies each request and persists a record; edit the `"intake"` key directly (not a wizard question, not carried by `--answers`) |

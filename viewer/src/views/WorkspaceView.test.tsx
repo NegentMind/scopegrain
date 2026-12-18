@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
-  type GraphFiles,
   type Metrics,
   type PlanList,
   type WorkspaceSummary,
@@ -98,24 +97,6 @@ const PLANS: PlanList = {
   ],
 };
 
-const GRAPH: GraphFiles = {
-  schemaVersion: 1,
-  index: { present: true },
-  goals: [],
-  plans: [],
-  worklogTail: {
-    progress: { tail: 0, truncated: false, malformed: 0 },
-    activity: { tail: 0, truncated: false, malformed: 0 },
-  },
-  tasks: [],
-  tasksTotal: 0,
-  truncated: false,
-  malformed: [
-    { file: 'tasks/broken.json', error: { code: 'TASK_MALFORMED', message: 'x' } },
-    { file: 'broken-plan.json', error: { code: 'PLAN_INVALID', message: 'y' } },
-  ],
-};
-
 const METRICS: Metrics = {
   schemaVersion: 1,
   tasks: {
@@ -139,143 +120,36 @@ const METRICS: Metrics = {
   malformed: [{ file: 'metrics/broken.json', error: { code: 'METRICS_BAD', message: 'x' } }],
 };
 
-function mockWorkspaceApis() {
+function mockSummaryApis() {
   vi.spyOn(api, 'workspace').mockResolvedValue(WORKSPACE);
   vi.spyOn(api, 'plans').mockResolvedValue(PLANS);
-  vi.spyOn(api, 'goals').mockResolvedValue({ goals: [], malformed: [] });
-  vi.spyOn(api, 'activeTask').mockResolvedValue({ task: null, source: null });
-  vi.spyOn(api, 'constitution').mockResolvedValue({ constitution: null });
-  vi.spyOn(api, 'checklists').mockResolvedValue({
-    checklists: [], malformed: [], truncated: false,
-  });
-  vi.spyOn(api, 'sessions').mockResolvedValue({
-    sessions: [], malformed: [], truncated: false,
-  });
   vi.spyOn(api, 'approvals').mockResolvedValue({
     approvals: [], malformed: [], truncated: false,
   });
-  vi.spyOn(api, 'journalOperations').mockResolvedValue({
-    operations: [], malformed: [], truncated: false,
-  });
-  vi.spyOn(api, 'captures').mockResolvedValue({
-    captures: [], malformed: [], truncated: false,
-  });
+  vi.spyOn(api, 'metrics').mockResolvedValue(METRICS);
   vi.spyOn(api, 'memory').mockImplementation((log) => Promise.resolve({
     log, entries: [], malformed: [],
   }));
-  vi.spyOn(api, 'reports').mockResolvedValue({
-    reports: [], malformed: [], truncated: false,
-  });
-  vi.spyOn(api, 'graphFiles').mockResolvedValue(GRAPH);
-  vi.spyOn(api, 'metrics').mockResolvedValue(METRICS);
-  vi.spyOn(api, 'catalog').mockResolvedValue({
-    catalog: { counts: {}, entries: {}, aliases: [] },
-  });
-  vi.spyOn(api, 'vantadb').mockResolvedValue({
-    vantadb: { configured: false },
-  });
-  vi.spyOn(api, 'verify').mockResolvedValue({
-    store: 'verify', commands: [], truncated: false,
-  });
-  vi.spyOn(api, 'workflow').mockResolvedValue({
-    workflow: {
-      schemaVersion: 1,
-      initial: 'PLAN',
-      transitions: {
-        PLAN: ['ACT'],
-        ACT: ['CLOSE'],
-        CLOSE: [],
-      },
-      actions: {},
-    },
-  });
 }
 
 describe('WorkspaceView', () => {
   beforeEach(() => {
     clearApiCache();
     setLocale('en', { persist: false });
-    mockWorkspaceApis();
+    mockSummaryApis();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('labels the used/limit badge with its unit for AT (BC-VI-025)', async () => {
-    vi.spyOn(api, 'sessions').mockResolvedValue({
-      sessions: [{
-        id: 's'.repeat(64), taskId: 't'.repeat(64), limit: 20, used: 3,
-        revision: 1, createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z', events: 2,
-      }],
-      malformed: [], truncated: false,
-    } as never);
-    render(<WorkspaceView />);
-
-    const badge = await screen.findByText(/3\/20/);
-    expect(badge.textContent).toContain('Used');
-  });
-
-  it('qualifies a capped checklist count in the State card (BC-VI-017)', async () => {
-    vi.spyOn(api, 'checklists').mockResolvedValue({
-      checklists: Array.from({ length: 200 }, (_, i) => ({
-        id: `id-${i}`,
-      } as never)),
-      malformed: [],
-      truncated: true,
-      scanTruncated: false,
-    } as never);
-    render(<WorkspaceView />);
-
-    expect(await screen.findByText(/200\+ Checklists/)).toBeInTheDocument();
-  });
-
-  it('qualifies the count and suppresses latest when only scanTruncated is set (405 P1)', async () => {
-    vi.spyOn(api, 'sessions').mockResolvedValue({
-      sessions: [{
-        id: 's'.repeat(64), taskId: 't'.repeat(64), limit: 20, used: 3,
-        revision: 1, createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z', events: 2,
-      }],
-      malformed: [], truncated: false, scanTruncated: true,
-    } as never);
-    render(<WorkspaceView />);
-
-    // scanTruncated alone must bound the count ('1+') and suppress the
-    // latest-session badge: records beyond the scan cap are unreachable,
-    // so neither figure may claim completeness.
-    expect(await screen.findByText('1+')).toBeInTheDocument();
-    expect(screen.queryByText(/3\/20/)).toBeNull();
-  });
-
-  it('renders one unified project snapshot and the complete domain overview', async () => {
+  it('renders one unified project snapshot', async () => {
     render(<WorkspaceView />);
 
     await screen.findByText('scopegrain');
     expect(screen.getByText('Store snapshot')).toBeInTheDocument();
     expect(screen.getByText('Enrolled areas')).toBeInTheDocument();
     expect(screen.getByText('project')).toBeInTheDocument();
-    expect(screen.getByText('Domain overview')).toBeInTheDocument();
-
-    for (const label of [
-      'Tasks', 'Plans', 'Goals', 'State', 'Sessions', 'Approvals',
-      'Journal', 'Artifacts', 'Captures', 'Memory', 'Reports',
-      'Map', 'Metrics', 'Catalog', 'System',
-    ]) {
-      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
-    }
-
-    expect(await screen.findByText('No goals recorded')).toBeInTheDocument();
-    expect(await screen.findByText('No sessions recorded.')).toBeInTheDocument();
-    expect(await screen.findByText('No saved reports')).toBeInTheDocument();
-    expect(await screen.findByText('1 open tasks')).toBeInTheDocument();
-    // BC-VI-004: the grid reads checksPassed/checksTotal from the real payload.
-    expect((await screen.findAllByText('75.0%')).length).toBeGreaterThan(0);
-    expect(screen.getByText('3/4 Checks')).toBeInTheDocument();
-    // BC-VI-006: metrics and graph malformed badges surface on the cards.
-    expect(screen.getByText('1 malformed')).toBeInTheDocument();
-    expect(screen.getByText('2 malformed')).toBeInTheDocument();
   });
 
   it('renders the day summary widgets from existing endpoints (slice 1)', async () => {
@@ -287,6 +161,32 @@ describe('WorkspaceView', () => {
     expect(screen.getByText('Health')).toBeInTheDocument();
     expect(screen.getByText('Recent activity')).toBeInTheDocument();
     expect(await screen.findByText('No recent activity recorded.')).toBeInTheDocument();
+  });
+
+  it('explains the sidebar total versus the open count (cockpit)', async () => {
+    render(<WorkspaceView />);
+
+    // WORKSPACE records 2 tasks (PLAN 1 + CLOSE 1) and 1 is open, so the
+    // landing must name both figures instead of leaving the two numbers
+    // (sidebar badge vs open card) unexplained.
+    expect(
+      await screen.findByText(/recorded total \(2\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/only open tasks count \(1\)/)).toBeInTheDocument();
+    // The semantic legend stays: open means not closed/abandoned.
+    expect(screen.getByText('Open = not closed or abandoned.'))
+      .toBeInTheDocument();
+  });
+
+  it('omits the total-vs-open note when every task is open', async () => {
+    vi.spyOn(api, 'workspace').mockResolvedValue({
+      ...WORKSPACE,
+      counts: { ...WORKSPACE.counts, tasks: 1, tasksByState: { PLAN: 1 } },
+    });
+    render(<WorkspaceView />);
+
+    await screen.findByText('Open tasks');
+    expect(screen.queryByText(/recorded total/)).toBeNull();
   });
 
   it('breaks down only open states and declares the top-4 cut (viewer polish)', async () => {
@@ -328,8 +228,7 @@ describe('WorkspaceView', () => {
     setLocale('es', { persist: false });
     render(<WorkspaceView />);
 
-    expect(await screen.findByText('Resumen por dominios')).toBeInTheDocument();
-    expect(screen.getByText('Estado de almacenes')).toBeInTheDocument();
+    expect(await screen.findByText('Estado de almacenes')).toBeInTheDocument();
     expect(screen.getByText('Inscripción')).toBeInTheDocument();
     expect(
       await screen.findByText(/Grafos de ejecución desplegables/),
@@ -353,7 +252,7 @@ describe('WorkspaceView', () => {
     expect(screen.getAllByText('T2').length).toBeGreaterThan(0);
   });
 
-  it('shows derived plan status (partial/failed) in workspace cards and domain counts, not legacy pending (545)', async () => {
+  it('shows derived plan status (partial/failed) in workspace cards, not legacy pending (545)', async () => {
     const base = PLANS.plans[0];
     // Neutral titles: status words can only come from the badges.
     const plans: PlanList = {
@@ -390,11 +289,6 @@ describe('WorkspaceView', () => {
     // absent (stale cache payloads), never the preferred source.
     const cachedCard = screen.getByRole('button', { name: /cached-plan/i });
     expect(cachedCard.textContent).toContain('Pending');
-
-    // The Workspace domain card aggregates by the same display status.
-    expect(screen.getByText(/1 Partial/)).toBeInTheDocument();
-    expect(screen.getByText(/1 Failed/)).toBeInTheDocument();
-    expect(screen.getByText(/1 Pending/)).toBeInTheDocument();
   });
 
   it('shows direction metadata in workspace plan rows without changing their collapse flow', async () => {

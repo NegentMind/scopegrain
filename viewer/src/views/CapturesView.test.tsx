@@ -283,7 +283,7 @@ describe('CapturesView detail rendering', () => {
     });
     render(<TooltipProvider><CapturesView /></TooltipProvider>);
 
-    expect(await screen.findByText(/2\+ Captures/)).toBeInTheDocument();
+    expect(await screen.findByText(/2\+ Proposals/)).toBeInTheDocument();
   });
 
   it('shows valid captures together with the malformed note', async () => {
@@ -533,7 +533,7 @@ describe('CapturesView detail rendering', () => {
     expect(screen.queryByText('proved: 1')).not.toBeInTheDocument();
     // Singular header with exactly one loaded capture.
     expect(screen.getByText('1 Captura')).toBeInTheDocument();
-    expect(screen.queryByText('1 Capturas')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 Propuestas')).not.toBeInTheDocument();
     // The dead key is gone from both dictionaries (falls back to the key).
     expect(t('en', 'captures.ownership')).toBe('captures.ownership');
     expect(t('es', 'captures.ownership')).toBe('captures.ownership');

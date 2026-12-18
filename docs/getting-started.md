@@ -208,10 +208,9 @@ reales del proyecto (nunca los ejecuta sin aprobacion).
 node .\bin\scopegrain.mjs view --project .
 ```
 
-Dashboard web local (17 vistas, ES/EN) sobre loopback: tareas, planes
+Dashboard web local (18 vistas, ES/EN) sobre loopback: tareas, planes
 DAG, sesiones, aprobaciones, journal y salud del sistema. No muta
-estado salvo la edición del catálogo con --allow-write; el resto de
-mutaciones pasan por la CLI o las tools MCP.
+estado: las mutaciones pasan por la CLI o las tools MCP.
 
 ## 9. Siguientes lecturas
 

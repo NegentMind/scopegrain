@@ -1,24 +1,27 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  AlertTriangle,
   BookMarked,
   Camera,
   FileText,
   Flag,
   Gauge,
   Globe,
+  Grid2x2,
   Handshake,
   LayoutDashboard,
   ListChecks,
   ListTodo,
   Menu,
+  Monitor,
   MonitorCog,
+  Moon,
   Newspaper,
   ScrollText,
   Search,
   Share2,
   SquareKanban,
+  Sun,
   Timer,
   Workflow,
   Brain,
@@ -41,17 +44,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  setUnpersistedDraftRisky,
-  useUnpersistedDraftRisky,
-} from '@/components/DocPanel';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { api } from '@/lib/api';
 import { reloadAllApis } from '@/lib/useApi';
@@ -62,13 +55,15 @@ import {
   useT,
   type Locale,
 } from '@/lib/i18n';
+import { setTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 // Route-level code-splitting (549): each view loads as its own chunk on
-// first activation instead of shipping all 17 views in the initial
+// first activation instead of shipping all 18 views in the initial
 // bundle (870 kB single chunk before). Radix Tabs only mounts the active
 // panel, so a lazy view's chunk is fetched when its tab is first opened;
 // the Suspense fallback below covers that fetch. View modules keep their
 // named exports — only these import sites change.
 const WorkspaceView = lazy(() => import('@/views/WorkspaceView').then((m) => ({ default: m.WorkspaceView })));
+const DomainsView = lazy(() => import('@/views/DomainsView').then((m) => ({ default: m.DomainsView })));
 const TasksView = lazy(() => import('@/views/TasksView').then((m) => ({ default: m.TasksView })));
 const BoardView = lazy(() => import('@/views/BoardView').then((m) => ({ default: m.BoardView })));
 const PlansView = lazy(() => import('@/views/PlansView').then((m) => ({ default: m.PlansView })));
@@ -96,13 +91,14 @@ import { clearRoute, navigate, useHashRoute } from '@/lib/hashRoute';
 // below md, so this offset only ever applies to the unwrapped header.
 const HEADER_H_PX = 57;
 
-// Sidebar sections (ux-structure N2): 17 flat items exceed comfortable
+// Sidebar sections (ux-structure N2): 18 flat items exceed comfortable
 // scanning — group by concern. `section` keys resolve through
 // `nav.section.*` in the i18n dicts.
 const NAV_SECTIONS = ['work', 'log', 'system'] as const;
 
 const NAV = [
   { value: 'workspace', section: 'work', labelKey: 'nav.workspace', descKey: 'nav.workspace.desc', icon: LayoutDashboard, component: WorkspaceView },
+  { value: 'domains', section: 'work', labelKey: 'nav.domains', descKey: 'nav.domains.desc', icon: Grid2x2, component: DomainsView },
   { value: 'tasks', section: 'work', labelKey: 'nav.tasks', descKey: 'nav.tasks.desc', icon: ListTodo, component: TasksView },
   { value: 'board', section: 'work', labelKey: 'nav.board', descKey: 'nav.board.desc', icon: SquareKanban, component: BoardView },
   { value: 'plans', section: 'work', labelKey: 'nav.plans', descKey: 'nav.plans.desc', icon: Workflow, component: PlansView },
@@ -172,23 +168,13 @@ function useHealthPoll() {
   return { ok, stale };
 }
 
-function LocaleSelect({
-  onLocaleChange,
-}: {
-  // 711: App passes its guarded handler so a locale switch that would
-  // reset a memory-only dirty catalog draft arms confirmation first.
-  onLocaleChange?: (next: Locale) => void;
-}) {
+function LocaleSelect() {
   const locale = useLocale();
   const t = useT();
   return (
     <Select
       value={locale}
-      onValueChange={(v) => {
-        const next = v as Locale;
-        if (onLocaleChange) onLocaleChange(next);
-        else setLocale(next);
-      }}
+      onValueChange={(v) => setLocale(v as Locale)}
     >
       <SelectTrigger
         size="sm"
@@ -201,6 +187,32 @@ function LocaleSelect({
       <SelectContent align="end">
         <SelectItem value="es">Español</SelectItem>
         <SelectItem value="en">English</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+function ThemeSelect() {
+  const theme = useThemeChoice();
+  const t = useT();
+  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
+  return (
+    <Select
+      value={theme}
+      onValueChange={(v) => setTheme(v as ThemeChoice)}
+    >
+      <SelectTrigger
+        size="sm"
+        className="w-auto gap-1.5"
+        aria-label={t('app.theme')}
+      >
+        <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="end">
+        <SelectItem value="light">{t('app.theme.light')}</SelectItem>
+        <SelectItem value="dark">{t('app.theme.dark')}</SelectItem>
+        <SelectItem value="system">{t('app.theme.system')}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -291,45 +303,6 @@ export default function App() {
   // workspace (tasks/plans, no paginados) y pendientes acotados de
   // approvals (con '+' si la página viene truncada). Sin dato, sin insignia.
   const [navCounts, setNavCounts] = useState<Partial<Record<NavValue, string>>>({});
-
-  // 711: a dirty catalog draft storage refused to persist (496) lives
-  // only in the panel's memory. Switching view unmounts it and
-  // switching locale resets/remounts it, so both shell navigations
-  // arm the same two-step discard confirmation as the intra-view
-  // barrier instead of losing the text silently. Browser
-  // back/forward (hashchange) cannot be held back this way and stays
-  // named in the panel's persistent warning.
-  const riskyDraft = useUnpersistedDraftRisky();
-  const [pendingAppLeave, setPendingAppLeave] = useState<
-    | { type: 'view'; view: NavValue }
-    | { type: 'locale'; locale: Locale }
-    | null
-  >(null);
-  useEffect(() => {
-    if (!riskyDraft) setPendingAppLeave(null);
-  }, [riskyDraft]);
-  const requestView = (v: NavValue) => {
-    if (riskyDraft && v !== view) {
-      setPendingAppLeave({ type: 'view', view: v });
-      return;
-    }
-    navigate(v);
-  };
-  const requestLocale = (next: Locale) => {
-    if (riskyDraft && next !== locale) {
-      setPendingAppLeave({ type: 'locale', locale: next });
-      return;
-    }
-    setLocale(next);
-  };
-  const executePendingAppLeave = () => {
-    if (pendingAppLeave === null) return;
-    const pending = pendingAppLeave;
-    setPendingAppLeave(null);
-    setUnpersistedDraftRisky(false);
-    if (pending.type === 'view') navigate(pending.view);
-    else setLocale(pending.locale);
-  };
 
   // Move focus to the view heading after every route change (tab
   // activation or deep-link entry): the tab trigger that held focus is
@@ -465,7 +438,8 @@ export default function App() {
               className="mx-auto hidden w-full max-w-xs flex-1 lg:block"
             />
             <div className="ml-auto flex items-center gap-2">
-              <LocaleSelect onLocaleChange={requestLocale} />
+              <ThemeSelect />
+              <LocaleSelect />
               <Separator orientation="vertical" className="h-5" />
               <HealthBadge healthy={healthy} />
             </div>
@@ -482,38 +456,10 @@ export default function App() {
           </div>
         ) : null}
 
-        {pendingAppLeave ? (
-          <div className="mx-auto max-w-[88rem] px-4 pt-3">
-            <Alert variant="destructive">
-              <AlertTriangle />
-              <AlertTitle>{t('catalog.leaveDiscardTitle')}</AlertTitle>
-              <AlertDescription>{t('catalog.leaveDiscardDesc')}</AlertDescription>
-              <AlertAction>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={executePendingAppLeave}
-                >
-                  {t('catalog.confirmDiscard')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPendingAppLeave(null)}
-                >
-                  {t('catalog.keepEditing')}
-                </Button>
-              </AlertAction>
-            </Alert>
-          </div>
-        ) : null}
-
         <Tabs
           orientation="vertical"
           value={view}
-          onValueChange={(v) => requestView(v as NavValue)}
+          onValueChange={(v) => navigate(v as NavValue)}
           className="mx-auto max-w-[88rem] gap-0"
         >
           <aside className="hidden w-52 shrink-0 border-r md:block">
@@ -669,7 +615,7 @@ export default function App() {
                           aria-current={value === view ? 'page' : undefined}
                           className="justify-start gap-2.5 px-3 py-2 text-sm data-[current=page]:text-primary"
                           data-current={value === view ? 'page' : undefined}
-                          onClick={() => requestView(value)}
+                          onClick={() => navigate(value)}
                         >
                           <Icon className="h-4 w-4" aria-hidden />
                           {t(labelKey)}
@@ -707,7 +653,7 @@ export default function App() {
                     aria-current={value === view ? 'page' : undefined}
                     className="h-14 flex-1 flex-col gap-1 rounded-none text-xs data-[current=page]:text-primary"
                     data-current={value === view ? 'page' : undefined}
-                    onClick={() => requestView(value)}
+                    onClick={() => navigate(value)}
                   >
                     <Icon className="size-5" aria-hidden />
                     {t(item.labelKey)}

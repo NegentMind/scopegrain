@@ -1329,32 +1329,6 @@ export const api = {
     request<CatalogDocResponse>(
       `/api/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`
       + (locale ? `?locale=${encodeURIComponent(locale)}` : '')),
-  // Opt-in write channel: the API only accepts this when the server was
-  // started with --allow-write; otherwise it answers WRITE_DISABLED (403).
-  // expectedSha256 is the CAS token — the sha256 the GET returned. The
-  // PUT additionally carries the per-startup write token (BAJA-1),
-  // fetched same-origin just before saving (writes are rare and
-  // user-initiated, so no caching: a restarted server's fresh token is
-  // picked up on the next save).
-  catalogDocWrite: async (
-    kind: string,
-    id: string,
-    content: string,
-    expectedSha256: string,
-  ) => {
-    const { writeToken } = await request<{ writeToken: string }>(
-      '/api/write-token');
-    return request<CatalogDocWriteResponse>(
-      `/api/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Scopegrain-Write-Token': writeToken,
-        },
-        body: JSON.stringify({ content, expectedSha256 }),
-      });
-  },
   verify: () => request<VerifyResponse>('/api/verify'),
   vantadb: () => request<VantaDBResponse>('/api/vantadb'),
   workflow: () => request<WorkflowResponse>('/api/workflow'),
@@ -1535,8 +1509,8 @@ export interface CatalogDocResponse {
     id: string;
     path: string;
     sha256: string | null;
-    // True only when the API was started with --allow-write AND the entry
-    // is pinned (the client needs sha256 for the CAS write).
+    // The server still reports this (API unchanged); the viewer no longer
+    // edits documents, so it only reads the value for display/debugging.
     writable?: boolean;
     // Locale of the served body: 'en' = canonical projection (may be a
     // fallback), anything else = read-only resources/i18n/<locale>/ variant.
@@ -1547,14 +1521,6 @@ export interface CatalogDocResponse {
     updatedAt: string;
   } | null;
   entry?: { kind: string; id: string; path: string | null };
-}
-
-export interface CatalogDocWriteResponse {
-  kind: string;
-  id: string;
-  path: string;
-  sha256: string;
-  applied: boolean;
 }
 
 export interface VerifyCommand {

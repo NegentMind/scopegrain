@@ -75,16 +75,21 @@ const DICT: Record<Locale, Record<string, string>> = {
     'app.api.stale':
       'API is serving older code — restart `scopegrain view` to pick up the changes.',
     'app.locale': 'Language',
+    'app.theme': 'Theme',
+    'app.theme.light': 'Light',
+    'app.theme.dark': 'Dark',
+    'app.theme.system': 'System',
     'app.skip': 'Skip to content',
     'nav.section.work': 'Today',
     'nav.section.log': 'Log',
     'nav.section.system': 'System',
     'nav.workspace': 'Summary',
+    'nav.domains': 'Domains',
     'nav.tasks': 'Tasks',
     'nav.board': 'Board',
     'nav.journal': 'Journal',
     'nav.artifacts': 'Artifacts',
-    'nav.captures': 'Captures',
+    'nav.captures': 'Proposals',
     'nav.memory': 'Memory',
     'nav.goals': 'Goals',
     'nav.metrics': 'Metrics',
@@ -137,7 +142,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'artifacts.body': 'Body',
     'artifacts.data': 'Structured data',
     'artifacts.references': 'References',
-    'captures.title': 'Captures',
+    'captures.title': 'Proposals',
     'captures.titleSingular': 'Capture',
     'captures.allCategories': 'All categories',
     'captures.noCategoryMatch': 'No captures in this category.',
@@ -392,6 +397,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.desc': 'Integrity-checked inventory: commands, agents, skills, prompts, rules, references.',
     'catalog.filter': 'Filter by id or description…',
     'catalog.kindLabel': 'Resource kind',
+    'catalog.readOnlyHint':
+      'Read-only: to edit a resource, locate it with `scopegrain catalog show` and edit its file.',
     'catalog.empty': 'No entries in this kind.',
     'catalog.noMatch': 'No matches for this filter.',
     'catalog.filterLoadedOnly': 'The filter applies only to loaded entries; more matches may exist beyond this page.',
@@ -414,48 +421,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.dep.references': 'references',
     'catalog.dep.prompts': 'prompts',
     'catalog.dep.mcps': 'mcps',
-    'catalog.edit': 'Edit',
-    'catalog.save': 'Save',
-    'catalog.saving': 'Saving…',
-    'catalog.saved': 'Saved.',
-    'catalog.editArea': 'Catalog document editor',
-    'catalog.conflictTitle': 'Edit conflict',
-    'catalog.conflictDesc':
-      'The document changed on disk since it was loaded. Keep your draft '
-      + 'and re-base it on the latest version, or reload to discard it.',
-    'catalog.staleTitle': 'Unsaved draft from an older version',
-    'catalog.staleDesc':
-      'The document changed since this draft was written. Use your draft '
-      + 'on the current version, or discard it.',
-    'catalog.useStaleDraft': 'Use my draft on this version',
-    'catalog.discardStaleDraft': 'Discard this draft',
-    'catalog.reloadDoc': 'Reload document',
-    'catalog.discardDraft': 'Discard draft',
-    'catalog.unsavedChanges': 'Unsaved changes',
-    'catalog.confirmDiscard': 'Confirm discard',
-    'catalog.confirmReload': 'Reload and discard draft?',
-    'catalog.copyDraft': 'Copy draft',
-    'catalog.draftCopied': 'Draft copied to clipboard',
-    'catalog.confirmDiscardHint': 'Press the destructive button again to discard the draft.',
-    'catalog.draftRestored': 'Unsaved draft restored.',
-    'catalog.draftRebased': 'Draft kept — save to apply it on the latest version.',
-    'catalog.draftStorageUnavailable':
-      'Storage unavailable — this draft is kept only in memory and will not be kept between sessions. '
-      + 'Changing view or language asks first, but browser back/forward navigation can still lose it.',
-    'catalog.leaveDiscardTitle': 'Discard the unsaved draft?',
-    'catalog.leaveDiscardDesc':
-      'This draft cannot be stored, so leaving this panel will lose it. Confirm to discard it, or keep editing.',
-    'catalog.keepEditing': 'Keep editing',
-    'catalog.keepDraftReload': 'Reload latest and keep my draft',
-    'catalog.yourDraft': 'Your draft',
-    'catalog.baseVersion': 'Based on',
     'catalog.rules.title': 'Rules index',
     'catalog.rules.desc':
       'Lifecycle metadata hydrated from each rule file: status, origin, '
       + 'activation and enforcement. This index is read-only — proposals are reviewed '
-      + 'in the Captures inbox.',
-    'catalog.rules.openCaptures': 'Open Captures',
-    'catalog.rules.capturesHint': 'Rule proposals awaiting review live in Captures',
+      + 'in the Proposals inbox.',
+    'catalog.rules.openCaptures': 'Open Proposals',
+    'catalog.rules.capturesHint': 'Rule proposals awaiting review live in Proposals',
     'catalog.rules.status': 'Status',
     'catalog.rules.origin': 'Origin',
     'catalog.rules.activation': 'Activation',
@@ -493,14 +465,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnose configuration, journal and store health',
     'system.ownerDiff': 'diff project evidence against recorded decisions',
     'system.ownerStructure': 'build or check the persisted code index',
-    'system.ownerView': 'this dashboard (read-only unless catalog editing is enabled)',
+    'system.ownerView': 'this dashboard (read-only; edit catalog resources from the CLI)',
     'system.ownerVerify': 'whitelist, then run bounded verification commands',
     'system.ownerApproval': 'resolve pending human-in-the-loop approvals',
     'system.ownerBounds':
       'Nothing else writes without --apply; discovered commands never run; '
       + 'network, git push and host activation require explicit consent; '
-      + 'this dashboard only writes when catalog editing is explicitly enabled with --allow-write.',
-    'graph.dag': 'Dependency graph',
+      + 'this dashboard never writes: catalog editing lives in the CLI.',
+    'graph.dag': 'Dependency map',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
     'graph.context':
@@ -513,7 +485,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.legend.rel': 'typed relation',
     'graph.legend.blocks': 'blocks',
     'graph.empty': 'No dependencies or relations recorded yet.',
-    'graph.stagedDags': 'Dependency graph complete: {n} plan DAGs shown.',
+    'graph.stagedDags': 'Dependency map complete: {n} plan DAGs shown.',
     'graph.stagedFiles': 'File impact complete: {n} entries shown.',
     'graph.impact': 'File impact',
     'graph.impactDesc':
@@ -549,6 +521,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'viz.dagSummary': '{n} tasks, {m} dependencies',
     'nav.workspace.desc':
       'Today at a glance: open tasks by state, blocked work, pending approvals, health and recent activity.',
+    'nav.domains.desc':
+      'Every domain at a glance: compact status and shortcuts for each store.',
     'nav.tasks.desc':
       'All recorded tasks with their lifecycle state, contract and verification history.',
     'nav.board.desc':
@@ -793,7 +767,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.desc':
       'Create-only record operations: confirmed, prepared or abandoned.',
     'journal.recovery': 'Recovery receipt',
-    'nav.state': 'State',
+    'nav.state': 'Governance',
     'nav.state.desc':
       'Active task, governing constitution and reviewer checklists.',
     'active.title': 'Active task',
@@ -895,12 +869,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     'summary.recentActivity': 'Recent activity',
     'summary.noActivity': 'No recent activity recorded.',
     'summary.openNote': 'Open = not closed or abandoned.',
+    'summary.openVsTotal':
+      'The sidebar shows the recorded total ({total}); here only open tasks count ({open}): closed and abandoned are excluded.',
     'tasks.emptyHint': 'New tasks appear here as soon as they are recorded.',
     'board.emptyHint': 'Tasks appear here grouped by state once any are recorded.',
     'journal.emptyHint': 'Operations appear here once the workspace is enrolled and the first one commits.',
     'journal.pendingHint': 'Nothing waiting: the journal is up to date.',
     'memory.emptyHint': 'Entries appear here when a lesson, outcome or activity is recorded.',
-    'captures.emptyHint': 'Captures appear here once the first note is recorded.',
+    'captures.emptyHint': 'Proposals appear here once the first note is recorded.',
     'captures.noCategoryHint': 'Change the category filter above to see other captures.',
     'memory.log.lessons': 'Lessons',
     'memory.log.outcomes': 'Outcomes',
@@ -932,16 +908,21 @@ const DICT: Record<Locale, Record<string, string>> = {
     'app.api.stale':
       'La API sirve código antiguo — reinicia `scopegrain view` para recoger los cambios.',
     'app.locale': 'Idioma',
+    'app.theme': 'Tema',
+    'app.theme.light': 'Claro',
+    'app.theme.dark': 'Oscuro',
+    'app.theme.system': 'Sistema',
     'app.skip': 'Saltar al contenido',
     'nav.section.work': 'Hoy',
     'nav.section.log': 'Registro',
     'nav.section.system': 'Sistema',
     'nav.workspace': 'Resumen',
+    'nav.domains': 'Dominios',
     'nav.tasks': 'Tareas',
     'nav.board': 'Tablero',
     'nav.journal': 'Diario',
     'nav.artifacts': 'Artefactos',
-    'nav.captures': 'Capturas',
+    'nav.captures': 'Propuestas',
     'nav.memory': 'Memoria',
     'nav.goals': 'Metas',
     'nav.metrics': 'Métricas',
@@ -994,7 +975,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'artifacts.body': 'Cuerpo',
     'artifacts.data': 'Datos estructurados',
     'artifacts.references': 'Referencias',
-    'captures.title': 'Capturas',
+    'captures.title': 'Propuestas',
     'captures.titleSingular': 'Captura',
     'captures.allCategories': 'Todas las categorías',
     'captures.noCategoryMatch': 'Sin capturas en esta categoría.',
@@ -1249,6 +1230,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.desc': 'Inventario verificado: comandos, agentes, skills, prompts, reglas, referencias.',
     'catalog.filter': 'Filtrar por id o descripción…',
     'catalog.kindLabel': 'Tipo de recurso',
+    'catalog.readOnlyHint':
+      'Solo lectura: para editar, localiza el recurso con `scopegrain catalog show` y edita su archivo.',
     'catalog.empty': 'Sin entradas de este tipo.',
     'catalog.noMatch': 'Sin coincidencias para este filtro.',
     'catalog.filterLoadedOnly': 'El filtro se aplica solo a las entradas cargadas; puede haber más coincidencias fuera de esta página.',
@@ -1271,49 +1254,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.dep.references': 'referencias',
     'catalog.dep.prompts': 'prompts',
     'catalog.dep.mcps': 'mcps',
-    'catalog.edit': 'Editar',
-    'catalog.save': 'Guardar',
-    'catalog.saving': 'Guardando…',
-    'catalog.saved': 'Guardado.',
-    'catalog.editArea': 'Editor del documento del catálogo',
-    'catalog.conflictTitle': 'Conflicto de edición',
-    'catalog.conflictDesc':
-      'El documento cambió en disco desde que se cargó. Conserva tu '
-      + 'borrador y rebásalo sobre la última versión, o recarga para descartarlo.',
-    'catalog.staleTitle': 'Borrador sin guardar de una versión anterior',
-    'catalog.staleDesc':
-      'El documento cambió desde que se escribió este borrador. Úsalo '
-      + 'sobre la versión actual o descártalo.',
-    'catalog.useStaleDraft': 'Usar mi borrador en esta versión',
-    'catalog.discardStaleDraft': 'Descartar este borrador',
-    'catalog.reloadDoc': 'Recargar documento',
-    'catalog.discardDraft': 'Descartar borrador',
-    'catalog.unsavedChanges': 'Cambios sin guardar',
-    'catalog.confirmDiscard': 'Confirmar descarte',
-    'catalog.confirmReload': '¿Recargar y descartar el borrador?',
-    'catalog.copyDraft': 'Copiar borrador',
-    'catalog.draftCopied': 'Borrador copiado al portapapeles',
-    'catalog.confirmDiscardHint': 'Pulsa de nuevo el botón destructivo para descartar el borrador.',
-    'catalog.draftRestored': 'Borrador sin guardar restaurado.',
-    'catalog.draftRebased': 'Borrador conservado — guarda para aplicarlo sobre la última versión.',
-    'catalog.draftStorageUnavailable':
-      'Almacenamiento no disponible — este borrador se conserva solo en memoria y no se guardará entre sesiones. '
-      + 'Cambiar de vista o de idioma pide confirmación antes, pero la navegación atrás/adelante del navegador aún puede perderlo.',
-    'catalog.leaveDiscardTitle': '¿Descartar el borrador sin guardar?',
-    'catalog.leaveDiscardDesc':
-      'Este borrador no se puede guardar, así que salir de este panel lo perderá. Confirma para descartarlo o sigue editando.',
-    'catalog.keepEditing': 'Seguir editando',
-    'catalog.keepDraftReload': 'Recargar la última versión y conservar mi borrador',
-    'catalog.yourDraft': 'Tu borrador',
-    'catalog.baseVersion': 'Basado en',
     'catalog.rules.title': 'Índice de reglas',
     'catalog.rules.desc':
       'Metadatos de ciclo de vida hidratados desde cada archivo de regla: '
       + 'estado, origen, activación y aplicación. Este índice es de solo lectura — las '
-      + 'propuestas se revisan en la bandeja de Capturas.',
-    'catalog.rules.openCaptures': 'Abrir Capturas',
+      + 'propuestas se revisan en la bandeja de Propuestas.',
+    'catalog.rules.openCaptures': 'Abrir Propuestas',
     'catalog.rules.capturesHint':
-      'Las propuestas de regla pendientes de revisión viven en Capturas',
+      'Las propuestas de regla pendientes de revisión viven en Propuestas',
     'catalog.rules.status': 'Estado',
     'catalog.rules.origin': 'Origen',
     'catalog.rules.activation': 'Activación',
@@ -1351,14 +1299,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnosticar configuración, journal y stores',
     'system.ownerDiff': 'comparar la evidencia con las decisiones registradas',
     'system.ownerStructure': 'construir o revisar el índice de código',
-    'system.ownerView': 'este panel (de solo lectura salvo que se habilite la edición del catálogo)',
+    'system.ownerView': 'este panel (de solo lectura; el catálogo se edita desde la CLI)',
     'system.ownerVerify': 'aprobar y ejecutar verificación acotada',
     'system.ownerApproval': 'resolver aprobaciones humanas pendientes',
     'system.ownerBounds':
       'Nada más escribe sin --apply; los comandos descubiertos nunca se '
       + 'ejecutan; la red, git push y la activación de hosts requieren '
-      + 'consentimiento explícito; este panel solo escribe cuando la edición del catálogo se habilita explícitamente con --allow-write.',
-    'graph.dag': 'Grafo de dependencias',
+      + 'consentimiento explícito; este panel nunca escribe: la edición del catálogo vive en la CLI.',
+    'graph.dag': 'Mapa de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',
     'graph.context':
@@ -1371,7 +1319,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.legend.rel': 'relación tipada',
     'graph.legend.blocks': 'bloquea',
     'graph.empty': 'Sin dependencias ni relaciones registradas aún.',
-    'graph.stagedDags': 'Grafo de dependencias completo: {n} DAGs de plan mostrados.',
+    'graph.stagedDags': 'Mapa de dependencias completo: {n} DAGs de plan mostrados.',
     'graph.stagedFiles': 'Impacto de archivos completo: {n} entradas mostradas.',
     'graph.impact': 'Impacto de archivos',
     'graph.impactDesc':
@@ -1408,6 +1356,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'viz.dagSummary': '{n} tareas, {m} dependencias',
     'nav.workspace.desc':
       'El día de un vistazo: tareas abiertas por estado, trabajo bloqueado, aprobaciones pendientes, salud y actividad reciente.',
+    'nav.domains.desc':
+      'Cada dominio de un vistazo: estado compacto y accesos directos a cada almacén.',
     'nav.tasks.desc':
       'Todas las tareas registradas con su estado, contrato e historial de verificación.',
     'nav.board.desc':
@@ -1652,7 +1602,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.desc':
       'Operaciones de registro de solo creación: confirmadas, preparadas o abandonadas.',
     'journal.recovery': 'Recibo de recuperación',
-    'nav.state': 'Estado',
+    'nav.state': 'Gobierno',
     'nav.state.desc':
       'Tarea activa, constitución rectora y listas de verificación del revisor.',
     'active.title': 'Tarea activa',
@@ -1754,12 +1704,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     'summary.recentActivity': 'Actividad reciente',
     'summary.noActivity': 'Sin actividad reciente registrada.',
     'summary.openNote': 'Abiertas = no cerradas ni abandonadas.',
+    'summary.openVsTotal':
+      'El lateral muestra el total registrado ({total}); aquí cuentan solo las abiertas ({open}): las cerradas y abandonadas no.',
     'tasks.emptyHint': 'Las tareas nuevas aparecerán aquí en cuanto se registren.',
     'board.emptyHint': 'Las tareas aparecerán aquí agrupadas por estado en cuanto se registre alguna.',
     'journal.emptyHint': 'Las operaciones aparecerán aquí cuando el espacio de trabajo esté inscrito y se confirme la primera.',
     'journal.pendingHint': 'Nada pendiente: el diario está al día.',
     'memory.emptyHint': 'Las entradas aparecerán aquí cuando se registre una lección, un resultado o una actividad.',
-    'captures.emptyHint': 'Las capturas aparecerán aquí cuando se registre la primera nota.',
+    'captures.emptyHint': 'Las propuestas aparecerán aquí cuando se registre la primera nota.',
     'captures.noCategoryHint': 'Cambia el filtro de categoría de arriba para ver otras capturas.',
     'memory.log.lessons': 'Lecciones',
     'memory.log.outcomes': 'Resultados',
