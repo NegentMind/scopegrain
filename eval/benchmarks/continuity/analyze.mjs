@@ -9,7 +9,7 @@
 //
 // No superiority claim is ever emitted. A delta is reported with its
 // interval and a posture: when the interval crosses zero the posture is
-// 'no-claim' by rule (docs/benchmarks.md), and even an interval that excludes
+// 'no-claim' by rule (eval/benchmarks/README.md), and even an interval that excludes
 // zero is only 'candidate' for the owner, never a published claim.
 //
 // Output is deterministic: scenarios and keys are sorted, the PRNG is seeded

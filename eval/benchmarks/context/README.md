@@ -66,6 +66,13 @@ A trimmed index is reported as trimmed - never as if the profile were small.
   rest of the catalog is on demand).
 - A warning is a measurement result to discuss, not a failure to suppress.
 
+## Recorded result
+
+`results.json` is the versioned raw output of `measure.mjs --project .` on
+this repository (regenerate with the same command; never edit it by hand).
+It records the ceilings, the per-profile index figures and the packet
+sections so the prose in `docs/verification.md` is backed by an artifact.
+
 ## Limits
 
 - `estimatedTokens` is a heuristic (UTF-8 bytes / 4), not the provider's

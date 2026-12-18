@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "audit": "B4-evidence",
+  "source": ".scopegrain/tasks/*.json",
+  "readOnly": true,
+  "context": {
+    "available": true,
+    "reason": null
+  },
+  "tasks": {
+    "total": 822,
+    "readable": 822,
+    "malformed": []
+  },
+  "verification": {
+    "tasksWithVerification": 632,
+    "tasksWithoutVerification": 190,
+    "checks": 1110,
+    "checksWithVerifyRun": 20,
+    "checksWithoutVerifyRun": 1090,
+    "binding": {
+      "bound": 20,
+      "invalid": 0,
+      "notAttempted": 0
+    },
+    "boundOfChecks": 0.018018018018018018,
+    "boundOfReferences": 1,
+    "invalidReferences": []
+  },
+  "review": {
+    "tasksWithReview": 632,
+    "tasksWithoutReview": 190,
+    "registered": 417,
+    "legacy": 215,
+    "other": 0,
+    "registeredOfReviews": 0.6598101265822784
+  }
+}

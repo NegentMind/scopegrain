@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "B5-context-efficiency",
+  "ceilings": {
+    "intakeTokens": 5000,
+    "indexTokens": 16000
+  },
+  "estimator": "utf8-bytes/4",
+  "index": {
+    "source": "resources/manifest.json",
+    "catalog": {
+      "entries": 168,
+      "aliases": 36
+    },
+    "estimator": "utf8-bytes/4",
+    "profiles": [
+      {
+        "profile": "minimal",
+        "unbounded": {
+          "entries": 17,
+          "estimatedTokens": 1396,
+          "byKind": {
+            "mcp": {
+              "entries": 1,
+              "estimatedTokens": 74
+            },
+            "profile": {
+              "entries": 1,
+              "estimatedTokens": 94
+            },
+            "reference": {
+              "entries": 2,
+              "estimatedTokens": 146
+            },
+            "rule": {
+              "entries": 9,
+              "estimatedTokens": 642
+            },
+            "skill": {
+              "entries": 4,
+              "estimatedTokens": 361
+            }
+          },
+          "aliases": 1,
+          "overCeiling": false
+        },
+        "bounded": {
+          "requestedTokens": 16000,
+          "entries": 17,
+          "keptOf": 17,
+          "truncated": false,
+          "estimatedTokens": 1396,
+          "selectionEstimate": 1396,
+          "withinBudget": true
+        },
+        "bodies": {
+          "bytes": 98712,
+          "onDemand": true
+        }
+      },
+      {
+        "profile": "core",
+        "unbounded": {
+          "entries": 115,
+          "estimatedTokens": 13717,
+          "byKind": {
+            "agent": {
+              "entries": 8,
+              "estimatedTokens": 565
+            },
+            "command": {
+              "entries": 14,
+              "estimatedTokens": 3495
+            },
+            "mcp": {
+              "entries": 1,
+              "estimatedTokens": 74
+            },
+            "profile": {
+              "entries": 1,
+              "estimatedTokens": 94
+            },
+            "prompt": {
+              "entries": 14,
+              "estimatedTokens": 1165
+            },
+            "reference": {
+              "entries": 29,
+              "estimatedTokens": 2635
+            },
+            "rule": {
+              "entries": 14,
+              "estimatedTokens": 1064
+            },
+            "skill": {
+              "entries": 34,
+              "estimatedTokens": 2908
+            }
+          },
+          "aliases": 914,
+          "overCeiling": false
+        },
+        "bounded": {
+          "requestedTokens": 16000,
+          "entries": 115,
+          "keptOf": 115,
+          "truncated": false,
+          "estimatedTokens": 13717,
+          "selectionEstimate": 13717,
+          "withinBudget": true
+        },
+        "bodies": {
+          "bytes": 983759,
+          "onDemand": true
+        }
+      },
+      {
+        "profile": "full",
+        "unbounded": {
+          "entries": 168,
+          "estimatedTokens": 19786,
+          "byKind": {
+            "agent": {
+              "entries": 15,
+              "estimatedTokens": 1091
+            },
+            "command": {
+              "entries": 21,
+              "estimatedTokens": 5122
+            },
+            "mcp": {
+              "entries": 1,
+              "estimatedTokens": 74
+            },
+            "profile": {
+              "entries": 5,
+              "estimatedTokens": 468
+            },
+            "prompt": {
+              "entries": 14,
+              "estimatedTokens": 1165
+            },
+            "reference": {
+              "entries": 42,
+              "estimatedTokens": 3761
+            },
+            "rule": {
+              "entries": 26,
+              "estimatedTokens": 1914
+            },
+            "skill": {
+              "entries": 44,
+              "estimatedTokens": 3766
+            }
+          },
+          "aliases": 1266,
+          "overCeiling": true
+        },
+        "bounded": {
+          "requestedTokens": 16000,
+          "entries": 124,
+          "keptOf": 168,
+          "truncated": true,
+          "estimatedTokens": 15911,
+          "selectionEstimate": 15911,
+          "withinBudget": true
+        },
+        "bodies": {
+          "bytes": 1341385,
+          "onDemand": true
+        }
+      }
+    ],
+    "warnings": [
+      "full: index exceeds indexTokens=16000: 19786 estTok"
+    ]
+  },
+  "packet": {
+    "estimator": "utf8-bytes/4",
+    "requestedBudgetTokens": 5000,
+    "profiles": [
+      {
+        "profile": "minimal",
+        "estimatedTokens": 6116,
+        "overCeiling": true,
+        "sections": {
+          "activeTask": 1,
+          "activity": 3306,
+          "catalogBudget": 138,
+          "config": 7,
+          "generatedAt": 7,
+          "goals": 69,
+          "goalsTruncated": 2,
+          "instructions": 8,
+          "intake": 4,
+          "locale": 1,
+          "methodology": 4,
+          "pendingJournalError": 1,
+          "pendingJournalOperations": 1,
+          "progress": 816,
+          "project": 16,
+          "savepoint": 1,
+          "schemaVersion": 1,
+          "sessions": 125,
+          "structure": 102,
+          "tasks": 560,
+          "tokenEstimate": 489,
+          "userContext": 353,
+          "vantadb": 12,
+          "warnings": 1,
+          "workspace": 12
+        },
+        "catalogBudget": {
+          "entries": {
+            "total": 17,
+            "kept": 17,
+            "truncated": false
+          },
+          "index": {
+            "estimatedTokens": 1396,
+            "requestedTokens": 16000,
+            "estimator": "utf8-bytes/4",
+            "basis": "projected-catalog-index",
+            "withinBudget": true
+          },
+          "bodies": {
+            "bytes": 98712,
+            "onDemand": true
+          },
+          "byKind": {
+            "mcp": {
+              "total": 1,
+              "kept": 1,
+              "bytes": 486
+            },
+            "profile": {
+              "total": 1,
+              "kept": 1,
+              "bytes": 1053
+            },
+            "reference": {
+              "total": 2,
+              "kept": 2,
+              "bytes": 12386
+            },
+            "rule": {
+              "total": 9,
+              "kept": 9,
+              "bytes": 35219
+            },
+            "skill": {
+              "total": 4,
+              "kept": 4,
+              "bytes": 49568
+            }
+          },
+          "warnings": []
+        }
+      },
+      {
+        "profile": "core",
+        "estimatedTokens": 6161,
+        "overCeiling": true,
+        "sections": {
+          "activeTask": 1,
+          "activity": 3306,
+          "catalogBudget": 183,
+          "config": 7,
+          "generatedAt": 7,
+          "goals": 69,
+          "goalsTruncated": 2,
+          "instructions": 8,
+          "intake": 4,
+          "locale": 1,
+          "methodology": 4,
+          "pendingJournalError": 1,
+          "pendingJournalOperations": 1,
+          "progress": 816,
+          "project": 16,
+          "savepoint": 1,
+          "schemaVersion": 1,
+          "sessions": 125,
+          "structure": 102,
+          "tasks": 560,
+          "tokenEstimate": 489,
+          "userContext": 353,
+          "vantadb": 12,
+          "warnings": 1,
+          "workspace": 12
+        },
+        "catalogBudget": {
+          "entries": {
+            "total": 115,
+            "kept": 115,
+            "truncated": false
+          },
+          "index": {
+            "estimatedTokens": 13717,
+            "requestedTokens": 16000,
+            "estimator": "utf8-bytes/4",
+            "basis": "projected-catalog-index",
+            "withinBudget": true
+          },
+          "bodies": {
+            "bytes": 983752,
+            "onDemand": true
+          },
+          "byKind": {
+            "agent": {
+              "total": 8,
+              "kept": 8,
+              "bytes": 79016
+            },
+            "command": {
+              "total": 14,
+              "kept": 14,
+              "bytes": 91214
+            },
+            "mcp": {
+              "total": 1,
+              "kept": 1,
+              "bytes": 486
+            },
+            "profile": {
+              "total": 1,
+              "kept": 1,
+              "bytes": 1053
+            },
+            "prompt": {
+              "total": 14,
+              "kept": 14,
+              "bytes": 112775
+            },
+            "reference": {
+              "total": 29,
+              "kept": 29,
+              "bytes": 250406
+            },
+            "rule": {
+              "total": 14,
+              "kept": 14,
+              "bytes": 65833
+            },
+            "skill": {
+              "total": 34,
+              "kept": 34,
+              "bytes": 382969
+            }
+          },
+          "warnings": []
+        }
+      },
+      {
+        "profile": "full",
+        "estimatedTokens": 6227,
+        "overCeiling": true,
+        "sections": {
+          "activeTask": 1,
+          "activity": 3306,
+          "catalogBudget": 249,
+          "config": 7,
+          "generatedAt": 7,
+          "goals": 69,
+          "goalsTruncated": 2,
+          "instructions": 8,
+          "intake": 4,
+          "locale": 1,
+          "methodology": 4,
+          "pendingJournalError": 1,
+          "pendingJournalOperations": 1,
+          "progress": 816,
+          "project": 16,
+          "savepoint": 1,
+          "schemaVersion": 1,
+          "sessions": 125,
+          "structure": 102,
+          "tasks": 560,
+          "tokenEstimate": 489,
+          "userContext": 353,
+          "vantadb": 12,
+          "warnings": 1,
+          "workspace": 12
+        },
+        "catalogBudget": {
+          "entries": {
+            "total": 168,
+            "kept": 124,
+            "truncated": true
+          },
+          "index": {
+            "estimatedTokens": 15911,
+            "requestedTokens": 16000,
+            "estimator": "utf8-bytes/4",
+            "basis": "projected-catalog-index",
+            "withinBudget": true
+          },
+          "bodies": {
+            "bytes": 1341101,
+            "onDemand": true
+          },
+          "byKind": {
+            "agent": {
+              "total": 15,
+              "kept": 15,
+              "bytes": 137991
+            },
+            "command": {
+              "total": 21,
+              "kept": 21,
+              "bytes": 124748
+            },
+            "mcp": {
+              "total": 1,
+              "kept": 1,
+              "bytes": 486
+            },
+            "profile": {
+              "total": 5,
+              "kept": 1,
+              "bytes": 1053
+            },
+            "prompt": {
+              "total": 14,
+              "kept": 14,
+              "bytes": 112775
+            },
+            "reference": {
+              "total": 42,
+              "kept": 29,
+              "bytes": 250406
+            },
+            "rule": {
+              "total": 26,
+              "kept": 13,
+              "bytes": 61287
+            },
+            "skill": {
+              "total": 44,
+              "kept": 30,
+              "bytes": 344944
+            }
+          },
+          "warnings": [
+            "catalog selection truncated for budgetTokens=16000: kept 124 of 168 entries (15911 estTok projected index, estimator utf8-bytes/4); dropped 44 entries (3891 estTok); 1341101 B of resource bodies stay available on demand"
+          ]
+        }
+      }
+    ],
+    "warnings": [
+      "minimal: packet exceeds intakeTokens=5000: 6116 estTok",
+      "core: packet exceeds intakeTokens=5000: 6161 estTok",
+      "full: packet exceeds intakeTokens=5000: 6227 estTok"
+    ]
+  },
+  "warnings": [
+    "full: index exceeds indexTokens=16000: 19786 estTok",
+    "minimal: packet exceeds intakeTokens=5000: 6116 estTok",
+    "core: packet exceeds intakeTokens=5000: 6161 estTok",
+    "full: packet exceeds intakeTokens=5000: 6227 estTok"
+  ]
+}

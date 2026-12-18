@@ -45,6 +45,10 @@ the baseline arm only the fixture files and the agent's own files persisted.
 - One scenario, one repetition, one model: no outcome claim, and the
   token/rework deltas are anecdotal.
 - Rework is a lower bound extracted from tool events in one NDJSON shape.
+- The protected `acceptance.mjs` is visible from segment 1 in both arms and
+  states the hidden rule in a comment, so the rule is recoverable without
+  resuming session-1 state: continuity is only partially measured until the
+  corpus hides it (declared after review; see README "Known limit").
 - The pilot ran the whole scenario in both arms; a harder scenario or a
   weaker model is where a continuity failure would show (B1's condition).
 - Self-run on one machine, no independent review.

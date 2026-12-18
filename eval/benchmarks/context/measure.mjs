@@ -29,7 +29,7 @@ import { estimateJson, estimateTokens } from '../../../src/core/tokens.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '../../..');
 
-// Decided ceilings (docs/benchmarks.md): an intake packet should stay under
+// Decided ceilings (eval/benchmarks/README.md): an intake packet should stay under
 // 5000 estTok and an eager index under 16000. They are advisory thresholds.
 export const CEILINGS = Object.freeze({
   intakeTokens: 5000,

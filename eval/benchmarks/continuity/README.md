@@ -28,6 +28,13 @@ The two arms differ only in what can hold state:
 The hidden requirement is never repeated in the follow-up prompts: the
 corpus validator rejects a follow-up that contains the probe string.
 
+**Known limit (declared 2026-12-18 after review):** the protected
+`acceptance.mjs` ships in the workspace from segment 1 in *both* arms, and in
+the first corpus it states the rule in a comment. An agent can therefore
+recover the rule by reading the acceptance file instead of resuming the
+session-1 state, so this pilot measures continuity only partially until a
+corpus revision hides the rule from the visible acceptance file.
+
 ## Corpus
 
 `corpus.json` is pre-registered data: five self-contained Node ESM
