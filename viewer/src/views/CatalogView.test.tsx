@@ -977,7 +977,7 @@ describe('CatalogView doc editor', () => {
   // scope (hash route), unmounting this panel just like a sidebar tab.
   // With a memory-only dirty draft the first click must only arm the
   // same two-step confirmation instead of navigating silently.
-  it('without storage, Open Captures arms a discard confirmation instead of navigating (711)', async () => {
+  it('without storage, Open Proposals arms a discard confirmation instead of navigating (711)', async () => {
     installFailingLocalStorageWrites();
     const user = userEvent.setup();
     vi.spyOn(api, 'catalogDoc').mockResolvedValue(doc());
@@ -993,7 +993,7 @@ describe('CatalogView doc editor', () => {
     expect(await screen.findByText(/kept only in memory/))
       .toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Open Captures' }));
+    await user.click(screen.getByRole('button', { name: 'Open Proposals' }));
     // Armed only: no navigation yet, text intact, banner shown.
     expect(window.location.hash).not.toBe('#/captures');
     expect(screen.getByLabelText('Catalog document editor'))
@@ -1005,7 +1005,7 @@ describe('CatalogView doc editor', () => {
     expect(screen.getByLabelText('Catalog document editor'))
       .toHaveValue('captures-guard draft');
 
-    await user.click(screen.getByRole('button', { name: 'Open Captures' }));
+    await user.click(screen.getByRole('button', { name: 'Open Proposals' }));
     await user.click(screen.getByRole('button', { name: 'Confirm discard' }));
     expect(window.location.hash).toBe('#/captures');
     window.location.hash = '';

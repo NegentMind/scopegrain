@@ -89,6 +89,17 @@ describe('redesign labels (slice 1)', () => {
     expect(t('en', 'workspace.storeCounts')).toBe('Store snapshot');
   });
 
+  it('ships the glossary view names (Estado→Gobierno, Capturas→Propuestas, grafo→Mapa)', () => {
+    expect(t('es', 'nav.state')).toBe('Gobierno');
+    expect(t('en', 'nav.state')).toBe('Governance');
+    expect(t('es', 'nav.captures')).toBe('Propuestas');
+    expect(t('en', 'nav.captures')).toBe('Proposals');
+    expect(t('es', 'nav.graph')).toBe('Mapa');
+    expect(t('es', 'graph.dag')).toBe('Mapa de dependencias');
+    // The lifecycle state of a task/plan keeps its own name.
+    expect(t('es', 'common.state')).toBe('Estado');
+  });
+
   it('never truncates the API pill to a bare api…', () => {
     expect(t('en', 'app.api.unknown')).not.toBe('api…');
     expect(t('es', 'app.api.unknown')).not.toBe('api…');

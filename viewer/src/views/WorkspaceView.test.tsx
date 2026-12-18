@@ -259,8 +259,8 @@ describe('WorkspaceView', () => {
     expect(screen.getByText('Domain overview')).toBeInTheDocument();
 
     for (const label of [
-      'Tasks', 'Plans', 'Goals', 'State', 'Sessions', 'Approvals',
-      'Journal', 'Artifacts', 'Captures', 'Memory', 'Reports',
+      'Tasks', 'Plans', 'Goals', 'Governance', 'Sessions', 'Approvals',
+      'Journal', 'Artifacts', 'Proposals', 'Memory', 'Reports',
       'Map', 'Metrics', 'Catalog', 'System',
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);

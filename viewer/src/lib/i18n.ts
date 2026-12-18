@@ -88,7 +88,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.board': 'Board',
     'nav.journal': 'Journal',
     'nav.artifacts': 'Artifacts',
-    'nav.captures': 'Captures',
+    'nav.captures': 'Proposals',
     'nav.memory': 'Memory',
     'nav.goals': 'Goals',
     'nav.metrics': 'Metrics',
@@ -141,7 +141,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'artifacts.body': 'Body',
     'artifacts.data': 'Structured data',
     'artifacts.references': 'References',
-    'captures.title': 'Captures',
+    'captures.title': 'Proposals',
     'captures.titleSingular': 'Capture',
     'captures.allCategories': 'All categories',
     'captures.noCategoryMatch': 'No captures in this category.',
@@ -457,9 +457,9 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.rules.desc':
       'Lifecycle metadata hydrated from each rule file: status, origin, '
       + 'activation and enforcement. This index is read-only — proposals are reviewed '
-      + 'in the Captures inbox.',
-    'catalog.rules.openCaptures': 'Open Captures',
-    'catalog.rules.capturesHint': 'Rule proposals awaiting review live in Captures',
+      + 'in the Proposals inbox.',
+    'catalog.rules.openCaptures': 'Open Proposals',
+    'catalog.rules.capturesHint': 'Rule proposals awaiting review live in Proposals',
     'catalog.rules.status': 'Status',
     'catalog.rules.origin': 'Origin',
     'catalog.rules.activation': 'Activation',
@@ -504,7 +504,7 @@ const DICT: Record<Locale, Record<string, string>> = {
       'Nothing else writes without --apply; discovered commands never run; '
       + 'network, git push and host activation require explicit consent; '
       + 'this dashboard only writes when catalog editing is explicitly enabled with --allow-write.',
-    'graph.dag': 'Dependency graph',
+    'graph.dag': 'Dependency map',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
     'graph.context':
@@ -517,7 +517,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.legend.rel': 'typed relation',
     'graph.legend.blocks': 'blocks',
     'graph.empty': 'No dependencies or relations recorded yet.',
-    'graph.stagedDags': 'Dependency graph complete: {n} plan DAGs shown.',
+    'graph.stagedDags': 'Dependency map complete: {n} plan DAGs shown.',
     'graph.stagedFiles': 'File impact complete: {n} entries shown.',
     'graph.impact': 'File impact',
     'graph.impactDesc':
@@ -797,7 +797,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.desc':
       'Create-only record operations: confirmed, prepared or abandoned.',
     'journal.recovery': 'Recovery receipt',
-    'nav.state': 'State',
+    'nav.state': 'Governance',
     'nav.state.desc':
       'Active task, governing constitution and reviewer checklists.',
     'active.title': 'Active task',
@@ -904,7 +904,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.emptyHint': 'Operations appear here once the workspace is enrolled and the first one commits.',
     'journal.pendingHint': 'Nothing waiting: the journal is up to date.',
     'memory.emptyHint': 'Entries appear here when a lesson, outcome or activity is recorded.',
-    'captures.emptyHint': 'Captures appear here once the first note is recorded.',
+    'captures.emptyHint': 'Proposals appear here once the first note is recorded.',
     'captures.noCategoryHint': 'Change the category filter above to see other captures.',
     'memory.log.lessons': 'Lessons',
     'memory.log.outcomes': 'Outcomes',
@@ -949,7 +949,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.board': 'Tablero',
     'nav.journal': 'Diario',
     'nav.artifacts': 'Artefactos',
-    'nav.captures': 'Capturas',
+    'nav.captures': 'Propuestas',
     'nav.memory': 'Memoria',
     'nav.goals': 'Metas',
     'nav.metrics': 'Métricas',
@@ -1002,7 +1002,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'artifacts.body': 'Cuerpo',
     'artifacts.data': 'Datos estructurados',
     'artifacts.references': 'Referencias',
-    'captures.title': 'Capturas',
+    'captures.title': 'Propuestas',
     'captures.titleSingular': 'Captura',
     'captures.allCategories': 'Todas las categorías',
     'captures.noCategoryMatch': 'Sin capturas en esta categoría.',
@@ -1318,10 +1318,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.rules.desc':
       'Metadatos de ciclo de vida hidratados desde cada archivo de regla: '
       + 'estado, origen, activación y aplicación. Este índice es de solo lectura — las '
-      + 'propuestas se revisan en la bandeja de Capturas.',
-    'catalog.rules.openCaptures': 'Abrir Capturas',
+      + 'propuestas se revisan en la bandeja de Propuestas.',
+    'catalog.rules.openCaptures': 'Abrir Propuestas',
     'catalog.rules.capturesHint':
-      'Las propuestas de regla pendientes de revisión viven en Capturas',
+      'Las propuestas de regla pendientes de revisión viven en Propuestas',
     'catalog.rules.status': 'Estado',
     'catalog.rules.origin': 'Origen',
     'catalog.rules.activation': 'Activación',
@@ -1366,7 +1366,7 @@ const DICT: Record<Locale, Record<string, string>> = {
       'Nada más escribe sin --apply; los comandos descubiertos nunca se '
       + 'ejecutan; la red, git push y la activación de hosts requieren '
       + 'consentimiento explícito; este panel solo escribe cuando la edición del catálogo se habilita explícitamente con --allow-write.',
-    'graph.dag': 'Grafo de dependencias',
+    'graph.dag': 'Mapa de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',
     'graph.context':
@@ -1379,7 +1379,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'graph.legend.rel': 'relación tipada',
     'graph.legend.blocks': 'bloquea',
     'graph.empty': 'Sin dependencias ni relaciones registradas aún.',
-    'graph.stagedDags': 'Grafo de dependencias completo: {n} DAGs de plan mostrados.',
+    'graph.stagedDags': 'Mapa de dependencias completo: {n} DAGs de plan mostrados.',
     'graph.stagedFiles': 'Impacto de archivos completo: {n} entradas mostradas.',
     'graph.impact': 'Impacto de archivos',
     'graph.impactDesc':
@@ -1660,7 +1660,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.desc':
       'Operaciones de registro de solo creación: confirmadas, preparadas o abandonadas.',
     'journal.recovery': 'Recibo de recuperación',
-    'nav.state': 'Estado',
+    'nav.state': 'Gobierno',
     'nav.state.desc':
       'Tarea activa, constitución rectora y listas de verificación del revisor.',
     'active.title': 'Tarea activa',
@@ -1767,7 +1767,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'journal.emptyHint': 'Las operaciones aparecerán aquí cuando el espacio de trabajo esté inscrito y se confirme la primera.',
     'journal.pendingHint': 'Nada pendiente: el diario está al día.',
     'memory.emptyHint': 'Las entradas aparecerán aquí cuando se registre una lección, un resultado o una actividad.',
-    'captures.emptyHint': 'Las capturas aparecerán aquí cuando se registre la primera nota.',
+    'captures.emptyHint': 'Las propuestas aparecerán aquí cuando se registre la primera nota.',
     'captures.noCategoryHint': 'Cambia el filtro de categoría de arriba para ver otras capturas.',
     'memory.log.lessons': 'Lecciones',
     'memory.log.outcomes': 'Resultados',
