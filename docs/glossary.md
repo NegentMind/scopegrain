@@ -4,10 +4,10 @@ Un término canónico por concepto. Este glosario fija cómo se nombran los
 conceptos en la documentación, el CLI y el viewer: cuando un concepto
 tiene varios nombres en uso, aquí se declara cuál es canónico y cuáles
 son alias históricos o traducciones. Es un glosario documental: **no
-renombra código ni etiquetas de la interfaz**. Los renombres propuestos
-del viewer (Estado→Gobierno, Capturas→Propuestas, grafo→Mapa) se anotan
-como pendientes y se aplican, si se aprueban, en su propia tarea usando
-este documento como fuente.
+renombra código**. Los renombres del viewer (Estado→Gobierno,
+Capturas→Propuestas, grafo→Mapa) fueron aprobados por el owner y ya se
+aplicaron a las etiquetas visibles (2026-12-18); este documento sigue
+siendo la fuente que fija los términos canónicos.
 
 | Concepto | Término canónico | Alias y nombres en uso | Regla |
 |---|---|---|---|
@@ -32,5 +32,4 @@ este documento como fuente.
   comando; su traducción es prosa, no un término.
 - «Captura» sin cualificar nunca significa una imagen; para la imagen se
   escribe «captura de pantalla».
-- Este glosario no cambia etiquetas visibles: la UI sigue mostrando
-  «Estado» y «Capturas» hasta que el renombre se apruebe y ejecute.
+- «Estado» queda para el ciclo de vida de tarea/plan; la vista de gobierno de la sesión activa es «Gobierno» y la bandeja de notas tipadas es «Propuestas» (aplicado en la UI el 2026-12-18).

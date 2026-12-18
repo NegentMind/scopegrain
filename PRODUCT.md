@@ -18,4 +18,4 @@ Principios:
 - Honestidad de datos: todo contador visible sale de la API real; estados vacíos, de carga y de error se declaran, nunca se inventan cifras.
 - El viewer nunca escribe fuera de lo que la API permite; la confirmación de acciones está en la propia tarea.
 
-Supuestos declarados (entrevista 2026-12-16): rediseño completo del viewer (17 vistas) en modo *Operate* (completar tareas), dirección «pro oscuro refinado», aterrizaje en el Resumen del día, español por defecto y densidad compacta.
+Supuestos declarados (entrevista 2026-12-16, ampliados 2026-12-18): rediseño completo del viewer (hoy 18 vistas) en modo *Operate* (completar tareas), dirección «pro oscuro refinado», aterrizaje en el Resumen del día, español por defecto, densidad compacta, conmutador de tema claro/oscuro/sistema y glosario canónico aplicado a las etiquetas.

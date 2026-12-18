@@ -16,11 +16,13 @@ Mundo: **pro oscuro refinado «grano»**. Modo Operate: el visitante completa ta
 
 Shell: cabecera con marca, buscador-filtro de navegación, selector de idioma (español por defecto, elección persistida) y estado de API legible (nunca truncado a «api…»). Lateral agrupado con nombres humanos y conteos reales cuando la API los da:
 
-- **Hoy:** Resumen (aterrizaje: abiertas por estado, bloqueadas, esperando aprobación, salud, actividad reciente), Tareas, Tablero, Planes, Metas, Estado, Sesiones, Aprobaciones.
-- **Registro:** Diario, Artefactos, Capturas, Memoria, Informes.
+- **Hoy:** Resumen (aterrizaje: abiertas por estado, bloqueadas, esperando aprobación, salud, actividad reciente), Tareas, Tablero, Planes, Metas, Gobierno, Sesiones, Aprobaciones, Dominios.
+- **Registro:** Diario, Artefactos, Propuestas, Memoria, Informes.
 - **Sistema:** Mapa, Métricas, Catálogo, Sistema.
 
-Mapa vista→etiqueta: Workspace→Resumen, Tasks→Tareas, Board→Tablero, Plans→Planes, Goals→Metas, State→Estado, Sessions→Sesiones, Approvals→Aprobaciones, Journal→Diario, Artifacts→Artefactos, Captures→Capturas, Memory→Memoria, Reports→Informes, Graph→Mapa, Metrics→Métricas, Catalog→Catálogo, System→Sistema.
+Mapa vista→etiqueta: Workspace→Resumen, Tasks→Tareas, Board→Tablero, Plans→Planes, Goals→Metas, State→Gobierno, Sessions→Sesiones, Approvals→Aprobaciones, Domains→Dominios, Journal→Diario, Artifacts→Artefactos, Captures→Propuestas, Memory→Memoria, Reports→Informes, Graph→Mapa, Metrics→Métricas, Catalog→Catálogo, System→Sistema.
+
+Nota: «Estado» queda reservado al estado del ciclo de vida de una tarea o plan (`common.state`); la vista que governa la sesión activa se llama «Gobierno».
 
 Móvil: navegación como pestañas inferiores o menú con las mismas etiquetas (nunca un `<select>` crudo como única navegación).
 

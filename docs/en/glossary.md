@@ -5,16 +5,16 @@ One canonical term per concept. This glossary fixes how concepts are named
 in the documentation, the CLI and the viewer: when a concept has several
 names in use, it declares which one is canonical and which are historical
 aliases or translations. It is a documentation glossary: **it renames no
-code and no interface label**. The proposed viewer renames
-(Estado→Gobierno, Capturas→Propuestas, grafo→Mapa) are recorded as pending
-and, if approved, are applied in their own task using this document as the
-source.
+code**. The viewer renames (Estado→Gobierno, Capturas→Propuestas,
+grafo→Mapa) were approved by the owner and already applied to visible
+labels (2026-12-18); this document remains the source of the canonical
+terms.
 
 | Concept | Canonical term | Aliases and names in use | Rule |
 |---|---|---|---|
 | Where a task or plan sits in the lifecycle | **estado** (state) | state, status, "Estado" | Lowercase and qualified: "estado de la tarea", "estado del plan" (`PLAN`, `ACT`, `VERIFY`…). |
-| View of the active task, the constitution and the checklists | **vista Estado** (State view) | `nav.state`, "Estado", State | "Estado" is capitalized only for the view. Proposed rename to "Gobierno", not applied. |
-| Typed immutable note with ownership proven by the journal | **captura** (capture) | capture, "Capturas" (view) | The view listing them is "Capturas" (`nav.captures`). Proposed rename to "Propuestas", not applied. |
+| View of the active task, the constitution and the checklists | **vista Gobierno** (Governance view) | `nav.state`, "Gobierno", Governance | "Estado" stays reserved for the task/plan lifecycle state. |
+| Typed immutable note with ownership proven by the journal | **captura** (capture) | capture, "Propuestas" (view) | The view listing them is "Propuestas" (`nav.captures`). |
 | Product image taken with the browser | **captura de pantalla** (screenshot) | screenshot, "captura" | Always the full phrase: "captura de pantalla", never bare "captura". |
 | View of the dependency DAG and the lifecycle funnel | **Mapa** (Map) | "Grafo", `nav.graph`, Graph, `graph.dag` | "Mapa" is the view; "grafo" (lowercase) is the DAG/edge data structure, not the view name. |
 | Whether a task or plan can run now | **preparación** (readiness) | readiness, "disponibilidad" | "disponibilidad" is reserved for a service or backend's operational availability; not for task or plan readiness. |
@@ -33,5 +33,4 @@ source.
   translation is prose, not a term.
 - Unqualified "captura" never means an image; for the image write
   "captura de pantalla".
-- This glossary changes no visible labels: the UI still shows "Estado"
-  and "Capturas" until the rename is approved and executed.
+- "Estado" is reserved for the task/plan lifecycle; the active-session governance view is "Gobierno" and the typed-note inbox is "Propuestas" (applied in the UI on 2026-12-18).
