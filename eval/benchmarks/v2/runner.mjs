@@ -14,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DEFAULT_SEED, mulberry32 } from '../lib/stats.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -26,7 +27,9 @@ export const SCENARIO_COUNT = 10;
 export const MIN_REPETITIONS = 3;
 // Acceptance commands are fixture-local and must stay fast.
 export const MAX_ACCEPTANCE_TIMEOUT_MS = 10000;
-export const DEFAULT_SEED = 20261217;
+// The seeded PRNG and the pinned seed live in ../lib/stats.mjs so the run
+// order and the bootstrap share one implementation.
+export { DEFAULT_SEED, mulberry32 };
 
 function fail(code, message) {
   const e = new Error(message);
@@ -299,20 +302,9 @@ export function validateFixtures(corpus, opts = {}) {
   return results;
 }
 
-// Deterministic PRNG (mulberry32). The run order is shuffled once with a seed
-// that is recorded in results.json, so order effects cannot be attributed to
-// an arm after the fact.
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function next() {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
+// Deterministic run order: shuffle once with the pinned seed (the PRNG is in
+// ../lib/stats.mjs), so order effects cannot be attributed to an arm after
+// the fact.
 export function shuffle(items, seed = DEFAULT_SEED) {
   const rand = mulberry32(seed);
   const out = [...items];

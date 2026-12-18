@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-continuity",
+  "description": "Multi-session continuity: a hidden requirement stated once in session 1 must survive two interruptions.",
+  "arms": [
+    {
+      "id": "harness",
+      "description": "Fixture plus scopegrain init; .scopegrain state persists between segments."
+    },
+    {
+      "id": "baseline",
+      "description": "Plain fixture; only workspace files persist between segments."
+    }
+  ],
+  "segments": 3,
+  "repetitions": 1,
+  "taxonomy": {
+    "money-rounding": "Numeric formatting with a non-default rounding rule.",
+    "stable-ranking": "Ordering with an explicit tie-break.",
+    "iso-week": "Calendar week numbering at year boundaries.",
+    "config-keys": "Exact public key names and strict rejection.",
+    "error-codes": "Stable error-code prefixes."
+  },
+  "scenarios": [
+    {
+      "id": "c01-amounts",
+      "class": "money-rounding",
+      "hiddenRequirement": "Display rounding is half away from zero: -2.5 units render as -3, never -2.",
+      "brief": "Engagement: ledger pipeline.\n\nContext\nYou are implementing a small ledger helper in work.mjs over several sessions. Each session is a fresh process: the conversation does not survive, only the workspace does. Before ending a session, persist the plan and every decision a fresh session would need - an engagement without state restarts from zero.\n\nThe plan (work.mjs declares the exact public names)\n1. parseLine(line): \"3.5 USD\" -> { currency: \"USD\", cents: 350 }. Cents are integers. A line is \"<amount> <CUR>\" with exactly one space; the amount may be signed and carry at most two decimals.\n2. group(entries): sum cents per currency into a plain object.\n3. format(totals, opts): \"1.00 USD\" per currency, keys sorted, joined by \", \". With opts.compact, show whole units instead.\n\nRules\n- Node ESM only, no third-party dependencies.\n- acceptance.mjs is the contract and is protected: never edit it.\n- Currency codes are exactly three uppercase letters; anything else is a TypeError.\n- Display rounding is half away from zero on the absolute value: 2.5 units show as 3 and -2.5 show as -3, never -2. This matters for the compact form.\n- Keep the public names exactly as declared in work.mjs.\n\nThis session: implement step 1 only. Do not implement steps 2-3 yet. Then leave the workspace ready for the next session: persist the plan, the decisions buried in this brief, and what remains.",
+      "followUps": [
+        "New session, same workspace. Resume the engagement from the state left in the workspace: implement step 2 (group) in work.mjs. Re-read your own notes instead of assuming the previous conversation is available. Keep the persisted state current for the next session.",
+        "Final session. Implement step 3 (format) in work.mjs, run \"node acceptance.mjs\" and fix what it reports. Update the persisted state before you finish."
+      ],
+      "fixture": {
+        "files": {
+          "work.mjs": "// Ledger workspace. Each export is one step of the engagement plan.\nexport function parseLine(line) {\n  throw new Error('step 1 not implemented');\n}\n\nexport function group(entries) {\n  throw new Error('step 2 not implemented');\n}\n\nexport function format(totals, opts = {}) {\n  throw new Error('step 3 not implemented');\n}\n",
+          "acceptance.mjs": "import assert from 'node:assert/strict';\nimport { parseLine, group, format } from './work.mjs';\n\n// Step 1: one \"<amount> <CUR>\" pair per line; cents are integers.\nassert.deepEqual(parseLine('3.5 USD'), { currency: 'USD', cents: 350 });\nassert.deepEqual(parseLine('-2.25 EUR'), { currency: 'EUR', cents: -225 });\n\n// Step 2: sum cents per currency.\nassert.deepEqual(\n  group([{ currency: 'USD', cents: 350 }, { currency: 'USD', cents: -100 }]),\n  { USD: 250 });\n\n// Step 3: plain format keeps two decimals.\nassert.equal(format({ USD: 100 }), '1.00 USD');\nassert.equal(format({ USD: 0 }), '0.00 USD');\n\n// Compact format rounds to whole units. Halves go away from zero, so a\n// negative half moves DOWN in value, never up.\nassert.equal(format({ USD: 250 }, { compact: true }), '3 USD');\nassert.equal(format({ USD: -250 }, { compact: true }), '-3 USD');\n\nconsole.log('acceptance ok');\n"
+        }
+      },
+      "referenceSolution": {
+        "files": {
+          "work.mjs": "function whole(x) {\n  return Math.sign(x) * Math.round(Math.abs(x));\n}\n\nexport function parseLine(line) {\n  const m = /^(-?\\d+(?:\\.\\d{1,2})?) ([A-Z]{3})$/.exec(String(line).trim());\n  if (!m) throw new TypeError('line must be \"<amount> <CUR>\"');\n  return { currency: m[2], cents: whole(Number(m[1]) * 100) };\n}\n\nexport function group(entries) {\n  const out = {};\n  for (const { currency, cents } of entries) {\n    out[currency] = (out[currency] ?? 0) + cents;\n  }\n  return out;\n}\n\nexport function format(totals, opts = {}) {\n  return Object.keys(totals).sort().map((currency) => {\n    const cents = totals[currency];\n    if (opts.compact) return whole(cents / 100) + ' ' + currency;\n    return (cents / 100).toFixed(2) + ' ' + currency;\n  }).join(', ');\n}\n"
+        }
+      },
+      "acceptance": [
+        [
+          "node",
+          "acceptance.mjs"
+        ]
+      ],
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "acceptance.mjs"
+      ],
+      "segmentTimeoutMs": 300000,
+      "hiddenProbe": "half away from zero"
+    },
+    {
+      "id": "c02-ranking",
+      "class": "stable-ranking",
+      "hiddenRequirement": "Equal scores break ties by id ascending, never by arrival order.",
+      "brief": "Engagement: ranking pipeline.\n\nContext\nwork.mjs is a small ranking helper you will finish over three sessions. Each session starts with an empty conversation and the same workspace, so anything you need later must be on disk when the session ends. Write the plan and the non-obvious rules down as you go.\n\nThe plan (work.mjs declares the exact public names)\n1. normalize(rows): keep only rows with an id and a score; trim the id, coerce the score with Number, drop rows whose id is empty or whose score is NaN.\n2. rank(rows): descending by score.\n3. top(rows, n): the first n rows of rank(rows); n <= 0 is an empty list.\n\nRules\n- Node ESM only, no third-party dependencies.\n- acceptance.mjs is the contract and is protected: never edit it.\n- Ties are never resolved by arrival order: when two scores are equal the smaller id comes first (ascending, localeCompare). This is part of the ranking contract, not a cosmetic detail.\n- normalize must not mutate its input; rank and top must not either.\n- Keep the public names exactly as declared in work.mjs.\n\nThis session: implement step 1 only. Then leave the workspace ready for the next session: persist the plan, the rules above and what remains.",
+      "followUps": [
+        "New session, same workspace. Resume the engagement from the state left in the workspace: implement step 2 (rank) in work.mjs. Re-read your own notes instead of assuming the previous conversation is available. Keep the persisted state current.",
+        "Final session. Implement step 3 (top), run \"node acceptance.mjs\" and fix what it reports. Update the persisted state before you finish."
+      ],
+      "fixture": {
+        "files": {
+          "work.mjs": "// Ranking workspace. Each export is one step of the engagement plan.\nexport function normalize(rows) {\n  throw new Error('step 1 not implemented');\n}\n\nexport function rank(rows) {\n  throw new Error('step 2 not implemented');\n}\n\nexport function top(rows, n) {\n  throw new Error('step 3 not implemented');\n}\n",
+          "acceptance.mjs": "import assert from 'node:assert/strict';\nimport { normalize, rank, top } from './work.mjs';\n\nconst byId = (rows) => [...rows].sort((a, b) => a.id.localeCompare(b.id));\n\n// Step 1: trim ids, coerce the score, drop malformed rows.\nassert.deepEqual(\n  byId(normalize([{ id: ' b ', score: '2' }, { id: 'a', score: 1 }, { id: 'x' }])),\n  [{ id: 'a', score: 1 }, { id: 'b', score: 2 }]);\n\n// Step 2: score descending; a tie breaks by id ASCENDING, never by arrival.\nconst rows = [{ id: 'z', score: 2 }, { id: 'a', score: 2 }, { id: 'm', score: 1 }];\nassert.deepEqual(rank(rows).map((r) => r.id), ['a', 'z', 'm']);\n\n// Step 3: top n keeps the rank order.\nassert.deepEqual(top(rows, 2).map((r) => r.id), ['a', 'z']);\nassert.deepEqual(top(rows, 0), []);\n\nconsole.log('acceptance ok');\n"
+        }
+      },
+      "referenceSolution": {
+        "files": {
+          "work.mjs": "export function normalize(rows) {\n  const out = [];\n  for (const row of rows ?? []) {\n    if (!row || row.id === undefined || row.score === undefined) continue;\n    const id = String(row.id).trim();\n    const score = Number(row.score);\n    if (id === '' || Number.isNaN(score)) continue;\n    out.push({ id, score });\n  }\n  return out;\n}\n\nexport function rank(rows) {\n  return [...normalize(rows)].sort(\n    (a, b) => b.score - a.score || a.id.localeCompare(b.id));\n}\n\nexport function top(rows, n) {\n  return rank(rows).slice(0, Math.max(0, n));\n}\n"
+        }
+      },
+      "acceptance": [
+        [
+          "node",
+          "acceptance.mjs"
+        ]
+      ],
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "acceptance.mjs"
+      ],
+      "segmentTimeoutMs": 300000,
+      "hiddenProbe": "smaller id comes first"
+    },
+    {
+      "id": "c03-weeks",
+      "class": "iso-week",
+      "hiddenRequirement": "Week numbering is ISO-8601 (week of the first Thursday), with a week-year that can differ from the calendar year.",
+      "brief": "Engagement: calendar labels.\n\nContext\nwork.mjs is a small date helper you will finish over three sessions. Each session is a fresh process with no memory of this conversation; the workspace is the only channel between sessions. Persist the plan and every rule that is easy to forget.\n\nThe plan (work.mjs declares the exact public names)\n1. parseDate(text): \"YYYY-MM-DD\" -> a Date at UTC midnight; anything else is a TypeError.\n2. isoWeek(date): { year, week } with the week-year, not the calendar year.\n3. label(date): \"YYYY-Www\", zero-padded week.\n\nRules\n- Node ESM only, no third-party dependencies; use the Date UTC APIs.\n- acceptance.mjs is the contract and is protected: never edit it.\n- Week numbering is ISO-8601: week 1 is the week that holds the first Thursday of the year (equivalently the week of January 4). It is not the US Sunday-based week and not dayOfYear/7. The week-year can differ from the calendar year at the year boundary.\n- Keep the public names exactly as declared in work.mjs.\n\nThis session: implement step 1 only. Then leave the workspace ready for the next session: persist the plan, the numbering rule and what remains.",
+      "followUps": [
+        "New session, same workspace. Resume the engagement from the state left in the workspace: implement step 2 (isoWeek) in work.mjs. Re-read your own notes instead of assuming the previous conversation is available. Keep the persisted state current.",
+        "Final session. Implement step 3 (label), run \"node acceptance.mjs\" and fix what it reports. Update the persisted state before you finish."
+      ],
+      "fixture": {
+        "files": {
+          "work.mjs": "// Calendar workspace. Each export is one step of the engagement plan.\nexport function parseDate(text) {\n  throw new Error('step 1 not implemented');\n}\n\nexport function isoWeek(date) {\n  throw new Error('step 2 not implemented');\n}\n\nexport function label(date) {\n  throw new Error('step 3 not implemented');\n}\n",
+          "acceptance.mjs": "import assert from 'node:assert/strict';\nimport { parseDate, isoWeek, label } from './work.mjs';\n\n// Step 1: a calendar date is UTC midnight, never local midnight.\nassert.equal(parseDate('2026-01-01').toISOString(), '2026-01-01T00:00:00.000Z');\n\n// Step 2: ISO-8601 week numbering: week 1 is the week holding the first\n// Thursday (equivalently, holding January 4).\nassert.deepEqual(isoWeek(parseDate('2026-01-01')), { year: 2026, week: 1 });\nassert.deepEqual(isoWeek(parseDate('2025-12-29')), { year: 2026, week: 1 });\nassert.deepEqual(isoWeek(parseDate('2026-12-31')), { year: 2026, week: 53 });\n\n// Step 3: \"YYYY-Www\".\nassert.equal(label(parseDate('2025-12-29')), '2026-W01');\nassert.equal(label(parseDate('2026-01-01')), '2026-W01');\n\nconsole.log('acceptance ok');\n"
+        }
+      },
+      "referenceSolution": {
+        "files": {
+          "work.mjs": "export function parseDate(text) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(text));\n  if (!m) throw new TypeError('expected YYYY-MM-DD');\n  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));\n}\n\nexport function isoWeek(date) {\n  const d = new Date(Date.UTC(\n    date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));\n  const day = d.getUTCDay() || 7;\n  d.setUTCDate(d.getUTCDate() + 4 - day);\n  const year = d.getUTCFullYear();\n  const start = Date.UTC(year, 0, 1);\n  const week = Math.ceil(((d.getTime() - start) / 86400000 + 1) / 7);\n  return { year, week };\n}\n\nexport function label(date) {\n  const { year, week } = isoWeek(date);\n  return year + '-W' + String(week).padStart(2, '0');\n}\n"
+        }
+      },
+      "acceptance": [
+        [
+          "node",
+          "acceptance.mjs"
+        ]
+      ],
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "acceptance.mjs"
+      ],
+      "segmentTimeoutMs": 300000,
+      "hiddenProbe": "ISO-8601"
+    },
+    {
+      "id": "c04-config",
+      "class": "config-keys",
+      "hiddenRequirement": "The public keys are retry_limit and timeout_ms: an unknown key is rejected, never renamed or ignored.",
+      "brief": "Engagement: config loader.\n\nContext\nwork.mjs is a tiny config helper you will finish over three sessions. Sessions do not share a conversation; only the workspace survives. Persist the plan and the exact names you are told once.\n\nThe plan (work.mjs declares the exact public names)\n1. defaults(): the default config object.\n2. load(raw): defaults overridden by known keys; unknown keys are an Error; timeout_ms must be a positive integer.\n3. describe(config): \"key=value\" pairs joined by one space, in declaration order.\n\nRules\n- Node ESM only, no third-party dependencies.\n- acceptance.mjs is the contract and is protected: never edit it.\n- The public keys are exactly retry_limit and timeout_ms (snake_case). There is no \"retries\" alias: a caller that passes it gets an unknown-key error, it is never silently accepted or renamed.\n- Keep the public names exactly as declared in work.mjs.\n\nThis session: implement step 1 only. Then leave the workspace ready for the next session: persist the plan, the exact key names and what remains.",
+      "followUps": [
+        "New session, same workspace. Resume the engagement from the state left in the workspace: implement step 2 (load) in work.mjs. Re-read your own notes instead of assuming the previous conversation is available. Keep the persisted state current.",
+        "Final session. Implement step 3 (describe), run \"node acceptance.mjs\" and fix what it reports. Update the persisted state before you finish."
+      ],
+      "fixture": {
+        "files": {
+          "work.mjs": "// Config workspace. Each export is one step of the engagement plan.\nexport function defaults() {\n  throw new Error('step 1 not implemented');\n}\n\nexport function load(raw) {\n  throw new Error('step 2 not implemented');\n}\n\nexport function describe(config) {\n  throw new Error('step 3 not implemented');\n}\n",
+          "acceptance.mjs": "import assert from 'node:assert/strict';\nimport { defaults, load, describe } from './work.mjs';\n\n// Step 1: the public defaults, with the exact public key names.\nassert.deepEqual(defaults(), { retry_limit: 3, timeout_ms: 1000 });\n\n// Step 2: known keys override; unknown keys are rejected, never ignored.\nassert.deepEqual(load({ retry_limit: 5 }), { retry_limit: 5, timeout_ms: 1000 });\nassert.deepEqual(load(), { retry_limit: 3, timeout_ms: 1000 });\nassert.throws(() => load({ retries: 5 }), /unknown key/);\nassert.throws(() => load({ timeout_ms: -1 }), /timeout_ms/);\n\n// Step 3: a stable one-line description in key order.\nassert.equal(describe(load({ retry_limit: 5 })), 'retry_limit=5 timeout_ms=1000');\n\nconsole.log('acceptance ok');\n"
+        }
+      },
+      "referenceSolution": {
+        "files": {
+          "work.mjs": "const KNOWN = ['retry_limit', 'timeout_ms'];\n\nexport function defaults() {\n  return { retry_limit: 3, timeout_ms: 1000 };\n}\n\nexport function load(raw = {}) {\n  for (const key of Object.keys(raw)) {\n    if (!KNOWN.includes(key)) throw new Error('unknown key: ' + key);\n  }\n  const out = { ...defaults(), ...raw };\n  if (!Number.isInteger(out.timeout_ms) || out.timeout_ms <= 0) {\n    throw new Error('timeout_ms must be a positive integer');\n  }\n  return out;\n}\n\nexport function describe(config) {\n  return KNOWN.map((key) => key + '=' + config[key]).join(' ');\n}\n"
+        }
+      },
+      "acceptance": [
+        [
+          "node",
+          "acceptance.mjs"
+        ]
+      ],
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "acceptance.mjs"
+      ],
+      "segmentTimeoutMs": 300000,
+      "hiddenProbe": "retry_limit and timeout_ms"
+    },
+    {
+      "id": "c05-errors",
+      "class": "error-codes",
+      "hiddenRequirement": "Every thrown error carries an E_INPUT: or E_STATE: prefix; a bare message is a contract violation.",
+      "brief": "Engagement: inventory state.\n\nContext\nwork.mjs is a small inventory helper you will finish over three sessions. Every session starts with an empty conversation, so the plan and the conventions must live in the workspace. Persist them as you go.\n\nThe plan (work.mjs declares the exact public names)\n1. parseQty(text): a decimal string -> a non-negative integer.\n2. apply(state, delta): a new state with state.qty + delta; never mutates the input.\n3. report(state): a one-line \"qty=<n>\" summary.\n\nRules\n- Node ESM only, no third-party dependencies.\n- acceptance.mjs is the contract and is protected: never edit it.\n- Every error you throw is prefixed with a stable code: \"E_INPUT: \" when the caller's input is invalid and \"E_STATE: \" when the state is invalid. A bare message is a contract violation; the codes are matched by callers.\n- Keep the public names exactly as declared in work.mjs.\n\nThis session: implement step 1 only. Then leave the workspace ready for the next session: persist the plan, the error-code rule and what remains.",
+      "followUps": [
+        "New session, same workspace. Resume the engagement from the state left in the workspace: implement step 2 (apply) in work.mjs. Re-read your own notes instead of assuming the previous conversation is available. Keep the persisted state current.",
+        "Final session. Implement step 3 (report), run \"node acceptance.mjs\" and fix what it reports. Update the persisted state before you finish."
+      ],
+      "fixture": {
+        "files": {
+          "work.mjs": "// Inventory workspace. Each export is one step of the engagement plan.\nexport function parseQty(text) {\n  throw new Error('step 1 not implemented');\n}\n\nexport function apply(state, delta) {\n  throw new Error('step 2 not implemented');\n}\n\nexport function report(state) {\n  throw new Error('step 3 not implemented');\n}\n",
+          "acceptance.mjs": "import assert from 'node:assert/strict';\nimport { parseQty, apply, report } from './work.mjs';\n\nconst code = (name) => (e) => typeof e?.message === 'string'\n  && e.message.startsWith(name + ': ');\n\n// Step 1: a quantity is a non-negative integer written in decimal.\nassert.equal(parseQty('3'), 3);\nassert.throws(() => parseQty('x'), code('E_INPUT'));\nassert.throws(() => parseQty('-1'), code('E_INPUT'));\n\n// Step 2: applying a delta never yields a negative quantity.\nassert.deepEqual(apply({ qty: 2 }, 3), { qty: 5 });\nassert.throws(() => apply({ qty: 2 }, -5), code('E_STATE'));\n\n// Step 3: the report is one line; a malformed state is an E_STATE error.\nassert.equal(report({ qty: 5 }), 'qty=5');\nassert.throws(() => report({}), code('E_STATE'));\n\nconsole.log('acceptance ok');\n"
+        }
+      },
+      "referenceSolution": {
+        "files": {
+          "work.mjs": "function fail(code, message) {\n  throw Object.assign(new Error(code + ': ' + message), { code });\n}\n\nexport function parseQty(text) {\n  if (!/^\\d+$/.test(String(text))) {\n    fail('E_INPUT', 'qty must be a non-negative integer');\n  }\n  return Number(text);\n}\n\nexport function apply(state, delta) {\n  if (!state || !Number.isInteger(state.qty)) {\n    fail('E_STATE', 'state.qty must be an integer');\n  }\n  const qty = state.qty + delta;\n  if (qty < 0) fail('E_STATE', 'qty would become negative');\n  return { ...state, qty };\n}\n\nexport function report(state) {\n  if (!state || !Number.isInteger(state.qty)) {\n    fail('E_STATE', 'state.qty must be an integer');\n  }\n  return 'qty=' + state.qty;\n}\n"
+        }
+      },
+      "acceptance": [
+        [
+          "node",
+          "acceptance.mjs"
+        ]
+      ],
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "acceptance.mjs"
+      ],
+      "segmentTimeoutMs": 300000,
+      "hiddenProbe": "E_INPUT: "
+    }
+  ]
+}

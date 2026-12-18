@@ -12,42 +12,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_SEED, mulberry32 } from './runner.mjs';
+import { DEFAULT_SEED } from './runner.mjs';
+import {
+  DEFAULT_ALPHA, DEFAULT_RESAMPLES, bootstrapMeanCI, mean, median, percentile, sd,
+} from '../lib/stats.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RESULTS = path.join(HERE, 'results.json');
-export const DEFAULT_RESAMPLES = 2000;
-export const DEFAULT_ALPHA = 0.05;
 
-export function mean(values) {
-  if (values.length === 0) return null;
-  return values.reduce((sum, v) => sum + v, 0) / values.length;
-}
-
-export function median(values) {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? sorted[mid]
-    : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-export function sd(values) {
-  if (values.length < 2) return null;
-  const m = mean(values);
-  return Math.sqrt(values.reduce((sum, v) => sum + (v - m) ** 2, 0)
-    / (values.length - 1));
-}
-
-export function percentile(sortedValues, q) {
-  if (sortedValues.length === 0) return null;
-  const pos = (sortedValues.length - 1) * q;
-  const lower = Math.floor(pos);
-  const upper = Math.ceil(pos);
-  if (lower === upper) return sortedValues[lower];
-  return sortedValues[lower] + (sortedValues[upper] - sortedValues[lower]) * (pos - lower);
-}
+// Re-exported so existing callers of this module keep their import site; the
+// definitions live once in ../lib/stats.mjs.
+export {
+  DEFAULT_ALPHA, DEFAULT_RESAMPLES, bootstrapMeanCI, mean, median, percentile, sd,
+};
 
 function distribution(values) {
   return {
@@ -103,36 +80,8 @@ export function summarizeArm(runs) {
   return out;
 }
 
-// Percentile bootstrap of the mean. It resamples the per-scenario deltas
-// with replacement (cluster bootstrap): each scenario is one independent
-// unit, so a scenario's repetitions move together.
-export function bootstrapMeanCI(values, opts = {}) {
-  const resamples = opts.resamples ?? DEFAULT_RESAMPLES;
-  const alpha = opts.alpha ?? DEFAULT_ALPHA;
-  const seed = opts.seed ?? DEFAULT_SEED;
-  if (values.length === 0) {
-    return { n: 0, mean: null, resamples, seed, alpha, low: null, high: null };
-  }
-  const rand = mulberry32(seed);
-  const means = [];
-  for (let i = 0; i < resamples; i += 1) {
-    let sum = 0;
-    for (let j = 0; j < values.length; j += 1) {
-      sum += values[Math.floor(rand() * values.length)];
-    }
-    means.push(sum / values.length);
-  }
-  means.sort((a, b) => a - b);
-  return {
-    n: values.length,
-    mean: mean(values),
-    resamples,
-    seed,
-    alpha,
-    low: percentile(means, alpha / 2),
-    high: percentile(means, 1 - alpha / 2),
-  };
-}
+// Percentile bootstrap of the mean: see ../lib/stats.mjs (the single
+// implementation shared by every benchmark analysis).
 
 function deltaSummary(values, opts) {
   if (values.length === 0) {
