@@ -121,7 +121,9 @@ describe('BoardView (420 kanban derivado)', () => {
 
   it('drop creates a proposal only: no write, card stays in its column', async () => {
     vi.spyOn(api, 'tasks').mockResolvedValue(listPage([A, B]));
-    const writeSpy = vi.spyOn(api, 'catalogDocWrite');
+    // The viewer has no write channel any more (read-only catalog), so the
+    // no-write guarantee is pinned at the transport: no PUT is ever issued.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
     render(<TooltipProvider><BoardView /></TooltipProvider>);
 
     const card = await screen.findByTestId(`board-card-${A.id}`);
@@ -137,7 +139,10 @@ describe('BoardView (420 kanban derivado)', () => {
       .toBeInTheDocument();
     // PLAN -> CLOSE is not a policy edge: declared, not silently allowed.
     expect(screen.getByText(/not a permitted transition/i)).toBeInTheDocument();
-    await waitFor(() => expect(writeSpy).not.toHaveBeenCalled());
+    await waitFor(() => expect(
+      fetchSpy.mock.calls.some(([, init]) =>
+        (init as RequestInit | undefined)?.method === 'PUT'),
+    ).toBe(false));
     // Nothing moved: the card is still under PLAN.
     expect(screen.getByTestId('board-column-PLAN'))
       .toContainElement(screen.getByTestId(`board-card-${A.id}`));

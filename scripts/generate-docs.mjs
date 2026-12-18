@@ -288,11 +288,11 @@ function wrapDelimitedTokens(tokens, separator, width = WIDTH) {
 
 function renderReadmeVisibility(locale, d) {
   if (locale === 'es') {
-    return `- **Visibilidad inmediata:** un visor web local de solo lectura por defecto\n`
+    return `- **Visibilidad inmediata:** un visor web local de solo lectura\n`
       + `  (\`scopegrain view\`, ${d.viewer.views.length} vistas, ES/EN) y un servidor MCP de ${d.mcp.total} tools\n`
       + '  mantienen alineados a operadores y agentes sin salir del repositorio.';
   }
-  return `- **Instant visibility:** a local, read-only-by-default web dashboard (\`scopegrain view\`,\n`
+  return `- **Instant visibility:** a local, read-only web dashboard (\`scopegrain view\`,\n`
     + `  ${d.viewer.views.length} views, EN/ES) and a ${d.mcp.total}-tool MCP server keep human operators and agents\n`
     + '  aligned without leaving the repository.';
 }

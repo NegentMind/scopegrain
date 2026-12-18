@@ -267,7 +267,7 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). La unica excepcion opt-in es la edicion de documentos del catalogo — un PUT acotado con verificacion CAS — disponible solo cuando la API se inicio con `--allow-write`; sin ese opt-in la API no acepta ningun metodo distinto de GET. Soporta cambio inmediato de idioma **Español / English** en la barra superior (804 claves con paridad 100%).
+El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): no muta estado, y la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (777 claves con paridad 100%) y tema claro/oscuro/sistema.
 
 ### Que SI puede hacer el usuario en las 18 vistas
 
@@ -289,7 +289,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion). L
 | **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
 | **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |
-| **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Con `--allow-write` en la API: edicion del documento proyectado con CAS (`expectedSha256`), aviso de conflicto 409 con recarga; el pin `sha256` del manifest se actualiza al guardar. |
+| **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
 | **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB y comandos de verificacion aprobados/descubiertos. |
 
 ### Que NO puede hacer desde la interfaz (y su comando equivalente)
@@ -323,8 +323,7 @@ Capturas verificadas en navegador real (Chromium 1440×900, 0 errores de consola
 
 ```text
 viewer/
-  src/lib/api.ts       cliente tipado de la superficie API usada por el visor,
-                       incluido el PUT opt-in de edicion del catalogo
+  src/lib/api.ts       cliente tipado de la superficie API usada por el visor
   src/lib/i18n.ts      diccionarios EN/ES con paridad 100%
   src/lib/useApi.ts    hook de carga/error/refresco
   src/components/ui/   componentes shadcn/ui

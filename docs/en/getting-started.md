@@ -212,9 +212,8 @@ node .\bin\scopegrain.mjs view --project .
 ```
 
 Local web dashboard (18 views, EN/ES) on loopback: tasks, DAG plans,
-sessions, approvals, journal and system health. It never mutates state
-except catalog editing with --allow-write; other mutations go through
-the CLI or the MCP tools.
+sessions, approvals, journal and system health. It never mutates
+state: mutations go through the CLI or the MCP tools.
 
 ## 9. Further reading
 

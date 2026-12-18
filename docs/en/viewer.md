@@ -256,7 +256,7 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, no authentication). The single opt-in exception is catalog document editing — a bounded, CAS-checked PUT — available only when the API was started with `--allow-write`; without that opt-in the API accepts no method other than GET. It supports instant **English / Español** language switching from the top bar (804 keys, 100% parity).
+The viewer is **read-only by design** (loopback-only, no authentication): it never mutates state, and catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (777 keys, 100% parity) and a light/dark/system theme.
 
 ### What users CAN do across the 18 views
 
@@ -278,7 +278,7 @@ The viewer is **read-only by design** (loopback-only, no authentication). The si
 | **Reports** | Historical status snapshots saved via `report save`. |
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition and verification rates. |
-| **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. With `--allow-write` on the API: CAS (`expectedSha256`) editing of the projected document, 409 conflict notice with reload; the manifest `sha256` pin updates on save. |
+| **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
 | **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status and approved/discovered verification commands. |
 
 ### What users CANNOT do from the UI (and the CLI/MCP equivalent)
@@ -312,8 +312,7 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 
 ```text
 viewer/
-  src/lib/api.ts       typed client for the API surface used by the viewer,
-                       including the opt-in catalog-edit PUT
+  src/lib/api.ts       typed client for the API surface used by the viewer
   src/lib/i18n.ts      EN/ES dictionaries with 100% key parity
   src/lib/useApi.ts    loading/error/reload fetch hook
   src/components/ui/   shadcn/ui components

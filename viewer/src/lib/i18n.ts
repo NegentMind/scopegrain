@@ -397,6 +397,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.desc': 'Integrity-checked inventory: commands, agents, skills, prompts, rules, references.',
     'catalog.filter': 'Filter by id or description…',
     'catalog.kindLabel': 'Resource kind',
+    'catalog.readOnlyHint':
+      'Read-only: to edit a resource, locate it with `scopegrain catalog show` and edit its file.',
     'catalog.empty': 'No entries in this kind.',
     'catalog.noMatch': 'No matches for this filter.',
     'catalog.filterLoadedOnly': 'The filter applies only to loaded entries; more matches may exist beyond this page.',
@@ -419,41 +421,6 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.dep.references': 'references',
     'catalog.dep.prompts': 'prompts',
     'catalog.dep.mcps': 'mcps',
-    'catalog.edit': 'Edit',
-    'catalog.save': 'Save',
-    'catalog.saving': 'Saving…',
-    'catalog.saved': 'Saved.',
-    'catalog.editArea': 'Catalog document editor',
-    'catalog.conflictTitle': 'Edit conflict',
-    'catalog.conflictDesc':
-      'The document changed on disk since it was loaded. Keep your draft '
-      + 'and re-base it on the latest version, or reload to discard it.',
-    'catalog.staleTitle': 'Unsaved draft from an older version',
-    'catalog.staleDesc':
-      'The document changed since this draft was written. Use your draft '
-      + 'on the current version, or discard it.',
-    'catalog.useStaleDraft': 'Use my draft on this version',
-    'catalog.discardStaleDraft': 'Discard this draft',
-    'catalog.reloadDoc': 'Reload document',
-    'catalog.discardDraft': 'Discard draft',
-    'catalog.unsavedChanges': 'Unsaved changes',
-    'catalog.confirmDiscard': 'Confirm discard',
-    'catalog.confirmReload': 'Reload and discard draft?',
-    'catalog.copyDraft': 'Copy draft',
-    'catalog.draftCopied': 'Draft copied to clipboard',
-    'catalog.confirmDiscardHint': 'Press the destructive button again to discard the draft.',
-    'catalog.draftRestored': 'Unsaved draft restored.',
-    'catalog.draftRebased': 'Draft kept — save to apply it on the latest version.',
-    'catalog.draftStorageUnavailable':
-      'Storage unavailable — this draft is kept only in memory and will not be kept between sessions. '
-      + 'Changing view or language asks first, but browser back/forward navigation can still lose it.',
-    'catalog.leaveDiscardTitle': 'Discard the unsaved draft?',
-    'catalog.leaveDiscardDesc':
-      'This draft cannot be stored, so leaving this panel will lose it. Confirm to discard it, or keep editing.',
-    'catalog.keepEditing': 'Keep editing',
-    'catalog.keepDraftReload': 'Reload latest and keep my draft',
-    'catalog.yourDraft': 'Your draft',
-    'catalog.baseVersion': 'Based on',
     'catalog.rules.title': 'Rules index',
     'catalog.rules.desc':
       'Lifecycle metadata hydrated from each rule file: status, origin, '
@@ -498,13 +465,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnose configuration, journal and store health',
     'system.ownerDiff': 'diff project evidence against recorded decisions',
     'system.ownerStructure': 'build or check the persisted code index',
-    'system.ownerView': 'this dashboard (read-only unless catalog editing is enabled)',
+    'system.ownerView': 'this dashboard (read-only; edit catalog resources from the CLI)',
     'system.ownerVerify': 'whitelist, then run bounded verification commands',
     'system.ownerApproval': 'resolve pending human-in-the-loop approvals',
     'system.ownerBounds':
       'Nothing else writes without --apply; discovered commands never run; '
       + 'network, git push and host activation require explicit consent; '
-      + 'this dashboard only writes when catalog editing is explicitly enabled with --allow-write.',
+      + 'this dashboard never writes: catalog editing lives in the CLI.',
     'graph.dag': 'Dependency map',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
@@ -1263,6 +1230,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.desc': 'Inventario verificado: comandos, agentes, skills, prompts, reglas, referencias.',
     'catalog.filter': 'Filtrar por id o descripción…',
     'catalog.kindLabel': 'Tipo de recurso',
+    'catalog.readOnlyHint':
+      'Solo lectura: para editar, localiza el recurso con `scopegrain catalog show` y edita su archivo.',
     'catalog.empty': 'Sin entradas de este tipo.',
     'catalog.noMatch': 'Sin coincidencias para este filtro.',
     'catalog.filterLoadedOnly': 'El filtro se aplica solo a las entradas cargadas; puede haber más coincidencias fuera de esta página.',
@@ -1285,41 +1254,6 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.dep.references': 'referencias',
     'catalog.dep.prompts': 'prompts',
     'catalog.dep.mcps': 'mcps',
-    'catalog.edit': 'Editar',
-    'catalog.save': 'Guardar',
-    'catalog.saving': 'Guardando…',
-    'catalog.saved': 'Guardado.',
-    'catalog.editArea': 'Editor del documento del catálogo',
-    'catalog.conflictTitle': 'Conflicto de edición',
-    'catalog.conflictDesc':
-      'El documento cambió en disco desde que se cargó. Conserva tu '
-      + 'borrador y rebásalo sobre la última versión, o recarga para descartarlo.',
-    'catalog.staleTitle': 'Borrador sin guardar de una versión anterior',
-    'catalog.staleDesc':
-      'El documento cambió desde que se escribió este borrador. Úsalo '
-      + 'sobre la versión actual o descártalo.',
-    'catalog.useStaleDraft': 'Usar mi borrador en esta versión',
-    'catalog.discardStaleDraft': 'Descartar este borrador',
-    'catalog.reloadDoc': 'Recargar documento',
-    'catalog.discardDraft': 'Descartar borrador',
-    'catalog.unsavedChanges': 'Cambios sin guardar',
-    'catalog.confirmDiscard': 'Confirmar descarte',
-    'catalog.confirmReload': '¿Recargar y descartar el borrador?',
-    'catalog.copyDraft': 'Copiar borrador',
-    'catalog.draftCopied': 'Borrador copiado al portapapeles',
-    'catalog.confirmDiscardHint': 'Pulsa de nuevo el botón destructivo para descartar el borrador.',
-    'catalog.draftRestored': 'Borrador sin guardar restaurado.',
-    'catalog.draftRebased': 'Borrador conservado — guarda para aplicarlo sobre la última versión.',
-    'catalog.draftStorageUnavailable':
-      'Almacenamiento no disponible — este borrador se conserva solo en memoria y no se guardará entre sesiones. '
-      + 'Cambiar de vista o de idioma pide confirmación antes, pero la navegación atrás/adelante del navegador aún puede perderlo.',
-    'catalog.leaveDiscardTitle': '¿Descartar el borrador sin guardar?',
-    'catalog.leaveDiscardDesc':
-      'Este borrador no se puede guardar, así que salir de este panel lo perderá. Confirma para descartarlo o sigue editando.',
-    'catalog.keepEditing': 'Seguir editando',
-    'catalog.keepDraftReload': 'Recargar la última versión y conservar mi borrador',
-    'catalog.yourDraft': 'Tu borrador',
-    'catalog.baseVersion': 'Basado en',
     'catalog.rules.title': 'Índice de reglas',
     'catalog.rules.desc':
       'Metadatos de ciclo de vida hidratados desde cada archivo de regla: '
@@ -1365,13 +1299,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnosticar configuración, journal y stores',
     'system.ownerDiff': 'comparar la evidencia con las decisiones registradas',
     'system.ownerStructure': 'construir o revisar el índice de código',
-    'system.ownerView': 'este panel (de solo lectura salvo que se habilite la edición del catálogo)',
+    'system.ownerView': 'este panel (de solo lectura; el catálogo se edita desde la CLI)',
     'system.ownerVerify': 'aprobar y ejecutar verificación acotada',
     'system.ownerApproval': 'resolver aprobaciones humanas pendientes',
     'system.ownerBounds':
       'Nada más escribe sin --apply; los comandos descubiertos nunca se '
       + 'ejecutan; la red, git push y la activación de hosts requieren '
-      + 'consentimiento explícito; este panel solo escribe cuando la edición del catálogo se habilita explícitamente con --allow-write.',
+      + 'consentimiento explícito; este panel nunca escribe: la edición del catálogo vive en la CLI.',
     'graph.dag': 'Mapa de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',
