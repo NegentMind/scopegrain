@@ -232,9 +232,9 @@ Everything else is agent machinery. Boundaries worth knowing:
 - Operational state lives under `.scopegrain/` by default;
   `context.md` there is
   the owner's persistent notes file — agents read it, they do not edit it.
-- The viewer is read-only by default; catalog mutations are only available
-  through its explicitly enabled `--allow-write` mode, and other mutations go
-  through the CLI or the MCP tools under the workflow gates.
+- The viewer is read-only and has no write path; catalog mutations go
+  through the CLI (the API keeps an opt-in catalog PUT behind
+  `--allow-write`), and other mutations go through the CLI or the MCP tools under the workflow gates.
 
 ## Workflow
 

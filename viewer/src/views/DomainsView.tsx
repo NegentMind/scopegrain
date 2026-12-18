@@ -4,7 +4,7 @@ import { WorkspaceDomainGrid } from '@/components/WorkspaceDomainGrid';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
 import { useT } from '@/lib/i18n';
 
-// Dominios (cockpit split, owner decision 2026-12-17): the 17-domain
+// Dominios (cockpit split, owner decision 2026-12-17): the domain
 // overview moved out of the Resumen landing so the day cockpit keeps only
 // its four cards, activity and plans. This view owns the per-domain
 // queries; the landing no longer fires them on every open.

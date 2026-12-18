@@ -1,5 +1,5 @@
 // Typed client for the Scopegrain JSON API (src/api/server.mjs):
-// read-only by default — the single opt-in write is the catalog PUT.
+// the viewer never writes: the API's opt-in catalog PUT is not used here.
 // Every payload shape mirrors the endpoint contract; error bodies are
 // {error:{code,message}} and surface as ApiError instances.
 

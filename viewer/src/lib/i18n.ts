@@ -1,5 +1,5 @@
-// Minimal locale store + dictionary for the viewer (read-only unless the
-// API was started with --allow-write, which enables catalog editing).
+// Minimal locale store + dictionary for the viewer (read-only: the API's
+// opt-in catalog PUT is not used by the viewer).
 // Precedence: explicit user choice (localStorage) > project config locale
 // (api.workspace().project.locale, adopted on first load) > 'es'.
 import { useSyncExternalStore } from 'react';

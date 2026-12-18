@@ -12,8 +12,8 @@ siendo la fuente que fija los términos canónicos.
 | Concepto | Término canónico | Alias y nombres en uso | Regla |
 |---|---|---|---|
 | Situación de una tarea o plan en el ciclo de vida | **estado** | state, status, «Estado» | Minúscula y cualificado: «estado de la tarea», «estado del plan» (`PLAN`, `ACT`, `VERIFY`…). |
-| Vista de la tarea activa, la constitución y los checklists | **vista Estado** | `nav.state`, «Estado», State | «Estado» con mayúscula solo para la vista. Renombre propuesto a «Gobierno», no aplicado. |
-| Nota tipada e inmutable con ownership probado por el journal | **captura** | capture, «Capturas» (vista) | La vista que las lista es «Capturas» (`nav.captures`). Renombre propuesto a «Propuestas», no aplicado. |
+| Vista de la tarea activa, la constitución y los checklists | **vista Gobierno** | `nav.state`, «Gobierno», Governance | «Estado» queda reservado para el estado del ciclo de vida de tarea/plan. |
+| Nota tipada e inmutable con ownership probado por el journal | **captura** | capture, «Propuestas» (vista) | La vista que las lista es «Propuestas» (`nav.captures`). |
 | Imagen del producto tomada con el navegador | **captura de pantalla** | screenshot, «captura» | Siempre completo: «captura de pantalla», nunca «captura» a secas. |
 | Vista del DAG de dependencias y el embudo de ciclo de vida | **Mapa** | «Grafo», `nav.graph`, Graph, `graph.dag` | «Mapa» es la vista; «grafo» (minúscula) es la estructura de datos DAG/aristas, no el nombre de la vista. |
 | Si una tarea o plan puede ejecutarse ya | **preparación** | readiness, «disponibilidad» | «disponibilidad» se reserva para la disponibilidad operativa de un servicio o backend; no para readiness de tareas o planes. |

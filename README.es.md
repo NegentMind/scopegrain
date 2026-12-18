@@ -231,10 +231,9 @@ Todo lo demas es maquinaria del agente. Limites que conviene conocer:
   `context.md`
   ahi es el archivo de notas persistentes del owner — los agentes lo
   leen, no lo editan.
-- El visor es de solo lectura por defecto; las mutaciones de catalogo solo
-  estan disponibles mediante su modo `--allow-write` habilitado
-  explicitamente, y el resto de mutaciones pasan por la CLI o las tools MCP
-  bajo los gates del workflow.
+- El visor es de solo lectura y no tiene ruta de escritura; las mutaciones de
+  catálogo pasan por la CLI (la API conserva un PUT de catálogo opt-in tras
+  `--allow-write`), y el resto por la CLI o las tools MCP bajo los gates del workflow.
 
 ## Flujo de trabajo
 

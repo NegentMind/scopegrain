@@ -119,7 +119,7 @@ src/adapters/             Compatible entries towards src/hosts
 src/mcp/server.mjs        Stdio MCP server: reads + bounded journaled mutations
 src/api/server.mjs        Read-only-by-default local JSON API: single loopback; one route admits opt-in PUT (--allow-write)
 src/api/queries/index.mjs Query facade with hard caps for the local API (shim: queries.mjs)
-viewer/                   Local viewer (read-only by default; catalog editing with --allow-write) (Vite/React/TS/Tailwind/shadcn), separate package
+viewer/                   Local read-only viewer (Vite/React/TS/Tailwind/shadcn), separate package; no write path (the API keeps the opt-in PUT)
 assets/                   Project SVG graphic resources
 ```
 
