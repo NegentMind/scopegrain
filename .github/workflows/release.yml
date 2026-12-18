@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Release
 
-# Publication workflow proposed by docs/release-runbook.md §2.3 (option A:
-# CI with npm provenance). A signed tag is the only trigger: nothing here
-# runs on branches, so a red verify.yml can never be bypassed by pushing a
-# tag that happens to exist — the gates below re-run from the tagged tree.
+# A signed tag is the only trigger: nothing here runs on branches, so a red
+# verify.yml can never be bypassed by pushing a tag that happens to exist —
+# the gates below re-run from the tagged tree, and the tag signature is
+# verified before anything is installed or published.
 #
-# Trusted Publishing (npmjs.com -> GitHub NegentMind/scopegrain, workflow
-# `release.yml`, job `publish`) is the recommended credential: it removes
-# long-lived tokens and is what makes --provenance meaningful. The
-# NODE_AUTH_TOKEN line on the publish step is the runbook's classic-token
-# fallback; delete that env entry (and `registry-url` above it) if the
-# repository is switched to pure OIDC publishing.
+# Publishing is OIDC-only (npm Trusted Publishing): npmjs.com -> package
+# `scopegrain` -> Trusted Publisher -> GitHub `NegentMind/scopegrain`,
+# workflow `release.yml`, job `publish`. No long-lived npm token is
+# referenced anywhere in this workflow; `id-token: write` below is what
+# lets npm mint the short-lived credential and the Sigstore/Rekor
+# attestation behind `--provenance`.
 
 on:
   push:
@@ -19,7 +19,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # OIDC: Sigstore/Rekor attestation for --provenance
+  id-token: write # OIDC: short-lived npm credential + Sigstore attestation
 
 # Never cancel a publish mid-flight: a cancelled run can leave a tag
 # unpublished or half-verified.
@@ -42,8 +42,46 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
+      # The tag is the release's external anchor, so an unsigned tag (or one
+      # signed by a key the runner does not trust) must stop the run here.
+      # Verification material is owner-provided; no key is committed:
+      #   - SSH signing: repository variable SIGNING_ALLOWED_SIGNERS holds the
+      #     allowed_signers line(s) (`principal namespaces="git" ssh-ed25519 AAAA...`).
+      #   - GPG signing: repository variable SIGNING_GPG_PUBLIC_KEY holds the
+      #     armored public key, imported into the runner keyring.
+      # Without the matching material the step fails closed.
+      - name: Verify the trigger tag signature
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          ALLOWED_SIGNERS: ${{ vars.SIGNING_ALLOWED_SIGNERS }}
+          GPG_PUBLIC_KEY: ${{ vars.SIGNING_GPG_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "$(git cat-file -t "refs/tags/$TAG")" != "tag" ]; then
+            echo "tag $TAG is lightweight; a release requires an annotated signed tag (git tag -s)" >&2
+            exit 1
+          fi
+          tag_object="$(git cat-file tag "$TAG")"
+          if printf '%s' "$tag_object" | grep -q -- '-----BEGIN SSH SIGNATURE-----'; then
+            git config gpg.format ssh
+            if [ -z "${ALLOWED_SIGNERS:-}" ]; then
+              echo "tag $TAG is SSH-signed but SIGNING_ALLOWED_SIGNERS is not set" >&2
+              exit 1
+            fi
+            signers="$RUNNER_TEMP/allowed_signers"
+            printf '%s\n' "$ALLOWED_SIGNERS" > "$signers"
+            git config gpg.ssh.allowedSignersFile "$signers"
+          elif printf '%s' "$tag_object" | grep -q -- '-----BEGIN PGP SIGNATURE-----'; then
+            if [ -n "${GPG_PUBLIC_KEY:-}" ]; then
+              printf '%s\n' "$GPG_PUBLIC_KEY" | gpg --batch --import
+            fi
+          else
+            echo "tag $TAG carries no recognized signature" >&2
+            exit 1
+          fi
+          git tag -v "$TAG"
       # Fail before any install work if the tag and the declared versions
       # disagree: npm rejects a re-published version, and the MCP registry
       # publishes whatever server.json declares, so a mismatch ships a
@@ -130,7 +168,5 @@ jobs:
           }
           console.log("tarball ok: " + entries.length + " entries");
           ' "$RUNNER_TEMP/release/pack-list.txt"
-      - name: Publish with provenance
+      - name: Publish with provenance (OIDC / Trusted Publishing)
         run: npm publish --provenance --access public --ignore-scripts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -24,7 +24,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # expected: version 0.1.1
+scopegrain --version                                      # expected: version 0.2.0
 ```
 
 > **Warning:** do not run `npm install` or `npm link` inside the

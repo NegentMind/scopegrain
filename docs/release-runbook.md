@@ -2,7 +2,7 @@
 
 > Proceso operativo para publicar el paquete `scopegrain` en npm (y
 > opcionalmente en el MCP Registry). Basado en el estado real del repo
-> a 2026-12-01 (`package.json` 0.1.1, rama `develop` posterior al roadmap).
+> a 2026-12-18 (`package.json` 0.2.0, rama de release `sg/release`).
 > Es distinto del subsistema de distribución de catálogos `dist`
 > documentado en [distribution.md](distribution.md): aquello mueve
 > recursos entre proyectos; esto publica el harness mismo.
@@ -12,7 +12,7 @@
 | Hecho | Valor verificado | Referencia |
 |---|---|---|
 | Nombre npm | `scopegrain` (sin scope). `npm view scopegrain` devolvió **404 a fecha 2026-11-24** — estaba libre en esa comprobación; no se asume disponibilidad actual y hay que re-verificar en cada release | `package.json:name` |
-| Versión | `0.1.1` (`package.json`, `server.json`, `viewer/package.json`) | — |
+| Versión | `0.2.0` (`package.json`, `package-lock.json`, `server.json`, `viewer/package.json`) | — |
 | Versión de catálogo | `resources/manifest.json` lleva `version: 0.1.31` — **versionado independiente del paquete**: `scripts/check-manifest-version.mjs` exige bump del manifest cuando un PR toca `resources/`, no lockstep con `package.json` (política completa en [versioning.md](versioning.md)). El layout físico canónico es por tiers `core/` (109), `advanced/` (55) y `experimental/` (4); `resources/i18n/` contiene traducciones fuera de ese conteo | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
 | Evidencia local operativa | Ejecuciones locales separadas: suite Node post-roadmap `npm run test:fast` 1995/1995 pass; `doctor` tras reconcile 38 ok / 2 warnings / 0 failures; quickstart E2E scriptado 8.17 s | Resumen copiado de evidencia operativa local bajo `.scopegrain/reports/` (ignorada por Git); no es reproducible desde un clon ni sustituye gates frescos de release |
 | Validación de producto | Benchmarks v1 y v2 ejecutados el 2026-12-17 con el executor de OpenCode (SubQ 1.4): resultado saturado en ambos brazos, sin claim de mejora; piloto externo preparado pero inconcluso | No hay evidencia de mejora de outputs, productividad u outcomes |
@@ -20,7 +20,7 @@
 | `files[]` | `bin server.json src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` queda EXCLUIDO** — la auditoría ya marcó que `catalog legacy` queda inoperante en el paquete publicado; mantener la exclusión hasta revisar licencias (`AGENTS.md`: «initial archive is local-only pending provenance and license review») | `package.json:files` |
 | Lockfile | `package-lock.json` existe en raíz (commit `75b55e0`) | raíz |
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
-| CI | `.github/workflows/verify.yml`: matriz Node 22/24 × ubuntu/windows + lane de viewer (lint, typecheck, test, build). `.github/workflows/release.yml` existe y es el único camino de publish: disparo exclusivo por tag `v*`, job único `publish` con asserts de tag/versión y de tarball antes de `npm publish --provenance` | `.github/workflows/` |
+| CI | `.github/workflows/verify.yml`: matriz Node 22/24 × ubuntu/windows + lane de viewer (lint, typecheck, test, build). `.github/workflows/release.yml` existe y es el único camino de publish: disparo exclusivo por tag `v*`, job único `publish` que verifica la firma del tag, hace asserts de tag/versión y de tarball, y publica con `npm publish --provenance` en OIDC puro (sin token clásico) | `.github/workflows/` |
 | Ramas (medido 2026-12-12) | Sin rama local `main` en el clon medido: se usa `origin/main`. Remoto: `main` `3adb693` (2026-11-08) vs `develop` `75bc51c` (2026-12-05) = **383** commits en `origin/main..origin/develop`, **0** al revés; `develop` local `b642069` (2026-12-12) va **190** por delante de `origin/develop`, así que `origin/main..develop` = **573** / **0**. Método completo en §2.5 | §2.5; `.github/dependabot.yml` (`target-branch: develop`) |
 | MCP Registry | `server.json` en raíz + `"mcpName": "io.github.negentmind/scopegrain"` en `package.json` (validación del registry) | `server.json` |
 
@@ -29,11 +29,44 @@
 1. Cuenta npm con 2FA (modo *auth-and-writes*). Para publish desde CI:
    configurar **Trusted Publishing** (OIDC) en npmjs.com → GitHub
    `NegentMind/scopegrain`, workflow `release.yml`, job `publish`. Esto
-   elimina tokens de larga duración y habilita provenance real.
-   Alternativa: granular access token con scope al paquete (rotación
-   manual; sin provenance fuera de CI).
-2. `npm login` en la máquina del mantenedor si se publica a mano.
-3. Verificar que el nombre sigue libre o que la cuenta tiene permisos:
+   elimina tokens de larga duración y habilita provenance real. Pasos
+   exactos (los ejecuta el owner con su sesión de npmjs.com):
+   1. npmjs.com → `scopegrain` → **Settings** → **Trusted Publishing**
+      → **Add publisher** → GitHub Actions.
+   2. Organization/user `NegentMind`, repository `scopegrain`, workflow
+      filename `release.yml`, environment vacío (el workflow no usa
+      environments), job `publish` si el formulario lo pide.
+   3. Guardar y adjuntar una captura de la configuración resultante al
+      registro de la tarea 439 (la captura no contiene credenciales).
+   No se crea ningún token clásico ni secreto `NPM_TOKEN`: el workflow
+   ya no los referencia y no hay fallback a token de larga duración.
+2. Clave de firma para tags (y commits) del mantenedor. Opción SSH:
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/scopegrain-sign -C "scopegrain release signing"
+   git config --global gpg.format ssh
+   git config --global user.signingkey ~/.ssh/scopegrain-sign.pub
+   git config --global commit.gpgsign true
+   git config --global tag.gpgsign true
+   # allowed signers para verificación local: principal = email de git
+   printf '%s namespaces="git" %s\n' "$(git config user.email)" \
+     "$(cat ~/.ssh/scopegrain-sign.pub)" > ~/.ssh/allowed_signers
+   git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
+   ```
+   Subir la clave **pública** a GitHub (Settings → SSH and GPG keys →
+   New SSH key → tipo *Signing Key*). Opción GPG: `gpg --quick-generate-key`,
+   `git config --global user.signingkey <KEYID>` y subir la clave pública
+   a GitHub como GPG key. El historial previo a `v0.2.0` **no está
+   firmado** (433 commits con una identidad y 0 firmas en la muestra de la
+   tarea 438); no se reescribe la historia: la firma empieza en el próximo
+   tag.
+3. Variable de CI con la clave pública de verificación (GitHub →
+   Settings → Secrets and variables → Actions → **Variables**):
+   `SIGNING_ALLOWED_SIGNERS` (línea allowed_signers para SSH) o
+   `SIGNING_GPG_PUBLIC_KEY` (clave pública GPG armored). `release.yml`
+   falla cerrado si el tag no se puede verificar con ese material.
+4. `npm login` en la máquina del mantenedor solo si se publica a mano;
+   `npm whoami` debe devolver la cuenta objetivo.
+5. Verificar que el nombre sigue libre o que la cuenta tiene permisos:
    `npm view scopegrain` (404 = libre; 200 = comprobar `maintainers`).
 
 ## 2. Checklist de release
@@ -95,34 +128,42 @@ no dejar un publish a medias), `permissions: contents: read` +
 `id-token: write`. Pasos:
 
 1. Checkout del tag (`persist-credentials: false`, `fetch-depth: 0`) y
-   Node 24 con `registry-url: 'https://registry.npmjs.org'`.
-2. **Assert tag ↔ `package.json` ↔ `server.json`**: compara
+   Node 24 (sin `registry-url`: el registro por defecto de npm es
+   `https://registry.npmjs.org`).
+2. **Verificación de la firma del tag gatillo** (tarea 438): exige un tag
+   anotado y firmado. Con firma SSH configura `gpg.ssh.allowedSignersFile`
+   a partir de la variable `SIGNING_ALLOWED_SIGNERS`; con firma GPG
+   importa `SIGNING_GPG_PUBLIC_KEY` si está definida; después ejecuta
+   `git tag -v`. Un tag ligero, sin firma o firmado por una clave
+   desconocida aborta antes de instalar nada.
+3. **Assert tag ↔ `package.json` ↔ `server.json`**: compara
    `GITHUB_REF_NAME` sin la `v` con `package.json:version` y con
    `server.json:version` más cada `packages[].version`; cualquier
    desajuste aborta antes de instalar nada. npm rechaza re-publicar una
    versión y el registry MCP publica lo que declare `server.json`, así que
    un desajuste publicaría un paquete cuya metadata miente.
-3. `npm ci --ignore-scripts` y `npm --prefix viewer ci --ignore-scripts`
+4. `npm ci --ignore-scripts` y `npm --prefix viewer ci --ignore-scripts`
    desde los lockfiles comprometidos.
-4. `npm test` (suite completa) y `npm run build:viewer` explícitos:
+5. `npm test` (suite completa) y `npm run build:viewer` explícitos:
    `prepack` no se deja correr implícitamente tres veces entre `pack` y
    `publish`; las dos mitades corren una vez, aquí.
-5. `npm pack --ignore-scripts` a `$RUNNER_TEMP/release` y **assert del
+6. `npm pack --ignore-scripts` a `$RUNNER_TEMP/release` y **assert del
    tarball**: exige `bin/scopegrain.mjs`, `server.json`,
    `viewer/dist/index.html`, `policy/workflow.json`, `schemas/`,
    `templates/` y `resources/i18n/`. Como nada muta el árbol entre `pack`
    y `publish`, el tarball publicado es exactamente el que se afirmó.
-6. `npm publish --provenance --access public --ignore-scripts`.
+7. `npm publish --provenance --access public --ignore-scripts` en OIDC
+   puro: sin `NODE_AUTH_TOKEN`, sin secreto `NPM_TOKEN` y sin fallback a
+   token clásico.
 
 - `--provenance` (flag de `npm publish`) genera attestations Sigstore/Rekor **sólo** en CI con
   OIDC (`id-token: write`). Fuera de CI npm no puede firmar la
   attestation — la opción B publica sin provenance.
 - `npm publish --ignore-scripts` evita que `prepack` vuelva a construir y
   a ejecutar la suite sobre un árbol que ya pasó los gates.
-- Credencial: el workflow trae `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}`
-  como *fallback* de token clásico. Con **Trusted Publishing** (OIDC)
-  configurado no hace falta: borrar esa entrada `env` y el `registry-url`
-  del paso de `setup-node` deja el publish en OIDC puro.
+- Credencial: **Trusted Publishing (OIDC)**. npm canjea la identidad de la
+  ejecución por una credencial de corta duración; no hay token de larga
+  vida en el workflow, en los secretos ni en el repo.
 - Disparo: `git tag -s vX.Y.Z -m "release vX.Y.Z" && git push origin vX.Y.Z`
   (tag firmado — además sirve de anclaje externo, ver
   `external-anchoring-eval.md`).
@@ -307,6 +348,52 @@ promoción coincide con release, el asiento de §2.1/`CHANGELOG.md`.
 Los identificadores registrados son declaraciones de procedencia, no
 identidad autenticada, y ninguna captura incluye secretos ni tokens.
 
+### 2.6 Cadena de release 0.2.0: pasos pendientes del owner
+
+Preparado y commiteado en la rama `sg/release` (versión 0.2.0 en
+`package.json`, `package-lock.json`, `server.json` y `viewer/package.json`;
+`CHANGELOG.md` con `[0.2.0] - 2026-12-18`). Lo que falta lo ejecuta el
+owner:
+
+```bash
+# 0) Comprobaciones previas
+git status --short                 # árbol limpio
+npm whoami                        # debe devolver la cuenta npm del owner
+git config user.signingkey        # debe estar definido (SSH o GPG)
+git tag -v v0.1.1 || true          # historia previa sin firmar (tarea 438)
+
+# 1) Una vez: Trusted Publisher en npmjs.com (§1.1) y variable de
+#    verificación SIGNING_ALLOWED_SIGNERS o SIGNING_GPG_PUBLIC_KEY (§1.3)
+
+# 2) Tag firmado sobre el commit de release
+git tag -s v0.2.0 -m "release v0.2.0"
+git tag -v v0.2.0                  # debe mostrar una firma válida
+
+# 3) Push del tag: dispara release.yml (único disparo; no hay workflow_dispatch)
+git push origin v0.2.0
+
+# 4) Seguimiento; para reintentar un fallo transitorio: gh run rerun <run-id>
+gh run list --workflow release.yml --limit 1
+gh run watch
+
+# 5) Tras el publish OIDC: GitHub Release con las notas del CHANGELOG y
+#    el tarball publicado como asset
+awk '/^## \[0\.2\.0\]/{flag=1;next}/^## \[/{flag=0}flag' CHANGELOG.md > notes-0.2.0.md
+mkdir -p dist && (cd dist && npm pack scopegrain@0.2.0 --silent)
+gh release create v0.2.0 --title "scopegrain v0.2.0" \
+  --notes-file notes-0.2.0.md dist/scopegrain-0.2.0.tgz
+
+# 6) Verificación post-release (§4) e instalación limpia (§4.1)
+npm view scopegrain version
+npm view scopegrain dist.attestations
+```
+
+`release.yml` no declara `workflow_dispatch` a propósito: el único
+disparo es el push de un tag firmado, y un reintento re-ejecuta la misma
+ref etiquetada (`gh run rerun`), sin abrir un camino de publish fuera del
+tag.
+
+
 ## 3. Rollback
 
 | Escenario | Acción |
@@ -325,10 +412,39 @@ npm install -g scopegrain@X.Y.Z          # instalación global real
 scopegrain context --project <fixture>   # smoke sobre un proyecto de prueba
 ```
 
+### 4.1 Instalación verificada en entorno limpio (tarea 700)
+
+Criterio: una instalación global desde el registro, en un prefijo y un
+`HOME` temporales (sin `node_modules` del repo, sin enlaces locales), se
+ejecuta y declara la versión publicada. Comandos literales (bash):
+
+```bash
+tmp="$(mktemp -d)"
+HOME="$tmp/home" npm_config_prefix="$tmp/prefix" \
+  npm install -g scopegrain@0.2.0 --no-fund --no-audit
+"$tmp/prefix/bin/scopegrain" --version   # esperado: {"name":"scopegrain","version":"0.2.0",...}
+```
+
+En PowerShell (Windows):
+
+```powershell
+$tmp = Join-Path $env:TEMP ("sg-clean-" + [guid]::NewGuid())
+$env:HOME = Join-Path $tmp 'home'; $env:npm_config_prefix = Join-Path $tmp 'prefix'
+npm install -g scopegrain@0.2.0 --no-fund --no-audit
+& (Join-Path $env:npm_config_prefix 'scopegrain.cmd') --version
+Remove-Item Env:HOME, Env:npm_config_prefix
+```
+
+El ensayo local previo al publish es idéntico pero desde el tarball:
+`npm pack --ignore-scripts` y `npm install -g <tarball>` en el mismo
+prefijo temporal (lo ejecuta la cadena de release; no requiere registro).
+
 - [ ] `npm view scopegrain` muestra versión nueva.
 - [ ] Attestation visible en `npm view scopegrain dist` (opción A).
 - [ ] Instalación global funciona con `--project` absoluto
       (global-safe verificado por la auditoría).
+- [ ] La instalación en entorno limpio imprime la versión publicada
+      (§4.1) y el quickstart se completa con ella.
 - [ ] Registrar la release en `docs/verification.md` o `CHANGELOG.md`.
 
 ## 5. Riesgos residuales declarados

@@ -18,7 +18,7 @@ commit de release, en:
   sincronizado por higiene aunque no se publique, porque `viewer/dist`
   viaja en el tarball).
 
-Verificado a 2026-12-11: las tres están en `0.1.1`, sincronizadas. El
+Verificado a 2026-12-18: las tres están en `0.2.0`, sincronizadas. El
 bump coordinado de las tres ocurre solo al preparar una release
 (ver §2.1 del runbook); entre releases no se toca.
 
@@ -26,7 +26,7 @@ bump coordinado de las tres ocurre solo al preparar una release
 
 `resources/manifest.json` lleva su propia `version`, **independiente**
 de la versión de paquete. No hay lockstep: que el paquete vaya en
-`0.1.1` y el catálogo en `0.1.31` (verificado a 2026-12-17) es el
+`0.2.0` y el catálogo en `0.1.31` (verificado a 2026-12-17) es el
 diseño correcto, no una inconsistencia.
 
 La versión de catálogo solo sube cuando cambia el contenido de

@@ -3,7 +3,7 @@
   "name": "io.github.negentmind/scopegrain",
   "title": "Scopegrain",
   "description": "Project-neutral engineering harness for coding agents: task FSM, transactional journal, verification whitelist and host bridges.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "repository": {
     "url": "https://github.com/NegentMind/scopegrain",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "scopegrain",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       },
