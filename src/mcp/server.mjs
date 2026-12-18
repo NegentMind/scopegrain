@@ -1101,7 +1101,7 @@ export function createMCPTools(ctx, z,
           addNote: z.string().max(MAX_ARG_CHARS).optional(),
           stepIndex: z.number().int().min(0).max(1000000).optional(),
           stepStatus: z.enum(STEP_STATUSES).optional(),
-          approvalRef: z.string().regex(/^[0-9a-f]{64}$/).optional()
+          approvalRef: z.string().max(64).regex(/^[0-9a-f]{64}$/).optional()
             .describe('approval digest authorizing a dataClassification downgrade'),
         },
         annotations: WRITE_LOCAL,
