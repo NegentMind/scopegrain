@@ -34,6 +34,8 @@ import { buildWorkflowPacket } from '../core/workflows.mjs';
 import {
   createOwnedPlanStore, getPlan, listPlans, nextPlanTasks, previewPlan,
 } from '../core/plans.mjs';
+import { selectNextTask } from '../core/readiness.mjs';
+import { paginate } from '../core/pagination.mjs';
 import { suggestTaskLinks } from '../core/link-suggest.mjs';
 import { createNoteStore } from '../core/notes.mjs';
 import { NOTE_LINK_KINDS } from '../core/note-data.mjs';
@@ -56,28 +58,6 @@ import {
 } from '../core/migrations.mjs';
 
 const PROTOCOL_NOTE = 'stdout is reserved for MCP protocol; logs go to stderr';
-
-// Cursor pagination shared by the listing tools. `cursor` is an opaque
-// offset string returned as `nextCursor` by the previous page; `limit`
-// bounds the page. Invalid input fails closed instead of silently
-// returning the first page again.
-const DEFAULT_PAGE = 100;
-function paginate(items, { limit, cursor } = {}) {
-  const lim = limit ?? DEFAULT_PAGE;
-  if (!Number.isSafeInteger(lim) || lim < 1) {
-    throw err('INVALID_ARGS', 'limit must be a positive integer');
-  }
-  let offset = 0;
-  if (cursor !== undefined) {
-    if (typeof cursor !== 'string' || !/^\d+$/.test(cursor)) {
-      throw err('INVALID_ARGS', 'cursor must be a non-negative integer string');
-    }
-    offset = Number(cursor);
-  }
-  const page = items.slice(offset, offset + lim);
-  const next = offset + lim < items.length ? String(offset + lim) : null;
-  return { page, nextCursor: next };
-}
 
 const READ_ONLY = {
   readOnlyHint: true, destructiveHint: false, openWorldHint: false,
@@ -116,7 +96,6 @@ const GOAL_STATUSES = [
 // Closed V2 field domains; mirrors core/worklog.mjs:42-43.
 const GOAL_PRIORITIES = ['p0', 'p1', 'p2', 'p3'];
 const GOAL_MODALITIES = ['milestone', 'continuous'];
-const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
 
 // MCP tool profiles (task 752): 'full' advertises every registered tool
 // (the historic default — installed clients keep working unchanged);
@@ -1067,14 +1046,16 @@ export function createMCPTools(ctx, z,
             topK, maxNamespaces })),
     },
     {
-      // Next ready task: PLAN, active disposition, unclaimed, all
-      // dependsOn targets already CLOSE. Ordering: priority then
-      // createdAt. claimBy appends a 'claimed by X' note through the
-      // same CAS writer the CLI uses; claimed tasks are skipped.
+      // Next ready task through the ONE readiness predicate
+      // (core/readiness.mjs): PLAN, active disposition, unclaimed, and no
+      // plan/owner/stall/methodology blocker - the same source the packet and
+      // plan views consume. Ordering: priority then createdAt. claimBy
+      // appends a 'claimed by X' note through the same CAS writer the CLI
+      // uses; claimed tasks are skipped.
       name: 'scopegrain_next_task',
       config: {
         title: 'Next Task',
-        description: 'Next ready task (PLAN, active, deps met); claimBy appends a claim note',
+        description: 'Next task the ACT gate would admit (PLAN, active, unclaimed, deps and gates clear); claimBy appends a claim note',
         inputSchema: {
           backlog: z.string().max(MAX_ARG_CHARS).optional(),
           claimBy: z.string().max(MAX_ARG_CHARS).optional()
@@ -1085,22 +1066,13 @@ export function createMCPTools(ctx, z,
         annotations: WRITE_LOCAL,
       },
       handler: wrap(async ({ backlog, claimBy }) => {
-        const { tasks } = listTasks(ctx);
-        const closed = new Set(
-          tasks.filter((t) => t.state === 'CLOSE').map((t) => t.id));
-        const isClaimed = (t) => Array.isArray(t.notes)
-          && t.notes.some((n) => n.startsWith('claimed by '));
-        const candidates = tasks.filter((t) =>
-          t.state === 'PLAN'
-          && (t.disposition ?? null) === null
-          && !isClaimed(t)
-          && (backlog === undefined || (t.backlog ?? 'default') === backlog)
-          && (!Array.isArray(t.dependsOn)
-            || t.dependsOn.every((d) => closed.has(d))));
-        candidates.sort((a, b) =>
-          (PRIORITY_RANK[a.priority] ?? 5) - (PRIORITY_RANK[b.priority] ?? 5)
-          || String(a.createdAt).localeCompare(String(b.createdAt)));
-        const next = candidates[0] ?? null;
+        // One readiness predicate (core/readiness.mjs): the selector applies
+        // PLAN + active disposition + unclaimed + optional backlog, then the
+        // SAME gate the ACT transition enforces (plan membership, owner
+        // decisions, transitive plan deps, stall and methodology). A task
+        // with an open direct dependency or a dropped-but-terminal dependent
+        // is judged by the shared finished definition, not a local variant.
+        const { next, candidates } = selectNextTask(ctx, { backlog });
         let claimed = null;
         if (next && claimBy) {
           claimed = updateTaskMeta(ctx, {
@@ -1111,7 +1083,7 @@ export function createMCPTools(ctx, z,
         return {
           next: claimed ?? next,
           claimed: claimed !== null,
-          candidates: candidates.length,
+          candidates,
         };
       }),
     },

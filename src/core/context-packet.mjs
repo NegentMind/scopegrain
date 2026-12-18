@@ -44,7 +44,8 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const { getSession, sessionsDirAbs } = await import('./sessions.mjs');
   const { bindWorkspace, getWorkspace } = await import('./workspaces.mjs');
   const { countJournalPending } = await import('./journal.mjs');
-  const { planBlockersForTask } = await import('./plans.mjs');
+  const { buildPlanRegistry } = await import('./plans.mjs');
+  const { readiness, compareTaskOrder } = await import('./readiness.mjs');
   const { terminalStates } = await import('./policy.mjs');
   const { structureStatus, storedStructureStatus, readStructureIndex } =
     await import('../discovery/structure.mjs');
@@ -205,42 +206,80 @@ export async function assembleContextPacket(ctx, opts = {}) {
       // V1 records omit disposition entirely — absent == not disposed.
       const candidates = open.filter(
         (t) => t.state === 'PLAN' && t.disposition == null);
-      // "Ready" must mean the ACT gate would let it through: a plan member
-      // with an open transitive dependency, or with a pending owner
-      // decision, is blocked even though its own state is PLAN. If the plan
-      // registry cannot be read, readiness cannot be proven: declare the
-      // error and claim nothing as ready (fail-closed, same posture as the
-      // transition gate).
+      // "Ready" means the ACT gate would let it through: the ONE readiness
+      // predicate (readiness.mjs) applies plan membership (transitive
+      // dependencies and pending owner decisions), direct dependencies, the
+      // stall gate and the methodology gate (spec lock, approvals, formal
+      // bindings). If the plan registry cannot be read, readiness cannot be
+      // proven: declare the error and claim nothing as ready (fail-closed,
+      // same posture as the transition gate).
       const blocked = [];
       let planGovernanceError = null;
-      try {
+      if (candidates.length > 0) {
+        // One plan pass and one task index shared by every candidate.
+        let planRegistry = null;
+        let tasksById = null;
+        try {
+          planRegistry = buildPlanRegistry(ctx);
+          tasksById = new Map(tasks.map((t) => [t.id.toLowerCase(), t]));
+        } catch (e) {
+          planGovernanceError = {
+            code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
+          };
+        }
         for (const t of candidates) {
-          for (const b of planBlockersForTask(ctx, t.id)) {
-            blocked.push({
-              id: t.id, title: t.title, code: b.code,
-              planKey: b.planKey, memberKey: b.memberKey,
-              ...(b.dependencyKey !== undefined
-                ? { dependencyKey: b.dependencyKey, state: b.state } : {}),
-              ...(b.decisionRef !== undefined
-                ? { decisionRef: b.decisionRef } : {}),
-            });
+          if (planGovernanceError !== null) break;
+          try {
+            const r = readiness(ctx, t.id,
+              { task: t, planRegistry, tasksById });
+            const governance = r.reasons.find(
+              (x) => x.source === 'governance');
+            if (governance !== undefined) {
+              // Same fail-closed contract as before: an unprovable membership
+              // is a declared registry error, never a silently skipped task.
+              planGovernanceError = {
+                code: governance.code,
+                message: String(governance.detail ?? ''),
+              };
+              break;
+            }
+            for (const reason of r.reasons) {
+              if (reason.source === 'state') continue;
+              blocked.push({
+                id: t.id, title: t.title, code: reason.code,
+                ...(reason.planKey !== undefined
+                  ? { planKey: reason.planKey } : {}),
+                ...(reason.memberKey !== undefined
+                  ? { memberKey: reason.memberKey } : {}),
+                ...(reason.dependencyKey !== undefined
+                  ? { dependencyKey: reason.dependencyKey,
+                    state: reason.state } : {}),
+                ...(reason.dependencyKey === undefined
+                    && reason.dependencyId !== undefined
+                  ? { dependencyId: reason.dependencyId,
+                    state: reason.state } : {}),
+                ...(reason.decisionRef !== undefined
+                  ? { decisionRef: reason.decisionRef } : {}),
+                ...(reason.source !== 'plan'
+                  ? { detail: String(reason.detail ?? '').slice(0, 200) }
+                  : {}),
+              });
+            }
+          } catch (e) {
+            planGovernanceError = {
+              code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
+            };
+            break;
           }
         }
-      } catch (e) {
-        planGovernanceError = {
-          code: e.code ?? 'INTERNAL', message: String(e.message ?? e),
-        };
       }
       const blockedIds = new Set(blocked.map((b) => b.id));
       // Ready work is ordered by what the ACT gate would pick first:
       // priority rank, then oldest first. Unknown/absent priority sorts
       // last rather than first, so a declared priority always wins.
-      const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, backlog: 4 };
-      const rank = (t) => PRIORITY_RANK[t.priority] ?? 5;
       const readyAll = (planGovernanceError ? [] : candidates)
         .filter((t) => !blockedIds.has(t.id))
-        .sort((a, b) => rank(a) - rank(b)
-          || String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))
+        .sort(compareTaskOrder)
         .map((t) => ({ id: t.id, title: t.title,
           priority: t.priority ?? null, backlog: t.backlog ?? null }));
       return {
@@ -629,8 +668,9 @@ function explainPacket(ctx, packet, opts) {
             + 'untrimmed totals in readyTotal/blockedTotal']
           : [];
         push(k, ctx.config.paths.tasks,
-          'ready = state PLAN && disposition == null '
-            + `(${packet.tasks.readyTotal ?? packet.tasks.ready.length} ready, `
+          'ready = the ONE ACT-gate readiness predicate '
+            + `(readiness.mjs: state PLAN, no disposition, no plan/owner/stall/`
+            + `methodology blocker) (${packet.tasks.readyTotal ?? packet.tasks.ready.length} ready, `
             + `${packet.tasks.ready.length} shown)`, notes);
         break;
       }

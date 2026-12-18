@@ -7,6 +7,7 @@ import { err } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../fsx.mjs';
 import { loadLimits } from '../policy.mjs';
 import { getTask } from '../tasks.mjs';
+import { readiness } from '../readiness.mjs';
 import { planFileAbs, plansDirAbs } from './paths.mjs';
 import {
   OWNER_DECISION_BLOCKING_CLASS, isUUID, requireKey, validatePlanShape,
@@ -79,26 +80,38 @@ export function listPlans(ctx) {
 // The workflow gate fails closed until the registry entry is repaired. Read
 // surfaces still use listPlans().malformed without making that transition
 // decision.
-export function planMembershipsForTask(ctx, taskId) {
-  if (!isUUID(taskId)) {
-    throw err('INVALID_ID', `task id must be a UUID, got: ${String(taskId)}`);
-  }
+// ---------------------------------------------------------------------------
+// Plan registry: ONE pass over the plan directory per operation.
+//
+// Every per-task membership query used to re-read and re-validate every plan
+// file, so assembling the session packet was O(tasks x plans). The registry
+// reads the live plans once and indexes memberships by task id; the
+// fail-closed rules of planMembershipsForTask are preserved: a malformed plan
+// document is never ignored (membership cannot be disproven), and a
+// membership mirror whose source plan vanished still blocks exactly the
+// members it names. The registry is derived from the current files - passing
+// a stale one across a write would be the caller's bug - and dropping it
+// costs work, never correctness.
+// ---------------------------------------------------------------------------
+export function buildPlanRegistry(ctx) {
   const listed = listPlans(ctx);
-  if (listed.malformed.length > 0) {
-    const first = listed.malformed[0];
-    const e = err('PLAN_GOVERNANCE_UNREADABLE',
-      `cannot prove plan-member governance while plan file '${first.file}' is malformed `
-      + `(${first.error.code}: ${first.error.message}); repair or remove it before lifecycle transitions`);
-    /** @type {any} */ (e).malformed = listed.malformed;
-    throw e;
-  }
   const planKeys = new Set(listed.plans.map((p) => p.key));
+  const byTask = new Map(); // lower task id -> [{ plan, member }]
+  for (const plan of listed.plans) {
+    for (const member of plan.tasks) {
+      const id = member.id.toLowerCase();
+      const entries = byTask.get(id);
+      if (entries === undefined) byTask.set(id, [{ plan, member }]);
+      else entries.push({ plan, member });
+    }
+  }
   // Membership mirrors: a plan that once governed members must never vanish
   // silently. A mirror without its source plan means the document was
   // deleted or renamed under the members' feet, so the governance gate fails
   // closed for the tasks the mirror lists. Blocking every task would let one
   // stray file stop the whole project; the mirror names its members, so the
-  // block is exact.
+  // block is exact and stays a per-task lookup in the registry.
+  const mirrors = [];
   const mirrorDir = path.join(plansDirAbs(ctx), '.members');
   const mst = lstatOrNull(mirrorDir);
   if (mst) {
@@ -106,7 +119,6 @@ export function planMembershipsForTask(ctx, taskId) {
       throw err('PLAN_GOVERNANCE_UNREADABLE',
         `plan membership mirror path '${mirrorDir}' is not a real directory`);
     }
-    const needle0 = taskId.toLowerCase();
     let mirrorNames;
     try {
       mirrorNames = fs.readdirSync(mirrorDir);
@@ -144,29 +156,44 @@ export function planMembershipsForTask(ctx, taskId) {
           `plan membership mirror '${name}' is malformed; `
           + 'repair or remove it before lifecycle transitions');
       }
-      if (!planKeys.has(key)
-          && mirror.members.some((m) => m.id.toLowerCase() === needle0)) {
-        throw err('PLAN_GOVERNANCE_MISSING',
-          `plan '${key}' governed this task but its source file is gone; `
-          + `restore ${key}.json or retire ${path.join('.members', name)} deliberately`);
-      }
+      mirrors.push({ name, key,
+        members: mirror.members.map((m) => m.id.toLowerCase()) });
+    }
+  }
+  return { plans: listed.plans, malformed: listed.malformed, planKeys,
+    byTask, mirrors };
+}
+
+export function planMembershipsForTask(ctx, taskId, options = {}) {
+  if (!isUUID(taskId)) {
+    throw err('INVALID_ID', `task id must be a UUID, got: ${String(taskId)}`);
+  }
+  const registry = options.registry ?? buildPlanRegistry(ctx);
+  if (registry.malformed.length > 0) {
+    const first = registry.malformed[0];
+    const e = err('PLAN_GOVERNANCE_UNREADABLE',
+      `cannot prove plan-member governance while plan file '${first.file}' is malformed `
+      + `(${first.error.code}: ${first.error.message}); repair or remove it before lifecycle transitions`);
+    /** @type {any} */ (e).malformed = registry.malformed;
+    throw e;
+  }
+  const needle = taskId.toLowerCase();
+  for (const mirror of registry.mirrors) {
+    if (!registry.planKeys.has(mirror.key) && mirror.members.includes(needle)) {
+      throw err('PLAN_GOVERNANCE_MISSING',
+        `plan '${mirror.key}' governed this task but its source file is gone; `
+        + `restore ${mirror.key}.json or retire ${path.join('.members', mirror.name)} deliberately`);
     }
   }
   // A task naming a plan that does not exist is the same silent relaxation:
   // the plan's gates would apply to nobody.
-  const task = getTask(ctx, taskId);
-  if (typeof task.planKey === 'string' && !planKeys.has(task.planKey)) {
+  const task = options.task ?? getTask(ctx, taskId);
+  if (typeof task.planKey === 'string' && !registry.planKeys.has(task.planKey)) {
     throw err('PLAN_GOVERNANCE_MISSING',
       `task ${taskId} declares planKey '${task.planKey}' but that plan does not exist; `
       + 'restore the plan file before transitions');
   }
-  const needle = taskId.toLowerCase();
-  const out = [];
-  for (const plan of listed.plans) {
-    const member = plan.tasks.find((m) => m.id.toLowerCase() === needle);
-    if (member) out.push({ plan, member });
-  }
-  return out;
+  return registry.byTask.get(needle) ?? [];
 }
 
 // ---------------------------------------------------------------------------
@@ -237,8 +264,16 @@ export function isDroppedPlanMember(member) {
 // "ready" is the same predicate everywhere instead of three drifting
 // definitions. A dependency record that cannot be read is reported as
 // missing, never silently treated as closed.
-export function planMemberBlockers(ctx, plan, member) {
+// tasksById (optional) is a lowercased-id map of already-read records from
+// one listTasks pass: callers that just enumerated the registry avoid
+// re-opening each dependency per candidate. Absent ids still read as missing.
+export function planMemberBlockers(ctx, plan, member, options = {}) {
   const out = [];
+  const lookup = options.tasksById === undefined
+    ? (id) => {
+      try { return getTask(ctx, id); } catch { return null; }
+    }
+    : (id) => options.tasksById.get(String(id).toLowerCase()) ?? null;
   if (member.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
       && member.blocking.status === 'pending') {
     out.push({
@@ -246,6 +281,7 @@ export function planMemberBlockers(ctx, plan, member) {
       planKey: plan.key,
       memberKey: member.key,
       decisionRef: member.blocking.decisionRef ?? null,
+      blocking: { ...member.blocking },
       detail: `plan '${plan.key}' member '${member.key}' has a pending `
         + 'owner-decision'
         + (member.blocking.decisionRef
@@ -262,8 +298,7 @@ export function planMemberBlockers(ctx, plan, member) {
     seen.add(key);
     const ref = refs.get(key); // DAG and keys validated by the actual getter
     if (!ref) continue;
-    let ancestor = null;
-    try { ancestor = getTask(ctx, ref.id); } catch { ancestor = null; }
+    const ancestor = lookup(ref.id);
     if (ancestor === null || !isFinishedPlanMember(ancestor)) {
       out.push({
         code: 'PLAN_DEPENDENCY_OPEN',
@@ -285,21 +320,23 @@ export function planMemberBlockers(ctx, plan, member) {
 
 // All blockers across every plan containing the task. Fail-closed on an
 // unreadable plan registry: membership cannot be disproven, so silence
-// would disable the gate (see planMembershipsForTask).
-export function planBlockersForTask(ctx, taskId) {
+// would disable the gate (see planMembershipsForTask). `registry` lets one
+// operation reuse a single plan pass across many tasks.
+export function planBlockersForTask(ctx, taskId, options = {}) {
   const out = [];
-  for (const { plan, member } of planMembershipsForTask(ctx, taskId)) {
-    out.push(...planMemberBlockers(ctx, plan, member));
+  for (const { plan, member } of planMembershipsForTask(ctx, taskId, options)) {
+    out.push(...planMemberBlockers(ctx, plan, member, options));
   }
   return out;
 }
 
 // Dependency readiness from ACTUAL stored task state, over the shared
-// finished definition above: ready = PLAN with every dependency finished;
+// finished definition above: ready = PLAN with every dependency finished AND
+// the unified readiness predicate (readiness.mjs) raising no gate reason;
 // closed = finished member (CLOSE or terminal disposition); abandoned =
 // ABANDON (terminal failure, never scheduled); blocked = PLAN with
-// unfinished deps; anything else = active. Missing/malformed tasks are
-// errors.
+// unfinished deps or an unresolved gate; triaged = non-'do' triage;
+// anything else = active. Missing/malformed tasks are errors.
 // The ancestor walk mirrors the ACT gate (checkDependencies in
 // methodology.mjs): transitive, so a closed direct dependency cannot hide
 // an unfinished ancestor and 'ready' is exactly 'would pass the gate now'.
@@ -313,6 +350,11 @@ export function nextPlanTasks(ctx, key) {
     states.set(t.key, task);
   }
   const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn]));
+  // One plan pass for the whole operation: the readiness predicate reuses
+  // this registry for every member instead of re-reading every plan per
+  // task (the O(tasks x plans) session-start cost).
+  let registry = null;
+  const planRegistry = () => (registry ??= buildPlanRegistry(ctx));
   return plan.tasks.map((t) => {
     const task = states.get(t.key);
     const unfinished = [];
@@ -333,9 +375,30 @@ export function nextPlanTasks(ctx, key) {
     else if (task.state === 'PLAN' && unfinished.length === 0) status = 'ready';
     else if (task.state === 'PLAN') status = 'blocked';
     else status = 'active';
+    // Gate reasons from the ONE predicate. A member scheduled as ready by
+    // the DAG alone but denied by an owner decision, a pending spec/approval
+    // or the stall gate is demoted to blocked and carries the reasons.
+    let reasons = [];
+    if (task.state === 'PLAN' && !isFinishedPlanMember(task)
+        && !(t.triage && t.triage !== 'do')) {
+      const gate = readiness(ctx, task.id,
+        { task, planRegistry: planRegistry() });
+      reasons = gate.reasons.filter((r) => r.source !== 'state');
+      if (reasons.length > 0 && status === 'ready') status = 'blocked';
+    }
     return {
       key: t.key, id: task.id, state: task.state, status,
       blockedBy: unfinished,
+      ...(reasons.length > 0
+        ? { reasons: reasons.map((r) => ({
+          code: r.code,
+          ...(r.planKey !== undefined ? { planKey: r.planKey } : {}),
+          ...(r.memberKey !== undefined ? { memberKey: r.memberKey } : {}),
+          ...(r.dependencyKey !== undefined
+            ? { dependencyKey: r.dependencyKey } : {}),
+          ...(r.decisionRef !== undefined ? { decisionRef: r.decisionRef } : {}),
+        })) }
+        : {}),
       ...(task.disposition ? { disposition: task.disposition } : {}),
       ...(t.triage !== undefined
         ? { triage: t.triage, triageReason: t.triageReason } : {}),

@@ -231,7 +231,22 @@ export async function cmdTask(sub, positional, flags, io) {
       result.tasks = result.tasks.filter(
         (t) => (t.backlog ?? 'default') === name);
     }
-    return result;
+    // Pagination is opt-in: without --limit/--cursor the full listing (with
+    // every malformed entry) is returned exactly as before. With either
+    // flag the same stable order is sliced and `nextCursor` names the next
+    // offset; `total` is the unpaginated post-filter count, so a page is
+    // never mistaken for the whole registry.
+    if (flags['--limit'] === undefined && flags['--cursor'] === undefined) {
+      return result;
+    }
+    const { paginate } = await import('../core/pagination.mjs');
+    const { page, nextCursor } = paginate(result.tasks, {
+      limit: flags['--limit'] === undefined
+        ? undefined : decimalInt(flags['--limit'], '--limit'),
+      cursor: flags['--cursor'],
+    });
+    return { ...result, tasks: page, total: result.tasks.length,
+      returned: page.length, nextCursor };
   }
   // Meta mutations share updateTaskMeta; without --apply the same pure
   // evaluation (CAS revision check included) previews the record the

@@ -69,7 +69,7 @@ test('global help carries real family descriptions, not echo names', async () =>
   const help = lastJson(io);
   const byUsage = new Map(help.commands.map((c) => [c.command, c.description]));
   assert.equal(
-    byUsage.get('task list --project PATH [--backlog NAME]'),
+    byUsage.get('task list --project PATH [--backlog NAME] [--limit N] [--cursor C]'),
     'task lifecycle records (create, meta, transition, gate...)');
   for (const c of help.commands) {
     assert.ok(c.description && c.description.length > 0);

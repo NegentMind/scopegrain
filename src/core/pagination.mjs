@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0
+// Cursor pagination shared by listing surfaces (MCP tools and the CLI).
+import { err } from './errors.mjs';
+
+export const DEFAULT_PAGE = 100;
+
+// `cursor` is an opaque offset string returned as `nextCursor` by the
+// previous page; `limit` bounds the page. Invalid input fails closed instead
+// of silently returning the first page again.
+export function paginate(items, { limit, cursor, defaultLimit } = {}) {
+  const lim = limit ?? defaultLimit ?? DEFAULT_PAGE;
+  if (!Number.isSafeInteger(lim) || lim < 1) {
+    throw err('INVALID_ARGS', 'limit must be a positive integer');
+  }
+  let offset = 0;
+  if (cursor !== undefined) {
+    if (typeof cursor !== 'string' || !/^\d+$/.test(cursor)) {
+      throw err('INVALID_ARGS', 'cursor must be a non-negative integer string');
+    }
+    offset = Number(cursor);
+  }
+  const page = items.slice(offset, offset + lim);
+  const next = offset + lim < items.length ? String(offset + lim) : null;
+  return { page, nextCursor: next };
+}

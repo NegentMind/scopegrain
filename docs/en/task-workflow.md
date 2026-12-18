@@ -122,6 +122,7 @@ under `organic-sdd` or `sdd` without the formal pair it fails with
 ```powershell
 # List / show
 node .\bin\scopegrain.mjs task list --project P
+node .\bin\scopegrain.mjs task list --project P --limit 50 --cursor 50
 node .\bin\scopegrain.mjs task show --project P <UUID>
 
 # Transition (mandatory CAS with --revision N)
@@ -131,6 +132,13 @@ node .\bin\scopegrain.mjs task transition --project P <UUID> VERIFY --revision 1
 # Check an action in the current state
 node .\bin\scopegrain.mjs task check-action --project P <UUID> edit
 ```
+
+`task list` pages only on request: without `--limit`/`--cursor` it
+returns the full listing as before; with either it returns
+`{tasks, malformed, total, returned, nextCursor}` over the same stable
+order (`nextCursor` is the next page offset, `total` the unpaginated
+count). The `scopegrain_list_tasks` MCP tool pages with the same
+semantics (default 100).
 
 `--config` points to an alternative config in any of them.
 `--evidence` only accepts the `verification` and/or `review` keys.
