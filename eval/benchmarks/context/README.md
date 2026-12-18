@@ -1,0 +1,79 @@
+# Context-efficiency measurement (B5)
+
+Status: **tool and tests are built; it is run on demand, it is not a gate.**
+It answers one falsifiable question: how many estimated tokens does a host pay
+for the eager catalog index and for the session-start packet, per selection
+profile and per section?
+
+Everything is measured with the harness's own APIs and estimator
+(`utf8-bytes/4`, `src/core/tokens.mjs`); no figure is invented and no model is
+called.
+
+## How to run
+
+```text
+node eval/benchmarks/context/measure.mjs
+node eval/benchmarks/context/measure.mjs --project <initialized-project> --out b5.json
+node eval/benchmarks/context/measure.mjs --profiles minimal,core --index-ceiling 16000
+```
+
+- Without `--project` only the index is measured (`packet.skipped`).
+- `--catalog <root>` measures another installation catalog (tests use a
+  fixture).
+- `--index-ceiling` / `--intake-ceiling` override the declared thresholds for
+  an experiment; the defaults are the decided ones below.
+- `--out <file>` also writes the JSON; stdout always carries it.
+
+## What is measured
+
+**Index** (`index.profiles[]`, per profile `minimal`, `core`, `full`):
+
+- `unbounded` - the selection without a budget: entries, `estimatedTokens`
+  of the exact projected `catalog.json`, `byKind` (each kind rendered as its
+  own JSON array; comparable across kinds but not additive to the total,
+  because array punctuation and aliases belong to the total) and `aliases`.
+- `bounded` - the same selection with `budgetTokens` (default 16000):
+  kept/total entries, `truncated`, `estimatedTokens`, the selection's own
+  `selectionEstimate` and `withinBudget`.
+- `bodies` - bytes of resource bodies; they stay on demand, never injected.
+
+**Packet** (`packet.profiles[]`, per profile, needs `--project`):
+
+- `estimatedTokens` - the whole serialized packet;
+- `sections` - every top-level section measured separately (sorted keys);
+- `catalogBudget` - the catalog sub-block: entries, index summary, bodies,
+  per-kind summary and its warnings.
+
+## Decided ceilings
+
+| Ceiling | Value | Basis |
+| --- | --- | --- |
+| Intake packet | 5000 estTok | what a session-start packet should cost |
+| Eager index | 16000 estTok | what a host discovers at mount |
+
+They are advisory thresholds, not gates: exceeding one adds a line to
+`warnings` (with the profile and the figure) and the command still exits 0.
+A trimmed index is reported as trimmed - never as if the profile were small.
+
+## How to read it
+
+- Compare `unbounded.estimatedTokens` between profiles to see what a preset
+  really mounts; compare `bounded` to see what a budget leaves.
+- `bounded.truncated: true` means the budget dropped entries: the index fits
+  because it is smaller, not because the profile is cheap.
+- Packet sections rank where session-start cost lives; `catalogBudget` is the
+  injected summary only (its `index.estimatedTokens` is the eager index, the
+  rest of the catalog is on demand).
+- A warning is a measurement result to discuss, not a failure to suppress.
+
+## Limits
+
+- `estimatedTokens` is a heuristic (UTF-8 bytes / 4), not the provider's
+  tokenizer; it is stable and comparable across profiles, not exact billing.
+- Difference between the selection estimate (4-space rows) and the projected
+  document (2-space rows) is visible in `bounded.selectionEstimate` vs
+  `bounded.estimatedTokens`: the budget is enforced on the former.
+- The packet is measured on one project at one moment; task/session content
+  changes the figures. Compare runs on the same project state.
+- Bodies are measured in bytes only: nothing here proves what a host actually
+  loads at runtime.
