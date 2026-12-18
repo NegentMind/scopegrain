@@ -12,7 +12,7 @@ import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
 import {
-  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+  MINI_ANSWERS, bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
 } from './helpers/lifecycle-fixture.mjs';
 
 after(() => destroyLifecycleInstall());
@@ -69,6 +69,25 @@ test('hostless config: host checks pass as no hosts configured (283)', () => {
       assert.equal(check.ok, true, `${name}: ${check.detail}`);
       assert.equal(check.detail, 'no hosts configured');
     }
+  } finally { cleanup(dir); }
+});
+
+test('persisted catalog preset: doctor stays ready with no false upgrade (750)', () => {
+  // Hostless so the pre-existing native policy requirement (read-only agent ids
+  // must exist in the WORKSPACE catalog) does not mask the 750 subject: the
+  // snapshot is a partial mount and doctor must compare it against the SAME
+  // persisted selection, not the full catalog.
+  const { dir, ctx } = bootstrappedMiniCtx({
+    ...MINI_ANSWERS, hosts: [],
+    catalog: { selection: { profile: 'minimal' } },
+  });
+  try {
+    const report = doctor(ctx);
+    assert.equal(report.status, 'ready',
+      report.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`).join('\n'));
+    assert.equal(report.upgradeAvailable, false);
+    assert.ok(!report.checks.some((c) => c.name === 'upgrade' && !c.ok),
+      'a minimal snapshot must not be reported as a perpetual upgrade');
   } finally { cleanup(dir); }
 });
 

@@ -8,6 +8,7 @@ import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { loadMethodologyPolicy } from '../core/policy.mjs';
 import { detectHostClis } from '../core/host-cli.mjs';
 import { readInputFile, requireFlag } from './args.mjs';
+import { withSelection } from './catalog.mjs';
 
 // Init-wizard prompt strings: the locale answer is asked FIRST and drives
 // the language of every subsequent question, so a project configured `en`
@@ -85,6 +86,27 @@ const WIZARD_STRINGS = {
     guidedConfirm: 'Apply this guided setup? (yes/no)',
   },
 };
+
+// --profile/--with declare the catalog preset for ANY init mode (flags win
+// over a selection carried by an answers file or replayed from an existing
+// config). --with without --profile resolves the default 'core' preset,
+// exactly like `catalog select`. The preset is persisted in the config as
+// catalog.selection and bounds the mounted catalog; no flags and no stored
+// field keeps the full governed catalog (task 750).
+function withCatalogFlags(answers, flags) {
+  if (flags['--profile'] === undefined && flags['--with'] === undefined) {
+    return answers;
+  }
+  return {
+    ...answers,
+    catalog: {
+      selection: {
+        profile: flags['--profile'] ?? 'core',
+        with: withSelection(flags['--with']),
+      },
+    },
+  };
+}
 
 // Interactive defaults prefer an existing valid config over generic
 // proposals, so re-init never conflicts with saved preferences. When a
@@ -194,6 +216,12 @@ async function askInteractive(io, projectRoot, configFlag, existing,
         }
       });
   }
+  // A persisted catalog preset has no wizard question: it is replayed
+  // verbatim so an interactive re-init never silently widens a minimal
+  // project (task 750). --profile/--with still override it afterwards.
+  if (existing?.catalog !== undefined) {
+    answers.catalog = structuredClone(existing.catalog);
+  }
   return { answers, configRel };
 }
 
@@ -288,6 +316,9 @@ async function defaultAnswers(projectRoot, configRel, { allHosts = false } = {})
       paths: structuredClone(existing.paths),
       versioning: structuredClone(existing.versioning),
       methodology: existing.methodology,
+      // Replayed so a re-init stays a byte no-op; --profile/--with override.
+      ...(existing.catalog !== undefined
+        ? { catalog: structuredClone(existing.catalog) } : {}),
     };
   }
   const suggestions = suggestAnswers(investigateProject(projectRoot, {}));
@@ -394,9 +425,10 @@ async function nativeGateInstallation(projectRoot, configRel, config, apply) {
 // eccHookProjection matrix, and catalog selection through the 570
 // resolveEccSelection read path. The wizard never executes a host CLI
 // (detection is the pure PATH probe) and never installs a host plugin.
-// Catalog --profile is inventory-only here: projecting only the selected
-// preset inside bootstrap/init is task O1 (cfd8d790-0478-4d55-9f4f-c4287eed55c4), a separate task whose
-// frontier this flow stops at and declares in its own output.
+// Catalog --profile/--with bounds the scaffold too (task 750): the preset is
+// persisted as catalog.selection through prepareInit, exactly like a plain
+// init, and local/user scopes (which never plan the scaffold) stay
+// inventory-only.
 const GUIDED_SCOPES = ['user', 'project', 'local'];
 const GUIDED_GATE_KINDS = new Set(['hook-gate', 'hook-gate-bridge']);
 // Stacking prohibition, in the language the host ECC projections already
@@ -518,9 +550,8 @@ async function guidedSetup(flags, io, projectRoot) {
   const { ECC_HOOK_PROFILES, eccHookProjection } =
     await import('../hosts/gate-proposal.mjs');
   const { eccLifecycleReport, eccWarnings } = await import('../hosts/ecc.mjs');
-  const { loadCatalog, loadWorkspaceCatalog, resolveEccSelection } =
+  const { loadCatalog, resolveEccSelection } =
     await import('../core/catalog.mjs');
-  const { withSelection } = await import('./catalog.mjs');
   if (hookFlag !== undefined && !ECC_HOOK_PROFILES.includes(hookFlag)) {
     throw err('INVALID_ARGS',
       `--hook-profile must be one of ${ECC_HOOK_PROFILES.join(', ')}; got '${hookFlag}'`);
@@ -588,41 +619,34 @@ async function guidedSetup(flags, io, projectRoot) {
           + 'project; reconcile the host list manually with init --answers');
       }
     }
-    answers = { ...(baseAnswers ?? await defaultAnswers(projectRoot, configRel, {})),
-      hosts: [...selectedHosts] };
+    answers = withCatalogFlags({
+      ...(baseAnswers ?? await defaultAnswers(projectRoot, configRel, {})),
+      hosts: [...selectedHosts],
+    }, flags);
   }
 
-  // Catalog selection inventory (570 read path). --profile/--with resolve
-  // and report the selection; they do NOT bound the scaffold projection
-  // (preset-in-bootstrap is task O1, cfd8d790-0478-4d55-9f4f-c4287eed55c4 -- declared, not improvised).
-  let catalog;
-  let catalogSource = 'installation';
-  if (existing) {
-    try {
-      catalog = loadWorkspaceCatalog(
-        resolveContext({ project: projectRoot, config: configRel }));
-      catalogSource = 'workspace-snapshot';
-    } catch (e) {
-      if (e.code !== 'WORKSPACE_CATALOG_MISSING') throw e;
-      catalog = loadCatalog({});
-    }
-  } else {
-    catalog = loadCatalog({});
-  }
-  const availableProfiles = catalog.selection
-    ? [...catalog.selection.profiles.keys()].sort() : [];
+  // Catalog selection (570 read path, wired into the scaffold by 750).
+  // Presets are declared by INSTALLATION profiles, so the inventory resolves
+  // against the installation catalog even on an initialized project: the
+  // workspace snapshot may be a partial mount and must never silently
+  // intersect a preset. --profile/--with now bound the scaffold projection
+  // (scope project) and are persisted in the config.
+  const selectionCatalog = loadCatalog({});
+  const availableProfiles = selectionCatalog.selection
+    ? [...selectionCatalog.selection.profiles.keys()].sort() : [];
+  const selectionRequested = flags['--profile'] !== undefined
+    || catalogWith.length > 0;
   let catalogSelection = {
-    source: catalogSource,
-    requested: flags['--profile'] !== undefined || catalogWith.length > 0,
+    source: 'installation',
+    requested: selectionRequested,
     profile: flags['--profile'] ?? null,
     with: catalogWith,
     availableProfiles,
-    appliedToScaffold: false,
-    frontier: 'preset-in-bootstrap is task O1 (cfd8d790-0478-4d55-9f4f-c4287eed55c4), not implemented '
-      + 'by the guided wizard; the scaffold projects the full catalog',
+    // local/user scopes never plan the scaffold, so they never persist.
+    appliedToScaffold: selectionRequested && scope === 'project',
   };
-  if (catalogSelection.requested) {
-    const selection = resolveEccSelection(catalog, {
+  if (selectionRequested) {
+    const selection = resolveEccSelection(selectionCatalog, {
       profile: flags['--profile'] ?? 'core',
       with: catalogWith,
     });
@@ -865,8 +889,9 @@ async function guidedSetup(flags, io, projectRoot) {
       + `\`scopegrain structure refresh --project ${guidedShellArg(projectRoot)} --apply\` `
       + 'to seed it if wanted',
     ...(catalogSelection.requested
-      ? ['catalog --profile/--with is inventory-only in the guided wizard '
-        + '(preset-in-bootstrap is task O1 cfd8d790-0478-4d55-9f4f-c4287eed55c4); scaffold projection is unchanged']
+      ? [catalogSelection.appliedToScaffold
+        ? 'catalog --profile/--with is persisted as catalog.selection and bounds the scaffold projection (task 750)'
+        : 'catalog --profile/--with is inventory-only in this scope: no scaffold is planned, so the preset is not persisted']
       : []),
   ];
   const plan = {
@@ -1011,15 +1036,16 @@ export async function cmdInit(flags, io) {
     return guidedSetup(flags, io, projectRoot);
   }
   if (flags['--scope'] !== undefined || flags['--hosts'] !== undefined
-      || flags['--hook-profile'] !== undefined || flags['--surface'] !== undefined
-      || flags['--profile'] !== undefined || flags['--with'] !== undefined) {
+      || flags['--hook-profile'] !== undefined || flags['--surface'] !== undefined) {
     throw err('INVALID_ARGS',
-      '--scope/--hosts/--hook-profile/--surface/--profile/--with require --guided');
+      '--scope/--hosts/--hook-profile/--surface require --guided');
   }
   if (flags['--repin'] === true) {
-    if (flags['--answers'] || flags['--defaults']) {
+    if (flags['--answers'] || flags['--defaults']
+        || flags['--profile'] !== undefined || flags['--with'] !== undefined) {
       throw err('INVALID_ARGS',
-        '--repin re-derives nothing: it conflicts with --answers/--defaults');
+        '--repin re-derives nothing: it conflicts with '
+        + '--answers/--defaults/--profile/--with');
     }
     const { repinDiscovery } = await import('../core/bootstrap.mjs');
     return repinDiscovery({
@@ -1084,13 +1110,14 @@ export async function cmdInit(flags, io) {
     }
     const got = await askInteractive(io, projectRoot, configRel, existing,
       session);
-    answers = got.answers;
+    answers = withCatalogFlags(got.answers, flags);
     configRel = got.configRel;
   } else if (flags['--defaults']) {
-    answers = await defaultAnswers(projectRoot, configRel,
-      { allHosts: flags['--all-hosts'] === true });
+    answers = withCatalogFlags(await defaultAnswers(projectRoot, configRel,
+      { allHosts: flags['--all-hosts'] === true }), flags);
   } else {
-    answers = readInputFile(flags['--answers'], 'answers file');
+    answers = withCatalogFlags(readInputFile(flags['--answers'], 'answers file'),
+      flags);
   }
   const prepared = prepareInit({ projectRoot, configRel, answers });
   if (interactive) {

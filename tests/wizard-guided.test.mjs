@@ -349,7 +349,7 @@ test('guided manual/documented-only hook hosts stay proposals under a hook profi
   } finally { cleanup(dir); }
 });
 
-test('guided catalog --profile resolves the 570 selection but stays inventory-only (O1 frontier)', async () => {
+test('guided catalog --profile bounds the scaffold and persists the preset (750)', async () => {
   const dir = makeTempDir('guided-catalog');
   try {
     await withEnv(NO_USER_CFG, async () => {
@@ -364,16 +364,17 @@ test('guided catalog --profile resolves the 570 selection but stays inventory-on
       assert.equal(selected.catalogSelection.profile, 'core');
       assert.ok(selected.catalogSelection.counts.total > 0);
       assert.ok(selected.catalogSelection.bytes > 0);
-      assert.equal(selected.catalogSelection.appliedToScaffold, false);
-      // N-B: persisted output carries the full O1 task UUID, not the
-      // short prefix -- in the frontier field and in the notice alike.
-      assert.match(selected.catalogSelection.frontier,
-        /O1 \(cfd8d790-0478-4d55-9f4f-c4287eed55c4\)/);
+      // The 750 wiring: the preset is no longer inventory-only.
+      assert.equal(selected.catalogSelection.appliedToScaffold, true);
+      assert.equal(selected.catalogSelection.frontier, undefined);
       assert.ok(selected.notices.some((n) =>
-        /cfd8d790-0478-4d55-9f4f-c4287eed55c4/.test(n)), selected.notices.join('\n'));
-      assert.equal(selected.scaffold.files.length,
-        lastJson(plain).scaffold.files.length,
-        'profile must not change the scaffold projection in this task');
+        /bounds the scaffold projection/.test(n)), selected.notices.join('\n'));
+      assert.ok(selected.scaffold.files.length
+        < lastJson(plain).scaffold.files.length,
+      'a preset must shrink the scaffold projection');
+      // Dry-run: nothing written, so the persisted preset is asserted where
+      // the scaffold is applied (cli test) and update/doctor re-read it.
+      assert.ok(!exists(dir, '.scopegrain/config.json'));
     });
   } finally { cleanup(dir); }
 });

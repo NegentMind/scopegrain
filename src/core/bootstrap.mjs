@@ -18,7 +18,7 @@ import {
 } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { renderAdapters } from '../hosts/render.mjs';
-import { catalogFiles, loadCatalog } from './catalog.mjs';
+import { catalogFiles, loadCatalog, resolveEccSelection } from './catalog.mjs';
 import { loadLimits } from './policy.mjs';
 import { buildVersioningFiles } from './versioning.mjs';
 import { renderNativeAdapters } from '../hosts/native.mjs';
@@ -153,6 +153,17 @@ function buildNativeGateOffers(activationPlan, projectRoot, configRel) {
   });
 }
 
+// Resolves the persisted catalog preset (config.catalog.selection) against a
+// catalog. undefined means no preset was declared, and every caller keeps the
+// pre-750 behavior: the full governed catalog. A present but unknown preset/
+// capability fails closed inside resolveEccSelection (INVALID_ARGS) instead
+// of silently mounting a subset.
+export function resolveConfigSelection(catalog, config) {
+  const selection = config?.catalog?.selection;
+  if (selection === undefined) return undefined;
+  return resolveEccSelection(catalog, selection);
+}
+
 // Builds the complete init plan from an already-validated config object.
 // Pure computation + reads; performs no writes. configContent and
 // discoveryContent may supply preserved bytes for re-init no-ops.
@@ -227,7 +238,13 @@ export function buildInitPlan({
   const catalog = loadCatalog({
     installRoot: installRoot || path.dirname(templatesDir),
   });
-  const catFiles = catalogFiles({ catalog });
+  // Task 750: a persisted preset (config.catalog.selection) bounds the
+  // mounted catalog here. Absent -> undefined -> the full governed
+  // catalog, exactly as before. The same resolution drives doctor and
+  // update, which regenerate this plan from the stored config, so a
+  // minimal project is never compared against the full catalog.
+  const selection = resolveConfigSelection(catalog, config);
+  const catFiles = catalogFiles({ catalog, selection });
   for (const cf of catFiles) {
     files.push(planFile(projectRoot, `${prefix}${cf.rel}`, cf.content));
   }
@@ -236,6 +253,9 @@ export function buildInitPlan({
   // manual-review activation plan. Proposals only — no host-root writes.
   // Rendered before versioning so machine-local destinations feed the
   // gitignore proposal below.
+  // The catalog selection does NOT filter this render: the policy check
+  // (readOnlyAgentIds) must see every declared agent, and a mounted preset
+  // removes proposals, never the host surface. Declared boundary of 750.
   const native = renderNativeAdapters(config, {
     configRel: cfgRel,
     installRoot: installRoot || path.dirname(templatesDir),
@@ -473,7 +493,15 @@ export function prepareInit({ projectRoot, configRel, answers }) {
     configContent = readRegularFile(configAbs);
     discoveryContent = readRegularFile(discoveryAbs);
   } else {
-    config = createConfig(projectRoot, answers, discovery);
+    // An answers file (or a wizard run) without catalog keeps an existing
+    // persisted preset: a re-init must never silently widen a minimal
+    // project to the full catalog. Declaring a preset (for example
+    // profile 'full') is the explicit way to change it.
+    const effectiveAnswers = existing?.catalog !== undefined
+      && answers.catalog === undefined
+      ? { ...answers, catalog: existing.catalog }
+      : answers;
+    config = createConfig(projectRoot, effectiveAnswers, discovery);
     // Changed manifests produce new config/discovery bytes; when a config
     // already exists that difference is reported as an explicit conflict.
     discoveryContent = JSON.stringify(discovery, null, 2) + '\n';

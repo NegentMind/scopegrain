@@ -13,7 +13,7 @@ import {
   cleanup, makeTempDir, VALID_ANSWERS, writeFile, writeJson,
 } from './helpers.mjs';
 import {
-  bootstrappedMiniCtx, configuredCtx, destroyLifecycleInstall, enroll,
+  MINI_ANSWERS, bootstrappedMiniCtx, configuredCtx, destroyLifecycleInstall, enroll,
   snapshot,
 } from './helpers/lifecycle-fixture.mjs';
 
@@ -139,6 +139,25 @@ test('update preview classifies create/noop/conflict, writes nothing', () => {
     assert.equal(p.files.find((f) => f.rel === '.scopegrain/task-contract.md')
       .action, 'conflict');
     assert.ok(p.conflicts.some((c) => c.path === '.scopegrain/task-contract.md'));
+  } finally { cleanup(dir); }
+});
+
+test('update honors the persisted catalog preset: no false creates (750)', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx({
+    ...MINI_ANSWERS, catalog: { selection: { profile: 'minimal' } },
+  });
+  try {
+    const before = snapshot(dir);
+    const preview = prepareUpdate(ctx, { installRoot });
+    assert.deepEqual(snapshot(dir), before); // read-only preview
+    // Without the persisted selection update would plan every unmounted
+    // entry as a create; with it the mount is already complete.
+    assert.equal(preview.counts.create, 0);
+    assert.equal(preview.counts.conflict, 0);
+    assert.ok(preview.counts.noop > 0);
+    const applied = applyUpdate(ctx, { installRoot });
+    assert.equal(applied.created, 0);
+    assert.deepEqual(snapshot(dir), before);
   } finally { cleanup(dir); }
 });
 

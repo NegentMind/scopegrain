@@ -17,7 +17,7 @@ import { secretPatternTag } from './secret-patterns.mjs';
 import { PATH_KEYS, configDirOf } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
-import { buildInitPlan, INSTALL_ROOT } from './bootstrap.mjs';
+import { buildInitPlan, INSTALL_ROOT, resolveConfigSelection } from './bootstrap.mjs';
 import {
   catalogFiles, checkCatalog, loadCatalog, loadWorkspaceCatalog,
   getResource, validateProfile, resolveCatalogEntry,
@@ -968,7 +968,16 @@ export function runDoctor(ctx, opts = {}) {
   }
   if (workspace && workspace.snapshotVersion === 2 && cat.ok) {
     try {
-      const expectedFiles = catalogFiles({ installRoot });
+      // The expected manifest must be the one THIS project would mount: a
+      // persisted preset (config.catalog.selection, task 750) bounds the
+      // projection exactly like init/update, so a minimal snapshot is not
+      // reported as a perpetual upgrade against the full catalog. `catalog
+      // check` keeps validating the complete installation manifest above.
+      const installCatalog = loadCatalog({ installRoot });
+      const expectedFiles = catalogFiles({
+        catalog: installCatalog,
+        selection: resolveConfigSelection(installCatalog, config),
+      });
       const expectedManifest = JSON.parse(expectedFiles.find(
         (f) => f.rel === 'catalog.json').content);
       // Exclude the mounted layer — mounted entries are appended by

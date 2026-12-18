@@ -16,6 +16,34 @@
       "enum": ["manual", "organic-sdd", "sdd"],
       "description": "Optional. Absent means legacy manual; interactive new projects propose organic-sdd."
     },
+    "catalog": {
+      "type": "object",
+      "description": "Optional. Persisted catalog preset; absent means the full governed catalog.",
+      "additionalProperties": false,
+      "required": ["selection"],
+      "properties": {
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile"],
+          "properties": {
+            "profile": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$",
+              "description": "Preset name declared by a profile's selection map."
+            },
+            "with": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*:(\\*|[a-z0-9][a-z0-9-]*)$"
+              }
+            }
+          }
+        }
+      }
+    },
     "paths": {
       "type": "object",
       "additionalProperties": false,

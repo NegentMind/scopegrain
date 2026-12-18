@@ -607,11 +607,21 @@ Las familias declaradas de `--with` son `domain:*` (`domain:web`,
 (`capability:database`); cada familia expande solo sus perfiles declarados.
 Con `--profile minimal`, la selección proyecta exactamente el subconjunto que
 declara el perfil `core` (su clausura de dependencias), nunca el catálogo
-completo — la selección la aplican `catalog select` y la primitiva
-`catalogFiles({selection})`; cablear el preset en el bootstrap de `init` es
-una tarea derivada registrada de la 570 y hoy `init` monta el catálogo
-completo gobernado. El índice proyectado y los bytes de cuerpo crecen minimal < core
+completo. El índice proyectado y los bytes de cuerpo crecen minimal < core
 < full, con `full` acotado por este catálogo gobernado.
+
+`init --project PATH [--profile PRESET] [--with FAMILY:NAME[,FAMILY:NAME...]]`
+acepta las mismas banderas en cualquier modo (interactivo, `--answers`,
+`--defaults`, `--guided`) y persiste el preset como `catalog.selection`
+(`{profile, with[]}`) en la configuración del proyecto; un fichero de
+answers también puede declararlo. El montaje inicial proyecta solo esa
+selección (`catalogFiles({selection})`), y `doctor`/`update` regeneran el
+plan con la MISMA selección persistida, así que un proyecto minimal no
+reporta una actualización perpetua. Sin preset declarado el comportamiento
+no cambia: se monta el catálogo completo gobernado y las configuraciones
+antiguas siguen siendo válidas. `--with` sin `--profile` resuelve el preset
+`core`. Un preset desconocido falla cerrado; `catalog check` sigue
+validando el manifiesto completo.
 
 ## Recuperacion de recursos del catalogo
 

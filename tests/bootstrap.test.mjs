@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyPlan, prepareInit as prepareLegacyInit, repinDiscovery } from '../src/core/bootstrap.mjs';
+import { loadCatalog } from '../src/core/catalog.mjs';
 import { inspectProject } from '../src/discovery/inspect.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, readJson, trySymlink,
@@ -476,5 +477,49 @@ test('repinDiscovery on an uninitialized project fails closed', () => {
     assert.throws(() => repinDiscovery({ projectRoot: dir,
       configRel: '.scopegrain/config.json' }),
       (e) => e.code === 'CONFIG_NOT_FOUND');
+  } finally { cleanup(dir); }
+});
+
+// Task 750: a persisted catalog preset bounds the init mount. The same
+// criteria as the 570 selection tests: minimal < core < full by entry count,
+// minimal never carries an advanced/experimental tier, and every mounted
+// entry comes from this catalog. With no preset the full catalog stays the
+// default, so old projects and answers files are unchanged.
+test('catalog preset bounds the init mount and persists in config (750)', () => {
+  const dir = makeTempDir('init-preset');
+  try {
+    const plan = (catalog) => prepareInit({
+      projectRoot: dir,
+      answers: { ...VALID_ANSWERS, hosts: [],
+        ...(catalog === undefined ? {} : { catalog }) },
+    });
+    const manifestOf = (p) => JSON.parse(
+      p.files.find((f) => f.rel === '.scopegrain/catalog.json').content);
+    const full = manifestOf(plan());
+    const core = manifestOf(plan({ selection: { profile: 'core' } }));
+    const minimal = manifestOf(plan({ selection: { profile: 'minimal' } }));
+
+    const installation = loadCatalog({});
+    assert.equal(full.entries.length, installation.entries.length,
+      'no preset mounts the full governed catalog (pre-750 default)');
+    assert.ok(minimal.entries.length < core.entries.length,
+      `minimal ${minimal.entries.length} < core ${core.entries.length}`);
+    assert.ok(core.entries.length < full.entries.length,
+      `core ${core.entries.length} < full ${full.entries.length}`);
+    assert.ok(minimal.entries.every((e) => e.tier === 'core'),
+      'minimal declares no advanced/experimental tier entry');
+    const fullKeys = new Set(full.entries.map((e) => `${e.kind}/${e.id}`));
+    assert.ok(minimal.entries.every((e) => fullKeys.has(`${e.kind}/${e.id}`)),
+      'the subset is bounded by this catalog, never foreign content');
+
+    // The preset is persisted so doctor/update re-derive the same mount.
+    const cfg = JSON.parse(plan({ selection: { profile: 'minimal' } })
+      .files.find((f) => f.rel === '.scopegrain/config.json').content);
+    assert.deepEqual(cfg.catalog,
+      { selection: { profile: 'minimal', with: [] } });
+
+    // An unknown preset fails closed instead of mounting a silent subset.
+    assert.throws(() => plan({ selection: { profile: 'nope' } }),
+      (e) => e.code === 'INVALID_ARGS');
   } finally { cleanup(dir); }
 });

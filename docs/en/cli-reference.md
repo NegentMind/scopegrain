@@ -593,6 +593,18 @@ never the selection namespace.
 
 Example: `node bin/scopegrain.mjs catalog select --project P --profile minimal --with capability:database`
 
+`init --project PATH [--profile PRESET] [--with FAMILY:NAME[,FAMILY:NAME...]]`
+accepts the same flags in any mode (interactive, `--answers`, `--defaults`,
+`--guided`) and persists the preset as `catalog.selection`
+(`{profile, with[]}`) in the project configuration; an answers file may
+declare it too. The initial mount projects only that selection
+(`catalogFiles({selection})`), and `doctor`/`update` regenerate the plan
+with the SAME persisted selection, so a minimal project reports no
+perpetual upgrade. Without a declared preset nothing changes: the full
+governed catalog is mounted and old configurations stay valid. `--with`
+without `--profile` resolves the `core` preset. An unknown preset fails
+closed; `catalog check` still validates the complete manifest.
+
 ## Catalog resource recovery
 
 All four subcommands read the workspace snapshot and never download or

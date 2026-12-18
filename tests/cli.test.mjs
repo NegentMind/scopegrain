@@ -134,6 +134,49 @@ test('init --answers --apply creates the plan once', async () => {
   } finally { cleanup(dir); cleanup(answersFile); }
 });
 
+test('init --profile/--with persist the catalog preset and mount the subset', async () => {
+  const dir = makeTempDir('cli-init-preset');
+  const answersFile = `${dir}-answers.json`;
+  fs.writeFileSync(answersFile,
+    JSON.stringify({ ...VALID_ANSWERS, hosts: [] }, null, 2));
+  try {
+    const io = fakeIO();
+    assert.equal(await run(
+      ['init', '--project', dir, '--answers', answersFile,
+        '--profile', 'minimal', '--with', 'capability:database', '--apply'], io), 0);
+    const config = readJson(dir, '.scopegrain/config.json');
+    assert.deepEqual(config.catalog, {
+      selection: { profile: 'minimal', with: ['capability:database'] },
+    });
+    const snapshot = readJson(dir, '.scopegrain/catalog.json');
+    assert.ok(snapshot.entries.length > 0);
+    // --with may pull an advanced profile; experimental is never implied.
+    assert.ok(!snapshot.entries.some((e) => e.tier === 'experimental'));
+    // --with capability:database pulled exactly that profile in.
+    assert.ok(snapshot.entries.some(
+      (e) => e.kind === 'profile' && e.id === 'database'));
+    // --defaults replays the persisted preset: the re-init stays a no-op
+    // instead of widening back to the full catalog.
+    const reinit = fakeIO();
+    assert.equal(await run(
+      ['init', '--project', dir, '--defaults', '--apply'], reinit), 0);
+    assert.equal(lastJson(reinit).applied, false);
+    assert.deepEqual(readJson(dir, '.scopegrain/config.json').catalog,
+      config.catalog);
+    assert.deepEqual(readJson(dir, '.scopegrain/catalog.json'), snapshot);
+    // An unknown preset fails closed before any write.
+    const badDir = makeTempDir('cli-init-preset-bad');
+    try {
+      const bad = fakeIO();
+      assert.equal(await run(
+        ['init', '--project', badDir, '--answers', answersFile,
+          '--profile', 'nope'], bad), 2);
+      assert.equal(JSON.parse(bad.out.stderr.at(-1)).error.code, 'INVALID_ARGS');
+      assert.ok(!exists(badDir, '.scopegrain/config.json'));
+    } finally { cleanup(badDir); }
+  } finally { cleanup(dir); cleanup(answersFile); }
+});
+
 test('init --defaults applies investigation suggestions non-interactively', async () => {
   const dir = makeTempDir('cli-init-defaults');
   try {

@@ -97,11 +97,65 @@ export function validateVersioning(value, label = 'versioning') {
 }
 
 const ANSWER_KEYS = new Set([
-  'name', 'locale', 'hosts', 'paths', 'versioning', 'methodology']);
+  'name', 'locale', 'hosts', 'paths', 'versioning', 'methodology', 'catalog']);
 const CONFIG_KEYS = new Set([
   'schemaVersion', 'project', 'locale', 'hosts', 'paths', 'verification',
-  'discovery', 'versioning', 'methodology', 'intake',
+  'discovery', 'versioning', 'methodology', 'intake', 'catalog',
 ]);
+
+// Catalog selection preset (task 750): persisted as
+// catalog.selection = {profile, with[]} and resolved against the catalog at
+// mount time by resolveEccSelection. OPTIONAL: absent means "no preset
+// declared" and keeps the pre-750 behavior (the full governed catalog is
+// mounted), so every old config stays valid. Shapes are closed here; which
+// preset/capability names actually exist is catalog data and fails closed
+// in the resolver (INVALID_ARGS), never silently falls back to a subset.
+// The profile grammar mirrors catalog.mjs ID_RE, the component grammar its
+// COMPONENT_RE (family:name or family:*).
+const CATALOG_KEYS = new Set(['selection']);
+const CATALOG_SELECTION_KEYS = new Set(['profile', 'with']);
+const PRESET_ID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+const SELECTION_COMPONENT_RE = /^[a-z][a-z0-9-]*:(\*|[a-z0-9][a-z0-9-]*)$/;
+
+export function validateCatalogSelection(value, label = 'catalog') {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err('INVALID_VALUE', `${label} must be an object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!CATALOG_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY', `${label} contains unknown key '${key}'`);
+    }
+  }
+  if (value.selection === undefined) {
+    throw err('INVALID_VALUE', `${label}.selection is required`);
+  }
+  const sel = value.selection;
+  if (sel === null || typeof sel !== 'object' || Array.isArray(sel)) {
+    throw err('INVALID_VALUE', `${label}.selection must be an object`);
+  }
+  for (const key of Object.keys(sel)) {
+    if (!CATALOG_SELECTION_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY',
+        `${label}.selection contains unknown key '${key}'`);
+    }
+  }
+  if (typeof sel.profile !== 'string' || !PRESET_ID_RE.test(sel.profile)) {
+    throw err('INVALID_VALUE',
+      `${label}.selection.profile must be a preset id`);
+  }
+  const withList = sel.with === undefined ? [] : sel.with;
+  if (!Array.isArray(withList)
+      || !withList.every(
+        (x) => typeof x === 'string' && SELECTION_COMPONENT_RE.test(x))) {
+    throw err('INVALID_VALUE',
+      `${label}.selection.with must be an array of 'family:name' values`);
+  }
+  if (new Set(withList).size !== withList.length) {
+    throw err('INVALID_VALUE', `${label}.selection.with has duplicates`);
+  }
+  return { selection: { profile: sel.profile, with: [...withList] } };
+}
 
 // Methodology mode: undefined means the authored legacy default (manual);
 // anything else must be an actual string naming a policy mode. Rejects
@@ -210,12 +264,13 @@ export function validateArtifactPaths(paths) {
 export function validateAnswers(answers) {
   rejectUnknownKeys(answers, ANSWER_KEYS, 'answers');
   for (const key of ANSWER_KEYS) {
-    if (key === 'versioning' || key === 'methodology') continue; // optional
+    if (key === 'versioning' || key === 'methodology'
+        || key === 'catalog') continue; // optional
     if (!(key in answers)) {
       throw err('INVALID_ANSWERS', `answers is missing required key '${key}'`);
     }
   }
-  return {
+  const out = {
     name: requireNonEmptyString(answers.name, 'answers.name'),
     locale: validateLocale(answers.locale),
     hosts: validateHosts(answers.hosts),
@@ -224,6 +279,12 @@ export function validateAnswers(answers) {
     methodology: validateMethodologyMode(
       answers.methodology, 'answers.methodology'),
   };
+  // Omitted entirely when absent: answers consumers (init-session finalize)
+  // deep-compare the normalized object with the pre-750 shape.
+  if (answers.catalog !== undefined) {
+    out.catalog = validateCatalogSelection(answers.catalog, 'answers.catalog');
+  }
+  return out;
 }
 
 // Deterministic generated-file destinations for a config location.
@@ -284,7 +345,7 @@ export function assertNoCollisions(paths, configRel, hosts) {
 export function createConfig(projectRoot, answers, discovery) {
   const a = validateAnswers(answers);
   const d = discovery && typeof discovery === 'object' ? discovery : {};
-  return {
+  const config = {
     schemaVersion: 1,
     project: { name: a.name, root: '.' },
     locale: a.locale,
@@ -299,6 +360,10 @@ export function createConfig(projectRoot, answers, discovery) {
       evidence: Array.isArray(d.evidence) ? d.evidence : [],
     },
   };
+  // No preset declared -> no field at all (old configs and the full
+  // governed catalog stay the default).
+  if (a.catalog !== undefined) config.catalog = a.catalog;
+  return config;
 }
 
 export function validateConfigObject(config) {
@@ -316,6 +381,9 @@ export function validateConfigObject(config) {
   config.methodology = validateMethodologyMode(
     config.methodology, 'config.methodology');
   config.intake = validateIntake(config.intake, 'config.intake');
+  // Absent stays absent: no catalog field means the full governed catalog.
+  const catalog = validateCatalogSelection(config.catalog, 'config.catalog');
+  if (catalog !== undefined) config.catalog = catalog;
   validateArtifactPaths(config.paths);
   rejectUnknownKeys(
     config.verification, new Set(['mode', 'commands']), 'config.verification');
@@ -361,6 +429,9 @@ export function loadConfig(projectRoot, configPath) {
 }
 
 // Answers differ from an existing config: explicit error, never overwrite.
+// catalog is compared only when the answers declare one: an answers file
+// written before the field existed must not conflict with a project that
+// persisted a preset (prepareInit keeps the stored selection in that case).
 export function assertAnswersMatchConfig(answers, config) {
   const a = validateAnswers(answers);
   const sameHosts = a.hosts.length === config.hosts.length
@@ -368,8 +439,13 @@ export function assertAnswersMatchConfig(answers, config) {
   const samePaths = PATH_KEYS.every((k) => a.paths[k] === config.paths[k]);
   const sameVersioning = VERSIONING_KEYS.every(
     (k) => a.versioning[k] === config.versioning[k]);
+  const sameCatalog = a.catalog === undefined
+    || (config.catalog !== undefined
+      && a.catalog.selection.profile === config.catalog.selection.profile
+      && JSON.stringify([...a.catalog.selection.with].sort())
+        === JSON.stringify([...config.catalog.selection.with].sort()));
   if (a.name !== config.project.name || a.locale !== config.locale
-      || !sameHosts || !samePaths || !sameVersioning
+      || !sameHosts || !samePaths || !sameVersioning || !sameCatalog
       || validateMethodologyMode(config.methodology, 'config.methodology')
         !== a.methodology) {
     throw err('INIT_CONFLICT',

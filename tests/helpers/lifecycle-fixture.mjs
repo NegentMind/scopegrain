@@ -80,6 +80,14 @@ export function lifecycleInstallRoot() {
     description: 'Core profile (lifecycle fixture)',
     skills: [], rules: [], references: [],
     activation: 'explicit', externalServices: [], mcps: [],
+    // Preset namespace for the 750 wiring: minimal mounts only this profile
+    // (and its closure), core mounts the whole tiny fixture catalog.
+    selection: {
+      profiles: {
+        minimal: { profiles: ['core'] },
+        core: { tiers: ['core'] },
+      },
+    },
   });
   writeJson(dir, 'resources/manifest.json', {
     schemaVersion: 1,

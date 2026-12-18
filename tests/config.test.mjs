@@ -125,6 +125,52 @@ test('intake block is optional and validates the mode enum', () => {
   } finally { cleanup(dir); }
 });
 
+test('catalog selection block is optional and validated closed (750)', () => {
+  const dir = makeTempDir('cfg-catalog');
+  try {
+    const good = createConfig(dir, VALID_ANSWERS, {});
+    writeJson(dir, '.scopegrain/config.json', good);
+    // Absent -> no field at all: the full governed catalog stays the default.
+    assert.equal(loadConfig(dir).config.catalog, undefined);
+    // Present -> normalized with an explicit empty component list.
+    writeJson(dir, '.scopegrain/config.json',
+      { ...good, catalog: { selection: { profile: 'minimal' } } });
+    assert.deepEqual(loadConfig(dir).config.catalog,
+      { selection: { profile: 'minimal', with: [] } });
+    writeJson(dir, '.scopegrain/config.json',
+      { ...good, catalog: { selection: {
+        profile: 'minimal', with: ['capability:database', 'lang:*'] } } });
+    assert.deepEqual(loadConfig(dir).config.catalog.selection.with,
+      ['capability:database', 'lang:*']);
+    // Answers accept the same closed shape and createConfig persists it.
+    const created = createConfig(dir, { ...VALID_ANSWERS,
+      catalog: { selection: { profile: 'core', with: ['domain:*'] } } }, {});
+    assert.deepEqual(created.catalog,
+      { selection: { profile: 'core', with: ['domain:*'] } });
+    // Malformed shapes fail closed.
+    const bad = [
+      [{ selection: {} }, 'INVALID_VALUE'],
+      [{}, 'INVALID_VALUE'],
+      [{ selection: { profile: '' } }, 'INVALID_VALUE'],
+      [{ selection: { profile: 'a b' } }, 'INVALID_VALUE'],
+      [{ selection: { profile: 'core', with: 'capability:database' } },
+        'INVALID_VALUE'],
+      [{ selection: { profile: 'core', with: ['no-colon'] } },
+        'INVALID_VALUE'],
+      [{ selection: { profile: 'core', with: ['capability:database',
+        'capability:database'] } }, 'INVALID_VALUE'],
+      [{ selection: { profile: 'core' }, extra: true }, 'UNKNOWN_KEY'],
+      [{ selection: { profile: 'core', extra: true } }, 'UNKNOWN_KEY'],
+      [null, 'INVALID_VALUE'],
+    ];
+    for (const [catalog, code] of bad) {
+      writeJson(dir, '.scopegrain/config.json', { ...good, catalog });
+      assert.throws(() => loadConfig(dir), (e) => e.code === code,
+        `catalog ${JSON.stringify(catalog)} must fail with ${code}`);
+    }
+  } finally { cleanup(dir); }
+});
+
 test('empty hosts persists as [] and inits a hostless plan (283)', () => {
   const dir = makeTempDir('cfg-hostless');
   try {
