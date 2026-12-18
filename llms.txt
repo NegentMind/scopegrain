@@ -25,6 +25,8 @@ generated blocks (capability map, system report) are regenerated with
 - [Design (DESIGN.md)](DESIGN.md): visual language and design rules (Spanish).
 - [Glossary (ES)](docs/glossary.md): one canonical term per concept for the documented naming collisions.
 - [Glossary (EN)](docs/en/glossary.md): English mirror of the glossary.
+- [Free core and Pro (ES)](docs/core-vs-pro.md): what stays free, what is reserved for Pro and what is not promised (no prices).
+- [Free core and Pro (EN)](docs/en/core-vs-pro.md): English mirror of the boundary document.
 
 ## Operator documentation
 

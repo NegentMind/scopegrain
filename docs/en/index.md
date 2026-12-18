@@ -27,6 +27,8 @@ the document; stamp-only refreshes do not move the date.
   of the viewer.
 - [Glossary](glossary.md) — one canonical term per concept for the naming
   collisions.
+- [Free core and Pro](core-vs-pro.md) — what stays free, what is reserved for
+  Pro and what is not promised (no prices).
 
 ## Operator
 

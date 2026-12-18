@@ -21,26 +21,20 @@ backport or support-window guarantee. The current release line is the
 
 ## Reporting a vulnerability
 
-> **Reporting channel — pending owner decision**
-> («pendiente de decisión del owner»).
->
-> The intended private channel is GitHub Private Vulnerability
-> Reporting (private reports under the repository's Security
-> Advisories). That feature must be enabled by the repository owner in
-> the GitHub UI before reports can be sent through it; this policy
-> intentionally does not invent an email address, and it does not
-> promise response-time SLAs that no maintainer has approved. A
-> monitored security mailbox or an SLA, if ever adopted, will be
-> declared here by an explicit owner decision.
->
-> Until the owner enables the private channel and updates this
-> section: **do not open a public issue containing vulnerability
-> details, exploit code, or credentials**, and do not publish details
-> elsewhere either. A public bug report (see
-> `.github/ISSUE_TEMPLATE/bug_report.md`) is appropriate only once the
-> issue no longer discloses an unpatched vulnerability.
+The private channel is **security@negentmind.com** (owner decision,
+2026-12-18). Send vulnerability reports there, not to a public issue.
+Best-effort acknowledgement target: 5 business days; this is a
+pre-1.0 project with a single maintainer, so it is an honest target,
+not a contractual SLA. If GitHub Private Vulnerability Reporting is
+enabled later, it will be added here as an alternative channel.
 
-When a private channel is enabled, a useful report includes:
+**Do not open a public issue containing vulnerability details, exploit
+code, or credentials**, and do not publish details elsewhere either. A
+public bug report (see `.github/ISSUE_TEMPLATE/bug_report.md`) is
+appropriate only once the issue no longer discloses an unpatched
+vulnerability.
+
+A useful report includes:
 
 - affected component (core, CLI verb, MCP server, viewer, integration,
   or workflow) and the Scopegrain version;

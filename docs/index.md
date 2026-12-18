@@ -17,6 +17,8 @@ bloques no se editan a mano.
   del viewer.
 - [Glosario](glossary.md) — un término canónico por concepto para las
   colisiones de nombres.
+- [Núcleo gratuito y Pro](core-vs-pro.md) — qué queda gratis, qué se reserva a
+  Pro y qué no se promete (sin precios).
 
 ## Operador
 
