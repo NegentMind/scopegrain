@@ -129,6 +129,13 @@ function OpenTasksWidget({ summary }: { summary: WorkspaceSummary }) {
     >
       <BigValue>{open}</BigValue>
       <p className="mt-1 text-xs text-muted-foreground">{t('summary.openNote')}</p>
+      {summary.counts.tasks > open ? (
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {t('summary.openVsTotal')
+            .replace('{total}', String(summary.counts.tasks))
+            .replace('{open}', String(open))}
+        </p>
+      ) : null}
       {openByState.length > 0 ? (
         <p className="mt-2 text-xs font-medium text-muted-foreground">
           {t(openByState.length > 4 ? 'summary.byStateTop' : 'summary.byState')}

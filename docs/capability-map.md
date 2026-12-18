@@ -22,7 +22,7 @@ ejecución).
 | CLI `bin/scopegrain.mjs` | 195 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 51 tools `scopegrain_*`: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 14 de escritura (12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 41 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
-| Visor `viewer/` (`scopegrain view`) | 17 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
+| Visor `viewer/` (`scopegrain view`) | 18 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 168 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -275,13 +275,14 @@ con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
 método inexistente. La superficie estática del visor sigue siendo GET-only
 en todos los modos.
 
-## 5. Visor — <!-- GENERATED:viewer-count -->17<!-- /GENERATED:viewer-count --> vistas
+## 5. Visor — <!-- GENERATED:viewer-count -->18<!-- /GENERATED:viewer-count --> vistas
 
 <!-- GENERATED:viewer-list -->
-Resumen · Tareas · Tablero · Planes · Metas · Estado · Sesiones · Aprobaciones · Diario ·
-Artefactos · Capturas · Memoria · Informes · Mapa · Métricas · Catálogo · Sistema
+Resumen · Dominios · Tareas · Tablero · Planes · Metas · Gobierno · Sesiones ·
+Aprobaciones · Diario · Artefactos · Propuestas · Memoria · Informes · Mapa · Métricas ·
+Catálogo · Sistema
 <!-- /GENERATED:viewer-list -->
-(Grafo = DAG de dependencias + funnel de lifecycle).
+(Mapa = DAG de dependencias + funnel de lifecycle).
 
 Producto: Markdown renderizado (react-markdown+GFM), i18n EN/ES, `ErrorBoundary`
 por pestaña con retry y detalles colapsables, a11y (teclado en filas, `aria-*`,

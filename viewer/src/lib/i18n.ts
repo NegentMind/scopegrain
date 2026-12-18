@@ -84,6 +84,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.section.log': 'Log',
     'nav.section.system': 'System',
     'nav.workspace': 'Summary',
+    'nav.domains': 'Domains',
     'nav.tasks': 'Tasks',
     'nav.board': 'Board',
     'nav.journal': 'Journal',
@@ -553,6 +554,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'viz.dagSummary': '{n} tasks, {m} dependencies',
     'nav.workspace.desc':
       'Today at a glance: open tasks by state, blocked work, pending approvals, health and recent activity.',
+    'nav.domains.desc':
+      'Every domain at a glance: compact status and shortcuts for each store.',
     'nav.tasks.desc':
       'All recorded tasks with their lifecycle state, contract and verification history.',
     'nav.board.desc':
@@ -899,6 +902,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'summary.recentActivity': 'Recent activity',
     'summary.noActivity': 'No recent activity recorded.',
     'summary.openNote': 'Open = not closed or abandoned.',
+    'summary.openVsTotal':
+      'The sidebar shows the recorded total ({total}); here only open tasks count ({open}): closed and abandoned are excluded.',
     'tasks.emptyHint': 'New tasks appear here as soon as they are recorded.',
     'board.emptyHint': 'Tasks appear here grouped by state once any are recorded.',
     'journal.emptyHint': 'Operations appear here once the workspace is enrolled and the first one commits.',
@@ -945,6 +950,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'nav.section.log': 'Registro',
     'nav.section.system': 'Sistema',
     'nav.workspace': 'Resumen',
+    'nav.domains': 'Dominios',
     'nav.tasks': 'Tareas',
     'nav.board': 'Tablero',
     'nav.journal': 'Diario',
@@ -1416,6 +1422,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'viz.dagSummary': '{n} tareas, {m} dependencias',
     'nav.workspace.desc':
       'El día de un vistazo: tareas abiertas por estado, trabajo bloqueado, aprobaciones pendientes, salud y actividad reciente.',
+    'nav.domains.desc':
+      'Cada dominio de un vistazo: estado compacto y accesos directos a cada almacén.',
     'nav.tasks.desc':
       'Todas las tareas registradas con su estado, contrato e historial de verificación.',
     'nav.board.desc':
@@ -1762,6 +1770,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     'summary.recentActivity': 'Actividad reciente',
     'summary.noActivity': 'Sin actividad reciente registrada.',
     'summary.openNote': 'Abiertas = no cerradas ni abandonadas.',
+    'summary.openVsTotal':
+      'El lateral muestra el total registrado ({total}); aquí cuentan solo las abiertas ({open}): las cerradas y abandonadas no.',
     'tasks.emptyHint': 'Las tareas nuevas aparecerán aquí en cuanto se registren.',
     'board.emptyHint': 'Las tareas aparecerán aquí agrupadas por estado en cuanto se registre alguna.',
     'journal.emptyHint': 'Las operaciones aparecerán aquí cuando el espacio de trabajo esté inscrito y se confirme la primera.',

@@ -8,6 +8,7 @@ import {
   Flag,
   Gauge,
   Globe,
+  Grid2x2,
   Handshake,
   LayoutDashboard,
   ListChecks,
@@ -67,12 +68,13 @@ import {
 } from '@/lib/i18n';
 import { setTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 // Route-level code-splitting (549): each view loads as its own chunk on
-// first activation instead of shipping all 17 views in the initial
+// first activation instead of shipping all 18 views in the initial
 // bundle (870 kB single chunk before). Radix Tabs only mounts the active
 // panel, so a lazy view's chunk is fetched when its tab is first opened;
 // the Suspense fallback below covers that fetch. View modules keep their
 // named exports — only these import sites change.
 const WorkspaceView = lazy(() => import('@/views/WorkspaceView').then((m) => ({ default: m.WorkspaceView })));
+const DomainsView = lazy(() => import('@/views/DomainsView').then((m) => ({ default: m.DomainsView })));
 const TasksView = lazy(() => import('@/views/TasksView').then((m) => ({ default: m.TasksView })));
 const BoardView = lazy(() => import('@/views/BoardView').then((m) => ({ default: m.BoardView })));
 const PlansView = lazy(() => import('@/views/PlansView').then((m) => ({ default: m.PlansView })));
@@ -100,13 +102,14 @@ import { clearRoute, navigate, useHashRoute } from '@/lib/hashRoute';
 // below md, so this offset only ever applies to the unwrapped header.
 const HEADER_H_PX = 57;
 
-// Sidebar sections (ux-structure N2): 17 flat items exceed comfortable
+// Sidebar sections (ux-structure N2): 18 flat items exceed comfortable
 // scanning — group by concern. `section` keys resolve through
 // `nav.section.*` in the i18n dicts.
 const NAV_SECTIONS = ['work', 'log', 'system'] as const;
 
 const NAV = [
   { value: 'workspace', section: 'work', labelKey: 'nav.workspace', descKey: 'nav.workspace.desc', icon: LayoutDashboard, component: WorkspaceView },
+  { value: 'domains', section: 'work', labelKey: 'nav.domains', descKey: 'nav.domains.desc', icon: Grid2x2, component: DomainsView },
   { value: 'tasks', section: 'work', labelKey: 'nav.tasks', descKey: 'nav.tasks.desc', icon: ListTodo, component: TasksView },
   { value: 'board', section: 'work', labelKey: 'nav.board', descKey: 'nav.board.desc', icon: SquareKanban, component: BoardView },
   { value: 'plans', section: 'work', labelKey: 'nav.plans', descKey: 'nav.plans.desc', icon: Workflow, component: PlansView },

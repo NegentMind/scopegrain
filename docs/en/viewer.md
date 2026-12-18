@@ -142,7 +142,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/workspace` | project summary, workspace descriptor (or `null` when not enrolled), store counts, areas |
 | `GET /api/tasks?limit=&offset=&order=` | task summaries + `malformed[]` + `total` (paginable valid records) + `truncated`/`scanTruncated` |
 | `GET /api/tasks/:id` | full task record (`contract`/`authorContext` capped) |
-| `GET /api/tasks/link-suggest` | candidate edges the registry lacks (plan-DAG gaps, similar titles): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` — read-only, applied via `task link --apply`; the Graph view lists them |
+| `GET /api/tasks/link-suggest` | candidate edges the registry lacks (plan-DAG gaps, similar titles): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` - read-only, applied via `task link --apply`; the Map view lists them |
 | `GET /api/tasks/:id/doc` | rendered task document (`<paths.tasks>/<uuid>.md` via `task doc`) or `doc: null` |
 | `GET /api/plans` | plans + per-task readiness (or `readinessError`) + `malformed[]`; opt-in `?limit=&offset=` pagination with `total`/`truncated`/`scanTruncated` (no params: legacy full list) |
 | `GET /api/plan-docs` | plan file listing (`<paths.plans>/*.md`: name, bytes, updatedAt); opt-in `?limit=&offset=` pagination with `total`, `truncated` (has-next-page) and `scanTruncated` (scan cap, 501) as separate fields; no params: full scanned list |
@@ -158,7 +158,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/journal/operations/:id` | full intent with events + recovery receipt + `commitConfirmedAt` (commit confirmation instant, `null` when the record does not carry it) |
 | `GET /api/journal/pending?limit=&afterSequence=` | committed/prepared events without remote ack (journal outbox), sequence-cursor paged: `{pending, nextAfterSequence}`; the Journal view lists them with a loaded count (`+` when more pages exist) |
 | `GET /api/journal/operations/:id/events/:eventId/snapshot` | bounded content of one event's snapshot, resolved only inside the journal by `(operationId, eventId)` and hash-verified (`readJournalSnapshot`): `{content, contentType, encoding, truncated, bytes, servedBytes, maxBytes=262144}`; past the cap it serves a prefix with `truncated:true` and the real totals; JSON/UTF-8 as `utf8`, binary as `base64` `application/octet-stream`; malformed ids 400 `INVALID_ID`, unknown or cross-operation event/operation 404 `JOURNAL_NOT_FOUND`, ref outside `journal/snapshots` 422 `JOURNAL_SNAPSHOT_REF_INVALID`, tampered blob 422 `JOURNAL_SNAPSHOT_MISMATCH`; the Journal view shows it on demand in the operation detail |
-| `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error; the Captures view filters by `category` over the loaded set (rule proposals are captures with `category='rule'`) |
+| `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error; the Proposals view filters by `category` over the loaded set (rule proposals are captures with `category='rule'`) |
 | `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
@@ -169,7 +169,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/catalog/:kind/:id` | projected file body of a catalog entry (confined to configDir, bounded, `sha256` included); resolves aliases; `writable` reports whether PUT is enabled for this doc. `?locale=xx` serves the display variant at `resources/i18n/<locale>/<entry.path>` when it exists (read-only, `writable:false`); the response `doc.locale` reports which language was served |
 | `PUT /api/catalog/:kind/:id` | projected file edit, only with `--allow-write` and the `X-Scopegrain-Write-Token` header: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
 | `GET /api/write-token` | the per-startup token the opt-in PUT requires (`{writeToken}`, same value as the `writeToken` field of the startup JSON); without `--allow-write` → 403 `WRITE_DISABLED` |
-| `GET /api/rules` | rules index (snapshot, mounted and local overlay): `{id, status, origin, category, activation, enforcement, path}` hydrated from verified bytes; a rule whose meta fails closed lands in `malformed` with its code — it never fabricates a status. The Catalog view's Rules panel renders it and links proposals to the Captures inbox |
+| `GET /api/rules` | rules index (snapshot, mounted and local overlay): `{id, status, origin, category, activation, enforcement, path}` hydrated from verified bytes; a rule whose meta fails closed lands in `malformed` with its code - it never fabricates a status. The Catalog view's Rules panel renders it and links proposals to the Proposals inbox |
 | `GET /api/verify` | discovered and approved verification commands |
 | `GET /api/vantadb` | VantaDB enrollment status (never spawns binary) |
 | `GET /api/workflow` | canonical state machine and allowed transitions |
@@ -256,26 +256,27 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, no authentication). The single opt-in exception is catalog document editing — a bounded, CAS-checked PUT — available only when the API was started with `--allow-write`; without that opt-in the API accepts no method other than GET. It supports instant **English / Español** language switching from the top bar (797 keys, 100% parity).
+The viewer is **read-only by design** (loopback-only, no authentication). The single opt-in exception is catalog document editing — a bounded, CAS-checked PUT — available only when the API was started with `--allow-write`; without that opt-in the API accepts no method other than GET. It supports instant **English / Español** language switching from the top bar (804 keys, 100% parity).
 
-### What users CAN do across the 17 views
+### What users CAN do across the 18 views
 
 | View | Inspected data & interactions |
 |---|---|
-| **Summary** | Project identity, active methodology, configured hosts, store counts, tasks by state, plan summary and enrolled logical areas. |
+| **Summary** | Day cockpit: open tasks by state, blocked work, pending approvals, health, recent activity and plans; project identity and store counts. |
+| **Domains** | Compact per-domain status with shortcuts: tasks, plans, goals, governance, sessions, approvals, journal, artifacts, proposals, memory, reports, map, metrics, catalog and system. |
 | **Tasks** | Combined filters (text, state, backlog, priority, type, disposition); full task detail with contract, methodology assessment (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verification, review, steps, dependencies, notes, history and rendered Markdown doc. |
 | **Board** | Kanban derived from the lifecycle-state records: one column per state, cards capped per column and a move proposal validated against the allowed transitions (the proposal prints the command; the viewer never writes). |
 | **Plans** | Semantic DAG plans (status, progress %, `specId`/`designId`, `appetite`, `cynefin`, per-task readiness, dependencies, clickable wave task chips, persisted `runState` checkpoints) and rendered Markdown plan files (`*.md`). |
 | **Goals** | Open/achieved/dropped goals, horizon, progress bars and clickable linked tasks per goal. |
-| **State** | Active task, project constitution and reviewer checklists with each item's state (icon + word, never color alone). |
+| **Governance** | Active task, project constitution and reviewer checklists with each item's state (icon + word, never color alone). |
 | **Sessions** | Bounded operation-budget sessions; detail card includes `resumeContext` (linked task state/refs, budget progress bar, last action, exact `session resume` CLI command). |
 | **Approvals** | HITL digest-bound approval queue, scoped paths and answer/revocation history. |
 | **Journal** | Journal operations (`committed`/`prepared`/`abandoned`), event lists, hashes and recovery receipts. |
 | **Artifacts** | Per-kind tabs (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`) covering both structured JSON artifacts with bindings and Markdown documents. |
-| **Captures** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
+| **Proposals** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
 | **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links. |
 | **Reports** | Historical status snapshots saved via `report save`. |
-| **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency graph. |
+| **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition and verification rates. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. With `--allow-write` on the API: CAS (`expectedSha256`) editing of the projected document, 409 conflict notice with reload; the manifest `sha256` pin updates on save. |
 | **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status and approved/discovered verification commands. |
@@ -296,7 +297,7 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 
 > **Pending recapture:** these `docs/assets` images (and the walkthrough
 > video) predate the 2026-12-16 viewer redesign and do not show the
-> "grano" visual system or the current 17 views. They are kept as
+> "grano" visual system or the current 18 views. They are kept as
 > historical reference until recaptured in a browser; they have not been
 > deleted.
 
@@ -305,7 +306,7 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 - Work items & detail (EN): ![Tasks detail EN](../assets/viewer-task-detail-en.png)
 - Goals & linked tasks (EN): ![Goals EN](../assets/viewer-goals-en.png)
 - Session context & resume handoff (EN): ![Sessions EN](../assets/viewer-session-detail-en.png)
-- Lifecycle funnel & dependency graph (EN): ![Graph EN](../assets/viewer-graph-en.png)
+- Lifecycle funnel & dependency map (EN): ![Graph EN](../assets/viewer-graph-en.png) — the graph is the structure; the view is called Map.
 
 ## Viewer structure
 
@@ -317,8 +318,8 @@ viewer/
   src/lib/useApi.ts    loading/error/reload fetch hook
   src/components/ui/   shadcn/ui components
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
-  src/views/           17 views (Summary, Tasks, Board, Plans, Goals,
-                       State, Sessions, Approvals, Journal, Artifacts,
-                       Captures, Memory, Reports, Map, Metrics, Catalog,
-                       System)
+  src/views/           18 views (Summary, Domains, Tasks, Board, Plans,
+                       Goals, Governance, Sessions, Approvals, Journal,
+                       Artifacts, Proposals, Memory, Reports, Map, Metrics,
+                       Catalog, System)
 ```
