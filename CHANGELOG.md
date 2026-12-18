@@ -78,6 +78,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **One readiness predicate and indexed registries (audit R-2/R-3)** — MCP
+  `next_task`, the session packet, `plan next`/waves and the ACT gate now
+  derive readiness from `src/core/readiness.mjs` (typed reasons: direct and
+  transitive plan dependencies, member triage, pending owner decisions, stall
+  and methodology gates, unreadable plan governance). ABANDON with a terminal
+  disposition now satisfies dependents everywhere, matching the gate.
+  **Contract change in `plan next`:** a member that the DAG alone called
+  `ready` but a gate denies is now reported `blocked` (with additive
+  `reasons`); `status` values remain the same vocabulary and `blockedBy` keeps
+  its plan-key shape. Task listings are indexed by stat signature with
+  explicit invalidation on writes, the plan registry is read once per
+  operation, and `task list` accepts opt-in `--limit`/`--cursor` (no flags =
+  the previous full listing).
 - **Canonical catalog layout restructured by tier** — canonical manifest
   entries now live under `resources/core/`, `resources/advanced/` and
   `resources/experimental/`; `resources/i18n/` holds translations outside

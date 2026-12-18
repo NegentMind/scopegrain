@@ -1684,7 +1684,13 @@ entrada a ACT. `closeContract` aplica `verification=required` desde EVALUATE
 en adelante y `outcome=required`/revisión independiente en ACCEPT/CLOSE; los
 requisitos free-text siguen declarativos. `plan next KEY --waves` devuelve
 `{declared, derived}` con ambas vistas; sin `--waves` conserva la salida
-legacy `{tasks}`.
+legacy `{tasks}`. Cada entrada de miembro mantiene el mismo vocabulario de
+`status` (`ready|blocked|active|closed|triaged|abandoned`) y la misma lista
+`blockedBy` de claves de plan, pero el status ahora sale del predicado
+único de readiness: un miembro que el DAG por sí solo llamaría `ready` y
+una decisión del owner, el triage del miembro, el stall o una compuerta de
+metodología deniegan se informa `blocked` con una lista aditiva
+`reasons` (es un cambio de contrato, no solo campos nuevos).
 
 ### plan doc (proyección markdown derivada)
 

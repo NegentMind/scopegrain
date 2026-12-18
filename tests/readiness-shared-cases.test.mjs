@@ -47,6 +47,13 @@ test('shared table: plan-governed cases agree across predicate, selector, packet
         { key: 'afterdropped', title: 'After dropped', contract: 'c', scope: [],
           dependsOn: ['dropped'], backlog: 't-abandon-ok',
           methodology: assessment() },
+        { key: 'triaged', title: 'Triaged', contract: 'c', scope: [],
+          backlog: 't-triage', triage: 'defer', triageReason: 'post-release' },
+        // Manual-mode member with an open plan DAG dependency: the readiness
+        // predicate blocks it; the ACT gate has no methodology layer here
+        // (pinned below as a documented residual).
+        { key: 'manualdep', title: 'Manual dep', contract: 'c', scope: [],
+          dependsOn: ['root'], backlog: 't-manual-plan' },
       ],
     });
     applyPlan(dir, preflightPlan(dir, prepared.files));
@@ -76,15 +83,24 @@ test('shared table: plan-governed cases agree across predicate, selector, packet
       owner: readiness(ctx, ids.owner),
       afterdropped: readiness(ctx, ids.afterdropped),
       directDep: readiness(ctx, directDep.id),
+      triaged: readiness(ctx, ids.triaged),
+      manualdep: readiness(ctx, ids.manualdep),
     };
     assert.equal(r.root.ready, true);
     assert.equal(r.afterdropped.ready, true,
       'ABANDON+discarded dependency must satisfy readiness');
     assert.ok(codes(r.plandep).includes('PLAN_DEPENDENCY_OPEN'));
+    // One reason per (code, identity): the membership layer and the light
+    // methodology layer report the same open dependency exactly once.
+    assert.equal(codes(r.plandep).filter(
+      (c) => c === 'PLAN_DEPENDENCY_OPEN').length, 1,
+      JSON.stringify(codes(r.plandep)));
     assert.ok(codes(r.owner).includes('OWNER_DECISION_REQUIRED'));
     assert.equal(r.owner.reasons.find(
       (x) => x.code === 'OWNER_DECISION_REQUIRED').decisionRef, 'dec-1');
     assert.ok(codes(r.directDep).includes('DEPENDENCY_OPEN'));
+    assert.ok(codes(r.triaged).includes('PLAN_MEMBER_TRIAGED'));
+    assert.ok(codes(r.manualdep).includes('PLAN_DEPENDENCY_OPEN'));
 
     // 2. Selector (MCP next_task source) agrees per backlog.
     const picked = (backlog) => selectNextTask(ctx, { backlog }).next?.id ?? null;
@@ -94,6 +110,8 @@ test('shared table: plan-governed cases agree across predicate, selector, packet
     assert.equal(picked('t-owner'), null);
     assert.equal(picked('t-missing'), null);
     assert.equal(picked('t-dropped'), null);
+    assert.equal(picked('t-triage'), null);
+    assert.equal(picked('t-manual-plan'), null);
 
     // 3. Plan next reports the same statuses and carries the reasons.
     const next = Object.fromEntries(
@@ -102,8 +120,12 @@ test('shared table: plan-governed cases agree across predicate, selector, packet
     assert.equal(next.afterdropped.status, 'ready');
     assert.equal(next.plandep.status, 'blocked');
     assert.equal(next.owner.status, 'blocked');
+    assert.equal(next.triaged.status, 'triaged');
+    assert.equal(next.manualdep.status, 'blocked');
     assert.ok(next.owner.reasons.some(
       (x) => x.code === 'OWNER_DECISION_REQUIRED'));
+    assert.equal(next.plandep.reasons.filter(
+      (x) => x.code === 'PLAN_DEPENDENCY_OPEN').length, 1);
     assert.equal(next.dropped.status, 'abandoned');
 
     // 4. Session packet: ready list and blocked rows from the same reasons.
@@ -112,17 +134,23 @@ test('shared table: plan-governed cases agree across predicate, selector, packet
     const readyIds = packet.tasks.ready.map((t) => t.id);
     assert.ok(readyIds.includes(ids.root));
     assert.ok(readyIds.includes(ids.afterdropped));
-    for (const blockedId of [ids.plandep, ids.owner, directDep.id]) {
+    for (const blockedId of [ids.plandep, ids.owner, directDep.id,
+      ids.triaged, ids.manualdep]) {
       assert.ok(!readyIds.includes(blockedId),
         `${blockedId} must not be claimed ready`);
     }
     const rowsFor = (id) => packet.tasks.blocked.filter((b) => b.id === id);
-    assert.ok(rowsFor(ids.plandep).some(
-      (b) => b.code === 'PLAN_DEPENDENCY_OPEN'));
+    assert.equal(rowsFor(ids.plandep).filter(
+      (b) => b.code === 'PLAN_DEPENDENCY_OPEN').length, 1,
+      'packet rows are deduped by (code, identity)');
     assert.ok(rowsFor(ids.owner).some(
       (b) => b.code === 'OWNER_DECISION_REQUIRED'
         && b.decisionRef === 'dec-1'));
     assert.ok(rowsFor(directDep.id).some((b) => b.code === 'DEPENDENCY_OPEN'));
+    assert.ok(rowsFor(ids.triaged).some(
+      (b) => b.code === 'PLAN_MEMBER_TRIAGED' && b.triage === 'defer'));
+    assert.ok(rowsFor(ids.manualdep).some(
+      (b) => b.code === 'PLAN_DEPENDENCY_OPEN'));
 
     // 5. ACT gate: owner decision and light plan DAG deny with their exact
     //    codes; finished dependents and plain manual tasks pass.
@@ -138,10 +166,14 @@ test('shared table: plan-governed cases agree across predicate, selector, packet
     });
     assert.equal(move(ids.root).state, 'ACT');
     assert.equal(move(ids.afterdropped).state, 'ACT');
-    // Declared residual: the manual-mode ACT gate does not consult direct
-    // task dependsOn, so the selector is stricter than the gate there. The
-    // predicate still blocks it (next_task contract preserved) and the
-    // divergence is pinned here instead of being silent.
+    // Declared residual (same class, pinned not hidden): the manual-mode ACT
+    // gate has no methodology layer, so neither a plan DAG dependency nor a
+    // member triage denies ACT - only owner decisions and the stall gate do.
+    // The selector and packet stay stricter; the gate semantics are
+    // intentionally unchanged.
+    assert.equal(move(ids.manualdep).state, 'ACT');
+    assert.equal(move(ids.triaged).state, 'ACT');
+    // Direct task dependsOn is likewise selection-level, not an ACT input.
     assert.equal(move(directDep.id).state, 'ACT');
   } finally { cleanup(dir); }
 });

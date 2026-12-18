@@ -1672,7 +1672,13 @@ ACT. `closeContract` enforces `verification=required` from EVALUATE onward
 and `outcome=required`/independent review at ACCEPT/CLOSE; free-text
 requirements stay declarative. `plan next KEY --waves` returns
 `{declared, derived}` with both views; without `--waves` it preserves the
-legacy `{tasks}` output.
+legacy `{tasks}` output. Each member entry keeps the same `status`
+vocabulary (`ready|blocked|active|closed|triaged|abandoned`) and the same
+`blockedBy` plan-key list, but status now comes from the shared readiness
+predicate: a member the DAG alone would call `ready` yet an owner decision,
+member triage, stall or methodology gate denies is reported `blocked` with
+an additive `reasons` list (this is a contract change, not only new
+fields).
 
 ### plan doc (derived markdown projection)
 

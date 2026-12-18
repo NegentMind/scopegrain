@@ -4,16 +4,31 @@
 // Every task surface used to open, decode, parse and structurally validate
 // every JSON record on each listTasks call, and create-key checks repeated
 // the whole scan. This module memoizes the validated outcome per file under
-// its cheap stat signature (path, size, mtimeMs): unchanged stat means
-// unchanged bytes, so the validated record is reused; any write replaces the
-// file (tmp+rename or a direct rewrite) and changes the signature, forcing a
-// fresh read. The index is purely derived - dropping it costs work, never
-// correctness - and never outlives the process.
+// its cheap stat signature (path, size, mtimeMs, ctimeMs, ino): an unchanged
+// signature means unchanged bytes, so the validated record is reused.
 //
-// Records handed out are shared and must be treated as immutable values:
-// every writer builds a new record instead of patching a stored one. Failed
-// reads are never cached, so a malformed file stays visible and a repaired
-// one is re-read immediately.
+// The signature alone is not the whole guarantee: filesystems may stamp
+// mtime coarsely (FAT 2 s, NTFS clock ticks), so a same-size rewrite could in
+// principle land inside one tick. Writers therefore call forgetTaskFile()
+// after committing a record, and the signature additionally carries ctime
+// and the inode (an atomic replace changes both on POSIX; Node exposes the
+// change time on Windows too). Residual, declared: an external, in-place,
+// same-size rewrite that forces mtime AND ctime back to their old values
+// while keeping the inode is indistinguishable from no write without reading
+// the bytes - the index is a cache, not a tamper detector, and every
+// Scopegrain writer invalidates explicitly.
+//
+// The index is purely derived - dropping it costs work, never correctness -
+// and never outlives the process. Records handed out are shared and must be
+// treated as immutable values: every writer builds a new record instead of
+// patching a stored one. Failed reads are never cached, so a malformed file
+// stays visible and a repaired one is re-read immediately.
+//
+// Bounds: at most MAX_ENTRIES records are retained, evicted FIFO. A process
+// that cycles through more than that many live records re-reads the evicted
+// ones (thrash) - correctness is unaffected, only the cache win is partial.
+// Entries belonging to projects that are no longer touched stay until they
+// age out through that eviction or pruneTaskIndex runs for their directory.
 //
 // The signature covers bytes, not policy: a record validated under an earlier
 // policy is reused while its file is unchanged. Tests that re-author policy
@@ -30,7 +45,14 @@ let hits = 0;
 let misses = 0;
 
 export function taskFileSignature(st) {
-  return `${st.size}:${st.mtimeMs}`;
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
+}
+
+// Explicit invalidation for write paths: called after a record is committed
+// so a same-tick rewrite can never be answered from the index, regardless of
+// the filesystem's timestamp granularity.
+export function forgetTaskFile(file) {
+  entries.delete(file);
 }
 
 export function readTaskThroughIndex(file, sig, read) {

@@ -132,7 +132,7 @@ mismo conjunto derivado de los descriptores vivos.
 | `memory_add` | write | Añade una entrada a un log de memoria operativa (lessons\|outcomes\|progress\|activity) |
 | `migration_apply` | write | Aplica un artefacto de migración aprobado por la ruta CAS registrada en journal; dry-run salvo `apply:true` |
 | `migration_create` | write | Crea un artefacto gobernado de migración de primer vínculo formal; dry-run salvo `apply:true` |
-| `next_task` | write | Selecciona la siguiente tarea lista (PLAN + activa + deps cumplidas) y opcionalmente la reclama con una nota |
+| `next_task` | write | Selecciona la siguiente tarea que la compuerta ACT admitiría (PLAN + activa + sin reclamar + deps y compuertas despejadas) y opcionalmente la reclama con una nota |
 | `note_create` | write | Crea una nota de texto libre owned bajo las rutas de memoria del proyecto (creación en journal de dos eventos con sidecar de ownership); previsualiza por defecto, solo `apply:true` escribe |
 | `plan_update` | write | Parche de gobernanza dirigido sobre un plan owned probado: resuelve o declara blockings owner-decision y/o fija el closeContract; dry-run salvo `apply:true` |
 | `task_create` | write | Crea un registro de tarea en el estado inicial del workflow; dry-run salvo `apply:true` |

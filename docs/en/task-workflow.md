@@ -249,14 +249,19 @@ system fail-closed or a consumption without its mutation (over-count),
 never a committed mutation without its debit.
 
 Two deliberately distinct dependency layers: a plan's DAG
-(`tasks[].dependsOn` by keys) is the hard constraint — the ACT gate
-enforces it transitively and `plan next` turns it into readiness
-(ready/blocked). At materialization that DAG also propagates into each
-V3 task record as UUID `dependsOn`, so task-level consumers (MCP
-ordering, the viewer) see the same structure. Record-level
-`dependsOn`/`relations` on tasks outside a plan is declarative and
-informational — it orders suggestions and documents the graph but does
-not gate. Declare it when sequencing work (`see`, `supersedes`,
+(`tasks[].dependsOn` by keys) is the hard constraint for plan
+scheduling and readiness (`plan next` reports ready/blocked), and the
+ACT gate enforces it transitively for members that carry methodology
+metadata (light or formal route). Under `manual` with a V1 record the
+gate has no methodology layer: only the owner-decision annotation and
+the stall gate apply, so the DAG is enforced by `plan next` and the
+readiness surfaces, not by ACT itself. At materialization the DAG also
+propagates into each V3 task record as UUID `dependsOn`, so task-level
+consumers (the MCP selector, the session packet, the viewer) see the
+same structure. Record-level `dependsOn`/`relations` outside a plan is
+declarative for the ACT gate but not ignored by selection: an
+unfinished direct dependency makes a task not-ready in `next_task` and
+the packet. Declare it when sequencing work (`see`, `supersedes`,
 `duplicateOf`, `blocks` under `relations`).
 
 ```powershell

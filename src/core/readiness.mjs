@@ -37,6 +37,7 @@ export const READINESS_REASON = Object.freeze({
   TASK_DISPOSED: 'TASK_DISPOSED',
   DEPENDENCY_OPEN: 'DEPENDENCY_OPEN',
   PLAN_DEPENDENCY_OPEN: 'PLAN_DEPENDENCY_OPEN',
+  PLAN_MEMBER_TRIAGED: 'PLAN_MEMBER_TRIAGED',
   OWNER_DECISION_REQUIRED: 'OWNER_DECISION_REQUIRED',
   STALL_GATE_BLOCKED: 'STALL_GATE_BLOCKED',
   PLAN_GOVERNANCE_UNREADABLE: 'PLAN_GOVERNANCE_UNREADABLE',
@@ -63,16 +64,31 @@ export function readiness(ctx, taskId, options = {}) {
   const task = options.task ?? getTask(ctx, taskId);
   const to = options.to ?? 'ACT';
   const reasons = [];
+  // One reason per (code, identity). The same open plan dependency is
+  // reported by the membership layer and again by the methodology layer;
+  // with identity fields (planKey/memberKey/dependencyKey) that is ONE
+  // reason. Identity-less reasons fall back to their detail so distinct
+  // findings with a shared code are never collapsed.
+  const seenReasons = new Set();
+  const pushReason = (reason) => {
+    const identity = reason.dependencyKey
+      ?? [reason.planKey, reason.memberKey].filter(Boolean).join('/');
+    const key = `${reason.code}|${identity}|${identity === ''
+      ? String(reason.detail ?? '') : ''}`;
+    if (seenReasons.has(key)) return;
+    seenReasons.add(key);
+    reasons.push(reason);
+  };
 
   // Selection level: readiness only means something for a live PLAN record.
   if (task.state !== 'PLAN') {
-    reasons.push({
+    pushReason({
       code: READINESS_REASON.TASK_NOT_PLAN, source: 'state',
       detail: `task ${task.id} is ${task.state}, not PLAN`,
     });
   }
   if (task.disposition != null) {
-    reasons.push({
+    pushReason({
       code: READINESS_REASON.TASK_DISPOSED, source: 'state',
       disposition: task.disposition.kind ?? null,
       detail: `task ${task.id} carries disposition `
@@ -85,7 +101,7 @@ export function readiness(ctx, taskId, options = {}) {
     const stalls = consecutiveStallsFor(task);
     const threshold = workflowConstraints().consecutiveStallThreshold;
     if (stalls >= threshold) {
-      reasons.push({
+      pushReason({
         code: READINESS_REASON.STALL_GATE_BLOCKED, source: 'stall',
         stalls, threshold,
         detail: `consecutive stall threshold ${threshold} reached (${stalls}); `
@@ -103,7 +119,7 @@ export function readiness(ctx, taskId, options = {}) {
       registry: options.planRegistry, task,
     });
   } catch (e) {
-    reasons.push({
+    pushReason({
       code: e.code ?? READINESS_REASON.PLAN_GOVERNANCE_UNREADABLE,
       source: 'governance', detail: e.message, error: e,
     });
@@ -112,12 +128,26 @@ export function readiness(ctx, taskId, options = {}) {
   const planDependencyIds = new Set();
   if (memberships !== null) {
     for (const { plan, member } of memberships) {
+      // Member triage is a scheduling bucket of its own in plan reads and
+      // waves; a deferred/skipped/blocked member is never "ready" for ACT
+      // either, so the predicate reports it instead of letting the selector
+      // and the packet offer it.
+      if (member.triage && member.triage !== 'do') {
+        pushReason({
+          code: READINESS_REASON.PLAN_MEMBER_TRIAGED, source: 'plan',
+          planKey: plan.key, memberKey: member.key,
+          triage: member.triage,
+          detail: `plan '${plan.key}' member '${member.key}' is triaged `
+            + `'${member.triage}'`
+            + (member.triageReason ? `: ${member.triageReason}` : ''),
+        });
+      }
       for (const b of planMemberBlockers(ctx, plan, member,
         { tasksById: options.tasksById })) {
         if (b.dependencyId !== undefined) {
           planDependencyIds.add(String(b.dependencyId).toLowerCase());
         }
-        reasons.push({
+        pushReason({
           code: b.code, source: 'plan', detail: b.detail,
           planKey: b.planKey, memberKey: b.memberKey,
           ...(b.dependencyKey !== undefined
@@ -150,7 +180,7 @@ export function readiness(ctx, taskId, options = {}) {
         : getTask(ctx, id);
     } catch (e) { depError = e; }
     if (depError !== null || dep === null || !isFinishedPlanMember(dep)) {
-      reasons.push({
+      pushReason({
         code: READINESS_REASON.DEPENDENCY_OPEN, source: 'task',
         dependencyId: id, state: dep?.state ?? null,
         ...(depError !== null
@@ -174,14 +204,20 @@ export function readiness(ctx, taskId, options = {}) {
         planRegistry: options.planRegistry,
       });
       for (const issueEntry of methodology.issues) {
-        reasons.push({
+        pushReason({
           code: issueEntry.code, source: 'methodology',
           detail: issueEntry.message,
+          ...(issueEntry.planKey !== undefined
+            ? { planKey: issueEntry.planKey } : {}),
+          ...(issueEntry.memberKey !== undefined
+            ? { memberKey: issueEntry.memberKey } : {}),
+          ...(issueEntry.dependencyKey !== undefined
+            ? { dependencyKey: issueEntry.dependencyKey } : {}),
           issue: { code: issueEntry.code, message: issueEntry.message },
         });
       }
     } catch (e) {
-      reasons.push({
+      pushReason({
         code: e.code ?? 'METHODOLOGY_BLOCKED', source: 'methodology',
         detail: e.message, error: e,
       });

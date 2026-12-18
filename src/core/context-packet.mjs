@@ -260,6 +260,8 @@ export async function assembleContextPacket(ctx, opts = {}) {
                     state: reason.state } : {}),
                 ...(reason.decisionRef !== undefined
                   ? { decisionRef: reason.decisionRef } : {}),
+                ...(reason.triage !== undefined
+                  ? { triage: reason.triage } : {}),
                 ...(reason.source !== 'plan'
                   ? { detail: String(reason.detail ?? '').slice(0, 200) }
                   : {}),
