@@ -75,6 +75,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     'app.api.stale':
       'API is serving older code — restart `scopegrain view` to pick up the changes.',
     'app.locale': 'Language',
+    'app.theme': 'Theme',
+    'app.theme.light': 'Light',
+    'app.theme.dark': 'Dark',
+    'app.theme.system': 'System',
     'app.skip': 'Skip to content',
     'nav.section.work': 'Today',
     'nav.section.log': 'Log',
@@ -932,6 +936,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     'app.api.stale':
       'La API sirve código antiguo — reinicia `scopegrain view` para recoger los cambios.',
     'app.locale': 'Idioma',
+    'app.theme': 'Tema',
+    'app.theme.light': 'Claro',
+    'app.theme.dark': 'Oscuro',
+    'app.theme.system': 'Sistema',
     'app.skip': 'Saltar al contenido',
     'nav.section.work': 'Hoy',
     'nav.section.log': 'Registro',

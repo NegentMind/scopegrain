@@ -13,12 +13,15 @@ import {
   ListChecks,
   ListTodo,
   Menu,
+  Monitor,
   MonitorCog,
+  Moon,
   Newspaper,
   ScrollText,
   Search,
   Share2,
   SquareKanban,
+  Sun,
   Timer,
   Workflow,
   Brain,
@@ -62,6 +65,7 @@ import {
   useT,
   type Locale,
 } from '@/lib/i18n';
+import { setTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 // Route-level code-splitting (549): each view loads as its own chunk on
 // first activation instead of shipping all 17 views in the initial
 // bundle (870 kB single chunk before). Radix Tabs only mounts the active
@@ -201,6 +205,32 @@ function LocaleSelect({
       <SelectContent align="end">
         <SelectItem value="es">Español</SelectItem>
         <SelectItem value="en">English</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+function ThemeSelect() {
+  const theme = useThemeChoice();
+  const t = useT();
+  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
+  return (
+    <Select
+      value={theme}
+      onValueChange={(v) => setTheme(v as ThemeChoice)}
+    >
+      <SelectTrigger
+        size="sm"
+        className="w-auto gap-1.5"
+        aria-label={t('app.theme')}
+      >
+        <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="end">
+        <SelectItem value="light">{t('app.theme.light')}</SelectItem>
+        <SelectItem value="dark">{t('app.theme.dark')}</SelectItem>
+        <SelectItem value="system">{t('app.theme.system')}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -465,6 +495,7 @@ export default function App() {
               className="mx-auto hidden w-full max-w-xs flex-1 lg:block"
             />
             <div className="ml-auto flex items-center gap-2">
+              <ThemeSelect />
               <LocaleSelect onLocaleChange={requestLocale} />
               <Separator orientation="vertical" className="h-5" />
               <HealthBadge healthy={healthy} />

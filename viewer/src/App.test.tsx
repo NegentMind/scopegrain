@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, type Health, type WorkspaceSummary } from './lib/api';
 import { setLocale } from './lib/i18n';
+import { setTheme } from './lib/theme';
 import { clearApiCache } from './lib/useApi';
 import App from './App';
 
@@ -68,6 +69,7 @@ describe('App shell navigation', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    setTheme('dark', { persist: false });
   });
 
   // The hash router adds a sync navigate() + re-render per tab switch;
@@ -184,6 +186,33 @@ describe('App shell navigation', () => {
     expect(await screen.findByText('board-content')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 }))
       .toHaveTextContent('Board');
+  });
+
+  it('exposes the theme switcher with an accessible name and applies the choice', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('API connected');
+
+    const trigger = screen.getByLabelText('Theme');
+    expect(trigger).toHaveAttribute('role', 'combobox');
+
+    // Radix Select pointer APIs jsdom lacks (TasksView.test pattern).
+    if (!Element.prototype.hasPointerCapture) {
+      Element.prototype.hasPointerCapture = () => false;
+    }
+    if (!Element.prototype.releasePointerCapture) {
+      Element.prototype.releasePointerCapture = () => {};
+    }
+    HTMLElement.prototype.scrollIntoView = () => {};
+
+    await user.click(trigger);
+    expect(await screen.findByRole('option', { name: 'Light' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Dark' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'System' })).toBeInTheDocument();
+
+    // Picking «Light» reaches the token layer: the dark class is removed.
+    await user.click(screen.getByRole('option', { name: 'Light' }));
+    expect(document.documentElement).not.toHaveClass('dark');
   });
 });
 
