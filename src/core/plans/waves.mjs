@@ -142,6 +142,7 @@ export function planWaves(ctx, key) {
     waves.push(wave.map((k) => {
       const t = statuses.get(k);
       return { key: k, id: t.id, state: t.state, status: t.status,
+        ...(t.reasons !== undefined ? { reasons: t.reasons } : {}),
         ...(t.triage !== undefined ? { triage: t.triage } : {}),
         ...(t.wave !== undefined ? { wave: t.wave } : {}),
         ...(t.lane !== undefined ? { lane: t.lane } : {}),

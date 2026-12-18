@@ -117,6 +117,7 @@ par formal falla con `METHODOLOGY_REQUIRED` apuntando a `--input`.
 ```powershell
 # Listar / mostrar
 node .\bin\scopegrain.mjs task list --project P
+node .\bin\scopegrain.mjs task list --project P --limit 50 --cursor 50
 node .\bin\scopegrain.mjs task show --project P <UUID>
 
 # Transicionar (CAS obligatorio con --revision N)
@@ -126,6 +127,13 @@ node .\bin\scopegrain.mjs task transition --project P <UUID> VERIFY --revision 1
 # Comprobar una accion en el estado actual
 node .\bin\scopegrain.mjs task check-action --project P <UUID> edit
 ```
+
+`task list` pagina solo cuando se pide: sin `--limit`/`--cursor`
+devuelve el listado completo como siempre; con cualquiera de los dos
+devuelve `{tasks, malformed, total, returned, nextCursor}` sobre el
+mismo orden estable (`nextCursor` es el desplazamiento de la pagina
+siguiente, `total` el conteo sin paginar). La herramienta MCP
+`scopegrain_list_tasks` pagina con la misma semantica (default 100).
 
 `--config` apunta a una config alternativa en cualquiera de ellos.
 `--evidence` solo acepta las claves `verification` y/o `review`.

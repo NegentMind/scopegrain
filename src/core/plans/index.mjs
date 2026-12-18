@@ -33,7 +33,7 @@ export {
 } from './paths.mjs';
 export {
   getPlan, isFinishedPlanMember, listPlans, planMembershipsForTask,
-  planMemberBlockers, planBlockersForTask, nextPlanTasks,
+  planMemberBlockers, planBlockersForTask, nextPlanTasks, buildPlanRegistry,
 } from './read.mjs';
 export { validatePlanInput, preparePlan } from './creation.mjs';
 export { createOwnedPlanStore } from './owned-store.mjs';

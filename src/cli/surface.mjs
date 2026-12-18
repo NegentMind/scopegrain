@@ -219,8 +219,8 @@ export const COMMAND_SPECS = {
     usage: 'task create --project PATH --input FILE [--apply]',
   },
   'task list': {
-    flags: ['--project', '--config', '--backlog'], pos: 0,
-    usage: 'task list --project PATH [--backlog NAME]',
+    flags: ['--project', '--config', '--backlog', '--limit', '--cursor'], pos: 0,
+    usage: 'task list --project PATH [--backlog NAME] [--limit N] [--cursor C]',
   },
   'task meta': {
     flags: ['--project', '--config', '--revision', '--input', '--apply'],

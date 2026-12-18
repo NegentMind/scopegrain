@@ -23,6 +23,9 @@ import { validateSpecificationItemId } from './specification-data.mjs';
 import { validateMethodologyMode } from './config.mjs';
 import { validateTriggerProvenancePacket } from './trigger-provenance.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
+import {
+  pruneTaskIndex, readTaskThroughIndex, taskFileSignature,
+} from './task-registry.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -712,6 +715,12 @@ export function getTaskForRepair(ctx, id) {
 }
 
 // Malformed entries are surfaced, never silently dropped.
+//
+// Records are read through the derived stat-keyed index (task-registry.mjs):
+// an unchanged (path,size,mtime) signature reuses the validated record, so
+// repeated gates and create-key checks stop re-parsing the whole registry.
+// Any write changes the signature; the returned records are shared and
+// must be treated as immutable.
 export function listTasks(ctx) {
   const dir = tasksDirAbs(ctx);
   const out = { tasks: [], malformed: [] };
@@ -720,11 +729,13 @@ export function listTasks(ctx) {
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', `tasks path is not a real directory`);
   }
+  const livePaths = new Set();
   for (const name of fs.readdirSync(dir).sort()) {
     if (!name.endsWith('.json')) continue;
     const file = path.join(dir, name);
     const fst = lstatOrNull(file);
     if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
+    livePaths.add(file);
     const stem = name.slice(0, -'.json'.length);
     if (!UUID_RE.test(stem)) {
       out.malformed.push({
@@ -734,7 +745,8 @@ export function listTasks(ctx) {
       continue;
     }
     try {
-      out.tasks.push(readTaskFile(file, name));
+      out.tasks.push(readTaskThroughIndex(
+        file, taskFileSignature(fst), () => readTaskFile(file, name)));
     } catch (e) {
       out.malformed.push({
         file: name,
@@ -742,6 +754,7 @@ export function listTasks(ctx) {
       });
     }
   }
+  pruneTaskIndex(dir, livePaths);
   return out;
 }
 
@@ -1501,7 +1514,9 @@ export function buildTaskRecord(input, { id, at, initial, slug }) {
 // Idempotent creation: a createKey held by an active record conflicts.
 // Active = not ABANDON and not cancelled/discarded disposition — a
 // CLOSED record still conflicts (the intent was delivered; a new task
-// needs a new key). Scanning listTasks is acceptable at registry scale.
+// needs a new key). The scan runs through the stat-keyed task index
+// (task-registry.mjs), so repeated checks under the creation lock do not
+// re-validate the whole registry.
 // Exported so writers that apply a previously prepared record (CLI
 // finishCreation) can re-run the check under the creation lock instead
 // of trusting a check made before a concurrent writer could commit.

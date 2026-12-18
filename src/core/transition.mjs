@@ -39,7 +39,7 @@ import {
   effectiveTaskDataClassification,
 } from './methodology.mjs';
 import {
-  OWNER_DECISION_BLOCKING_CLASS, planMembershipsForTask,
+  buildPlanRegistry,
 } from './plans.mjs';
 import {
   prepareComposedBudgetConsumption,
@@ -63,17 +63,17 @@ import {
   validateChainOwnership, walkOwnedIndex,
 } from './owned-chain.mjs';
 import { isRecordUUID } from './record-ownership-data.mjs';
+import {
+  STALL_PROGRESS_TARGETS, consecutiveStallsFor, workflowConstraints,
+} from './workflow-constraints.mjs';
+import { readiness } from './readiness.mjs';
+
+// Compatibility re-export: the stall counter lives in the shared constraints
+// module so readiness and the transition gate derive it identically.
+export { consecutiveStallsFor };
 
 const TRANSITION_KEYS = new Set([
   'id', 'to', 'expectedRevision', 'verification', 'review', 'stallClearance',
-]);
-
-// Progress targets reuse the methodology's downstream-state definition
-// plus terminal CLOSE: reaching one proves the work advanced out of a
-// no-progress loop. STALL -> PLAN is only a reset when it carries the
-// explicit owner clearance below; otherwise it preserves the count.
-const STALL_PROGRESS_TARGETS = new Set([
-  'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW', 'ACCEPT', 'CLOSE',
 ]);
 
 function validateStallClearance(value) {
@@ -133,50 +133,6 @@ export function validateTransitionInput(input) {
     }
     validateStallClearance(input.stallClearance);
   }
-}
-
-// The canonical policy's `constraints` block declares the content guards
-// edges cannot express (terminal dispositions, ->CLOSE methodology
-// revalidation, the PLAN -> ACT spec contract lock sections). The runtime
-// reads them here and pins them to the authored values: a missing or
-// divergent block fails closed with POLICY_INVALID instead of silently
-// weakening a gate.
-function workflowConstraints() {
-  const c = loadPolicy().constraints;
-  const exact = (v, want) => Array.isArray(v) && v.length === want.length
-    && v.every((x) => want.includes(x));
-  if (c === null || typeof c !== 'object' || Array.isArray(c)
-      || !exact(c.terminalDispositions, ['discarded', 'cancelled'])
-      || c.terminalDispositionTarget !== 'ABANDON'
-      || !exact(c.methodologyRevalidatedTargets, ['ACT', 'ACCEPT', 'CLOSE'])
-      || c.consecutiveStallThreshold !== 2
-      || c.specLockFromState !== 'PLAN'
-      || c.specLockToState !== 'ACT'
-      || !exact(c.specLockRequiredSections, [
-        'purpose', 'scope', 'acceptanceCriteria', 'risksDependencies',
-        'verification'])) {
-    throw err('POLICY_INVALID',
-      'policy/workflow.json constraints diverge from the authored gates');
-  }
-  return c;
-}
-
-// Pre-feature records have no counter field. Deriving the count from the
-// authoritative transition history keeps them fail-closed instead of
-// granting a free bypass; once written, the explicit record field is the
-// current value and history remains audit evidence.
-export function consecutiveStallsFor(task) {
-  if (task.consecutiveStalls !== undefined) return task.consecutiveStalls;
-  let count = 0;
-  for (const h of Array.isArray(task.history) ? task.history : []) {
-    if (h?.event !== 'transition') continue;
-    if (h.to === 'STALL') count += 1;
-    else if (STALL_PROGRESS_TARGETS.has(h.to)
-        || (h.from === 'STALL' && h.to === 'PLAN' && h.stallClearance)) {
-      count = 0;
-    }
-  }
-  return count;
 }
 
 // All transition decision logic given the current stored record: revision
@@ -255,22 +211,35 @@ export function evaluateTaskTransition(ctx, task, input,
   // sanctioned research path would be a trivial bypass). The live plan
   // document is read on every attempt, so a valid metadata update to status
   // 'resolved' clears the gate naturally.
+  //
+  // The reasons come from the ONE readiness predicate (readiness.mjs), the
+  // same source the MCP selector, the session packet and the plan views
+  // consume; this gate only maps them back to its exact error contract.
+  // Methodology is deliberately excluded here: the methodology gate below
+  // evaluates the PROSPECTIVE record and keeps its own error shape. The
+  // registry snapshot is reused there instead of scanning plans twice.
+  let actPlanRegistry;
   if (to === 'ACT') {
-    const pending = planMembershipsForTask(ctx, task.id).filter(
-      ({ member }) => member.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
-        && member.blocking.status === 'pending');
+    actPlanRegistry = buildPlanRegistry(ctx);
+    const r = readiness(ctx, task.id, {
+      task, planRegistry: actPlanRegistry, includeMethodology: false,
+    });
+    const governance = r.reasons.find((x) => x.source === 'governance');
+    if (governance !== undefined) throw governance.error;
+    const pending = r.reasons.filter(
+      (x) => x.code === 'OWNER_DECISION_REQUIRED');
     if (pending.length > 0) {
-      const { plan, member } = pending[0];
-      const blocking = member.blocking;
+      const first = pending[0];
+      const blocking = first.blocking;
       const ref = blocking.decisionRef !== null
         ? ` decisionRef '${blocking.decisionRef}'` : '';
       const extra = pending.length > 1
         ? `; ${pending.length - 1} additional pending membership(s) also apply` : '';
       const e = err('OWNER_DECISION_REQUIRED',
-        `plan '${plan.key}' member '${member.key}' has pending owner-decision blocking${ref}: `
+        `plan '${first.planKey}' member '${first.memberKey}' has pending owner-decision blocking${ref}: `
         + `${blocking.reason}; resolve that plan blocking record before entering ACT${extra}`);
-      /** @type {any} */ (e).planKey = plan.key;
-      /** @type {any} */ (e).memberKey = member.key;
+      /** @type {any} */ (e).planKey = first.planKey;
+      /** @type {any} */ (e).memberKey = first.memberKey;
       /** @type {any} */ (e).decisionRef = blocking.decisionRef;
       /** @type {any} */ (e).blocking = { ...blocking };
       throw e;
@@ -404,6 +373,8 @@ export function evaluateTaskTransition(ctx, task, input,
   if (constraints.methodologyRevalidatedTargets.includes(to)) {
     const result = evaluateMethodology(ctx, next, {
       to, previousRevision: task.revision,
+      ...(actPlanRegistry !== undefined
+        ? { planRegistry: actPlanRegistry } : {}),
     });
     if (!result.allowed) {
       const e = err('METHODOLOGY_BLOCKED',

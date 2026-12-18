@@ -125,7 +125,7 @@ same set derived from the live descriptors.
 | `memory_add` | write | Append an entry to an operational memory log (lessons\|outcomes\|progress\|activity) |
 | `migration_apply` | write | Apply an approved migration artifact through the journaled CAS path; dry-run unless `apply:true` |
 | `migration_create` | write | Create a governed first-time formal-binding migration artifact; dry-run unless `apply:true` |
-| `next_task` | write | Select the next ready task (PLAN + active + deps met), optionally claiming it with a note |
+| `next_task` | write | Select the next task the ACT gate would admit (PLAN + active + unclaimed + deps and gates clear), optionally claiming it with a note |
 | `note_create` | write | Create an owned free-text note under the project memory paths (journaled two-event creation with ownership sidecar); previews by default, only apply:true writes |
 | `plan_update` | write | Targeted governance patch on a proven owned plan: resolve or declare owner-decision blockings and/or set the closeContract; dry-run unless `apply:true` |
 | `task_create` | write | Create a task record in the initial workflow state; dry-run unless `apply:true` |

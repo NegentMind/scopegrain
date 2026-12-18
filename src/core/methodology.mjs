@@ -324,7 +324,7 @@ const CLOSE_CONTRACT_ANY_TARGETS = new Set([
  * @param {any} ctx
  * @param {any} task
  * @param {{to?: string, verification?: any, review?: any,
- *   previousRevision?: number}} [options]
+ *   previousRevision?: number, planRegistry?: any}} [options]
  */
 export function evaluateCloseContract(ctx, task, options = {}) {
   const {
@@ -332,6 +332,7 @@ export function evaluateCloseContract(ctx, task, options = {}) {
     verification = task.verification,
     review = task.review,
     previousRevision = task.revision,
+    planRegistry,
   } = options;
   const issues = [];
   const applicable = [];
@@ -343,7 +344,8 @@ export function evaluateCloseContract(ctx, task, options = {}) {
       outcomeNotEnforced: OUTCOME_NOT_ENFORCED_BY_CLOSE_CONTRACT,
     };
   }
-  for (const { plan, member } of planMembershipsForTask(ctx, task.id)) {
+  for (const { plan, member } of planMembershipsForTask(ctx, task.id,
+    planRegistry === undefined ? {} : { registry: planRegistry })) {
     const contract = plan.closeContract ?? null;
     if (contract === null || contract.appliesTo !== 'all-members') continue;
     applicable.push({
@@ -431,15 +433,25 @@ function carriesMethodologyMetadata(task) {
 
 // Internal seam: supplied task is already validated (stored or prospective).
 // Static fields of a prospective transition have not changed.
+// planRegistry (optional) is one already-read plan pass shared by the caller:
+// membership lookups and plan DAG blockers then stop re-reading every plan
+// per task, with the same fail-closed results.
+/**
+ * @param {any} ctx
+ * @param {any} task
+ * @param {{to?: string, previousRevision?: number,
+ *   planRegistry?: any}} [options]
+ */
 export function evaluateMethodology(ctx, task,
-    { to = 'ACT', previousRevision = task.revision } = {}) {
+    { to = 'ACT', previousRevision = task.revision, planRegistry } = {}) {
   const mode = validateMethodologyMode(ctx.config.methodology, 'config.methodology');
   const enforced = mode !== 'manual' || carriesMethodologyMetadata(task);
   const issues = [];
   // A plan closeContract is not a methodology mode and never depends on the
   // manual/light/formal route. Surface the same machine-checkable issues in
   // methodology probes that transition.mjs enforces for the prospective move.
-  const closeResult = evaluateCloseContract(ctx, task, { to, previousRevision });
+  const closeResult = evaluateCloseContract(ctx, task,
+    { to, previousRevision, planRegistry });
   issues.push(...closeResult.issues);
   const closeOutcomeChecked = closeResult.contracts
     .some((c) => c.outcome === 'required');
@@ -535,7 +547,8 @@ export function evaluateMethodology(ctx, task,
     // formal ones. Informal members carry no planKey back-reference, so the
     // membership registry is the authoritative source here; owner-decision
     // blocking stays in transition.mjs (it is not part of this DAG gate).
-    for (const blocker of planBlockersForTask(ctx, task.id)) {
+    for (const blocker of planBlockersForTask(ctx, task.id,
+      planRegistry === undefined ? {} : { registry: planRegistry })) {
       if (blocker.code === 'PLAN_DEPENDENCY_OPEN') {
         issues.push(issue(blocker.code, blocker.detail));
       }
