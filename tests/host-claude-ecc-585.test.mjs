@@ -316,13 +316,13 @@ test('585 honest tier: claude stays experimental, capability floor declared, no 
 // projection, regenerate from the actual bare output and review the
 // diff -- never relax this pin to silence a regression.
 const BARE_CLAUDE_GOLDEN_FILES = [
-  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-architect.md 68320a7ac7e3726ba8ae6ce48e14be96b9cb42f1a6ca10a6e40040be209dc788',
-  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-harness-maintainer.md dde5de3ae45374b6578019ab03b48c09a744ff09dbf4a25e95a3e76a0f8eb912',
-  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-release-engineer.md f94d55d20e4da04713ed140cf8e3aa231920410c83f9ecda4b216cb8086430ca',
-  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-requirements-analyst.md 3e434081d12cc22ec723bdb1b119d9f753fbc5074ff061c2564c89d7f14c500e',
-  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-researcher.md 995fe8f99e36069d05c8ce9f52a947a013d181252272e29b4bb8c3a0eacbd3e6',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-architect.md fc83fa2edaae408cd07e5bc359508950a2a0ddb66422713ef0fdee483718b188',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-harness-maintainer.md be446c8bf7cb88595da34e75adeed64886c93f224ccc3e8d737b47db8adca607',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-release-engineer.md b67f27b62dad9defbb6d3bb3665d4f649e3db49b11a4133d0d39040c6d8917a3',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-requirements-analyst.md fbca419ab1fde17ae3b341078da490a904052bfc5b2fa2d8a77af4029acee7b4',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-researcher.md 00b0b0302165fc9ffbe46deea7934831d15843e89b7ccbccd6d0e4e4dea1c503',
   '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-reviewer.md a3d3a35d576ccef93d20044574237fd955fe038e2db01025e336c113cd71f198',
-  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-security-auditor.md 8ffd0a52727afab71a0a69a68763b07ac3ec872363d91a2ac79076fc497a0e51',
+  '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-security-auditor.md 8bccb9d05323c1260557ac8115c35a3469a97eab3c5e4b27dcd6adfcabdeee54',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-mini-skill/SKILL.md 8dc6ee066ec8e09a253a0678e4d12777ca9bf0d0f3856ff76a1048472729e02d',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md 90eb1f710c200f6f74201075b211797c3ada56a5be2d7f00219dd01e1c4dc6bb',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md 8e8f3e07db4272a0bdc0ee5472f7ceeb9d15c1f512fb9f73dbfdb32eaf4bf5c5',
