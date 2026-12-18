@@ -34,7 +34,10 @@ const FORWARD_SOURCES = new Set(['STALL', 'PLAN', 'RESEARCH']);
 const PROGRESS_STATES = new Set(['VERIFY', 'EVALUATE', 'REVIEW', 'ACCEPT', 'COLLATERAL']);
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const issue = (code, message) => ({ code, message });
+// Issues carry optional identity fields (planKey/memberKey/dependencyKey)
+// when the finding belongs to a concrete plan edge: readiness dedupes on them
+// so one open dependency reported by two layers is one reason, not two.
+const issue = (code, message, at = {}) => ({ code, message, ...at });
 const sameId = (a, b) => typeof a === 'string' && typeof b === 'string'
   && a.toLowerCase() === b.toLowerCase();
 const pairKey = (r) => `${r.requirementId.toLowerCase()}/${r.scenarioId.toLowerCase()}`;
@@ -162,7 +165,8 @@ function checkDependencies(task, b, issues) {
     const ancestor = actual.get(ref.id.toLowerCase());
     if (ancestor && !isFinishedPlanMember(ancestor)) {
       issues.push(issue('PLAN_DEPENDENCY_OPEN',
-        `plan dependency '${key}' (${ref.id}) must be CLOSE, currently ${ancestor.state}`));
+        `plan dependency '${key}' (${ref.id}) must be CLOSE, currently ${ancestor.state}`,
+        { planKey: b.plan.key, memberKey: current.key, dependencyKey: key }));
     }
     // Even a closed direct dependency cannot hide an unfinished ancestor.
     pending.push(...ref.dependsOn);
@@ -550,7 +554,9 @@ export function evaluateMethodology(ctx, task,
     for (const blocker of planBlockersForTask(ctx, task.id,
       planRegistry === undefined ? {} : { registry: planRegistry })) {
       if (blocker.code === 'PLAN_DEPENDENCY_OPEN') {
-        issues.push(issue(blocker.code, blocker.detail));
+        issues.push(issue(blocker.code, blocker.detail,
+          { planKey: blocker.planKey, memberKey: blocker.memberKey,
+            dependencyKey: blocker.dependencyKey }));
       }
     }
     if (to === 'ACCEPT') {

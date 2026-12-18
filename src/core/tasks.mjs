@@ -24,7 +24,7 @@ import { validateMethodologyMode } from './config.mjs';
 import { validateTriggerProvenancePacket } from './trigger-provenance.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import {
-  pruneTaskIndex, readTaskThroughIndex, taskFileSignature,
+  forgetTaskFile, pruneTaskIndex, readTaskThroughIndex, taskFileSignature,
 } from './task-registry.mjs';
 
 const UUID_RE =
@@ -1588,6 +1588,9 @@ export function createTask(ctx, input) {
     mkdirpSync(path.dirname(prepared.file.abs));
     try {
       writeFileExclusive(prepared.file.abs, prepared.file.content);
+      // A just-written record must never be answered from a stale index entry
+      // (same-tick rewrite / coarse filesystem timestamps).
+      forgetTaskFile(prepared.file.abs);
     } catch (e) {
       if (e && e.code === 'EEXIST') {
         throw err('TASK_CONFLICT', `task id collision: ${prepared.task.id}`);

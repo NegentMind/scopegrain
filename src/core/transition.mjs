@@ -67,6 +67,7 @@ import {
   STALL_PROGRESS_TARGETS, consecutiveStallsFor, workflowConstraints,
 } from './workflow-constraints.mjs';
 import { readiness } from './readiness.mjs';
+import { forgetTaskFile } from './task-registry.mjs';
 
 // Compatibility re-export: the stall counter lives in the shared constraints
 // module so readiness and the transition gate derive it identically.
@@ -436,6 +437,7 @@ function applyBudgetedLegacyTransition(ctx, input, task, file, budget) {
   if (journal.status !== 'committed' || built === null) {
     throw unconfirmedComposedTransition(journal);
   }
+  forgetTaskFile(file); // committed bytes replace the indexed record
   return built.next;
 }
 
@@ -465,6 +467,7 @@ export function transitionTask(ctx, input) {
       tmpOwned = true;
       renameSyncWithRetry(tmpPath, file);
       tmpOwned = false;
+      forgetTaskFile(file);
       next = evaluated.next;
     }
   } catch (e) {
@@ -771,6 +774,7 @@ export function updateTaskMeta(ctx, input) {
     tmpOwned = true;
     renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
+    forgetTaskFile(file);
     next = evaluated.next;
   } catch (e) {
     failure = e;
@@ -921,6 +925,7 @@ export function repairTaskEvidence(ctx, input) {
     tmpOwned = true;
     renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
+    forgetTaskFile(file);
     next = evaluated.next;
   } catch (e) {
     failure = e;
@@ -1023,6 +1028,7 @@ export function authorizeTask(ctx, input) {
     tmpOwned = true;
     renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
+    forgetTaskFile(file);
     next = evaluated.next;
   } catch (e) {
     failure = e;
@@ -1148,6 +1154,7 @@ export function reassessTask(ctx, input) {
     tmpOwned = true;
     renameSyncWithRetry(tmpPath, file);
     tmpOwned = false;
+    forgetTaskFile(file);
     next = evaluated.next;
   } catch (e) {
     failure = e;
@@ -1545,6 +1552,8 @@ export function createOwnedTaskStore(ctx, options) {
       if (budget !== null && journal.status !== 'committed') {
         throw unconfirmedComposedTransition(journal);
       }
+      // Committed source bytes replace whatever the index held for this path.
+      if (journal.status === 'committed') forgetTaskFile(file);
     } catch (e) {
       failure = e;
     } finally {

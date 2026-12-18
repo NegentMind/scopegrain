@@ -244,13 +244,19 @@ conserva las fuentes y puede dejar el sistema fail-closed o una consumicion
 sin mutacion (sobreconteo), nunca una mutacion comprometida sin debito.
 
 Dos capas de dependencias, deliberadamente distintas: el DAG de un plan
-(`tasks[].dependsOn` por claves) es la restriccion fuerte — el gate ACT la
-exige de forma transitiva y `plan next` la convierte en readiness
-(ready/blocked). Al materializar, ese DAG tambien se propaga al registro
-de cada tarea V3 como `dependsOn` de UUIDs, de modo que consumidores a
-nivel tarea (ordenacion MCP, el visor) ven la misma estructura. El
-`dependsOn`/`relations` de registro en tareas fuera de plan es declarativo
-e informativo — ordena sugerencias y documenta el grafo, pero no gatea.
+(`tasks[].dependsOn` por claves) es la restriccion fuerte para la
+planificacion y el readiness del plan (`plan next` informa
+ready/blocked), y el gate ACT lo exige de forma transitiva para los
+miembros que llevan metadata de metodologia (ruta light o formal). En
+`manual` con un registro V1 el gate no tiene capa de metodologia: solo
+aplican la anotacion owner-decision y el stall gate, asi que el DAG lo
+hacen cumplir `plan next` y las superficies de readiness, no ACT. Al
+materializar, ese DAG tambien se propaga al registro de cada tarea V3
+como `dependsOn` de UUIDs, de modo que consumidores a nivel tarea (el
+selector MCP, el packet de sesion, el visor) ven la misma estructura.
+El `dependsOn`/`relations` de registro fuera de plan es declarativo para
+el gate ACT, pero la seleccion no lo ignora: una dependencia directa sin
+terminar deja la tarea como no-ready en `next_task` y en el packet.
 Declaralos al encadenar trabajo (`see`, `supersedes`, `duplicateOf`,
 `blocks` en `relations`).
 
