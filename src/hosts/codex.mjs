@@ -39,7 +39,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { err } from '../core/errors.mjs';
 import {
-  decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
+  lstatOrNull, readDirBounded, readFileLimited,
 } from '../core/fsx.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
 import {
@@ -47,6 +47,8 @@ import {
 } from '../core/paths.mjs';
 import { loadLimits } from '../core/policy.mjs';
 import { wrapManaged } from '../core/managed-section.mjs';
+import { HOST_HOME_ROOTS, renderHostHome } from './home.mjs';
+import { parseHostJson } from './host-text.mjs';
 
 export const CODEX_HOST = 'codex';
 // 597 root table: the ECC Codex plugin manifest lives in `.codex-plugin`;
@@ -98,7 +100,8 @@ export const CODEX_HOOK_TRUST = Object.freeze({
   hostTrust: 'owner-manual-only',
   trustedHashWrittenByScopegrain: false,
   userConfigWritten: false,
-  userConfig: '~/.codex/config.toml (never written by Scopegrain)',
+  userConfig: `${renderHostHome(`${HOST_HOME_ROOTS.codex}/config.toml`)} `
+    + '(never written by Scopegrain)',
   gateDelegation: 'none: Codex stays declarative (606); the host '
     + 'approval flow decides and `task gate` is not consulted through '
     + 'this plugin',
@@ -195,8 +198,8 @@ function harnessVersion(installRoot, given) {
     const limited = readFileLimited(
       path.join(installRoot, 'package.json'), 64 * 1024);
     if (limited.exceeded) return '0.0.0';
-    const doc = JSON.parse(decodeUtf8Strict(
-      limited.content, 'MALFORMED', 'package.json'));
+    const doc = parseHostJson(
+      limited.content, 'MALFORMED', 'package.json');
     return typeof doc.version === 'string' && SEMVER.test(doc.version)
       ? doc.version : '0.0.0';
   } catch {
@@ -368,7 +371,7 @@ Owner steps, in order:
    described in this fragment; docs/native-hosts.md, Codex section does
    not cover the marketplace install), and trust the project in the user
    Codex config. Scopegrain never runs the Codex CLI, never writes
-   \`~/.codex/config.toml\` and never writes under CODEX_HOME.
+   \`${renderHostHome(`${HOST_HOME_ROOTS.codex}/config.toml`)}\` and never writes under CODEX_HOME.
 
 ## Hooks: explicit trust, nothing wired (606)
 

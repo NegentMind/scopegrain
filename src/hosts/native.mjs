@@ -29,6 +29,8 @@ import {
 } from './claude-ecc.mjs';
 import { renderCodexPlugin } from './codex.mjs';
 import { deriveLaunch } from './render.mjs';
+import { HOST_HOME_ROOTS } from './home.mjs';
+import { decodeHostText, parseHostJson, stripBom } from './host-text.mjs';
 import { MINIMAL_PROFILE_HOSTS, declaredAbsences } from './minimal-profile.mjs';
 import {
   opencodeEccAdapter, opencodeEccInstructions,
@@ -47,8 +49,7 @@ function harnessVersion(installRoot) {
     const l = readFileLimited(
       path.join(installRoot, 'package.json'), 64 * 1024);
     if (l.exceeded) return 'unknown';
-    const doc = JSON.parse(
-      decodeUtf8Strict(l.content, 'MALFORMED', 'package.json'));
+    const doc = parseHostJson(l.content, 'MALFORMED', 'package.json');
     return typeof doc.version === 'string' && doc.version !== ''
       ? doc.version : 'unknown';
   } catch {
@@ -64,9 +65,9 @@ function harnessVersion(installRoot) {
 // paths in the descriptor are documentation, never write targets.
 const PROVISIONAL_HOSTS = {
   hermes: {
-    mergeTarget: '~/.hermes/config.yaml',
+    mergeTarget: `${HOST_HOME_ROOTS.hermes}/config.yaml`,
     mergeKey: 'mcp_servers.scopegrain',
-    skillsRoot: '~/.hermes/skills/',
+    skillsRoot: `${HOST_HOME_ROOTS.hermes}/skills/`,
     permissionScope: 'Provisional only: Hermes roots are global '
       + '(~/.hermes/) and are never written. No format, permission or '
       + 'discovery behavior is verified for this host.',
@@ -139,8 +140,7 @@ export function effectiveSupportTier(host, surface) {
 //   writes it - it only renders manual steps - and the global route must
 //   never restate a project root or duplicate the project's
 //   `scopegrain-*` skill ids (that would shadow them at discovery time).
-export const ANTIGRAVITY_GLOBAL_PLUGIN_ROOT =
-  '~/.gemini/config/plugins/scopegrain';
+export const ANTIGRAVITY_GLOBAL_PLUGIN_ROOT = HOST_HOME_ROOTS.antigravityPlugin;
 
 function antigravityGlobalInstructions(cfgPrefix) {
   return `# Antigravity - ruta global (plugin de usuario) y ruta project-local
@@ -338,7 +338,7 @@ export function loadNativePolicy({ installRoot = INSTALL_ROOT } = {}) {
   if (limited.exceeded) {
     throw err('POLICY_MALFORMED', 'native policy exceeds document limit');
   }
-  const text = decodeUtf8Strict(
+  const text = decodeHostText(
     limited.content, 'POLICY_MALFORMED', 'native adapters policy');
   let p;
   try {
@@ -514,7 +514,9 @@ const BLOCK_SCALAR = /^[>|][+-]?$/;
 // block-scalar value, unparseable quote). Quoted scalars are unquoted;
 // anything else is taken verbatim.
 function frontmatterDescription(text) {
-  const m = FENCE.exec(text);
+  // A Windows-authored file may open with a UTF-8 BOM before the fence;
+  // CRLF inside the fence is already handled by FENCE and the line split.
+  const m = FENCE.exec(stripBom(text));
   if (!m) return undefined;
   for (const line of m[1].split(/\r?\n/)) {
     const kv = DESC_LINE.exec(line);
@@ -587,7 +589,7 @@ export function loadNativeVariants({ installRoot = INSTALL_ROOT } = {}) {
   if (limited.exceeded) {
     throw err('POLICY_MALFORMED', 'native-variants.json exceeds document limit');
   }
-  const text = decodeUtf8Strict(
+  const text = decodeHostText(
     limited.content, 'POLICY_MALFORMED', 'native-variants.json');
   let v;
   try {
@@ -1762,7 +1764,7 @@ export function renderNativeAdapters(config, {
       compatibility: 'documented-only', modelSelection: 'host-policy',
       permissionScope: policy.hosts.cline.permissionScope,
       source: rel,
-      destination: '~/.cline/data/settings/cline_mcp_settings.json',
+      destination: `${HOST_HOME_ROOTS.cline}/data/settings/cline_mcp_settings.json`,
       manualMerge: true, activationMode: 'merge',
       note: 'GLOBAL file, never written: Cline has no project-level MCP '
         + 'config. CLI users merge mcpServers.scopegrain into '
@@ -1824,7 +1826,7 @@ export function renderNativeAdapters(config, {
       compatibility: 'documented-only', modelSelection: 'host-policy',
       permissionScope: policy.hosts.windsurf.permissionScope,
       source: rel,
-      destination: '~/.codeium/windsurf/mcp_config.json',
+      destination: `${HOST_HOME_ROOTS.windsurf}/mcp_config.json`,
       manualMerge: true, activationMode: 'merge',
       note: 'GLOBAL file, never written: Windsurf (legacy Cascade / '
         + 'Devin Desktop) keeps MCP servers in the per-user '

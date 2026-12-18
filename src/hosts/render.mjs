@@ -24,8 +24,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
-import { isInside, toCanonicalRelative } from '../core/paths.mjs';
+import { isInside, portableKey, toCanonicalRelative } from '../core/paths.mjs';
 import { minimalProfile } from './minimal-profile.mjs';
+import { HOST_HOME_ROOTS, renderHostHome } from './home.mjs';
 
 // JSON.stringify output is compatible with TOML basic strings (both escape
 // backslash, quote and control characters), so reuse it for TOML quoting.
@@ -65,7 +66,11 @@ function serverInstallRoot(serverPath) {
 function samePath(a, b, platform) {
   const ra = path.resolve(a);
   const rb = path.resolve(b);
-  if (platform === 'win32') return ra.toLowerCase() === rb.toLowerCase();
+  // win32 identity goes through portableKey - the single comparison
+  // canonicalization (separators, '..', casing) - instead of a local
+  // toLowerCase. POSIX stays byte-exact: a case-distinguishing filesystem
+  // must not accept a differently-spelled root as the same package.
+  if (platform === 'win32') return portableKey(ra) === portableKey(rb);
   return ra === rb;
 }
 
@@ -318,7 +323,8 @@ function renderHermes(launch, projectRoot, configRel) {
     format: 'provisional',
     verified: false,
     note: 'unverified proposal: merge fragment.mcp_servers manually into '
-      + '~/.hermes/config.yaml after review; the harness never writes '
+      + `${renderHostHome(`${HOST_HOME_ROOTS.hermes}/config.yaml`)} `
+      + 'after review; the harness never writes '
       + 'global host configuration',
     fragment: {
       mcp_servers: {

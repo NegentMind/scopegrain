@@ -1021,6 +1021,68 @@ server is an optional stdio query surface, not a mutating remote executor.
 See [onboarding](onboarding.md), [security](security.md) and
 [verification](verification.md).
 
+## Windows Parity
+
+What is specific to Windows is resolved in shared pieces, not in literals
+scattered across adapters:
+
+- **User roots** (`src/hosts/home.mjs`): a single `HOST_HOME_ROOTS` table
+  declares the documented global paths (`~/.claude`, `~/.codex`,
+  `~/.config/opencode`, ...) in the canonical, platform-independent `~/...`
+  form; `renderHostHome` spells them for the operator (`%USERPROFILE%\...` on
+  win32, `~/...` elsewhere). On win32 the user directory resolves with
+  precedence `USERPROFILE` > `HOMEDRIVE`+`HOMEPATH` > `HOME` (Git Bash/MSYS
+  exports a POSIX-style `HOME` that win32 cannot open); on POSIX `HOME` wins.
+  `env.home` remains the test seam.
+- **Global destinations**: `isHostHomeToken` recognizes `~/x`, `~\x`,
+  `%USERPROFILE%\x`, `$HOME/x`, `${HOME}/x` and `$env:USERPROFILE\x` (both
+  separator styles, case-insensitive). A global destination is classified
+  manual-only BEFORE canonicalization: without that recognition,
+  `%USERPROFILE%/.claude/skills` is a valid project-relative path and
+  activation could create that directory inside the project. Descriptors
+  always keep `~/...`; only operator-facing text uses the platform form.
+- **Path comparison**: win32 path identity goes through `portableKey` (the
+  single comparison canonicalization: separators, `..`, casing). POSIX keeps
+  byte-exact comparison.
+- **Hook path rewriting**: `bridgeHookCommand`, `claudeGateCommand` and
+  `claudeSessionStartCommand` quote every path as one token. The PowerShell
+  grammar uses the call operator `&` with single-quoted literals (an embedded
+  single quote doubles: `o'brien` -> `o''brien`; `$`, `%` and `"` stay
+  literal) and `$LASTEXITCODE` for fail-closed. cmd.exe uses double quotes and
+  rejects with a typed error what that grammar cannot quote safely (`"`, `%`,
+  `!`, and a path ending in a backslash, because the backslash would escape
+  the closing quote). JSON artifacts (`hooks.v1.json`, `hooks.json`,
+  settings) are serialized with `JSON.stringify`, so backslashes and quotes
+  survive parsing; tests compare the generated commands and execute them with
+  real `pwsh`.
+- **CRLF and BOM**: host configuration, hook and template reads decode with
+  `src/hosts/host-text.mjs` (strict UTF-8, one leading BOM removed, CRLF left
+  intact because JSON/TOML/JS tolerate it). Normalization is for parsing
+  only: byte identity (manifest hashes, integrity digests, create-only
+  comparison and cache verification) still sees the file exactly as stored,
+  so a CRLF copy never silently passes as the pinned artifact.
+- **Junctions and symlinks**: host paths reuse the existing containment
+  (`resolveInside`/`assertNoSymlinkChain`, `mkdirpVerified`). A junction at a
+  host root makes every preview destination a conflict and the apply is
+  refused with a typed error; nothing is ever written through it.
+
+Real limitations (there is no total parity):
+
+- The ECC installer (`install.ps1`, `install.sh`) is neither executed nor
+  replicated: it is untrusted content outside the frontier (560), and no ECC
+  byte is installed from here.
+- The PowerShell variant of the wrappers is emitted only on explicit request
+  (`--shell powershell|pwsh`); platform inference on win32 yields the cmd.exe
+  grammar, which is what a Devin/Antigravity hook receives by default. A host
+  that runs hooks through another shell must regenerate, not copy.
+- Doctor's AgentShield diagnostic stays byte-anchored: a
+  `.claude/settings.json` with a UTF-8 BOM (PowerShell 5) is reported as an
+  unscanned surface (conservative warning), never as a false clean scan.
+- There is no WSL/MSYS path translation (`/mnt/c/...`, `/c/...`) to win32:
+  the root precedence avoids depending on them, it does not convert them.
+- The gate remains non-adversarial workflow control, not a sandbox, and the
+  host matrix is frozen: this is platform work, not gate semantics.
+
 ## Native Pilots
 
 Devin Local completed its pilot in a fresh real session on 2026-11-17 and

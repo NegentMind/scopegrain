@@ -1061,6 +1061,75 @@ remoto mutante.
 Ver [onboarding](onboarding.md), [seguridad](security.md) y
 [verificacion](verification.md).
 
+## Paridad Windows
+
+Lo especifico de Windows se resuelve en piezas compartidas, no en literales
+dispersos por los adaptadores:
+
+- **Raices de usuario** (`src/hosts/home.mjs`): una sola tabla
+  `HOST_HOME_ROOTS` declara las rutas globales documentadas (`~/.claude`,
+  `~/.codex`, `~/.config/opencode`, ...) en la forma canonica e independiente
+  de la plataforma `~/...`; `renderHostHome` las escribe para el operador
+  (`%USERPROFILE%\...` en win32, `~/...` en el resto). En win32 el directorio
+  de usuario se resuelve con prioridad `USERPROFILE` > `HOMEDRIVE`+`HOMEPATH`
+  > `HOME` (Git Bash/MSYS exporta un `HOME` estilo POSIX que win32 no puede
+  abrir); en POSIX manda `HOME`. `env.home` sigue siendo el seam de tests.
+- **Destinos globales**: `isHostHomeToken` reconoce `~/x`, `~\x`,
+  `%USERPROFILE%\x`, `$HOME/x`, `${HOME}/x` y `$env:USERPROFILE\x`
+  (separadores de ambos estilos, sin distinguir mayusculas). Un destino global
+  se clasifica manual-only ANTES de canonicalizar: sin ese reconocimiento,
+  `%USERPROFILE%/.claude/skills` es una ruta relativa de proyecto valida y la
+  activacion podria crear esa carpeta dentro del proyecto. Los descriptores
+  conservan siempre `~/...`; solo el texto para el operador usa la forma de la
+  plataforma.
+- **Comparacion de rutas**: la identidad de rutas en win32 pasa por
+  `portableKey` (la canonicalizacion unica de comparacion: separadores, `..` y
+  mayusculas). POSIX sigue comparando byte a byte.
+- **Reescritura de rutas en hooks**: `bridgeHookCommand`, `claudeGateCommand`
+  y `claudeSessionStartCommand` citan cada ruta como un token unico. En la
+  gramatica PowerShell se usa el operador de llamada `&` con literales
+  entrecomillados simples (una comilla simple interna se duplica:
+  `o'brien` -> `o''brien`; `$`, `%` y `"` quedan literales) y
+  `$LASTEXITCODE` para el fallo cerrado. En cmd.exe se usan comillas dobles y
+  se rechaza con error tipado lo que esa gramatica no puede citar con
+  seguridad (`"`, `%`, `!`, y una ruta que termina en barra invertida, porque
+  la barra escaparia la comilla de cierre). Los artefactos JSON
+  (`hooks.v1.json`, `hooks.json`, settings) se serializan con
+  `JSON.stringify`, asi que barras invertidas y comillas sobreviven al
+  parseo; hay tests que comparan los comandos generados y los ejecutan con
+  `pwsh` real.
+- **CRLF y BOM**: las lecturas de configuracion, hooks y plantillas del host
+  decodifican con `src/hosts/host-text.mjs` (UTF-8 estricto, un BOM inicial
+  retirado, CRLF intacto porque JSON/TOML/JS lo toleran). La normalizacion es
+  solo para parsear: la identidad por bytes (hashes del manifiesto, digests de
+  integridad, comparacion create-only y verificacion de cache) sigue viendo el
+  fichero tal cual esta en disco, asi que una copia CRLF nunca pasa en
+  silencio como el artefacto pineado.
+- **Junctions y symlinks**: las rutas de host reutilizan la contencion
+  existente (`resolveInside`/`assertNoSymlinkChain`, `mkdirpVerified`). Una
+  junction en la raiz de un host hace que cada destino de la vista previa sea
+  conflicto y que el apply se rechace con error tipado; nunca se escribe a
+  traves de ella.
+
+Limitaciones reales (no hay paridad total):
+
+- El instalador de ECC (`install.ps1`, `install.sh`) no se ejecuta ni se
+  replica: es contenido no confiable fuera de la frontera (560) y ningun byte
+  ECC se instala desde aqui.
+- La variante PowerShell de los wrappers solo se emite con peticion explicita
+  (`--shell powershell|pwsh`); la inferencia por plataforma en win32 produce
+  la gramatica cmd.exe, que es la que un hook de Devin/Antigravity recibe por
+  defecto. Un host que ejecute hooks por otro shell debe regenerar, no copiar.
+- El diagnostico AgentShield de `doctor` sigue anclado a bytes: un
+  `.claude/settings.json` con BOM UTF-8 (PowerShell 5) se reporta como
+  superficie no escaneada (aviso conservador), nunca como escaneo limpio
+  falso.
+- No hay traduccion de rutas WSL/MSYS (`/mnt/c/...`, `/c/...`) a win32: el
+  orden de raices evita depender de ellas, no las convierte.
+- El gate sigue siendo control de workflow no adversarial, no un sandbox, y
+  la matriz de hosts esta congelada: esto es plataforma, no semantica del
+  gate.
+
 ## Pilotos nativos
 
 Devin Local completo su piloto en una sesion fresca real el 2026-11-17 y

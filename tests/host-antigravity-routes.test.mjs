@@ -73,7 +73,9 @@ test('one adapter declares both routes: a single global root, policy roots untou
         .map((line, i) => ({ name, line: i + 1, text: line }))
         .filter((x) => x.text.includes('.gemini/config/plugins/scopegrain')));
     assert.equal(hits.length, 1, JSON.stringify(hits));
-    assert.equal(hits[0].name, 'native.mjs');
+    // The single declaration now lives in home.mjs (HOST_HOME_ROOTS):
+    // native.mjs references it, it does not restate the literal.
+    assert.equal(hits[0].name, 'home.mjs');
     // Project destinations keep coming from the policy roots: the adapter
     // never restates them, and the global route never claims one.
     const hp = loadNativePolicy({ installRoot: install() }).hosts.antigravity;

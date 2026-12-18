@@ -26,6 +26,7 @@ import * as adaptersCodex from '../src/adapters/codex.mjs';
 import {
   effectiveSupportTier, renderNativeAdapters,
 } from '../src/hosts/native.mjs';
+import { HOST_HOME_ROOTS, renderHostHome } from '../src/hosts/home.mjs';
 import { runtimeHookSurface } from '../src/core/hooks-policy.mjs';
 import {
   applyActivation, prepareActivation,
@@ -201,7 +202,8 @@ test('586 declarations: hook trust explicit, legacy sync compat-only, configure 
     .content;
   for (const needle of [
     'experimental',
-    'never writes', '~/.codex/config.toml',
+    'never writes',
+    renderHostHome(`${HOST_HOME_ROOTS.codex}/config.toml`),
     'trusted hash',
     'compatibility only',
     'yolo',

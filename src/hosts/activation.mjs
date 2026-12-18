@@ -28,6 +28,7 @@ import { loadCatalog, loadWorkspaceCatalog } from '../core/catalog.mjs';
 import { applyPlan, INSTALL_ROOT } from '../core/bootstrap.mjs';
 import { renderNativeAdapters, effectiveSupportTier } from './native.mjs';
 import { renderAdapters } from './render.mjs';
+import { HOST_HOME_ROOTS, isHostHomeToken, renderHostHome } from './home.mjs';
 
 // Entry kinds that merge into a SHARED host configuration file (possibly
 // user-owned). They are review fragments, never whole new files, so
@@ -38,8 +39,13 @@ import { renderAdapters } from './render.mjs';
 // synthesizeCodexProjectConfig below. An existing divergent file stays a
 // manual merge, exactly like every other MERGE_KINDS entry.
 const MERGE_KINDS = new Set(['agent-declaration', 'mcp', 'settings']);
-// Shell home expansion: '~' or '~/...' denotes a global path.
-const GLOBAL_DEST = /^~([/\\]|$)/;
+// Global host destination: any documented home spelling ('~/...', '~\...',
+// '%USERPROFILE%\...', '$HOME/...', '${HOME}/...', '$env:USERPROFILE\...').
+// One recognizer lives in home.mjs (task 677): a win32-spelled global path
+// must be classified manual-only BEFORE canonicalization, otherwise it looks
+// like a project-relative destination and could be written inside the
+// project.
+const isGlobalDestination = (destination) => isHostHomeToken(destination);
 
 // Exact manual-merge procedure per shared host config destination. There is
 // deliberately no automatic merge: the ordering/merge semantics of several
@@ -63,7 +69,8 @@ const SHARED_CONFIG_MERGE = Object.freeze({
     + 'existing file by hand (activation only creates it whole-file when '
     + 'it does not exist), keep the merged file unversioned because it '
     + 'embeds machine-local absolute paths, then trust the project in '
-    + 'your user Codex config (~/.codex/config.toml) — Scopegrain never '
+    + `your user Codex config (${renderHostHome(`${HOST_HOME_ROOTS.codex}/config.toml`)}) `
+    + '— Scopegrain never '
     + 'writes that file (see docs/native-hosts.md, Codex section)',
   '.vscode/settings.json': 'merge {"chat.promptFiles": true} from '
     + 'integrations/native/copilot/.vscode/settings.json into your '
@@ -325,7 +332,8 @@ export function buildActivation(ctx, {
         reason: 'requires manual merge into shared host configuration' });
       continue;
     }
-    if (typeof e.destination !== 'string' || GLOBAL_DEST.test(e.destination)) {
+    if (typeof e.destination !== 'string'
+        || isGlobalDestination(e.destination)) {
       skipped.push({ source: e.source, destination: e.destination,
         reason: 'destination is a global host path; never auto-applied' });
       continue;
@@ -378,9 +386,9 @@ export function buildActivation(ctx, {
     warnings.push(`${skipped.length} proposal(s) require manual merge or `
       + 'review and are never auto-applied');
   }
-  if (skipped.some((s) => GLOBAL_DEST.test(String(s.destination)))) {
+  if (skipped.some((s) => isGlobalDestination(String(s.destination)))) {
     warnings.push('one or more destinations are global host paths '
-      + '(~/...); the harness never writes them');
+      + `(${renderHostHome('~/...')}); the harness never writes them`);
   }
   if (applyable.some((f) => f.rel === '.agents'
       || f.rel.startsWith('.agents/'))) {

@@ -90,6 +90,8 @@ src/hosts/native.mjs      Propuestas nativas versionadas para diecisiete hosts (
 src/hosts/gate-proposal.mjs Propuestas/artefactos hook-gate edit+exec (donde cableado) para Devin, OpenCode, Antigravity y Claude
 src/hosts/activation.mjs  Activacion opt-in create-only de propuestas locales al proyecto
 src/hosts/host-manifest.mjs Manifesto por host: sha256 + ownership (whole/partial/shared)
+src/hosts/home.mjs        Raices HOME por host: tabla unica, tokens globales y forma por plataforma (win32/POSIX)
+src/hosts/host-text.mjs   Lectura de texto de host: UTF-8 estricto, BOM inicial y CRLF sin alterar la identidad por bytes
 src/adapters/            Entradas compatibles hacia src/hosts
 src/core/managed-section.mjs Secciones SCOPEGRAIN:BEGIN/END en AGENTS.md/CLAUDE.md
 src/core/host-cli.mjs     Deteccion de CLIs de host por filesystem (sin child_process)

@@ -26,8 +26,9 @@ import {
   configRel, isInside, resolveInside,
 } from '../core/paths.mjs';
 import {
-  decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
+  lstatOrNull, readDirBounded, readFileLimited,
 } from '../core/fsx.mjs';
+import { decodeHostText } from './host-text.mjs';
 import { loadLimits } from '../core/policy.mjs';
 import { loadMounted } from '../core/distribution.mjs';
 
@@ -104,7 +105,7 @@ function parseJsonFile(file, label) {
       ...(file.error ? { error: file.error } : {}) };
   }
   try {
-    const text = decodeUtf8Strict(file.content, 'ECC_STATE_MALFORMED', label);
+    const text = decodeHostText(file.content, 'ECC_STATE_MALFORMED', label);
     return { ok: true, doc: JSON.parse(text) };
   } catch {
     return { ok: false, reason: 'malformed-json' };

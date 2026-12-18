@@ -10,7 +10,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { err } from '../core/errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../core/fsx.mjs';
+import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from '../core/locks.mjs';
 import {
   assertOperationalWritable, mkdirpVerified, resolveInside,
@@ -19,9 +19,8 @@ import {
 import { KNOWN_HOSTS } from '../core/config.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
 import { GATE_COVERAGE_DEFAULT, loadLimits } from '../core/policy.mjs';
-import {
-  classifyHookTool, runtimeHookSurface,
-} from '../core/hooks-policy.mjs';
+import { classifyHookTool, runtimeHookSurface } from '../core/hooks-policy.mjs';
+import { decodeHostText } from './host-text.mjs';
 
 // Hosts whose native pre-edit interception surface has a documented,
 // machine-decidable contract. Runtime coverage (task 606, owner decision
@@ -436,7 +435,7 @@ export function listRiskHolds(ctx) {
   if (limited.exceeded) {
     throw err('DOCUMENT_TOO_LARGE', 'risk-hold queue exceeds document limit');
   }
-  const text = decodeUtf8Strict(
+  const text = decodeHostText(
     limited.content, 'RISK_HOLD_MALFORMED', 'risk-hold queue');
   const byId = new Map();
   for (const [index, raw] of text.split('\n').entries()) {
@@ -596,7 +595,7 @@ function readGateTemplate(installRoot, rel) {
   if (limited.exceeded) {
     throw err('TEMPLATE_MISSING', `gate template too large: ${rel}`);
   }
-  return decodeUtf8Strict(
+  return decodeHostText(
     limited.content, 'TEMPLATE_MALFORMED', `gate template ${rel}`);
 }
 
@@ -666,6 +665,15 @@ function quoteFor(platform, absPath) {
     if (/["%!]/.test(absPath)) {
       throw err('INVALID_ADAPTER_INPUT',
         'hook bridge path is unsafe for cmd.exe quoting');
+    }
+    // cmd.exe passes the raw text, but the child's C runtime parses the
+    // command line: a path ending in a backslash (a drive or UNC root)
+    // escapes the closing quote and merges the next token into this
+    // argument. Fail typed instead of emitting a command that would run a
+    // different path; PowerShell and POSIX quoting have no such rule.
+    if (absPath.length > 1 && absPath.endsWith('\\')) {
+      throw err('INVALID_ADAPTER_INPUT',
+        'hook bridge path ending in a backslash cannot be quoted for cmd.exe');
     }
     return `"${absPath}"`;
   }
@@ -1656,7 +1664,7 @@ export function loadEccHookProfileMatrix({ installRoot = INSTALL_ROOT } = {}) {
   if (limited.exceeded) {
     throw err('POLICY_MALFORMED', `${ECC_POLICY_REL} exceeds document limit`);
   }
-  const text = decodeUtf8Strict(
+  const text = decodeHostText(
     limited.content, 'POLICY_MALFORMED', 'ECC hook profile matrix');
   let doc;
   try {

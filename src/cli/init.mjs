@@ -7,6 +7,7 @@ import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
 import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { loadMethodologyPolicy } from '../core/policy.mjs';
 import { detectHostClis } from '../core/host-cli.mjs';
+import { isHostHomeToken } from '../hosts/home.mjs';
 import { readInputFile, requireFlag } from './args.mjs';
 import { withSelection } from './catalog.mjs';
 
@@ -795,8 +796,7 @@ async function guidedSetup(flags, io, projectRoot) {
             const proposal = {
               host, source: s.source ?? null,
               destination: s.destination ?? null,
-              scopeClass: typeof s.destination === 'string'
-                && s.destination.startsWith('~/') ? 'user' : 'project',
+              scopeClass: isHostHomeToken(s.destination) ? 'user' : 'project',
               reason: s.reason,
             };
             const key = `${proposal.host}\n${proposal.source ?? ''}\n`
@@ -824,8 +824,7 @@ async function guidedSetup(flags, io, projectRoot) {
     for (const s of preview.skipped) {
       manualProposals.push({
         host, source: s.source ?? null, destination: s.destination ?? null,
-        scopeClass: typeof s.destination === 'string' && s.destination.startsWith('~/')
-          ? 'user' : 'project',
+        scopeClass: isHostHomeToken(s.destination) ? 'user' : 'project',
         reason: s.reason,
       });
     }

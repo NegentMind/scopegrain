@@ -45,6 +45,7 @@
 // live pilot that captures the literal `claude --version` output.
 
 import { err } from '../core/errors.mjs';
+import { HOST_HOME_ROOTS, renderHostHome } from './home.mjs';
 
 export const CLAUDE_ECC_HOST = 'claude';
 // The foreign plugin this projection replaces equivalently. Named as
@@ -146,7 +147,7 @@ export const CLAUDE_ECC_CONFIGURE_STEPS = Object.freeze([
   '1. Stacking check (owner, before anything): confirm the ecc@ecc plugin '
     + 'is NOT enabled for this project/user in Claude. If it is, disable or '
     + 'remove it in Claude first. The harness never edits user-global '
-    + 'Claude configuration (~/.claude) or plugin state, and mounting '
+    + `Claude configuration (${renderHostHome(HOST_HOME_ROOTS.claude)}) or plugin state, and mounting `
     + 'these fragments/next to the enabled plugin (or next to a full ECC '
     + 'manual install) is prohibited stacked double installation: it '
     + 'duplicates skill/agent/command ids and hook definitions.',
@@ -358,7 +359,7 @@ export function claudeEccInstructions(cfgPrefix) {
     'claims a `.claude-plugin/` path or an ECC `hooks.json` copy, and',
     'configure-ecc step 1 makes the operator confirm the plugin is not',
     'enabled before applying. The harness never edits user-global Claude',
-    'configuration (`~/.claude`) or plugin state.',
+    `configuration (\`${renderHostHome(HOST_HOME_ROOTS.claude)}\`) or plugin state.`,
     '',
     '## Rules are a separate pack',
     '',

@@ -26,10 +26,10 @@
 
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited }
-  from '../core/fsx.mjs';
+import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { INSTALL_ROOT } from '../core/catalog.mjs';
 import { toCanonicalRelative } from '../core/paths.mjs';
+import { parseHostJson } from './host-text.mjs';
 
 export const QODER_HOST = 'qoder';
 // 597 root table: the ECC plugin manifest and README live in
@@ -207,8 +207,7 @@ function harnessVersion(installRoot) {
   }
   let doc;
   try {
-    doc = JSON.parse(decodeUtf8Strict(limited.content, 'MALFORMED',
-      'package.json'));
+    doc = parseHostJson(limited.content, 'MALFORMED', 'package.json');
   } catch {
     throw err('INVALID_ADAPTER_INPUT', 'harness package.json is malformed');
   }
