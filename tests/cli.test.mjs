@@ -164,6 +164,30 @@ test('init --profile/--with persist the catalog preset and mount the subset', as
     assert.deepEqual(readJson(dir, '.scopegrain/config.json').catalog,
       config.catalog);
     assert.deepEqual(readJson(dir, '.scopegrain/catalog.json'), snapshot);
+    // Same with an explicit answers file that omits catalog: the stored
+    // preset is preserved, never silently dropped/widened.
+    const plainAnswers = `${dir}-plain-answers.json`;
+    fs.writeFileSync(plainAnswers,
+      JSON.stringify({ ...VALID_ANSWERS, hosts: [] }, null, 2));
+    try {
+      const reinitAnswers = fakeIO();
+      assert.equal(await run(
+        ['init', '--project', dir, '--answers', plainAnswers, '--apply'],
+        reinitAnswers), 0);
+      assert.equal(lastJson(reinitAnswers).applied, false);
+      assert.deepEqual(readJson(dir, '.scopegrain/config.json').catalog,
+        config.catalog);
+    } finally { cleanup(plainAnswers); }
+    // --repin re-derives nothing: a preset flag is malformed argv, not a
+    // silently ignored modifier.
+    for (const argv of [
+      ['init', '--project', dir, '--repin', '--profile', 'minimal'],
+      ['init', '--project', dir, '--repin', '--with', 'capability:database'],
+    ]) {
+      const bad = fakeIO();
+      assert.equal(await run(argv, bad), 2, JSON.stringify(argv));
+      assert.equal(JSON.parse(bad.out.stderr.at(-1)).error.code, 'INVALID_ARGS');
+    }
     // An unknown preset fails closed before any write.
     const badDir = makeTempDir('cli-init-preset-bad');
     try {
@@ -174,6 +198,21 @@ test('init --profile/--with persist the catalog preset and mount the subset', as
       assert.equal(JSON.parse(bad.out.stderr.at(-1)).error.code, 'INVALID_ARGS');
       assert.ok(!exists(badDir, '.scopegrain/config.json'));
     } finally { cleanup(badDir); }
+  } finally { cleanup(dir); cleanup(answersFile); }
+});
+
+test('init --with alone resolves the core preset', async () => {
+  const dir = makeTempDir('cli-init-with');
+  const answersFile = `${dir}-answers.json`;
+  fs.writeFileSync(answersFile,
+    JSON.stringify({ ...VALID_ANSWERS, hosts: [] }, null, 2));
+  try {
+    const io = fakeIO();
+    assert.equal(await run(
+      ['init', '--project', dir, '--answers', answersFile,
+        '--with', 'capability:database', '--apply'], io), 0);
+    assert.deepEqual(readJson(dir, '.scopegrain/config.json').catalog,
+      { selection: { profile: 'core', with: ['capability:database'] } });
   } finally { cleanup(dir); cleanup(answersFile); }
 });
 

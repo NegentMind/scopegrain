@@ -2221,6 +2221,10 @@ export function runDoctor(ctx, opts = {}) {
       // pilot). Mirrors the prepareActivation response contract so
       // consumers never parse the detail text.
       const supportTiers = {};
+      // Policy read-only agents the workspace catalog does not mount: the
+      // installation policy stays authoritative and the omission is
+      // declared in this check's output, never silent (task 750).
+      const readOnlyOmitted = [];
       // Multi-variant hosts (antigravity app-cli/ide) declare their
       // installable surfaces in policy/native-variants.json — evaluate
       // each surface separately; the unsurfaced plan intentionally errors
@@ -2241,6 +2245,9 @@ export function runDoctor(ctx, opts = {}) {
               const plan = prepareActivation(
                 ctx, { host, surface: surface ?? undefined, installRoot });
               supportTiers[label] = plan.supportTier;
+              for (const id of plan.readOnlyOmitted ?? []) {
+                readOnlyOmitted.push(`${label}: ${id}`);
+              }
               for (const s of plan.skipped) {
                 if (s.reason !== 'requires manual merge into shared '
                     + 'host configuration'
@@ -2268,12 +2275,18 @@ export function runDoctor(ctx, opts = {}) {
       } catch (e) {
         bad.push(`cannot evaluate: ${e.code ?? e.message}`);
       }
+      const omittedNote = readOnlyOmitted.length > 0
+        ? `; read-only agent(s) not mounted (installation policy stays `
+          + `authoritative): ${readOnlyOmitted.join(', ')}` : '';
       if (bad.length === 0) {
-        push('host-fragments', true, details.join(' | '), { supportTiers });
+        push('host-fragments', true, details.join(' | ') + omittedNote,
+          { supportTiers,
+            ...(readOnlyOmitted.length > 0 ? { readOnlyOmitted } : {}) });
       } else {
         push('host-fragments', false,
-          `${details.join(' | ')} — divergent: ${bad.join(' | ')}`,
-          { supportTiers });
+          `${details.join(' | ')}${omittedNote} — divergent: ${bad.join(' | ')}`,
+          { supportTiers,
+            ...(readOnlyOmitted.length > 0 ? { readOnlyOmitted } : {}) });
       }
     }
   }

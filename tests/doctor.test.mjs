@@ -12,7 +12,7 @@ import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
 import {
-  MINI_ANSWERS, bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
 } from './helpers/lifecycle-fixture.mjs';
 
 after(() => destroyLifecycleInstall());
@@ -72,22 +72,29 @@ test('hostless config: host checks pass as no hosts configured (283)', () => {
   } finally { cleanup(dir); }
 });
 
-test('persisted catalog preset: doctor stays ready with no false upgrade (750)', () => {
-  // Hostless so the pre-existing native policy requirement (read-only agent ids
-  // must exist in the WORKSPACE catalog) does not mask the 750 subject: the
-  // snapshot is a partial mount and doctor must compare it against the SAME
-  // persisted selection, not the full catalog.
-  const { dir, ctx } = bootstrappedMiniCtx({
-    ...MINI_ANSWERS, hosts: [],
-    catalog: { selection: { profile: 'minimal' } },
-  });
+test('persisted catalog preset: doctor stays ready and declares policy omissions (750)', () => {
+  const dir = makeTempDir('doctor-preset');
   try {
-    const report = doctor(ctx);
+    // Real installation + prepareInit so the pinned discovery fingerprint is
+    // the post-init tree (a hand-built fixture would report it stale).
+    applyPlan(dir, prepareInit({
+      projectRoot: dir, configRel: '.scopegrain/config.json',
+      answers: { ...VALID_ANSWERS, hosts: ['claude'],
+        catalog: { selection: { profile: 'minimal' } } },
+    }).files);
+    const report = runDoctorImpl(resolveContext({ project: dir }));
     assert.equal(report.status, 'ready',
       report.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`).join('\n'));
     assert.equal(report.upgradeAvailable, false);
     assert.ok(!report.checks.some((c) => c.name === 'upgrade' && !c.ok),
       'a minimal snapshot must not be reported as a perpetual upgrade');
+    // The workspace mounts no agent, but the installation policy still
+    // declares its read-only ids: omission is declared, never silent.
+    const hostFragments = report.checks.find((c) => c.name === 'host-fragments');
+    assert.equal(hostFragments.ok, true);
+    assert.ok((hostFragments.readOnlyOmitted ?? []).length > 0,
+      'read-only policy ids absent from the workspace are declared');
+    assert.match(hostFragments.detail, /read-only agent\(s\) not mounted/);
   } finally { cleanup(dir); }
 });
 

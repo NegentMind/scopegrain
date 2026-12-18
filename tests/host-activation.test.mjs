@@ -22,7 +22,7 @@ import {
   DEFAULT_ANSWERS, cleanup, exists, makeTempDir, readJson, writeFile,
 } from './helpers.mjs';
 import {
-  destroyLifecycleInstall, lifecycleInstallRoot,
+  MINI_ANSWERS, bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
 } from './helpers/lifecycle-fixture.mjs';
 
 after(() => destroyLifecycleInstall());
@@ -590,5 +590,28 @@ test('generic MCP fragment is a disabled stdio scaffold', () => {
     assert.equal(doc.mcpServers.scopegrain.command, 'node');
     assert.equal(doc.mcpServers.scopegrain.disabled, true);
     assert.match(doc.note, /scaffold|manual/i);
+  } finally { cleanup(dir); }
+});
+
+test('activation on a preset-bounded workspace applies the subset and declares policy omissions (750)', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx({
+    ...MINI_ANSWERS, catalog: { selection: { profile: 'minimal' } },
+  });
+  try {
+    const declared = JSON.parse(fs.readFileSync(
+      path.join(installRoot, 'policy', 'native-adapters.json'), 'utf8'))
+      .readOnlyAgentIds;
+    const preview = prepareActivation(ctx, { host: 'claude' });
+    // The installation carries every policy agent, but the minimal preset
+    // mounts none: the REAL readOnlyAgentIds list is exercised and every id
+    // is declared omitted, never silently dropped.
+    assert.deepEqual(preview.readOnlyOmitted, declared);
+    assert.equal(
+      preview.warnings.filter((w) => /not mounted/.test(w)).length,
+      declared.length);
+    const applied = applyActivation(ctx, { host: 'claude' });
+    assert.ok(applied.applied > 0, 'the mounted subset still activates');
+    assert.deepEqual(applied.readOnlyOmitted, declared);
+    assert.ok(applied.warnings.some((w) => /installation policy/.test(w)));
   } finally { cleanup(dir); }
 });

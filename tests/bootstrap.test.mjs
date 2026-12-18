@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { applyPlan, prepareInit as prepareLegacyInit, repinDiscovery } from '../src/core/bootstrap.mjs';
+import { applyPlan, prepareInit as prepareLegacyInit, repinDiscovery, rollbackPlan } from '../src/core/bootstrap.mjs';
 import { loadCatalog } from '../src/core/catalog.mjs';
 import { inspectProject } from '../src/discovery/inspect.mjs';
 import {
@@ -497,7 +497,8 @@ test('catalog preset bounds the init mount and persists in config (750)', () => 
       p.files.find((f) => f.rel === '.scopegrain/catalog.json').content);
     const full = manifestOf(plan());
     const core = manifestOf(plan({ selection: { profile: 'core' } }));
-    const minimal = manifestOf(plan({ selection: { profile: 'minimal' } }));
+    const minimalPlan = plan({ selection: { profile: 'minimal' } });
+    const minimal = manifestOf(minimalPlan);
 
     const installation = loadCatalog({});
     assert.equal(full.entries.length, installation.entries.length,
@@ -521,5 +522,38 @@ test('catalog preset bounds the init mount and persists in config (750)', () => 
     // An unknown preset fails closed instead of mounting a silent subset.
     assert.throws(() => plan({ selection: { profile: 'nope' } }),
       (e) => e.code === 'INVALID_ARGS');
+
+    // Applied project: answers that omit catalog do not conflict with the
+    // stored preset (re-init keeps it), while declaring a different preset
+    // is an explicit INIT_CONFLICT: init never overwrites the selection.
+    applyPlan(dir, minimalPlan.files);
+    assert.throws(() => prepareInit({ projectRoot: dir,
+      answers: { ...VALID_ANSWERS, hosts: [],
+        catalog: { selection: { profile: 'core' } } } }),
+    (e) => e.code === 'INIT_CONFLICT');
+  } finally { cleanup(dir); }
+});
+
+// Task 750: the guided wizard rolls a confirmed scaffold back when the
+// post-scaffold host preflight fails. The helper is the whole write side:
+// exactly the created files go away, pre-existing files survive.
+test('rollbackPlan removes exactly what applyPlan created (750)', () => {
+  const dir = makeTempDir('init-rollback');
+  try {
+    writeFile(dir, 'keep.txt', 'keep');
+    const prepared = prepareInit({
+      projectRoot: dir, answers: { ...VALID_ANSWERS, hosts: [] },
+    });
+    const result = applyPlan(dir, prepared.files);
+    assert.ok(result.created > 0);
+    const report = rollbackPlan(dir, result.files);
+    assert.equal(report.removed, result.files.length);
+    assert.deepEqual(report.kept, []);
+    for (const rel of result.files) {
+      assert.ok(!exists(dir, rel), `${rel} must be removed`);
+    }
+    assert.ok(exists(dir, 'keep.txt'), 'pre-existing content survives');
+    assert.deepEqual(fs.readdirSync(dir), ['keep.txt'],
+      'empty scaffold directories are pruned');
   } finally { cleanup(dir); }
 });

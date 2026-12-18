@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`init --profile/--with` (CLI)** — declares the catalog preset in any init
+  mode (also via an answers file's `catalog.selection`); it is persisted as
+  `catalog.selection` (`{profile, with[]}`) in the project config and bounds
+  the mounted catalog. Without a preset the full governed catalog stays the
+  default, and `doctor`/`update` compare against the persisted selection
+  instead of reporting a perpetual upgrade.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

@@ -888,13 +888,32 @@ export function renderNativeAdapters(config, {
         `${pathHost} requires an absolute serverPath when provided`);
     }
   }
-  // Policy-declared read-only agents must actually exist in the catalog.
+  // Policy-declared read-only agents are validated against the INSTALLATION
+  // catalog: the policy is installation authority, and a workspace catalog may
+  // be a partial mount (catalog preset, task 750) that legitimately carries no
+  // agent at all. A snapshot is never allowed to invalidate the policy, but an
+  // id the workspace does not mount is omitted from the read-only set WITH a
+  // declared warning (its bridge does not exist either) -- never silently
+  // treated as writable. The installation catalog is only loaded when the
+  // workspace actually lacks an id, so the full-catalog path pays nothing.
   const agentIds = new Set(catalog.entries
     .filter((e) => e.kind === 'agent').map((a) => a.id));
-  for (const id of policy.readOnlyAgentIds) {
-    if (!agentIds.has(id)) {
-      throw err('POLICY_MALFORMED',
-        `readOnlyAgentIds '${id}' has no agent in catalog`);
+  const readOnlyOmitted = policy.readOnlyAgentIds
+    .filter((id) => !agentIds.has(id));
+  const readOnlyWarnings = [];
+  if (readOnlyOmitted.length > 0) {
+    const installedAgentIds = new Set(loadCatalog({ installRoot }).entries
+      .filter((e) => e.kind === 'agent').map((a) => a.id));
+    for (const id of policy.readOnlyAgentIds) {
+      if (!installedAgentIds.has(id)) {
+        throw err('POLICY_MALFORMED',
+          `readOnlyAgentIds '${id}' has no agent in the installation catalog`);
+      }
+    }
+    for (const id of readOnlyOmitted) {
+      readOnlyWarnings.push(`readOnlyAgentIds '${id}' is not mounted in this `
+        + 'workspace catalog; its bridge is omitted (the installation policy '
+        + 'still declares it read-only)');
     }
   }
   const cfgPrefix = configDirPrefix(configRel);
@@ -2016,6 +2035,11 @@ export function renderNativeAdapters(config, {
   }
   return {
     files,
+    // Declared omissions of the read-only policy (never silent): the
+    // workspace catalog does not mount these agents, so no bridge exists
+    // for them. Consumers surface both the strings and the structured ids.
+    warnings: readOnlyWarnings,
+    readOnlyOmitted,
     activationPlan: {
       // v2 adds hook-gate/hook-gate-bridge entries and the optional
       // sharedConfig marker that bars wholesale host-config reconcile.

@@ -920,11 +920,11 @@ async function guidedSetup(flags, io, projectRoot) {
       })),
     },
   };
-  const failConflicts = () => {
+  const failConflicts = (list = conflicts) => {
     const e = err('PLAN_CONFLICT',
       'guided setup preflight conflicts; nothing was written — reconcile '
       + 'each destination by hand, then re-run (re-runs are idempotent)');
-    /** @type {any} */ (e).conflicts = conflicts;
+    /** @type {any} */ (e).conflicts = list;
     return e;
   };
 
@@ -969,6 +969,60 @@ async function guidedSetup(flags, io, projectRoot) {
   const scaffoldResult = prepared
     ? bootstrap.applyPlan(projectRoot, prepared.files) : null;
   const ctxLive = resolveContext({ project: projectRoot, config: configRel });
+  // The total preflight above ran against ctxPreview: on a fresh project that
+  // context has no workspace snapshot, while ctxLive now sees the mounted
+  // (possibly preset-bounded) catalog. Re-run the SAME per-host preflight
+  // against the live context before any host byte is written; on failure the
+  // scaffold is rolled back, so a confirmed apply is never half-applied and
+  // the preflight total stays true.
+  if (prepared) {
+    const liveConflicts = [];
+    const liveArgv = [];
+    const scaffoldByRel = new Map(prepared.files.map((f) => [f.rel,
+      Buffer.isBuffer(f.content) ? f.content : Buffer.from(f.content)]));
+    for (const host of selectedHosts) {
+      const opts = {
+        host, ...(surfaceFor(host) ? { surface: surfaceFor(host) } : {}),
+      };
+      try {
+        const preview = prepareActivation(ctxLive, opts);
+        const previewFiles = hookProfile === 'off'
+          ? preview.files.filter((f) => !GUIDED_GATE_KINDS.has(f.kind))
+          : preview.files;
+        for (const f of previewFiles) {
+          if (f.action === 'conflict') {
+            liveConflicts.push({ host, path: f.rel,
+              reason: f.reason ?? 'destination exists with different content' });
+          }
+        }
+        const built = buildActivation(ctxLive, opts);
+        for (const f of built.applyable) {
+          if (hookProfile === 'off' && GUIDED_GATE_KINDS.has(f.kind)) continue;
+          const planned = scaffoldByRel.get(f.rel);
+          if (planned === undefined) continue;
+          const incoming = Buffer.isBuffer(f.content)
+            ? f.content : Buffer.from(f.content);
+          if (!planned.equals(incoming)) {
+            liveConflicts.push({ host, path: f.rel,
+              reason: 'destination planned with divergent bytes by both '
+                + 'the init scaffold and host activation' });
+          }
+        }
+      } catch (e) {
+        if (e.code === 'INVALID_ARGS') liveArgv.push({ host, error: e });
+        else liveConflicts.push({ host, path: host,
+          reason: `${e.code ?? 'INTERNAL'}: ${e.message}` });
+      }
+    }
+    if (liveArgv.length > 0 || liveConflicts.length > 0) {
+      const rollback = bootstrap.rollbackPlan(
+        projectRoot, scaffoldResult.files);
+      if (liveArgv.length > 0) throw liveArgv[0].error;
+      const e = failConflicts(liveConflicts);
+      /** @type {any} */ (e).rollback = rollback;
+      throw e;
+    }
+  }
   const hostResults = [];
   const errors = [];
   let createdTotal = scaffoldResult?.created ?? 0;
@@ -989,6 +1043,7 @@ async function guidedSetup(flags, io, projectRoot) {
         result = {
           host, applied: applied.created, files: applied.files,
           noop: applied.noop, skipped: built.skipped, warnings: built.warnings,
+          readOnlyOmitted: built.readOnlyOmitted,
         };
       } else {
         result = applyActivation(ctxLive,

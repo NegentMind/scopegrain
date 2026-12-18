@@ -379,6 +379,30 @@ test('guided catalog --profile bounds the scaffold and persists the preset (750)
   } finally { cleanup(dir); }
 });
 
+test('guided --profile minimal applies with no host errors (750)', async () => {
+  const dir = makeTempDir('guided-minimal');
+  try {
+    await withEnv(NO_USER_CFG, async () => {
+      const io = fakeIO();
+      assert.equal(await run(guidedArgs(dir,
+        ['--hosts', 'claude', '--scope', 'project',
+          '--profile', 'minimal', '--apply']), io), 0);
+      const applied = lastJson(io);
+      assert.equal(applied.mode, 'applied');
+      // R1: the post-scaffold preflight runs against the live context, so
+      // the policy omissions of a partial mount never turn into host errors.
+      assert.deepEqual(applied.errors, [], JSON.stringify(applied.errors));
+      assert.deepEqual(readJson(dir, '.scopegrain/config.json').catalog,
+        { selection: { profile: 'minimal', with: [] } });
+      const claude = applied.hostResults.find((h) => h.host === 'claude');
+      assert.equal(claude.error, undefined);
+      assert.ok(claude.applied > 0, 'host activation applies the mounted subset');
+      assert.ok((claude.readOnlyOmitted ?? []).length > 0,
+        'unmounted read-only ids are declared in the activation output');
+    });
+  } finally { cleanup(dir); }
+});
+
 test('guided rejects conflicting/unknown selections without writes', async () => {
   const dir = makeTempDir('guided-invalid');
   try {

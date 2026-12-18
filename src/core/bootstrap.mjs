@@ -460,6 +460,42 @@ export function applyPlan(projectRoot, files) {
   };
 }
 
+// Reverts exactly the files a prior applyPlan created (its `files` list) and
+// prunes the directories left empty, so a command whose later stage fails
+// never leaves a half-applied tree. Pre-existing files were classified noop
+// and are never listed, so they are never touched. Returns what could not be
+// removed instead of hiding it.
+export function rollbackPlan(projectRoot, createdRels) {
+  const rels = Array.isArray(createdRels) ? createdRels : [];
+  const kept = [];
+  const dirs = new Set();
+  let removed = 0;
+  for (const rel of rels) {
+    const abs = resolveInside(projectRoot, rel, `rollback target ${rel}`);
+    try {
+      fs.unlinkSync(abs);
+      removed += 1;
+    } catch (e) {
+      if (e?.code !== 'ENOENT') { kept.push(rel); continue; }
+      continue; // already gone: nothing to remove, nothing to prune for it
+    }
+    let d = path.posix.dirname(rel);
+    while (d !== '.' && d !== '/') {
+      dirs.add(d);
+      d = path.posix.dirname(d);
+    }
+  }
+  // Deepest first: a directory is only removable once its children are gone.
+  const ordered = [...dirs].sort(
+    (a, b) => b.split('/').length - a.split('/').length);
+  for (const d of ordered) {
+    try {
+      fs.rmdirSync(resolveInside(projectRoot, d, `rollback dir ${d}`));
+    } catch { /* not empty (pre-existing content) or already gone */ }
+  }
+  return { removed, kept };
+}
+
 export function prepareInit({ projectRoot, configRel, answers }) {
   const checkedAnswers = validateAnswers(answers); // early validation
   const cfgRel = resolveConfigPath(projectRoot, configRel);

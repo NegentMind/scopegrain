@@ -78,7 +78,8 @@ export function lifecycleInstallRoot() {
     schemaVersion: 1,
     id: 'core',
     description: 'Core profile (lifecycle fixture)',
-    skills: [], rules: [], references: [],
+    // One skill so a preset-bounded mount still has an applyable bridge.
+    skills: ['mini-skill'], rules: [], references: [],
     activation: 'explicit', externalServices: [], mcps: [],
     // Preset namespace for the 750 wiring: minimal mounts only this profile
     // (and its closure), core mounts the whole tiny fixture catalog.
@@ -155,16 +156,10 @@ export function lifecycleInstallRoot() {
     const dest = writeFile(dir, `policy/${entry.name}`, '');
     fs.copyFileSync(path.join(realPolicy, entry.name), dest);
   }
-  // 'reviewer' satisfies the non-empty readOnlyAgentIds requirement and
-  // exists in the minimal catalog. Keep every host adapter policy (not only
-  // claude) so fixtures may opt into the same host sets as the real catalog
-  // while still projecting only the tiny representative resource set.
-  const real = JSON.parse(fs.readFileSync(
-    path.join(realPolicy, 'native-adapters.json'), 'utf8'));
-  writeJson(dir, 'policy/native-adapters.json', {
-    ...real,
-    readOnlyAgentIds: ['reviewer'],
-  });
+  // The real policy/native-adapters.json is copied verbatim above, so the
+  // fixture exercises the REAL readOnlyAgentIds policy: all seven declared
+  // agents exist in this minimal catalog (reviewer + the six others written
+  // above), never a reduced stand-in list.
 
   miniRoot = dir;
   return miniRoot;

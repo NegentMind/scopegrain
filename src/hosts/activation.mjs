@@ -224,10 +224,12 @@ export function buildActivation(ctx, {
     if (dangling) throw e;
     catalog = loadCatalog({ installRoot });
   }
-  const { files: rendered, activationPlan } = renderNativeAdapters(config,
-    { configRel, projectRoot, installRoot, catalog });
+  const { files: rendered, activationPlan,
+    warnings: renderWarnings = [], readOnlyOmitted = [] } =
+    renderNativeAdapters(config,
+      { configRel, projectRoot, installRoot, catalog });
   const byRel = new Map(rendered.map((f) => [f.rel, f.content]));
-  const warnings = [];
+  const warnings = [...renderWarnings];
 
   let entries = activationPlan.entries.filter((e) => e.host === host);
   if (gateOnly) {
@@ -394,6 +396,9 @@ export function buildActivation(ctx, {
   const supportTier = effectiveSupportTier(host, surface);
   return {
     projectRoot, applyable, skipped, warnings, format, supportTier, gateOnly,
+    // Structured form of the declared read-only omissions (policy ids the
+    // workspace catalog does not mount); empty on a full mount.
+    readOnlyOmitted,
   };
 }
 
@@ -468,6 +473,7 @@ export function prepareActivation(ctx, {
     gateOnly: plan.gateOnly,
     files: shape(planned),
     skipped: plan.skipped,
+    readOnlyOmitted: plan.readOnlyOmitted,
     warnings: blocked.length > 0
       ? [...plan.warnings, sharedConfigWarning(blocked)] : plan.warnings,
   };
@@ -507,6 +513,7 @@ export function applyActivation(ctx, {
     applied: result.created,
     files: shape(planned),
     skipped: plan.skipped,
+    readOnlyOmitted: plan.readOnlyOmitted,
     warnings: blocked.length > 0
       ? [...plan.warnings, sharedConfigWarning(blocked)] : plan.warnings,
   };
