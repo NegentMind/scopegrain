@@ -156,7 +156,7 @@ its own section, and REVIEW/ACCEPT are not delegable to it.
 | --- | --- | --- |
 | CLI verbs documented in `cli-reference.md` and in `scopegrain --help` | Stable | Invocation form, output JSON key and exit-code contract are preserved (with the own codes of verbs such as `task gate`) while the major version does not change; changing any of the three is an incompatible change (definition in force in the "Surface stability" section of the CLI reference) |
 | Undocumented CLI verbs, and fields marked experimental in their section | Experimental | No stability guarantee between minor versions |
-| The 51 MCP tools `scopegrain_*` (31 `READ_ONLY` + 6 `READ_BACKEND` + 12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, per the live inventory in [capabilities](capability-map.md)) | Stable | Each tool's name and class are preserved; removing, renaming or reclassifying a tool is an incompatible change. Counts are informative as of this policy (package `0.1.1`); the authoritative source is the server's live registry |
+| The 51 MCP tools `scopegrain_*` (31 `READ_ONLY` + 6 `READ_BACKEND` + 12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, per the live inventory in [capabilities](capability-map.md)) | Stable | Each tool's name and class are preserved; removing, renaming or reclassifying a tool is an incompatible change. Counts are informative as of this policy (package `0.2.0`); the authoritative source is the server's live registry |
 | Task record format (`schemaVersion` 3 with semantic layer; V2 records keep their methodology bundle and V1 records null it, see [task workflow](task-workflow.md)) | Stable on reading | What was published keeps being read with its documented version semantics; see "Reading legacy records" |
 | Catalog `resources/manifest.json` (`0.1.31`, 168 entries as of this policy: 109 `core`, 55 `advanced`, 4 `experimental`) | Stable in the `core`/`advanced` tiers; experimental in `experimental` | Published `id`s are not removed or renamed without the deprecation procedure; the `experimental` tier may change without it |
 | Hosts with the supported tier (`devin`, `opencode` and `antigravity` at host level; the Antigravity `ide` surface reclassified `experimental`) | Stable projection; execution only where piloted | The documented projections are generated; whether a concrete host version is live-validated is a separate, narrower claim (see the evidence table) |
@@ -168,7 +168,7 @@ its own section, and REVIEW/ACCEPT are not delegable to it.
 
 - **Package.** Semver with a single source (`package.json`), mirrored
   at each release into `server.json` and `viewer/package.json`; today
-  `0.1.1`, the `0.x` line (pre-1.0). Full detail in
+  `0.2.0`, the `0.x` line (pre-1.0). Full detail in
   [versioning](versioning.md).
 - **Catalog.** `resources/manifest.json` is versioned **independently**
   of the package (today `0.1.31`): it only rises when `resources/`
@@ -295,7 +295,7 @@ incompatible change and follows the deprecation procedure.
 ### Verifying this policy against releases
 
 This policy was written against the current published surface (package
-`0.1.1`, catalog `0.1.31`, 51 MCP tools) and two live checks bind it:
+`0.2.0`, catalog `0.1.31`, 51 MCP tools) and two live checks bind it:
 CLI documentation drift (`docs-cli-drift`, in `doctor` and in the
 suite) keeps the declared-stable surface synchronized, and
 `scripts/check-manifest-version.mjs` guards the catalog bump.

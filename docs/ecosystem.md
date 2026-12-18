@@ -54,7 +54,7 @@ flotante es solo la de esa fecha.
 | `@opencode/cli` global | 2.3.2 (misma línea que el host) |
 | `opencode-ai` global | 1.18.32, línea V1 latente en la misma máquina; no es el host en uso y comparte nombre de binario, riesgo ya registrado en el informe |
 | Node / npm / bun | Node v26.8.1; npm 11.6.0; bun 1.3.14 (el repo exige Node >=22) |
-| Scopegrain global | 0.1.1 como enlace al checkout local del repo, no como copia instalada |
+| Scopegrain global | 0.2.0 como enlace al checkout local del repo, no como copia instalada |
 
 El binario de bun real (no el shim de npm) y el directorio local de
 binarios del usuario deben estar en el PATH de **usuario** persistido:

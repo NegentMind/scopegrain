@@ -19,7 +19,7 @@ Text equivalent of `scopegrain-demo-es.webm` and `scopegrain-demo-en.webm`.
 
 - ES: Demo: init → contrato → agente → verificación → cierre
 - EN: Demo: init → contract → agent → verification → close
-- `0.1.1 · Node.js 22+ · docs/en/quickstart.md`
+- `0.2.0 · Node.js 22+ · docs/en/quickstart.md`
 
 ## 2. Terminal / Terminal
 

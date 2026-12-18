@@ -2,7 +2,7 @@
 
 Portable proportional engineering harness for AI agents.
 
-Version documented by this README: Scopegrain 0.1.1 (`package.json` version; Node.js 22 or later).
+Version documented by this README: Scopegrain 0.2.0 (`package.json` version; Node.js 22 or later).
 
 **Demo (no audio, ES/EN captions):** [ES](docs/demo/scopegrain-demo-es.webm) · [EN](docs/demo/scopegrain-demo-en.webm) (~46 s each) — init → task with contract → agent → verification → close. Text equivalent: [Quickstart](docs/en/quickstart.md) and [demo notes](docs/demo/README.md).
 
@@ -48,7 +48,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # expected: version 0.1.1
+scopegrain --version                                      # expected: version 0.2.0
 ```
 
 On Unix (bash/zsh) the origin sequence is identical:
@@ -62,7 +62,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # expected: version 0.1.1
+scopegrain --version                                      # expected: version 0.2.0
 ```
 
 The viewer build is required for `view` to serve the UI (without it,
@@ -88,7 +88,7 @@ scopegrain workspace init --project "path/to/my-project" --apply
 scopegrain view --project "path/to/my-project"
 ```
 
-Expected result in a clean destination: `scopegrain --version` reports `0.1.1`, and the `doctor` run right after `init` finishes with summary `"status": "ready"` and `"failures": 0`. Later, `doctor` can report `needs-attention` with `"failures": 0` for legacy warnings — that state is non-blocking in daily operation, not a failure. The exact green-by-context definition is in [Verification](docs/en/verification.md#green-by-context-ready-versus-legacy-needs-attention), and the executed `evidence.json` example for the first closed task is in [Quickstart](docs/en/quickstart.md).
+Expected result in a clean destination: `scopegrain --version` reports `0.2.0`, and the `doctor` run right after `init` finishes with summary `"status": "ready"` and `"failures": 0`. Later, `doctor` can report `needs-attention` with `"failures": 0` for legacy warnings — that state is non-blocking in daily operation, not a failure. The exact green-by-context definition is in [Verification](docs/en/verification.md#green-by-context-ready-versus-legacy-needs-attention), and the executed `evidence.json` example for the first closed task is in [Quickstart](docs/en/quickstart.md).
 
 `--install-hooks` is explicit consent for gate-only host hook artifacts;
 it never installs MCP, skills or global host configuration. See

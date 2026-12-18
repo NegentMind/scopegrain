@@ -57,7 +57,7 @@ that date.
 | `@opencode/cli` global | 2.3.2 (same line as the host) |
 | `opencode-ai` global | 1.18.32, a latent V1 line on the same machine; not the host in use, and it shares the binary name — a risk already recorded in the report |
 | Node / npm / bun | Node v26.8.1; npm 11.6.0; bun 1.3.14 (the repository requires Node >=22) |
-| Scopegrain global | 0.1.1 as a link to the local repository checkout, not as an installed copy |
+| Scopegrain global | 0.2.0 as a link to the local repository checkout, not as an installed copy |
 
 The real bun binary (not the npm shim) and the user's local binaries
 directory belong in the persisted **user** PATH: processes already
