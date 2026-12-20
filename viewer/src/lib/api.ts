@@ -1426,6 +1426,9 @@ export const api = {
   vantadb: () => request<VantaDBResponse>('/api/vantadb'),
   workflow: () => request<WorkflowResponse>('/api/workflow'),
   rulesIndex: () => request<RulesIndexResponse>('/api/rules'),
+  // Read-only GitHub status (f1-pr-issues). No limit by default: the
+  // server's bounded default (30) applies.
+  repo: () => request<RepoStatus>('/api/repo'),
 };
 
 export interface SessionSummary {
@@ -1647,3 +1650,60 @@ export interface WorkflowPolicy {
   execution?: unknown;
 }
 export interface WorkflowResponse { workflow: WorkflowPolicy }
+
+// GET /api/repo (f1-pr-issues): read-only GitHub status through gh.
+// `available:false` means gh was not found; `errors[]` declares per-command
+// failures (never thrown), and the aggregate counts cover at most the first
+// `limit` entries of each section.
+export interface RepoSummary {
+  nameWithOwner: string;
+  defaultBranch: string;
+}
+export interface RepoPullRequest {
+  number: number | null;
+  title: string;
+  state: string;
+  isDraft: boolean;
+  author: string;
+  headRefName: string;
+  baseRefName: string;
+  updatedAt: string;
+  url: string;
+}
+export interface RepoIssue {
+  number: number | null;
+  title: string;
+  state: string;
+  labels: string[];
+  author: string;
+  updatedAt: string;
+  url: string;
+}
+export interface RepoWorkflowRun {
+  databaseId: number | null;
+  name: string;
+  workflowName: string;
+  status: string;
+  conclusion: string | null;
+  headBranch: string;
+  event: string;
+  createdAt: string;
+  url: string;
+}
+export interface RepoStatusError { code: string; detail: string }
+export interface RepoStatus {
+  available: boolean;
+  repo: RepoSummary | null;
+  pullRequests: RepoPullRequest[];
+  issues: RepoIssue[];
+  workflowRuns: RepoWorkflowRun[];
+  aggregate: {
+    prsOpen: number;
+    issuesOpen: number;
+    runsFailing: number;
+    runsInProgress: number;
+    lastRun: RepoWorkflowRun | null;
+    limit: number;
+  };
+  errors: RepoStatusError[];
+}

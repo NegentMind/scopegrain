@@ -6,6 +6,7 @@ import {
   FileText,
   Flag,
   Gauge,
+  GitPullRequest,
   Globe,
   Grid2x2,
   Handshake,
@@ -57,7 +58,7 @@ import {
 } from '@/lib/i18n';
 import { setTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 // Route-level code-splitting (549): each view loads as its own chunk on
-// first activation instead of shipping all 18 views in the initial
+// first activation instead of shipping all 19 views in the initial
 // bundle (870 kB single chunk before). Radix Tabs only mounts the active
 // panel, so a lazy view's chunk is fetched when its tab is first opened;
 // the Suspense fallback below covers that fetch. View modules keep their
@@ -71,6 +72,7 @@ const GoalsView = lazy(() => import('@/views/GoalsView').then((m) => ({ default:
 const StateView = lazy(() => import('@/views/StateView').then((m) => ({ default: m.StateView })));
 const SessionsView = lazy(() => import('@/views/SessionsView').then((m) => ({ default: m.SessionsView })));
 const ApprovalsView = lazy(() => import('@/views/ApprovalsView').then((m) => ({ default: m.ApprovalsView })));
+const RepoView = lazy(() => import('@/views/RepoView').then((m) => ({ default: m.RepoView })));
 const JournalView = lazy(() => import('@/views/JournalView').then((m) => ({ default: m.JournalView })));
 const ArtifactsView = lazy(() => import('@/views/ArtifactsView').then((m) => ({ default: m.ArtifactsView })));
 const CapturesView = lazy(() => import('@/views/CapturesView').then((m) => ({ default: m.CapturesView })));
@@ -106,6 +108,7 @@ const NAV = [
   { value: 'state', section: 'work', labelKey: 'nav.state', descKey: 'nav.state.desc', icon: ListChecks, component: StateView },
   { value: 'sessions', section: 'work', labelKey: 'nav.sessions', descKey: 'nav.sessions.desc', icon: Timer, component: SessionsView },
   { value: 'approvals', section: 'work', labelKey: 'nav.approvals', descKey: 'nav.approvals.desc', icon: Handshake, component: ApprovalsView },
+  { value: 'repo', section: 'work', labelKey: 'nav.repo', descKey: 'nav.repo.desc', icon: GitPullRequest, component: RepoView },
   { value: 'journal', section: 'log', labelKey: 'nav.journal', descKey: 'nav.journal.desc', icon: ScrollText, component: JournalView },
   { value: 'artifacts', section: 'log', labelKey: 'nav.artifacts', descKey: 'nav.artifacts.desc', icon: FileText, component: ArtifactsView },
   { value: 'captures', section: 'log', labelKey: 'nav.captures', descKey: 'nav.captures.desc', icon: Camera, component: CapturesView },

@@ -187,6 +187,13 @@ describe('App shell navigation', () => {
       .toHaveTextContent('Board');
   });
 
+  it('registers the GitHub repo view in the sidebar (f1-pr-issues)', async () => {
+    render(<App />);
+    await screen.findByText('API connected');
+
+    expect(screen.getByRole('tab', { name: 'GitHub' })).toBeInTheDocument();
+  });
+
   it('exposes the theme switcher with an accessible name and applies the choice', async () => {
     const user = userEvent.setup();
     render(<App />);

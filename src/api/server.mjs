@@ -253,6 +253,10 @@ export const ROUTES = [
     handler: (q) => q.vantadb() },
   { pattern: ['api', 'workflow'], query: [],
     handler: (q) => q.workflow() },
+  // Read-only GitHub status (f1-pr-issues): PRs, issues, workflow runs and
+  // an aggregate. `limit` bounds each gh page; there is no write verb.
+  { pattern: ['api', 'repo'], query: ['limit'],
+    handler: (q, url) => q.repo(url) },
   { pattern: ['api', 'graph', 'files'], query: ['limit', 'offset'],
     handler: (q, url) => q.graphFiles(parseListOptions(url)) },
   { pattern: ['api', 'rules'], query: [],
@@ -407,7 +411,9 @@ export function createApiHandler(options) {
     // Surface catalog ({cli, mcp} name lists) assembled by the CLI: core
     // must not import the CLI/MCP, so /api/metrics only mirrors
     // `metrics --usage` when the server process received it.
-    surfaceCatalog: options.surfaceCatalog });
+    surfaceCatalog: options.surfaceCatalog,
+    // Read-only GitHub status reader (f1-pr-issues): injectable for tests.
+    repoStatusImpl: options.repoStatusImpl });
   return async function apiHandler(req, res) {
     try {
       if (!requestOriginAllowed(req)) {

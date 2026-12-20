@@ -26,8 +26,8 @@ every run).
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 195 registered subcommands across 48 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 51 `scopegrain_*` tools: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 14 writers (12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
-| Local API `src/api/server.mjs` | 42 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
-| Viewer `viewer/` (`scopegrain view`) | 18 views, React 19 + TS + Vite + Tailwind | Read-only, human |
+| Local API `src/api/server.mjs` | 43 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
+| Viewer `viewer/` (`scopegrain view`) | 19 views, React 19 + TS + Vite + Tailwind | Read-only, human |
 | Catalog `resources/manifest.json` | 168 entries + 36 aliases | Projectable into the project |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -254,7 +254,7 @@ untranslated.
 
 ---
 
-## 4. Local API — <!-- GENERATED:api-route-count -->42<!-- /GENERATED:api-route-count --> GET routes (<!-- GENERATED:api-write-note -->1 endpoint admits opt-in PUT<!-- /GENERATED:api-write-note -->)
+## 4. Local API — <!-- GENERATED:api-route-count -->43<!-- /GENERATED:api-route-count --> GET routes (<!-- GENERATED:api-write-note -->1 endpoint admits opt-in PUT<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
@@ -265,7 +265,7 @@ untranslated.
 `notes` · `memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
 `metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
 `approvals/:id` · `catalog` · `catalog/:kind/:id` · `write-token` · `verify` · `vantadb` ·
-`workflow` · `graph/files` · `rules`
+`workflow` · `repo` · `graph/files` · `rules`
 <!-- /GENERATED:api-route-list -->
 
 Security: loopback only, anti-DNS-rebinding (Host/Origin),
@@ -278,11 +278,12 @@ PUT receives 403 `WRITE_DISABLED` instead of 405, so callers can tell a
 disabled capability apart from a nonexistent method. The viewer static
 surface stays GET-only in every mode.
 
-## 5. Viewer — <!-- GENERATED:viewer-count -->18<!-- /GENERATED:viewer-count --> views
+## 5. Viewer — <!-- GENERATED:viewer-count -->19<!-- /GENERATED:viewer-count --> views
 
 <!-- GENERATED:viewer-list -->
 Summary · Domains · Tasks · Board · Plans · Goals · Governance · Sessions · Approvals ·
-Journal · Artifacts · Proposals · Memory · Reports · Map · Metrics · Catalog · System
+GitHub · Journal · Artifacts · Proposals · Memory · Reports · Map · Metrics · Catalog ·
+System
 <!-- /GENERATED:viewer-list -->
 (Map = dependency DAG + lifecycle funnel).
 

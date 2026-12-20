@@ -178,6 +178,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/verify` | comandos de verificacion descubiertos y aprobados |
 | `GET /api/vantadb` | estado de enrolamiento VantaDB (sin spawnear binario) |
 | `GET /api/workflow` | maquina de estados canonica y transiciones permitidas |
+| `GET /api/repo?limit=` | estado de GitHub de solo lectura via `gh`: PRs, issues y ejecuciones de workflows con sus agregados (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, último run) y `errors[]` declarados por comando; `limit` 1..100 (defecto 30) acota cada sección; `available:false` cuando `gh` no está instalado; sin `gh api`, sin escrituras y sin exponer tokens |
 
 `outcomes.estTok` (por tarea terminal) declara `estimatedTokens`, `estimator`
 (`utf8-bytes/4`), `basis` (`latest-snapshot-bytes`), `documents` y
@@ -302,9 +303,9 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): no muta estado, y la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (787 claves con paridad 100%) y tema claro/oscuro/sistema.
+El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): no muta estado, y la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (851 claves con paridad 100%) y tema claro/oscuro/sistema.
 
-### Que SI puede hacer el usuario en las 18 vistas
+### Que SI puede hacer el usuario en las 19 vistas
 
 | Vista | Qué inspecciona y qué acciones ofrece |
 |---|---|
@@ -317,6 +318,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): n
 | **Gobierno (`Governance`)** | Tarea activa, constitucion del proyecto y checklists del revisor con el estado de cada item (icono + palabra, nunca solo color). |
 | **Sesiones (`Sessions`)** | Sesiones acotadas con presupuesto de operaciones, detalle con panel de contexto y reanudacion (`resumeContext`: tarea vinculada, barra de uso/restante, referencias `plan`/`spec`/`design`, ultimo evento y comando exacto de `session resume`). |
 | **Aprobaciones (`Approvals`)** | Cola HITL de aprobaciones por digest, estado, rutas acotadas e historial de respuestas/revocaciones. |
+| **GitHub (`Repo`)** | Estado del repositorio leido con `gh` en solo lectura: PRs (número, título, estado, autor, rama y enlace), issues (estado, etiquetas, autor), ejecuciones de workflows (estado/conclusión, rama, evento, fecha) y agregados; errores por sección declarados en lugar de silenciados. Sin escrituras, sin `gh api` y sin tokens. |
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
 | **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Propuestas (`Proposals`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
@@ -343,7 +345,7 @@ Capturas verificadas en navegador real (Chromium 1440×900, 0 errores de consola
 
 > **Pendiente de recaptura:** estas imagenes de `docs/assets` (y el
 > recorrido en video) son anteriores al rediseno del viewer del
-> 2026-12-16 y no muestran el sistema visual «grano» ni las 18 vistas
+> 2026-12-16 y no muestran el sistema visual «grano» ni las 19 vistas
 > actuales. Se conservan como referencia historica hasta recapturarlas en
 > navegador; no se han borrado.
 
@@ -363,8 +365,8 @@ viewer/
   src/lib/useApi.ts    hook de carga/error/refresco
   src/components/ui/   componentes shadcn/ui
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
-  src/views/           18 vistas (Summary, Domains, Tasks, Board, Plans,
-                       Goals, Governance, Sessions, Approvals, Journal,
-                       Artifacts, Proposals, Memory, Reports, Map, Metrics,
-                       Catalog, System)
+  src/views/           19 vistas (Summary, Domains, Tasks, Board, Plans,
+                       Goals, Governance, Sessions, Approvals, GitHub,
+                       Journal, Artifacts, Proposals, Memory, Reports, Map,
+                       Metrics, Catalog, System)
 ```

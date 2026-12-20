@@ -174,6 +174,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/verify` | discovered and approved verification commands |
 | `GET /api/vantadb` | VantaDB enrollment status (never spawns binary) |
 | `GET /api/workflow` | canonical state machine and allowed transitions |
+| `GET /api/repo?limit=` | read-only GitHub status through `gh`: PRs, issues and workflow runs with their aggregates (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, last run) and per-command declared `errors[]`; `limit` 1..100 (default 30) bounds each section; `available:false` when `gh` is not installed; no `gh api`, no writes and no token exposure |
 
 `outcomes.estTok` (per terminal task) declares `estimatedTokens`, `estimator`
 (`utf8-bytes/4`), `basis` (`latest-snapshot-bytes`), `documents` and
@@ -288,9 +289,9 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, no authentication): it never mutates state, and catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (787 keys, 100% parity) and a light/dark/system theme.
+The viewer is **read-only by design** (loopback-only, no authentication): it never mutates state, and catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (851 keys, 100% parity) and a light/dark/system theme.
 
-### What users CAN do across the 18 views
+### What users CAN do across the 19 views
 
 | View | Inspected data & interactions |
 |---|---|
@@ -303,6 +304,7 @@ The viewer is **read-only by design** (loopback-only, no authentication): it nev
 | **Governance** | Active task, project constitution and reviewer checklists with each item's state (icon + word, never color alone). |
 | **Sessions** | Bounded operation-budget sessions; detail card includes `resumeContext` (linked task state/refs, budget progress bar, last action, exact `session resume` CLI command). |
 | **Approvals** | HITL digest-bound approval queue, scoped paths and answer/revocation history. |
+| **GitHub (`Repo`)** | Repository status read through `gh` in read-only mode: PRs (number, title, state, author, branch and link), issues (state, labels, author), workflow runs (status/conclusion, branch, event, date) and aggregates; per-section errors are declared, never silenced. No writes, no `gh api` and no tokens. |
 | **Journal** | Journal operations (`committed`/`prepared`/`abandoned`), event lists, hashes and recovery receipts. |
 | **Artifacts** | Per-kind tabs (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`) covering both structured JSON artifacts with bindings and Markdown documents. |
 | **Proposals** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
@@ -329,7 +331,7 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 
 > **Pending recapture:** these `docs/assets` images (and the walkthrough
 > video) predate the 2026-12-16 viewer redesign and do not show the
-> "grano" visual system or the current 18 views. They are kept as
+> "grano" visual system or the current 19 views. They are kept as
 > historical reference until recaptured in a browser; they have not been
 > deleted.
 
@@ -349,8 +351,8 @@ viewer/
   src/lib/useApi.ts    loading/error/reload fetch hook
   src/components/ui/   shadcn/ui components
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
-  src/views/           18 views (Summary, Domains, Tasks, Board, Plans,
-                       Goals, Governance, Sessions, Approvals, Journal,
-                       Artifacts, Proposals, Memory, Reports, Map, Metrics,
-                       Catalog, System)
+  src/views/           19 views (Summary, Domains, Tasks, Board, Plans,
+                       Goals, Governance, Sessions, Approvals, GitHub,
+                       Journal, Artifacts, Proposals, Memory, Reports, Map,
+                       Metrics, Catalog, System)
 ```

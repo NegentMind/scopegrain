@@ -21,8 +21,8 @@ ejecución).
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 195 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 51 tools `scopegrain_*`: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 14 de escritura (12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 42 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
-| Visor `viewer/` (`scopegrain view`) | 18 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
+| API local `src/api/server.mjs` | 43 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
+| Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 168 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -251,7 +251,7 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — <!-- GENERATED:api-route-count -->42<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
+## 4. API local — <!-- GENERATED:api-route-count -->43<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
 `/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
@@ -262,7 +262,7 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 `notes` · `memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
 `metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
 `approvals/:id` · `catalog` · `catalog/:kind/:id` · `write-token` · `verify` · `vantadb` ·
-`workflow` · `graph/files` · `rules`
+`workflow` · `repo` · `graph/files` · `rules`
 <!-- /GENERATED:api-route-list -->
 
 Seguridad: loopback únicamente, anti-DNS-rebinding (Host/Origin),
@@ -275,12 +275,12 @@ con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
 método inexistente. La superficie estática del visor sigue siendo GET-only
 en todos los modos.
 
-## 5. Visor — <!-- GENERATED:viewer-count -->18<!-- /GENERATED:viewer-count --> vistas
+## 5. Visor — <!-- GENERATED:viewer-count -->19<!-- /GENERATED:viewer-count --> vistas
 
 <!-- GENERATED:viewer-list -->
 Resumen · Dominios · Tareas · Tablero · Planes · Metas · Gobierno · Sesiones ·
-Aprobaciones · Diario · Artefactos · Propuestas · Memoria · Informes · Mapa · Métricas ·
-Catálogo · Sistema
+Aprobaciones · GitHub · Diario · Artefactos · Propuestas · Memoria · Informes · Mapa ·
+Métricas · Catálogo · Sistema
 <!-- /GENERATED:viewer-list -->
 (Mapa = DAG de dependencias + funnel de lifecycle).
 
