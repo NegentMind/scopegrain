@@ -1,0 +1,47 @@
+# MVP: the minimum usable product
+
+> Status: 2026-12-20. Defines what is really supported, what is experimental and what Scopegrain does NOT promise. The rest of the `daily-flow-2026-12` plan refers to this surface.
+
+## In one sentence
+
+**Local auditable process for one agent**: one project, one agent, one task with a contract, executed evidence and independent review, with continuity across sessions and a local viewer to consult it.
+
+## What the MVP includes
+
+- **Tasks**: intake, plan, triage, the `PLAN→ACT→VERIFY→EVALUATE→REVIEW→ACCEPT→CLOSE` cycle, methodology and policy gates, repair and disposition.
+- **Plans**: creation from input, readiness and waves, `plan next`, `merge-step` and conclusion.
+- **Evidence and review**: `verify run` executed by the runner, a different-context review required at ACCEPT, an explicit waiver if used.
+- **Context and continuity**: session-start packet, resumable sessions, savepoints, an intact recoverable journal.
+- **Record and memory**: captures and notes, memory worklogs, rule proposals with human approval, progress and activity.
+- **Catalog**: harness resources, selection profiles (`minimal/core/full`), SHA-pinned mountable packs.
+- **Supported hosts**: Devin, OpenCode and Antigravity (App/CLI). Any other host is experimental.
+- **MCP**: own server with a `core` profile (20 tools) and the full profile (51) with deferred discovery.
+- **Viewer**: local, read-only, 18 views, Spanish or English, grouped Today/Log/System.
+- **Verifications**: `doctor`, the repo suites, edit+exec hook gates where the host has a wired surface.
+
+## What stays experimental (exists, not promised)
+
+- The 12+ hosts without a pilot and Antigravity's IDE surface.
+- The VantaDB integration (frozen until that project matures).
+- ECC content replication (paused until the benchmark shows signal).
+- Enterprise journal features (SIEM export, legal hold) and owned stores without a CLI/MCP surface.
+- Non-core MCP profiles without real use.
+
+## What it does NOT promise
+
+- It runs no models or agents: the agent and the model belong to the host.
+- It is not a sandbox and does not intercept every host tool (network, MCP and host UI stay outside; the gate covers edit+exec where wired).
+- It authenticates neither identity nor evidence: they are recorded declarations.
+- There is no multi-user server: state is local and does not travel in a clone by default.
+- **No outcome-improvement claim**: the paired benchmarks v1/v2 with a real model saturated and do not discriminate; the demonstrable value today is process, evidence and continuity.
+- There is no public npm release yet: 0.2.0 is prepared and waiting on the owner's credentials.
+
+## How the MVP is validated
+
+1. The owner uses it daily for 1-2 weeks (`f6-dogfood`): tasks closed, time to CLOSE, recorded friction.
+2. The metrics of the `Flujo diario personal usable y publicable` goal (onboarding <10 min, packet <5000 estTok, release published, legacy equivalence documented).
+3. Full suite green and `doctor` with 0 failures before publishing.
+
+## What extends the MVP (outside it)
+
+VantaDB legacy equivalence, importing and personalizing every ECC agent/skill, viewer-side configuration, standard project folders, the project's own working area and the tool registry: they are later phases of the `daily-flow-2026-12` plan, not part of the minimum.

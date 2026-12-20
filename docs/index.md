@@ -19,6 +19,8 @@ bloques no se editan a mano.
   colisiones de nombres.
 - [Núcleo gratuito y Pro](core-vs-pro.md) — qué queda gratis, qué se reserva a
   Pro y qué no se promete (sin precios).
+- [MVP: el mínimo producto usable](mvp.md) — qué está soportado de verdad,
+  qué es experimental y qué no promete Scopegrain.
 
 ## Operador
 

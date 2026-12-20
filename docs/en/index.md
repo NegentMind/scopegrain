@@ -29,6 +29,8 @@ the document; stamp-only refreshes do not move the date.
   collisions.
 - [Free core and Pro](core-vs-pro.md) — what stays free, what is reserved for
   Pro and what is not promised (no prices).
+- [MVP: the minimum usable product](mvp.md) — what is really supported, what
+  is experimental and what Scopegrain does not promise.
 
 ## Operator
 
