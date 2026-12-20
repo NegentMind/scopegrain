@@ -54,7 +54,7 @@ verbos con sección propia conservan esa sección en este documento.
 | `task disposition` | [task-workflow](task-workflow.md) |
 | `task note` | [task-workflow](task-workflow.md) |
 | `task step` | [task-workflow](task-workflow.md) |
-| `task transition` | [task-workflow](task-workflow.md) |
+| `task transition` | [task-workflow](task-workflow.md) · recorrido diario y formato de `--evidence`: [daily-task-flow](daily-task-flow.md) |
 | `specification create` | [record-ownership](record-ownership.md) |
 | `specification show` | [record-ownership](record-ownership.md) |
 | `design create` | [record-ownership](record-ownership.md) |

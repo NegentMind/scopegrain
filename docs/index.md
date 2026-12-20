@@ -27,6 +27,8 @@ bloques no se editan a mano.
 Para quien usa Scopegrain en un proyecto: instalación, trabajo diario con
 tareas y recuperación cuando algo queda a medias.
 
+- [Recorrido diario de una tarea](daily-task-flow.md) — el ciclo verificado
+  de punta a punta y el formato exacto de `--evidence`.
 - [Quickstart: de cero a primera tarea cerrada](quickstart.md) — objetivo
   medible: menos de 10 minutos desde la instalación hasta una primera tarea
   en `CLOSE` con evidencia verificable.

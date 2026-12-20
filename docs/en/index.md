@@ -37,6 +37,8 @@ the document; stamp-only refreshes do not move the date.
 For those who use Scopegrain in a project: installation, day-to-day task
 work and recovery when something is left halfway.
 
+- [Daily task walkthrough](daily-task-flow.md) — the verified end-to-end cycle
+  and the exact `--evidence` format.
 - [Quickstart: from zero to the first closed task](quickstart.md) — measurable
   goal: under 10 minutes from installation to a first task in `CLOSE` with
   verifiable evidence.
