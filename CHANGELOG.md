@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Notes in the viewer (`GET /api/notes`, f1-inbox-notes)** — the proven
+  note store now has a read-only API surface with optional `q` text search
+  (title/body/tags) and a bounded `limit`, plus a "Notes" panel with
+  debounced search inside the viewer's Memory view. No write route exists:
+  notes are still created from the CLI/MCP.
 - **`init --profile/--with` (CLI)** — declares the catalog preset in any init
   mode (also via an answers file's `catalog.selection`); it is persisted as
   `catalog.selection` (`{profile, with[]}`) in the project config and bounds

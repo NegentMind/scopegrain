@@ -76,4 +76,19 @@ describe('api.request contract', () => {
     expect(fetch).toHaveBeenLastCalledWith(
       '/api/plan-docs?limit=2&offset=5', expect.anything());
   });
+
+  it('notes() calls the read-only notes route with the bounded limit and q', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, {
+      notes: [], malformed: [], truncated: false,
+    })));
+    await api.notes();
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/notes?limit=50', expect.anything());
+    await api.notes('deploy');
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/notes?limit=50&q=deploy', expect.anything());
+    // No write verb exists on the notes surface.
+    expect(vi.mocked(fetch).mock.calls
+      .some(([, init]) => init?.method !== undefined)).toBe(false);
+  });
 });

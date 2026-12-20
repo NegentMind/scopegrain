@@ -955,6 +955,25 @@ export interface CaptureList {
   scanTruncated?: boolean;
 }
 
+// GET /api/notes: the proven note store (read-only). `body` is capped by the
+// API with bodyTruncated as the sole signal; `scope` carries the ownership
+// area ids.
+export interface NoteSummary {
+  id: string;
+  title: string;
+  body: string;
+  bodyTruncated: boolean;
+  tags: string[];
+  createdAt: string;
+  scope?: { areaIds: string[] };
+}
+
+export interface NoteList {
+  notes: NoteSummary[];
+  malformed: MalformedEntry[];
+  truncated: boolean;
+}
+
 export type MemoryLogName =
   | 'lessons' | 'outcomes' | 'progress' | 'goals' | 'activity';
 
@@ -1291,6 +1310,12 @@ export const api = {
     request<CaptureList>(
       `/api/captures?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +
       (order ? `&order=${encodeURIComponent(order)}` : '')),
+  // Read-only notes surface: optional text query (title/body/tags) and a
+  // bounded page limit. No create/edit call exists in the viewer.
+  notes: (q?: string, limit = 50) =>
+    request<NoteList>(
+      `/api/notes?limit=${encodeURIComponent(limit)}` +
+      (q ? `&q=${encodeURIComponent(q)}` : '')),
   memory: (log: MemoryLogName, tail = 200, archives = false) =>
     request<MemoryLogResult>(
       `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}` +

@@ -159,6 +159,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/journal/pending?limit=&afterSequence=` | committed/prepared events without remote ack (journal outbox), sequence-cursor paged: `{pending, nextAfterSequence}`; the Journal view lists them with a loaded count (`+` when more pages exist) |
 | `GET /api/journal/operations/:id/events/:eventId/snapshot` | bounded content of one event's snapshot, resolved only inside the journal by `(operationId, eventId)` and hash-verified (`readJournalSnapshot`): `{content, contentType, encoding, truncated, bytes, servedBytes, maxBytes=262144}`; past the cap it serves a prefix with `truncated:true` and the real totals; JSON/UTF-8 as `utf8`, binary as `base64` `application/octet-stream`; malformed ids 400 `INVALID_ID`, unknown or cross-operation event/operation 404 `JOURNAL_NOT_FOUND`, ref outside `journal/snapshots` 422 `JOURNAL_SNAPSHOT_REF_INVALID`, tampered blob 422 `JOURNAL_SNAPSHOT_MISMATCH`; the Journal view shows it on demand in the operation detail |
 | `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error; the Proposals view filters by `category` over the loaded set (rule proposals are captures with `category='rule'`) |
+| `GET /api/notes?q=&limit=` | the project's proven notes (same core reader as the CLI, `createNoteStore`): `{notes:[{id,title,body,bodyTruncated,tags,createdAt,scope:{areaIds}}], malformed[], truncated}`; optional `q` searches title/body/tags case-insensitively (blank → 400 `INVALID_QUERY`), `limit` is 1..500 (default 200) and `truncated` declares the cut; `body` is capped at 16384 chars with `bodyTruncated` as the sole signal. Read-only: no write route exists |
 | `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
@@ -197,6 +198,28 @@ Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 | `unproved` | no ownership proof found (`CAPTURE_NOT_FOUND`) |
 | `malformed` | proof or record failed validation (`CAPTURE_MALFORMED`) |
 | `error` | any other read failure |
+
+### Notes
+
+`GET /api/notes` exposes the read half of the proven note store
+(`<paths.memory>/notes`, the same `createNoteStore` the `scopegrain note`
+CLI uses): each note comes back as
+`{id, title, body, bodyTruncated, tags, createdAt, scope:{areaIds}}`, with
+`malformed[]` for unproven files (never adopted) and `truncated` when
+`limit` cuts the page.
+
+- `q` (optional): case-insensitive text search over title, body and tags.
+  A blank `q` is 400 `INVALID_QUERY`, never a silent full list.
+- `limit` (optional): 1..500, default 200. As in every other list, an
+  out-of-range or non-numeric value is 400 `INVALID_QUERY`.
+- `body` is capped at 16384 characters (`maxBodyChars`) with the
+  `[truncated by api]` marker; `bodyTruncated` is the client's signal.
+- It requires an enrolled workspace (404 `WORKSPACE_NOT_FOUND`) and has
+  no write route: notes are created from the CLI/MCP only.
+
+The Memory view's "Notes" panel consumes this endpoint with a debounced
+search box, the note list (title, body excerpt, tags, date and copyable
+id) and empty/loading/error states. It adds no new navigation view.
 
 ## Bounds
 
@@ -256,7 +279,7 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, no authentication): it never mutates state, and catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (777 keys, 100% parity) and a light/dark/system theme.
+The viewer is **read-only by design** (loopback-only, no authentication): it never mutates state, and catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (787 keys, 100% parity) and a light/dark/system theme.
 
 ### What users CAN do across the 18 views
 
@@ -274,7 +297,7 @@ The viewer is **read-only by design** (loopback-only, no authentication): it nev
 | **Journal** | Journal operations (`committed`/`prepared`/`abandoned`), event lists, hashes and recovery receipts. |
 | **Artifacts** | Per-kind tabs (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`) covering both structured JSON artifacts with bindings and Markdown documents. |
 | **Proposals** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
-| **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links. |
+| **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links, plus a read-only Notes panel with search over the project's proven notes. |
 | **Reports** | Historical status snapshots saved via `report save`. |
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition and verification rates. |

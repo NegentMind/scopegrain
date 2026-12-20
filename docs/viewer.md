@@ -163,6 +163,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/journal/pending?limit=&afterSequence=` | eventos confirmados/preparados sin ack remoto (outbox del journal) paginados por cursor de secuencia: `{pending, nextAfterSequence}`; la vista Diario los lista con conteo cargado (`+` si hay mas paginas) |
 | `GET /api/journal/operations/:id/events/:eventId/snapshot` | contenido acotado del snapshot de un evento, resuelto solo dentro del journal por `(operationId, eventId)` y verificado por hash (`readJournalSnapshot`): `{content, contentType, encoding, truncated, bytes, servedBytes, maxBytes=262144}`; pasado el cap sirve un prefijo con `truncated:true` y los totales reales; JSON/UTF-8 como `utf8`, binario como `base64` `application/octet-stream`; ids malformados 400 `INVALID_ID`, evento/operacion desconocidos o de otra operacion 404 `JOURNAL_NOT_FOUND`, ref fuera de `journal/snapshots` 422 `JOURNAL_SNAPSHOT_REF_INVALID`, blob alterado 422 `JOURNAL_SNAPSHOT_MISMATCH`; la vista Diario lo muestra bajo demanda en el detalle de la operacion |
 | `GET /api/captures?limit=&offset=&order=` | `status` por captura + `ownershipConfirmed` + registro acotado o error; la vista Propuestas filtra por `category` sobre lo cargado (las propuestas de regla son capturas con `category='rule'`) |
+| `GET /api/notes?q=&limit=` | notas probadas del proyecto (mismo lector del core que la CLI, `createNoteStore`): `{notes:[{id,title,body,bodyTruncated,tags,createdAt,scope:{areaIds}}], malformed[], truncated}`; `q` opcional busca sin distinguir mayúsculas en título/cuerpo/etiquetas (vacío → 400 `INVALID_QUERY`), `limit` 1..500 (defecto 200) y `truncated` declara el corte; `body` acotado a 16384 caracteres con `bodyTruncated` como única señal. Solo lectura: no existe ruta de escritura |
 | `GET /api/memory?log=&tail=&archives=` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; `archives=1` incluye los segmentos archivados; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
@@ -202,6 +203,30 @@ capturas:
 | `unproved` | no se encontro prueba de ownership (`CAPTURE_NOT_FOUND`) |
 | `malformed` | la prueba o el registro fallo la validacion (`CAPTURE_MALFORMED`) |
 | `error` | cualquier otro fallo de lectura |
+
+### Notas
+
+`GET /api/notes` expone la mitad de lectura del store de notas probadas
+(`<paths.memory>/notes`, el mismo `createNoteStore` que usa
+`scopegrain note`): cada nota sale como
+`{id, title, body, bodyTruncated, tags, createdAt, scope:{areaIds}}`, con
+`malformed[]` para ficheros no probados (nunca adoptados) y `truncated`
+cuando `limit` corta la página.
+
+- `q` (opcional): búsqueda de texto sin distinguir mayúsculas sobre
+  título, cuerpo y etiquetas. Un `q` vacío o en blanco es 400
+  `INVALID_QUERY`, no una lista completa silenciosa.
+- `limit` (opcional): 1..500, defecto 200. Igual que en el resto de listas,
+  un valor fuera de rango o no numérico es 400 `INVALID_QUERY`.
+- `body` se acota a 16384 caracteres (`maxBodyChars`) con el marcador
+  `[truncated by api]`; `bodyTruncated` es la señal para el cliente.
+- Requiere workspace enrolado (404 `WORKSPACE_NOT_FOUND`) y no tiene ruta
+  de escritura: las notas se crean solo desde la CLI/MCP.
+
+El panel «Notas» de la vista Memoria consume este endpoint con un buscador
+con debounce, la lista de notas (título, extracto del cuerpo, etiquetas,
+fecha e id copiable) y estados de vacío/carga/error. No añade una vista de
+navegación nueva.
 
 ## Limites
 
@@ -267,7 +292,7 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): no muta estado, y la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (777 claves con paridad 100%) y tema claro/oscuro/sistema.
+El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): no muta estado, y la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (787 claves con paridad 100%) y tema claro/oscuro/sistema.
 
 ### Que SI puede hacer el usuario en las 18 vistas
 
@@ -285,7 +310,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): n
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
 | **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Propuestas (`Proposals`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
-| **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas. |
+| **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
 | **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
 | **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |

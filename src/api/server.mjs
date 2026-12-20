@@ -204,6 +204,11 @@ export const ROUTES = [
     }) },
   { pattern: ['api', 'captures'], query: ['limit', 'offset', 'order'],
     handler: (q, url) => q.captures(parseListOptions(url)) },
+  // Read-only notes surface (f1-inbox-notes): the proven note store of the
+  // project, optionally filtered by ?q= over title/body/tags. No write
+  // route exists here; notes are only created through the CLI/MCP.
+  { pattern: ['api', 'notes'], query: ['q', 'limit'],
+    handler: (q, url) => q.notes(url) },
   { pattern: ['api', 'memory'], query: ['log', 'tail', 'archives'],
     handler: (q, url) => q.memory(url) },
   { pattern: ['api', 'checklists'], query: ['limit', 'offset', 'order'],

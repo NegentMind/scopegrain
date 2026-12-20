@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, type MemoryLogResult } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -14,6 +14,13 @@ describe('MemoryView log toggle group', () => {
   beforeEach(() => {
     clearApiCache();
     setLocale('en', { persist: false });
+    // The notes panel shares the view: default it to an empty, resolved
+    // store so the log-toggle tests stay focused on the memory card.
+    vi.spyOn(api, 'notes').mockResolvedValue({
+      notes: [],
+      malformed: [],
+      truncated: false,
+    });
   });
 
   afterEach(() => {
@@ -319,5 +326,113 @@ describe('MemoryView log toggle group', () => {
       expect(byLabel.get('four')).not.toHaveAttribute('data-row-start');
       expect(byLabel.get('four')).not.toHaveAttribute('data-row-end');
     });
+  });
+});
+
+describe('MemoryView notes panel (f1-inbox-notes)', () => {
+  const NOTE = {
+    id: '11111111-1111-4111-8111-111111111111',
+    title: 'Release notes',
+    body: 'Shipped the thing.',
+    bodyTruncated: false,
+    tags: ['ops'],
+    createdAt: '2026-01-02T03:04:05.000Z',
+    scope: { areaIds: ['22222222-2222-4222-8222-222222222222'] },
+  };
+  const SECOND = {
+    ...NOTE,
+    id: '33333333-3333-4333-8333-333333333333',
+    title: 'Beta retro',
+    body: 'deploy lessons',
+    tags: ['ops', 'retro'],
+  };
+
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+    vi.spyOn(api, 'memory').mockResolvedValue({
+      log: 'lessons',
+      entries: [],
+      malformed: [],
+    });
+    vi.spyOn(api, 'notes').mockResolvedValue({
+      notes: [],
+      malformed: [],
+      truncated: false,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders note title, body excerpt, tags and a copyable id', async () => {
+    vi.mocked(api.notes).mockResolvedValue({
+      notes: [NOTE],
+      malformed: [],
+      truncated: false,
+    });
+    render(<MemoryView />);
+
+    expect(await screen.findByText('Release notes')).toBeInTheDocument();
+    expect(screen.getByText('Shipped the thing.')).toBeInTheDocument();
+    expect(screen.getByText('ops')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Copy Note ID' }),
+    ).toBeInTheDocument();
+  });
+
+  it('debounces the search and asks the API for the filtered set', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.notes).mockImplementation(async (q) => ({
+      notes: q === 'alpha' ? [NOTE] : [NOTE, SECOND],
+      malformed: [],
+      truncated: false,
+    }));
+    render(<MemoryView />);
+
+    expect(await screen.findByText('Beta retro')).toBeInTheDocument();
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search notes' }),
+      'alpha',
+    );
+    await waitFor(() =>
+      expect(api.notes).toHaveBeenLastCalledWith('alpha'));
+    await waitFor(() =>
+      expect(screen.queryByText('Beta retro')).not.toBeInTheDocument());
+    expect(screen.getByText('Release notes')).toBeInTheDocument();
+  });
+
+  it('shows the empty state and the filtered-empty state', async () => {
+    const user = userEvent.setup();
+    render(<MemoryView />);
+
+    expect(await screen.findByText('No notes yet')).toBeInTheDocument();
+    expect(
+      screen.getByText('Notes created from the notes CLI appear here.'),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search notes' }),
+      'zzz',
+    );
+    expect(
+      await screen.findByText('No notes match the search'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Clear the search to see every note.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the error box and retries the notes request', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.notes).mockRejectedValue(new Error('notes down'));
+    render(<MemoryView />);
+
+    expect(await screen.findByText('notes down')).toBeInTheDocument();
+    const before = vi.mocked(api.notes).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Retry request' }));
+    await waitFor(() =>
+      expect(vi.mocked(api.notes).mock.calls.length).toBeGreaterThan(before));
   });
 });

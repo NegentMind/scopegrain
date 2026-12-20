@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -27,9 +28,11 @@ import {
 import { useApi } from '@/lib/useApi';
 import { useLocale, useT, type Locale } from '@/lib/i18n';
 import {
+  CopyValue,
   EmptyBox,
   ErrorBox,
   ListSkeleton,
+  TagBadges,
 } from '@/components/StatusBits';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { fmtDateTime } from '@/lib/format';
@@ -64,79 +67,182 @@ export function MemoryView() {
   const goalsView = log === 'goals';
 
   return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <CardTitle>{t('memory.title')}</CardTitle>
+              <CardDescription>
+                {entries.length} {t('memory.entries')}
+                {' · '}{t('memory.windowLines')} {data?.tail ?? tail}
+                {data?.truncated ? t('common.truncatedByApi') : ''}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap flex-col items-end gap-1.5 max-w-full min-w-0">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={0}
+              size="sm"
+              value={log}
+              onValueChange={(v) => v && setLog(v as MemoryLogName)}
+              aria-label={t('memory.log')}
+              className="flex-wrap justify-start max-w-full min-w-0"
+            >
+              {LOGS.map((l) => (
+                <ToggleGroupItem key={l} value={l}>
+                  {t(`memory.log.${l}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={0}
+              size="sm"
+              value={String(tail)}
+              onValueChange={(v) => v && setTail(Number(v))}
+              aria-label={t('memory.window')}
+              className="flex-wrap justify-start max-w-full min-w-0"
+            >
+              {[50, 100, 200, 500, 1000].map((n) => (
+                <ToggleGroupItem key={n} value={String(n)}>
+                  {n}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={archives}
+              onClick={() => setArchives((v) => !v)}
+            >
+              {t('memory.includeArchives')}
+            </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <ListSkeleton />
+          ) : error ? (
+            <ErrorBox error={error} onRetry={reload} />
+          ) : entries.length === 0 ? (
+            <EmptyBox hint={t('memory.emptyHint')}>{t('memory.empty')}</EmptyBox>
+          ) : goalsView ? (
+            <GoalsTable entries={entries} locale={locale} />
+          ) : (
+            <EntriesTable log={log} entries={entries} locale={locale} />
+          )}
+          <MalformedNote
+            count={malformed.length}
+            details={malformed
+              .map(malformedDetail)
+              }
+          />
+        </CardContent>
+      </Card>
+      <NotesPanel />
+    </div>
+  );
+}
+
+// Read-only notes panel (f1-inbox-notes): the proven note store's read half
+// inside the Memory view, so notes are visible without adding a 19th nav
+// entry. Search is debounced; the API does the matching (title/body/tags).
+const NOTES_SEARCH_DEBOUNCE_MS = 250;
+
+function NotesPanel() {
+  const t = useT();
+  const locale = useLocale();
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const id = setTimeout(
+      () => setDebounced(query.trim()), NOTES_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [query]);
+  const { data, loading, error, reload } = useApi(
+    () => api.notes(debounced === '' ? undefined : debounced),
+    [debounced],
+    `notes:${debounced}`,
+  );
+  const notes = data?.notes ?? [];
+  const malformed = data?.malformed ?? [];
+  const filtered = debounced !== '';
+  return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <CardTitle>{t('memory.title')}</CardTitle>
+            <CardTitle>{t('notes.title')}</CardTitle>
             <CardDescription>
-              {entries.length} {t('memory.entries')}
-              {' · '}{t('memory.windowLines')} {data?.tail ?? tail}
+              {notes.length} {t('notes.entries')}
               {data?.truncated ? t('common.truncatedByApi') : ''}
             </CardDescription>
           </div>
-          <div className="flex flex-wrap flex-col items-end gap-1.5 max-w-full min-w-0">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            spacing={0}
-            size="sm"
-            value={log}
-            onValueChange={(v) => v && setLog(v as MemoryLogName)}
-            aria-label={t('memory.log')}
-            className="flex-wrap justify-start max-w-full min-w-0"
-          >
-            {LOGS.map((l) => (
-              <ToggleGroupItem key={l} value={l}>
-                {t(`memory.log.${l}`)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            spacing={0}
-            size="sm"
-            value={String(tail)}
-            onValueChange={(v) => v && setTail(Number(v))}
-            aria-label={t('memory.window')}
-            className="flex-wrap justify-start max-w-full min-w-0"
-          >
-            {[50, 100, 200, 500, 1000].map((n) => (
-              <ToggleGroupItem key={n} value={String(n)}>
-                {n}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-pressed={archives}
-            onClick={() => setArchives((v) => !v)}
-          >
-            {t('memory.includeArchives')}
-          </Button>
+          <div className="w-full min-w-0 sm:w-72">
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('notes.searchPlaceholder')}
+              aria-label={t('notes.search')}
+            />
           </div>
         </div>
       </CardHeader>
       <CardContent>
         {loading ? (
-          <ListSkeleton />
+          <ListSkeleton rows={3} />
         ) : error ? (
           <ErrorBox error={error} onRetry={reload} />
-        ) : entries.length === 0 ? (
-          <EmptyBox hint={t('memory.emptyHint')}>{t('memory.empty')}</EmptyBox>
-        ) : goalsView ? (
-          <GoalsTable entries={entries} locale={locale} />
+        ) : notes.length === 0 ? (
+          <EmptyBox
+            announce={filtered}
+            hint={filtered ? t('notes.noMatchHint') : t('notes.emptyHint')}
+          >
+            {filtered ? t('notes.noMatch') : t('notes.empty')}
+          </EmptyBox>
         ) : (
-          <EntriesTable log={log} entries={entries} locale={locale} />
+          <ul className="space-y-2">
+            {notes.map((note) => (
+              <li key={note.id} className="rounded-lg border p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium break-words">{note.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {fmtDateTime(note.createdAt, locale)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span
+                      className="font-mono text-xs text-muted-foreground"
+                      title={note.id}
+                    >
+                      {note.id.slice(0, 8)}
+                    </span>
+                    <CopyValue value={note.id} objectLabel={t('notes.id')} />
+                  </div>
+                </div>
+                <p className="mt-2 line-clamp-3 text-sm whitespace-pre-wrap break-words text-muted-foreground">
+                  {note.body}
+                </p>
+                {note.bodyTruncated ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('notes.bodyTruncated')}
+                  </p>
+                ) : null}
+                <TagBadges tags={note.tags} className="mt-2" />
+              </li>
+            ))}
+          </ul>
         )}
         <MalformedNote
           count={malformed.length}
-          details={malformed
-            .map(malformedDetail)
-            }
+          details={malformed.map(malformedDetail)}
         />
       </CardContent>
     </Card>

@@ -40,6 +40,7 @@ import {
 } from '../../core/journal.mjs';
 import { bindWorkspace, getWorkspace } from '../../core/workspaces.mjs';
 import { createCaptureStore } from '../../core/captures.mjs';
+import { createNoteStore } from '../../core/notes.mjs';
 import { classifyWork } from '../../core/methodology-data.mjs';
 import { getSession, sessionsDirAbs } from '../../core/sessions.mjs';
 import { getApproval } from '../../core/approvals.mjs';
@@ -527,6 +528,20 @@ export function createApiQueries(ctx, options = {}) {
       });
     }
     return captureStore;
+  };
+  // Notes are the owned-record sibling of captures: the same all-areas
+  // workspace binding, the same proven-read store. The API only ever calls
+  // its read half (list/search); creation stays with the CLI/MCP.
+  let noteStore = null;
+  const notesOrThrow = () => {
+    if (!noteStore) {
+      const wsRecord = getWorkspace(ctx);
+      noteStore = createNoteStore(ctx, {
+        areaIds: wsRecord.areas.map((area) => area.id),
+        origin: 'api-viewer',
+      });
+    }
+    return noteStore;
   };
 
   // Scan cache (549): repeated viewer polls of the same endpoint reuse
@@ -1366,6 +1381,44 @@ export function createApiQueries(ctx, options = {}) {
       }, limit, offset, UUID_RE,
       { sortKey: (c) => c.record?.capturedAt, order });
     return { captures: items, malformed, truncated, scanTruncated };
+  }
+
+  // `GET /api/notes?q=&limit=`: the project's proven notes, newest first,
+  // through the same core reader the CLI uses (createNoteStore). `q` keeps
+  // the core's case-insensitive title/body/tag match; a blank query is a
+  // malformed parameter, never a silent full list. `limit` bounds the page
+  // (default 200, max 500) and `truncated` declares the cut. The body is
+  // capped like artifact bodies (maxBodyChars) with `bodyTruncated` as the
+  // sole truncation signal; malformed entries are surfaced, never dropped.
+  // Read-only: no note is created, updated or adopted here.
+  function notes(url) {
+    const q = url.searchParams.get('q');
+    if (q !== null && q.trim() === '') {
+      throw err('INVALID_QUERY', 'q must be a nonblank search string');
+    }
+    const limit = boundedInt(url.searchParams.get('limit'),
+      LIMITS.defaultListLimit,
+      { min: 1, max: LIMITS.maxListLimit, label: 'limit' });
+    const store = notesOrThrow();
+    const { notes: listed, malformed } = q === null
+      ? store.list() : store.search(q);
+    const page = listed.slice(0, limit);
+    return {
+      notes: page.map(({ record, ownership }) => {
+        const body = truncateString(record.body, LIMITS.maxBodyChars);
+        return {
+          id: record.id,
+          title: record.title,
+          body: body.value,
+          bodyTruncated: body.truncated,
+          tags: [...record.tags],
+          createdAt: record.createdAt,
+          scope: { areaIds: [...ownership.scope.areaIds] },
+        };
+      }),
+      malformed: redactMalformedEntries(malformed),
+      truncated: listed.length > page.length,
+    };
   }
 
   function memory(url) {
@@ -2354,7 +2407,7 @@ export function createApiQueries(ctx, options = {}) {
     planStatus: planStatusDetail,
     planDocs, planDoc, artifactDocs, artifactDoc,
     artifacts, artifact, journalOperations, journalOperation, journalPending,
-    journalSnapshot, captures,
+    journalSnapshot, captures, notes,
     memory, goals, goal: (id) => goalRollup(ctx, id), metrics, reports,
     report,
     sessions, session, approvals, approval, catalog, catalogDoc,
