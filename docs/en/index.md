@@ -93,6 +93,8 @@ work and recovery when something is left halfway.
   from ECC's root documents, with SHA-pinned provenance, no executable
   content, no other product's rules and a warning against stacking
   installers.
+- [Project MCPs](mcp.md) - own server with profiles, external MCPs declared
+  by the owner and diagnostics without auto-installing.
 
 ## Contributor
 

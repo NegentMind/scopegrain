@@ -85,6 +85,8 @@ tareas y recuperación cuando algo queda a medias.
   adaptadas de los documentos raíz de ECC, con procedencia fijada por SHA,
   sin contenido ejecutable ni reglas de otro producto y con aviso de
   no-apilado de instaladores.
+- [MCPs del proyecto](mcp.md) — servidor propio con perfiles, MCPs externos
+  declarados por el owner y diagnóstico sin auto-instalar.
 
 ## Contribuidor
 
