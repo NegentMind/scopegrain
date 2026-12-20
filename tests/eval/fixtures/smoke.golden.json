@@ -740,7 +740,7 @@
           "summary": {
             "generatedAt": "<TS>",
             "files": 3,
-            "bytes": 5708,
+            "bytes": 5702,
             "lines": 135,
             "languages": 2,
             "filesTruncated": false,
@@ -1313,5 +1313,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "143ac80a1e42149adc0962e34f5ce9c8ed8044852bbbd0d221349733ff6bc90c"
+  "storeHash": "deb500c13e227d4bbea6b0ede5422250eb7dccd181e6be85372ea1f6a0d33c14"
 }

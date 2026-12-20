@@ -14,7 +14,7 @@ the user-owned knowledge file, task state, recent worklog entries, open goals
 and pending journal events.
 
 `{{configPath}}`'s directory may hold a `context.md` file. It is the user's
-persistent session knowledge (like AGENTS.md but harness-owned): read it every
+persistent session knowledge (like AGENTS.md but user-owned): read it every
 session, do not edit it without asking the owner.
 
 ## Language
