@@ -1,4 +1,4 @@
-<!-- translated-from: docs/verification.md @ 2026-12-17 -->
+<!-- translated-from: docs/verification.md @ 2026-12-20 -->
 # Verification
 
 > English translation of the canonical Spanish document
@@ -16,7 +16,7 @@ that local evidence into a remote gate.
 | Local check | Copied result | Honest limit |
 | --- | --- | --- |
 | Local Node suite (canonical run) | `npm test` finished with exit 0: **3401 tests, 3399 pass, 0 fail, 0 cancelled, 2 skipped** in **847 s** (2026-12-20) | Bounded parallel run (`--test-concurrency=4`) over `tests/*.test.mjs`; the 2 skips are POSIX gate wrappers that do not execute on win32. It excludes the viewer lane (398/398 separately, `npm --prefix viewer test`) and `tests/eval/` (golden 3/3 separately). Known flake: `api-scan-cache` is load-sensitive (fails on a saturated machine, passes isolated 4/4); declared, not hidden |
-| Lint and typecheck | `npm run lint:core`: **10 errors**, all pre-existing in `src/hosts/native.mjs` and `gate-proposal.mjs`; `npm run typecheck:core`: fails with pre-existing errors in `src/hosts/*` and `catalog.mjs` | No lint/TS error originates in this batch's new files; the base tree already failed (declared by the tasks that touched it). The viewer typecheck (`npm --prefix viewer run typecheck`) is clean |
+| Lint and typecheck | `npm run lint:core`: **10 errors**, all pre-existing in `src/hosts/native.mjs` and `gate-proposal.mjs`; `npm run typecheck:core`: fails with pre-existing errors in `src/hosts/*` and `catalog.mjs` | No lint/TS error originates in this batch's new files; the base tree already failed (declared by the tasks that touched it). The viewer typecheck and lint (`npm --prefix viewer run typecheck`, `npm --prefix viewer run lint`) are clean |
 | Local `doctor` | summary **41 ok / 11 warnings / 0 failures** (2026-12-20) | Local state after `update --reconcile`; residual warnings declared (minor docs drift `journal siem`, informational AgentShield note, historical evidence and reviews, pending Claude host fragments). This is one machine's health, not portable certification |
 | Scripted quickstart E2E | `elapsedMs` **8170** (**8.17 s**), init applied, Devin/OpenCode hook-gates installed (2 files per host) and final task in `CLOSE` revision 6 | Scripted measurement in a disposable fixture; neither human onboarding time nor external validation |
 | Paired benchmark v1 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (30 pairs), saturated 30/30 in both arms**; no published claim | Saturation cannot discriminate outcome quality. The Devin executors remain blocked (API credential absent, CLI without `--confirm-spend`). Raw record in `eval/benchmarks/v1/results.json` |
@@ -562,8 +562,9 @@ describes event 2004 and its diagnostic limits.
 
 The script's filtered regression failed before changing it, as recorded
 in `.scopegrain/verification/scopegrain-foundation-concurrency-red-1794255277.log`;
-that filter is not a complete suite. The current script is
-`node --test --test-concurrency=1 tests/*.test.mjs`.
+that filter is not a complete suite. The suite's default script today is
+`node --test --test-concurrency=4 tests/*.test.mjs` (`test:serial` keeps the
+serial variant with `--test-concurrency=1`).
 
 The serial full foundation run took approximately 19 minutes and 13
 seconds. The `test` job of the manual workflow reserves 180 minutes after

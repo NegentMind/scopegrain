@@ -12,7 +12,7 @@ evidencia local en un gate remoto.
 | Comprobacion local | Resultado copiado | Limite honesto |
 | --- | --- | --- |
 | Suite Node local (corrida canonica) | `npm test` termino con exit 0: **3401 tests, 3399 pass, 0 fail, 0 cancelled, 2 skipped** en **847 s** (2026-12-20) | Ejecucion paralela acotada (`--test-concurrency=4`) sobre `tests/*.test.mjs`; los 2 skips son wrappers POSIX del gate que no se ejecutan en win32. No incluye el carril del viewer (398/398 aparte, `npm --prefix viewer test`) ni `tests/eval/` (golden 3/3 aparte). Flake conocido: `api-scan-cache` es sensible a carga (fallo con la maquina saturada, pasa aislado 4/4); no se tapa, se declara |
-| Lint y typecheck | `npm run lint:core`: **10 errores**, todos en `src/hosts/native.mjs` y `gate-proposal.mjs` preexistentes; `npm run typecheck:core`: falla con errores preexistentes en `src/hosts/*` y `catalog.mjs` | Ningun error de lint/TS se origina en ficheros nuevos de esta tanda; el arbol base ya fallaba (declarado por las tareas que lo tocaron). El typecheck del viewer (`npm --prefix viewer run typecheck`) esta limpio |
+| Lint y typecheck | `npm run lint:core`: **10 errores**, todos en `src/hosts/native.mjs` y `gate-proposal.mjs` preexistentes; `npm run typecheck:core`: falla con errores preexistentes en `src/hosts/*` y `catalog.mjs` | Ningun error de lint/TS se origina en ficheros nuevos de esta tanda; el arbol base ya fallaba (declarado por las tareas que lo tocaron). El typecheck y el lint del viewer (`npm --prefix viewer run typecheck`, `npm --prefix viewer run lint`) estan limpios |
 | `doctor` local | resumen **41 ok / 11 warnings / 0 failures** (2026-12-20) | Estado local tras `update --reconcile`; warnings residuales declarados (drift documental menor `journal siem`, aviso informativo de AgentShield, evidencia y revisiones historicas, hosts Claude pendientes). Es salud de una maquina concreta, no certificacion portable |
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
 | Benchmark pareado v1 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (30 pares), saturado 30/30 en ambos brazos**; sin claim publicado | La saturacion no discrimina calidad de resultado. Los executors Devin siguen bloqueados (API sin credencial y CLI sin `--confirm-spend`). Crudo en `eval/benchmarks/v1/results.json` |
@@ -574,8 +574,9 @@ describe el evento 2004 y sus limites de diagnostico.
 
 La regresion filtrada del script fallo antes de cambiarlo, como se registra en
 `.scopegrain/verification/scopegrain-foundation-concurrency-red-1794255277.log`;
-ese filtro no es una suite completa. El script actual es
-`node --test --test-concurrency=1 tests/*.test.mjs`.
+ese filtro no es una suite completa. El script por defecto de la suite es hoy
+`node --test --test-concurrency=4 tests/*.test.mjs` (`test:serial` conserva la
+variante serial con `--test-concurrency=1`).
 
 La ejecucion integral serial de foundation duro aproximadamente 19 minutos
 y 13 segundos.

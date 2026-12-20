@@ -151,7 +151,13 @@ test('every served route has a client and PUT routes have a PUT client', () => {
     const route = routes.find((r) => callMatchesRoute(call, r));
     assert.ok(route?.put,
       `viewer PUTs ${call.raw} but the matched route declares no PUT handler`);
+    // The viewer is read-only: even a route that accepts a PUT must never
+    // be written from the viewer client.
+    assert.ok(!SERVER_ONLY_ROUTES.has(route.pattern.join('/')),
+      `viewer PUTs ${call.raw}, a server-only write surface`);
   }
+  // Hard invariant of the read-only viewer: no client call is a PUT at all.
+  assert.deepEqual(calls.filter((c) => c.put).map((c) => c.raw), []);
 });
 
 async function serve(dir) {
