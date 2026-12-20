@@ -1,4 +1,4 @@
-<!-- translated-from: docs/cli-reference.md @ 2026-12-18 -->
+<!-- translated-from: docs/cli-reference.md @ 2026-12-20 -->
 # CLI surface reference
 
 > English translation of the canonical Spanish document
@@ -57,7 +57,7 @@ own section keep that section in this document.
 | `task disposition` | [task-workflow](../task-workflow.md) |
 | `task note` | [task-workflow](../task-workflow.md) |
 | `task step` | [task-workflow](../task-workflow.md) |
-| `task transition` | [task-workflow](../task-workflow.md) |
+| `task transition` | [task-workflow](../task-workflow.md) · daily walkthrough and `--evidence` format: [daily-task-flow](../daily-task-flow.md) |
 | `specification create` | [record-ownership](../record-ownership.md) |
 | `specification show` | [record-ownership](../record-ownership.md) |
 | `design create` | [record-ownership](../record-ownership.md) |
