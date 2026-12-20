@@ -285,6 +285,12 @@ function EntriesTable({
               <TableHead className="w-24">{t('memory.outcome')}</TableHead>
               <TableHead>{t('memory.skills')}</TableHead>
             </>
+          ) : log === 'progress' ? (
+            <>
+              <TableHead className="w-28">{t('memory.task')}</TableHead>
+              <TableHead className="w-24">{t('memory.outcome')}</TableHead>
+              <TableHead>{t('memory.detail')}</TableHead>
+            </>
           ) : (
             <>
               <TableHead className="w-32">{t('memory.action')}</TableHead>
@@ -332,6 +338,32 @@ function EntriesTable({
                   {Array.isArray(e.skills)
                     ? (e.skills as unknown[]).join(', ')
                     : str(e.detail) ?? ''}
+                </TableCell>
+              </>
+            ) : log === 'progress' ? (
+              <>
+                <TableCell
+                  className="font-mono text-xs"
+                  title={str(e.taskId) ?? undefined}
+                >
+                  {(str(e.taskId) ?? '').slice(0, 8)}
+                </TableCell>
+                <TableCell>
+                  {str(e.result) ? (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        str(e.result) === 'approve'
+                          ? toneClasses('ok').badge
+                          : toneClasses('neutral').badge,
+                      )}
+                    >
+                      {str(e.result)}
+                    </Badge>
+                  ) : null}
+                </TableCell>
+                <TableCell className="text-sm">
+                  {str(e.summary) ?? str(e.title) ?? ''}
                 </TableCell>
               </>
             ) : (

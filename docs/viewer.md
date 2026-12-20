@@ -310,7 +310,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): n
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
 | **Artefactos (`Artifacts`)** | Pestanas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Propuestas (`Proposals`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
-| **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
+| **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas: en `progress` cada fila muestra la tarea, el outcome archivado al CLOSE (`approve` u otro veredicto) y el resumen, y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
 | **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
 | **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |

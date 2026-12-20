@@ -77,6 +77,35 @@ describe('MemoryView log toggle group', () => {
     ).toEqual(['50', '100', '200', '500', '1000']);
   });
 
+  // f1-progress-activity: a CLOSE archives {taskId,title,result,summary} in
+  // the progress worklog; the table surfaces the outcome, not just the text.
+  it('renders the progress log with the CLOSE outcome and summary', async () => {
+    vi.spyOn(api, 'memory').mockImplementation(async (log) => ({
+      log,
+      entries: log === 'progress'
+        ? [{
+            at: '2026-12-20T18:43:54.679Z',
+            taskId: '7540aace-0032-4311-86c4-ca8a80824f40',
+            title: 'Inbox de ideas y notas',
+            result: 'approve',
+            summary: 'Capturas y notas con busqueda en el viewer',
+          }]
+        : [],
+      malformed: [],
+    }));
+    const user = userEvent.setup();
+    render(<MemoryView />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Progress' }));
+
+    expect(await screen.findByText('approve')).toBeInTheDocument();
+    expect(screen.getByText('Capturas y notas con busqueda en el viewer'))
+      .toBeInTheDocument();
+    expect(screen.getByText('7540aace')).toBeInTheDocument();
+    expect(screen.getByText('7540aace')).toHaveAttribute(
+      'title', '7540aace-0032-4311-86c4-ca8a80824f40');
+  });
+
   // BC-VI-006: malformed details render defensively — `file: code` when the
   // (enriched) payload carries file + code, the raw line otherwise; zero
   // valid entries plus malformed still shows the honest empty box.
