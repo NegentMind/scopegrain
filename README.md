@@ -178,7 +178,7 @@ native integrations are activated.
   tools stay outside the gate, and reads stay ungated by design.
 <!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local, read-only web dashboard (`scopegrain view`,
-  19 views, EN/ES) and a 51-tool MCP server keep human operators and agents
+  19 views, EN/ES) and a 56-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
 

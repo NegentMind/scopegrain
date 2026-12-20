@@ -16,7 +16,7 @@
 - **Record and memory**: captures and notes, memory worklogs, rule proposals with human approval, progress and activity.
 - **Catalog**: harness resources, selection profiles (`minimal/core/full`), SHA-pinned mountable packs.
 - **Supported hosts**: Devin, OpenCode and Antigravity (App/CLI). Any other host is experimental.
-- **MCP**: own server with a `core` profile (20 of the 51, including the discovery meta-tool) and the full profile (51, without it).
+- **MCP**: own server with a `core` profile (20 of the 56, including the discovery meta-tool) and the full profile (56, without it).
 - **Viewer**: local, read-only, 18 views, Spanish or English, grouped Today/Log/System.
 - **Verifications**: `doctor`, the repo suites, edit+exec hook gates where the host has a wired surface.
 

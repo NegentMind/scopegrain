@@ -56,6 +56,10 @@ import {
   applyMigration, createMigration, inspectMigration,
   prepareMigrationApply, prepareMigrationCreate,
 } from '../core/migrations.mjs';
+import {
+  applyRegisterTool, applyRemoveTool, discoverTools, listTools,
+  prepareRegisterTool, prepareRemoveTool, showTool,
+} from '../core/tools-registry.mjs';
 
 const PROTOCOL_NOTE = 'stdout is reserved for MCP protocol; logs go to stderr';
 
@@ -128,7 +132,7 @@ export const CORE_TOOL_NAMES = [
 ];
 const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
 // Progressive-disclosure meta-tool (task 753), advertised only in the
-// core profile (full keeps the exact 51-tool contract). See the
+// core profile (full keeps the exact 56-tool contract). See the
 // discovery descriptor in createMCPTools and createMCPServer.
 export const DISCOVERY_TOOL_NAME = 'scopegrain_find_tool';
 
@@ -355,7 +359,7 @@ async function toolInputSchemaJson(z, tool) {
 // WRITE_DISABLED refusal before any backend call; read tools are untouched.
 // Default (stdio and direct handler probes) keeps writes enabled, so the
 // stdio transport's behavior is unchanged. `profile` selects the advertised
-// tool set ('full' = all 51, the default; 'core' = CORE_TOOL_NAMES plus the
+// tool set ('full' = all 56, the default; 'core' = CORE_TOOL_NAMES plus the
 // scopegrain_find_tool discovery meta-tool); descriptors for direct callers
 // are filtered the same way, and `activateTool` (server-bound) lets the
 // meta-tool enable a pending tool in the live session.
@@ -462,6 +466,23 @@ export function createMCPTools(ctx, z,
       durationMs: z.record(z.unknown()),
       skillOutcomes: z.record(z.unknown()),
       malformed: z.array(z.record(z.unknown())),
+    }).passthrough(),
+    scopegrain_tools_list: z.object({
+      store: z.string(), tools: z.array(z.record(z.unknown())),
+    }).passthrough(),
+    scopegrain_tools_show: z.object({
+      store: z.string(), tool: z.record(z.unknown()),
+      entryStatus: z.record(z.unknown()),
+    }).passthrough(),
+    scopegrain_tools_register: z.object({
+      tool: z.record(z.unknown()),
+    }).passthrough(),
+    scopegrain_tools_remove: z.object({
+      tool: z.record(z.unknown()), removed: z.boolean().optional(),
+    }).passthrough(),
+    scopegrain_tools_discover: z.object({
+      store: z.string(), unregistered: z.array(z.record(z.unknown())),
+      changed: z.array(z.record(z.unknown())),
     }).passthrough(),
   };
   const allAreasBinding = () => {
@@ -1506,6 +1527,78 @@ export function createMCPTools(ctx, z,
       },
       handler: wrap(async () => taskMetrics(ctx)),
     },
+    // Project tools registry (f2-tools-registry): list/show/discover are
+    // reads; register/remove follow the preview -> apply:true discipline and
+    // are gated by allowWrite like every other WRITE_LOCAL tool. The hash is
+    // always derived from the real entry file, never supplied by the caller.
+    {
+      name: 'scopegrain_tools_list',
+      config: {
+        title: 'List Project Tools',
+        description: 'List the project tools registry (name, purpose, entry, pinned sha256)',
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async () => listTools(ctx)),
+    },
+    {
+      name: 'scopegrain_tools_show',
+      config: {
+        title: 'Show Project Tool',
+        description: 'Show one registered project tool by id or name with its live entry hash status',
+        inputSchema: {
+          idOrName: z.string().max(MAX_ARG_CHARS).describe('tool UUID or slug'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async ({ idOrName }) => showTool(ctx, idOrName)),
+    },
+    {
+      name: 'scopegrain_tools_register',
+      config: {
+        title: 'Register Project Tool',
+        description: 'Register a project tool by entry file; the sha256 is derived from the real file. Dry-run unless apply:true',
+        inputSchema: {
+          name: z.string().max(MAX_ARG_CHARS).describe('unique lowercase slug'),
+          purpose: z.string().max(MAX_ARG_CHARS),
+          entry: z.string().max(MAX_ARG_CHARS)
+            .describe('project-relative entry file'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = { name: a.name, purpose: a.purpose, entry: a.entry };
+        return a.apply === true
+          ? applyRegisterTool(ctx, input)
+          : prepareRegisterTool(ctx, input);
+      }),
+    },
+    {
+      name: 'scopegrain_tools_remove',
+      config: {
+        title: 'Remove Project Tool',
+        description: 'Remove one registered project tool by id or name. Dry-run unless apply:true',
+        inputSchema: {
+          idOrName: z.string().max(MAX_ARG_CHARS).describe('tool UUID or slug'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => (a.apply === true
+        ? applyRemoveTool(ctx, a.idOrName)
+        : prepareRemoveTool(ctx, a.idOrName))),
+    },
+    {
+      name: 'scopegrain_tools_discover',
+      config: {
+        title: 'Discover Project Tools',
+        description: 'Scan scripts/ and the scratch scripts dir for executable candidates: unregistered entries and registered entries whose hash changed (read-only)',
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async () => discoverTools(ctx)),
+    },
     // Self-describing contract inventory (spec-kit parity). The handler
     // closes over the `tools` array itself, so the advertised inventory
     // can never drift from what the server actually registers.
@@ -1834,7 +1927,7 @@ export async function startMCPServer({ project, config, http: useHttp = false, a
 // Main guard: running `node src/mcp/server.mjs --project P [--config C]
 // [--tools core|full]` starts the server; importing does not. --tools
 // defaults to SCOPEGRAIN_MCP_TOOLS, then 'full' (installed clients keep
-// advertising all 51 tools unless they opt in).
+// advertising all 56 tools unless they opt in).
 const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);

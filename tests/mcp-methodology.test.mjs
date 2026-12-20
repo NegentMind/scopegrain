@@ -49,6 +49,11 @@ const NOTE_NAMES = [
   'scopegrain_note_create', 'scopegrain_note_get', 'scopegrain_note_list',
   'scopegrain_note_search', 'scopegrain_note_links',
 ];
+const TOOLS_REGISTRY_NAMES = [
+  'scopegrain_tools_list', 'scopegrain_tools_show',
+  'scopegrain_tools_register', 'scopegrain_tools_remove',
+  'scopegrain_tools_discover',
+];
 const WRITE_TOOLS = new Set([
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
@@ -58,6 +63,7 @@ const WRITE_TOOLS = new Set([
   'scopegrain_goal_create', 'scopegrain_goal_transition',
   'scopegrain_goal_update',
   'scopegrain_plan_update',
+  'scopegrain_tools_register', 'scopegrain_tools_remove',
 ]);
 // Stat-tuple snapshot: cheaper than byte reads and stricter for a
 // read-only assertion — a same-content rewrite still moves mtimeMs.
@@ -116,12 +122,13 @@ async function withWire(f, body) {
   }
 }
 function namesContract(tools) {
-  const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES];
-  assert.equal(tools.length, 51);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 51);
+  const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES,
+    ...TOOLS_REGISTRY_NAMES];
+  assert.equal(tools.length, 56);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 56);
   assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL].sort());
   assert.deepEqual(tools.filter((t) => !OLD_NAMES.includes(t.name)).map((t) => t.name).sort(),
-    [...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES].sort());
+    [...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES, ...TOOLS_REGISTRY_NAMES].sort());
   const DISCARD_TOOLS = new Set([
     'scopegrain_task_disposition', 'scopegrain_goal_transition',
   ]);
@@ -159,7 +166,7 @@ test('server import remains lazy and cannot implicitly start stdio', async () =>
   assert.equal(typeof mod.startMCPServer, 'function');
 });
 
-test('descriptors are exact51, additions carry lead-authored literal metadata', async () => {
+test('descriptors are exactly 56, additions carry lead-authored literal metadata', async () => {
   const f = formalFixture();
   try {
     const tools = await descriptors(f);

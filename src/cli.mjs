@@ -54,6 +54,7 @@ const cmdBackup = lazyCmd('./cli/lifecycle.mjs', 'cmdBackup');
 const cmdRestore = lazyCmd('./cli/lifecycle.mjs', 'cmdRestore');
 const cmdUninstall = lazyCmd('./cli/lifecycle.mjs', 'cmdUninstall');
 const cmdHelper = lazyCmd('./cli/lifecycle.mjs', 'cmdHelper');
+const cmdTools = lazyCmd('./cli/tools.mjs', 'cmdTools');
 const cmdHost = lazyCmd('./cli/lifecycle.mjs', 'cmdHost');
 const cmdAssess = lazyCmd('./cli/assess.mjs', 'cmdAssess');
 const cmdInvestigate = lazyCmd('./cli/assess.mjs', 'cmdInvestigate');
@@ -242,6 +243,11 @@ export const COMMANDS = {
   'host gate': COMMAND_SPECS['host gate'],
   'helper install': COMMAND_SPECS['helper install'],
   'helper list': COMMAND_SPECS['helper list'],
+  'tools list': COMMAND_SPECS['tools list'],
+  'tools show': COMMAND_SPECS['tools show'],
+  'tools register': COMMAND_SPECS['tools register'],
+  'tools remove': COMMAND_SPECS['tools remove'],
+  'tools discover': COMMAND_SPECS['tools discover'],
   'capture proposals': COMMAND_SPECS['capture proposals'],
   'capture review': COMMAND_SPECS['capture review'],
   'verify list': COMMAND_SPECS['verify list'],
@@ -281,6 +287,7 @@ const VALUE_FLAGS = new Set([
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',
+  '--entry', '--name', '--purpose',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -626,6 +633,8 @@ export async function run(argv, io) {
       result = await cmdHost(cmdKey.slice(5), flags);
     } else if (cmdKey.startsWith('helper ')) {
       result = await cmdHelper(cmdKey.slice(7), flags);
+    } else if (cmdKey.startsWith('tools ')) {
+      result = await cmdTools(cmdKey.slice(6), rest, flags);
     } else if (cmdKey.startsWith('session ')) {
       result = await cmdSession(cmdKey.slice(8), rest, flags);
     } else if (cmdKey.startsWith('savepoint ')) {

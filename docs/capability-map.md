@@ -3,7 +3,7 @@
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.2.0`, catálogo `168` entradas (`manifest.json`
-v`0.1.31`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+v`0.1.32`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -19,8 +19,8 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 195 subcomandos registrados en 48 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 51 tools `scopegrain_*`: 31 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 14 de escritura (12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| CLI `bin/scopegrain.mjs` | 200 subcomandos registrados en 49 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| MCP `src/mcp/server.mjs` | 56 tools `scopegrain_*`: 34 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 16 de escritura (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 43 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
 | Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
 | Catálogo `resources/manifest.json` | 168 entradas + 36 aliases | Proyectable al proyecto |
@@ -203,9 +203,9 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->51<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->56<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
-### Read-only locales (<!-- GENERATED:mcp-readonly-count -->31<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Read-only locales (<!-- GENERATED:mcp-readonly-count -->34<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
 `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
@@ -213,7 +213,7 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 `memory_status`, `methodology_check`, `metrics`, `migration_get`, `note_get`, `note_links`,
 `note_list`, `note_search`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
 `resource_search`, `session_get`, `specification_get`, `status`, `task_link_suggest`,
-`task_suggest`, `workflow_packet`
+`task_suggest`, `tools_discover`, `tools_list`, `tools_show`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Read-only con backend (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
@@ -226,7 +226,7 @@ enrolado y envía datos al backend de memoria configurado:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (<!-- GENERATED:mcp-write-count -->14<!-- /GENERATED:mcp-write-count -->)
+### Escritura local (<!-- GENERATED:mcp-write-count -->16<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|
@@ -243,6 +243,8 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_migration_create` | Prepara un artefacto de migración formal-binding gobernado para una tarea legada pristine (dry-run por defecto; `apply: true` escribe el artefacto create-only) | `WRITE_LOCAL` |
 | `scopegrain_migration_apply` | Aplica la migración formal-binding preparada | `WRITE_LOCAL` |
 | `scopegrain_plan_update` | Parche de gobernanza sobre un plan owned probado: resuelve o declara blockings owner-decision y/o fija el `closeContract` (dry-run por defecto; `apply: true` commitea con CAS) | `WRITE_LOCAL` |
+| `scopegrain_tools_register` | Registra una herramienta del proyecto: el `sha256` se deriva del fichero de entrada real (dry-run por defecto; `apply: true` escribe el registro atómico) | `WRITE_LOCAL` |
+| `scopegrain_tools_remove` | Elimina una herramienta registrada por id o nombre (dry-run por defecto; `apply: true` escribe el registro atómico) | `WRITE_LOCAL` |
 
 Ver `resources/advanced/references/mcp-tools.md` para la clasificación canónica por tool.
 
@@ -348,7 +350,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers: `core/
 `advanced/` = 55 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
 traducciones fuera de ese conteo. Inventario por tipo: 44 skills · 26 rules · 21 commands ·
 15 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **168 entradas** + 36 aliases.
-`manifest.json` v`0.1.31` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`manifest.json` v`0.1.32` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que
