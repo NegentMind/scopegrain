@@ -13,7 +13,7 @@ Every task that reaches ACCEPT carries a **different-context review**: a workflo
 ```
 
 - `authorContext` must match the stored author exactly; `reviewerContext` must differ.
-- `mode: fresh` is the norm; `waiver` requires explicit owner, reference and reason and is recorded.
+- `mode: fresh` is the norm; `waived` requires explicit owner, reference and reason and is recorded.
 - The verdict belongs to the reviewer: the implementer never self-approves.
 
 `scopegrain doctor` includes an independence check (`review-independence`): it detects unregistered or legacy reviews, not whether the judgement was truly separate. Reviews predating the policy show as "legacy grandfathered".
@@ -29,18 +29,18 @@ scopegrain report save --project . --apply
 scopegrain report list --project . --tail 3
 ```
 
-`report save` writes `<timestamp>-status.json` with the doctor state (status and ok/warnings/failures summary). `report list --tail N` shows the most recent ones.
+`report save` writes `<timestamp>-status.json` with the doctor state (status and ok/warnings/failures summary). `report list --tail N` lists the folder's `.json` files in reverse name order: since the folder co-hosts other UUID-named artifacts (e.g. `f4-transition-verify.json`), filter `*-status.json` to see only the status reports.
 
 - They are local state (`.scopegrain/` is git-ignored): they do not travel with a clone.
 - They are evidence of a concrete run, **not a gate**: a report blocks nothing.
-- Research and audit reports live separately in `research/` with their own convention (`docs/research.md`).
+- Research and audit reports live separately in `.scopegrain/research/` with their own convention (`docs/research.md`).
 - A task's result report is linked from its verification evidence (`verify run` and the transition), not pasted into the record by hand.
 
 ## Common templates
 
 - Review request: `resources/core/prompts/review-request.md`.
 - Session recitation: `resources/core/prompts/session-recitation.md`.
-- Session handoff: `resources/core/prompts/session-handoff` (skill `session-handoff`).
+- Session handoff: `resources/core/skills/session-handoff/SKILL.md`.
 - Pilot reports: `docs/pilots/result-report-template.md`.
 
 ## Limits
