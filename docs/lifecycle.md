@@ -131,7 +131,7 @@ para `host activate --surface` o revision manual. El reporte
 `prepareBackup(ctx, {destination})` produce el manifiesto de exportacion:
 el archivo de config, sus archivos hermanos `discovery.json` y
 `catalog.json` (snapshot del catalogo) mas cada archivo regular bajo los
-siete `paths.*` declarados (incluye `state/` con `workspace.json`,
+trece `paths.*` declarados (incluye `state/` con `workspace.json`,
 `journal/` y los sidecars de ownership), menos las exclusiones del
 bundle plano descritas en el procedimiento de backup/restore del estado
 (claves privadas de integridad y cache regenerable, siempre reportadas

@@ -9,13 +9,18 @@ import {
   INIT_QUESTION_IDS, INIT_SESSION_MALFORMED, openInitSession,
   answer, status, finalize, discard, initSessionFileRel,
 } from '../src/core/init-session.mjs';
-import { validateAnswers, VERSIONING_KEYS } from '../src/core/config.mjs';
+import {
+  ALL_PATH_KEYS, validateAnswers, VERSIONING_KEYS,
+} from '../src/core/config.mjs';
 import {
   VALID_ANSWERS, cleanup, exists, makeTempDir, readJson, writeJson,
 } from './helpers.mjs';
 
 const STATE = '.scopegrain/state';
 const FILE_REL = `${STATE}/init-session.json`;
+// Full normalized path contract: the seven answers paths plus the
+// f2-folders defaults, exactly what the wizard offers.
+const FULL_PATHS = validateAnswers(VALID_ANSWERS).paths;
 
 function paths(dir, stateDir = STATE) {
   return { projectRoot: dir, stateDir };
@@ -31,8 +36,8 @@ function answerAll(session) {
   s = answer(s, 'locale', 'es').session;
   s = answer(s, 'hosts', ['claude', 'devin']).session;
   s = answer(s, 'methodology', 'organic-sdd').session;
-  for (const k of Object.keys(VALID_ANSWERS.paths)) {
-    s = answer(s, `paths.${k}`, VALID_ANSWERS.paths[k]).session;
+  for (const k of ALL_PATH_KEYS) {
+    s = answer(s, `paths.${k}`, FULL_PATHS[k]).session;
   }
   for (const k of VERSIONING_KEYS) {
     s = answer(s, `versioning.${k}`, false).session;
@@ -54,11 +59,13 @@ test('question set mirrors the interactive init order', () => {
     'name', 'locale', 'hosts', 'methodology',
     'paths.plans', 'paths.tasks', 'paths.reports', 'paths.research',
     'paths.decisions', 'paths.memory', 'paths.state',
+    'paths.reviews', 'paths.strategy', 'paths.avance', 'paths.specs',
+    'paths.wiki', 'paths.references',
     'versioning.plans', 'versioning.tasks', 'versioning.reports',
     'versioning.reviews', 'versioning.research', 'versioning.decisions',
     'versioning.memory', 'versioning.state',
   ]);
-  assert.equal(INIT_QUESTION_IDS.length, 19);
+  assert.equal(INIT_QUESTION_IDS.length, 25);
 });
 
 test('open creates a single session file under the project state dir', () => {
@@ -87,7 +94,7 @@ test('open creates a single session file under the project state dir', () => {
     const st = status(session);
     assert.equal(st.complete, false);
     assert.equal(st.answered.length, 0);
-    assert.equal(st.remaining.length, 19);
+    assert.equal(st.remaining.length, 25);
     assert.deepEqual(st.remaining[0], 'name');
   } finally { cleanup(dir); }
 });
@@ -209,7 +216,7 @@ test('out-of-order answering keeps cursor at the first unanswered question', () 
     const st = status(s);
     assert.deepEqual(st.answered, ['versioning.state']);
     assert.equal(st.remaining[0], 'name');
-    assert.equal(st.remaining.length, 18);
+    assert.equal(st.remaining.length, 24);
     s = answer(s, 'name', 'p').session;
     assert.equal(s.cursor, 1);
   } finally { cleanup(dir); }
@@ -254,7 +261,7 @@ test('finalize output is identical to a fresh full run and validates', () => {
       name: 'fixture-project',
       locale: 'es',
       hosts: ['claude', 'devin'],
-      paths: VALID_ANSWERS.paths,
+      paths: FULL_PATHS,
       versioning: {
         plans: false, tasks: false, reports: false, reviews: false,
         research: false, decisions: false, memory: false, state: false,
@@ -278,7 +285,7 @@ test('changed schema fingerprint reports stale + resumable, never adopts', () =>
     // Previously stored answers are still resumable under the current schema.
     assert.deepEqual(reopened.resumable, ['name', 'locale']);
     assert.deepEqual(reopened.dropped, []);
-    assert.equal(reopened.missing.length, 17);
+    assert.equal(reopened.missing.length, 23);
     assert.equal(reopened.missing[0], 'hosts');
   } finally { cleanup(dir); }
 });

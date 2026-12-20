@@ -22,7 +22,8 @@ import {
 
 const LEAVES = ['name', 'hosts', 'verification', 'versioning'];
 const PATH_KEYS = ['plans', 'tasks', 'reports', 'research', 'decisions',
-  'memory', 'state'];
+  'memory', 'state', 'reviews', 'strategy', 'avance', 'specs', 'wiki',
+  'references'];
 
 function baseConfig(dir, overrides = {}) {
   const discovery = inspectProject(dir);

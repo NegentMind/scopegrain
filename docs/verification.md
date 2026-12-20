@@ -915,7 +915,7 @@ fixture nuevo; no modificar silenciosamente una configuracion existente.
 
 Tambien se puede ejecutar `init` interactivo sobre el fixture (en una
 terminal real): pregunta nombre, idioma, anfitriones, ruta de config y las
-siete rutas y ocho preferencias de versionado; muestra el plan y solo
+trece rutas y ocho preferencias de versionado; muestra el plan y solo
 escribe tras `yes` explicito.
 
 ## Humo del MCP (opcional, con dependencias instaladas)

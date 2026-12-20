@@ -52,9 +52,11 @@ export function renderSpecification(title, data) {
   return renderFn(title, data);
 }
 
-// Kind -> destination under configured paths. reviews nest inside reports
-// per policy/onboarding-defaults.json (reviewSubdirectory). A Map lookup
-// keeps inherited object properties out of the kind set.
+// Kind -> destination under configured paths. Formal review artifacts nest
+// inside reports per policy/onboarding-defaults.json (reviewSubdirectory);
+// the separate paths.reviews workspace (f2-folders) holds loose review
+// documents and never redirects this formal store. A Map lookup keeps
+// inherited object properties out of the kind set.
 export function artifactDirRel(ctx, kind) {
   const p = ctx.config.paths;
   const dirs = new Map([

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/onboarding.md @ 2026-11-24 -->
+<!-- translated-from: docs/onboarding.md @ 2026-12-20 -->
 # Onboarding and customization
 
 > English translation of the canonical Spanish document
@@ -77,8 +77,9 @@ scopegrain config set --input user-defaults.json --apply
    - Interactive: the first question is the language (`locale`,
      `es`/`en`) and the wizard is bilingual — every later prompt is
      emitted in the chosen language. It asks for name, hosts,
-     methodology, config path, the seven artifact paths and eight
-     versioning decisions (including the reviews subcategory); shows
+     methodology, config path, the thirteen paths (seven artifact paths
+     plus six f2-folders workspace paths) and eight versioning
+     decisions (including the reviews subcategory); shows
      the complete file plan and asks for confirmation
      (`Create these files?` / `Crear estos archivos?`, default `no`).
      Answering `no` aborts with no writes: the wizard session the run

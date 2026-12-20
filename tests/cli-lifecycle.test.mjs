@@ -508,7 +508,7 @@ test('investigate reports suggestions; --save writes the record create-only', as
     assert.equal(dry.output.investigation.schemaVersion, 1);
     assert.equal(dry.output.investigation.harness.configured, true);
     assert.equal(
-      Object.keys(dry.output.investigation.harness.artifactDirs).length, 7);
+      Object.keys(dry.output.investigation.harness.artifactDirs).length, 13);
     assert.equal(dry.output.suggestions.name.value, 'probe-project');
 
     const saved = await call(

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/capability-map.md @ 2026-12-11 -->
+<!-- translated-from: docs/capability-map.md @ 2026-12-20 -->
 # Scopegrain — Complete capability map
 
 <!-- GENERATED:reference-state -->
@@ -378,14 +378,24 @@ communication.
 | `research` | `.scopegrain/research/` | research records |
 | `decisions` | `.scopegrain/decisions/` | `approvals/` |
 | `memory` | `.scopegrain/memory/` | JSONL worklogs, `archive/`, `captures/`, goals |
+| `reviews` | `.scopegrain/reviews/` | loose-document reviews workspace; formal review artifacts stay under `reports/reviews/` |
+| `strategy` | `.scopegrain/strategy/` | strategy documents |
+| `avance` | `.scopegrain/avance/` | progress documents |
+| `specs` | `.scopegrain/specs/` | loose-document specs workspace; formal spec artifacts stay under `plans/specs/` |
+| `wiki` | `.scopegrain/wiki/` | wiki documents |
+| `references` | `.scopegrain/library/references/` | reference documents (`.scopegrain/references/` is the catalog component tree and cannot be declared) |
 | config dir | `.scopegrain/` | config.json, instructions.md, discovery.json, catalog.json, installed resources, policy, context.md |
+
+The six f2-folders keys are optional on read: a config written before them
+loads with these defaults, without rewriting the file or moving anything on
+disk. `init` asks for and persists all thirteen explicitly.
 
 ## 11. Known debt and gaps (audit 2026-11-20, updated 2026-12-01)
 
 1. **Discovery / Structural index**: actionable items resolved — `structure scan|status|show|refresh` implemented (2026-11-21..22); `context` stays strictly read-only reporting `refreshPolicy: "explicit"`. Out of core by design: real AST/symbols (delegated to host), Deno/Makefile/Docker/devcontainer and CI workflow contents.
 2. ~~**Agentic research legacy**~~: resolved (2026-11-22) — `resources/core/commands/investigate.md` formalizes the 6-phase structured research workflow, all 5 legacy workflows in `provenance/legacy-inventory.json` map to portable canonical commands (`manifest.json` v`0.1.1`), and `examples/preset-yagni.json` provides the host-agnostic equivalent of legacy `ponytail` mode.
 3. ~~**`diffInvestigation`**~~: resolved — exposed as `investigate --diff` (2026-11-21) and embedded in `doctor`'s fingerprint warning.
-4. ~~**Doctor**~~: resolved (2026-11-22; inventory updated 2026-12-01) — in a healthy enrolled project, ~38 rows: 30 named families + 7 `paths.*` + conditional `journal-internals`, including `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (machine-local merge targets: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli`, `domain-packages` and `docs-cli-drift`; `upgrade` also appears on snapshot divergence. The final local evidence reported 38 `ok` checks, 2 summarized warnings and 0 failures; it is not a reproducible guarantee outside that machine.
+4. ~~**Doctor**~~: resolved (2026-11-22; inventory updated 2026-12-20) — in a healthy enrolled project, ~44 rows: 30 named families + 13 `paths.*` + conditional `journal-internals`, including `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (machine-local merge targets: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli`, `domain-packages` and `docs-cli-drift`; `upgrade` also appears on snapshot divergence. The final local evidence reported 38 `ok` checks, 2 summarized warnings and 0 failures; it is not a reproducible guarantee outside that machine.
 5. **Quantitative legacy guards**: partially resolved — `researchEscalation` enforced 2026-11-21 (3 `VERIFY→ACT` reworks without a `RESEARCH` visit block `→ACT`). Still open: iteration/duration budgets, WIP, and the "similar failures" half of escalation (requires hypotheses as a record field).
 6. ~~**Tests**~~: resolved (2026-11-22) — added `bootstrappedMiniCtx`, `test:smoke` and `test:fast` (node `--test-concurrency=2`), migrated unit suites and `methodology-fixtures.mjs`, and added parameterized `assertOwnedStoreContract` with zero adversarial coverage removed.
 7. **Init and global config**: resolved (2026-11-22) — global user config (`~/.config/scopegrain/config.json`, `config path|show|set`) for onboarding defaults only with strict workspace precedence; internal store layouts remain fixed by design.

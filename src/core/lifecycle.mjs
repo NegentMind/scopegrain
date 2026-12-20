@@ -17,7 +17,7 @@ import {
   resolveOperationalState, resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
-  configDirOf, loadConfig, PATH_KEYS, resolveConfigPath,
+  ALL_PATH_KEYS, configDirOf, loadConfig, resolveConfigPath,
 } from './config.mjs';
 import { applyPlan, buildInitPlan } from './bootstrap.mjs';
 import {
@@ -1053,7 +1053,7 @@ export function prepareBackup(ctx, options = {}) {
     ? 'catalog.json' : `${cfgDir}/catalog.json`;
   const dist = distributionBackupSources(ctx);
   const sources = [ctx.configPath, discoveryRel, catalogRel,
-    ...PATH_KEYS.map((key) => ctx.config.paths[key]),
+    ...ALL_PATH_KEYS.map((key) => ctx.config.paths[key]),
     ...dist.single, ...dist.trees];
   for (const src of sources) {
     if (isSameOrAncestor(destRel, src) || isSameOrAncestor(src, destRel)) {
@@ -1089,7 +1089,7 @@ export function prepareBackup(ctx, options = {}) {
   addEntry(discoveryRel);
   addEntry(catalogRel);
   const counter = { count: 0 };
-  for (const key of [...PATH_KEYS.map((k) => ctx.config.paths[k]),
+  for (const key of [...ALL_PATH_KEYS.map((k) => ctx.config.paths[k]),
     ...dist.trees]) {
     const files = [];
     walkTree(root, key, counter, files, issues);

@@ -105,7 +105,13 @@ createConfig(projectRoot, answers, discovery) produce:
     "research": ".scopegrain/research",
     "decisions": ".scopegrain/decisions",
     "memory": ".scopegrain/memory",
-    "state": ".scopegrain/state"
+    "state": ".scopegrain/state",
+    "reviews": ".scopegrain/reviews",
+    "strategy": ".scopegrain/strategy",
+    "avance": ".scopegrain/avance",
+    "specs": ".scopegrain/specs",
+    "wiki": ".scopegrain/wiki",
+    "references": ".scopegrain/library/references"
   },
   "verification": {"mode": "manual", "commands": []},
   "discovery": {"fingerprint": "", "stacks": [], "evidence": []}
@@ -115,6 +121,14 @@ createConfig(projectRoot, answers, discovery) produce:
 El ejemplo son propuestas, NO rutas aceptadas implicitamente. Los prompts
 interactivos deben preguntar por TODAS las categorias y la ruta de config.
 answers admite name, locale, hosts, paths y versioning opcional.
+paths exige las siete claves originales (plans, tasks, reports, research,
+decisions, memory, state) y admite seis claves de workspace posteriores
+(reviews, strategy, avance, specs, wiki, references): si faltan, se aplican
+los defaults de policy/onboarding-defaults.json en lectura y el archivo
+guardado NO se reescribe; init las pregunta y las persiste explicitamente.
+Nada se mueve ni se borra al anadir claves: los artefactos existentes en las
+rutas anteriores siguen leyendose y autoMoveExistingArtifacts /
+autoUntrackExistingFiles permanecen en false.
 Cuando versioning esta presente exige ocho booleanos: plans, tasks,
 reports, reviews, research, decisions, memory y state. Ausente equivale
 a false en todas las categorias para compatibilidad.
@@ -132,8 +146,16 @@ con POSIX Y win32 incluso al correr en otro sistema.
 No permitir .git, node_modules, legacy o .opencode como destinos.
 Comprobar lstat/realpath de todos los ancestros existentes y rechazar
 symlinks/junctions, incluso si apuntan dentro. Verificar contencion real.
-Las siete rutas no pueden ser iguales ni ancestros/descendientes entre si.
+Las rutas declaradas (siete originales mas las seis nuevas, con default o
+explicitas) no pueden ser iguales ni ancestros/descendientes entre si.
 No pueden colisionar con config, bootstrap ni archivos de los adaptadores.
+`paths.reviews` (default `.scopegrain/reviews`) es el workspace de
+revisiones en documentos sueltos; el store formal de artefactos review
+sigue en `<paths.reports>/<reviewSubdirectory>` (default
+`.scopegrain/reports/reviews`) y `versioning.reviews` lo gobierna. Son
+stores distintos con una relacion documentada, no dos fuentes de verdad
+para la misma ruta. `paths.references` no puede apuntar a
+`<configDir>/references`: ese arbol pertenece a la proyeccion del catalogo.
 El project root explicitamente elegido debe existir y ser directorio real.
 La comparacion portable es case-insensitive aun en POSIX. Rechazar segmentos
 con punto/espacio final, nombres de dispositivos Windows incluso con extension,
@@ -144,7 +166,7 @@ prohibido. La contencion real sigue usando rutas reales, no solo esta clave.
 
 CLI inspect --project PATH: solo stdout JSON.
 CLI init --project PATH [--config REL] [--answers FILE | --defaults] [--apply].
-Interactivo: preguntar nombre, idioma, hosts, config, siete rutas y ocho
+Interactivo: preguntar nombre, idioma, hosts, config, trece rutas y ocho
 preferencias de versionado; mostrar
 discovery y todos los destinos, luego confirmar. No preguntar por secretos.
 Con --answers: default dry-run; --apply autoriza crear, no reemplazar.

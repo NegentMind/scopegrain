@@ -13,7 +13,8 @@ import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited }
   from '../core/fsx.mjs';
 import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
 import {
-  KNOWN_HOSTS, PATH_KEYS, allFalseVersioning, defaultPathProposals,
+  ALL_PATH_KEYS, KNOWN_HOSTS, PATH_KEYS, allFalseVersioning,
+  defaultPathProposals,
   validateConfigObject,
 } from '../core/config.mjs';
 import { inspectProject } from './inspect.mjs';
@@ -829,7 +830,7 @@ export function investigateProject(projectRoot, options) {
     const artifactDirs = {};
     const paths = (config.paths && typeof config.paths === 'object'
       && !Array.isArray(config.paths)) ? config.paths : {};
-    for (const key of PATH_KEYS) {
+    for (const key of ALL_PATH_KEYS) {
       const raw = paths[key];
       if (typeof raw !== 'string' || raw.trim() === '') continue;
       const entry = { path: raw };
@@ -872,7 +873,7 @@ export function suggestAnswers(investigation) {
 
   const defaults = defaultPathProposals();
   const paths = {};
-  for (const key of PATH_KEYS) {
+  for (const key of ALL_PATH_KEYS) {
     paths[key] = proposal(defaults[key], 'default', []);
   }
 
@@ -1133,12 +1134,20 @@ export function validateResearchRecord(record) {
     throw invalidRecord('suggestions.paths must be an object');
   }
   for (const key of Object.keys(s.paths)) {
-    if (!PATH_KEYS.includes(key)) {
+    if (!ALL_PATH_KEYS.includes(key)) {
       throw invalidRecord(`suggestions.paths contains unknown key '${key}'`);
     }
   }
+  // The original seven stay required; f2-folders keys are accepted when
+  // present so records written before and after the extension both
+  // validate.
   for (const key of PATH_KEYS) {
     validateLeafProposal(s.paths[key], `suggestions.paths.${key}`);
+  }
+  for (const key of ALL_PATH_KEYS.filter((k) => !PATH_KEYS.includes(k))) {
+    if (s.paths[key] !== undefined) {
+      validateLeafProposal(s.paths[key], `suggestions.paths.${key}`);
+    }
   }
   if (!Array.isArray(s.unanswered)
       || !s.unanswered.every((x) => typeof x === 'string')) {

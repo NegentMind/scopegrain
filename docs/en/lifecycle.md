@@ -1,4 +1,4 @@
-<!-- translated-from: docs/lifecycle.md @ 2026-12-11 -->
+<!-- translated-from: docs/lifecycle.md @ 2026-12-20 -->
 # Product lifecycle
 
 > English translation of the canonical Spanish document
@@ -138,7 +138,7 @@ apply).
 
 `prepareBackup(ctx, {destination})` produces the export manifest: the
 config file, its sibling `discovery.json` and `catalog.json` (catalog
-snapshot) files, plus every regular file under the seven declared
+snapshot) files, plus every regular file under the thirteen declared
 `paths.*` (includes `state/` with `workspace.json`, `journal/` and the
 ownership sidecars), minus the plain-bundle exclusions described in the
 operational state backup/restore procedure (private integrity keys and

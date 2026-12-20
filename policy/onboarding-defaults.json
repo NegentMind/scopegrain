@@ -8,7 +8,13 @@
     "research": ".scopegrain/research",
     "decisions": ".scopegrain/decisions",
     "memory": ".scopegrain/memory",
-    "state": ".scopegrain/state"
+    "state": ".scopegrain/state",
+    "reviews": ".scopegrain/reviews",
+    "strategy": ".scopegrain/strategy",
+    "avance": ".scopegrain/avance",
+    "specs": ".scopegrain/specs",
+    "wiki": ".scopegrain/wiki",
+    "references": ".scopegrain/library/references"
   },
   "versioning": {
     "plans": false,

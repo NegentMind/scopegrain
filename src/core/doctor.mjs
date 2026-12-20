@@ -14,7 +14,7 @@ import {
   toCanonicalRelative,
 } from './paths.mjs';
 import { secretPatternTag } from './secret-patterns.mjs';
-import { PATH_KEYS, configDirOf } from './config.mjs';
+import { ALL_PATH_KEYS, configDirOf } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
 import { buildInitPlan, INSTALL_ROOT, resolveConfigSelection } from './bootstrap.mjs';
@@ -1248,7 +1248,7 @@ export function runDoctor(ctx, opts = {}) {
   }
   if (templatesOk) push('templates', true, 'required templates installed');
 
-  for (const key of PATH_KEYS) {
+  for (const key of ALL_PATH_KEYS) {
     const rel = config.paths[key];
     const abs = resolveInside(projectRoot, rel, `paths.${key}`);
     const s = statusOf(abs);

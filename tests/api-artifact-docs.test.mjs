@@ -9,7 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createApiServer } from '../src/api/server.mjs';
 import { artifactDirRel } from '../src/core/artifacts.mjs';
-import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
+import {
+  DEFAULT_ANSWERS, bootstrappedMiniCtx, cleanup,
+} from './helpers.mjs';
 
 const CONFIG_REL = '.scopegrain/config.json';
 
@@ -58,6 +60,31 @@ test('artifact-docs flags scan truncation with the real total', async () => {
     assert.equal(small.status, 200);
     assert.equal(small.body.truncated, false);
     assert.equal(small.body.total, small.body.docs.length);
+  } finally {
+    await srv.close();
+    cleanup(dir);
+  }
+});
+
+// f2-folders: the declared reviews workspace is scanned in addition to the
+// legacy flat dir inferred from paths.decisions. With the default config both
+// are `.scopegrain/reviews` (deduped, no behaviour change); with a custom
+// decisions path the declared dir would otherwise be missed.
+test('declared reviews workspace joins the artifact-doc dirs', async () => {
+  const { dir } = bootstrappedMiniCtx({
+    ...DEFAULT_ANSWERS,
+    paths: { ...DEFAULT_ANSWERS.paths, decisions: 'custom/decisions' },
+  });
+  const srv = await serve(dir);
+  try {
+    const reviewsDir = path.join(dir, '.scopegrain', 'reviews');
+    fs.mkdirSync(reviewsDir, { recursive: true });
+    fs.writeFileSync(path.join(reviewsDir, 'declared.md'), '# Declared\n', 'utf8');
+    const res = await srv.get('/api/artifact-docs?kind=review');
+    assert.equal(res.status, 200);
+    const doc = res.body.docs.find((d) => d.name === 'declared.md');
+    assert.ok(doc, JSON.stringify(res.body));
+    assert.equal(doc.dir, '.scopegrain/reviews');
   } finally {
     await srv.close();
     cleanup(dir);

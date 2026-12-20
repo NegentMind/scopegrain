@@ -900,6 +900,11 @@ export function createApiQueries(ctx, options = {}) {
   // predate the formal UUID-keyed artifact store. Listing is read-only;
   // registered artifacts still come from `artifacts()`/`artifact()`.
   const DOC_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,180}\.(md|markdown)$/;
+  // f2-folders declared workspace dirs that correspond to an artifact kind:
+  // they join the loose-document listing in addition to (never instead of)
+  // the canonical artifact dir and the legacy flat dirs, so pre-extension
+  // documents stay listed.
+  const KIND_DECLARED_PATH = { spec: 'specs', review: 'reviews' };
 
   function artifactDocDirs(kind) {
     if (!ARTIFACT_KINDS.includes(kind)) {
@@ -910,6 +915,17 @@ export function createApiQueries(ctx, options = {}) {
       ctx.config.paths.decisions.replaceAll('\\', '/'));
     for (const flat of [`${stateRoot}/${kind}`, `${stateRoot}/${kind}s`]) {
       if (!dirs.includes(flat)) dirs.push(flat);
+    }
+    // Appended last: with the default config it is already one of the
+    // legacy flat dirs, so the listing order is unchanged; with custom
+    // core paths it adds the declared workspace dir instead of dropping
+    // it.
+    const declaredKey = KIND_DECLARED_PATH[kind];
+    const declared = declaredKey === undefined
+      ? undefined : ctx.config.paths[declaredKey];
+    if (typeof declared === 'string' && declared !== ''
+        && !dirs.includes(declared)) {
+      dirs.push(declared);
     }
     return dirs;
   }

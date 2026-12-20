@@ -1,4 +1,4 @@
-<!-- translated-from: docs/semantic-discovery.md @ 2026-12-11 -->
+<!-- translated-from: docs/semantic-discovery.md @ 2026-12-20 -->
 # Bounded semantic investigation
 
 > English translation of the canonical Spanish document
@@ -66,8 +66,9 @@ signals:
 - **i18n:** locales/i18n/l10n directories, i18next.config.* and
   internationalization dependencies.
 
-With `{config}` it additionally probes the existence of the seven
-configured artifact paths (`harness.artifactDirs`); the config is
+With `{config}` it additionally probes the existence of the thirteen
+declared paths (`harness.artifactDirs`: the seven originals plus the six
+f2-folders workspace paths, with their read-time defaults); the config is
 never mutated nor are limits weakened. Options are closed objects:
 unknown keys produce `INVESTIGATION_INVALID_OPTIONS` and a non-object
 config `INVESTIGATION_INVALID_CONFIG`.

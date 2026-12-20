@@ -39,7 +39,7 @@ import {
   resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
-  DEFAULT_CONFIG_PATH, PATH_KEYS, VERSIONING_KEYS, validateAnswers,
+  ALL_PATH_KEYS, DEFAULT_CONFIG_PATH, VERSIONING_KEYS, validateAnswers,
   validateHosts, validateLocale, validateMethodologyMode,
 } from './config.mjs';
 import { loadLimits, loadOnboardingDefaults } from './policy.mjs';
@@ -52,7 +52,7 @@ export const INIT_SESSION_KIND = 'init-session';
 // for scalar fields; `paths.<key>` and `versioning.<key>` per nested flag.
 export const INIT_QUESTION_IDS = Object.freeze([
   'name', 'locale', 'hosts', 'methodology',
-  ...PATH_KEYS.map((k) => `paths.${k}`),
+  ...ALL_PATH_KEYS.map((k) => `paths.${k}`),
   ...VERSIONING_KEYS.map((k) => `versioning.${k}`),
 ]);
 const QUESTION_SET = new Set(INIT_QUESTION_IDS);
@@ -142,7 +142,7 @@ function validateAnswerValue(qid, value, answers = {}) {
   const dot = qid.indexOf('.');
   const head = qid.slice(0, dot);
   const key = qid.slice(dot + 1);
-  if (head === 'paths' && PATH_KEYS.includes(key)) {
+  if (head === 'paths' && ALL_PATH_KEYS.includes(key)) {
     const rel = assertDestination(value, `paths.${key}`);
     const entries = Object.entries(answers.paths ?? {})
       .filter(([k]) => k !== key);

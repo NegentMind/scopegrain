@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   DEFAULT_CONFIG_PATH, DEFAULT_PATH_PROPOSALS,
-  createConfig, loadConfig, resolveConfigPath,
+  createConfig, loadConfig, resolveConfigPath, validateAnswers,
 } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { applyPlan, buildInitPlan, prepareInit } from '../src/core/bootstrap.mjs';
@@ -36,7 +36,10 @@ function tree(root, prefix = '') {
 
 test('new defaults use .scopegrain for config and all artifact paths', () => {
   assert.equal(DEFAULT_CONFIG_PATH, '.scopegrain/config.json');
-  assert.deepEqual(DEFAULT_PATH_PROPOSALS, currentAnswers.paths);
+  // The proposals cover the full contract: the seven originals plus the
+  // f2-folders workspace keys.
+  const currentPaths = validateAnswers(currentAnswers).paths;
+  assert.deepEqual(DEFAULT_PATH_PROPOSALS, currentPaths);
   const dir = makeTempDir('foundation-default');
   try {
     assert.equal(resolveConfigPath(dir), DEFAULT_CONFIG_PATH);
@@ -53,7 +56,7 @@ test('new defaults use .scopegrain for config and all artifact paths', () => {
     applyPlan(dir, plan.files);
     assert.equal(loadConfig(dir).configPath, DEFAULT_CONFIG_PATH);
     assert.deepEqual(resolveContext({ project: dir }).config.paths,
-      currentAnswers.paths);
+      currentPaths);
   } finally { cleanup(dir); }
 });
 
@@ -108,7 +111,8 @@ test('config resolution has no fallback beyond the default path', () => {
     }
     writeJson(dir, 'custom/config.json', config);
     assert.equal(loadConfig(dir, 'custom\\config.json').configPath, 'custom/config.json');
-    assert.deepEqual(loadConfig(dir, 'custom/config.json').config.paths, VALID_ANSWERS.paths);
+    assert.deepEqual(loadConfig(dir, 'custom/config.json').config.paths,
+      validateAnswers(VALID_ANSWERS).paths);
   } finally { cleanup(dir); }
 });
 
@@ -156,8 +160,10 @@ test('non-directory ancestor is not silently skipped', () => {
   const dir = makeTempDir('foundation-ancestor-file');
   try {
     writeJson(dir, 'custom/config.json', createConfig(dir, { ...currentAnswers,
-      paths: Object.fromEntries(Object.keys(currentAnswers.paths)
-        .map((k) => [k, `custom/${k}`])) }, {}));
+      // references avoids <configDir>/references (catalog projection).
+      paths: Object.fromEntries(Object.keys(validateAnswers(currentAnswers).paths)
+        .map((k) => [k, k === 'references'
+          ? 'custom/library/references' : `custom/${k}`])) }, {}));
     writeFile(dir, '.scopegrain', 'not a directory');
     assert.throws(() => loadConfig(dir), (e) => e.code === 'FILE_ANCESTOR');
     assert.equal(loadConfig(dir, 'custom/config.json').configPath,

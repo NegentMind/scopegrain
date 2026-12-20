@@ -43,6 +43,15 @@ export const LOCALES = ['es', 'en'];
 export const PATH_KEYS = [
   'plans', 'tasks', 'reports', 'research', 'decisions', 'memory', 'state',
 ];
+// f2-folders: workspace folders added after the original seven. They are
+// OPTIONAL on read: a pre-extension config or answers file that omits them
+// keeps loading with the standard proposals in policy/onboarding-defaults
+// .json, and nothing is rewritten or moved on disk. Init flows ask for and
+// persist every key explicitly.
+export const PATH_KEYS_OPTIONAL = [
+  'reviews', 'strategy', 'avance', 'specs', 'wiki', 'references',
+];
+export const ALL_PATH_KEYS = [...PATH_KEYS, ...PATH_KEYS_OPTIONAL];
 
 // Versioning categories: the seven artifact paths plus nested reviews.
 export const VERSIONING_KEYS = [
@@ -61,7 +70,17 @@ export function resolveConfigPath(projectRoot, configPath) {
 // Proposal defaults come verbatim from policy/onboarding-defaults.json;
 // never accepted implicitly: every category is asked and stored explicitly.
 export function defaultPathProposals() {
-  return { ...loadOnboardingDefaults().paths };
+  const paths = { ...loadOnboardingDefaults().paths };
+  // Fail closed: every declared key needs an authored proposal, otherwise
+  // the wizard would silently offer undefined and validation would reject
+  // an answers file that omitted it.
+  for (const key of ALL_PATH_KEYS) {
+    if (typeof paths[key] !== 'string' || paths[key].trim() === '') {
+      throw err('POLICY_MALFORMED',
+        `onboarding defaults are missing paths.${key}`);
+    }
+  }
+  return paths;
 }
 export const DEFAULT_PATH_PROPOSALS = defaultPathProposals();
 
@@ -244,23 +263,30 @@ export function validateLocale(locale) {
   return locale;
 }
 
+// Normalizes the path contract. The original seven keys are required (their
+// absence stays INVALID_PATHS); the f2-folders keys default from authored
+// policy when absent, so a pre-extension config loads untouched. Every key,
+// declared or defaulted, goes through the same destination, containment and
+// non-overlap rules.
 export function validateArtifactPaths(paths) {
-  rejectUnknownKeys(paths, new Set(PATH_KEYS), 'paths');
+  rejectUnknownKeys(paths, new Set(ALL_PATH_KEYS), 'paths');
+  const proposals = defaultPathProposals();
   const out = {};
   const entries = [];
-  for (const key of PATH_KEYS) {
-    if (!(key in paths)) {
+  for (const key of ALL_PATH_KEYS) {
+    if (paths[key] === undefined && PATH_KEYS.includes(key)) {
       throw err('INVALID_PATHS', `paths is missing required key '${key}'`);
     }
-    out[key] = assertDestination(paths[key], `paths.${key}`);
+    const value = paths[key] === undefined ? proposals[key] : paths[key];
+    out[key] = assertDestination(value, `paths.${key}`);
     entries.push([key, out[key]]);
   }
   assertDistinctPaths(entries);
   return out;
 }
 
-// answers: {name, locale, hosts, paths{7}} — strict, mirrors
-// schemas/answers.schema.json plus runtime path checks.
+// answers: {name, locale, hosts, paths{7 required + 6 optional}} — strict,
+// mirrors schemas/answers.schema.json plus runtime path checks.
 export function validateAnswers(answers) {
   rejectUnknownKeys(answers, ANSWER_KEYS, 'answers');
   for (const key of ANSWER_KEYS) {
@@ -384,7 +410,10 @@ export function validateConfigObject(config) {
   // Absent stays absent: no catalog field means the full governed catalog.
   const catalog = validateCatalogSelection(config.catalog, 'config.catalog');
   if (catalog !== undefined) config.catalog = catalog;
-  validateArtifactPaths(config.paths);
+  // Normalized in memory only: optional f2-folders keys are filled with
+  // their defaults for consumers, while the stored bytes stay untouched
+  // (loadConfig never writes).
+  config.paths = validateArtifactPaths(config.paths);
   rejectUnknownKeys(
     config.verification, new Set(['mode', 'commands']), 'config.verification');
   if (config.verification.mode !== 'manual') {
@@ -422,7 +451,7 @@ export function loadConfig(projectRoot, configPath) {
   const config = validateConfigObject(
     readJsonFile(abs, 'config', loadLimits().maxDocumentBytes));
   assertNoCollisions(config.paths, configRel, config.hosts);
-  for (const key of PATH_KEYS) {
+  for (const key of ALL_PATH_KEYS) {
     resolveInside(projectRoot, config.paths[key], `paths.${key}`);
   }
   return { config, configPath: configRel };
@@ -436,7 +465,8 @@ export function assertAnswersMatchConfig(answers, config) {
   const a = validateAnswers(answers);
   const sameHosts = a.hosts.length === config.hosts.length
     && a.hosts.every((h) => config.hosts.includes(h));
-  const samePaths = PATH_KEYS.every((k) => a.paths[k] === config.paths[k]);
+  const samePaths = ALL_PATH_KEYS.every(
+    (k) => a.paths[k] === config.paths[k]);
   const sameVersioning = VERSIONING_KEYS.every(
     (k) => a.versioning[k] === config.versioning[k]);
   const sameCatalog = a.catalog === undefined

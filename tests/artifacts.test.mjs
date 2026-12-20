@@ -39,6 +39,22 @@ test('kind destinations follow configured paths; review nests in reports', () =>
   } finally { cleanup(dir); }
 });
 
+test('paths.reviews workspace never redirects the formal review store', () => {
+  const { dir, ctx } = ctxFixture();
+  try {
+    // f2-folders declares a reviews workspace; formal review artifacts stay
+    // nested under reports (reviewSubdirectory), so existing artifacts keep
+    // resolving and nothing is migrated.
+    assert.equal(ctx.config.paths.reviews, '.scopegrain/reviews');
+    assert.equal(artifactDirRel(ctx, 'review'), 'docs/agent/reports/reviews');
+    const p = prepareArtifact(ctx, 'review', INPUT);
+    applyPlan(dir, preflightPlan(dir, [p.file]));
+    assert.equal(getArtifact(ctx, 'review', p.artifact.id).title, INPUT.title);
+    assert.equal(listArtifacts(ctx, 'review').artifacts.length, 1);
+    assert.ok(!exists(dir, `.scopegrain/reviews/${p.artifact.id}.json`));
+  } finally { cleanup(dir); }
+});
+
 test('prepare is read-only; apply creates exclusively', () => {
   const { dir, ctx } = ctxFixture();
   try {

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/implementation.md @ 2026-12-17 -->
+<!-- translated-from: docs/implementation.md @ 2026-12-20 -->
 # Scopegrain: implementation contract
 
 > English translation of the canonical Spanish document
@@ -131,7 +131,13 @@ createConfig(projectRoot, answers, discovery) produces:
     "research": ".scopegrain/research",
     "decisions": ".scopegrain/decisions",
     "memory": ".scopegrain/memory",
-    "state": ".scopegrain/state"
+    "state": ".scopegrain/state",
+    "reviews": ".scopegrain/reviews",
+    "strategy": ".scopegrain/strategy",
+    "avance": ".scopegrain/avance",
+    "specs": ".scopegrain/specs",
+    "wiki": ".scopegrain/wiki",
+    "references": ".scopegrain/library/references"
   },
   "verification": {"mode": "manual", "commands": []},
   "discovery": {"fingerprint": "", "stacks": [], "evidence": []}
@@ -141,6 +147,14 @@ createConfig(projectRoot, answers, discovery) produces:
 The example is proposals, NOT implicitly accepted paths. The interactive
 prompts must ask for ALL categories and the config path.
 answers admits name, locale, hosts, paths and optional versioning.
+paths requires the original seven keys (plans, tasks, reports, research,
+decisions, memory, state) and admits six later workspace keys (reviews,
+strategy, avance, specs, wiki, references): when absent, the
+policy/onboarding-defaults.json defaults are applied on read and the stored
+file is NOT rewritten; init asks for and persists them explicitly.
+Nothing is moved or deleted when keys are added: existing artifacts under
+the previous paths keep being read and autoMoveExistingArtifacts /
+autoUntrackExistingFiles stay false.
 When versioning is present it requires eight booleans: plans, tasks,
 reports, reviews, research, decisions, memory and state. Absent equals
 false in all categories for compatibility.
@@ -158,8 +172,16 @@ with POSIX AND win32 even when running on another system.
 Do not allow .git, node_modules, legacy or .opencode as destinations.
 Check lstat/realpath of all existing ancestors and reject
 symlinks/junctions, even if they point inside. Verify real containment.
-The seven paths cannot be equal or ancestors/descendants of each other.
+The declared paths (seven originals plus the six new ones, defaulted or
+explicit) cannot be equal or ancestors/descendants of each other.
 They cannot collide with config, bootstrap or adapter files.
+`paths.reviews` (default `.scopegrain/reviews`) is the loose-document
+reviews workspace; the formal review artifact store remains
+`<paths.reports>/<reviewSubdirectory>` (default
+`.scopegrain/reports/reviews`) and `versioning.reviews` governs it. They
+are distinct stores with a documented relationship, not two sources of
+truth for the same path. `paths.references` may not point at
+`<configDir>/references`: that tree belongs to the catalog projection.
 The explicitly chosen project root must exist and be a real directory.
 Portable comparison is case-insensitive even on POSIX. Reject segments
 with trailing dot/space, Windows device names even with extension,
@@ -171,7 +193,7 @@ forbidden. Real containment still uses real paths, not just this key.
 CLI inspect --project PATH: JSON to stdout only.
 CLI init --project PATH [--config REL] [--answers FILE | --defaults]
 [--apply].
-Interactive: ask name, language, hosts, config, seven paths and eight
+Interactive: ask name, language, hosts, config, thirteen paths and eight
 versioning preferences; show
 discovery and all destinations, then confirm. Do not ask for secrets.
 With --answers: default dry-run; --apply authorizes creating, not

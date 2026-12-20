@@ -55,7 +55,13 @@
         "research": {"$ref": "#/$defs/relativePath"},
         "decisions": {"$ref": "#/$defs/relativePath"},
         "memory": {"$ref": "#/$defs/relativePath"},
-        "state": {"$ref": "#/$defs/relativePath"}
+        "state": {"$ref": "#/$defs/relativePath"},
+        "reviews": {"$ref": "#/$defs/relativePath"},
+        "strategy": {"$ref": "#/$defs/relativePath"},
+        "avance": {"$ref": "#/$defs/relativePath"},
+        "specs": {"$ref": "#/$defs/relativePath"},
+        "wiki": {"$ref": "#/$defs/relativePath"},
+        "references": {"$ref": "#/$defs/relativePath"}
       }
     },
     "versioning": {

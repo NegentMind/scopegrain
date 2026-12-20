@@ -2,11 +2,15 @@
 // Config validation cases (implementation contract case 7).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
+  ALL_PATH_KEYS, DEFAULT_PATH_PROPOSALS, PATH_KEYS, PATH_KEYS_OPTIONAL,
   createConfig, loadConfig, validateAnswers, validateArtifactPaths,
   validateHosts,
 } from '../src/core/config.mjs';
 import { prepareInit } from '../src/core/bootstrap.mjs';
+import { loadOnboardingDefaults } from '../src/core/policy.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
@@ -43,6 +47,14 @@ test('artifact paths: all seven required, safe, non-overlapping', () => {
   delete withoutTasks.tasks;
   assert.throws(() => validateArtifactPaths(withoutTasks),
     (e) => e.code === 'INVALID_PATHS');
+  // The f2-folders keys never weaken the original seven: each one stays
+  // required even when the optional keys are supplied.
+  for (const key of PATH_KEYS) {
+    const missing = { ...VALID_ANSWERS.paths, reviews: '.scopegrain/reviews' };
+    delete missing[key];
+    assert.throws(() => validateArtifactPaths(missing),
+      (e) => e.code === 'INVALID_PATHS', `missing ${key}`);
+  }
   assert.throws(
     () => validateArtifactPaths({ ...VALID_ANSWERS.paths, tasks: '../x' }),
     (e) => e.code === 'INVALID_PATH');
@@ -202,4 +214,111 @@ test('empty hosts persists as [] and inits a hostless plan (283)', () => {
     writeJson(dir, '.scopegrain/config.json', config);
     assert.deepEqual(loadConfig(dir).config.hosts, []);
   } finally { cleanup(dir); }
+});
+
+// --- f2-folders: extended path contract -----------------------------------
+
+const EXTENDED_PATHS = {
+  reviews: 'docs/agent/reviews',
+  strategy: 'docs/agent/strategy',
+  avance: 'docs/agent/avance',
+  specs: 'docs/agent/specs',
+  wiki: 'docs/agent/wiki',
+  references: 'docs/agent/references',
+};
+
+test('f2-folders: a new config declares and validates all thirteen paths', () => {
+  const dir = makeTempDir('cfg-ext');
+  try {
+    const config = createConfig(dir, answersWith({ paths: EXTENDED_PATHS }), {});
+    assert.deepEqual(Object.keys(config.paths), ALL_PATH_KEYS);
+    for (const [k, v] of Object.entries(EXTENDED_PATHS)) {
+      assert.equal(config.paths[k], v);
+    }
+    writeJson(dir, '.scopegrain/config.json', config);
+    const loaded = loadConfig(dir).config;
+    for (const k of ALL_PATH_KEYS) assert.equal(loaded.paths[k], config.paths[k]);
+  } finally { cleanup(dir); }
+});
+
+test('f2-folders: pre-extension config loads with defaults, bytes untouched', () => {
+  const dir = makeTempDir('cfg-legacy-paths');
+  try {
+    const config = createConfig(dir, VALID_ANSWERS, {});
+    for (const k of PATH_KEYS_OPTIONAL) delete config.paths[k];
+    writeJson(dir, '.scopegrain/config.json', config);
+    const rel = '.scopegrain/config.json';
+    const abs = path.join(dir, ...rel.split('/'));
+    const before = fs.readFileSync(abs);
+    const { config: loaded } = loadConfig(dir);
+    // Defaults are applied on read for consumers...
+    for (const k of PATH_KEYS_OPTIONAL) {
+      assert.equal(loaded.paths[k], DEFAULT_PATH_PROPOSALS[k]);
+    }
+    for (const k of PATH_KEYS) {
+      assert.equal(loaded.paths[k], VALID_ANSWERS.paths[k]);
+    }
+    // ...and the stored file is never rewritten by a load.
+    assert.deepEqual(fs.readFileSync(abs), before);
+  } finally { cleanup(dir); }
+});
+
+test('f2-folders: optional keys use the same path validation', () => {
+  for (const [key, value, code] of [
+    ['wiki', '../escape', 'INVALID_PATH'],
+    ['wiki', '/abs/x', 'INVALID_PATH'],
+    ['wiki', '.git/hooks', 'RESERVED_PATH'],
+    ['wiki', 'a:b', 'INVALID_PATH'],
+  ]) {
+    assert.throws(
+      () => validateArtifactPaths({ ...VALID_ANSWERS.paths, [key]: value }),
+      (e) => e.code === code, `${key}=${value}`);
+  }
+  assert.throws(
+    () => validateArtifactPaths({ ...VALID_ANSWERS.paths, ghost: 'x' }),
+    (e) => e.code === 'UNKNOWN_KEY');
+  // Same non-overlap rule as the seven originals: a new key may not equal,
+  // contain or sit inside an existing one, nor another new one.
+  for (const paths of [
+    { ...VALID_ANSWERS.paths, strategy: VALID_ANSWERS.paths.plans },
+    { ...VALID_ANSWERS.paths, strategy: 'docs/agent' },
+    { ...VALID_ANSWERS.paths, strategy: 'docs/agent/shared',
+      avance: 'docs/agent/shared' },
+  ]) {
+    assert.throws(() => validateArtifactPaths(paths),
+      (e) => e.code === 'PATH_OVERLAP');
+  }
+});
+
+test('f2-folders: collision with generated files fails closed', () => {
+  const dir = makeTempDir('cfg-collide');
+  try {
+    // <configDir>/references is the projected catalog component tree.
+    const config = createConfig(dir,
+      answersWith({ paths: { references: '.scopegrain/references' } }), {});
+    writeJson(dir, '.scopegrain/config.json', config);
+    assert.throws(() => loadConfig(dir), (e) => e.code === 'PATH_COLLISION');
+  } finally { cleanup(dir); }
+});
+
+test('f2-folders: init plan persists the extended contract', () => {
+  const dir = makeTempDir('cfg-init-paths');
+  try {
+    const plan = prepareInit({
+      projectRoot: dir, configRel: '.scopegrain/config.json',
+      answers: VALID_ANSWERS,
+    });
+    const cfg = plan.files.find((f) => f.rel === '.scopegrain/config.json');
+    const parsed = JSON.parse(cfg.content.toString('utf8'));
+    assert.deepEqual(Object.keys(parsed.paths), ALL_PATH_KEYS);
+    assert.equal(parsed.paths.reviews, '.scopegrain/reviews');
+    assert.equal(parsed.paths.specs, '.scopegrain/specs');
+    assert.equal(parsed.paths.references, '.scopegrain/library/references');
+  } finally { cleanup(dir); }
+});
+
+test('f2-folders: no automatic move or untrack of existing artifacts', () => {
+  const defaults = loadOnboardingDefaults();
+  assert.equal(defaults.autoMoveExistingArtifacts, false);
+  assert.equal(defaults.autoUntrackExistingFiles, false);
 });

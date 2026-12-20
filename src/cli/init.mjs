@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
-import { DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, PATH_KEYS, VERSIONING_KEYS, configDirOf, loadConfig, resolveConfigPath, validateMethodologyMode } from '../core/config.mjs';
+import { ALL_PATH_KEYS, DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, VERSIONING_KEYS, configDirOf, loadConfig, resolveConfigPath, validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
 import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
@@ -31,6 +31,12 @@ const WIZARD_STRINGS = {
       decisions: 'Ruta de decisiones',
       memory: 'Ruta de memoria',
       state: 'Ruta de estado operativo',
+      reviews: 'Ruta de revisiones (workspace)',
+      strategy: 'Ruta de estrategia',
+      avance: 'Ruta de avance',
+      specs: 'Ruta de especificaciones (workspace)',
+      wiki: 'Ruta de wiki',
+      references: 'Ruta de referencias',
     },
     versioning: (key) => `Versionar ${key}? (yes/no)`,
     versioningInvalid: 'responda yes o no',
@@ -66,6 +72,12 @@ const WIZARD_STRINGS = {
       decisions: 'Decisions path',
       memory: 'Memory path',
       state: 'Operational state path',
+      reviews: 'Reviews workspace path',
+      strategy: 'Strategy path',
+      avance: 'Progress path',
+      specs: 'Specs workspace path',
+      wiki: 'Wiki path',
+      references: 'References path',
     },
     versioning: (key) => `Version ${key}? (yes/no)`,
     versioningInvalid: 'answer yes or no',
@@ -195,7 +207,7 @@ async function askInteractive(io, projectRoot, configFlag, existing,
   });
   const configRel = await io.ask(t.configPath, configFlag);
   answers.paths = {};
-  for (const key of PATH_KEYS) {
+  for (const key of ALL_PATH_KEYS) {
     answers.paths[key] = await askOrReplay(`paths.${key}`,
       () => io.ask(t.paths[key],
         existing ? existing.paths[key] : DEFAULT_PATH_PROPOSALS[key]),
@@ -345,7 +357,7 @@ async function defaultAnswers(projectRoot, configRel, { allHosts = false } = {})
     locale: userCfg?.locale ?? 'es',
     hosts,
     paths: Object.fromEntries(
-      PATH_KEYS.map((key) => [key, suggestions.paths[key].value])),
+      ALL_PATH_KEYS.map((key) => [key, suggestions.paths[key].value])),
     versioning: {
       ...suggestions.versioning.value,
       ...(userCfg?.versioning ?? {}),

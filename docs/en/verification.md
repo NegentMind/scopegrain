@@ -900,8 +900,8 @@ appropriate contract or explicitly choose `manual` in a new fixture's
 answers; do not silently modify an existing configuration.
 
 Interactive `init` can also be run on the fixture (in a real terminal):
-it asks for name, language, hosts, config path and the seven paths and
-eight versioning preferences; it shows the plan and only writes after
+it asks for name, language, hosts, config path and the thirteen paths
+and eight versioning preferences; it shows the plan and only writes after
 an explicit `yes`.
 
 ## MCP smoke (optional, with dependencies installed)
