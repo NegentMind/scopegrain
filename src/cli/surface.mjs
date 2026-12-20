@@ -2,7 +2,10 @@
 
 // Per-command flag whitelist and exact positional count (after 'task <sub>').
 export const COMMAND_SPECS = {
-  inspect: { flags: ['--project'], pos: 0, usage: 'inspect --project PATH' },
+  inspect: {
+    flags: ['--project', '--config', '--save', '--apply'], pos: 0,
+    usage: 'inspect --project PATH [--config REL] [--save [--apply]]',
+  },
   init: {
     flags: ['--project', '--config', '--answers', '--defaults', '--all-hosts', '--apply', '--repin', '--install-hooks', '--guided', '--scope', '--hosts', '--hook-profile', '--surface', '--profile', '--with'],
     pos: 0,
@@ -867,6 +870,9 @@ export function isMutatingCommand(cmdKey, flags = {}) {
   const spec = COMMAND_SPECS[cmdKey];
   if (!spec || !spec.flags.includes('--project')) return false;
   if (cmdKey === 'investigate') return flags['--save'] === true;
+  // inspect is read-only because of this opt-in: --save is the mutating
+  // flag, --apply alone never writes.
+  if (cmdKey === 'inspect') return flags['--save'] === true;
   if (cmdKey === 'task converge') return flags['--record'] === true;
   if (cmdKey === 'view') return flags['--allow-write'] === true;
   if (UNCONDITIONAL_MUTATING_VERBS.has(cmdKey)) return true;

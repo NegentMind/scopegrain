@@ -18,6 +18,8 @@ import {
 } from './config.mjs';
 import { scratchDirRels } from './scratch.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
+import { renderProjectSummary, structureIndexFor }
+  from '../discovery/summary.mjs';
 import { renderAdapters } from '../hosts/render.mjs';
 import { catalogFiles, loadCatalog, resolveEccSelection } from './catalog.mjs';
 import { loadLimits } from './policy.mjs';
@@ -537,8 +539,11 @@ export function prepareInit({ projectRoot, configRel, answers }) {
   // moves the fingerprint and marks discovery changed.
   const rootEntrypoints = plannedRootEntrypoints({
     hosts: (existing ?? checkedAnswers).hosts, configRel: cfgRel });
-  const discovery = inspectProject(projectRoot,
-    { projectedInstructions: rootEntrypoints });
+  const cfgDir = configDirOf(cfgRel);
+  const discovery = inspectProject(projectRoot, {
+    projectedInstructions: rootEntrypoints,
+    configDir: cfgDir,
+  });
 
   let config;
   let configContent;
@@ -549,7 +554,6 @@ export function prepareInit({ projectRoot, configRel, answers }) {
     // verification.commands, original evidence). Fresh discovery remains
     // preview/doctor information only.
     config = existing;
-    const cfgDir = configDirOf(cfgRel);
     const configAbs = resolveInside(projectRoot, cfgRel, 'config');
     const discoveryAbs = resolveInside(projectRoot,
       cfgDir === '.' ? 'discovery.json' : `${cfgDir}/discovery.json`);
@@ -644,12 +648,18 @@ export function repinDiscovery({ projectRoot, configRel, apply = false }) {
   const cfgRel = resolveConfigPath(projectRoot, configRel);
   const { config } = loadConfig(projectRoot, cfgRel);
   const cfgDir = configDirOf(cfgRel);
-  const discovery = inspectProject(projectRoot);
+  // The stored structure index feeds the persisted project summary when it
+  // exists; an absent or malformed cache falls back to the bounded walk.
+  const discovery = inspectProject(projectRoot, {
+    configDir: cfgDir,
+    structureIndex: structureIndexFor(projectRoot, config),
+  });
   const before = config.discovery?.fingerprint ?? null;
   const after = typeof discovery.fingerprint === 'string'
     ? discovery.fingerprint : null;
   const discoveryRel = cfgDir === '.' ? 'discovery.json'
     : `${cfgDir}/discovery.json`;
+  const discoveryAbs = resolveInside(projectRoot, discoveryRel, 'discovery');
   const repinned = {
     ...config,
     discovery: {
@@ -662,7 +672,22 @@ export function repinDiscovery({ projectRoot, configRel, apply = false }) {
     JSON.stringify(repinned, null, 2) + '\n', 'utf8');
   const discoveryBytes = Buffer.from(
     JSON.stringify(discovery, null, 2) + '\n', 'utf8');
-  const noop = before !== null && before === after;
+  // A matching fingerprint is not enough for a no-op: an upgraded project
+  // keeps its pre-summary discovery.json until the stored bytes match the
+  // fresh record. Only declared/derived summary data is written; nothing is
+  // invented when the summary is absent.
+  let discoveryChanged = true;
+  if (before !== null && before === after) {
+    try {
+      const stored = readFileLimited(
+        discoveryAbs, loadLimits().maxDocumentBytes);
+      discoveryChanged = stored.exceeded
+        || !stored.content.equals(discoveryBytes);
+    } catch {
+      discoveryChanged = true; // absent or unreadable: repin rewrites it
+    }
+  }
+  const noop = before !== null && before === after && !discoveryChanged;
   const out = {
     repin: noop ? 'noop' : (apply ? 'applied' : 'preview'),
     fingerprint: { before, after },
@@ -670,11 +695,16 @@ export function repinDiscovery({ projectRoot, configRel, apply = false }) {
       { path: cfgRel, bytes: configBytes.length },
       { path: discoveryRel, bytes: discoveryBytes.length },
     ],
+    summary: discovery.projectSummary,
+    summaryLines: renderProjectSummary(discovery.projectSummary),
   };
   if (noop || !apply) return out;
-  overwriteAtomic(
-    resolveInside(projectRoot, cfgRel, 'config'), configBytes);
-  overwriteAtomic(
-    resolveInside(projectRoot, discoveryRel, 'discovery'), discoveryBytes);
+  // The config block is only rewritten when the fingerprint moved: a
+  // discovery-only refresh (new summary section) never normalizes the
+  // owner's config bytes.
+  if (before !== after) {
+    overwriteAtomic(resolveInside(projectRoot, cfgRel, 'config'), configBytes);
+  }
+  overwriteAtomic(discoveryAbs, discoveryBytes);
   return out;
 }

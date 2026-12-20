@@ -39,7 +39,7 @@ every run).
 
 | Command | What it does |
 |---|---|
-| `inspect` | Bounded manifest snapshot (7 `MANIFEST_STACK` stacks: node, rust, python, go, java, php, ruby — plus dotnet by extension, lockfiles by presence, package.json test/lint/build scripts, AGENTS/CLAUDE/README, sha256 fingerprint). Stores `discovery.json` |
+| `inspect` | Bounded manifest snapshot (7 `MANIFEST_STACK` stacks: node, rust, python, go, java, php, ruby — plus dotnet by extension, lockfiles by presence, package.json test/lint/build scripts, AGENTS/CLAUDE/README, sha256 fingerprint). Stores `discovery.json` with the added `projectSummary` (languages with ONE main by LOC, goal with source, modules with role); `--save [--apply]` re-pins it |
 | `investigate [--save] [--diff]` | Semantic analysis: + dart/flutter/swift/gradle, monorepo topology, platforms, test frameworks, CI, hosts, i18n, layout. Suggests init answers with confidence+evidence. `--save` persists a research record. `--diff` compares current evidence against `discovery.json`+config: fingerprint, added/removed/retained manifests and lockfiles, changed content, added/dropped stacks and commands, new host signals, stale decisions, notes |
 | `assess --input DIFF` | Evidence-only risk classification over a unified diff (paths, modes, added content): `passive|medium|high` tier, reasons, `review_due`. Fail-closed, read-only, no git/child_process; `--assessment` reports discrepancy vs declared risk |
 | `init` | Onboarding: investigates, asks name/locale/hosts/methodology, **13 paths** (`plans tasks reports research decisions memory state reviews strategy avance specs wiki references`), **8 versioning flags**, proposes a bounded `.gitignore` and seeds the structural index. `--defaults`/`--answers` for non-interactive |

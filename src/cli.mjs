@@ -503,8 +503,26 @@ export async function run(argv, io) {
     warnInputOutsideProject(io, cmdKey, spec, flags, rest);
     let result;
     if (cmdKey === 'inspect') {
-      result = (await import('./discovery/inspect.mjs'))
-        .inspectProject(projectFlag(flags));
+      const project = projectFlag(flags);
+      if (flags['--save'] === true) {
+        // Persistence reuses the existing repin machinery: preview by
+        // default, --apply writes config.discovery + discovery.json.
+        const { repinDiscovery } = await import('./core/bootstrap.mjs');
+        result = repinDiscovery({
+          projectRoot: project,
+          configRel: flags['--config'],
+          apply: flags['--apply'] === true,
+        });
+      } else {
+        if (flags['--apply'] === true) {
+          throw err('INVALID_ARGS', '--apply requires --save for inspect');
+        }
+        if (flags['--config'] !== undefined) {
+          throw err('INVALID_ARGS', '--config requires --save for inspect');
+        }
+        result = (await import('./discovery/inspect.mjs'))
+          .inspectProject(project);
+      }
     } else if (cmdKey === 'init') {
       result = await cmdInit(flags, io);
     } else if (cmdKey === 'doctor') {

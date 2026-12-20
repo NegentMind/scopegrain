@@ -10,6 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
+import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
+import { loadLimits as loadOperationLimits } from './policy.mjs';
+import { readProjectSummary } from '../discovery/summary.mjs';
 import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
   from './tokens.mjs';
 
@@ -373,6 +376,42 @@ export async function assembleContextPacket(ctx, opts = {}) {
         return { indexed: false, stale: null, summary: null };
       }
     })(),
+    // Persisted discovery summary (<configDir>/discovery.json
+    // projectSummary, written by init / inspect --save): languages with
+    // exactly ONE main language, the detected goal/spec and representative
+    // modules. Tolerant of old documents: a discovery.json without the
+    // section degrades to available:false with an explicit reason, never a
+    // throw and never invented data.
+    discovery: (() => {
+      const rel = configRel(ctx, 'discovery.json');
+      try {
+        const abs = resolveInside(ctx.projectRoot, rel, 'discovery');
+        const st = lstatOrNull(abs);
+        if (!st || !st.isFile() || st.isSymbolicLink()) {
+          return { available: false, reason: 'DISCOVERY_NOT_FOUND', path: rel };
+        }
+        const limited = readFileLimited(
+          abs, loadOperationLimits().maxDocumentBytes);
+        if (limited.exceeded) {
+          return { available: false, reason: 'DISCOVERY_TOO_LARGE', path: rel };
+        }
+        let doc;
+        try {
+          doc = JSON.parse(
+            decodeUtf8Strict(limited.content, 'MALFORMED_JSON', rel));
+        } catch {
+          return { available: false, reason: 'DISCOVERY_MALFORMED', path: rel };
+        }
+        const summary = readProjectSummary(doc);
+        if (summary === null) {
+          return { available: false, reason: 'DISCOVERY_SUMMARY_ABSENT',
+            path: rel };
+        }
+        return { available: true, path: rel, ...summary };
+      } catch (e) {
+        return { available: false, reason: e.code ?? 'INTERNAL', path: rel };
+      }
+    })(),
     // Automatic project-level rehydration: one bounded memory_search
     // over the project's own l1/sg-<projectHash> namespace when a
     // VantaDB backend is enrolled — project-scoped, never the global
@@ -727,6 +766,29 @@ function explainPacket(ctx, packet, opts) {
         }
         push(k, `${state}/cache/structure-index.json`,
           'structural code index freshness (stat-only)', notes);
+        break;
+      }
+      case 'discovery': {
+        const notes = [];
+        if (packet.discovery.available === false) {
+          notes.push(`unavailable: ${packet.discovery.reason}`);
+        } else {
+          notes.push(`${packet.discovery.languages.length} language(s), main `
+            + `${packet.discovery.mainLanguage ?? 'none'} `
+            + `(${packet.discovery.languageSource})`);
+          if (packet.discovery.goal) {
+            notes.push(`goal from ${packet.discovery.goal.source} `
+              + `(${packet.discovery.goal.confidence})`);
+          } else {
+            notes.push('no goal detected');
+          }
+          if (packet.discovery.truncated) {
+            notes.push('summary truncated by scan limits');
+          }
+        }
+        push(k, configRel(ctx, 'discovery.json'),
+          'persisted project summary (languages/goal/modules), bounded and tolerant',
+          notes);
         break;
       }
       case 'vantadb': {

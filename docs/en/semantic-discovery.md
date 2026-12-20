@@ -24,10 +24,12 @@ validateResearchRecord(record)               -> record or RESEARCH_INVALID_RECOR
 
 Command distinction: `inspect` is the bounded manifest snapshot that
 `init` persists as `discovery.json` (stacks, proposed commands,
-fingerprint, warnings — nothing else). `investigate` runs this full
-semantic layer — topology, platforms, tests, hosts, i18n — and also
-prints the `suggestAnswers` proposals; `--save` persists the research
-record. `init --defaults` consumes `suggestAnswers` as its
+fingerprint, warnings) plus the persisted project summary
+(`projectSummary`, below); `inspect --save` previews its re-pin and
+`--apply` writes it. `investigate` runs this full semantic layer —
+topology, platforms, tests, hosts, i18n — and also prints the
+`suggestAnswers` proposals; `--save` persists the research record.
+`init --defaults` consumes `suggestAnswers` as its
 non-interactive answer source.
 
 ### investigateProject
@@ -128,6 +130,64 @@ Without `timestamp` the output is deterministic. Writing the file does
 not belong to this layer. `validateResearchRecord` enforces the closed
 shape (exact keys, sha256 fingerprint, topology/evidence enums,
 well-formed proposals) and throws `RESEARCH_INVALID_RECORD`.
+
+### Persisted project summary (`projectSummary`)
+
+`inspectProject` adds an additive `projectSummary` section to the
+discovery record (`schemaVersion` stays 1: an old `discovery.json`
+without the section keeps loading). `scopegrain context` carries it as a
+bounded `discovery` section; an old document degrades to
+`available:false` with an explicit reason, never breaking the packet.
+
+```json
+{
+  "schemaVersion": 1,
+  "goal": { "text": "...", "source": "README.md", "confidence": "declared" },
+  "languages": [
+    { "name": "javascript", "files": 372, "loc": 100034, "main": true }
+  ],
+  "mainLanguage": "javascript",
+  "languageSource": "structure-index",
+  "modules": {
+    "areas": [{ "path": "src", "files": 121, "role": "code" }],
+    "sections": [{ "path": "src/core", "files": 80, "role": "code" }],
+    "areasOmitted": 0,
+    "sectionsOmitted": 0,
+    "truncated": false
+  },
+  "truncated": false,
+  "partialDepth": false,
+  "warnings": []
+}
+```
+
+- **Languages:** each detected language carries `files` and `loc` (code
+  lines) and exactly ONE entry carries `main:true`: the greatest `loc`;
+  ties go to the name in code-unit alphabetical order (deterministic,
+  locale-independent). `languageSource` declares the origin:
+  `structure-index` when the caller supplies the persisted structural
+  index, `bounded-walk` when the same bounded index walk is reused at the
+  `discoveryScan` limits.
+- **Goal:** `goal` is the first declared text line of the source list
+  (README.md, PRODUCT.md, AGENTS.md, CLAUDE.md and
+  `<configDir>/instructions.md` when the config path is known), with the
+  originating `source` and `confidence`: `declared` for a sentence,
+  `derived` when only a title exists. Without readable text it is `null`;
+  it is never invented.
+- **Modules:** `areas` (first level) and `sections` (second level, e.g.
+  `src/core`) with file counts and a derived `role` (`code`, `docs`,
+  `tests`, `data` from path segments and dominant language). Bounded lists
+  (24 areas / 40 sections) with `areasOmitted`/`sectionsOmitted`.
+- **Truncation:** when the walk exhausts the entry budget or depth,
+  `truncated`/`partialDepth` are declared and `SCAN_TRUNCATED`/
+  `SCAN_PARTIAL_DEPTH` are appended to the discovery warnings; only when
+  the underlying scan declared it, never assumed.
+
+Persistence: `init` seeds the section into `discovery.json`;
+`inspect --project . --save` previews the re-pin and `--save --apply`
+writes `discovery.json` and the config `discovery` block (the same
+surgical path as `init --repin`). Reading is tolerant: unknown or
+malformed sections are dropped and lists are capped.
 
 ## Extended limits relative to inspectProject
 

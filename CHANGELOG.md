@@ -7,6 +7,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Persisted discovery summary (`f2-discovery`)** - `inspectProject` adds
+  an additive `projectSummary` section to the discovery record
+  (`schemaVersion` stays 1; old `discovery.json` documents keep loading):
+  detected languages with exactly ONE main language (greatest LOC, ties in
+  deterministic name order), the detected goal/spec with `source` and
+  `confidence`, and representative modules (workspace areas plus
+  `src/<sub>`-style sections) with file counts and derived roles. It is
+  derived from the stored structure index when available, otherwise from
+  the same bounded structure walk at the discovery policy limits, and
+  truncation is declared as `SCAN_TRUNCATED`/`SCAN_PARTIAL_DEPTH` instead of
+  inventing coverage. `context` carries it as a bounded, tolerant
+  `discovery` section; `inspect --save [--apply]` re-pins it (preview by
+  default) and `init` seeds it into `discovery.json`.
 - **Standard project paths (`f2-folders`)** - the configurable path contract
   grows to 13 keys: the 7 original ones stay mandatory and `reviews`,
   `strategy`, `avance`, `specs`, `wiki` and `references` are optional,

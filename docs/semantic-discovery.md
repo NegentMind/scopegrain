@@ -19,10 +19,12 @@ validateResearchRecord(record)               -> record o RESEARCH_INVALID_RECORD
 
 Distincion de comandos: `inspect` es la instantanea acotada de
 manifiestos que `init` persiste como `discovery.json` (stacks, comandos
-propuestos, fingerprint, warnings — nada mas). `investigate` ejecuta
-esta capa semantica completa — topologia, plataformas, pruebas,
-anfitriones, i18n — y ademas imprime las propuestas de
-`suggestAnswers`; con `--save` persiste el registro de investigacion.
+propuestos, fingerprint, warnings) mas el resumen de proyecto persistido
+(`projectSummary`, abajo); `inspect --save` previsualiza su re-pin y
+`--apply` la escribe. `investigate` ejecuta esta capa semantica completa
+— topologia, plataformas, pruebas, anfitriones, i18n — y ademas imprime
+las propuestas de `suggestAnswers`; con `--save` persiste el registro de
+investigacion.
 `init --defaults` consume `suggestAnswers` como primera fuente de
 respuestas no interactivas cuando existe investigacion guardada; sin
 ella, la seleccion por defecto es estrecha (hosts senalados en el repo,
@@ -125,6 +127,65 @@ Sin `timestamp` la salida es determinista. La escritura del archivo no
 pertenece a esta capa. `validateResearchRecord` impone la forma cerrada
 (claves exactas, fingerprint sha256, enums de topologia/evidencia,
 propuestas bien formadas) y lanza `RESEARCH_INVALID_RECORD`.
+
+### Resumen de proyecto persistido (`projectSummary`)
+
+`inspectProject` anade al registro de descubrimiento una seccion aditiva
+`projectSummary` (la `schemaVersion` sigue siendo 1: un `discovery.json`
+antiguo sin la seccion sigue cargando). `scopegrain context` la incluye
+como seccion acotada `discovery`; un documento viejo degrada a
+`available:false` con motivo explicito, nunca rompe el packet.
+
+```json
+{
+  "schemaVersion": 1,
+  "goal": { "text": "...", "source": "README.md", "confidence": "declared" },
+  "languages": [
+    { "name": "javascript", "files": 372, "loc": 100034, "main": true }
+  ],
+  "mainLanguage": "javascript",
+  "languageSource": "structure-index",
+  "modules": {
+    "areas": [{ "path": "src", "files": 121, "role": "code" }],
+    "sections": [{ "path": "src/core", "files": 80, "role": "code" }],
+    "areasOmitted": 0,
+    "sectionsOmitted": 0,
+    "truncated": false
+  },
+  "truncated": false,
+  "partialDepth": false,
+  "warnings": []
+}
+```
+
+- **Lenguajes:** cada lenguaje detectado lleva `files` y `loc` (lineas de
+  codigo) y exactamente UNA entrada lleva `main:true`: la de mayor `loc`;
+  en empate gana el nombre en orden alfabetico de unidades de codigo
+  (determinista, independiente de locale). `languageSource` declara el
+  origen: `structure-index` cuando el llamador aporta el indice
+  estructural persistido, `bounded-walk` cuando se reutiliza el mismo
+  recorrido acotado del indice con los limites `discoveryScan`.
+- **Objetivo:** `goal` es la primera linea de texto declarada de la lista
+  de fuentes (README.md, PRODUCT.md, AGENTS.md, CLAUDE.md y
+  `<configDir>/instructions.md` cuando se conoce la ruta de config), con
+  `source` de procedencia y `confidence`: `declared` para una frase,
+  `derived` cuando solo hay titulo. Sin texto legible es `null`; nunca se
+  inventa.
+- **Modulos:** `areas` (primer nivel) y `sections` (segundo nivel, p. ej.
+  `src/core`) con conteo de ficheros y `role` derivado (`code`, `docs`,
+  `tests`, `data` por segmentos de ruta y lenguaje dominante). Listas
+  acotadas (24 areas / 40 secciones) con `areasOmitted`/`sectionsOmitted`.
+- **Truncamiento:** si el recorrido agota el presupuesto de entradas o la
+  profundidad, `truncated`/`partialDepth` se declaran y se anaden
+  `SCAN_TRUNCATED`/`SCAN_PARTIAL_DEPTH` a los warnings de discovery; solo
+  cuando el escaneo subyacente lo declaro, nunca por suposicion.
+
+Persistencia: `init` siembra la seccion en `discovery.json`;
+`inspect --project . --save` previsualiza la re-pin y `--save --apply`
+escribe `discovery.json` y el bloque `discovery` de la config (la misma
+ruta quirurgica que `init --repin`). La lectura es tolerante: secciones
+desconocidas o malformadas se descartan y las listas se recortan a sus
+topes.
 
 ## Limites ampliados respecto a inspectProject
 

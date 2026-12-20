@@ -88,7 +88,7 @@ const LANG = {
   wl: 'mathematica', wls: 'mathematica',
 };
 
-const CODE_LANGS = new Set([
+export const CODE_LANGS = new Set([
   'javascript', 'typescript', 'python', 'rust', 'go', 'java', 'kotlin',
   'scala', 'csharp', 'fsharp', 'vbnet', 'c', 'cpp', 'ruby', 'php', 'swift',
   'objc', 'dart', 'lua', 'perl', 'r', 'shell', 'powershell', 'sql',
@@ -180,7 +180,7 @@ const FN_RES = {
 const CX_RE =
   /\b(if|else\s+if|elif|for|while|case|when|switch|catch|except|guard|match|rescue|unless)\b|&&|\|\||\?(?!\s*\.)/g;
 
-function langOf(rel) {
+export function langOf(rel) {
   const base = path.basename(rel).toLowerCase();
   if (base === 'dockerfile' || base.startsWith('dockerfile.')) return 'docker';
   if (base === 'cmakelists.txt') return 'cmake';
@@ -436,8 +436,16 @@ const RUST_MOD_RE = /^\s*(?:pub\s+)?mod\s+(\w+)\s*;/gm;
 
 // scanStructure(projectRoot): walks the tree and returns the complete
 // in-memory index {fingerprint, files, ...}. Pure — writes nothing.
-export function scanStructure(projectRoot, { statOnly = false } = {}) {
+// Callers may NARROW the walk (semantic discovery reuses this same bounded
+// scan at the discovery policy limits) but never widen it: maxDepth and
+// maxEntries are clamped to the module ceilings below.
+export function scanStructure(projectRoot,
+    { statOnly = false, maxDepth = MAX_DEPTH, maxEntries = MAX_ENTRIES } = {}) {
   const root = resolveProjectRoot(projectRoot);
+  const depthCap = Number.isInteger(maxDepth) && maxDepth > 0
+    ? Math.min(maxDepth, MAX_DEPTH) : MAX_DEPTH;
+  const entryCap = Number.isInteger(maxEntries) && maxEntries > 0
+    ? Math.min(maxEntries, MAX_ENTRIES) : MAX_ENTRIES;
   const queue = [{ rel: '', depth: 0 }];
   const warnings = [];
   // Bounded warning list: the index is a bounded document, so warnings
@@ -454,7 +462,7 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
 
   // Pass 1: inventory (lstat-only) — always needed for the fingerprint.
   while (queue.length > 0) {
-    if (files.length + relPaths.size > MAX_ENTRIES * 2) {
+    if (files.length + relPaths.size > entryCap * 2) {
       warn('SCAN_BUDGET', 'entry budget reached');
       break;
     }
@@ -475,13 +483,13 @@ export function scanStructure(projectRoot, { statOnly = false } = {}) {
       if (e.isSymbolicLink()) continue;
       if (e.isDirectory()) {
         if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
-        if (depth + 1 <= MAX_DEPTH) queue.push({ rel: childRel, depth: depth + 1 });
-        else warn('SCAN_DEPTH', `${childRel} beyond depth ${MAX_DEPTH}`);
+        if (depth + 1 <= depthCap) queue.push({ rel: childRel, depth: depth + 1 });
+        else warn('SCAN_DEPTH', `${childRel} beyond depth ${depthCap}`);
         continue;
       }
       if (!e.isFile()) continue;
       if (e.name.startsWith('.')) continue;
-      if (relPaths.size >= MAX_ENTRIES) {
+      if (relPaths.size >= entryCap) {
         warn('SCAN_BUDGET', 'file budget reached');
         break;
       }

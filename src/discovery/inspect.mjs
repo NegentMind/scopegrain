@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Read-only project discovery. No writes, no shell, no network.
 // Only allowlisted manifests are opened, with size, depth and entry bounds.
+// The persisted projectSummary (summary.mjs) is derived from the same
+// bounded walk vocabulary: it reuses the structure scan at the discovery
+// policy limits (or a caller-supplied stored index), and only reads the
+// declared goal sources (README/PRODUCT/AGENTS/CLAUDE/instructions).
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited }
@@ -9,6 +13,7 @@ import { err } from '../core/errors.mjs';
 import { resolveProjectRoot } from '../core/paths.mjs';
 import { loadLimits, validateDiscoveryScanPolicy }
   from '../core/policy.mjs';
+import { buildProjectSummary } from './summary.mjs';
 
 // Scan bounds are declared in policy/operation-limits.json
 // (discoveryScan.maxDepth / .maxEntries, task 274) and validated by
@@ -415,5 +420,25 @@ export function inspectProject(projectInput, options = {}) {
     .sort((a, b) => a.name.localeCompare(b.name));
   out.fingerprint = crypto.createHash('sha256')
     .update(JSON.stringify(fingerprintParts.sort())).digest('hex');
+  // Persisted project summary (summary.mjs): languages with exactly ONE main
+  // language, the detected goal/spec and representative modules. Callers that
+  // already hold a stored structure index pass it; otherwise the same bounded
+  // structure walk runs at the discovery policy limits. Truncation codes are
+  // merged into the scan warnings once per code (never invented: only when
+  // the underlying scan declared them).
+  const summaryOptions = {};
+  if (options?.structureIndex !== undefined
+      && options?.structureIndex !== null) {
+    summaryOptions.structureIndex = options.structureIndex;
+  }
+  if (typeof options?.configDir === 'string') {
+    summaryOptions.configDir = options.configDir;
+  }
+  out.projectSummary = buildProjectSummary(root, summaryOptions);
+  for (const warning of out.projectSummary.warnings) {
+    if (!out.warnings.some((w) => w.code === warning.code)) {
+      out.warnings.push({ code: warning.code, message: warning.message });
+    }
+  }
   return out;
 }

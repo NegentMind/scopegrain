@@ -18,6 +18,7 @@ import {
   validateConfigObject,
 } from '../core/config.mjs';
 import { inspectProject } from './inspect.mjs';
+import { structureIndexFor } from './summary.mjs';
 
 const MAX_MANIFEST_BYTES = 128 * 1024;
 const MAX_WORKFLOW_ENTRIES = 64;
@@ -404,7 +405,11 @@ export function investigateProject(projectRoot, options) {
     config = opts.config;
   }
   const root = resolveProjectRoot(projectRoot);
-  const base = inspectProject(root);
+  // With a resolved config the stored structure index is reused for the
+  // persisted project summary; without one (or with an absent/malformed
+  // cache) inspectProject falls back to the same bounded walk.
+  const base = inspectProject(root,
+    config === null ? {} : { structureIndex: structureIndexFor(root, config) });
 
   const stacksByName = new Map();
   for (const s of base.stacks) {

@@ -1818,7 +1818,7 @@
       "stderr": {
         "error": {
           "code": "INVALID_ARGS",
-          "message": "--apply is not valid for inspect",
+          "message": "--apply requires --save for inspect",
           "retryable": false
         }
       }
@@ -2038,5 +2038,5 @@
       }
     }
   ],
-  "storeHash": "766afc239769d44b0150d10982199c0710d5e42ce29b6e2db53a1bccb69342f7"
+  "storeHash": "ecc516c8f22e27318cdac85e7b8430a831a4a1e937429f3d1c210e7f00f023b5"
 }

@@ -766,6 +766,32 @@
           },
           "liveFiles": null
         },
+        "discovery": {
+          "available": true,
+          "path": ".scopegrain/discovery.json",
+          "schemaVersion": 1,
+          "goal": null,
+          "languages": [
+            {
+              "name": "json",
+              "files": 1,
+              "loc": 16,
+              "main": true
+            }
+          ],
+          "mainLanguage": "json",
+          "languageSource": "bounded-walk",
+          "modules": {
+            "areas": [],
+            "sections": [],
+            "areasOmitted": 0,
+            "sectionsOmitted": 0,
+            "truncated": false
+          },
+          "truncated": false,
+          "partialDepth": false,
+          "warnings": []
+        },
         "vantadb": {
           "enrolled": null,
           "recall": null,
@@ -1356,5 +1382,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "7f3e0d2614fa4ac3105db9a4b7f4ed6a45f02c56b3b42d2ba4c2a438ab746af6"
+  "storeHash": "e85f1bf3ea1b6d8918d261be2e30c2607c58b639e22057f5ac9d12575f4ba5d6"
 }
