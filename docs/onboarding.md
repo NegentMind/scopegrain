@@ -73,9 +73,9 @@ scopegrain config set --input user-defaults.json --apply
    - Interactivo: la primera pregunta es el idioma (`locale`, `es`/`en`)
      y el asistente es bilingue — todos los prompts siguientes se emiten
      en el idioma elegido. Pregunta nombre, anfitriones, metodologia,
-     ruta de configuracion, las trece rutas (siete de artefactos y seis de
-     workspace f2-folders) y ocho decisiones de versionado (incluida la
-     subcategoria reviews);
+     ruta de configuracion, las catorce rutas (siete de artefactos, seis de
+     workspace f2-folders y el area scratch) y ocho decisiones de versionado
+     (incluida la subcategoria reviews);
      muestra el plan de archivos completo y pide confirmacion
      (`Crear estos archivos?` / `Create these files?`, defecto `no`).
      Responder `no` aborta sin escrituras: la sesion del asistente

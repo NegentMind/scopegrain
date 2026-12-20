@@ -137,7 +137,8 @@ createConfig(projectRoot, answers, discovery) produces:
     "avance": ".scopegrain/avance",
     "specs": ".scopegrain/specs",
     "wiki": ".scopegrain/wiki",
-    "references": ".scopegrain/library/references"
+    "references": ".scopegrain/library/references",
+    "scratch": ".scopegrain/workspace"
   },
   "verification": {"mode": "manual", "commands": []},
   "discovery": {"fingerprint": "", "stacks": [], "evidence": []}
@@ -149,9 +150,13 @@ prompts must ask for ALL categories and the config path.
 answers admits name, locale, hosts, paths and optional versioning.
 paths requires the original seven keys (plans, tasks, reports, research,
 decisions, memory, state) and admits six later workspace keys (reviews,
-strategy, avance, specs, wiki, references): when absent, the
+strategy, avance, specs, wiki, references) plus scratch, the project's
+ephemeral work area (.scopegrain/workspace by default) with fixed
+tmp/logs/scripts subdirectories: when absent, the
 policy/onboarding-defaults.json defaults are applied on read and the stored
-file is NOT rewritten; init asks for and persists them explicitly.
+file is NOT rewritten; init asks for and persists them explicitly. The
+scratch cleanup convention is in docs/lifecycle.md; it is never backed up
+or versioned.
 Nothing is moved or deleted when keys are added: existing artifacts under
 the previous paths keep being read and autoMoveExistingArtifacts /
 autoUntrackExistingFiles stay false.
@@ -193,7 +198,7 @@ forbidden. Real containment still uses real paths, not just this key.
 CLI inspect --project PATH: JSON to stdout only.
 CLI init --project PATH [--config REL] [--answers FILE | --defaults]
 [--apply].
-Interactive: ask name, language, hosts, config, thirteen paths and eight
+Interactive: ask name, language, hosts, config, fourteen paths and eight
 versioning preferences; show
 discovery and all destinations, then confirm. Do not ask for secrets.
 With --answers: default dry-run; --apply authorizes creating, not

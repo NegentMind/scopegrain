@@ -10,7 +10,7 @@ import path from 'node:path';
 import { run } from '../src/cli.mjs';
 import { buildArchive, parseArchive } from '../src/cli/backup-crypto.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
-import { createConfig } from '../src/core/config.mjs';
+import { ALL_PATH_KEYS, createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { renderNativeAdapters } from '../src/hosts/native.mjs';
@@ -508,7 +508,8 @@ test('investigate reports suggestions; --save writes the record create-only', as
     assert.equal(dry.output.investigation.schemaVersion, 1);
     assert.equal(dry.output.investigation.harness.configured, true);
     assert.equal(
-      Object.keys(dry.output.investigation.harness.artifactDirs).length, 13);
+      Object.keys(dry.output.investigation.harness.artifactDirs).length,
+      ALL_PATH_KEYS.length);
     assert.equal(dry.output.suggestions.name.value, 'probe-project');
 
     const saved = await call(

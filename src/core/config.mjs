@@ -43,6 +43,11 @@ export const LOCALES = ['es', 'en'];
 export const PATH_KEYS = [
   'plans', 'tasks', 'reports', 'research', 'decisions', 'memory', 'state',
 ];
+// The project scratch area key (f2-scratch): a declared path like any other,
+// but ephemeral by contract -- its fixed subtree (SCRATCH_SUBDIRS in
+// scratch.mjs) is the project's own work area instead of the OS TEMP, it is
+// always gitignored, and it is never a backup source.
+export const SCRATCH_PATH_KEY = 'scratch';
 // f2-folders: workspace folders added after the original seven. They are
 // OPTIONAL on read: a pre-extension config or answers file that omits them
 // keeps loading with the standard proposals in policy/onboarding-defaults
@@ -50,6 +55,7 @@ export const PATH_KEYS = [
 // persist every key explicitly.
 export const PATH_KEYS_OPTIONAL = [
   'reviews', 'strategy', 'avance', 'specs', 'wiki', 'references',
+  SCRATCH_PATH_KEY,
 ];
 export const ALL_PATH_KEYS = [...PATH_KEYS, ...PATH_KEYS_OPTIONAL];
 

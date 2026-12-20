@@ -9,6 +9,7 @@ import {
 } from '../src/core/lifecycle.mjs';
 import { runDoctor } from '../src/core/doctor.mjs';
 import { createConfig } from '../src/core/config.mjs';
+import { scratchDirRels } from '../src/core/scratch.mjs';
 import {
   cleanup, makeTempDir, VALID_ANSWERS, writeFile, writeJson,
 } from './helpers.mjs';
@@ -157,7 +158,16 @@ test('update honors the persisted catalog preset: no false creates (750)', () =>
     assert.ok(preview.counts.noop > 0);
     const applied = applyUpdate(ctx, { installRoot });
     assert.equal(applied.created, 0);
-    assert.deepEqual(snapshot(dir), before);
+    // The scratch subtree is the only structural addition: update ensures
+    // it on apply and touches nothing else.
+    assert.deepEqual(applied.directories.created,
+      scratchDirRels(ctx.config.paths.scratch));
+    const after = snapshot(dir);
+    for (const rel of Object.keys(after)) {
+      if (rel === ctx.config.paths.scratch
+          || rel.startsWith(`${ctx.config.paths.scratch}/`)) delete after[rel];
+    }
+    assert.deepEqual(after, before);
   } finally { cleanup(dir); }
 });
 

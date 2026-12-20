@@ -17,7 +17,7 @@ import {
   resolveOperationalState, resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
-  ALL_PATH_KEYS, configDirOf, loadConfig, resolveConfigPath,
+  ALL_PATH_KEYS, SCRATCH_PATH_KEY, configDirOf, loadConfig, resolveConfigPath,
 } from './config.mjs';
 import { applyPlan, buildInitPlan } from './bootstrap.mjs';
 import {
@@ -802,6 +802,9 @@ export function prepareUpdate(ctx, options = {}) {
     ...eccWarnings(ecc)];
   return Object.freeze({
     mode: 'dry-run', files, counts, conflicts, warnings, ecc,
+    // Scratch subtree entries (f2-scratch): the apply ensures them; a
+    // preview only lists them.
+    directories: plan.directories ?? [],
     ...(hostBridges !== null
       ? { hostBridges: hostBridgeReport(hostBridges) } : {}),
   });
@@ -950,12 +953,15 @@ export function applyUpdate(ctx, options = {}) {
       }
     }
   }
-  const applied = creates.length
-    ? applyPlan(ctx.projectRoot, creates)
-    : { created: 0, files: [] };
+  const directories = plan.directories ?? [];
+  // Always through applyPlan: with an empty file set it is a no-op write
+  // pass, but the scratch directories still get the same verified mkdir.
+  const applied = applyPlan(ctx.projectRoot, creates, { directories });
   const ecc = eccLifecycleReport(ctx);
   return Object.freeze({
     mode: 'applied', created: applied.created, files: applied.files,
+    ...(applied.directories
+      ? { directories: applied.directories } : {}),
     managed: managedRefreshed,
     reconciled, conflicts, warnings: [...plan.warnings, ...eccWarnings(ecc)],
     ecc,
@@ -1032,11 +1038,21 @@ function distributionBackupSources(ctx) {
 
 // Manifest of everything to export: the config file, the discovery and
 // catalog snapshot files that sit next to it (fingerprint-verified state
-// a restore must not lose) and every regular file under the seven
-// declared paths (state covers journal/workspace/sidecars), minus the
-// plain-bundle exclusions above. Destination must be inside the
-// project and must not overlap any source, so a bundle can never
-// include itself.
+// a restore must not lose) and every regular file under the declared
+// artifact paths (state covers journal/workspace/sidecars), minus the
+// plain-bundle exclusions above. The scratch area is excluded: it is
+// ephemeral by contract and holds nothing a restore should resurrect.
+// Destination must be inside the project and must not overlap any
+// source, so a bundle can never include itself.
+// Manifest of everything to export: the config file, the discovery and
+// catalog snapshot files that sit next to it (fingerprint-verified state
+// a restore must not lose) and every regular file under the declared
+// artifact paths (state covers journal/workspace/sidecars), minus the
+// plain-bundle exclusions above. The scratch area is excluded: it is
+// ephemeral by contract and holds nothing a restore should resurrect.
+// Destination must be inside the project and must not overlap any
+// source, so a bundle can never include itself.
+const BACKUP_PATH_KEYS = ALL_PATH_KEYS.filter((k) => k !== SCRATCH_PATH_KEY);
 export function prepareBackup(ctx, options = {}) {
   requireCtx(ctx);
   closed(options, ['destination'], 'backup options');
@@ -1053,7 +1069,7 @@ export function prepareBackup(ctx, options = {}) {
     ? 'catalog.json' : `${cfgDir}/catalog.json`;
   const dist = distributionBackupSources(ctx);
   const sources = [ctx.configPath, discoveryRel, catalogRel,
-    ...ALL_PATH_KEYS.map((key) => ctx.config.paths[key]),
+    ...BACKUP_PATH_KEYS.map((key) => ctx.config.paths[key]),
     ...dist.single, ...dist.trees];
   for (const src of sources) {
     if (isSameOrAncestor(destRel, src) || isSameOrAncestor(src, destRel)) {
@@ -1089,7 +1105,7 @@ export function prepareBackup(ctx, options = {}) {
   addEntry(discoveryRel);
   addEntry(catalogRel);
   const counter = { count: 0 };
-  for (const key of [...ALL_PATH_KEYS.map((k) => ctx.config.paths[k]),
+  for (const key of [...BACKUP_PATH_KEYS.map((k) => ctx.config.paths[k]),
     ...dist.trees]) {
     const files = [];
     walkTree(root, key, counter, files, issues);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
 import {
-  portableKey, resolveInside, toCanonicalRelative,
+  mkdirpVerified, portableKey, resolveInside, toCanonicalRelative,
 } from './paths.mjs';
 import {
   AGENTS_MD_HOSTS,
@@ -16,6 +16,7 @@ import {
   assertNoCollisions, configDirOf, createConfig,
   loadConfig, resolveConfigPath, validateAnswers,
 } from './config.mjs';
+import { scratchDirRels } from './scratch.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { renderAdapters } from '../hosts/render.mjs';
 import { catalogFiles, loadCatalog, resolveEccSelection } from './catalog.mjs';
@@ -303,8 +304,15 @@ export function buildInitPlan({
     warnings.push('configDir is project root: snapshot Git transport '
       + '(line-ending conversion) requires manual review');
   }
+  // Scratch subtree (f2-scratch): fixed directories under paths.scratch,
+  // created by the apply step (applyPlan's `directories` option), never by
+  // a preview. Optional path on read: a config that predates the key has
+  // none here and nothing is invented.
+  const scratchRel = config.paths?.scratch;
+  const directories = typeof scratchRel === 'string'
+    ? scratchDirRels(scratchRel) : [];
   return {
-    config, files, configDir, configRel: cfgRel, warnings,
+    config, files, directories, configDir, configRel: cfgRel, warnings,
     nativeGateOffers: buildNativeGateOffers(
       native.activationPlan, projectRoot, cfgRel),
   };
@@ -434,8 +442,26 @@ function writePlanFile(abs, buf) {
 // ownership is recorded AFTER the publish succeeds, so a mid-apply
 // failure still rolls back exactly the files this operation created —
 // never foreign files and never directories.
-export function applyPlan(projectRoot, files) {
+//
+// `directories` (optional, f2-scratch) are the inert directory entries of
+// the plan (the scratch subtree). They are created BEFORE the first file
+// write with segment-wise verification, so a blocked chain aborts the
+// apply while nothing has been written; a later file failure rolls files
+// back but leaves already-created empty directories in place (they are
+// inert and the next apply reuses them).
+export function applyPlan(projectRoot, files, { directories = [] } = {}) {
   const planned = preflightPlan(projectRoot, files);
+  const dirs = { created: [], existing: [] };
+  for (const rel of directories) {
+    const abs = resolveInside(projectRoot, rel, `plan directory ${rel}`);
+    const st = lstatOrNull(abs);
+    if (st && !st.isSymbolicLink() && st.isDirectory()) {
+      dirs.existing.push(rel);
+      continue;
+    }
+    mkdirpVerified(projectRoot, abs);
+    dirs.created.push(rel);
+  }
   const created = [];
   try {
     for (const f of planned) {
@@ -457,6 +483,7 @@ export function applyPlan(projectRoot, files) {
     created: created.length,
     files: planned.filter((f) => f.action === 'create').map((f) => f.rel),
     noop: planned.filter((f) => f.action === 'noop').map((f) => f.rel),
+    ...(directories.length > 0 ? { directories: dirs } : {}),
   };
 }
 

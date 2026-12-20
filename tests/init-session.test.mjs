@@ -60,12 +60,12 @@ test('question set mirrors the interactive init order', () => {
     'paths.plans', 'paths.tasks', 'paths.reports', 'paths.research',
     'paths.decisions', 'paths.memory', 'paths.state',
     'paths.reviews', 'paths.strategy', 'paths.avance', 'paths.specs',
-    'paths.wiki', 'paths.references',
+    'paths.wiki', 'paths.references', 'paths.scratch',
     'versioning.plans', 'versioning.tasks', 'versioning.reports',
     'versioning.reviews', 'versioning.research', 'versioning.decisions',
     'versioning.memory', 'versioning.state',
   ]);
-  assert.equal(INIT_QUESTION_IDS.length, 25);
+  assert.equal(new Set(INIT_QUESTION_IDS).size, INIT_QUESTION_IDS.length);
 });
 
 test('open creates a single session file under the project state dir', () => {
@@ -94,7 +94,7 @@ test('open creates a single session file under the project state dir', () => {
     const st = status(session);
     assert.equal(st.complete, false);
     assert.equal(st.answered.length, 0);
-    assert.equal(st.remaining.length, 25);
+    assert.equal(st.remaining.length, INIT_QUESTION_IDS.length);
     assert.deepEqual(st.remaining[0], 'name');
   } finally { cleanup(dir); }
 });
@@ -216,7 +216,7 @@ test('out-of-order answering keeps cursor at the first unanswered question', () 
     const st = status(s);
     assert.deepEqual(st.answered, ['versioning.state']);
     assert.equal(st.remaining[0], 'name');
-    assert.equal(st.remaining.length, 24);
+    assert.equal(st.remaining.length, INIT_QUESTION_IDS.length - 1);
     s = answer(s, 'name', 'p').session;
     assert.equal(s.cursor, 1);
   } finally { cleanup(dir); }
@@ -285,7 +285,7 @@ test('changed schema fingerprint reports stale + resumable, never adopts', () =>
     // Previously stored answers are still resumable under the current schema.
     assert.deepEqual(reopened.resumable, ['name', 'locale']);
     assert.deepEqual(reopened.dropped, []);
-    assert.equal(reopened.missing.length, 23);
+    assert.equal(reopened.missing.length, INIT_QUESTION_IDS.length - 2);
     assert.equal(reopened.missing[0], 'hosts');
   } finally { cleanup(dir); }
 });

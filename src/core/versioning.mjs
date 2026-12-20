@@ -63,6 +63,20 @@ export function buildVersioningFiles({ configDir, paths, versioning,
     }
   }
 
+  // Scratch area (f2-scratch): ephemeral project work space, always
+  // ignored regardless of the versioning flags -- nothing there is a
+  // deliverable. The cleanup convention lives in docs/lifecycle.md.
+  const scratchRel = paths.scratch;
+  if (typeof scratchRel === 'string' && scratchRel !== '') {
+    if (isInsideConfigDir(configDir, scratchRel)) {
+      ignoreLines.push('# ephemeral scratch workspace (never version):',
+        `/${escapeLiteral(subOf(scratchRel))}/`);
+    } else {
+      proposalLines.push('# ephemeral scratch workspace (never version):',
+        `/${escapeLiteral(scratchRel)}/`);
+    }
+  }
+
   const seen = new Set();
   const localProposal = [];
   for (const p of machineLocalPaths) {

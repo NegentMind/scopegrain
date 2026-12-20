@@ -36,6 +36,7 @@ import {
 import {
   bootstrappedMiniCtx, destroyLifecycleInstall, enroll, snapshot,
 } from './helpers/lifecycle-fixture.mjs';
+import { scratchDirRels } from '../src/core/scratch.mjs';
 
 after(() => destroyLifecycleInstall());
 
@@ -231,7 +232,15 @@ test('update classifies governed ECC content and never rewrites it', () => {
     assert.equal(prepared.ecc.governed.status, 'governed');
     assert.equal(prepared.ecc.governed.counts.owned, 1);
     const applied = applyUpdate(ctx, { installRoot });
-    assert.deepEqual(snapshot(dir), before); // nothing written by update
+    // The scratch subtree is ensured by apply; nothing else is written.
+    assert.deepEqual(applied.directories.created,
+      scratchDirRels(ctx.config.paths.scratch));
+    const after = snapshot(dir);
+    for (const rel of Object.keys(after)) {
+      if (rel === ctx.config.paths.scratch
+          || rel.startsWith(`${ctx.config.paths.scratch}/`)) delete after[rel];
+    }
+    assert.deepEqual(after, before);
     assert.equal(applied.ecc.governed.counts.owned, 1);
     assert.ok(fs.readFileSync(path.join(dir, ...ecc.fileRel.split('/')))
       .equals(Buffer.from(ECC_AGENT)));

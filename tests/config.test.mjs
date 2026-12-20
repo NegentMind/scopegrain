@@ -227,7 +227,7 @@ const EXTENDED_PATHS = {
   references: 'docs/agent/references',
 };
 
-test('f2-folders: a new config declares and validates all thirteen paths', () => {
+test('f2-folders: a new config declares and validates every path', () => {
   const dir = makeTempDir('cfg-ext');
   try {
     const config = createConfig(dir, answersWith({ paths: EXTENDED_PATHS }), {});

@@ -77,8 +77,8 @@ scopegrain config set --input user-defaults.json --apply
    - Interactive: the first question is the language (`locale`,
      `es`/`en`) and the wizard is bilingual — every later prompt is
      emitted in the chosen language. It asks for name, hosts,
-     methodology, config path, the thirteen paths (seven artifact paths
-     plus six f2-folders workspace paths) and eight versioning
+     methodology, config path, the fourteen paths (seven artifact paths,
+     six f2-folders workspace paths plus the scratch area) and eight versioning
      decisions (including the reviews subcategory); shows
      the complete file plan and asks for confirmation
      (`Create these files?` / `Crear estos archivos?`, default `no`).

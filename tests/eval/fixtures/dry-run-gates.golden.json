@@ -1457,6 +1457,11 @@
             "action": "create"
           }
         ],
+        "directories": [
+          ".scopegrain/workspace/tmp",
+          ".scopegrain/workspace/logs",
+          ".scopegrain/workspace/scripts"
+        ],
         "discovery": {
           "stacks": [],
           "commands": [],
@@ -1771,6 +1776,14 @@
           ".scopegrain/.gitattributes"
         ],
         "noop": [],
+        "directories": {
+          "created": [
+            ".scopegrain/workspace/tmp",
+            ".scopegrain/workspace/logs",
+            ".scopegrain/workspace/scripts"
+          ],
+          "existing": []
+        },
         "counts": {
           "create": 281,
           "noop": 0,
@@ -2025,5 +2038,5 @@
       }
     }
   ],
-  "storeHash": "3c9f4bcdcbd06127caf201ee2d1d1554d28ac45c22a1acec859fe7d139887817"
+  "storeHash": "13a1254862adb5f8c1595764ca60aa38854ae93e3712dbe9f95966f4975d485e"
 }

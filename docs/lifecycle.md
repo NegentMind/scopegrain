@@ -126,12 +126,46 @@ para `host activate --surface` o revision manual. El reporte
 `hostBridges` expone `{files, counts, conflicts, errors}` (mas
 `reconciled` en el apply).
 
+## Area scratch del proyecto
+
+`init` y `update --apply` crean, al aplicar, un area de trabajo propia del
+proyecto en `paths.scratch` (default `.scopegrain/workspace`) con tres
+subdirectorios fijos: `tmp/`, `logs/` y `scripts/`. El objetivo es que el
+agente no use el TEMP global de la maquina para trabajo del proyecto: los
+temporales viven dentro del arbol del proyecto, bajo su `.gitignore`, y
+desaparecen con el. El layout interno es fijo (constantes del core); lo que
+se configura es solo la ruta base.
+
+La ruta es un `paths.*` mas: relativa al proyecto, contenida, sin solaparse
+con las demas rutas ni con los archivos generados. Un proyecto que no la
+declare carga con el default sin reescribir su config, y `update --apply`
+recrea la estructura si falta. Un preview (init sin `--apply`, `update` sin
+`--apply`) nunca crea nada: solo lista los directorios planificados.
+
+### Convencion de limpieza
+
+| Directorio | Quien lo escribe | Limpieza |
+| --- | --- | --- |
+| `tmp/` | el agente | desechable: el agente puede vaciarlo libremente al terminar una tarea o una sesion |
+| `logs/` | el proyecto | del proyecto: se conserva salvo decision del owner (rotacion o limpieza manual) |
+| `scripts/` | el proyecto | del proyecto: scripts auxiliares del owner; nunca se borran por inercia |
+
+Que NO se pone en el area scratch: evidencia (vive en sus propios stores),
+artefactos entregables (planes, tareas, informes, reviews), secretos ni
+credenciales. Nada del area scratch se respalda (el backup la excluye) ni
+se versiona (el `.gitignore` del directorio de config la ignora siempre,
+con independencia de los flags de versioning).
+
+La limpieza no tiene verbo CLI: es una operacion de sistema de archivos
+sobre `tmp/`; `update --apply` recrea la estructura si se borro de mas.
+
 ## backup
 
 `prepareBackup(ctx, {destination})` produce el manifiesto de exportacion:
 el archivo de config, sus archivos hermanos `discovery.json` y
 `catalog.json` (snapshot del catalogo) mas cada archivo regular bajo los
-trece `paths.*` declarados (incluye `state/` con `workspace.json`,
+`paths.*` declarados que son fuente de backup (todos menos `scratch`, que
+es efimero por contrato: incluye `state/` con `workspace.json`,
 `journal/` y los sidecars de ownership), menos las exclusiones del
 bundle plano descritas en el procedimiento de backup/restore del estado
 (claves privadas de integridad y cache regenerable, siempre reportadas

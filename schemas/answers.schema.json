@@ -61,7 +61,8 @@
         "avance": {"$ref": "#/$defs/relativePath"},
         "specs": {"$ref": "#/$defs/relativePath"},
         "wiki": {"$ref": "#/$defs/relativePath"},
-        "references": {"$ref": "#/$defs/relativePath"}
+        "references": {"$ref": "#/$defs/relativePath"},
+        "scratch": {"$ref": "#/$defs/relativePath"}
       }
     },
     "versioning": {

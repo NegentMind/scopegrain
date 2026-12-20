@@ -31,7 +31,7 @@ autorizacion para operar herramientas.
 1. `inspect` examina manifiestos de forma acotada y de solo lectura;
    presenta comandos detectados como propuestas, sin ejecutarlos.
 2. `init` pregunta identidad, idioma, anfitriones, metodologia, ruta de
-   configuracion, trece destinos y ocho preferencias de versionado Git.
+   configuracion, catorce destinos y ocho preferencias de versionado Git.
 3. El operador revisa el plan de archivos y confirma su creacion. Las
    instrucciones nuevas en la raiz se crean sin sobrescribir existentes.
 4. El proyecto recibe configuracion, catalogo y snapshot de recursos;

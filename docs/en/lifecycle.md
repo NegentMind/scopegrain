@@ -134,13 +134,48 @@ zero evidence is reported as diverged-but-not-reconcilable for
 exposes `{files, counts, conflicts, errors}` (plus `reconciled` on
 apply).
 
+## Project scratch area
+
+`init` and `update --apply` create, on apply, a project-owned work area at
+`paths.scratch` (default `.scopegrain/workspace`) with three fixed
+subdirectories: `tmp/`, `logs/` and `scripts/`. The point is that the
+agent stops using the machine's global TEMP for project work: temporaries
+live inside the project tree, under its `.gitignore`, and disappear with
+it. The inner layout is fixed (core constants); only the base path is
+configurable.
+
+The path is one more `paths.*`: project-relative, contained, non-
+overlapping with the other paths and with generated files. A project that
+does not declare it loads with the default without rewriting its config,
+and `update --apply` recreates the structure when missing. A preview
+(init without `--apply`, `update` without `--apply`) never creates
+anything: it only lists the planned directories.
+
+### Cleanup convention
+
+| Directory | Who writes it | Cleanup |
+| --- | --- | --- |
+| `tmp/` | the agent | disposable: the agent may empty it freely at the end of a task or session |
+| `logs/` | the project | project-owned: kept unless the owner decides otherwise (rotation or manual cleanup) |
+| `scripts/` | the project | project-owned: owner helper scripts; never deleted by inertia |
+
+What does NOT belong in the scratch area: evidence (it lives in its own
+stores), deliverable artifacts (plans, tasks, reports, reviews), secrets or
+credentials. Nothing in the scratch area is backed up (backup excludes it)
+or versioned (the config directory's `.gitignore` always ignores it,
+regardless of the versioning flags).
+
+Cleanup has no CLI verb: it is a filesystem operation on `tmp/`;
+`update --apply` recreates the structure if too much was deleted.
+
 ## backup
 
 `prepareBackup(ctx, {destination})` produces the export manifest: the
 config file, its sibling `discovery.json` and `catalog.json` (catalog
-snapshot) files, plus every regular file under the thirteen declared
-`paths.*` (includes `state/` with `workspace.json`, `journal/` and the
-ownership sidecars), minus the plain-bundle exclusions described in the
+snapshot) files, plus every regular file under the declared `paths.*`
+that are backup sources (all but `scratch`, ephemeral by contract:
+includes `state/` with `workspace.json`, `journal/` and the ownership
+sidecars), minus the plain-bundle exclusions described in the
 operational state backup/restore procedure (private integrity keys and
 regenerable cache, always reported in `issues[]`). Each entry carries
 `{rel, sha256, bytes}`. Links and non-regular files are skipped and
