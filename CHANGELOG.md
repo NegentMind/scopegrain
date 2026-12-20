@@ -7,7 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Notes in the viewer (`GET /api/notes`, f1-inbox-notes)** — the proven
+- **Surface usage in the viewer metrics (`GET /api/metrics`, f1-progress-activity)** -
+  when `view` is started from the CLI, the CLI hands over the surface catalog
+  and `/api/metrics` mirrors the `metrics --usage` report as `surfaceUsage`
+  (window, coverage, CLI/MCP catalogs with their used rows and unknown-origin
+  buckets), with no new route and no writes. The Metrics view renders it
+  read-only; embedders that create the API without a catalog keep the
+  previous payload shape.
+- **Notes in the viewer (`GET /api/notes`, f1-inbox-notes)** - the proven
   note store now has a read-only API surface with optional `q` text search
   (title/body/tags) and a bounded `limit`, plus a "Notes" panel with
   debounced search inside the viewer's Memory view. No write route exists:

@@ -166,7 +166,7 @@ sin `--allow-write` devuelve 403 `WRITE_DISABLED`); rutas desconocidas
 | `GET /api/notes?q=&limit=` | notas probadas del proyecto (mismo lector del core que la CLI, `createNoteStore`): `{notes:[{id,title,body,bodyTruncated,tags,createdAt,scope:{areaIds}}], malformed[], truncated}`; `q` opcional busca sin distinguir mayúsculas en título/cuerpo/etiquetas (vacío → 400 `INVALID_QUERY`), `limit` 1..500 (defecto 200) y `truncated` declara el corte; `body` acotado a 16384 caracteres con `bodyTruncated` como única señal. Solo lectura: no existe ruta de escritura |
 | `GET /api/memory?log=&tail=&archives=` | worklogs JSONL (`lessons`, `outcomes`, `progress`, `activity`) con lectura acotada: `{log, entries, malformed}`; `archives=1` incluye los segmentos archivados; un worklog con UTF-8 invalido responde 422 `MALFORMED` (no 500) |
 | `GET /api/goals` | metas del proyecto + tareas vinculadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leida cubre `goals.jsonl` |
-| `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado |
+| `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposicion y verificacion; `outcomes` terminales (cobertura, reworks, duracion, estTok, tokens reales) y `sessionConsumption` declarado; cuando el proceso servidor recibio el catalogo de superficie de la CLI, anade `surfaceUsage` (el mismo informe de `metrics --usage`: ventana, cobertura, `cli`/`mcp`/`unknown` y limites) |
 | `GET /api/reports` / `GET /api/reports/:name` | snapshots `<stamp>-status.json` guardados por `report save`, donde `<stamp>` es el instante ISO canonico con `:`/`.` → `-` de ancho fijo (`AAAA-MM-DDTHH-MM-SS-SSS-Z`); solo los stamps que son fechas reales son snapshots, asi que el orden por nombre es cronologico por construccion. Otros `.json` co-residentes en `paths.reports` (artefactos UUID `kind=report`, volcados de evidencia) se cuentan en `foreignCount`, nunca como `malformed`; `malformed` queda para corrupcion real de un snapshot (`*-status.json` no regular, nombre que no es un stamp CLI valido — p. ej. `zzz-status.json` — o JSON ilegible) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudacion) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | cola HITL de aprobaciones y detalle con respuestas/scope/digest |
@@ -190,6 +190,16 @@ menos documentos). El valor estimado queda por debajo del que producia la
 base anterior (`snapshot-bytes`) y sigue siendo una heuristica local,
 nunca el conteo del tokenizer del anfitrion. El agregado `outcomes.estTok`
 de `GET /api/metrics` resume esas estimaciones como `total` y `p50`.
+
+`surfaceUsage` (opcional) solo aparece cuando el servidor `view` arrancó
+desde la CLI con el catálogo de superficie disponible: es el mismo
+informe de `metrics --usage` sobre la ventana por defecto, derivado solo
+de señales ya registradas (worklogs, decisiones de gate y operaciones del
+journal), sin telemetría nueva ni escrituras. Una fila a cero significa
+ausencia de señal atribuida, no desuso probado; `limits` declara los
+sesgos de atribución conocidos. Los embedders que llaman a
+`createApiServer` sin catálogo conservan el payload anterior sin la
+clave.
 
 Valores de `state` de las operaciones del journal: `committed`,
 `prepared` (sin confirmar), `abandoned`. Valores de `status` de
@@ -313,7 +323,7 @@ El visor es **de solo lectura por diseno** (loopback-only, sin autenticacion): n
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas: en `progress` cada fila muestra la tarea, el outcome archivado al CLOSE (`approve` u otro veredicto) y el resumen, y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
 | **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
-| **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion y tasas de cierre/verificacion. |
+| **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion, tasas de cierre/verificacion y uso de superficie (solo lectura) cuando la API lo entrega. |
 | **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
 | **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB y comandos de verificacion aprobados/descubiertos. |
 

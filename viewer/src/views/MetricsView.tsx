@@ -12,7 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { api, type OutcomeMetrics, type SessionConsumption } from '@/lib/api';
+import {
+  api, type OutcomeMetrics, type SessionConsumption, type SurfaceUsage,
+  type SurfaceUsageSection,
+} from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { useApi } from '@/lib/useApi';
 import { pct } from '@/lib/format';
@@ -231,6 +234,122 @@ function OutcomesSection({
   );
 }
 
+const SURFACE_CLASS_VARIANT: Record<
+  SurfaceUsageSection['top'][number]['classification'],
+  'default' | 'secondary' | 'outline'
+> = { core: 'default', occasional: 'secondary', never: 'outline' };
+
+// One surface (CLI or MCP): catalog totals plus the used rows. The never-used
+// names are only counted here (the CLI --usage JSON carries the full list);
+// the declared-critical ones that were never attributed stay named because
+// their low frequency is expected by design, not evidence of dispensability.
+function SurfaceUsageTable({
+  t,
+  title,
+  section,
+}: {
+  t: (key: string) => string;
+  title: string;
+  section: SurfaceUsageSection;
+}) {
+  return (
+    <section aria-label={title} className="space-y-2">
+      <h4 className="text-sm font-medium">{title}</h4>
+      <p className="text-xs text-muted-foreground">
+        {t('metrics.surfaceCatalog')}: {section.catalogSize} ·{' '}
+        {t('metrics.surfaceUsed')}: {section.usedCount} ·{' '}
+        {t('metrics.surfaceNever')}: {section.neverCount}
+      </p>
+      {section.top.length === 0 ? (
+        <EmptyBox>{t('metrics.surfaceNoUses')}</EmptyBox>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('metrics.surfaceName')}</TableHead>
+              <TableHead>{t('metrics.surfaceClassification')}</TableHead>
+              <TableHead className="w-16 text-right">
+                {t('metrics.surfaceUses')}
+              </TableHead>
+              <TableHead className="w-20 text-right">
+                {t('metrics.surfaceActiveDays')}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {section.top.map((row) => (
+              <TableRow key={row.name}>
+                <TableCell className="font-mono text-xs">{row.name}</TableCell>
+                <TableCell>
+                  <Badge variant={SURFACE_CLASS_VARIANT[row.classification]}>
+                    {t(`metrics.surfaceClass.${row.classification}`)}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {row.uses}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {row.activeDays}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {section.criticalNeverUsed.length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.surfaceCriticalNever')}:{' '}
+          {section.criticalNeverUsed.join(', ')}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function windowLabel(t: (key: string) => string, w: SurfaceUsage['window']): string {
+  if (w.mode === 'all') return t('metrics.surfaceWindowAll');
+  if (w.days !== null) {
+    return t('metrics.surfaceWindowDays').replace('{days}', String(w.days));
+  }
+  return t('metrics.surfaceWindowTail').replace('{tail}', String(w.tail ?? 0));
+}
+
+function SurfaceUsageReport({
+  t,
+  usage,
+}: {
+  t: (key: string) => string;
+  usage: SurfaceUsage;
+}) {
+  return (
+    <section aria-label={t('metrics.surfaceUsage')} className="space-y-4">
+      <h3 className="text-sm font-medium">
+        {t('metrics.surfaceUsage')}{' '}
+        <Badge variant="outline">{windowLabel(t, usage.window)}</Badge>
+      </h3>
+      <p className="text-xs text-muted-foreground">
+        {t('metrics.surfaceUsageNote')}
+      </p>
+      <SurfaceUsageTable
+        t={t}
+        title={t('metrics.surfaceCli')}
+        section={usage.cli}
+      />
+      <SurfaceUsageTable
+        t={t}
+        title={t('metrics.surfaceMcp')}
+        section={usage.mcp}
+      />
+      {usage.unknown.bucketCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.surfaceUnknown')
+            .replace('{n}', String(usage.unknown.bucketCount))}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 export function MetricsView() {
   const t = useT();
   const { data, loading, error, reload } = useApi(() => api.metrics(), [], 'metrics');
@@ -424,6 +543,15 @@ export function MetricsView() {
               t={t}
               outcomes={m.outcomes}
             />
+          </CardContent>
+        </Card>
+      ) : null}
+      {/* Read-only surface usage: only when the server received the CLI
+          catalog. Absent means the section does not render at all. */}
+      {m?.surfaceUsage ? (
+        <Card>
+          <CardContent className="pt-6">
+            <SurfaceUsageReport t={t} usage={m.surfaceUsage} />
           </CardContent>
         </Card>
       ) : null}

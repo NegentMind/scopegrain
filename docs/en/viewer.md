@@ -162,7 +162,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/notes?q=&limit=` | the project's proven notes (same core reader as the CLI, `createNoteStore`): `{notes:[{id,title,body,bodyTruncated,tags,createdAt,scope:{areaIds}}], malformed[], truncated}`; optional `q` searches title/body/tags case-insensitively (blank → 400 `INVALID_QUERY`), `limit` is 1..500 (default 200) and `truncated` declares the cut; `body` is capped at 16384 chars with `bodyTruncated` as the sole signal. Read-only: no write route exists |
 | `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
-| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption` |
+| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption`; when the server process received the CLI surface catalog, adds `surfaceUsage` (the same report as `metrics --usage`: window, coverage, `cli`/`mcp`/`unknown` and limits) |
 | `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`, where `<stamp>` is the canonical ISO instant with `:`/`.` → `-` in fixed width (`YYYY-MM-DDTHH-MM-SS-SSS-Z`); only stamps that are real dates are snapshots, so name order is chronological by construction. Other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, a name that is not a valid CLI stamp — e.g. `zzz-status.json` — or unreadable JSON) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | HITL approval queue and answer/revocation detail |
@@ -186,6 +186,15 @@ documents). The estimate is lower than the previous `snapshot-bytes` basis
 and remains a local heuristic, never the host tokenizer count. The
 `outcomes.estTok` aggregate on `GET /api/metrics` summarizes those
 estimates as `total` and `p50`.
+
+`surfaceUsage` (optional) appears only when the `view` server was started
+from the CLI with the surface catalog available: it is the same report as
+`metrics --usage` over the default window, derived only from already
+recorded signals (worklogs, gate decisions and journal operations), with
+no new telemetry and no writes. A zero row means no attributed signal,
+not proven non-use; `limits` declares the known attribution biases.
+Embedders that call `createApiServer` without a catalog keep the previous
+payload without the key.
 
 Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 `abandoned`. Capture `status` values:
@@ -300,7 +309,7 @@ The viewer is **read-only by design** (loopback-only, no authentication): it nev
 | **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links, plus a read-only Notes panel with search over the project's proven notes. |
 | **Reports** | Historical status snapshots saved via `report save`. |
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
-| **Metrics** | Store breakdowns by state/backlog/priority/type/disposition and verification rates. |
+| **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates and read-only surface usage when the API delivers it. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
 | **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status and approved/discovered verification commands. |
 
