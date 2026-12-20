@@ -999,9 +999,12 @@ evento `verify-run`. El JSON del resultado incluye `runEvidence`:
   escritura fallo. Nunca se simula una referencia.
 
 `reference` tiene exactamente `{runId, commandId, operationId, eventId,
-sourceHash}`. Una verificacion `schemaVersion:2` debe copiar esa referencia en
+sourceHash}`. Una verificacion `schemaVersion:2` debe llevar esa referencia en
 cada check como `verifyRun` y no puede omitirla ni reutilizar el mismo `runId`
-en dos checks:
+en dos checks. Para no copiarla a mano, `verify run ID --evidence FILE`
+escribe el check ya montado desde la corrida confirmada (y acumula en un
+fichero existente, un check por `runId`); sin una referencia confirmada falla
+con `VERIFY_RUN_NOT_JOURNALED`:
 
 ```json
 {

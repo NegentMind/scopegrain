@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { err } from '../core/errors.mjs';
+import { renameSyncWithRetry } from '../core/fsx.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { decimalInt, projectFlag, requireFlag } from './args.mjs';
 
@@ -101,23 +102,28 @@ export async function cmdVerify(sub, positional, flags, io) {
 // and the strict evidence a task transition needs: the check is derived from
 // the stored run record and its journaled reference, never hand-typed. An
 // existing v2 evidence file is extended (one check per run) instead of
-// replaced, so several runs accumulate for one transition; an unjournaled
-// run fails closed because there is no reference to bind.
-function writeEvidenceCheck(result, file) {
+// replaced, so several runs accumulate for one transition; an unconfirmed
+// run fails closed because there is no committed reference to bind.
+export function writeEvidenceCheck(result, file) {
   if (typeof file !== 'string' || file.trim() === '') {
     throw err('INVALID_ARGS', '--evidence requires a file path');
   }
-  const ref = result.runEvidence?.reference;
-  if (!ref) {
+  const evidence = result.runEvidence;
+  if (evidence?.state !== 'journaled' || !evidence.reference) {
     throw err('VERIFY_RUN_NOT_JOURNALED',
       'evidence needs a journaled verify run; this run is '
-      + `${result.runEvidence?.state ?? 'not journaled'}`);
+      + `${evidence?.state ?? 'not journaled'}`);
   }
+  const ref = evidence.reference;
+  // Mirrors the run artifact's own resultOf(): a timeout or signal is
+  // `error`, asserts decide when present, otherwise exit 0 is `pass`.
+  const status = result.status !== 'exit' ? 'error'
+    : result.asserts ? (result.asserts.passed ? 'pass' : 'fail')
+      : result.code === 0 ? 'pass' : 'fail';
   const check = {
     command: result.command,
     cwd: result.cwd,
-    status: result.status === 'exit' && result.code === 0
-        && (!result.asserts || result.asserts.passed) ? 'pass' : 'fail',
+    status,
     evidence: `verify run ${ref.runId} (${result.status}`
       + `${Number.isInteger(result.code) ? ` ${result.code}` : ''}) `
       + `of command ${ref.commandId}`,
@@ -144,5 +150,8 @@ function writeEvidenceCheck(result, file) {
     doc.verification.checks.push(check);
   }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, JSON.stringify(doc, null, 2) + '\n');
+  // Same-directory temp + rename: a reader never sees a half-written file.
+  const tmp = `${abs}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n');
+  renameSyncWithRetry(tmp, abs);
 }

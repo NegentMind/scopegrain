@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { run } from '../src/cli.mjs';
+import { writeEvidenceCheck } from '../src/cli/verify.mjs';
 import {
   applyAddCommand, applyApproveCommand, applyApproveDiscoveredCommands,
   applyImportCommands, parseCommandArgv,
@@ -228,6 +229,7 @@ test('verify run --evidence derives the strict v2 check from the journaled run',
     assert.match(check.evidence, /^verify run [0-9a-f-]{36} \(exit 0\)/);
     assert.equal(check.verifyRun.commandId, id);
     assert.match(check.verifyRun.runId, /^[0-9a-f-]{36}$/);
+    const firstRunResult = lastJson(io1);
     // A second run accumulates a distinct check instead of overwriting.
     const io2 = fakeIO();
     assert.equal(await run(['verify', 'run', '--project', dir, id,
@@ -236,12 +238,22 @@ test('verify run --evidence derives the strict v2 check from the journaled run',
     assert.equal(second.verification.checks.length, 2);
     assert.notEqual(second.verification.checks[1].verifyRun.runId,
       check.verifyRun.runId);
-    // Idempotent for the same run: re-writing does not duplicate it.
-    const io3 = fakeIO();
-    assert.equal(await run(['verify', 'run', '--project', dir, id,
-      '--evidence', evidenceFile], io3), 0);
+    // Same run rewritten: the dedupe branch keeps one check for that runId.
+    writeEvidenceCheck(firstRunResult, evidenceFile);
     assert.equal(JSON.parse(fs.readFileSync(evidenceFile, 'utf8'))
-      .verification.checks.length, 3);
+      .verification.checks.length, 2);
+    // A failing command records an honest fail status, not pass.
+    writeFile(dir, 'scripts/fail.mjs', 'process.exitCode = 7;\n');
+    const addFail = applyAddCommand(ctx, { command: 'node scripts/fail.mjs' });
+    const ioF = fakeIO();
+    assert.equal(await run(['verify', 'approve', '--project', dir,
+      addFail.record.id, '--apply'], ioF), 0);
+    const failEvidence = path.join(dir, 'fail-evidence.json');
+    const ioF2 = fakeIO();
+    assert.equal(await run(['verify', 'run', '--project', dir,
+      addFail.record.id, '--evidence', failEvidence], ioF2), 0);
+    assert.equal(JSON.parse(fs.readFileSync(failEvidence, 'utf8'))
+      .verification.checks[0].status, 'fail');
     // An invalid existing document fails closed instead of being replaced.
     fs.writeFileSync(evidenceFile, '{"verification":{"schemaVersion":1}}');
     const io4 = fakeIO();

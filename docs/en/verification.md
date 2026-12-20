@@ -983,9 +983,12 @@ execution artifact at `<paths.state>/verify-runs/<runId>.json` as one
   the write failed. A reference is never fabricated.
 
 `reference` is exactly `{runId, commandId, operationId, eventId,
-sourceHash}`. A `schemaVersion:2` verification must copy that reference into
+sourceHash}`. A `schemaVersion:2` verification must carry that reference in
 every check as `verifyRun`; no check may omit it and two checks may not reuse
-the same `runId`:
+the same `runId`. To avoid copying it by hand, `verify run ID --evidence FILE`
+writes the assembled check from the confirmed run (and extends an existing
+file, one check per `runId`); without a confirmed reference it fails with
+`VERIFY_RUN_NOT_JOURNALED`:
 
 ```json
 {
