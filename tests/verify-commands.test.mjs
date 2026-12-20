@@ -199,6 +199,58 @@ test('verify run refuses unapproved commands; approve is preview+apply', async (
   } finally { cleanup(dir); }
 });
 
+test('verify run --evidence derives the strict v2 check from the journaled run', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  try {
+    const { prepareWorkspace } = await import('../src/core/workspaces.mjs');
+    const { applyPlan } = await import('../src/core/bootstrap.mjs');
+    const prepared = prepareWorkspace(ctx, {
+      areas: [{ key: 'alpha', name: 'Alpha' }],
+    });
+    applyPlan(dir, [prepared.file]);
+    writeFile(dir, 'scripts/check.mjs', "console.log('vc-ok');\n");
+    const add = applyAddCommand(ctx, { command: 'node scripts/check.mjs' });
+    const id = add.record.id;
+    const ioA = fakeIO();
+    assert.equal(await run(
+      ['verify', 'approve', '--project', dir, id, '--apply'], ioA), 0);
+    const evidenceFile = path.join(dir, 'evidence.json');
+    const io1 = fakeIO();
+    assert.equal(await run(['verify', 'run', '--project', dir, id,
+      '--evidence', evidenceFile], io1), 0);
+    const first = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+    assert.equal(first.verification.schemaVersion, 2);
+    assert.equal(first.verification.checks.length, 1);
+    const check = first.verification.checks[0];
+    assert.equal(check.command, 'node scripts/check.mjs');
+    assert.equal(check.cwd, '.');
+    assert.equal(check.status, 'pass');
+    assert.match(check.evidence, /^verify run [0-9a-f-]{36} \(exit 0\)/);
+    assert.equal(check.verifyRun.commandId, id);
+    assert.match(check.verifyRun.runId, /^[0-9a-f-]{36}$/);
+    // A second run accumulates a distinct check instead of overwriting.
+    const io2 = fakeIO();
+    assert.equal(await run(['verify', 'run', '--project', dir, id,
+      '--evidence', evidenceFile], io2), 0);
+    const second = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+    assert.equal(second.verification.checks.length, 2);
+    assert.notEqual(second.verification.checks[1].verifyRun.runId,
+      check.verifyRun.runId);
+    // Idempotent for the same run: re-writing does not duplicate it.
+    const io3 = fakeIO();
+    assert.equal(await run(['verify', 'run', '--project', dir, id,
+      '--evidence', evidenceFile], io3), 0);
+    assert.equal(JSON.parse(fs.readFileSync(evidenceFile, 'utf8'))
+      .verification.checks.length, 3);
+    // An invalid existing document fails closed instead of being replaced.
+    fs.writeFileSync(evidenceFile, '{"verification":{"schemaVersion":1}}');
+    const io4 = fakeIO();
+    assert.equal(await run(['verify', 'run', '--project', dir, id,
+      '--evidence', evidenceFile], io4), 1);
+    assert.equal(lastErr(io4).code, 'INVALID_EVIDENCE_FILE');
+  } finally { cleanup(dir); }
+});
+
 test('verify run/approve report unknown ids with structured errors', async () => {
   const { dir } = bootstrappedMiniCtx();
   try {

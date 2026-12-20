@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import fs from 'node:fs';
+import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { decimalInt, projectFlag, requireFlag } from './args.mjs';
@@ -72,6 +74,11 @@ export async function cmdVerify(sub, positional, flags, io) {
     }
     if (Object.keys(asserts).length > 0) options.asserts = asserts;
     const result = await runVerifyCommand(ctx, positional[0], options);
+    // Opt-in evidence output: the strict v2 check is derived from the run
+    // record and its journaled reference, never hand-copied.
+    if (flags['--evidence'] !== undefined) {
+      writeEvidenceCheck(result, flags['--evidence']);
+    }
     // Opt-in CI mode: the result JSON is still printed on stdout, but a
     // run that is not a clean exit-0 (non-zero code, timeout or signal)
     // or a declared assert that failed propagates as a non-zero process
@@ -88,4 +95,54 @@ export async function cmdVerify(sub, positional, flags, io) {
     return result;
   }
   throw err('INVALID_ARGS', `unknown verify subcommand '${sub}'`);
+}
+
+// `verify run --evidence FILE` closes the copy-paste gap between a real run
+// and the strict evidence a task transition needs: the check is derived from
+// the stored run record and its journaled reference, never hand-typed. An
+// existing v2 evidence file is extended (one check per run) instead of
+// replaced, so several runs accumulate for one transition; an unjournaled
+// run fails closed because there is no reference to bind.
+function writeEvidenceCheck(result, file) {
+  if (typeof file !== 'string' || file.trim() === '') {
+    throw err('INVALID_ARGS', '--evidence requires a file path');
+  }
+  const ref = result.runEvidence?.reference;
+  if (!ref) {
+    throw err('VERIFY_RUN_NOT_JOURNALED',
+      'evidence needs a journaled verify run; this run is '
+      + `${result.runEvidence?.state ?? 'not journaled'}`);
+  }
+  const check = {
+    command: result.command,
+    cwd: result.cwd,
+    status: result.status === 'exit' && result.code === 0
+        && (!result.asserts || result.asserts.passed) ? 'pass' : 'fail',
+    evidence: `verify run ${ref.runId} (${result.status}`
+      + `${Number.isInteger(result.code) ? ` ${result.code}` : ''}) `
+      + `of command ${ref.commandId}`,
+    verifyRun: ref,
+  };
+  const abs = path.resolve(file);
+  let doc = { verification: { schemaVersion: 2, checks: [] } };
+  if (fs.existsSync(abs)) {
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(abs, 'utf8'));
+    } catch {
+      throw err('INVALID_EVIDENCE_FILE', `${file} is not JSON`);
+    }
+    const v = parsed?.verification;
+    if (!v || v.schemaVersion !== 2 || !Array.isArray(v.checks)) {
+      throw err('INVALID_EVIDENCE_FILE',
+        `${file} must hold {verification:{schemaVersion:2,checks:[...]}}`);
+    }
+    doc = parsed;
+  }
+  if (!doc.verification.checks
+    .some((c) => c?.verifyRun?.runId === ref.runId)) {
+    doc.verification.checks.push(check);
+  }
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, JSON.stringify(doc, null, 2) + '\n');
 }

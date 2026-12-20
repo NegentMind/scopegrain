@@ -776,8 +776,9 @@ export const COMMAND_SPECS = {
   },
   'verify run': {
     flags: ['--project', '--config', '--timeout', '--fail-on-error',
-      '--expect-exit', '--expect-stdout', '--expect-stderr'], pos: 1,
-    usage: 'verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--fail-on-error]',
+      '--expect-exit', '--expect-stdout', '--expect-stderr', '--evidence'],
+    pos: 1,
+    usage: 'verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--evidence FILE] [--fail-on-error]',
   },
   'eval replay': {
     flags: ['--project', '--config', '--input', '--baseline'], pos: 0,

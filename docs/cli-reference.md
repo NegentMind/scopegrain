@@ -1546,7 +1546,7 @@ scopegrain verify add --project PATH --command CMD [--apply]
 scopegrain verify approve ID --project PATH [--apply]
 scopegrain verify discover --project PATH [--apply] [--approve]
 scopegrain verify approve-discovered --project PATH [--all] [--apply]
-scopegrain verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--fail-on-error]
+scopegrain verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--evidence FILE] [--fail-on-error]
 ```
 
 Contrato completo en `docs/verification.md`: nada se auto-aprueba ni se
@@ -1557,6 +1557,11 @@ propaga el codigo de salida del hijo (o 1 en timeout/senal) para CI. En un
 workspace enrolled, `run` ademas journala evidencia `verify-run` y devuelve
 `runEvidence`; solo `runEvidence.reference` de una operacion confirmada puede
 alimentar verification `schemaVersion:2` (ver `docs/verification.md`).
+`--evidence FILE` escribe ese check v2 ya montado
+(`{verification:{schemaVersion:2,checks:[{command,cwd,status,evidence,verifyRun}]}}`)
+a FILE, o lo acumula si el fichero ya existe (un check por corrida, sin
+duplicar el mismo runId); exige una corrida journaled y falla con
+`VERIFY_RUN_NOT_JOURNALED` si no la hay.
 
 Nota Windows: `.cmd`/`.bat` siguen prohibidos. Como caso acotado,
 cuando `npm` o `npx` se pinea al shim extensionless de Node, `run` no usa

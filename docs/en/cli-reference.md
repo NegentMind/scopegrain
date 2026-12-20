@@ -1536,7 +1536,7 @@ scopegrain verify add --project PATH --command CMD [--apply]
 scopegrain verify approve ID --project PATH [--apply]
 scopegrain verify discover --project PATH [--apply] [--approve]
 scopegrain verify approve-discovered --project PATH [--all] [--apply]
-scopegrain verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--fail-on-error]
+scopegrain verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--evidence FILE] [--fail-on-error]
 ```
 
 Full contract in `../verification.md`: nothing auto-approves or
@@ -1547,6 +1547,11 @@ child exit code (or 1 on timeout/signal) for CI. In an enrolled workspace,
 `run` also journals `verify-run` evidence and returns `runEvidence`; only a
 confirmed operation's `runEvidence.reference` can feed verification
 `schemaVersion:2` (see `docs/en/verification.md`).
+`--evidence FILE` writes that assembled v2 check
+(`{verification:{schemaVersion:2,checks:[{command,cwd,status,evidence,verifyRun}]}}`)
+to FILE, or extends it when the file exists (one check per run, never
+duplicating the same runId); it requires a journaled run and fails with
+`VERIFY_RUN_NOT_JOURNALED` otherwise.
 
 Windows note: `.cmd`/`.bat` remain forbidden. As a bounded exception,
 when `npm` or `npx` is pinned to Node's extensionless shim, `run` uses
