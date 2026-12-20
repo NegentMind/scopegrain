@@ -77,6 +77,9 @@ Preserve unrelated work and valid partial progress.
 
 Verification is manual by default: propose exact commands and directories,
 then use actual authorization and outputs. Never claim unexecuted checks pass.
+A strict check (verification schemaVersion 2) binds each stored run as
+verifyRun {runId,commandId,operationId,eventId,sourceHash}; the binding is
+validated against the journal, so cite the real record.
 Review the complete diff. Obtain a different reviewer context or the explicit
 scoped owner waiver; identifiers and evidence remain attestations, not
 authenticated identity or a native-tool sandbox.
