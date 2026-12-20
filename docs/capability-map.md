@@ -377,18 +377,19 @@ puertas distintas y cierra con verificación y comunicación explícitas.
 | `specs` | `.scopegrain/specs/` | workspace de especificaciones en documentos sueltos; los artefactos formales spec siguen en `plans/specs/` |
 | `wiki` | `.scopegrain/wiki/` | documentos de wiki |
 | `references` | `.scopegrain/library/references/` | documentos de referencia (`.scopegrain/references/` es el arbol de componentes del catalogo y no puede declararse) |
+| `scratch` | `.scopegrain/workspace/` | area de trabajo efimera del proyecto con subdirectorios fijos `tmp/`, `logs/` y `scripts/`; siempre gitignored y nunca respaldada (convencion de limpieza en [lifecycle](lifecycle.md)) |
 | config dir | `.scopegrain/` | config.json, instructions.md, discovery.json, catalog.json, resources instalados, policy, context.md |
 
-Las seis claves f2-folders son opcionales al leer: un config anterior a ellas
-carga con estos defaults, sin reescribir el fichero ni mover nada en disco.
-`init` pregunta y persiste las trece explicitamente.
+Las seis claves f2-folders y scratch son opcionales al leer: un config
+anterior a ellas carga con estos defaults, sin reescribir el fichero ni
+mover nada en disco. `init` pregunta y persiste las catorce explicitamente.
 
 ## 11. Deuda y gaps conocidos (auditoría 2026-11-20, actualizada 2026-12-01)
 
 1. **Discovery / Índice estructural**: resuelto en lo accionable — `structure scan|status|show|refresh` implementado (2026-11-21..22); `context` se mantiene estrictamente read-only reportando `refreshPolicy: "explicit"`. Siguen fuera del core por diseño: AST real/símbolos (delegado al host), Deno/Makefile/Docker/devcontainer y contenido de workflows CI.
 2. ~~**Research agentic legacy**~~: resuelto (2026-11-22) — `resources/core/commands/investigate.md` formaliza las 6 fases de investigación estructurada, los 5 workflows legacy en `provenance/legacy-inventory.json` mapean a sus comandos portables canónicos (`manifest.json` v`0.1.1`), y `examples/preset-yagni.json` provee el equivalente agnóstico de host al modo `ponytail`.
 3. ~~**`diffInvestigation`**~~: resuelto — expuesta como `investigate --diff` (2026-11-21) y embebida en el warning de fingerprint de `doctor`.
-4. ~~**Doctor**~~: resuelto (2026-11-22; inventario actualizado 2026-12-20) — en un proyecto sano enrolado, ~44 filas: 30 familias con nombre + 13 `paths.*` + la condicional `journal-internals`, incluyendo `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (merge targets machine-local: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli`, `domain-packages` y `docs-cli-drift`; `upgrade` aparece además ante divergencia de snapshot. La evidencia local final reportó 38 checks `ok`, 2 warnings resumidos y 0 failures; no es una garantía reproducible fuera de esa máquina.
+4. ~~**Doctor**~~: resuelto (2026-11-22; inventario actualizado 2026-12-20) — en un proyecto sano enrolado, ~45 filas: 30 familias con nombre + 14 `paths.*` + la condicional `journal-internals`, incluyendo `mcp-deps`, `viewer-build`, `user-artifacts`, `user-config`, `stale-locks`, `host-fragments`, `host-merge-targets` (merge targets machine-local: `.mcp.json`, `.codex/config.toml`, `opencode.jsonc`, `.devin/config.json`), `host-cli`, `domain-packages` y `docs-cli-drift`; `upgrade` aparece además ante divergencia de snapshot. La evidencia local final reportó 38 checks `ok`, 2 warnings resumidos y 0 failures; no es una garantía reproducible fuera de esa máquina.
 5. **Guards cuantitativas legacy**: resuelto parcialmente — `researchEscalation` enforceado 2026-11-21 (3 reworks `VERIFY→ACT` sin visita a `RESEARCH` bloquean `→ACT`). Siguen sin: budgets de iteración/duración, WIP, y la mitad "similar failures" de la escalada (requeriría hipótesis como campo de record).
 6. ~~**Tests**~~: resuelto (2026-11-22) — añadido `bootstrappedMiniCtx`, scripts `test:smoke` y `test:fast` (node `--test-concurrency=2`), migración de suites unitarias y `methodology-fixtures.mjs`, y `assertOwnedStoreContract` parametrizado sin eliminar cobertura adversarial.
 7. **Init y config global**: resuelto (2026-11-22) — soporte de configuración global de usuario (`~/.config/scopegrain/config.json`, `config path|show|set`) solo para defaults de onboarding con precedencia absoluta del workspace; las subestructuras internas del store siguen fijas por diseño.

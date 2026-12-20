@@ -14,7 +14,8 @@
     "avance": ".scopegrain/avance",
     "specs": ".scopegrain/specs",
     "wiki": ".scopegrain/wiki",
-    "references": ".scopegrain/library/references"
+    "references": ".scopegrain/library/references",
+    "scratch": ".scopegrain/workspace"
   },
   "versioning": {
     "plans": false,

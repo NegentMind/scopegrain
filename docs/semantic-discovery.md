@@ -64,9 +64,9 @@ Compone `inspectProject` (no lo reimplementa) y agrega senales:
 - **i18n:** directorios locales/i18n/l10n, i18next.config.* y
   dependencias de internacionalizacion.
 
-Con `{config}` se sondea ademas la existencia de las trece rutas
-declaradas (`harness.artifactDirs`: las siete originales y las seis de
-workspace f2-folders, con sus defaults aplicados en lectura); la config
+Con `{config}` se sondea ademas la existencia de las catorce rutas
+declaradas (`harness.artifactDirs`: las siete originales, las seis de
+workspace f2-folders y scratch, con sus defaults aplicados en lectura); la config
 nunca se muta ni debilita los limites. Las opciones son objetos cerrados:
 claves desconocidas producen `INVESTIGATION_INVALID_OPTIONS` y una
 config no objeto `INVESTIGATION_INVALID_CONFIG`.

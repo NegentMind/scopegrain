@@ -37,6 +37,7 @@ const WIZARD_STRINGS = {
       specs: 'Ruta de especificaciones (workspace)',
       wiki: 'Ruta de wiki',
       references: 'Ruta de referencias',
+      scratch: 'Ruta del area de trabajo (scratch)',
     },
     versioning: (key) => `Versionar ${key}? (yes/no)`,
     versioningInvalid: 'responda yes o no',
@@ -78,6 +79,7 @@ const WIZARD_STRINGS = {
       specs: 'Specs workspace path',
       wiki: 'Wiki path',
       references: 'References path',
+      scratch: 'Scratch workspace path',
     },
     versioning: (key) => `Version ${key}? (yes/no)`,
     versioningInvalid: 'answer yes or no',
@@ -241,6 +243,9 @@ async function askInteractive(io, projectRoot, configFlag, existing,
 function planJson(prepared) {
   return {
     files: prepared.files.map((f) => ({ path: f.rel, action: f.action })),
+    // Directory entries of the plan (f2-scratch): inert structure the apply
+    // creates; a preview only lists them.
+    directories: prepared.directories ?? [],
     discovery: {
       stacks: prepared.discovery.stacks,
       commands: prepared.discovery.commands,
@@ -256,13 +261,15 @@ function planJson(prepared) {
 }
 
 // Truthful apply reporting: `applied` reflects whether bytes were
-// actually written, `files` lists only written destinations and `counts`
-// mirrors the update verb's {create,noop,conflict} shape — a re-init that
-// created nothing reports applied:false instead of listing the plan.
+// actually written (or planned directories actually created), `files`
+// lists only written destinations and `counts` mirrors the update verb's
+// {create,noop,conflict} shape — a re-init that created nothing reports
+// applied:false instead of listing the plan.
 function appliedInitResult(result, extra = {}) {
   return {
     mode: 'applied',
-    applied: result.created > 0,
+    applied: result.created > 0
+      || (result.directories?.created.length ?? 0) > 0,
     ...extra,
     ...result,
     counts: {
@@ -917,6 +924,7 @@ async function guidedSetup(flags, io, projectRoot) {
     scaffold: prepared ? {
       counts: countActions(prepared.files),
       files: prepared.files.map((f) => ({ path: f.rel, action: f.action })),
+      directories: prepared.directories ?? [],
     } : {
       skipped: true,
       reason: `scope ${scope} never plans the init scaffold`,
@@ -978,7 +986,8 @@ async function guidedSetup(flags, io, projectRoot) {
   }
 
   const scaffoldResult = prepared
-    ? bootstrap.applyPlan(projectRoot, prepared.files) : null;
+    ? bootstrap.applyPlan(projectRoot, prepared.files,
+      { directories: prepared.directories }) : null;
   const ctxLive = resolveContext({ project: projectRoot, config: configRel });
   // The total preflight above ran against ctxPreview: on a fresh project that
   // context has no workspace snapshot, while ctxLive now sees the mounted
@@ -1197,7 +1206,8 @@ export async function cmdInit(flags, io) {
       if (sessionCreated) discardInitSession(session);
       return { mode: 'dry-run', applied: false };
     }
-    const result = applyPlan(projectRoot, prepared.files);
+    const result = applyPlan(projectRoot, prepared.files,
+      { directories: prepared.directories });
     if (session !== null) discardInitSession(session);
     const structureIndex = await initStructureIndex(projectRoot);
     const nativeGateInstall = flags['--install-hooks']
@@ -1214,7 +1224,8 @@ export async function cmdInit(flags, io) {
   // exactly what consent produced; --answers stays quiet (user-supplied).
   const extra = flags['--defaults'] ? { answers } : {};
   if (flags['--apply']) {
-    const result = applyPlan(projectRoot, prepared.files);
+    const result = applyPlan(projectRoot, prepared.files,
+      { directories: prepared.directories });
     const structureIndex = await initStructureIndex(projectRoot);
     const nativeGateInstall = flags['--install-hooks']
       ? await nativeGateInstallation(projectRoot, configRel,

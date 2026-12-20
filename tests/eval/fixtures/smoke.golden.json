@@ -610,6 +610,14 @@
           ".scopegrain/.gitattributes"
         ],
         "noop": [],
+        "directories": {
+          "created": [
+            ".scopegrain/workspace/tmp",
+            ".scopegrain/workspace/logs",
+            ".scopegrain/workspace/scripts"
+          ],
+          "existing": []
+        },
         "counts": {
           "create": 281,
           "noop": 0,
@@ -1055,7 +1063,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 49,
+          "ok": 50,
           "warnings": 0,
           "failures": 0
         },
@@ -1166,6 +1174,11 @@
             "name": "paths.references",
             "ok": true,
             "detail": ".scopegrain/library/references -> missing"
+          },
+          {
+            "name": "paths.scratch",
+            "ok": true,
+            "detail": ".scopegrain/workspace -> directory"
           },
           {
             "name": "discovery",
@@ -1343,5 +1356,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "62c1ee58af4056ce55df3b8516394d4e4f234b2b3481aaf81e63eb81a3dc2bab"
+  "storeHash": "5a93011a6e2d45a6403ba5ed5cf14a0bf7651b364b259fc4903aea24c8ae03c7"
 }

@@ -111,7 +111,8 @@ createConfig(projectRoot, answers, discovery) produce:
     "avance": ".scopegrain/avance",
     "specs": ".scopegrain/specs",
     "wiki": ".scopegrain/wiki",
-    "references": ".scopegrain/library/references"
+    "references": ".scopegrain/library/references",
+    "scratch": ".scopegrain/workspace"
   },
   "verification": {"mode": "manual", "commands": []},
   "discovery": {"fingerprint": "", "stacks": [], "evidence": []}
@@ -123,9 +124,13 @@ interactivos deben preguntar por TODAS las categorias y la ruta de config.
 answers admite name, locale, hosts, paths y versioning opcional.
 paths exige las siete claves originales (plans, tasks, reports, research,
 decisions, memory, state) y admite seis claves de workspace posteriores
-(reviews, strategy, avance, specs, wiki, references): si faltan, se aplican
-los defaults de policy/onboarding-defaults.json en lectura y el archivo
-guardado NO se reescribe; init las pregunta y las persiste explicitamente.
+(reviews, strategy, avance, specs, wiki, references) mas scratch, el area
+de trabajo efimera del proyecto (.scopegrain/workspace por defecto) con
+subdirectorios fijos tmp/logs/scripts: si faltan, se aplican los defaults
+de policy/onboarding-defaults.json en lectura y el archivo guardado NO se
+reescribe; init las pregunta y las persiste explicitamente. La convencion
+de limpieza de scratch esta en docs/lifecycle.md; nunca se respalda ni se
+versiona.
 Nada se mueve ni se borra al anadir claves: los artefactos existentes en las
 rutas anteriores siguen leyendose y autoMoveExistingArtifacts /
 autoUntrackExistingFiles permanecen en false.
@@ -166,7 +171,7 @@ prohibido. La contencion real sigue usando rutas reales, no solo esta clave.
 
 CLI inspect --project PATH: solo stdout JSON.
 CLI init --project PATH [--config REL] [--answers FILE | --defaults] [--apply].
-Interactivo: preguntar nombre, idioma, hosts, config, trece rutas y ocho
+Interactivo: preguntar nombre, idioma, hosts, config, catorce rutas y ocho
 preferencias de versionado; mostrar
 discovery y todos los destinos, luego confirmar. No preguntar por secretos.
 Con --answers: default dry-run; --apply autoriza crear, no reemplazar.

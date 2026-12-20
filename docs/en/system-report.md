@@ -35,7 +35,7 @@ methodology does not by itself grant authorization to operate tools.
 1. `inspect` examines manifests in a bounded, read-only way; it presents
    detected commands as proposals, without executing them.
 2. `init` asks for identity, language, hosts, methodology, config path,
-   thirteen destinations and eight Git versioning preferences.
+   fourteen destinations and eight Git versioning preferences.
 3. The operator reviews the file plan and confirms its creation. New
    instructions at the root are created without overwriting existing
    ones.
