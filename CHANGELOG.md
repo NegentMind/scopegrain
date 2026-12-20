@@ -7,6 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Standard project paths (`f2-folders`)** - the configurable path contract
+  grows to 13 keys: the 7 original ones stay mandatory and `reviews`,
+  `strategy`, `avance`, `specs`, `wiki` and `references` are optional,
+  normalized in memory from the policy defaults so an existing config keeps
+  loading unchanged and its bytes are never rewritten. Defaults live under
+  the workspace (`references` at `.scopegrain/library/references` to avoid the
+  catalog tree). `reviews` is a workspace for loose documents; the formal
+  review store stays under `<reports>/<reviewSubdirectory>`.
 - **GitHub status in the viewer (`GET /api/repo`, f1-pr-issues)** - a new
   read-only route serves pull requests, issues, workflow runs and an
   aggregate (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, last
