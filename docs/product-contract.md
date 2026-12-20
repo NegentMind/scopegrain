@@ -153,9 +153,9 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
 | --- | --- | --- |
 | Verbos CLI documentados en `cli-reference.md` y en `scopegrain --help` | Estable | Mantienen forma de invocacion, clave JSON de salida y contrato de exit code (con los codigos propios de verbos como `task gate`) mientras la version mayor no cambie; cambiar cualquiera de los tres es un cambio incompatible (definicion vigente en la seccion «Estabilidad de la superficie» de la referencia CLI) |
 | Verbos CLI no documentados, y campos marcados experimentales en su seccion | Experimental | Sin garantia de estabilidad entre versiones menores |
-| Las 51 tools MCP `scopegrain_*` (31 `READ_ONLY` + 6 `READ_BACKEND` + 12 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, segun el inventario vivo de [capacidades](capability-map.md)) | Estable | Nombre y clase de cada tool se conservan; retirar, renombrar o reclasificar una tool es un cambio incompatible. Los conteos son informativos a fecha de esta politica (paquete `0.2.0`); la fuente autoritativa es el registro vivo del servidor |
+| Las 56 tools MCP `scopegrain_*` (34 `READ_ONLY` + 6 `READ_BACKEND` + 14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, segun el inventario vivo de [capacidades](capability-map.md)) | Estable | Nombre y clase de cada tool se conservan; retirar, renombrar o reclasificar una tool es un cambio incompatible. Los conteos son informativos a fecha de esta politica (paquete `0.2.0`); la fuente autoritativa es el registro vivo del servidor |
 | Formato de records de tarea (`schemaVersion` 3 con capa semantica; los V2 conservan su bundle de metodologia y los V1 lo nulan, ver [flujo de tareas](task-workflow.md)) | Estable en lectura | Lo publicado se sigue leyendo con la semantica documentada de su version; ver «Lectura de registros legacy» |
-| Catalogo `resources/manifest.json` (`0.1.31`, 168 entradas a fecha de esta politica: 109 `core`, 55 `advanced`, 4 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
+| Catalogo `resources/manifest.json` (`0.1.32`, 168 entradas a fecha de esta politica: 109 `core`, 55 `advanced`, 4 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
 | Hosts con tier `de soporte` (`devin`, `opencode` y `antigravity` a nivel de host; superficie `ide` de Antigravity reclasificada `experimental`) | Proyeccion estable; ejecucion solo donde hay piloto | Se generan las proyecciones documentadas; que una version concreta de un host este validada en vivo es afirmacion separada y mas estrecha (ver la tabla de evidencia) |
 | Resto de hosts conocidos (14 de 17; Hermes provisional, sin formato verificado) | Experimental | Proyecciones documentales sin piloto nativo en sesion real; sin compromiso de compatibilidad |
 | API local y visor | Fuera de esta politica | No declarados estables aqui; se documentan en [capacidades](capability-map.md) y sus cambios incompatibles se anuncian en `CHANGELOG.md` |
@@ -167,7 +167,7 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
   cada release en `server.json` y `viewer/package.json`; hoy `0.2.0`,
   linea `0.x` (pre-1.0). Detalle completo en [versionado](versioning.md).
 - **Catalogo.** `resources/manifest.json` se versiona **independiente**
-  del paquete (hoy `0.1.31`): solo sube cuando cambia `resources/`, y la
+  del paquete (hoy `0.1.32`): solo sube cuando cambia `resources/`, y la
   guarda `scripts/check-manifest-version.mjs` exige un bump semver
   estrictamente mayor en todo diff bajo `resources/`. Un release de
   paquete sin tocar `resources/` no sube el catalogo, y viceversa.
@@ -290,7 +290,7 @@ cambio incompatible y sigue el procedimiento de deprecacion.
 ### Verificacion de esta politica contra las releases
 
 Esta politica se escribio contra la superficie publicada actual
-(paquete `0.2.0`, catalogo `0.1.31`, 51 tools MCP) y quedan dos
+(paquete `0.2.0`, catalogo `0.1.32`, 56 tools MCP) y quedan dos
 comprobaciones vivas que la ciñen: el drift documental de la CLI
 (`docs-cli-drift`, en `doctor` y en la suite) mantiene sincronizada la
 superficie declarada estable, y `scripts/check-manifest-version.mjs`

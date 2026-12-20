@@ -5,8 +5,8 @@
 
 `scopegrain mcp --project .` starts the project's MCP server (stdio). There are two profiles:
 
-- `--tools full` (**default**): the complete surface (51 tools today), without progressive discovery.
-- `--tools core`: bounded set (20 advertised today: 19 tools plus `scopegrain_find_tool`, the progressive discovery that only exists in core).
+- `--tools full` (**default**): the complete surface (56 tools today), without progressive discovery.
+- `--tools core`: bounded set (20 advertised today: the daily subset plus `scopegrain_find_tool`, the progressive discovery that only exists in core).
 
 The effective profile may also come from `SCOPEGRAIN_MCP_TOOLS`; an unknown value fails closed. The count is reproducible:
 
@@ -21,6 +21,18 @@ scopegrain host activate --project . --host opencode --apply
 ```
 
 That merges the fragment into that host's project-local configuration; shared merge destinations are edited by hand (doctor lists them).
+
+## Project tools registry
+
+The registry lives at `<configDir>/tools/tools.json` and declares the
+project's own scripts with name, purpose, relative entry and the sha256 of the
+real content. It is operated from the CLI
+(`scopegrain tools list|show|register|remove|discover`, see
+[cli-reference](cli-reference.md)) and over MCP (`scopegrain_tools_list`,
+`..._show`, `..._register`, `..._remove`, `..._discover`; the two write tools
+require `--allow-write` over HTTP). Agents reuse it to find an existing script
+(`discover` separates unregistered entries from registered ones with a changed
+hash) instead of rewriting it; nothing registered is executed automatically.
 
 ## External MCPs
 

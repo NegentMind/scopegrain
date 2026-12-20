@@ -5,7 +5,7 @@
 // advertises tools.listChanged and sends the notification on
 // register/update, and its list handler filters disabled tools — so
 // activation is observable by a real client without a restart. In the
-// full profile the meta-tool is absent (exact 51-tool contract).
+// full profile the meta-tool is absent (exact 56-tool contract).
 // SDK/zod are hard dependencies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -91,13 +91,13 @@ test('find_tool without a live server never simulates activation', async () => {
   } finally { cleanup(dir); }
 });
 
-test('find_tool is absent from the full profile (exact 51-tool contract)', async () => {
+test('find_tool is absent from the full profile (exact 56-tool contract)', async () => {
   const { z } = await import('zod');
   const { createMCPTools } = await import('../src/mcp/server.mjs');
   const { dir, ctx } = bootstrappedCtx();
   try {
     const full = createMCPTools(ctx, z, { profile: 'full' });
-    assert.equal(full.length, 51);
+    assert.equal(full.length, 56);
     assert.ok(!full.some((t) => t.name === 'scopegrain_find_tool'));
   } finally { cleanup(dir); }
 });

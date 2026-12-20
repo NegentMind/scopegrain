@@ -1,9 +1,9 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 51 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 56 herramientas `scopegrain_*` en cuatro clases de anotación:
 
-- **Solo lectura local (31)** — `readOnlyHint:true, openWorldHint:false`:
+- **Solo lectura local (34)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
@@ -12,6 +12,7 @@ registra 51 herramientas `scopegrain_*` en cuatro clases de anotación:
   `plan_preview`,
   `resource_diagnose`, `resource_search`, `session_get`,
   `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
+  `tools_discover`, `tools_list`, `tools_show`,
   `workflow_packet`.
 - **Solo lectura con backend (6)** — `readOnlyHint:true` PERO
   `openWorldHint:true`: `context`, `session_resume`, `memory_get`,
@@ -26,7 +27,7 @@ registra 51 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (12)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
+- **Escritura local (14)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
   `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
   `task_repair` (reparación CAS de evidencia almacenada inválida),
@@ -36,8 +37,11 @@ registra 51 herramientas `scopegrain_*` en cuatro clases de anotación:
   `migration_create`, `migration_apply`, `goal_create`, `goal_update`
   (parche CAS de los campos de medición de un goal, mismo core que
   `goal update`), `plan_update`
-  (parche de gobernanza sobre un plan owned probado). Todas son mutaciones
-  acotadas registradas en journal o escrituras create-only.
+  (parche de gobernanza sobre un plan owned probado), `tools_register`
+  (registro de herramientas del proyecto; el sha256 se deriva del fichero
+  de entrada real, dry-run salvo `apply:true`) y `tools_remove` (dry-run
+  salvo `apply:true`). Todas son mutaciones acotadas registradas en
+  journal o escrituras create-only.
 - **Escritura de descarte (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Semántica de descarte — una
   disposición `discarded`/`cancelled` o un goal `dropped` archiva trabajo —
@@ -120,6 +124,9 @@ mismo conjunto derivado de los descriptores vivos.
 | `status` | read-only | Informe doctor read-only del proyecto vinculado |
 | `task_link_suggest` | read-only | Aristas candidatas entre tareas (huecos del DAG del plan, títulos similares); aplicar la sugerencia sigue siendo una escritura explícita `task link` |
 | `task_suggest` | read-only | Sugiere capacidades desde los metadatos de la tarea (type/title/contract/scope); nunca muta task.skills |
+| `tools_discover` | read-only | Escanea scripts/ y el dir de scripts del scratch en busca de candidatos ejecutables: entradas no registradas y registradas cuyo hash cambió (solo lectura) |
+| `tools_list` | read-only | Lista el registro de herramientas del proyecto (nombre, propósito, entrada, sha256 fijado) |
+| `tools_show` | read-only | Muestra una herramienta registrada por id o nombre con el estado vivo del hash de su entrada |
 | `workflow_packet` | read-only | Paquete de workflow para un comando del catálogo |
 | `context` | backend | Paquete de arranque de sesión: puntero a instrucciones, identidad del workspace, distribución de tareas, trabajo listo, progreso reciente, goals abiertos, eventos de journal pendientes, tarea activa y rehidratación de memoria |
 | `memory_context` | backend | Rehidrata un registro: busca en todos los namespaces proyectados `sg-formal-v1-*` eventos de journal que mencionen el ID |
@@ -139,6 +146,8 @@ mismo conjunto derivado de los descriptores vivos.
 | `task_meta` | write | Patch de metadatos CAS sobre una tarea: fija campos semánticos, añade una nota o actualiza el estado de un paso |
 | `task_transition` | write | Conduce la FSM de tareas con la misma transición CAS que el CLI; dry-run salvo `apply:true` |
 | `task_repair` | write | Limpia evidencia almacenada inválida de `verification`/`review` con la misma reparación CAS que el CLI `task repair`; dry-run salvo `apply:true`; los registros owned fallan cerrado (`OWNED_TASK_REPAIR_UNSUPPORTED`) |
+| `tools_register` | write | Registra una herramienta del proyecto por fichero de entrada; el sha256 se deriva del fichero real. Dry-run salvo `apply:true` |
+| `tools_remove` | write | Elimina una herramienta registrada por id o nombre. Dry-run salvo `apply:true` |
 | `task_disposition` | discard | Fija o limpia la disposición de una tarea (deferred\|icebox\|future\|discarded\|cancelled; active la limpia) |
 | `goal_transition` | discard | Cambia el estado de un goal por el ciclo de vida Goals V2 (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` junto a los legacy `open`, `achieved`, `dropped`) |
 

@@ -176,7 +176,7 @@ vigencia. No se activan productores, hooks ni integraciones nativas.
   quedan fuera del gate y las lecturas fuera por diseño.
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local de solo lectura
-  (`scopegrain view`, 19 vistas, ES/EN) y un servidor MCP de 51 tools
+  (`scopegrain view`, 19 vistas, ES/EN) y un servidor MCP de 56 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 <!-- /GENERATED:readme-visibility -->
 

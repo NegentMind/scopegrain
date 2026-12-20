@@ -23,12 +23,14 @@ const EXPECTED_HANDLERS = [
   'cmdResource', 'cmdRestore', 'cmdRule', 'cmdSavepoint', 'cmdSession', 'cmdStructure',
   'cmdTask', 'cmdTypedArtifact', 'cmdUninstall', 'cmdUpdate', 'cmdUserConfig',
   'cmdVantaDB', 'cmdVerify', 'cmdView', 'cmdWorkflow', 'cmdWorkspace',
-  'cmdWorktree',
+  'cmdWorktree', 'cmdTools',
 ];
 
 test('cli.mjs is a thin dispatcher with no command handler definitions', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src', 'cli.mjs'), 'utf8');
-  assert.ok(source.split('\n').length <= 702);
+  // Grows only with the canonical surface it dispatches (the tools family
+  // added five verbs); the bound keeps handlers out of the dispatcher.
+  assert.ok(source.split('\n').length <= 712);
   assert.equal(/^(?:export\s+)?(?:async\s+)?function\s+cmd\w+/m.test(source), false);
   for (const marker of ['const VALUE_FLAGS', 'const BOOL_FLAGS',
     'const REJECTED_FLAGS', 'function parseArgs']) {
@@ -41,7 +43,7 @@ test('the dispatcher shim and canonical command specs expose identical verbs', (
   const shimVerbs = extractCliVerbs(source);
   assert.ok(shimVerbs !== null);
   assert.deepEqual(shimVerbs, Object.keys(COMMAND_SPECS));
-  assert.equal(shimVerbs.length, 195);
+  assert.equal(shimVerbs.length, 200);
 });
 
 test('all command handlers are exported from cli modules without a cycle to cli.mjs', () => {

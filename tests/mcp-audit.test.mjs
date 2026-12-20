@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // MCP audit fixes: honest inventory posture (network/retryable), human
-// titles on all 51 tools, memory_recall machine-global leak warning,
+// titles on all 56 tools, memory_recall machine-global leak warning,
 // session_resume noVantadb/timeoutMs parity, structureDebounceMs on the
 // context surface, untrusted-provenance marking, widened secret-egress
 // patterns and persisted capture-review decisions.
@@ -42,6 +42,7 @@ const WRITE_TOOLS = new Set([
   'scopegrain_goal_create', 'scopegrain_goal_transition',
   'scopegrain_goal_update',
   'scopegrain_plan_update',
+  'scopegrain_tools_register', 'scopegrain_tools_remove',
 ]);
 
 async function toolsIn(ctx) {
@@ -63,7 +64,7 @@ test('every registered tool advertises a non-empty human title, on the wire too'
   let client;
   try {
     const tools = await toolsIn(ctx);
-    assert.equal(tools.length, 51);
+    assert.equal(tools.length, 56);
     for (const tool of tools) {
       assert.ok(typeof tool.config.title === 'string'
         && tool.config.title.trim() !== '', tool.name);

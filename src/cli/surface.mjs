@@ -749,6 +749,27 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config'], pos: 0,
     usage: 'helper list --project PATH',
   },
+  'tools list': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'tools list --project PATH [--config REL]',
+  },
+  'tools show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'tools show ID|NAME --project PATH [--config REL]',
+  },
+  'tools register': {
+    flags: ['--project', '--config', '--entry', '--name', '--purpose', '--apply'],
+    pos: 0,
+    usage: 'tools register --entry FILE --name N --purpose P --project PATH [--config REL] [--apply]',
+  },
+  'tools remove': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'tools remove ID|NAME --project PATH [--config REL] [--apply]',
+  },
+  'tools discover': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'tools discover --project PATH [--config REL] [--apply]',
+  },
   'capture proposals': {
     flags: ['--project', '--config', '--since-sequence'], pos: 0,
     usage: 'capture proposals --project PATH [--config REL] [--since-sequence N]',
@@ -926,6 +947,7 @@ const FAMILY_DESCRIPTIONS = {
   savepoint: 'journaled structured context save points (session continuity)',
   host: 'host activation, manifests, parity and gate proposals',
   helper: 'project-local helper script installation',
+  tools: 'project tools registry (list/show/register/remove/discover)',
   verify: 'supervised verification commands (approve, run)',
   rule: 'local overlay rule lifecycle (propose, approve, archive, import)',
   eval: 'deterministic eval replay floor (fixture-driven packet regression)',
@@ -1046,7 +1068,7 @@ function intentTokens(text) {
 // The `scopegrain help [words...]` guide: daily favorites first, then the
 // intentions matching every query word (all intentions without words).
 // `help` is a guide surface handled in cli.mjs, not a COMMAND_SPECS verb,
-// so the 195-verb list in --help stays exactly as it was.
+// so the 200-verb list in --help stays exactly as it was.
 export function intentionHelpResult(words = []) {
   const raw = (Array.isArray(words) ? words : [words])
     .filter((w) => typeof w === 'string' && !w.startsWith('-'));

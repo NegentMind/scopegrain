@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// MCP tool profiles (task 752): 'full' advertises all 51 tools (default —
+// MCP tool profiles (task 752): 'full' advertises all 56 tools (default —
 // installed clients unchanged); 'core' advertises only the justified
 // daily lifecycle subset. Selection: explicit profile / --tools flag >
 // SCOPEGRAIN_MCP_TOOLS env > 'full'. SDK/zod are hard dependencies.
@@ -40,6 +40,9 @@ const EXPECTED_FULL = [
   'scopegrain_goal_create',
   'scopegrain_goal_list', 'scopegrain_goal_transition',
   'scopegrain_goal_update',
+  'scopegrain_tools_list', 'scopegrain_tools_show',
+  'scopegrain_tools_register', 'scopegrain_tools_remove',
+  'scopegrain_tools_discover',
   'scopegrain_metrics', 'scopegrain_mcp_inventory',
 ];
 
@@ -114,7 +117,7 @@ test('core profile: exactly the daily subset, no non-core tool advertised', asyn
         `${name} must not be advertised in core`);
     }
     const full = createMCPTools(ctx, z, { profile: 'full' });
-    assert.equal(full.length, 51);
+    assert.equal(full.length, 56);
     assert.deepEqual(sorted(full.map((t) => t.name)), sorted(EXPECTED_FULL));
     // Omitted profile = documented default: full.
     const dflt = createMCPTools(ctx, z);
@@ -167,7 +170,7 @@ async function listOverTransport(created, clientName) {
   }
 }
 
-test('server default is full (documented): wrong-env-free start advertises 51', async () => {
+test('server default is full (documented): wrong-env-free start advertises 56', async () => {
   const { createMCPServer } = await import('../src/mcp/server.mjs');
   const dir = makeTempDir('mcp-profile-default');
   let server;
@@ -181,7 +184,7 @@ test('server default is full (documented): wrong-env-free start advertises 51', 
       assert.equal(created.profile, 'full');
       const linked = await listOverTransport(created, 'profile-default');
       client = linked.client;
-      assert.equal(linked.names.length, 51);
+      assert.equal(linked.names.length, 56);
       assert.deepEqual(sorted(linked.names), sorted(EXPECTED_FULL));
     });
   } finally {

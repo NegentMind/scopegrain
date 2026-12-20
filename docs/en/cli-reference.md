@@ -906,7 +906,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   and invalidated by any `structure scan|refresh`.
 - The MCP tool `scopegrain_session_resume` applies the same
   record-level rehydration. The MCP surface is mostly read-only
-  (37 of 51 tools); its 14 local write tools mutate only project
+  (40 of 56 tools); its 16 local write tools mutate only project
   records, dry-run by default with explicit `--apply`, and never
   run shell (see capability map).
 
@@ -1148,6 +1148,32 @@ refreshes that mirror and reports ahead/behind against the recorded
 base branch (local refs, no fetch). Without git on PATH the surface
 degrades with an explicit `GIT_NOT_FOUND`; it is never invoked through
 a shell.
+
+### tools list / tools show / tools register / tools remove / tools discover
+
+```text
+scopegrain tools list --project PATH [--config REL]
+scopegrain tools show ID|NAME --project PATH [--config REL]
+scopegrain tools register --entry FILE --name N --purpose P --project PATH [--config REL] [--apply]
+scopegrain tools remove ID|NAME --project PATH [--config REL] [--apply]
+scopegrain tools discover --project PATH [--config REL] [--apply]
+```
+
+Project tools registry: a closed, versioned JSON manifest at
+`<configDir>/tools/tools.json` (`.scopegrain/tools/tools.json` by default).
+Each entry declares `{id, name, purpose, entry, sha256, language?, createdAt,
+updatedAt}`: `entry` is a project-relative path (validated with
+`resolveInside`) and `sha256` is the hash of the real file content, computed
+by the harness on every registration or refresh — the caller never supplies
+the hash. `register` rejects duplicate names and missing or linked entries,
+and previews by default; `remove` takes an id or name and also previews;
+`show` adds the live entry status (`entryStatus.changed`). `discover`
+read-only scans `paths.scratch/scripts` and the project `scripts/` for
+executable extensions (`.mjs`, `.js`, `.py`, `.ps1`, `.sh`) and separates
+unregistered entries from registered ones whose hash changed; with `--apply`
+it registers the former (basename-derived name, purpose `discovered`) and
+refreshes the latter. A name conflict is reported as `name-conflict` and
+never overwrites. The registry is inert: nothing registered is executed.
 
 ## SDD cycle (spec-kit extraction waves)
 

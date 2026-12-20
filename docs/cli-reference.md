@@ -925,7 +925,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
   rehidratacion por record. La superficie MCP es mayoritariamente de
-  lectura (37 de 51 tools); sus 14 tools de escritura locales mutan
+  lectura (40 de 56 tools); sus 16 tools de escritura locales mutan
   solo records del proyecto, con dry-run por defecto y `--apply`
   explicito, y nunca ejecutan shell (ver capability-map).
 
@@ -1170,6 +1170,33 @@ trackeada llega con el checkout y no se toca. `sync` refresca ese
 espejo y reporta ahead/behind contra la rama base registrada (refs
 locales, sin fetch). Sin git en PATH el surface degrada con
 `GIT_NOT_FOUND` explicito; jamas se invoca via shell.
+
+### tools list / tools show / tools register / tools remove / tools discover
+
+```text
+scopegrain tools list --project PATH [--config REL]
+scopegrain tools show ID|NAME --project PATH [--config REL]
+scopegrain tools register --entry FILE --name N --purpose P --project PATH [--config REL] [--apply]
+scopegrain tools remove ID|NAME --project PATH [--config REL] [--apply]
+scopegrain tools discover --project PATH [--config REL] [--apply]
+```
+
+Registro de herramientas del proyecto: manifest JSON cerrado y versionado en
+`<configDir>/tools/tools.json` (por defecto `.scopegrain/tools/tools.json`).
+Cada entrada declara `{id, name, purpose, entry, sha256, language?, createdAt,
+updatedAt}`: `entry` es una ruta relativa dentro del proyecto (validada con
+`resolveInside`) y `sha256` es el hash del contenido real del fichero,
+calculado por el harness en cada alta o refresco — el llamador nunca aporta el
+hash. `register` rechaza nombres duplicados y entradas inexistentes o
+enlazadas, y previsualiza por defecto; `remove` acepta id o nombre y también
+previsualiza; `show` añade el estado vivo de la entrada
+(`entryStatus.changed`). `discover` escanea en solo lectura
+`paths.scratch/scripts` y `scripts/` del proyecto en busca de extensiones
+ejecutables (`.mjs`, `.js`, `.py`, `.ps1`, `.sh`) y separa las entradas no
+registradas de las registradas cuyo hash cambió; con `--apply` registra las
+primeras (nombre derivado del basename, propósito `discovered`) y refresca las
+segundas. Un conflicto de nombre se declara como `name-conflict`, nunca
+sobrescribe. El registro es inerte: nada de lo registrado se ejecuta.
 
 ## Ciclo SDD (spec-kit extraction waves)
 

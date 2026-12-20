@@ -20,6 +20,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   inventing coverage. `context` carries it as a bounded, tolerant
   `discovery` section; `inspect --save [--apply]` re-pins it (preview by
   default) and `init` seeds it into `discovery.json`.
+- **Project tools registry (`tools list|show|register|remove|discover`, MCP
+  `scopegrain_tools_*`, f2-tools-registry)** - a closed, versioned manifest at
+  `<configDir>/tools/tools.json` records the project's helper scripts with
+  `{id, name, purpose, entry, sha256, language?, createdAt, updatedAt}`. The
+  entry is a project-relative path validated with `resolveInside`, and the
+  hash is always derived from the real file bytes (the closed input rejects a
+  caller-supplied hash); registrations are duplicate-name checked and
+  mutations are lock-guarded atomic temp+rename writes. `remove` takes an id
+  or name; `discover` read-only scans `paths.scratch/scripts` and `scripts/`
+  for executable extensions and separates unregistered entries from
+  registered ones whose hash changed, while `discover --apply` registers the
+  former (basename-derived name, purpose `discovered`) and refreshes the
+  latter (a name conflict is declared, never overwritten). Nothing registered
+  is ever executed. Five MCP tools mirror the CLI (`tools_list`,
+  `tools_show`, `tools_register`, `tools_remove`, `tools_discover`; the two
+  writers keep the `allowWrite` gate).
 - **Standard project paths (`f2-folders`)** - the configurable path contract
   grows to 13 keys: the 7 original ones stay mandatory and `reviews`,
   `strategy`, `avance`, `specs`, `wiki` and `references` are optional,

@@ -1,9 +1,9 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 51
+MCP queries are bound to the selected project. The server registers 56
 `scopegrain_*` tools in four annotation classes:
 
-- **Read-only local (31)** — `readOnlyHint:true, openWorldHint:false`:
+- **Read-only local (34)** — `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
@@ -11,7 +11,8 @@ MCP queries are bound to the selected project. The server registers 51
   `metrics`, `note_get`, `note_list`, `note_search`, `note_links`,
   `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
   `resource_search`, `session_get`, `specification_get`, `status`,
-  `task_link_suggest`, `task_suggest`, `workflow_packet`.
+  `task_link_suggest`, `task_suggest`, `tools_discover`, `tools_list`,
+  `tools_show`, `workflow_packet`.
 - **Read-only with backend (6)** — `readOnlyHint:true` BUT
   `openWorldHint:true`: `context`, `session_resume`, `memory_get`,
   `memory_search`, `memory_recall`, `memory_context`. Read semantics, yet
@@ -24,7 +25,7 @@ MCP queries are bound to the selected project. The server registers 51
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (12)** — `WRITE_LOCAL`: `next_task` (writes only when
+- **Local write (14)** — `WRITE_LOCAL`: `next_task` (writes only when
   `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
   patch), `task_transition` (task FSM CAS transition), `task_repair`
   (CAS repair of invalid stored evidence), `task_create`
@@ -33,8 +34,10 @@ MCP queries are bound to the selected project. The server registers 51
   `migration_create`,
   `migration_apply`, `goal_create`, `goal_update` (CAS patch of a goal's
   measurement fields, same core as `goal update`), `plan_update`
-  (governance patch on a proven owned plan). All bounded journaled or
-  create-only mutations.
+  (governance patch on a proven owned plan), `tools_register`
+  (project tool registration; the sha256 is derived from the real entry
+  file, dry-run unless `apply:true`) and `tools_remove` (dry-run unless
+  `apply:true`). All bounded journaled or create-only mutations.
 - **Discard write (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Discard semantics — a
   `discarded`/`cancelled` disposition or a `dropped` goal shelves work —
@@ -113,6 +116,9 @@ same set derived from the live descriptors.
 | `status` | read-only | Read-only doctor report for the bound project |
 | `task_link_suggest` | read-only | Candidate edges between task records (plan-DAG gaps, similar titles); applying a hint stays an explicit `task link` write |
 | `task_suggest` | read-only | Suggest capabilities from task metadata (type/title/contract/scope); never mutates task.skills |
+| `tools_discover` | read-only | Scan scripts/ and the scratch scripts dir for executable candidates: unregistered entries and registered entries whose hash changed (read-only) |
+| `tools_list` | read-only | List the project tools registry (name, purpose, entry, pinned sha256) |
+| `tools_show` | read-only | Show one registered project tool by id or name with its live entry hash status |
 | `workflow_packet` | read-only | Workflow packet for a catalog command |
 | `context` | backend | Session-start packet: instructions pointer, workspace identity, task distribution, ready work, recent progress, open goals, pending journal events, active task and memory rehydration |
 | `memory_context` | backend | Rehydrate one record: searches every projected `sg-formal-v1-*` namespace for journal events mentioning the record ID |
@@ -132,6 +138,8 @@ same set derived from the live descriptors.
 | `task_meta` | write | CAS metadata patch on a task: set semantic fields, append a note or update a step status |
 | `task_transition` | write | Drive the task FSM with the same CAS transition the CLI runs; dry-run unless `apply:true` |
 | `task_repair` | write | Clear invalid stored verification/review evidence with the same CAS repair the CLI `task repair` runs; dry-run unless `apply:true`; owned-store records fail closed (`OWNED_TASK_REPAIR_UNSUPPORTED`) |
+| `tools_register` | write | Register a project tool by entry file; the sha256 is derived from the real file. Dry-run unless `apply:true` |
+| `tools_remove` | write | Remove one registered project tool by id or name. Dry-run unless `apply:true` |
 | `task_disposition` | discard | Set or clear a task disposition (deferred\|icebox\|future\|discarded\|cancelled; active clears) |
 | `goal_transition` | discard | Change a goal status across the Goals V2 lifecycle (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` beside the legacy `open`, `achieved`, `dropped`) |
 
