@@ -473,6 +473,8 @@ los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 
 - [Índice documental](docs/index.md) — todos los documentos públicos de
   `docs/`, organizados por audiencia (operador, contribuidor, evaluador).
+- [MVP: el mínimo producto usable](docs/mvp.md) — qué está soportado de
+  verdad, qué es experimental y qué no se promete.
 - [Arquitectura](docs/architecture.md)
 - [Mapa de capacidades](docs/capability-map.md)
 - [Primeros pasos: tutorial de punta a punta](docs/getting-started.md)

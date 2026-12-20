@@ -15,13 +15,13 @@
 - **Registro y memoria**: capturas y notas, worklogs de memoria, propuestas de regla con aprobación humana, progreso y actividad.
 - **Catálogo**: recursos del harness, perfiles de selección (`minimal/core/full`), packs montables por SHA.
 - **Hosts soportados**: Devin, OpenCode y Antigravity (App/CLI). Cualquier otro host es experimental.
-- **MCP**: servidor propio con perfil `core` (20 herramientas) y perfil completo (51) con descubrimiento diferido.
+- **MCP**: servidor propio con perfil `core` (20 de las 51, con la meta-herramienta de descubrimiento) y perfil completo (51, sin ella).
 - **Viewer**: local, solo lectura, 18 vistas, español o inglés, agrupado en Hoy/Registro/Sistema.
 - **Verificaciones**: `doctor`, suites del repo, gates de hooks edit+exec donde el host tiene superficie cableada.
 
 ## Qué queda experimental (existe, no se promete)
 
-- Los 12+ hosts no piloteados y la superficie IDE de Antigravity.
+- Los 14 hosts no piloteados (de 17) y la superficie IDE de Antigravity.
 - La integración VantaDB (congelada hasta que ese proyecto madure).
 - La replicación de contenido ECC (pausada hasta señal del benchmark).
 - Las funciones empresariales del diario (export SIEM, retención legal) y los stores owned sin superficie CLI/MCP.

@@ -1,3 +1,4 @@
+<!-- translated-from: docs/mvp.md @ 2026-12-20 -->
 # MVP: the minimum usable product
 
 > Status: 2026-12-20. Defines what is really supported, what is experimental and what Scopegrain does NOT promise. The rest of the `daily-flow-2026-12` plan refers to this surface.
@@ -15,13 +16,13 @@
 - **Record and memory**: captures and notes, memory worklogs, rule proposals with human approval, progress and activity.
 - **Catalog**: harness resources, selection profiles (`minimal/core/full`), SHA-pinned mountable packs.
 - **Supported hosts**: Devin, OpenCode and Antigravity (App/CLI). Any other host is experimental.
-- **MCP**: own server with a `core` profile (20 tools) and the full profile (51) with deferred discovery.
+- **MCP**: own server with a `core` profile (20 of the 51, including the discovery meta-tool) and the full profile (51, without it).
 - **Viewer**: local, read-only, 18 views, Spanish or English, grouped Today/Log/System.
 - **Verifications**: `doctor`, the repo suites, edit+exec hook gates where the host has a wired surface.
 
 ## What stays experimental (exists, not promised)
 
-- The 12+ hosts without a pilot and Antigravity's IDE surface.
+- The 14 hosts without a pilot (of 17) and Antigravity's IDE surface.
 - The VantaDB integration (frozen until that project matures).
 - ECC content replication (paused until the benchmark shows signal).
 - Enterprise journal features (SIEM export, legal hold) and owned stores without a CLI/MCP surface.

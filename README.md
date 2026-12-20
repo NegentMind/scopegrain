@@ -469,6 +469,8 @@ license review (only the provenance stubs `legacy/README.md` and
 
 - [Documentation index](docs/en/index.md) — every public document under
   `docs/`, organized by audience (operator, contributor, evaluator).
+- [MVP: the minimum usable product](docs/en/mvp.md) — what is really
+  supported, what is experimental and what is not promised.
 - [Architecture](docs/en/architecture.md)
 - [Capability map](docs/en/capability-map.md)
 - [Getting started: end-to-end tutorial](docs/en/getting-started.md)
