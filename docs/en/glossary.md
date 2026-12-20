@@ -1,4 +1,4 @@
-<!-- translated-from: docs/glossary.md @ 2026-12-17 -->
+<!-- translated-from: docs/glossary.md @ 2026-12-20 -->
 # Glossary
 
 One canonical term per concept. This glossary fixes how concepts are named
