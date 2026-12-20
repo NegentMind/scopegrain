@@ -41,6 +41,8 @@ work and recovery when something is left halfway.
   and the exact `--evidence` format.
 - [Research](research.md) — record a topic, run it and archive the report with
   provenance.
+- [Independent review and reports](review-and-reports.md) — the
+  different-context review and reproducible reports (`report save/list`).
 - [Quickstart: from zero to the first closed task](quickstart.md) — measurable
   goal: under 10 minutes from installation to a first task in `CLOSE` with
   verifiable evidence.
