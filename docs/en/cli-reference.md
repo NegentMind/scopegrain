@@ -926,7 +926,9 @@ memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-d
 
 `add` validates the entry against the per-log closed schema (lessons
 `{topic?,text,ref?,taskId?}`, outcomes `{taskId,outcome,skills[]}`,
-progress `{taskId,title,result,...}`) and appends it; `list` returns the
+progress `{taskId,title,result,outcome?,verifyRuns?,...}`, where `outcome` is
+`ok|fail` and `verifyRuns` are the UUIDs of the verification runs backing the
+evidence, without repeats) and appends it; `list` returns the
 latest `tail` entries (default 50, max 1000) plus malformed lines. The
 `goals` and `activity` logs are read-only here: goals enter through
 `goal *` and retroactive activity through `activity record`.

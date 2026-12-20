@@ -170,7 +170,8 @@ export async function cmdTask(sub, positional, flags, io) {
     validateReassessInput, repairTaskEvidence, evaluateTaskRepair,
     validateRepairInput,
   } = await import('../core/transition.mjs');
-  const { appendWorklog } = await import('../core/worklog.mjs');
+  const { appendWorklog, closeProgressOutcome } =
+    await import('../core/worklog.mjs');
   const { appendGateDecision, gateDecisionsRel } =
     await import('../core/gate-decisions.mjs');
   const { writeTaskDoc } = await import('../core/taskdoc.mjs');
@@ -592,13 +593,15 @@ export async function cmdTask(sub, positional, flags, io) {
     const next = transitionTask(ctx, transitionInput);
     // Closing a task archives its outcome in the progress log: the
     // avance/backlog-history loop is append-only and derives from the
-    // final stored record, not from the transition input.
+    // final stored record, not from the transition input. The outcome and
+    // verify-run ids come from the minimum measurement frame.
     if (next.state === 'CLOSE') {
       try {
         appendWorklog(ctx, 'progress', {
           taskId: next.id,
           title: next.title,
           result: next.review?.verdict ?? 'closed',
+          ...closeProgressOutcome(next),
           summary: next.contract,
           domain: next.backlog,
         });

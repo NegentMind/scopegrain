@@ -25,7 +25,7 @@ import { resolveTaskRef } from '../core/active.mjs';
 import { suggestCapabilities } from '../core/task-suggest.mjs';
 import {
   appendWorklog, readWorklog, listGoals, createGoal, transitionGoal,
-  updateGoal, taskMetrics,
+  updateGoal, taskMetrics, closeProgressOutcome,
 } from '../core/worklog.mjs';
 import { catalogDestRel, getResource, loadWorkspaceCatalog } from '../core/catalog.mjs';
 import { diagnoseResource, findResources } from '../core/resource-recovery.mjs';
@@ -1184,6 +1184,7 @@ export function createMCPTools(ctx, z,
             appendWorklog(ctx, 'progress', {
               taskId: next.id, title: next.title,
               result: next.review?.verdict ?? 'closed',
+              ...closeProgressOutcome(next),
               summary: next.contract, domain: next.backlog,
             });
           } catch { }

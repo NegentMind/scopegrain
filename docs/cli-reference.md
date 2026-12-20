@@ -945,7 +945,9 @@ memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-d
 
 `add` valida la entrada contra el esquema del log (cerrada por tipo:
 lecciones `{topic?,text,ref?,taskId?}`, outcomes `{taskId,outcome,skills[]}`,
-progreso `{taskId,title,result,...}`) y la anexa; `list` devuelve las
+progreso `{taskId,title,result,outcome?,verifyRuns?,...}`, donde `outcome` es
+`ok|fail` y `verifyRuns` los ids UUID de corridas de verificación que respaldan
+la evidencia, sin repetir) y la anexa; `list` devuelve las
 ultimas `tail` entradas (default 50, max 1000) mas las lineas malformadas.
 Los logs `goals` y `activity` son de solo lectura aqui: las metas entran
 por `goal *` y la actividad retroactiva por `activity record`.

@@ -348,14 +348,25 @@ export function appendWorklog(ctx, name, fields) {
     entry = { taskId: fields.taskId, outcome: fields.outcome, skills: fields.skills };
   } else if (name === 'progress') {
     validateEntryFields(fields,
-      new Set(['taskId', 'title', 'result', 'summary', 'domain', 'ref',
-        'kind', 'files', 'author', 'linked']),
+      new Set(['taskId', 'title', 'result', 'outcome', 'verifyRuns', 'summary',
+        'domain', 'ref', 'kind', 'files', 'author', 'linked']),
       'progress');
     if (!isUUID(fields.taskId)) {
       throw err('INVALID_ID', 'progress.taskId must be a task UUID');
     }
     if (typeof fields.title !== 'string' || fields.title.trim() === '') {
       throw err('INVALID_VALUE', 'progress.title must be a non-empty string');
+    }
+    if (fields.outcome !== undefined
+        && fields.outcome !== 'ok' && fields.outcome !== 'fail') {
+      throw err('INVALID_VALUE', "progress.outcome must be 'ok' or 'fail'");
+    }
+    if (fields.verifyRuns !== undefined
+        && (!Array.isArray(fields.verifyRuns)
+          || !fields.verifyRuns.every(isUUID)
+          || new Set(fields.verifyRuns).size !== fields.verifyRuns.length)) {
+      throw err('INVALID_ID',
+        'progress.verifyRuns must be unique verify-run UUIDs');
     }
     if (fields.files !== undefined
         && (!Array.isArray(fields.files)
@@ -366,6 +377,11 @@ export function appendWorklog(ctx, name, fields) {
       taskId: fields.taskId,
       title: fields.title,
       result: fields.result ?? null,
+      // Legacy entries predate the minimum measurement frame: the fields
+      // stay absent instead of normalizing to null on new appends.
+      ...(fields.outcome !== undefined ? { outcome: fields.outcome } : {}),
+      ...(fields.verifyRuns !== undefined
+        ? { verifyRuns: fields.verifyRuns } : {}),
       summary: fields.summary ?? null,
       domain: fields.domain ?? null,
       ref: fields.ref ?? null,
@@ -1150,6 +1166,23 @@ export function readFailureSignatureIndex(ctx) {
 // ---------------------------------------------------------------------------
 // Metrics — derived aggregates, the tracer/eval-summary equivalent.
 // ---------------------------------------------------------------------------
+
+// Minimum measurement frame applied at CLOSE: one ok/fail outcome per closed
+// task plus the journaled verify-run ids that back its verification evidence
+// (verification schemaVersion 2 binds each check to a run; legacy v1 checks
+// carry none, so the list is honest about being empty). ok requires every
+// recorded check to pass AND an approving independent review; anything else
+// is fail. Shared by the CLI and MCP CLOSE paths so the archive cannot drift.
+export function closeProgressOutcome(task) {
+  const checks = Array.isArray(task?.verification?.checks)
+    ? task.verification.checks : [];
+  const verifyRuns = [...new Set(checks
+    .map((c) => c?.verifyRun?.runId)
+    .filter((id) => typeof id === 'string'))];
+  const passed = checks.length > 0 && checks.every((c) => c.status === 'pass');
+  const approved = task?.review?.verdict === 'approve';
+  return { outcome: passed && approved ? 'ok' : 'fail', verifyRuns };
+}
 
 // Per-skill outcome counts are the feedback-loop seam shared by taskMetrics
 // and capability suggestion. They are derived from the append-only outcomes

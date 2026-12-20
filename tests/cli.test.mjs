@@ -654,5 +654,16 @@ test('task create and CLOSE emit the readable task document', async () => {
     assert.equal(closed.state, 'CLOSE');
     assert.equal(closed.document.changed, true);
     assert.match(fs.readFileSync(closed.document.path, 'utf8'), /state: CLOSE/);
+    // The CLOSE archive carries the minimum measurement frame: one outcome
+    // plus the verify-run ids backing it (none for legacy v1 evidence).
+    const progress = fs.readFileSync(
+      path.join(dir, '.scopegrain', 'memory', 'progress.jsonl'), 'utf8')
+      .trim().split('\n').map((line) => JSON.parse(line));
+    const archived = progress.at(-1);
+    assert.equal(archived.taskId, task.id);
+    assert.equal(archived.result, 'approve');
+    assert.equal(archived.outcome, 'ok');
+    assert.deepEqual(archived.verifyRuns, []);
+    assert.equal(archived.summary, 'C');
   } finally { cleanup(dir); cleanup(answersFile); cleanup(evidenceFile); }
 });

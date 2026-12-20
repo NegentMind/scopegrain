@@ -2,6 +2,16 @@
 
 Scopegrain es un harness de ingeniería para desarrollar software con agentes de IA: registra tareas con su ciclo completo de verificación y revisión, mantiene memoria operativa (diario, lecciones, reglas propuestas), monta paquetes de contenido por dominio y se adapta a 17 herramientas de IA.
 
+## North star (propuesto 2026-12-20, pendiente de confirmación del owner)
+
+**Outcomes verificados por equipo y semana**: CLOSEs con `outcome: ok` y al
+menos un `verifyRun` en el worklog de progreso, agregados por semana. Es la
+métrica que el marco mínimo de medición (decisión 2026-12-16) ya deja medir:
+cada CLOSE archiva su outcome y las corridas que lo respaldan, y el plan puede
+componer los `ok/fail` por miembro. Métricas de apoyo: ratio de CLOSE ok sobre
+el total y mediana de tiempo hasta un CLOSE verificado. El owner confirma,
+cambia o retira esta definición.
+
 ## Superficie: Viewer
 
 El viewer es la interfaz local (web) del proyecto. Su usuario principal es el propietario-operador que trabaja a diario con el sistema, en español primero.
