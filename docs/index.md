@@ -33,6 +33,8 @@ tareas y recuperación cuando algo queda a medias.
   informe con procedencia.
 - [Revisión independiente e informes](review-and-reports.md) — la revisión de
   contexto distinto y los informes reproducibles (`report save/list`).
+- [Triaje del backlog](backlog-triage.md) — la regla de tres condiciones, los
+  cubos y el procedimiento repetible.
 - [Quickstart: de cero a primera tarea cerrada](quickstart.md) — objetivo
   medible: menos de 10 minutos desde la instalación hasta una primera tarea
   en `CLOSE` con evidencia verificable.

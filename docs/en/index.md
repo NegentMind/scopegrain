@@ -43,6 +43,8 @@ work and recovery when something is left halfway.
   provenance.
 - [Independent review and reports](review-and-reports.md) — the
   different-context review and reproducible reports (`report save/list`).
+- [Backlog triage](backlog-triage.md) — the three-condition rule, the buckets
+  and the repeatable procedure.
 - [Quickstart: from zero to the first closed task](quickstart.md) — measurable
   goal: under 10 minutes from installation to a first task in `CLOSE` with
   verifiable evidence.
