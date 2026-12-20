@@ -1055,7 +1055,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 43,
+          "ok": 49,
           "warnings": 0,
           "failures": 0
         },
@@ -1136,6 +1136,36 @@
             "name": "paths.state",
             "ok": true,
             "detail": ".scopegrain/state -> directory"
+          },
+          {
+            "name": "paths.reviews",
+            "ok": true,
+            "detail": ".scopegrain/reviews -> missing"
+          },
+          {
+            "name": "paths.strategy",
+            "ok": true,
+            "detail": ".scopegrain/strategy -> missing"
+          },
+          {
+            "name": "paths.avance",
+            "ok": true,
+            "detail": ".scopegrain/avance -> missing"
+          },
+          {
+            "name": "paths.specs",
+            "ok": true,
+            "detail": ".scopegrain/specs -> missing"
+          },
+          {
+            "name": "paths.wiki",
+            "ok": true,
+            "detail": ".scopegrain/wiki -> missing"
+          },
+          {
+            "name": "paths.references",
+            "ok": true,
+            "detail": ".scopegrain/library/references -> missing"
           },
           {
             "name": "discovery",
@@ -1313,5 +1343,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "deb500c13e227d4bbea6b0ede5422250eb7dccd181e6be85372ea1f6a0d33c14"
+  "storeHash": "62c1ee58af4056ce55df3b8516394d4e4f234b2b3481aaf81e63eb81a3dc2bab"
 }
