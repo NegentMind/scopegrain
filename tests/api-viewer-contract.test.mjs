@@ -125,10 +125,20 @@ test('client query keys are within each route\'s permitted set', () => {
   }
 });
 
+// The catalog PUT and the write-token route stay in the server as the
+// opt-in write surface (--allow-write + per-startup token) but the viewer is
+// read-only since the 2026-12-18 redesign: its editor was removed, so no
+// PUT/token client exists. This is the declared, documented exception --
+// not a missing client.
+const SERVER_ONLY_ROUTES = new Set([
+  'api/catalog/:kind/:id', 'api/write-token',
+]);
+
 test('every served route has a client and PUT routes have a PUT client', () => {
   const { calls, routes } = loadContract();
   for (const route of routes) {
     const matched = calls.filter((c) => callMatchesRoute(c, route));
+    if (SERVER_ONLY_ROUTES.has(route.pattern.join('/'))) continue;
     assert.ok(matched.length > 0,
       `server route /${route.pattern.join('/')} has no viewer client`);
     if (route.put) {
