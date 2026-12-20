@@ -403,7 +403,11 @@ export function createApiHandler(options) {
   const allowWrite = options.allowWrite === true;
   const writeToken = resolveWriteToken(options, allowWrite);
   const queries = createApiQueries(ctx, { allowWrite, writeToken,
-    reloadMode: options.reloadMode ?? 'manual' });
+    reloadMode: options.reloadMode ?? 'manual',
+    // Surface catalog ({cli, mcp} name lists) assembled by the CLI: core
+    // must not import the CLI/MCP, so /api/metrics only mirrors
+    // `metrics --usage` when the server process received it.
+    surfaceCatalog: options.surfaceCatalog });
   return async function apiHandler(req, res) {
     try {
       if (!requestOriginAllowed(req)) {

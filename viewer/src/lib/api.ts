@@ -1159,9 +1159,77 @@ export interface OutcomeMetrics {
   };
 }
 
+// Mirrors src/core/surface-usage.mjs (the `metrics --usage` report). The
+// CLI assembles the catalog and the API forwards it as plain data, so the
+// section is present only when the server process received one.
+export interface SurfaceUsageRow {
+  name: string;
+  uses: number;
+  activeDays: number;
+  firstAt: string;
+  lastAt: string;
+  classification: 'core' | 'occasional' | 'never';
+  criticality: 'declared-critical' | 'undeclared';
+  signals: string[];
+}
+
+export interface SurfaceUsageSection {
+  catalogSize: number;
+  usedCount: number;
+  neverCount: number;
+  byClass: { core: number; occasional: number; never: number };
+  top: SurfaceUsageRow[];
+  neverUsed: string[];
+  criticalNeverUsed: string[];
+  orphans: SurfaceUsageRow[];
+}
+
+export interface SurfaceUsage {
+  schemaVersion: number;
+  window: {
+    mode: 'all' | 'bounded';
+    now: string;
+    from: string | null;
+    days: number | null;
+    tail: number | null;
+  };
+  thresholds: { coreMinUses: number; coreMinActiveDays: number };
+  coverage: {
+    eventsTotal: number;
+    skippedMalformed: number;
+    afterNow: number;
+    beforeWindow: number;
+    droppedByTail: number;
+    inWindow: number;
+    signals: Record<string, number>;
+  };
+  cli: SurfaceUsageSection;
+  mcp: SurfaceUsageSection;
+  unknown: { bucketCount: number; buckets: SurfaceUsageRow[] };
+  reader: {
+    logs: Record<
+      string,
+      { entries: number; malformed: number; truncated: boolean }
+    >;
+    gateDecisions: {
+      count: number; entries: number; malformed: number; truncated: boolean;
+    };
+    journal: {
+      status: 'ok' | 'unavailable';
+      reasonCode?: string;
+      operations: number;
+      committedOperations: number;
+      skippedNonCommittedOperations: number;
+      events: number;
+    };
+  };
+  limits: string[];
+}
+
 export interface Metrics {
   outcomes?: OutcomeMetrics;
   sessionConsumption?: SessionConsumption;
+  surfaceUsage?: SurfaceUsage;
   sessionTokens?: { prompt: number; completion: number; total: number };
   schemaVersion: number;
   tasks: {

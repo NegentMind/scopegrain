@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import {
   api, type Metrics, type OutcomeMetrics, type SessionConsumption,
+  type SurfaceUsage, type SurfaceUsageSection,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -490,5 +491,152 @@ describe('MetricsView skill outcome coverage (486)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Resultados por skill \(truncado por la API\)/))
       .toBeInTheDocument();
+  });
+});
+
+function surfaceSection(
+  overrides: Partial<SurfaceUsageSection> = {},
+): SurfaceUsageSection {
+  return {
+    catalogSize: 3,
+    usedCount: 0,
+    neverCount: 3,
+    byClass: { core: 0, occasional: 0, never: 3 },
+    top: [],
+    neverUsed: [],
+    criticalNeverUsed: [],
+    orphans: [],
+    ...overrides,
+  };
+}
+
+function surfaceUsage(overrides: Partial<SurfaceUsage> = {}): SurfaceUsage {
+  return {
+    schemaVersion: 1,
+    window: {
+      mode: 'bounded',
+      now: '2026-12-20T00:00:00.000Z',
+      from: '2026-11-20T00:00:00.000Z',
+      days: 30,
+      tail: null,
+    },
+    thresholds: { coreMinUses: 10, coreMinActiveDays: 3 },
+    coverage: {
+      eventsTotal: 2,
+      skippedMalformed: 0,
+      afterNow: 0,
+      beforeWindow: 0,
+      droppedByTail: 0,
+      inWindow: 2,
+      signals: { 'worklog-activity': 2 },
+    },
+    cli: surfaceSection(),
+    mcp: surfaceSection({ catalogSize: 51, neverCount: 51 }),
+    unknown: { bucketCount: 0, buckets: [] },
+    reader: {
+      logs: {},
+      gateDecisions: { count: 0, entries: 0, malformed: 0, truncated: false },
+      journal: {
+        status: 'unavailable',
+        reasonCode: 'WORKSPACE_NOT_FOUND',
+        operations: 0,
+        committedOperations: 0,
+        skippedNonCommittedOperations: 0,
+        events: 0,
+      },
+    },
+    limits: [],
+    ...overrides,
+  };
+}
+
+// f1-progress-activity: the reviewer gap was "metrics (incl. --usage)
+// readable in CLI and viewer". The viewer shows the same report read-only
+// when the server received the CLI catalog, and renders nothing otherwise.
+describe('MetricsView surface usage', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders catalog counts and the used-command table when present', async () => {
+    mockMetrics({
+      ...BASE,
+      surfaceUsage: surfaceUsage({
+        cli: surfaceSection({
+          usedCount: 1,
+          neverCount: 2,
+          byClass: { core: 0, occasional: 1, never: 2 },
+          top: [
+            {
+              name: 'activity record',
+              uses: 2,
+              activeDays: 1,
+              firstAt: '2026-12-01T00:00:00.000Z',
+              lastAt: '2026-12-01T00:00:00.000Z',
+              classification: 'occasional',
+              criticality: 'undeclared',
+              signals: ['worklog-activity'],
+            },
+          ],
+          criticalNeverUsed: ['init'],
+        }),
+        unknown: { bucketCount: 1, buckets: [] },
+      }),
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Surface usage')).toBeInTheDocument();
+    expect(screen.getByText(/30-day window/)).toBeInTheDocument();
+    expect(screen.getByText(/Catalog: 3/)).toBeInTheDocument();
+    expect(screen.getByText(/Catalog: 51/)).toBeInTheDocument();
+    expect(screen.getByText('activity record')).toBeInTheDocument();
+    expect(screen.getByText('occasional')).toBeInTheDocument();
+    expect(screen.getByText(/Declared-critical, never attributed/))
+      .toHaveTextContent('init');
+    expect(screen.getByText(/Unknown-origin buckets: 1/)).toBeInTheDocument();
+  });
+
+  it('does not render the section when surfaceUsage is absent', async () => {
+    mockMetrics(BASE);
+    render(<MetricsView />);
+    await screen.findByText('Durations');
+    expect(screen.queryByText('Surface usage')).toBeNull();
+  });
+
+  it('localizes the section in Spanish', async () => {
+    setLocale('es', { persist: false });
+    mockMetrics({
+      ...BASE,
+      surfaceUsage: surfaceUsage({
+        cli: surfaceSection({
+          usedCount: 1,
+          neverCount: 2,
+          top: [
+            {
+              name: 'activity record',
+              uses: 2,
+              activeDays: 1,
+              firstAt: '2026-12-01T00:00:00.000Z',
+              lastAt: '2026-12-01T00:00:00.000Z',
+              classification: 'occasional',
+              criticality: 'undeclared',
+              signals: ['worklog-activity'],
+            },
+          ],
+        }),
+      }),
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Uso de superficie')).toBeInTheDocument();
+    expect(screen.getByText(/ventana de 30 días/)).toBeInTheDocument();
+    expect(screen.getByText(/Catálogo: 3/)).toBeInTheDocument();
+    expect(screen.getByText('ocasional')).toBeInTheDocument();
   });
 });

@@ -52,6 +52,7 @@ import { SECRET_CONTENT_RES } from '../../core/secret-patterns.mjs';
 import { loadPolicy } from '../../core/policy.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
+import { surfaceUsageReport } from '../../core/surface-usage.mjs';
 import { aggregateSessionUsage } from '../../telemetry/devin.mjs';
 
 export const ARTIFACT_KINDS = Object.freeze(
@@ -497,6 +498,10 @@ export function createApiQueries(ctx, options = {}) {
   // are disabled.
   const writeToken = allowWrite && typeof options.writeToken === 'string'
     && options.writeToken !== '' ? options.writeToken : null;
+  // Surface catalog ({cli, mcp} name lists) handed over by the CLI layer
+  // (src/cli/view.mjs). Absent for embedders and raw createApiServer
+  // callers: /api/metrics then keeps its previous payload shape.
+  const surfaceCatalog = options.surfaceCatalog ?? null;
   const workspaceOrNull = () => {
     try {
       return getWorkspace(ctx);
@@ -1514,7 +1519,7 @@ export function createApiQueries(ctx, options = {}) {
     for (const item of listed.sessions) {
       try { records.push(getSession(ctx, item.id)); } catch { /* surfaced as malformed by sessions() */ }
     }
-    return {
+    const payload = {
       ...taskMetrics(ctx),
       outcomes: outcomeMetrics(ctx),
       sessionConsumption: {
@@ -1525,6 +1530,15 @@ export function createApiQueries(ctx, options = {}) {
         sessionsTruncated: listed.truncated || listed.scanTruncated === true,
       },
     };
+    // Surface usage (f1-progress-activity): same report as
+    // `metrics --usage` (default window), derived only from already
+    // recorded signals. Only when the CLI handed the catalog over.
+    if (surfaceCatalog !== null) {
+      payload.surfaceUsage = surfaceUsageReport(ctx, {
+        catalog: surfaceCatalog,
+      });
+    }
+    return payload;
   }
 
   // Metrics inputs: the session store (consumption), the task store

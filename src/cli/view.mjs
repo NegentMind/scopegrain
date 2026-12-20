@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomBytes } from 'node:crypto';
+import { resolveContext } from '../core/context.mjs';
 import { decimalInt, projectFlag } from './args.mjs';
+import { surfaceCatalog } from './surface-catalog.mjs';
 import { viewerBuildStatus } from '../api/viewer-build.mjs';
 
 // Loopback viewer API — read-only unless --allow-write opts in to the
@@ -28,6 +30,13 @@ export async function cmdView(flags, io) {
     options.writeToken = randomBytes(32).toString('hex');
     writeFields = { writeToken: options.writeToken };
   }
+  // /api/metrics mirrors `metrics --usage` when the server receives the
+  // surface catalog. Core must not import the CLI/MCP, so the CLI
+  // assembles it here; it crosses the supervised worker boundary as plain
+  // workerData (arrays of strings). Resolved only after flag validation
+  // (host/port/unknown flags still fail pre-IO).
+  options.surfaceCatalog = await surfaceCatalog(
+    resolveContext({ project: options.project, config: options.config }));
   // Viewer-build staleness (task 546): computed once, before either
   // startup path, and surfaced in the stdout result as
   // `viewerBuild.status` plus a top-level `warning` (exact build
