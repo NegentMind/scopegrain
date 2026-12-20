@@ -49,6 +49,9 @@ import {
   listVerifyCommands, MAX_COMMANDS, validateCommandRecord, verifyStoreRel,
 } from '../../core/verify-commands.mjs';
 import { SECRET_CONTENT_RES } from '../../core/secret-patterns.mjs';
+import {
+  GH_LIMIT_DEFAULT, GH_LIMIT_MAX, repoStatus,
+} from '../../core/repo-status.mjs';
 import { loadPolicy } from '../../core/policy.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
@@ -502,6 +505,10 @@ export function createApiQueries(ctx, options = {}) {
   // (src/cli/view.mjs). Absent for embedders and raw createApiServer
   // callers: /api/metrics then keeps its previous payload shape.
   const surfaceCatalog = options.surfaceCatalog ?? null;
+  // GitHub status reader (f1-pr-issues): the real read-only gh spawn by
+  // default, injectable for tests exactly like surfaceCatalog above.
+  const repoStatusImpl = typeof options.repoStatusImpl === 'function'
+    ? options.repoStatusImpl : repoStatus;
   const workspaceOrNull = () => {
     try {
       return getWorkspace(ctx);
@@ -2251,6 +2258,15 @@ export function createApiQueries(ctx, options = {}) {
     return { workflow: loadPolicy() };
   }
 
+  // `GET /api/repo`: read-only GitHub status (PRs, issues, workflow runs,
+  // aggregate). The limit is the only input; it is bounded here and again
+  // in the core reader, and no write verb exists on this route.
+  function repo(url) {
+    const limit = boundedInt(url.searchParams.get('limit'), GH_LIMIT_DEFAULT,
+      { min: 1, max: GH_LIMIT_MAX, label: 'limit' });
+    return repoStatusImpl(ctx, { limit });
+  }
+
   // `GET /api/graph/files`: the Meta -> Plan -> Task graph crossed with
   // the structure index and the recorded file paths — what each node
   // touches or promises to touch. File impact sources are declared
@@ -2427,7 +2443,7 @@ export function createApiQueries(ctx, options = {}) {
     sessions, session, approvals, approval, catalog, catalogDoc,
     catalogDocWrite, writeToken: writeTokenHandout, verifyCommands,
     vantadb, workflow, checklists, constitution, activeTask,
-    graphFiles, rulesIndex, linkSuggestions,
+    graphFiles, rulesIndex, linkSuggestions, repo,
     // Diagnostics only (not routed): the 743 tests assert cache hits.
     cacheStats: () => ({
       size: scanCache.size, hits: scanCache.hits, misses: scanCache.misses,

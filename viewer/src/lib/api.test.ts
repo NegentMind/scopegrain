@@ -91,4 +91,20 @@ describe('api.request contract', () => {
     expect(vi.mocked(fetch).mock.calls
       .some(([, init]) => init?.method !== undefined)).toBe(false);
   });
+
+  it('repo() reads the GitHub status route with no write verb', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, {
+      available: true, repo: null, pullRequests: [], issues: [],
+      workflowRuns: [],
+      aggregate: {
+        prsOpen: 0, issuesOpen: 0, runsFailing: 0, runsInProgress: 0,
+        lastRun: null, limit: 30,
+      },
+      errors: [],
+    })));
+    await api.repo();
+    expect(fetch).toHaveBeenLastCalledWith('/api/repo', expect.anything());
+    expect(vi.mocked(fetch).mock.calls
+      .some(([, init]) => init?.method !== undefined)).toBe(false);
+  });
 });

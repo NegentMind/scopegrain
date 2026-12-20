@@ -7,6 +7,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **GitHub status in the viewer (`GET /api/repo`, f1-pr-issues)** - a new
+  read-only route serves pull requests, issues, workflow runs and an
+  aggregate (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, last
+  run) gathered through fixed `gh` read commands (`repo view`, `pr list`,
+  `issue list`, `run list`) with no shell, a controlled child environment
+  and bounded time/output; `limit` is 1..100 (default 30). Failures are
+  declared, not thrown: `available:false` when `gh` is missing, per-command
+  `errors[]` with redacted detail otherwise, and no token ever reaches argv,
+  env, logs or the payload. The viewer gains a 19th "GitHub" view with
+  summary, PR, issue and workflow-run sections plus empty/loading/error
+  states and a reload button.
 - **Surface usage in the viewer metrics (`GET /api/metrics`, f1-progress-activity)** -
   when `view` is started from the CLI, the CLI hands over the surface catalog
   and `/api/metrics` mirrors the `metrics --usage` report as `surfaceUsage`
