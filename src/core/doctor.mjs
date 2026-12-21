@@ -314,6 +314,12 @@ function checkDomainPackages(installRoot) {
 const GRANDFATHERED_DOCTOR_CHECKS = new Set([
   'verification-evidence', 'review-independence',
 ]);
+// Advisory-only checks: they inform the operator but never describe a
+// blocking defect. They stay in `warnings` and are also named in
+// `informationalWarnings`, together with the grandfathered legacy subset.
+const INFORMATIONAL_DOCTOR_CHECKS = new Set([
+  'rule-lint', 'agentshield-diagnostic',
+]);
 
 export function classifyDoctorFindings(report) {
   const checks = report !== null && typeof report === 'object'
@@ -321,6 +327,7 @@ export function classifyDoctorFindings(report) {
   const failures = [];
   const warnings = [];
   const grandfatheredWarnings = [];
+  const informationalWarnings = [];
   for (const check of checks) {
     if (check === null || typeof check !== 'object' || check.ok !== false) {
       continue;
@@ -330,6 +337,9 @@ export function classifyDoctorFindings(report) {
       continue;
     }
     warnings.push(check);
+    if (INFORMATIONAL_DOCTOR_CHECKS.has(check.name)) {
+      informationalWarnings.push(check);
+    }
     const legacyCount = check.name === 'verification-evidence'
       ? check.legacyUnbound
       : check.name === 'review-independence' ? check.legacyUnregistered : 0;
@@ -337,9 +347,10 @@ export function classifyDoctorFindings(report) {
         && Number.isSafeInteger(legacyCount) && legacyCount > 0
         && Array.isArray(check.invalid) && check.invalid.length === 0) {
       grandfatheredWarnings.push(check);
+      informationalWarnings.push(check);
     }
   }
-  return { failures, warnings, grandfatheredWarnings };
+  return { failures, warnings, grandfatheredWarnings, informationalWarnings };
 }
 
 // ---------------------------------------------------------------------------

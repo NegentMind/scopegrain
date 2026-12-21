@@ -78,13 +78,20 @@ test('classifyDoctorFindings separates failures from grandfathered warnings', ()
     { name: 'review-independence', ok: false, severity: 'warning',
       detail: 'legacy', legacyUnregistered: 1, invalid: [] },
     { name: 'docs-cli-drift', ok: false, severity: 'warning', detail: 'drift' },
+    { name: 'rule-lint', ok: false, severity: 'warning', detail: 'advisory' },
+    { name: 'agentshield-diagnostic', ok: false, severity: 'warning',
+      detail: 'diagnostic' },
     { name: 'config', ok: true, detail: 'valid' },
   ] });
   assert.deepEqual(classified.failures.map((c) => c.name), ['catalog']);
   assert.deepEqual(classified.grandfatheredWarnings.map((c) => c.name),
     ['verification-evidence', 'review-independence']);
   assert.deepEqual(classified.warnings.map((c) => c.name),
-    ['verification-evidence', 'review-independence', 'docs-cli-drift']);
+    ['verification-evidence', 'review-independence', 'docs-cli-drift',
+      'rule-lint', 'agentshield-diagnostic']);
+  assert.deepEqual(classified.informationalWarnings.map((c) => c.name),
+    ['verification-evidence', 'review-independence', 'rule-lint',
+      'agentshield-diagnostic']);
 
   // A strict-invalid legacy-named check is a real failure, never
   // grandfathered: it carries no severity:'warning' in the doctor report.
@@ -213,6 +220,7 @@ test('doctor --programmed: single invocation covers doctor + journal verify', as
     assert.equal(typeof env.doctor.summary.warnings, 'number');
     assert.ok(Array.isArray(env.doctor.failures));
     assert.ok(Array.isArray(env.doctor.grandfatheredWarnings));
+    assert.ok(Array.isArray(env.doctor.informationalWarnings));
     assert.ok(Array.isArray(env.doctor.warnings));
     // Attribution is consistent with the embedded doctor summary: the
     // name lists are deduplicated (one `generated` check per projected

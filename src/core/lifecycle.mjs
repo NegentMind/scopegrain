@@ -19,7 +19,7 @@ import {
 import {
   ALL_PATH_KEYS, SCRATCH_PATH_KEY, configDirOf, loadConfig, resolveConfigPath,
 } from './config.mjs';
-import { applyPlan, buildInitPlan } from './bootstrap.mjs';
+import { applyPlan, buildInitPlan, repinDiscovery } from './bootstrap.mjs';
 import {
   listRegistry, loadMounted, readDistJournal,
 } from './distribution.mjs';
@@ -749,6 +749,21 @@ function assertUpdateOptions(options) {
   }
 }
 
+// --reconcile re-pins discovery bookkeeping after (or, in preview, as if)
+// the generated tree were refreshed. A malformed/foreign config must not
+// make update fail after it already reconciled files: the outcome is
+// declared as skipped with the typed reason instead of silently omitted.
+function updateRepin(ctx, apply) {
+  try {
+    const r = repinDiscovery({ projectRoot: ctx.projectRoot,
+      configRel: ctx.configPath, apply });
+    return { status: r.repin, fingerprint: r.fingerprint, files: r.files };
+  } catch (e) {
+    return { status: 'skipped',
+      reason: typeof e?.code === 'string' ? e.code : 'REPIN_FAILED' };
+  }
+}
+
 // Proposes a refresh of harness-owned generated resources: every managed
 // file classified create|noop|conflict. Create-only semantics; the config
 // file is reported but never part of the write set. With
@@ -800,8 +815,16 @@ export function prepareUpdate(ctx, options = {}) {
   const ecc = eccLifecycleReport(ctx);
   const warnings = [...plan.warnings,
     ...eccWarnings(ecc)];
+  // --reconcile also re-pins the discovery bookkeeping after the tree is
+  // refreshed: the same surgical operation as `init --repin`, previewed here
+  // and applied by applyUpdate. It preserves owner settings and only moves
+  // the embedded discovery fingerprint/summary when the tree changed.
+  const repin = options.reconcile === true
+    ? updateRepin(ctx, false)
+    : null;
   return Object.freeze({
     mode: 'dry-run', files, counts, conflicts, warnings, ecc,
+    ...(repin !== null ? { repin } : {}),
     // Scratch subtree entries (f2-scratch): the apply ensures them; a
     // preview only lists them.
     directories: plan.directories ?? [],
@@ -958,6 +981,12 @@ export function applyUpdate(ctx, options = {}) {
   // pass, but the scratch directories still get the same verified mkdir.
   const applied = applyPlan(ctx.projectRoot, creates, { directories });
   const ecc = eccLifecycleReport(ctx);
+  // Explicit re-pin on --reconcile apply (task 804): update refreshes the
+  // generated tree, then the discovery bookkeeping is reconciled in the
+  // same authorized operation instead of requiring a second `init --repin`.
+  const repin = options.reconcile === true
+    ? updateRepin(ctx, true)
+    : null;
   return Object.freeze({
     mode: 'applied', created: applied.created, files: applied.files,
     ...(applied.directories
@@ -965,6 +994,7 @@ export function applyUpdate(ctx, options = {}) {
     managed: managedRefreshed,
     reconciled, conflicts, warnings: [...plan.warnings, ...eccWarnings(ecc)],
     ecc,
+    ...(repin !== null ? { repin } : {}),
     ...(hostBridges !== null ? {
       hostBridges: hostBridgeReport(hostBridges,
         { reconciled: hostReconciled, conflicts: hostConflicts }),

@@ -280,7 +280,31 @@ test('update --reconcile rewrites only diverged generated files', () => {
     // Without the flag nothing reconciles; the file set is unchanged.
     const plain = prepareUpdate(a.ctx, { installRoot: a.installRoot });
     assert.ok(plain.conflicts.every((c) => c.reconcile === undefined));
+    assert.equal(plain.repin, undefined);
+    // A foreign config is never rewritten by the re-pin step either.
+    assert.equal(res.repin.status, 'skipped');
   } finally { cleanup(a.dir); cleanup(b.dir); }
+});
+
+test('update --reconcile re-pins stale discovery bookkeeping', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx();
+  try {
+    const cfgAbs = path.join(dir, ctx.configPath);
+    const cfg = JSON.parse(fs.readFileSync(cfgAbs, 'utf8'));
+    const stale = '0'.repeat(64);
+    cfg.discovery = { ...cfg.discovery, fingerprint: stale };
+    fs.writeFileSync(cfgAbs, JSON.stringify(cfg, null, 2) + '\n');
+
+    const preview = prepareUpdate(ctx, { installRoot, reconcile: true });
+    assert.equal(preview.repin.status, 'preview');
+    assert.equal(preview.repin.fingerprint.before, stale);
+
+    const res = applyUpdate(ctx, { installRoot, reconcile: true });
+    assert.equal(res.repin.status, 'applied');
+    const after = JSON.parse(fs.readFileSync(cfgAbs, 'utf8'));
+    assert.notEqual(after.discovery.fingerprint, stale);
+    assert.equal(after.discovery.fingerprint, res.repin.fingerprint.after);
+  } finally { cleanup(dir); }
 });
 
 // ---------- doctor lifecycle diagnostics ----------

@@ -203,6 +203,8 @@ export async function runDoctorProgrammed(ctx, io) {
       warnings: [...new Set(classified.warnings.map((check) => check.name))],
       grandfatheredWarnings: [...new Set(
         classified.grandfatheredWarnings.map((check) => check.name))],
+      informationalWarnings: [...new Set(
+        classified.informationalWarnings.map((check) => check.name))],
     },
     journal,
   };
