@@ -121,8 +121,14 @@ export function canonicalize(value) {
 // normalized relative path and normalized content, sorted walk order.
 // Equal hashes mean the two runs left byte-equivalent state modulo the
 // volatile fields the normalizer scrubs.
-export function hashStateTree(root) {
-  const forms = rootForms(root);
+//
+// `extraRoots` names other absolute roots that can appear inside the state
+// (the install/check-out root is embedded in generated host fragments such
+// as integrations/claude-mcp.json). They are scrubbed exactly like the
+// project root, so a golden recorded in one checkout replays in another.
+export function hashStateTree(root, extraRoots = []) {
+  const forms = [...new Set([root, ...extraRoots].flatMap(rootForms))]
+    .sort((a, b) => b.length - a.length);
   const hash = crypto.createHash('sha256');
   const walk = (dir) => {
     const entries = fs.readdirSync(dir, { withFileTypes: true })

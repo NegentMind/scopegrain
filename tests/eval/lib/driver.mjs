@@ -406,7 +406,8 @@ export async function replayFixture(fixture, { timeoutMs } = {}) {
           + `  replayed: ${aJson}`);
       }
     }
-    const storeHash = hashStateTree(run.projectRoot);
+    // The install root is scrubbed too: generated host fragments embed it.
+    const storeHash = hashStateTree(run.projectRoot, [REPO_ROOT]);
     if (storeHash !== fixture.storeHash) {
       diffs.push(`storeHash differs: recorded ${fixture.storeHash}, `
         + `replayed ${storeHash}`);

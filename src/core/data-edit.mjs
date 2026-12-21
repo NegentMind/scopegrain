@@ -401,7 +401,7 @@ function noteDigest(record) {
 // tags must include every existing tag (extra tags are allowed), and the
 // new note covers the whole enrolled workspace, which contains the old
 // note's areas. The value object is closed: {title, body, tags?}.
-function buildNoteInput(ctx, targetRec, value, areaIds) {
+function buildNoteInput(targetRec, value, areaIds) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw err('INVALID_VALUE',
       'note value must be an object {title, body, tags?}');
@@ -436,7 +436,7 @@ function buildNoteInput(ctx, targetRec, value, areaIds) {
 function previewNote(ctx, target, value) {
   const { store, areaIds } = noteStoreFor(ctx);
   const targetRec = noteTargetRecord(store, target);
-  const input = buildNoteInput(ctx, targetRec, value, areaIds);
+  const input = buildNoteInput(targetRec, value, areaIds);
   // Full store validation (closed input, 446 secret scan, supersedes
   // precheck = the target must still be a proven note). Writes nothing.
   store.prepare(input);
@@ -476,7 +476,7 @@ function applyNote(ctx, target, value, expectedDigest) {
     throw err('WRITE_CONFLICT',
       'the superseded note changed since the preview; reload and retry');
   }
-  const input = buildNoteInput(ctx, targetRec, value, areaIds);
+  const input = buildNoteInput(targetRec, value, areaIds);
   const created = store.create(input);
   return {
     mode: 'applied',

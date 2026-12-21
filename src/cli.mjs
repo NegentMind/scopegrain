@@ -293,7 +293,7 @@ const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
-  '--all', '--all-hosts', '--allow-write', '--allow-config-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
+  '--all', '--all-hosts', '--allow-write', '--allow-config-write', '--allow-data-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
   '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--usage',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
