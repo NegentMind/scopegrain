@@ -282,7 +282,8 @@ test('update --reconcile rewrites only diverged generated files', () => {
     assert.ok(plain.conflicts.every((c) => c.reconcile === undefined));
     assert.equal(plain.repin, undefined);
     // A foreign config is never rewritten by the re-pin step either.
-    assert.equal(res.repin.status, 'skipped');
+    assert.equal(res.repin.status, 'error');
+    assert.deepEqual(res.repin.partialWrites, []);
   } finally { cleanup(a.dir); cleanup(b.dir); }
 });
 
@@ -292,18 +293,24 @@ test('update --reconcile re-pins stale discovery bookkeeping', () => {
     const cfgAbs = path.join(dir, ctx.configPath);
     const cfg = JSON.parse(fs.readFileSync(cfgAbs, 'utf8'));
     const stale = '0'.repeat(64);
+    const keptCommands = [{ id: 'keep', cmd: ['node', '-v'], approved: true }];
     cfg.discovery = { ...cfg.discovery, fingerprint: stale };
+    cfg.verification = { ...cfg.verification, commands: keptCommands };
     fs.writeFileSync(cfgAbs, JSON.stringify(cfg, null, 2) + '\n');
 
+    const previewBytes = fs.readFileSync(cfgAbs, 'utf8');
     const preview = prepareUpdate(ctx, { installRoot, reconcile: true });
     assert.equal(preview.repin.status, 'preview');
     assert.equal(preview.repin.fingerprint.before, stale);
+    // Preview is a dry-run: the stored discovery bytes are unchanged.
+    assert.equal(fs.readFileSync(cfgAbs, 'utf8'), previewBytes);
 
     const res = applyUpdate(ctx, { installRoot, reconcile: true });
     assert.equal(res.repin.status, 'applied');
     const after = JSON.parse(fs.readFileSync(cfgAbs, 'utf8'));
     assert.notEqual(after.discovery.fingerprint, stale);
     assert.equal(after.discovery.fingerprint, res.repin.fingerprint.after);
+    assert.deepEqual(after.verification.commands, keptCommands);
   } finally { cleanup(dir); }
 });
 

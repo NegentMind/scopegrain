@@ -829,9 +829,19 @@ export function repinDiscovery({ projectRoot, configRel, apply = false }) {
   // The config block is only rewritten when the fingerprint moved: a
   // discovery-only refresh (new summary section) never normalizes the
   // owner's config bytes.
-  if (before !== after) {
-    overwriteAtomic(resolveInside(projectRoot, cfgRel, 'config'), configBytes);
+  const written = [];
+  try {
+    if (before !== after) {
+      overwriteAtomic(resolveInside(projectRoot, cfgRel, 'config'), configBytes);
+      written.push(cfgRel);
+    }
+    overwriteAtomic(discoveryAbs, discoveryBytes);
+    written.push(discoveryRel);
+  } catch (e) {
+    // Never hide a half-published repair: the caller can report which
+    // bookkeeping file(s) were already written before the failure.
+    if (e !== null && typeof e === 'object') e.partialWrites = written;
+    throw e;
   }
-  overwriteAtomic(discoveryAbs, discoveryBytes);
   return out;
 }

@@ -759,8 +759,9 @@ function updateRepin(ctx, apply) {
       configRel: ctx.configPath, apply });
     return { status: r.repin, fingerprint: r.fingerprint, files: r.files };
   } catch (e) {
-    return { status: 'skipped',
-      reason: typeof e?.code === 'string' ? e.code : 'REPIN_FAILED' };
+    return { status: 'error',
+      reason: typeof e?.code === 'string' ? e.code : 'REPIN_FAILED',
+      partialWrites: Array.isArray(e?.partialWrites) ? e.partialWrites : [] };
   }
 }
 
@@ -938,7 +939,8 @@ export function applyUpdate(ctx, options = {}) {
       conflicts.push({ path: f.rel, reason: f.reason });
       return;
     }
-    // The config is project-owned: never refreshed, never written.
+    // The config is project-owned: the generated write set never includes
+    // it (the --reconcile re-pin below is the only surgical exception).
     if (f.action === 'create' && f.rel !== ctx.configPath) {
       creates.push(plan.files[i]);
     }

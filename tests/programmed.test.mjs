@@ -233,7 +233,13 @@ test('doctor --programmed: single invocation covers doctor + journal verify', as
       env.doctor.summary.failures === 0);
     for (const name of env.doctor.grandfatheredWarnings) {
       assert.ok(env.doctor.warnings.includes(name), name);
+      assert.ok(env.doctor.informationalWarnings.includes(name), name);
     }
+    for (const name of env.doctor.informationalWarnings) {
+      assert.ok(env.doctor.warnings.includes(name), name);
+    }
+    assert.equal(new Set(env.doctor.informationalWarnings).size,
+      env.doctor.informationalWarnings.length);
     // One typed verdict + level; exit is driven by level error only.
     assert.ok(['ok', 'needs-attention'].includes(env.verdict));
     if (env.level === 'error') {

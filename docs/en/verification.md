@@ -98,9 +98,10 @@ independent validation or an endorsement by the host vendor.
   `discovery:SCAN_PARTIAL_DEPTH`, `manifest fingerprint changed since
   init` (suggested repair `init --project . --repin --apply`), `stale
   decision: discovery.fingerprint` and `stale decision:
-  verification.commands`. `update --reconcile` does not re-pin discovery
-  (`changedDiscovery:true`, `discoveryDiff.stale:true`); the repin was not
-  applied in this task.
+  verification.commands`. In that historical run `update --reconcile` did
+  not re-pin discovery (`changedDiscovery:true`,
+  `discoveryDiff.stale:true`); since task 804 `update --reconcile` does
+  execute the re-pin.
 - **Outside `npm test`:** `npm --prefix viewer test` -> 41 files, 436
   tests pass; `node --test tests/eval/golden.test.mjs
   tests/eval/*.test.mjs` -> 40 pass; `node scripts/generate-docs.mjs

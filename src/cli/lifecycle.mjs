@@ -66,10 +66,14 @@ export async function cmdUpdate(flags) {
   const result = flags['--apply']
     ? applyUpdate(ctx, options) : prepareUpdate(ctx, options);
   if (!flags['--diff']) return result;
+  // --reconcile --apply re-pins discovery (task 804): the pre-apply ctx is
+  // stale, so reload the config before diffing instead of reporting a
+  // fingerprint the update just repaired.
+  const diffCtx = flags['--apply'] ? lifecycleCtx(flags) : ctx;
   const { diffInvestigation, investigateProject }
     = await import('../discovery/semantic.mjs');
-  return { ...result, discoveryDiff: diffInvestigation(ctx.config,
-    investigateProject(ctx.projectRoot, { config: ctx.config })) };
+  return { ...result, discoveryDiff: diffInvestigation(diffCtx.config,
+    investigateProject(diffCtx.projectRoot, { config: diffCtx.config })) };
 }
 
 // --- encrypted backup layer (task 445) -------------------------------------

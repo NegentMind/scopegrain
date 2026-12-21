@@ -78,8 +78,11 @@ refresca las regiones `managed` (relee bajo el mismo lstat de
 clasificacion, rechaza enlaces/no-regulares, aborta si los marcadores
 desaparecieron a mitad del apply y escribe via temp exclusivo + rename);
 los `conflict` se reportan y nunca se sobrescriben. `config.json` se
-reporta pero queda fuera del conjunto de escritura: la configuracion es
-del proyecto, no un recurso refrescable. Un destino que aparece entre la
+reporta y queda fuera del conjunto generado: la configuracion es del
+proyecto, no un recurso refrescable. La excepcion es el re-pin de
+`discovery` que `--reconcile` ejecuta tras refrescar el arbol: reescribe el
+bloque `discovery` (y puede normalizar claves opcionales al serializar la
+config cargada) sin tocar el resto de ajustes del owner. Un destino que aparece entre la
 vista previa y el apply aborta todo con `PLAN_CONFLICT`. A diferencia de
 `applyActivation` en [hosts](native-hosts.md), que es todo-o-nada,
 `update` aplica parcialmente: los `create` viables se escriben aunque
@@ -96,7 +99,8 @@ el flujo manual: unlink del archivo divergente y recreacion con `wx`
 exclusivo via `applyPlan`, con su preflight completo y rollback de solo
 lo creado.
 
-Reconcile nunca toca: `config.json` (aunque viva bajo la raiz generada),
+Reconcile nunca toca el contenido de `config.json` salvo el bloque
+`discovery` del re-pin (aunque viva bajo la raiz generada),
 archivos de nivel raiz (`AGENTS.md`, `CLAUDE.md` y cualquier destino sin
 directorio padre), destinos que son enlaces o directorios, colisiones
 internas del plan y cualquier cosa no producida por el generador. Cuando
@@ -105,6 +109,15 @@ raiz (`instructions.md`, `discovery.json`, `task-contract.md`) tampoco
 son reconciliables: en la raiz no hay forma de distinguir lo generado de
 lo ajeno. El resultado del apply reporta `reconciled` (con el motivo
 original del conflicto) junto a los `conflict` restantes.
+
+Con `reconcile:true` el preview y el apply incluyen ademas `repin`:
+`{status, fingerprint, files}` con `status` `preview` (dry-run), `applied`,
+`noop` o `error` (con `reason` y `partialWrites` si el fallo ocurrio a
+mitad). Es la misma operacion quirurgica de `init --repin`: conserva
+`verification.commands`, hosts, paths y el resto de ajustes, y solo
+reescribe discovery; como serializa la config cargada, claves opcionales
+ausentes pueden materializarse con su default. Un `error` no revierte los
+archivos ya reconciliados por `update`.
 
 Con `reconcile:true` el preview y el apply incluyen ademas una seccion
 `hostBridges`: los destinos host *aplicables* (`.claude/`, `.devin/`,

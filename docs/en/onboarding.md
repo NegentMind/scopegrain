@@ -352,9 +352,9 @@ the default.
   OpenCode V1/V2 snapshot can be blocked with `PLAN_CONFLICT`; all its
   bytes and V1 files are preserved.
   For diverged generated files under the config directory,
-  `update --reconcile` rewrites only that set — never the config,
-  root-level files or foreign content (see
-  [lifecycle](lifecycle.md)).
+  `update --reconcile` rewrites only that set and re-pins discovery;
+  it never touches the rest of the config, root-level files or foreign
+  content (see [lifecycle](lifecycle.md)).
 - If the manifests changed (different fingerprint), `init` stops with a
   conflict on `config.json`/`discovery.json`; `doctor` additionally
   reports `changedDiscovery:true` to warn earlier.

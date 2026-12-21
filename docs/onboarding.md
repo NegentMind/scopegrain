@@ -344,9 +344,9 @@ asistente). Una respuesta vacia conserva el default.
   Un snapshot OpenCode V1/V2 anterior puede bloquearse con `PLAN_CONFLICT`;
   se conservan todos sus bytes y archivos V1.
   Para archivos generados divergentes bajo el directorio de la config,
-  `update --reconcile` reescribe solo ese conjunto — nunca la config, los
-  archivos de raiz ni contenido ajeno (ver
-  [ciclo de vida](lifecycle.md)).
+  `update --reconcile` reescribe solo ese conjunto y re-pinea discovery;
+  nunca toca el resto de la config, los archivos de raiz ni contenido ajeno
+  (ver [ciclo de vida](lifecycle.md)).
 - Si los manifiestos cambiaron (fingerprint distinto), `init` se detiene con
   conflicto sobre `config.json`/`discovery.json`; `doctor` ademas reporta
   `changedDiscovery:true` para avisar antes.

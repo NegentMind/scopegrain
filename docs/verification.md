@@ -94,8 +94,9 @@ no es validacion independiente ni aval del proveedor del anfitrion.
   `manifest fingerprint changed since init` (reparacion sugerida
   `init --project . --repin --apply`), `stale decision:
   discovery.fingerprint` y `stale decision: verification.commands`.
-  `update --reconcile` no re-pinea discovery (`changedDiscovery:true`,
-  `discoveryDiff.stale:true`): el repin no se aplico en esta tarea.
+  En esa corrida historica `update --reconcile` no re-pino discovery
+  (`changedDiscovery:true`, `discoveryDiff.stale:true`); desde la tarea 804
+  `update --reconcile` si ejecuta el re-pin.
 - **Fuera de `npm test`:** `npm --prefix viewer test` -> 41 archivos, 436
   tests pass; `node --test tests/eval/golden.test.mjs
   tests/eval/*.test.mjs` -> 40 pass; `node scripts/generate-docs.mjs
