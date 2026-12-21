@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.0`); active canonical catalog (includes 339 imported ECC resources, see section 9) |
+| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.1`); active canonical catalog (includes 339 imported ECC resources and 159 adapted ones, see sections 9 and 10) |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |
@@ -291,7 +291,7 @@ legacy counterparts, plus 7 new prompts (`plan-brief`, `plan-execution`,
 `iteration-loop`, `finding-record`, `session-recitation`, `spec-brief`,
 `research-brief`) added to the catalog (`manifest.json`, 139 entries at
 the time). The current state is different: 507 entries and manifest
-`0.2.0`. The 339 ECC imported resources have their own provenance in
+`0.2.1`. The 339 ECC imported resources have their own provenance in
 section 9 and in `docs/ecc-agents-skills-inventory.json`.
 
 **Nature of the port (classification b):** the content was adapted, not
@@ -375,3 +375,17 @@ as supplementary traceability.
 - **Authorship scope:** third-party content under its MIT license; this
   import claims no authorship over those bodies. ECC's `LEGAL`/`NOTICE`
   apply to the imported pieces.
+
+## 10. Personalization of ECC agents and skills (f5-personalize)
+
+- **Registry:** `docs/ecc-agents-skills-personalization.json` decides the 400
+  pieces: 159 `adapted` (18 agents + 141 skills with ECC/host/tool/model/
+  layout/subagent origin triggers; they receive the neutral
+  `Scopegrain adaptation v1` block after frontmatter), 180 justified
+  `verbatim` (49 agents + 131 trigger-free skills, unchanged from the import
+  conversion) and 61 `excluded` (the section 9 exclusions).
+- **Content:** the 159 adaptations only modify existing catalog files (no
+  new entries or authorship); the manifest rises from `0.2.0` to `0.2.1` for
+  the content change. The import inventory updates the current `sha256` and
+  keeps the snapshot `sourceSha256`. Details in
+  [ecc-personalize.md](ecc-personalize.md).

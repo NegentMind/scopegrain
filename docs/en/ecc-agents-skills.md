@@ -1,4 +1,5 @@
 <!-- translated-from: docs/ecc-agents-skills.md @ 2026-12-21 -->
+<!-- translated-from: docs/ecc-agents-skills.md @ 2026-12-21 -->
 # ECC agents and skills imported into the catalog (f5-agents-skills)
 
 Neutral import of the agents and skills from the pinned ECC snapshot
@@ -17,8 +18,10 @@ without copying executable payload (560(a) boundary).
 
 - **Catalog**: `resources/manifest.json` rises from `0.1.33` to `0.2.0`
   (507 entries, 37 aliases; tiers `core` 109 / `advanced` 394 /
-  `experimental` 4). Kinds: 82 agents, 316 skills, 26 rules, 21 commands,
-  42 references, 14 prompts, 5 profiles, 1 mcp.
+  `experimental` 4); the later personalization (`f5-personalize`) raises the
+  content version to `0.2.1` without changing entries or tiers. Kinds: 82
+  agents, 316 skills, 26 rules, 21 commands, 42 references, 14 prompts, 5
+  profiles, 1 mcp.
 - **Location**: the 339 imported resources live in the `advanced` tier: 67
   files under `resources/advanced/agents/` and 272 directories under
   `resources/advanced/skills/` (339 `SKILL.md` + 132 declarative support
@@ -29,9 +32,12 @@ without copying executable payload (560(a) boundary).
   The 17 cross-domain ECC collisions are against ECC commands, which are not
   part of this import.
 - **Inventory**: `docs/ecc-agents-skills-inventory.json` records all 400
-  pieces with status (`imported`/`excluded`), reason, source path, rendered
-  main-file sha256 and snapshot source hash (`sourceSha256`), support files
-  and omissions. The
+  pieces with status (`imported`/`excluded`), reason, source path, current
+  main-file sha256 and snapshot source hash (`sourceSha256`; the current hash
+  reflects the `f5-personalize` adaptation when it applies), support files
+  and omissions. Personalization decisions live in
+  `docs/ecc-agents-skills-personalization.json` and
+  [ecc-personalize.md](ecc-personalize.md). The
   `tests/ecc-agents-skills-import.test.mjs` suite reconciles inventory,
   manifest, hashes, declarative boundary, secret gate, selection and hosts.
 

@@ -96,6 +96,9 @@ work and recovery when something is left halfway.
 - [Imported ECC agents and skills](ecc-agents-skills.md) - neutral import of
   72 agents and 328 skills from the pinned snapshot: inventory of
   imported/excluded-by-reason, validated packs and per-host availability.
+- [ECC agents and skills personalization](ecc-personalize.md) - recorded
+  decision per piece (adapted / verbatim-justified / excluded), neutral
+  adaptation block for Scopegrain roles and rules, and catalog validation.
 - [Project MCPs](mcp.md) - own server with profiles, external MCPs declared
   by the owner and diagnostics without auto-installing.
 - [Legacy → current rules](legacy-rules-mapping.md) - mapping of the 14

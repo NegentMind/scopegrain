@@ -16,8 +16,10 @@ payload ejecutable (frontera 560(a)).
 
 - **Catalogo**: `resources/manifest.json` sube de `0.1.33` a `0.2.0`
   (507 entradas, 37 aliases; tiers `core` 109 / `advanced` 394 /
-  `experimental` 4). Kinds: 82 agentes, 316 skills, 26 rules, 21 commands,
-  42 references, 14 prompts, 5 profiles, 1 mcp.
+  `experimental` 4); la personalizacion posterior (`f5-personalize`) eleva
+  el contenido a `0.2.1` sin cambiar entradas ni tiers. Kinds: 82 agentes,
+  316 skills, 26 rules, 21 commands, 42 references, 14 prompts, 5 profiles,
+  1 mcp.
 - **Ubicacion**: los 339 recursos importados quedan en el tier `advanced`:
   67 ficheros en `resources/advanced/agents/` y 272 carpetas en
   `resources/advanced/skills/` (339 `SKILL.md` + 132 ficheros de soporte
@@ -29,8 +31,11 @@ payload ejecutable (frontera 560(a)).
   forman parte de esta importacion.
 - **Inventario**: `docs/ecc-agents-skills-inventory.json` registra las 400
   piezas con estado (`imported`/`excluded`), razon, ruta de origen, hash
-  sha256 del fichero principal renderizado y de la fuente de snapshot
-  (`sourceSha256`), ficheros de soporte y omisiones. La suite
+  sha256 actual del fichero principal y de la fuente de snapshot
+  (`sourceSha256`; el hash actual refleja la adaptacion de `f5-personalize`
+  cuando aplica), ficheros de soporte y omisiones. Las decisiones de
+  personalizacion viven en `docs/ecc-agents-skills-personalization.json` y
+  [ecc-personalize.md](ecc-personalize.md). La suite
   `tests/ecc-agents-skills-import.test.mjs` reconcilia inventario, manifest,
   hashes, frontera declarativa, puerta de secretos, seleccion y hosts.
 

@@ -25,6 +25,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   availability; imported entries ship in English and the viewer falls back to
   the canonical English description (catalogEs test scoped to curated
   entries).
+- **Personalization of ECC agents and skills (`f5-personalize`)** -
+  `docs/ecc-agents-skills-personalization.json` records one decision for each
+  of the 400 source pieces: 159 `adapted` (18 agents + 141 skills with
+  upstream ECC/host/tool/model/layout/subagent triggers; each adapted file
+  receives the neutral `Scopegrain adaptation v1` block after frontmatter
+  declaring canonical roles/rules precedence, tool semantics, the
+  no-execution boundary, evidence-honest tone and reviewer/owner authority),
+  180 `verbatim` (49 agents + 131 skills proven trigger-free and kept
+  unchanged from the import conversion, with per-entry justification) and 61
+  `excluded` (the import exclusions: 22 secret-gate, 26 placeholder, 12
+  conditioned-NOTICE, 1 excluded-license). Imports stay in `advanced`
+  (catalog 507 entries, manifest 0.2.1); `tests/ecc-agents-skills-personalization.test.mjs`
+  verifies registry reconciliation, adaptation block contract, trigger-free
+  verbatim proof, hashes and catalog integrity.
 - **Guided personal onboarding questions (`f4-questions`)** -
   `init --guided --personal` asks eight explained families (roster and
   per-role permissions, model pins, plugins/style, sandbox, skill scoring,

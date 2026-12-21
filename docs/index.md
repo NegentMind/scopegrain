@@ -88,6 +88,10 @@ tareas y recuperación cuando algo queda a medias.
 - [Agentes y skills de ECC importados](ecc-agents-skills.md) - importación
   neutral de 72 agentes y 328 skills del snapshot fijado: inventario de
   importados/excluidos por razón, packs validados y disponibilidad por host.
+- [Personalización de agentes y skills ECC](ecc-personalize.md) - decisión
+  registrada por pieza (adaptado / verbatim justificado / excluido), bloque
+  de adaptación neutral a roles y reglas de Scopegrain y validación del
+  catálogo.
 - [MCPs del proyecto](mcp.md) — servidor propio con perfiles, MCPs externos
   declarados por el owner y diagnóstico sin auto-instalar.
 - [Rules legacy → actuales](legacy-rules-mapping.md) — mapeo de las 14 rules

@@ -97,7 +97,12 @@ test('inventory reconciles all 72 ECC agents and 328 ECC skills with explicit re
 
 test('manifest carries the imported entries with a semver bump and no excluded ids', () => {
   const manifest = readJson('resources/manifest.json');
-  assert.equal(manifest.version, '0.2.0');
+  const [major, minor] = manifest.version.split('.').map(Number);
+  // The import bumped 0.1.33 -> 0.2.0; later content tasks (f5-personalize
+  // -> 0.2.1) may raise it further while keeping the 507-entry contract.
+  assert.ok(major > 0 || minor >= 2,
+    `manifest version must keep the import semver bump, got ${manifest.version}`);
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.ok(manifest.entries.length === 507);
   const byKey = new Map(manifest.entries.map(
     (e) => [`${e.kind}/${e.id}`.toLowerCase(), e]));

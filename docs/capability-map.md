@@ -3,7 +3,7 @@
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.2.0`, catálogo `507` entradas (`manifest.json`
-v`0.2.0`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+v`0.2.1`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -350,7 +350,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers: `core/
 `advanced/` = 394 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
 traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 26 rules · 21 commands ·
 82 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entradas** + 37 aliases.
-`manifest.json` v`0.2.0` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`manifest.json` v`0.2.1` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que

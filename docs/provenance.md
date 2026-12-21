@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.0`); catalogo canonico activo (incluye 339 recursos ECC importados, ver seccion 9) |
+| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.1`); catalogo canonico activo (incluye 339 recursos ECC importados y 159 adaptados, ver secciones 9 y 10) |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |
@@ -291,7 +291,7 @@ de sus contrapartes legacy, más 7 prompts nuevos (`plan-brief`,
 `plan-execution`, `iteration-loop`, `finding-record`, `session-recitation`,
 `spec-brief`, `research-brief`) añadidos al catálogo (`manifest.json`, 139
 entradas en ese momento). El estado actual es distinto: 507 entradas y
-manifest `0.2.0`. Los 339 recursos importados de ECC tienen su propia
+manifest `0.2.1`. Los 339 recursos importados de ECC tienen su propia
 procedencia en la sección 9 y en `docs/ecc-agents-skills-inventory.json`.
 
 **Naturaleza del port (clasificación b):** el contenido fue adaptado, no
@@ -375,3 +375,18 @@ registro como trazabilidad suplementaria.
 - **Alcance de autoría:** contenido de terceros bajo su licencia MIT; esta
   importación no reclama autoría sobre esos cuerpos. `LEGAL`/`NOTICE` de ECC
   aplican a las piezas importadas.
+
+## 10. Personalizacion de agentes y skills ECC (f5-personalize)
+
+- **Registro:** `docs/ecc-agents-skills-personalization.json` decide las 400
+  piezas: 159 `adapted` (18 agentes + 141 skills con disparadores de origen
+  ECC/host/herramienta/modelo/layout/subagente; reciben el bloque neutral
+  `Scopegrain adaptation v1` tras el frontmatter), 180 `verbatim`
+  justificados (49 agentes + 131 skills sin disparadores, intactos respecto a
+  la conversion de importacion) y 61 `excluded` (las exclusiones de la
+  seccion 9).
+- **Contenido:** las 159 adaptaciones modifican solo ficheros existentes del
+  catalogo (sin entradas ni autoria nuevas); el manifest sube de `0.2.0` a
+  `0.2.1` por el cambio de contenido. El inventario de importacion actualiza
+  el `sha256` actual y conserva `sourceSha256` del snapshot. Detalle en
+  [ecc-personalize.md](ecc-personalize.md).
