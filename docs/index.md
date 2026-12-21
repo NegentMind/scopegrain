@@ -30,6 +30,10 @@ del camino de primera tarea; [primeros pasos](getting-started.md) y el
   Pro y qué no se promete (sin precios).
 - [MVP: el mínimo producto usable](mvp.md) — qué está soportado de verdad,
   qué es experimental y qué no promete Scopegrain.
+- [Dogfood del flujo diario: métricas y hallazgos](dogfood-daily-flow.md) —
+  uso real interno del 2026-12-11 al 2026-12-21 (445 tareas cerradas, tiempo
+  hasta `CLOSE`, fricción y `estTok` del paquete de contexto); sin validación
+  externa.
 
 ## Operador
 

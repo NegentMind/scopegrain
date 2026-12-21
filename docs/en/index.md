@@ -40,6 +40,9 @@ stamp-only refreshes do not move the date.
   Pro and what is not promised (no prices).
 - [MVP: the minimum usable product](mvp.md) — what is really supported, what
   is experimental and what Scopegrain does not promise.
+- [Daily-flow dogfood: metrics and findings](dogfood-daily-flow.md) — real
+  internal use from 2026-12-11 to 2026-12-21 (445 closed tasks, time to
+  `CLOSE`, friction and context-packet `estTok`); no external validation.
 
 ## Operator
 
