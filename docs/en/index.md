@@ -1,4 +1,4 @@
-<!-- translated-from: docs/index.md @ 2026-12-20 -->
+<!-- translated-from: docs/index.md @ 2026-12-21 -->
 # Documentation index
 
 This index links the public documents under `docs/` in English, organized by

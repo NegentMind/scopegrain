@@ -13,9 +13,15 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const inventory = JSON.parse(read('provenance', 'legacy-inventory.json'));
 const manifest = JSON.parse(read('resources', 'manifest.json'));
-const legacyFiles = fs.readdirSync(path.join(ROOT, 'legacy', 'opencode', 'rules'))
-  .filter((n) => n.endsWith('.md') && n !== 'README.md')
-  .map((n) => n.slice(0, -3));
+// legacy/opencode/ is gitignored (local provenance only), so a clean checkout
+// has no on-disk rules tree. The tracked inventory stays the portable source
+// of truth; the filesystem cross-check runs only when that tree is present.
+const legacyDir = path.join(ROOT, 'legacy', 'opencode', 'rules');
+const legacyFiles = fs.existsSync(legacyDir)
+  ? fs.readdirSync(legacyDir)
+    .filter((n) => n.endsWith('.md') && n !== 'README.md')
+    .map((n) => n.slice(0, -3))
+  : null;
 const legacyRules = inventory.entries.filter((e) => e.kind === 'rule');
 const currentRules = manifest.entries.filter((e) => e.kind === 'rule');
 const aliasOf = (id) => manifest.aliases
@@ -76,7 +82,20 @@ const lazyRows = (block) => new Map(
   [...block.matchAll(/^\| `([^`]+)` \| (.+) \|$/gm)]
     .map((m) => [m[1], m[2].trim()]));
 
-test('every legacy rule file is in the inventory', () => {
+test('the legacy rule inventory is complete and portable', () => {
+  assert.equal(legacyRules.length, 14);
+  const ids = legacyRules.map((e) => e.id);
+  assert.equal(new Set(ids).size, ids.length, 'inventory rule ids are unique');
+  for (const entry of legacyRules) {
+    assert.equal(entry.source, `legacy/opencode/rules/${entry.id}.md`);
+  }
+});
+
+test('every legacy rule file on disk matches the inventory when present', (t) => {
+  if (legacyFiles === null) {
+    t.skip('legacy/opencode/rules is local-only and absent in a clean checkout');
+    return;
+  }
   assert.equal(legacyFiles.length, 14);
   assert.deepEqual([...legacyFiles].sort(),
     legacyRules.map((e) => e.id).sort());

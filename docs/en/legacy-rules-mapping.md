@@ -57,7 +57,7 @@ Rules are not all loaded: a packet resolves only the ones its command/task decla
 | `touchset-scope` | parallel-scope-guard, verify-work |
 | `workflow` | agentic-workflow-guide, coordinate-plan, implement-task, intake, plan-work |
 
-A rule without a direct reference is not dead: it is resolved by task/catalog selection when the work needs it (e.g. a query-engine change mounts `query-dsl`). The table records the real state, not an invented assignment: it is derived from `rules/<id>` mentions in commands, agents, skills and references (excluding the rules themselves and translations) and `tests/rules-index.test.mjs` compares it row by row with the tree.
+A rule without a direct reference is not dead: it is resolved by task/catalog selection when the work needs it (e.g. a query-engine change mounts `query-dsl`). The table records the real state, not an invented assignment: it is derived from `rules/<id>` mentions in any `.md` resource of the `core`, `advanced` and `experimental` tiers that is neither a rule nor a translation (commands, agents, skills, prompts and references), and `tests/rules-index.test.mjs` compares it row by row with the tree.
 
 ## Limits
 

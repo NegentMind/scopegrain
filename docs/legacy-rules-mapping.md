@@ -56,7 +56,7 @@ Las rules no se cargan todas: un paquete resuelve solo las que declara su comand
 | `touchset-scope` | parallel-scope-guard, verify-work |
 | `workflow` | agentic-workflow-guide, coordinate-plan, implement-task, intake, plan-work |
 
-Una rule sin referencia directa no está muerta: se resuelve por selección de tarea/catálogo cuando el trabajo la necesita (p. ej. un cambio en el motor de consultas monta `query-dsl`). La tabla registra el estado real, no una asignación inventada: se deriva de las menciones `rules/<id>` en comandos, agentes, skills y references (sin contar las propias rules ni las traducciones) y `tests/rules-index.test.mjs` la compara fila a fila con el árbol.
+Una rule sin referencia directa no está muerta: se resuelve por selección de tarea/catálogo cuando el trabajo la necesita (p. ej. un cambio en el motor de consultas monta `query-dsl`). La tabla registra el estado real, no una asignación inventada: se deriva de las menciones `rules/<id>` en cualquier recurso `.md` de los tiers `core`, `advanced` y `experimental` que no sea una rule ni una traducción (comandos, agentes, skills, prompts y references), y `tests/rules-index.test.mjs` la compara fila a fila con el árbol.
 
 ## Límites
 
