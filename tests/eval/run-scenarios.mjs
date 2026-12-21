@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
-  FIXTURES_DIR, hashStateTree, listFixtures, listScenarios,
+  FIXTURES_DIR, REPO_ROOT, hashStateTree, listFixtures, listScenarios,
   normalizedEnvelopes, replayFixture, runScenario,
 } from './lib/driver.mjs';
 
@@ -120,7 +120,7 @@ for (const entry of scenarios) {
       setup: entry.scenario.setup ?? {},
       steps: entry.scenario.steps,
       envelopes: normalizedEnvelopes(processRun),
-      storeHash: hashStateTree(processRun.projectRoot),
+      storeHash: hashStateTree(processRun.projectRoot, [REPO_ROOT]),
     };
     const file = path.join(FIXTURES_DIR, `${entry.name}.golden.json`);
     fs.writeFileSync(file, `${JSON.stringify(golden, null, 2)}\n`);

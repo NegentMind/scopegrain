@@ -29,8 +29,9 @@ const EXPECTED_HANDLERS = [
 test('cli.mjs is a thin dispatcher with no command handler definitions', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src', 'cli.mjs'), 'utf8');
   // Grows only with the canonical surface it dispatches (the tools family
-  // added five verbs); the bound keeps handlers out of the dispatcher.
-  assert.ok(source.split('\n').length <= 712);
+  // added five verbs; the data-edit opt-in flag adds another). The bound
+  // keeps handlers out of the dispatcher.
+  assert.ok(source.split('\n').length <= 729);
   assert.equal(/^(?:export\s+)?(?:async\s+)?function\s+cmd\w+/m.test(source), false);
   for (const marker of ['const VALUE_FLAGS', 'const BOOL_FLAGS',
     'const REJECTED_FLAGS', 'function parseArgs']) {

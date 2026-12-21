@@ -274,6 +274,70 @@ describe('ProjectDataEditor', () => {
       'task-priority', 'p2', { expectedRevision: 4 }, 'tok', TASK_ID);
   });
 
+  it('sets a task disposition with its reason and clears it with null', async () => {
+    const user = userEvent.setup();
+    mockShell();
+    const preview = vi.spyOn(api, 'dataPreview').mockResolvedValue({
+      ...PRIORITY_PREVIEW,
+      field: 'task-disposition',
+      current: { disposition: null },
+      proposed: { disposition: { kind: 'deferred', reason: 'later' } },
+    });
+    const apply = vi.spyOn(api, 'dataApply').mockResolvedValue({
+      ...PRIORITY_APPLIED, field: 'task-disposition',
+    });
+    render(<ProjectDataEditor />);
+
+    await screen.findByText('Task semantic fields');
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Task' }), TASK_ID);
+    const group = screen.getByRole('group', { name: 'task-disposition' });
+    await user.selectOptions(
+      within(group).getByRole('combobox', { name: 'Disposition' }), 'deferred');
+    await user.type(within(group).getByPlaceholderText('Reason'), 'later');
+    await user.click(within(group).getByRole('button', { name: 'Preview' }));
+    expect(preview).toHaveBeenCalledWith('task-disposition',
+      { kind: 'deferred', reason: 'later' }, 'tok', TASK_ID);
+    await user.click(within(group).getByRole('button', { name: 'Apply' }));
+    await user.click(within(group)
+      .getByRole('button', { name: 'Confirm apply' }));
+    expect(apply).toHaveBeenCalledWith('task-disposition',
+      { kind: 'deferred', reason: 'later' },
+      { expectedRevision: 4 }, 'tok', TASK_ID);
+  });
+
+  it('edits one closed task-meta key as a list', async () => {
+    const user = userEvent.setup();
+    mockShell();
+    const preview = vi.spyOn(api, 'dataPreview').mockResolvedValue({
+      ...PRIORITY_PREVIEW,
+      field: 'task-meta',
+      current: { goalIds: null },
+      proposed: { goalIds: [AREA_ID] },
+    });
+    const apply = vi.spyOn(api, 'dataApply').mockResolvedValue({
+      ...PRIORITY_APPLIED, field: 'task-meta',
+    });
+    render(<ProjectDataEditor />);
+
+    await screen.findByText('Task semantic fields');
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Task' }), TASK_ID);
+    const group = screen.getByRole('group', { name: 'task-meta' });
+    await user.selectOptions(
+      within(group).getByRole('combobox', { name: 'Key' }), 'goalIds');
+    await user.type(
+      within(group).getByRole('textbox', { name: 'Value' }), `${AREA_ID}, `);
+    await user.click(within(group).getByRole('button', { name: 'Preview' }));
+    expect(preview).toHaveBeenCalledWith('task-meta',
+      { goalIds: [AREA_ID] }, 'tok', TASK_ID);
+    await user.click(within(group).getByRole('button', { name: 'Apply' }));
+    await user.click(within(group)
+      .getByRole('button', { name: 'Confirm apply' }));
+    expect(apply).toHaveBeenCalledWith('task-meta',
+      { goalIds: [AREA_ID] }, { expectedRevision: 4 }, 'tok', TASK_ID);
+  });
+
   it('surfaces a validation/conflict error from the preview', async () => {
     const user = userEvent.setup();
     mockShell();
