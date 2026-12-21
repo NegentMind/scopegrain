@@ -366,7 +366,7 @@ lineas `CEF:0|Scopegrain|journal|1|<signature>|<name>|<severity>|<ext>`:
 
 | Registro | signature / name / severity | Extensiones |
 | --- | --- | --- |
-| Cabecera | `export-header` / `scopegrain journal siem export` / 0 | `schemaVersion`, `format=cef`, `rangeFrom`, `rangeTo`, `anchorCheckpointSeq`, `anchorCheckpointDigest`, `chainHead`, `headSequence`, `headSha256`, `actor` (= `keyId` del ancla), `verificationOk`, `verificationSigned`, `verificationChecks` (`name:ok|fail` unidos por comas), `contentDigest` |
+| Cabecera | `export-header` / `scopegrain journal export-siem` / 0 | `schemaVersion`, `format=cef`, `rangeFrom`, `rangeTo`, `anchorCheckpointSeq`, `anchorCheckpointDigest`, `chainHead`, `headSequence`, `headSha256`, `actor` (= `keyId` del ancla), `verificationOk`, `verificationSigned`, `verificationChecks` (`name:ok|fail` unidos por comas), `contentDigest` |
 | `journal-event` | signature = `operation`; name = `journal-event`; severity 1 `sealed` / 5 `unsealed` / 8 `unverified` | `schemaVersion`, `sequence`, `at`, `operation`, `operationKey`, `sourceKind`, `sourceRevision` (omitido si null), `state`, `result`, `actor=undeclared`, `chainHead` y `anchorCheckpointDigest` del ancla |
 | `checkpoint` | `checkpoint` / `journal-checkpoint`; severity 1 si `verified`, 8 en otro caso | `schemaVersion`, `sequence`, `checkpointSequence`, `at`, `chainHead` (omitido si null), `checkpointDigest`, `headSha256`, `prevCheckpointDigest` (omitido si null), `result`, `actor` (= `keyId` firmante), `anchorCheckpointDigest` |
 

@@ -1,8 +1,8 @@
 <!-- translated-from: docs/onboarding.md @ 2026-12-21 -->
 # Onboarding and customization
 
-> English translation of the canonical Spanish document
-> (`../onboarding.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../onboarding.md`); English prevails if they diverge.
 
 Guide for onboarding a project to Scopegrain. Every command is run
 manually; the harness proposes, the owner decides.

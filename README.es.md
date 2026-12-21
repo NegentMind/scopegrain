@@ -151,12 +151,15 @@ real en REVIEW, verification y bindings sanos; leer su report probado no
 revalida la elegibilidad actual para ACCEPT. Los gates siguen evaluando
 vigencia. No se activan productores, hooks ni integraciones nativas.
 
-> Traduccion al espanol del README canonico en ingles (`README.md`). La
-> version en ingles prevalece.
-> Pareja de docs: `docs/*.md` es el conjunto canonico en espanol;
-> `docs/en/*.md` lleva las traducciones al ingles. Las instrucciones
-> internas/canonicas se mantienen en ingles; los registros operacionales
-> generados siguen `config.locale`.
+> Traducción al español del README canónico en inglés (`README.md`). La
+> versión en inglés prevalece.
+> Pareja de docs: el inglés en `docs/en/` es canónico (decisión 672);
+> `docs/` mantiene la traducción al español del núcleo de usuario (producto
+> y operador), y los espejos españoles restantes se conservan como
+> traducciones declaradas mientras el gate de paridad bilingüe los exija.
+> Los ADR bajo `docs/adr/` siguen siendo canónicos en español por excepción
+> declarada. Las instrucciones internas/canónicas se mantienen en inglés;
+> los registros operacionales generados siguen `config.locale`.
 
 ## Por que Scopegrain
 
@@ -231,8 +234,9 @@ Todo lo demas es maquinaria del agente. Limites que conviene conocer:
   `context.md`
   ahi es el archivo de notas persistentes del owner — los agentes lo
   leen, no lo editan.
-- El visor es de solo lectura por defecto; su única escritura es el editor
-  gobernado de configuración, opt-in (la API conserva dos PUT opt-in: catálogo
+- El visor es de solo lectura por defecto; sus escrituras opt-in son los
+  editores gobernados de configuración del proyecto, configuración global del
+  usuario y datos del proyecto (la API conserva cuatro PUT opt-in: catálogo
   tras `--allow-write`, campos de configuración del proyecto tras
   `--allow-config-write`, datos del proyecto tras `--allow-data-write` y
   defaults de onboarding globales del usuario tras

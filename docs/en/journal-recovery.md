@@ -1,8 +1,8 @@
-<!-- translated-from: docs/journal-recovery.md @ 2026-12-11 -->
+<!-- translated-from: docs/journal-recovery.md @ 2026-12-21 -->
 # Explicit journal recovery
 
-> English translation of the canonical Spanish document
-> (`../journal-recovery.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../journal-recovery.md`); English prevails if they diverge.
 
 Recovery operates on a known operation, in an already enrolled project
 and workspace. Coordinate writer and worker inactivity first; the lock
@@ -368,7 +368,7 @@ same semantic model —same `contentDigest` for the same range— as
 
 | Record | signature / name / severity | Extensions |
 | --- | --- | --- |
-| Header | `export-header` / `scopegrain journal siem export` / 0 | `schemaVersion`, `format=cef`, `rangeFrom`, `rangeTo`, `anchorCheckpointSeq`, `anchorCheckpointDigest`, `chainHead`, `headSequence`, `headSha256`, `actor` (= anchor `keyId`), `verificationOk`, `verificationSigned`, `verificationChecks` (`name:ok|fail` joined by commas), `contentDigest` |
+| Header | `export-header` / `scopegrain journal export-siem` / 0 | `schemaVersion`, `format=cef`, `rangeFrom`, `rangeTo`, `anchorCheckpointSeq`, `anchorCheckpointDigest`, `chainHead`, `headSequence`, `headSha256`, `actor` (= anchor `keyId`), `verificationOk`, `verificationSigned`, `verificationChecks` (`name:ok|fail` joined by commas), `contentDigest` |
 | `journal-event` | signature = `operation`; name = `journal-event`; severity 1 `sealed` / 5 `unsealed` / 8 `unverified` | `schemaVersion`, `sequence`, `at`, `operation`, `operationKey`, `sourceKind`, `sourceRevision` (omitted when null), `state`, `result`, `actor=undeclared`, anchor `chainHead` and `anchorCheckpointDigest` |
 | `checkpoint` | `checkpoint` / `journal-checkpoint`; severity 1 when `verified`, 8 otherwise | `schemaVersion`, `sequence`, `checkpointSequence`, `at`, `chainHead` (omitted when null), `checkpointDigest`, `headSha256`, `prevCheckpointDigest` (omitted when null), `result`, `actor` (= signing `keyId`), `anchorCheckpointDigest` |
 

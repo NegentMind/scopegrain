@@ -1,4 +1,4 @@
-<!-- translated-from: docs/mvp.md @ 2026-12-20 -->
+<!-- translated-from: docs/mvp.md @ 2026-12-21 -->
 # MVP: the minimum usable product
 
 > Status: 2026-12-20. Defines what is really supported, what is experimental and what Scopegrain does NOT promise. The rest of the `daily-flow-2026-12` plan refers to this surface.
@@ -17,7 +17,7 @@
 - **Catalog**: harness resources, selection profiles (`minimal/core/full`), SHA-pinned mountable packs.
 - **Supported hosts**: Devin, OpenCode and Antigravity (App/CLI). Any other host is experimental.
 - **MCP**: own server with a `core` profile (20 of the 56, including the discovery meta-tool) and the full profile (56, without it).
-- **Viewer**: local, read-only, 18 views, Spanish or English, grouped Today/Log/System.
+- **Viewer**: local, read-only, 19 views, Spanish or English, grouped Today/Log/System.
 - **Verifications**: `doctor`, the repo suites, edit+exec hook gates where the host has a wired surface.
 
 ## What stays experimental (exists, not promised)

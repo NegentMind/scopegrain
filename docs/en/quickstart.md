@@ -1,8 +1,14 @@
-<!-- translated-from: docs/quickstart.md @ 2026-12-14 -->
+<!-- translated-from: docs/quickstart.md @ 2026-12-21 -->
 # Quickstart: from zero to the first closed task
 
 Measurable goal: **under 10 minutes** from installation to a first task
 in `CLOSE` with verifiable evidence.
+
+This document is the **single source** for the first-task path
+(installation, init, workspace, viewer and first task in `CLOSE`).
+[Getting started](getting-started.md) and [the tutorial](tutorial.md)
+expand the lifecycle and each gate in detail without duplicating this
+path.
 
 ## The 3 steps
 
@@ -81,9 +87,12 @@ scopegrain view --project .
 ```
 
 Starts the local API and viewer; `Ctrl+C` stops it. The viewer is
-read-only by default: the API keeps two opt-in PUTs (`--allow-write` for
-catalog documents and `--allow-config-write` for the governed config
-editor, the only one the viewer uses).
+read-only by default: the API keeps **four bounded opt-in PUTs**
+(`--allow-write` for catalog documents, `--allow-config-write` for the
+governed project-config editor, `--allow-data-write` for the governed
+project-data editor and `--allow-global-config-write` for the global user
+config, which never touches workspaces); the viewer uses the project
+config, global config and data editors from the System view.
 
 ## First closed task (success metric)
 

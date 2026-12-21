@@ -339,7 +339,7 @@ checks), heurísticas de diagnóstico del harness (parcial en `metrics`).
 **flujo completo**: citas directas del comando más lo que citan los prompts
 que liga (los prompts se inlinean en la ejecución). El cierre transitivo
 literal sobre todo el grafo se midió y descartó — degenera a ~todo el
-corpus (41/44 skills por comando) porque el corpus enriquecido está
+corpus (41/44 skills por comando; corte al 2026-12-21) porque el corpus enriquecido está
 densamente entrelazado; las menciones skill↔skill son ruteo bajo demanda,
 no carga. `verify-work` dejó de declarar `test-driven-development`
 (binding erróneo: el comando no lo cita) y `audit-harness` declaró sus
@@ -362,7 +362,7 @@ registro como trazabilidad suplementaria.
   `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, licencia `MIT-ECC-AFFAAN`, leído
   como dato no confiable sin red ni ejecución de contenido ECC.
 - **Piezas:** 72 agentes + 328 skills = 400 piezas de origen; 339 importadas
-  (67 agentes + 272 skills) en `resources/advanced/` y 61 excluidas con
+  (67 agentes + 272 skills; corte al 2026-12-21) en `resources/advanced/` y 61 excluidas con
   razón registrada (22 secret-gate 616, 26 placeholder, 12
   conditioned-NOTICE 558, 1 excluded-license 558). Inventario completo en
   `docs/ecc-agents-skills-inventory.json`; detalle en
@@ -379,7 +379,7 @@ registro como trazabilidad suplementaria.
 ## 10. Personalizacion de agentes y skills ECC (f5-personalize)
 
 - **Registro:** `docs/ecc-agents-skills-personalization.json` decide las 400
-  piezas: 339 `adapted` (67 agentes + 272 skills; todos los importados
+  piezas: 339 `adapted` (67 agentes + 272 skills; corte al 2026-12-21; todos los importados
   reciben el bloque neutral `Scopegrain adaptation v1` tras el frontmatter,
   con disparadores registrados por pieza: ECC/host/herramienta/modelo/layout/
   comando-slash/subagente/auto-ejecucion/instalacion-red/comando-operativo)

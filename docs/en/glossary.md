@@ -1,4 +1,4 @@
-<!-- translated-from: docs/glossary.md @ 2026-12-20 -->
+<!-- translated-from: docs/glossary.md @ 2026-12-21 -->
 # Glossary
 
 One canonical term per concept. This glossary fixes how concepts are named
@@ -25,7 +25,9 @@ terms.
 | Decision point of an operation | **gate** | "puerta", "compuerta" | It is not a test or an approval: it is the `task gate` decision (allow/deny/require-gate) combining state, methodology and `preAction` policy. Do not translate it in command names. |
 | Enrolled working space | **workspace** | "espacio de trabajo", "área inscrita" | `workspace` is the `.scopegrain/state/workspace.json` descriptor (enrolled project and its areas); "área" is a logical area inside it. "espacio de trabajo" is used only as an interface label (`workspace.id`), and `nav.workspace` is the "Summary" view. Enroll is the action that registers it; "Inscripción" and "Enrolamiento" are UI labels for the same fact. |
 | Ephemeral project work area | **scratch** | "scratch workspace", temporary area | `scratch` is the ephemeral `paths.scratch` path (default `.scopegrain/workspace`) holding `tmp/`, `logs/` and `scripts/`; it is NOT the enrolled workspace (`state/workspace.json`). In prose: "scratch area". |
-| Content distribution | **pack** (installable unit) · **bundle** (on-disk package) · **preset** (saved selection) · **mount** (catalog enrollment) | "paquete", "extensión", "montaje" | A *pack* is packaged as a domain *bundle* (id `ecc-<kind>`), installed and mounted into the workspace catalog; a *preset* groups sources and priorities. Bare "paquete" is ambiguous: `dist pack` produces the bundle, and the session context packet is a different thing. |
+| Content distribution | **pack** (installable unit) · **bundle** (on-disk package) · **preset** (saved selection) · **mount** (catalog enrollment) | "paquete", "extensión", "montaje" | A *pack* is packaged as a domain *bundle* (id `ecc-<kind>`), installed and mounted into the workspace catalog; a *preset* groups sources and priorities. Bare "paquete" is ambiguous: `dist pack` produces the bundle, and the session context packet is a different thing. || Workspace configuration | **project configuration** | config, `.scopegrain/config.json`, workspace config | Project file fixing its contract (locale, hosts, methodology, paths, versioning, catalog.selection); it always wins over global defaults; edited with `--allow-config-write` over the closed catalog or via CLI. |
+| User configuration | **global user configuration** | user config, onboarding defaults, `userConfig` | Onboarding defaults in `~/.config/scopegrain/config.json` (or `$XDG_CONFIG_HOME` / `SCOPEGRAIN_USER_CONFIG`); it never overrides a workspace; edited with `--allow-global-config-write` over the closed catalog or `config set`. |
+| Proposed answers for future `init` | **onboarding defaults** | answers, `--answers`, defaults | Values proposed by the global user configuration; precedence `workspace > --answers > repo-signals > user-global > policy-defaults`. |
 
 ## Notes
 

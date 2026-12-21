@@ -1,8 +1,8 @@
-<!-- translated-from: docs/ecc-guides.md @ 2026-12-15 -->
+<!-- translated-from: docs/ecc-guides.md @ 2026-12-21 -->
 # Inherited ECC guides (adapted)
 
-> English translation of the canonical Spanish document
-> (`../ecc-guides.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../ecc-guides.md`); English prevails if they diverge.
 
 This page collects the working guides Scopegrain adapted from ECC's root
 documents. The source is pinned by SHA at

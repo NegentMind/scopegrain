@@ -1,8 +1,8 @@
-<!-- translated-from: docs/versioning.md @ 2026-12-17 -->
+<!-- translated-from: docs/versioning.md @ 2026-12-21 -->
 # Versioning policy
 
-> English translation of the canonical Spanish document
-> (`../versioning.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../versioning.md`); English prevails if they diverge.
 
 Single versioning policy for the `scopegrain` repository, verified
 against the real state at 2026-12-11. The operational release process
@@ -30,7 +30,7 @@ coordinated bump of the three happens only when preparing a release
 
 `resources/manifest.json` carries its own `version`, **independent** of
 the package version. There is no lockstep: the package at `0.2.0` and
-the catalog at `0.1.31` (verified at 2026-12-17) is correct design, not
+the catalog at `0.2.1` (verified at 2026-12-21) is correct design, not
 an inconsistency.
 
 The catalog version only rises when `resources/` content changes. The

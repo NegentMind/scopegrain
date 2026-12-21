@@ -1,8 +1,8 @@
 <!-- translated-from: docs/provenance.md @ 2026-12-21 -->
 # Resource provenance and attestation
 
-> English translation of the canonical Spanish document
-> (`../provenance.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../provenance.md`); English prevails if they diverge.
 
 Per-ID attestation record for the canonical catalog
 (`resources/manifest.json`). Complements and details the 2026-11-17
@@ -339,7 +339,7 @@ harness diagnostics heuristics (partial in `metrics`).
 declare the **complete flow**: the command's direct citations plus what
 the prompts it binds cite (prompts are inlined at execution). Literal
 transitive closure over the whole graph was measured and discarded — it
-degenerates to ~the whole corpus (41/44 skills per command) because the
+degenerates to ~the whole corpus (41/44 skills per command; as of 2026-12-21) because the
 enriched corpus is densely interlinked; skill↔skill mentions are
 on-demand routing, not loading. `verify-work` stopped declaring
 `test-driven-development` (wrong binding: the command does not cite it)
@@ -362,7 +362,7 @@ as supplementary traceability.
   `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, license `MIT-ECC-AFFAAN`, read
   as untrusted data with no network and no execution of ECC content.
 - **Pieces:** 72 agents + 328 skills = 400 source pieces; 339 imported
-  (67 agents + 272 skills) under `resources/advanced/` and 61 excluded with
+  (67 agents + 272 skills; as of 2026-12-21) under `resources/advanced/` and 61 excluded with
   a recorded reason (22 secret-gate 616, 26 placeholder, 12
   conditioned-NOTICE 558, 1 excluded-license 558). Full inventory in
   `docs/ecc-agents-skills-inventory.json`; details in
@@ -379,7 +379,7 @@ as supplementary traceability.
 ## 10. Personalization of ECC agents and skills (f5-personalize)
 
 - **Registry:** `docs/ecc-agents-skills-personalization.json` decides the 400
-  pieces: 339 `adapted` (67 agents + 272 skills; every imported resource
+  pieces: 339 `adapted` (67 agents + 272 skills; as of 2026-12-21; every imported resource
   receives the neutral `Scopegrain adaptation v1` block after frontmatter,
   with per-piece triggers: ECC/host/tool/model/layout/slash-command/subagent/
   auto-execution/install-network/operational-command) and 61 `excluded` (the

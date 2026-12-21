@@ -1,8 +1,8 @@
 <!-- translated-from: docs/product-contract.md @ 2026-12-21 -->
 # Product contract
 
-> English translation of the canonical Spanish document
-> (`../product-contract.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../product-contract.md`); English prevails if they diverge.
 
 ## Definition
 

@@ -1,7 +1,10 @@
 # Tutorial: de cero a un proyecto funcionando
 
 Recorrido completo y verificado. Cada comando se ejecutó en un
-directorio temporal con un `package.json` mínimo (Node.js >= 22).
+directorio temporal con un `package.json` mínimo (Node.js >= 22). El camino
+de primera tarea (instalación, init, workspace, visor y cierre con
+evidencia) tiene su fuente única en [quickstart](quickstart.md); este
+tutorial prepara el proyecto y enlaza a esa fuente sin duplicarla.
 
 ## 0. Requisitos
 

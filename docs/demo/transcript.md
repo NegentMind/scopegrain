@@ -48,8 +48,8 @@ PS> scopegrain doctor --project .
 
 ## 4. Visor / Viewer
 
-- ES: scopegrain view --project . · visor local solo lectura · 18 vistas EN/ES
-- EN: scopegrain view --project . · read-only local viewer · 18 views EN/ES
+- ES: scopegrain view --project . · visor local solo lectura · 19 vistas EN/ES
+- EN: scopegrain view --project . · read-only local viewer · 19 views EN/ES
 - Captura real del visor incluida en el vídeo / real viewer still included in the video.
 
 ## 5. Terminal / Terminal

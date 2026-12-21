@@ -3,6 +3,11 @@
 Objetivo medible: **menos de 10 minutos** desde la instalación hasta una
 primera tarea en `CLOSE` con evidencia verificable.
 
+Este documento es la **fuente única** del camino de primera tarea
+(instalación, init, workspace, visor y primera tarea en `CLOSE`).
+[Primeros pasos](getting-started.md) y [el tutorial](tutorial.md) amplían el
+ciclo de vida con detalle de cada gate sin duplicar este camino.
+
 ## Los 3 pasos
 
 ### 1. Instalar (en el directorio de ORIGEN: el clon del harness)
@@ -77,9 +82,13 @@ scopegrain view --project .
 ```
 
 Abre la API local y el visor; `Ctrl+C` lo detiene. El visor es de solo
-lectura por defecto: la API conserva dos PUT opt-in (`--allow-write` para
-documentos del catálogo y `--allow-config-write` para el editor gobernado
-de configuración, el único que usa el visor).
+lectura por defecto: la API conserva **cuatro PUT opt-in acotados**
+(`--allow-write` para documentos del catálogo, `--allow-config-write` para
+el editor gobernado de la configuración del proyecto, `--allow-data-write`
+para el editor gobernado de datos del proyecto y
+`--allow-global-config-write` para la configuración global del usuario,
+que nunca toca workspaces); el visor usa los editores de configuración del
+proyecto, configuración global y datos desde la vista Sistema.
 
 ## Primera tarea cerrada (métrica de éxito)
 

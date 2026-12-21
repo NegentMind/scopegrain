@@ -1,8 +1,8 @@
-<!-- translated-from: docs/ecosystem.md @ 2026-12-12 -->
+<!-- translated-from: docs/ecosystem.md @ 2026-12-21 -->
 # Installed global stack (orchestration ecosystem)
 
-> English translation of the canonical Spanish document
-> (`../ecosystem.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../ecosystem.md`); English prevails if they diverge.
 
 This document versions, at the level of components and declared
 versions, the **user-global stack** with which Scopegrain is operated

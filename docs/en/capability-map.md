@@ -9,8 +9,8 @@ current test-suite figure is recorded in [verification](verification.md) (it cha
 every run).
 <!-- /GENERATED:reference-state -->
 
-> English translation of the canonical Spanish document
-> (`../capability-map.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../capability-map.md`); English prevails if they diverge.
 
 > Conventions: *(write)* = mutates state; *(preview/apply)* = dry-run by
 > default, `--apply` confirms; everything else is read-only.

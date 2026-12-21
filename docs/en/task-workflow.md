@@ -1,8 +1,8 @@
-<!-- translated-from: docs/task-workflow.md @ 2026-12-08 -->
+<!-- translated-from: docs/task-workflow.md @ 2026-12-21 -->
 # Task workflow and evidence
 
-> English translation of the canonical Spanish document
-> (`../task-workflow.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../task-workflow.md`); English prevails if they diverge.
 
 Factual description of the task commands, the review progression and
 the evidence format per `policy/workflow.json` and

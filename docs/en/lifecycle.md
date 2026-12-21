@@ -1,8 +1,8 @@
-<!-- translated-from: docs/lifecycle.md @ 2026-12-20 -->
+<!-- translated-from: docs/lifecycle.md @ 2026-12-21 -->
 # Product lifecycle
 
-> English translation of the canonical Spanish document
-> (`../lifecycle.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../lifecycle.md`); English prevails if they diverge.
 
 The lifecycle block (`src/core/lifecycle.mjs`) completes the harness's
 operational surface: `init` creates, `doctor` diagnoses, and this

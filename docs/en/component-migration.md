@@ -1,8 +1,8 @@
-<!-- translated-from: docs/component-migration.md @ 2026-12-01 -->
+<!-- translated-from: docs/component-migration.md @ 2026-12-21 -->
 # Legacy components and migration destination
 
-> English translation of the canonical Spanish document
-> (`../component-migration.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../component-migration.md`); English prevails if they diverge.
 
 ## Actual state
 

@@ -1,8 +1,8 @@
 <!-- translated-from: docs/architecture.md @ 2026-12-21 -->
 # Architecture
 
-> English translation of the canonical Spanish document
-> (`../architecture.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../architecture.md`); English prevails if they diverge.
 
 Scopegrain is an Apache-2.0 Node.js ESM package (Node >=22). The storage/control
 core is synchronous, with no external dependencies and no sockets; it does

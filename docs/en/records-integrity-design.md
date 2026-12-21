@@ -1,8 +1,8 @@
-<!-- translated-from: docs/records-integrity-design.md @ 2026-12-11 -->
+<!-- translated-from: docs/records-integrity-design.md @ 2026-12-21 -->
 # Design: signed journal checkpoint (records integrity)
 
-> English translation of the canonical Spanish document
-> (`../records-integrity-design.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../records-integrity-design.md`); English prevails if they diverge.
 
 > **Status:** DESIGN — decision document from the 2026-11-24 audit.
 > Nothing is implemented: no `.mjs` in the repo contains `ed25519`,

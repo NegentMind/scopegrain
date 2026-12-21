@@ -16,7 +16,7 @@
 - **Catálogo**: recursos del harness, perfiles de selección (`minimal/core/full`), packs montables por SHA.
 - **Hosts soportados**: Devin, OpenCode y Antigravity (App/CLI). Cualquier otro host es experimental.
 - **MCP**: servidor propio con perfil `core` (20 de las 56, con la meta-herramienta de descubrimiento) y perfil completo (56, sin ella).
-- **Viewer**: local, solo lectura, 18 vistas, español o inglés, agrupado en Hoy/Registro/Sistema.
+- **Viewer**: local, solo lectura, 19 vistas, español o inglés, agrupado en Hoy/Registro/Sistema.
 - **Verificaciones**: `doctor`, suites del repo, gates de hooks edit+exec donde el host tiene superficie cableada.
 
 ## Qué queda experimental (existe, no se promete)

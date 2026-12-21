@@ -352,7 +352,7 @@ capturas:
 
 `GET /api/notes` expone la mitad de lectura del store de notas probadas
 (`<paths.memory>/notes`, el mismo `createNoteStore` que usa
-`scopegrain note`): cada nota sale como
+`scopegrain note create`): cada nota sale como
 `{id, title, body, bodyTruncated, tags, createdAt, scope:{areaIds}}`, con
 `malformed[]` para ficheros no probados (nunca adoptados) y `truncated`
 cuando `limit` corta la página.

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/public-claims-evidence.md @ 2026-12-14 -->
+<!-- translated-from: docs/public-claims-evidence.md @ 2026-12-21 -->
 # Public claims: claim → evidence matrix
 
 Matrix of the material public claims in `README.md`/`README.es.md` and

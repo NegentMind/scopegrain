@@ -5,12 +5,14 @@
 > coding agents, across hosts.
 
 Scopegrain is a Node.js ESM package (Node >=22) under the Apache-2.0 license.
-The canonical documentation is in Spanish under `docs/`; English documents
-under `docs/en/` are translations of the canonical Spanish documents, except
-the Architecture Decision Records, which are canonical in Spanish under
-`docs/adr/` with no English mirror by declared design. Documents with
-generated blocks (capability map, system report) are regenerated with
-`scripts/generate-docs.mjs`; do not hand-edit those blocks.
+The canonical documentation is English under `docs/en/`. `docs/` keeps the
+Spanish translation of the user core (product and operator docs); remaining
+Spanish mirrors stay declared translations while the bilingual parity gate
+applies, and English prevails if they diverge. The Architecture Decision
+Records are canonical in Spanish under `docs/adr/` by declared exception and
+have no English mirror. Documents with generated blocks (capability map,
+system report) are regenerated with `scripts/generate-docs.mjs`; do not
+hand-edit those blocks.
 
 ## Documentation indexes
 
@@ -23,12 +25,12 @@ generated blocks (capability map, system report) are regenerated with
 
 - [Product (PRODUCT.md)](PRODUCT.md): what Scopegrain is and who it is for, in the owner's words (Spanish).
 - [Design (DESIGN.md)](DESIGN.md): visual language and design rules (Spanish).
-- [Glossary (ES)](docs/glossary.md): one canonical term per concept for the documented naming collisions.
-- [Glossary (EN)](docs/en/glossary.md): English mirror of the glossary.
-- [Free core and Pro (ES)](docs/core-vs-pro.md): what stays free, what is reserved for Pro and what is not promised (no prices).
-- [Free core and Pro (EN)](docs/en/core-vs-pro.md): English mirror of the boundary document.
-- [MVP (ES)](docs/mvp.md): what is really supported, what is experimental and what Scopegrain does not promise.
-- [MVP (EN)](docs/en/mvp.md): English mirror of the MVP definition.
+- [Glossary (EN)](docs/en/glossary.md): canonical glossary; one canonical term per concept for the documented naming collisions.
+- [Glossary (ES)](docs/glossary.md): Spanish translation of the glossary (user core).
+- [Free core and Pro (EN)](docs/en/core-vs-pro.md): canonical boundary document.
+- [Free core and Pro (ES)](docs/core-vs-pro.md): Spanish translation of the boundary document (user core).
+- [MVP (EN)](docs/en/mvp.md): canonical MVP definition.
+- [MVP (ES)](docs/mvp.md): Spanish translation of the MVP definition (user core).
 
 ## Operator documentation
 

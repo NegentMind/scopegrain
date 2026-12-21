@@ -1,8 +1,8 @@
 <!-- translated-from: docs/cli-reference.md @ 2026-12-21 -->
 # CLI surface reference
 
-> English translation of the canonical Spanish document
-> (`../cli-reference.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../cli-reference.md`); English prevails if they diverge.
 
 Reference for the `scopegrain` binary verbs that `doctor`'s
 `docs-cli-drift` check reported as

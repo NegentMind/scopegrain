@@ -1,8 +1,11 @@
-<!-- translated-from: docs/tutorial.md @ 2026-12-11 -->
+<!-- translated-from: docs/tutorial.md @ 2026-12-21 -->
 # Tutorial: from zero to a working project
 
 Complete, verified walkthrough. Every command was run in a temporary
-directory with a minimal `package.json` (Node.js >= 22).
+directory with a minimal `package.json` (Node.js >= 22). The first-task path
+(installation, init, workspace, viewer and close with evidence) has its
+single source in [quickstart](quickstart.md); this tutorial prepares the
+project and links to that source without duplicating it.
 
 ## 0. Requirements
 

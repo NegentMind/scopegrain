@@ -3,21 +3,30 @@
 
 This index links the public documents under `docs/` in English, organized by
 audience: operator, contributor and evaluator. Each document appears once, in
-its primary audience. The Spanish version of this index is
+its primary audience. The Spanish translation of this index is
 [`docs/index.md`](../index.md).
 
-Documents with generated blocks —the capability map and the system
-report— are regenerated with `scripts/generate-docs.mjs`; those blocks are
-not hand-edited.
+**Language policy (decision 672, 2026-12-16):** the canonical documentation
+is English under `docs/en/`; `docs/` keeps the Spanish translation of the
+user core (product and operator docs), while remaining Spanish mirrors stay
+declared translations required by the bilingual parity gate. If the two
+versions diverge, the English text prevails. The ADRs remain canonical in
+Spanish by declared exception.
 
-Every English mirror in this directory carries a provenance stamp as its
-first line —or the first line after any frontmatter— of the form
-`<!-- translated-from: docs/<path> @ YYYY-MM-DD -->`: it names the canonical
-Spanish document it translates and the date of the most recent commit that
-changed either side of the pair. Refresh the stamp in the same change
-whenever the Spanish source or the mirror's content changes, so no stamp
-is older than the last change to its pair without an explanatory note in
-the document; stamp-only refreshes do not move the date.
+Documents with generated blocks -the capability map and the system
+report- are regenerated with `scripts/generate-docs.mjs`; those blocks are
+not hand-edited. The [quickstart](quickstart.md) is the single source for
+the first-task path; [getting started](getting-started.md) and the
+[tutorial](tutorial.md) expand the lifecycle without duplicating it.
+
+Every English document paired with a Spanish translation carries a
+provenance stamp as its first line -or the first line after any frontmatter-
+of the form `<!-- translated-from: docs/<path> @ YYYY-MM-DD -->`: it names
+the paired Spanish document and the date of the most recent change to either
+side of the pair. Refresh the stamp in the same change whenever the Spanish
+translation or the English source changes, so no stamp is older than the
+last change to its pair without an explanatory note in the document;
+stamp-only refreshes do not move the date.
 
 ## Product and design
 

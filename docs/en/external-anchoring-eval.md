@@ -1,8 +1,8 @@
-<!-- translated-from: docs/external-anchoring-eval.md @ 2026-12-12 -->
+<!-- translated-from: docs/external-anchoring-eval.md @ 2026-12-21 -->
 # Evaluation: external anchoring of journal checkpoints
 
-> English translation of the canonical Spanish document
-> (`../external-anchoring-eval.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../external-anchoring-eval.md`); English prevails if they diverge.
 
 > Evaluation from the 2026-11-24 audit, complementary to
 > [records-integrity-design.md](../records-integrity-design.md). The

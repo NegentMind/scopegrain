@@ -1,8 +1,8 @@
-<!-- translated-from: docs/viewer.md @ 2026-12-17 -->
+<!-- translated-from: docs/viewer.md @ 2026-12-21 -->
 # Viewer (block G)
 
-> English translation of the canonical Spanish document
-> (`../viewer.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../viewer.md`); English prevails if they diverge.
 
 Read-only (by default) local viewer for Scopegrain stores. Two pieces:
 
@@ -340,7 +340,7 @@ Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 ### Notes
 
 `GET /api/notes` exposes the read half of the proven note store
-(`<paths.memory>/notes`, the same `createNoteStore` the `scopegrain note`
+(`<paths.memory>/notes`, the same `createNoteStore` the `scopegrain note create`
 CLI uses): each note comes back as
 `{id, title, body, bodyTruncated, tags, createdAt, scope:{areaIds}}`, with
 `malformed[]` for unproven files (never adopted) and `truncated` when

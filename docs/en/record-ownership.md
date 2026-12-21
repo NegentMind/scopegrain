@@ -2,12 +2,12 @@
 title: "Creation with proven ownership"
 kind: reference
 ---
-<!-- translated-from: docs/record-ownership.md @ 2026-12-04 -->
+<!-- translated-from: docs/record-ownership.md @ 2026-12-21 -->
 
 # Creation with proven ownership
 
-> English translation of the canonical Spanish document
-> (`../record-ownership.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../record-ownership.md`); English prevails if they diverge.
 
 Shared ownership semantics for immutable records. A record has
 ownership when its source document and its ownership companion were

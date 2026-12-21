@@ -1,8 +1,8 @@
-<!-- translated-from: docs/migration.md @ 2026-12-04 -->
+<!-- translated-from: docs/migration.md @ 2026-12-21 -->
 # Migration and known limitations
 
-> English translation of the canonical Spanish document
-> (`../migration.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../migration.md`); English prevails if they diverge.
 
 ## Provenance
 

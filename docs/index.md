@@ -2,12 +2,21 @@
 
 Este índice enlaza los documentos públicos de `docs/` en español, organizados
 por audiencia: operador, contribuidor y evaluador. Cada documento aparece una
-sola vez, en su audiencia principal. La versión en inglés de este índice es
-[`docs/en/index.md`](en/index.md).
+sola vez, en su audiencia principal. La versión canónica en inglés de este
+índice es [`docs/en/index.md`](en/index.md).
 
-Los documentos que incluyen bloques generados —el mapa de capacidades y el
-informe del sistema— se regeneran con `scripts/generate-docs.mjs`; esos
-bloques no se editan a mano.
+**Política de idioma (decisión 672, 2026-12-16):** la documentación canónica
+es la inglesa en `docs/en/`; `docs/` mantiene la traducción al español del
+núcleo de usuario (producto y operador) y los espejos españoles restantes se
+conservan como traducciones declaradas mientras el gate de paridad bilingüe
+los exija. Si ambas versiones difieren, prevalece el texto en inglés. Los ADR
+siguen siendo canónicos en español por excepción declarada.
+
+Los documentos que incluyen bloques generados -el mapa de capacidades y el
+informe del sistema- se regeneran con `scripts/generate-docs.mjs`; esos
+bloques no se editan a mano. El [quickstart](quickstart.md) es la fuente única
+del camino de primera tarea; [primeros pasos](getting-started.md) y el
+[tutorial](tutorial.md) amplían el ciclo y no duplican ese camino.
 
 ## Producto y diseño
 

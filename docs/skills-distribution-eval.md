@@ -8,7 +8,7 @@
 
 | Hecho | Valor | Referencia |
 |---|---|---|
-| Skills | **44 directorios** `resources/skills/<id>/SKILL.md` | `resources/skills/` |
+| Skills | **44 directorios** `resources/skills/<id>/SKILL.md` (corte al 2026-11-24) | `resources/skills/` |
 | Frontmatter | Sólo `name` + `description` en los 44 (verificado; ningún campo extra). `name` coincide con el directorio en los 44; `description` máx. ~173 chars — dentro de spec | `resources/skills/*/SKILL.md` |
 | Espejo i18n | **44 mirrors ES** en `resources/i18n/es/skills/<id>/SKILL.md` con los **mismos nombres** | `resources/i18n/es/skills/` |
 | Catálogo harness | `resources/manifest.json` indexa skills como `{kind:"skill", id, path, description}` + aliases `kind:"skill"` (p. ej. `using-agent-skills`→`select-capabilities`) | `resources/manifest.json` |

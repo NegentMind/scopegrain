@@ -1,8 +1,8 @@
 <!-- translated-from: docs/release-runbook.md @ 2026-12-21 -->
 # npm release runbook
 
-> English translation of the canonical Spanish document
-> (`../release-runbook.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../release-runbook.md`); English prevails if they diverge.
 
 > Operational process for publishing the `scopegrain` package to npm
 > (and optionally to the MCP Registry). Based on the real repo state at
@@ -18,10 +18,10 @@
 | npm name | `scopegrain` (unscoped). `npm view scopegrain` returned **404 as of 2026-11-24** — it was free at that check; current availability is not assumed and must be re-verified at every release | `package.json:name` |
 | Version | `0.2.0` (`package.json`, `package-lock.json`, `server.json`, `viewer/package.json`) | — |
 | Catalog version | `resources/manifest.json` carries `version: 0.2.1` - **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` (full policy in [versioning.md](versioning.md)). The canonical physical layout is tiered: `core/` (109), `advanced/` (394, including the 339 imported ECC resources) and `experimental/` (4); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
-| Local operational evidence | Separate local executions: post-roadmap Node suite `npm run test:fast` 1995/1995 pass; post-reconcile `doctor` 38 ok / 2 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from local operational evidence under `.scopegrain/reports/` (Git-ignored); not reproducible from a clone and not a substitute for fresh release gates |
+| Local operational evidence | Separate local executions (2026-12-21): `npm test` exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped; `doctor` after `update --reconcile` 47 ok / 10 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from [verification](verification.md) and `.scopegrain/reports/` (Git-ignored); not a substitute for fresh release gates |
 | Product validation | Benchmarks v1 and v2 executed on 2026-12-17 with the OpenCode executor (SubQ 1.4): saturated result in both arms, no improvement claim; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |
 | `prepack` | `npm run build:viewer && npm test` — **runs automatically** on `npm pack` and `npm publish` | `package.json:scripts` |
-| `files[]` | `bin src resources policy templates schemas docs/*.md docs/en/*.md viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` is EXCLUDED** — the audit already flagged that `catalog legacy` is inoperable in the published package; keep the exclusion until the license review resolves (`AGENTS.md`: "initial archive is local-only pending provenance and license review") | `package.json:files` |
+| `files[]` | `bin server.json src resources policy templates schemas docs/*.md docs/en/*.md docs/ecc-agents-skills-inventory.json viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` is EXCLUDED** — the audit already flagged that `catalog legacy` is inoperable in the published package; keep the exclusion until the license review resolves (`AGENTS.md`: "initial archive is local-only pending provenance and license review") | `package.json:files` |
 | Lockfile | `package-lock.json` exists at root (commit `75b55e0`) | root |
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
 | CI | `.github/workflows/verify.yml`: Node 22/24 × ubuntu/windows matrix + viewer lane (lint, typecheck, test, build). `.github/workflows/release.yml` exists and is the only publish path: exclusive `v*` tag trigger, single `publish` job that verifies the tag signature, asserts tag/version and tarball, and publishes with `npm publish --provenance` under pure OIDC (no classic token) | `.github/workflows/` |
@@ -86,10 +86,10 @@
       `resources/` (independent versioning, see §0).
 - [ ] `CHANGELOG.md` → move `Unreleased` to the new version with date.
 - [ ] `docs/verification.md` → record the real suite run (date,
-      exact command, count). Post-roadmap local operational evidence reported
-      1995/1995 with `npm run test:fast`, but release requires a fresh serial
-      `npm test` execution — **record the real figure from the output, never
-      copy numbers**.
+      exact command, count). The current canonical run is in
+      [verification](verification.md) (2026-12-21: 3589 tests, 3587 pass, 0 fail,
+      2 skipped); release requires a fresh `npm test` execution (default concurrency 4) —
+      **record the real figure from the output, never copy numbers**.
 - [ ] Release commit: `chore(release): vX.Y.Z`.
 
 ### 2.2 Local gates (run on the maintainer machine)

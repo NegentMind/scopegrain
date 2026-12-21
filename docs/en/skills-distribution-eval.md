@@ -1,8 +1,8 @@
-<!-- translated-from: docs/skills-distribution-eval.md @ 2026-12-04 -->
+<!-- translated-from: docs/skills-distribution-eval.md @ 2026-12-21 -->
 # Evaluation: distributing the skills catalog via skills.sh / `npx skills add`
 
-> English translation of the canonical Spanish document
-> (`../skills-distribution-eval.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../skills-distribution-eval.md`); English prevails if they diverge.
 
 > Evaluation from the 2026-11-24 audit. Goal: decide whether publishing
 > `resources/skills/` as a package consumable by the Agent Skills
@@ -12,7 +12,7 @@
 
 | Fact | Value | Reference |
 |---|---|---|
-| Skills | **44 directories** `resources/skills/<id>/SKILL.md` | `resources/skills/` |
+| Skills | **44 directories** `resources/skills/<id>/SKILL.md` (as of 2026-11-24) | `resources/skills/` |
 | Frontmatter | Only `name` + `description` across all 44 (verified; no extra fields). `name` matches the directory in all 44; max `description` ~173 chars — within spec | `resources/skills/*/SKILL.md` |
 | i18n mirror | **44 ES mirrors** at `resources/i18n/es/skills/<id>/SKILL.md` with the **same names** | `resources/i18n/es/skills/` |
 | Harness catalog | `resources/manifest.json` indexes skills as `{kind:"skill", id, path, description}` plus `kind:"skill"` aliases (e.g. `using-agent-skills`→`select-capabilities`) | `resources/manifest.json` |

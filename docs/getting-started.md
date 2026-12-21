@@ -4,6 +4,9 @@ Recorrido real por el ciclo de vida de una tarea: inspeccion, init,
 contexto, creacion, transiciones, verificacion acotada, cierre y visor.
 Todos los comandos se ejecutan manualmente; los verbos mutantes
 previsualizan en seco y solo escriben con `--apply`.
+El camino de primera tarea (instalacion, init, workspace, visor y cierre)
+tiene su fuente unica en [quickstart](quickstart.md); esta guia detalla
+cada paso del ciclo y no crea un recorrido paralelo.
 
 Los ejemplos usan PowerShell desde la raiz del clon. En bash son los
 mismos comandos con `node ./bin/scopegrain.mjs` (barras directas) y la
@@ -59,6 +62,14 @@ Comprobar el estado:
 node .\bin\scopegrain.mjs doctor --project .
 ```
 
+Para registros owned (`capture`, `specification`, `design`, `outcome`),
+savepoints y operaciones de journal, enrola el workspace (opcional para el
+flujo ligero de tareas):
+
+```powershell
+node .\bin\scopegrain.mjs workspace init --project . --apply
+```
+
 ## 3. Paquete de contexto de sesion
 
 ```powershell
@@ -78,50 +89,19 @@ operaciones de journal (ver [quickstart](quickstart.md)).
 
 ## 4. Crear la primera tarea
 
-Crear `task.json` (en `organic-sdd`, la evaluacion `methodology` es
-obligatoria salvo que se aporte el par formal `specId`+`designId`):
-
-```json
-{
-  "title": "Documentar el flujo de verificacion",
-  "contract": "La guia describe el ciclo PLAN a CLOSE con comandos reales",
-  "authorContext": "getting-started",
-  "scope": ["docs/getting-started.md"],
-  "methodology": {
-    "schemaVersion": 1,
-    "request": "Documentar el flujo de verificacion",
-    "intent": "change",
-    "authorization": {
-      "status": "authorized",
-      "actor": "owner",
-      "reference": "getting-started"
-    },
-    "understanding": "sufficient",
-    "uncertainty": "resolved",
-    "risk": "contained",
-    "riskCategories": [],
-    "continuity": "diff-sufficient",
-    "evidence": ["docs/getting-started.md"],
-    "preferredRoute": "auto"
-  }
-}
-```
+La ficha `task.json` canonica (con su bloque `methodology`) y los comandos
+de creacion viven en la fuente unica de primera tarea:
+[quickstart](quickstart.md), seccion «Primera tarea cerrada». Crea la tarea
+con ese archivo y consulta su `id`:
 
 ```powershell
-# Vista previa (dry-run), luego persistir:
-node .\bin\scopegrain.mjs task create --project . --input task.json
 node .\bin\scopegrain.mjs task create --project . --input task.json --apply
-```
-
-El resultado `--apply` devuelve el `id` (UUID) de la tarea en estado
-`PLAN`, revision 0. Consultarla:
-
-```powershell
 node .\bin\scopegrain.mjs task list --project .
 node .\bin\scopegrain.mjs task show --project . <UUID>
 ```
 
-En modo `manual` tambien existe la forma de flags
+El resultado `--apply` devuelve el `id` (UUID) de la tarea en estado
+`PLAN`, revision 0. En modo `manual` tambien existe la forma de flags
 `--title/--contract/--author [--scope]`; bajo `organic-sdd` o `sdd`
 sin el par formal, esas flags solas fallan con `METHODOLOGY_REQUIRED`.
 
@@ -151,25 +131,11 @@ node .\bin\scopegrain.mjs task transition --project . <UUID> EVALUATE --revision
 node .\bin\scopegrain.mjs task transition --project . <UUID> REVIEW --revision 3 --apply   # -> rev 4
 ```
 
-`ACCEPT` exige evidencia: un archivo JSON con `verification` (checks no
+`ACCEPT` exige evidencia: el archivo JSON con `verification` (checks no
 vacios con `command`, `cwd`, `status:"pass"` y `evidence`) y `review`
-(veredicto `approve`, modo `fresh` o `waived`):
-
-```json
-{
-  "verification": {
-    "checks": [
-      {"command": "node --check src/ejemplo.mjs", "cwd": ".",
-       "status": "pass", "evidence": "salida capturada por el operador"}
-    ]
-  },
-  "review": {
-    "mode": "waived", "owner": "owner",
-    "reference": "getting-started", "reason": "cambio de documentacion",
-    "verdict": "approve"
-  }
-}
-```
+(`fresh` o `waived`, veredicto `approve`) se define y ejemplifica en la
+fuente unica [quickstart](quickstart.md), seccion «Primera tarea cerrada»;
+ambas reglas rechazan claves desconocidas.
 
 ```powershell
 node .\bin\scopegrain.mjs task transition --project . <UUID> ACCEPT --revision 4 --evidence evidence.json --apply  # -> rev 5
@@ -208,9 +174,11 @@ reales del proyecto (nunca los ejecuta sin aprobacion).
 node .\bin\scopegrain.mjs view --project .
 ```
 
-Dashboard web local (18 vistas, ES/EN) sobre loopback: tareas, planes
-DAG, sesiones, aprobaciones, journal y salud del sistema. No muta
-estado: las mutaciones pasan por la CLI o las tools MCP.
+Dashboard web local (19 vistas, ES/EN) sobre loopback: tareas, planes
+DAG, sesiones, aprobaciones, journal y salud del sistema. Es de solo
+lectura por defecto; sus editores opt-in gobernados (configuración del
+proyecto, configuración global del usuario y datos del proyecto) viven en
+la vista Sistema y cada escritura pasa por preview y CAS.
 
 ## 9. Siguientes lecturas
 

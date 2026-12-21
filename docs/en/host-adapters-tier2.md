@@ -2,11 +2,11 @@
 title: Tier-2 host adapter evaluation
 kind: analysis
 ---
-<!-- translated-from: docs/host-adapters-tier2.md @ 2026-12-04 -->
+<!-- translated-from: docs/host-adapters-tier2.md @ 2026-12-21 -->
 # Tier-2 Host Adapter Evaluation
 
-> English translation of the canonical Spanish document
-> (`../host-adapters-tier2.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../host-adapters-tier2.md`); English prevails if they diverge.
 
 Analysis of the remaining candidates for `policy/native-adapters.json`
 after `copilot` and `cursor` landed. This is an evaluation document, not an

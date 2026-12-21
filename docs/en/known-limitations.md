@@ -1,8 +1,8 @@
-<!-- translated-from: docs/known-limitations.md @ 2026-12-04 -->
+<!-- translated-from: docs/known-limitations.md @ 2026-12-21 -->
 # Known limitations (consolidated register)
 
-> English translation of the canonical Spanish document
-> (`../known-limitations.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../known-limitations.md`); English prevails if they diverge.
 
 > Register of the harness's **declared** residuals: what the system
 > knowingly does not guarantee. Each entry's nature:

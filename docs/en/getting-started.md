@@ -1,13 +1,16 @@
-<!-- translated-from: docs/getting-started.md @ 2026-12-17 -->
+<!-- translated-from: docs/getting-started.md @ 2026-12-21 -->
 # Getting started: end-to-end tutorial
 
-> English translation of the canonical Spanish document
-> (`../getting-started.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../getting-started.md`); English prevails if they diverge.
 
 A real walkthrough of a task's lifecycle: inspection, init, context,
 creation, transitions, bounded verification, closure and the viewer.
 Every command is run manually; mutating verbs preview as a dry-run and
 only write with `--apply`.
+The first-task path (installation, init, workspace, viewer and close) has
+its single source in [quickstart](quickstart.md); this guide details each
+lifecycle step and does not create a parallel path.
 
 The examples use PowerShell from the clone root. On bash the same
 commands work with `node ./bin/scopegrain.mjs` (forward slashes) and
@@ -63,6 +66,14 @@ Check the state:
 node .\bin\scopegrain.mjs doctor --project .
 ```
 
+For owned records (`capture`, `specification`, `design`, `outcome`),
+savepoints and journal operations, enroll the workspace (optional for the
+lightweight task flow):
+
+```powershell
+node .\bin\scopegrain.mjs workspace init --project . --apply
+```
+
 ## 3. Session context packet
 
 ```powershell
@@ -82,52 +93,22 @@ savepoints or journal operations (see [quickstart](quickstart.md)).
 
 ## 4. Create the first task
 
-Create `task.json` (under `organic-sdd`, the `methodology` assessment
-is required unless the formal `specId`+`designId` pair is supplied):
-
-```json
-{
-  "title": "Document the verification flow",
-  "contract": "The guide describes the PLAN to CLOSE cycle with real commands",
-  "authorContext": "getting-started",
-  "scope": ["docs/en/getting-started.md"],
-  "methodology": {
-    "schemaVersion": 1,
-    "request": "Document the verification flow",
-    "intent": "change",
-    "authorization": {
-      "status": "authorized",
-      "actor": "owner",
-      "reference": "getting-started"
-    },
-    "understanding": "sufficient",
-    "uncertainty": "resolved",
-    "risk": "contained",
-    "riskCategories": [],
-    "continuity": "diff-sufficient",
-    "evidence": ["docs/en/getting-started.md"],
-    "preferredRoute": "auto"
-  }
-}
-```
+The canonical `task.json` (with its `methodology` block) and the creation
+commands live in the single first-task source: [quickstart](quickstart.md),
+"First closed task" section. Create the task with that file and query its
+`id`:
 
 ```powershell
-# Preview (dry-run), then persist:
-node .\bin\scopegrain.mjs task create --project . --input task.json
 node .\bin\scopegrain.mjs task create --project . --input task.json --apply
-```
-
-The `--apply` result returns the task `id` (UUID) in state `PLAN`,
-revision 0. Query it:
-
-```powershell
 node .\bin\scopegrain.mjs task list --project .
 node .\bin\scopegrain.mjs task show --project . <UUID>
 ```
 
-In `manual` mode the flag form `--title/--contract/--author [--scope]`
-also exists; under `organic-sdd` or `sdd` without the formal pair,
-those flags alone fail with `METHODOLOGY_REQUIRED`.
+The `--apply` result returns the task `id` (UUID) in state `PLAN`,
+revision 0. In `manual` mode the flag form
+`--title/--contract/--author [--scope]` also exists; under `organic-sdd` or
+`sdd` without the formal pair, those flags alone fail with
+`METHODOLOGY_REQUIRED`.
 
 ## 5. Check an action before acting
 
@@ -155,25 +136,11 @@ node .\bin\scopegrain.mjs task transition --project . <UUID> EVALUATE --revision
 node .\bin\scopegrain.mjs task transition --project . <UUID> REVIEW --revision 3 --apply   # -> rev 4
 ```
 
-`ACCEPT` requires evidence: a JSON file with `verification` (non-empty
+`ACCEPT` requires evidence: the JSON file with `verification` (non-empty
 checks carrying `command`, `cwd`, `status:"pass"` and `evidence`) and
-`review` (verdict `approve`, `fresh` or `waived` mode):
-
-```json
-{
-  "verification": {
-    "checks": [
-      {"command": "node --check src/example.mjs", "cwd": ".",
-       "status": "pass", "evidence": "output captured by the operator"}
-    ]
-  },
-  "review": {
-    "mode": "waived", "owner": "owner",
-    "reference": "getting-started", "reason": "documentation change",
-    "verdict": "approve"
-  }
-}
-```
+`review` (`fresh` or `waived`, verdict `approve`) is defined and
+exemplified in the single source [quickstart](quickstart.md), "First
+closed task" section; both reject unknown keys.
 
 ```powershell
 node .\bin\scopegrain.mjs task transition --project . <UUID> ACCEPT --revision 4 --evidence evidence.json --apply  # -> rev 5
@@ -211,9 +178,11 @@ manifests (it never runs them without approval).
 node .\bin\scopegrain.mjs view --project .
 ```
 
-Local web dashboard (18 views, EN/ES) on loopback: tasks, DAG plans,
-sessions, approvals, journal and system health. It never mutates
-state: mutations go through the CLI or the MCP tools.
+Local web dashboard (19 views, EN/ES) on loopback: tasks, DAG plans,
+sessions, approvals, journal and system health. It is read-only by
+default; its governed opt-in editors (project config, global user config
+and project data) live in the System view and every write is previewed
+and CAS-checked.
 
 ## 9. Further reading
 

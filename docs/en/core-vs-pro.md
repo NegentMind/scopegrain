@@ -1,3 +1,4 @@
+<!-- translated-from: docs/core-vs-pro.md @ 2026-12-18 -->
 # Free core and Pro: the boundary
 
 > Status: 2026-12-18. No prices are published. This document fixes WHAT is free, WHAT is reserved for Pro and WHAT is not promised; figures will be published only after validation with real users (owner decision, 2026-12-16).

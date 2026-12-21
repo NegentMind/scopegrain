@@ -1,8 +1,8 @@
-<!-- translated-from: docs/distribution.md @ 2026-12-01 -->
+<!-- translated-from: docs/distribution.md @ 2026-12-21 -->
 # Declarative distribution (`dist`)
 
-> English translation of the canonical Spanish document
-> (`../distribution.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../distribution.md`); English prevails if they diverge.
 
 The `dist` family is the catalog's distribution machinery: multi-source
 catalog stacks, installable bundles, resource-contributing extensions

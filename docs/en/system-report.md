@@ -1,8 +1,8 @@
 <!-- translated-from: docs/system-report.md @ 2026-12-21 -->
 # Scopegrain system report
 
-> English translation of the canonical Spanish document
-> (`../system-report.md`). The Spanish version prevails.
+> Canonical English document. Paired Spanish translation:
+> (`../system-report.md`); English prevails if they diverge.
 
 ## 1. Identity and purpose
 
