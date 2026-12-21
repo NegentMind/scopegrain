@@ -899,12 +899,12 @@ export function renderNativeAdapters(config, {
   // treated as writable. The installation catalog is only loaded when the
   // workspace actually lacks an id, so the full-catalog path pays nothing.
   // Effective read-only roster: absent personal settings preserve the
-  // canonical policy byte-for-byte. When config.personal opts into roster/
-  // sandbox preferences, the rendered native agents reflect that choice
-  // (hosts still own actual enforcement; this is the declarative permission
-  // surface).
+  // canonical policy byte-for-byte. `rosterPermissions` owns the native
+  // read-only set; `sandbox` is enforced independently at action evaluation
+  // (methodology.evaluateTaskActions), so one never neutralizes the other.
   let readOnlyPolicyIds = policy.readOnlyAgentIds;
-  if (config.personal !== undefined && config.personal !== null) {
+  if (config.personal !== undefined && config.personal !== null
+      && config.personal.rosterPermissions !== undefined) {
     const agentIdsAll = catalog.entries
       .filter((e) => e.kind === 'agent').map((e) => e.id);
     const ownerRoles = new Set(['lead', 'implementer']);
@@ -912,15 +912,13 @@ export function renderNativeAdapters(config, {
     let effective = new Set(policy.readOnlyAgentIds);
     if (config.personal.rosterPermissions === 'owner-led') {
       effective = new Set(specialists);
+    } else if (config.personal.rosterPermissions === 'domain-scoped') {
+      // Advisory/analysis roles stay read-only; implementation roles write
+      // inside the task scope and cross-domain changes still require the
+      // owner/fresh review gate.
+      effective = new Set(policy.readOnlyAgentIds);
     } else if (config.personal.rosterPermissions === 'shared-surface') {
       effective = new Set();
-    }
-    if (config.personal.sandbox === 'workspace-write') {
-      effective = new Set();
-    } else if (config.personal.sandbox === 'read-only-specialists') {
-      effective = new Set(specialists);
-    } else if (config.personal.sandbox === 'host-default') {
-      effective = new Set(policy.readOnlyAgentIds);
     }
     readOnlyPolicyIds = [...effective];
   }

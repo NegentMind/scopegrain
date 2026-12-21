@@ -260,4 +260,14 @@ export function personalPacketBlock(ctx) {
   };
 }
 
+// Sandbox family enforcement: read-only-specialists denies `edit` for a task
+// whose declared agentRole is a specialist (not lead/implementer); the other
+// choices keep the historical action surface (scope/methodology still apply).
+export function personalSandboxAllowsEdit(ctx, task) {
+  const sandbox = ctx?.config?.personal?.sandbox;
+  if (sandbox !== 'read-only-specialists') return true;
+  const role = typeof task?.agentRole === 'string' ? task.agentRole.trim() : '';
+  return role === '' || role === 'lead' || role === 'implementer';
+}
+
 export { personalQuestion };

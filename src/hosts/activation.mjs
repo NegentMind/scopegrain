@@ -281,7 +281,8 @@ export function buildActivation(ctx, {
   const personalPluginsStyle = ctx.config?.personal?.pluginsStyle ?? null;
   let codexConfig = null;
   if (host === 'codex' && !gateOnly
-      && personalPluginsStyle !== 'manual-merge') {
+      && personalPluginsStyle !== 'manual-merge'
+      && personalPluginsStyle !== 'host-plugin') {
     const pair = entries.filter((e) => e.destination === '.codex/config.toml'
       && MERGE_KINDS.has(e.kind));
     const agentsEntry = pair.find((e) => e.kind === 'agent-declaration');
@@ -333,10 +334,9 @@ export function buildActivation(ctx, {
         reason: 'personal plugins-style=manual-merge keeps every proposal manual' });
       continue;
     }
-    if (personalPluginsStyle === 'host-plugin'
-        && (e.kind === 'hook-gate' || e.kind === 'hook-gate-bridge')) {
+    if (personalPluginsStyle === 'host-plugin') {
       skipped.push({ source: e.source, destination: e.destination,
-        reason: 'personal plugins-style=host-plugin keeps gate artifacts as proposals' });
+        reason: 'personal plugins-style=host-plugin: host plugin owns the surface; proposals stay manual' });
       continue;
     }
     if (MERGE_KINDS.has(e.kind)) {

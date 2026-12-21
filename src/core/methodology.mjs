@@ -23,6 +23,7 @@ import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { resolveInside } from './paths.mjs';
 import { actionsFor, loadMethodologyPolicy } from './policy.mjs';
 import { applyPreActionHooks, loadHooksPolicy } from './hooks-policy.mjs';
+import { personalSandboxAllowsEdit } from './personal-policy.mjs';
 import { budgetStatus } from './budgets.mjs';
 import { checklistFindings } from './checklists.mjs';
 import {
@@ -689,6 +690,7 @@ export function evaluateTaskActions(ctx, task, { installRoot } = {}) {
   const methodology = evaluateMethodology(ctx, task);
   const statePermitted = actionsFor(task.state).filter((action) =>
     action !== 'edit' || (methodology.allowed
+      && personalSandboxAllowsEdit(ctx, task)
       && !(carriesMethodologyMetadata(task) && task.scope.length === 0)));
   // Bounded declarative pre-action hooks (policy/hooks.json `preAction`):
   // `block` prunes, `require-gate` flags, `record` annotates — applied

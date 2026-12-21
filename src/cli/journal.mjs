@@ -154,9 +154,15 @@ export async function cmdJournal(sub, positional, flags, io) {
   if (sub === 'export-telemetry') {
     const { resolvePersonalPreferences } =
       await import('../core/personal-policy.mjs');
-    if (resolvePersonalPreferences(ctx).telemetry === 'off') {
+    const telemetryChoice = resolvePersonalPreferences(ctx).telemetry;
+    if (telemetryChoice === 'off') {
       throw err('PERSONAL_TELEMETRY_OFF',
         'journal export-telemetry is disabled by config.personal.telemetry=off');
+    }
+    if (telemetryChoice === 'signed-export') {
+      throw err('PERSONAL_TELEMETRY_SIGNING_UNIMPLEMENTED',
+        'config.personal.telemetry=signed-export requires release signing, '
+        + 'which this runtime does not implement; use local-derived');
     }
     const { preparePilotTelemetryExport, writePilotTelemetryExport } =
       await import('../core/journal.mjs');

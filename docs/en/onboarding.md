@@ -320,15 +320,16 @@ the default.
   `limits.budgetDefaults` in `effectiveBudgetLimits`; `rosterPermissions`
   and `sandbox` in native read-only agent frontmatter; `pluginsStyle` in
   `host activate`; `telemetry=off` blocks `journal export-telemetry`;
-  `signed-export` allows the declared local export (cryptographic
-  per-release signing is not implemented in this runtime); and
-  `pipelineCheckpoints` is exposed in `context`/`workflow` packets (CAS and
-  journal evidence on transitions cannot be disabled).
-- `policy/personal.json` also accepts `limits.memoryRotation` (bytes,
-  lines, TTL minutes) and `skillOverrides` (delta -10..10 per skill for
-  `project-tuned`); it is an optional closed-validated file and its absence
-  keeps historical behavior. `paths.memory` and `versioning.memory` remain
-  base init questions.
+  `signed-export` fails closed with `PERSONAL_TELEMETRY_SIGNING_UNIMPLEMENTED`
+  because per-release cryptographic signing is not implemented in this
+  runtime; and `pipelineCheckpoints` is exposed in `context`/`workflow`
+  packets (CAS and journal evidence on transitions cannot be disabled).
+- `policy/personal.json` also accepts `limits.budgetDefaults` (budget
+  defaults for enrolled records, always capped by the task/plan budget),
+  `limits.memoryRotation` (bytes, lines, TTL minutes) and `skillOverrides`
+  (delta -10..10 per skill for `project-tuned`); it is an optional
+  closed-validated file and its absence keeps historical behavior.
+  `paths.memory` and `versioning.memory` remain base init questions.
 - An answers file may declare the optional `personal` object (all eight
   families are required when the object appears); `--defaults` never
   enables it.

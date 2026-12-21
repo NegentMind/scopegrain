@@ -46,7 +46,7 @@
     },
     "personal": {
       "type": "object",
-      "description": "Optional. Guided personal decisions (f4-questions) recorded as <paths.decisions>/onboarding-personal.jsonl, never as config fields. All eight families are required when present.",
+      "description": "Optional. Guided personal decisions (f4-questions + f4-task-system): six config families persist in config.personal, memoryRotation/pipelineCheckpoints in policy/personal.json, and the append-only JSONL record stays under <paths.decisions>/onboarding-personal.jsonl as provenance. All eight families are required when present.",
       "additionalProperties": false,
       "required": ["rosterPermissions", "modelPins", "pluginsStyle", "sandbox", "skillScoring", "memoryRotation", "pipelineCheckpoints", "telemetry"],
       "properties": {

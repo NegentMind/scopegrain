@@ -310,13 +310,17 @@ export function memoryRotationThresholds(limits = loadLimits(),
   const maxDocumentBytes = overrides.maxDocumentBytes
     ?? limits.maxDocumentBytes;
   const maxActiveLines = overrides.maxActiveLines ?? MAX_TAIL;
-  let sessionTtlMinutes = minutes;
-  if (Object.hasOwn(overrides, 'sessionTtlMinutes')) {
-    sessionTtlMinutes = overrides.sessionTtlMinutes;
+  const explicitTtl = Object.hasOwn(overrides, 'sessionTtlMinutes');
+  let sessionTtlMs;
+  if (explicitTtl) {
+    sessionTtlMs = Number.isSafeInteger(overrides.sessionTtlMinutes)
+      && overrides.sessionTtlMinutes > 0
+      ? overrides.sessionTtlMinutes * 60 * 1000 : null;
+  } else {
+    sessionTtlMs = choice === 'retention-bands' ? null
+      : (Number.isSafeInteger(minutes) && minutes > 0
+        ? minutes * 60 * 1000 : null);
   }
-  const sessionTtlMs = choice === 'retention-bands' ? null
-    : (Number.isSafeInteger(sessionTtlMinutes) && sessionTtlMinutes > 0
-      ? sessionTtlMinutes * 60 * 1000 : null);
   return {
     maxDocumentBytes,
     maxActiveLines,
@@ -328,10 +332,10 @@ export function memoryRotationThresholds(limits = loadLimits(),
       maxActiveLines: overrides.maxActiveLines !== undefined
         ? 'policy/personal.json limits.memoryRotation.maxActiveLines'
         : 'worklog.MAX_TAIL read window',
-      sessionTtlMs: choice === 'retention-bands'
-        ? 'policy/personal.json memoryRotation=retention-bands (no inactivity trigger)'
-        : (overrides.sessionTtlMinutes !== undefined
-          ? 'policy/personal.json limits.memoryRotation.sessionTtlMinutes'
+      sessionTtlMs: explicitTtl
+        ? 'policy/personal.json limits.memoryRotation.sessionTtlMinutes'
+        : (choice === 'retention-bands'
+          ? 'policy/personal.json memoryRotation=retention-bands (no inactivity trigger)'
           : 'operation-limits.budgetDefaults.maxDurationMinutes'),
     },
   };

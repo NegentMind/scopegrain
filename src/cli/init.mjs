@@ -660,11 +660,11 @@ async function guidedSetup(flags, io, projectRoot) {
         + 'selected configured hosts only');
     }
   }
-  // Personal decisions (f4-questions), opt-in: one explained question per
-  // family, defaulting to the catalog recommendation or to the already
-  // recorded choice. They never become config fields; prepareInit records
-  // them under paths.decisions (see planPersonalRecord). The record is part
-  // of the scaffold, so local/user scopes (which never plan it) reject it.
+  // Personal decisions (f4-questions + f4-task-system), opt-in: one
+  // explained question per family, defaulting to the catalog recommendation
+  // or the already recorded choice. They persist as config.personal (6),
+  // policy/personal.json (2) and the provenance JSONL record; the record is
+  // part of the scaffold, so local/user scopes (which never plan it) reject it.
   const personalFlag = flags['--personal'] === true;
   if (personalFlag && scope !== 'project') {
     throw err('INVALID_ARGS',

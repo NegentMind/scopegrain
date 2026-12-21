@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Guided personal decisions of the onboarding (plan f4-questions).
 //
-// The eight families below are the personal choices the owner had to make
-// in the legacy harness inventory (roster/permissions, model pins,
-// plugins/style, sandbox, skill scoring, memory rotation, pipeline
-// checkpoints, telemetry). None of them has a validated config field in
-// this repository, so the answers are recorded as project decisions
-// (<paths.decisions>/onboarding-personal.jsonl) instead of being forced
-// into config.json. The record is append-only by convention: one JSON
-// object per family, written once, and a later run that disagrees fails
-// with INIT_CONFLICT instead of silently rewriting an owner decision.
-//
-// Recommended defaults are derived from authored repository policy, never
+// The eight families below are the onboarding choices. Six configuration
+// families persist validated in config.personal and the two policy families
+// in policy/personal.json; the append-only JSONL record under paths.decisions
+// stays as audit provenance. Recommended defaults are derived from authored repository policy, never
 // invented here:
 // - roster/permissions, sandbox: the legacy role limit table (one
 //   write-capable owner, read-only leaf specialists) plus the empty
@@ -52,8 +45,8 @@ export const PERSONAL_QUESTIONS = Object.freeze([
         en: 'one owner role writes; specialists are read-only; push, PR and release always require confirmation',
       }) }),
       Object.freeze({ id: 'domain-scoped', recommended: false, text: Object.freeze({
-        es: 'cada rol escribe solo en su dominio; el propietario revisa los cambios cruzados',
-        en: 'each role writes only inside its domain; the owner reviews cross-domain changes',
+        es: 'los roles de analisis y revision son solo lectura; los de implementacion escriben dentro del scope de la tarea y el propietario revisa cambios cruzados',
+        en: 'analysis and review roles are read-only; implementation roles write inside the task scope and the owner reviews cross-domain changes',
       }) }),
       Object.freeze({ id: 'shared-surface', recommended: false, text: Object.freeze({
         es: 'todos los roles comparten la misma superficie; solo las aprobaciones limitan las escrituras',
@@ -169,8 +162,8 @@ export const PERSONAL_QUESTIONS = Object.freeze([
         en: 'rotate at the declared thresholds into a dated archive; never delete without archiving (ROTATION.md)',
       }) }),
       Object.freeze({ id: 'retention-bands', recommended: false, text: Object.freeze({
-        es: 'plegar en rollups y purgar solo datos verificados y ya plegados (telemetry-retention)',
-        en: 'fold into rollups and purge only verified, already-folded data (telemetry-retention)',
+        es: 'rotar por bandas de tamano y conteo sin TTL de inactividad; los segmentos rotados se archivan y no se purgan',
+        en: 'rotate by size and line-count bands without an inactivity TTL; rotated segments are archived and never purged',
       }) }),
       Object.freeze({ id: 'keep-all', recommended: false, text: Object.freeze({
         es: 'no rotar nada: el journal es evidencia permanente y la memoria queda intacta',
@@ -213,8 +206,8 @@ export const PERSONAL_QUESTIONS = Object.freeze([
         en: 'local journal as evidence; metrics derived locally; no external export; retention follows the declared bands',
       }) }),
       Object.freeze({ id: 'signed-export', recommended: false, text: Object.freeze({
-        es: 'ademas exportar telemetria firmada por release para auditoria',
-        en: 'also export signed telemetry per release for audit',
+        es: 'exportar telemetria firmada por release para auditoria; si la firma no esta disponible falla cerrado',
+        en: 'export per-release signed telemetry for audit; if signing is unavailable it fails closed',
       }) }),
       Object.freeze({ id: 'off', recommended: false, text: Object.freeze({
         es: 'sin telemetria derivada mas alla del journal',

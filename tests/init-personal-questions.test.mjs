@@ -259,10 +259,38 @@ test('a disagreeing answers file is an explicit conflict, never a rewrite', asyn
         path.join(dir, 'answers.json'), '--apply'], io), 1);
       const error = lastError(io);
       assert.equal(error.code, 'INIT_CONFLICT');
-      assert.match(error.message, /onboarding-personal\.jsonl/);
-      assert.match(error.message, /append-only/);
+      assert.match(error.message, /existing config differs from the supplied answers/);
       assert.ok(fs.readFileSync(recordAbs(dir)).equals(before),
         'the recorded decision is never rewritten');
+    });
+  } finally { cleanup(dir); }
+});
+
+test('re-init over an existing project without config.personal conflicts without partial writes', async () => {
+  const dir = makeTempDir('personal-legacy-config');
+  try {
+    await withEnv(NO_USER_CFG, async () => {
+      // Project initialized before personal decisions had config fields.
+      assert.equal(await run(['init', '--project', dir, '--defaults',
+        '--apply'], fakeIO()), 0);
+      const config = readJson(dir, '.scopegrain/config.json');
+      assert.equal(Object.hasOwn(config, 'personal'), false);
+      writeJson(dir, 'answers.json', {
+        name: config.project.name, locale: config.locale,
+        hosts: config.hosts, paths: config.paths,
+        versioning: config.versioning, methodology: config.methodology,
+        personal: personalDefaults(),
+      });
+      const io = fakeIO();
+      assert.equal(await run(['init', '--project', dir, '--answers',
+        path.join(dir, 'answers.json'), '--apply'], io), 1);
+      const error = lastError(io);
+      assert.equal(error.code, 'INIT_CONFLICT');
+      assert.match(error.message, /existing config differs from the supplied answers/);
+      assert.equal(exists(dir, RECORD), false,
+        'no provenance record was written by the failed init');
+      assert.equal(exists(dir, '.scopegrain/policy/personal.json'), false,
+        'no policy file was written by the failed init');
     });
   } finally { cleanup(dir); }
 });

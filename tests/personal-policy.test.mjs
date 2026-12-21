@@ -20,6 +20,7 @@ import {
 } from '../src/core/worklog.mjs';
 import { effectiveBudgetLimits } from '../src/core/budgets.mjs';
 import { createTask } from '../src/core/tasks.mjs';
+import { evaluateTaskActions } from '../src/core/methodology.mjs';
 import { loadCatalog } from '../src/core/catalog.mjs';
 import { renderNativeAdapters } from '../src/hosts/native.mjs';
 import { prepareActivation } from '../src/hosts/activation.mjs';
@@ -173,10 +174,15 @@ test('skillScoring controls pins/outcome boosts and project overrides', () => {
   } finally { cleanup(d2); }
 });
 
-test('memoryRotation keep-all disables rotation; retention-bands drops inactivity TTL', () => {
+test('memoryRotation keep-all disables rotation; retention-bands honors explicit TTL only', () => {
   const limits = memoryRotationThresholds(undefined, { choice: 'retention-bands' });
   assert.equal(limits.sessionTtlMs, null);
   assert.match(limits.basis.sessionTtlMs, /retention-bands/);
+  const explicit = memoryRotationThresholds(undefined, {
+    choice: 'retention-bands', limits: { sessionTtlMinutes: 30 },
+  });
+  assert.equal(explicit.sessionTtlMs, 30 * 60 * 1000);
+  assert.match(explicit.basis.sessionTtlMs, /sessionTtlMinutes/);
 
   const seeded = (dir, ctx) => {
     const file = path.join(dir, ...ctx.config.paths.memory.split('/'),
@@ -229,33 +235,58 @@ test('project policy budgetDefaults override install defaults and yield to task 
   } finally { cleanup(dir); }
 });
 
-test('rosterPermissions and sandbox change rendered native read-only agents', () => {
+test('rosterPermissions changes native read-only agents independently of sandbox', () => {
   const agentRel = (id) => `.scopegrain/integrations/native/claude/.claude/agents/scopegrain-${id}.md`;
   const render = (ctx, dir) => new Map(renderNativeAdapters(ctx.config, {
     configRel: '.scopegrain/config.json', projectRoot: dir,
     installRoot: process.cwd(), catalog: loadCatalog({}),
   }).files.map((f) => [f.rel, f.content]));
   const readOnlyMarker = 'tools:\n  - Read\n  - Grep\n  - Glob\n';
+  const hasReadOnly = (files, id) => new RegExp(
+    readOnlyMarker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(files.get(agentRel(id)));
 
-  const { dir: d1, ctx: c1 } = personalized({
-    rosterPermissions: 'owner-led', sandbox: 'read-only-specialists',
-  });
-  try {
-    const files = render(c1, d1);
-    assert.match(files.get(agentRel('documentation')), new RegExp(
-      readOnlyMarker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-    assert.match(files.get(agentRel('reviewer')), /tools:\n {2}- Read/);
-    assert.doesNotMatch(files.get(agentRel('lead')), /tools:\n {2}- Read/);
-  } finally { cleanup(d1); }
+  const cases = [
+    ['owner-led', true, true],
+    ['domain-scoped', false, true],
+    ['shared-surface', false, false],
+  ];
+  for (const [roster, documentationReadOnly, reviewerReadOnly] of cases) {
+    // The recommended sandbox (read-only-specialists) must never neutralize
+    // the roster choice in a real wizard/answers flow.
+    const { dir, ctx } = personalized({
+      rosterPermissions: roster, sandbox: 'read-only-specialists',
+    });
+    try {
+      const files = render(ctx, dir);
+      assert.equal(hasReadOnly(files, 'documentation'), documentationReadOnly, roster);
+      assert.equal(hasReadOnly(files, 'reviewer'), reviewerReadOnly, roster);
+      assert.equal(hasReadOnly(files, 'lead'), false, roster);
+      assert.equal(hasReadOnly(files, 'implementer'), false, roster);
+    } finally { cleanup(dir); }
+  }
+});
 
-  const { dir: d2, ctx: c2 } = personalized({
-    rosterPermissions: 'shared-surface', sandbox: 'workspace-write',
-  });
-  try {
-    const files = render(c2, d2);
-    assert.doesNotMatch(files.get(agentRel('reviewer')), /tools:\n {2}- Read/);
-    assert.doesNotMatch(files.get(agentRel('documentation')), /tools:\n {2}- Read/);
-  } finally { cleanup(d2); }
+test('sandbox read-only-specialists denies edit for specialist agentRole at action gate', () => {
+  const specialist = {
+    title: 'Review task', contract: 'C', authorContext: 'a', scope: ['src/x'],
+    agentRole: 'reviewer',
+  };
+  for (const [sandbox, expectedEdit] of [
+    ['read-only-specialists', false],
+    ['workspace-write', true],
+    ['host-default', true],
+  ]) {
+    const { dir, ctx } = personalized({ sandbox });
+    try {
+      const task = createTask(ctx, specialist);
+      const permitted = evaluateTaskActions(ctx, { ...task, state: 'ACT' })
+        .permitted;
+      assert.equal(permitted.includes('edit'), expectedEdit, sandbox);
+      const owner = { ...task, state: 'ACT', agentRole: 'lead' };
+      assert.equal(evaluateTaskActions(ctx, owner).permitted.includes('edit'),
+        true, `${sandbox} owner role`);
+    } finally { cleanup(dir); }
+  }
 });
 
 test('pluginsStyle changes activation: manual-merge keeps every proposal manual', () => {
@@ -274,25 +305,40 @@ test('pluginsStyle changes activation: manual-merge keeps every proposal manual'
     assert.ok(plan.skipped.length > 0);
     assert.ok(plan.skipped.every((s) => /manual-merge/.test(s.reason)));
   } finally { cleanup(d2); }
+  const { dir: d3, ctx: c3 } = bootstrappedCtx({
+    ...base, personal: { ...personalDefaults(), pluginsStyle: 'host-plugin' },
+  });
+  try {
+    const plan = prepareActivation(c3, { host: 'claude' });
+    assert.equal(plan.files.length, 0);
+    assert.ok(plan.skipped.length > 0);
+    assert.ok(plan.skipped.every((s) => /host-plugin/.test(s.reason)));
+  } finally { cleanup(d3); }
 });
 
-test('telemetry=off blocks journal export-telemetry at the CLI boundary', async () => {
+test('telemetry=off and signed-export fail closed at the CLI boundary', async () => {
   const dir = makeTempDir('personal-telemetry');
   try {
-    writeJson(dir, '.scopegrain/config.json', createConfig(dir, {
-      ...DEFAULT_ANSWERS, hosts: ['claude'],
-      personal: { ...personalDefaults(), telemetry: 'off' },
-    }, {}));
     enrollVantaDBFixture(dir);
-    const ctx = resolveContext({ project: dir });
-    const prepared = prepareWorkspace(ctx, { areas: [{ key: 'alpha', name: 'Alpha' }] });
-    applyPlan(dir, [prepared.file]);
-    bindWorkspace(ctx, { areaIds: prepared.workspace.areas.map((a) => a.id) });
-    const io = fakeIO();
-    const code = await run(['journal', 'export-telemetry', '--project', dir],
-      io);
-    assert.equal(code, 1);
-    const error = JSON.parse(io.out.stderr.at(-1)).error;
-    assert.equal(error.code, 'PERSONAL_TELEMETRY_OFF');
+    for (const [telemetry, code] of [
+      ['off', 'PERSONAL_TELEMETRY_OFF'],
+      ['signed-export', 'PERSONAL_TELEMETRY_SIGNING_UNIMPLEMENTED'],
+    ]) {
+      writeJson(dir, '.scopegrain/config.json', createConfig(dir, {
+        ...DEFAULT_ANSWERS, hosts: ['claude'],
+        personal: { ...personalDefaults(), telemetry },
+      }, {}));
+      const ctx = resolveContext({ project: dir });
+      const prepared = prepareWorkspace(ctx,
+        { areas: [{ key: 'alpha', name: 'Alpha' }] });
+      applyPlan(dir, [prepared.file]);
+      bindWorkspace(ctx, { areaIds: prepared.workspace.areas.map((a) => a.id) });
+      const io = fakeIO();
+      const exit = await run(['journal', 'export-telemetry', '--project', dir],
+        io);
+      assert.equal(exit, 1, telemetry);
+      const error = JSON.parse(io.out.stderr.at(-1)).error;
+      assert.equal(error.code, code, telemetry);
+    }
   } finally { cleanup(dir); }
 });

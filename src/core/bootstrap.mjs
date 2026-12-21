@@ -32,7 +32,7 @@ import {
   recommendedChoice, renderPersonalRecord,
 } from './personal-decisions.mjs';
 import {
-  personalPolicyFromAnswers, personalPolicyRel,
+  personalPolicyFromAnswers, personalPolicyRel, validatePersonalPolicy,
 } from './personal-policy.mjs';
 
 export const BOOTSTRAP_POLICY_FILES = Object.freeze([
@@ -175,11 +175,12 @@ export function resolveConfigSelection(catalog, config) {
 }
 
 // Personal onboarding decisions (f4-questions): the eight guided choices are
-// recorded as JSONL under the project's decisions artifact path, never merged
-// into config.json (none of them has a validated config field). The record is
-// first-writer-wins: an identical later run replays the stored bytes as a
-// noop, while a disagreeing answer is an explicit INIT_CONFLICT instead of a
-// silent rewrite of an owner decision.
+// persisted as config.personal (6 config families) + policy/personal.json
+// (2 policy families), with the append-only JSONL record under the project's
+// decisions artifact path kept as provenance. The record is first-writer-wins:
+// an identical later run replays the stored bytes as a noop, while a
+// disagreeing answer is an explicit INIT_CONFLICT instead of a silent rewrite
+// of an owner decision.
 function planPersonalRecord({
   projectRoot, config, personal, personalSource, now,
 }) {
@@ -234,14 +235,13 @@ function planPersonalPolicy({ projectRoot, configDir, personal }) {
   if (existing !== undefined) {
     let parsed;
     try {
-      parsed = JSON.parse(decodeUtf8Strict(
-        existing, 'INIT_CONFLICT', 'personal policy'));
-    } catch {
+      parsed = validatePersonalPolicy(JSON.parse(decodeUtf8Strict(
+        existing, 'INIT_CONFLICT', 'personal policy')));
+    } catch (e) {
       throw err('INIT_CONFLICT',
-        `personal policy at ${rel} is not valid JSON; reconcile it manually`);
+        `personal policy at ${rel} is malformed (${e.message}); reconcile it manually`);
     }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)
-        || parsed.memoryRotation !== expected.memoryRotation
+    if (parsed.memoryRotation !== expected.memoryRotation
         || parsed.pipelineCheckpoints !== expected.pipelineCheckpoints) {
       throw err('INIT_CONFLICT',
         `personal policy at ${rel} differs from the supplied policy choices; `

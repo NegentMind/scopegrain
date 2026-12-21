@@ -15,7 +15,7 @@ import { loadLimits, loadMethodologyPolicy, loadOnboardingDefaults }
   from './policy.mjs';
 import { validatePersonalAnswers } from './personal-decisions.mjs';
 import {
-  personalConfigFromAnswers, validatePersonalConfig,
+  personalConfigFromAnswers, validatePersonalConfig, CONFIG_PERSONAL_FIELDS,
 } from './personal-policy.mjs';
 
 export const KNOWN_HOSTS = [
@@ -325,8 +325,9 @@ export function validateAnswers(answers) {
   if (answers.catalog !== undefined) {
     out.catalog = validateCatalogSelection(answers.catalog, 'answers.catalog');
   }
-  // Same omission rule: personal decisions are optional and never stored in
-  // config; prepareInit turns them into a decision record when supplied.
+  // Same omission rule: personal decisions are optional. They persist as
+  // config.personal (6 config families) and policy/personal.json (2 policy
+  // families); the JSONL decision record stays as audit provenance.
   if (answers.personal !== undefined) {
     out.personal = validatePersonalAnswers(answers.personal);
   }
@@ -500,8 +501,15 @@ export function assertAnswersMatchConfig(answers, config) {
       && a.catalog.selection.profile === config.catalog.selection.profile
       && JSON.stringify([...a.catalog.selection.with].sort())
         === JSON.stringify([...config.catalog.selection.with].sort()));
+  const expectedPersonal = a.personal === undefined ? undefined
+    : personalConfigFromAnswers(a.personal);
+  const samePersonal = expectedPersonal === undefined
+    || (config.personal !== undefined
+      && CONFIG_PERSONAL_FIELDS.every(
+        (k) => config.personal[k] === expectedPersonal[k]));
   if (a.name !== config.project.name || a.locale !== config.locale
       || !sameHosts || !samePaths || !sameVersioning || !sameCatalog
+      || !samePersonal
       || validateMethodologyMode(config.methodology, 'config.methodology')
         !== a.methodology) {
     throw err('INIT_CONFLICT',

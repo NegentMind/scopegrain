@@ -310,15 +310,18 @@ asistente). Una respuesta vacia conserva el default.
   `limits.budgetDefaults` en `effectiveBudgetLimits`; `rosterPermissions` y
   `sandbox` en el frontmatter read-only de agentes nativos; `pluginsStyle`
   en `host activate`; `telemetry=off` bloquea `journal export-telemetry`;
-  `signed-export` permite la exportacion local declarada (la firma
-  criptografica por release no esta implementada en este runtime); y
-  `pipelineCheckpoints` se expone en los packets `context`/`workflow` (la
-  evidencia CAS/journal de transiciones no se puede desactivar).
-- `policy/personal.json` admite ademas `limits.memoryRotation` (bytes,
-  lineas, TTL en minutos) y `skillOverrides` (delta -10..10 por skill para
-  `project-tuned`); es un archivo opcional validador cerrado y su ausencia
-  conserva el comportamiento historico. `paths.memory` y
-  `versioning.memory` siguen siendo preguntas base de init.
+  `signed-export` falla cerrado con `PERSONAL_TELEMETRY_SIGNING_UNIMPLEMENTED`
+  porque la firma criptografica por release no esta implementada en este
+  runtime; y `pipelineCheckpoints` se expone en los packets
+  `context`/`workflow` (la evidencia CAS/journal de transiciones no se puede
+  desactivar).
+- `policy/personal.json` admite ademas `limits.budgetDefaults` (defaults de
+  presupuesto para registros enrolados, siempre topados por el budget de
+  tarea/plan), `limits.memoryRotation` (bytes, lineas, TTL en minutos) y
+  `skillOverrides` (delta -10..10 por skill para `project-tuned`); es un
+  archivo opcional validador cerrado y su ausencia conserva el comportamiento
+  historico. `paths.memory` y `versioning.memory` siguen siendo preguntas base
+  de init.
 - Un archivo de respuestas puede declarar el objeto opcional `personal`
   (las ocho familias son obligatorias si el objeto aparece); `--defaults`
   nunca lo activa.
