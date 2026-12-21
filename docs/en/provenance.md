@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.1`); active canonical catalog (includes 339 imported ECC resources and 159 adapted ones, see sections 9 and 10) |
+| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.1`); active canonical catalog (includes 339 imported ECC resources and 188 adapted ones, see sections 9 and 10) |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |
@@ -379,12 +379,12 @@ as supplementary traceability.
 ## 10. Personalization of ECC agents and skills (f5-personalize)
 
 - **Registry:** `docs/ecc-agents-skills-personalization.json` decides the 400
-  pieces: 159 `adapted` (18 agents + 141 skills with ECC/host/tool/model/
-  layout/subagent origin triggers; they receive the neutral
-  `Scopegrain adaptation v1` block after frontmatter), 180 justified
-  `verbatim` (49 agents + 131 trigger-free skills, unchanged from the import
-  conversion) and 61 `excluded` (the section 9 exclusions).
-- **Content:** the 159 adaptations only modify existing catalog files (no
+  pieces: 188 `adapted` (27 agents + 161 skills with ECC/host/tool/model/
+  layout/subagent/auto-execution/install-network origin triggers; they
+  receive the neutral `Scopegrain adaptation v1` block after frontmatter),
+  151 justified `verbatim` (40 agents + 111 trigger-free skills, unchanged
+  from the import conversion) and 61 `excluded` (the section 9 exclusions).
+- **Content:** the 188 adaptations only modify existing catalog files (no
   new entries or authorship); the manifest rises from `0.2.0` to `0.2.1` for
   the content change. The import inventory updates the current `sha256` and
   keeps the snapshot `sourceSha256`. Details in

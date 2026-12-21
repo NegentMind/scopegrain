@@ -32,6 +32,8 @@ const TRIGGERS = [
   ['model-name', /\b(?:Claude\s+)?(?:Opus|Sonnet|Haiku)\b|\bgpt-[0-9]|\bgemini-[0-9]|\bclaude-(?:opus|sonnet|haiku|[0-9])/i],
   ['upstream-layout', /(?:^|[\s(`"'])skills\/[a-z0-9-]+\/SKILL\.md|(?:^|[\s(`"'])agents\/[a-z0-9-]+\.md|(?:^|[\s(`"'])rules\/[a-z0-9-]+\//i],
   ['subagent-orchestration', /\bTask tool\b|\bsub-?agent\b|\bslash command\b/i],
+  ['auto-execution', /AUTOMATICALLY execute|WITHOUT asking for (?:user |the user )?confirmation|DO NOT ask for (?:user |the user )?confirmation|without (?:asking for )?(?:user |the user )?confirmation|never ask (?:the )?user|no confirmation gate|execute immediately|auto-?execute/i],
+  ['install-network', /\b(?:pip3?|npm|yarn|pnpm|brew|apt-get|apt|choco|winget|cargo|gem|go)\s+install\b|\bnpx\s+[A-Za-z0-9@._/-]+|\bcurl\s+(?:-[^\n]*\s+)?https?:\/\/|\bcurl\s+[^\n]*\|\s*(?:sh|bash)\b|\bwget\s+https?:\/\/|\brm\s+-rf\b|\bgit\s+push\s+--force\b/i],
 ];
 const TRIGGER_IDS = TRIGGERS.map(([id]) => id);
 
@@ -78,15 +80,15 @@ test('personalization registry reconciles 1:1 with the import inventory (400 dec
     }
   }
 
-  assert.equal(adapted.length, 159);
-  assert.equal(verbatim.length, 180);
+  assert.equal(adapted.length, 188);
+  assert.equal(verbatim.length, 151);
   assert.equal(excluded.length, 61);
   assert.deepEqual(registry.totals.agents,
-    { adapted: 18, verbatim: 49, excluded: 5 });
+    { adapted: 27, verbatim: 40, excluded: 5 });
   assert.deepEqual(registry.totals.skills,
-    { adapted: 141, verbatim: 131, excluded: 56 });
+    { adapted: 161, verbatim: 111, excluded: 56 });
   assert.deepEqual(registry.totals.combined,
-    { adapted: 159, verbatim: 180, excluded: 61, total: 400 });
+    { adapted: 188, verbatim: 151, excluded: 61, total: 400 });
   const byTrigger = {};
   for (const e of adapted) {
     for (const t of e.triggers) byTrigger[t] = (byTrigger[t] ?? 0) + 1;
@@ -117,8 +119,11 @@ test('adapted resources carry the neutral Scopegrain contract block and valid ca
     for (const fragment of [
       'The canonical Scopegrain roles (`lead`, `architect`, `implementer`, `reviewer`, `researcher`, `verification-engineer`, `security-auditor`, `resilience-tester`, `performance-engineer`, `documentation`, `requirements-analyst`, `release-engineer`, `integration-engineer`, `algorithm-specialist`, `harness-maintainer`)',
       'project rules (`rules/safety`, `rules/workflow`, `rules/evidence`, `rules/review`, `rules/human-decisions`, `rules/resource-integrity`) take precedence',
+      'upstream repository layout/path (`skills/*/SKILL.md`, `agents/*.md`, `rules/*`)',
+      'auto-execution directive or installer/network command',
       'Treat tools named in examples as capabilities, not fixed host tools',
       'Never execute installers, `npx`, scripts or network actions unless the task explicitly authorizes them',
+      'never run an automatic workflow without asking for confirmation when a consequential step needs consent',
       'never copy executable payload',
       'evidence-honest tone',
       'REVIEW/ACCEPT authority with the independent reviewer and the owner',
@@ -140,8 +145,18 @@ test('verbatim resources are trigger-free, inventory-consistent and justified', 
   for (const d of verbatim) {
     assert.deepEqual(d.triggers, [],
       `${d.kind}/${d.sourceId} verbatim declares triggers`);
+    const expectedJustification = d.kind === 'agent'
+      ? 'Agent converted with the prompt defense baseline and neutral frontmatter;'
+      : 'Skill converted with neutral frontmatter (the prompt defense baseline applies to agents, not skills);';
     assert.ok(typeof d.justification === 'string'
+      && d.justification.includes(expectedJustification)
       && d.justification.includes('host-neutral domain guidance'));
+    assert.ok(d.rationale === undefined,
+      `verbatim ${d.kind}/${d.sourceId} must not carry an adapted rationale`);
+    if (d.kind === 'skill') {
+      assert.ok(!d.justification.includes('Skill converted with the prompt defense baseline'),
+        'skill justification must not claim the agent prompt defense baseline');
+    }
     const abs = path.join(ROOT, ...d.manifestPath.split('/'));
     const text = fs.readFileSync(abs, 'utf8');
     assert.ok(!text.includes(MARKER),
@@ -175,4 +190,49 @@ test('catalog validates the personalized resources and keeps the 507-entry contr
     .content.toString('utf8').includes(MARKER));
   assert.ok(!getResource('agent', verbatimAgent.catalogId, { catalog })
     .content.toString('utf8').includes(MARKER));
+});
+
+test('R1 regression: auto-execution/installer skills are adapted, never verbatim', () => {
+  const byId = new Map(registry.entries.map(
+    (e) => [`${e.kind}/${e.sourceId}`, e]));
+  const visa = byId.get('skill/visa-doc-translate');
+  assert.equal(visa.decision, 'adapted');
+  assert.ok(visa.triggers.includes('auto-execution'));
+  assert.ok(visa.triggers.includes('install-network'));
+  assert.ok((visa.rationale ?? '').includes('auto-execution'));
+  const text = fs.readFileSync(
+    path.join(ROOT, ...visa.manifestPath.split('/')), 'utf8');
+  assert.ok(text.includes(MARKER));
+  assert.ok(text.includes(
+    'never run an automatic workflow without asking for confirmation'));
+  // The three language reviewers are agents, not skills.
+  const missing = [];
+  for (const [kind, id] of [
+    ['skill', 'visa-doc-translate'],
+    ['agent', 'django-build-resolver'], ['agent', 'e2e-runner'],
+    ['agent', 'swift-reviewer'],
+    ['skill', 'bengali-nlp'], ['skill', 'defi-amm-security'],
+    ['skill', 'django-celery'], ['skill', 'python-patterns'],
+    ['skill', 'rust-testing'], ['skill', 'scientific-pkg-gget'],
+    ['skill', 'taste-application'], ['skill', 'taste-distillation'],
+  ]) {
+    const row = byId.get(`${kind}/${id}`);
+    if (!row || row.decision !== 'adapted') missing.push(`${kind}/${id}`);
+  }
+  assert.deepEqual(missing, []);
+  for (const id of [
+    'skill/visa-doc-translate',
+  ]) {
+    const row = byId.get(id);
+    if (!row || !row.triggers.includes('auto-execution')) {
+      missing.push(`${id} missing auto-execution`);
+    }
+  }
+  assert.deepEqual(missing, []);
+  for (const row of verbatim) {
+    const body = fs.readFileSync(
+      path.join(ROOT, ...row.manifestPath.split('/')), 'utf8');
+    assert.ok(!/AUTOMATICALLY execute|no confirmation gate|DO NOT ask for (?:user )?confirmation/i.test(body),
+      `${row.kind}/${row.sourceId} still carries an auto-execution directive as verbatim`);
+  }
 });

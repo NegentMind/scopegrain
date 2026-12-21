@@ -1,5 +1,4 @@
 <!-- translated-from: docs/ecc-agents-skills.md @ 2026-12-21 -->
-<!-- translated-from: docs/ecc-agents-skills.md @ 2026-12-21 -->
 # ECC agents and skills imported into the catalog (f5-agents-skills)
 
 Neutral import of the agents and skills from the pinned ECC snapshot

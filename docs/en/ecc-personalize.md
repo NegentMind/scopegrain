@@ -12,17 +12,18 @@ content only, no ECC code loaded or executed.
 
 | Type | Adapted | Verbatim-justified | Excluded | Total |
 |---|---:|---:|---:|---:|
-| Agents | 18 | 49 | 5 | 72 |
-| Skills | 141 | 131 | 56 | 328 |
-| **Total** | **159** | **180** | **61** | **400** |
+| Agents | 27 | 40 | 5 | 72 |
+| Skills | 161 | 111 | 56 | 328 |
+| **Total** | **188** | **151** | **61** | **400** |
 
-- **Adapted (159)**: content mentions an origin marker requiring the
+- **Adapted (188)**: content mentions an origin trigger requiring the
   Scopegrain contract (overlaps allowed): `ecc-source` 96, `host-stack` 74,
-  `host-path` 68, `upstream-layout` 20, `subagent-orchestration` 19,
-  `model-name` 13, `tool-name` 12. Each adapted file keeps its
-  `name`/`description` frontmatter and receives immediately after it the
-  English `Scopegrain adaptation v1 (neutral)` block (catalog canonical
-  language). The block sets:
+  `host-path` 68, `install-network` 60, `upstream-layout` 20,
+  `subagent-orchestration` 19, `model-name` 13, `tool-name` 12,
+  `auto-execution` 4. Each adapted file keeps its `name`/`description`
+  frontmatter and receives immediately after it the English `Scopegrain
+  adaptation v1 (neutral)` block (catalog canonical language). The block
+  sets:
   - **Precedence of roles and rules**: the 15 canonical roles (`lead`,
     `architect`, `implementer`, `reviewer`, `researcher`,
     `verification-engineer`, `security-auditor`, `resilience-tester`,
@@ -32,22 +33,26 @@ content only, no ECC code loaded or executed.
     `rules/evidence`, `rules/review`, `rules/human-decisions`,
     `rules/resource-integrity` prevail over upstream personas, slash
     commands, installers, hooks, host paths (`.claude/`, `.codex/`,
-    `.opencode/`, `CLAUDE.md`, `AGENTS.md`), models or subagents in the
-    source text.
+    `.opencode/`, `CLAUDE.md`, `AGENTS.md`), upstream repository
+    layout/paths (`skills/*/SKILL.md`, `agents/*.md`, `rules/*`), models,
+    subagents, auto-execution directives or installer/network commands in
+    the source text.
   - **Tools**: tool names in examples are capabilities, not fixed host
     tools; only task-approved tools, scope and permissions apply.
   - **Execution contract**: never execute installers, `npx`, scripts or
-    network actions unless the task explicitly authorizes them; never copy
-    executable payload; a specialist never invokes other personas or claims
-    approvals, checks or results that did not happen.
+    network actions unless the task explicitly authorizes them; never run an
+    automatic workflow without asking for confirmation when a consequential
+    step needs consent; never copy executable payload; a specialist never
+    invokes other personas or claims approvals, checks or results that did
+    not happen.
   - **Tone and authority**: evidence-honest tone (verified facts,
     uncertainty and limits stated explicitly); REVIEW/ACCEPT stay with the
     independent reviewer and the owner.
-- **Verbatim-justified (180)**: the body contains none of the seven triggers
+- **Verbatim-justified (151)**: the body contains none of the nine triggers
   above; it is host-neutral domain guidance and stays untouched from the
-  import conversion (which already applied the prompt defense baseline and
-  neutral frontmatter). Each row records its justification; the suite checks
-  they remain trigger-free.
+  import conversion (neutral frontmatter; the prompt defense baseline applies
+  to agents only). Each row records a kind-specific justification (agent or
+  skill); the suite checks they remain trigger-free.
 - **Excluded (61)**: copies of the import exclusions (22 `secret-gate`, 26
   `placeholder`, 12 `conditioned-NOTICE`, 1 `excluded-license`) with the
   same reason and tag/group; they are not in the catalog.
@@ -55,7 +60,7 @@ content only, no ECC code loaded or executed.
 ## Relation to the import inventory
 
 - `docs/ecc-agents-skills-inventory.json` keeps the 400 rows with current
-  catalog-file `sha256` (for the 159 adapted files it reflects the new
+  catalog-file `sha256` (for the 188 adapted files it reflects the new
   block) and snapshot `sourceSha256`; verbatim files keep the conversion
   `sha256`.
 - The personalization registry references each piece's
@@ -63,7 +68,7 @@ content only, no ECC code loaded or executed.
   the inventory is exactly 1:1.
 - The catalog shape and counts do not change: `resources/manifest.json`
   rises to `0.2.1` (content bump for the adaptation; 507 entries: 109 core /
-  394 advanced / 4 experimental); the 159 adaptations are content changes
+  394 advanced / 4 experimental); the 188 adaptations are content changes
   in existing files.
 
 ## Declared limits

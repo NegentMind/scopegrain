@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.1`); catalogo canonico activo (incluye 339 recursos ECC importados y 159 adaptados, ver secciones 9 y 10) |
+| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.1`); catalogo canonico activo (incluye 339 recursos ECC importados y 188 adaptados, ver secciones 9 y 10) |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |
@@ -379,13 +379,13 @@ registro como trazabilidad suplementaria.
 ## 10. Personalizacion de agentes y skills ECC (f5-personalize)
 
 - **Registro:** `docs/ecc-agents-skills-personalization.json` decide las 400
-  piezas: 159 `adapted` (18 agentes + 141 skills con disparadores de origen
-  ECC/host/herramienta/modelo/layout/subagente; reciben el bloque neutral
-  `Scopegrain adaptation v1` tras el frontmatter), 180 `verbatim`
-  justificados (49 agentes + 131 skills sin disparadores, intactos respecto a
-  la conversion de importacion) y 61 `excluded` (las exclusiones de la
-  seccion 9).
-- **Contenido:** las 159 adaptaciones modifican solo ficheros existentes del
+  piezas: 188 `adapted` (27 agentes + 161 skills con disparadores de origen
+  ECC/host/herramienta/modelo/layout/subagente/auto-ejecucion/instalacion-red;
+  reciben el bloque neutral `Scopegrain adaptation v1` tras el frontmatter),
+  151 `verbatim` justificados (40 agentes + 111 skills sin disparadores,
+  intactos respecto a la conversion de importacion) y 61 `excluded` (las
+  exclusiones de la seccion 9).
+- **Contenido:** las 188 adaptaciones modifican solo ficheros existentes del
   catalogo (sin entradas ni autoria nuevas); el manifest sube de `0.2.0` a
   `0.2.1` por el cambio de contenido. El inventario de importacion actualiza
   el `sha256` actual y conserva `sourceSha256` del snapshot. Detalle en

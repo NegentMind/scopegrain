@@ -12,17 +12,18 @@ cargar ni ejecutar codigo de ECC.
 
 | Tipo | Adaptados | Verbatim justificados | Excluidos | Total |
 |---|---:|---:|---:|---:|
-| Agentes | 18 | 49 | 5 | 72 |
-| Skills | 141 | 131 | 56 | 328 |
-| **Total** | **159** | **180** | **61** | **400** |
+| Agentes | 27 | 40 | 5 | 72 |
+| Skills | 161 | 111 | 56 | 328 |
+| **Total** | **188** | **151** | **61** | **400** |
 
-- **Adaptados (159)**: el contenido menciona algun marcador de origen que
+- **Adaptados (188)**: el contenido menciona algun disparador de origen que
   exige contrato Scopegrain (solapamientos permitidos): `ecc-source` 96,
-  `host-stack` 74, `host-path` 68, `upstream-layout` 20,
-  `subagent-orchestration` 19, `model-name` 13, `tool-name` 12. Cada fichero
-  adaptado conserva su frontmatter `name`/`description` y recibe justo
-  despues el bloque `Scopegrain adaptation v1 (neutral)` en ingles, idioma
-  canonico del catalogo. El bloque fija:
+  `host-stack` 74, `host-path` 68, `install-network` 60,
+  `upstream-layout` 20, `subagent-orchestration` 19, `model-name` 13,
+  `tool-name` 12, `auto-execution` 4. Cada fichero adaptado conserva su
+  frontmatter `name`/`description` y recibe justo despues el bloque
+  `Scopegrain adaptation v1 (neutral)` en ingles, idioma canonico del
+  catalogo. El bloque fija:
   - **Roles y reglas que prevalecen**: los 15 roles canonicos (`lead`,
     `architect`, `implementer`, `reviewer`, `researcher`,
     `verification-engineer`, `security-auditor`, `resilience-tester`,
@@ -32,22 +33,28 @@ cargar ni ejecutar codigo de ECC.
     `rules/evidence`, `rules/review`, `rules/human-decisions`,
     `rules/resource-integrity` mandan sobre personas, slash commands,
     instaladores, hooks, rutas de host (`.claude/`, `.codex/`, `.opencode/`,
-    `CLAUDE.md`, `AGENTS.md`), modelos o subagentes del texto de origen.
+    `CLAUDE.md`, `AGENTS.md`), layout/rutas de repositorio upstream
+    (`skills/*/SKILL.md`, `agents/*.md`, `rules/*`), modelos, subagentes,
+    directivas de auto-ejecucion o comandos de instalacion/red del texto de
+    origen.
   - **Herramientas**: los nombres de herramientas de los ejemplos son
     capacidades, no herramientas fijas del host; solo valen las herramientas,
     alcance y permisos aprobados por la tarea.
   - **Contrato de ejecucion**: nunca ejecutar instaladores, `npx`, scripts ni
-    acciones de red salvo autorizacion explicita de la tarea; no copiar
-    payload ejecutable; un especialista no invoca otras personas ni reclama
-    aprobaciones, checks o resultados inexistentes.
+    acciones de red salvo autorizacion explicita de la tarea; no ejecutar un
+    flujo automatico sin pedir confirmacion cuando un paso consecuente
+    requiere consentimiento; no copiar payload ejecutable; un especialista no
+    invoca otras personas ni reclama aprobaciones, checks o resultados
+    inexistentes.
   - **Tono y autoridad**: tono de evidencia (hechos verificados,
     incertidumbre y limites explicitos); REVIEW/ACCEPT quedan en el revisor
     independiente y el owner.
-- **Verbatim justificados (180)**: el cuerpo no contiene ningun disparador de
-  los siete anteriores; es guia de dominio neutral respecto a host y se deja
-  intacto respecto a la conversion de importacion (que ya aplico el baseline
-  de defensa de prompt y frontmatter neutro). Cada fila registra su
-  justificacion; la suite comprueba que siguen sin disparadores.
+- **Verbatim justificados (151)**: el cuerpo no contiene ninguno de los nueve
+  disparadores anteriores; es guia de dominio neutral respecto a host y se
+  deja intacto respecto a la conversion de importacion (frontmatter neutro;
+  el baseline de defensa de prompt solo aplica a agentes). Cada fila registra
+  su justificacion por tipo (agente o skill); la suite comprueba que siguen
+  sin disparadores.
 - **Excluidos (61)**: copia de las exclusiones de la importacion (22
   `secret-gate`, 26 `placeholder`, 12 `conditioned-NOTICE`, 1
   `excluded-license`), con la misma razon y tag/grupo; no estan en el
@@ -56,7 +63,7 @@ cargar ni ejecutar codigo de ECC.
 ## Relacion con el inventario de importacion
 
 - `docs/ecc-agents-skills-inventory.json` mantiene las 400 filas con
-  `sha256` actual del fichero en el catalogo (para las 159 adaptadas refleja
+  `sha256` actual del fichero en el catalogo (para las 188 adaptadas refleja
   el bloque nuevo) y `sourceSha256` del snapshot fijado; los ficheros
   verbatim conservan el `sha256` de la conversion.
 - El registro de personalizacion referencia `kind`/`sourceId`/`finalId` y la
@@ -64,7 +71,7 @@ cargar ni ejecutar codigo de ECC.
   inventario es exacta.
 - El catalogo no cambia de forma ni de conteo: `resources/manifest.json`
   sube a `0.2.1` (bump de contenido por la adaptacion; 507 entradas: 109
-  core / 394 advanced / 4 experimental) y las 159 adaptaciones son cambios
+  core / 394 advanced / 4 experimental) y las 188 adaptaciones son cambios
   de contenido en ficheros existentes.
 
 ## Limites declarados
