@@ -461,7 +461,7 @@ export const ACTION_SELECTION_MAP = Object.freeze({
     ]),
   }),
 });
-const ACTION_IDS = Object.keys(ACTION_SELECTION_MAP);
+const ACTION_IDS = Object.freeze(Object.keys(ACTION_SELECTION_MAP));
 const DEFAULT_ACTION = 'implement';
 const ACTION_TEXT_MAX = 8192;
 
@@ -477,10 +477,20 @@ function escapeSignal(signal) {
   return signal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function stripAcceptanceClause(value) {
+  return String(value ?? '')
+    .replace(/\b(?:aceptacion|criterios? de aceptacion|acceptance(?:\s+criteria)?)\s*:.*$/i,
+      '')
+    .trim();
+}
+
 // Infer the action from the task metadata. Explicit `action` bypasses the
 // heuristic and must name a declared action; no signal falls back to
-// `implement` with an honest source marker. Deterministic: highest weighted
-// signal count, declaration order breaks ties.
+// `implement` with an honest source marker. Deterministic: signals are
+// weighted by field (title/type x3, scope x2, contract x1; authorContext is
+// metadata and contributes no signal), the acceptance clause of the contract
+// is ignored so verification prose ("a test that pins...") never invents a
+// task action, and declaration order breaks ties.
 export function resolveTaskAction(task, { action = null } = {}) {
   if (action !== null && action !== undefined) {
     if (typeof action !== 'string' || !ACTION_IDS.includes(action)) {
@@ -490,27 +500,38 @@ export function resolveTaskAction(task, { action = null } = {}) {
     return { action, source: 'explicit', signals: [`explicit:${action}`],
       availableActions: ACTION_IDS };
   }
-  const text = normalizeActionText([
-    task?.title, task?.contract, task?.authorContext, task?.type,
-    ...(Array.isArray(task?.scope) ? task.scope : []),
-  ].filter((x) => typeof x === 'string').join(' ')).slice(0, ACTION_TEXT_MAX);
+  const fields = [
+    { text: normalizeActionText(task?.title), weight: 3 },
+    { text: normalizeActionText(task?.type), weight: 3 },
+    { text: normalizeActionText(Array.isArray(task?.scope)
+      ? task.scope.join(' ') : ''), weight: 2 },
+    { text: normalizeActionText(stripAcceptanceClause(task?.contract)),
+      weight: 1 },
+  ].filter((f) => f.text !== '').map((f) => ({
+    ...f, text: f.text.slice(0, ACTION_TEXT_MAX),
+  }));
   let best = null;
   for (const id of ACTION_IDS) {
     const def = ACTION_SELECTION_MAP[id];
-    const matched = [];
+    const matched = new Set();
     let score = 0;
-    for (const signal of def.signals) {
-      const norm = normalizeActionText(signal);
-      const re = new RegExp(
-        `(?:^|[^a-z0-9])${escapeSignal(norm)}(?:[^a-z0-9]|$)`, 'g');
-      const hits = (text.match(re) ?? []).length;
-      if (hits > 0) {
-        matched.push(norm);
-        score += hits * (norm.includes(' ') || norm.includes('-') ? 3 : 1);
+    for (const field of fields) {
+      for (const signal of def.signals) {
+        const norm = normalizeActionText(signal);
+        const re = new RegExp(
+          `(?:^|[^a-z0-9])${escapeSignal(norm)}(?:[^a-z0-9]|$)`, 'g');
+        const hits = (field.text.match(re) ?? []).length;
+        if (hits > 0) {
+          matched.add(norm);
+          score += hits * field.weight
+            * (norm.includes(' ') || norm.includes('-') ? 3 : 1);
+        }
       }
     }
     if (score > 0 && (best === null || score > best.score)) {
-      best = { action: id, source: 'inferred', signals: matched, score };
+      best = { action: id, source: 'inferred',
+        signals: def.signals.map((s) => normalizeActionText(s))
+          .filter((s) => matched.has(s)), score };
     }
   }
   if (best === null) {

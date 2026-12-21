@@ -35,11 +35,15 @@ from `f5-agents-skills`/`f5-personalize` and are selected with their declared
 
 ## Inference and overrides
 
-- `resolveTaskAction(task)` normalizes `title`, `contract`, `authorContext`,
-  `type` and `scope` (accent-stripped, lowercase), scores the declared
-  signals (whole word or phrase; phrases/hyphens x3) and picks the highest
-  score; ties follow map declaration order. No signals falls back to
-  `implement` with `actionSource: "fallback"` and `matchedSignals: []`.
+- `resolveTaskAction(task)` normalizes `title`, `type`, `scope` and the
+  `contract` without its acceptance clause (`Aceptacion:`/`Acceptance:`, so
+  verification prose such as "a test that pins..." cannot invent an
+  action), accent-stripped and lowercase. Weights: `title` and `type` x3,
+  `scope` x2, `contract` x1; `authorContext` contributes no signal. It
+  scores the declared signals (whole word or phrase; phrases/hyphens x3) and
+  picks the highest score; ties follow map declaration order. No signals
+  falls back to `implement` with `actionSource: "fallback"` and
+  `matchedSignals: []`. `availableActions` is a frozen array.
 - `--action A` (CLI) or `action` (MCP) forces the action; an unknown id fails
   with `INVALID_ARGS` listing the declared actions.
 - `suggestActionSelection(ctx, task, { action })` returns

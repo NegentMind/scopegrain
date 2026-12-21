@@ -21,42 +21,110 @@ import {
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
 
-test('action selection map is closed, complete and targets real catalog entries', () => {
+const EXPECTED_MAP = {
+  plan: {
+    agent: 'architect',
+    skills: ['planning-and-task-breakdown', 'writing-plans',
+      'spec-driven-development', 'discernment-nudge'],
+  },
+  'task-file': {
+    agent: 'requirements-analyst',
+    skills: ['clarify-intent', 'writing-plans', 'discernment-nudge'],
+  },
+  implement: {
+    agent: 'implementer',
+    skills: ['incremental-implementation', 'test-driven-development',
+      'code-review-and-quality'],
+  },
+  debug: {
+    agent: 'implementer',
+    skills: ['systematic-debugging', 'debugging-and-error-recovery',
+      'test-driven-development'],
+  },
+  review: {
+    agent: 'reviewer',
+    skills: ['code-review-and-quality', 'independent-review',
+      'unified-review'],
+  },
+  research: {
+    agent: 'researcher',
+    skills: ['web-research', 'source-driven-development', 'resolve-ambiguity'],
+  },
+  security: {
+    agent: 'security-auditor',
+    skills: ['security-and-hardening', 'agent-security-hardening'],
+  },
+  test: {
+    agent: 'verification-engineer',
+    skills: ['test-driven-development', 'verification-loop',
+      'unified-review'],
+  },
+  docs: {
+    agent: 'documentation',
+    skills: ['documentation-and-adrs', 'article-writing', 'session-handoff'],
+  },
+  release: {
+    agent: 'release-engineer',
+    skills: ['shipping-and-launch', 'release-notes-one-pager',
+      'git-workflow-and-versioning'],
+  },
+  performance: {
+    agent: 'performance-engineer',
+    skills: ['performance-optimization', 'benchmark-methodology',
+      'code-simplification'],
+  },
+  frontend: {
+    agent: 'implementer',
+    skills: ['react-patterns', 'angular-developer', 'accessibility'],
+  },
+  migration: {
+    agent: 'architect',
+    skills: ['deprecation-and-migration', 'code-simplification', 'chained-pr'],
+  },
+  integration: {
+    agent: 'integration-engineer',
+    skills: ['api-connector-builder', 'api-and-interface-design',
+      'source-driven-development'],
+  },
+  ops: {
+    agent: 'resilience-tester',
+    skills: ['kubernetes-patterns', 'agent-runtime-gateway-smoke-test',
+      'shipping-and-launch'],
+  },
+};
+
+test('action selection map is closed and pins every action -> agent/skills exactly', () => {
   const catalog = loadCatalog({});
   const byKey = new Map(catalog.entries.map(
     (e) => [`${e.kind}/${e.id}`.toLowerCase(), e]));
-  assert.ok(ACTION_SELECTION_MAP.plan, 'plan action must exist');
-  assert.ok(ACTION_SELECTION_MAP['task-file'], 'task-file action must exist');
-  assert.equal(ACTION_SELECTION_MAP.plan.agent, 'architect');
-  assert.ok(ACTION_SELECTION_MAP.plan.skills
-    .includes('planning-and-task-breakdown'));
-  assert.ok(ACTION_SELECTION_MAP.plan.skills.includes('writing-plans'));
-  assert.equal(ACTION_SELECTION_MAP['task-file'].agent,
-    'requirements-analyst');
-  assert.ok(ACTION_SELECTION_MAP['task-file'].skills
-    .includes('clarify-intent'));
-  for (const [action, def] of Object.entries(ACTION_SELECTION_MAP)) {
+  assert.equal(Object.keys(ACTION_SELECTION_MAP).length, 15);
+  assert.deepEqual(Object.keys(ACTION_SELECTION_MAP),
+    Object.keys(EXPECTED_MAP),
+    'the 15 actions are closed in declaration order');
+  for (const [action, expected] of Object.entries(EXPECTED_MAP)) {
+    const def = ACTION_SELECTION_MAP[action];
+    assert.ok(def, `${action} exists`);
     assert.ok(Object.isFrozen(def), `${action} definition is frozen`);
-    assert.ok(Array.isArray(def.signals) && def.signals.length > 0,
-      `${action} declares signals`);
+    assert.ok(Object.isFrozen(def.skills), `${action} skills are frozen`);
+    assert.equal(def.agent, expected.agent, `${action}.agent is pinned`);
+    assert.deepEqual(def.skills, expected.skills,
+      `${action}.skills are pinned exactly`);
+    assert.ok(def.signals.length > 0, `${action} declares signals`);
     assert.ok(byKey.has(`agent/${def.agent}`.toLowerCase()),
       `${action} agent ${def.agent} exists in the catalog`);
-    assert.ok(def.skills.length > 0, `${action} declares skills`);
     for (const id of def.skills) {
       assert.ok(byKey.has(`skill/${id}`.toLowerCase()),
         `${action} skill ${id} exists in the catalog`);
     }
   }
-  // Personalized (adapted ECC) skills are part of the action selection.
-  assert.ok(ACTION_SELECTION_MAP.security.skills
-    .includes('agent-security-hardening'));
-  assert.ok(ACTION_SELECTION_MAP.performance.skills
-    .includes('benchmark-methodology'));
-  assert.ok(ACTION_SELECTION_MAP.frontend.skills.includes('react-patterns'));
-  assert.ok(ACTION_SELECTION_MAP.frontend.skills.includes('accessibility'));
-  assert.ok(ACTION_SELECTION_MAP.ops.skills.includes('kubernetes-patterns'));
-  assert.ok(ACTION_SELECTION_MAP.integration.skills
-    .includes('api-connector-builder'));
+  // The map exposes only frozen arrays; mutating a response cannot shrink it.
+  const response = resolveTaskAction({ title: 'plan' });
+  assert.ok(Object.isFrozen(response.availableActions));
+  assert.deepEqual([...response.availableActions], Object.keys(EXPECTED_MAP));
+  assert.throws(() => response.availableActions.pop(), TypeError);
+  const after = resolveTaskAction({ title: 'x' }, { action: 'ops' });
+  assert.equal(after.action, 'ops');
+  assert.equal(after.availableActions.length, 15);
 });
 
 test('resolveTaskAction infers actions deterministically and supports explicit action', () => {
@@ -95,6 +163,22 @@ test('resolveTaskAction infers actions deterministically and supports explicit a
 
   assert.throws(() => resolveTaskAction({}, { action: 'nope' }),
     (e) => e.code === 'INVALID_ARGS');
+  // Acceptance-prose mentions of tests do not turn implementation tasks into
+  // `test` actions; the acceptance clause of the contract is ignored.
+  const csv = resolveTaskAction({
+    title: 'Export CSV from dashboard',
+    contract: 'Acceptance: a test that pins the mapping; run tests',
+    scope: ['src'],
+  });
+  assert.equal(csv.action, 'implement');
+  assert.equal(csv.source, 'fallback');
+  const impl = resolveTaskAction({
+    title: 'Implement CSV export',
+    contract: 'Add exporter. Acceptance: a test that pins the mapping; run tests',
+    scope: ['src'],
+  });
+  assert.equal(impl.action, 'implement');
+  assert.ok(!impl.signals.includes('test'));
   // Deterministic across calls.
   assert.deepEqual(
     resolveTaskAction({ title: 'security audit auth', contract: 'secret' }),
@@ -305,6 +389,12 @@ test('cli: dogfood task suggest shows action selection and records agent+skills 
     const ioBareApply = fakeIO();
     assert.equal(await run(['task', 'suggest', '--project', dir, task.id,
       '--apply'], ioBareApply), 2);
+    // --agent/--skills/--phase without --record are rejected, not ignored.
+    const ioStray = fakeIO();
+    assert.equal(await run(['task', 'suggest', '--project', dir, task.id,
+      '--skills', 'clarify-intent'], ioStray), 2);
+    assert.equal(
+      JSON.parse(ioStray.out.stderr.at(-1)).error.code, 'INVALID_ARGS');
     // Unknown explicit action is rejected with the declared list.
     const ioBadAction = fakeIO();
     assert.equal(await run(['task', 'suggest', '--project', dir, task.id,

@@ -34,11 +34,15 @@ y se seleccionan con su tier `advanced` declarado.
 
 ## Inferencia y overrides
 
-- `resolveTaskAction(task)` normaliza `title`, `contract`, `authorContext`,
-  `type` y `scope` (sin acentos, minusculas), puntua las senales declaradas
-  (frase o palabra completa; frases/guiones x3) y elige la accion de mayor
-  puntuacion; empate = orden de declaracion del mapa. Sin senales cae a
-  `implement` con `actionSource: "fallback"` y `matchedSignals: []`.
+- `resolveTaskAction(task)` normaliza `title`, `type`, `scope` y el
+  `contract` sin su clausula de aceptacion (`Aceptacion:`/`Acceptance:`,
+  para que prosa de verificacion como "a test that pins..." no invente una
+  accion), sin acentos y en minusculas. Pondera `title` y `type` x3,
+  `scope` x2 y `contract` x1; `authorContext` no aporta senales. Puntua las
+  senales declaradas (frase o palabra completa; frases/guiones x3) y elige
+  la accion de mayor puntuacion; empate = orden de declaracion del mapa. Sin
+  senales cae a `implement` con `actionSource: "fallback"` y
+  `matchedSignals: []`. `availableActions` es un array congelado.
 - `--action A` (CLI) o `action` (MCP) fuerza la accion; un id desconocido
   falla con `INVALID_ARGS` listando las acciones declaradas.
 - `suggestActionSelection(ctx, task, { action })` devuelve

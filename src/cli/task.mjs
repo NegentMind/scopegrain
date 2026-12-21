@@ -594,6 +594,11 @@ export async function cmdTask(sub, positional, flags, io) {
         throw err('INVALID_ARGS',
           '--apply only applies to task suggest --record');
       }
+      for (const flag of ['--agent', '--skills', '--phase']) {
+        if (flags[flag] !== undefined) {
+          throw err('INVALID_ARGS', `${flag} requires --record`);
+        }
+      }
       return result;
     }
     // Persistence route: an explicit --agent and/or --skills selection is
