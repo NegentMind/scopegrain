@@ -200,7 +200,7 @@ only the verbs below.
 | Health check | `doctor` | Diagnoses configuration, generated files, journal, stores, hooks, MCP deps, user artifacts and optional integrations — read-only, never repairs silently |
 | Re-investigation | `investigate --diff` | Compares the current project evidence with the recorded discovery decisions and reports what changed |
 | Code structure | `structure status` / `refresh` | Checks freshness stat-only or rebuilds the persisted structural index when stale (`context` stays strictly read-only) |
-| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> views, EN/ES); read-only by default — its only write is the opt-in config editor in the System view (`--allow-config-write`), and catalog resources are edited from the CLI |
+| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> views, EN/ES); read-only by default - its opt-in writes are the governed project-config, global user-config (onboarding defaults) and project-data editors in the System view (`--allow-config-write`, `--allow-global-config-write`, `--allow-data-write`), and catalog resources are edited from the CLI |
 | Verification | `verify approve` + `verify run` | Whitelists a verification command, then runs only approved commands with bounded output |
 | Decisions | `approval answer` | Resolves pending human-in-the-loop approvals |
 | Request intake | `intake.mode` in `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — classifies each request and persists a record; edit the `"intake"` key directly (not a wizard question, not carried by `--answers`) |
@@ -232,9 +232,13 @@ Everything else is agent machinery. Boundaries worth knowing:
 - Operational state lives under `.scopegrain/` by default;
   `context.md` there is
   the owner's persistent notes file — agents read it, they do not edit it.
-- The viewer is read-only by default; its only write is the opt-in governed
-  config editor (the API keeps two opt-in PUTs: catalog documents behind
-  `--allow-write` and config fields behind `--allow-config-write`). Catalog mutations go
+- The viewer is read-only by default; its only writes are the opt-in
+  governed project-config, global user-config (onboarding defaults only;
+  never a workspace) and project-data editors (the API keeps four opt-in
+  PUTs: catalog documents behind `--allow-write`, project config fields
+  behind `--allow-config-write`, project data behind `--allow-data-write`
+  and global user onboarding defaults behind
+  `--allow-global-config-write`). Catalog mutations go
   through the CLI, and other mutations go through the CLI or the MCP tools under the workflow gates.
 
 ## Workflow

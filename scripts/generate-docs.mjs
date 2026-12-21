@@ -324,6 +324,12 @@ function writeOptInFlags(locale, d) {
   if (d.api.writeRoutes.includes('/api/config')) {
     flags.push('`--allow-config-write`');
   }
+  if (d.api.writeRoutes.includes('/api/data')) {
+    flags.push('`--allow-data-write`');
+  }
+  if (d.api.writeRoutes.includes('/api/global-config')) {
+    flags.push('`--allow-global-config-write`');
+  }
   if (flags.length <= 1) return flags[0] ?? '';
   const sep = locale === 'es' ? ' o ' : ' or ';
   return `${flags.slice(0, -1).join(', ')}${sep}${flags[flags.length - 1]}`;
@@ -355,7 +361,7 @@ function renderSurfaceRows(locale, d) {
       `| CLI \`bin/scopegrain.mjs\` | ${d.cli.verbs} subcomandos registrados en ${d.cli.families} familias del dispatcher, imports perezosos por comando | Humano y agente |`,
       `| MCP \`src/mcp/server.mjs\` | ${d.mcp.total} tools \`scopegrain_*\`: ${ro} \`READ_ONLY\` + ${rb} \`READ_BACKEND\` (\`openWorldHint\`, spawn del binario VantaDB enrolado) + ${d.mcp.writers} de escritura (${wl} \`WRITE_LOCAL\` + ${wd} \`WRITE_DISCARD\`) | Hosts MCP (stdio) |`,
       `| API local \`src/api/server.mjs\` | ${d.api.count} rutas \`/api/*\` servidas por GET | Loopback-only; solo lectura por defecto — ${renderApiWriteAccess(locale, d)} |`,
-      `| Visor \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} vistas React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Solo lectura por defecto; editor de config opt-in, humano |`,
+      `| Visor \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} vistas React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |`,
       `| Catálogo \`resources/manifest.json\` | ${d.catalog.entryCount} entradas + ${d.catalog.aliases} aliases | Proyectable al proyecto |`,
     ].join('\n');
   }
@@ -365,7 +371,7 @@ function renderSurfaceRows(locale, d) {
     `| CLI \`bin/scopegrain.mjs\` | ${d.cli.verbs} registered subcommands across ${d.cli.families} dispatcher families, lazy per-command imports | Human and agent |`,
     `| MCP \`src/mcp/server.mjs\` | ${d.mcp.total} \`scopegrain_*\` tools: ${ro} \`READ_ONLY\` + ${rb} \`READ_BACKEND\` (\`openWorldHint\`, spawns the enrolled VantaDB binary) + ${d.mcp.writers} writers (${wl} \`WRITE_LOCAL\` + ${wd} \`WRITE_DISCARD\`) | MCP hosts (stdio) |`,
     `| Local API \`src/api/server.mjs\` | ${d.api.count} routes \`/api/*\` served over GET | Loopback-only; read-only by default — ${renderApiWriteAccess(locale, d)} |`,
-    `| Viewer \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} views, React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Read-only by default; opt-in config editor, human |`,
+    `| Viewer \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} views, React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |`,
     `| Catalog \`resources/manifest.json\` | ${d.catalog.entryCount} entries + ${d.catalog.aliases} aliases | Projectable into the project |`,
   ].join('\n');
 }

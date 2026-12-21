@@ -7,6 +7,27 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Viewer: global user configuration section (`f3-global-settings`)** -
+  `src/core/global-config-edit.mjs` adds a governed editor for the user's
+  GLOBAL config (onboarding defaults in `~/.config/scopegrain/config.json`,
+  `$XDG_CONFIG_HOME` or `SCOPEGRAIN_USER_CONFIG`) with a CLOSED catalog
+  (`locale`, `hosts`, `methodology`, `preferences.style`,
+  `preferences.model`), validation through `validateUserConfig`, and
+  declared exclusions (`schemaVersion`, `versioning`, `analytics.projects`,
+  workspace/paths and keys outside the user-config contract). New
+  independent opt-in `--allow-global-config-write` adds `GET/PUT
+  /api/global-config` (same per-startup write token and closed-body
+  preview-then-CAS flow: sha256 of current bytes, or empty-bytes sha256 when
+  the file does not exist; verified lock, backup under
+  `<paths.state>/global-config-backups/` and atomic rename). Workspace
+  configs are never read or overwritten; a disabled global config reports
+  `available:false` and refuses writes. The System view mounts
+  `GlobalConfigEditor` beside the project config and data editors, showing
+  only the allowed fields, read-only/disabled states with the opt-in
+  command, and the declared exclusions. Covered by
+  `tests/global-config-edit.test.mjs`, `tests/api-global-config-write.test.mjs`
+  and `viewer/src/components/GlobalConfigEditor.test.tsx`; viewer/API/CLI
+  docs regenerated or updated (declared outside task scope).
 - **Action selection of agent and personalized skills (`f5-selection`)** -
   `src/core/task-suggest.mjs` adds a closed 15-action map
   (`ACTION_SELECTION_MAP`: `plan`, `task-file`, `implement`, `debug`,

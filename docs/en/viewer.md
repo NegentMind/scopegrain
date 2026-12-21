@@ -8,8 +8,9 @@ Read-only (by default) local viewer for Scopegrain stores. Two pieces:
 
 - `src/api/` - a localhost-only JSON API over the configured stores
   (`node:http`, zero dependencies, read-only by default; the only writes
-  are three bounded opt-in PUTs: catalog documents, safe fields of the
-  project configuration and governed project data, see below).
+  are four bounded opt-in PUTs: catalog documents, safe fields of the
+  project configuration, governed project data and onboarding defaults of
+  the user's global configuration, see below).
 - `viewer/` - a self-contained Vite + React + TypeScript + Tailwind +
   shadcn/ui package that renders the API data.
 
@@ -18,9 +19,11 @@ store locations. It does not adopt files, execute commands or activate
 hosts. The explicit `--allow-write` opt-in enables one bounded write
 channel (the catalog document edit described below),
 `--allow-config-write` enables the governed project-configuration editor
-(safe fields, preview and CAS) and `--allow-data-write` the governed
+(safe fields, preview and CAS), `--allow-data-write` the governed
 project-data editor (owner context.md, superseding notes and task
-semantic fields); without them the API
+semantic fields) and `--allow-global-config-write` the governed global
+user-configuration editor (onboarding defaults only; never a workspace
+configuration); without them the API
 stays strictly GET. It is a local convenience surface, not a production
 host: there is no authentication beyond the loopback bind (and, in
 write mode, the per-startup token described below), no multi-user
@@ -29,7 +32,7 @@ model and no TLS. Do not expose the port.
 ## Running
 
 ```powershell
-scopegrain view --project PATH [--host 127.0.0.1|::1] [--port N] [--allow-write] [--allow-config-write] [--allow-data-write] [--no-reload]
+scopegrain view --project PATH [--host 127.0.0.1|::1] [--port N] [--allow-write] [--allow-config-write] [--allow-data-write] [--allow-global-config-write] [--no-reload]
 ```
 
 Auto-reload (default): the API runs inside a Worker thread with its own
@@ -145,7 +148,29 @@ The flow is preview then apply on the same route:
 
 Without the flag, PUT answers 403 `WRITE_DISABLED`.
 
-With any of the three write opt-ins, the PUT additionally requires the random
+`--allow-global-config-write` (opt-in, independent of the previous ones):
+enables the governed editing of the GLOBAL user configuration (onboarding
+defaults at `~/.config/scopegrain/config.json`,
+`$XDG_CONFIG_HOME/scopegrain/config.json` or `SCOPEGRAIN_USER_CONFIG`;
+`none` disables it) from the System view. It is not a free-form JSON
+editor: the CLOSED catalog lives in `src/core/global-config-edit.mjs`,
+validates with `validateUserConfig` and NEVER reads or writes a workspace
+configuration. Editable: `locale`, `hosts` (non-empty known-host list
+without duplicates), `methodology` and `preferences.style` /
+`preferences.model`. Excluded and declared: `schemaVersion`, `versioning`,
+`analytics.projects`, workspace/paths and every key the contract does not
+allow (verification, approvals, journal, catalog, personal). Writes use
+CAS on the sha256 of the current bytes (sha256 of empty bytes when the
+file does not exist yet), a verified lock, a backup under
+`<paths.state>/global-config-backups/` and exclusive temp + rename. Same
+preview/apply flow on `PUT /api/global-config`: `{field, value}` ->
+`{mode:"dry-run", current, proposed, digest, changed, ...}` without
+writing; with `expectedDigest` -> `{mode:"applied", previous, current,
+digest, backup, ...}`. Without the flag, PUT answers 403 `WRITE_DISABLED`;
+when the global config is disabled the API reports `available:false` and
+answers 403 `USER_CONFIG_DISABLED`.
+
+With any of the four write opt-ins, the PUT additionally requires the random
 per-startup token in the `X-Scopegrain-Write-Token` header (BAJA-1 of
 audit 425): no header answers 403 `WRITE_TOKEN_REQUIRED`, a wrong token
 403 `WRITE_TOKEN_INVALID`; in both cases nothing is written, and the CAS
@@ -224,11 +249,12 @@ HTTP status: `*_NOT_FOUND` 404,
 `OUTSIDE_ROOT` 400,
 `*_MALFORMED`/`*_DRIFT`/`DOCUMENT_TOO_LARGE` 422,
 `SCOPE_DENIED`/`WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/
-`WRITE_TOKEN_INVALID` 403, `*_CONFLICT`/`WORKSPACE_STALE` 409,
+`WRITE_TOKEN_INVALID`/`USER_CONFIG_DISABLED` 403, `*_CONFLICT`/`WORKSPACE_STALE` 409,
 anything else 500. The bare `MALFORMED` code (invalid UTF-8 in a worklog)
 is 422 as well. Non-GET methods on any path return 405 (PUT to the
 catalog endpoint without `--allow-write`, to `/api/config` without
-`--allow-config-write` or to `/api/data` without `--allow-data-write`
+`--allow-config-write`, to `/api/data` without `--allow-data-write` or to
+`/api/global-config` without `--allow-global-config-write`
 returns 403 `WRITE_DISABLED`);
 unknown paths 404; unknown query parameters 400.
 
@@ -267,9 +293,11 @@ unknown paths 404; unknown query parameters 400.
 | `PUT /api/catalog/:kind/:id` | projected file edit, only with `--allow-write` and the `X-Scopegrain-Write-Token` header: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
 | `GET /api/config` | CLOSED catalog of editable project-configuration fields with their current value, `digest` (sha256 of the current bytes), `writable` (whether the server started with `--allow-config-write`) and `excluded[]` (dangerous fields declared with their reason); read-only |
 | `PUT /api/config` | governed edit of one catalog field, only with `--allow-config-write` and the `X-Scopegrain-Write-Token` header: `{field, value}` → preview `{mode:"dry-run", current, proposed, digest, changed}` without writing; `{field, value, expectedDigest}` → `{mode:"applied", previous, current, digest, backup, changed}` with CAS 409 `WRITE_CONFLICT`; invalid field/value 400, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
+| `GET /api/global-config` | CLOSED catalog of user-level global onboarding defaults: `path`, `source` (`env`/`xdg`/`default`/`disabled`), `available`, `exists`, `digest` (sha256 of the current bytes; sha256 of empty when missing; `null` when disabled), `writable` (whether the server started with `--allow-global-config-write`), editable fields (`locale`, `hosts`, `methodology`, `preferences.style`, `preferences.model`) with their current value and declared `excluded[]`; never reads or writes a workspace configuration; read-only |
+| `PUT /api/global-config` | governed edit of one global catalog field, only with `--allow-global-config-write` and the `X-Scopegrain-Write-Token` header: `{field, value}` → preview `{mode:"dry-run", current, proposed, digest, changed}` without writing; `{field, value, expectedDigest}` → `{mode:"applied", previous, current, digest, backup, changed}` with CAS 409 `WRITE_CONFLICT`; invalid field/value 400, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID`/`USER_CONFIG_DISABLED`, 422 malformed or oversized global config; a workspace is never modified |
 | `GET /api/data` | CLOSED catalog of editable data fields (fields, per-field mechanism - `digest` or `revision` -, options, closed `task-meta` keys), current context.md state (existence, bytes, digest, bounded content) and `excluded[]` declared with its reason; `writable` reports whether the server started with `--allow-data-write`; read-only |
 | `PUT /api/data` | governed edit of ONE catalog field, only with `--allow-data-write` and the `X-Scopegrain-Write-Token` header: `{field, target?, value}` → preview without writing; with `expectedDigest` (context.md/note) or `expectedRevision` (task) → applies under CAS. 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID`, 400 invalid field/value/body, 409 conflict or stale revision, 422 malformed or oversized context.md |
-| `GET /api/write-token` | the per-startup token the opt-in PUTs require (`{writeToken}`, same value as the `writeToken` field of the startup JSON); without any write opt-in (`--allow-write`, `--allow-config-write`, `--allow-data-write`) → 403 `WRITE_DISABLED` |
+| `GET /api/write-token` | the per-startup token the opt-in PUTs require (`{writeToken}`, same value as the `writeToken` field of the startup JSON); without any write opt-in (`--allow-write`, `--allow-config-write`, `--allow-data-write`, `--allow-global-config-write`) → 403 `WRITE_DISABLED` |
 | `GET /api/rules` | rules index (snapshot, mounted and local overlay): `{id, status, origin, category, activation, enforcement, path}` hydrated from verified bytes; a rule whose meta fails closed lands in `malformed` with its code - it never fabricates a status. The Catalog view's Rules panel renders it and links proposals to the Proposals inbox |
 | `GET /api/verify` | discovered and approved verification commands |
 | `GET /api/vantadb` | VantaDB enrollment status (never spawns binary) |
@@ -378,8 +406,10 @@ filesystem access derives from request input beyond UUID/slug validation.
 ## Non-goals
 
 - No writes beyond the bounded opt-in channels: catalog-document edits
-  (`--allow-write`), safe project-config fields (`--allow-config-write`)
-  and governed project data (`--allow-data-write`); nothing else mutates.
+  (`--allow-write`), safe project-config fields (`--allow-config-write`),
+  governed project data (`--allow-data-write`) and user-level global
+  onboarding defaults (`--allow-global-config-write`, which never touches
+  a workspace); nothing else mutates.
   No recovery actions, ack submission or previews.
 - No authentication, authorization or multi-user isolation. The loopback
   bind is the entire access boundary; the API is not a production host.
@@ -393,7 +423,7 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by default** (loopback-only, no authentication): its only writes are the governed project-configuration and project-data editors in the System view, and only when the API starts with `--allow-config-write` or `--allow-data-write`; catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (100% parity) and a light/dark/system theme.
+The viewer is **read-only by default** (loopback-only, no authentication): its only writes are the governed project-configuration, global user-configuration (onboarding defaults) and project-data editors in the System view, and only when the API starts with `--allow-config-write`, `--allow-global-config-write` or `--allow-data-write`; catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (100% parity) and a light/dark/system theme.
 
 ### What users CAN do across the 19 views
 
@@ -417,7 +447,7 @@ The viewer is **read-only by default** (loopback-only, no authentication): its o
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates and read-only surface usage when the API delivers it. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
-| **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status, approved/discovered verification commands and, with the opt-in API, the governed project-configuration editor (safe fields with preview and confirmation; dangerous fields are listed as non-editable) and the governed project-data editor (owner context.md with a diff, note correction through `supersedes`, task disposition/priority/backlog/metadata; everything previewed, CAS-checked and confirmed, with non-editable surfaces declared). |
+| **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status, approved/discovered verification commands and, with the opt-in API, the governed project-configuration editor (safe fields with preview and confirmation; dangerous fields are listed as non-editable), the governed global user-configuration editor (only onboarding defaults allowed by the contract, never touching workspaces; excluded keys declared) and the governed project-data editor (owner context.md with a diff, note correction through `supersedes`, task disposition/priority/backlog/metadata; everything previewed, CAS-checked and confirmed, with non-editable surfaces declared). |
 
 ### What users CANNOT do from the UI (and the CLI/MCP equivalent)
 

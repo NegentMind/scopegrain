@@ -14,7 +14,7 @@ import {
   VIEWER_BUILD_COMMAND, viewerBuildStatus,
 } from '../src/api/viewer-build.mjs';
 import {
-  bootstrappedMiniCtx, cleanup, fakeIO, makeTempDir, writeFile,
+  bootstrappedMiniCtx, cleanup, fakeIO, makeTempDir, withEnv, writeFile,
 } from './helpers.mjs';
 
 const OLD = new Date('2026-12-05T00:00:00.000Z');
@@ -230,5 +230,50 @@ test('view --allow-data-write emits writeToken and enables the data route', asyn
   } finally {
     if (io.viewServer) await io.viewServer.close().catch(() => {});
     cleanup(dir);
+  }
+});
+
+// The global user-config editor opt-in is wired through the global CLI
+// parser and resolves the user-config path from the environment.
+test('view --allow-global-config-write enables the global config route', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const userDir = makeTempDir('view-global-user');
+  const userCfg = path.join(userDir, 'config.json');
+  const io = fakeIO();
+  try {
+    await withEnv({ SCOPEGRAIN_USER_CONFIG: userCfg }, async () => {
+      assert.equal(await run(
+        ['view', '--project', dir, '--port', '0', '--no-reload',
+          '--allow-global-config-write'], io), 0);
+      const result = JSON.parse(io.out.stdout.at(-1));
+      assert.match(result.writeToken, /^[0-9a-f]{64}$/);
+      const tok = await fetch(`${result.url}api/write-token`);
+      assert.equal(tok.status, 200);
+      assert.equal((await tok.json()).writeToken, result.writeToken);
+      const gc = await fetch(`${result.url}api/global-config`);
+      assert.equal(gc.status, 200);
+      const view = await gc.json();
+      assert.equal(view.globalConfig.writable, true);
+      assert.equal(view.globalConfig.available, true);
+      assert.equal(view.globalConfig.path, userCfg);
+      const put = await fetch(`${result.url}api/global-config`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Scopegrain-Write-Token': result.writeToken,
+        },
+        body: JSON.stringify({ field: 'locale', value: 'es' }),
+      });
+      assert.equal(put.status, 200);
+      const preview = await put.json();
+      assert.equal(preview.mode, 'dry-run');
+      assert.equal(preview.proposed, 'es');
+      assert.equal(fs.existsSync(userCfg), false, 'preview wrote user config');
+      await io.viewServer.close();
+    });
+  } finally {
+    if (io.viewServer) await io.viewServer.close().catch(() => {});
+    cleanup(dir);
+    cleanup(userDir);
   }
 });

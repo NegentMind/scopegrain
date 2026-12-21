@@ -7,7 +7,8 @@ import { viewerBuildStatus } from '../api/viewer-build.mjs';
 
 // Loopback viewer API — read-only unless --allow-write opts in to the
 // bounded catalog-doc edit endpoint or --allow-config-write opts in to the
-// governed project-config editor. The returned server handle keeps the
+// governed project-config editor, --allow-data-write to the project-data
+// editor or --allow-global-config-write to the global user-config editor. The returned server handle keeps the
 // process alive; the operator stops it with Ctrl+C. The live handle is
 // exposed on io.viewServer so embedders/tests can close it explicitly.
 export async function cmdView(flags, io) {
@@ -27,6 +28,12 @@ export async function cmdView(flags, io) {
   // And a third, independent opt-in for the governed project-data editor
   // (context.md, superseding notes, task semantic fields) on PUT /api/data.
   if (flags['--allow-data-write']) options.allowDataWrite = true;
+  // And a fourth, independent opt-in for the governed GLOBAL user-config
+  // editor (onboarding defaults; never a workspace config) on
+  // PUT /api/global-config.
+  if (flags['--allow-global-config-write']) {
+    options.allowGlobalConfigWrite = true;
+  }
   // Per-startup write token (BAJA-1): pinned once per `view` process so
   // supervised worker respawns keep serving the same token to an
   // already-loaded SPA, and emitted in the startup JSON below as
@@ -34,7 +41,8 @@ export async function cmdView(flags, io) {
   // itself fetches it same-origin from GET /api/write-token).
   let writeFields = {};
   if (options.allowWrite === true || options.allowConfigWrite === true
-      || options.allowDataWrite === true) {
+      || options.allowDataWrite === true
+      || options.allowGlobalConfigWrite === true) {
     options.writeToken = randomBytes(32).toString('hex');
     writeFields = { writeToken: options.writeToken };
   }

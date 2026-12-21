@@ -28,9 +28,11 @@ server is optional and loads its dependencies
 (`@modelcontextprotocol/sdk`, `zod`) lazily at startup. The viewer's
 local HTTP API is opt-in: pure `node:http`, bound exclusively to
 loopback and read-only by default (every route is served over GET; the
-only writes are two bounded opt-in PUTs: a catalog document with
-`--allow-write` and safe project-config fields with
-`--allow-config-write`); `viewer/` is a separate package with its own
+only writes are four bounded opt-in PUTs: a catalog document with
+`--allow-write`, safe project-config fields with `--allow-config-write`,
+governed project data with `--allow-data-write` and global user-config
+onboarding defaults with `--allow-global-config-write`, which never
+touches a workspace); `viewer/` is a separate package with its own
 toolchain.
 
 ## Modules
@@ -120,10 +122,11 @@ src/core/locks.mjs        Token-verified locks (acquire/release with {dev,ino})
 src/core/helpers.mjs      Helper script install: JSON-stdio, bounded copy, tamper check
 src/adapters/             Compatible entries towards src/hosts
 src/mcp/server.mjs        Stdio MCP server: reads + bounded journaled mutations
-src/api/server.mjs        Read-only-by-default local JSON API: single loopback; 2 routes admit opt-in PUT (--allow-write / --allow-config-write)
+src/api/server.mjs        Read-only-by-default local JSON API: single loopback; 4 routes admit opt-in PUT (--allow-write / --allow-config-write / --allow-data-write / --allow-global-config-write)
 src/api/queries/index.mjs Query facade with hard caps for the local API (shim: queries.mjs)
 src/core/config-edit.mjs  Governed config editing: closed catalog, CAS by digest, backup and atomic write
-viewer/                   Local viewer (Vite/React/TS/Tailwind/shadcn), separate package; the only write is the opt-in config editor (the API keeps both PUTs)
+src/core/global-config-edit.mjs Governed global user-config editing (onboarding defaults): closed catalog, CAS, backup and atomic write without touching workspaces
+viewer/                   Local viewer (Vite/React/TS/Tailwind/shadcn), separate package; opt-in config/data editors (the API keeps all four PUTs)
 assets/                   Project SVG graphic resources
 ```
 

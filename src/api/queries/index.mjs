@@ -59,6 +59,10 @@ import {
 import {
   applyDataEdit, dataEditCatalog, prepareDataEdit,
 } from '../../core/data-edit.mjs';
+import {
+  applyGlobalConfigEdit, globalConfigEditCatalog,
+  prepareGlobalConfigEdit,
+} from '../../core/global-config-edit.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
 import { surfaceUsageReport } from '../../core/surface-usage.mjs';
@@ -512,10 +516,18 @@ export function createApiQueries(ctx, options = {}) {
   // Data writes are their own opt-in too (view --allow-data-write): the
   // governed context.md/note/task-field editor route exists only then.
   const allowDataWrite = options.allowDataWrite === true;
+  // Global user-config writes are a fourth independent opt-in
+  // (view --allow-global-config-write): onboarding defaults of the user,
+  // never a workspace config.
+  const allowGlobalConfigWrite = options.allowGlobalConfigWrite === true;
+  // Environment used to resolve the global user-config path; injectable
+  // for tests and embedders, process.env by default.
+  const userEnv = options.env ?? process.env;
   // Per-startup write token (BAJA-1), minted by the server layer and
   // handed out same-origin at GET /api/write-token; null when writes
   // are disabled.
-  const writeToken = (allowWrite || allowConfigWrite || allowDataWrite)
+  const writeToken = (allowWrite || allowConfigWrite || allowDataWrite
+    || allowGlobalConfigWrite)
     && typeof options.writeToken === 'string'
     && options.writeToken !== '' ? options.writeToken : null;
   // Surface catalog ({cli, mcp} name lists) handed over by the CLI layer
@@ -2040,10 +2052,11 @@ export function createApiQueries(ctx, options = {}) {
   // write opt-in is on; without it this is the same typed refusal the
   // PUT itself answers.
   function writeTokenHandout() {
-    if (!allowWrite && !allowConfigWrite && !allowDataWrite) {
+    if (!allowWrite && !allowConfigWrite && !allowDataWrite
+        && !allowGlobalConfigWrite) {
       throw err('WRITE_DISABLED',
-        'writes require an opt-in (--allow-write, --allow-config-write or '
-        + '--allow-data-write)');
+        'writes require an opt-in (--allow-write, --allow-config-write, '
+        + '--allow-data-write or --allow-global-config-write)');
     }
     return { writeToken };
   }
@@ -2275,6 +2288,65 @@ export function createApiQueries(ctx, options = {}) {
       field: body.field, target: body.target, value: body.value,
       expectedDigest: body.expectedDigest,
       expectedRevision: body.expectedRevision,
+    });
+  }
+
+  // Governed global user-config editing (f3-global-settings). Same closed
+  // one-PUT envelope as the project config editor, but this channel only
+  // touches the user-level onboarding defaults (~/.config/scopegrain or
+  // SCOPEGRAIN_USER_CONFIG): workspace config files are never read or
+  // written here. The catalog, validators and atomic CAS write live in
+  // core/global-config-edit.mjs.
+  const GLOBAL_CONFIG_WRITE_KEYS = new Set(
+    ['field', 'value', 'expectedDigest']);
+
+  function globalConfigState() {
+    const view = globalConfigEditCatalog(userEnv);
+    return {
+      globalConfig: { ...view, writable: allowGlobalConfigWrite },
+    };
+  }
+
+  function globalConfigWrite(body) {
+    if (!allowGlobalConfigWrite) {
+      throw err('WRITE_DISABLED',
+        'global config writes require the opt-in '
+        + '(view --allow-global-config-write)');
+    }
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      throw err('INVALID_BODY',
+        'global config write requires a JSON object');
+    }
+    for (const key of Object.keys(body)) {
+      if (!GLOBAL_CONFIG_WRITE_KEYS.has(key)) {
+        throw err('INVALID_BODY',
+          `global config write has unknown key '${key}'`);
+      }
+    }
+    if (!Object.hasOwn(body, 'field') || !Object.hasOwn(body, 'value')) {
+      throw err('INVALID_BODY',
+        'global config write requires field and value');
+    }
+    if (body.expectedDigest === undefined) {
+      return {
+        ...prepareGlobalConfigEdit(
+          { field: body.field, value: body.value }, { env: userEnv }),
+        writable: true,
+      };
+    }
+    if (typeof body.expectedDigest !== 'string') {
+      throw err('INVALID_BODY',
+        'expectedDigest must be a sha256 hex digest');
+    }
+    const stateAbs = resolveInside(
+      ctx.projectRoot, ctx.config.paths.state, 'paths.state');
+    return applyGlobalConfigEdit({
+      field: body.field, value: body.value,
+      expectedDigest: body.expectedDigest,
+    }, {
+      env: userEnv,
+      backupDir: path.join(stateAbs, 'global-config-backups'),
+      backupBase: ctx.projectRoot,
     });
   }
 
@@ -2572,6 +2644,7 @@ export function createApiQueries(ctx, options = {}) {
     sessions, session, approvals, approval, catalog, catalogDoc,
     catalogDocWrite, config: configState, configWrite,
     data: dataState, dataWrite,
+    globalConfig: globalConfigState, globalConfigWrite,
     writeToken: writeTokenHandout, verifyCommands,
     vantadb, workflow, checklists, constitution, activeTask,
     graphFiles, rulesIndex, linkSuggestions, repo,

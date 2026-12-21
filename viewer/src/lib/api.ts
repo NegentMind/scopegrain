@@ -1,9 +1,10 @@
 // Typed client for the Scopegrain JSON API (src/api/server.mjs):
 // the viewer is read-only except for the governed project-config editor
 // (PUT /api/config, only when the server was started with
-// --allow-config-write) and the governed project-data editor
-// (PUT /api/data, only with --allow-data-write); the catalog PUT is not
-// used here.
+// --allow-config-write), the governed project-data editor
+// (PUT /api/data, only with --allow-data-write) and the governed global
+// user-config editor (PUT /api/global-config, only with
+// --allow-global-config-write); the catalog PUT is not used here.
 // Every payload shape mirrors the endpoint contract; error bodies are
 // {error:{code,message}} and surface as ApiError instances.
 
@@ -1454,6 +1455,38 @@ export const api = {
       },
       body: JSON.stringify({ field, value, expectedDigest }),
     }),
+  // Governed global user-config editor (f3-global-settings). Same closed
+  // preview-then-CAS shape as the project-config editor, but the channel
+  // only edits the user's global onboarding defaults and never a
+  // workspace config.
+  globalConfig: () => request<GlobalConfigResponse>('/api/global-config'),
+  globalConfigPreview: (
+    field: string,
+    value: GlobalConfigValue,
+    writeToken: string,
+  ) =>
+    request<GlobalConfigEditPreview>('/api/global-config', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': writeToken,
+      },
+      body: JSON.stringify({ field, value }),
+    }),
+  globalConfigApply: (
+    field: string,
+    value: GlobalConfigValue,
+    expectedDigest: string,
+    writeToken: string,
+  ) =>
+    request<GlobalConfigEditApplied>('/api/global-config', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': writeToken,
+      },
+      body: JSON.stringify({ field, value, expectedDigest }),
+    }),
   // Governed project-data editor (f3-project-data-edit): the same closed
   // body, preview-then-CAS shape. The CAS token is expectedDigest
   // (context.md, superseding note) or expectedRevision (task fields);
@@ -1829,6 +1862,57 @@ export interface ConfigEditApplied {
 }
 
 export interface WriteTokenResponse { writeToken: string }
+
+// --- Governed global user-config editor (f3-global-settings) -------------
+export type GlobalConfigFieldKind = 'enum' | 'list' | 'text';
+export type GlobalConfigValue = string | string[] | null;
+
+export interface GlobalConfigField {
+  id: string;
+  kind: GlobalConfigFieldKind;
+  options?: string[];
+  value: GlobalConfigValue;
+}
+
+export interface GlobalConfigResponse {
+  globalConfig: {
+    path: string | null;
+    source: string;
+    available: boolean;
+    exists: boolean;
+    digest: string | null;
+    writable: boolean;
+    fields: GlobalConfigField[];
+    excluded: ConfigExcluded[];
+  };
+}
+
+export interface GlobalConfigEditPreview {
+  mode: 'dry-run';
+  path: string;
+  source?: string;
+  exists?: boolean;
+  field: string;
+  current: GlobalConfigValue;
+  proposed: GlobalConfigValue;
+  value: GlobalConfigValue;
+  changed: boolean;
+  digest: string;
+  writable?: boolean;
+}
+
+export interface GlobalConfigEditApplied {
+  mode: 'applied';
+  path: string;
+  field: string;
+  previous: GlobalConfigValue;
+  current: GlobalConfigValue;
+  value: GlobalConfigValue;
+  changed: boolean;
+  digest: string;
+  backup: string | null;
+  exists?: boolean;
+}
 
 // --- Governed project-data editor (f3-project-data-edit) -----------------
 export type DataFieldKind =

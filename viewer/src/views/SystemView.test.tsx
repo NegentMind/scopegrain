@@ -21,6 +21,15 @@ describe('SystemView malformed surfacing', () => {
         writable: false, fields: [], excluded: [],
       },
     });
+    // Same for the global user-config section (covered in
+    // GlobalConfigEditor.test.tsx).
+    vi.spyOn(api, 'globalConfig').mockResolvedValue({
+      globalConfig: {
+        path: '~/.config/scopegrain/config.json', source: 'default',
+        available: true, exists: false, digest: 'b'.repeat(64),
+        writable: false, fields: [], excluded: [],
+      },
+    });
   });
 
   afterEach(() => {
@@ -181,6 +190,7 @@ describe('SystemView malformed surfacing', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('For the human operator')).toBeInTheDocument();
     expect(screen.getByText('Lifecycle')).toBeInTheDocument();
+    expect(screen.getByText('Global configuration')).toBeInTheDocument();
     expect(screen.getByText('Verified commands')).toBeInTheDocument();
     expect(
       screen.getByText('No verified commands registered.'),

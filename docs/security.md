@@ -117,6 +117,16 @@ alcance probado y las limitaciones se registran en
   la suplantada. Estado/ciclo de vida, evidencia, revision, contrato,
   journal, workspace, identidad, reglas activas y cualquier borrado quedan
   fuera del catalogo y declarados en la respuesta.
+- **Escritura gobernada de la configuracion global del usuario (opt-in):**
+  con `--allow-global-config-write` y el token por arranque, la API edita
+  UN campo de un catalogo cerrado de defaults de onboarding en
+  `~/.config/scopegrain/config.json` (o `$XDG_CONFIG_HOME` /
+  `SCOPEGRAIN_USER_CONFIG`), validado con `validateUserConfig`, con CAS por
+  sha256 (bytes vacios si no existe), lock verificado, respaldo y rename
+  atomico; nunca lee ni escribe la configuracion de un workspace ni ofrece
+  JSON libre. `versioning`, `analytics.projects`, `schemaVersion` y claves
+  ajenas al contrato quedan excluidas y declaradas; `SCOPEGRAIN_USER_CONFIG=
+  none` la desactiva.
 - **Continuidad:** planes con dependencias validadas, artefactos inmutables
   y sesiones con CAS y limite de operaciones registradas. Estos mecanismos
   no cuentan llamadas que el anfitrion omita registrar.

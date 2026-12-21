@@ -5,14 +5,17 @@
 // - node:http only, no dependencies, no auth beyond the loopback bind. It
 //   is a local convenience for the viewer, never a production host: do
 //   not expose the port.
-// - Read-only by default. Three bounded, CAS-checked writes exist only
+// - Read-only by default. Four bounded, CAS-checked writes exist only
 //   behind explicit opt-ins: PUT /api/catalog/:kind/:id (a catalog document
 //   edit) with `allowWrite: true` (`view --allow-write`), PUT /api/config
 //   (a governed project-config field edit from a closed catalog) with
-//   `allowConfigWrite: true` (`view --allow-config-write`), and PUT /api/data
+//   `allowConfigWrite: true` (`view --allow-config-write`), PUT /api/data
 //   (a governed project-data edit from a closed catalog: owner context.md,
 //   superseding notes, task semantic fields) with `allowDataWrite: true`
-//   (`view --allow-data-write`); every other
+//   (`view --allow-data-write`), and PUT /api/global-config (the governed
+//   global user-config onboarding defaults; never a workspace config) with
+//   `allowGlobalConfigWrite: true` (`view --allow-global-config-write`);
+//   every other
 //   method stays 405. When writes are enabled the PUT also requires the
 //   per-startup write token in the
 //   `X-Scopegrain-Write-Token` header (BAJA-1, audit 425): a random token
@@ -168,6 +171,10 @@ export const ROUTES = [
     handler: (q) => q.data(),
     put: (q, _url, _p, body) => q.dataWrite(body),
     writeOptIn: 'allowDataWrite' },
+  { pattern: ['api', 'global-config'], query: [],
+    handler: (q) => q.globalConfig(),
+    put: (q, _url, _p, body) => q.globalConfigWrite(body),
+    writeOptIn: 'allowGlobalConfigWrite' },
   { pattern: ['api', 'workspace'], query: [],
     handler: (q) => q.workspace() },
   { pattern: ['api', 'tasks'], query: ['limit', 'offset', 'order'],
@@ -302,7 +309,9 @@ function matchRoute(segments) {
 function statusFor(code) {
   if (typeof code !== 'string') return 500;
   if (code === 'NOT_FOUND' || code.endsWith('_NOT_FOUND')) return 404;
-  if (code === 'SCOPE_DENIED' || code === 'WRITE_DISABLED') return 403;
+  if (code === 'SCOPE_DENIED' || code === 'WRITE_DISABLED'
+      || code === 'USER_CONFIG_DISABLED') return 403;
+  if (code === 'USER_CONFIG_INVALID') return 400;
   if (code === 'WORKSPACE_STALE' || code === 'REVISION_MISMATCH'
       || code === 'BACKLOG_CREATION_FROZEN' || code.endsWith('_CONFLICT')) {
     return 409;
@@ -430,8 +439,10 @@ export function createApiHandler(options) {
   const allowWrite = options.allowWrite === true;
   const allowConfigWrite = options.allowConfigWrite === true;
   const allowDataWrite = options.allowDataWrite === true;
+  const allowGlobalConfigWrite = options.allowGlobalConfigWrite === true;
   const writeToken = resolveWriteToken(options,
-    allowWrite || allowConfigWrite || allowDataWrite);
+    allowWrite || allowConfigWrite || allowDataWrite
+      || allowGlobalConfigWrite);
   // One opt-in descriptor per write route: which flag enables it and whether
   // this server was started with it (`writeOptIn` defaults to allowWrite,
   // the catalog channel).
@@ -440,10 +451,14 @@ export function createApiHandler(options) {
     allowConfigWrite: { enabled: allowConfigWrite,
       flag: '--allow-config-write' },
     allowDataWrite: { enabled: allowDataWrite, flag: '--allow-data-write' },
+    allowGlobalConfigWrite: { enabled: allowGlobalConfigWrite,
+      flag: '--allow-global-config-write' },
   };
   const optInFor = (route) => optIns[route.writeOptIn ?? 'allowWrite'];
   const queries = createApiQueries(ctx, {
-    allowWrite, allowConfigWrite, allowDataWrite, writeToken,
+    allowWrite, allowConfigWrite, allowDataWrite, allowGlobalConfigWrite,
+    writeToken,
+    env: options.env,
     reloadMode: options.reloadMode ?? 'manual',
     // Surface catalog ({cli, mcp} name lists) assembled by the CLI: core
     // must not import the CLI/MCP, so /api/metrics only mirrors
@@ -507,8 +522,9 @@ export function createApiHandler(options) {
         // structured 403 rather than the generic 405 so the caller can
         // tell "disabled capability" from "no such method". Each route
         // names its own opt-in (`writeOptIn`); the catalog channel uses
-        // --allow-write, the config channel --allow-config-write and the
-        // data channel --allow-data-write.
+        // --allow-write, the config channel --allow-config-write, the
+        // data channel --allow-data-write and the global user-config
+        // channel --allow-global-config-write.
         const optIn = optInFor(matched.route);
         if (!optIn.enabled) {
           req.resume();
@@ -628,7 +644,8 @@ export function createApiServer(options = {}) {
     resolvedOptions,
     resolvedOptions.allowWrite === true
       || resolvedOptions.allowConfigWrite === true
-      || resolvedOptions.allowDataWrite === true);
+      || resolvedOptions.allowDataWrite === true
+      || resolvedOptions.allowGlobalConfigWrite === true);
   if (writeToken !== null) resolvedOptions.writeToken = writeToken;
   const handler = createApiHandler(resolvedOptions);
   const server = http.createServer(handler);

@@ -23,9 +23,12 @@ global opcional de onboarding en `~/.config/scopegrain/config.json` mediante
 opcional y carga sus dependencias (`@modelcontextprotocol/sdk`, `zod`) de
 forma perezosa al arrancar. La API HTTP local del visor es opt-in:
 `node:http` puro, bind exclusivo a loopback y solo lectura por defecto
-(toda ruta se sirve por GET; las unicas escrituras son dos PUT opt-in
-acotados: un documento de catalogo con `--allow-write` y campos seguros de
-la configuracion del proyecto con `--allow-config-write`);
+(toda ruta se sirve por GET; las unicas escrituras son cuatro PUT opt-in
+acotados: un documento de catalogo con `--allow-write`, campos seguros de
+la configuracion del proyecto con `--allow-config-write`, datos gobernados
+del proyecto con `--allow-data-write` y defaults de onboarding de la
+configuracion global del usuario con `--allow-global-config-write`, que
+nunca toca un workspace);
 `viewer/` es un paquete separado con toolchain propio.
 
 ## Modulos
@@ -117,10 +120,11 @@ src/core/identifiers.mjs  Validador unificado de ids (slugs + reservados Windows
 src/core/locks.mjs        Locks verificados por token (acquire/release con {dev,ino})
 src/core/helpers.mjs      Instalacion de helper scripts: JSON-stdio, copia acotada, tamper check
 src/mcp/server.mjs        Servidor MCP stdio: lectura + mutaciones journaled acotadas
-src/api/server.mjs        API JSON local read-only por defecto: loopback unico; 2 rutas admiten PUT opt-in (--allow-write / --allow-config-write)
+src/api/server.mjs        API JSON local read-only por defecto: loopback unico; 4 rutas admiten PUT opt-in (--allow-write / --allow-config-write / --allow-data-write / --allow-global-config-write)
 src/api/queries/index.mjs Fachada de consulta con cotas duras para la API local (shim: queries.mjs)
 src/core/config-edit.mjs  Edicion gobernada de la configuracion: catalogo cerrado, CAS por digest, respaldo y escritura atomica
-viewer/                   Visor local (Vite/React/TS/Tailwind/shadcn), paquete aparte; unica escritura opt-in: el editor de configuracion (la API conserva ambos PUT)
+src/core/global-config-edit.mjs Edicion gobernada de la configuracion global del usuario (defaults de onboarding): catalogo cerrado, CAS, respaldo y escritura atomica sin tocar workspaces
+viewer/                   Visor local (Vite/React/TS/Tailwind/shadcn), paquete aparte; editores opt-in de config/datos (la API conserva los 4 PUT)
 assets/                   Recursos graficos SVG del proyecto
 ```
 

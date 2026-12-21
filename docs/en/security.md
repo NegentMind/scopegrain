@@ -118,6 +118,16 @@ not amount to a security certification.
   keeps the superseded note's classification. State/lifecycle, evidence,
   review, contract, journal, workspace, identity, active rules and any
   deletion stay outside the catalog and are declared in the response.
+- **Governed global user-configuration write (opt-in):** with
+  `--allow-global-config-write` and the per-startup token, the API edits
+  ONE field of a closed catalog of onboarding defaults in
+  `~/.config/scopegrain/config.json` (or `$XDG_CONFIG_HOME` /
+  `SCOPEGRAIN_USER_CONFIG`), validated with `validateUserConfig`, with CAS
+  on sha256 (empty bytes when missing), a verified lock, backup and atomic
+  rename; it never reads or writes a workspace configuration and offers no
+  free-form JSON. `versioning`, `analytics.projects`, `schemaVersion` and
+  keys outside the contract stay excluded and declared;
+  `SCOPEGRAIN_USER_CONFIG=none` disables it.
 - **Continuity:** plans with validated dependencies, immutable
   artifacts and sessions with CAS and a registered-operations limit.
   These mechanisms do not count calls the host omits to register.

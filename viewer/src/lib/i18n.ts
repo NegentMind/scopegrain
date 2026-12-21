@@ -528,6 +528,32 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.configBackup': 'backup',
     'system.configExcluded':
       'Not editable here (dangerous or derived fields)',
+    'system.globalConfig': 'Global configuration',
+    'system.globalConfigDesc':
+      'Onboarding defaults of the user global config (~/.config/scopegrain '
+      + 'or SCOPEGRAIN_USER_CONFIG). Every change is previewed, validated '
+      + 'against the user-config contract and applied explicitly; project '
+      + 'workspaces are never overwritten. There is no free-form JSON editor.',
+    'system.globalConfigUnavailable': 'Global configuration is not available.',
+    'system.globalConfigUnavailableHint':
+      'This machine disables the global user config (SCOPEGRAIN_USER_CONFIG); '
+      + 'fields are shown read-only.',
+    'system.globalConfigDisabledHint':
+      'The API was started without the global-config write opt-in. Start the viewer with',
+    'system.globalConfigDisabledPath': '(disabled)',
+    'system.globalConfigIsolation':
+      'Only user-level onboarding defaults are edited here; project workspace '
+      + 'configs are never read or overwritten.',
+    'system.globalConfigLocale': 'Language',
+    'system.globalConfigHosts': 'Hosts',
+    'system.globalConfigMethodology': 'Methodology',
+    'system.globalConfigStyle': 'Style preference',
+    'system.globalConfigModel': 'Model preference',
+    'system.globalConfigUnset': 'not set',
+    'system.globalConfigConfirm':
+      'Apply this change to the global user config?',
+    'system.globalConfigExcluded':
+      'Not editable here (not global onboarding defaults)',
     'data.title': 'Project data',
     'data.desc':
       'Edit the owner context file, correct notes by superseding them and '
@@ -1518,6 +1544,33 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.configBackup': 'respaldo',
     'system.configExcluded':
       'No editable aquí (campos peligrosos o derivados)',
+    'system.globalConfig': 'Configuración global',
+    'system.globalConfigDesc':
+      'Defaults de onboarding del usuario en la configuración global '
+      + '(~/.config/scopegrain o SCOPEGRAIN_USER_CONFIG). Cada cambio se '
+      + 'previsualiza, se valida contra el contrato de configuración de '
+      + 'usuario y se aplica de forma explícita; los workspaces del proyecto '
+      + 'nunca se sobrescriben. No hay editor libre de JSON.',
+    'system.globalConfigUnavailable': 'La configuración global no está disponible.',
+    'system.globalConfigUnavailableHint':
+      'Esta máquina deshabilita la configuración global del usuario '
+      + '(SCOPEGRAIN_USER_CONFIG); los campos se muestran de solo lectura.',
+    'system.globalConfigDisabledHint':
+      'La API arrancó sin el opt-in de escritura de configuración global. Inicia el visor con',
+    'system.globalConfigDisabledPath': '(deshabilitada)',
+    'system.globalConfigIsolation':
+      'Aquí solo se editan los defaults de onboarding del usuario; las '
+      + 'configuraciones de workspace del proyecto nunca se leen ni se sobrescriben.',
+    'system.globalConfigLocale': 'Idioma',
+    'system.globalConfigHosts': 'Hosts',
+    'system.globalConfigMethodology': 'Metodología',
+    'system.globalConfigStyle': 'Preferencia de estilo',
+    'system.globalConfigModel': 'Preferencia de modelo',
+    'system.globalConfigUnset': 'sin definir',
+    'system.globalConfigConfirm':
+      '¿Aplicar este cambio a la configuración global del usuario?',
+    'system.globalConfigExcluded':
+      'No editable aquí (no son defaults de onboarding globales)',
     'data.title': 'Datos del proyecto',
     'data.desc':
       'Edita el fichero de contexto del owner, corrige notas creando una que '

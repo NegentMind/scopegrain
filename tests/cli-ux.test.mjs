@@ -144,6 +144,8 @@ test('mutating verbs without --project show the ancestor-bound root (SEC-06)', a
   assert.equal(isMutatingCommand('view', { '--allow-write': true }), true);
   assert.equal(isMutatingCommand('view', { '--allow-config-write': true }), true);
   assert.equal(isMutatingCommand('view', { '--allow-data-write': true }), true);
+  assert.equal(isMutatingCommand(
+    'view', { '--allow-global-config-write': true }), true);
   assert.equal(isMutatingCommand('task list', {}), false);
   assert.equal(isMutatingCommand('context', {}), false);
   assert.equal(isMutatingCommand('config set', { '--apply': true }), false);

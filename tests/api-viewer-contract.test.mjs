@@ -134,9 +134,12 @@ const SERVER_ONLY_ROUTES = new Set([
   'api/catalog/:kind/:id',
 ]);
 // The viewer write surfaces: closed-body, preview-then-CAS edits of the
-// project config (f3-project-settings) and of project data
-// (f3-project-data-edit) -- never a free-form document write.
-const VIEWER_WRITE_ROUTES = new Set(['api/config', 'api/data']);
+// project config (f3-project-settings), of the global user config
+// (f3-global-settings) and of project data (f3-project-data-edit) --
+// never a free-form document write.
+const VIEWER_WRITE_ROUTES = new Set([
+  'api/config', 'api/global-config', 'api/data',
+]);
 
 test('every served route has a client and PUT routes have a PUT client', () => {
   const { calls, routes } = loadContract();
@@ -163,11 +166,11 @@ test('every served route has a client and PUT routes have a PUT client', () => {
     assert.ok(VIEWER_WRITE_ROUTES.has(route.pattern.join('/')),
       `viewer PUTs ${call.raw}, outside the governed config editor`);
   }
-  // Hard invariant of the viewer: the only PUTs are the config and data
-  // editors.
+  // Hard invariant of the viewer: the only PUTs are the config, global
+  // config and data editors.
   assert.deepEqual(
     [...new Set(calls.filter((c) => c.put).map((c) => c.raw))],
-    ['/api/config', '/api/data']);
+    ['/api/config', '/api/global-config', '/api/data']);
 });
 
 async function serve(dir) {

@@ -198,7 +198,7 @@ superficie de comandos — solo los verbos siguientes.
 | Chequeo de salud | `doctor` | Diagnostica configuracion, archivos generados, journal, stores, hooks, deps MCP, artefactos de usuario e integraciones — solo lectura, nunca repara en silencio |
 | Reinvestigacion | `investigate --diff` | Compara la evidencia actual del proyecto con las decisiones de descubrimiento registradas y reporta que cambio |
 | Estructura del codigo | `structure status` / `refresh` | Comprueba frescura stat-only o reconstruye el indice estructural solo si esta obsoleto (`context` sigue siendo solo lectura) |
-| Panel | `view` | Lanza el dashboard web local (<!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> vistas, ES/EN); de solo lectura por defecto — su única escritura es el editor de configuración opt-in de la vista Sistema (`--allow-config-write`), y los recursos del catálogo se editan desde la CLI |
+| Panel | `view` | Lanza el dashboard web local (<!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> vistas, ES/EN); de solo lectura por defecto — sus escrituras opt-in son los editores gobernados de configuración del proyecto, configuración global del usuario (solo defaults de onboarding, nunca un workspace) y datos del proyecto en la vista Sistema (`--allow-config-write`, `--allow-global-config-write`, `--allow-data-write`), y los recursos del catálogo se editan desde la CLI |
 | Verificacion | `verify approve` + `verify run` | Pone un comando de verificacion en lista blanca y luego ejecuta solo comandos aprobados con salida acotada |
 | Decisiones | `approval answer` | Resuelve aprobaciones humanas pendientes |
 | Intake de solicitudes | `intake.mode` en `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — clasifica cada solicitud y persiste un registro; edita la clave `"intake"` directamente (no es pregunta del asistente ni llega por `--answers`) |
@@ -233,7 +233,10 @@ Todo lo demas es maquinaria del agente. Limites que conviene conocer:
   leen, no lo editan.
 - El visor es de solo lectura por defecto; su única escritura es el editor
   gobernado de configuración, opt-in (la API conserva dos PUT opt-in: catálogo
-  tras `--allow-write` y campos de configuración tras `--allow-config-write`).
+  tras `--allow-write`, campos de configuración del proyecto tras
+  `--allow-config-write`, datos del proyecto tras `--allow-data-write` y
+  defaults de onboarding globales del usuario tras
+  `--allow-global-config-write`, que nunca tocan un workspace).
   Las mutaciones de catálogo pasan por la CLI, y el resto por la CLI o las
   tools MCP bajo los gates del workflow.
 

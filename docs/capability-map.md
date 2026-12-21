@@ -21,8 +21,8 @@ ejecución).
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 200 subcomandos registrados en 49 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 56 tools `scopegrain_*`: 34 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 16 de escritura (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 45 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 3 endpoints admiten PUT solo con el opt-in `--allow-write` o `--allow-config-write` |
-| Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editor de config opt-in, humano |
+| API local `src/api/server.mjs` | 46 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 4 endpoints admiten PUT solo con el opt-in `--allow-write`, `--allow-config-write`, `--allow-data-write` o `--allow-global-config-write` |
+| Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |
 | Catálogo `resources/manifest.json` | 507 entradas + 37 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -253,18 +253,19 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — <!-- GENERATED:api-route-count -->45<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->3 endpoints admiten PUT opt-in<!-- /GENERATED:api-write-note -->)
+## 4. API local — <!-- GENERATED:api-route-count -->46<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->4 endpoints admiten PUT opt-in<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
-`/api/health` · `config` · `data` · `workspace` · `tasks` · `tasks/link-suggest` ·
-`tasks/:id` · `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
-`plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
-`artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` ·
-`journal/operations/:id/events/:eventId/snapshot` · `journal/pending` · `captures` ·
-`notes` · `memory` · `checklists` · `constitution` · `active-task` · `goals` · `goals/:id` ·
-`metrics` · `reports` · `reports/:name` · `sessions` · `sessions/:id` · `approvals` ·
-`approvals/:id` · `catalog` · `catalog/:kind/:id` · `write-token` · `verify` · `vantadb` ·
-`workflow` · `repo` · `graph/files` · `rules`
+`/api/health` · `config` · `data` · `global-config` · `workspace` · `tasks` ·
+`tasks/link-suggest` · `tasks/:id` · `tasks/:id/doc` · `plans` · `plan-docs` ·
+`plan-docs/:name` · `plans/:key` · `plans/:key/status` · `artifact-docs` ·
+`artifact-docs/:kind/:name` · `artifacts` · `artifacts/:kind/:id` · `journal/operations` ·
+`journal/operations/:id` · `journal/operations/:id/events/:eventId/snapshot` ·
+`journal/pending` · `captures` · `notes` · `memory` · `checklists` · `constitution` ·
+`active-task` · `goals` · `goals/:id` · `metrics` · `reports` · `reports/:name` ·
+`sessions` · `sessions/:id` · `approvals` · `approvals/:id` · `catalog` ·
+`catalog/:kind/:id` · `write-token` · `verify` · `vantadb` · `workflow` · `repo` ·
+`graph/files` · `rules`
 <!-- /GENERATED:api-route-list -->
 
 Seguridad: loopback únicamente, anti-DNS-rebinding (Host/Origin),
