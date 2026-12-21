@@ -366,9 +366,9 @@ export const COMMAND_SPECS = {
     usage: 'task check-action --project PATH ID ACTION',
   },
   'task suggest': {
-    flags: ['--project', '--config', '--limit', '--record', '--skills',
-      '--phase', '--apply'], pos: 1,
-    usage: 'task suggest --project PATH ID|SLUG [--limit N] [--record --skills a,b [--phase STATE] [--apply]]  (suggestive by default — --record requires an explicit --skills selection)',
+    flags: ['--project', '--config', '--limit', '--action', '--record',
+      '--agent', '--skills', '--phase', '--apply'], pos: 1,
+    usage: 'task suggest --project PATH ID|SLUG [--limit N] [--action A] [--record [--agent ID] [--skills a,b] [--phase STATE] [--apply]]  (suggestive by default - --record requires an explicit --agent and/or --skills selection)',
   },
   'task gate': {
     flags: ['--project', '--config', '--path', '--host'], pos: 2,

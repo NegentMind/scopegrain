@@ -92,6 +92,9 @@ tareas y recuperación cuando algo queda a medias.
   registrada por pieza (adaptado / verbatim justificado / excluido), bloque
   de adaptación neutral a roles y reglas de Scopegrain y validación del
   catálogo.
+- [Selección de agente y skills por acción](action-selection.md) - mapa
+  cerrado acción→agente/skills (incluye `plan` y `task-file`), inferencia
+  determinista, registro CAS explícito y dogfood de `f5-selection`.
 - [MCPs del proyecto](mcp.md) — servidor propio con perfiles, MCPs externos
   declarados por el owner y diagnóstico sin auto-instalar.
 - [Rules legacy → actuales](legacy-rules-mapping.md) — mapeo de las 14 rules

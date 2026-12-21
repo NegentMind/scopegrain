@@ -577,13 +577,18 @@ export async function cmdTask(sub, positional, flags, io) {
   }
   if (sub === 'suggest') {
     const { resolveTaskRef } = await import('../core/active.mjs');
-    const { suggestCapabilities, planSkillRecord } =
+    const { suggestCapabilities, suggestActionSelection, planSelectionRecord } =
       await import('../core/task-suggest.mjs');
     const task = resolveTaskRef(ctx, positional[0]);
-    const result = suggestCapabilities(ctx, task, {
-      limit: flags['--limit'] === undefined ? 5
-        : decimalInt(flags['--limit'], '--limit'),
-    });
+    const action = flags['--action'] === undefined
+      ? null : String(flags['--action']);
+    const result = {
+      ...suggestCapabilities(ctx, task, {
+        limit: flags['--limit'] === undefined ? 5
+          : decimalInt(flags['--limit'], '--limit'),
+      }),
+      selection: suggestActionSelection(ctx, task, { action }),
+    };
     if (flags['--record'] !== true) {
       if (flags['--apply']) {
         throw err('INVALID_ARGS',
@@ -591,19 +596,21 @@ export async function cmdTask(sub, positional, flags, io) {
       }
       return result;
     }
-    // Persistence route: an explicit --skills selection is mandatory —
-    // a heuristic ranking never self-records. Preview by default, CAS
-    // write through updateTaskMeta on --apply.
-    if (flags['--skills'] === undefined) {
+    // Persistence route: an explicit --agent and/or --skills selection is
+    // mandatory - a heuristic ranking never self-records. Preview by
+    // default, CAS write through updateTaskMeta on --apply.
+    if (flags['--skills'] === undefined && flags['--agent'] === undefined) {
       throw err('INVALID_ARGS',
-        'task suggest --record requires --skills a,b — an explicit '
-        + 'selection; the heuristic never self-records');
+        'task suggest --record requires --skills a,b and/or --agent ID - '
+        + 'an explicit selection; the heuristic never self-records');
     }
-    const skillIds = flags['--skills'].split(',')
-      .map((s) => s.trim()).filter((s) => s !== '');
-    const planned = planSkillRecord(ctx, task, {
-      skillIds,
-      phase: flags['--phase'],
+    const skillIds = flags['--skills'] === undefined ? undefined
+      : String(flags['--skills']).split(',')
+        .map((s) => s.trim()).filter((s) => s !== '');
+    const agentId = flags['--agent'] === undefined ? undefined
+      : String(flags['--agent']).trim();
+    const planned = planSelectionRecord(ctx, task, {
+      action, agentId, skillIds, phase: flags['--phase'],
     });
     const metaInput = {
       id: task.id,

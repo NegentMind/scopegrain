@@ -1270,8 +1270,8 @@ idempotent: identical content does not rewrite the file.
 ### task suggest
 
 ```text
-scopegrain task suggest --project PATH ID|SLUG [--limit N]
-scopegrain task suggest --project PATH ID|SLUG --record --skills a,b [--phase STATE] [--apply]
+scopegrain task suggest --project PATH ID|SLUG [--limit N] [--action A]
+scopegrain task suggest --project PATH ID|SLUG [--action A] --record [--agent ID] [--skills a,b] [--phase STATE] [--apply]
 ```
 
 Suggestive task-type -> capability heuristic (`scopegrain_task_suggest`
@@ -1284,14 +1284,28 @@ candidate's `tier`. Skills already declared on `task.skills` are excluded
 and echoed under `declared`. By default it is read-only: it never writes
 `task.skills` or injects into packets — declaration stays explicit.
 
-The `--record` persistence route requires `--skills` with an explicit
-selection (the heuristic never self-records) and writes through
-`task meta` in a single CAS mutation: the union of `task.skills` plus an
-auditable `SKILLS_CARGADAS[<phase>]` note carrying the per-skill
-justification (`heuristic: <reasons>` when the ranking scored it, an
-honest `manual-selection` marker otherwise). `--phase` is a lifecycle
-state of policy/workflow.json; it defaults to the task's current state.
-Previews by default; `--apply` persists.
+The same response includes `selection`: the closed action→agent+personalized
+skills map (`plan`, `task-file`, `implement`, `debug`, `review`, `research`,
+`security`, `test`, `docs`, `release`, `performance`, `frontend`,
+`migration`, `integration`, `ops`). The action is inferred from task
+metadata or forced with `--action`; `selection` declares `action`,
+`actionSource` (`inferred`/`explicit`/`fallback`), `matchedSignals`,
+`agent`, `skills` (with `tier` and `reasons: ["action:<action>"]`),
+`missing`, and declared metadata (`declaredAgent`/`declaredSkills`). See
+[selection by action](action-selection.md). `--limit` only bounds the
+heuristic skill ranking; the action map is fixed.
+
+The `--record` persistence route requires an explicit selection
+(`--agent ID` and/or `--skills a,b`; the heuristic never self-records) and
+writes through `task meta` in a single CAS mutation: sets `agentRole` when
+`--agent` is given, unions `task.skills` when `--skills` is given, and adds
+auditable notes `SKILLS_CARGADAS[<phase>]` (per-skill justification:
+`action:<action>` from the map, `heuristic: <reasons>` from the ranking, or
+`manual-selection`) and `AGENTE_SELECCIONADO[<phase>]` (action mapping or
+`manual-selection` when it differs). Unknown agent or skills fail with
+`INVALID_ARGS`. `--phase` is a lifecycle state of policy/workflow.json; it
+defaults to the task's current state. Previews by default; `--apply`
+persists.
 
 ### task repair
 

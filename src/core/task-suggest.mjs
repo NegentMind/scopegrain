@@ -294,7 +294,378 @@ export function suggestCapabilities(ctx, task, options = {}) {
   };
 }
 
-// Lifecycle states of policy/workflow.json — the canonical machine is
+// Closed action -> canonical agent + personalized skills map (f5-selection).
+// Actions cover plan and task-file design explicitly. Targets must exist in
+// the catalog; suggestActionSelection reports any target missing from the
+// current workspace snapshot instead of fabricating it. The map is data, not
+// dispatch: nothing is written or executed by reading it.
+export const ACTION_SELECTION_MAP = Object.freeze({
+  plan: Object.freeze({
+    agent: 'architect',
+    skills: Object.freeze([
+      'planning-and-task-breakdown', 'writing-plans',
+      'spec-driven-development', 'discernment-nudge',
+    ]),
+    signals: Object.freeze([
+      'plan', 'planning', 'backlog', 'roadmap', 'planificar',
+      'planificacion', 'planes', 'plan de ejecucion', 'execution plan',
+    ]),
+  }),
+  'task-file': Object.freeze({
+    agent: 'requirements-analyst',
+    skills: Object.freeze([
+      'clarify-intent', 'writing-plans', 'discernment-nudge',
+    ]),
+    signals: Object.freeze([
+      'task file', 'task files', 'task-file', 'taskfile', 'ficha de tarea',
+      'fichas de tarea', 'task contract', 'contrato de tarea', 'task record',
+      'registro de tarea', 'task template', 'task templates',
+    ]),
+  }),
+  implement: Object.freeze({
+    agent: 'implementer',
+    skills: Object.freeze([
+      'incremental-implementation', 'test-driven-development',
+      'code-review-and-quality',
+    ]),
+    signals: Object.freeze([
+      'implement', 'implementar', 'implementation', 'feature', 'build',
+      'construir', 'create', 'crear', 'add', 'anadir', 'develop',
+      'desarrollo',
+    ]),
+  }),
+  debug: Object.freeze({
+    agent: 'implementer',
+    skills: Object.freeze([
+      'systematic-debugging', 'debugging-and-error-recovery',
+      'test-driven-development',
+    ]),
+    signals: Object.freeze([
+      'bug', 'fix', 'crash', 'error', 'failure', 'debug', 'debugging',
+      'depurar', 'corregir', 'fallo', 'falla',
+    ]),
+  }),
+  review: Object.freeze({
+    agent: 'reviewer',
+    skills: Object.freeze([
+      'code-review-and-quality', 'independent-review', 'unified-review',
+    ]),
+    signals: Object.freeze([
+      'review', 'revisar', 'revision', 'audit', 'auditoria',
+      'code review', 'pr review',
+    ]),
+  }),
+  research: Object.freeze({
+    agent: 'researcher',
+    skills: Object.freeze([
+      'web-research', 'source-driven-development', 'resolve-ambiguity',
+    ]),
+    signals: Object.freeze([
+      'research', 'investigar', 'investigation', 'investigacion',
+      'compare', 'comparar', 'explore', 'explorar',
+    ]),
+  }),
+  security: Object.freeze({
+    agent: 'security-auditor',
+    skills: Object.freeze([
+      'security-and-hardening', 'agent-security-hardening',
+    ]),
+    signals: Object.freeze([
+      'security', 'seguridad', 'auth', 'authentication', 'autenticacion',
+      'authorization', 'vulnerability', 'vulnerabilities', 'vulnerabilidad',
+      'secret', 'secrets', 'secretos',
+    ]),
+  }),
+  test: Object.freeze({
+    agent: 'verification-engineer',
+    skills: Object.freeze([
+      'test-driven-development', 'verification-loop', 'unified-review',
+    ]),
+    signals: Object.freeze([
+      'test', 'tests', 'testing', 'pruebas', 'prueba', 'coverage',
+      'cobertura', 'qa',
+    ]),
+  }),
+  docs: Object.freeze({
+    agent: 'documentation',
+    skills: Object.freeze([
+      'documentation-and-adrs', 'article-writing', 'session-handoff',
+    ]),
+    signals: Object.freeze([
+      'docs', 'documentation', 'documentacion', 'adr', 'readme', 'guide',
+      'guia', 'changelog',
+    ]),
+  }),
+  release: Object.freeze({
+    agent: 'release-engineer',
+    skills: Object.freeze([
+      'shipping-and-launch', 'release-notes-one-pager',
+      'git-workflow-and-versioning',
+    ]),
+    signals: Object.freeze([
+      'release', 'lanzamiento', 'deploy', 'desplegar', 'publish',
+      'publicar', 'version', 'versioning', 'versionado',
+    ]),
+  }),
+  performance: Object.freeze({
+    agent: 'performance-engineer',
+    skills: Object.freeze([
+      'performance-optimization', 'benchmark-methodology',
+      'code-simplification',
+    ]),
+    signals: Object.freeze([
+      'performance', 'rendimiento', 'latency', 'latencia', 'benchmark',
+      'optimize', 'optimizar', 'optimization', 'optimizacion',
+    ]),
+  }),
+  frontend: Object.freeze({
+    agent: 'implementer',
+    skills: Object.freeze([
+      'react-patterns', 'angular-developer', 'accessibility',
+    ]),
+    signals: Object.freeze([
+      'frontend', 'ui', 'ux', 'css', 'react', 'angular', 'accessibility',
+      'accesibilidad', 'interfaz',
+    ]),
+  }),
+  migration: Object.freeze({
+    agent: 'architect',
+    skills: Object.freeze([
+      'deprecation-and-migration', 'code-simplification', 'chained-pr',
+    ]),
+    signals: Object.freeze([
+      'migration', 'migracion', 'migrate', 'migrar', 'deprecate',
+      'deprecacion', 'refactor', 'refactorizar', 'upgrade',
+    ]),
+  }),
+  integration: Object.freeze({
+    agent: 'integration-engineer',
+    skills: Object.freeze([
+      'api-connector-builder', 'api-and-interface-design',
+      'source-driven-development',
+    ]),
+    signals: Object.freeze([
+      'integration', 'integracion', 'connector', 'conector', 'webhook',
+      'api client', 'cliente api',
+    ]),
+  }),
+  ops: Object.freeze({
+    agent: 'resilience-tester',
+    skills: Object.freeze([
+      'kubernetes-patterns', 'agent-runtime-gateway-smoke-test',
+      'shipping-and-launch',
+    ]),
+    signals: Object.freeze([
+      'ops', 'operations', 'operaciones', 'kubernetes', 'docker', 'infra',
+      'infrastructure', 'infraestructura', 'gateway',
+    ]),
+  }),
+});
+const ACTION_IDS = Object.keys(ACTION_SELECTION_MAP);
+const DEFAULT_ACTION = 'implement';
+const ACTION_TEXT_MAX = 8192;
+
+function normalizeActionText(value) {
+  return String(value ?? '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escapeSignal(signal) {
+  return signal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Infer the action from the task metadata. Explicit `action` bypasses the
+// heuristic and must name a declared action; no signal falls back to
+// `implement` with an honest source marker. Deterministic: highest weighted
+// signal count, declaration order breaks ties.
+export function resolveTaskAction(task, { action = null } = {}) {
+  if (action !== null && action !== undefined) {
+    if (typeof action !== 'string' || !ACTION_IDS.includes(action)) {
+      throw err('INVALID_ARGS',
+        `action must be one of: ${ACTION_IDS.join(', ')}`);
+    }
+    return { action, source: 'explicit', signals: [`explicit:${action}`],
+      availableActions: ACTION_IDS };
+  }
+  const text = normalizeActionText([
+    task?.title, task?.contract, task?.authorContext, task?.type,
+    ...(Array.isArray(task?.scope) ? task.scope : []),
+  ].filter((x) => typeof x === 'string').join(' ')).slice(0, ACTION_TEXT_MAX);
+  let best = null;
+  for (const id of ACTION_IDS) {
+    const def = ACTION_SELECTION_MAP[id];
+    const matched = [];
+    let score = 0;
+    for (const signal of def.signals) {
+      const norm = normalizeActionText(signal);
+      const re = new RegExp(
+        `(?:^|[^a-z0-9])${escapeSignal(norm)}(?:[^a-z0-9]|$)`, 'g');
+      const hits = (text.match(re) ?? []).length;
+      if (hits > 0) {
+        matched.push(norm);
+        score += hits * (norm.includes(' ') || norm.includes('-') ? 3 : 1);
+      }
+    }
+    if (score > 0 && (best === null || score > best.score)) {
+      best = { action: id, source: 'inferred', signals: matched, score };
+    }
+  }
+  if (best === null) {
+    return { action: DEFAULT_ACTION, source: 'fallback', signals: [],
+      availableActions: ACTION_IDS };
+  }
+  return { action: best.action, source: best.source, signals: best.signals,
+    availableActions: ACTION_IDS };
+}
+
+// Suggest the mapped canonical agent and personalized skills for the task's
+// action. Read-only: nothing is written or injected; targets missing from
+// the workspace catalog are declared in `missing`.
+export function suggestActionSelection(ctx, task, { action = null } = {}) {
+  const resolved = resolveTaskAction(task, { action });
+  const def = ACTION_SELECTION_MAP[resolved.action];
+  const catalog = loadWorkspaceCatalog(ctx, { verifyResources: false });
+  const missing = [];
+  const lookup = (kind, id) => {
+    const entry = catalog.byKey?.get(`${kind}/${String(id).toLowerCase()}`)
+      ?? catalog.entries?.find((e) => e.kind === kind
+        && String(e.id).toLowerCase() === String(id).toLowerCase());
+    if (!entry) { missing.push(`${kind}/${id}`); return null; }
+    return entry;
+  };
+  const agentEntry = lookup('agent', def.agent);
+  const agent = agentEntry === null ? null : {
+    kind: 'agent', id: agentEntry.id, tier: agentEntry.tier ?? 'core',
+    reasons: [`action:${resolved.action}`],
+  };
+  const skills = [];
+  for (const id of def.skills) {
+    const entry = lookup('skill', id);
+    if (entry === null) continue;
+    skills.push({
+      kind: 'skill', id: entry.id, tier: entry.tier ?? 'core',
+      reasons: [`action:${resolved.action}`],
+    });
+  }
+  return {
+    taskId: task?.id ?? null,
+    action: resolved.action,
+    actionSource: resolved.source,
+    matchedSignals: resolved.signals,
+    availableActions: resolved.availableActions,
+    agent,
+    skills,
+    missing,
+    declaredAgent: task?.agentRole ?? null,
+    declaredSkills: Array.isArray(task?.skills) ? [...task.skills] : [],
+    note: 'suggestive only - nothing was injected; declare via task meta '
+      + '(agentRole + skills) or task suggest --record --action A '
+      + '--agent ID --skills a,b [--apply]',
+  };
+}
+
+// Persistence route for the action selection: one CAS meta update that
+// declares the explicitly chosen agentRole and/or skills plus auditable
+// notes. Like planSkillRecord, the heuristic never self-records: the caller
+// supplies --agent/--skills, and justifications name the action mapping or
+// heuristic reasons. At least one explicit selection is required.
+export function planSelectionRecord(ctx, task, options = {}) {
+  const { action = null, agentId = null, skillIds = null, phase } = options;
+  const hasAgent = agentId !== null && agentId !== undefined;
+  const hasSkills = skillIds !== null && skillIds !== undefined;
+  if (!hasAgent && !hasSkills) {
+    throw err('INVALID_ARGS',
+      'at least one explicit --agent or --skills selection is required');
+  }
+  if (hasAgent && (typeof agentId !== 'string' || agentId.trim() === '')) {
+    throw err('INVALID_ARGS', 'agentId must be a non-empty string');
+  }
+  let ids = [];
+  if (hasSkills) {
+    if (!Array.isArray(skillIds) || skillIds.length === 0
+        || skillIds.length > MAX_RECORD_SKILLS) {
+      throw err('INVALID_ARGS',
+        `skillIds must be an array of 1..${MAX_RECORD_SKILLS} skill ids`);
+    }
+    for (const id of skillIds) {
+      if (typeof id !== 'string' || id.trim() === '') {
+        throw err('INVALID_ARGS', 'skillIds entries must be non-empty strings');
+      }
+    }
+    ids = [...new Set(skillIds)];
+  }
+  const resolvedPhase = phase === undefined ? task.state : phase;
+  if (!LIFECYCLE_STATES.has(resolvedPhase)) {
+    throw err('INVALID_ARGS',
+      `phase must be one of: ${[...LIFECYCLE_STATES].join(', ')}`);
+  }
+  const catalog = loadWorkspaceCatalog(ctx, { verifyResources: false });
+  const resolved = resolveTaskAction(task, { action });
+  const def = ACTION_SELECTION_MAP[resolved.action];
+  const agents = new Set(catalog.entries
+    .filter((e) => e.kind === 'agent').map((e) => e.id));
+  if (hasAgent && !agents.has(agentId)) {
+    throw err('INVALID_ARGS',
+      `unknown agent id not in the catalog: ${agentId}`);
+  }
+  const knownSkills = new Set(catalog.entries
+    .filter((e) => e.kind === 'skill').map((e) => e.id));
+  const unknownSkills = ids.filter((id) => !knownSkills.has(id));
+  if (unknownSkills.length > 0) {
+    throw err('INVALID_ARGS',
+      `unknown skill id(s) not in the catalog: ${unknownSkills.join(', ')}`);
+  }
+  const declared = Array.isArray(task.skills) ? [...task.skills] : [];
+  const declaredSet = new Set(declared.map((s) => s.toLowerCase()));
+  const { suggestions } = suggestCapabilities(ctx, task,
+    { limit: 50, tiers: [...CATALOG_TIERS] });
+  const ranked = new Map(suggestions.map((s) => [s.id.toLowerCase(), s.reasons]));
+  const justifications = ids.map((id) => {
+    if (declaredSet.has(id.toLowerCase())) {
+      return { id, justification: 'already-declared: reaffirmed selection' };
+    }
+    if (def.skills.includes(id)) {
+      return { id, justification: `action:${resolved.action} (action mapping)` };
+    }
+    if (ranked.has(id.toLowerCase())) {
+      return { id,
+        justification: `heuristic: ${ranked.get(id.toLowerCase()).join(', ')}` };
+    }
+    return { id,
+      justification: 'manual-selection: no heuristic signal matched' };
+  });
+  const agentJustification = !hasAgent ? null
+    : (agentId === def.agent
+      ? `action:${resolved.action} (action mapping)`
+      : `manual-selection: differs from action mapping ${def.agent}`);
+  const set = {};
+  const lines = [];
+  if (hasSkills) {
+    set.skills = [...new Set([...declared, ...ids])];
+    lines.push(`SKILLS_CARGADAS[${resolvedPhase}]: ` + justifications
+      .map((j) => `${j.id} - ${j.justification}`).join(' | '));
+  }
+  if (hasAgent) {
+    set.agentRole = agentId;
+    lines.push(`AGENTE_SELECCIONADO[${resolvedPhase}]: ${agentId} - `
+      + agentJustification);
+  }
+  return {
+    taskId: task.id,
+    phase: resolvedPhase,
+    action: resolved.action,
+    actionSource: resolved.source,
+    agent: hasAgent ? { id: agentId, justification: agentJustification } : null,
+    justifications,
+    set,
+    addNote: lines.join('\n'),
+  };
+}
+
+// Lifecycle states of policy/workflow.json - the canonical machine is
 // the phase taxonomy; no second invented vocabulary.
 const LIFECYCLE_STATES = new Set([
   'PLAN', 'ACT', 'VERIFY', 'COLLATERAL', 'RESEARCH', 'EVALUATE',

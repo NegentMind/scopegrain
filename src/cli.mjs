@@ -284,6 +284,7 @@ const VALUE_FLAGS = new Set([
   '--token-limit', '--hosts', '--structure-debounce', '--fields',
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
   '--min', '--expect-exit', '--expect-stdout', '--expect-stderr', '--skills', '--phase', '--token-budget', '--clear',
+  '--action', '--agent',
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',

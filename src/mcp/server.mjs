@@ -23,7 +23,9 @@ import {
 import { knownStates } from '../core/policy.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
 import { resolveTaskRef } from '../core/active.mjs';
-import { suggestCapabilities } from '../core/task-suggest.mjs';
+import {
+  suggestActionSelection, suggestCapabilities,
+} from '../core/task-suggest.mjs';
 import {
   appendWorklog, readWorklog, listGoals, createGoal, transitionGoal,
   updateGoal, taskMetrics, closeProgressOutcome,
@@ -520,12 +522,19 @@ export function createMCPTools(ctx, z,
         inputSchema: {
           taskId: z.string().max(MAX_ARG_CHARS),
           limit: z.number().int().min(1).max(50).optional().describe('max suggestions (default 5)'),
+          action: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('optional action id (plan, task-file, implement, ...)'),
         },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ taskId, limit }) =>
-        suggestCapabilities(ctx, resolveTaskRef(ctx, taskId),
-          { limit: limit ?? 5 })),
+      handler: wrap(async ({ taskId, limit, action }) => {
+        const task = resolveTaskRef(ctx, taskId);
+        return {
+          ...suggestCapabilities(ctx, task, { limit: limit ?? 5 }),
+          selection: suggestActionSelection(ctx, task,
+            { action: action ?? null }),
+        };
+      }),
     },
     {
       name: 'scopegrain_task_link_suggest',

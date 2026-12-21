@@ -99,6 +99,9 @@ work and recovery when something is left halfway.
 - [ECC agents and skills personalization](ecc-personalize.md) - recorded
   decision per piece (adapted / verbatim-justified / excluded), neutral
   adaptation block for Scopegrain roles and rules, and catalog validation.
+- [Agent and skill selection by action](action-selection.md) - closed
+  action→agent/skills map (includes `plan` and `task-file`), deterministic
+  inference, explicit CAS recording and `f5-selection` dogfood.
 - [Project MCPs](mcp.md) - own server with profiles, external MCPs declared
   by the owner and diagnostics without auto-installing.
 - [Legacy → current rules](legacy-rules-mapping.md) - mapping of the 14

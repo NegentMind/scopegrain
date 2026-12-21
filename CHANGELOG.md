@@ -7,6 +7,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Action selection of agent and personalized skills (`f5-selection`)** -
+  `src/core/task-suggest.mjs` adds a closed 15-action map
+  (`ACTION_SELECTION_MAP`: `plan`, `task-file`, `implement`, `debug`,
+  `review`, `research`, `security`, `test`, `docs`, `release`,
+  `performance`, `frontend`, `migration`, `integration`, `ops`) to a
+  canonical agent plus personalized skills, including ECC-adapted skills from
+  `f5-personalize`. `resolveTaskAction` infers the action deterministically
+  from task metadata (explicit `--action` override, fallback `implement`);
+  `suggestActionSelection` returns `selection` with `agent`, `skills` (tier
+  and reasons), `missing` and declared metadata without writing anything.
+  `task suggest` and MCP `scopegrain_task_suggest` expose `selection`; the
+  `--record` path now accepts `--agent` and/or `--skills` plus `--action`
+  and persists `agentRole`, skills union and auditable
+  `SKILLS_CARGADAS`/`AGENTE_SELECCIONADO` notes in one CAS meta update.
+  Dogfood real selection recorded on `f5-selection` (task-file ->
+  `requirements-analyst` + `clarify-intent`, `writing-plans`,
+  `discernment-nudge`, ACT rev 2) and pinned by
+  `tests/action-selection.test.mjs`; docs `action-selection.md` ES/EN and
+  CLI reference updated.
 - **Neutral ECC agents and skills import (`f5-agents-skills`)** - the canonical
   catalog now ships 67 ECC agents and 272 ECC skills converted from the pinned
   snapshot `affaan-m/ECC` @ `4adeee6732a12d1540f49a4d50a38ce8c97f9a53` under
