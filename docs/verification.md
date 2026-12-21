@@ -11,9 +11,9 @@ evidencia local en un gate remoto.
 
 | Comprobacion local | Resultado copiado | Limite honesto |
 | --- | --- | --- |
-| Suite Node local (corrida canonica) | `npm test` termino con exit 0: **3589 tests, 3587 pass, 0 fail, 0 cancelled, 2 skipped** en **1770.48 s** (2026-12-21) | Ejecucion paralela acotada (`--test-concurrency=4`) sobre `tests/*.test.mjs`; los 2 skips son wrappers POSIX del gate que no se ejecutan en win32. Sin flakes declarados: los PBT usan `tests/pbt-support.mjs` (deterministas, sin `fast-check` ni devDependencies instaladas), y `api-scan-cache`, `gate-bridge-hardening` y `task-registry-coherence` usan reloj, deadline y tick de ctime controlados. Excluye el carril del viewer (**436/436** en 41 archivos, `npm --prefix viewer test`, 47.58 s) y `tests/eval/` (**40/40** con `node --test tests/eval/golden.test.mjs tests/eval/*.test.mjs`, 107.69 s) |
+| Suite Node local (corrida canonica) | `npm test` termino con exit 0: **3589 tests, 3587 pass, 0 fail, 0 cancelled, 2 skipped** (2026-12-21) | Ejecucion paralela acotada (`--test-concurrency=4`) sobre `tests/*.test.mjs`; los 2 skips son wrappers POSIX del gate que no se ejecutan en win32. Sin flakes declarados: los PBT usan `tests/pbt-support.mjs` (deterministas, sin `fast-check` ni devDependencies), y `api-scan-cache`, `gate-bridge-hardening` y `task-registry-coherence` usan reloj, deadline y ctime controlados. Limite de entorno declarado: el `node_modules` del repo esta vacio; esta corrida resolvio las dependencias runtime de MCP (`zod`, `@modelcontextprotocol/sdk`) desde el `node_modules` padre de la maquina, asi que un clon limpio sigue necesitando `npm ci` o esas dependencias instaladas. Excluye el carril del viewer (**436/436** en 41 archivos, `npm --prefix viewer test`) y `tests/eval/` (**40/40** con `node --test tests/eval/golden.test.mjs tests/eval/*.test.mjs`). Duracion literal y log crudo en la evidencia de la tarea (r2) |
 | Lint y typecheck | `npm run lint:core`: **10 errores**, todos en `src/hosts/native.mjs` y `gate-proposal.mjs` preexistentes; `npm run typecheck:core`: falla con errores preexistentes en `src/hosts/*` y `catalog.mjs` | Ningun error de lint/TS se origina en ficheros nuevos de esta tanda; el arbol base ya fallaba (declarado por las tareas que lo tocaron). El typecheck y el lint del viewer (`npm --prefix viewer run typecheck`, `npm --prefix viewer run lint`) estan limpios |
-| `doctor` local | resumen **47 ok / 10 warnings / 0 failures** (2026-12-21) | Estado local tras `update --project . --apply` y `update --project . --reconcile --apply` (solo `.scopegrain/` ignorado; 0 cambios trackeados). Warnings residuales declarados: 27 advisories de `rule-lint` (regla archivada `dogfood-memory` solapa reglas activas), `docs-cli-drift` (referencias y conteos historicos en docs), 1 hallazgo informativo AgentShield y evidencia/reviews legacy (167 + 94). Es salud de una maquina concreta, no certificacion portable |
+| `doctor` local | resumen **47 ok / 10 warnings / 0 failures** (2026-12-21) | Estado local tras `update --project . --apply` y `update --project . --reconcile --apply` (solo `.scopegrain/` ignorado; 0 cambios trackeados). 10 warnings declarados: 5 checks warning (`rule-lint` con 27 advisories; `docs-cli-drift` referencias y conteos historicos; `agentshield-diagnostic` informativo; `verification-evidence` 167 legacy; `review-independence` 94 legacy) y 5 avisos de discovery/stale (`discovery:SCAN_TRUNCATED`, `discovery:SCAN_PARTIAL_DEPTH`, `manifest fingerprint changed since init` con reparacion sugerida `init --repin`, y decisiones stale `discovery.fingerprint` y `verification.commands`; `update --reconcile` no re-pinea discovery: `changedDiscovery:true`, `discoveryDiff.stale:true`). Es salud de una maquina concreta, no certificacion portable |
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
 | Benchmark pareado v1 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (30 pares), saturado 30/30 en ambos brazos**; sin claim publicado | La saturacion no discrimina calidad de resultado. Los executors Devin siguen bloqueados (API sin credencial y CLI sin `--confirm-spend`). Crudo en `eval/benchmarks/v1/results.json` |
 | Benchmark pareado v2 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (10 escenarios x 2 brazos x 3 repeticiones), saturado 30/30 por brazo**; sin claim publicado | Los IC bootstrap de tokens, iteraciones y duracion cruzan cero: no se afirma que el harness cueste mas ni menos. Detalle en `eval/benchmarks/v2/REPORT.md` |
@@ -38,29 +38,39 @@ no es validacion independiente ni aval del proveedor del anfitrion.
 ### Estabilizacion tecnica final (tarea 799, 2026-12-21)
 
 - **Suite completa:** `npm test` -> exit 0; salida literal del reporter:
-  `tests 3589`, `pass 3587`, `fail 0`, `cancelled 0`, `skipped 2`,
-  `duration_ms 1770478.8744` (Windows, Node v26.8.1,
-  `--test-concurrency=4`; los 2 skips son wrappers POSIX del gate no
-  ejecutables en win32). Cero flakes declarados.
+  `tests 3589`, `pass 3587`, `fail 0`, `cancelled 0`, `skipped 2`
+  (Windows, Node v26.8.1, `--test-concurrency=4`; los 2 skips son wrappers
+  POSIX del gate no ejecutables en win32). Cero flakes declarados. El
+  `duration_ms` y el log crudo de la corrida sobre HEAD quedan adjuntos en
+  `.scopegrain/evidence/f6-suite-doctor-literal-output-r2.md` y
+  `.scopegrain/evidence/f6-suite-doctor-full-suite-r2.log`.
 - **Estabilizacion aplicada (solo tests y docs):**
   `tests/pbt-support.mjs` sustituye a `fast-check` por un generador
-  determinista local (semillas y `numRuns` fijos), de modo que la suite no
-  depende de devDependencies instaladas; `tests/api-scan-cache.test.mjs`
-  inyecta reloj en lugar de dormir; `tests/gate-bridge-hardening.test.mjs`
-  usa el seam `evaluateAll` con deadline amplio para sus 9 rutas reales;
-  `tests/task-registry-coherence.test.mjs` espera un tick de ctime antes de
-  reescribir; `docs/legacy-rules-mapping.md` (ES/EN) regenera la tabla lazy
-  desde el arbol real; `tests/foundation.test.mjs` refleja
-  `docs/ecc-agents-skills-inventory.json` en `package.json` y
-  `tests/cli-modularization.test.mjs` cuenta lineas de contenido (sin el
-  salto final).
+  determinista local (semillas y `numRuns` fijos; falla si el predicado
+  devuelve no-booleano o Promise); `tests/api-scan-cache.test.mjs` inyecta
+  reloj en lugar de dormir; `tests/gate-bridge-hardening.test.mjs` usa el
+  seam `evaluateAll` con deadline amplio para sus 9 rutas reales (el
+  recubrimiento CLI extract+emit de >8 rutas queda declarado como limite:
+  se cubre por seam de modulo y por CLI en los subcasos 1/644(2)/3);
+  `tests/task-registry-coherence.test.mjs` sondea ctime hasta que avanza
+  con timeout acotado antes de reescribir; `docs/legacy-rules-mapping.md`
+  (ES/EN) regenera la tabla lazy desde el arbol real;
+  `tests/foundation.test.mjs` refleja `docs/ecc-agents-skills-inventory.json`
+  en `package.json` y `tests/cli-modularization.test.mjs` cuenta lineas de
+  contenido (sin el salto final).
+- **Limite de entorno declarado:** el `node_modules` del repo esta vacio;
+  esta corrida resolvio las dependencias runtime de MCP (`zod`,
+  `@modelcontextprotocol/sdk`) desde el `node_modules` padre de la
+  maquina. Los PBT ya no requieren `fast-check` ni devDependencies, pero
+  un clon limpio necesita `npm ci` o esas dependencias runtime instaladas
+  para el carril MCP.
 - **Escala 10k y retencion:** `node --test
   tests/tasks-registry-scale.test.mjs tests/journal-retention.test.mjs
   tests/telemetry-retention.test.mjs tests/journal-derived-gc.test.mjs
   tests/worklog-rotation.test.mjs` -> exit 0: 43 tests, 43 pass, 0 fail,
-  0 skipped, `duration_ms 83335.8909`; el registro de 10k tareas paso en
-  59505.84 ms y el registro de planes en 1076.23 ms (sin relecturas en
-  caliente: hits/misses deterministas; ratio 10k/1k bajo la cota 40).
+  0 skipped; el registro de 10k tareas y el de planes pasan sin relecturas
+  en caliente (hits/misses deterministas; ratio 10k/1k bajo la cota 40).
+  Duracion literal y verify-run enlazado en la evidencia r2.
 - **Retencion por defecto revisada:** `policy/operation-limits.json`
   mantiene `journalRetention` y `derivedGc` con TTLs `null`: por defecto
   nada se purga, el journal archiva intacto y nunca borra evidencia
@@ -75,14 +85,22 @@ no es validacion independiente ni aval del proveedor del anfitrion.
   `node bin/scopegrain.mjs update --project . --reconcile --apply` (solo
   estado local ignorado; 0 cambios trackeados),
   `node bin/scopegrain.mjs doctor --project .` -> `status:
-  needs-attention`, summary `{ok:47, warnings:10, failures:0}`. Warnings
-  declarados: 27 advisories `rule-lint`, `docs-cli-drift` historico,
-  1 hallazgo informativo AgentShield y 167/94 evidencias/reviews legacy
-  grandfathered.
+  needs-attention`, summary `{ok:47, warnings:10, failures:0}`. Los 10
+  warnings declarados son: `rule-lint` (27 advisories),
+  `docs-cli-drift` (referencias/conteos historicos),
+  `agentshield-diagnostic` (informativo), `verification-evidence`
+  (167 legacy), `review-independence` (94 legacy),
+  `discovery:SCAN_TRUNCATED`, `discovery:SCAN_PARTIAL_DEPTH`,
+  `manifest fingerprint changed since init` (reparacion sugerida
+  `init --project . --repin --apply`), `stale decision:
+  discovery.fingerprint` y `stale decision: verification.commands`.
+  `update --reconcile` no re-pinea discovery (`changedDiscovery:true`,
+  `discoveryDiff.stale:true`): el repin no se aplico en esta tarea.
 - **Fuera de `npm test`:** `npm --prefix viewer test` -> 41 archivos, 436
-  tests pass en 47.58 s; `node --test tests/eval/golden.test.mjs
-  tests/eval/*.test.mjs` -> 40 pass en 107.69 s;
-  `node scripts/generate-docs.mjs --check` -> documentacion generada al dia.
+  tests pass; `node --test tests/eval/golden.test.mjs
+  tests/eval/*.test.mjs` -> 40 pass; `node scripts/generate-docs.mjs
+  --check` -> documentacion generada al dia. Verificaciones enlazadas en
+  la evidencia r2.
 
 ### Benchmark minimo interno (tarea 432, 2026-12-12) - primera corrida real, executor simulado declarado
 

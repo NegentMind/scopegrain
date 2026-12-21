@@ -30,20 +30,29 @@ test('same-size rewrite with a forced identical mtime is not served stale', asyn
     assert.equal(listTasks(ctx).tasks.find((t) => t.id === task.id).title,
       'Coherence');
     const primed = fs.statSync(file);
-    // Let the filesystem clock tick before rewriting so ctime actually moves
-    // (same-tick write+utimes can leave ctimeMs unchanged on Windows).
-    await new Promise((resolve) => setTimeout(resolve, 25));
     const original = fs.readFileSync(file, 'utf8');
     // Same byte length, different content: swap the title for one of equal
     // length. A size:mtime signature alone cannot see this.
     const rewritten = original.replace('"Coherence"', '"CoherencX"');
     assert.equal(rewritten.length, original.length);
-    fs.writeFileSync(file, rewritten);
-    fs.utimesSync(file, fixed, fixed);
-    const after = fs.statSync(file);
+    // Advance ctime past the primed tick before asserting the signature
+    // check; same-tick write+utimes can leave ctimeMs unchanged on Windows.
+    // Retry bounded instead of a fixed sleep so a coarse clock cannot make
+    // this test flake.
+    const deadline = Date.now() + 2000;
+    let after = fs.statSync(file);
+    while (after.ctimeMs === primed.ctimeMs && Date.now() <= deadline) {
+      fs.writeFileSync(file, rewritten);
+      fs.utimesSync(file, fixed, fixed);
+      after = fs.statSync(file);
+      if (after.ctimeMs !== primed.ctimeMs) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     assert.equal(after.size, primed.size);
     assert.equal(after.mtimeMs, primed.mtimeMs,
       'the hazard requires an identical mtime');
+    assert.notEqual(after.ctimeMs, primed.ctimeMs,
+      'could not advance ctime within 2s; the hazard precondition is unmet');
     assert.equal(listTasks(ctx).tasks.find((t) => t.id === task.id).title,
       'CoherencX', 'changed bytes must never be answered from the index');
   } finally { cleanup(dir); }

@@ -15,9 +15,9 @@ that local evidence into a remote gate.
 
 | Local check | Copied result | Honest limit |
 | --- | --- | --- |
-| Local Node suite (canonical run) | `npm test` finished with exit 0: **3589 tests, 3587 pass, 0 fail, 0 cancelled, 2 skipped** in **1770.48 s** (2026-12-21) | Bounded parallel run (`--test-concurrency=4`) over `tests/*.test.mjs`; the 2 skips are POSIX gate wrappers that do not execute on win32. Zero declared flakes: PBT suites use the local deterministic `tests/pbt-support.mjs` generator (no `fast-check` or installed devDependencies), and `api-scan-cache`, `gate-bridge-hardening` and `task-registry-coherence` drive controlled clocks, deadlines and a ctime tick. Excludes the viewer lane (**436/436** across 41 files, `npm --prefix viewer test`, 47.58 s) and `tests/eval/` (**40/40** via `node --test tests/eval/golden.test.mjs tests/eval/*.test.mjs`, 107.69 s) |
+| Local Node suite (canonical run) | `npm test` finished with exit 0: **3589 tests, 3587 pass, 0 fail, 0 cancelled, 2 skipped** (2026-12-21) | Bounded parallel run (`--test-concurrency=4`) over `tests/*.test.mjs`; the 2 skips are POSIX gate wrappers that do not execute on win32. Zero declared flakes: PBT suites use the local deterministic `tests/pbt-support.mjs` generator (no `fast-check` or devDependencies), and `api-scan-cache`, `gate-bridge-hardening` and `task-registry-coherence` drive controlled clocks, deadlines and ctime polling. Declared environment limit: the repo `node_modules` is empty; this run resolved the MCP runtime dependencies (`zod`, `@modelcontextprotocol/sdk`) from the machine's parent `node_modules`, so a clean clone still needs `npm ci` or those runtime dependencies installed. Excludes the viewer lane (**436/436** across 41 files, `npm --prefix viewer test`) and `tests/eval/` (**40/40** via `node --test tests/eval/golden.test.mjs tests/eval/*.test.mjs`). Literal duration and raw log are attached in the task evidence (r2) |
 | Lint and typecheck | `npm run lint:core`: **10 errors**, all pre-existing in `src/hosts/native.mjs` and `gate-proposal.mjs`; `npm run typecheck:core`: fails with pre-existing errors in `src/hosts/*` and `catalog.mjs` | No lint/TS error originates in this batch's new files; the base tree already failed (declared by the tasks that touched it). The viewer typecheck and lint (`npm --prefix viewer run typecheck`, `npm --prefix viewer run lint`) are clean |
-| Local `doctor` | summary **47 ok / 10 warnings / 0 failures** (2026-12-21) | Local state after `update --project . --apply` and `update --project . --reconcile --apply` (ignored `.scopegrain/` only; 0 tracked changes). Residual warnings declared: 27 `rule-lint` advisories (archived `dogfood-memory` overlaps active rules), historical `docs-cli-drift` references/counts, 1 informational AgentShield finding and legacy evidence/reviews (167 + 94). This is one machine's health, not portable certification |
+| Local `doctor` | summary **47 ok / 10 warnings / 0 failures** (2026-12-21) | Local state after `update --project . --apply` and `update --project . --reconcile --apply` (ignored `.scopegrain/` only; 0 tracked changes). 10 declared warnings: 5 warning checks (`rule-lint` with 27 advisories; `docs-cli-drift` historical references/counts; `agentshield-diagnostic` informational; `verification-evidence` 167 legacy; `review-independence` 94 legacy) and 5 discovery/stale notices (`discovery:SCAN_TRUNCATED`, `discovery:SCAN_PARTIAL_DEPTH`, `manifest fingerprint changed since init` with suggested `init --repin`, and stale decisions `discovery.fingerprint` and `verification.commands`; `update --reconcile` does not re-pin discovery: `changedDiscovery:true`, `discoveryDiff.stale:true`). This is one machine's health, not portable certification |
 | Scripted quickstart E2E | `elapsedMs` **8170** (**8.17 s**), init applied, Devin/OpenCode hook-gates installed (2 files per host) and final task in `CLOSE` revision 6 | Scripted measurement in a disposable fixture; neither human onboarding time nor external validation |
 | Paired benchmark v1 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (30 pairs), saturated 30/30 in both arms**; no published claim | Saturation cannot discriminate outcome quality. The Devin executors remain blocked (API credential absent, CLI without `--confirm-spend`). Raw record in `eval/benchmarks/v1/results.json` |
 | Paired benchmark v2 | OpenCode executor (SubQ 1.4) executed on 2026-12-17: **60/60 runs (10 scenarios x 2 arms x 3 repetitions), saturated 30/30 per arm**; no published claim | Bootstrap CIs for tokens, iterations and duration cross zero: the harness is not claimed to cost more or less. Detail in `eval/benchmarks/v2/REPORT.md` |
@@ -42,29 +42,40 @@ independent validation or an endorsement by the host vendor.
 ### Final technical stabilization (task 799, 2026-12-21)
 
 - **Full suite:** `npm test` -> exit 0; literal reporter output:
-  `tests 3589`, `pass 3587`, `fail 0`, `cancelled 0`, `skipped 2`,
-  `duration_ms 1770478.8744` (Windows, Node v26.8.1,
-  `--test-concurrency=4`; the 2 skips are POSIX gate wrappers not
-  executable on win32). Zero declared flakes.
+  `tests 3589`, `pass 3587`, `fail 0`, `cancelled 0`, `skipped 2`
+  (Windows, Node v26.8.1, `--test-concurrency=4`; the 2 skips are POSIX
+  gate wrappers not executable on win32). Zero declared flakes. The
+  `duration_ms` and raw log of the HEAD run are attached in
+  `.scopegrain/evidence/f6-suite-doctor-literal-output-r2.md` and
+  `.scopegrain/evidence/f6-suite-doctor-full-suite-r2.log`.
 - **Stabilization applied (tests and docs only):**
   `tests/pbt-support.mjs` replaces `fast-check` with a local deterministic
-  generator (fixed seeds and `numRuns`), so the suite needs no installed
-  devDependencies; `tests/api-scan-cache.test.mjs` injects a clock instead
-  of sleeping; `tests/gate-bridge-hardening.test.mjs` uses the documented
-  `evaluateAll` seam with a wide deadline for its 9 real paths;
-  `tests/task-registry-coherence.test.mjs` waits for a ctime tick before
-  rewriting; `docs/legacy-rules-mapping.md` (ES/EN) regenerates the lazy
-  table from the real tree; `tests/foundation.test.mjs` mirrors
+  generator (fixed seeds and `numRuns`; fails when a predicate returns a
+  non-boolean or a Promise); `tests/api-scan-cache.test.mjs` injects a
+  clock instead of sleeping; `tests/gate-bridge-hardening.test.mjs` uses
+  the documented `evaluateAll` seam with a wide deadline for its 9 real
+  paths (the CLI extract+emit coverage for >8 paths is declared as a
+  limit: covered via the module seam and via the CLI in subcases
+  1/644(2)/3); `tests/task-registry-coherence.test.mjs` polls ctime until
+  it advances with a bounded timeout before rewriting;
+  `docs/legacy-rules-mapping.md` (ES/EN) regenerates the lazy table from
+  the real tree; `tests/foundation.test.mjs` mirrors
   `docs/ecc-agents-skills-inventory.json` in `package.json` and
   `tests/cli-modularization.test.mjs` counts content lines (excluding the
   trailing newline).
+- **Declared environment limit:** the repo `node_modules` is empty; this
+  run resolved the MCP runtime dependencies (`zod`,
+  `@modelcontextprotocol/sdk`) from the machine's parent `node_modules`.
+  PBT no longer requires `fast-check` or devDependencies, but a clean
+  clone needs `npm ci` or those runtime dependencies installed for the
+  MCP lane.
 - **10k scale and retention:** `node --test
   tests/tasks-registry-scale.test.mjs tests/journal-retention.test.mjs
   tests/telemetry-retention.test.mjs tests/journal-derived-gc.test.mjs
   tests/worklog-rotation.test.mjs` -> exit 0: 43 tests, 43 pass, 0 fail,
-  0 skipped, `duration_ms 83335.8909`; the 10k task registry passed in
-  59505.84 ms and the plan registry in 1076.23 ms (no warm re-reads:
-  deterministic hits/misses; 10k/1k ratio below the cap of 40).
+  0 skipped; the 10k task registry and the plan registry pass with no
+  warm re-reads (deterministic hits/misses; 10k/1k ratio below the cap of
+  40). Literal duration and bound verify-run are in evidence r2.
 - **Default retention reviewed:** `policy/operation-limits.json` keeps
   `journalRetention` and `derivedGc` TTLs at `null`: nothing is purged by
   default, the journal archives intact and never deletes evidence
@@ -79,14 +90,22 @@ independent validation or an endorsement by the host vendor.
   and `node bin/scopegrain.mjs update --project . --reconcile --apply`
   (ignored local state only; 0 tracked changes),
   `node bin/scopegrain.mjs doctor --project .` -> `status:
-  needs-attention`, summary `{ok:47, warnings:10, failures:0}`. Declared
-  warnings: 27 `rule-lint` advisories, historical `docs-cli-drift`,
-  1 informational AgentShield finding and 167/94 grandfathered legacy
-  evidence/reviews.
+  needs-attention`, summary `{ok:47, warnings:10, failures:0}`. The 10
+  declared warnings are: `rule-lint` (27 advisories), `docs-cli-drift`
+  (historical references/counts), `agentshield-diagnostic`
+  (informational), `verification-evidence` (167 legacy),
+  `review-independence` (94 legacy), `discovery:SCAN_TRUNCATED`,
+  `discovery:SCAN_PARTIAL_DEPTH`, `manifest fingerprint changed since
+  init` (suggested repair `init --project . --repin --apply`), `stale
+  decision: discovery.fingerprint` and `stale decision:
+  verification.commands`. `update --reconcile` does not re-pin discovery
+  (`changedDiscovery:true`, `discoveryDiff.stale:true`); the repin was not
+  applied in this task.
 - **Outside `npm test`:** `npm --prefix viewer test` -> 41 files, 436
-  tests pass in 47.58 s; `node --test tests/eval/golden.test.mjs
-  tests/eval/*.test.mjs` -> 40 pass in 107.69 s;
-  `node scripts/generate-docs.mjs --check` -> generated docs up to date.
+  tests pass; `node --test tests/eval/golden.test.mjs
+  tests/eval/*.test.mjs` -> 40 pass; `node scripts/generate-docs.mjs
+  --check` -> generated docs up to date. Bound verify-runs are in evidence
+  r2.
 
 ### Minimal internal benchmark (task 432, 2026-12-12) - first real run, declared simulated executor
 

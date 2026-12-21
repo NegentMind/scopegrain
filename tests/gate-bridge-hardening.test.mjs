@@ -95,6 +95,11 @@ test('subcase 2: paths past the 8th are evaluated too, never silently ignored', 
     // Use the bridge's documented test seam (injected deadline) so nine real
     // gate spawns are not pressed against the production 8 s budget under a
     // loaded machine; the decision logic and child processes are the same.
+    // Declared boundary of this subcase: >8 paths are exercised through
+    // evaluateAll (real child gates) rather than through the CLI process's
+    // extractPaths/emit wrapper; CLI extract+emit remains covered by
+    // subcase 1, 644(2) and subcase 3. Production still uses the 8 s shared
+    // budget and fails closed when it expires mid-list.
     const bridgeModule = await import(pathToFileURL(bridge).href);
     const evaluateResources = (resources) => bridgeModule.evaluateAll(
       'edit', resources, 'devin', 120_000);

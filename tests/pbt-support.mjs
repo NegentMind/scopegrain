@@ -2,8 +2,8 @@
 // Minimal deterministic property generator shared by the PBT suites.
 //
 // The suites only need seeded random value generation plus bounded runs with
-// fixed seeds; keeping that subset local means `npm test` is self-contained
-// in a checkout without installed devDependencies (no fast-check import).
+// fixed seeds; keeping that subset local removes the fast-check devDependency
+// from the PBT suites (the suite's runtime dependencies still apply).
 // Shrinking is deliberately not implemented: every failure reports the run
 // index and seed so a counterexample is reproducible.
 export function rngFromSeed(seed) {
@@ -126,7 +126,15 @@ export const fc = {
     for (let run = 0; run < numRuns; run += 1) {
       const values = prop.arbs.map((arb) => arb(rng));
       try {
-        prop.predicate(...values);
+        const result = prop.predicate(...values);
+        if (result && typeof result.then === 'function') {
+          throw new Error('pbt-support.assert supports only synchronous '
+            + 'predicates; await async assertions inside a sync test');
+        }
+        if (result !== undefined && result !== true) {
+          throw new Error('property predicate returned a falsy or '
+            + `non-boolean value: ${String(result)}`);
+        }
       } catch (error) {
         if (error && typeof error.message === 'string') {
           error.message += ` [pbt run ${run + 1}/${numRuns} `
