@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { loadPersonalPolicy } from './personal-policy.mjs';
 import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync,
   readFileLimited, renameSyncWithRetry }
@@ -303,17 +304,35 @@ function validateEntryFields(entry, allowed, label) {
 //   memory it marks an inactivity boundary: the first append after that
 //   gap starts a fresh archived segment. A null budget disables this trigger
 //   instead of inventing a replacement lifetime.
-export function memoryRotationThresholds(limits = loadLimits()) {
+export function memoryRotationThresholds(limits = loadLimits(),
+    { choice = null, limits: overrides = {} } = {}) {
   const minutes = limits.budgetDefaults?.maxDurationMinutes;
+  const maxDocumentBytes = overrides.maxDocumentBytes
+    ?? limits.maxDocumentBytes;
+  const maxActiveLines = overrides.maxActiveLines ?? MAX_TAIL;
+  let sessionTtlMinutes = minutes;
+  if (Object.hasOwn(overrides, 'sessionTtlMinutes')) {
+    sessionTtlMinutes = overrides.sessionTtlMinutes;
+  }
+  const sessionTtlMs = choice === 'retention-bands' ? null
+    : (Number.isSafeInteger(sessionTtlMinutes) && sessionTtlMinutes > 0
+      ? sessionTtlMinutes * 60 * 1000 : null);
   return {
-    maxDocumentBytes: limits.maxDocumentBytes,
-    maxActiveLines: MAX_TAIL,
-    sessionTtlMs: Number.isSafeInteger(minutes) && minutes > 0
-      ? minutes * 60 * 1000 : null,
+    maxDocumentBytes,
+    maxActiveLines,
+    sessionTtlMs,
     basis: {
-      maxDocumentBytes: 'operation-limits.maxDocumentBytes',
-      maxActiveLines: 'worklog.MAX_TAIL read window',
-      sessionTtlMs: 'operation-limits.budgetDefaults.maxDurationMinutes',
+      maxDocumentBytes: overrides.maxDocumentBytes !== undefined
+        ? 'policy/personal.json limits.memoryRotation.maxDocumentBytes'
+        : 'operation-limits.maxDocumentBytes',
+      maxActiveLines: overrides.maxActiveLines !== undefined
+        ? 'policy/personal.json limits.memoryRotation.maxActiveLines'
+        : 'worklog.MAX_TAIL read window',
+      sessionTtlMs: choice === 'retention-bands'
+        ? 'policy/personal.json memoryRotation=retention-bands (no inactivity trigger)'
+        : (overrides.sessionTtlMinutes !== undefined
+          ? 'policy/personal.json limits.memoryRotation.sessionTtlMinutes'
+          : 'operation-limits.budgetDefaults.maxDurationMinutes'),
     },
   };
 }
@@ -535,9 +554,14 @@ function inspectJsonlSegment(file, maxBytes) {
 // best-effort: another process holding the file open (Windows rename
 // semantics) defers it rather than failing the append.
 function rotateIfNeeded(ctx, file, name) {
+  const policy = loadPersonalPolicy(ctx);
+  if (policy.memoryRotation === 'keep-all') return;
   const st = lstatOrNull(file);
   if (!st || !st.isFile()) return;
-  const thresholds = memoryRotationThresholds();
+  const thresholds = memoryRotationThresholds(loadLimits(), {
+    choice: policy.memoryRotation ?? null,
+    limits: policy.limits?.memoryRotation ?? {},
+  });
   const reasons = [];
   if (st.size > thresholds.maxDocumentBytes) reasons.push('maxDocumentBytes');
   if (EPISODIC_LOGS.has(name)) {

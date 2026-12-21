@@ -1,4 +1,4 @@
-<!-- translated-from: docs/architecture.md @ 2026-12-17 -->
+<!-- translated-from: docs/architecture.md @ 2026-12-21 -->
 # Architecture
 
 > English translation of the canonical Spanish document
@@ -392,8 +392,11 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   files.
 - **Bound configuration:** the context keeps the configuration loaded
   when resolving it or starting MCP; changes require a new resolution
-  or restart. Policy copies in the project are references, not
-  overrides of the installed runtime's policies.
+  or restart. Policy copies in the project are references, not overrides
+  of the installed runtime's policies; opt-in personalization lives in
+  `config.personal` and `policy/personal.json` (closed-validated) and only
+  adjusts the personal families and their declared limits, never the state
+  machine or CAS/journal evidence.
 - **Lifecycle:** adopt/update/backup/restore/uninstall re-run their
   preview inside the apply before mutating (create-only: nothing
   existing is overwritten or merged); uninstall deletes only files

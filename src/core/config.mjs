@@ -14,6 +14,9 @@ import {
 import { loadLimits, loadMethodologyPolicy, loadOnboardingDefaults }
   from './policy.mjs';
 import { validatePersonalAnswers } from './personal-decisions.mjs';
+import {
+  personalConfigFromAnswers, validatePersonalConfig,
+} from './personal-policy.mjs';
 
 export const KNOWN_HOSTS = [
   'claude', 'codex', 'opencode', 'devin', 'antigravity', 'copilot',
@@ -122,15 +125,16 @@ export function validateVersioning(value, label = 'versioning') {
   return out;
 }
 
-// `personal` is an onboarding-only answers field (f4-questions): it is
-// accepted, normalized and recorded as a project decision, but it is NOT a
-// config key and never reaches config.json.
+// `personal` is an onboarding answers field (f4-questions) and an optional
+// validated config.personal block (6 config families). The two policy
+// families live in policy/personal.json; the JSONL decision record remains
+// as audit provenance.
 const ANSWER_KEYS = new Set([
   'name', 'locale', 'hosts', 'paths', 'versioning', 'methodology', 'catalog',
   'personal']);
 const CONFIG_KEYS = new Set([
   'schemaVersion', 'project', 'locale', 'hosts', 'paths', 'verification',
-  'discovery', 'versioning', 'methodology', 'intake', 'catalog',
+  'discovery', 'versioning', 'methodology', 'intake', 'catalog', 'personal',
 ]);
 
 // Catalog selection preset (task 750): persisted as
@@ -405,6 +409,9 @@ export function createConfig(projectRoot, answers, discovery) {
   // No preset declared -> no field at all (old configs and the full
   // governed catalog stay the default).
   if (a.catalog !== undefined) config.catalog = a.catalog;
+  if (a.personal !== undefined) {
+    config.personal = personalConfigFromAnswers(a.personal);
+  }
   return config;
 }
 
@@ -426,6 +433,9 @@ export function validateConfigObject(config) {
   // Absent stays absent: no catalog field means the full governed catalog.
   const catalog = validateCatalogSelection(config.catalog, 'config.catalog');
   if (catalog !== undefined) config.catalog = catalog;
+  if (config.personal !== undefined) {
+    config.personal = validatePersonalConfig(config.personal);
+  }
   // Normalized in memory only: optional f2-folders keys are filled with
   // their defaults for consumers, while the stored bytes stay untouched
   // (loadConfig never writes).

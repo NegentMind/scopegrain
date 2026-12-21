@@ -636,15 +636,19 @@ default recomendado derivado de la politica del repositorio; una respuesta
 vacia conserva el default y una opcion invalida se vuelve a preguntar. Exige
 `--scope project` (el registro forma parte del andamio).
 
-Las respuestas se guardan como registro JSONL en
+Las respuestas se guardan como registro JSONL de procedencia en
 `<paths.decisions>/onboarding-personal.jsonl` (por defecto
 `.scopegrain/decisions/`), con `family`, `choice`, `default`, `provenance`
 (`default` o `explicit`), `source` (`guided` o `answers`) y `date` por linea.
-Nunca se escriben en `config.json`: ninguna de las ocho familias tiene hoy un
-campo validado alli, y `paths.memory`/`versioning.memory` siguen siendo
-preguntas base de init. Un fichero `--answers` puede declarar el objeto
-opcional `personal`; `--defaults` no lo activa. El registro es append-only
-por convencion: una re-ejecucion con las mismas decisiones es no-op y una
+Ademas, la personalizacion es efectiva: las seis familias de configuracion
+(`rosterPermissions`, `modelPins`, `pluginsStyle`, `sandbox`, `skillScoring`,
+`telemetry`) se persisten validadas en `config.personal`; `memoryRotation` y
+`pipelineCheckpoints` se persisten en `.scopegrain/policy/personal.json`
+(con `limits.memoryRotation`, `limits.budgetDefaults` y `skillOverrides`
+opcionales). `paths.memory` y `versioning.memory` siguen siendo preguntas
+base de init. Un fichero `--answers` puede declarar el objeto opcional
+`personal`; `--defaults` no lo activa. El registro es append-only por
+convencion: una re-ejecucion con las mismas decisiones es no-op y una
 decision distinta falla con `INIT_CONFLICT` en vez de reescribir la decision
 del propietario. Nunca se escribe en el inventario legacy ni en
 `.opencode/`.

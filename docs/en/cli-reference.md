@@ -1,4 +1,4 @@
-<!-- translated-from: docs/cli-reference.md @ 2026-12-20 -->
+<!-- translated-from: docs/cli-reference.md @ 2026-12-21 -->
 # CLI surface reference
 
 > English translation of the canonical Spanish document
@@ -617,18 +617,21 @@ derived from repository policy; an empty reply keeps the default and an
 invalid option is asked again. It requires `--scope project` (the record is
 part of the scaffold).
 
-The answers are stored as a JSONL record at
+The answers are stored as a JSONL provenance record at
 `<paths.decisions>/onboarding-personal.jsonl` (by default
 `.scopegrain/decisions/`), with `family`, `choice`, `default`, `provenance`
 (`default` or `explicit`), `source` (`guided` or `answers`) and `date` per
-line. They are never written to `config.json`: none of the eight families
-has a validated field there today, and `paths.memory`/`versioning.memory`
-remain base init questions. An `--answers` file may declare the optional
-`personal` object; `--defaults` does not enable it. The record is
-append-only by convention: a re-run with the same decisions is a noop and a
-different decision fails with `INIT_CONFLICT` instead of rewriting the
-owner's decision. Nothing is ever written to the legacy inventory or
-`.opencode/`.
+line. Personalization is also effective: the six configuration families
+(`rosterPermissions`, `modelPins`, `pluginsStyle`, `sandbox`, `skillScoring`,
+`telemetry`) persist validated in `config.personal`; `memoryRotation` and
+`pipelineCheckpoints` persist in `.scopegrain/policy/personal.json` (with
+optional `limits.memoryRotation`, `limits.budgetDefaults` and
+`skillOverrides`). `paths.memory` and `versioning.memory` remain base init
+questions. An `--answers` file may declare the optional `personal` object;
+`--defaults` does not enable it. The record is append-only by convention: a
+re-run with the same decisions is a noop and a different decision fails with
+`INIT_CONFLICT` instead of rewriting the owner's decision. Nothing is ever
+written to the legacy inventory or `.opencode/`.
 
 ## Catalog resource recovery
 

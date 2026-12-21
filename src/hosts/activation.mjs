@@ -278,8 +278,10 @@ export function buildActivation(ctx, {
   // failure of any kind fails safe to that manual path. The user Codex
   // config (~/.codex/config.toml, which carries project trust) is never
   // touched: this writes only inside the project.
+  const personalPluginsStyle = ctx.config?.personal?.pluginsStyle ?? null;
   let codexConfig = null;
-  if (host === 'codex' && !gateOnly) {
+  if (host === 'codex' && !gateOnly
+      && personalPluginsStyle !== 'manual-merge') {
     const pair = entries.filter((e) => e.destination === '.codex/config.toml'
       && MERGE_KINDS.has(e.kind));
     const agentsEntry = pair.find((e) => e.kind === 'agent-declaration');
@@ -326,6 +328,17 @@ export function buildActivation(ctx, {
   const applyable = [];
   const skipped = [];
   for (const e of entries) {
+    if (personalPluginsStyle === 'manual-merge') {
+      skipped.push({ source: e.source, destination: e.destination,
+        reason: 'personal plugins-style=manual-merge keeps every proposal manual' });
+      continue;
+    }
+    if (personalPluginsStyle === 'host-plugin'
+        && (e.kind === 'hook-gate' || e.kind === 'hook-gate-bridge')) {
+      skipped.push({ source: e.source, destination: e.destination,
+        reason: 'personal plugins-style=host-plugin keeps gate artifacts as proposals' });
+      continue;
+    }
     if (MERGE_KINDS.has(e.kind)) {
       if (codexConfig && codexConfig.consumed.has(e)) continue;
       skipped.push({ source: e.source, destination: e.destination,

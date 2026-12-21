@@ -898,15 +898,41 @@ export function renderNativeAdapters(config, {
   // declared warning (its bridge does not exist either) -- never silently
   // treated as writable. The installation catalog is only loaded when the
   // workspace actually lacks an id, so the full-catalog path pays nothing.
+  // Effective read-only roster: absent personal settings preserve the
+  // canonical policy byte-for-byte. When config.personal opts into roster/
+  // sandbox preferences, the rendered native agents reflect that choice
+  // (hosts still own actual enforcement; this is the declarative permission
+  // surface).
+  let readOnlyPolicyIds = policy.readOnlyAgentIds;
+  if (config.personal !== undefined && config.personal !== null) {
+    const agentIdsAll = catalog.entries
+      .filter((e) => e.kind === 'agent').map((e) => e.id);
+    const ownerRoles = new Set(['lead', 'implementer']);
+    const specialists = agentIdsAll.filter((id) => !ownerRoles.has(id));
+    let effective = new Set(policy.readOnlyAgentIds);
+    if (config.personal.rosterPermissions === 'owner-led') {
+      effective = new Set(specialists);
+    } else if (config.personal.rosterPermissions === 'shared-surface') {
+      effective = new Set();
+    }
+    if (config.personal.sandbox === 'workspace-write') {
+      effective = new Set();
+    } else if (config.personal.sandbox === 'read-only-specialists') {
+      effective = new Set(specialists);
+    } else if (config.personal.sandbox === 'host-default') {
+      effective = new Set(policy.readOnlyAgentIds);
+    }
+    readOnlyPolicyIds = [...effective];
+  }
   const agentIds = new Set(catalog.entries
     .filter((e) => e.kind === 'agent').map((a) => a.id));
-  const readOnlyOmitted = policy.readOnlyAgentIds
+  const readOnlyOmitted = readOnlyPolicyIds
     .filter((id) => !agentIds.has(id));
   const readOnlyWarnings = [];
   if (readOnlyOmitted.length > 0) {
     const installedAgentIds = new Set(loadCatalog({ installRoot }).entries
       .filter((e) => e.kind === 'agent').map((a) => a.id));
-    for (const id of policy.readOnlyAgentIds) {
+    for (const id of readOnlyPolicyIds) {
       if (!installedAgentIds.has(id)) {
         throw err('POLICY_MALFORMED',
           `readOnlyAgentIds '${id}' has no agent in the installation catalog`);
@@ -983,7 +1009,7 @@ export function renderNativeAdapters(config, {
     return v;
   };
 
-  const readOnly = new Set(policy.readOnlyAgentIds);
+  const readOnly = new Set(readOnlyPolicyIds);
   const variants = loadNativeVariants({ installRoot });
   // ECC-derived entries: mounted through the converter's fixed bundle id
   // (562/566) OR through the per-domain packs cut by the 568 packer and

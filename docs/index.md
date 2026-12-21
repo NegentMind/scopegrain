@@ -91,6 +91,9 @@ tareas y recuperación cuando algo queda a medias.
   heredadas (incluido el rename) y qué consumidor carga cada una.
 - [References legacy → actuales](legacy-references-mapping.md) — mapeo de las
   references heredadas y guía de selección por tipo de tarea o acción.
+- [Task-system C0 legacy en Scopegrain](legacy-task-system-equivalence.md) —
+  equivalencia de estados, plantillas, ficha de tarea, gates, presupuestos,
+  memoria y review gate con los campos del registro.
 
 ## Contribuidor
 

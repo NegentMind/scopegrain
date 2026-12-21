@@ -13,6 +13,7 @@ import { configRel, resolveInside } from './paths.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
 import { loadLimits as loadOperationLimits } from './policy.mjs';
 import { readProjectSummary } from '../discovery/summary.mjs';
+import { personalPacketBlock } from './personal-policy.mjs';
 import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
   from './tokens.mjs';
 
@@ -151,6 +152,14 @@ export async function assembleContextPacket(ctx, opts = {}) {
     activeTask = { error: { code: e.code ?? 'INTERNAL',
       message: String(e.message ?? e) } };
   }
+  let personalBlock = {};
+  try {
+    const block = personalPacketBlock(ctx);
+    if (block !== null) personalBlock = { personal: block };
+  } catch (e) {
+    personalBlock = { personal: { error: {
+      code: e.code ?? 'INTERNAL', message: String(e.message ?? e) } } };
+  }
   const packet = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -158,6 +167,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
     config: configRel(ctx, `config.json`),
     methodology: ctx.config.methodology,
     intake: ctx.config.intake,
+    ...personalBlock,
     // Preferred user language: generated operational artifacts and
     // interactive surfaces follow it (see templates Language policy).
     locale: ctx.config.locale ?? 'en',

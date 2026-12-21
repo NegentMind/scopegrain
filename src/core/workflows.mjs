@@ -26,6 +26,7 @@ import {
 } from './distribution.mjs';
 import { ruleMatchesScope, lintRules } from './rule-meta.mjs';
 import { listVerifyCommands } from './verify-commands.mjs';
+import { personalPacketBlock } from './personal-policy.mjs';
 
 const ALLOWED = new Set([
   'command', 'mode', 'taskId', 'host', 'profile', 'interaction',
@@ -456,6 +457,15 @@ export function buildWorkflowPacket(ctx, opts = {}) {
     // core deps arrive via the profile layer, never the command.
     commands: lintDeps,
   }));
+  const personalBlock = (() => {
+    try {
+      const block = personalPacketBlock(ctx);
+      return block === null ? {} : { personal: block };
+    } catch (e) {
+      return { personal: { error: { code: e.code ?? 'INTERNAL',
+        message: String(e.message ?? e) } } };
+    }
+  })();
   const packet = {
     schemaVersion: 1,
     authority: {
@@ -491,6 +501,7 @@ export function buildWorkflowPacket(ctx, opts = {}) {
     },
     interaction,
     host: opts.host ?? null,
+    ...personalBlock,
     // Declarative before_/after_ hooks from policy/hooks.json — advisory
     // data projected to hosts; the harness never executes them.
     hooks: hooksFor(inv.canonicalId),

@@ -5,6 +5,7 @@
 // and NEVER injects into packet skill buckets — declaration stays
 // explicit through task.skills, exactly like command-declared deps.
 import { err } from './errors.mjs';
+import { loadPersonalPolicy } from './personal-policy.mjs';
 import { CATALOG_TIERS, loadWorkspaceCatalog } from './catalog.mjs';
 import { skillOutcomeStats } from './worklog.mjs';
 
@@ -157,6 +158,10 @@ export function suggestCapabilities(ctx, task, options = {}) {
   const enabledTiers = resolveSuggestionTiers(tiers);
   const tierSet = new Set(enabledTiers);
   const catalog = loadWorkspaceCatalog(ctx, { verifyResources: false });
+  const scoring = ctx?.config?.personal?.skillScoring ?? null;
+  const relevanceOnly = scoring === 'relevance-only';
+  const overrides = scoring === 'project-tuned'
+    ? (loadPersonalPolicy(ctx).skillOverrides ?? {}) : {};
   const declared = Array.isArray(task.skills) ? [...task.skills] : [];
   const declaredSet = new Set(declared.map((s) => s.toLowerCase()));
 
@@ -196,9 +201,10 @@ export function suggestCapabilities(ctx, task, options = {}) {
     .filter((e) => e.kind === 'skill').map((e) => e.id));
   const qualityDeclared = QUALITY_SKILL_POOL.some(
     (id) => declaredSet.has(id.toLowerCase()));
-  const qualityPin = !riskFired || qualityDeclared ? null
-    : QUALITY_SKILL_POOL.find((id) => catalogSkills.has(id)
-      && !declaredSet.has(id.toLowerCase())) ?? null;
+  const qualityPin = relevanceOnly ? null
+    : (!riskFired || qualityDeclared ? null
+      : QUALITY_SKILL_POOL.find((id) => catalogSkills.has(id)
+        && !declaredSet.has(id.toLowerCase())) ?? null);
   if (qualityPin !== null) {
     if (!pinSignalsBySkill.has(qualityPin)) pinSignalsBySkill.set(qualityPin, new Set());
     pinSignalsBySkill.get(qualityPin).add('quality-diversity');
@@ -222,7 +228,7 @@ export function suggestCapabilities(ctx, task, options = {}) {
     if (e.kind !== 'skill') continue;
     const tier = e.tier ?? 'core';
     const pinSignals = pinSignalsBySkill.get(e.id) ?? null;
-    const pinned = pinSignals !== null;
+    const pinned = !relevanceOnly && pinSignals !== null;
     // Protective pins are policy, not taste: they bypass the conservative
     // tier filter (migration is advanced-tier) and are marked as pinned so
     // the exception stays explainable in the packet trace.
@@ -250,11 +256,18 @@ export function suggestCapabilities(ctx, task, options = {}) {
     if (sa.length) { score += sa.length; reasons.push(`context:${sa.join(',')}`); }
     const ss = [...scopeSignals].filter((t) => body.has(t));
     if (ss.length) { score += ss.length * 2; reasons.push(`scope:${ss.join(',')}`); }
-    const stats = outcomeBySkill.get(e.id.toLowerCase());
-    if (stats && stats.ok + stats.fail > 0) {
-      const boost = outcomeBoost(stats);
-      score += boost;
-      reasons.push(`outcome:ok=${stats.ok},fail=${stats.fail},boost=${boost >= 0 ? '+' : ''}${boost}`);
+    if (!relevanceOnly) {
+      const stats = outcomeBySkill.get(e.id.toLowerCase());
+      if (stats && stats.ok + stats.fail > 0) {
+        const boost = outcomeBoost(stats);
+        score += boost;
+        reasons.push(`outcome:ok=${stats.ok},fail=${stats.fail},boost=${boost >= 0 ? '+' : ''}${boost}`);
+      }
+    }
+    const override = overrides[e.id] ?? 0;
+    if (override !== 0) {
+      score += override;
+      reasons.push(`project:${override >= 0 ? '+' : ''}${override}`);
     }
     if (score > 0 || pinned) {
       out.push({

@@ -152,6 +152,12 @@ export async function cmdJournal(sub, positional, flags, io) {
     };
   }
   if (sub === 'export-telemetry') {
+    const { resolvePersonalPreferences } =
+      await import('../core/personal-policy.mjs');
+    if (resolvePersonalPreferences(ctx).telemetry === 'off') {
+      throw err('PERSONAL_TELEMETRY_OFF',
+        'journal export-telemetry is disabled by config.personal.telemetry=off');
+    }
     const { preparePilotTelemetryExport, writePilotTelemetryExport } =
       await import('../core/journal.mjs');
     if (!flags['--apply']) {

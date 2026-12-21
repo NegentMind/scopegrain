@@ -11,6 +11,7 @@ import { err } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
 import { resolveInside, resolveOperationalForContext } from './paths.mjs';
 import { BUDGET_LIMIT_KEYS, loadLimits } from './policy.mjs';
+import { loadPersonalPolicy } from './personal-policy.mjs';
 import { getTask } from './tasks.mjs';
 import { getPlan, listPlans } from './plans.mjs';
 import {
@@ -211,10 +212,16 @@ function validateBudgetLimitsConfig(value, label) {
   return value;
 }
 
-export function effectiveBudgetLimits(task, { plan = null, sessionLimit = null } = {}) {
+export function effectiveBudgetLimits(task,
+    { plan = null, sessionLimit = null, ctx = null } = {}) {
   const taskBudget = validateBudgetLimitsConfig(task?.budget, 'task budget');
   const planBudget = validateBudgetLimitsConfig(plan?.budget, 'plan budget');
-  let limits = { ...(loadLimits().budgetDefaults ?? {}) };
+  const projectDefaults = ctx === null ? {}
+    : (loadPersonalPolicy(ctx).limits?.budgetDefaults ?? {});
+  let limits = {
+    ...(loadLimits().budgetDefaults ?? {}),
+    ...projectDefaults,
+  };
   for (const key of BUDGET_LIMIT_KEYS) {
     const declared = [];
     let anyDeclared = false;
@@ -246,8 +253,8 @@ export function effectiveBudgetLimits(task, { plan = null, sessionLimit = null }
 // invoke this BEFORE applying a task-record budget change.
 export function assertTaskBudgetChangeNotElevating(ctx, currentTask, nextBudget) {
   const { plan } = resolveBudgetEnrollment(ctx, currentTask, null);
-  const before = effectiveBudgetLimits(currentTask, { plan });
-  const after = effectiveBudgetLimits({ budget: nextBudget }, { plan });
+  const before = effectiveBudgetLimits(currentTask, { plan, ctx });
+  const after = effectiveBudgetLimits({ budget: nextBudget }, { plan, ctx });
   const ceiling = (v) => (Number.isSafeInteger(v) ? v : Infinity);
   const raised = BUDGET_LIMIT_KEYS.filter((key) =>
     ceiling(after[key]) > ceiling(before[key]));
@@ -289,7 +296,7 @@ export function budgetStatus(ctx, taskId, { planKey = null, sessionLimit = null,
   const task = getTask(ctx, taskId);
   const enrollment = resolveBudgetEnrollment(ctx, task, planKey);
   const limits = effectiveBudgetLimits(task, {
-    plan: enrollment.plan, sessionLimit,
+    plan: enrollment.plan, sessionLimit, ctx,
   });
   let ledger = null;
   let journaled = false;
@@ -366,7 +373,7 @@ function consumeWithBinding(ctx, input, bound, areaIds) {
     try { plan = getPlan(ctx, key); } catch { plan = null; }
   }
   const limits = effectiveBudgetLimits(task, {
-    plan, sessionLimit: input.sessionLimit ?? null,
+    plan, sessionLimit: input.sessionLimit ?? null, ctx,
   });
   const priorUsage = budgetUsage(current?.ledger ?? null);
   const priorExhausted = exhaustedBudgetMeasures(limits, priorUsage);
@@ -514,7 +521,7 @@ export function prepareComposedBudgetConsumption(ctx, input,
     enrollmentJournal = created.enrollmentJournal;
   }
   const limits = effectiveBudgetLimits(task, {
-    plan: enrollment.plan, sessionLimit: input.sessionLimit ?? null,
+    plan: enrollment.plan, sessionLimit: input.sessionLimit ?? null, ctx,
   });
   const priorUsage = budgetUsage(current.ledger);
   const priorExhausted = exhaustedBudgetMeasures(limits, priorUsage);

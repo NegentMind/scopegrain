@@ -296,23 +296,39 @@ the default.
 
 | Family | Options | Recommended default | Destination |
 | --- | --- | --- | --- |
-| Roster and per-role permissions (`roster-permissions`) | `owner-led`, `domain-scoped`, `shared-surface` | `owner-led` (legacy role table + empty `policy/auto-approve.json`) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Model pins (`model-pins`) | `tiered-escalation`, `single-pin`, `per-role` | `tiered-escalation` (`policy/agent-routing.json`) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Plugins and style (`plugins-style`) | `scopegrain-only`, `host-plugin`, `manual-merge` | `scopegrain-only` (empty legacy plugins + stacking prohibition) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Execution sandbox (`sandbox`) | `read-only-specialists`, `workspace-write`, `host-default` | `read-only-specialists` (native adapters + role table) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Skill scoring (`skill-scoring`) | `declared-tiers`, `relevance-only`, `project-tuned` | `declared-tiers` (catalog tiers/priority) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Memory and rotation (`memory-rotation`) | `bounded-archive`, `retention-bands`, `keep-all` | `bounded-archive` (`ROTATION.md` + retention bands) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Pipeline checkpoints (`pipeline-checkpoints`) | `every-transition`, `per-wave`, `manual` | `every-transition` (CAS transitions + journal evidence) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Telemetry (`telemetry`) | `local-derived`, `signed-export`, `off` | `local-derived` (retention safe default: the journal is evidence) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Roster and per-role permissions (`roster-permissions`) | `owner-led`, `domain-scoped`, `shared-surface` | `owner-led` (legacy role table + empty `policy/auto-approve.json`) | `config.personal` + JSONL record |
+| Model pins (`model-pins`) | `tiered-escalation`, `single-pin`, `per-role` | `tiered-escalation` (`policy/agent-routing.json`) | `config.personal` + JSONL record |
+| Plugins and style (`plugins-style`) | `scopegrain-only`, `host-plugin`, `manual-merge` | `scopegrain-only` (empty legacy plugins + stacking prohibition) | `config.personal` + JSONL record |
+| Execution sandbox (`sandbox`) | `read-only-specialists`, `workspace-write`, `host-default` | `read-only-specialists` (native adapters + role table) | `config.personal` + JSONL record |
+| Skill scoring (`skill-scoring`) | `declared-tiers`, `relevance-only`, `project-tuned` | `declared-tiers` (catalog tiers/priority) | `config.personal` + JSONL record |
+| Memory and rotation (`memory-rotation`) | `bounded-archive`, `retention-bands`, `keep-all` | `bounded-archive` (`ROTATION.md` + retention bands) | `<configDir>/policy/personal.json` + JSONL record |
+| Pipeline checkpoints (`pipeline-checkpoints`) | `every-transition`, `per-wave`, `manual` | `every-transition` (CAS transitions + journal evidence) | `<configDir>/policy/personal.json` + JSONL record |
+| Telemetry (`telemetry`) | `local-derived`, `signed-export`, `off` | `local-derived` (retention safe default: the journal is evidence) | `config.personal` + JSONL record |
 
 - `--personal` requires `--guided --scope project`: the record belongs to
   the init scaffold. `--scope local|user` rejects it with `INVALID_ARGS`.
 - Without a terminal the set uses the recommended default (or the already
   recorded decision); with a terminal, every question repeats until it gets
   a valid option (id or number).
-- None of the eight has a validated `config.json` field today: they are
-  recorded as decisions and never merged into the configuration.
-  `paths.memory` and `versioning.memory` remain base init questions.
+- **Effective personalization:** the six configuration families persist
+  validated in `config.personal`; memory and checkpoints persist in
+  `.scopegrain/policy/personal.json`. The JSONL record
+  (`<paths.decisions>/onboarding-personal.jsonl`) remains append-only
+  provenance. Each family changes real behavior: `modelPins` in
+  `resolveAgentRouting`; `skillScoring` in `task suggest`/packets;
+  `memoryRotation` + `limits.memoryRotation` in worklog rotation;
+  `limits.budgetDefaults` in `effectiveBudgetLimits`; `rosterPermissions`
+  and `sandbox` in native read-only agent frontmatter; `pluginsStyle` in
+  `host activate`; `telemetry=off` blocks `journal export-telemetry`;
+  `signed-export` allows the declared local export (cryptographic
+  per-release signing is not implemented in this runtime); and
+  `pipelineCheckpoints` is exposed in `context`/`workflow` packets (CAS and
+  journal evidence on transitions cannot be disabled).
+- `policy/personal.json` also accepts `limits.memoryRotation` (bytes,
+  lines, TTL minutes) and `skillOverrides` (delta -10..10 per skill for
+  `project-tuned`); it is an optional closed-validated file and its absence
+  keeps historical behavior. `paths.memory` and `versioning.memory` remain
+  base init questions.
 - An answers file may declare the optional `personal` object (all eight
   families are required when the object appears); `--defaults` never
   enables it.
@@ -320,7 +336,7 @@ the default.
   decisions is a noop and a different decision fails with `INIT_CONFLICT`
   instead of rewriting the owner's decision.
 - Nothing is ever written to the legacy inventory or `.opencode/`: the
-  destination is the project's declared decisions path.
+  destinations are the project's configuration and policy.
 
 ## Re-init and manifest changes
 

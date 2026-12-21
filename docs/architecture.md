@@ -383,7 +383,10 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
 - **Configuracion vinculada:** el contexto conserva la configuracion
   cargada al resolverlo o iniciar MCP; cambios requieren nueva resolucion
   o reinicio. Las copias de politicas en el proyecto son referencias,
-  no overrides de las politicas del runtime instalado.
+  no overrides de las politicas del runtime instalado; la personalizacion
+  opt-in vive en `config.personal` y `policy/personal.json` (validados
+  cerrados) y solo ajusta las familias personales y sus limites declarados,
+  nunca la maquina de estados ni la evidencia CAS/journal.
 - **Ciclo de vida:** adopt/update/backup/restore/uninstall re-ejecutan su
   preview dentro del apply antes de mutar (create-only: nada existente se
   sobrescribe ni se fusiona); uninstall borra solo archivos que siguen

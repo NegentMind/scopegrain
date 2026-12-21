@@ -989,8 +989,9 @@ async function guidedSetup(flags, io, projectRoot) {
       : []),
     ...(prepared?.personal
       ? [`personal onboarding answers are recorded as decisions at `
-        + `${prepared.personal.destination} (${prepared.personal.action}), `
-        + 'never as config fields; the record is append-only']
+        + `${prepared.personal.destination} (${prepared.personal.action}) and `
+        + `applied as config.personal + ${prepared.personal.policyDestination ?? 'policy/personal.json'} `
+        + `(${prepared.personal.policyAction ?? 'unchanged'}); the record is append-only`]
       : []),
   ];
   const plan = {

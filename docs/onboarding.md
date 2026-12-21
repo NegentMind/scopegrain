@@ -286,31 +286,47 @@ asistente). Una respuesta vacia conserva el default.
 
 | Familia (`family`) | Opciones | Default recomendado | Destino |
 | --- | --- | --- | --- |
-| Roster y permisos por rol (`roster-permissions`) | `owner-led`, `domain-scoped`, `shared-surface` | `owner-led` (tabla de roles legacy + `policy/auto-approve.json` vacio) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Pines de modelo (`model-pins`) | `tiered-escalation`, `single-pin`, `per-role` | `tiered-escalation` (`policy/agent-routing.json`) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Plugins y estilo (`plugins-style`) | `scopegrain-only`, `host-plugin`, `manual-merge` | `scopegrain-only` (plugins legacy vacio + prohibicion de stacking) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Sandbox de ejecucion (`sandbox`) | `read-only-specialists`, `workspace-write`, `host-default` | `read-only-specialists` (adaptadores nativos + tabla de roles) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Scoring de skills (`skill-scoring`) | `declared-tiers`, `relevance-only`, `project-tuned` | `declared-tiers` (tiers/prioridad del catalogo) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Memoria y rotacion (`memory-rotation`) | `bounded-archive`, `retention-bands`, `keep-all` | `bounded-archive` (`ROTATION.md` + bandas de retencion) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Checkpoints de pipeline (`pipeline-checkpoints`) | `every-transition`, `per-wave`, `manual` | `every-transition` (transiciones con CAS y evidencia del journal) | `<paths.decisions>/onboarding-personal.jsonl` |
-| Telemetria (`telemetry`) | `local-derived`, `signed-export`, `off` | `local-derived` (default seguro de retencion: el journal es evidencia) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Roster y permisos por rol (`roster-permissions`) | `owner-led`, `domain-scoped`, `shared-surface` | `owner-led` (tabla de roles legacy + `policy/auto-approve.json` vacio) | `config.personal` + registro JSONL |
+| Pines de modelo (`model-pins`) | `tiered-escalation`, `single-pin`, `per-role` | `tiered-escalation` (`policy/agent-routing.json`) | `config.personal` + registro JSONL |
+| Plugins y estilo (`plugins-style`) | `scopegrain-only`, `host-plugin`, `manual-merge` | `scopegrain-only` (plugins legacy vacio + prohibicion de stacking) | `config.personal` + registro JSONL |
+| Sandbox de ejecucion (`sandbox`) | `read-only-specialists`, `workspace-write`, `host-default` | `read-only-specialists` (adaptadores nativos + tabla de roles) | `config.personal` + registro JSONL |
+| Scoring de skills (`skill-scoring`) | `declared-tiers`, `relevance-only`, `project-tuned` | `declared-tiers` (tiers/prioridad del catalogo) | `config.personal` + registro JSONL |
+| Memoria y rotacion (`memory-rotation`) | `bounded-archive`, `retention-bands`, `keep-all` | `bounded-archive` (`ROTATION.md` + bandas de retencion) | `<configDir>/policy/personal.json` + registro JSONL |
+| Checkpoints de pipeline (`pipeline-checkpoints`) | `every-transition`, `per-wave`, `manual` | `every-transition` (transiciones con CAS y evidencia del journal) | `<configDir>/policy/personal.json` + registro JSONL |
+| Telemetria (`telemetry`) | `local-derived`, `signed-export`, `off` | `local-derived` (default seguro de retencion: el journal es evidencia) | `config.personal` + registro JSONL |
 
 - `--personal` exige `--guided --scope project`: el registro es parte del
   andamio de init. En `--scope local|user` se rechaza con `INVALID_ARGS`.
 - Sin terminal, el conjunto usa el default recomendado (o la decision ya
   registrada); con terminal, cada pregunta se repite hasta recibir una
   opcion valida (id o numero).
-- Ninguna de las ocho tiene hoy un campo validado en `config.json`: se
-  registran como decisiones, nunca se mezclan en la configuracion.
-  `paths.memory` y `versioning.memory` siguen siendo preguntas base de init.
+- **Personalizacion efectiva:** las seis familias de configuracion se
+  persisten validadas en `config.personal`; memoria y checkpoints se
+  persisten en `.scopegrain/policy/personal.json`. El registro JSONL
+  (`<paths.decisions>/onboarding-personal.jsonl`) queda como procedencia
+  append-only. Cada familia cambia comportamiento real: `modelPins` en
+  `resolveAgentRouting`; `skillScoring` en `task suggest`/packets;
+  `memoryRotation` + `limits.memoryRotation` en la rotacion de worklogs;
+  `limits.budgetDefaults` en `effectiveBudgetLimits`; `rosterPermissions` y
+  `sandbox` en el frontmatter read-only de agentes nativos; `pluginsStyle`
+  en `host activate`; `telemetry=off` bloquea `journal export-telemetry`;
+  `signed-export` permite la exportacion local declarada (la firma
+  criptografica por release no esta implementada en este runtime); y
+  `pipelineCheckpoints` se expone en los packets `context`/`workflow` (la
+  evidencia CAS/journal de transiciones no se puede desactivar).
+- `policy/personal.json` admite ademas `limits.memoryRotation` (bytes,
+  lineas, TTL en minutos) y `skillOverrides` (delta -10..10 por skill para
+  `project-tuned`); es un archivo opcional validador cerrado y su ausencia
+  conserva el comportamiento historico. `paths.memory` y
+  `versioning.memory` siguen siendo preguntas base de init.
 - Un archivo de respuestas puede declarar el objeto opcional `personal`
   (las ocho familias son obligatorias si el objeto aparece); `--defaults`
   nunca lo activa.
 - El registro JSONL es append-only por convencion: una re-ejecucion con las
   mismas decisiones es no-op y una decision distinta falla con
   `INIT_CONFLICT` en vez de reescribir la decision del propietario.
-- Nunca se escribe en el inventario legacy ni en `.opencode/`: el destino es
-  la ruta de decisiones declarada del proyecto.
+- Nunca se escribe en el inventario legacy ni en `.opencode/`: los destinos
+  son la configuracion y la politica del proyecto.
 
 ## Re-init y cambios de manifiestos
 

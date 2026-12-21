@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// f4-questions: guided personal onboarding questions. Pins the contract:
-// eight explained families with a recommended default derived from authored
-// policy, answers recorded as a JSONL decision record under paths.decisions
-// (never config fields), an append-only record that replays as a noop and
-// conflicts explicitly on disagreement, and untouched --defaults/--answers
-// paths.
+// f4-questions + f4-task-system: guided personal onboarding questions. Pins
+// the contract: eight explained families with a recommended default derived
+// from authored policy; six config families persist in config.personal, two
+// policy families in policy/personal.json, and the append-only JSONL record
+// under paths.decisions stays as audit provenance; --defaults never opts in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -197,9 +196,25 @@ test('guided --personal non-interactive records the recommended defaults', async
         Object.values(personalDefaults()));
       assert.ok(entries.every((e) => e.provenance === 'default'
         && e.source === 'guided' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)));
-      // The decisions are never config fields.
+      // Config families persist as validated config.personal; policy
+      // families persist in the project policy file; the JSONL record stays
+      // as append-only provenance.
       const config = readJson(dir, '.scopegrain/config.json');
-      assert.equal(Object.hasOwn(config, 'personal'), false);
+      const defaults = personalDefaults();
+      assert.deepEqual(config.personal, {
+        rosterPermissions: defaults.rosterPermissions,
+        modelPins: defaults.modelPins,
+        pluginsStyle: defaults.pluginsStyle,
+        sandbox: defaults.sandbox,
+        skillScoring: defaults.skillScoring,
+        telemetry: defaults.telemetry,
+      });
+      assert.equal(readJson(dir, '.scopegrain/policy/personal.json')
+        .memoryRotation, defaults.memoryRotation);
+      assert.equal(readJson(dir, '.scopegrain/policy/personal.json')
+        .pipelineCheckpoints, defaults.pipelineCheckpoints);
+      assert.equal(applied.personal.policyDestination,
+        '.scopegrain/policy/personal.json');
     });
   } finally { cleanup(dir); }
 });
@@ -267,6 +282,8 @@ test('an answers file can supply personal decisions; --defaults never does', asy
       const entries = readRecord(dir);
       assert.equal(entries.find((e) => e.family === 'telemetry').choice, 'off');
       assert.ok(entries.every((e) => e.source === 'answers'));
+      assert.equal(readJson(dir, '.scopegrain/config.json')
+        .personal.telemetry, 'off');
 
       const plainIo = fakeIO();
       assert.equal(await run(['init', '--project', plain, '--defaults',

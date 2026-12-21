@@ -551,8 +551,11 @@ export function resolveAgentRouting(ctx, task, options = {}) {
       'sameErrorFailures must be a non-negative safe integer');
   }
   const policy = loadAgentRouting(ctx);
-  const declaredModelTier = task.modelTier ?? null;
-  const inputModelTier = declaredModelTier ?? policy.defaultModelTier;
+  const pins = ctx?.config?.personal?.modelPins ?? null;
+  const declaredModelTier = pins === 'single-pin' ? null : (task.modelTier ?? null);
+  const inputModelTier = pins === 'single-pin'
+    ? (policy.defaultModelTier ?? 'fast')
+    : (declaredModelTier ?? policy.defaultModelTier);
   const index = policy.rules.findIndex(
     (r) => ruleMatches(r, task, inputModelTier));
   const rule = index >= 0 ? policy.rules[index] : null;
@@ -560,8 +563,9 @@ export function resolveAgentRouting(ctx, task, options = {}) {
     ...(rule?.requiredCapabilities ?? []),
     ...(Array.isArray(task.requiredCapabilities) ? task.requiredCapabilities : []),
   ])];
-  const effectiveModelTier = rule?.modelTier ?? declaredModelTier
+  let effectiveModelTier = rule?.modelTier ?? declaredModelTier
     ?? policy.defaultModelTier ?? null;
+  if (pins === 'single-pin') effectiveModelTier = policy.defaultModelTier ?? 'fast';
   const observed = options.sameErrorFailures === undefined
     ? trailingSameErrorFailures(task)
     : {
@@ -569,11 +573,21 @@ export function resolveAgentRouting(ctx, task, options = {}) {
       fingerprint: null,
       basis: 'caller-provided same-error failure count',
     };
-  const modelEscalation = escalationResolution(
+  let modelEscalation = escalationResolution(
     policy, effectiveModelTier, observed);
+  if (pins === 'single-pin' || pins === 'per-role') {
+    modelEscalation = {
+      ...modelEscalation,
+      enabled: false,
+      action: 'disabled',
+      steps: 0,
+      recommendedModelTier: effectiveModelTier,
+      humanEscalation: false,
+    };
+  }
   const effectiveAgentRole = rule?.agentRole ?? task.agentRole ?? null;
   // Declared lane for the effective role/tier, or null: advisory data
-  // for the host projection only — it never selects a model by itself.
+  // for the host projection only - it never selects a model by itself.
   const effectiveModelLane = resolveRoleModelLane(
     policy, effectiveAgentRole, effectiveModelTier);
   return {
@@ -590,11 +604,13 @@ export function resolveAgentRouting(ctx, task, options = {}) {
     declaredModelTier,
     policyDefaultModelTier: policy.defaultModelTier,
     effectiveModelTier,
-    modelTierFallback: rule?.modelTier ? 'rule'
-      : (declaredModelTier ? 'declared'
-        : (policy.defaultModelTier ? 'policy-default' : 'none')),
+    modelTierFallback: pins === 'single-pin' ? 'personal-single-pin'
+      : (rule?.modelTier ? 'rule'
+        : (declaredModelTier ? 'declared'
+          : (policy.defaultModelTier ? 'policy-default' : 'none'))),
     modelEscalation,
     effectiveModelLane,
     fallback: rule ? 'rule' : (task.agentRole ? 'declared' : 'orchestrator-default'),
+    ...(pins !== null ? { personalModelPins: pins } : {}),
   };
 }

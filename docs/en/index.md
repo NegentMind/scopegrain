@@ -99,6 +99,9 @@ work and recovery when something is left halfway.
   inherited rules (rename included) and which consumer loads each one.
 - [Legacy → current references](legacy-references-mapping.md) - mapping of
   the legacy references and selection guide by task or action type.
+- [Legacy task-system C0 in Scopegrain](legacy-task-system-equivalence.md) -
+  equivalence of states, templates, task file, gates, budgets, memory and
+  review gate with the record fields.
 
 ## Contributor
 

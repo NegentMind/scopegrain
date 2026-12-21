@@ -31,6 +31,9 @@ import {
   PERSONAL_QUESTIONS, parsePersonalRecord, personalRecordRel,
   recommendedChoice, renderPersonalRecord,
 } from './personal-decisions.mjs';
+import {
+  personalPolicyFromAnswers, personalPolicyRel,
+} from './personal-policy.mjs';
 
 export const BOOTSTRAP_POLICY_FILES = Object.freeze([
   'workflow.json', 'operation-limits.json', 'methodology.json',
@@ -222,6 +225,34 @@ function planPersonalRecord({
   };
 }
 
+function planPersonalPolicy({ projectRoot, configDir, personal }) {
+  if (personal === undefined) return null;
+  const rel = personalPolicyRel(configDir);
+  const abs = resolveInside(projectRoot, rel, 'personal policy');
+  const expected = personalPolicyFromAnswers(personal);
+  const existing = readRegularFile(abs);
+  if (existing !== undefined) {
+    let parsed;
+    try {
+      parsed = JSON.parse(decodeUtf8Strict(
+        existing, 'INIT_CONFLICT', 'personal policy'));
+    } catch {
+      throw err('INIT_CONFLICT',
+        `personal policy at ${rel} is not valid JSON; reconcile it manually`);
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)
+        || parsed.memoryRotation !== expected.memoryRotation
+        || parsed.pipelineCheckpoints !== expected.pipelineCheckpoints) {
+      throw err('INIT_CONFLICT',
+        `personal policy at ${rel} differs from the supplied policy choices; `
+        + 'reconcile it manually');
+    }
+    return { rel, action: 'kept', content: existing };
+  }
+  return { rel, action: 'create',
+    content: `${JSON.stringify(expected, null, 2)}\n` };
+}
+
 // Builds the complete init plan from an already-validated config object.
 // Pure computation + reads; performs no writes. configContent and
 // discoveryContent may supply preserved bytes for re-init no-ops.
@@ -349,6 +380,13 @@ export function buildInitPlan({
   if (personalPlan !== null) {
     files.push(planFile(projectRoot, personalPlan.rel, personalPlan.content));
   }
+  const personalPolicyPlan = planPersonalPolicy({
+    projectRoot, configDir, personal,
+  });
+  if (personalPolicyPlan !== null) {
+    files.push(planFile(projectRoot, personalPolicyPlan.rel,
+      personalPolicyPlan.content));
+  }
 
   // Git transport: .gitattributes INSIDE configDir pins -text for every
   // generated file under it (config, discovery, instructions, catalog,
@@ -393,6 +431,10 @@ export function buildInitPlan({
           destination: personalPlan.rel,
           action: personalPlan.action,
           decisions: personalPlan.decisions,
+          ...(personalPolicyPlan !== null ? {
+            policyDestination: personalPolicyPlan.rel,
+            policyAction: personalPolicyPlan.action,
+          } : {}),
         },
       }
       : {}),
