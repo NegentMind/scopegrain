@@ -13,6 +13,7 @@ import {
 
 import { loadLimits, loadMethodologyPolicy, loadOnboardingDefaults }
   from './policy.mjs';
+import { validatePersonalAnswers } from './personal-decisions.mjs';
 
 export const KNOWN_HOSTS = [
   'claude', 'codex', 'opencode', 'devin', 'antigravity', 'copilot',
@@ -121,8 +122,12 @@ export function validateVersioning(value, label = 'versioning') {
   return out;
 }
 
+// `personal` is an onboarding-only answers field (f4-questions): it is
+// accepted, normalized and recorded as a project decision, but it is NOT a
+// config key and never reaches config.json.
 const ANSWER_KEYS = new Set([
-  'name', 'locale', 'hosts', 'paths', 'versioning', 'methodology', 'catalog']);
+  'name', 'locale', 'hosts', 'paths', 'versioning', 'methodology', 'catalog',
+  'personal']);
 const CONFIG_KEYS = new Set([
   'schemaVersion', 'project', 'locale', 'hosts', 'paths', 'verification',
   'discovery', 'versioning', 'methodology', 'intake', 'catalog',
@@ -297,7 +302,7 @@ export function validateAnswers(answers) {
   rejectUnknownKeys(answers, ANSWER_KEYS, 'answers');
   for (const key of ANSWER_KEYS) {
     if (key === 'versioning' || key === 'methodology'
-        || key === 'catalog') continue; // optional
+        || key === 'catalog' || key === 'personal') continue; // optional
     if (!(key in answers)) {
       throw err('INVALID_ANSWERS', `answers is missing required key '${key}'`);
     }
@@ -315,6 +320,11 @@ export function validateAnswers(answers) {
   // deep-compare the normalized object with the pre-750 shape.
   if (answers.catalog !== undefined) {
     out.catalog = validateCatalogSelection(answers.catalog, 'answers.catalog');
+  }
+  // Same omission rule: personal decisions are optional and never stored in
+  // config; prepareInit turns them into a decision record when supplied.
+  if (answers.personal !== undefined) {
+    out.personal = validatePersonalAnswers(answers.personal);
   }
   return out;
 }

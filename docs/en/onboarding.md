@@ -1,4 +1,4 @@
-<!-- translated-from: docs/onboarding.md @ 2026-12-20 -->
+<!-- translated-from: docs/onboarding.md @ 2026-12-21 -->
 # Onboarding and customization
 
 > English translation of the canonical Spanish document
@@ -285,6 +285,42 @@ connect VantaDB, journal, synchronization or MCP authorization.
   for those paths.
 - Changing answers after init requires manual reconciliation: an
   existing config with different answers produces an explicit error.
+
+## Guided personal decisions (`init --guided --personal`)
+
+The guided onboarding can ask, **opt-in**, the eight personal decisions that
+used to live scattered across the harness's legacy configuration. Each
+question explains its 2-4 options and proposes a recommended default derived
+from the repository policy (not invented by the wizard). An empty reply keeps
+the default.
+
+| Family | Options | Recommended default | Destination |
+| --- | --- | --- | --- |
+| Roster and per-role permissions (`roster-permissions`) | `owner-led`, `domain-scoped`, `shared-surface` | `owner-led` (legacy role table + empty `policy/auto-approve.json`) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Model pins (`model-pins`) | `tiered-escalation`, `single-pin`, `per-role` | `tiered-escalation` (`policy/agent-routing.json`) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Plugins and style (`plugins-style`) | `scopegrain-only`, `host-plugin`, `manual-merge` | `scopegrain-only` (empty legacy plugins + stacking prohibition) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Execution sandbox (`sandbox`) | `read-only-specialists`, `workspace-write`, `host-default` | `read-only-specialists` (native adapters + role table) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Skill scoring (`skill-scoring`) | `declared-tiers`, `relevance-only`, `project-tuned` | `declared-tiers` (catalog tiers/priority) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Memory and rotation (`memory-rotation`) | `bounded-archive`, `retention-bands`, `keep-all` | `bounded-archive` (`ROTATION.md` + retention bands) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Pipeline checkpoints (`pipeline-checkpoints`) | `every-transition`, `per-wave`, `manual` | `every-transition` (CAS transitions + journal evidence) | `<paths.decisions>/onboarding-personal.jsonl` |
+| Telemetry (`telemetry`) | `local-derived`, `signed-export`, `off` | `local-derived` (retention safe default: the journal is evidence) | `<paths.decisions>/onboarding-personal.jsonl` |
+
+- `--personal` requires `--guided --scope project`: the record belongs to
+  the init scaffold. `--scope local|user` rejects it with `INVALID_ARGS`.
+- Without a terminal the set uses the recommended default (or the already
+  recorded decision); with a terminal, every question repeats until it gets
+  a valid option (id or number).
+- None of the eight has a validated `config.json` field today: they are
+  recorded as decisions and never merged into the configuration.
+  `paths.memory` and `versioning.memory` remain base init questions.
+- An answers file may declare the optional `personal` object (all eight
+  families are required when the object appears); `--defaults` never
+  enables it.
+- The JSONL record is append-only by convention: a re-run with the same
+  decisions is a noop and a different decision fails with `INIT_CONFLICT`
+  instead of rewriting the owner's decision.
+- Nothing is ever written to the legacy inventory or `.opencode/`: the
+  destination is the project's declared decisions path.
 
 ## Re-init and manifest changes
 

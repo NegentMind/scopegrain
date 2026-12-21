@@ -7,6 +7,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Guided personal onboarding questions (`f4-questions`)** -
+  `init --guided --personal` asks eight explained families (roster and
+  per-role permissions, model pins, plugins/style, sandbox, skill scoring,
+  memory and rotation, pipeline checkpoints, telemetry) with a recommended
+  default derived from authored policy. Answers are recorded as a JSONL
+  decision record under `<paths.decisions>/onboarding-personal.jsonl`
+  (`family`, `choice`, `default`, `provenance` default/explicit, `source`,
+  `date`) and never merged into `config.json`. The answers schema accepts an
+  optional `personal` object; `--defaults` never enables it. The record is
+  append-only by convention: an identical re-run is a noop and a disagreeing
+  answer fails with `INIT_CONFLICT` instead of rewriting an owner decision.
+  Extending the answers schema marks prior resumable init sessions stale, as
+  the session contract declares (resuming them stays an explicit opt-in).
+
 - **Governed project-config editor in the viewer (`f3-project-settings`)** -
   the System view gains a configuration section that edits only a CLOSED
   catalog of safe `config.json` fields (`locale`, `intake.mode`, every

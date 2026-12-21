@@ -623,6 +623,31 @@ antiguas siguen siendo válidas. `--with` sin `--profile` resuelve el preset
 `core`. Un preset desconocido falla cerrado; `catalog check` sigue
 validando el manifiesto completo.
 
+### init --guided --personal
+
+`init --project PATH --guided --personal [--apply]`
+
+Añade al asistente guiado las ocho preguntas de decisiones personales del
+onboarding (roster y permisos por rol, pines de modelo, plugins/estilo,
+sandbox, scoring de skills, memoria y rotacion, checkpoints de pipeline y
+telemetria). Cada pregunta lista 2-4 opciones explicadas y propone un
+default recomendado derivado de la politica del repositorio; una respuesta
+vacia conserva el default y una opcion invalida se vuelve a preguntar. Exige
+`--scope project` (el registro forma parte del andamio).
+
+Las respuestas se guardan como registro JSONL en
+`<paths.decisions>/onboarding-personal.jsonl` (por defecto
+`.scopegrain/decisions/`), con `family`, `choice`, `default`, `provenance`
+(`default` o `explicit`), `source` (`guided` o `answers`) y `date` por linea.
+Nunca se escriben en `config.json`: ninguna de las ocho familias tiene hoy un
+campo validado alli, y `paths.memory`/`versioning.memory` siguen siendo
+preguntas base de init. Un fichero `--answers` puede declarar el objeto
+opcional `personal`; `--defaults` no lo activa. El registro es append-only
+por convencion: una re-ejecucion con las mismas decisiones es no-op y una
+decision distinta falla con `INIT_CONFLICT` en vez de reescribir la decision
+del propietario. Nunca se escribe en el inventario legacy ni en
+`.opencode/`.
+
 ## Recuperacion de recursos del catalogo
 
 Los cuatro subcomandos leen el snapshot del workspace y nunca descargan

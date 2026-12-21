@@ -44,6 +44,22 @@
         }
       }
     },
+    "personal": {
+      "type": "object",
+      "description": "Optional. Guided personal decisions (f4-questions) recorded as <paths.decisions>/onboarding-personal.jsonl, never as config fields. All eight families are required when present.",
+      "additionalProperties": false,
+      "required": ["rosterPermissions", "modelPins", "pluginsStyle", "sandbox", "skillScoring", "memoryRotation", "pipelineCheckpoints", "telemetry"],
+      "properties": {
+        "rosterPermissions": {"enum": ["owner-led", "domain-scoped", "shared-surface"]},
+        "modelPins": {"enum": ["tiered-escalation", "single-pin", "per-role"]},
+        "pluginsStyle": {"enum": ["scopegrain-only", "host-plugin", "manual-merge"]},
+        "sandbox": {"enum": ["read-only-specialists", "workspace-write", "host-default"]},
+        "skillScoring": {"enum": ["declared-tiers", "relevance-only", "project-tuned"]},
+        "memoryRotation": {"enum": ["bounded-archive", "retention-bands", "keep-all"]},
+        "pipelineCheckpoints": {"enum": ["every-transition", "per-wave", "manual"]},
+        "telemetry": {"enum": ["local-derived", "signed-export", "off"]}
+      }
+    },
     "paths": {
       "type": "object",
       "additionalProperties": false,

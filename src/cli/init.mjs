@@ -4,12 +4,16 @@ import { err } from '../core/errors.mjs';
 import { ALL_PATH_KEYS, DEFAULT_PATH_PROPOSALS, KNOWN_HOSTS, VERSIONING_KEYS, configDirOf, loadConfig, resolveConfigPath, validateMethodologyMode } from '../core/config.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { resolveInside, resolveProjectRoot } from '../core/paths.mjs';
-import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
+import { lstatOrNull, readFileLimited, decodeUtf8Strict } from '../core/fsx.mjs';
 import { loadMethodologyPolicy } from '../core/policy.mjs';
 import { detectHostClis } from '../core/host-cli.mjs';
 import { isHostHomeToken } from '../hosts/home.mjs';
 import { readInputFile, requireFlag } from './args.mjs';
 import { withSelection } from './catalog.mjs';
+import {
+  PERSONAL_QUESTIONS, parsePersonalRecord, personalDefaults,
+  personalPrompt, personalRecordRel, resolvePersonalReply,
+} from '../core/personal-decisions.mjs';
 
 // Init-wizard prompt strings: the locale answer is asked FIRST and drives
 // the language of every subsequent question, so a project configured `en`
@@ -56,6 +60,8 @@ const WIZARD_STRINGS = {
       'Perfil de hooks invalido: use off, minimal, standard o strict.',
     guidedSurface: (host, list) => `Superficie de ${host} (${list})`,
     guidedSurfaceInvalid: 'Superficie invalida',
+    personalInvalid:
+      'Opcion invalida: use el id o el numero de una opcion listada.',
     guidedConfirm: 'Aplicar esta configuracion guiada? (yes/no)',
   },
   en: {
@@ -98,6 +104,8 @@ const WIZARD_STRINGS = {
       'Invalid hook profile: use off, minimal, standard or strict.',
     guidedSurface: (host, list) => `Surface for ${host} (${list})`,
     guidedSurfaceInvalid: 'Invalid surface',
+    personalInvalid:
+      'Invalid option: use the id or number of a listed option.',
     guidedConfirm: 'Apply this guided setup? (yes/no)',
   },
 };
@@ -252,6 +260,7 @@ function planJson(prepared) {
       fingerprint: prepared.discovery.fingerprint,
     },
     methodology: prepared.config.methodology,
+    ...(prepared.personal ? { personal: prepared.personal } : {}),
     nativeGateOffers: prepared.nativeGateOffers ?? [],
     warnings: [
       ...(prepared.warnings ?? []),
@@ -532,6 +541,29 @@ function countActions(files) {
   return counts;
 }
 
+// Previously recorded personal choices, used as the wizard's proposed
+// defaults so pressing enter on a re-run never disagrees with the stored
+// record. Absent record -> null (the catalog recommendation is proposed).
+// A malformed or partial record fails closed here, before any question.
+function recordedPersonalChoices(projectRoot, decisionsPath) {
+  const rel = personalRecordRel(decisionsPath);
+  const abs = resolveInside(projectRoot, rel, 'personal decision record');
+  const st = lstatOrNull(abs);
+  if (!st) return null;
+  if (!st.isFile() || st.isSymbolicLink()) {
+    throw err('INIT_CONFLICT',
+      `personal decision record is not a regular file: ${rel}`);
+  }
+  const limited = readFileLimited(abs, 4 * 1024 * 1024);
+  if (limited.exceeded) {
+    throw err('INIT_CONFLICT',
+      `personal decision record exceeds the document limit: ${rel}`);
+  }
+  const text = decodeUtf8Strict(
+    limited.content, 'INIT_CONFLICT', 'personal decision record');
+  return parsePersonalRecord(text).choices;
+}
+
 async function guidedSetup(flags, io, projectRoot) {
   for (const flag of ['--answers', '--defaults', '--all-hosts', '--repin', '--install-hooks']) {
     if (flags[flag]) {
@@ -554,8 +586,8 @@ async function guidedSetup(flags, io, projectRoot) {
       userLocale = loadUserConfig().config?.locale ?? null;
     } catch { userLocale = null; }
   }
-  const t = WIZARD_STRINGS[existing?.locale ?? userLocale ?? 'es']
-    ?? WIZARD_STRINGS.en;
+  const wizardLocale = existing?.locale ?? userLocale ?? 'es';
+  const t = WIZARD_STRINGS[wizardLocale] ?? WIZARD_STRINGS.en;
   const scopeFlag = flags['--scope'];
   if (scopeFlag !== undefined && !GUIDED_SCOPES.includes(scopeFlag)) {
     throw err('INVALID_ARGS',
@@ -628,6 +660,47 @@ async function guidedSetup(flags, io, projectRoot) {
         + 'selected configured hosts only');
     }
   }
+  // Personal decisions (f4-questions), opt-in: one explained question per
+  // family, defaulting to the catalog recommendation or to the already
+  // recorded choice. They never become config fields; prepareInit records
+  // them under paths.decisions (see planPersonalRecord). The record is part
+  // of the scaffold, so local/user scopes (which never plan it) reject it.
+  const personalFlag = flags['--personal'] === true;
+  if (personalFlag && scope !== 'project') {
+    throw err('INVALID_ARGS',
+      '--personal requires --guided --scope project: the decision record '
+      + 'is written by the init scaffold');
+  }
+  let personalAnswers = null;
+  if (personalFlag) {
+    const decisionsPath = existing?.paths?.decisions
+      ?? baseAnswers?.paths?.decisions
+      ?? DEFAULT_PATH_PROPOSALS.decisions;
+    const proposed = recordedPersonalChoices(projectRoot, decisionsPath)
+      ?? personalDefaults();
+    personalAnswers = {};
+    for (const q of PERSONAL_QUESTIONS) {
+      if (!interactive) {
+        personalAnswers[q.field] = proposed[q.field];
+        continue;
+      }
+      for (;;) {
+        const raw = await io.ask(
+          personalPrompt(q.family, wizardLocale), proposed[q.field]);
+        const resolved = resolvePersonalReply(q.family, raw);
+        if (resolved === undefined) {
+          // Empty reply / escape: the proposal is kept verbatim.
+          personalAnswers[q.field] = proposed[q.field];
+          break;
+        }
+        if (resolved !== null) {
+          personalAnswers[q.field] = resolved;
+          break;
+        }
+        io.stderr(t.personalInvalid);
+      }
+    }
+  }
   let answers = null;
   if (scope === 'project') {
     if (existing) {
@@ -642,6 +715,7 @@ async function guidedSetup(flags, io, projectRoot) {
     answers = withCatalogFlags({
       ...(baseAnswers ?? await defaultAnswers(projectRoot, configRel, {})),
       hosts: [...selectedHosts],
+      ...(personalAnswers !== null ? { personal: personalAnswers } : {}),
     }, flags);
   }
 
@@ -683,7 +757,9 @@ async function guidedSetup(flags, io, projectRoot) {
   // every destination and throws PLAN_CONFLICT/INIT_CONFLICT before any
   // write; nothing in this flow has written yet.
   const prepared = scope === 'project'
-    ? bootstrap.prepareInit({ projectRoot, configRel, answers }) : null;
+    ? bootstrap.prepareInit({
+      projectRoot, configRel, answers, personalSource: 'guided',
+    }) : null;
   const ctxPreview = prepared ? {
     projectRoot,
     configPath: configRel,
@@ -911,6 +987,11 @@ async function guidedSetup(flags, io, projectRoot) {
         ? 'catalog --profile/--with is persisted as catalog.selection and bounds the scaffold projection (task 750)'
         : 'catalog --profile/--with is inventory-only in this scope: no scaffold is planned, so the preset is not persisted']
       : []),
+    ...(prepared?.personal
+      ? [`personal onboarding answers are recorded as decisions at `
+        + `${prepared.personal.destination} (${prepared.personal.action}), `
+        + 'never as config fields; the record is append-only']
+      : []),
   ];
   const plan = {
     guided: true,
@@ -921,6 +1002,7 @@ async function guidedSetup(flags, io, projectRoot) {
     notices,
     stackingProhibition: GUIDED_STACKING_NOTICE,
     catalogSelection,
+    ...(prepared?.personal ? { personal: prepared.personal } : {}),
     scaffold: prepared ? {
       counts: countActions(prepared.files),
       files: prepared.files.map((f) => ({ path: f.rel, action: f.action })),
@@ -1111,9 +1193,10 @@ export async function cmdInit(flags, io) {
     return guidedSetup(flags, io, projectRoot);
   }
   if (flags['--scope'] !== undefined || flags['--hosts'] !== undefined
-      || flags['--hook-profile'] !== undefined || flags['--surface'] !== undefined) {
+      || flags['--hook-profile'] !== undefined || flags['--surface'] !== undefined
+      || flags['--personal'] === true) {
     throw err('INVALID_ARGS',
-      '--scope/--hosts/--hook-profile/--surface require --guided');
+      '--scope/--hosts/--hook-profile/--surface/--personal require --guided');
   }
   if (flags['--repin'] === true) {
     if (flags['--answers'] || flags['--defaults']

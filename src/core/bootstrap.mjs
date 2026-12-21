@@ -27,6 +27,10 @@ import { buildVersioningFiles } from './versioning.mjs';
 import { renderNativeAdapters } from '../hosts/native.mjs';
 import { eccLifecycleReport, eccWarnings } from '../hosts/ecc.mjs';
 import { wrapManaged } from './managed-section.mjs';
+import {
+  PERSONAL_QUESTIONS, parsePersonalRecord, personalRecordRel,
+  recommendedChoice, renderPersonalRecord,
+} from './personal-decisions.mjs';
 
 export const BOOTSTRAP_POLICY_FILES = Object.freeze([
   'workflow.json', 'operation-limits.json', 'methodology.json',
@@ -167,12 +171,64 @@ export function resolveConfigSelection(catalog, config) {
   return resolveEccSelection(catalog, selection);
 }
 
+// Personal onboarding decisions (f4-questions): the eight guided choices are
+// recorded as JSONL under the project's decisions artifact path, never merged
+// into config.json (none of them has a validated config field). The record is
+// first-writer-wins: an identical later run replays the stored bytes as a
+// noop, while a disagreeing answer is an explicit INIT_CONFLICT instead of a
+// silent rewrite of an owner decision.
+function planPersonalRecord({
+  projectRoot, config, personal, personalSource, now,
+}) {
+  if (personal === undefined) return null;
+  const rel = personalRecordRel(config.paths.decisions);
+  const abs = resolveInside(projectRoot, rel, 'personal decision record');
+  const decisions = PERSONAL_QUESTIONS.map((q) => {
+    const fallback = recommendedChoice(q.family);
+    return {
+      family: q.family,
+      field: q.field,
+      choice: personal[q.field],
+      default: fallback,
+      provenance: personal[q.field] === fallback ? 'default' : 'explicit',
+      destination: rel,
+    };
+  });
+  const existingBytes = readRegularFile(abs);
+  if (existingBytes !== undefined) {
+    const text = decodeUtf8Strict(
+      existingBytes, 'INIT_CONFLICT', 'personal decision record');
+    const parsed = parsePersonalRecord(text);
+    const changed = PERSONAL_QUESTIONS.filter(
+      (q) => parsed.choices[q.field] !== personal[q.field]);
+    if (changed.length > 0) {
+      const e = err('INIT_CONFLICT',
+        `personal onboarding decisions differ from the recorded decisions `
+        + `at ${rel}; the record is append-only, reconcile it manually `
+        + '(or remove it to re-record)');
+      /** @type {any} */ (e).record = rel;
+      /** @type {any} */ (e).families = changed.map((q) => q.family);
+      throw e;
+    }
+    return { rel, action: 'kept', content: existingBytes, decisions };
+  }
+  const date = (now instanceof Date ? now : new Date())
+    .toISOString().slice(0, 10);
+  return {
+    rel,
+    action: 'create',
+    decisions,
+    content: renderPersonalRecord(personal, { source: personalSource, date }),
+  };
+}
+
 // Builds the complete init plan from an already-validated config object.
 // Pure computation + reads; performs no writes. configContent and
 // discoveryContent may supply preserved bytes for re-init no-ops.
 export function buildInitPlan({
   projectRoot, configRel, config, configContent, discovery, discoveryContent,
   templatesDir = TEMPLATES_DIR, installRoot = null, rootEntrypoints = null,
+  personal = undefined, personalSource = 'answers', now = new Date(),
 }) {
   const cfgRel = resolveConfigPath(projectRoot, configRel);
   assertNoCollisions(config.paths, cfgRel, config.hosts);
@@ -284,6 +340,16 @@ export function buildInitPlan({
     `${prefix}integrations/native/activation-plan.json`,
     JSON.stringify(native.activationPlan, null, 2) + '\n'));
 
+  // Personal decisions (opt-in): one JSONL record under paths.decisions. It
+  // joins the plan here so preflight, create-only apply, rollback and the
+  // .gitattributes coverage below all treat it like any other planned file.
+  const personalPlan = planPersonalRecord({
+    projectRoot, config, personal, personalSource, now,
+  });
+  if (personalPlan !== null) {
+    files.push(planFile(projectRoot, personalPlan.rel, personalPlan.content));
+  }
+
   // Git transport: .gitattributes INSIDE configDir pins -text for every
   // generated file under it (config, discovery, instructions, catalog,
   // integrations, and the attributes file itself) so bytes survive
@@ -295,6 +361,11 @@ export function buildInitPlan({
     const covered = files
       .map((f) => f.rel)
       .filter((rel) => rel.startsWith(prefix))
+      // The personal decision record is owner content (like every other
+      // artifact under paths.decisions), not generated harness bytes: it is
+      // excluded from the -text pin so `update` -- which never replays it --
+      // regenerates byte-identical attributes.
+      .filter((rel) => personalPlan === null || rel !== personalPlan.rel)
       .map((rel) => rel.slice(prefix.length));
     covered.push('.gitattributes');
     const lines = covered.map((rel) => `${esc(rel)} -text\n`).join('');
@@ -315,6 +386,16 @@ export function buildInitPlan({
     ? scratchDirRels(scratchRel) : [];
   return {
     config, files, directories, configDir, configRel: cfgRel, warnings,
+    ...(personalPlan !== null
+      ? {
+        personal: {
+          requested: true,
+          destination: personalPlan.rel,
+          action: personalPlan.action,
+          decisions: personalPlan.decisions,
+        },
+      }
+      : {}),
     nativeGateOffers: buildNativeGateOffers(
       native.activationPlan, projectRoot, cfgRel),
   };
@@ -525,7 +606,10 @@ export function rollbackPlan(projectRoot, createdRels) {
   return { removed, kept };
 }
 
-export function prepareInit({ projectRoot, configRel, answers }) {
+export function prepareInit({
+  projectRoot, configRel, answers, personalSource = 'answers',
+  now = new Date(),
+}) {
   const checkedAnswers = validateAnswers(answers); // early validation
   const cfgRel = resolveConfigPath(projectRoot, configRel);
   const existing = checkExistingConfig(projectRoot, cfgRel, answers);
@@ -576,6 +660,7 @@ export function prepareInit({ projectRoot, configRel, answers }) {
   const plan = buildInitPlan({
     projectRoot, configRel: cfgRel, config,
     configContent, discovery, discoveryContent, rootEntrypoints,
+    personal: checkedAnswers.personal, personalSource, now,
   });
   const planned = preflightPlan(projectRoot, plan.files);
   // ECC content already living in Scopegrain's own planes is DETECTED here,

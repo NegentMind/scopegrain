@@ -605,6 +605,31 @@ governed catalog is mounted and old configurations stay valid. `--with`
 without `--profile` resolves the `core` preset. An unknown preset fails
 closed; `catalog check` still validates the complete manifest.
 
+### init --guided --personal
+
+`init --project PATH --guided --personal [--apply]`
+
+Adds the eight personal onboarding decision questions to the guided wizard
+(roster and per-role permissions, model pins, plugins/style, sandbox, skill
+scoring, memory and rotation, pipeline checkpoints and telemetry). Each
+question lists 2-4 explained options and proposes a recommended default
+derived from repository policy; an empty reply keeps the default and an
+invalid option is asked again. It requires `--scope project` (the record is
+part of the scaffold).
+
+The answers are stored as a JSONL record at
+`<paths.decisions>/onboarding-personal.jsonl` (by default
+`.scopegrain/decisions/`), with `family`, `choice`, `default`, `provenance`
+(`default` or `explicit`), `source` (`guided` or `answers`) and `date` per
+line. They are never written to `config.json`: none of the eight families
+has a validated field there today, and `paths.memory`/`versioning.memory`
+remain base init questions. An `--answers` file may declare the optional
+`personal` object; `--defaults` does not enable it. The record is
+append-only by convention: a re-run with the same decisions is a noop and a
+different decision fails with `INIT_CONFLICT` instead of rewriting the
+owner's decision. Nothing is ever written to the legacy inventory or
+`.opencode/`.
+
 ## Catalog resource recovery
 
 All four subcommands read the workspace snapshot and never download or
