@@ -95,6 +95,8 @@ work and recovery when something is left halfway.
   installers.
 - [Project MCPs](mcp.md) - own server with profiles, external MCPs declared
   by the owner and diagnostics without auto-installing.
+- [Legacy → current rules](legacy-rules-mapping.md) - mapping of the 14
+  inherited rules (rename included) and which consumer loads each one.
 
 ## Contributor
 

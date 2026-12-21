@@ -87,6 +87,8 @@ tareas y recuperación cuando algo queda a medias.
   no-apilado de instaladores.
 - [MCPs del proyecto](mcp.md) — servidor propio con perfiles, MCPs externos
   declarados por el owner y diagnóstico sin auto-instalar.
+- [Rules legacy → actuales](legacy-rules-mapping.md) — mapeo de las 14 rules
+  heredadas (incluido el rename) y qué consumidor carga cada una.
 
 ## Contribuidor
 
