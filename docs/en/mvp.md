@@ -40,7 +40,7 @@
 ## How the MVP is validated
 
 1. The owner uses it daily for 1-2 weeks (`f6-dogfood`): tasks closed, time to CLOSE, recorded friction.
-2. The metrics of the `Flujo diario personal usable y publicable` goal (onboarding <10 min, packet <5000 estTok, release published, legacy equivalence documented).
+2. The metrics of the `Flujo diario personal usable y publicable` goal (onboarding <10 min, packet <7000 estTok revised on 2026-12-21, release published, legacy equivalence documented).
 3. Full suite green and `doctor` with 0 failures before publishing.
 
 ## What extends the MVP (outside it)

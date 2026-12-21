@@ -452,17 +452,17 @@ test('docFilesFor scans root context docs and resources READMEs', () => {
   } finally { cleanup(dir); }
 });
 
-test('docFilesFor keeps the 64-file cap with the priority order', () => {
+test('docFilesFor keeps the 128-file cap with the priority order', () => {
   const dir = makeTempDir('drift-doc-cap');
   try {
     writeFile(dir, 'AGENTS.md', '# a\n');
-    for (let i = 0; i < 70; i += 1) {
-      writeFile(dir, `docs/doc-${String(i).padStart(2, '0')}.md`, '# d\n');
+    for (let i = 0; i < 134; i += 1) {
+      writeFile(dir, `docs/doc-${String(i).padStart(3, '0')}.md`, '# d\n');
     }
     const rels = docRels(dir);
-    assert.equal(rels.length, 64);
+    assert.equal(rels.length, 128);
     assert.equal(rels[0], 'AGENTS.md');
-    assert.equal(rels.at(-1), 'docs/doc-62.md');
+    assert.equal(rels.at(-1), 'docs/doc-126.md');
   } finally { cleanup(dir); }
 });
 
@@ -567,7 +567,7 @@ test('bare mentions of flags documented as foreign argv are not Scopegrain flag 
   assert.ok(s.flags.get('--spectral')?.has('span'));
 });
 
-test('checkDocsCliDrift declares when the 64-doc scan cap truncates candidates (309)', () => {
+test('checkDocsCliDrift declares when the 128-doc scan cap truncates candidates (309)', () => {
   const inst = capabilityInstall();
   const proj = makeTempDir('drift-doc-cap-declared');
   try {
@@ -576,19 +576,19 @@ test('checkDocsCliDrift declares when the 64-doc scan cap truncates candidates (
       '`scopegrain doctor --project PATH`',
       '`scopegrain verify run ID --project PATH`',
     ].join('\n'));
-    for (let i = 0; i < 33; i += 1) {
+    for (let i = 0; i < 66; i += 1) {
       const name = `doc-${String(i).padStart(2, '0')}.md`;
       writeFile(proj, `docs/${name}`, '# Guia\n');
       writeFile(proj, `docs/en/${name}`, '# Guide\n');
     }
     const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
-    // 67 candidates (README + 33 ES/EN pairs); the scan stays capped.
-    assert.equal(r.scannedDocs, 64);
-    assert.equal(r.docCandidates, 67);
+    // 133 candidates (README + 66 ES/EN pairs); the scan stays capped.
+    assert.equal(r.scannedDocs, 128);
+    assert.equal(r.docCandidates, 133);
     assert.equal(r.docScanTruncated, true);
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.match(r.detail,
-      /64 docs scanned \(cap 64 of 67 candidates; 3 not scanned\); no drift/);
+      /128 docs scanned \(cap 128 of 133 candidates; 5 not scanned\); no drift/);
   } finally {
     cleanup(inst);
     cleanup(proj);

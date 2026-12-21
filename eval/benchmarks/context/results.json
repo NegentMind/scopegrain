@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "benchmark": "B5-context-efficiency",
   "ceilings": {
-    "intakeTokens": 5000,
+    "intakeTokens": 7000,
     "indexTokens": 16000
   },
   "estimator": "utf8-bytes/4",
   "index": {
     "source": "resources/manifest.json",
     "catalog": {
-      "entries": 168,
-      "aliases": 36
+      "entries": 507,
+      "aliases": 37
     },
     "estimator": "utf8-bytes/4",
     "profiles": [
@@ -18,7 +18,7 @@
         "profile": "minimal",
         "unbounded": {
           "entries": 17,
-          "estimatedTokens": 1396,
+          "estimatedTokens": 1421,
           "byKind": {
             "mcp": {
               "entries": 1,
@@ -41,7 +41,7 @@
               "estimatedTokens": 361
             }
           },
-          "aliases": 1,
+          "aliases": 23,
           "overCeiling": false
         },
         "bounded": {
@@ -49,8 +49,8 @@
           "entries": 17,
           "keptOf": 17,
           "truncated": false,
-          "estimatedTokens": 1396,
-          "selectionEstimate": 1396,
+          "estimatedTokens": 1421,
+          "selectionEstimate": 1421,
           "withinBudget": true
         },
         "bodies": {
@@ -62,7 +62,7 @@
         "profile": "core",
         "unbounded": {
           "entries": 115,
-          "estimatedTokens": 13717,
+          "estimatedTokens": 13741,
           "byKind": {
             "agent": {
               "entries": 8,
@@ -97,7 +97,7 @@
               "estimatedTokens": 2908
             }
           },
-          "aliases": 914,
+          "aliases": 936,
           "overCeiling": false
         },
         "bounded": {
@@ -105,8 +105,8 @@
           "entries": 115,
           "keptOf": 115,
           "truncated": false,
-          "estimatedTokens": 13717,
-          "selectionEstimate": 13717,
+          "estimatedTokens": 13741,
+          "selectionEstimate": 13741,
           "withinBudget": true
         },
         "bodies": {
@@ -117,12 +117,12 @@
       {
         "profile": "full",
         "unbounded": {
-          "entries": 168,
-          "estimatedTokens": 19786,
+          "entries": 507,
+          "estimatedTokens": 62967,
           "byKind": {
             "agent": {
-              "entries": 15,
-              "estimatedTokens": 1091
+              "entries": 82,
+              "estimatedTokens": 8388
             },
             "command": {
               "entries": 21,
@@ -149,47 +149,48 @@
               "estimatedTokens": 1914
             },
             "skill": {
-              "entries": 44,
-              "estimatedTokens": 3766
+              "entries": 316,
+              "estimatedTokens": 38270
             }
           },
-          "aliases": 1266,
+          "aliases": 1288,
           "overCeiling": true
         },
         "bounded": {
           "requestedTokens": 16000,
-          "entries": 124,
-          "keptOf": 168,
+          "entries": 123,
+          "keptOf": 507,
           "truncated": true,
-          "estimatedTokens": 15911,
-          "selectionEstimate": 15911,
+          "estimatedTokens": 15853,
+          "selectionEstimate": 15853,
           "withinBudget": true
         },
         "bodies": {
-          "bytes": 1341385,
+          "bytes": 4604906,
           "onDemand": true
         }
       }
     ],
     "warnings": [
-      "full: index exceeds indexTokens=16000: 19786 estTok"
+      "full: index exceeds indexTokens=16000: 62967 estTok"
     ]
   },
   "packet": {
     "estimator": "utf8-bytes/4",
-    "requestedBudgetTokens": 5000,
+    "requestedBudgetTokens": 7000,
     "profiles": [
       {
         "profile": "minimal",
-        "estimatedTokens": 6116,
-        "overCeiling": true,
+        "estimatedTokens": 6821,
+        "overCeiling": false,
         "sections": {
           "activeTask": 1,
           "activity": 3306,
           "catalogBudget": 138,
           "config": 7,
+          "discovery": 721,
           "generatedAt": 7,
-          "goals": 69,
+          "goals": 98,
           "goalsTruncated": 2,
           "instructions": 8,
           "intake": 4,
@@ -197,14 +198,14 @@
           "methodology": 4,
           "pendingJournalError": 1,
           "pendingJournalOperations": 1,
-          "progress": 816,
+          "progress": 734,
           "project": 16,
           "savepoint": 1,
           "schemaVersion": 1,
           "sessions": 125,
           "structure": 102,
-          "tasks": 560,
-          "tokenEstimate": 489,
+          "tasks": 577,
+          "tokenEstimate": 508,
           "userContext": 353,
           "vantadb": 12,
           "warnings": 1,
@@ -217,7 +218,7 @@
             "truncated": false
           },
           "index": {
-            "estimatedTokens": 1396,
+            "estimatedTokens": 1421,
             "requestedTokens": 16000,
             "estimator": "utf8-bytes/4",
             "basis": "projected-catalog-index",
@@ -259,15 +260,16 @@
       },
       {
         "profile": "core",
-        "estimatedTokens": 6161,
-        "overCeiling": true,
+        "estimatedTokens": 6866,
+        "overCeiling": false,
         "sections": {
           "activeTask": 1,
           "activity": 3306,
           "catalogBudget": 183,
           "config": 7,
+          "discovery": 721,
           "generatedAt": 7,
-          "goals": 69,
+          "goals": 98,
           "goalsTruncated": 2,
           "instructions": 8,
           "intake": 4,
@@ -275,14 +277,14 @@
           "methodology": 4,
           "pendingJournalError": 1,
           "pendingJournalOperations": 1,
-          "progress": 816,
+          "progress": 734,
           "project": 16,
           "savepoint": 1,
           "schemaVersion": 1,
           "sessions": 125,
           "structure": 102,
-          "tasks": 560,
-          "tokenEstimate": 489,
+          "tasks": 577,
+          "tokenEstimate": 508,
           "userContext": 353,
           "vantadb": 12,
           "warnings": 1,
@@ -290,19 +292,19 @@
         },
         "catalogBudget": {
           "entries": {
-            "total": 115,
-            "kept": 115,
+            "total": 117,
+            "kept": 117,
             "truncated": false
           },
           "index": {
-            "estimatedTokens": 13717,
+            "estimatedTokens": 13887,
             "requestedTokens": 16000,
             "estimator": "utf8-bytes/4",
             "basis": "projected-catalog-index",
             "withinBudget": true
           },
           "bodies": {
-            "bytes": 983752,
+            "bytes": 984601,
             "onDemand": true
           },
           "byKind": {
@@ -334,12 +336,12 @@
             "reference": {
               "total": 29,
               "kept": 29,
-              "bytes": 250406
+              "bytes": 250413
             },
             "rule": {
-              "total": 14,
-              "kept": 14,
-              "bytes": 65833
+              "total": 16,
+              "kept": 16,
+              "bytes": 66675
             },
             "skill": {
               "total": 34,
@@ -352,15 +354,16 @@
       },
       {
         "profile": "full",
-        "estimatedTokens": 6227,
-        "overCeiling": true,
+        "estimatedTokens": 6933,
+        "overCeiling": false,
         "sections": {
           "activeTask": 1,
           "activity": 3306,
-          "catalogBudget": 249,
+          "catalogBudget": 250,
           "config": 7,
+          "discovery": 721,
           "generatedAt": 7,
-          "goals": 69,
+          "goals": 98,
           "goalsTruncated": 2,
           "instructions": 8,
           "intake": 4,
@@ -368,14 +371,14 @@
           "methodology": 4,
           "pendingJournalError": 1,
           "pendingJournalOperations": 1,
-          "progress": 816,
+          "progress": 734,
           "project": 16,
           "savepoint": 1,
           "schemaVersion": 1,
           "sessions": 125,
           "structure": 102,
-          "tasks": 560,
-          "tokenEstimate": 489,
+          "tasks": 577,
+          "tokenEstimate": 508,
           "userContext": 353,
           "vantadb": 12,
           "warnings": 1,
@@ -383,26 +386,26 @@
         },
         "catalogBudget": {
           "entries": {
-            "total": 168,
+            "total": 509,
             "kept": 124,
             "truncated": true
           },
           "index": {
-            "estimatedTokens": 15911,
+            "estimatedTokens": 15914,
             "requestedTokens": 16000,
             "estimator": "utf8-bytes/4",
             "basis": "projected-catalog-index",
             "withinBudget": true
           },
           "bodies": {
-            "bytes": 1341101,
+            "bytes": 4605748,
             "onDemand": true
           },
           "byKind": {
             "agent": {
-              "total": 15,
-              "kept": 15,
-              "bytes": 137991
+              "total": 82,
+              "kept": 13,
+              "bytes": 124510
             },
             "command": {
               "total": 21,
@@ -427,35 +430,28 @@
             "reference": {
               "total": 42,
               "kept": 29,
-              "bytes": 250406
+              "bytes": 250413
             },
             "rule": {
-              "total": 26,
-              "kept": 13,
-              "bytes": 61287
+              "total": 28,
+              "kept": 16,
+              "bytes": 66106
             },
             "skill": {
-              "total": 44,
-              "kept": 30,
-              "bytes": 344944
+              "total": 316,
+              "kept": 29,
+              "bytes": 334683
             }
           },
           "warnings": [
-            "catalog selection truncated for budgetTokens=16000: kept 124 of 168 entries (15911 estTok projected index, estimator utf8-bytes/4); dropped 44 entries (3891 estTok); 1341101 B of resource bodies stay available on demand"
+            "catalog selection truncated for budgetTokens=16000: kept 124 of 509 entries (15914 estTok projected index, estimator utf8-bytes/4); dropped 385 entries (47215 estTok); 4605748 B of resource bodies stay available on demand"
           ]
         }
       }
     ],
-    "warnings": [
-      "minimal: packet exceeds intakeTokens=5000: 6116 estTok",
-      "core: packet exceeds intakeTokens=5000: 6161 estTok",
-      "full: packet exceeds intakeTokens=5000: 6227 estTok"
-    ]
+    "warnings": []
   },
   "warnings": [
-    "full: index exceeds indexTokens=16000: 19786 estTok",
-    "minimal: packet exceeds intakeTokens=5000: 6116 estTok",
-    "core: packet exceeds intakeTokens=5000: 6161 estTok",
-    "full: packet exceeds intakeTokens=5000: 6227 estTok"
+    "full: index exceeds indexTokens=16000: 62967 estTok"
   ]
 }

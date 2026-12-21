@@ -48,7 +48,7 @@ node eval/benchmarks/context/measure.mjs --profiles minimal,core --index-ceiling
 
 | Ceiling | Value | Basis |
 | --- | --- | --- |
-| Intake packet | 5000 estTok | what a session-start packet should cost |
+| Intake packet | 7000 estTok | what a session-start packet should cost on a real project with long history (fixture 992/1038/1103); revised from 5000 by owner decision 2026-12-21 |
 | Eager index | 16000 estTok | what a host discovers at mount |
 
 They are advisory thresholds, not gates: exceeding one adds a line to
@@ -73,9 +73,11 @@ this repository (regenerate with the same command; never edit it by hand).
 It records the ceilings, the per-profile index figures and the packet
 sections so the prose in `docs/verification.md` is backed by an artifact.
 Note the honest split it documents: on an initialized fixture the packet is
-992/1038/1103 estTok, while on this repository it is 6116/6161/6227 estTok,
-over the decided 5000 intake ceiling (the measurer warns). The artifact is the
-real-repository measurement; the fixture figures come from the test suite.
+992/1038/1103 estTok, while on this repository it is 6821/6866/6933 estTok,
+within the revised 7000 intake ceiling (the ceiling was revised from 5000 by
+owner decision on 2026-12-21; the measurer still warns for the full index). The
+artifact is the real-repository measurement; the fixture figures come from the
+test suite.
 
 ## Limits
 

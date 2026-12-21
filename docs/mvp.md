@@ -39,7 +39,7 @@
 ## Cómo se valida el MVP
 
 1. El owner lo usa a diario durante 1-2 semanas (`f6-dogfood`): tareas cerradas, tiempo hasta CLOSE, fricción registrada.
-2. Métricas de la meta `Flujo diario personal usable y publicable` (onboarding <10 min, paquete <5000 estTok, release publicada, equivalencia legacy documentada).
+2. Métricas de la meta `Flujo diario personal usable y publicable` (onboarding <10 min, paquete <7000 estTok revisado el 2026-12-21, release publicada, equivalencia legacy documentada).
 3. Suite completa verde y `doctor` con 0 fallos antes de publicar.
 
 ## Qué amplía el MVP (fuera de él)

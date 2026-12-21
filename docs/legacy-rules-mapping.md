@@ -1,6 +1,6 @@
 # Rules legacy → actuales: mapeo y carga lazy
 
-Las 14 rules del árbol legacy (más su `README.md`) están todas cubiertas hoy: ninguna queda huérfana. Este documento fija el mapeo y qué recursos cargan cada rule.
+Las 14 rules del árbol legacy (inventario 2026-11-24, más su `README.md`) están todas cubiertas hoy: ninguna queda huérfana. Este documento fija el mapeo y qué recursos cargan cada rule.
 
 ## Tabla de mapeo
 

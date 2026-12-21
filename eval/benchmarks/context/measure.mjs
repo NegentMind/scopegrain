@@ -12,7 +12,7 @@
 //  - packet: assembleContextPacket with catalogBudget on a mounted project;
 //    every top-level section is measured, plus the catalog budget sub-block.
 //
-// The decided ceilings (5000 intake, 16000 index) are declared thresholds,
+// The decided ceilings (7000 intake, 16000 index) are declared thresholds,
 // not gates: exceeding one produces an explicit warning in the output, never
 // a silent pass and never a non-zero exit. Output is ordered and deterministic
 // (sorted keys, no paths, no timestamps).
@@ -30,9 +30,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '../../..');
 
 // Decided ceilings (eval/benchmarks/README.md): an intake packet should stay under
-// 5000 estTok and an eager index under 16000. They are advisory thresholds.
+// 7000 estTok and an eager index under 16000. They are advisory thresholds.
 export const CEILINGS = Object.freeze({
-  intakeTokens: 5000,
+  intakeTokens: 7000,
   indexTokens: 16000,
 });
 export const PROFILES = Object.freeze(['minimal', 'core', 'full']);

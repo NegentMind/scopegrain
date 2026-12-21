@@ -101,7 +101,7 @@ and always exits 0 (except input errors): it measures, it does not gate.
 
 [context](context/README.md) measures the eager catalog index and the
 session-start packet per profile (`minimal`, `core`, `full`) and per section
-with the harness's own APIs and estimator. The declared ceilings (5000 intake,
+with the harness's own APIs and estimator. The declared ceilings (7000 intake,
 16000 index estTok) are advisory: exceeding one is reported as a warning, never
 silently trimmed away or turned into a gate.
 

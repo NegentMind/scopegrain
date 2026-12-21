@@ -1,7 +1,7 @@
 <!-- translated-from: docs/legacy-rules-mapping.md @ 2026-12-21 -->
 # Legacy → current rules: mapping and lazy loading
 
-All 14 rules in the legacy tree (plus its `README.md`) are covered today: none is orphaned. This document fixes the mapping and which resources load each rule.
+All 14 rules in the legacy tree (inventory 2026-11-24, plus its `README.md`) are covered today: none is orphaned. This document fixes the mapping and which resources load each rule.
 
 ## Mapping table
 
