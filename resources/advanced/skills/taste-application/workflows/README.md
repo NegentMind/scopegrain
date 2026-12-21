@@ -7,7 +7,7 @@ These importable templates were derived from the September 7, 2026 exports of th
 - `taste-distill.json` requires three reference URLs and supplied measured grounding for the actual reference set. It retains middle-frame extraction and vision analysis, removes inherited Flash Ethereal measurements and the raw collage-to-mesh branch. Three still frames cannot measure cadence or motion; those measurements must come from local frame/video analysis.
 - `taste-prop3d.json` retains the separate plate-to-PBR-mesh workflow. Supply a clean isolated prop description with plate rules. Preserve the full textured GLB when passing it to Blender; a reduced geometry proxy is not evidence that materials survived.
 
-For actual existing-footage passthrough and editorial application, use the local pipeline `--takes` path and `forge.py`; these graph variants are generation paths.
+For actual existing-footage passthrough and editorial application, use the local pipeline path `python forge.py --takes media/take-a.mp4`; these graph variants are generation paths.
 
 All templates have blank required inputs. Endpoint/model IDs and output paths are preserved from the observed exports, including Seedance reference-to-video and Gemini 2.5 Flash. Their inclusion is **not** evidence of current availability or a successful provider run. Validate live schemas before submission. `generate_audio: false` explicitly disables generated audio on all three application generators. This field was verified in the September 7 live Seedance 2.5 UI export. `audio_urls: []` separately supplies no reference audio. Verify the resulting media streams during delivery checks.
 

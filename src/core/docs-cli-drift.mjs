@@ -57,6 +57,7 @@ import { loadLimits } from './policy.mjs';
 
 const MAX_DOC_FILES = 128;
 const MAX_DIR_ENTRIES = 256;
+const MAX_RESOURCE_DIR_ENTRIES = 4096;
 const MAX_LINK_FINDINGS = 20;
 // Root instruction/release documents: fixed names, fixed order. They are
 // context documents (see the module header): scanned, never coverage debt.
@@ -440,8 +441,9 @@ function byName(a, b) {
 // total is bounded. collectDocFiles enumerates every candidate (names
 // only, depth/listing bounded); docFilesFor caps the set the doctor
 // actually reads, and checkDocsCliDrift declares the truncation.
-function collectDocFiles(projectRoot) {
+function collectDocFilesDetailed(projectRoot) {
   const files = [];
+  let listingTruncated = false;
   const collect = (dirAbs, filter) => {
     const st = lstatOrNull(dirAbs);
     if (!st || !st.isDirectory() || st.isSymbolicLink()) return;
@@ -451,6 +453,7 @@ function collectDocFiles(projectRoot) {
     } catch {
       return;
     }
+    if (listing.truncated) listingTruncated = true;
     for (const d of [...listing.entries].sort(byName)) {
       if (d.isFile() && !d.isSymbolicLink() && filter(d.name)) {
         files.push(path.join(dirAbs, d.name));
@@ -472,10 +475,11 @@ function collectDocFiles(projectRoot) {
     if (!st || !st.isDirectory() || st.isSymbolicLink()) return;
     let listing;
     try {
-      listing = readDirBounded(dirAbs, MAX_DIR_ENTRIES);
+      listing = readDirBounded(dirAbs, MAX_RESOURCE_DIR_ENTRIES);
     } catch {
       return;
     }
+    if (listing.truncated) listingTruncated = true;
     for (const d of [...listing.entries].sort(byName)) {
       if (d.isSymbolicLink()) continue;
       const abs = path.join(dirAbs, d.name);
@@ -499,7 +503,11 @@ function collectDocFiles(projectRoot) {
       // A linked or invalid docs directory is skipped, never fatal.
     }
   }
-  return files;
+  return { files, listingTruncated };
+}
+
+function collectDocFiles(projectRoot) {
+  return collectDocFilesDetailed(projectRoot).files;
 }
 
 export function docFilesFor(projectRoot) {
@@ -1131,10 +1139,13 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
   }
   const verbSet = new Set(verbs);
   for (const v of catalogCommandVerbs(catalog)) verbSet.add(v);
-  const allDocs = collectDocFiles(projectRoot);
+  const { files: allDocs, listingTruncated } = collectDocFilesDetailed(projectRoot);
   const docs = allDocs.slice(0, MAX_DOC_FILES);
   const docCandidates = allDocs.length;
   const docScanTruncated = docCandidates > docs.length;
+  const listingNote = listingTruncated
+    ? `; directory listing truncated (limit ${MAX_RESOURCE_DIR_ENTRIES} entries)`
+    : '';
   const capNote = docScanTruncated
     ? `${docs.length} of ${docCandidates} docs scanned (cap ${MAX_DOC_FILES}; `
       + `${docCandidates - docs.length} not scanned)`
@@ -1256,8 +1267,8 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
     && parity.length === 0 && links.length === 0;
   const detail = ok ? (docScanTruncated
     ? `${docs.length} docs scanned (cap ${MAX_DOC_FILES} of ${docCandidates} `
-      + `candidates; ${docCandidates - docs.length} not scanned); no drift`
-    : `${docs.length} docs scanned; no drift`) : [
+      + `candidates; ${docCandidates - docs.length} not scanned)${listingNote}; no drift`
+    : `${docs.length} docs scanned${listingNote}; no drift`) : [
     staleList.length > 0
       ? `documented-but-nonexistent: ${staleList.join(', ')}` : null,
     undocumented.length > 0

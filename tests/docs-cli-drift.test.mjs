@@ -466,6 +466,34 @@ test('docFilesFor keeps the 128-file cap with the priority order', () => {
   } finally { cleanup(dir); }
 });
 
+test('checkDocsCliDrift enumerates resource listings beyond MAX_DIR_ENTRIES', () => {
+  const inst = capabilityInstall();
+  const dir = makeTempDir('drift-resource-many');
+  try {
+    writeFile(dir, 'README.md', [
+      '`scopegrain init --project PATH`',
+      '`scopegrain doctor --project PATH`',
+      '`scopegrain verify run ID --project PATH`',
+    ].join('\n'));
+    for (let i = 0; i < 260; i += 1) {
+      const sub = `resources/advanced/skills/skill-${String(i).padStart(3, '0')}`;
+      writeFile(dir, `${sub}/README.md`, '# skill\n');
+    }
+    const r = checkDocsCliDrift({ projectRoot: dir, installRoot: inst });
+    // README + 260 resource READMEs = 261 candidates: the walk must read
+    // past the 256-entry directory cap; the 128-doc content cap still applies.
+    assert.equal(r.docCandidates, 261);
+    assert.equal(r.scannedDocs, 128);
+    assert.equal(r.docScanTruncated, true);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.match(r.detail,
+      /128 docs scanned \(cap 128 of 261 candidates; 133 not scanned\); no drift/);
+  } finally {
+    cleanup(inst);
+    cleanup(dir);
+  }
+});
+
 test('isSurfaceDoc separates documentation from context documents', () => {
   for (const rel of ['README.md', 'README.es.md', 'docs/viewer.md',
     'docs/en/viewer.md']) {
