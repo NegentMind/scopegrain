@@ -140,6 +140,9 @@ test('mutating verbs without --project show the ancestor-bound root (SEC-06)', a
   assert.equal(isMutatingCommand('investigate', { '--save': true }), true);
   assert.equal(isMutatingCommand('task converge', {}), false);
   assert.equal(isMutatingCommand('task converge', { '--record': true }), true);
+  assert.equal(isMutatingCommand('view', {}), false);
+  assert.equal(isMutatingCommand('view', { '--allow-write': true }), true);
+  assert.equal(isMutatingCommand('view', { '--allow-config-write': true }), true);
   assert.equal(isMutatingCommand('task list', {}), false);
   assert.equal(isMutatingCommand('context', {}), false);
   assert.equal(isMutatingCommand('config set', { '--apply': true }), false);

@@ -81,7 +81,9 @@ scopegrain view --project .
 ```
 
 Starts the local API and viewer; `Ctrl+C` stops it. The viewer is
-read-only (the API keeps an opt-in PUT behind `--allow-write`, unused by the viewer).
+read-only by default: the API keeps two opt-in PUTs (`--allow-write` for
+catalog documents and `--allow-config-write` for the governed config
+editor, the only one the viewer uses).
 
 ## First closed task (success metric)
 

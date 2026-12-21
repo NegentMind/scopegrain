@@ -13,6 +13,14 @@ describe('SystemView malformed surfacing', () => {
   beforeEach(() => {
     clearApiCache();
     setLocale('en', { persist: false });
+    // The project-config section mounts with the view; keep it inert here
+    // (its own behavior is covered by ProjectConfigEditor.test.tsx).
+    vi.spyOn(api, 'config').mockResolvedValue({
+      config: {
+        path: '.scopegrain/config.json', digest: 'a'.repeat(64),
+        writable: false, fields: [], excluded: [],
+      },
+    });
   });
 
   afterEach(() => {

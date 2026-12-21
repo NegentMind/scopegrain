@@ -91,6 +91,17 @@ alcance probado y las limitaciones se registran en
   `dev`/`ino` probada antes de liberar, como el journal) + CAS de revision
   + temporal exclusivo y rename. Un lock ajeno es conflicto, no se recupera
   ni se borra desde un `finally` ajeno.
+- **Escritura de configuracion gobernada (opt-in):** la API local del visor
+  solo edita `config.json` con `--allow-config-write` y el token por
+  arranque, sobre un catalogo CERRADO de campos seguros (`locale`,
+  `intake.mode`, claves declaradas de `paths`); hosts, versioning,
+  metodologia, verificacion, discovery, identidad, seleccion de catalogo y
+  claves de workspace/journal/integridad quedan excluidas y declaradas. Cada
+  valor pasa por la validacion completa de config, la escritura exige CAS
+  sobre el sha256 de los bytes actuales, toma un lock verificado, guarda un
+  respaldo previo y reemplaza el fichero con temporal exclusivo + fsync +
+  rename: no existe un editor de JSON libre ni una ruta de escritura sin
+  opt-in.
 - **Continuidad:** planes con dependencias validadas, artefactos inmutables
   y sesiones con CAS y limite de operaciones registradas. Estos mecanismos
   no cuentan llamadas que el anfitrion omita registrar.

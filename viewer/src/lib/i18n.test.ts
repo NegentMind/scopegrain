@@ -29,10 +29,11 @@ describe('dictionary parity', () => {
     }
   });
 
-  // Owner decision 2026-12-17: the viewer is read-only and catalog
-  // editing moved to the CLI. Strings must say so and never promise an
-  // editor in the panel again.
-  it('declares the viewer read-only and points catalog editing at the CLI', () => {
+  // Owner decision 2026-12-17 (extended by f3-project-settings): catalog
+  // editing stays in the CLI, and the only viewer write is the OPT-IN
+  // governed config editor. Strings must say so and never promise a
+  // catalog editor in the panel.
+  it('declares catalog editing CLI-side and the config editor opt-in', () => {
     const forbidden = [
       /catalog editing is enabled/i,
       /edición del catálogo se habilita/i,
@@ -54,6 +55,11 @@ describe('dictionary parity', () => {
     expect(t('es', 'system.ownerBounds')).toContain('nunca escribe');
     expect(t('en', 'catalog.readOnlyHint')).toContain('catalog show');
     expect(t('es', 'catalog.readOnlyHint')).toContain('catalog show');
+    // The config editor never hides its opt-in nature.
+    expect(t('en', 'system.configDisabledHint'))
+      .toContain('opt-in');
+    expect(t('es', 'system.configDisabledHint'))
+      .toContain('opt-in');
   });
 });
 

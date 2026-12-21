@@ -7,6 +7,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Governed project-config editor in the viewer (`f3-project-settings`)** -
+  the System view gains a configuration section that edits only a CLOSED
+  catalog of safe `config.json` fields (`locale`, `intake.mode`, every
+  declared `paths` key) through the local API. `GET /api/config` serves the
+  catalog with current values, the file digest and the declared exclusions
+  (hosts/integrations, versioning, methodology, verification, discovery,
+  project identity, catalog selection, workspace/journal/integrity keys).
+  `PUT /api/config` exists only behind the new `view --allow-config-write`
+  opt-in (plus the per-startup write token): `{field, value}` previews and
+  `{field, value, expectedDigest}` applies under CAS. Values go through the
+  real config validators, the previous file is backed up under
+  `<paths.state>/config-backups/` and the new bytes land via verified lock +
+  exclusive temp + fsync + rename. The viewer previews current → proposed,
+  shows validation errors and requires an explicit confirmation before
+  applying; without the opt-in the section is disabled and says how to
+  enable it. No free-form JSON editor exists.
+
 - **Persisted discovery summary (`f2-discovery`)** - `inspectProject` adds
   an additive `projectSummary` section to the discovery record
   (`schemaVersion` stays 1; old `discovery.json` documents keep loading):

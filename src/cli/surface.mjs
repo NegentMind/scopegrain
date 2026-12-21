@@ -834,9 +834,9 @@ export const COMMAND_SPECS = {
   },
   view: {
     flags: ['--project', '--config', '--port', '--host', '--allow-write',
-      '--no-reload'],
+      '--allow-config-write', '--no-reload'],
     pos: 0,
-    usage: 'view --project PATH [--config REL] [--port N] [--host ADDR] [--allow-write] [--no-reload]',
+    usage: 'view --project PATH [--config REL] [--port N] [--host ADDR] [--allow-write] [--allow-config-write] [--no-reload]',
   },
   'worktree create': {
     flags: ['--project', '--config', '--branch', '--base', '--path',
@@ -871,9 +871,9 @@ export const WORKFLOW_ALIAS_FLAGS = [
 // dist registry verbs, pack output, selftest probe, dist workflow runs and
 // verify run's approved-command execution), or when its mutating opt-in
 // flag is present on this invocation (investigate --save, task converge
-// --record, view --allow-write). Only project-bound verbs qualify: a
-// verb without --project in its spec (config set, assess) never binds a
-// project root, ancestor-detected or otherwise.
+// --record, view --allow-write/--allow-config-write). Only project-bound
+// verbs qualify: a verb without --project in its spec (config set, assess)
+// never binds a project root, ancestor-detected or otherwise.
 const UNCONDITIONAL_MUTATING_VERBS = new Set([
   'dist run',
   'dist extension-register',
@@ -895,7 +895,10 @@ export function isMutatingCommand(cmdKey, flags = {}) {
   // flag, --apply alone never writes.
   if (cmdKey === 'inspect') return flags['--save'] === true;
   if (cmdKey === 'task converge') return flags['--record'] === true;
-  if (cmdKey === 'view') return flags['--allow-write'] === true;
+  if (cmdKey === 'view') {
+    return flags['--allow-write'] === true
+      || flags['--allow-config-write'] === true;
+  }
   if (UNCONDITIONAL_MUTATING_VERBS.has(cmdKey)) return true;
   return spec.flags.includes('--apply');
 }
@@ -1131,7 +1134,7 @@ export function helpResult() {
       'verify add/approve/discover preview first; discover --approve bulk-approves the literal candidates just shown; approve-discovered without candidates approves all stored inferred and needs --all; verify run executes only an explicitly approved command as literal argv (bounded, never a shell)',
       'verify run prints the result JSON and exits 0 by default; --fail-on-error propagates the command exit code (or 1 on timeout/signal/assert failure)',
       'verify run accepts literal-substring asserts: --expect-exit N, --expect-stdout PAT, --expect-stderr PAT — evaluated checks are recorded as structured evidence in the result JSON',
-      'view serves a loopback API and keeps running; press Ctrl+C to stop; the server auto-reloads (Worker thread respawn) when the install src tree changes — --no-reload disables; an occupied default port walks to the next free one (an explicit --port fails fast); --allow-write opts in to the bounded catalog-doc edit endpoint (CAS-checked PUT) — the API stays read-only without it',
+      'view serves a loopback API and keeps running; press Ctrl+C to stop; the server auto-reloads (Worker thread respawn) when the install src tree changes — --no-reload disables; an occupied default port walks to the next free one (an explicit --port fails fast); --allow-write opts in to the bounded catalog-doc edit endpoint (CAS-checked PUT) and --allow-config-write to the governed project-config editor (closed field catalog, preview then CAS apply) — the API stays read-only without them',
       'a caller-supplied input file resolving outside the resolved project root — --input, --baseline, --answers, --evidence or --assessment on a project-bound verb, or the FILE positional of journal verify-anchor when a project is bound (--project, or --config with a detected root) — emits an INPUT_OUTSIDE_PROJECT warning on stderr before dispatch: advisory defense-in-depth, never a block (TEMP/tooling inputs keep working); operator toolchain paths and project-relative contained reads are the documented exceptions in docs/security.md',
       'intent shortcuts are pure catalog aliases: start -> plan-work, work -> implement-task, finish -> verify-work (quick), status -> report-status, handoff -> coordinate-plan',
     ],

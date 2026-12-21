@@ -21,8 +21,8 @@ ejecución).
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 200 subcomandos registrados en 49 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 56 tools `scopegrain_*`: 34 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 16 de escritura (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
-| API local `src/api/server.mjs` | 43 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 1 endpoint admite PUT solo con el opt-in `--allow-write` |
-| Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Read-only, humano |
+| API local `src/api/server.mjs` | 44 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 2 endpoints admiten PUT solo con el opt-in `--allow-write` o `--allow-config-write` |
+| Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editor de config opt-in, humano |
 | Catálogo `resources/manifest.json` | 168 entradas + 36 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -253,10 +253,10 @@ arranca transporte ni exige deps extra; errores core pasan sin traducir.
 
 ---
 
-## 4. API local — <!-- GENERATED:api-route-count -->43<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->1 endpoint admite PUT opt-in<!-- /GENERATED:api-write-note -->)
+## 4. API local — <!-- GENERATED:api-route-count -->44<!-- /GENERATED:api-route-count --> rutas GET (<!-- GENERATED:api-write-note -->2 endpoints admiten PUT opt-in<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
-`/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
+`/api/health` · `config` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
 `plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
 `artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` ·

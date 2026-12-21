@@ -192,7 +192,7 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
   (preview/`--apply`, los verbos de registro local de `dist` sin puerta
   `--apply`, `dist run`/`pack`/`selftest`, `verify run`, y los gated
   `investigate --save` / `task converge --record` / `view
-  --allow-write`) invocado sin `--project` explicito muestra el root
+  --allow-write`/`--allow-config-write`) invocado sin `--project` explicito muestra el root
   ligado por ancestro en su JSON de salida — preview y aplicada — con
   las claves aditivas de primer nivel `projectRoot` (ruta real
   resuelta) y `projectRootSource: "ancestor"`, que marca la procedencia

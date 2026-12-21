@@ -125,14 +125,17 @@ test('client query keys are within each route\'s permitted set', () => {
   }
 });
 
-// The catalog PUT and the write-token route stay in the server as the
-// opt-in write surface (--allow-write + per-startup token) but the viewer is
-// read-only since the 2026-12-18 redesign: its editor was removed, so no
-// PUT/token client exists. This is the declared, documented exception --
-// not a missing client.
+// The catalog PUT stays in the server as the opt-in write surface
+// (--allow-write + per-startup token) but the viewer does not use it: the
+// only write the viewer performs is the governed project-config editor
+// (PUT /api/config behind --allow-config-write), declared below. This is
+// the documented exception -- not a missing client.
 const SERVER_ONLY_ROUTES = new Set([
-  'api/catalog/:kind/:id', 'api/write-token',
+  'api/catalog/:kind/:id',
 ]);
+// The single viewer write surface (f3-project-settings): a closed-body,
+// preview-then-CAS config edit -- never a free-form document write.
+const VIEWER_WRITE_ROUTES = new Set(['api/config']);
 
 test('every served route has a client and PUT routes have a PUT client', () => {
   const { calls, routes } = loadContract();
@@ -142,8 +145,13 @@ test('every served route has a client and PUT routes have a PUT client', () => {
     assert.ok(matched.length > 0,
       `server route /${route.pattern.join('/')} has no viewer client`);
     if (route.put) {
-      assert.ok(matched.some((c) => c.put),
-        `PUT-capable route /${route.pattern.join('/')} has no PUT client call`);
+      if (VIEWER_WRITE_ROUTES.has(route.pattern.join('/'))) {
+        assert.ok(matched.some((c) => c.put),
+          `PUT-capable route /${route.pattern.join('/')} has no PUT client call`);
+      } else {
+        assert.ok(!matched.some((c) => c.put),
+          `server-only PUT route /${route.pattern.join('/')} has a viewer PUT`);
+      }
     }
   }
   for (const call of calls) {
@@ -151,13 +159,13 @@ test('every served route has a client and PUT routes have a PUT client', () => {
     const route = routes.find((r) => callMatchesRoute(call, r));
     assert.ok(route?.put,
       `viewer PUTs ${call.raw} but the matched route declares no PUT handler`);
-    // The viewer is read-only: even a route that accepts a PUT must never
-    // be written from the viewer client.
-    assert.ok(!SERVER_ONLY_ROUTES.has(route.pattern.join('/')),
-      `viewer PUTs ${call.raw}, a server-only write surface`);
+    assert.ok(VIEWER_WRITE_ROUTES.has(route.pattern.join('/')),
+      `viewer PUTs ${call.raw}, outside the governed config editor`);
   }
-  // Hard invariant of the read-only viewer: no client call is a PUT at all.
-  assert.deepEqual(calls.filter((c) => c.put).map((c) => c.raw), []);
+  // Hard invariant of the viewer: the only PUT is the config editor.
+  assert.deepEqual(
+    [...new Set(calls.filter((c) => c.put).map((c) => c.raw))],
+    ['/api/config']);
 });
 
 async function serve(dir) {

@@ -1,5 +1,5 @@
-// Minimal locale store + dictionary for the viewer (read-only: the API's
-// opt-in catalog PUT is not used by the viewer).
+// Minimal locale store + dictionary for the viewer (the only write it
+// performs is the governed project-config editor).
 // Precedence: explicit user choice (localStorage) > project config locale
 // (api.workspace().project.locale, adopted on first load) > 'es'.
 import { useSyncExternalStore } from 'react';
@@ -496,13 +496,38 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnose configuration, journal and store health',
     'system.ownerDiff': 'diff project evidence against recorded decisions',
     'system.ownerStructure': 'build or check the persisted code index',
-    'system.ownerView': 'this dashboard (read-only; edit catalog resources from the CLI)',
+    'system.ownerView': 'this dashboard (read-only except the opt-in config editor; edit catalog resources from the CLI)',
     'system.ownerVerify': 'whitelist, then run bounded verification commands',
     'system.ownerApproval': 'resolve pending human-in-the-loop approvals',
     'system.ownerBounds':
       'Nothing else writes without --apply; discovered commands never run; '
       + 'network, git push and host activation require explicit consent; '
-      + 'this dashboard never writes: catalog editing lives in the CLI.',
+      + 'this dashboard never writes project records: the only write is the '
+      + 'opt-in config editor below; catalog editing lives in the CLI.',
+    'system.config': 'Project configuration',
+    'system.configDesc':
+      'Edit only the safe fields of the project config: every change is '
+      + 'previewed, validated against the full config contract and applied '
+      + 'explicitly. There is no free-form JSON editor. The running API '
+      + 'keeps its startup snapshot: path changes take effect on the next start.',
+    'system.configEnabled': 'Editing enabled',
+    'system.configDisabled': 'Editing disabled',
+    'system.configDisabledHint':
+      'The API was started without the config write opt-in. Start the viewer with',
+    'system.configUnavailable': 'Configuration is not available.',
+    'system.configLocale': 'Language',
+    'system.configIntake': 'Prompt intake',
+    'system.configCurrent': 'current',
+    'system.configPreview': 'Preview',
+    'system.configApply': 'Apply',
+    'system.configPreviewLabel': 'Preview:',
+    'system.configNoChange': 'no change',
+    'system.configConfirm': 'Apply this change to the project config?',
+    'system.configConfirmYes': 'Confirm apply',
+    'system.configApplied': 'Applied',
+    'system.configBackup': 'backup',
+    'system.configExcluded':
+      'Not editable here (dangerous or derived fields)',
     'graph.dag': 'Dependency map',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
@@ -1408,13 +1433,40 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.ownerDoctor': 'diagnosticar configuración, journal y stores',
     'system.ownerDiff': 'comparar la evidencia con las decisiones registradas',
     'system.ownerStructure': 'construir o revisar el índice de código',
-    'system.ownerView': 'este panel (de solo lectura; el catálogo se edita desde la CLI)',
+    'system.ownerView': 'este panel (de solo lectura salvo el editor de configuración opt-in; el catálogo se edita desde la CLI)',
     'system.ownerVerify': 'aprobar y ejecutar verificación acotada',
     'system.ownerApproval': 'resolver aprobaciones humanas pendientes',
     'system.ownerBounds':
       'Nada más escribe sin --apply; los comandos descubiertos nunca se '
       + 'ejecutan; la red, git push y la activación de hosts requieren '
-      + 'consentimiento explícito; este panel nunca escribe: la edición del catálogo vive en la CLI.',
+      + 'consentimiento explícito; este panel nunca escribe registros del '
+      + 'proyecto: la única escritura es el editor de configuración opt-in '
+      + 'de abajo; la edición del catálogo vive en la CLI.',
+    'system.config': 'Configuración del proyecto',
+    'system.configDesc':
+      'Edita solo los campos seguros de la configuración del proyecto: cada '
+      + 'cambio se previsualiza, se valida contra el contrato completo de '
+      + 'config y se aplica de forma explícita. No hay editor libre de JSON. '
+      + 'La API en ejecución conserva la instantánea del arranque: los '
+      + 'cambios de rutas se aplican en el siguiente arranque.',
+    'system.configEnabled': 'Edición habilitada',
+    'system.configDisabled': 'Edición deshabilitada',
+    'system.configDisabledHint':
+      'La API arrancó sin el opt-in de escritura de configuración. Inicia el visor con',
+    'system.configUnavailable': 'La configuración no está disponible.',
+    'system.configLocale': 'Idioma',
+    'system.configIntake': 'Clasificación de entrada',
+    'system.configCurrent': 'actual',
+    'system.configPreview': 'Previsualizar',
+    'system.configApply': 'Aplicar',
+    'system.configPreviewLabel': 'Vista previa:',
+    'system.configNoChange': 'sin cambios',
+    'system.configConfirm': '¿Aplicar este cambio a la configuración del proyecto?',
+    'system.configConfirmYes': 'Confirmar y aplicar',
+    'system.configApplied': 'Aplicado',
+    'system.configBackup': 'respaldo',
+    'system.configExcluded':
+      'No editable aquí (campos peligrosos o derivados)',
     'graph.dag': 'Mapa de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',

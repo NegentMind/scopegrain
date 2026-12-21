@@ -199,7 +199,7 @@ export function validateMethodologyMode(value, label = 'methodology') {
   return value;
 }
 
-const INTAKE_MODES = ['off', 'capture', 'suggest', 'auto'];
+export const INTAKE_MODES = ['off', 'capture', 'suggest', 'auto'];
 
 // intake is OPTIONAL (old configs). Absent -> {mode:'off'}: prompt
 // classification never activates implicitly.

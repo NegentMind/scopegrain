@@ -6,7 +6,8 @@ import { surfaceCatalog } from './surface-catalog.mjs';
 import { viewerBuildStatus } from '../api/viewer-build.mjs';
 
 // Loopback viewer API — read-only unless --allow-write opts in to the
-// bounded catalog-doc edit endpoint. The returned server handle keeps the
+// bounded catalog-doc edit endpoint or --allow-config-write opts in to the
+// governed project-config editor. The returned server handle keeps the
 // process alive; the operator stops it with Ctrl+C. The live handle is
 // exposed on io.viewServer so embedders/tests can close it explicitly.
 export async function cmdView(flags, io) {
@@ -20,13 +21,16 @@ export async function cmdView(flags, io) {
     options.port = decimalInt(flags['--port'], '--port');
   }
   if (flags['--allow-write']) options.allowWrite = true;
+  // Separate opt-in for the governed project-config editor: the PUT
+  // /api/config route only exists when this flag is present.
+  if (flags['--allow-config-write']) options.allowConfigWrite = true;
   // Per-startup write token (BAJA-1): pinned once per `view` process so
   // supervised worker respawns keep serving the same token to an
   // already-loaded SPA, and emitted in the startup JSON below as
   // `writeToken` (the operator channel for non-SPA clients; the SPA
   // itself fetches it same-origin from GET /api/write-token).
   let writeFields = {};
-  if (options.allowWrite === true) {
+  if (options.allowWrite === true || options.allowConfigWrite === true) {
     options.writeToken = randomBytes(32).toString('hex');
     writeFields = { writeToken: options.writeToken };
   }

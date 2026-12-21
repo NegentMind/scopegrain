@@ -26,8 +26,8 @@ every run).
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 200 registered subcommands across 49 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 56 `scopegrain_*` tools: 34 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 16 writers (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
-| Local API `src/api/server.mjs` | 43 routes `/api/*` served over GET | Loopback-only; read-only by default — 1 endpoint admits PUT only with the `--allow-write` opt-in |
-| Viewer `viewer/` (`scopegrain view`) | 19 views, React 19 + TS + Vite + Tailwind | Read-only, human |
+| Local API `src/api/server.mjs` | 44 routes `/api/*` served over GET | Loopback-only; read-only by default — 2 endpoints admit PUT only with the `--allow-write` or `--allow-config-write` opt-in |
+| Viewer `viewer/` (`scopegrain view`) | 19 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config editor, human |
 | Catalog `resources/manifest.json` | 168 entries + 36 aliases | Projectable into the project |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -256,10 +256,10 @@ untranslated.
 
 ---
 
-## 4. Local API — <!-- GENERATED:api-route-count -->43<!-- /GENERATED:api-route-count --> GET routes (<!-- GENERATED:api-write-note -->1 endpoint admits opt-in PUT<!-- /GENERATED:api-write-note -->)
+## 4. Local API — <!-- GENERATED:api-route-count -->44<!-- /GENERATED:api-route-count --> GET routes (<!-- GENERATED:api-write-note -->2 endpoints admit opt-in PUT<!-- /GENERATED:api-write-note -->)
 
 <!-- GENERATED:api-route-list -->
-`/api/health` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
+`/api/health` · `config` · `workspace` · `tasks` · `tasks/link-suggest` · `tasks/:id` ·
 `tasks/:id/doc` · `plans` · `plan-docs` · `plan-docs/:name` · `plans/:key` ·
 `plans/:key/status` · `artifact-docs` · `artifact-docs/:kind/:name` · `artifacts` ·
 `artifacts/:kind/:id` · `journal/operations` · `journal/operations/:id` ·

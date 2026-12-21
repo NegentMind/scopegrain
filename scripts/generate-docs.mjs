@@ -288,11 +288,11 @@ function wrapDelimitedTokens(tokens, separator, width = WIDTH) {
 
 function renderReadmeVisibility(locale, d) {
   if (locale === 'es') {
-    return `- **Visibilidad inmediata:** un visor web local de solo lectura\n`
+    return `- **Visibilidad inmediata:** un visor web local\n`
       + `  (\`scopegrain view\`, ${d.viewer.views.length} vistas, ES/EN) y un servidor MCP de ${d.mcp.total} tools\n`
       + '  mantienen alineados a operadores y agentes sin salir del repositorio.';
   }
-  return `- **Instant visibility:** a local, read-only web dashboard (\`scopegrain view\`,\n`
+  return `- **Instant visibility:** a local web dashboard (\`scopegrain view\`,\n`
     + `  ${d.viewer.views.length} views, EN/ES) and a ${d.mcp.total}-tool MCP server keep human operators and agents\n`
     + '  aligned without leaving the repository.';
 }
@@ -316,16 +316,31 @@ function renderApiWriteNote(locale, d) {
   return `${n} endpoints admit opt-in PUT`;
 }
 
+function writeOptInFlags(locale, d) {
+  const flags = [];
+  if (d.api.writeRoutes.includes('/api/catalog/:kind/:id')) {
+    flags.push('`--allow-write`');
+  }
+  if (d.api.writeRoutes.includes('/api/config')) {
+    flags.push('`--allow-config-write`');
+  }
+  if (flags.length <= 1) return flags[0] ?? '';
+  const sep = locale === 'es' ? ' o ' : ' or ';
+  return `${flags.slice(0, -1).join(', ')}${sep}${flags[flags.length - 1]}`;
+}
+
 function renderApiWriteAccess(locale, d) {
   const n = d.api.writeCount;
-  if (locale === 'es') {
-    if (n === 0) return 'ningún endpoint admite PUT';
-    if (n === 1) return '1 endpoint admite PUT solo con el opt-in `--allow-write`';
-    return `${n} endpoints admiten PUT solo con el opt-in \`--allow-write\``;
+  if (n === 0) {
+    return locale === 'es' ? 'ningún endpoint admite PUT' : 'no endpoint admits PUT';
   }
-  if (n === 0) return 'no endpoint admits PUT';
-  if (n === 1) return '1 endpoint admits PUT only with the `--allow-write` opt-in';
-  return `${n} endpoints admit PUT only with the \`--allow-write\` opt-in`;
+  const flags = writeOptInFlags(locale, d);
+  if (locale === 'es') {
+    if (n === 1) return `1 endpoint admite PUT solo con el opt-in ${flags}`;
+    return `${n} endpoints admiten PUT solo con el opt-in ${flags}`;
+  }
+  if (n === 1) return `1 endpoint admits PUT only with the ${flags} opt-in`;
+  return `${n} endpoints admit PUT only with the ${flags} opt-in`;
 }
 
 function renderSurfaceRows(locale, d) {
@@ -340,7 +355,7 @@ function renderSurfaceRows(locale, d) {
       `| CLI \`bin/scopegrain.mjs\` | ${d.cli.verbs} subcomandos registrados en ${d.cli.families} familias del dispatcher, imports perezosos por comando | Humano y agente |`,
       `| MCP \`src/mcp/server.mjs\` | ${d.mcp.total} tools \`scopegrain_*\`: ${ro} \`READ_ONLY\` + ${rb} \`READ_BACKEND\` (\`openWorldHint\`, spawn del binario VantaDB enrolado) + ${d.mcp.writers} de escritura (${wl} \`WRITE_LOCAL\` + ${wd} \`WRITE_DISCARD\`) | Hosts MCP (stdio) |`,
       `| API local \`src/api/server.mjs\` | ${d.api.count} rutas \`/api/*\` servidas por GET | Loopback-only; solo lectura por defecto — ${renderApiWriteAccess(locale, d)} |`,
-      `| Visor \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} vistas React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Read-only, humano |`,
+      `| Visor \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} vistas React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Solo lectura por defecto; editor de config opt-in, humano |`,
       `| Catálogo \`resources/manifest.json\` | ${d.catalog.entryCount} entradas + ${d.catalog.aliases} aliases | Proyectable al proyecto |`,
     ].join('\n');
   }
@@ -350,7 +365,7 @@ function renderSurfaceRows(locale, d) {
     `| CLI \`bin/scopegrain.mjs\` | ${d.cli.verbs} registered subcommands across ${d.cli.families} dispatcher families, lazy per-command imports | Human and agent |`,
     `| MCP \`src/mcp/server.mjs\` | ${d.mcp.total} \`scopegrain_*\` tools: ${ro} \`READ_ONLY\` + ${rb} \`READ_BACKEND\` (\`openWorldHint\`, spawns the enrolled VantaDB binary) + ${d.mcp.writers} writers (${wl} \`WRITE_LOCAL\` + ${wd} \`WRITE_DISCARD\`) | MCP hosts (stdio) |`,
     `| Local API \`src/api/server.mjs\` | ${d.api.count} routes \`/api/*\` served over GET | Loopback-only; read-only by default — ${renderApiWriteAccess(locale, d)} |`,
-    `| Viewer \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} views, React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Read-only, human |`,
+    `| Viewer \`viewer/\` (\`scopegrain view\`) | ${d.viewer.views.length} views, React ${d.viewer.reactMajor} + TS + Vite + Tailwind | Read-only by default; opt-in config editor, human |`,
     `| Catalog \`resources/manifest.json\` | ${d.catalog.entryCount} entries + ${d.catalog.aliases} aliases | Projectable into the project |`,
   ].join('\n');
 }

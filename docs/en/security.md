@@ -94,6 +94,16 @@ not amount to a security certification.
   identity re-proven before release, like the journal) + revision CAS +
   exclusive temp and rename. A foreign lock is a conflict: it is neither
   recovered nor deleted by a foreign `finally`.
+- **Governed configuration write (opt-in):** the viewer's local API edits
+  `config.json` only with `--allow-config-write` and the per-startup token,
+  over a CLOSED catalog of safe fields (`locale`, `intake.mode`, declared
+  `paths` keys); hosts, versioning, methodology, verification, discovery,
+  identity, catalog selection and workspace/journal/integrity keys stay
+  excluded and declared. Every value passes the full config validation,
+  the write requires CAS on the sha256 of the current bytes, takes a
+  verified lock, keeps a backup of the previous file and replaces it via
+  exclusive temp + fsync + rename: there is no free-form JSON editor and no
+  write route without the opt-in.
 - **Continuity:** plans with validated dependencies, immutable
   artifacts and sessions with CAS and a registered-operations limit.
   These mechanisms do not count calls the host omits to register.

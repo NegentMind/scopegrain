@@ -1,5 +1,7 @@
 // Typed client for the Scopegrain JSON API (src/api/server.mjs):
-// the viewer never writes: the API's opt-in catalog PUT is not used here.
+// the viewer is read-only except for the governed project-config editor
+// (PUT /api/config, only when the server was started with
+// --allow-config-write); the catalog PUT is not used here.
 // Every payload shape mirrors the endpoint contract; error bodies are
 // {error:{code,message}} and surface as ApiError instances.
 
@@ -1422,6 +1424,35 @@ export const api = {
     request<CatalogDocResponse>(
       `/api/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`
       + (locale ? `?locale=${encodeURIComponent(locale)}` : '')),
+  // Governed project-config editor (f3-project-settings). Every PUT on the
+  // write channel carries the per-startup token fetched same-origin; the
+  // body is closed: {field, value} previews, {field, value, expectedDigest}
+  // applies under CAS.
+  config: () => request<ConfigResponse>('/api/config'),
+  configPreview: (field: string, value: string, writeToken: string) =>
+    request<ConfigEditPreview>('/api/config', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': writeToken,
+      },
+      body: JSON.stringify({ field, value }),
+    }),
+  configApply: (
+    field: string,
+    value: string,
+    expectedDigest: string,
+    writeToken: string,
+  ) =>
+    request<ConfigEditApplied>('/api/config', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': writeToken,
+      },
+      body: JSON.stringify({ field, value, expectedDigest }),
+    }),
+  writeToken: () => request<WriteTokenResponse>('/api/write-token'),
   verify: () => request<VerifyResponse>('/api/verify'),
   vantadb: () => request<VantaDBResponse>('/api/vantadb'),
   workflow: () => request<WorkflowResponse>('/api/workflow'),
@@ -1707,3 +1738,54 @@ export interface RepoStatus {
   };
   errors: RepoStatusError[];
 }
+
+// --- Governed project-config editor (f3-project-settings) ----------------
+export type ConfigFieldKind = 'enum' | 'path';
+
+export interface ConfigField {
+  id: string;
+  kind: ConfigFieldKind;
+  options?: string[];
+  value: string;
+}
+
+export interface ConfigExcluded {
+  id: string;
+  reason: string;
+}
+
+export interface ConfigResponse {
+  config: {
+    path: string;
+    digest: string;
+    writable: boolean;
+    fields: ConfigField[];
+    excluded: ConfigExcluded[];
+  };
+}
+
+export interface ConfigEditPreview {
+  mode: 'dry-run';
+  path: string;
+  field: string;
+  current: string;
+  proposed: string;
+  value: string;
+  changed: boolean;
+  digest: string;
+  writable?: boolean;
+}
+
+export interface ConfigEditApplied {
+  mode: 'applied';
+  path: string;
+  field: string;
+  previous: string;
+  current: string;
+  value: string;
+  changed: boolean;
+  digest: string;
+  backup: string | null;
+}
+
+export interface WriteTokenResponse { writeToken: string }

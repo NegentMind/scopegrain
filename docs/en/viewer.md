@@ -7,15 +7,18 @@
 Read-only (by default) local viewer for Scopegrain stores. Two pieces:
 
 - `src/api/` - a localhost-only JSON API over the configured stores
-  (`node:http`, zero dependencies, read-only by default; the single
-  write is a bounded opt-in PUT, see below).
+  (`node:http`, zero dependencies, read-only by default; the only writes
+  are two bounded opt-in PUTs: catalog documents and safe fields of the
+  project configuration, see below).
 - `viewer/` - a self-contained Vite + React + TypeScript + Tailwind +
   shadcn/ui package that renders the API data.
 
 The API exposes what already exists on disk through the core getters and
 store locations. It does not adopt files, execute commands or activate
 hosts. The explicit `--allow-write` opt-in enables one bounded write
-channel (the catalog document edit described below); without it the API
+channel (the catalog document edit described below) and
+`--allow-config-write` enables the governed project-configuration editor
+(safe fields, preview and CAS); without them the API
 stays strictly GET. It is a local convenience surface, not a production
 host: there is no authentication beyond the loopback bind (and, in
 write mode, the per-startup token described below), no multi-user
@@ -24,7 +27,7 @@ model and no TLS. Do not expose the port.
 ## Running
 
 ```powershell
-scopegrain view --project PATH [--host 127.0.0.1|::1] [--port N] [--allow-write] [--no-reload]
+scopegrain view --project PATH [--host 127.0.0.1|::1] [--port N] [--allow-write] [--allow-config-write] [--no-reload]
 ```
 
 Auto-reload (default): the API runs inside a Worker thread with its own
@@ -53,13 +56,52 @@ reports the file as diverged from the install catalog: edits are never
 silently reverted; `update --reconcile` is the owner's explicit revert.
 Without the flag, PUT answers 403 `WRITE_DISABLED`.
 
-With the flag, the PUT additionally requires the random per-startup
-token in the `X-Scopegrain-Write-Token` header (BAJA-1 of audit 425):
-no header answers 403 `WRITE_TOKEN_REQUIRED`, a wrong token 403
-`WRITE_TOKEN_INVALID`; in both cases nothing is written, and the CAS
+`--allow-config-write` (opt-in, independent of the previous one): enables
+the governed editing of the project configuration from the System view.
+It is not a free-form JSON editor: the field catalog is CLOSED and defined
+by `src/core/config-edit.mjs`:
+
+- Editable: `locale` (`es`|`en`), `intake.mode`
+  (`off`|`capture`|`suggest`|`auto`) and every declared `paths` key
+  (`plans`, `tasks`, `reports`, `research`, `decisions`, `memory`,
+  `state`, `reviews`, `strategy`, `avance`, `specs`, `wiki`,
+  `references`, `scratch`).
+- Excluded and declared in the response itself: `hosts`
+  (integrations), `versioning`, `methodology`, `verification`,
+  `discovery`, `project.name`, `project.root`, `catalog.selection`
+  (the preset must be resolved against the mounted catalog before it is
+  persisted), `schemaVersion`, and the workspace, journal and integrity
+  keys (they are not `config.json` fields; their stores have their own
+  governed commands).
+
+Every value goes through the real config validators (`validateLocale`,
+`validateIntake`, the `paths` destination and overlap rules and the whole
+object with `validateConfigObject`): an invalid value, an unknown key or a
+field outside the catalog fails with a typed error and writes nothing.
+The flow is preview then apply:
+
+- `PUT /api/config` with `{field, value}` -> `{mode:"dry-run", current,
+  proposed, digest, changed, ...}`; it writes nothing.
+- `PUT /api/config` with `{field, value, expectedDigest}` -> applies only
+  when the sha256 of the file's current bytes matches (CAS; otherwise 409
+  `WRITE_CONFLICT`) and returns `{mode:"applied", previous, current,
+  digest, backup}`.
+
+The write takes an exclusive verified lock, copies the previous bytes into
+`<paths.state>/config-backups/` (an existing backup is never overwritten)
+and replaces the file atomically (exclusive temp + fsync + rename),
+re-serializing the JSON in the same format `init` writes (2 spaces and a
+trailing newline). The running API keeps its startup context: a path change
+takes effect when `view` restarts (or on the next CLI invocation). Without
+the flag, PUT answers 403 `WRITE_DISABLED`.
+
+With either write opt-in, the PUT additionally requires the random
+per-startup token in the `X-Scopegrain-Write-Token` header (BAJA-1 of
+audit 425): no header answers 403 `WRITE_TOKEN_REQUIRED`, a wrong token
+403 `WRITE_TOKEN_INVALID`; in both cases nothing is written, and the CAS
 still applies after the check. How each client obtains it: the SPA
-fetches it same-origin from `GET /api/write-token` right before saving
-(that endpoint passes the same loopback Host/Origin guard and never
+fetches it same-origin from `GET /api/write-token` before previewing or
+saving (that endpoint passes the same loopback Host/Origin guard and never
 grants CORS, so a page on another loopback port cannot read it); a
 non-SPA client takes it from the `writeToken` field of the `view`
 startup JSON on stdout, or from `api.writeToken` on the
@@ -127,13 +169,16 @@ typecheck` runs the type gate alone.
 ## Endpoints
 
 All responses are JSON. Errors use `{error:{code,message}}` with matching
-HTTP status: `*_NOT_FOUND` 404, `INVALID_*`/`UNKNOWN_*` 400,
+HTTP status: `*_NOT_FOUND` 404,
+`INVALID_*`/`UNKNOWN_*`/`PATH_OVERLAP`/`PATH_COLLISION`/`RESERVED_PATH`/
+`OUTSIDE_ROOT` 400,
 `*_MALFORMED`/`*_DRIFT`/`DOCUMENT_TOO_LARGE` 422,
 `SCOPE_DENIED`/`WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/
 `WRITE_TOKEN_INVALID` 403, `*_CONFLICT`/`WORKSPACE_STALE` 409,
 anything else 500. The bare `MALFORMED` code (invalid UTF-8 in a worklog)
 is 422 as well. Non-GET methods on any path return 405 (PUT to the
-catalog endpoint without `--allow-write` returns 403 `WRITE_DISABLED`);
+catalog endpoint without `--allow-write`, or to `/api/config` without
+`--allow-config-write`, returns 403 `WRITE_DISABLED`);
 unknown paths 404; unknown query parameters 400.
 
 | Endpoint | Payload |
@@ -169,7 +214,9 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/catalog` | workspace resource catalog and hash verification |
 | `GET /api/catalog/:kind/:id` | projected file body of a catalog entry (confined to configDir, bounded, `sha256` included); resolves aliases; `writable` reports whether PUT is enabled for this doc. `?locale=xx` serves the display variant at `resources/i18n/<locale>/<entry.path>` when it exists (read-only, `writable:false`); the response `doc.locale` reports which language was served |
 | `PUT /api/catalog/:kind/:id` | projected file edit, only with `--allow-write` and the `X-Scopegrain-Write-Token` header: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
-| `GET /api/write-token` | the per-startup token the opt-in PUT requires (`{writeToken}`, same value as the `writeToken` field of the startup JSON); without `--allow-write` → 403 `WRITE_DISABLED` |
+| `GET /api/config` | CLOSED catalog of editable project-configuration fields with their current value, `digest` (sha256 of the current bytes), `writable` (whether the server started with `--allow-config-write`) and `excluded[]` (dangerous fields declared with their reason); read-only |
+| `PUT /api/config` | governed edit of one catalog field, only with `--allow-config-write` and the `X-Scopegrain-Write-Token` header: `{field, value}` → preview `{mode:"dry-run", current, proposed, digest, changed}` without writing; `{field, value, expectedDigest}` → `{mode:"applied", previous, current, digest, backup, changed}` with CAS 409 `WRITE_CONFLICT`; invalid field/value 400, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
+| `GET /api/write-token` | the per-startup token the opt-in PUTs require (`{writeToken}`, same value as the `writeToken` field of the startup JSON); without `--allow-write` or `--allow-config-write` → 403 `WRITE_DISABLED` |
 | `GET /api/rules` | rules index (snapshot, mounted and local overlay): `{id, status, origin, category, activation, enforcement, path}` hydrated from verified bytes; a rule whose meta fails closed lands in `malformed` with its code - it never fabricates a status. The Catalog view's Rules panel renders it and links proposals to the Proposals inbox |
 | `GET /api/verify` | discovered and approved verification commands |
 | `GET /api/vantadb` | VantaDB enrollment status (never spawns binary) |
@@ -264,7 +311,8 @@ id) and empty/loading/error states. It adds no new navigation view.
 - Malformed entries are surfaced in `malformed[]` (`file` + `{code,
   message}`), never silently dropped - same contract as `listTasks`.
 - Request URIs over 4096 bytes return 414. Request bodies are only read
-  on the opt-in PUT channel: bounded JSON (`maxDocumentBytes` plus a
+  on the opt-in PUT channels (catalog and configuration): bounded JSON
+  (`maxDocumentBytes` plus a
   small envelope allowance; over → 422); every other request never reads
   a body.
 
@@ -274,8 +322,9 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## Non-goals
 
-- No writes beyond the opt-in bounded catalog-document edit channel
-  (`--allow-write`); nothing else mutates. No recovery actions, ack
+- No writes beyond the bounded opt-in channels: catalog-document edits
+  (`--allow-write`) and safe project-config fields
+  (`--allow-config-write`); nothing else mutates. No recovery actions, ack
   submission or previews.
 - No authentication, authorization or multi-user isolation. The loopback
   bind is the entire access boundary; the API is not a production host.
@@ -289,7 +338,7 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by design** (loopback-only, no authentication): it never mutates state, and catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (851 keys, 100% parity) and a light/dark/system theme.
+The viewer is **read-only by default** (loopback-only, no authentication): its only write is the governed project-configuration editor in the System view, and only when the API starts with `--allow-config-write`; catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (869 keys, 100% parity) and a light/dark/system theme.
 
 ### What users CAN do across the 19 views
 
@@ -313,7 +362,7 @@ The viewer is **read-only by design** (loopback-only, no authentication): it nev
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates and read-only surface usage when the API delivers it. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
-| **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status and approved/discovered verification commands. |
+| **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status, approved/discovered verification commands and, with the opt-in API, the governed project-configuration editor (safe fields with preview and confirmation; dangerous fields are listed as non-editable). |
 
 ### What users CANNOT do from the UI (and the CLI/MCP equivalent)
 
@@ -324,6 +373,7 @@ The viewer is **read-only by design** (loopback-only, no authentication): it nev
 | Answer HITL approvals | Answers bind content digests and explicit actors | `scopegrain approval answer --apply` |
 | Approve or run verification commands | Manual whitelist execution, never triggered from a browser | `scopegrain verify approve --apply` / `scopegrain verify run ID` |
 | Activate hosts, hooks, VantaDB or recover journal | Privileged workspace mutations | `host activate`, `hooks install`, `vantadb setup`, `journal recover` |
+| Edit hosts, versioning, methodology or free-form configuration JSON | Outside the editor's closed catalog: an arbitrary JSON document is never written | `scopegrain init` (reconfiguration) or a reviewed manual edit |
 
 ## Screenshots and recorded walkthrough
 
@@ -350,7 +400,8 @@ viewer/
   src/lib/i18n.ts      EN/ES dictionaries with 100% key parity
   src/lib/useApi.ts    loading/error/reload fetch hook
   src/components/ui/   shadcn/ui components
-  src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz
+  src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz,
+                       ProjectConfigEditor (opt-in config editor)
   src/views/           19 views (Summary, Domains, Tasks, Board, Plans,
                        Goals, Governance, Sessions, Approvals, GitHub,
                        Journal, Artifacts, Proposals, Memory, Reports, Map,

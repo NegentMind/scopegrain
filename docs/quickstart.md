@@ -77,7 +77,9 @@ scopegrain view --project .
 ```
 
 Abre la API local y el visor; `Ctrl+C` lo detiene. El visor es de solo
-lectura (la API conserva un PUT opt-in tras `--allow-write`, que el visor no usa).
+lectura por defecto: la API conserva dos PUT opt-in (`--allow-write` para
+documentos del catálogo y `--allow-config-write` para el editor gobernado
+de configuración, el único que usa el visor).
 
 ## Primera tarea cerrada (métrica de éxito)
 

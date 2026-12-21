@@ -168,3 +168,27 @@ test('supervised view --allow-write emits the same writeToken', async () => {
     cleanup(dir);
   }
 });
+
+// The config editor has its own opt-in: --allow-config-write alone mints
+// the same per-startup token channel and exposes the config route.
+test('view --allow-config-write emits writeToken and enables the config route', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const io = fakeIO();
+  try {
+    assert.equal(await run(
+      ['view', '--project', dir, '--port', '0', '--no-reload',
+        '--allow-config-write'], io), 0);
+    const result = JSON.parse(io.out.stdout.at(-1));
+    assert.match(result.writeToken, /^[0-9a-f]{64}$/);
+    const tok = await fetch(`${result.url}api/write-token`);
+    assert.equal(tok.status, 200);
+    assert.equal((await tok.json()).writeToken, result.writeToken);
+    const cfg = await fetch(`${result.url}api/config`);
+    assert.equal(cfg.status, 200);
+    assert.equal((await cfg.json()).config.writable, true);
+    await io.viewServer.close();
+  } finally {
+    if (io.viewServer) await io.viewServer.close().catch(() => {});
+    cleanup(dir);
+  }
+});

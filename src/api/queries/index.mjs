@@ -53,6 +53,9 @@ import {
   GH_LIMIT_DEFAULT, GH_LIMIT_MAX, repoStatus,
 } from '../../core/repo-status.mjs';
 import { loadPolicy } from '../../core/policy.mjs';
+import {
+  applyConfigEdit, configEditCatalog, prepareConfigEdit,
+} from '../../core/config-edit.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
 import { surfaceUsageReport } from '../../core/surface-usage.mjs';
@@ -492,14 +495,20 @@ function captureStatus(e) {
 // The API facade holds one resolved context and, when the project is
 // enrolled, one all-areas binding - the same grants the local CLI uses.
 // `options.allowWrite` opts the instance into the bounded catalog-doc
-// mutation channel (PUT /api/catalog/:kind/:id); without it the facade is
-// strictly read-only.
+// mutation channel (PUT /api/catalog/:kind/:id) and
+// `options.allowConfigWrite` into the governed project-config editor
+// (PUT /api/config); without them the facade is strictly read-only.
 export function createApiQueries(ctx, options = {}) {
   const allowWrite = options.allowWrite === true;
+  // Config writes are a SEPARATE opt-in (view --allow-config-write): the
+  // bounded project-config edit route exists only when the server was
+  // created with it, exactly like the catalog channel above.
+  const allowConfigWrite = options.allowConfigWrite === true;
   // Per-startup write token (BAJA-1), minted by the server layer and
   // handed out same-origin at GET /api/write-token; null when writes
   // are disabled.
-  const writeToken = allowWrite && typeof options.writeToken === 'string'
+  const writeToken = (allowWrite || allowConfigWrite)
+    && typeof options.writeToken === 'string'
     && options.writeToken !== '' ? options.writeToken : null;
   // Surface catalog ({cli, mcp} name lists) handed over by the CLI layer
   // (src/cli/view.mjs). Absent for embedders and raw createApiServer
@@ -2023,9 +2032,9 @@ export function createApiQueries(ctx, options = {}) {
   // write opt-in is on; without it this is the same typed refusal the
   // PUT itself answers.
   function writeTokenHandout() {
-    if (!allowWrite) {
+    if (!allowWrite && !allowConfigWrite) {
       throw err('WRITE_DISABLED',
-        'writes require the write opt-in (--allow-write)');
+        'writes require an opt-in (--allow-write or --allow-config-write)');
     }
     return { writeToken };
   }
@@ -2163,6 +2172,50 @@ export function createApiQueries(ctx, options = {}) {
     return {
       kind, id: entry.id, path: entry.path, sha256: newSha, applied: true,
     };
+  }
+
+  // Governed project-config editing (f3-project-settings). The route is
+  // one PUT with a CLOSED body: {field, value} previews (dry run) and
+  // {field, value, expectedDigest} applies under CAS. The field catalog,
+  // validation, backup and atomic write live in core/config-edit.mjs;
+  // this facade only bounds the envelope and gates the opt-in.
+  const CONFIG_WRITE_KEYS = new Set(['field', 'value', 'expectedDigest']);
+
+  function configState() {
+    const view = configEditCatalog(ctx);
+    return { config: { ...view, writable: allowConfigWrite } };
+  }
+
+  function configWrite(body) {
+    if (!allowConfigWrite) {
+      throw err('WRITE_DISABLED',
+        'config writes require the opt-in (view --allow-config-write)');
+    }
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      throw err('INVALID_BODY', 'config write requires a JSON object');
+    }
+    for (const key of Object.keys(body)) {
+      if (!CONFIG_WRITE_KEYS.has(key)) {
+        throw err('INVALID_BODY', `config write has unknown key '${key}'`);
+      }
+    }
+    if (!Object.hasOwn(body, 'field') || !Object.hasOwn(body, 'value')) {
+      throw err('INVALID_BODY', 'config write requires field and value');
+    }
+    // No expectedDigest = preview (the same closed shape minus the CAS
+    // token); with it, the edit is applied only if the file still hashes
+    // to that digest.
+    if (body.expectedDigest === undefined) {
+      return { ...prepareConfigEdit(ctx,
+        { field: body.field, value: body.value }), writable: true };
+    }
+    if (typeof body.expectedDigest !== 'string') {
+      throw err('INVALID_BODY', 'expectedDigest must be a sha256 hex digest');
+    }
+    return applyConfigEdit(ctx, {
+      field: body.field, value: body.value,
+      expectedDigest: body.expectedDigest,
+    });
   }
 
   function verifyCommands() {
@@ -2457,7 +2510,8 @@ export function createApiQueries(ctx, options = {}) {
     memory, goals, goal: (id) => goalRollup(ctx, id), metrics, reports,
     report,
     sessions, session, approvals, approval, catalog, catalogDoc,
-    catalogDocWrite, writeToken: writeTokenHandout, verifyCommands,
+    catalogDocWrite, config: configState, configWrite,
+    writeToken: writeTokenHandout, verifyCommands,
     vantadb, workflow, checklists, constitution, activeTask,
     graphFiles, rulesIndex, linkSuggestions, repo,
     // Diagnostics only (not routed): the 743 tests assert cache hits.

@@ -5,14 +5,17 @@
 // - node:http only, no dependencies, no auth beyond the loopback bind. It
 //   is a local convenience for the viewer, never a production host: do
 //   not expose the port.
-// - Read-only by default. The single write endpoint (PUT
-//   /api/catalog/:kind/:id — a bounded, CAS-checked catalog document edit)
-//   exists only when the server is created with `allowWrite: true`
-//   (`view --allow-write`); every other method stays 405. When writes are
-//   enabled the PUT also requires the per-startup write token in the
+// - Read-only by default. Two bounded, CAS-checked document writes exist only
+//   behind explicit opt-ins: PUT /api/catalog/:kind/:id (a catalog document
+//   edit) with `allowWrite: true` (`view --allow-write`), and PUT /api/config
+//   (a governed project-config field edit from a closed catalog) with
+//   `allowConfigWrite: true` (`view --allow-config-write`); every other
+//   method stays 405. When writes are enabled the PUT also requires the
+//   per-startup write token in the
 //   `X-Scopegrain-Write-Token` header (BAJA-1, audit 425): a random token
 //   minted per server start, served same-origin at GET /api/write-token
-//   (the SPA fetches it lazily before saving) and emitted on the startup
+//   (the SPA fetches it lazily before previewing or saving) and emitted on
+//   the startup
 //   handle/JSON (`writeToken`) for non-SPA clients. The Host/Origin
 //   loopback guard alone accepts any loopback port, so without the token
 //   any browser page served from another loopback port could drive the
@@ -147,11 +150,17 @@ function sendStatic(res, segments) {
   res.end(body);
 }
 
-// Route table: method whitelist is GET only. `query` lists the permitted
-// query-string keys per endpoint (strict schemas, nothing else passes).
+// Route table: method whitelist is GET plus the opt-in PUTs. `query` lists
+// the permitted query-string keys per endpoint (strict schemas, nothing else
+// passes). `writeOptIn` names which server option a route's PUT requires;
+// absent means `allowWrite` (the catalog channel).
 export const ROUTES = [
   { pattern: ['api', 'health'], query: [],
     handler: (q) => q.health() },
+  { pattern: ['api', 'config'], query: [],
+    handler: (q) => q.config(),
+    put: (q, _url, _p, body) => q.configWrite(body),
+    writeOptIn: 'allowConfigWrite' },
   { pattern: ['api', 'workspace'], query: [],
     handler: (q) => q.workspace() },
   { pattern: ['api', 'tasks'], query: ['limit', 'offset', 'order'],
@@ -288,7 +297,9 @@ function statusFor(code) {
   if (code === 'NOT_FOUND' || code.endsWith('_NOT_FOUND')) return 404;
   if (code === 'SCOPE_DENIED' || code === 'WRITE_DISABLED') return 403;
   if (code === 'WORKSPACE_STALE' || code.endsWith('_CONFLICT')) return 409;
-  if (code.startsWith('INVALID') || code.startsWith('UNKNOWN_')) {
+  if (code.startsWith('INVALID') || code.startsWith('UNKNOWN_')
+      || code === 'PATH_OVERLAP' || code === 'PATH_COLLISION'
+      || code === 'RESERVED_PATH' || code === 'OUTSIDE_ROOT') {
     return 400;
   }
   if (code.includes('MALFORMED') || code === 'MALFORMED_JSON'
@@ -405,8 +416,9 @@ export function createApiHandler(options) {
   const ctx = resolveContext({ project: options.project,
     config: options.config });
   const allowWrite = options.allowWrite === true;
-  const writeToken = resolveWriteToken(options, allowWrite);
-  const queries = createApiQueries(ctx, { allowWrite, writeToken,
+  const allowConfigWrite = options.allowConfigWrite === true;
+  const writeToken = resolveWriteToken(options, allowWrite || allowConfigWrite);
+  const queries = createApiQueries(ctx, { allowWrite, allowConfigWrite, writeToken,
     reloadMode: options.reloadMode ?? 'manual',
     // Surface catalog ({cli, mcp} name lists) assembled by the CLI: core
     // must not import the CLI/MCP, so /api/metrics only mirrors
@@ -465,14 +477,20 @@ export function createApiHandler(options) {
         return;
       }
       if (req.method === 'PUT' && matched.route.put) {
-        // Opt-in write channel: without --allow-write the endpoint reports
-        // a structured 403 rather than the generic 405 so the caller can
-        // tell "disabled capability" from "no such method".
-        if (!allowWrite) {
+        // Opt-in write channel: without its flag the endpoint reports a
+        // structured 403 rather than the generic 405 so the caller can
+        // tell "disabled capability" from "no such method". Each route
+        // names its own opt-in (`writeOptIn`); the catalog channel uses
+        // --allow-write, the config channel --allow-config-write.
+        const optInFlag = matched.route.writeOptIn === 'allowConfigWrite'
+          ? '--allow-config-write' : '--allow-write';
+        const optIn = matched.route.writeOptIn === 'allowConfigWrite'
+          ? allowConfigWrite : allowWrite;
+        if (!optIn) {
           req.resume();
           sendError(res, 403, 'WRITE_DISABLED',
             'this API was started without the write opt-in '
-            + '(view --allow-write)');
+            + `(view ${optInFlag})`);
           return;
         }
         // BAJA-1: the loopback Origin guard above accepts any loopback
@@ -540,11 +558,15 @@ export function createApiHandler(options) {
       // sane. Unknown methods on known routes get the same treatment.
       if (req.method !== 'GET') {
         req.resume();
-        res.setHeader('Allow',
-          allowWrite && matched.route.put ? 'GET, PUT' : 'GET');
+        const putEnabled = matched.route.put
+          && (matched.route.writeOptIn === 'allowConfigWrite'
+            ? allowConfigWrite : allowWrite);
+        const putFlag = matched.route.writeOptIn === 'allowConfigWrite'
+          ? '--allow-config-write' : '--allow-write';
+        res.setHeader('Allow', putEnabled ? 'GET, PUT' : 'GET');
         sendError(res, 405, 'METHOD_NOT_ALLOWED',
           'only GET is supported on this endpoint'
-          + (matched.route.put ? ' (PUT requires --allow-write)' : ''));
+          + (matched.route.put ? ` (PUT requires ${putFlag})` : ''));
         return;
       }
       req.resume();
@@ -581,7 +603,9 @@ export function createApiServer(options = {}) {
   // JSON built from it) carries the same value the handler enforces.
   const resolvedOptions = { ...options };
   const writeToken = resolveWriteToken(
-    resolvedOptions, resolvedOptions.allowWrite === true);
+    resolvedOptions,
+    resolvedOptions.allowWrite === true
+      || resolvedOptions.allowConfigWrite === true);
   if (writeToken !== null) resolvedOptions.writeToken = writeToken;
   const handler = createApiHandler(resolvedOptions);
   const server = http.createServer(handler);

@@ -177,7 +177,7 @@ native integrations are activated.
   `policy/operation-limits.json`, ADR 0008); network, MCP and host UI
   tools stay outside the gate, and reads stay ungated by design.
 <!-- GENERATED:readme-visibility -->
-- **Instant visibility:** a local, read-only web dashboard (`scopegrain view`,
+- **Instant visibility:** a local web dashboard (`scopegrain view`,
   19 views, EN/ES) and a 56-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
@@ -200,7 +200,7 @@ only the verbs below.
 | Health check | `doctor` | Diagnoses configuration, generated files, journal, stores, hooks, MCP deps, user artifacts and optional integrations — read-only, never repairs silently |
 | Re-investigation | `investigate --diff` | Compares the current project evidence with the recorded discovery decisions and reports what changed |
 | Code structure | `structure status` / `refresh` | Checks freshness stat-only or rebuilds the persisted structural index when stale (`context` stays strictly read-only) |
-| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> views, EN/ES); it is read-only and never mutates state — catalog resources are edited from the CLI |
+| Dashboard | `view` | Starts the local web dashboard (<!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> views, EN/ES); read-only by default — its only write is the opt-in config editor in the System view (`--allow-config-write`), and catalog resources are edited from the CLI |
 | Verification | `verify approve` + `verify run` | Whitelists a verification command, then runs only approved commands with bounded output |
 | Decisions | `approval answer` | Resolves pending human-in-the-loop approvals |
 | Request intake | `intake.mode` in `.scopegrain/config.json` | `off\|capture\|suggest\|auto` — classifies each request and persists a record; edit the `"intake"` key directly (not a wizard question, not carried by `--answers`) |
@@ -232,9 +232,10 @@ Everything else is agent machinery. Boundaries worth knowing:
 - Operational state lives under `.scopegrain/` by default;
   `context.md` there is
   the owner's persistent notes file — agents read it, they do not edit it.
-- The viewer is read-only and has no write path; catalog mutations go
-  through the CLI (the API keeps an opt-in catalog PUT behind
-  `--allow-write`), and other mutations go through the CLI or the MCP tools under the workflow gates.
+- The viewer is read-only by default; its only write is the opt-in governed
+  config editor (the API keeps two opt-in PUTs: catalog documents behind
+  `--allow-write` and config fields behind `--allow-config-write`). Catalog mutations go
+  through the CLI, and other mutations go through the CLI or the MCP tools under the workflow gates.
 
 ## Workflow
 
