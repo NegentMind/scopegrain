@@ -1,4 +1,4 @@
-<!-- translated-from: docs/system-report.md @ 2026-12-20 -->
+<!-- translated-from: docs/system-report.md @ 2026-12-21 -->
 # Scopegrain system report
 
 > English translation of the canonical Spanish document
@@ -80,7 +80,7 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.1.32`)
+The active manifest inventory (`resources/manifest.json` v`0.1.33`)
 contains **168 entries**:
 
 | Type | Count |
@@ -94,7 +94,7 @@ contains **168 entries**:
 | `rule` | 26 |
 | `skill` | 44 |
 
-There are **36 aliases** declared in the manifest. The entry count and the
+There are **37 aliases** declared in the manifest. The entry count and the
 alias count are not equivalent.
 The 44 active skills do not certify the skills of the original archive.
 The catalog source is `resources/manifest.json`; proposals and snapshots

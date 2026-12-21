@@ -97,6 +97,8 @@ work and recovery when something is left halfway.
   by the owner and diagnostics without auto-installing.
 - [Legacy → current rules](legacy-rules-mapping.md) - mapping of the 14
   inherited rules (rename included) and which consumer loads each one.
+- [Legacy → current references](legacy-references-mapping.md) - mapping of
+  the legacy references and selection guide by task or action type.
 
 ## Contributor
 

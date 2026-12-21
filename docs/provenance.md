@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 168 entradas + 36 aliases (v`0.1.32`); catalogo canonico activo |
+| `resources/manifest.json` | 168 entradas + 37 aliases (v`0.1.33`); catalogo canonico activo |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |
@@ -214,11 +214,11 @@ Clasificacion: **(c) reescrito/nuevo** para los 65, con residuo
 equivalente al del §3 — la misma limitacion de parafasis aplica aunque no
 haya ID compartido que sugiera correspondencia directa.
 
-## 5. Aliases (36)
+## 5. Aliases (37)
 
-El manifest declara **36 entradas de alias** que resuelven a **28 IDs
-distintos** (las variantes de modo no cuentan como IDs). De esos 28 IDs,
-**23 reutilizan deliberadamente IDs heredados** de comandos, skills,
+El manifest declara **37 entradas de alias** que resuelven a **29 IDs
+distintos** (las variantes de modo no cuentan como IDs). De esos 29 IDs,
+**24 reutilizan deliberadamente IDs heredados** de comandos, skills,
 reglas y referencias (`pipeline`, `spec`, `audit`, `progreso`,
 `campaign-executor`, `floor-guard`, `understand-anything`, etc.) como
 superficie de compatibilidad que resuelve a los comandos canonicos nuevos;
@@ -291,7 +291,7 @@ de sus contrapartes legacy, más 7 prompts nuevos (`plan-brief`,
 `plan-execution`, `iteration-loop`, `finding-record`, `session-recitation`,
 `spec-brief`, `research-brief`) añadidos al catálogo (`manifest.json`, 139
 entradas en ese momento). El estado actual es distinto: 168 entradas y
-manifest `0.1.32`.
+manifest `0.1.33`.
 
 **Naturaleza del port (clasificación b):** el contenido fue adaptado, no
 copiado literalmente — se eliminaron o generalizaron todas las referencias

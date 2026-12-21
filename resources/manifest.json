@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.32",
+  "version": "0.1.33",
   "entries": [
     {
       "kind": "command",
@@ -2138,6 +2138,11 @@
       "kind": "reference",
       "id": "understand-anything",
       "target": "graph-investigation"
+    },
+    {
+      "kind": "reference",
+      "id": "task-system",
+      "target": "task-domain"
     }
   ]
 }

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/provenance.md @ 2026-12-17 -->
+<!-- translated-from: docs/provenance.md @ 2026-12-21 -->
 # Resource provenance and attestation
 
 > English translation of the canonical Spanish document
@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 168 entries + 36 aliases (v`0.1.32`); active canonical catalog |
+| `resources/manifest.json` | 168 entries + 37 aliases (v`0.1.33`); active canonical catalog |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |
@@ -216,10 +216,10 @@ Classification: **(c) rewritten/fresh** for all 65, with a residual
 equivalent to §3 — the same paraphrase limitation applies even without a
 shared ID suggesting direct correspondence.
 
-## 5. Aliases (36)
+## 5. Aliases (37)
 
-The manifest declares **36 alias entries** resolving to **28 distinct IDs**
-(mode variants do not count as IDs). Of those 28 IDs, **23 deliberately
+The manifest declares **37 alias entries** resolving to **29 distinct IDs**
+(mode variants do not count as IDs). Of those 29 IDs, **24 deliberately
 reuse legacy** command, skill, rule and reference IDs (`pipeline`, `spec`,
 `audit`, `progreso`, `campaign-executor`, `floor-guard`,
 `understand-anything`, etc.) as a compatibility surface resolving to the
@@ -291,7 +291,7 @@ legacy counterparts, plus 7 new prompts (`plan-brief`, `plan-execution`,
 `iteration-loop`, `finding-record`, `session-recitation`, `spec-brief`,
 `research-brief`) added to the catalog (`manifest.json`, 139 entries at
 the time). The current state is different: 168 entries and manifest
-`0.1.32`.
+`0.1.33`.
 
 **Nature of the port (classification b):** the content was adapted, not
 copied verbatim — every reference to VantaDB, OpenCode, concrete MCP

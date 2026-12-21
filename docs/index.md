@@ -89,6 +89,8 @@ tareas y recuperación cuando algo queda a medias.
   declarados por el owner y diagnóstico sin auto-instalar.
 - [Rules legacy → actuales](legacy-rules-mapping.md) — mapeo de las 14 rules
   heredadas (incluido el rename) y qué consumidor carga cada una.
+- [References legacy → actuales](legacy-references-mapping.md) — mapeo de las
+  references heredadas y guía de selección por tipo de tarea o acción.
 
 ## Contribuidor
 
