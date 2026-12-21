@@ -1,5 +1,5 @@
-// Minimal locale store + dictionary for the viewer (the only write it
-// performs is the governed project-config editor).
+// Minimal locale store + dictionary for the viewer (the only writes it
+// performs are the governed project-config and project-data editors).
 // Precedence: explicit user choice (localStorage) > project config locale
 // (api.workspace().project.locale, adopted on first load) > 'es'.
 import { useSyncExternalStore } from 'react';
@@ -528,6 +528,57 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.configBackup': 'backup',
     'system.configExcluded':
       'Not editable here (dangerous or derived fields)',
+    'data.title': 'Project data',
+    'data.desc':
+      'Edit the owner context file, correct notes by superseding them and '
+      + 'adjust task semantic fields. Every change is validated, previewed '
+      + 'and applied with CAS; there is no free-form JSON editor.',
+    'data.enabled': 'Editing enabled',
+    'data.disabled': 'Editing disabled',
+    'data.disabledHint':
+      'The API was started without the data write opt-in. Start the viewer with',
+    'data.unavailable': 'Project data is not available.',
+    'data.context': 'Owner context (context.md)',
+    'data.contextDesc':
+      'This file belongs to the owner: it is never edited automatically. '
+      + 'Preview the line diff before applying.',
+    'data.current': 'current',
+    'data.proposed': 'proposed',
+    'data.preview': 'Preview',
+    'data.apply': 'Apply',
+    'data.previewLabel': 'Preview:',
+    'data.noChange': 'no change',
+    'data.confirm': 'Apply this change?',
+    'data.confirmYes': 'Confirm apply',
+    'data.applied': 'Applied',
+    'data.backup': 'backup',
+    'data.revision': 'revision',
+    'data.note': 'Correct a note (supersedes)',
+    'data.noteDesc':
+      'Notes are append-only: a correction creates a new note that '
+      + 'supersedes the selected one and keeps its tags.',
+    'data.noteSupersedes': 'Superseded note',
+    'data.noteNone': 'Select a note',
+    'data.noteTitle': 'Title',
+    'data.noteBody': 'Body',
+    'data.noteTags': 'Tags (comma separated)',
+    'data.task': 'Task semantic fields',
+    'data.taskDesc':
+      'Each task change is a CAS update on the task revision and leaves a '
+      + 'history entry. Lifecycle state and evidence are never editable here.',
+    'data.taskSelect': 'Task',
+    'data.taskNone': 'Select a task',
+    'data.active': 'active (clear)',
+    'data.reason': 'Reason',
+    'data.by': 'By',
+    'data.metaKey': 'Key',
+    'data.metaValue': 'Value',
+    'data.noTarget': 'No note to supersede.',
+    'data.excluded': 'Not editable here',
+    'data.field.task-disposition': 'Disposition',
+    'data.field.task-priority': 'Priority',
+    'data.field.task-backlog': 'Backlog',
+    'data.field.task-meta': 'Metadata',
     'graph.dag': 'Dependency map',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
@@ -1467,6 +1518,58 @@ const DICT: Record<Locale, Record<string, string>> = {
     'system.configBackup': 'respaldo',
     'system.configExcluded':
       'No editable aquí (campos peligrosos o derivados)',
+    'data.title': 'Datos del proyecto',
+    'data.desc':
+      'Edita el fichero de contexto del owner, corrige notas creando una que '
+      + 'las suplanta y ajusta campos semánticos de tarea. Cada cambio se '
+      + 'valida, se previsualiza y se aplica con CAS; no hay editor libre de JSON.',
+    'data.enabled': 'Edición habilitada',
+    'data.disabled': 'Edición deshabilitada',
+    'data.disabledHint':
+      'La API arrancó sin el opt-in de escritura de datos. Inicia el visor con',
+    'data.unavailable': 'Los datos del proyecto no están disponibles.',
+    'data.context': 'Contexto del owner (context.md)',
+    'data.contextDesc':
+      'Este fichero pertenece al owner: nunca se edita automáticamente. '
+      + 'Previsualiza el diff antes de aplicar.',
+    'data.current': 'actual',
+    'data.proposed': 'propuesto',
+    'data.preview': 'Previsualizar',
+    'data.apply': 'Aplicar',
+    'data.previewLabel': 'Vista previa:',
+    'data.noChange': 'sin cambios',
+    'data.confirm': '¿Aplicar este cambio?',
+    'data.confirmYes': 'Confirmar y aplicar',
+    'data.applied': 'Aplicado',
+    'data.backup': 'respaldo',
+    'data.revision': 'revisión',
+    'data.note': 'Corregir una nota (supersedes)',
+    'data.noteDesc':
+      'Las notas son solo-añadir: una corrección crea una nota nueva que '
+      + 'suplanta a la seleccionada y conserva sus etiquetas.',
+    'data.noteSupersedes': 'Nota suplantada',
+    'data.noteNone': 'Selecciona una nota',
+    'data.noteTitle': 'Título',
+    'data.noteBody': 'Cuerpo',
+    'data.noteTags': 'Etiquetas (separadas por comas)',
+    'data.task': 'Campos semánticos de tarea',
+    'data.taskDesc':
+      'Cada cambio de tarea es una actualización CAS sobre la revisión y deja '
+      + 'una entrada de historial. El estado del ciclo de vida y la evidencia '
+      + 'nunca se editan aquí.',
+    'data.taskSelect': 'Tarea',
+    'data.taskNone': 'Selecciona una tarea',
+    'data.active': 'activa (limpiar)',
+    'data.reason': 'Motivo',
+    'data.by': 'Por',
+    'data.metaKey': 'Clave',
+    'data.metaValue': 'Valor',
+    'data.noTarget': 'No hay ninguna nota que suplantar.',
+    'data.excluded': 'No editable aquí',
+    'data.field.task-disposition': 'Disposición',
+    'data.field.task-priority': 'Prioridad',
+    'data.field.task-backlog': 'Backlog',
+    'data.field.task-meta': 'Metadatos',
     'graph.dag': 'Mapa de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',

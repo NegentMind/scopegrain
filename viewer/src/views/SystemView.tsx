@@ -10,6 +10,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ViewSection } from '@/components/ViewSection';
 import { ProjectConfigEditor } from '@/components/ProjectConfigEditor';
+import { ProjectDataEditor } from '@/components/ProjectDataEditor';
 import { LifecycleFunnel, usePoll } from '@/components/viz';
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
@@ -196,6 +197,10 @@ export function SystemView() {
 
       <ErrorBoundary compact region={t('system.config')} locale={locale}>
         <ProjectConfigEditor />
+      </ErrorBoundary>
+
+      <ErrorBoundary compact region={t('data.title')} locale={locale}>
+        <ProjectDataEditor />
       </ErrorBoundary>
     </div>
   );

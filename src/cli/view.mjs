@@ -24,13 +24,17 @@ export async function cmdView(flags, io) {
   // Separate opt-in for the governed project-config editor: the PUT
   // /api/config route only exists when this flag is present.
   if (flags['--allow-config-write']) options.allowConfigWrite = true;
+  // And a third, independent opt-in for the governed project-data editor
+  // (context.md, superseding notes, task semantic fields) on PUT /api/data.
+  if (flags['--allow-data-write']) options.allowDataWrite = true;
   // Per-startup write token (BAJA-1): pinned once per `view` process so
   // supervised worker respawns keep serving the same token to an
   // already-loaded SPA, and emitted in the startup JSON below as
   // `writeToken` (the operator channel for non-SPA clients; the SPA
   // itself fetches it same-origin from GET /api/write-token).
   let writeFields = {};
-  if (options.allowWrite === true || options.allowConfigWrite === true) {
+  if (options.allowWrite === true || options.allowConfigWrite === true
+      || options.allowDataWrite === true) {
     options.writeToken = randomBytes(32).toString('hex');
     writeFields = { writeToken: options.writeToken };
   }

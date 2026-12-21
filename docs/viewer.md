@@ -5,18 +5,21 @@ Dos piezas:
 
 - `src/api/` - una API JSON solo-localhost sobre los stores configurados
   (`node:http`, cero dependencias, solo lectura por defecto; las unicas
-  escrituras son dos PUT opt-in acotados: documentos del catalogo y
-  campos seguros de la configuracion del proyecto, ver mas abajo).
+  escrituras son tres PUT opt-in acotados: documentos del catalogo, campos
+  seguros de la configuracion del proyecto y datos gobernados del proyecto,
+  ver mas abajo).
 - `viewer/` - un paquete autocontenido Vite + React + TypeScript +
   Tailwind + shadcn/ui que renderiza los datos de la API.
 
 La API expone lo que ya existe en disco a traves de los getters del core
 y las ubicaciones de los stores. No adopta archivos, no ejecuta comandos
-ni activa hosts. Con el opt-in explicito `--allow-write` habilita un
+ni activa hosts. El opt-in explicito `--allow-write` habilita un
 canal de escritura acotado (la edicion de documentos del catalogo,
-descrita abajo) y con `--allow-config-write` habilita el editor gobernado
-de la configuracion del proyecto (campos seguros, vista previa y CAS);
-sin ellos, la API sigue siendo estrictamente GET. Es una
+descrita abajo), `--allow-config-write` habilita el editor gobernado
+de la configuracion del proyecto (campos seguros, vista previa y CAS) y
+`--allow-data-write` el editor gobernado de datos del proyecto
+(context.md del owner, notas que se suplantan y campos semanticos de
+tarea); sin ellos, la API sigue siendo estrictamente GET. Es una
 superficie de conveniencia local, no un host de produccion: no hay
 autenticacion mas alla del bind a loopback (y, en modo escritura, el
 token por arranque descrito abajo), no hay modelo multi-usuario
@@ -25,7 +28,7 @@ ni TLS. No exponer el puerto.
 ## Ejecucion
 
 ```powershell
-scopegrain view --project PATH [--host 127.0.0.1|::1] [--port N] [--allow-write] [--allow-config-write] [--no-reload]
+scopegrain view --project PATH [--host 127.0.0.1|::1] [--port N] [--allow-write] [--allow-config-write] [--allow-data-write] [--no-reload]
 ```
 
 Auto-recarga (por defecto): la API corre en un hilo Worker con su
@@ -96,7 +99,56 @@ ejecucion conserva el contexto del arranque: un cambio de rutas surte
 efecto al reiniciar `view` (o en la siguiente invocacion de la CLI). Sin
 el flag, PUT responde 403 `WRITE_DISABLED`.
 
-Con cualquiera de los dos opt-ins de escritura, el PUT exige ademas el
+`--allow-data-write` (opt-in, independiente de los anteriores): habilita
+la edicion manual gobernada de datos del proyecto desde la vista Sistema.
+Igual que el editor de configuracion, no es un editor libre: el catalogo es
+CERRADO y lo define `src/core/data-edit.mjs`:
+
+- `context-md`: el contenido de `<configDir>/context.md`, el fichero de
+  conocimiento persistente del OWNER. Se edita solo por accion explicita
+  del owner: la vista previa devuelve el diff linea a linea actual ->
+  propuesto y el `digest` (sha256 de los bytes vivos; `null` si el fichero
+  no existe), y aplicar exige ese digest como CAS, guarda un respaldo en
+  `<paths.state>/data-backups/` y escribe con lock verificado + temporal
+  exclusivo + fsync + rename. Un context.md que es symlink, no es fichero
+  regular, excede el limite de documento o no es UTF-8 valido falla con
+  error tipado y nunca se reescribe.
+- `note`: no muta ninguna nota. Las notas son solo-añadir, asi que una
+  correccion es un ALTA de nota nueva con un enlace `supersedes` a la
+  existente (conserva sus etiquetas y cubre las areas del workspace). La
+  valida el mismo store de notas (`createNoteStore`), incluido el escaneo
+  de secretos 446 y la comprobacion de que el objetivo sigue siendo una
+  nota probada; el CAS es el digest canonico de la nota suplantada.
+- `task-disposition`, `task-priority`, `task-backlog` y `task-meta` (por id
+  de tarea): pasan por `updateTaskMeta` (CAS sobre la revision, historial y
+  validacion de la forma de tarea). `task-meta` acepta solo las claves
+  cerradas `backlog`, `priority`, `severity`, `type`, `effort`, `source`,
+  `dependsOn` y `goalIds`. Asignar un backlog con nombre mantiene la
+  congelacion de la tarea 400 (requiere una referencia a decision
+  registrada en `source`).
+
+Excluidos y declarados en la propia respuesta: estado y ciclo de vida,
+evidencia/verificacion/review, contrato y demas campos de contenido,
+pasos y notas de tarea, `estimate`/`relations`/`analysis`/
+`dataClassification`/`budget` dentro de `task-meta`, journal, workspace,
+identidad, reglas activas, cualquier borrado, capturas, documentos del
+catalogo y la configuracion (tienen sus propios canales gobernados), y el
+ciclo de vida del propio context.md (mover, renombrar o borrar).
+
+El flujo es preview y luego apply sobre la misma ruta:
+
+- `PUT /api/data` con `{field, target?, value}` -> `{mode:"dry-run",
+  mechanism, current, proposed, diff|..., digest|revision, changed, ...}`;
+  no escribe nada.
+- `PUT /api/data` con el mismo body mas UN token CAS (`expectedDigest`
+  para `context-md`/`note`, `expectedRevision` para las tareas) ->
+  `{mode:"applied", ...}`. Un token obsoleto es 409
+  `WRITE_CONFLICT`/`REVISION_MISMATCH` y no escribe; el body es cerrado
+  (claves desconocidas 400) y no se aceptan los dos tokens a la vez.
+
+Sin el flag, PUT responde 403 `WRITE_DISABLED`.
+
+Con cualquiera de los tres opt-ins de escritura, el PUT exige ademas el
 token aleatorio por arranque en la
 cabecera `X-Scopegrain-Write-Token` (BAJA-1 de la auditoria 425): sin
 cabecera responde 403 `WRITE_TOKEN_REQUIRED` y con un token incorrecto
@@ -183,8 +235,9 @@ con el status HTTP correspondiente: `*_NOT_FOUND` 404,
 `*_CONFLICT`/`WORKSPACE_STALE` 409, cualquier otra cosa 500. El codigo
 desnudo `MALFORMED` (UTF-8 invalido en un worklog) tambien es 422. Metodos
 no-GET sobre cualquier ruta devuelven 405 (PUT al endpoint del catalogo
-sin `--allow-write`, o a `/api/config` sin `--allow-config-write`, devuelve
-403 `WRITE_DISABLED`); rutas desconocidas
+sin `--allow-write`, a `/api/config` sin `--allow-config-write` o a
+`/api/data` sin `--allow-data-write`, devuelve 403 `WRITE_DISABLED`);
+rutas desconocidas
 404; parametros de query desconocidos 400.
 
 | Endpoint | Payload |
@@ -222,7 +275,9 @@ sin `--allow-write`, o a `/api/config` sin `--allow-config-write`, devuelve
 | `PUT /api/catalog/:kind/:id` | edicion del archivo proyectado, solo con `--allow-write` y la cabecera `X-Scopegrain-Write-Token`: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
 | `GET /api/config` | catalogo CERRADO de campos editables de la configuracion del proyecto con su valor vigente, `digest` (sha256 de los bytes actuales), `writable` (si el servidor arranco con `--allow-config-write`) y `excluded[]` (campos peligrosos declarados con su razon); solo lectura |
 | `PUT /api/config` | edicion gobernada de un campo del catalogo, solo con `--allow-config-write` y la cabecera `X-Scopegrain-Write-Token`: `{field, value}` → preview `{mode:"dry-run", current, proposed, digest, changed}` sin escribir; `{field, value, expectedDigest}` → `{mode:"applied", previous, current, digest, backup, changed}` con CAS 409 `WRITE_CONFLICT`; campo/valor invalido 400, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
-| `GET /api/write-token` | token por arranque exigido por los PUT opt-in (`{writeToken}`, mismo valor que el campo `writeToken` del JSON de arranque); sin `--allow-write` ni `--allow-config-write` → 403 `WRITE_DISABLED` |
+| `GET /api/data` | catalogo CERRADO de datos editables (campos, mecanismo por campo - `digest` o `revision` -, opciones, claves cerradas de `task-meta`), estado actual de context.md (existencia, bytes, digest, contenido acotado) y `excluded[]` declarado con su razon; `writable` indica si el servidor arranco con `--allow-data-write`; solo lectura |
+| `PUT /api/data` | edicion gobernada de UN campo del catalogo, solo con `--allow-data-write` y la cabecera `X-Scopegrain-Write-Token`: `{field, target?, value}` → preview sin escribir; con `expectedDigest` (context.md/nota) o `expectedRevision` (tarea) → aplica bajo CAS. 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID`, 400 campo/valor/body invalido, 409 conflicto o revision obsoleta, 422 context.md malformado o demasiado grande |
+| `GET /api/write-token` | token por arranque exigido por los PUT opt-in (`{writeToken}`, mismo valor que el campo `writeToken` del JSON de arranque); sin ningun opt-in de escritura (`--allow-write`, `--allow-config-write`, `--allow-data-write`) → 403 `WRITE_DISABLED` |
 | `GET /api/rules` | indice de reglas (snapshot, mounted y overlay local): `{id, status, origin, category, activation, enforcement, path}` hidratado desde bytes verificados; una regla cuyo meta falla cerrada sale en `malformed` con su codigo - nunca fabrica un status. El panel Reglas de la vista Catalogo lo muestra y enlaza las propuestas a la bandeja Propuestas |
 | `GET /api/verify` | comandos de verificacion descubiertos y aprobados |
 | `GET /api/vantadb` | estado de enrolamiento VantaDB (sin spawnear binario) |
@@ -280,8 +335,10 @@ cuando `limit` corta la página.
   un valor fuera de rango o no numérico es 400 `INVALID_QUERY`.
 - `body` se acota a 16384 caracteres (`maxBodyChars`) con el marcador
   `[truncated by api]`; `bodyTruncated` es la señal para el cliente.
-- Requiere workspace enrolado (404 `WORKSPACE_NOT_FOUND`) y no tiene ruta
-  de escritura: las notas se crean solo desde la CLI/MCP.
+- Requiere workspace enrolado (404 `WORKSPACE_NOT_FOUND`). Esta ruta es
+  solo lectura: corregir una nota es el campo `note` de `PUT /api/data`
+  (alta con `supersedes`, nunca mutacion) cuando el servidor arranca con
+  `--allow-data-write`; la creacion ordinaria sigue en la CLI/MCP.
 
 El panel «Notas» de la vista Memoria consume este endpoint con un buscador
 con debounce, la lista de notas (título, extracto del cuerpo, etiquetas,
@@ -325,8 +382,8 @@ navegación nueva.
   message}`), nunca se descartan silenciosamente - mismo contrato que
   `listTasks`.
 - URIs de request de mas de 4096 bytes devuelven 414. Los bodies de
-  request solo se leen en los canales PUT opt-in (catalogo y
-  configuracion): JSON acotado a
+  request solo se leen en los canales PUT opt-in (catalogo, configuracion
+  y datos): JSON acotado a
   `maxDocumentBytes` mas un pequeño margen de envoltura (exceso → 422);
   el resto de los requests nunca lee body.
 
@@ -338,8 +395,9 @@ de la validacion UUID/slug.
 ## No objetivos
 
 - Sin escrituras salvo los canales opt-in acotados de edicion de
-  documentos del catalogo (`--allow-write`) y de campos seguros de la
-  configuracion (`--allow-config-write`); nada mas muta. Sin acciones de
+  documentos del catalogo (`--allow-write`), de campos seguros de la
+  configuracion (`--allow-config-write`) y de datos gobernados
+  (`--allow-data-write`); nada mas muta. Sin acciones de
   recuperacion, envio de acks ni previews.
 - Sin autenticacion, autorizacion ni aislamiento multi-usuario. El bind
   a loopback es todo el limite de acceso; la API no es un host de
@@ -354,7 +412,7 @@ de la validacion UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por defecto** (loopback-only, sin autenticacion): la unica escritura es el editor gobernado de la configuracion del proyecto en la vista Sistema, y solo cuando la API arranca con `--allow-config-write`; la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (869 claves con paridad 100%) y tema claro/oscuro/sistema.
+El visor es **de solo lectura por defecto** (loopback-only, sin autenticacion): las unicas escrituras son los editores gobernados de la configuracion del proyecto y de datos del proyecto en la vista Sistema, y solo cuando la API arranca con `--allow-config-write` o `--allow-data-write`; la edicion de recursos del catalogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (paridad 100%) y tema claro/oscuro/sistema.
 
 ### Que SI puede hacer el usuario en las 19 vistas
 
@@ -378,7 +436,7 @@ El visor es **de solo lectura por defecto** (loopback-only, sin autenticacion): 
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
 | **Metricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposicion, tasas de cierre/verificacion y uso de superficie (solo lectura) cuando la API lo entrega. |
 | **Catalogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
-| **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB, comandos de verificacion aprobados/descubiertos y, con la API opt-in, el editor gobernado de la configuracion del proyecto (campos seguros con vista previa y confirmacion; los campos peligrosos se listan como no editables). |
+| **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB, comandos de verificacion aprobados/descubiertos y, con la API opt-in, el editor gobernado de la configuracion del proyecto (campos seguros con vista previa y confirmacion; los campos peligrosos se listan como no editables) y el editor gobernado de datos del proyecto (context.md del owner con diff, correccion de notas por `supersedes`, disposicion/prioridad/backlog/metadatos de una tarea; todo con vista previa, CAS y confirmacion, y lo no editable declarado). |
 
 ### Que NO puede hacer desde la interfaz (y su comando equivalente)
 
@@ -390,6 +448,7 @@ El visor es **de solo lectura por defecto** (loopback-only, sin autenticacion): 
 | Aprobar o ejecutar comandos de verificacion | Ejecucion manual con lista blanca explicita, nunca desde navegador | `scopegrain verify approve --apply` / `scopegrain verify run ID` |
 | Activar hosts, hooks, VantaDB o recuperar journal | Operaciones privilegiadas del workspace | `host activate`, `hooks install`, `vantadb setup`, `journal recover` |
 | Editar hosts, versioning, metodologia o JSON libre de configuracion | Fuera del catalogo cerrado del editor: nunca se escribe un documento JSON arbitrario | `scopegrain init` (reconfiguracion) o edicion manual revisada |
+| Cambiar el estado/ciclo de vida o la evidencia de una tarea, borrar datos del proyecto, o mover/renombrar/borrar `context.md` | El editor de datos solo toca el catalogo cerrado y nunca ofrece transiciones ni borrado: la evidencia esta ligada al digest de aprobacion y las transiciones pasan por sus gates | `scopegrain task transition`, `verify`, el flujo de review, o la edicion manual revisada del owner |
 
 ## Capturas y recorrido grabado
 
@@ -417,7 +476,8 @@ viewer/
   src/lib/useApi.ts    hook de carga/error/refresco
   src/components/ui/   componentes shadcn/ui
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz,
-                       ProjectConfigEditor (editor opt-in de configuracion)
+                       ProjectConfigEditor (editor opt-in de configuracion),
+                       ProjectDataEditor (editor opt-in de datos)
   src/views/           19 vistas (Summary, Domains, Tasks, Board, Plans,
                        Goals, Governance, Sessions, Approvals, GitHub,
                        Journal, Artifacts, Proposals, Memory, Reports, Map,
