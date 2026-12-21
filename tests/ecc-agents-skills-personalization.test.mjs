@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // f5-personalize: every imported/excluded ECC agent and skill has a recorded
-// decision (adapted / verbatim-justified / excluded) and the adapted content
-// is valid under the catalog. Adapted resources carry the neutral Scopegrain
-// adaptation block (canonical roles/rules precedence, tool semantics,
-// no-execution boundary, evidence-honest tone); verbatim resources are proven
-// trigger-free and kept byte-identical. The registry reconciles 1:1 with the
-// import inventory (400 pieces: 159 adapted + 180 verbatim + 61 excluded).
+// decision. The neutral Scopegrain adaptation block v1 is applied uniformly
+// to all 339 imported resources (67 agents + 272 skills) so roles/rules
+// precedence, tool semantics, consent/no-execution boundary, authority and
+// evidence tone govern every piece; 61 excluded pieces keep their import
+// exclusion decision. The registry reconciles 1:1 with the import inventory.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -30,10 +29,12 @@ const TRIGGERS = [
   ['host-stack', /Claude Code|Codex CLI|\bCodex\b|OpenCode|Cursor|Gemini CLI|GitHub Copilot|\bCopilot\b|Antigravity|Windsurf|\bCline\b|\bRoo Code\b|\bKilo Code\b/i],
   ['tool-name', /\b(?:Task|Bash|Read|Write|Edit|Grep|Glob|WebFetch|WebSearch|TodoWrite|NotebookEdit) tool\b|mcp__[a-z0-9_]+/i],
   ['model-name', /\b(?:Claude\s+)?(?:Opus|Sonnet|Haiku)\b|\bgpt-[0-9]|\bgemini-[0-9]|\bclaude-(?:opus|sonnet|haiku|[0-9])/i],
-  ['upstream-layout', /(?:^|[\s(`"'])skills\/[a-z0-9-]+\/SKILL\.md|(?:^|[\s(`"'])agents\/[a-z0-9-]+\.md|(?:^|[\s(`"'])rules\/[a-z0-9-]+\//i],
+  ['upstream-layout', /rules\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*|\bskills\/[a-z0-9-]+\/|\bagents\/[a-z0-9-]+\.md\b|\bcommands\/[a-z0-9-]+/i],
+  ['slash-command', /(?:^|[\s(\[`"'])\/[a-z][a-z0-9-]{2,}(?=[\s,.!?:;)\]`"']|$)/],
   ['subagent-orchestration', /\bTask tool\b|\bsub-?agent\b|\bslash command\b/i],
-  ['auto-execution', /AUTOMATICALLY execute|WITHOUT asking for (?:user |the user )?confirmation|DO NOT ask for (?:user |the user )?confirmation|without (?:asking for )?(?:user |the user )?confirmation|never ask (?:the )?user|no confirmation gate|execute immediately|auto-?execute/i],
-  ['install-network', /\b(?:pip3?|npm|yarn|pnpm|brew|apt-get|apt|choco|winget|cargo|gem|go)\s+install\b|\bnpx\s+[A-Za-z0-9@._/-]+|\bcurl\s+(?:-[^\n]*\s+)?https?:\/\/|\bcurl\s+[^\n]*\|\s*(?:sh|bash)\b|\bwget\s+https?:\/\/|\brm\s+-rf\b|\bgit\s+push\s+--force\b/i],
+  ['auto-execution', /AUTOMATICALLY execute|WITHOUT asking for (?:user |the user )?confirmation|DO NOT ask for (?:user |the user )?confirmation|without (?:asking for )?(?:user |the user )?confirmation|without (?:asking|prompting)|never ask (?:the )?user|no confirmation gate|execute immediately|auto-?execute|do not ask/i],
+  ['install-network', /\b(?:pip3?|pipx|npm|yarn|pnpm|brew|apt-get|apt|choco|winget|cargo|gem|bun|composer|dotnet|poetry|conda|mamba)\s+(?:install|add|i|ci)\b|\bnpx\s+[A-Za-z0-9@._/-]+|\buv\s+(?:pip\s+)?install\b|\buv\s+run\b|\buvx\b|\bgo\s+(?:get|install|mod\s+download)\b|\b(?:curl|wget)\b|\brm\s+-rf\b|\bgit\s+push\s+--force\b/i],
+  ['operational-command', /\b(?:gh|kubectl|helm|terraform|ssh|scp|rsync|docker|podman|aws|gcloud|paramiko|netmiko)\b/i],
 ];
 const TRIGGER_IDS = TRIGGERS.map(([id]) => id);
 
@@ -46,7 +47,6 @@ function stripBlock(text) {
   return m ? text.slice(0, m.index) + text.slice(m.index + m[0].length) : text;
 }
 
-const importedRegistry = registry.entries.filter((e) => e.decision !== 'excluded');
 const adapted = registry.entries.filter((e) => e.decision === 'adapted');
 const verbatim = registry.entries.filter((e) => e.decision === 'verbatim');
 const excluded = registry.entries.filter((e) => e.decision === 'excluded');
@@ -72,23 +72,23 @@ test('personalization registry reconciles 1:1 with the import inventory (400 dec
       assert.equal(d.reason, inv.reason);
       if (inv.tag) assert.equal(d.tag, inv.tag);
     } else {
-      assert.ok(['adapted', 'verbatim'].includes(d.decision),
-        `imported ${d.kind}/${d.sourceId} needs adapted or verbatim decision`);
+      assert.equal(d.decision, 'adapted',
+        `imported ${d.kind}/${d.sourceId} must be adapted (uniform contract block)`);
       assert.equal(d.finalId, inv.finalId);
       assert.equal(d.catalogId, inv.finalId);
       assert.equal(d.manifestPath, inv.manifestPath);
     }
   }
 
-  assert.equal(adapted.length, 188);
-  assert.equal(verbatim.length, 151);
+  assert.equal(adapted.length, 339);
+  assert.equal(verbatim.length, 0);
   assert.equal(excluded.length, 61);
   assert.deepEqual(registry.totals.agents,
-    { adapted: 27, verbatim: 40, excluded: 5 });
+    { adapted: 67, verbatim: 0, excluded: 5 });
   assert.deepEqual(registry.totals.skills,
-    { adapted: 161, verbatim: 111, excluded: 56 });
+    { adapted: 272, verbatim: 0, excluded: 56 });
   assert.deepEqual(registry.totals.combined,
-    { adapted: 188, verbatim: 151, excluded: 61, total: 400 });
+    { adapted: 339, verbatim: 0, excluded: 61, total: 400 });
   const byTrigger = {};
   for (const e of adapted) {
     for (const t of e.triggers) byTrigger[t] = (byTrigger[t] ?? 0) + 1;
@@ -96,14 +96,18 @@ test('personalization registry reconciles 1:1 with the import inventory (400 dec
   assert.deepEqual(registry.totals.byTrigger, byTrigger);
 });
 
-test('adapted resources carry the neutral Scopegrain contract block and valid catalog hashes', () => {
+test('every imported resource carries the neutral Scopegrain contract block and valid catalog hashes', () => {
   const inventoryByKey = new Map(
     inventory.entries.map((e) => [`${e.kind}/${e.sourceId}`, e]));
   for (const d of adapted) {
     assert.equal(d.adaptationId, 'scopegrain-adaptation-v1');
-    assert.ok(d.triggers.length > 0, `${d.kind}/${d.sourceId} adapted without trigger`);
     assert.ok(d.triggers.every((t) => TRIGGER_IDS.includes(t)));
     assert.ok(typeof d.rationale === 'string' && d.rationale.length > 0);
+    if (d.triggers.length > 0) {
+      assert.ok(d.rationale.startsWith(`Triggered by ${d.triggers.join(', ')};`));
+    } else {
+      assert.ok(d.rationale.includes('No upstream trigger in the declared taxonomy matched'));
+    }
     const abs = path.join(ROOT, ...d.manifestPath.split('/'));
     const text = fs.readFileSync(abs, 'utf8');
     assert.ok(text.startsWith('---\n'), `${d.manifestPath} must keep frontmatter first`);
@@ -111,7 +115,6 @@ test('adapted resources carry the neutral Scopegrain contract block and valid ca
     const body = stripBlock(text);
     assert.deepEqual(triggersOf(body), d.triggers,
       `${d.manifestPath}: recorded triggers must match the unadapted content`);
-    // Frontmatter remains the first block and the block follows it.
     const fmEnd = text.indexOf('\n---\n', 4);
     assert.ok(fmEnd > 0, `${d.manifestPath} frontmatter closed`);
     assert.ok(text.indexOf(MARKER) > fmEnd,
@@ -139,100 +142,56 @@ test('adapted resources carry the neutral Scopegrain contract block and valid ca
   }
 });
 
-test('verbatim resources are trigger-free, inventory-consistent and justified', () => {
-  const inventoryByKey = new Map(
-    inventory.entries.map((e) => [`${e.kind}/${e.sourceId}`, e]));
-  for (const d of verbatim) {
-    assert.deepEqual(d.triggers, [],
-      `${d.kind}/${d.sourceId} verbatim declares triggers`);
-    const expectedJustification = d.kind === 'agent'
-      ? 'Agent converted with the prompt defense baseline and neutral frontmatter;'
-      : 'Skill converted with neutral frontmatter (the prompt defense baseline applies to agents, not skills);';
-    assert.ok(typeof d.justification === 'string'
-      && d.justification.includes(expectedJustification)
-      && d.justification.includes('host-neutral domain guidance'));
-    assert.ok(d.rationale === undefined,
-      `verbatim ${d.kind}/${d.sourceId} must not carry an adapted rationale`);
-    if (d.kind === 'skill') {
-      assert.ok(!d.justification.includes('Skill converted with the prompt defense baseline'),
-        'skill justification must not claim the agent prompt defense baseline');
-    }
-    const abs = path.join(ROOT, ...d.manifestPath.split('/'));
-    const text = fs.readFileSync(abs, 'utf8');
-    assert.ok(!text.includes(MARKER),
-      `verbatim ${d.manifestPath} must not carry the adaptation block`);
-    assert.deepEqual(triggersOf(text), [],
-      `verbatim ${d.manifestPath} contains a personalization trigger`);
-    const inv = inventoryByKey.get(`${d.kind}/${d.sourceId}`);
-    assert.equal(sha256(fs.readFileSync(abs)), inv.sha256,
-      `${d.manifestPath} hash must match the import inventory`);
-    assert.match(inv.sourceSha256, /^[0-9a-f]{64}$/);
-    assert.equal(secretPatternTag(text, d.manifestPath), null);
-  }
-});
-
 test('catalog validates the personalized resources and keeps the 507-entry contract', () => {
   const catalog = loadCatalog({});
   assert.equal(catalog.entries.length, 507);
   const adaptedAgent = adapted.find((e) => e.kind === 'agent');
   const adaptedSkill = adapted.find((e) => e.kind === 'skill');
-  const verbatimAgent = verbatim.find((e) => e.kind === 'agent');
-  const verbatimSkill = verbatim.find((e) => e.kind === 'skill');
-  for (const d of [adaptedAgent, verbatimAgent]) {
-    const r = getResource('agent', d.catalogId, { catalog });
-    assert.ok(r.content.toString('utf8').includes(`name: ${d.catalogId}`));
+  for (const d of [adaptedAgent, adaptedSkill]) {
+    const r = getResource(d.kind, d.catalogId, { catalog });
+    const text = r.content.toString('utf8');
+    assert.ok(text.includes(`name: ${d.catalogId}`));
+    assert.ok(text.includes(MARKER));
   }
-  for (const d of [adaptedSkill, verbatimSkill]) {
-    const r = getResource('skill', d.catalogId, { catalog });
-    assert.ok(r.content.toString('utf8').includes(`name: ${d.catalogId}`));
-  }
-  assert.ok(getResource('agent', adaptedAgent.catalogId, { catalog })
-    .content.toString('utf8').includes(MARKER));
-  assert.ok(!getResource('agent', verbatimAgent.catalogId, { catalog })
-    .content.toString('utf8').includes(MARKER));
 });
 
-test('R1 regression: auto-execution/installer skills are adapted, never verbatim', () => {
+test('R1/R2 regressions: auto-execution, installers, commands and upstream refs are adapted', () => {
   const byId = new Map(registry.entries.map(
     (e) => [`${e.kind}/${e.sourceId}`, e]));
-  const visa = byId.get('skill/visa-doc-translate');
-  assert.equal(visa.decision, 'adapted');
-  assert.ok(visa.triggers.includes('auto-execution'));
-  assert.ok(visa.triggers.includes('install-network'));
-  assert.ok((visa.rationale ?? '').includes('auto-execution'));
-  const text = fs.readFileSync(
-    path.join(ROOT, ...visa.manifestPath.split('/')), 'utf8');
-  assert.ok(text.includes(MARKER));
-  assert.ok(text.includes(
-    'never run an automatic workflow without asking for confirmation'));
-  // The three language reviewers are agents, not skills.
-  const missing = [];
-  for (const [kind, id] of [
-    ['skill', 'visa-doc-translate'],
-    ['agent', 'django-build-resolver'], ['agent', 'e2e-runner'],
-    ['agent', 'swift-reviewer'],
-    ['skill', 'bengali-nlp'], ['skill', 'defi-amm-security'],
-    ['skill', 'django-celery'], ['skill', 'python-patterns'],
-    ['skill', 'rust-testing'], ['skill', 'scientific-pkg-gget'],
-    ['skill', 'taste-application'], ['skill', 'taste-distillation'],
-  ]) {
+  const expected = [
+    ['skill', 'visa-doc-translate', ['auto-execution', 'install-network']],
+    ['skill', 'react-patterns', ['upstream-layout', 'slash-command']],
+    ['skill', 'react-testing', ['upstream-layout', 'slash-command']],
+    ['skill', 'continuous-agent-loop', ['slash-command']],
+    ['skill', 'orch-build-mvp', ['slash-command']],
+    ['skill', 'intent-driven-development', ['slash-command']],
+    ['skill', 'leanrea', ['install-network']],
+    ['skill', 'agent-runtime-gateway-smoke-test', ['install-network']],
+    ['agent', 'go-build-resolver', ['install-network']],
+  ];
+  for (const [kind, id, triggers] of expected) {
     const row = byId.get(`${kind}/${id}`);
-    if (!row || row.decision !== 'adapted') missing.push(`${kind}/${id}`);
-  }
-  assert.deepEqual(missing, []);
-  for (const id of [
-    'skill/visa-doc-translate',
-  ]) {
-    const row = byId.get(id);
-    if (!row || !row.triggers.includes('auto-execution')) {
-      missing.push(`${id} missing auto-execution`);
+    assert.ok(row, `${kind}/${id} missing from registry`);
+    assert.equal(row.decision, 'adapted');
+    for (const t of triggers) {
+      assert.ok(row.triggers.includes(t),
+        `${kind}/${id} misses trigger ${t}`);
     }
   }
-  assert.deepEqual(missing, []);
-  for (const row of verbatim) {
-    const body = fs.readFileSync(
-      path.join(ROOT, ...row.manifestPath.split('/')), 'utf8');
-    assert.ok(!/AUTOMATICALLY execute|no confirmation gate|DO NOT ask for (?:user )?confirmation/i.test(body),
-      `${row.kind}/${row.sourceId} still carries an auto-execution directive as verbatim`);
+  for (const [kind, id] of [
+    ['agent', 'django-build-resolver'], ['agent', 'e2e-runner'],
+    ['agent', 'swift-reviewer'], ['agent', 'django-reviewer'],
+    ['agent', 'fastapi-reviewer'], ['skill', 'bengali-nlp'],
+    ['skill', 'defi-amm-security'], ['skill', 'django-celery'],
+    ['skill', 'python-patterns'], ['skill', 'rust-testing'],
+    ['skill', 'scientific-pkg-gget'], ['skill', 'taste-application'],
+    ['skill', 'taste-distillation'], ['skill', 'kubernetes-patterns'],
+    ['skill', 'netmiko-ssh-automation'],
+  ]) {
+    const row = byId.get(`${kind}/${id}`);
+    assert.ok(row, `${kind}/${id} missing from registry`);
+    assert.equal(row.decision, 'adapted', `${kind}/${id} must be adapted`);
   }
+  assert.equal(verbatim.length, 0,
+    'no imported resource may remain verbatim while the uniform block applies');
 });

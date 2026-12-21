@@ -27,16 +27,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   entries).
 - **Personalization of ECC agents and skills (`f5-personalize`)** -
   `docs/ecc-agents-skills-personalization.json` records one decision for each
-  of the 400 source pieces: 188 `adapted` (27 agents + 161 skills with
-  upstream ECC/host/tool/model/layout/subagent/auto-execution/install-network
-  triggers; each adapted file receives the neutral `Scopegrain adaptation v1`
-  block after frontmatter declaring canonical roles/rules precedence, tool
-  semantics, upstream layout/path precedence, the no-execution and consent
-  boundary, evidence-honest tone and reviewer/owner authority), 151
-  `verbatim` (40 agents + 111 skills proven trigger-free and kept unchanged
-  from the import conversion, with kind-specific per-entry justifications)
-  and 61 `excluded` (the import exclusions: 22 secret-gate, 26 placeholder,
-  12 conditioned-NOTICE, 1 excluded-license). Imports stay in `advanced`
+  of the 400 source pieces: 339 `adapted` (67 agents + 272 skills; the
+  neutral `Scopegrain adaptation v1` block is applied uniformly after
+  frontmatter, with triggers recorded per piece:
+  ECC/host/tool/model/layout/slash-command/subagent/auto-execution/install-network/operational-command;
+  the block declares canonical roles/rules precedence, tool semantics,
+  upstream layout/path precedence, the no-execution and consent boundary,
+  evidence-honest tone and reviewer/owner authority) and 61 `excluded` (the
+  import exclusions: 22 secret-gate, 26 placeholder, 12 conditioned-NOTICE,
+  1 excluded-license); 0 `verbatim` because the contract layer is uniform.
+  Imports stay in `advanced`
   (catalog 507 entries, manifest 0.2.1); `tests/ecc-agents-skills-personalization.test.mjs`
   verifies registry reconciliation, adaptation block contract, trigger-free
   verbatim proof, hashes and catalog integrity.

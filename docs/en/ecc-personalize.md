@@ -5,25 +5,27 @@ Neutral adaptation layer over the 339 resources imported from ECC
 (`affaan-m/ECC` @ `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, license
 `MIT-ECC-AFFAAN`). Each of the 400 source pieces (72 agents + 328 skills)
 has a recorded decision in `docs/ecc-agents-skills-personalization.json`:
-adapted, verbatim-justified or excluded. Boundary 560(a) holds: declarative
-content only, no ECC code loaded or executed.
+adapted or excluded. Boundary 560(a) holds: declarative content only, no
+ECC code loaded or executed.
 
 ## Decision summary
 
 | Type | Adapted | Verbatim-justified | Excluded | Total |
 |---|---:|---:|---:|---:|
-| Agents | 27 | 40 | 5 | 72 |
-| Skills | 161 | 111 | 56 | 328 |
-| **Total** | **188** | **151** | **61** | **400** |
+| Agents | 67 | 0 | 5 | 72 |
+| Skills | 272 | 0 | 56 | 328 |
+| **Total** | **339** | **0** | **61** | **400** |
 
-- **Adapted (188)**: content mentions an origin trigger requiring the
-  Scopegrain contract (overlaps allowed): `ecc-source` 96, `host-stack` 74,
-  `host-path` 68, `install-network` 60, `upstream-layout` 20,
+- **Adapted (339)**: every imported resource receives the `Scopegrain
+  adaptation v1 (neutral)` block right after its `name`/`description`
+  frontmatter, in English (catalog canonical language). It is applied
+  uniformly instead of leaving pieces verbatim: absence of declared triggers
+  alone does not certify tool/tone/contract neutrality for third-party
+  operational content. Detected triggers (overlaps allowed) are recorded per
+  piece: `ecc-source` 96, `slash-command` 78, `host-stack` 74, `host-path`
+  68, `install-network` 67, `operational-command` 42, `upstream-layout` 37,
   `subagent-orchestration` 19, `model-name` 13, `tool-name` 12,
-  `auto-execution` 4. Each adapted file keeps its `name`/`description`
-  frontmatter and receives immediately after it the English `Scopegrain
-  adaptation v1 (neutral)` block (catalog canonical language). The block
-  sets:
+  `auto-execution` 7. The block sets:
   - **Precedence of roles and rules**: the 15 canonical roles (`lead`,
     `architect`, `implementer`, `reviewer`, `researcher`,
     `verification-engineer`, `security-auditor`, `resilience-tester`,
@@ -48,11 +50,12 @@ content only, no ECC code loaded or executed.
   - **Tone and authority**: evidence-honest tone (verified facts,
     uncertainty and limits stated explicitly); REVIEW/ACCEPT stay with the
     independent reviewer and the owner.
-- **Verbatim-justified (151)**: the body contains none of the nine triggers
-  above; it is host-neutral domain guidance and stays untouched from the
-  import conversion (neutral frontmatter; the prompt defense baseline applies
-  to agents only). Each row records a kind-specific justification (agent or
-  skill); the suite checks they remain trigger-free.
+  Pieces without any taxonomy trigger say so in their `rationale` and still
+  receive the uniform block.
+- **Verbatim-justified (0)**: the category remains available in the contract
+  but was not used in this import; all 339 imported pieces are governed by
+  the block. The 61 pieces not entering the catalog are recorded as
+  `excluded`.
 - **Excluded (61)**: copies of the import exclusions (22 `secret-gate`, 26
   `placeholder`, 12 `conditioned-NOTICE`, 1 `excluded-license`) with the
   same reason and tag/group; they are not in the catalog.
@@ -60,23 +63,22 @@ content only, no ECC code loaded or executed.
 ## Relation to the import inventory
 
 - `docs/ecc-agents-skills-inventory.json` keeps the 400 rows with current
-  catalog-file `sha256` (for the 188 adapted files it reflects the new
-  block) and snapshot `sourceSha256`; verbatim files keep the conversion
-  `sha256`.
+  catalog-file `sha256` (for the 339 adapted files it reflects the new
+  block) and snapshot `sourceSha256`.
 - The personalization registry references each piece's
   `kind`/`sourceId`/`finalId` and manifest path, so reconciliation against
   the inventory is exactly 1:1.
 - The catalog shape and counts do not change: `resources/manifest.json`
   rises to `0.2.1` (content bump for the adaptation; 507 entries: 109 core /
-  394 advanced / 4 experimental); the 188 adaptations are content changes
+  394 advanced / 4 experimental); the 339 adaptations are content changes
   in existing files.
 
 ## Declared limits
 
-- Adaptation is a governed contract layer (block + trigger classification)
-  over inherited domain knowledge; it does not rewrite every technical
-  paragraph or translate the 339 resources (source language is English).
-  Manifest descriptions keep the source metadata.
+- Adaptation is a governed contract layer (uniform block + trigger
+  classification) over inherited domain knowledge; it does not rewrite every
+  technical paragraph or translate the 339 resources (source language is
+  English). Manifest descriptions keep the source metadata.
 - ECC rules referenced by some texts (`rules/<stack>/...`) are not part of
   this catalog; the block states only Scopegrain rules govern. Per-task
   selection and proposal/snapshot coherence are addressed in `f5-selection`.
