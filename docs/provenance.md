@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 168 entradas + 37 aliases (v`0.1.33`); catalogo canonico activo |
+| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.0`); catalogo canonico activo (incluye 339 recursos ECC importados, ver seccion 9) |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |
@@ -290,8 +290,9 @@ esas mismas familias viven bajo `resources/core/`, `resources/advanced/` o
 de sus contrapartes legacy, más 7 prompts nuevos (`plan-brief`,
 `plan-execution`, `iteration-loop`, `finding-record`, `session-recitation`,
 `spec-brief`, `research-brief`) añadidos al catálogo (`manifest.json`, 139
-entradas en ese momento). El estado actual es distinto: 168 entradas y
-manifest `0.1.33`.
+entradas en ese momento). El estado actual es distinto: 507 entradas y
+manifest `0.2.0`. Los 339 recursos importados de ECC tienen su propia
+procedencia en la sección 9 y en `docs/ecc-agents-skills-inventory.json`.
 
 **Naturaleza del port (clasificación b):** el contenido fue adaptado, no
 copiado literalmente — se eliminaron o generalizaron todas las referencias
@@ -354,3 +355,23 @@ lector/editor) están registrados como goals abiertos — visibles en cada
 de viewer (`queries.mjs`, tipos de `api.ts`) bajo un mensaje que no las
 describe; el contenido es correcto y se deja como está, quedando este
 registro como trazabilidad suplementaria.
+
+## 9. Importación neutral de agentes y skills de ECC (f5-agents-skills)
+
+- **Fuente:** snapshot local fijado `affaan-m/ECC` @
+  `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, licencia `MIT-ECC-AFFAAN`, leído
+  como dato no confiable sin red ni ejecución de contenido ECC.
+- **Piezas:** 72 agentes + 328 skills = 400 piezas de origen; 339 importadas
+  (67 agentes + 272 skills) en `resources/advanced/` y 61 excluidas con
+  razón registrada (30 secret-gate 616, 26 placeholder, 12
+  conditioned-NOTICE 558, 1 excluded-license 558). Inventario completo en
+  `docs/ecc-agents-skills-inventory.json`; detalle en
+  [ecc-agents-skills.md](ecc-agents-skills.md).
+- **Frontera:** solo recursos declarativos (560(a)); sin payload ejecutable;
+  ids resueltos contra el catálogo vivo (565; `architect` -> `ecc-architect`);
+  bytes verificados por sha256; 132 ficheros de soporte declarativos quedan
+  bajo la carpeta de su skill. Las piezas condicionadas por licencia no
+  entran hasta que exista fila NOTICE adjudicada.
+- **Alcance de autoría:** contenido de terceros bajo su licencia MIT; esta
+  importación no reclama autoría sobre esos cuerpos. `LEGAL`/`NOTICE` de ECC
+  aplican a las piezas importadas.

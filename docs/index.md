@@ -81,10 +81,13 @@ tareas y recuperación cuando algo queda a medias.
 - [Stack global instalado (ecosistema)](ecosystem.md) — componentes y
   versiones declaradas del stack global del operador, procedimiento
   resumido de sincronización y rollback; sin valores ni secretos.
-- [Guías heredadas de ECC (adaptadas)](ecc-guides.md) — guías de trabajo
+- [Guías heredadas de ECC (adaptadas)](ecc-guides.md) - guías de trabajo
   adaptadas de los documentos raíz de ECC, con procedencia fijada por SHA,
   sin contenido ejecutable ni reglas de otro producto y con aviso de
   no-apilado de instaladores.
+- [Agentes y skills de ECC importados](ecc-agents-skills.md) - importación
+  neutral de 72 agentes y 328 skills del snapshot fijado: inventario de
+  importados/excluidos por razón, packs validados y disponibilidad por host.
 - [MCPs del proyecto](mcp.md) — servidor propio con perfiles, MCPs externos
   declarados por el owner y diagnóstico sin auto-instalar.
 - [Rules legacy → actuales](legacy-rules-mapping.md) — mapeo de las 14 rules

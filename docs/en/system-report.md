@@ -80,23 +80,23 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.1.33`)
-contains **168 entries**:
+The active manifest inventory (`resources/manifest.json` v`0.2.0`)
+contains **507 entries**:
 
 | Type | Count |
 | --- | ---: |
-| `agent` | 15 |
+| `agent` | 82 |
 | `command` | 21 |
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 14 |
 | `reference` | 42 |
 | `rule` | 26 |
-| `skill` | 44 |
+| `skill` | 316 |
 
 There are **37 aliases** declared in the manifest. The entry count and the
 alias count are not equivalent.
-The 44 active skills do not certify the skills of the original archive.
+The 316 active skills do not certify the skills of the original archive.
 The catalog source is `resources/manifest.json`; proposals and snapshots
 do not authorize tool activation.
 <!-- /GENERATED:catalog-inventory -->
@@ -121,11 +121,27 @@ a process, execute a model or delegate by itself.
 ### Roles and profiles
 
 <!-- GENERATED:catalog-roles -->
-The 15 roles are `requirements-analyst`, `verification-engineer`, `integration-engineer`,
+The 82 roles are `requirements-analyst`, `verification-engineer`, `integration-engineer`,
 `release-engineer`, `lead`, `architect`, `implementer`, `algorithm-specialist`,
 `security-auditor`, `resilience-tester`, `performance-engineer`, `documentation`,
-`researcher`, `reviewer` and `harness-maintainer`. They are responsibilities, not
-authenticated identities or model choices.
+`researcher`, `reviewer`, `harness-maintainer`, `a11y-architect`, `agent-evaluator`,
+`bengali-reviewer`, `build-error-resolver`, `chief-of-staff`, `code-architect`,
+`code-explorer`, `code-simplifier`, `comment-analyzer`, `commit-reviewer`,
+`conversation-analyzer`, `cpp-build-resolver`, `cpp-reviewer`, `csharp-reviewer`,
+`dart-build-resolver`, `django-build-resolver`, `django-reviewer`, `doc-updater`,
+`docs-lookup`, `e2e-runner`, `ecc-architect`, `fastapi-reviewer`, `flutter-reviewer`,
+`fsharp-reviewer`, `gan-evaluator`, `gan-generator`, `gan-planner`, `gdscript-reviewer`,
+`go-build-resolver`, `go-reviewer`, `harmonyos-app-resolver`, `harness-optimizer`,
+`healthcare-reviewer`, `homelab-architect`, `java-build-resolver`, `java-reviewer`,
+`kotlin-build-resolver`, `kotlin-reviewer`, `loop-operator`, `marketing-agent`,
+`mle-reviewer`, `network-architect`, `network-config-reviewer`, `network-troubleshooter`,
+`opensource-packager`, `opensource-sanitizer`, `planner`, `pr-test-analyzer`,
+`python-reviewer`, `pytorch-build-resolver`, `rag-pipeline-reviewer`,
+`react-build-resolver`, `react-reviewer`, `refactor-cleaner`, `ruby-reviewer`,
+`rust-build-resolver`, `rust-reviewer`, `security-reviewer`, `seo-specialist`,
+`silent-failure-hunter`, `spec-miner`, `swift-build-resolver`, `swift-reviewer`,
+`tdd-guide`, `type-design-analyzer`, `typescript-reviewer` and `vue-reviewer`. They are
+responsibilities, not authenticated identities or model choices.
 <!-- /GENERATED:catalog-roles -->
 
 <!-- GENERATED:catalog-profiles -->

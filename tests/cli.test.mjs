@@ -302,8 +302,9 @@ test('init --defaults with no signals and no CLIs seeds only the minimal declare
       assert.deepEqual(dry.answers.hosts, ['generic']);
       assert.ok(dry.files.some((f) => f.path === 'AGENTS.md'));
       assert.ok(!dry.files.some((f) => f.path === 'CLAUDE.md'));
-      // Drastically below the pre-540 all-hosts plan (1471 files).
-      assert.ok(dry.files.length < 400,
+      // Drastically below the pre-540 all-hosts plan (1471 files). Baseline
+      // with the 339 advanced ECC agent/skill imports is 958 files.
+      assert.ok(dry.files.length < 1200,
         `minimal plan should stay small, got ${dry.files.length}`);
 
       const both = fakeIO();
@@ -331,10 +332,11 @@ test('init --defaults seeds only CLI-detected hosts; doctor stays ready', async 
       const applied = lastJson(io);
       assert.equal(applied.mode, 'applied');
       assert.deepEqual(applied.answers.hosts, ['opencode']);
-      // Applied tree: the narrow plan plus the seeded structure index —
-      // hundreds of files below the 1478 of the all-hosts baseline (387).
+      // Applied tree: the narrow plan plus the seeded structure index -
+      // hundreds of files below the 1478 of the all-hosts baseline (961
+      // with the 339 advanced ECC agent/skill imports; 387 before them).
       const total = countFiles(dir);
-      assert.ok(total < 500, `detected-only seed should stay small, got ${total}`);
+      assert.ok(total < 1200, `detected-only seed should stay small, got ${total}`);
       const nativeRoot = path.join(dir, '.scopegrain', 'integrations', 'native');
       assert.deepEqual(fs.readdirSync(nativeRoot).sort(),
         ['activation-plan.json', 'opencode']);

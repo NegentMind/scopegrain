@@ -1,0 +1,4601 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repository": "affaan-m/ECC",
+    "url": "https://github.com/affaan-m/ECC",
+    "snapshot": "local read-only checkout pinned by SHA (file://)",
+    "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+    "license": "MIT-ECC-AFFAAN"
+  },
+  "boundary": [
+    "560(a): declarative resources only; no executable payload copied or executed",
+    "558: conditioned-NOTICE pieces excluded until NOTICE rows exist; excluded paths never imported",
+    "565: id precedence against the live catalog (collisions namespaced ecc-*)",
+    "616: shared secret-pattern catalog screened every imported byte (tag-only reporting)"
+  ],
+  "totals": {
+    "agents": {
+      "source": 72,
+      "imported": 67,
+      "excluded": 5,
+      "byReason": {
+        "imported": 67,
+        "secret-gate": 2,
+        "conditioned-NOTICE": 1,
+        "placeholder": 2
+      }
+    },
+    "skills": {
+      "source": 328,
+      "imported": 272,
+      "excluded": 56,
+      "byReason": {
+        "imported": 272,
+        "secret-gate": 20,
+        "conditioned-NOTICE": 11,
+        "placeholder": 24,
+        "excluded-license": 1
+      }
+    }
+  },
+  "entries": [
+    {
+      "kind": "agent",
+      "sourceId": "a11y-architect",
+      "sourcePath": "agents/a11y-architect.md",
+      "status": "imported",
+      "finalId": "a11y-architect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/a11y-architect.md",
+      "sha256": "b9b7d927d136acc5e60b887c9a1f379f72e9fc27c0a1a5be744d3b723443c467"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "agent-evaluator",
+      "sourcePath": "agents/agent-evaluator.md",
+      "status": "imported",
+      "finalId": "agent-evaluator",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/agent-evaluator.md",
+      "sha256": "0d4f677f5c01379e9b2db4e6f10241e7566c54920424d32b62b84bb5c530e2bb"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "architect",
+      "sourcePath": "agents/architect.md",
+      "status": "imported",
+      "finalId": "ecc-architect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/ecc-architect.md",
+      "sha256": "c984fb541eb7a5efdbf90798161c325173c43ea43bb4db859e28d6887e2f7e82",
+      "renamedFrom": "architect"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "bengali-reviewer",
+      "sourcePath": "agents/bengali-reviewer.md",
+      "status": "imported",
+      "finalId": "bengali-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/bengali-reviewer.md",
+      "sha256": "ecf1906452a5ca4776e924a0ec3d1672935fb7a6b41e1617f196ad1d33d02634"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "build-error-resolver",
+      "sourcePath": "agents/build-error-resolver.md",
+      "status": "imported",
+      "finalId": "build-error-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/build-error-resolver.md",
+      "sha256": "e9487d76179ed808de9a12bfe3dddd5b8a147fcfc13ae4d249ab3a99ac95ab1c"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "chief-of-staff",
+      "sourcePath": "agents/chief-of-staff.md",
+      "status": "imported",
+      "finalId": "chief-of-staff",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/chief-of-staff.md",
+      "sha256": "530c43a011c61fa971c60a0c39d615c720466e5a5765bd81e15aab170f2cd514"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "code-architect",
+      "sourcePath": "agents/code-architect.md",
+      "status": "imported",
+      "finalId": "code-architect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/code-architect.md",
+      "sha256": "d9691bd4c983d7a2ca6c8b025da7cdb577c2fb5969385470e11938be446362a3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "code-explorer",
+      "sourcePath": "agents/code-explorer.md",
+      "status": "imported",
+      "finalId": "code-explorer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/code-explorer.md",
+      "sha256": "3d7307e177354590712bed6a32634c599df6f2774b177bada4f8a152d55422be"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "code-reviewer",
+      "sourcePath": "agents/code-reviewer.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/agents/code-reviewer.md"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "code-simplifier",
+      "sourcePath": "agents/code-simplifier.md",
+      "status": "imported",
+      "finalId": "code-simplifier",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/code-simplifier.md",
+      "sha256": "9325820866d012761ec248cf8c1a074daefcec2c5d8a2dc098e054b1209f801d"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "comment-analyzer",
+      "sourcePath": "agents/comment-analyzer.md",
+      "status": "imported",
+      "finalId": "comment-analyzer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/comment-analyzer.md",
+      "sha256": "eb708df19cb8924a60d56374f2e322abb7f48bfcbd923655704bccdaa3409da3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "commit-reviewer",
+      "sourcePath": "agents/commit-reviewer.md",
+      "status": "imported",
+      "finalId": "commit-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/commit-reviewer.md",
+      "sha256": "3299cd7fbe727329f5957f60e8ad6047584750a0db13bbd0abceca62cad95a08"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "conversation-analyzer",
+      "sourcePath": "agents/conversation-analyzer.md",
+      "status": "imported",
+      "finalId": "conversation-analyzer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/conversation-analyzer.md",
+      "sha256": "4b2ca55b5af1a5d3ef66851eeff8a250fa695e5125ff8a2d401765b573f51290"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "cpp-build-resolver",
+      "sourcePath": "agents/cpp-build-resolver.md",
+      "status": "imported",
+      "finalId": "cpp-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/cpp-build-resolver.md",
+      "sha256": "006fc33dfc7d1da0ef3d5f32cab148cac84d19d2f0b430a0e1821c48f55e13d2"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "cpp-reviewer",
+      "sourcePath": "agents/cpp-reviewer.md",
+      "status": "imported",
+      "finalId": "cpp-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/cpp-reviewer.md",
+      "sha256": "12578e7b9210e28738790a350cd2d799c887a445cd08766c2f4b4b8027d3c246"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "csharp-reviewer",
+      "sourcePath": "agents/csharp-reviewer.md",
+      "status": "imported",
+      "finalId": "csharp-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/csharp-reviewer.md",
+      "sha256": "36b8bdb61c860c288abdc20b537b166ff71f3b2997694f9a630786520be809ec"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "dart-build-resolver",
+      "sourcePath": "agents/dart-build-resolver.md",
+      "status": "imported",
+      "finalId": "dart-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/dart-build-resolver.md",
+      "sha256": "9489e4210c84a78d16b50f0118c84f5f69ab4afbeb63d40414e38ab2130910a0"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "database-reviewer",
+      "sourcePath": "agents/database-reviewer.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "supabase"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "django-build-resolver",
+      "sourcePath": "agents/django-build-resolver.md",
+      "status": "imported",
+      "finalId": "django-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/django-build-resolver.md",
+      "sha256": "19dc6a1fcd5dfea7dc865d213688a8b19b0c29d8dcaf5ff5292d02add3f70aca"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "django-reviewer",
+      "sourcePath": "agents/django-reviewer.md",
+      "status": "imported",
+      "finalId": "django-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/django-reviewer.md",
+      "sha256": "ca0c58debc1e591aa611c5bab72b682b04ebc7a11b0d5ada9a27c2c315280bab"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "doc-updater",
+      "sourcePath": "agents/doc-updater.md",
+      "status": "imported",
+      "finalId": "doc-updater",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/doc-updater.md",
+      "sha256": "611e0732febc1cd2521942346f97ecf0651c47d9851e52934391e491fc29e038"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "docs-lookup",
+      "sourcePath": "agents/docs-lookup.md",
+      "status": "imported",
+      "finalId": "docs-lookup",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/docs-lookup.md",
+      "sha256": "8f33957c095e51126655d844ac6a80f087fb5621ffd0aa1bc89cc0a01251037a"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "e2e-runner",
+      "sourcePath": "agents/e2e-runner.md",
+      "status": "imported",
+      "finalId": "e2e-runner",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/e2e-runner.md",
+      "sha256": "2058cc4822d33bab6d82ab816a3ede90d9dee97946eefe1d6e5357154e34c0fb"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "fastapi-reviewer",
+      "sourcePath": "agents/fastapi-reviewer.md",
+      "status": "imported",
+      "finalId": "fastapi-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/fastapi-reviewer.md",
+      "sha256": "49b2fe48f495292c8516b5bdc25116d6d7a16e0788c79a271279c2651874d527"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "flutter-reviewer",
+      "sourcePath": "agents/flutter-reviewer.md",
+      "status": "imported",
+      "finalId": "flutter-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/flutter-reviewer.md",
+      "sha256": "fd6ab2e19eb4a0a93b05d120bb7122ad92dae7835ea34377a62d1727f0bba1a3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "fsharp-reviewer",
+      "sourcePath": "agents/fsharp-reviewer.md",
+      "status": "imported",
+      "finalId": "fsharp-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/fsharp-reviewer.md",
+      "sha256": "02cb18260f20af07bb0f0d573876ccf0959a5853dd543cf95f2bd95312968bce"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "gan-evaluator",
+      "sourcePath": "agents/gan-evaluator.md",
+      "status": "imported",
+      "finalId": "gan-evaluator",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/gan-evaluator.md",
+      "sha256": "7b8a8df57f62d4451995b87498c247fa2b01ebe195861f8bb32395ecc5e64ead"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "gan-generator",
+      "sourcePath": "agents/gan-generator.md",
+      "status": "imported",
+      "finalId": "gan-generator",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/gan-generator.md",
+      "sha256": "c3c200c9562e5a60eb587a7c550aa80a528ade9cbc6c29e01327e448cca4bbfe"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "gan-planner",
+      "sourcePath": "agents/gan-planner.md",
+      "status": "imported",
+      "finalId": "gan-planner",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/gan-planner.md",
+      "sha256": "452c702551f622f0aa99fa40bbd9e16354373365810ee306fe98ec5f8b823525"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "gdscript-reviewer",
+      "sourcePath": "agents/gdscript-reviewer.md",
+      "status": "imported",
+      "finalId": "gdscript-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/gdscript-reviewer.md",
+      "sha256": "9205aea2166da888264b3ddb96a75998a030fe3dfa570a68d22768f6846f43f9"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "go-build-resolver",
+      "sourcePath": "agents/go-build-resolver.md",
+      "status": "imported",
+      "finalId": "go-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/go-build-resolver.md",
+      "sha256": "65175d7ed7e86bfb78e618df6d7ab14586189e67b3a4b3192baa18affbff82de"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "go-reviewer",
+      "sourcePath": "agents/go-reviewer.md",
+      "status": "imported",
+      "finalId": "go-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/go-reviewer.md",
+      "sha256": "a85baec13ed40b80a96625db9029e4d1656fda2dc35db24890964a7286e96e10"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "harmonyos-app-resolver",
+      "sourcePath": "agents/harmonyos-app-resolver.md",
+      "status": "imported",
+      "finalId": "harmonyos-app-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/harmonyos-app-resolver.md",
+      "sha256": "d3bb54f43ca35a73571fb15b867c607cd5c8b78a35f5ef5a25b443e86ddf571d"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "harness-optimizer",
+      "sourcePath": "agents/harness-optimizer.md",
+      "status": "imported",
+      "finalId": "harness-optimizer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/harness-optimizer.md",
+      "sha256": "65f271dd43efba12c27436c0670dd7d83993e0a71866439099b2864aeddb839c"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "healthcare-reviewer",
+      "sourcePath": "agents/healthcare-reviewer.md",
+      "status": "imported",
+      "finalId": "healthcare-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/healthcare-reviewer.md",
+      "sha256": "392201199019c28fd69a71f13da12b01e84ada9b3d4d0c7d33602601b0641cd9"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "homelab-architect",
+      "sourcePath": "agents/homelab-architect.md",
+      "status": "imported",
+      "finalId": "homelab-architect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/homelab-architect.md",
+      "sha256": "8dabc6a1555b580e6ad01e60d537a4a04bb687c6f6706968779b470510b61082"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "java-build-resolver",
+      "sourcePath": "agents/java-build-resolver.md",
+      "status": "imported",
+      "finalId": "java-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/java-build-resolver.md",
+      "sha256": "4313038c3090406fb868106e03fa5497fc1641ac0e19859edc6ca08da4c4390b"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "java-reviewer",
+      "sourcePath": "agents/java-reviewer.md",
+      "status": "imported",
+      "finalId": "java-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/java-reviewer.md",
+      "sha256": "394caf34c78d25818f26b8fa3b3cf19433eec9bb54c63a18219a29b80ab2d760"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "kotlin-build-resolver",
+      "sourcePath": "agents/kotlin-build-resolver.md",
+      "status": "imported",
+      "finalId": "kotlin-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/kotlin-build-resolver.md",
+      "sha256": "f6171a40873b238e604487136cdf03525983edc93b1e6031655da1bc2854b0ee"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "kotlin-reviewer",
+      "sourcePath": "agents/kotlin-reviewer.md",
+      "status": "imported",
+      "finalId": "kotlin-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/kotlin-reviewer.md",
+      "sha256": "bd1256ccf7ba8fd88f8871bfae508334902ca1211896f5cf8374552d6c968c68"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "loop-operator",
+      "sourcePath": "agents/loop-operator.md",
+      "status": "imported",
+      "finalId": "loop-operator",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/loop-operator.md",
+      "sha256": "09ee1673c70a4ee6f5d4523d9b2fe252ea02307217c0f79c0f7b00c5952a74e3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "marketing-agent",
+      "sourcePath": "agents/marketing-agent.md",
+      "status": "imported",
+      "finalId": "marketing-agent",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/marketing-agent.md",
+      "sha256": "019d0b62aa64dfdf2f933c693373679f7f09b0bda421dee64f965827ba1a4fe3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "mle-reviewer",
+      "sourcePath": "agents/mle-reviewer.md",
+      "status": "imported",
+      "finalId": "mle-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/mle-reviewer.md",
+      "sha256": "f2e9df675664b89fd520002812f255fbabcf0696e49491897ccf9dc0e692e319"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "network-architect",
+      "sourcePath": "agents/network-architect.md",
+      "status": "imported",
+      "finalId": "network-architect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/network-architect.md",
+      "sha256": "29746875aa8037239c65a044520a158d23507385b64fa38a500c6466fd490c6a"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "network-config-reviewer",
+      "sourcePath": "agents/network-config-reviewer.md",
+      "status": "imported",
+      "finalId": "network-config-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/network-config-reviewer.md",
+      "sha256": "62d9d911973c4cdd992eff874a2a0a994f63b0fab28f229f33a6578eb15222f4"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "network-troubleshooter",
+      "sourcePath": "agents/network-troubleshooter.md",
+      "status": "imported",
+      "finalId": "network-troubleshooter",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/network-troubleshooter.md",
+      "sha256": "ce3c533fa8f96f088d4c40988015d40c54840684139e2d11a419c9733c2a834e"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "opensource-forker",
+      "sourcePath": "agents/opensource-forker.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/agents/opensource-forker.md"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "opensource-packager",
+      "sourcePath": "agents/opensource-packager.md",
+      "status": "imported",
+      "finalId": "opensource-packager",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/opensource-packager.md",
+      "sha256": "1bddc20f5c3db8d7b8c41cfec2f10ffe44ba932bc25d57b783ef7491ddeaeffb"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "opensource-sanitizer",
+      "sourcePath": "agents/opensource-sanitizer.md",
+      "status": "imported",
+      "finalId": "opensource-sanitizer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/opensource-sanitizer.md",
+      "sha256": "008fdf3285f4efb9d965e9f5caf4087b1d4b5055e4509d59d7f698e17e65f8df"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "performance-optimizer",
+      "sourcePath": "agents/performance-optimizer.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'red' }} />'"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "php-reviewer",
+      "sourcePath": "agents/php-reviewer.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ }}` or `HTMLPurifier`'"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "planner",
+      "sourcePath": "agents/planner.md",
+      "status": "imported",
+      "finalId": "planner",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/planner.md",
+      "sha256": "08be2a93ff85d9f9e7fd6ba727880a574d5e8a070f8502adc3d9f144839eac42"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "pr-test-analyzer",
+      "sourcePath": "agents/pr-test-analyzer.md",
+      "status": "imported",
+      "finalId": "pr-test-analyzer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/pr-test-analyzer.md",
+      "sha256": "b6ac4c2fa7f9b1940eb21ddbced49dcca7766e33cb246a0f93b62d2af2366335"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "python-reviewer",
+      "sourcePath": "agents/python-reviewer.md",
+      "status": "imported",
+      "finalId": "python-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/python-reviewer.md",
+      "sha256": "6c7b6e63cb9900dfa6fc18564ecf4910c7d53280b0d02fc9b5610386ed156888"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "pytorch-build-resolver",
+      "sourcePath": "agents/pytorch-build-resolver.md",
+      "status": "imported",
+      "finalId": "pytorch-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/pytorch-build-resolver.md",
+      "sha256": "4dcfc9b767555785468e1f00a5a7f5aa39112226bd28e83ff6e96ea6fc23fdb1"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "rag-pipeline-reviewer",
+      "sourcePath": "agents/rag-pipeline-reviewer.md",
+      "status": "imported",
+      "finalId": "rag-pipeline-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/rag-pipeline-reviewer.md",
+      "sha256": "f4271cc67a2f4f7d2194679a1cf73708107dfe4c4c6a35a4104c3c549db80eed"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "react-build-resolver",
+      "sourcePath": "agents/react-build-resolver.md",
+      "status": "imported",
+      "finalId": "react-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/react-build-resolver.md",
+      "sha256": "98d3dd92ae65f1ef18473fbdf1e8202d0c1d14cfe07ddf23643241dd8f95b5c8"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "react-reviewer",
+      "sourcePath": "agents/react-reviewer.md",
+      "status": "imported",
+      "finalId": "react-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/react-reviewer.md",
+      "sha256": "80aed9d193eed25c22cc66bd0550b2b7a8eb09cc6a335f712dd0f5e936033ed3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "refactor-cleaner",
+      "sourcePath": "agents/refactor-cleaner.md",
+      "status": "imported",
+      "finalId": "refactor-cleaner",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/refactor-cleaner.md",
+      "sha256": "706f93211957dddc6dbf0978724cbfdb4696f71c86f5bf6a9c2caef045b292a8"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "ruby-reviewer",
+      "sourcePath": "agents/ruby-reviewer.md",
+      "status": "imported",
+      "finalId": "ruby-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/ruby-reviewer.md",
+      "sha256": "b932a250ac6301cf02e38024db4d917c83792ccf2265e757081d0adc1547f0a9"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "rust-build-resolver",
+      "sourcePath": "agents/rust-build-resolver.md",
+      "status": "imported",
+      "finalId": "rust-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/rust-build-resolver.md",
+      "sha256": "7c99990bdcb026e7c375152a5d5e0d54d44e910ca127794f8b26ddb51089a78c"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "rust-reviewer",
+      "sourcePath": "agents/rust-reviewer.md",
+      "status": "imported",
+      "finalId": "rust-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/rust-reviewer.md",
+      "sha256": "d495d60212b67a895f2bfd5cc4dd801ce3c6664218a2ab0af90b7cd2a506719b"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "security-reviewer",
+      "sourcePath": "agents/security-reviewer.md",
+      "status": "imported",
+      "finalId": "security-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/security-reviewer.md",
+      "sha256": "e7888313ce7ed1dac5628e9f4083d269c72bfcdeabc0992a8f4e57be2438b4d7"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "seo-specialist",
+      "sourcePath": "agents/seo-specialist.md",
+      "status": "imported",
+      "finalId": "seo-specialist",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/seo-specialist.md",
+      "sha256": "440a36db3874ad7bee2d4dadaf451177c2d17ae6dc16d37f05a0ca62faa8e19a"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "silent-failure-hunter",
+      "sourcePath": "agents/silent-failure-hunter.md",
+      "status": "imported",
+      "finalId": "silent-failure-hunter",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/silent-failure-hunter.md",
+      "sha256": "de93993b05f5e0c28746b42d2de3379ad1e941207f5ab9e5de09f31012a03fcb"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "spec-miner",
+      "sourcePath": "agents/spec-miner.md",
+      "status": "imported",
+      "finalId": "spec-miner",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/spec-miner.md",
+      "sha256": "f080e62c99f102977b29acc97dc1e3eace7da7bbb5a45d5efb227b4427bbf7b3"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "swift-build-resolver",
+      "sourcePath": "agents/swift-build-resolver.md",
+      "status": "imported",
+      "finalId": "swift-build-resolver",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/swift-build-resolver.md",
+      "sha256": "ef4202aeef883efa60d9bc065f1226c879f547814c85ddb65f66ccbc8c6a42f4"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "swift-reviewer",
+      "sourcePath": "agents/swift-reviewer.md",
+      "status": "imported",
+      "finalId": "swift-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/swift-reviewer.md",
+      "sha256": "ebee6c7ff1d777339c1d0e778830ade324b6ead2f5b3eb195ead83ab34e47ff9"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "tdd-guide",
+      "sourcePath": "agents/tdd-guide.md",
+      "status": "imported",
+      "finalId": "tdd-guide",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/tdd-guide.md",
+      "sha256": "69f98f93dff81401a6417b38a6de06b2a7df87227026a05730e28989bd238964"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "type-design-analyzer",
+      "sourcePath": "agents/type-design-analyzer.md",
+      "status": "imported",
+      "finalId": "type-design-analyzer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/type-design-analyzer.md",
+      "sha256": "25a81afa78dfb5078b08ba3b0a36851ed951388e66bc7b8f2259142df67e31af"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "typescript-reviewer",
+      "sourcePath": "agents/typescript-reviewer.md",
+      "status": "imported",
+      "finalId": "typescript-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/typescript-reviewer.md",
+      "sha256": "6d168d61d3070d61f4e94bd541b21531c094031919abc97ad437014df4ecfa88"
+    },
+    {
+      "kind": "agent",
+      "sourceId": "vue-reviewer",
+      "sourcePath": "agents/vue-reviewer.md",
+      "status": "imported",
+      "finalId": "vue-reviewer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/agents/vue-reviewer.md",
+      "sha256": "0653916221571298bce8fb8b9ff4e3c07a440413915013f031280c65d04a6b5c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "accessibility",
+      "sourcePath": "skills/accessibility/SKILL.md",
+      "status": "imported",
+      "finalId": "accessibility",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/accessibility/SKILL.md",
+      "sha256": "93d567b11337b061512feac9dde909bc44ebd80bb8f6d030b951db1d1f1d9520"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-architecture-audit",
+      "sourcePath": "skills/agent-architecture-audit/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-architecture-audit",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-architecture-audit/SKILL.md",
+      "sha256": "0caea0e032ebb7dd15f22388a731a02d9ed73f95382a9848f950f604de4558d7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-eval",
+      "sourcePath": "skills/agent-eval/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-eval",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-eval/SKILL.md",
+      "sha256": "028a4261c579f58fcc27eb18183521df27144a5b48560e62b196f24a474f2722"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-harness-construction",
+      "sourcePath": "skills/agent-harness-construction/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-harness-construction",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-harness-construction/SKILL.md",
+      "sha256": "358a51187242517505dd51a87ff8990b33715df12f3e39e3c4c26f8ec25bf342"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-introspection-debugging",
+      "sourcePath": "skills/agent-introspection-debugging/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-introspection-debugging",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-introspection-debugging/SKILL.md",
+      "sha256": "5c232e0f8da05a70d99806584d75365845ab39de4029a141971f59d0a026c453"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-payment-x402",
+      "sourcePath": "skills/agent-payment-x402/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-payment-x402",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-payment-x402/SKILL.md",
+      "sha256": "bde04a477574d0ced8ea7082515642c18500a2c517b09e2f97ab8a1feeb2c763"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-runtime-gateway-smoke-test",
+      "sourcePath": "skills/agent-runtime-gateway-smoke-test/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-runtime-gateway-smoke-test",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-runtime-gateway-smoke-test/SKILL.md",
+      "sha256": "b81f83a4b9a341f3868ab6668072f4eed07f4cfcf41dc3f53eb0d91ae70bf713"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-security-hardening",
+      "sourcePath": "skills/agent-security-hardening/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-security-hardening",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-security-hardening/SKILL.md",
+      "sha256": "74fdd51d7bd3fa5d7ff471c9bfbbcadeaae8f617e7eac5f20828ecb196a59a7f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-self-evaluation",
+      "sourcePath": "skills/agent-self-evaluation/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-self-evaluation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-self-evaluation/SKILL.md",
+      "sha256": "8fd49b9f6f4169f819e5e2f22966142dca4fce30497e55f5d38544233e41051e",
+      "supportFiles": [
+        {
+          "rel": "examples/high-score-example.md",
+          "sha256": "59467219aaaa41365953f904d7ffebb46b55c13d497e3646b0561a9ef5f56b0e"
+        },
+        {
+          "rel": "examples/low-score-example.md",
+          "sha256": "ee286d3adcbab489c5f277ae094a25e38e9401dc01b6c39987c3f5bf3b61706e"
+        },
+        {
+          "rel": "references/evaluation-criteria.md",
+          "sha256": "d1ccdbc90dfe2485a42e7aef2f06b71506dca3010da1ea8765382b8f038f7c61"
+        },
+        {
+          "rel": "references/hook-integration.md",
+          "sha256": "65888876994a12410c17723ca768f6715cb33a8ad963264a7caef67e3ef2fa8a"
+        },
+        {
+          "rel": "templates/evaluation-report.md",
+          "sha256": "5fc8a0820de9bc74e0a1470e55aaa50b3957aa1b0f947c4b458213b8e39fedbe"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agent-sort",
+      "sourcePath": "skills/agent-sort/SKILL.md",
+      "status": "imported",
+      "finalId": "agent-sort",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agent-sort/SKILL.md",
+      "sha256": "07a787b554e707971459b7047bea32d3f8e5b6ec82fed3ed66cd1074da2628fa"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agentic-engineering",
+      "sourcePath": "skills/agentic-engineering/SKILL.md",
+      "status": "imported",
+      "finalId": "agentic-engineering",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agentic-engineering/SKILL.md",
+      "sha256": "ec7b6bc69d9900b1f718eb539bc7fe2795a39bd0a6b9aad0a52ad9cab0456578"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "agentic-os",
+      "sourcePath": "skills/agentic-os/SKILL.md",
+      "status": "imported",
+      "finalId": "agentic-os",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/agentic-os/SKILL.md",
+      "sha256": "eaeb9af30e9e078140fed70aef5cfd83c7433f3cb087b3c078be4c9cb9bafc8f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ai-first-engineering",
+      "sourcePath": "skills/ai-first-engineering/SKILL.md",
+      "status": "imported",
+      "finalId": "ai-first-engineering",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ai-first-engineering/SKILL.md",
+      "sha256": "386d1d82f379394bd84ef1d05003fe106f8deebe4088e81601ad4547a3db10ee"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ai-regression-testing",
+      "sourcePath": "skills/ai-regression-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "ai-regression-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ai-regression-testing/SKILL.md",
+      "sha256": "55ae6f336e08fb4ce2727575615d31ea1ed5c3449a799cc5fddc107e55079f08"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "android-clean-architecture",
+      "sourcePath": "skills/android-clean-architecture/SKILL.md",
+      "status": "imported",
+      "finalId": "android-clean-architecture",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/android-clean-architecture/SKILL.md",
+      "sha256": "f1a757f4cd3ccb2dc99469f78b6be408c66abd06fd365cd355fc6cdaf13d3dc7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "angular-developer",
+      "sourcePath": "skills/angular-developer/SKILL.md",
+      "status": "imported",
+      "finalId": "angular-developer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/angular-developer/SKILL.md",
+      "sha256": "a8c3ae84156d785f8d9d07daccbbccf8c981bdb903ff02d548f42f4a593b69cb",
+      "supportFiles": [
+        {
+          "rel": "references/angular-animations.md",
+          "sha256": "0361278cabc4925807c8a93ebce717f1c8d52d553870ddd8634b1075b0395dbc"
+        },
+        {
+          "rel": "references/cli.md",
+          "sha256": "b7a5f9f85125659966fe087b623939fe2b89ea5d7cdf53265476adf1666e37d9"
+        },
+        {
+          "rel": "references/component-harnesses.md",
+          "sha256": "ffa4258a4877fe4e200c2fca5eb65507dafc85296e2861ba420765f43cd98d16"
+        },
+        {
+          "rel": "references/component-styling.md",
+          "sha256": "de3351fdb72174361c6eee150940193f20d148afaceab0f22107758a3cb2d787"
+        },
+        {
+          "rel": "references/data-resolvers.md",
+          "sha256": "0a6eb7ee89b29d1766941ed88881803b32870e705f2e438a7cae1c4e59ed8289"
+        },
+        {
+          "rel": "references/define-routes.md",
+          "sha256": "1288b38bad6cc9749e9d0fd35a294771ea2181dd712bfc2887d80e8b40fab7e6"
+        },
+        {
+          "rel": "references/defining-providers.md",
+          "sha256": "e654c23a080c642cf7031b5cc5de1101b8c75030c15256f7e3b81b0336953c6d"
+        },
+        {
+          "rel": "references/di-fundamentals.md",
+          "sha256": "45d4431765c46d7492d1daeb2de2aecc326e3255518e95b7b8303e259a4d8a64"
+        },
+        {
+          "rel": "references/e2e-testing.md",
+          "sha256": "50aa1fa9a832666407b66c524ffc05fb2fe8e7063300fb26e304dc278cb907fc"
+        },
+        {
+          "rel": "references/effects.md",
+          "sha256": "c06ad02460be7f57d024bb8e263a3390e72059815879bf6bcd0583e510a2b4ad"
+        },
+        {
+          "rel": "references/hierarchical-injectors.md",
+          "sha256": "05546d8043b93a2ab8deccdc2bd9c1704350883107701139e790ff8adb0f626a"
+        },
+        {
+          "rel": "references/host-elements.md",
+          "sha256": "b898bab74d518feba3c527dbf9694abe6d3ec7bfa44d81b34cff119016984080"
+        },
+        {
+          "rel": "references/injection-context.md",
+          "sha256": "0ab76274d761da9c8ad5d789be2a4b4158d637f06074908d6fb4540cb8f45a34"
+        },
+        {
+          "rel": "references/linked-signal.md",
+          "sha256": "4971692a36c4d470b5c8efec1a8106418ac28cdc33601e554ecff9dded95d289"
+        },
+        {
+          "rel": "references/loading-strategies.md",
+          "sha256": "fa82c48573532a7f5e3ccf7eaa50dc7a2db1f23a8599638d9c18e023dbd73e2f"
+        },
+        {
+          "rel": "references/mcp.md",
+          "sha256": "7197d06d79bb57084a5c4ff203ddf9d86a30116dddb103b9d4fc138bf2dd8cb1"
+        },
+        {
+          "rel": "references/navigate-to-routes.md",
+          "sha256": "ea3c3d53b5db47b4f8d8b05124330e72bea92fc908d42c06aa7edb9e652b425e"
+        },
+        {
+          "rel": "references/outputs.md",
+          "sha256": "a191f8982d9ac6868023d56c887f362052c4fccc70a89adc8a6bc546f851e5dc"
+        },
+        {
+          "rel": "references/reactive-forms.md",
+          "sha256": "e71118562247c94141dfaca74efd246e38226bf26ffedbd7f3337f1866113283"
+        },
+        {
+          "rel": "references/rendering-strategies.md",
+          "sha256": "329aa9aa35c85dd2048c899f26025439d3b0244067dbb508e724d291fdad7c97"
+        },
+        {
+          "rel": "references/resource.md",
+          "sha256": "ff03e5f21219cb0cb6e8ea9fe3c47ead2308471a15a925cbcaf051473669c40c"
+        },
+        {
+          "rel": "references/route-animations.md",
+          "sha256": "eda1452f85ce05f3f28753cc77cd8c31c7a52515d7ccebbb35de0ec1e3beb374"
+        },
+        {
+          "rel": "references/route-guards.md",
+          "sha256": "491a93cb49fbcba04f7e8ffcd0f784fce7319ca3e2fe393c553f3d683a68424c"
+        },
+        {
+          "rel": "references/router-lifecycle.md",
+          "sha256": "4abc8cb8dfeb2e9f57dc11c117d5f4a5b756b39dc076910d9ced9da640effc2d"
+        },
+        {
+          "rel": "references/router-testing.md",
+          "sha256": "42bdaa9ac7d523093fb44ab945f3235ff72715ac4faeb99176bb0ae2fc406213"
+        },
+        {
+          "rel": "references/show-routes-with-outlets.md",
+          "sha256": "43a2ed62ea2edafa8569bf7045f20928110f8f844d5890bfb6a2f2dde45e754b"
+        },
+        {
+          "rel": "references/signals-overview.md",
+          "sha256": "f0a4d5fe4a88a3f06d81683cedddf1b65ee1c771ef3eaaec4ff1ca5d804e45a3"
+        },
+        {
+          "rel": "references/tailwind-css.md",
+          "sha256": "bdb952d0dd2d415560a796ecaf843cacff5ac20d8ef961eaaf75656fef9b9263"
+        },
+        {
+          "rel": "references/template-driven-forms.md",
+          "sha256": "52e83e576b0c6dc05f854e903c4cfda1222bcd55c50ddee07344d1e53d02c1df"
+        },
+        {
+          "rel": "references/testing-fundamentals.md",
+          "sha256": "94fe1a3b42f4cc299d71d3dcc12190485913bba00fc1d0757097c91306084356"
+        }
+      ],
+      "supportSkipped": [
+        {
+          "sourcePath": "skills/angular-developer/references/angular-aria.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/angular-developer/references/components.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/angular-developer/references/creating-services.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/angular-developer/references/inputs.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/angular-developer/references/signal-forms.md",
+          "reason": "placeholder"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "api-connector-builder",
+      "sourcePath": "skills/api-connector-builder/SKILL.md",
+      "status": "imported",
+      "finalId": "api-connector-builder",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/api-connector-builder/SKILL.md",
+      "sha256": "2dbb9f029a8198e733e9b83cd5d2e8cf173a2eb27cb4f21823290ce84a269867"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "api-design",
+      "sourcePath": "skills/api-design/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-7",
+      "detail": "resources/advanced/skills/api-design/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "architecture-decision-records",
+      "sourcePath": "skills/architecture-decision-records/SKILL.md",
+      "status": "imported",
+      "finalId": "architecture-decision-records",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/architecture-decision-records/SKILL.md",
+      "sha256": "671862f5b7410d8877c97bd4e730209a91e6b9049c1ddeef063c74fa68fecd97"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "article-writing",
+      "sourcePath": "skills/article-writing/SKILL.md",
+      "status": "imported",
+      "finalId": "article-writing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/article-writing/SKILL.md",
+      "sha256": "3d05d9d8930f0736b2a1d43463dffb4a41159b4b18285d16c48450f7ad4d2abb"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "automation-audit-ops",
+      "sourcePath": "skills/automation-audit-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "automation-audit-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/automation-audit-ops/SKILL.md",
+      "sha256": "89fea1341b24243826de9243698e4dedc28f58b14bd0f9298e91916074f97bfd"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "autonomous-agent-harness",
+      "sourcePath": "skills/autonomous-agent-harness/SKILL.md",
+      "status": "imported",
+      "finalId": "autonomous-agent-harness",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/autonomous-agent-harness/SKILL.md",
+      "sha256": "0b4a342c9f89413dd215c6a8a5000a30fe6e5dfd224f80d1443ea255499a93a6"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "autonomous-loops",
+      "sourcePath": "skills/autonomous-loops/SKILL.md",
+      "status": "imported",
+      "finalId": "autonomous-loops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/autonomous-loops/SKILL.md",
+      "sha256": "b667904263ace6940f1512e73676d9f274e7150d77eb5ca10e890ada5a0af616"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "backend-patterns",
+      "sourcePath": "skills/backend-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "backend-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/backend-patterns/SKILL.md",
+      "sha256": "9e6bb11e071abb6de4d1472e5ace65de56a747639aa942e912e79a95e81a9753"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "benchmark",
+      "sourcePath": "skills/benchmark/SKILL.md",
+      "status": "imported",
+      "finalId": "benchmark",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/benchmark/SKILL.md",
+      "sha256": "37dbc6dd803405920fee8fd6301aedfe7e72a1dfb6c9875f2e8c9faec11c7130"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "benchmark-methodology",
+      "sourcePath": "skills/benchmark-methodology/SKILL.md",
+      "status": "imported",
+      "finalId": "benchmark-methodology",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/benchmark-methodology/SKILL.md",
+      "sha256": "d48c89b473fbc4e9dcf3ea8231eac9af7d66dba9c3acb0aa5c7c88c9aa4abfaa"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "benchmark-optimization-loop",
+      "sourcePath": "skills/benchmark-optimization-loop/SKILL.md",
+      "status": "imported",
+      "finalId": "benchmark-optimization-loop",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/benchmark-optimization-loop/SKILL.md",
+      "sha256": "1e4b6c1ce92644ba6f6ce9fac3d42fc29eb51d3f8abf4808deab91fa1c44ed0d",
+      "supportFiles": [
+        {
+          "rel": "references/sources.md",
+          "sha256": "64889bf5b96207ed5ea40245540025572245ce561b863e92a884256d5862879a"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "bengali-nlp",
+      "sourcePath": "skills/bengali-nlp/SKILL.md",
+      "status": "imported",
+      "finalId": "bengali-nlp",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/bengali-nlp/SKILL.md",
+      "sha256": "a0a6c8c9ee215db2b4b94c96cb32cac626fe1d1db9c037365abbcbd117c5798d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "blender-motion-state-inspection",
+      "sourcePath": "skills/blender-motion-state-inspection/SKILL.md",
+      "status": "imported",
+      "finalId": "blender-motion-state-inspection",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/blender-motion-state-inspection/SKILL.md",
+      "sha256": "1c2defd6e36746ee171598ab3792bc031acb1c68415b8c23c01e2a45f9185caf"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "blueprint",
+      "sourcePath": "skills/blueprint/SKILL.md",
+      "status": "imported",
+      "finalId": "blueprint",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/blueprint/SKILL.md",
+      "sha256": "1257337d51dda49b81b6fbe8cd7c0f9931bb63625c06d8c91cec0c9e29fd7ff0"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "brand-discovery",
+      "sourcePath": "skills/brand-discovery/SKILL.md",
+      "status": "imported",
+      "finalId": "brand-discovery",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/brand-discovery/SKILL.md",
+      "sha256": "7427dc906bd4b8646191a03a60cac797c492d65d405088f1f39edf9332ff1be7",
+      "supportFiles": [
+        {
+          "rel": "references/10_purpose-why.md",
+          "sha256": "d70beb1dcf73512e235a377c59ca43f544de084dd555701f99a65574b17939ea"
+        },
+        {
+          "rel": "references/20_positioning.md",
+          "sha256": "50e2c71b8b4d6a44d59b45609c06aa258f6c16871a4d2a184f68983433e954c4"
+        },
+        {
+          "rel": "references/30_audience-niche.md",
+          "sha256": "189e8d41d08df421fa5bad5d15e814334dc8fe706255701b277e258100b6007d"
+        },
+        {
+          "rel": "references/40_personality-archetype.md",
+          "sha256": "58b04b09cf1e206d1240fc01d8c77c22fcc9b9c0d8ef326ad418476589072182"
+        },
+        {
+          "rel": "references/50_voice-tone.md",
+          "sha256": "cf69dc9573ed00561cfb8e7e489450ae644b90703a2d9315b77d8629af69bde3"
+        },
+        {
+          "rel": "references/60_narrative-story.md",
+          "sha256": "46a6184f00ffa8d6900d59d58164f5e767012bc12dd67dc2b2ba53976d6811b9"
+        },
+        {
+          "rel": "references/70_founder-tension.md",
+          "sha256": "88e7149f2ace5d3f726d33e5fb7ca2caddb7e3301574e849517e16277590ab39"
+        },
+        {
+          "rel": "references/90_SYNTHESIS.md",
+          "sha256": "04d0215bb054685ab8f6956f8369a7eb9d39e16acd1f7ae5ffe46725f2c00c61"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "brand-voice",
+      "sourcePath": "skills/brand-voice/SKILL.md",
+      "status": "imported",
+      "finalId": "brand-voice",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/brand-voice/SKILL.md",
+      "sha256": "1507b4251d07fdc0aa1aac99af7283b2200dfeb3531855355b05afda13d47dcd",
+      "supportFiles": [
+        {
+          "rel": "references/voice-profile-schema.md",
+          "sha256": "3c5c2b04fd4b68642d2d3279829541bc56d211fdefc3498e86c1486abee8261b"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "brownfield-retrospective",
+      "sourcePath": "skills/brownfield-retrospective/SKILL.md",
+      "status": "imported",
+      "finalId": "brownfield-retrospective",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/brownfield-retrospective/SKILL.md",
+      "sha256": "aa19e75469a5eeccecc888814f7457cd2ca921d9296e09ea3f197c2d1a00412d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "browser-qa",
+      "sourcePath": "skills/browser-qa/SKILL.md",
+      "status": "imported",
+      "finalId": "browser-qa",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/browser-qa/SKILL.md",
+      "sha256": "a58f44d705ab45ea7e5c32944c46bba95338e1d815f8eae40cf43225e2fc37a3"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "bun-runtime",
+      "sourcePath": "skills/bun-runtime/SKILL.md",
+      "status": "imported",
+      "finalId": "bun-runtime",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/bun-runtime/SKILL.md",
+      "sha256": "d1b6091cb938d9b8052e748aea576005f35b21e814556e4308dc0c4b282e651a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "canary-watch",
+      "sourcePath": "skills/canary-watch/SKILL.md",
+      "status": "imported",
+      "finalId": "canary-watch",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/canary-watch/SKILL.md",
+      "sha256": "c259fd35bbff0f5e24de997e2c559828e37b345f3e3b131dbcc666718fa51d1d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "carrier-relationship-management",
+      "sourcePath": "skills/carrier-relationship-management/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "change-impact",
+      "sourcePath": "skills/change-impact/SKILL.md",
+      "status": "imported",
+      "finalId": "change-impact",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/change-impact/SKILL.md",
+      "sha256": "3cc125beb9c05c4426147ea9ca90216ceddae48942c31227d4ea84ab3a0b0d03"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "cisco-ios-patterns",
+      "sourcePath": "skills/cisco-ios-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "cisco-ios-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/cisco-ios-patterns/SKILL.md",
+      "sha256": "c60359bbda4637e9d8998718f198711fc98cfdf7cd9b9bbb76693272b1db6318"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ck",
+      "sourcePath": "skills/ck/SKILL.md",
+      "status": "imported",
+      "finalId": "ck",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ck/SKILL.md",
+      "sha256": "3e8825fcf4acfb655526880de25d93c193adfeb82ce3568fd452a8a43738f68a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "click-path-audit",
+      "sourcePath": "skills/click-path-audit/SKILL.md",
+      "status": "imported",
+      "finalId": "click-path-audit",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/click-path-audit/SKILL.md",
+      "sha256": "48241681c4d62c4a603325ee89f17fe953eb9f2a3887b09e3312dbff13a8b149"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "clickhouse-io",
+      "sourcePath": "skills/clickhouse-io/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/clickhouse-io/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "code-tour",
+      "sourcePath": "skills/code-tour/SKILL.md",
+      "status": "imported",
+      "finalId": "code-tour",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/code-tour/SKILL.md",
+      "sha256": "437ff093a40c7e8756cf1c3771586324240740fe9edc7076fb8ff88582047cd3"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "codebase-onboarding",
+      "sourcePath": "skills/codebase-onboarding/SKILL.md",
+      "status": "imported",
+      "finalId": "codebase-onboarding",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/codebase-onboarding/SKILL.md",
+      "sha256": "4bc0a40349c4cbc91a1a4fa2c26003bb8c7ec00e58f7c3cc3ce413d400dababb"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "codehealth-mcp",
+      "sourcePath": "skills/codehealth-mcp/SKILL.md",
+      "status": "imported",
+      "finalId": "codehealth-mcp",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/codehealth-mcp/SKILL.md",
+      "sha256": "b4f5b74045661b0ffc2f461791044da1ba4824bf39b5c759e016ccdcbcbf79b5"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "coding-standards",
+      "sourcePath": "skills/coding-standards/SKILL.md",
+      "status": "imported",
+      "finalId": "coding-standards",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/coding-standards/SKILL.md",
+      "sha256": "52419db2df8a0723575957faa4685460fc80f164bb74f4c5562ef6279f7fa10f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "competitive-platform-analysis",
+      "sourcePath": "skills/competitive-platform-analysis/SKILL.md",
+      "status": "imported",
+      "finalId": "competitive-platform-analysis",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/competitive-platform-analysis/SKILL.md",
+      "sha256": "57cb10604932c8807bf26a74708c6bec60a16070d9fe3fbcb63a9942d9597f7c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "competitive-report-structure",
+      "sourcePath": "skills/competitive-report-structure/SKILL.md",
+      "status": "imported",
+      "finalId": "competitive-report-structure",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/competitive-report-structure/SKILL.md",
+      "sha256": "bcaa997105519a475eed1d2419abcba0d394ba80ad98c6933706b812af4f7541"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "compose-multiplatform-patterns",
+      "sourcePath": "skills/compose-multiplatform-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "compose-multiplatform-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/compose-multiplatform-patterns/SKILL.md",
+      "sha256": "b0c8c1035074cd8eff152d9c4e60ec0bba0e3b8cac443603f9d022a040a82ff9"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "config-gc",
+      "sourcePath": "skills/config-gc/SKILL.md",
+      "status": "imported",
+      "finalId": "config-gc",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/config-gc/SKILL.md",
+      "sha256": "2b800b5251774604b28f2b9fa881279ac5f96dddd924f1406930f95e2b79d4bc"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "config-health",
+      "sourcePath": "skills/config-health/SKILL.md",
+      "status": "imported",
+      "finalId": "config-health",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/config-health/SKILL.md",
+      "sha256": "fe4c7a3fec5cd9f4a4fd1be0b29ca27fef296f49e5c2d71438826d6352c6c2da"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "configure-ecc",
+      "sourcePath": "skills/configure-ecc/SKILL.md",
+      "status": "imported",
+      "finalId": "configure-ecc",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/configure-ecc/SKILL.md",
+      "sha256": "4e29f501674b087f28de5488a79f685fbe73912af2122e0d5b6f9bb9765d5f7f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "connections-optimizer",
+      "sourcePath": "skills/connections-optimizer/SKILL.md",
+      "status": "imported",
+      "finalId": "connections-optimizer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/connections-optimizer/SKILL.md",
+      "sha256": "564e38a2bd2d1556391f3d38a1cde709e553e221fb2fbb8010684e31a34d6c8e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "content-engine",
+      "sourcePath": "skills/content-engine/SKILL.md",
+      "status": "imported",
+      "finalId": "content-engine",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/content-engine/SKILL.md",
+      "sha256": "7a54347077af380152c62e40b2c0e7549c388acd9cfc9704d13e44506f51b8fb"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "content-hash-cache-pattern",
+      "sourcePath": "skills/content-hash-cache-pattern/SKILL.md",
+      "status": "imported",
+      "finalId": "content-hash-cache-pattern",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/content-hash-cache-pattern/SKILL.md",
+      "sha256": "bb03ed39644c84d553df7cb564b6c84898e4584a3f4ba2dbab2339593119f06f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "context-and-decisions",
+      "sourcePath": "skills/context-and-decisions/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "matt-pocock"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "context-budget",
+      "sourcePath": "skills/context-budget/SKILL.md",
+      "status": "imported",
+      "finalId": "context-budget",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/context-budget/SKILL.md",
+      "sha256": "36aa452b2d608970becd8f6e07f07bbd00bb61192d85184e7d067825109d76e6"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "continuous-agent-loop",
+      "sourcePath": "skills/continuous-agent-loop/SKILL.md",
+      "status": "imported",
+      "finalId": "continuous-agent-loop",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/continuous-agent-loop/SKILL.md",
+      "sha256": "0cc86671e41c373de506c90b411102f85a1f3e0eead101ee16c9a1e0c3322059"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "continuous-learning",
+      "sourcePath": "skills/continuous-learning/SKILL.md",
+      "status": "imported",
+      "finalId": "continuous-learning",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/continuous-learning/SKILL.md",
+      "sha256": "8e53f5af4862c8cf5f5a07911ba992cf591363bf9a1173799b1cae9fc321afda",
+      "supportFiles": [
+        {
+          "rel": "config.json",
+          "sha256": "5984b5959b7c388450ce3d066d55dd71eb7c339de1604e217613cd6a025110b5"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "continuous-learning-v2",
+      "sourcePath": "skills/continuous-learning-v2/SKILL.md",
+      "status": "imported",
+      "finalId": "continuous-learning-v2",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/continuous-learning-v2/SKILL.md",
+      "sha256": "cacdbfff5b9972a10f34b6e5b608f597a0721272ed749c14b694fcc812dc7a00",
+      "supportFiles": [
+        {
+          "rel": "agents/observer.md",
+          "sha256": "320d50ff2965efeabd6f07c2be134e11da160293e958c1bc27c309d613839ad2"
+        },
+        {
+          "rel": "config.json",
+          "sha256": "6f17e7a99aafe252ecd0b9212fb5f606be50b8ce1685f5a6435e46e87ffeb970"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "contract-first",
+      "sourcePath": "skills/contract-first/SKILL.md",
+      "status": "imported",
+      "finalId": "contract-first",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/contract-first/SKILL.md",
+      "sha256": "375e5a5992ca0f869dd83f201b23e4edee6a3fe13078b8a4e10002cf49a5fab8"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "conventional-commit-review",
+      "sourcePath": "skills/conventional-commit-review/SKILL.md",
+      "status": "imported",
+      "finalId": "conventional-commit-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/conventional-commit-review/SKILL.md",
+      "sha256": "e724fcfbddcc516467a622eff0be5a00facd3e4d630bd8ab71e9b74da0edbf1d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "cost-aware-llm-pipeline",
+      "sourcePath": "skills/cost-aware-llm-pipeline/SKILL.md",
+      "status": "imported",
+      "finalId": "cost-aware-llm-pipeline",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/cost-aware-llm-pipeline/SKILL.md",
+      "sha256": "901f327211c3c1905989e140715aae5ac479aa639866e79c2a4adc5d4ad4d938"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "cost-tracking",
+      "sourcePath": "skills/cost-tracking/SKILL.md",
+      "status": "imported",
+      "finalId": "cost-tracking",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/cost-tracking/SKILL.md",
+      "sha256": "bb8c3a085ee6643ef4202a0966b296842baf64e2c11daf2c4082914ecaf0837d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "council",
+      "sourcePath": "skills/council/SKILL.md",
+      "status": "imported",
+      "finalId": "council",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/council/SKILL.md",
+      "sha256": "ab752acac4247b1856c1216253959e06f864b76d26f620e8312a10dcc683444c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "council-multi-model",
+      "sourcePath": "skills/council-multi-model/SKILL.md",
+      "status": "imported",
+      "finalId": "council-multi-model",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/council-multi-model/SKILL.md",
+      "sha256": "cd493efcc463c444bc94867ec761c0668a1f910a50056a33f68958082804c6a4"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "counterparty-channel-discipline",
+      "sourcePath": "skills/counterparty-channel-discipline/SKILL.md",
+      "status": "imported",
+      "finalId": "counterparty-channel-discipline",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/counterparty-channel-discipline/SKILL.md",
+      "sha256": "e65f4eec87809f6451837e275bc9546e62564698a09fa29fcf4e146a4bcd8358",
+      "supportFiles": [
+        {
+          "rel": "references/channel-policy.example.yaml",
+          "sha256": "59540fdc12acd9f020d0e021e2c370cf7564ac1277b1b0ef79c2408f536bbd2d"
+        },
+        {
+          "rel": "references/strict-prompt.template.md",
+          "sha256": "e719cbb83dfcac4f572dc0544662e15a2d36eb9c995db72f0aac41ce308a8f92"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "cpp-coding-standards",
+      "sourcePath": "skills/cpp-coding-standards/SKILL.md",
+      "status": "imported",
+      "finalId": "cpp-coding-standards",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/cpp-coding-standards/SKILL.md",
+      "sha256": "ab975af3f2aac71b3c923575db8d8bb529700535ee6be5ffb0421875899bce7d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "cpp-testing",
+      "sourcePath": "skills/cpp-testing/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{\"alice\"}, {\"bob\"}});'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "crosspost",
+      "sourcePath": "skills/crosspost/SKILL.md",
+      "status": "imported",
+      "finalId": "crosspost",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/crosspost/SKILL.md",
+      "sha256": "f9d6e52b70e8cc0e8f447f6d0f70edfe239dac44508565094940598939461a20"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "csharp-testing",
+      "sourcePath": "skills/csharp-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "csharp-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/csharp-testing/SKILL.md",
+      "sha256": "a4d94e1217de4311a092c17b754ea3d18aef1bab637688a8cd54495e7673f781"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "customer-billing-ops",
+      "sourcePath": "skills/customer-billing-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "customer-billing-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/customer-billing-ops/SKILL.md",
+      "sha256": "698040c9bd12d1198db6c91312672a47c962a3609cb1aec38a17999c8bdf34c6"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "customs-trade-compliance",
+      "sourcePath": "skills/customs-trade-compliance/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "dart-flutter-patterns",
+      "sourcePath": "skills/dart-flutter-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "dart-flutter-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/dart-flutter-patterns/SKILL.md",
+      "sha256": "f87e27e32f086b54fe07e713536a9ba6268b25816fcfb5004bc5a814095684ac"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "dashboard-builder",
+      "sourcePath": "skills/dashboard-builder/SKILL.md",
+      "status": "imported",
+      "finalId": "dashboard-builder",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/dashboard-builder/SKILL.md",
+      "sha256": "f326b50afa14e4e2ac0acebd64b48920262d3eeddec59b0a6567a546936291fb"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "data-scraper-agent",
+      "sourcePath": "skills/data-scraper-agent/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "\"<why th'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "data-throughput-accelerator",
+      "sourcePath": "skills/data-throughput-accelerator/SKILL.md",
+      "status": "imported",
+      "finalId": "data-throughput-accelerator",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/data-throughput-accelerator/SKILL.md",
+      "sha256": "e581082dcc9e6dac34a9edaf84db31bf0b95975321ef5545b3b9e820be01125f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "database-migrations",
+      "sourcePath": "skills/database-migrations/SKILL.md",
+      "status": "imported",
+      "finalId": "database-migrations",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/database-migrations/SKILL.md",
+      "sha256": "b0173016d226959b87e83c5ef158591b336652dd708d0abd8957c962fe8c0459",
+      "supportFiles": [
+        {
+          "rel": "examples/postgres-add-column.sql",
+          "sha256": "6a55d77daa0c1277fa301d6dfd0da36f794bf75cfdb0b1f3cd18f1773aeab1c9"
+        },
+        {
+          "rel": "examples/postgres-column-rename.sql",
+          "sha256": "67c65e3c824eac86c011b9830c76e4ffdb034fc44ae1ac291927e0f3562c86c1"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "deep-research",
+      "sourcePath": "skills/deep-research/SKILL.md",
+      "status": "imported",
+      "finalId": "deep-research",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/deep-research/SKILL.md",
+      "sha256": "f1094928444185051d3362aeb908b6529cb01f3562e3e2fe9abaeec8d4e30fbf"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "deepseek-harness-setup",
+      "sourcePath": "skills/deepseek-harness-setup/SKILL.md",
+      "status": "imported",
+      "finalId": "deepseek-harness-setup",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/deepseek-harness-setup/SKILL.md",
+      "sha256": "3dbdb05e30817567a9ee1452c07a1e94f02e6c1905b2ae7a52e9b8cfd2a47546"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "defi-amm-security",
+      "sourcePath": "skills/defi-amm-security/SKILL.md",
+      "status": "imported",
+      "finalId": "defi-amm-security",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/defi-amm-security/SKILL.md",
+      "sha256": "5ab2e38f8eee0d58524d20fd7be8cd4bc50a6388d9562f1a947cd8056ef6acbc"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "delivery-gate",
+      "sourcePath": "skills/delivery-gate/SKILL.md",
+      "status": "imported",
+      "finalId": "delivery-gate",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/delivery-gate/SKILL.md",
+      "sha256": "648ed262bd59e22278d7438cb1c252fefc180bfbbc4d1850b10a223096133878"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "deployment-patterns",
+      "sourcePath": "skills/deployment-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ github.actor }}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "design-system",
+      "sourcePath": "skills/design-system/SKILL.md",
+      "status": "imported",
+      "finalId": "design-system",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/design-system/SKILL.md",
+      "sha256": "f76073f302888ee998878437b5fe1c9f8020dc30eaa1727c101327305f6b5a55"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "dev-team",
+      "sourcePath": "skills/dev-team/SKILL.md",
+      "status": "imported",
+      "finalId": "dev-team",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/dev-team/SKILL.md",
+      "sha256": "8e929a24fa135750842203af68ce7772354130a2233897366610be129ae5aaf1"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "devfleet",
+      "sourcePath": "skills/devfleet/SKILL.md",
+      "status": "imported",
+      "finalId": "devfleet",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/devfleet/SKILL.md",
+      "sha256": "ffe0f3f71a69076a3d0a9523ea3826750c28f3454a9e038e2857cbc77d29c6af"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "django-celery",
+      "sourcePath": "skills/django-celery/SKILL.md",
+      "status": "imported",
+      "finalId": "django-celery",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/django-celery/SKILL.md",
+      "sha256": "0c773af9b875e9de118cc11e17928220fb9c8bb4423cb078c57bc7b7a8275184",
+      "supportFiles": [
+        {
+          "rel": "references/reliability.md",
+          "sha256": "cfa8320c652be9287b699a7382a4f2b59761abb61609e45c506d34d03d4ac6b6"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "django-patterns",
+      "sourcePath": "skills/django-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/django-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "django-security",
+      "sourcePath": "skills/django-security/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ user_input }}  {# Escaped HTML #}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "django-tdd",
+      "sourcePath": "skills/django-tdd/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/django-tdd/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "django-verification",
+      "sourcePath": "skills/django-verification/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "dmux-workflows",
+      "sourcePath": "skills/dmux-workflows/SKILL.md",
+      "status": "imported",
+      "finalId": "dmux-workflows",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/dmux-workflows/SKILL.md",
+      "sha256": "8013ee4e2c787606b524adca2574fe9a44b8c5c841180b1598b4b27bd6100376"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "docker-patterns",
+      "sourcePath": "skills/docker-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{.State.Running}}' ecc-plugin-shell'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "docs-governance",
+      "sourcePath": "skills/docs-governance/SKILL.md",
+      "status": "imported",
+      "finalId": "docs-governance",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/docs-governance/SKILL.md",
+      "sha256": "1acdb4ae5225a22bf27c9d1a345a31e32be069d17bace7400efedcb1b29aaf65",
+      "supportFiles": [
+        {
+          "rel": "references/artifact-role-contract.md",
+          "sha256": "ea861b28882416f6028382f663a98bf4e9faa3588080eaf50a94f95c3198ae43"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "documentation-lookup",
+      "sourcePath": "skills/documentation-lookup/SKILL.md",
+      "status": "imported",
+      "finalId": "documentation-lookup",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/documentation-lookup/SKILL.md",
+      "sha256": "142fbfdffbcb6eb80c47afa5705a2a8130387bab2500bb0930f557de08640b9a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "dotnet-patterns",
+      "sourcePath": "skills/dotnet-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "dotnet-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/dotnet-patterns/SKILL.md",
+      "sha256": "c28248f6f3883a831cf0f0f56036389e4b7e6ec5540c4e525d57bd1bbb3f80cf"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "dynamic-workflow-mode",
+      "sourcePath": "skills/dynamic-workflow-mode/SKILL.md",
+      "status": "imported",
+      "finalId": "dynamic-workflow-mode",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/dynamic-workflow-mode/SKILL.md",
+      "sha256": "9e897c7babdce6554d3a816997817c66bd4df4a4ab562afdd4fd88e489baf686"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "e2e-testing",
+      "sourcePath": "skills/e2e-testing/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ vars.STAGING_URL }}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ecc-contribution-review",
+      "sourcePath": "skills/ecc-contribution-review/SKILL.md",
+      "status": "imported",
+      "finalId": "ecc-contribution-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ecc-contribution-review/SKILL.md",
+      "sha256": "42776e338796807b302eae1d149f3095fa74003836eb84ed5f06b1045f68a35f",
+      "supportFiles": [
+        {
+          "rel": "agents/openai.yaml",
+          "sha256": "43a1fec439fa8ef2b1bb57f938a61df11ef78ef3c2e901038b8836868cb8e3b1"
+        },
+        {
+          "rel": "docs/DESIGN.md",
+          "sha256": "3000bb0fc8274262de90d083aa6c64e65b39f2af4cff0e05c737a372cdd5bc2d"
+        },
+        {
+          "rel": "docs/SECURITY-EVIDENCE.md",
+          "sha256": "edb7c40359db8629899d6558275e7fab84b722afe6d49c8fcf200e8f5b0767e1"
+        },
+        {
+          "rel": "docs/WORKFLOW.md",
+          "sha256": "f411ff7c9555a4981ce026d52cd3b7460287c93d216bba3e6cfbe81986ce152a"
+        },
+        {
+          "rel": "references/contribution-review-contract.md",
+          "sha256": "e9a962b1d39a77149119751d040824240a4cff685954938dd914ed539ac21c5a"
+        },
+        {
+          "rel": "templates/contribution-review-observation.json",
+          "sha256": "84772c2cff17581a275eabc2db98e403774284ddeea62725c913eaf105b7a7f0"
+        },
+        {
+          "rel": "tests/fixtures/synthetic-contribution-review-observation.json",
+          "sha256": "7ad9141f00661b859d6077cb86c6e643e8d3714c20ef525f2790df9052948d80"
+        },
+        {
+          "rel": "tests/fixtures/unsafe-contribution-review-observation.json",
+          "sha256": "e54fe4e6d4339fb0f5a81cbaa31893637e66f462aadd4d53baaa5ec17fe9304f"
+        },
+        {
+          "rel": "tests/security-evidence/bandit.json",
+          "sha256": "e18f4d116743e6612bb43ccf03dbcd394a3a21a0ffc93ab00f13daba0e14a3da"
+        },
+        {
+          "rel": "tests/security-evidence/source-sha256.json",
+          "sha256": "4ed85e3f5c11b5170763dbd1e59384cbc45b1f30e8f7f02d2b1bdd62b01be2fe"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ecc-guide",
+      "sourcePath": "skills/ecc-guide/SKILL.md",
+      "status": "imported",
+      "finalId": "ecc-guide",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ecc-guide/SKILL.md",
+      "sha256": "e418bccb645488c3b597ff2972ada3cf88db773c4747994ccb12c5a5acfb898a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ecc-recipes",
+      "sourcePath": "skills/ecc-recipes/SKILL.md",
+      "status": "imported",
+      "finalId": "ecc-recipes",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ecc-recipes/SKILL.md",
+      "sha256": "806283c8cb401a02aca753bbf5930ebbff50f243bc356513fdd7d4b73b137e3f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ecc-tools-cost-audit",
+      "sourcePath": "skills/ecc-tools-cost-audit/SKILL.md",
+      "status": "imported",
+      "finalId": "ecc-tools-cost-audit",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ecc-tools-cost-audit/SKILL.md",
+      "sha256": "4cd265490c53cb3bfc73760e5bb53da425e0387973b45e4f215f3afabc49794b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "email-ops",
+      "sourcePath": "skills/email-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "email-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/email-ops/SKILL.md",
+      "sha256": "782dfac269c40be0e4bf8d8e3e3007c517763d2a3ed6f074792c666510464518"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "energy-procurement",
+      "sourcePath": "skills/energy-procurement/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "enterprise-agent-ops",
+      "sourcePath": "skills/enterprise-agent-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "enterprise-agent-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/enterprise-agent-ops/SKILL.md",
+      "sha256": "9c1f4cf030e46ca7f520931a4d1502ecf70d0d9006ca4a10e38eb7084ed393c4"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "error-handling",
+      "sourcePath": "skills/error-handling/SKILL.md",
+      "status": "imported",
+      "finalId": "error-handling",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/error-handling/SKILL.md",
+      "sha256": "52552e269ccec550126f4abdd417a0f4514123ee9be06ec5444013ec9f581aa8"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "esign-field-placement",
+      "sourcePath": "skills/esign-field-placement/SKILL.md",
+      "status": "imported",
+      "finalId": "esign-field-placement",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/esign-field-placement/SKILL.md",
+      "sha256": "77b42de3a1da4fe2b7da1b24bf6d67fc1c32edf7d76ca9929853d6c9ed5f6bef",
+      "supportFiles": [
+        {
+          "rel": "references/placement-checklist.md",
+          "sha256": "62fd7002b29d37120c2046342e72f343a1d2ed4d4eafa57472134318853b03ea"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "eval-harness",
+      "sourcePath": "skills/eval-harness/SKILL.md",
+      "status": "imported",
+      "finalId": "eval-harness",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/eval-harness/SKILL.md",
+      "sha256": "1115bad73007af58cd00e739b601b5e60356ea34d405db86f9e792166acd3481"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "evm-token-decimals",
+      "sourcePath": "skills/evm-token-decimals/SKILL.md",
+      "status": "imported",
+      "finalId": "evm-token-decimals",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/evm-token-decimals/SKILL.md",
+      "sha256": "9b06d39bfd2c4bf904ec2c978c18641b2f02f58356d180a9795eac49d440d566"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "exa-search",
+      "sourcePath": "skills/exa-search/SKILL.md",
+      "status": "imported",
+      "finalId": "exa-search",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/exa-search/SKILL.md",
+      "sha256": "8c5e02ac80130c962dd253f7b2c60a562460cfe686b9c337b000f719cec2622b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "fal-ai-media",
+      "sourcePath": "skills/fal-ai-media/SKILL.md",
+      "status": "imported",
+      "finalId": "fal-ai-media",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/fal-ai-media/SKILL.md",
+      "sha256": "585651db30926795109c2cad1b23bdbf9f46da08a78c9b8a563c5c6347c1c7a5"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "fastapi-patterns",
+      "sourcePath": "skills/fastapi-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-8",
+      "detail": "resources/advanced/skills/fastapi-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "finance-billing-ops",
+      "sourcePath": "skills/finance-billing-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "finance-billing-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/finance-billing-ops/SKILL.md",
+      "sha256": "c3906ed31dda2de01ca0fb79b629c294169453850424aa74a85232a615ef678f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "flox-environments",
+      "sourcePath": "skills/flox-environments/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/flox-environments/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "flutter-dart-code-review",
+      "sourcePath": "skills/flutter-dart-code-review/SKILL.md",
+      "status": "imported",
+      "finalId": "flutter-dart-code-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/flutter-dart-code-review/SKILL.md",
+      "sha256": "8341df1bbf100bbad6671f5fd831d4992fc6ffec2afabb01063779b34b6a748f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "foundation-models-on-device",
+      "sourcePath": "skills/foundation-models-on-device/SKILL.md",
+      "status": "imported",
+      "finalId": "foundation-models-on-device",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/foundation-models-on-device/SKILL.md",
+      "sha256": "4f239588e43f7ff0d6415cdcd2c85528a854cdd712986c00c690c6d3cb09491e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "frontend-a11y",
+      "sourcePath": "skills/frontend-a11y/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "frontend-design-direction",
+      "sourcePath": "skills/frontend-design-direction/SKILL.md",
+      "status": "imported",
+      "finalId": "frontend-design-direction",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/frontend-design-direction/SKILL.md",
+      "sha256": "4ccb28fd9e7a326f5145150a31eb1e4e2f4c0c926bc5b3ce5be9e53786651721"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "frontend-patterns",
+      "sourcePath": "skills/frontend-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ activeTab, setActiveTab }}>'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "frontend-slides",
+      "sourcePath": "skills/frontend-slides/SKILL.md",
+      "status": "imported",
+      "finalId": "frontend-slides",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/frontend-slides/SKILL.md",
+      "sha256": "d0f83037eabf0f70a735933d13f8777b647d4e71bb878c4b54f3b5cc1c25493d",
+      "supportFiles": [
+        {
+          "rel": "STYLE_PRESETS.md",
+          "sha256": "df7997328c33b889a9852f859edebfe734d61900b9c3265384bd72aaeb28eb0d"
+        },
+        {
+          "rel": "animation-patterns.md",
+          "sha256": "152ac81e87eba92dea96ef5ac488e3e0a341836aca034e908b0c1b6d60bff204"
+        },
+        {
+          "rel": "html-template.md",
+          "sha256": "0ba1acf5016472f0f902ee2a67cf2d6e20e8dbd3f733df9cd8f5ee67d5ca0adf"
+        },
+        {
+          "rel": "viewport-base.css",
+          "sha256": "dab42c1a556a0fa51d3c39f7edfb93d8303e5c29625ade479a18ba97f2640734"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "fsharp-testing",
+      "sourcePath": "skills/fsharp-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "fsharp-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/fsharp-testing/SKILL.md",
+      "sha256": "257d9126f742179e3bc7aa15656e88599f654912a0ef3792f17124ac8645eda1"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "gan-style-harness",
+      "sourcePath": "skills/gan-style-harness/SKILL.md",
+      "status": "imported",
+      "finalId": "gan-style-harness",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/gan-style-harness/SKILL.md",
+      "sha256": "8a6eb7e28e66b6e1f8fcbf40b6d3304614914c2f26ce220200ed7b9dc791d4a0"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "gateguard",
+      "sourcePath": "skills/gateguard/SKILL.md",
+      "status": "imported",
+      "finalId": "gateguard",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/gateguard/SKILL.md",
+      "sha256": "92fdaa747a6571291bf879d40df6d42b708388991dc07401fd761ef39f09aca2"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "generating-python-installer",
+      "sourcePath": "skills/generating-python-installer/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{APP_NAME}}\"'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "git-workflow",
+      "sourcePath": "skills/git-workflow/SKILL.md",
+      "status": "imported",
+      "finalId": "git-workflow",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/git-workflow/SKILL.md",
+      "sha256": "4cb05b1e4481122744bc677e2333037e96de323c7dadffbd40a426253fd10450"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "github-ops",
+      "sourcePath": "skills/github-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "github-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/github-ops/SKILL.md",
+      "sha256": "c9f75a1112e21379284da42bcba640b355885bd276d63923d5a7bb732db82b0a",
+      "supportFiles": [
+        {
+          "rel": "references/ecc-release-checklist.md",
+          "sha256": "abeda37b5364854c0b3610227d3029706d6f42ec287573397abe795f4af8a463"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "godot-patterns",
+      "sourcePath": "skills/godot-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "godot-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/godot-patterns/SKILL.md",
+      "sha256": "84f3bb1f42c24dd6f3b6dca8a94d870bcda38343a0fb34019709b50d16688850"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "godot-testing",
+      "sourcePath": "skills/godot-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "godot-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/godot-testing/SKILL.md",
+      "sha256": "5fb3082b6cf5e1b6a9357fd83542e0786c7da7e2170968f29a5c67d13fdc0622"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "golang-patterns",
+      "sourcePath": "skills/golang-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "golang-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/golang-patterns/SKILL.md",
+      "sha256": "a8de0c7eec7131231f1feaccbede44df1d7a0325e2657ed783a2f90bdc5a9d0a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "golang-testing",
+      "sourcePath": "skills/golang-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "golang-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/golang-testing/SKILL.md",
+      "sha256": "0e182f67fd0b381bed6b75b22c0f949c8c73d9a9b177932c217979a87fab4daf"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "google-workspace-ops",
+      "sourcePath": "skills/google-workspace-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "google-workspace-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/google-workspace-ops/SKILL.md",
+      "sha256": "4e8bb8df9ee261d9c7208e3604c0117d60ab3453848c0933d994757446c7d4a8"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "growth-log",
+      "sourcePath": "skills/growth-log/SKILL.md",
+      "status": "imported",
+      "finalId": "growth-log",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/growth-log/SKILL.md",
+      "sha256": "28dbbcc4ed489aa21af969110ea45b861fe6314f2a9d446e80f8e18f66a52dca"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "healthcare-cdss-patterns",
+      "sourcePath": "skills/healthcare-cdss-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "healthcare-cdss-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/healthcare-cdss-patterns/SKILL.md",
+      "sha256": "6ca999d25138f41d0ec9616342d608dec904920347b84622f8409bd8e92aad21"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "healthcare-emr-patterns",
+      "sourcePath": "skills/healthcare-emr-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "healthcare-emr-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/healthcare-emr-patterns/SKILL.md",
+      "sha256": "aa7d1230c1bc981b92c415825ebdf864573e9e348bed28d4c38e119a191fecde"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "healthcare-eval-harness",
+      "sourcePath": "skills/healthcare-eval-harness/SKILL.md",
+      "status": "imported",
+      "finalId": "healthcare-eval-harness",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/healthcare-eval-harness/SKILL.md",
+      "sha256": "4bfdabb3ccbeefd836eb9707dc7e7d5e00960bfecc8ae6e2ba9ab7fbebd83abf"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "healthcare-phi-compliance",
+      "sourcePath": "skills/healthcare-phi-compliance/SKILL.md",
+      "status": "imported",
+      "finalId": "healthcare-phi-compliance",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/healthcare-phi-compliance/SKILL.md",
+      "sha256": "f344a8e0830c78de67feead2c9f234c55d3e8ead168f6c8162dfd6165cb8646c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "hermes-imports",
+      "sourcePath": "skills/hermes-imports/SKILL.md",
+      "status": "imported",
+      "finalId": "hermes-imports",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/hermes-imports/SKILL.md",
+      "sha256": "a4b6974e287484d504912f306f1449ebf9c9993ebbf7f178aaf11e4934af0b01"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "hexagonal-architecture",
+      "sourcePath": "skills/hexagonal-architecture/SKILL.md",
+      "status": "imported",
+      "finalId": "hexagonal-architecture",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/hexagonal-architecture/SKILL.md",
+      "sha256": "4f28bb0ecbbc2a7b2c834fd4db0ec2d458c90f0765d3a634db842f18ebdf773c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "hipaa-compliance",
+      "sourcePath": "skills/hipaa-compliance/SKILL.md",
+      "status": "imported",
+      "finalId": "hipaa-compliance",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/hipaa-compliance/SKILL.md",
+      "sha256": "56b50ed24c4000abc122f743714172bcdf0cc8308d02669be2e04c903be466e7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "homelab-network-readiness",
+      "sourcePath": "skills/homelab-network-readiness/SKILL.md",
+      "status": "imported",
+      "finalId": "homelab-network-readiness",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/homelab-network-readiness/SKILL.md",
+      "sha256": "84e74486c296b0fb4e1d2d725069f78d2f81682484d58c674d1265c3ff1f1e92"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "homelab-network-setup",
+      "sourcePath": "skills/homelab-network-setup/SKILL.md",
+      "status": "imported",
+      "finalId": "homelab-network-setup",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/homelab-network-setup/SKILL.md",
+      "sha256": "d3daba039852a55732c32227f9d867feb46881ceded3e4cce120690260cee185"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "homelab-pihole-dns",
+      "sourcePath": "skills/homelab-pihole-dns/SKILL.md",
+      "status": "imported",
+      "finalId": "homelab-pihole-dns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/homelab-pihole-dns/SKILL.md",
+      "sha256": "6722cbf5bfb31615615a6acba0bb472ae080d95e9cc42ee765834c567ebbca8c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "homelab-vlan-segmentation",
+      "sourcePath": "skills/homelab-vlan-segmentation/SKILL.md",
+      "status": "imported",
+      "finalId": "homelab-vlan-segmentation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/homelab-vlan-segmentation/SKILL.md",
+      "sha256": "18aca3508829cb7c0b855277d2e8155802a64a5e08748ebaaa29ef9a2ab57426"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "homelab-wireguard-vpn",
+      "sourcePath": "skills/homelab-wireguard-vpn/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/homelab-wireguard-vpn/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "hookify-rules",
+      "sourcePath": "skills/hookify-rules/SKILL.md",
+      "status": "imported",
+      "finalId": "hookify-rules",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/hookify-rules/SKILL.md",
+      "sha256": "892fa271ab0a36d24ae535752f3989955d8942830c592ae2187944311125468f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "i18n-sync",
+      "sourcePath": "skills/i18n-sync/SKILL.md",
+      "status": "imported",
+      "finalId": "i18n-sync",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/i18n-sync/SKILL.md",
+      "sha256": "029ffc5dd2872d029eb91243f9de749e562a22a490cac1adc23f60824666cd5f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "inherit-legacy-style",
+      "sourcePath": "skills/inherit-legacy-style/SKILL.md",
+      "status": "imported",
+      "finalId": "inherit-legacy-style",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/inherit-legacy-style/SKILL.md",
+      "sha256": "2e6fca1bca2bd0ecb350d91a52f58c321abd8311ebb338fdbd16fa4614157520"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "intent-driven-development",
+      "sourcePath": "skills/intent-driven-development/SKILL.md",
+      "status": "imported",
+      "finalId": "intent-driven-development",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/intent-driven-development/SKILL.md",
+      "sha256": "1371990fcfe32e5b9d77a22c235f6540061d50fcd60402fbc55ab8a86a4d0a21"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "inventory-demand-planning",
+      "sourcePath": "skills/inventory-demand-planning/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "investor-materials",
+      "sourcePath": "skills/investor-materials/SKILL.md",
+      "status": "imported",
+      "finalId": "investor-materials",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/investor-materials/SKILL.md",
+      "sha256": "3cd7810f43e0b7d76c84b801a7c001636cb30f7243577c8bc33b37e21a3fc173"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "investor-outreach",
+      "sourcePath": "skills/investor-outreach/SKILL.md",
+      "status": "imported",
+      "finalId": "investor-outreach",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/investor-outreach/SKILL.md",
+      "sha256": "ffc43db2a6d878b4d407c277eaf7e0f154a420d14a30929e55bf36f707182a75"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ios-icon-gen",
+      "sourcePath": "skills/ios-icon-gen/SKILL.md",
+      "status": "imported",
+      "finalId": "ios-icon-gen",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ios-icon-gen/SKILL.md",
+      "sha256": "4f5c3a5c449a17f39082a4ad6b2fd08582fa2dc4033704aa739ecfafa108db65"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "issue-review",
+      "sourcePath": "skills/issue-review/SKILL.md",
+      "status": "imported",
+      "finalId": "issue-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/issue-review/SKILL.md",
+      "sha256": "d097bc1ea2f9baf59699fd5f887b6acd233c261462e14e3ce2d57b3c8b4833aa"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "iterative-retrieval",
+      "sourcePath": "skills/iterative-retrieval/SKILL.md",
+      "status": "imported",
+      "finalId": "iterative-retrieval",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/iterative-retrieval/SKILL.md",
+      "sha256": "14e603b7a11ded968cd211d7c0b83313f6911479d83111a9315c242a9d3513fd"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ito-baskets",
+      "sourcePath": "skills/ito-baskets/SKILL.md",
+      "status": "imported",
+      "finalId": "ito-baskets",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ito-baskets/SKILL.md",
+      "sha256": "cf03f37dd6280666b709a4d658654895de8acdf1147337159ed1f386eadb4edf",
+      "supportFiles": [
+        {
+          "rel": "agents/openai.yaml",
+          "sha256": "b5fc7bf3b938608ae9794248dc64e6aaf71942c12caae4131289e95056c1c441"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ito-compute",
+      "sourcePath": "skills/ito-compute/SKILL.md",
+      "status": "imported",
+      "finalId": "ito-compute",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ito-compute/SKILL.md",
+      "sha256": "d7cba89e9a9849f47c6004358f40ebb99d5e2739adeaa65d1a121df2fb2c6658",
+      "supportFiles": [
+        {
+          "rel": "agents/openai.yaml",
+          "sha256": "75e87ae788bd1431fb25c0a1e070313e4e4a5d2ea8cb5f85b228b7a22f969e08"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ito-inference",
+      "sourcePath": "skills/ito-inference/SKILL.md",
+      "status": "imported",
+      "finalId": "ito-inference",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ito-inference/SKILL.md",
+      "sha256": "62ff678fa809a6a7d8b63070a0120052dab03799187419eb55aa532d6e900e6e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ito-training",
+      "sourcePath": "skills/ito-training/SKILL.md",
+      "status": "imported",
+      "finalId": "ito-training",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ito-training/SKILL.md",
+      "sha256": "bf86b02df6c38d38a5da684a2cc4ea23137a6e9ebdd547f0d58fb3b96f78bf08"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "java-coding-standards",
+      "sourcePath": "skills/java-coding-standards/SKILL.md",
+      "status": "imported",
+      "finalId": "java-coding-standards",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/java-coding-standards/SKILL.md",
+      "sha256": "9ef220cd998f783d66d517e3ce177ef8cded54111015c33b274e478118f1611e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "jira-integration",
+      "sourcePath": "skills/jira-integration/SKILL.md",
+      "status": "imported",
+      "finalId": "jira-integration",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/jira-integration/SKILL.md",
+      "sha256": "71bdd18838abeb0e37eba7565c2336c7400670980452f40160e604b471b3d235"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "jpa-patterns",
+      "sourcePath": "skills/jpa-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "jpa-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/jpa-patterns/SKILL.md",
+      "sha256": "4385b843df2b4c684f8ffb864deb5dc4d91063450b271725e4d359bf5ec9ecc0"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "knowledge-ops",
+      "sourcePath": "skills/knowledge-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "knowledge-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/knowledge-ops/SKILL.md",
+      "sha256": "cdaf015b66067d84a97925178da4bb14f6d8b0fda17eb7d3c7b41509cbc7fc48"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "kotlin-coroutines-flows",
+      "sourcePath": "skills/kotlin-coroutines-flows/SKILL.md",
+      "status": "imported",
+      "finalId": "kotlin-coroutines-flows",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/kotlin-coroutines-flows/SKILL.md",
+      "sha256": "7ee827d9a1dbc131d0b29523d96f003a6609364cc0927b15501277933a248973"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "kotlin-exposed-patterns",
+      "sourcePath": "skills/kotlin-exposed-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/kotlin-exposed-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "kotlin-ktor-patterns",
+      "sourcePath": "skills/kotlin-ktor-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "kotlin-ktor-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/kotlin-ktor-patterns/SKILL.md",
+      "sha256": "5f33a1eac3bfbc6d466f5474ec7314d9f369b24a0b440767b525e7f8257c1552"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "kotlin-patterns",
+      "sourcePath": "skills/kotlin-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "kotlin-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/kotlin-patterns/SKILL.md",
+      "sha256": "043db44af27ce7add58bdfb305b4e032c93bf69ce60e0a771cd300cca656178c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "kotlin-testing",
+      "sourcePath": "skills/kotlin-testing/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ secrets.CODECOV_TOKEN }}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "kubernetes-patterns",
+      "sourcePath": "skills/kubernetes-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "kubernetes-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/kubernetes-patterns/SKILL.md",
+      "sha256": "11ad618e694f4ad4c9bf7f0b1b74a72c4e4d24940b7833be12e88ced7c86dea9"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "laravel-patterns",
+      "sourcePath": "skills/laravel-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "laravel-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/laravel-patterns/SKILL.md",
+      "sha256": "0044b82fb9e8d3f7fbb7c1f0dabf2051e7d5312aea477f96a5f580517f5e0d4d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "laravel-plugin-discovery",
+      "sourcePath": "skills/laravel-plugin-discovery/SKILL.md",
+      "status": "imported",
+      "finalId": "laravel-plugin-discovery",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/laravel-plugin-discovery/SKILL.md",
+      "sha256": "f6ed72e99285bd9de89d31c4ed0f6348c283106687377a95e09e0af43ec9ce8d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "laravel-security",
+      "sourcePath": "skills/laravel-security/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ route('posts.edit', $post) }}\">Edit</a>'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "laravel-tdd",
+      "sourcePath": "skills/laravel-tdd/SKILL.md",
+      "status": "imported",
+      "finalId": "laravel-tdd",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/laravel-tdd/SKILL.md",
+      "sha256": "d746d82e7916db78ff1e7995f20f8e3943371373aa1bf02c75c245f16b9c337d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "laravel-verification",
+      "sourcePath": "skills/laravel-verification/SKILL.md",
+      "status": "imported",
+      "finalId": "laravel-verification",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/laravel-verification/SKILL.md",
+      "sha256": "d3322125788437344530d426ea69099854a164d5a87c20b166e4916a8b7e29a5"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "latency-critical-systems",
+      "sourcePath": "skills/latency-critical-systems/SKILL.md",
+      "status": "imported",
+      "finalId": "latency-critical-systems",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/latency-critical-systems/SKILL.md",
+      "sha256": "8106e330baf53fcdf9c23cb8ccea08d89a6e574ba1c63ff284b14da3ea132e3b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "lead-intelligence",
+      "sourcePath": "skills/lead-intelligence/SKILL.md",
+      "status": "imported",
+      "finalId": "lead-intelligence",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/lead-intelligence/SKILL.md",
+      "sha256": "820ef38948cbb3a3d8db1be2fa43db4188655c8a640d2d0fc470ee5b82ac0d35",
+      "supportFiles": [
+        {
+          "rel": "agents/enrichment-agent.md",
+          "sha256": "ad0e369651b45f2ab82e9aa8b0419d551c918614ba70d84b43f3ca74faf57092"
+        },
+        {
+          "rel": "agents/mutual-mapper.md",
+          "sha256": "fb741c0f2ee3d08df81f7569424a5e542c4549ce6d16c90296bfffa3b1049ba9"
+        },
+        {
+          "rel": "agents/outreach-drafter.md",
+          "sha256": "e7406e69a0f3dfb8e6457bd43e51e8624c54fea43e3ad77a696d723a325c789c"
+        },
+        {
+          "rel": "agents/signal-scorer.md",
+          "sha256": "d6aa79f50c93259e37d20adc6cbe8cc6629b1ecde621cfa3e45508e8d53d20c5"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "leanrea",
+      "sourcePath": "skills/leanrea/SKILL.md",
+      "status": "imported",
+      "finalId": "leanrea",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/leanrea/SKILL.md",
+      "sha256": "f29e80c3a9e5a7231aef604fc7b4c3e3edbdb8fd9b074d98452b13bc0712d51c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "liquid-glass-design",
+      "sourcePath": "skills/liquid-glass-design/SKILL.md",
+      "status": "imported",
+      "finalId": "liquid-glass-design",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/liquid-glass-design/SKILL.md",
+      "sha256": "6e424b8daba26c92a8283cd3e5b35c7b2bc78a0a9fc07821a5939027090b8e43"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "living-docs-governance",
+      "sourcePath": "skills/living-docs-governance/SKILL.md",
+      "status": "imported",
+      "finalId": "living-docs-governance",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/living-docs-governance/SKILL.md",
+      "sha256": "64848e72d891773f67c76434f136bbabbee8a54f2c3c272c8582f0176d5b762b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "llm-trading-agent-security",
+      "sourcePath": "skills/llm-trading-agent-security/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/llm-trading-agent-security/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "logistics-exception-management",
+      "sourcePath": "skills/logistics-exception-management/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "loop-design-check",
+      "sourcePath": "skills/loop-design-check/SKILL.md",
+      "status": "imported",
+      "finalId": "loop-design-check",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/loop-design-check/SKILL.md",
+      "sha256": "9f2ba375e92445b622819f39ee813966be8bd902992baa6b0224a013c1d07db1"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "mailtrap-email-integration",
+      "sourcePath": "skills/mailtrap-email-integration/SKILL.md",
+      "status": "imported",
+      "finalId": "mailtrap-email-integration",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/mailtrap-email-integration/SKILL.md",
+      "sha256": "c1e6eff8668312cb92d5cd8b3c13afa4c7df3c49b9431a3931179aea4c5ce0f1"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "make-interfaces-feel-better",
+      "sourcePath": "skills/make-interfaces-feel-better/SKILL.md",
+      "status": "imported",
+      "finalId": "make-interfaces-feel-better",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/make-interfaces-feel-better/SKILL.md",
+      "sha256": "a4cb98f48bccfc0e095985c2268bd2c2af1bd73fa81fd57fa3892d2eb98dc91a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "manim-video",
+      "sourcePath": "skills/manim-video/SKILL.md",
+      "status": "imported",
+      "finalId": "manim-video",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/manim-video/SKILL.md",
+      "sha256": "78a8c02df68f046996e1ff41d3ef5b393c0d72173d2d573d39f5e7245f7ea448"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "market-research",
+      "sourcePath": "skills/market-research/SKILL.md",
+      "status": "imported",
+      "finalId": "market-research",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/market-research/SKILL.md",
+      "sha256": "77082cefae3aee6fdc3c59a2ac458b6045e94f92d50faa59c4a5277fe93c8cce"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "marketing-campaign",
+      "sourcePath": "skills/marketing-campaign/SKILL.md",
+      "status": "imported",
+      "finalId": "marketing-campaign",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/marketing-campaign/SKILL.md",
+      "sha256": "f337ddf045aa8d552230f8acb5cf705b2fb9090c1c2d2e16ab6f17e75e4d7955"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "master-agreement-generator",
+      "sourcePath": "skills/master-agreement-generator/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{PLACEHOLDER}}` fields. Every party-specific'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "mcp-dependency-review",
+      "sourcePath": "skills/mcp-dependency-review/SKILL.md",
+      "status": "imported",
+      "finalId": "mcp-dependency-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/mcp-dependency-review/SKILL.md",
+      "sha256": "96a5ee05fa525d42d3f83b691e193c0c8a4ed398df64380b46803c6d8b01f92e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "mcp-server-patterns",
+      "sourcePath": "skills/mcp-server-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "mcp-server-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/mcp-server-patterns/SKILL.md",
+      "sha256": "19820e6893a501034503950a9b49ae315bd92302d34131d110c111b8e49e1a68"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "messages-ops",
+      "sourcePath": "skills/messages-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "messages-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/messages-ops/SKILL.md",
+      "sha256": "7395b4a5b815be3128c35017e919445a55b30af08813b35752b95d9206928abd"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ml-adoption-playbook",
+      "sourcePath": "skills/ml-adoption-playbook/SKILL.md",
+      "status": "imported",
+      "finalId": "ml-adoption-playbook",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ml-adoption-playbook/SKILL.md",
+      "sha256": "86b7cbcd596cff5bb9be23c17b25264f3fb6548261fcf17163168c098b42b228"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "mle-workflow",
+      "sourcePath": "skills/mle-workflow/SKILL.md",
+      "status": "imported",
+      "finalId": "mle-workflow",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/mle-workflow/SKILL.md",
+      "sha256": "10d1bf972624d76793471bd17db765e8562ff93860b73304df07cc8a0c258bc3"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "module-governance",
+      "sourcePath": "skills/module-governance/SKILL.md",
+      "status": "imported",
+      "finalId": "module-governance",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/module-governance/SKILL.md",
+      "sha256": "f04e32171dfc67601cd6ef2218c09dd1069005710971d45da4964b52d78ffc22"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "module-regression",
+      "sourcePath": "skills/module-regression/SKILL.md",
+      "status": "imported",
+      "finalId": "module-regression",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/module-regression/SKILL.md",
+      "sha256": "b84afaf7b5bda8a0a13820fdd77a727f27240002faf08806f8ae9ef2645ec959",
+      "supportFiles": [
+        {
+          "rel": "templates/REGRESSION.example.md",
+          "sha256": "5a12a499eae38389ca4c12dbdb2789e9ac7ad894c3d3723b2c3580d3b2ae8284"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "motion-advanced",
+      "sourcePath": "skills/motion-advanced/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "100 }}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "motion-foundations",
+      "sourcePath": "skills/motion-foundations/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "1 }} />'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "motion-patterns",
+      "sourcePath": "skills/motion-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "true }}`.** Repeating on scroll-out is distracting, not informative.'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "mybatis-patterns",
+      "sourcePath": "skills/mybatis-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "mybatis-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/mybatis-patterns/SKILL.md",
+      "sha256": "33b0cd1a3f41f05c83feaada0bf30eb5ba304cfdf0e0f6c03d85c782525469ad"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "mysql-patterns",
+      "sourcePath": "skills/mysql-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/mysql-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nanoclaw-repl",
+      "sourcePath": "skills/nanoclaw-repl/SKILL.md",
+      "status": "imported",
+      "finalId": "nanoclaw-repl",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nanoclaw-repl/SKILL.md",
+      "sha256": "78ff14d86dcbadd4935d9cad03d7f1e0e537a5145749ab2a58a2578b49ead83e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nasiko-control-plane",
+      "sourcePath": "skills/nasiko-control-plane/SKILL.md",
+      "status": "imported",
+      "finalId": "nasiko-control-plane",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nasiko-control-plane/SKILL.md",
+      "sha256": "8ba61ad5b0b96291b455daadedd9b6293f54cae0facdfed0a372d00aa38a113c",
+      "supportFiles": [
+        {
+          "rel": "agents/openai.yaml",
+          "sha256": "765d863356ba7de108816a62247a3748c6878fee0ff018e8ab1ea07c6fa92b27"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nestjs-patterns",
+      "sourcePath": "skills/nestjs-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "nestjs-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nestjs-patterns/SKILL.md",
+      "sha256": "b342d56f2dd0c4613190c8f0d346cdd50381c0fcf88c64a4a529755e6c408ece"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "netmiko-ssh-automation",
+      "sourcePath": "skills/netmiko-ssh-automation/SKILL.md",
+      "status": "imported",
+      "finalId": "netmiko-ssh-automation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/netmiko-ssh-automation/SKILL.md",
+      "sha256": "5cbefd676d5c23d0aa50732c8fdae6a2d131943e97f2a61a00e69add1c74254a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "network-bgp-diagnostics",
+      "sourcePath": "skills/network-bgp-diagnostics/SKILL.md",
+      "status": "imported",
+      "finalId": "network-bgp-diagnostics",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/network-bgp-diagnostics/SKILL.md",
+      "sha256": "b6bf90490243f6a6fe2e06105b0e33a96da57b3f9b4f6ee9551f9c9fad044a24"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "network-config-validation",
+      "sourcePath": "skills/network-config-validation/SKILL.md",
+      "status": "imported",
+      "finalId": "network-config-validation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/network-config-validation/SKILL.md",
+      "sha256": "f8a9295c150d0c1f254539ae9b74e2b670406dd8986a921d3559d3e13f96c0be"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "network-interface-health",
+      "sourcePath": "skills/network-interface-health/SKILL.md",
+      "status": "imported",
+      "finalId": "network-interface-health",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/network-interface-health/SKILL.md",
+      "sha256": "cf118d75fda81fad86bb9c19a34c10102aa4e287daee5d0bb16207db25c44064"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nextjs-turbopack",
+      "sourcePath": "skills/nextjs-turbopack/SKILL.md",
+      "status": "imported",
+      "finalId": "nextjs-turbopack",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nextjs-turbopack/SKILL.md",
+      "sha256": "fa90baeb5151a75072e438b258e1835abadb9ac947069359a3eb9c78c569967b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nodejs-keccak256",
+      "sourcePath": "skills/nodejs-keccak256/SKILL.md",
+      "status": "imported",
+      "finalId": "nodejs-keccak256",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nodejs-keccak256/SKILL.md",
+      "sha256": "604181f4e08fe5144a2b7935cecd84ce1c2009b6be38cd2a8211c49d5e9932b7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nutrient-document-processing",
+      "sourcePath": "skills/nutrient-document-processing/SKILL.md",
+      "status": "imported",
+      "finalId": "nutrient-document-processing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nutrient-document-processing/SKILL.md",
+      "sha256": "ef29d44f8dff98400089bbc09a3678f2e371d9f9b1014e6af976417b9e277cc9"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "nuxt4-patterns",
+      "sourcePath": "skills/nuxt4-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "nuxt4-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/nuxt4-patterns/SKILL.md",
+      "sha256": "ae2df85bfb47ce8d88da57abbd73b59dfbf52857498b7771c74a55398f990c3b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "openclaw-persona-forge",
+      "sourcePath": "skills/openclaw-persona-forge/SKILL.md",
+      "status": "imported",
+      "finalId": "openclaw-persona-forge",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/openclaw-persona-forge/SKILL.md",
+      "sha256": "9264fc11f1d9ebe4bd162e6248d092f8ffe3bfce6b7c327dcf6b21f536ffd7f9",
+      "supportFiles": [
+        {
+          "rel": "references/avatar-style.md",
+          "sha256": "b422938377812dff985dd6887756af87a4f866bc27a5fa33f9be1f0db60d8df1"
+        },
+        {
+          "rel": "references/boundary-rules.md",
+          "sha256": "10ceeed8f1290d30de994efc42375619b458083b60d1b49d3a8f4abc645d2bfe"
+        },
+        {
+          "rel": "references/error-handling.md",
+          "sha256": "2e22cdd76b1b119b04f076b71d6fb3834d5a422fc952b3478237de85683bd243"
+        },
+        {
+          "rel": "references/identity-tension.md",
+          "sha256": "e0f0c7ac300ed9c755fa6460197bdc3efe8f8186e738806a0591c779da4d16a9"
+        },
+        {
+          "rel": "references/naming-system.md",
+          "sha256": "ca0e8710c330222d03abf05e25e7a67d1ae3200fb239ebaea2fcb880c6bbb563"
+        },
+        {
+          "rel": "references/output-template.md",
+          "sha256": "4a832227b34b69aec997ae2c4b08cc1df81abcbb048b03e80173ea3f97c8e202"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "opensource-pipeline",
+      "sourcePath": "skills/opensource-pipeline/SKILL.md",
+      "status": "imported",
+      "finalId": "opensource-pipeline",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/opensource-pipeline/SKILL.md",
+      "sha256": "c2722f4acab0db5ff3fee796e54cda0983596b0bb9d133d7a504977fb28577d9"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "operator-approval-loop",
+      "sourcePath": "skills/operator-approval-loop/SKILL.md",
+      "status": "imported",
+      "finalId": "operator-approval-loop",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/operator-approval-loop/SKILL.md",
+      "sha256": "538d47b393ef9ebb1965a60178fa2d417b40f5067c7fa892c6c103ae7425f4fa",
+      "supportFiles": [
+        {
+          "rel": "references/approval-ledger.sql",
+          "sha256": "511f41e804d7c1f80849a33860ab8d242048c8cebfbf28833ce2d95d26d516cc"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "orch-add-feature",
+      "sourcePath": "skills/orch-add-feature/SKILL.md",
+      "status": "imported",
+      "finalId": "orch-add-feature",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/orch-add-feature/SKILL.md",
+      "sha256": "f1cb3c6f3fc9d545b634b47ecd032ceccc7bad7bead6f6a235fa2bc251916d56"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "orch-build-mvp",
+      "sourcePath": "skills/orch-build-mvp/SKILL.md",
+      "status": "imported",
+      "finalId": "orch-build-mvp",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/orch-build-mvp/SKILL.md",
+      "sha256": "eaa7dc6b7c22a21dfb87b2dfe6bfcc6cf975c04d2885b723096037084ad3addd"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "orch-change-feature",
+      "sourcePath": "skills/orch-change-feature/SKILL.md",
+      "status": "imported",
+      "finalId": "orch-change-feature",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/orch-change-feature/SKILL.md",
+      "sha256": "82969144f73fcee2bd3cc8446e417c689701e1daf94084f1feddf27198ea11b2"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "orch-fix-defect",
+      "sourcePath": "skills/orch-fix-defect/SKILL.md",
+      "status": "imported",
+      "finalId": "orch-fix-defect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/orch-fix-defect/SKILL.md",
+      "sha256": "abcfa0c7c03090dd17d09af0a7a1a77b22fa0d8ffb1e1d0e5cd6a332247a98f7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "orch-pipeline",
+      "sourcePath": "skills/orch-pipeline/SKILL.md",
+      "status": "imported",
+      "finalId": "orch-pipeline",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/orch-pipeline/SKILL.md",
+      "sha256": "acbb27094d6f5161132a73801b2c6bc427f5c0ea39c0767d8427c8a13a297932"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "orch-refine-code",
+      "sourcePath": "skills/orch-refine-code/SKILL.md",
+      "status": "imported",
+      "finalId": "orch-refine-code",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/orch-refine-code/SKILL.md",
+      "sha256": "c4a223f149bafa93db115f0a2be1945758b78ab880f35804b58242f23bf38c61"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "osint-investigation",
+      "sourcePath": "skills/osint-investigation/SKILL.md",
+      "status": "excluded",
+      "reason": "excluded-license"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "parallel-execution-optimizer",
+      "sourcePath": "skills/parallel-execution-optimizer/SKILL.md",
+      "status": "imported",
+      "finalId": "parallel-execution-optimizer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/parallel-execution-optimizer/SKILL.md",
+      "sha256": "93c9df8870b3bd88b24b99c557d9216c7d601684399be533c2a84b529c20efec"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "perl-patterns",
+      "sourcePath": "skills/perl-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "perl-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/perl-patterns/SKILL.md",
+      "sha256": "6cd32572df55d5a1890ef660496dce423c17d0760ef18cfdc116c7c73bcc8af6"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "perl-security",
+      "sourcePath": "skills/perl-security/SKILL.md",
+      "status": "imported",
+      "finalId": "perl-security",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/perl-security/SKILL.md",
+      "sha256": "373857808050f94bc656f875ede676e63d80a3d0a5d8617108c78dc0c1a00baa"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "perl-testing",
+      "sourcePath": "skills/perl-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "perl-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/perl-testing/SKILL.md",
+      "sha256": "1f000978093389d8e7e46a505015cec68612308d85a297d4bf5f71859e8943af"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "plan-canvas",
+      "sourcePath": "skills/plan-canvas/SKILL.md",
+      "status": "imported",
+      "finalId": "plan-canvas",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/plan-canvas/SKILL.md",
+      "sha256": "951f04b0ba3ded72560a81215bb0d22f5fa389988abe9ded6cf95eb56fd4a4d9"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "plan-orchestrate",
+      "sourcePath": "skills/plan-orchestrate/SKILL.md",
+      "status": "imported",
+      "finalId": "plan-orchestrate",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/plan-orchestrate/SKILL.md",
+      "sha256": "1904436432f21aab8390f531f1f2f8b5d413ce79ed37475812107602d27b8438"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "plankton-code-quality",
+      "sourcePath": "skills/plankton-code-quality/SKILL.md",
+      "status": "imported",
+      "finalId": "plankton-code-quality",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/plankton-code-quality/SKILL.md",
+      "sha256": "d638ef87a4562ec1c7fee5157f20a1e50325732dd5f8caa91763ad2aae9ee867"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "platform-factory",
+      "sourcePath": "skills/platform-factory/SKILL.md",
+      "status": "imported",
+      "finalId": "platform-factory",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/platform-factory/SKILL.md",
+      "sha256": "b13d11c19b0ec7fdd46c0da5c5f773119bb87f3878964ad722521002b2aba8e5"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "postgres-patterns",
+      "sourcePath": "skills/postgres-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "supabase"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "prediction-market-oracle-research",
+      "sourcePath": "skills/prediction-market-oracle-research/SKILL.md",
+      "status": "imported",
+      "finalId": "prediction-market-oracle-research",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/prediction-market-oracle-research/SKILL.md",
+      "sha256": "0b5e0c5e75d56c3b7e2342b96325e7baf6587f2518b7003f206394af02d03863"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "prediction-market-risk-review",
+      "sourcePath": "skills/prediction-market-risk-review/SKILL.md",
+      "status": "imported",
+      "finalId": "prediction-market-risk-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/prediction-market-risk-review/SKILL.md",
+      "sha256": "8a8fc9e57f090d2eec6b05d168f56b0f43e3b70a6f1c77c1a851240e788298cd"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "prisma-patterns",
+      "sourcePath": "skills/prisma-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "prisma-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/prisma-patterns/SKILL.md",
+      "sha256": "18b09ded9b756bdc5c9e4f73b6682790aed2a7cd9d10af35493b95a7200fea32"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "product-capability",
+      "sourcePath": "skills/product-capability/SKILL.md",
+      "status": "imported",
+      "finalId": "product-capability",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/product-capability/SKILL.md",
+      "sha256": "ae6e95205fcdcb2fa6d231d6665cdb11776796cfacb9891244522887f279c103"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "product-lens",
+      "sourcePath": "skills/product-lens/SKILL.md",
+      "status": "imported",
+      "finalId": "product-lens",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/product-lens/SKILL.md",
+      "sha256": "c0414ed191098217a1b91061f7554e2d6a83a8a20f2668518c508df3f0c40292"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "production-audit",
+      "sourcePath": "skills/production-audit/SKILL.md",
+      "status": "imported",
+      "finalId": "production-audit",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/production-audit/SKILL.md",
+      "sha256": "9af8af53876fa7e392dc43168b26a2ffc2e5f67e95a3a6f05fd49c0755237738"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "production-scheduling",
+      "sourcePath": "skills/production-scheduling/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "project-flow-ops",
+      "sourcePath": "skills/project-flow-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "project-flow-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/project-flow-ops/SKILL.md",
+      "sha256": "6aa5b40e324a5659888e527a1c597796193e90a4da4af35e868866b41705965c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "prompt-caching-strategy",
+      "sourcePath": "skills/prompt-caching-strategy/SKILL.md",
+      "status": "imported",
+      "finalId": "prompt-caching-strategy",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/prompt-caching-strategy/SKILL.md",
+      "sha256": "517e6fc8e01301b15253a9acd1e728b5ef6b2be9143ba54e3de5d72767f15928"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "prompt-optimizer",
+      "sourcePath": "skills/prompt-optimizer/SKILL.md",
+      "status": "imported",
+      "finalId": "prompt-optimizer",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/prompt-optimizer/SKILL.md",
+      "sha256": "035963b5af88adbaa34c7aa16c26847d70fd030c1e6262dc4d61e0accb2a5d89"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "python-patterns",
+      "sourcePath": "skills/python-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "python-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/python-patterns/SKILL.md",
+      "sha256": "f1ddddbcb9485894c3ad01fee9ca6e38134f675bdfd5ad6ba3e7e401e78b26f4"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "python-testing",
+      "sourcePath": "skills/python-testing/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/python-testing/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "pytorch-patterns",
+      "sourcePath": "skills/pytorch-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "pytorch-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/pytorch-patterns/SKILL.md",
+      "sha256": "b7560329bbb20b269d4dbd6364929f6b887f4f4c17dbada9903bdd4e931cb61f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "quality-nonconformance",
+      "sourcePath": "skills/quality-nonconformance/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "quarkus-patterns",
+      "sourcePath": "skills/quarkus-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/quarkus-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "quarkus-security",
+      "sourcePath": "skills/quarkus-security/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/quarkus-security/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "quarkus-tdd",
+      "sourcePath": "skills/quarkus-tdd/SKILL.md",
+      "status": "imported",
+      "finalId": "quarkus-tdd",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/quarkus-tdd/SKILL.md",
+      "sha256": "bf19d5bca0baecec7280dd066e8a10bebb95f7f895585f496f7ec4c7016dc3ea"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "quarkus-verification",
+      "sourcePath": "skills/quarkus-verification/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "rails-patterns",
+      "sourcePath": "skills/rails-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "rails-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/rails-patterns/SKILL.md",
+      "sha256": "2ecc0575294ca46d086049c77a2428c892dfa9ef53285b19a2e9b43f034f5e49"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "rails-security",
+      "sourcePath": "skills/rails-security/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/rails-security/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ralphinho-rfc-pipeline",
+      "sourcePath": "skills/ralphinho-rfc-pipeline/SKILL.md",
+      "status": "imported",
+      "finalId": "ralphinho-rfc-pipeline",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ralphinho-rfc-pipeline/SKILL.md",
+      "sha256": "33649f97746f6a62942c2cdcf2e2b7174087f8cc3d435e53644f6029aed15b2c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "react-native-patterns",
+      "sourcePath": "skills/react-native-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'#fff' }} />'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "react-patterns",
+      "sourcePath": "skills/react-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "react-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/react-patterns/SKILL.md",
+      "sha256": "af7fb613446c5bcabefebac4a4b3ce67a7202a5631ba65631666adc3ccad7506"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "react-performance",
+      "sourcePath": "skills/react-performance/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "vercel"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "react-testing",
+      "sourcePath": "skills/react-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "react-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/react-testing/SKILL.md",
+      "sha256": "c0a901e3cf830c27775a8501a28ea48af018027eb533ed8d4a90866dbf951288"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "recsys-pipeline-architect",
+      "sourcePath": "skills/recsys-pipeline-architect/SKILL.md",
+      "status": "imported",
+      "finalId": "recsys-pipeline-architect",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/recsys-pipeline-architect/SKILL.md",
+      "sha256": "9445c07d503feb46a33af306eadcb12f89cc580a4ee4ff30d93bda8b2b892f6f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "recursive-decision-ledger",
+      "sourcePath": "skills/recursive-decision-ledger/SKILL.md",
+      "status": "imported",
+      "finalId": "recursive-decision-ledger",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/recursive-decision-ledger/SKILL.md",
+      "sha256": "5a6af987a9ef27eda8e0a72f243f98fd42b8711b6d35ae390fa3c8ead15d4aa4"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "redis-patterns",
+      "sourcePath": "skills/redis-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "redis-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/redis-patterns/SKILL.md",
+      "sha256": "26ee876337eae7d3e787a0025b719cf73a8d669fe5259b460dbbc3f3cfcd506a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "regex-vs-llm-structured-text",
+      "sourcePath": "skills/regex-vs-llm-structured-text/SKILL.md",
+      "status": "imported",
+      "finalId": "regex-vs-llm-structured-text",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/regex-vs-llm-structured-text/SKILL.md",
+      "sha256": "4889aad7812d4cb924c98e9ed1fcddf400f449cf8f78bc0dcf2d8686a58156a6"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "remotion-video-creation",
+      "sourcePath": "skills/remotion-video-creation/SKILL.md",
+      "status": "imported",
+      "finalId": "remotion-video-creation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/remotion-video-creation/SKILL.md",
+      "sha256": "0b9b5699224605f8716a65b9399d7fe132510de3a0ac7135e39fbbf9534b9a12",
+      "supportFiles": [
+        {
+          "rel": "rules/3d.md",
+          "sha256": "d5f3f412ba540d10a98f330dea3cd949d4fc4f9a6bf0d9788cf3f2b21a90f3f4"
+        },
+        {
+          "rel": "rules/assets.md",
+          "sha256": "664160a48fe6ef76c9b25ea51b3796d39d371cb3632f380b014492412902ad42"
+        },
+        {
+          "rel": "rules/audio.md",
+          "sha256": "06d859b2f463d0e0e823655548e314b59a1d6321377857fca52a09c629170b12"
+        },
+        {
+          "rel": "rules/can-decode.md",
+          "sha256": "fb3f9933e45103d72530915b72a844b3454c6acc03289db5efe8f4541b088fad"
+        },
+        {
+          "rel": "rules/extract-frames.md",
+          "sha256": "b7a63f6509a1a33d624f36d3f6772abbc364b0c883520803f3701c26541e7cd7"
+        },
+        {
+          "rel": "rules/get-audio-duration.md",
+          "sha256": "d5098e8d20b227464e3519c761cba1e03396c77da636d1893c7be3061a0a8e40"
+        },
+        {
+          "rel": "rules/get-video-dimensions.md",
+          "sha256": "839867aa115e09a719096a902a6ad5e304135f2053cce9928776fb4fcb5bf3e1"
+        },
+        {
+          "rel": "rules/get-video-duration.md",
+          "sha256": "7b31fab3cbf9b0771bae41e2c41c9abed2b59d495ffac7160e562fdf86848726"
+        },
+        {
+          "rel": "rules/import-srt-captions.md",
+          "sha256": "38d33be5439714a2ddb577d8c8a6b7bf09bd10f66c0540415fb70536d4374e87"
+        },
+        {
+          "rel": "rules/measuring-dom-nodes.md",
+          "sha256": "4017103b03f14a041ac433be78c521ec2e9961629fae419c8b196d349637585b"
+        },
+        {
+          "rel": "rules/sequencing.md",
+          "sha256": "a6bc2ecf64c43d2c496c4a10f00d78151e23dd73f5ec73a09d950436eb5bcee1"
+        },
+        {
+          "rel": "rules/tailwind.md",
+          "sha256": "e6025d703b69d9b4f9b240a80bbe4619872013ebd57c4511912d4be1a1c048a7"
+        },
+        {
+          "rel": "rules/text-animations.md",
+          "sha256": "40ac6b1bccf1c57d9edd46c74e847ec6e86fe775d3ef4fd14e1338f4a2606171"
+        },
+        {
+          "rel": "rules/transcribe-captions.md",
+          "sha256": "c3324f7dc728cdb8d6a28ff664581b6a7ec2f1bae10727316b2b596d77d3df62"
+        },
+        {
+          "rel": "rules/transitions.md",
+          "sha256": "1b105c06bb968f9ea03678178047da59b82a216e7a879b96d8ec821a8b6dea1e"
+        },
+        {
+          "rel": "rules/trimming.md",
+          "sha256": "9f71fc28200d18a4e75e727cc81506ee30b4e6bf73ca735686dfd55f4bcaee70"
+        }
+      ],
+      "supportSkipped": [
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/animations.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/calculate-metadata.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/charts.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/compositions.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/display-captions.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/fonts.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/gifs.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/images.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/lottie.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/measuring-text.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/timing.md",
+          "reason": "placeholder"
+        },
+        {
+          "sourcePath": "skills/remotion-video-creation/rules/videos.md",
+          "reason": "placeholder"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "repo-scan",
+      "sourcePath": "skills/repo-scan/SKILL.md",
+      "status": "imported",
+      "finalId": "repo-scan",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/repo-scan/SKILL.md",
+      "sha256": "e235c46278bdf844c97e786c32706134c761f2e21fa6b423702653dbe1e80975"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "research-ops",
+      "sourcePath": "skills/research-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "research-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/research-ops/SKILL.md",
+      "sha256": "17c18573e320d2b5601516a80bf4dc06747550b499b222d7b86eb94a3734379d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "returns-reverse-logistics",
+      "sourcePath": "skills/returns-reverse-logistics/SKILL.md",
+      "status": "excluded",
+      "reason": "conditioned-NOTICE",
+      "noticeGroup": "evos"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "roundhouse-x402",
+      "sourcePath": "skills/roundhouse-x402/SKILL.md",
+      "status": "imported",
+      "finalId": "roundhouse-x402",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/roundhouse-x402/SKILL.md",
+      "sha256": "7127f7c9cf76489de1c0eeb1ce88fca5710f84332c19b1f316535fe9233b514e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "rules-distill",
+      "sourcePath": "skills/rules-distill/SKILL.md",
+      "status": "imported",
+      "finalId": "rules-distill",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/rules-distill/SKILL.md",
+      "sha256": "4d7a1c5d5f205d01c5f73309d30b5fbdd38fb734fcad0a6bf28fcd711bcac88a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "rust-patterns",
+      "sourcePath": "skills/rust-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "rust-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/rust-patterns/SKILL.md",
+      "sha256": "269af01c551862a427a39bafc54ed2b806b4b1999aea765b21b205b15af7816d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "rust-testing",
+      "sourcePath": "skills/rust-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "rust-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/rust-testing/SKILL.md",
+      "sha256": "d574a60b80e4c6ca981f21d82c29c3a6ff398695559be7248ed0ab6dc8a7a655"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "safety-guard",
+      "sourcePath": "skills/safety-guard/SKILL.md",
+      "status": "imported",
+      "finalId": "safety-guard",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/safety-guard/SKILL.md",
+      "sha256": "943704886e3dd01b07efd17199e77387782d75e9060628f4614db96abf36ef0f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "santa-method",
+      "sourcePath": "skills/santa-method/SKILL.md",
+      "status": "imported",
+      "finalId": "santa-method",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/santa-method/SKILL.md",
+      "sha256": "0a6a0555a4081168f930afb6c2f7c00d5247628c2d7ac9b105764d56c5bacc1a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "scientific-db-openalex-database",
+      "sourcePath": "skills/scientific-db-openalex-database/SKILL.md",
+      "status": "imported",
+      "finalId": "scientific-db-openalex-database",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/scientific-db-openalex-database/SKILL.md",
+      "sha256": "a42dbbba745bd4191559f1f315c99a6e4324e504bc4a344fca21b01469f90810"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "scientific-db-pubmed-database",
+      "sourcePath": "skills/scientific-db-pubmed-database/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/scientific-db-pubmed-database/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "scientific-db-uspto-database",
+      "sourcePath": "skills/scientific-db-uspto-database/SKILL.md",
+      "status": "imported",
+      "finalId": "scientific-db-uspto-database",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/scientific-db-uspto-database/SKILL.md",
+      "sha256": "1b3aa50729d3e8c9b569a5f61778faf09ccb60b129e81f929eecc91ae0895fbe"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "scientific-pkg-gget",
+      "sourcePath": "skills/scientific-pkg-gget/SKILL.md",
+      "status": "imported",
+      "finalId": "scientific-pkg-gget",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/scientific-pkg-gget/SKILL.md",
+      "sha256": "8b13a6028617ad9ae14d74d78de71f0ec26d55e0da3b3a3b79ffc35fb0e3c555"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "scientific-thinking-literature-review",
+      "sourcePath": "skills/scientific-thinking-literature-review/SKILL.md",
+      "status": "imported",
+      "finalId": "scientific-thinking-literature-review",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/scientific-thinking-literature-review/SKILL.md",
+      "sha256": "1109237fdf69af10eafe2d6834e9c7504ed74c52ed0201c74a6c4ab84c981927"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "scientific-thinking-scholar-evaluation",
+      "sourcePath": "skills/scientific-thinking-scholar-evaluation/SKILL.md",
+      "status": "imported",
+      "finalId": "scientific-thinking-scholar-evaluation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/scientific-thinking-scholar-evaluation/SKILL.md",
+      "sha256": "752668b18dff184c37d2f8e713e49fd349a391df1def8e3d80f14cbaf6ab4e78"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "search-first",
+      "sourcePath": "skills/search-first/SKILL.md",
+      "status": "imported",
+      "finalId": "search-first",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/search-first/SKILL.md",
+      "sha256": "fb01f198c11cfc2c1ecd6e6c973fae119858df782cc6383f2468fc0ebdbdd973"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "security-bounty-hunter",
+      "sourcePath": "skills/security-bounty-hunter/SKILL.md",
+      "status": "imported",
+      "finalId": "security-bounty-hunter",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/security-bounty-hunter/SKILL.md",
+      "sha256": "3ea5625438c3f41e37f68600bffc1d23abc9fb005dbd29c434c60886b0c121d5"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "security-review",
+      "sourcePath": "skills/security-review/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "clean }} />'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "security-scan",
+      "sourcePath": "skills/security-scan/SKILL.md",
+      "status": "imported",
+      "finalId": "security-scan",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/security-scan/SKILL.md",
+      "sha256": "f6abfd22035519836c7b5f8ac3508ed802668e00dacc88fc2fabdce53577e653"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "seo",
+      "sourcePath": "skills/seo/SKILL.md",
+      "status": "imported",
+      "finalId": "seo",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/seo/SKILL.md",
+      "sha256": "3c7d24d9a335fe3f4a7a37ef3dfdb01695a323b10e73a8fe3a253bd4eeb0b43e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "short-video-distribution",
+      "sourcePath": "skills/short-video-distribution/SKILL.md",
+      "status": "imported",
+      "finalId": "short-video-distribution",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/short-video-distribution/SKILL.md",
+      "sha256": "fd8a6102cd133fb9931cf78108d24b80a4a0acb810aa553ed461173dba19657d"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "skill-comply",
+      "sourcePath": "skills/skill-comply/SKILL.md",
+      "status": "imported",
+      "finalId": "skill-comply",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/skill-comply/SKILL.md",
+      "sha256": "e260e9b39ac1f91c32c8e073504a1c938b9d8f0cfafcc8dbc9a366dbdec77435",
+      "supportFiles": [
+        {
+          "rel": "fixtures/compliant_trace.jsonl",
+          "sha256": "1b58f5b9797bddaf14b1835652fccff04f822668b74a50e480edd0634bda81a8"
+        },
+        {
+          "rel": "fixtures/noncompliant_trace.jsonl",
+          "sha256": "9c3d2564bd32b126cccfd119df55c55f885aeb6ac91fd854d68597eb21d7a432"
+        },
+        {
+          "rel": "fixtures/tdd_spec.yaml",
+          "sha256": "0bd9ce7e26fef1274240f97a6d86ee3398638e93f29077aa695c98d4095b863a"
+        },
+        {
+          "rel": "prompts/classifier.md",
+          "sha256": "8374ccb93bbb7908b7bb0d41223f8c5c38347c7421014bec3d7d534a71d5842e"
+        },
+        {
+          "rel": "prompts/scenario_generator.md",
+          "sha256": "c4a6e0405eeae89e30f8f3bcfe9f48d4da60807d2b1f3de4b7c2fee4aa906896"
+        },
+        {
+          "rel": "prompts/spec_generator.md",
+          "sha256": "dd702f91352cde35e394419a307a6498cad369e934c1babb0a4b22e669156c74"
+        },
+        {
+          "rel": "pyproject.toml",
+          "sha256": "df59c2204d2873c542deb60cecba3add4c9485e1701f4c586e4f7ef92b77655c"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "skill-host-compat",
+      "sourcePath": "skills/skill-host-compat/SKILL.md",
+      "status": "imported",
+      "finalId": "skill-host-compat",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/skill-host-compat/SKILL.md",
+      "sha256": "f6f7a65f1a039500386e6f2d099e1959188c553b179b9160ba721a64bc9fdb9b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "skill-scout",
+      "sourcePath": "skills/skill-scout/SKILL.md",
+      "status": "imported",
+      "finalId": "skill-scout",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/skill-scout/SKILL.md",
+      "sha256": "3faafccb1cde50209b5b90ebfd2348a7da7704b7feca67ff08ad04060fa39e0e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "skill-stocktake",
+      "sourcePath": "skills/skill-stocktake/SKILL.md",
+      "status": "imported",
+      "finalId": "skill-stocktake",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/skill-stocktake/SKILL.md",
+      "sha256": "12eab95c2e1e8047944a3324f152308fd22956305db8ea387ec0f037518b8fbe"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "social-graph-ranker",
+      "sourcePath": "skills/social-graph-ranker/SKILL.md",
+      "status": "imported",
+      "finalId": "social-graph-ranker",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/social-graph-ranker/SKILL.md",
+      "sha256": "9e608ee083ba623c08a744af25a7d971e6e91dae19eec6f19573cfb92c90c033"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "social-publisher",
+      "sourcePath": "skills/social-publisher/SKILL.md",
+      "status": "imported",
+      "finalId": "social-publisher",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/social-publisher/SKILL.md",
+      "sha256": "45108a1ff92ffb419d050ad19f89416865f64dfad2dc7b8ee9ea655dbf60258b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "springboot-patterns",
+      "sourcePath": "skills/springboot-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "springboot-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/springboot-patterns/SKILL.md",
+      "sha256": "099c5d39126e63575d0b3c4a231884d75b30b4f41efd8b9f2d79859457cbd570"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "springboot-security",
+      "sourcePath": "skills/springboot-security/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/springboot-security/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "springboot-tdd",
+      "sourcePath": "skills/springboot-tdd/SKILL.md",
+      "status": "imported",
+      "finalId": "springboot-tdd",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/springboot-tdd/SKILL.md",
+      "sha256": "f0696338cd733bc2a91ebdeea260d284634445d82af321cb009fa4a80d0c3ad7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "springboot-verification",
+      "sourcePath": "skills/springboot-verification/SKILL.md",
+      "status": "imported",
+      "finalId": "springboot-verification",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/springboot-verification/SKILL.md",
+      "sha256": "95a5fefe52acbd6fac03c612d2276aabf56aa97cb3d59c41e6f2bed534e9b1a9"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "story-lifecycle",
+      "sourcePath": "skills/story-lifecycle/SKILL.md",
+      "status": "imported",
+      "finalId": "story-lifecycle",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/story-lifecycle/SKILL.md",
+      "sha256": "193a1149ffbcec3a99adb0eb84ab11e0231f61806ac9bd472cddeceb4bba3403"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "strategic-compact",
+      "sourcePath": "skills/strategic-compact/SKILL.md",
+      "status": "imported",
+      "finalId": "strategic-compact",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/strategic-compact/SKILL.md",
+      "sha256": "1cca6e5dccd31da2c3ecd1324ae0d1e0c29f88dbadebb528269e3d1fd5937bb3"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "swift-actor-persistence",
+      "sourcePath": "skills/swift-actor-persistence/SKILL.md",
+      "status": "imported",
+      "finalId": "swift-actor-persistence",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/swift-actor-persistence/SKILL.md",
+      "sha256": "2251902d7039d6ca2cbd9580ab1781cce17924cc99bf0265ef2380ea647c8343"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "swift-concurrency-6-2",
+      "sourcePath": "skills/swift-concurrency-6-2/SKILL.md",
+      "status": "imported",
+      "finalId": "swift-concurrency-6-2",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/swift-concurrency-6-2/SKILL.md",
+      "sha256": "00aed6a804ff7dc9b37d119cdb115d0869643dd84caf3c01d7f058398ab1955a"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "swift-protocol-di-testing",
+      "sourcePath": "skills/swift-protocol-di-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "swift-protocol-di-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/swift-protocol-di-testing/SKILL.md",
+      "sha256": "8cf35db8c4d916612e270118905a255a3d1415aa97ba1ceec55d4154940f3947"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "swiftui-patterns",
+      "sourcePath": "skills/swiftui-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "swiftui-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/swiftui-patterns/SKILL.md",
+      "sha256": "79e3c8b5b7c38fa04778b1084cddc2f8db5f671e682b0e9c1d5bd2f95800f690"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "taste",
+      "sourcePath": "skills/taste/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "\"scree'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "taste-application",
+      "sourcePath": "skills/taste-application/SKILL.md",
+      "status": "imported",
+      "finalId": "taste-application",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/taste-application/SKILL.md",
+      "sha256": "8ca34fd20fe08c4e7f214052bb2d59293487c5b2c769efc955559f0998f83e2c",
+      "supportFiles": [
+        {
+          "rel": "SOURCE.md",
+          "sha256": "9fff1b35e4e191973af3b606929e2e10cd2b21d88ffd433b88d6d52726217608"
+        },
+        {
+          "rel": "scripts/.gitignore",
+          "sha256": "12f2522494d1cf04cae13ba51336f3fa772264dba97a559a5a2695942cdb96cf"
+        },
+        {
+          "rel": "scripts/HANDOFF-TEMPLATE.md",
+          "sha256": "dd3eb86bd8d05ff93e0fef1610f1ce9befd127036aa0283ba8413e0dba95a281"
+        },
+        {
+          "rel": "scripts/LICENSE",
+          "sha256": "326146379f01bb137c0a5d3c54770c1aa31076705c8b88a7f6b26a460f6221b2"
+        },
+        {
+          "rel": "scripts/pyproject.toml",
+          "sha256": "23c07587d9b7939eee97d44dc4e9ca4648f68e2b597516ed76cd7e01a9a31430"
+        },
+        {
+          "rel": "scripts/requirements-live.txt",
+          "sha256": "0b799301bdada3bb7f55f486d7d64dc2aad70af45d4eb2051d2db95608d6e216"
+        },
+        {
+          "rel": "scripts/requirements.txt",
+          "sha256": "d7176637dc3e9469019016f05df36e4c8cebf3a452b0ef2f74a377f707a31c11"
+        },
+        {
+          "rel": "scripts/tasteforge/README.md",
+          "sha256": "6e6d74188157f5d565715bbd7d839fb7540e2da7984b83f56878f45bbf71006e"
+        },
+        {
+          "rel": "scripts/tasteforge/fixtures/flashethereal/cadence.json",
+          "sha256": "91cf9f25a2ce925f4cd02652ae7be33d35c5c7044e5b8ac5e91e07dfc1bb53cf"
+        },
+        {
+          "rel": "scripts/tasteforge/fixtures/flashethereal/flashethereal-cut.edl",
+          "sha256": "bbcb8611f44b2c08491e2049a514ad010cda102d53cf517f8e43036b78afd97e"
+        },
+        {
+          "rel": "scripts/tasteforge/fixtures/flashethereal/grade.json",
+          "sha256": "3b2910582819336d07064ed731bce9a5b084ca31ea4fee9455b19c9e7adcdded"
+        },
+        {
+          "rel": "scripts/tasteforge/fixtures/flashethereal/grounding.txt",
+          "sha256": "f9ebb71974b3aab439441d0b7e5efc945a60fec0377de215a5239f5835f1955d"
+        },
+        {
+          "rel": "scripts/tasteforge/fixtures/flashethereal/pack.json",
+          "sha256": "4e1fddb4d89905e03ae6722901625a5b1fbe220d0906ae9dfd67f84ce2a27b8f"
+        },
+        {
+          "rel": "scripts/tasteforge/fixtures/flashethereal/spec.json",
+          "sha256": "0cfbc0236d400675f154d784642a3a66c919a994cedbb74feca995e65cf2b293"
+        },
+        {
+          "rel": "workflows/README.md",
+          "sha256": "1c1c7d4fb67c224695ab6d4c88a4defaaf419cb96bee72e3a3b645a348189d8a"
+        },
+        {
+          "rel": "workflows/taste-apply-motion.json",
+          "sha256": "577e2005e651ce02c8f3839605a8d9460241beff6bc7996e070e3e9d6f1c4a45"
+        },
+        {
+          "rel": "workflows/taste-apply.json",
+          "sha256": "a471a621bc456effae8f31fd567720620280536fcf42dffe49e493a221177847"
+        },
+        {
+          "rel": "workflows/taste-distill.json",
+          "sha256": "58c3abb1839211f70f454ad7b0df6100bfaf5208e21d850240c7156715562db9"
+        },
+        {
+          "rel": "workflows/taste-prop3d.json",
+          "sha256": "ef16a86801696a9212ce2208d73d574712c3dda7ac64a574f56184f126930cd0"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "taste-distillation",
+      "sourcePath": "skills/taste-distillation/SKILL.md",
+      "status": "imported",
+      "finalId": "taste-distillation",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/taste-distillation/SKILL.md",
+      "sha256": "26c9ee313d6516740a56bf1d860eb0651eb45eaaf29fe66d6ba69cbc5c7532b0",
+      "supportFiles": [
+        {
+          "rel": "scripts/requirements-live.txt",
+          "sha256": "0b54b9df6f4da4e0c5bd0b2eebdd0123972d826e59a4c30c7c66ddea9dc63f9a"
+        },
+        {
+          "rel": "scripts/requirements.txt",
+          "sha256": "269eed88dc45309ca8ff64fc0dd7f454601ad5eb8a0971b0d1ba47c10bebd345"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "tasteforge-video",
+      "sourcePath": "skills/tasteforge-video/SKILL.md",
+      "status": "imported",
+      "finalId": "tasteforge-video",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/tasteforge-video/SKILL.md",
+      "sha256": "3aa9b73dfbc0106a57a4f181a50b3366d43ed0cc90e53497755f647cdc64760b"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "tdd-workflow",
+      "sourcePath": "skills/tdd-workflow/SKILL.md",
+      "status": "imported",
+      "finalId": "tdd-workflow",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/tdd-workflow/SKILL.md",
+      "sha256": "da10511cd4fc1b535c4f67320901b5ff7891211863facd6d660d3ecdfff8331c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "team-agent-orchestration",
+      "sourcePath": "skills/team-agent-orchestration/SKILL.md",
+      "status": "imported",
+      "finalId": "team-agent-orchestration",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/team-agent-orchestration/SKILL.md",
+      "sha256": "d3f1b61fdafe16ab4298bcdf634b7760a3f0260c9f877238e33acb9ae9c502af"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "team-builder",
+      "sourcePath": "skills/team-builder/SKILL.md",
+      "status": "imported",
+      "finalId": "team-builder",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/team-builder/SKILL.md",
+      "sha256": "655b0c2dcc1ebd9fff9c4b5e4cbdb0738c808c0eb1ef4ee4f97fa9c8bcd5a4b7"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "terminal-opener",
+      "sourcePath": "skills/terminal-opener/SKILL.md",
+      "status": "imported",
+      "finalId": "terminal-opener",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/terminal-opener/SKILL.md",
+      "sha256": "f3d46c9a865a953ce92795bbba360d6108be60dc5d1c5778f66f76a0b1c830a6",
+      "supportFiles": [
+        {
+          "rel": "agents/openai.yaml",
+          "sha256": "b48803241c40fec74ad08e209217b9ba4dd576643500e350072cb98bbb88da66"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "terminal-ops",
+      "sourcePath": "skills/terminal-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "terminal-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/terminal-ops/SKILL.md",
+      "sha256": "caa0f2fbdd5ed24555553df14013a62a8aad977d69bd104070371cfaa2eb0fe0"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "terraform-patterns",
+      "sourcePath": "skills/terraform-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/terraform-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "test-collaboration",
+      "sourcePath": "skills/test-collaboration/SKILL.md",
+      "status": "imported",
+      "finalId": "test-collaboration",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/test-collaboration/SKILL.md",
+      "sha256": "81fcb74f7fc341e544f0a2be92413f89589bed24c05f7c9aa6f0449c43cea0b3",
+      "supportFiles": [
+        {
+          "rel": "templates/TESTS.example.md",
+          "sha256": "0f8fc6bbffa386f5901055ab86598ae38ef0a9026542a22d0be93b865c5d31a8"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "tinystruct-patterns",
+      "sourcePath": "skills/tinystruct-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/tinystruct-patterns/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "token-budget-advisor",
+      "sourcePath": "skills/token-budget-advisor/SKILL.md",
+      "status": "imported",
+      "finalId": "token-budget-advisor",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/token-budget-advisor/SKILL.md",
+      "sha256": "bec5f72eff86416d89e18654f150994ad9c8e33a22b5079ac442e75167698e8e"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "token-card",
+      "sourcePath": "skills/token-card/SKILL.md",
+      "status": "imported",
+      "finalId": "token-card",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/token-card/SKILL.md",
+      "sha256": "ef211b8d3628ef838456fd1620e126bd1b359a5c489136e0ead96b712f7856d4"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "typescript-patterns",
+      "sourcePath": "skills/typescript-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "typescript-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/typescript-patterns/SKILL.md",
+      "sha256": "1134f811a8896eb692bf00c708ee11634b1a341a5c61ba0f5ce4b0d704b66ed4"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ui-canvas",
+      "sourcePath": "skills/ui-canvas/SKILL.md",
+      "status": "imported",
+      "finalId": "ui-canvas",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ui-canvas/SKILL.md",
+      "sha256": "ff186a758849e94dd3830983e1ff5514e52fbef908b74a1d6e559ca32a91c4ea"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ui-demo",
+      "sourcePath": "skills/ui-demo/SKILL.md",
+      "status": "imported",
+      "finalId": "ui-demo",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/ui-demo/SKILL.md",
+      "sha256": "edf534458ecabd31f99ebf5be0f6d050510fe49719dda7127561495901e1fdb1"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "ui-to-vue",
+      "sourcePath": "skills/ui-to-vue/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-8",
+      "detail": "resources/advanced/skills/ui-to-vue/SKILL.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "uncloud",
+      "sourcePath": "skills/uncloud/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{upstreams 8000}} {'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "unified-memory",
+      "sourcePath": "skills/unified-memory/SKILL.md",
+      "status": "imported",
+      "finalId": "unified-memory",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/unified-memory/SKILL.md",
+      "sha256": "0f721834d22aee01f8233b2b970cca530b3010684bd23f6c2bdf2ee93bb1d0f8"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "unified-notifications-ops",
+      "sourcePath": "skills/unified-notifications-ops/SKILL.md",
+      "status": "imported",
+      "finalId": "unified-notifications-ops",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/unified-notifications-ops/SKILL.md",
+      "sha256": "97b145653594b510413f9ed35f8f1663faac9b21cfc78bd8482b977fd839d41c"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "verification-loop",
+      "sourcePath": "skills/verification-loop/SKILL.md",
+      "status": "imported",
+      "finalId": "verification-loop",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/verification-loop/SKILL.md",
+      "sha256": "99b3d810d362ed0173063d85412655adefdd653a19fc1f6188fb19ed910c2b92"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "video-editing",
+      "sourcePath": "skills/video-editing/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "videodb",
+      "sourcePath": "skills/videodb/SKILL.md",
+      "status": "excluded",
+      "reason": "secret-gate",
+      "tag": "secret-pattern-9",
+      "detail": "resources/advanced/skills/videodb/reference/api-reference.md"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "visa-doc-translate",
+      "sourcePath": "skills/visa-doc-translate/SKILL.md",
+      "status": "imported",
+      "finalId": "visa-doc-translate",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/visa-doc-translate/SKILL.md",
+      "sha256": "0e8a9eb7e6146f600791e01b1637fa9862839fd98ed0df7968883c1b0012d3ea",
+      "supportFiles": [
+        {
+          "rel": "README.md",
+          "sha256": "34c2550bd066d0dbfb976704da8c532f52f7c788b9ecad31f1262754d426e152"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "sourceId": "vite-patterns",
+      "sourcePath": "skills/vite-patterns/SKILL.md",
+      "status": "imported",
+      "finalId": "vite-patterns",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/vite-patterns/SKILL.md",
+      "sha256": "7cf6d83849eedcd794994c2bc185f59695373250f065f43b3892881a536621be"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "vue-patterns",
+      "sourcePath": "skills/vue-patterns/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ error }}</div>'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "web-perimeter-owasp-2025-audit",
+      "sourcePath": "skills/web-perimeter-owasp-2025-audit/SKILL.md",
+      "status": "imported",
+      "finalId": "web-perimeter-owasp-2025-audit",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/web-perimeter-owasp-2025-audit/SKILL.md",
+      "sha256": "5e9b1e4586f2aab69ec75e672ddd141c27e8132cbcd130f6e8db7967685e2f2f"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "windows-desktop-e2e",
+      "sourcePath": "skills/windows-desktop-e2e/SKILL.md",
+      "status": "excluded",
+      "reason": "placeholder",
+      "detail": "'{{ github.workspace }}\\build\\Release\\MyApp.exe'"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "workspace-surface-audit",
+      "sourcePath": "skills/workspace-surface-audit/SKILL.md",
+      "status": "imported",
+      "finalId": "workspace-surface-audit",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/workspace-surface-audit/SKILL.md",
+      "sha256": "11dbdf15e09b60fe878e6f62e4776999d53adf6c74b34d4b53bcb4a1e1538974"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "x-api",
+      "sourcePath": "skills/x-api/SKILL.md",
+      "status": "imported",
+      "finalId": "x-api",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/x-api/SKILL.md",
+      "sha256": "b6f436a14b7ccb0b6dc780d903a7f487fd3a8563d032b68cf9d051ef6d461f48"
+    },
+    {
+      "kind": "skill",
+      "sourceId": "yoruba-localization-testing",
+      "sourcePath": "skills/yoruba-localization-testing/SKILL.md",
+      "status": "imported",
+      "finalId": "yoruba-localization-testing",
+      "tier": "advanced",
+      "manifestPath": "resources/advanced/skills/yoruba-localization-testing/SKILL.md",
+      "sha256": "9899a6d17cbb6b6301d41a6fd8231d1bc073c8b83d65d7391e19b0a33f5aae30"
+    }
+  ]
+}

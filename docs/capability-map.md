@@ -2,8 +2,8 @@
 
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
-referencia: rama `develop`, `scopegrain@0.2.0`, catálogo `168` entradas (`manifest.json`
-v`0.1.33`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+referencia: rama `develop`, `scopegrain@0.2.0`, catálogo `507` entradas (`manifest.json`
+v`0.2.0`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -23,7 +23,7 @@ ejecución).
 | MCP `src/mcp/server.mjs` | 56 tools `scopegrain_*`: 34 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 16 de escritura (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 45 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 3 endpoints admiten PUT solo con el opt-in `--allow-write` o `--allow-config-write` |
 | Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editor de config opt-in, humano |
-| Catálogo `resources/manifest.json` | 168 entradas + 37 aliases | Proyectable al proyecto |
+| Catálogo `resources/manifest.json` | 507 entradas + 37 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
 ---
@@ -347,10 +347,10 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 
 <!-- GENERATED:canonical-resources -->
 Las entradas canónicas del manifest se organizan físicamente por tiers: `core/` = 109,
-`advanced/` = 55 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
-traducciones fuera de ese conteo. Inventario por tipo: 44 skills · 26 rules · 21 commands ·
-15 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **168 entradas** + 37 aliases.
-`manifest.json` v`0.1.33` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`advanced/` = 394 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
+traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 26 rules · 21 commands ·
+82 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entradas** + 37 aliases.
+`manifest.json` v`0.2.0` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que

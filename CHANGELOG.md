@@ -7,6 +7,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Neutral ECC agents and skills import (`f5-agents-skills`)** - the canonical
+  catalog now ships 67 ECC agents and 272 ECC skills converted from the pinned
+  snapshot `affaan-m/ECC` @ `4adeee6732a12d1540f49a4d50a38ce8c97f9a53` under
+  the existing declarative boundary (no executable payload, no execution):
+  `resources/manifest.json` bumps `0.1.33 -> 0.2.0` (507 entries: 109 `core`,
+  394 `advanced`, 4 `experimental`; 37 aliases), with the imported resources
+  in the `advanced` tier so `minimal`/`core` selections stay unchanged.
+  `docs/ecc-agents-skills-inventory.json` reconciles all 72 agents and 328
+  skills with status and exclusion reason (30 secret-gate 616, 26
+  placeholder, 12 conditioned-NOTICE 558, 1 excluded-license 558); the 132
+  declarative support files stay under their skill directory. Imported
+  resources are exposed as native host proposals and validated through the
+  existing pack install/mount path (7 packs, 339 entries mounted in the
+  disposable smoke). `tests/ecc-agents-skills-import.test.mjs` pins inventory,
+  manifest, hashes, declarative/secret boundaries, selection and host
+  availability; imported entries ship in English and the viewer falls back to
+  the canonical English description (catalogEs test scoped to curated
+  entries).
 - **Guided personal onboarding questions (`f4-questions`)** -
   `init --guided --personal` asks eight explained families (roster and
   per-role permissions, model pins, plugins/style, sandbox, skill scoring,

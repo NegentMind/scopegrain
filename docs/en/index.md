@@ -93,6 +93,9 @@ work and recovery when something is left halfway.
   from ECC's root documents, with SHA-pinned provenance, no executable
   content, no other product's rules and a warning against stacking
   installers.
+- [Imported ECC agents and skills](ecc-agents-skills.md) - neutral import of
+  72 agents and 328 skills from the pinned snapshot: inventory of
+  imported/excluded-by-reason, validated packs and per-host availability.
 - [Project MCPs](mcp.md) - own server with profiles, external MCPs declared
   by the owner and diagnostics without auto-installing.
 - [Legacy → current rules](legacy-rules-mapping.md) - mapping of the 14
