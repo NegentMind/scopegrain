@@ -104,6 +104,20 @@ not amount to a security certification.
   verified lock, keeps a backup of the previous file and replaces it via
   exclusive temp + fsync + rename: there is no free-form JSON editor and no
   write route without the opt-in.
+- **Governed write of owner data (opt-in):** with `--allow-data-write` and
+  the same per-startup token, the API can edit ONE field of a closed
+  catalog: the content of `<configDir>/context.md` (owner knowledge), a new
+  note that supersedes an existing one (never a mutation: notes are
+  append-only) and task semantic fields (disposition, priority, backlog and
+  permitted metadata) with revision CAS. `context.md` is never touched
+  automatically: the preview returns the diff and writes nothing, and
+  applying requires the exact digest of the live bytes, a verified lock, a
+  prior backup and exclusive temp + fsync + rename; a linked, non-regular,
+  oversized or non-UTF-8 file fails closed without being rewritten. The
+  note is validated by the same proven store (446 secret scan included) and
+  keeps the superseded note's classification. State/lifecycle, evidence,
+  review, contract, journal, workspace, identity, active rules and any
+  deletion stay outside the catalog and are declared in the response.
 - **Continuity:** plans with validated dependencies, immutable
   artifacts and sessions with CAS and a registered-operations limit.
   These mechanisms do not count calls the host omits to register.

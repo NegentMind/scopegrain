@@ -20,6 +20,30 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   answer fails with `INIT_CONFLICT` instead of rewriting an owner decision.
   Extending the answers schema marks prior resumable init sessions stale, as
   the session contract declares (resuming them stays an explicit opt-in).
+- **Governed project-data editor in the viewer (`f3-project-data-edit`)** -
+  the System view gains a data section that edits only a CLOSED catalog of
+  project data through the local API (`src/core/data-edit.mjs`): the
+  owner's `<configDir>/context.md` (line diff preview, digest CAS,
+  `<paths.state>/data-backups/` backup, verified lock + exclusive temp +
+  fsync + rename; never touched without an explicit owner action), a note
+  correction as a NEW note superseding an existing one (notes stay
+  append-only; the proven note store validates it, tags are preserved),
+  and task semantic fields by id (`disposition`, `priority`, `backlog`,
+  plus the closed `task-meta` keys backlog/priority/severity/type/effort/
+  source/dependsOn/goalIds) through `updateTaskMeta` with revision CAS; a
+  named backlog keeps the shared task-400 creation freeze (now one
+  `src/core/backlog-freeze.mjs` used by the CLI, MCP and this editor).
+  `GET /api/data` serves the catalog with current context.md state and the
+  declared exclusions (state/lifecycle, evidence/verification/review,
+  contract content, steps/notes, structured meta keys, journal, workspace,
+  identity, active rules, deletion and the stores with their own channels).
+  `PUT /api/data` exists only behind the new `view --allow-data-write`
+  opt-in (plus the per-startup write token): `{field, target?, value}`
+  previews and the same body with `expectedDigest` (context.md/note) or
+  `expectedRevision` (task) applies under CAS. The viewer renders one
+  validated form per field with current → proposed preview and an explicit
+  confirmation; without the opt-in every control is disabled and says how
+  to enable it. No free-form JSON editor exists.
 
 - **Governed project-config editor in the viewer (`f3-project-settings`)** -
   the System view gains a configuration section that edits only a CLOSED

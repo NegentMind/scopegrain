@@ -137,6 +137,18 @@ describe('SystemView malformed surfacing', () => {
 
   it('degrades only the VantDB section when its endpoint fails (BC-VD-001)', async () => {
     vi.spyOn(api, 'vantadb').mockRejectedValue(new Error('vantadb down'));
+    // The data editor shares this view: keep its stores resolved so the only
+    // degraded section under test is VantaDB.
+    vi.spyOn(api, 'notes').mockResolvedValue({
+      notes: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [], malformed: [], truncated: false, scanTruncated: false,
+    });
+    vi.spyOn(api, 'data').mockResolvedValue({
+      data: { writable: false, fields: [], excluded: [] },
+    });
+    vi.spyOn(api, 'writeToken').mockResolvedValue({ writeToken: 'test-token' });
     vi.spyOn(api, 'workflow').mockResolvedValue({
       workflow: {
         schemaVersion: 1,

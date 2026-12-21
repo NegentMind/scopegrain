@@ -5,11 +5,14 @@
 // - node:http only, no dependencies, no auth beyond the loopback bind. It
 //   is a local convenience for the viewer, never a production host: do
 //   not expose the port.
-// - Read-only by default. Two bounded, CAS-checked document writes exist only
+// - Read-only by default. Three bounded, CAS-checked writes exist only
 //   behind explicit opt-ins: PUT /api/catalog/:kind/:id (a catalog document
-//   edit) with `allowWrite: true` (`view --allow-write`), and PUT /api/config
+//   edit) with `allowWrite: true` (`view --allow-write`), PUT /api/config
 //   (a governed project-config field edit from a closed catalog) with
-//   `allowConfigWrite: true` (`view --allow-config-write`); every other
+//   `allowConfigWrite: true` (`view --allow-config-write`), and PUT /api/data
+//   (a governed project-data edit from a closed catalog: owner context.md,
+//   superseding notes, task semantic fields) with `allowDataWrite: true`
+//   (`view --allow-data-write`); every other
 //   method stays 405. When writes are enabled the PUT also requires the
 //   per-startup write token in the
 //   `X-Scopegrain-Write-Token` header (BAJA-1, audit 425): a random token
@@ -161,6 +164,10 @@ export const ROUTES = [
     handler: (q) => q.config(),
     put: (q, _url, _p, body) => q.configWrite(body),
     writeOptIn: 'allowConfigWrite' },
+  { pattern: ['api', 'data'], query: [],
+    handler: (q) => q.data(),
+    put: (q, _url, _p, body) => q.dataWrite(body),
+    writeOptIn: 'allowDataWrite' },
   { pattern: ['api', 'workspace'], query: [],
     handler: (q) => q.workspace() },
   { pattern: ['api', 'tasks'], query: ['limit', 'offset', 'order'],
@@ -296,8 +303,12 @@ function statusFor(code) {
   if (typeof code !== 'string') return 500;
   if (code === 'NOT_FOUND' || code.endsWith('_NOT_FOUND')) return 404;
   if (code === 'SCOPE_DENIED' || code === 'WRITE_DISABLED') return 403;
-  if (code === 'WORKSPACE_STALE' || code.endsWith('_CONFLICT')) return 409;
+  if (code === 'WORKSPACE_STALE' || code === 'REVISION_MISMATCH'
+      || code === 'BACKLOG_CREATION_FROZEN' || code.endsWith('_CONFLICT')) {
+    return 409;
+  }
   if (code.startsWith('INVALID') || code.startsWith('UNKNOWN_')
+      || code.startsWith('SECRET_')
       || code === 'PATH_OVERLAP' || code === 'PATH_COLLISION'
       || code === 'RESERVED_PATH' || code === 'OUTSIDE_ROOT') {
     return 400;
@@ -417,15 +428,29 @@ export function createApiHandler(options) {
     config: options.config });
   const allowWrite = options.allowWrite === true;
   const allowConfigWrite = options.allowConfigWrite === true;
-  const writeToken = resolveWriteToken(options, allowWrite || allowConfigWrite);
-  const queries = createApiQueries(ctx, { allowWrite, allowConfigWrite, writeToken,
+  const allowDataWrite = options.allowDataWrite === true;
+  const writeToken = resolveWriteToken(options,
+    allowWrite || allowConfigWrite || allowDataWrite);
+  // One opt-in descriptor per write route: which flag enables it and whether
+  // this server was started with it (`writeOptIn` defaults to allowWrite,
+  // the catalog channel).
+  const optIns = {
+    allowWrite: { enabled: allowWrite, flag: '--allow-write' },
+    allowConfigWrite: { enabled: allowConfigWrite,
+      flag: '--allow-config-write' },
+    allowDataWrite: { enabled: allowDataWrite, flag: '--allow-data-write' },
+  };
+  const optInFor = (route) => optIns[route.writeOptIn ?? 'allowWrite'];
+  const queries = createApiQueries(ctx, {
+    allowWrite, allowConfigWrite, allowDataWrite, writeToken,
     reloadMode: options.reloadMode ?? 'manual',
     // Surface catalog ({cli, mcp} name lists) assembled by the CLI: core
     // must not import the CLI/MCP, so /api/metrics only mirrors
     // `metrics --usage` when the server process received it.
     surfaceCatalog: options.surfaceCatalog,
     // Read-only GitHub status reader (f1-pr-issues): injectable for tests.
-    repoStatusImpl: options.repoStatusImpl });
+    repoStatusImpl: options.repoStatusImpl,
+  });
   return async function apiHandler(req, res) {
     try {
       if (!requestOriginAllowed(req)) {
@@ -481,16 +506,14 @@ export function createApiHandler(options) {
         // structured 403 rather than the generic 405 so the caller can
         // tell "disabled capability" from "no such method". Each route
         // names its own opt-in (`writeOptIn`); the catalog channel uses
-        // --allow-write, the config channel --allow-config-write.
-        const optInFlag = matched.route.writeOptIn === 'allowConfigWrite'
-          ? '--allow-config-write' : '--allow-write';
-        const optIn = matched.route.writeOptIn === 'allowConfigWrite'
-          ? allowConfigWrite : allowWrite;
-        if (!optIn) {
+        // --allow-write, the config channel --allow-config-write and the
+        // data channel --allow-data-write.
+        const optIn = optInFor(matched.route);
+        if (!optIn.enabled) {
           req.resume();
           sendError(res, 403, 'WRITE_DISABLED',
             'this API was started without the write opt-in '
-            + `(view ${optInFlag})`);
+            + `(view ${optIn.flag})`);
           return;
         }
         // BAJA-1: the loopback Origin guard above accepts any loopback
@@ -558,15 +581,13 @@ export function createApiHandler(options) {
       // sane. Unknown methods on known routes get the same treatment.
       if (req.method !== 'GET') {
         req.resume();
-        const putEnabled = matched.route.put
-          && (matched.route.writeOptIn === 'allowConfigWrite'
-            ? allowConfigWrite : allowWrite);
-        const putFlag = matched.route.writeOptIn === 'allowConfigWrite'
-          ? '--allow-config-write' : '--allow-write';
-        res.setHeader('Allow', putEnabled ? 'GET, PUT' : 'GET');
+        const putOptIn = matched.route.put
+          ? optInFor(matched.route) : null;
+        res.setHeader('Allow',
+          putOptIn?.enabled ? 'GET, PUT' : 'GET');
         sendError(res, 405, 'METHOD_NOT_ALLOWED',
           'only GET is supported on this endpoint'
-          + (matched.route.put ? ` (PUT requires ${putFlag})` : ''));
+          + (putOptIn ? ` (PUT requires ${putOptIn.flag})` : ''));
         return;
       }
       req.resume();
@@ -605,7 +626,8 @@ export function createApiServer(options = {}) {
   const writeToken = resolveWriteToken(
     resolvedOptions,
     resolvedOptions.allowWrite === true
-      || resolvedOptions.allowConfigWrite === true);
+      || resolvedOptions.allowConfigWrite === true
+      || resolvedOptions.allowDataWrite === true);
   if (writeToken !== null) resolvedOptions.writeToken = writeToken;
   const handler = createApiHandler(resolvedOptions);
   const server = http.createServer(handler);

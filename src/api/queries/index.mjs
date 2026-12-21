@@ -56,6 +56,9 @@ import { loadPolicy } from '../../core/policy.mjs';
 import {
   applyConfigEdit, configEditCatalog, prepareConfigEdit,
 } from '../../core/config-edit.mjs';
+import {
+  applyDataEdit, dataEditCatalog, prepareDataEdit,
+} from '../../core/data-edit.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics } from '../../core/metrics.mjs';
 import { surfaceUsageReport } from '../../core/surface-usage.mjs';
@@ -495,19 +498,24 @@ function captureStatus(e) {
 // The API facade holds one resolved context and, when the project is
 // enrolled, one all-areas binding - the same grants the local CLI uses.
 // `options.allowWrite` opts the instance into the bounded catalog-doc
-// mutation channel (PUT /api/catalog/:kind/:id) and
+// mutation channel (PUT /api/catalog/:kind/:id),
 // `options.allowConfigWrite` into the governed project-config editor
-// (PUT /api/config); without them the facade is strictly read-only.
+// (PUT /api/config) and `options.allowDataWrite` into the governed
+// project-data editor (PUT /api/data); without them the facade is strictly
+// read-only.
 export function createApiQueries(ctx, options = {}) {
   const allowWrite = options.allowWrite === true;
   // Config writes are a SEPARATE opt-in (view --allow-config-write): the
   // bounded project-config edit route exists only when the server was
   // created with it, exactly like the catalog channel above.
   const allowConfigWrite = options.allowConfigWrite === true;
+  // Data writes are their own opt-in too (view --allow-data-write): the
+  // governed context.md/note/task-field editor route exists only then.
+  const allowDataWrite = options.allowDataWrite === true;
   // Per-startup write token (BAJA-1), minted by the server layer and
   // handed out same-origin at GET /api/write-token; null when writes
   // are disabled.
-  const writeToken = (allowWrite || allowConfigWrite)
+  const writeToken = (allowWrite || allowConfigWrite || allowDataWrite)
     && typeof options.writeToken === 'string'
     && options.writeToken !== '' ? options.writeToken : null;
   // Surface catalog ({cli, mcp} name lists) handed over by the CLI layer
@@ -2032,9 +2040,10 @@ export function createApiQueries(ctx, options = {}) {
   // write opt-in is on; without it this is the same typed refusal the
   // PUT itself answers.
   function writeTokenHandout() {
-    if (!allowWrite && !allowConfigWrite) {
+    if (!allowWrite && !allowConfigWrite && !allowDataWrite) {
       throw err('WRITE_DISABLED',
-        'writes require an opt-in (--allow-write or --allow-config-write)');
+        'writes require an opt-in (--allow-write, --allow-config-write or '
+        + '--allow-data-write)');
     }
     return { writeToken };
   }
@@ -2215,6 +2224,57 @@ export function createApiQueries(ctx, options = {}) {
     return applyConfigEdit(ctx, {
       field: body.field, value: body.value,
       expectedDigest: body.expectedDigest,
+    });
+  }
+
+  // Governed manual data editing (f3-project-data-edit). Same one-PUT shape
+  // as the config editor: a CLOSED body {field, target?, value} previews
+  // (dry run) and the same body plus ONE CAS token applies -
+  // expectedDigest for context.md/the superseding note, expectedRevision for
+  // task fields. The catalog, per-field validators and mechanisms live in
+  // core/data-edit.mjs; this facade only bounds the envelope and gates the
+  // opt-in.
+  const DATA_WRITE_KEYS = new Set(
+    ['field', 'target', 'value', 'expectedDigest', 'expectedRevision']);
+
+  function dataState() {
+    return { data: { ...dataEditCatalog(ctx), writable: allowDataWrite } };
+  }
+
+  function dataWrite(body) {
+    if (!allowDataWrite) {
+      throw err('WRITE_DISABLED',
+        'data writes require the opt-in (view --allow-data-write)');
+    }
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      throw err('INVALID_BODY', 'data write requires a JSON object');
+    }
+    for (const key of Object.keys(body)) {
+      if (!DATA_WRITE_KEYS.has(key)) {
+        throw err('INVALID_BODY', `data write has unknown key '${key}'`);
+      }
+    }
+    if (!Object.hasOwn(body, 'field') || !Object.hasOwn(body, 'value')) {
+      throw err('INVALID_BODY', 'data write requires field and value');
+    }
+    if (body.expectedDigest !== undefined
+        && body.expectedRevision !== undefined) {
+      throw err('INVALID_BODY',
+        'data write takes one CAS token: expectedDigest or expectedRevision');
+    }
+    if (body.expectedDigest === undefined
+        && body.expectedRevision === undefined) {
+      return {
+        ...prepareDataEdit(ctx, {
+          field: body.field, target: body.target, value: body.value,
+        }),
+        writable: true,
+      };
+    }
+    return applyDataEdit(ctx, {
+      field: body.field, target: body.target, value: body.value,
+      expectedDigest: body.expectedDigest,
+      expectedRevision: body.expectedRevision,
     });
   }
 
@@ -2511,6 +2571,7 @@ export function createApiQueries(ctx, options = {}) {
     report,
     sessions, session, approvals, approval, catalog, catalogDoc,
     catalogDocWrite, config: configState, configWrite,
+    data: dataState, dataWrite,
     writeToken: writeTokenHandout, verifyCommands,
     vantadb, workflow, checklists, constitution, activeTask,
     graphFiles, rulesIndex, linkSuggestions, repo,

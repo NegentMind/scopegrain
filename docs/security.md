@@ -102,6 +102,21 @@ alcance probado y las limitaciones se registran en
   respaldo previo y reemplaza el fichero con temporal exclusivo + fsync +
   rename: no existe un editor de JSON libre ni una ruta de escritura sin
   opt-in.
+- **Escritura gobernada de datos del owner (opt-in):** con
+  `--allow-data-write` y el mismo token por arranque, la API puede editar
+  UN campo de un catalogo cerrado: el contenido de `<configDir>/context.md`
+  (conocimiento del owner), una nota nueva que suplanta a otra existente
+  (nunca una mutacion: las notas son solo-añadir) y campos semanticos de
+  tarea (disposicion, prioridad, backlog y metadatos permitidos) con CAS de
+  revision. `context.md` jamas se toca de forma automatica: la vista previa
+  devuelve el diff y no escribe, y aplicar exige el digest exacto de los
+  bytes vivos, un lock verificado, respaldo previo y temporal exclusivo +
+  fsync + rename; un fichero enlazado, no regular, sobredimensionado o no
+  UTF-8 falla cerrado sin reescribirse. La nota se valida con el mismo store
+  probado (escaneo de secretos 446 incluido) y conserva la clasificacion de
+  la suplantada. Estado/ciclo de vida, evidencia, revision, contrato,
+  journal, workspace, identidad, reglas activas y cualquier borrado quedan
+  fuera del catalogo y declarados en la respuesta.
 - **Continuidad:** planes con dependencias validadas, artefactos inmutables
   y sesiones con CAS y limite de operaciones registradas. Estos mecanismos
   no cuentan llamadas que el anfitrion omita registrar.

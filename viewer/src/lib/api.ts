@@ -1,7 +1,9 @@
 // Typed client for the Scopegrain JSON API (src/api/server.mjs):
 // the viewer is read-only except for the governed project-config editor
 // (PUT /api/config, only when the server was started with
-// --allow-config-write); the catalog PUT is not used here.
+// --allow-config-write) and the governed project-data editor
+// (PUT /api/data, only with --allow-data-write); the catalog PUT is not
+// used here.
 // Every payload shape mirrors the endpoint contract; error bodies are
 // {error:{code,message}} and surface as ApiError instances.
 
@@ -1452,6 +1454,44 @@ export const api = {
       },
       body: JSON.stringify({ field, value, expectedDigest }),
     }),
+  // Governed project-data editor (f3-project-data-edit): the same closed
+  // body, preview-then-CAS shape. The CAS token is expectedDigest
+  // (context.md, superseding note) or expectedRevision (task fields);
+  // `target` names the note/task the field applies to.
+  data: () => request<DataResponse>('/api/data'),
+  dataPreview: (
+    field: string,
+    value: unknown,
+    writeToken: string,
+    target?: string,
+  ) =>
+    request<DataEditPreview>('/api/data', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': writeToken,
+      },
+      body: JSON.stringify({
+        field, ...(target === undefined ? {} : { target }), value,
+      }),
+    }),
+  dataApply: (
+    field: string,
+    value: unknown,
+    cas: { expectedDigest?: string | null; expectedRevision?: number },
+    writeToken: string,
+    target?: string,
+  ) =>
+    request<DataEditApplied>('/api/data', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': writeToken,
+      },
+      body: JSON.stringify({
+        field, ...(target === undefined ? {} : { target }), value, ...cas,
+      }),
+    }),
   writeToken: () => request<WriteTokenResponse>('/api/write-token'),
   verify: () => request<VerifyResponse>('/api/verify'),
   vantadb: () => request<VantaDBResponse>('/api/vantadb'),
@@ -1789,3 +1829,93 @@ export interface ConfigEditApplied {
 }
 
 export interface WriteTokenResponse { writeToken: string }
+
+// --- Governed project-data editor (f3-project-data-edit) -----------------
+export type DataFieldKind =
+  'text' | 'note' | 'disposition' | 'enum' | 'object';
+export type DataTargetKind = 'none' | 'note-id' | 'task-id';
+export type DataMechanism = 'digest' | 'revision';
+export interface DataMetaKey {
+  id: string;
+  kind: 'text' | 'enum' | 'list';
+  options?: string[];
+  nullable?: boolean;
+}
+export interface DataField {
+  id: string;
+  target: DataTargetKind;
+  mechanism: DataMechanism;
+  kind: DataFieldKind;
+  options?: string[];
+  nullable?: boolean;
+  keys?: DataMetaKey[];
+  // context-md only: where the owner file lives and its current bytes.
+  path?: string;
+  maxBytes?: number;
+  current?: {
+    exists: boolean;
+    bytes: number;
+    digest: string | null;
+    content: string;
+  };
+}
+export interface DataExcluded {
+  id: string;
+  reason: string;
+}
+export interface DataResponse {
+  data: {
+    writable: boolean;
+    fields: DataField[];
+    excluded: DataExcluded[];
+  };
+}
+export interface DataDiffLine {
+  op: 'context' | 'del' | 'add';
+  text: string;
+}
+export interface DataEditPreview {
+  mode: 'dry-run';
+  field: string;
+  target?: string;
+  mechanism: DataMechanism;
+  changed: boolean;
+  writable?: boolean;
+  // digest mechanism
+  digest?: string | null;
+  current?: unknown;
+  proposed?: unknown;
+  diff?: DataDiffLine[];
+  diffTruncated?: boolean;
+  path?: string;
+  exists?: boolean;
+  bytes?: { current: number; proposed: number };
+  maxBytes?: number;
+  // revision mechanism
+  revision?: number;
+  nextRevision?: number;
+}
+export interface DataEditApplied {
+  mode: 'applied';
+  field: string;
+  target?: string;
+  mechanism?: DataMechanism;
+  changed: boolean;
+  previous?: unknown;
+  current?: unknown;
+  digest?: string | null;
+  backup?: string | null;
+  revision?: number;
+  supersedes?: string;
+  note?: {
+    id: string; title: string; tags: string[]; createdAt: string;
+    sourceRel: string;
+  };
+  ownershipConfirmed?: boolean;
+  task?: {
+    id: string;
+    revision: number;
+    state: string;
+    values: Record<string, unknown>;
+  };
+}

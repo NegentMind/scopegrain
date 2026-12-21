@@ -79,6 +79,16 @@ const TASK_EXECUTION_TYPES = new Set(['atomic', 'delegated', 'hitl']);
 const TASK_FALLBACK_ON_FAIL = new Set(['stall', 'abandon', 'needs-human']);
 const TASK_CONTEXT_INHERITANCE = new Set(['isolated', 'summary', 'full']);
 const TASK_MODEL_TIERS = new Set(['fast', 'standard', 'reasoning']);
+// The semantic enums a governed editor may offer (viewer data editor): the
+// SAME sets the stored-record validators enforce, exported read-only so the
+// closed catalog never duplicates them.
+export const TASK_EDIT_ENUMS = Object.freeze({
+  disposition: Object.freeze([...TASK_DISPOSITIONS]),
+  priority: Object.freeze([...TASK_PRIORITIES]),
+  severity: Object.freeze([...TASK_SEVERITIES]),
+  type: Object.freeze([...TASK_TYPES]),
+  effort: Object.freeze([...TASK_EFFORTS]),
+});
 // The enum and its monotonic order live together in classification.mjs;
 // re-exported here because this module is the task-record surface.
 import { DATA_CLASSIFICATIONS } from './classification.mjs';
