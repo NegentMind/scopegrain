@@ -479,7 +479,7 @@ function escapeSignal(signal) {
 
 function stripAcceptanceClause(value) {
   return String(value ?? '')
-    .replace(/\b(?:aceptacion|criterios? de aceptacion|acceptance(?:\s+criteria)?)\s*:.*$/i,
+    .replace(/\b(?:aceptacion|criterios? de aceptacion|acceptance(?:\s+criteria)?)\s*:[\s\S]*$/i,
       '')
     .trim();
 }
@@ -505,7 +505,7 @@ export function resolveTaskAction(task, { action = null } = {}) {
     { text: normalizeActionText(task?.type), weight: 3 },
     { text: normalizeActionText(Array.isArray(task?.scope)
       ? task.scope.join(' ') : ''), weight: 2 },
-    { text: normalizeActionText(stripAcceptanceClause(task?.contract)),
+    { text: stripAcceptanceClause(normalizeActionText(task?.contract)),
       weight: 1 },
   ].filter((f) => f.text !== '').map((f) => ({
     ...f, text: f.text.slice(0, ACTION_TEXT_MAX),

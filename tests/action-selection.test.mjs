@@ -179,6 +179,20 @@ test('resolveTaskAction infers actions deterministically and supports explicit a
   });
   assert.equal(impl.action, 'implement');
   assert.ok(!impl.signals.includes('test'));
+  for (const contract of [
+    'Aceptación: un test que fija el mapeo; ejecutar tests',
+    'Add exporter.\nAcceptance: a test that pins the mapping; run tests\nMore details',
+    'Add exporter.\nAceptación: un test que fija el mapeo\ndetalles finales',
+  ]) {
+    const r = resolveTaskAction({
+      title: 'Export CSV from dashboard',
+      contract,
+      scope: ['src'],
+    });
+    assert.equal(r.action, 'implement',
+      `acceptance clause must not drive the action: ${JSON.stringify(contract)}`);
+    assert.ok(!r.signals.includes('test'));
+  }
   // Deterministic across calls.
   assert.deepEqual(
     resolveTaskAction({ title: 'security audit auth', contract: 'secret' }),
