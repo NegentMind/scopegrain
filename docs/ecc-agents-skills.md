@@ -29,7 +29,8 @@ payload ejecutable (frontera 560(a)).
   forman parte de esta importacion.
 - **Inventario**: `docs/ecc-agents-skills-inventory.json` registra las 400
   piezas con estado (`imported`/`excluded`), razon, ruta de origen, hash
-  sha256 del fichero principal, ficheros de soporte y omisiones. La suite
+  sha256 del fichero principal renderizado y de la fuente de snapshot
+  (`sourceSha256`), ficheros de soporte y omisiones. La suite
   `tests/ecc-agents-skills-import.test.mjs` reconcilia inventario, manifest,
   hashes, frontera declarativa, puerta de secretos, seleccion y hosts.
 
@@ -60,9 +61,10 @@ omision queda listada en el inventario (`supportSkipped`).
   nativas (puentes delgados) para todos los hosts que proyectan agentes y
   skills; la suite verifica propuestas para los 67 agentes y 272 skills en
   `claude`, `codex`, `opencode` y `devin`.
-- El contenido importado esta en ingles (idioma de origen de ECC). El visor
-  muestra la descripcion canonica en ingles como fallback explicito si no
-  hay espejo ES; `viewer/src/lib/catalogEs.test.ts` excluye del requisito de
+- El contenido importado esta en ingles (idioma de origen de ECC). La lista
+  del visor cae a la descripcion canonica en ingles si no hay espejo ES y el
+  panel de documento muestra el aviso de texto canonico cuando `locale=es`
+  sirve ingles; `viewer/src/lib/catalogEs.test.ts` excluye del requisito de
   espejo solo a las entradas declaradas como importadas en el inventario.
 
 ## Packs y validacion
@@ -98,6 +100,12 @@ El empaquetado reutiliza la maquinaria existente sin cambios de codigo:
 - La importacion no re-pinea ni copia el snapshot al repositorio: la fuente
   viva es el checkout local fijado por SHA; los bytes importados quedan
   verificados por sha256 en el inventario y en la suite.
+- `renderNativeAdapters` recibe el catalogo completo aunque el proyecto tenga
+  un preset (`minimal`/`core`): las propuestas nativas incluyen tambien las
+  entradas `advanced` no montadas en el snapshot. Es la frontera declarada de
+  la tarea 750; activar una propuesta fuera del snapshot falla cerrado. La
+  seleccion por tarea (incluida la coherencia propuesta/snapshot) se revisa en
+  `f5-selection`.
 
 ## Verificacion
 

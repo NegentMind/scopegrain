@@ -363,7 +363,7 @@ as supplementary traceability.
   as untrusted data with no network and no execution of ECC content.
 - **Pieces:** 72 agents + 328 skills = 400 source pieces; 339 imported
   (67 agents + 272 skills) under `resources/advanced/` and 61 excluded with
-  a recorded reason (30 secret-gate 616, 26 placeholder, 12
+  a recorded reason (22 secret-gate 616, 26 placeholder, 12
   conditioned-NOTICE 558, 1 excluded-license 558). Full inventory in
   `docs/ecc-agents-skills-inventory.json`; details in
   [ecc-agents-skills.md](ecc-agents-skills.md).

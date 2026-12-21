@@ -363,7 +363,7 @@ registro como trazabilidad suplementaria.
   como dato no confiable sin red ni ejecución de contenido ECC.
 - **Piezas:** 72 agentes + 328 skills = 400 piezas de origen; 339 importadas
   (67 agentes + 272 skills) en `resources/advanced/` y 61 excluidas con
-  razón registrada (30 secret-gate 616, 26 placeholder, 12
+  razón registrada (22 secret-gate 616, 26 placeholder, 12
   conditioned-NOTICE 558, 1 excluded-license 558). Inventario completo en
   `docs/ecc-agents-skills-inventory.json`; detalle en
   [ecc-agents-skills.md](ecc-agents-skills.md).

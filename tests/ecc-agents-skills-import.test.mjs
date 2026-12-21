@@ -135,6 +135,8 @@ test('imported files match their inventory hashes and stay declarative/secret-cl
     const mainBytes = fs.readFileSync(mainAbs);
     assert.equal(sha256(mainBytes), row.sha256,
       `hash mismatch ${row.manifestPath}`);
+    assert.match(row.sourceSha256, /^[0-9a-f]{64}$/,
+      `sourceSha256 missing for ${row.kind}/${row.finalId}`);
     assert.equal(secretPatternTag(mainBytes.toString('utf8'), row.manifestPath), null,
       `secret-gate hit in imported ${row.manifestPath}`);
     assert.equal(classifyEccNature(row.manifestPath), 'declarativo');

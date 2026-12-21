@@ -15,7 +15,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   394 `advanced`, 4 `experimental`; 37 aliases), with the imported resources
   in the `advanced` tier so `minimal`/`core` selections stay unchanged.
   `docs/ecc-agents-skills-inventory.json` reconciles all 72 agents and 328
-  skills with status and exclusion reason (30 secret-gate 616, 26
+  skills with status and exclusion reason (22 secret-gate 616, 26
   placeholder, 12 conditioned-NOTICE 558, 1 excluded-license 558); the 132
   declarative support files stay under their skill directory. Imported
   resources are exposed as native host proposals and validated through the

@@ -29,8 +29,9 @@ without copying executable payload (560(a) boundary).
   The 17 cross-domain ECC collisions are against ECC commands, which are not
   part of this import.
 - **Inventory**: `docs/ecc-agents-skills-inventory.json` records all 400
-  pieces with status (`imported`/`excluded`), reason, source path, main-file
-  sha256, support files and omissions. The
+  pieces with status (`imported`/`excluded`), reason, source path, rendered
+  main-file sha256 and snapshot source hash (`sourceSha256`), support files
+  and omissions. The
   `tests/ecc-agents-skills-import.test.mjs` suite reconciles inventory,
   manifest, hashes, declarative boundary, secret gate, selection and hosts.
 
@@ -60,9 +61,10 @@ inventory (`supportSkipped`).
   (thin bridges) for every host projecting agents and skills; the suite
   verifies proposals for all 67 agents and 272 skills on `claude`, `codex`,
   `opencode` and `devin`.
-- Imported content is in English (ECC's source language). The viewer shows
-  the canonical English description as an explicit fallback when no ES
-  mirror exists; `viewer/src/lib/catalogEs.test.ts` exempts from the mirror
+- Imported content is in English (ECC's source language). The viewer list
+  falls back to the canonical English description when no ES mirror exists,
+  and the document panel shows the canonical-text notice whenever `locale=es`
+  serves English; `viewer/src/lib/catalogEs.test.ts` exempts from the mirror
   requirement only the entries declared as imported in the inventory.
 
 ## Packs and validation
@@ -96,6 +98,12 @@ Packaging reuses the existing machinery without code changes:
 - The import does not re-pin or copy the snapshot into the repository: the
   live source is the local SHA-pinned checkout; imported bytes are verified
   by sha256 in the inventory and in the suite.
+- `renderNativeAdapters` receives the full catalog even when the project
+  declares a preset (`minimal`/`core`): native proposals therefore also
+  include `advanced` entries not mounted in the snapshot. This is the
+  declared boundary of task 750; activating a proposal outside the snapshot
+  fails closed. Per-task selection (including proposal/snapshot coherence)
+  is revisited in `f5-selection`.
 
 ## Verification
 

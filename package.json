@@ -38,6 +38,7 @@
     "server.json",
     "docs/*.md",
     "docs/en/*.md",
+    "docs/ecc-agents-skills-inventory.json",
     "viewer/dist",
     "examples",
     "CHANGELOG.md",

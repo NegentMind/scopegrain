@@ -34,10 +34,11 @@ test('parity counts Devin agents via the body provenance comment (551)', () => {
     const plan = buildActivation(ctx, { host: 'devin' });
     const agents = plan.applyable.filter(
       (f) => /\/agents\/[^/]+\.md$/.test(f.rel));
-    // Contract 551: the fixture carries 15 Devin agents, and since 538
-    // their provenance lives in a one-line HTML body comment — never in
-    // a `metadata:` frontmatter key (Devin CFG005).
-    assert.equal(agents.length, 15);
+    // Contract 551: the fixture carries 82 Devin agents (15 curated + 67
+    // imported advanced ECC agents), and since 538 their provenance lives
+    // in a one-line HTML body comment - never in a `metadata:` frontmatter
+    // key (Devin CFG005).
+    assert.equal(agents.length, 82);
     for (const f of agents) {
       const text = String(f.content);
       assert.match(text,
@@ -47,8 +48,8 @@ test('parity counts Devin agents via the body provenance comment (551)', () => {
         `${f.rel} must not reintroduce metadata frontmatter (CFG005)`);
     }
     const r = hostParity(ctx, { hosts: HOSTS });
-    // Before the fix parity saw no source on those 15 files: devin
-    // reported 15 fewer resources than claude and agents classified as
+    // Before the fix parity saw no source on those 82 files: devin
+    // reported fewer resources than claude and agents classified as
     // structurally absent. Counted via the comment, sets are equal.
     assert.equal(r.coverage.devin.resources, r.coverage.claude.resources,
       'devin must count the same catalog sources, agents included');
