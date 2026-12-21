@@ -5,8 +5,11 @@ y de `docs/` (espejos `docs/en/` cuentan una sola vez: misma afirmación,
 segunda lengua). Una afirmación es *material* cuando un lector/evaluador la
 tomaría como hecho del producto: identidad, versión, capacidades y conteos,
 soporte por host, garantías de proceso, resultados medidos, distribución y
-precios. Inventario sobre HEAD `9b174fb` (2026-12-12), sin red: la evidencia
-citada es solo el propio repo (código, tests, docs, manifiestos).
+precios. Inventario base sobre HEAD `9b174fb` (2026-12-12), sin red: la evidencia
+citada es solo el propio repo (código, tests, docs, manifiestos). Nota de vigencia
+(2026-12-21, HEAD `5b0cd9e`): las citas de linea de README corresponden a la
+base historica salvo C-05, C-19 y C-21, refrescadas al README actual; el resto
+conserva la base como inventario declarado.
 
 Estados:
 
@@ -41,9 +44,9 @@ Estados:
 | C-16 | Detalle de pilotos nativos self-run: Devin 2026-11-17 (42 skills, 15 subagentes), Antigravity 2026-11-19 (72/15), OpenCode V2 2026-11-23 contra `opencode v2.3.2` (15/15, 74 IDs deduplicados) — `README.md:417-439` | Registrados en `docs/verification.md:158-165`; las sesiones originales no son artefactos del repo | Declarado local / pendiente (histórico declarado, no reproducible desde el repo) |
 | C-17 | Ninguna evaluación de producto afirma que Scopegrain mejore outputs — `README.md:20,400-403` | Negación explícita y consistente: `docs/pilots/README.md` (sin resultados), `docs/pilots/paired-benchmark-protocol.md` (diseño sin resultados), `docs/pilots/validation-criteria.md` | Evidencia en repo (la negación está respaldada) |
 | C-18 | Objetivo quickstart: <10 minutos hasta primera tarea en `CLOSE` — `docs/quickstart.md:4`, `docs/index.md` (Operador) | Es meta declarada; la medición 8.17 s es scriptada, no humana (`README.md:412-413`) | Hipótesis / objetivo |
-| C-19 | Cifras post-roadmap locales: `test:fast` 1995/1995, `doctor` 38 ok/2 warnings/0 failures, quickstart E2E 8.17 s — `README.md:405-414` | Mismas cifras en `docs/verification.md:16-21` y `docs/release-runbook.md` §0; el propio README declara que los originales viven bajo `.scopegrain/reports/` git-ignored y no se distribuyen | Declarado local / pendiente (no reproducible desde un clon) |
+| C-19 | Cifras post-roadmap locales: `test:fast` 1995/1995, `doctor` 38 ok/2 warnings/0 failures, quickstart E2E 8.17 s — `README.md:421-431` | Mismas cifras en `docs/verification.md:16-21` y `docs/release-runbook.md` §0; el propio README declara que los originales viven bajo `.scopegrain/reports/` git-ignored y no se distribuyen | Declarado local / pendiente (no reproducible desde un clon) |
 | C-20 | GitHub Actions: primera ejecución remota exitosa el 2026-11-18 — `README.md:440-442` | El workflow existe (`.github/workflows/verify.yml`, triggers citados); el resultado remoto no es un artefacto del repo | Declarado local / pendiente (requiere registro remoto) |
-| C-21 | El paquete aún no está publicado en npm; instalación desde clon — `README.md:66-69` | `docs/release-runbook.md` §0: `npm view scopegrain` devolvió 404 el 2026-11-24 y debe re-verificarse en cada release; sin acceso al registro no es comprobable offline | Declarado local / pendiente |
+| C-21 | El paquete aún no está publicado en npm; instalación desde clon — `README.md:68-71` | `docs/release-runbook.md` §0: `npm view scopegrain` devolvió 404 el 2026-11-24 y debe re-verificarse en cada release; sin acceso al registro no es comprobable offline | Declarado local / pendiente |
 | C-22 | `package.json` declara binario `scopegrain` y lista `files[]` acotada (`viewer/dist` incluida; `docs/assets` excluida) — `README.md:448-451` | `package.json` (`bin`, `files[]`) | Evidencia en repo |
 | C-23 | El material heredado bajo `legacy/` no forma parte del repo rastreado y queda fuera de la distribución — `README.md:452-454`, `README.es.md:460-462` | Parcialmente falso en HEAD: `legacy/opencode/` está git-ignored (`.gitignore:2`) y fuera de `files[]`, pero `legacy/README.md` y `legacy/provenance/copied-git-pointer.txt` sí están rastreados (`git ls-files legacy`) | **Corregida** en ambos README (matización: stubs de procedencia rastreados; copia heredada no) |
 | C-24 | Precios / frontera core gratuito vs Pro | Sin afirmación: ninguna cifra de precio en `README*`/`docs/` en HEAD (la cifra externa que motivó la tarea no está en el repo). La frontera core/Pro es decisión pendiente (tarea 698), no un hecho publicado | Sin afirmación |
