@@ -286,7 +286,8 @@ test('both entrypoints delegate to the shared CLI and preserve package metadata'
   assert.deepEqual(pkg.files, [
     'bin', 'src', 'resources', 'policy', 'templates', 'schemas',
     'server.json',
-    'docs/*.md', 'docs/en/*.md', 'viewer/dist', 'examples',
+    'docs/*.md', 'docs/en/*.md', 'docs/ecc-agents-skills-inventory.json',
+    'viewer/dist', 'examples',
     'CHANGELOG.md', 'AUTHORS', 'NOTICE',
   ]);
   assert.equal(pkg.license, 'Apache-2.0');

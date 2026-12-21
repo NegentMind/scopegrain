@@ -11,12 +11,12 @@
 //   * compact archives exactly the fully-acked, still-live ops and is
 //     idempotent (already-archived ops are never re-archived)
 //   * acked ⊆ committed; every op stays readable and keeps snapshots
-// Fixed seed + bounded numRuns keep CI deterministic (fast-check).
+// Fixed seed + bounded numRuns keep CI deterministic (local pbt-support).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import fc from 'fast-check';
+import { fc } from './pbt-support.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';

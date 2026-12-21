@@ -16,7 +16,8 @@ import {
   bootstrappedMiniCtx, cleanup, readJson, writeJson,
 } from './helpers.mjs';
 
-const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+// Clock-driven tests: no wall-clock sleeps, so load cannot shorten a TTL
+// window between reads.
 
 function makeTask(ctx, title) {
   return createTask(ctx, {
@@ -24,8 +25,9 @@ function makeTask(ctx, title) {
   });
 }
 
-test('scan cache coalesces repeated computations and re-runs on fingerprint change or TTL expiry', async () => {
-  const cache = createScanCache({ ttlMs: 40 });
+test('scan cache coalesces repeated computations and re-runs on fingerprint change or TTL expiry', () => {
+  let clock = 1000;
+  const cache = createScanCache({ ttlMs: 40, now: () => clock });
   let runs = 0;
   const compute = () => { runs += 1; return { runs }; };
 
@@ -44,7 +46,7 @@ test('scan cache coalesces repeated computations and re-runs on fingerprint chan
   assert.equal(runs, 2);
 
   // TTL expiry re-runs even with an unchanged fingerprint.
-  await sleep(60);
+  clock += 60;
   cache.getOrCompute('k', 'fp-b', compute);
   assert.equal(runs, 3);
 
@@ -125,8 +127,14 @@ test('api workspace and metrics caches invalidate when the task store changes', 
   } finally { cleanup(dir); }
 });
 
-test('api scan cache respects the TTL when a same-size same-mtime rewrite hides from the fingerprint', async () => {
+test('api scan cache respects the TTL when a same-size same-mtime rewrite hides from the fingerprint', () => {
   const { dir, ctx } = bootstrappedMiniCtx();
+  // The cache captures Date.now at creation (createApiQueries -> createScanCache),
+  // so pin a controllable clock before constructing each query facade: no
+  // wall-clock sleeps and no load-sensitive early expiry between reads.
+  const realNow = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
   try {
     const t = makeTask(ctx, 'Delta');
     const q = createApiQueries(ctx, { cacheTtlMs: 40 });
@@ -153,7 +161,7 @@ test('api scan cache respects the TTL when a same-size same-mtime rewrite hides 
     const stale = q.tasks({ limit: 500, offset: 0, order: 'desc' });
     assert.equal(stale.tasks[0].title, 'Delta');
 
-    await sleep(70);
+    clock += 41;
     const fresh = q.tasks({ limit: 500, offset: 0, order: 'desc' });
     assert.equal(fresh.tasks[0].title, 'DeltX');
 
@@ -165,5 +173,8 @@ test('api scan cache respects the TTL when a same-size same-mtime rewrite hides 
     writeJson(dir, `${tasksRel}/${t.id}.json`, rec2);
     fs.utimesSync(fileAbs, pinned, pinned);
     assert.equal(noCache.tasks({ limit: 500, offset: 0, order: 'desc' }).tasks[0].title, 'DeltY');
-  } finally { cleanup(dir); }
+  } finally {
+    Date.now = realNow;
+    cleanup(dir);
+  }
 });

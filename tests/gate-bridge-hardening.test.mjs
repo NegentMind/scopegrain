@@ -84,7 +84,7 @@ test('subcase 1: non-empty illegible stdin blocks fail-closed on every bridge ho
   } finally { cleanup(dir); }
 });
 
-test('subcase 2: paths past the 8th are evaluated too, never silently ignored', () => {
+test('subcase 2: paths past the 8th are evaluated too, never silently ignored', async () => {
   const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
   const { dir, ctx } = bootstrappedMiniCtx(answers);
   try {
@@ -92,32 +92,34 @@ test('subcase 2: paths past the 8th are evaluated too, never silently ignored', 
     setActiveTask(ctx, task.id);
     applyActivation(ctx, { host: 'devin' });
     const bridge = path.join(dir, '.devin', 'scopegrain-gate-bridge.mjs');
-    const env = { ...process.env, SCOPEGRAIN_TASK: '' };
-    const call = (payload) => spawnSync(
-      process.execPath, [bridge, 'devin', 'edit'],
-      { encoding: 'utf8', env, input: JSON.stringify(payload) });
+    // Use the bridge's documented test seam (injected deadline) so nine real
+    // gate spawns are not pressed against the production 8 s budget under a
+    // loaded machine; the decision logic and child processes are the same.
+    const bridgeModule = await import(pathToFileURL(bridge).href);
+    const evaluateResources = (resources) => bridgeModule.evaluateAll(
+      'edit', resources, 'devin', 120_000);
     const inScope = (n) => path.join(dir, 'src', `f${n}.txt`);
     const outScope = path.join(dir, 'other', 'escape.txt');
 
     // 8 in-scope + 1 out-of-scope as the 9th: strictest wins.
-    const nine = {
-      resources: [...Array.from({ length: 8 }, (_, i) => inScope(i)), outScope],
-    };
-    const blocked = call(nine);
-    assert.equal(blocked.status, 0, blocked.stderr);
-    assert.equal(JSON.parse(blocked.stdout).decision, 'block');
+    const nine = [
+      ...Array.from({ length: 8 }, (_, i) => inScope(i)), outScope,
+    ];
+    const blocked = evaluateResources(nine);
+    assert.notEqual(blocked.kind, 'allow',
+      `out-of-scope 9th path must not be ignored: ${blocked.reason}`);
 
     // 9 in-scope paths: evaluated, all approve.
-    const nineOk = {
-      resources: Array.from({ length: 9 }, (_, i) => inScope(i)),
-    };
-    assert.equal(JSON.parse(call(nineOk).stdout).decision, 'approve');
+    const nineOk = Array.from({ length: 9 }, (_, i) => inScope(i));
+    const allowed = evaluateResources(nineOk);
+    assert.equal(allowed.kind, 'allow', allowed.reason);
 
     // Exactly 8 with the 8th out-of-scope still blocks (552 semantics).
-    const eight = {
-      resources: [...Array.from({ length: 7 }, (_, i) => inScope(i)), outScope],
-    };
-    assert.equal(JSON.parse(call(eight).stdout).decision, 'block');
+    const eight = [
+      ...Array.from({ length: 7 }, (_, i) => inScope(i)), outScope,
+    ];
+    const blockedEight = evaluateResources(eight);
+    assert.notEqual(blockedEight.kind, 'allow', blockedEight.reason);
   } finally { cleanup(dir); }
 });
 

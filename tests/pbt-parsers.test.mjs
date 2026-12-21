@@ -7,10 +7,10 @@
 //     diff content (passive .md files with plain text) never changes
 //     the tier when added, and never LOWERS it when removed —
 //     fail-closed monotonicity. File/line order is irrelevant.
-// Fixed seeds + bounded numRuns keep CI deterministic (fast-check).
+// Fixed seeds + bounded numRuns keep CI deterministic (local pbt-support).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import { fc } from './pbt-support.mjs';
 import { canonicalJSON, canonicalDigest } from '../src/core/digests.mjs';
 import { classifyRisk, parseUnifiedDiff }
   from '../src/discovery/risk-assess.mjs';

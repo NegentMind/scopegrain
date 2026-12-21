@@ -7,11 +7,11 @@
 //   * failure => file bytes byte-identical (nothing was written)
 //   * success implies a policy-allowed edge (or the REVIEW self-loop)
 //   * history[i].revision === i across the whole run
-// Fixed seed + bounded numRuns keep CI deterministic (fast-check).
+// Fixed seed + bounded numRuns keep CI deterministic (local pbt-support).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import fc from 'fast-check';
+import { fc } from './pbt-support.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { isTransitionAllowed, knownStates } from '../src/core/policy.mjs';

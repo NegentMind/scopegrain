@@ -7,6 +7,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Technical stabilization (`f6-suite-doctor`)** - the full Node suite is
+  green and dependency-free in a clean checkout: the three `pbt-*` suites
+  now use the local deterministic `tests/pbt-support.mjs` generator
+  instead of `fast-check`; `api-scan-cache` drives injected clocks,
+  `gate-bridge-hardening` uses the documented `evaluateAll` deadline seam
+  and `task-registry-coherence` waits for a ctime tick, removing all
+  declared flakes; `docs/legacy-rules-mapping.md` (ES/EN) regenerates its
+  lazy-loading table from the real catalog tree and
+  `tests/foundation.test.mjs` mirrors `docs/ecc-agents-skills-inventory.json`.
+  Canonical run recorded in `docs/verification.md` (ES/EN): `npm test`
+  exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped, viewer 436/436,
+  eval 40/40, 10k task-registry scale and default-retention review (43/43),
+  and local `doctor` at 47 ok / 10 warnings / 0 failures after
+  `update --apply` + `update --reconcile --apply`. Docs touched outside the
+  declared task scope and declared in the commit.
 - **Viewer: global user configuration section (`f3-global-settings`)** -
   `src/core/global-config-edit.mjs` adds a governed editor for the user's
   GLOBAL config (onboarding defaults in `~/.config/scopegrain/config.json`,

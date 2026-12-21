@@ -16,7 +16,7 @@ import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 const BASE = { title: 'Coherence', contract: 'C', authorContext: 'a',
   scope: ['src/x'] };
 
-test('same-size rewrite with a forced identical mtime is not served stale', () => {
+test('same-size rewrite with a forced identical mtime is not served stale', async () => {
   const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const task = createTask(ctx, BASE);
@@ -30,6 +30,9 @@ test('same-size rewrite with a forced identical mtime is not served stale', () =
     assert.equal(listTasks(ctx).tasks.find((t) => t.id === task.id).title,
       'Coherence');
     const primed = fs.statSync(file);
+    // Let the filesystem clock tick before rewriting so ctime actually moves
+    // (same-tick write+utimes can leave ctimeMs unchanged on Windows).
+    await new Promise((resolve) => setTimeout(resolve, 25));
     const original = fs.readFileSync(file, 'utf8');
     // Same byte length, different content: swap the title for one of equal
     // length. A size:mtime signature alone cannot see this.
