@@ -491,6 +491,14 @@ test('task backlog keeps the shared creation freeze; task-meta is closed', () =>
     assert.throws(() => prepareDataEdit(f.ctx, {
       field: 'task-disposition', target: task.id, value: { kind: 'nope' },
     }), (e) => e.code === 'INVALID_VALUE');
+    for (const bad of [
+      { kind: 'deferred', reason: { x: 1 } },
+      { kind: 'deferred', by: 42 },
+    ]) {
+      assert.throws(() => prepareDataEdit(f.ctx, {
+        field: 'task-disposition', target: task.id, value: bad,
+      }), (e) => e.code === 'INVALID_VALUE');
+    }
   } finally {
     cleanup(f.dir);
   }

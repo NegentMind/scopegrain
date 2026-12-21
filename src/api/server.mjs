@@ -315,7 +315,8 @@ function statusFor(code) {
   }
   if (code.includes('MALFORMED') || code === 'MALFORMED_JSON'
       || code.endsWith('_DRIFT') || code === 'DOCUMENT_TOO_LARGE'
-      || code === 'SYMLINK_REJECTED' || code.startsWith('JOURNAL_SNAPSHOT')) {
+      || code === 'SYMLINK_REJECTED' || code === 'DATA_NOT_FILE'
+      || code.startsWith('JOURNAL_SNAPSHOT')) {
     return 422;
   }
   return 500;

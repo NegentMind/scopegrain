@@ -15,7 +15,7 @@ import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import { createNoteStore } from '../src/core/notes.mjs';
-import { createTask } from '../src/core/tasks.mjs';
+import { createTask, getTask } from '../src/core/tasks.mjs';
 import { createApiServer } from '../src/api/server.mjs';
 import {
   VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, writeJson,
@@ -294,7 +294,7 @@ test('note corrections create a superseding note over the API', async () => {
   }
 });
 
-test('backlog freeze and malformed context.md map to declared statuses', async () => {
+test('backlog freeze, malformed or non-regular context.md map to declared statuses', async () => {
   const f = fixture();
   const srv = await serve(f, { allowDataWrite: true });
   try {
@@ -309,6 +309,19 @@ test('backlog freeze and malformed context.md map to declared statuses', async (
     assert.equal(frozen.status, 409);
     assert.equal(frozen.body.error.code, 'BACKLOG_CREATION_FROZEN');
 
+    // Non-string disposition reason/by types are rejected at the API edge.
+    for (const value of [
+      { kind: 'deferred', reason: { x: 1 } },
+      { kind: 'deferred', by: 42 },
+    ]) {
+      const bad = await srv.put('/api/data', {
+        field: 'task-disposition', target: task.id, value,
+      }, auth);
+      assert.equal(bad.status, 400);
+      assert.equal(bad.body.error.code, 'INVALID_VALUE');
+    }
+    assert.equal(getTask(f.ctx, task.id).disposition ?? null, null);
+
     // A malformed owner file is 422 and never rewritten.
     fs.mkdirSync(path.dirname(f.contextAbs), { recursive: true });
     fs.writeFileSync(f.contextAbs, Buffer.from([0xff, 0xfe, 0x00]));
@@ -320,6 +333,17 @@ test('backlog freeze and malformed context.md map to declared statuses', async (
     assert.equal(put.status, 422);
     assert.deepEqual(fs.readFileSync(f.contextAbs),
       Buffer.from([0xff, 0xfe, 0x00]));
+
+    // A context.md path that is not a regular file is a typed 422, not 500.
+    fs.rmSync(f.contextAbs, { force: true });
+    fs.mkdirSync(f.contextAbs, { recursive: true });
+    const notFile = await srv.get('/api/data');
+    assert.equal(notFile.status, 422);
+    assert.equal(notFile.body.error.code, 'DATA_NOT_FILE');
+    const putDir = await srv.put('/api/data',
+      { field: 'context-md', value: 'x' }, auth);
+    assert.equal(putDir.status, 422);
+    assert.equal(putDir.body.error.code, 'DATA_NOT_FILE');
   } finally {
     await srv.close();
     cleanup(f.dir);

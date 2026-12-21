@@ -100,3 +100,40 @@ test('stored terminal disposition without justification is malformed fail-closed
     });
   } finally { cleanup(f.dir); }
 });
+
+test('non-string disposition reason/by are rejected on write and on read', () => {
+  const f = lightFixture();
+  try {
+    for (const bad of [
+      { kind: 'deferred', reason: { x: 1 } },
+      { kind: 'deferred', by: 42 },
+    ]) {
+      assert.throws(() => disposition(f, bad), (e) => {
+        assert.equal(e.code, 'INVALID_VALUE');
+        assert.match(e.message, /reason\?:string,by\?:string/);
+        return true;
+      });
+    }
+    const malformed = {
+      ...f.task,
+      schemaVersion: 3,
+      methodology: f.task.methodology ?? null,
+      specId: f.task.specId ?? null,
+      designId: f.task.designId ?? null,
+      planKey: f.task.planKey ?? null,
+      scenarioRefs: f.task.scenarioRefs ?? [],
+      backlog: null, priority: null, severity: null, type: null,
+      effort: null, estimate: null, source: null, relations: null,
+      dependsOn: null, goalIds: null, analysis: null, steps: null,
+      notes: null, skills: null, uncertainty: null,
+      disposition: { kind: 'deferred', at: f.task.createdAt, by: 42 },
+    };
+    fs.writeFileSync(taskFilePath(f.ctx, f.task.id),
+      JSON.stringify(malformed, null, 2) + '\n');
+    assert.throws(() => getTask(f.ctx, f.task.id), (e) => {
+      assert.equal(e.code, 'TASK_MALFORMED');
+      assert.match(e.message, /disposition\.by must be a string or null/);
+      return true;
+    });
+  } finally { cleanup(f.dir); }
+});

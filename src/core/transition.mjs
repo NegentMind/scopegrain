@@ -579,10 +579,12 @@ export function validateMetaUpdateInput(input) {
     if (typeof d !== 'object' || Array.isArray(d)
         || !DISPOSITION_KINDS.has(d.kind)
         || Object.keys(d).some((k) => !['kind', 'reason', 'by'].includes(k))
+        || (d.reason !== undefined && typeof d.reason !== 'string')
+        || (d.by !== undefined && typeof d.by !== 'string')
         || (['discarded', 'cancelled'].includes(d.kind)
           && (typeof d.reason !== 'string' || d.reason.trim() === ''))) {
       throw err('INVALID_VALUE',
-        'disposition must be null or {kind:deferred|icebox|future|discarded|cancelled,reason?,by?}; discarded/cancelled require a non-empty reason');
+        'disposition must be null or {kind:deferred|icebox|future|discarded|cancelled,reason?:string,by?:string}; discarded/cancelled require a non-empty reason');
     }
   }
   if (input.approvalRef !== undefined

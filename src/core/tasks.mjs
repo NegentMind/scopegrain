@@ -299,6 +299,12 @@ function validateV3Fields(task, label) {
         throw err('TASK_MALFORMED', `${label}.disposition unknown key '${k}'`);
       }
     }
+    for (const k of ['reason', 'at', 'by']) {
+      if (d[k] !== null && d[k] !== undefined && typeof d[k] !== 'string') {
+        throw err('TASK_MALFORMED',
+          `${label}.disposition.${k} must be a string or null`);
+      }
+    }
     if ((d.kind === 'discarded' || d.kind === 'cancelled')
         && (typeof d.reason !== 'string' || d.reason.trim() === '')) {
       throw err('TASK_MALFORMED',

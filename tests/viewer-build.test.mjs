@@ -192,3 +192,43 @@ test('view --allow-config-write emits writeToken and enables the config route', 
     cleanup(dir);
   }
 });
+
+// The data editor opt-in is wired through the global CLI parser too:
+// --allow-data-write alone mints the per-startup token, exposes GET /api/data
+// as writable and enables its PUT preview route (regression for 4a9b2eb).
+test('view --allow-data-write emits writeToken and enables the data route', async () => {
+  const { dir } = bootstrappedMiniCtx();
+  const io = fakeIO();
+  try {
+    assert.equal(await run(
+      ['view', '--project', dir, '--port', '0', '--no-reload',
+        '--allow-data-write'], io), 0);
+    const result = JSON.parse(io.out.stdout.at(-1));
+    assert.match(result.writeToken, /^[0-9a-f]{64}$/);
+    const tok = await fetch(`${result.url}api/write-token`);
+    assert.equal(tok.status, 200);
+    assert.equal((await tok.json()).writeToken, result.writeToken);
+    const data = await fetch(`${result.url}api/data`);
+    assert.equal(data.status, 200);
+    const view = await data.json();
+    assert.equal(view.data.writable, true);
+    assert.ok(view.data.fields.some((f) => f.id === 'context-md'));
+    const put = await fetch(`${result.url}api/data`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Scopegrain-Write-Token': result.writeToken,
+      },
+      body: JSON.stringify({ field: 'context-md', value: '# owner\n' }),
+    });
+    assert.equal(put.status, 200);
+    const preview = await put.json();
+    assert.equal(preview.mode, 'dry-run');
+    assert.equal(preview.field, 'context-md');
+    assert.equal(preview.proposed, '# owner\n');
+    await io.viewServer.close();
+  } finally {
+    if (io.viewServer) await io.viewServer.close().catch(() => {});
+    cleanup(dir);
+  }
+});
