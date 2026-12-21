@@ -30,36 +30,36 @@ Rules are not all loaded: a packet resolves only the ones its command/task decla
 
 | Rule | Referenced by |
 |---|---|
-| `api-contract` | amend-spec, analyze-structure, architect, plan-work, review-change, simplify-code, specify-change |
-| `clean-code` | (no direct reference) |
-| `constitution` | specify-change |
-| `deviation` | (no direct reference) |
-| `evidence` | analyze-structure, audit-project, audit-web-performance, compare-options, implement-task, implementer, investigate, lead, orch-review, report-status, reviewer, rollback-release, triage-work, verification-engineer, verify-work |
-| `human-decisions` | compare-options, intake, lead, plan-recovery, requirements-analyst, rollback-release |
-| `methodology` | amend-spec, implement-task, implementer, intake, lead, plan-work, specify-change |
-| `research-escalation` | implement-task, investigate |
-| `resource-integrity` | audit-harness |
-| `review` | implement-task, orch-review, review-change, simplify-code |
-| `safety` | audit-project |
-| `touchset-scope` | verify-work |
-| `workflow` | coordinate-plan, implement-task, intake, plan-work |
+| `api-contract` | amend-spec, analyze-structure, architect, integration-engineer, plan-work, review-change, simplify-code, specify-change |
+| `clean-code` | clean-code-clean-architecture |
 | `concurrency-async` | architect |
+| `constitution` | agent-instruction-files, specify-change |
 | `core-engine` | (no direct reference) |
-| `durability` | architect, plan-recovery, rollback-release |
+| `deviation` | task-brief |
+| `durability` | agent-instruction-files, architect, plan-recovery, resilience-tester, rollback-release |
+| `evidence` | agentic-workflow-guide, analyze-structure, audit-project, audit-web-performance, compare-options, implement-task, implementer, investigate, lead, orch-review, parallel-scope-guard, release-engineer, report-status, review-gate-contract, reviewer, rollback-release, security-auditor, triage-work, verification-engineer, verify-work |
 | `frontend-web` | audit-web-performance |
-| `indexes` | (no direct reference) |
+| `human-decisions` | compare-options, intake, lead, plan-recovery, release-engineer, requirements-analyst, review-gate-contract, rollback-release |
+| `indexes` | algorithm-specialist |
 | `js-ecosystem` | (no direct reference) |
 | `licensing-and-provenance` | assess-release |
-| `mcp-integration` | audit-harness |
-| `memory-budget` | coordinate-plan |
+| `mcp-integration` | audit-harness, integration-engineer |
+| `memory-budget` | agent-instruction-files, agentic-security-guide, agentic-workflow-guide, coordinate-plan |
+| `methodology` | agent-instruction-files, amend-spec, implement-task, implementer, intake, lead, plan-brief, plan-work, specify-change |
 | `python-bindings` | (no direct reference) |
 | `query-dsl` | (no direct reference) |
 | `release-ci` | assess-release, rollback-release |
+| `research-escalation` | implement-task, investigate |
+| `resource-integrity` | agent-instruction-files, agentic-security-guide, audit-harness |
+| `review` | implement-task, orch-review, review-change, review-gate-contract, simplify-code |
+| `safety` | agent-instruction-files, agentic-security-guide, agentic-workflow-guide, audit-project |
 | `server-mcp` | (no direct reference) |
+| `touchset-scope` | parallel-scope-guard, verify-work |
+| `workflow` | agentic-workflow-guide, coordinate-plan, implement-task, intake, plan-work |
 
-A rule without a direct reference is not dead: it is resolved by task/catalog selection when the work needs it (e.g. a query-engine change mounts `query-dsl`). The table records the real state, not an invented assignment.
+A rule without a direct reference is not dead: it is resolved by task/catalog selection when the work needs it (e.g. a query-engine change mounts `query-dsl`). The table records the real state, not an invented assignment: it is derived from `rules/<id>` mentions in commands, agents, skills and references (excluding the rules themselves and translations) and `tests/rules-index.test.mjs` compares it row by row with the tree.
 
 ## Limits
 
-- The mapping declares equivalence of inherited content; it does not certify every legacy sentence is still current: the actual rules are the truth and may have been adapted.
-- `tests/rules-index.test.mjs` pins this index: every legacy rule in the inventory must have a current resource, the rename must exist in the manifest and this document's tables must list all 14.
+- The mapping declares coverage, not verbatim equivalence: the inventory classifies the work as `fresh-portable-procedure-not-verbatim-equivalence`, so the current rules are fresh adapted procedures (they may generalize or rewrite the legacy) and are the current truth.
+- `tests/rules-index.test.mjs` pins this index: every legacy rule in the inventory must have a current resource, the rename must exist in the manifest and both tables of this document must match the real tree.

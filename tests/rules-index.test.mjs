@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Legacy rules index (f4-rules): every rule in the legacy tree has a current
-// resource -- same id, moved tier or a manifest alias -- and the documented
-// mapping lists all of them. No legacy rule may be orphaned.
+// resource -- same id, moved tier or a manifest alias -- and both documented
+// tables (mapping and lazy loading) are pinned against the real tree so the
+// index cannot drift silently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,6 +20,61 @@ const legacyRules = inventory.entries.filter((e) => e.kind === 'rule');
 const currentRules = manifest.entries.filter((e) => e.kind === 'rule');
 const aliasOf = (id) => manifest.aliases
   .find((a) => a.kind === 'rule' && a.id === id);
+const DOCS = [
+  {
+    file: ['docs', 'legacy-rules-mapping.md'],
+    mapping: '## Tabla de mapeo',
+    lazy: '## Carga lazy por consumidor',
+    none: '(sin referencia directa)',
+  },
+  {
+    file: ['docs', 'en', 'legacy-rules-mapping.md'],
+    mapping: '## Mapping table',
+    lazy: '## Lazy loading per consumer',
+    none: '(no direct reference)',
+  },
+];
+
+function walk(dir) {
+  const out = [];
+  for (const name of fs.readdirSync(dir, { withFileTypes: true })) {
+    const abs = path.join(dir, name.name);
+    if (name.isDirectory()) out.push(...walk(abs));
+    else if (name.name.endsWith('.md')) out.push(abs);
+  }
+  return out;
+}
+
+// A consumer is any non-rule, non-translation resource whose body mentions
+// rules/<id> -- the same derivation the documented table states.
+function consumersOf(ruleId) {
+  const re = new RegExp(`rules/${ruleId}(?![A-Za-z0-9_-])`);
+  const names = new Set();
+  for (const tier of ['core', 'advanced', 'experimental']) {
+    const base = path.join(ROOT, 'resources', tier);
+    if (!fs.existsSync(base)) continue;
+    for (const abs of walk(base)) {
+      const rel = path.relative(base, abs).split(path.sep).join('/');
+      if (rel.startsWith('rules/') || rel.includes('i18n/')) continue;
+      if (re.test(fs.readFileSync(abs, 'utf8'))) {
+        names.add(path.basename(abs, '.md'));
+      }
+    }
+  }
+  return [...names].sort();
+}
+
+function section(text, heading) {
+  const i = text.indexOf(heading);
+  assert.notEqual(i, -1, `missing section ${heading}`);
+  const rest = text.slice(i + heading.length);
+  const j = rest.indexOf('\n## ');
+  return j === -1 ? rest : rest.slice(0, j);
+}
+
+const lazyRows = (block) => new Map(
+  [...block.matchAll(/^\| `([^`]+)` \| (.+) \|$/gm)]
+    .map((m) => [m[1], m[2].trim()]));
 
 test('every legacy rule file is in the inventory', () => {
   assert.equal(legacyFiles.length, 14);
@@ -43,12 +99,33 @@ test('the renamed rule keeps its legacy id as an alias, not a copy', () => {
   assert.equal(currentRules.some((e) => e.id === 'open-core-licensing'), false);
 });
 
-test('the documented mapping lists all 14 legacy rules', () => {
-  const es = read('docs', 'legacy-rules-mapping.md');
-  const en = read('docs', 'en', 'legacy-rules-mapping.md');
-  for (const entry of legacyRules) {
-    const row = new RegExp(`\\|\\s*\`${entry.id}\``);
-    assert.match(es, row, `ES table misses ${entry.id}`);
-    assert.match(en, row, `EN table misses ${entry.id}`);
+test('the mapping table lists every legacy rule with its real target', () => {
+  for (const doc of DOCS) {
+    const block = section(read(...doc.file), doc.mapping);
+    for (const entry of legacyRules) {
+      const target = aliasOf(entry.id)?.target ?? entry.id;
+      const current = currentRules.find((e) => e.id === target);
+      const row = `| \`${entry.id}\` | \`${current.path}\` |`;
+      assert.ok(block.includes(row),
+        `${doc.file.join('/')} misses ${entry.id} -> ${current.path}`);
+    }
+  }
+});
+
+test('the lazy table matches the real references row by row', () => {
+  for (const doc of DOCS) {
+    const block = section(read(...doc.file), doc.lazy);
+    const rows = lazyRows(block);
+    assert.equal(rows.size, currentRules.length,
+      `${doc.file.join('/')} must list all ${currentRules.length} current rules`);
+    for (const rule of currentRules) {
+      const actual = consumersOf(rule.id);
+      const documented = rows.get(rule.id);
+      assert.notEqual(documented, undefined,
+        `${doc.file.join('/')} misses ${rule.id}`);
+      const expected = actual.length === 0 ? doc.none : actual.join(', ');
+      assert.equal(documented, expected,
+        `${doc.file.join('/')} ${rule.id}: documented '${documented}' != real '${expected}'`);
+    }
   }
 });

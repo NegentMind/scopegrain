@@ -29,36 +29,36 @@ Las rules no se cargan todas: un paquete resuelve solo las que declara su comand
 
 | Rule | La referencian |
 |---|---|
-| `api-contract` | amend-spec, analyze-structure, architect, plan-work, review-change, simplify-code, specify-change |
-| `clean-code` | (sin referencia directa) |
-| `constitution` | specify-change |
-| `deviation` | (sin referencia directa) |
-| `evidence` | analyze-structure, audit-project, audit-web-performance, compare-options, implement-task, implementer, investigate, lead, orch-review, report-status, reviewer, rollback-release, triage-work, verification-engineer, verify-work |
-| `human-decisions` | compare-options, intake, lead, plan-recovery, requirements-analyst, rollback-release |
-| `methodology` | amend-spec, implement-task, implementer, intake, lead, plan-work, specify-change |
-| `research-escalation` | implement-task, investigate |
-| `resource-integrity` | audit-harness |
-| `review` | implement-task, orch-review, review-change, simplify-code |
-| `safety` | audit-project |
-| `touchset-scope` | verify-work |
-| `workflow` | coordinate-plan, implement-task, intake, plan-work |
+| `api-contract` | amend-spec, analyze-structure, architect, integration-engineer, plan-work, review-change, simplify-code, specify-change |
+| `clean-code` | clean-code-clean-architecture |
 | `concurrency-async` | architect |
+| `constitution` | agent-instruction-files, specify-change |
 | `core-engine` | (sin referencia directa) |
-| `durability` | architect, plan-recovery, rollback-release |
+| `deviation` | task-brief |
+| `durability` | agent-instruction-files, architect, plan-recovery, resilience-tester, rollback-release |
+| `evidence` | agentic-workflow-guide, analyze-structure, audit-project, audit-web-performance, compare-options, implement-task, implementer, investigate, lead, orch-review, parallel-scope-guard, release-engineer, report-status, review-gate-contract, reviewer, rollback-release, security-auditor, triage-work, verification-engineer, verify-work |
 | `frontend-web` | audit-web-performance |
-| `indexes` | (sin referencia directa) |
+| `human-decisions` | compare-options, intake, lead, plan-recovery, release-engineer, requirements-analyst, review-gate-contract, rollback-release |
+| `indexes` | algorithm-specialist |
 | `js-ecosystem` | (sin referencia directa) |
 | `licensing-and-provenance` | assess-release |
-| `mcp-integration` | audit-harness |
-| `memory-budget` | coordinate-plan |
+| `mcp-integration` | audit-harness, integration-engineer |
+| `memory-budget` | agent-instruction-files, agentic-security-guide, agentic-workflow-guide, coordinate-plan |
+| `methodology` | agent-instruction-files, amend-spec, implement-task, implementer, intake, lead, plan-brief, plan-work, specify-change |
 | `python-bindings` | (sin referencia directa) |
 | `query-dsl` | (sin referencia directa) |
 | `release-ci` | assess-release, rollback-release |
+| `research-escalation` | implement-task, investigate |
+| `resource-integrity` | agent-instruction-files, agentic-security-guide, audit-harness |
+| `review` | implement-task, orch-review, review-change, review-gate-contract, simplify-code |
+| `safety` | agent-instruction-files, agentic-security-guide, agentic-workflow-guide, audit-project |
 | `server-mcp` | (sin referencia directa) |
+| `touchset-scope` | parallel-scope-guard, verify-work |
+| `workflow` | agentic-workflow-guide, coordinate-plan, implement-task, intake, plan-work |
 
-Una rule sin referencia directa no está muerta: se resuelve por selección de tarea/catálogo cuando el trabajo la necesita (p. ej. un cambio en el motor de consultas monta `query-dsl`). La tabla registra el estado real, no una asignación inventada.
+Una rule sin referencia directa no está muerta: se resuelve por selección de tarea/catálogo cuando el trabajo la necesita (p. ej. un cambio en el motor de consultas monta `query-dsl`). La tabla registra el estado real, no una asignación inventada: se deriva de las menciones `rules/<id>` en comandos, agentes, skills y references (sin contar las propias rules ni las traducciones) y `tests/rules-index.test.mjs` la compara fila a fila con el árbol.
 
 ## Límites
 
-- El mapeo declara equivalencia de contenido heredado, no certifica que cada frase legacy siga vigente: las rules actuales son la verdad y pueden haber sido adaptadas.
-- `tests/rules-index.test.mjs` fija este índice: toda rule legacy del inventario debe tener recurso actual, el rename debe existir en el manifest y las tablas de este documento deben listar las 14.
+- El mapeo declara cobertura, no equivalencia verbatim: el inventario clasifica el trabajo como `fresh-portable-procedure-not-verbatim-equivalence`, así que las rules actuales son procedimientos frescos adaptados (pueden generalizar o reescribir el legacy) y son la verdad vigente.
+- `tests/rules-index.test.mjs` fija este índice: toda rule legacy del inventario debe tener recurso actual, el rename debe existir en el manifest y las dos tablas de este documento deben coincidir con el árbol real.
