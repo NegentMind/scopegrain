@@ -59,6 +59,7 @@ work and recovery when something is left halfway.
   verifiable evidence.
 - [Product demo](../demo/README.md) — short captioned video walkthrough (ES/EN)
   from init to a closed task, with a text equivalent.
+- [Demo transcript](../demo/transcript.md) — bilingual text equivalent (ES/EN) of the demo videos.
 - [Getting started: end-to-end tutorial](getting-started.md) — walkthrough of
   a task lifecycle: inspection, init, context, creation, transitions, bounded
   verification, close and viewer.
@@ -215,6 +216,7 @@ before adopting it or drawing conclusions from it.
 
 - [External pilot v1](pilots/README.md) — pilot package ready for real users
   to run; no empirical results yet.
+- [10-minute demo script (Spanish)](../pilots/demo-script.md) — reproducible script with real commands to present Scopegrain to a design partner.
 - [Participant log — template v1](pilots/participant-log-template.md) — template
   to fill in continuously per pilot project, without pasting code, paths or secrets.
 - [Recruitment kit — Scopegrain external pilot v1](pilots/recruitment-kit.md) —

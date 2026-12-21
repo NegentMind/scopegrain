@@ -156,13 +156,10 @@ ACCEPT. The gates keep evaluating validity. No producers, hooks or
 native integrations are activated.
 
 > Canonical README in English. Spanish translation: `README.es.md`.
-> Docs pairing: English under `docs/en/` is canonical (decision 672);
-> `docs/` keeps the Spanish translation of the user core (product and
-> operator docs), while remaining Spanish mirrors stay declared
-> translations required by the bilingual parity gate. ADRs under
-> `docs/adr/` remain canonical in Spanish by declared exception.
-> Internal/canonical instructions stay English; generated operational
-> records follow `config.locale`.
+> Docs pairing: `docs/*.md` is the Spanish-canonical set; `docs/en/*.md`
+> carries the English translations (ADRs under `docs/adr/` are
+> Spanish-only for now). Internal/canonical instructions stay
+> English; generated operational records follow `config.locale`.
 
 ## Why Scopegrain
 

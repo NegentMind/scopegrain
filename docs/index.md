@@ -49,6 +49,7 @@ tareas y recuperación cuando algo queda a medias.
   en `CLOSE` con evidencia verificable.
 - [Demo del producto](demo/README.md) — recorrido corto en vídeo (ES/EN, con
   subtítulos) de init a tarea cerrada, con texto equivalente.
+- [Transcripción de la demo](demo/transcript.md) — texto equivalente bilingüe (ES/EN) de los vídeos del demo.
 - [Primeros pasos: tutorial de punta a punta](getting-started.md) — recorrido
   por el ciclo de vida de una tarea: inspección, init, contexto, creación,
   transiciones, verificación acotada, cierre y visor.
@@ -212,6 +213,7 @@ adoptarlo o de retirar conclusiones de él.
 
 - [Piloto externo v1](pilots/README.md) — paquete del piloto listo para que
   usuarios reales lo ejecuten; sin resultados empíricos todavía.
+- [Guion de demo de 10 minutos](pilots/demo-script.md) — guion reproducible con comandos reales para presentar Scopegrain a un design partner.
 - [Registro de participante — plantilla v1](pilots/participant-log-template.md)
   — plantilla para rellenar en continuo por proyecto piloto, sin pegar código,
   rutas ni secretos.

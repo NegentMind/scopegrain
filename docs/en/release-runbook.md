@@ -18,7 +18,7 @@
 | npm name | `scopegrain` (unscoped). `npm view scopegrain` returned **404 as of 2026-11-24** — it was free at that check; current availability is not assumed and must be re-verified at every release | `package.json:name` |
 | Version | `0.2.0` (`package.json`, `package-lock.json`, `server.json`, `viewer/package.json`) | — |
 | Catalog version | `resources/manifest.json` carries `version: 0.2.1` - **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` (full policy in [versioning.md](versioning.md)). The canonical physical layout is tiered: `core/` (109), `advanced/` (394, including the 339 imported ECC resources) and `experimental/` (4); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
-| Local operational evidence | Separate local executions (2026-12-21): `npm test` exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped; `doctor` after `update --reconcile` 47 ok / 10 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from [verification](verification.md) and `.scopegrain/reports/` (Git-ignored); not a substitute for fresh release gates |
+| Local operational evidence | Separate local executions (2026-12-21): `npm test` exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped; `doctor` after `update --reconcile` 48 ok / 9 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from [verification](verification.md) and `.scopegrain/reports/` (Git-ignored); not a substitute for fresh release gates |
 | Product validation | Benchmarks v1 and v2 executed on 2026-12-17 with the OpenCode executor (SubQ 1.4): saturated result in both arms, no improvement claim; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |
 | `prepack` | `npm run build:viewer && npm test` — **runs automatically** on `npm pack` and `npm publish` | `package.json:scripts` |
 | `files[]` | `bin server.json src resources policy templates schemas docs/*.md docs/en/*.md docs/ecc-agents-skills-inventory.json viewer/dist examples CHANGELOG.md AUTHORS NOTICE`. **`provenance/` is EXCLUDED** — the audit already flagged that `catalog legacy` is inoperable in the published package; keep the exclusion until the license review resolves (`AGENTS.md`: "initial archive is local-only pending provenance and license review") | `package.json:files` |
@@ -95,7 +95,7 @@
 ### 2.2 Local gates (run on the maintainer machine)
 
 ```bash
-npm test                       # full serial suite (node --test)
+npm test                       # full suite (node --test, concurrency 4)
 npm run build:viewer           # tsc --noEmit + vite build -> viewer/dist
 npm pack --dry-run             # tarball inspection
 ```

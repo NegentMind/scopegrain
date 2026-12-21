@@ -7,23 +7,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Documentation stabilization (`f6-docs`)** - documentation now follows
-  the 2026-12-16 language decision (English under `docs/en/` is canonical;
-  `docs/` keeps the Spanish translation of the user core and declared
-  mirrors for the parity gate), with refreshed provenance stamps on every
-  pair and the previously missing stamp added. `docs/index.md` and
-  `docs/en/index.md` carry the policy, the full document index and the
-  single quickstart pointer; `docs/glossary.md` (ES/EN) adds project
-  configuration, global user configuration and onboarding defaults;
-  `docs/quickstart.md` (ES/EN) is the single first-task source (four
-  bounded opt-in PUTs and the System view editors) while getting-started
-  and tutorial defer to it; all viewer counts now state the real 19 views
-  (including the global user-config editor in System). Stale figures and
-  verbs were corrected (versioning catalog 0.2.1, release runbook files[]
-  and current evidence, `journal export-siem`, `note create`, historical
-  count paragraphs marked as snapshots), leaving the real docs tree with
-  `docs-cli-drift` ok and `generate-docs --check` up to date. README and
-  CHANGELOG touched outside the declared docs/llms.txt scope (declared).
 - **Technical stabilization (`f6-suite-doctor`)** - the full Node suite is
   green and free of the `fast-check` dependency: the three `pbt-*` suites
   now use the local deterministic `tests/pbt-support.mjs` generator (the
