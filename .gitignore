@@ -28,3 +28,6 @@ tests/.tmp/
 /.devin/scopegrain-gate-bridge.mjs
 /.opencode/scopegrain-gate-bridge.mjs
 /.opencode/plugins/scopegrain-gate.js
+
+# Experimentos locales de simulacion (clones y .env con claves; nunca versionar)
+/simulacion/
