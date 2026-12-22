@@ -304,6 +304,10 @@ function validateEntryFields(entry, allowed, label) {
 //   memory it marks an inactivity boundary: the first append after that
 //   gap starts a fresh archived segment. A null budget disables this trigger
 //   instead of inventing a replacement lifetime.
+/**
+ * @param {any} [limits]
+ * @param {{choice?: string|null, limits?: {maxDocumentBytes?: number, maxActiveLines?: number, sessionTtlMinutes?: number|null}}} [options]
+ */
 export function memoryRotationThresholds(limits = loadLimits(),
     { choice = null, limits: overrides = {} } = {}) {
   const minutes = limits.budgetDefaults?.maxDurationMinutes;
@@ -884,6 +888,10 @@ export function listGoals(ctx) {
 //   goalIds   goal ids that exist; defaults to the ids in `goals`
 //   planKeys  plan keys that exist; existence skipped when omitted
 // Format checks (UUID/slug shape) always apply; id comparison folds case.
+/**
+ * @param {any[]} goals
+ * @param {{goalIds?: Iterable<string>, planKeys?: Iterable<string>}} [options]
+ */
 export function collectGoalReferenceIssues(goals,
     { goalIds, planKeys } = {}) {
   if (!Array.isArray(goals)) {
@@ -1077,6 +1085,11 @@ export function transitionGoal(ctx, id, status) {
 // the caller passes the revision it read, and the compare happens under the
 // same store lock as the append, so a concurrent transition/update turns a
 // stale write into REVISION_MISMATCH instead of a lost update.
+/**
+ * @param {any} ctx
+ * @param {string} id
+ * @param {{revision?: number, patch?: any}} [options]
+ */
 export function updateGoal(ctx, id, { revision, patch } = {}) {
   if (!isUUID(id)) {
     throw err('INVALID_ID', 'goal id must be a UUID');

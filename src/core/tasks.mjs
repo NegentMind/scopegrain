@@ -792,6 +792,10 @@ export function listTasks(ctx) {
 // (UUID/slug shape) always apply. A relations entry that is not
 // UUID-shaped is an external reference ('ext:doc-42') by design — only
 // UUID-shaped refs assert task linkage and must resolve.
+/**
+ * @param {any[]} tasks
+ * @param {{taskIds?: Iterable<string>, goalIds?: Iterable<string>, planKeys?: Iterable<string>}} [options]
+ */
 export function collectTaskReferenceIssues(tasks,
     { taskIds, goalIds, planKeys } = {}) {
   if (!Array.isArray(tasks)) {

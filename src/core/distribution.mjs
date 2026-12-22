@@ -1084,6 +1084,9 @@ function buildEccPackNotice(packId, source, entries) {
 // never split across packs (the mount main-file contract needs the whole
 // entry in one bundle); an entry that alone breaks the cap fails closed.
 // Secret-shaped entries are excluded whole and reported, never waived.
+/**
+ * @param {{converted?: any, sourceRoot?: string, pinnedSha?: string, version?: string, noticeGroups?: string[]}} [options]
+ */
 export function planEccPacks({
   converted, sourceRoot, pinnedSha, version = '0.1.0', noticeGroups = [],
 } = {}) {
@@ -1426,6 +1429,10 @@ function eccPrecedenceCatalog(ctx) {
 // outRel (project-relative; default <configDir>/ecc-packs) create-only.
 // The summary carries everything needed to drive `dist bundle-validate`
 // and `dist bundle-install` over the staged bundle/catalog documents.
+/**
+ * @param {any} ctx
+ * @param {{sourceRoot?: string, pinnedSha?: string, converted?: any, outRel?: string|null, version?: string, apply?: boolean, noticeGroups?: string[]}} [options]
+ */
 export function packEccSnapshot(ctx, {
   sourceRoot, pinnedSha, converted = null, outRel = null,
   version = '0.1.0', apply = false, noticeGroups = [],

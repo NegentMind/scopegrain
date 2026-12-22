@@ -116,6 +116,10 @@ function validateTarget(target) {
 // non-null actorSessionId; without a predicate, any declared session is
 // unverifiable and therefore malformed. Birth outside PLAN is rejected
 // here when the packet asks for it; creation itself always births PLAN.
+/**
+ * @param {any} packet
+ * @param {{isRegisteredSession?: (id: string) => boolean}} [options]
+ */
 export function validateTriggerProvenancePacket(packet,
     { isRegisteredSession } = {}) {
   if (packet === null || typeof packet !== 'object' || Array.isArray(packet)) {

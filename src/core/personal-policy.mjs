@@ -213,9 +213,11 @@ export function loadPersonalPolicy(ctx) {
 
 // Resolve all eight choices from config.personal + project policy, falling
 // back to the catalog recommendation. This is read-only and never writes.
+/** @returns {Record<string, any>} */
 export function resolvePersonalPreferences(ctx) {
   const config = ctx?.config?.personal ?? {};
   const policy = loadPersonalPolicy(ctx);
+  /** @type {Record<string, any>} */
   const preferences = { schemaVersion: 1 };
   for (const q of PERSONAL_QUESTIONS) {
     if (CONFIG_PERSONAL_FIELDS.includes(q.field)) {

@@ -518,6 +518,10 @@ function resolveLimits(limits) {
   return out;
 }
 
+/**
+ * @param {Record<string, string>|undefined} params
+ * @returns {Record<string, string>}
+ */
 function resolveParams(params) {
   const out = { ...ECC_PARAM_DEFAULTS };
   for (const [k, v] of Object.entries(params ?? {})) {
@@ -712,7 +716,7 @@ function semanticMatches(raw, kind, sets) {
  * no clock, no randomness; the ECC tree is read as data only.
  *
  * @param {{
- *   sourceRoot: string,
+ *   sourceRoot?: string,
  *   catalog?: {entries: Array<any>, aliases: Array<any>}|null,
  *   params?: Record<string, string>,
  *   noticeGroups?: string[],
@@ -720,7 +724,7 @@ function semanticMatches(raw, kind, sets) {
  *   limits?: Record<string, number>,
  *   tierDefault?: 'core'|'advanced'|'experimental',
  *   tierByKind?: Record<string, string>,
- * }} options
+ * }} [options]
  */
 export function convertEccSnapshot(options = {}) {
   const {

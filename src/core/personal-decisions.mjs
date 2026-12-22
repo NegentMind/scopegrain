@@ -223,7 +223,8 @@ export const PERSONAL_FIELDS = Object.freeze(
   PERSONAL_QUESTIONS.map((q) => q.field));
 
 const BY_FAMILY = new Map(PERSONAL_QUESTIONS.map((q) => [q.family, q]));
-const BY_FIELD = new Map(PERSONAL_QUESTIONS.map((q) => [q.field, q]));
+const BY_FIELD = /** @type {Map<string, any>} */ (
+  new Map(PERSONAL_QUESTIONS.map((q) => [q.field, q])));
 
 // The catalog itself is the contract: exactly one recommendation per
 // question, unique option ids and every family/field declared once.
@@ -307,6 +308,10 @@ export function personalRecordRel(decisionsPath) {
 // recorded as `default`; a typed value that happens to equal the
 // recommendation is indistinguishable from accepting it and is recorded the
 // same way.
+/**
+ * @param {any} personal
+ * @param {{source?: string, date?: string}} [options]
+ */
 export function renderPersonalRecord(personal, { source, date } = {}) {
   const answers = validatePersonalAnswers(personal);
   if (!PERSONAL_SOURCES.includes(source)) {
@@ -414,6 +419,7 @@ export function parsePersonalRecord(text) {
 export function personalPrompt(family, locale = 'en') {
   const q = personalQuestion(family);
   const lang = locale === 'es' ? 'es' : 'en';
+  /** @type {string[]} */
   const lines = [q.title[lang]];
   q.options.forEach((o, i) => {
     const mark = o.recommended
@@ -421,7 +427,8 @@ export function personalPrompt(family, locale = 'en') {
       : '';
     lines.push(`  ${i + 1}) ${o.id}${mark}: ${o.text[lang]}`);
   });
-  if (q.note) lines.push(`  ${q.note[lang]}`);
+  const note = /** @type {any} */ (q).note;
+  if (note) lines.push(`  ${note[lang]}`);
   lines.push(lang === 'es'
     ? 'Elegir opcion (id o numero; vacio conserva el default)'
     : 'Choose an option (id or number; empty keeps the default)');

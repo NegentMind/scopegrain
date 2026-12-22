@@ -419,7 +419,7 @@ newly empty plugin directories are pruned only when truly empty.
  *   support: any, pluginRoot: string, files: Array<{rel: string,
  *   content: string}>, entries: Array<any>, ownership: any,
  *   hookTrust: any, legacySync: any, cachePolicy: any,
- *   configureFlow: any}}
+ *   configureFlow: any, marketplaceDestination: string}}
  */
 export function renderCodexPlugin(ctx, {
   installRoot = INSTALL_ROOT, version: givenVersion,
@@ -582,7 +582,7 @@ function expectedPluginFiles(rendered) {
  * inspect). Foreign files are listed, never touched.
  *
  * @param {{projectRoot: string, configPath?: string}} ctx
- * @param {{cacheRoot: string, installRoot?: string, version?: string}} options
+ * @param {{cacheRoot?: string, installRoot?: string, version?: string}} [options]
  */
 export function checkCodexPluginCache(ctx, {
   cacheRoot, installRoot = INSTALL_ROOT, version,

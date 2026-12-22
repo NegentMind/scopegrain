@@ -99,6 +99,9 @@ function boundedFile(rootAbs, rel, label) {
   };
 }
 
+/**
+ * @returns {{ok: boolean, doc?: any, reason?: string, error?: any}}
+ */
 function parseJsonFile(file, label) {
   if (file.status !== 'file') {
     return { ok: false, reason: file.status,

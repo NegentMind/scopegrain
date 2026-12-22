@@ -174,6 +174,7 @@ export function scoreToolRisk(input) {
 export function riskThresholdDecision(level, minRisk) {
   const levels = ['low', 'medium', 'high', 'critical'];
   const bad = (message) => {
+    /** @type {any} */
     const error = new Error(message);
     error.code = 'INVALID_VALUE';
     throw error;
@@ -186,7 +187,8 @@ export function riskThresholdDecision(level, minRisk) {
 }
 
 const TOOL_RISK_SCORER_SOURCE =
-  `${scoreToolRisk.toString()}\n${riskThresholdDecision.toString()}\n`;
+  `${scoreToolRisk.toString()}\n`
+  + `${riskThresholdDecision.toString().replace(/^[ \t]*\/\*\* @type \{any\} \*\/\r?\n/m, '')}\n`;
 
 // ---------------------------------------------------------------------------
 // Persisted risk-hold queue (task 370): append-only JSONL at
@@ -635,6 +637,7 @@ function isPowerShellShell(platform) {
 // executes hooks through PowerShell received `out=$(...); ... printf ...`
 // with no warning. PowerShell is now its own grammar, emitted only when the
 // caller names it mechanically (platform token or explicit proposal shell).
+/** @param {string} [platform] */
 function shellGrammar(platform = process.platform) {
   if (isPowerShellShell(platform)) return 'powershell';
   return isWindowsShell(platform) ? 'cmd' : 'posix';
@@ -684,10 +687,16 @@ function quoteFor(platform, absPath) {
 
 // The shell grammar of an emitted command, disclosed so a proposal is never
 // read as shell-agnostic.
+/** @param {string} [platform] */
 function shellKind(platform = process.platform) {
   return shellGrammar(platform);
 }
 
+/**
+ * @param {string} bridgeAbs
+ * @param {string} host
+ * @param {string} [platform]
+ */
 export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) {
   const primary = `${quoteFor(platform, process.execPath)} `
     + `${quoteFor(platform, bridgeAbs)} ${host}`;
@@ -711,10 +720,18 @@ export function bridgeHookCommand(bridgeAbs, host, platform = process.platform) 
     + ' else printf \'%s\\n\' "$out"; fi';
 }
 
+/**
+ * @param {string} bridgeAbs
+ * @param {string} host
+ * @param {string} [platform]
+ */
 function bridgeCommand(bridgeAbs, host, platform = process.platform) {
   return bridgeHookCommand(bridgeAbs, host, platform);
 }
 
+/**
+ * @param {{installRoot: string, projectRoot: string, configRel: string, toolRisk?: any}} options
+ */
 function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
   const template = readGateTemplate(
     installRoot, 'templates/hosts/gate-bridge.mjs');
@@ -775,6 +792,10 @@ function marginNote(margin) {
     + 'the host prints no decision, so this margin is the only defence';
 }
 
+/**
+ * @param {string} bridgeAbs
+ * @param {string} [platform]
+ */
 function devinHooks(bridgeAbs, platform = process.platform) {
   return {
     PreToolUse: [
@@ -792,6 +813,10 @@ function devinHooks(bridgeAbs, platform = process.platform) {
   };
 }
 
+/**
+ * @param {string} bridgeAbs
+ * @param {string} [platform]
+ */
 function antigravityHooks(bridgeAbs, platform = process.platform) {
   return {
     'scopegrain-gate': {
@@ -847,6 +872,9 @@ function gateEntry({
 // the hook/plugin must invoke the installed project-local destination, not
 // the proposal source inside the harness-owned integrations tree. Both are
 // whole new project-local files and fit the create-only activation contract.
+/**
+ * @param {{configRel: string, projectRoot: string, installRoot?: string, hosts?: string[], toolRisk?: any, shell?: string}} options
+ */
 export function renderGateArtifacts({
   configRel, projectRoot, installRoot = INSTALL_ROOT, hosts = [], toolRisk, shell,
 }) {
@@ -969,6 +997,12 @@ function posixShellQuote(value) {
 // doing the render (the proposal is machine-local anyway) or by an explicit
 // powershell token. All remap every non-zero gate exit — including 3,
 // require-gate — to the single blocking code Claude honours.
+/**
+ * @param {string} projectRoot
+ * @param {string} action
+ * @param {string} [platform]
+ * @param {string} [installRoot]
+ */
 export function claudeGateCommand(
   projectRoot, action, platform = process.platform, installRoot = INSTALL_ROOT,
 ) {
@@ -992,6 +1026,10 @@ export function claudeGateCommand(
 // semantics (605-R1): the 2026-11-24 audit left a latent fail-open note
 // (only exit 2 blocks), which this remap addresses on paper and in stub
 // tests, but no pilot evidence in this repository confirms it yet.
+/**
+ * @param {string} bridgeAbs
+ * @param {string} [platform]
+ */
 export function claudeExecGateCommand(
   bridgeAbs, platform = process.platform,
 ) {
@@ -1008,6 +1046,12 @@ export function claudeExecGateCommand(
 // in exec form, no shell string interpolation beyond the quoted paths.
 // It carries no permission decision: whether it succeeds, fails, times
 // out or is disabled by the host, nothing is authorized or denied by it.
+/**
+ * @param {string} projectRoot
+ * @param {string} configRel
+ * @param {string} [platform]
+ * @param {string} [installRoot]
+ */
 export function claudeSessionStartCommand(
   projectRoot, configRel, platform = process.platform,
   installRoot = INSTALL_ROOT,
@@ -1688,6 +1732,9 @@ export function loadEccHookProfileMatrix({ installRoot = INSTALL_ROOT } = {}) {
 // installs a runtime (Scopegrain's own 606 hooks are separate) — and a host
 // whose activation is manual or documented-only never materializes a gate
 // through this projection.
+/**
+ * @param {{profile?: string, host?: string, consent?: boolean, installRoot?: string}} [options]
+ */
 export function eccHookProjection({
   profile, host, consent = false, installRoot = INSTALL_ROOT,
 } = {}) {

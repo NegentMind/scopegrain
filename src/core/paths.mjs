@@ -717,6 +717,7 @@ function baselineFilesEqual(a, b) {
 }
 
 function globalConflict(conflicts) {
+  /** @type {any} */
   const e = err('GLOBAL_STATE_CONFLICT',
     `global mirror conflicts: ${conflicts.join(', ')}`);
   e.conflicts = [...conflicts];
@@ -934,6 +935,9 @@ export function registerAndMirrorGlobalProject(globalRootAbs, projectRootAbs,
 // post-bind divergence is caught at write time. Cost note: a registered
 // resolution hashes both trees (hashMirrorTree); unregistered/absent
 // resolutions short-circuit before any hashing.
+/**
+ * @param {{projectRoot?: string, stateRel?: string, globalStateRoot?: string|null, globalProjectRel?: string|null}} [options]
+ */
 export function resolveOperationalState({
   projectRoot, stateRel = '.scopegrain/state',
   globalStateRoot = null, globalProjectRel = null,

@@ -146,10 +146,10 @@ function validateSelection(id, selection) {
         `profile ${id}.selection has unknown key '${k}'`);
     }
   }
-  for (const [section, re, label] of [
+  for (const [section, re, label] of /** @type {Array<['profiles'|'capabilities', RegExp, string]>} */ ([
     ['profiles', ID_RE, 'preset'],
     ['capabilities', COMPONENT_RE, 'capability'],
-  ]) {
+  ])) {
     const map = selection[section];
     if (map === undefined) continue;
     if (map === null || typeof map !== 'object' || Array.isArray(map)) {
@@ -574,10 +574,10 @@ export function loadCatalog({
         }
       }
     }
-    for (const [section, table] of [
+    for (const [section, table] of /** @type {Array<['profiles'|'capabilities', Map<string, any>]>} */ ([
       ['profiles', selection.profiles],
       ['capabilities', selection.capabilities],
-    ]) {
+    ])) {
       for (const [name, target]
         of Object.entries(profile.selection?.[section] ?? {})) {
         if (table.has(name)) {
@@ -1235,6 +1235,10 @@ function renderCatalogIndex(rows, aliases) {
     + `  "aliases": ${block(aliases)}\n}\n`;
 }
 
+/**
+ * @param {any} catalog
+ * @param {{profile?: string, with?: string[], budgetTokens?: number}} [options]
+ */
 export function resolveEccSelection(catalog,
   { profile = 'core', with: withList = [], budgetTokens } = {}) {
   if (typeof profile !== 'string' || profile === '') {

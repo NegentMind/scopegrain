@@ -146,7 +146,7 @@ function resolveSuggestionTiers(tiers) {
 // explicit `tiers` opt-in; entries without tier metadata are pre-tier
 // snapshots and count as core for backwards compatibility.
 /**
- * @param {object} ctx
+ * @param {any} ctx
  * @param {CapabilityTask} task
  * @param {SuggestCapabilitiesOptions} [options]
  */
@@ -709,7 +709,7 @@ const MAX_RECORD_SKILLS = 8;
 // skill ids are an operator/agent selection, the heuristic only
 // supplies justification evidence.
 /**
- * @param {object} ctx
+ * @param {any} ctx
  * @param {CapabilityTask} task
  * @param {SkillRecordOptions} [options]
  */

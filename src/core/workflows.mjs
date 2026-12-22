@@ -466,6 +466,7 @@ export function buildWorkflowPacket(ctx, opts = {}) {
         message: String(e.message ?? e) } } };
     }
   })();
+  /** @type {Record<string, any>} */
   const packet = {
     schemaVersion: 1,
     authority: {

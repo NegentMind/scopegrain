@@ -303,6 +303,9 @@ export function inspectVerifyRunBinding(ctx, check) {
 // inspectVerifyRunBinding. This helper executes nothing: running any ECC
 // scanner remains possible only through an explicit approved verify lane,
 // never automatically from doctor or from this binding.
+/**
+ * @param {{diagnostic?: any, verifyRun?: any, command?: string, cwd?: string, status?: string}} [options]
+ */
 export function buildAgentShieldDiagnosticCheck({
   diagnostic, verifyRun, command, cwd = '.', status = 'pass',
 } = {}) {

@@ -265,6 +265,9 @@ export function claudeEccHookAdapter(matrix) {
 // integrations tree; destination is itself, activationMode manual).
 // `counts` is {skill, agent, command, rule} over the ECC-derived mounted
 // entries actually present in this workspace.
+/**
+ * @param {{counts?: {skill?: number, agent?: number, command?: number, rule?: number}, matrix?: any}} [options]
+ */
 export function buildClaudeEccProjection({ counts = {}, matrix } = {}) {
   const perKind = {
     skill: counts.skill ?? 0,
