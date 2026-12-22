@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.1.1
+# generated-by: scopegrain v0.2.0
 # source: "agent/reviewer"
 name = "scopegrain-reviewer"
 description = "Independently assess scope, behavior and verification claims."

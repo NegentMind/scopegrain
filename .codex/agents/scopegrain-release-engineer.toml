@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.1.1
+# generated-by: scopegrain v0.2.0
 # source: "agent/release-engineer"
 name = "scopegrain-release-engineer"
 description = "Prepare release readiness and recovery evidence without publishing."

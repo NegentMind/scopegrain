@@ -4,7 +4,7 @@ description: "Implement one authorized dependency-ready task using its selected 
 disable-model-invocation: true
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "command/implement-task"
 ---
 

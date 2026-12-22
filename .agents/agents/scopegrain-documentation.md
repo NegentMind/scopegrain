@@ -5,7 +5,7 @@ mainAgent: false
 subagent: true
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "agent/documentation"
 ---
 

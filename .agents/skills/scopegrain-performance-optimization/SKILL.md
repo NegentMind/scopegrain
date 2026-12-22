@@ -3,7 +3,7 @@ name: "scopegrain-performance-optimization"
 description: "Use when a performance claim or optimization needs workload-specific measured evidence"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "skill/performance-optimization"
 ---
 

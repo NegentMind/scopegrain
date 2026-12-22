@@ -7,7 +7,7 @@ allowed-tools:
   - glob
 ---
 
-<!-- generated-by: scopegrain v0.1.1; source: "agent/researcher" -->
+<!-- generated-by: scopegrain v0.2.0; source: "agent/researcher" -->
 
 # Scopegrain Role Bridge
 

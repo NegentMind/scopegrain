@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.1.1
+# generated-by: scopegrain v0.2.0
 # source: "agent/verification-engineer"
 name = "scopegrain-verification-engineer"
 description = "Produce scoped verification evidence without changing the acceptance floor."

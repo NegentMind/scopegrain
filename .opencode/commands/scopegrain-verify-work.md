@@ -2,7 +2,7 @@
 description: "Execute or prescribe scoped verification and preserve raw evidence."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "command/verify-work"
 ---
 

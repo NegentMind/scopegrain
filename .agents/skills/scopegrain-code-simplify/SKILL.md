@@ -3,7 +3,7 @@ name: "scopegrain-code-simplify"
 description: "Compatibility alias: code-simplify"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "command/code-simplify"
 ---
 

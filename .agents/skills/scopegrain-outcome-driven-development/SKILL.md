@@ -3,7 +3,7 @@ name: "scopegrain-outcome-driven-development"
 description: "Use when agreeing observable acceptance criteria and result evidence, independently of the selected engineering methodology."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "skill/outcome-driven-development"
 ---
 

@@ -3,7 +3,7 @@ name: "scopegrain-integration-engineer"
 description: "Implement approved host adapters with explicit version and permission boundaries."
 ---
 
-<!-- generated-by: scopegrain v0.1.1; source: "agent/integration-engineer" -->
+<!-- generated-by: scopegrain v0.2.0; source: "agent/integration-engineer" -->
 
 # Scopegrain Role Bridge
 

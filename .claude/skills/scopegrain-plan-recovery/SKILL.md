@@ -4,7 +4,7 @@ description: "Prepare a recovery plan from observed state without applying it."
 disable-model-invocation: true
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "command/plan-recovery"
 ---
 

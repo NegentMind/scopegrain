@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.1.1
+# generated-by: scopegrain v0.2.0
 # source: "agent/harness-maintainer"
 name = "scopegrain-harness-maintainer"
 description = "Inspect harness consistency, capability claims and drift."

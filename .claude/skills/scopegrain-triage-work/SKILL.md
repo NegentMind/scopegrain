@@ -4,7 +4,7 @@ description: "Recommend backlog priorities from current evidence without applyin
 disable-model-invocation: true
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "command/triage-work"
 ---
 

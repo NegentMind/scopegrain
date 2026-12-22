@@ -3,7 +3,7 @@ name: "scopegrain-lead"
 description: "Coordinate work, human decisions, scoped delegation and delivery."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.1.1"
+  scopegrain-version: "0.2.0"
   source: "agent/lead"
 ---
 

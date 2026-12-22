@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.1.1
+# generated-by: scopegrain v0.2.0
 # source: "agent/resilience-tester"
 name = "scopegrain-resilience-tester"
 description = "Test failure handling in explicitly disposable environments."
