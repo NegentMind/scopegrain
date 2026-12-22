@@ -286,6 +286,7 @@ function validateHoldLine(record, label) {
   }
   if (!Array.isArray(record.paths) || record.paths.length > 64
       || !record.paths.every((p) => typeof p === 'string' && p !== ''
+        // eslint-disable-next-line no-control-regex
         && p.length <= 1024 && !/[\r\n\u0000]/.test(p))) {
     throw err('RISK_HOLD_MALFORMED', `${label}.paths are invalid`);
   }
@@ -387,6 +388,7 @@ export function appendRiskHold(ctx, fields) {
   const paths = fields.paths ?? [];
   if (!Array.isArray(paths) || paths.length > 64
       || !paths.every((p) => typeof p === 'string' && p !== ''
+        // eslint-disable-next-line no-control-regex
         && p.length <= 1024 && !/[\r\n\u0000]/.test(p))) {
     throw err('INVALID_VALUE', 'risk hold paths must be short path strings');
   }

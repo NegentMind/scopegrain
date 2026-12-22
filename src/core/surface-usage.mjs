@@ -46,6 +46,7 @@ const DAY_MS = 86400000;
 const MAX_JOURNAL_OPERATIONS = 10000;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f]/;
 const SAFE_KIND_RE = /^[a-z0-9-]{1,32}$/;
 const SURFACES = new Set(['cli', 'mcp', 'unknown']);

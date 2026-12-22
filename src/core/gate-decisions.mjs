@@ -146,6 +146,7 @@ function validateFields(fields, code, label) {
   }
   if (!Array.isArray(fields.paths) || fields.paths.length > MAX_PATHS
       || !fields.paths.every((p) => typeof p === 'string' && p !== ''
+        // eslint-disable-next-line no-control-regex
         && p.length <= MAX_PATH_CHARS && !/[\r\n\u0000]/.test(p))) {
     throw err(code,
       `${label}.paths must be an array of at most ${MAX_PATHS} path strings`);
@@ -201,6 +202,7 @@ function recordIssues(record) {
   }
   if (!Array.isArray(record.paths) || record.paths.length > MAX_PATHS
       || !record.paths.every((p) => typeof p === 'string' && p !== ''
+        // eslint-disable-next-line no-control-regex
         && p.length <= MAX_PATH_CHARS && !/[\r\n\u0000]/.test(p))) {
     issues.push('paths are invalid');
   }

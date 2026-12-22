@@ -656,13 +656,13 @@ export function createOwnedPlanStore(ctx, options) {
   // and formal coverage all apply unchanged. Every rejection happens
   // before the journal write: the stored plan stays byte-identical.
   // Legacy (unproven) plans are never adopted here.
-  function updateGovernance(input, options = {}) {
+  function updateGovernance(input, govOptions = {}) {
     assertRecordObject(input, GOVERNANCE_UPDATE_KEYS,
       ['key', 'expectedRevision'], OWNED_PLAN_INPUT,
       'owned plan governance update input');
-    assertRecordObject(options, ['dryRun'], [], OWNED_PLAN_INPUT,
+    assertRecordObject(govOptions, ['dryRun'], [], OWNED_PLAN_INPUT,
       'owned plan governance update options');
-    if (options.dryRun !== undefined && typeof options.dryRun !== 'boolean') {
+    if (govOptions.dryRun !== undefined && typeof govOptions.dryRun !== 'boolean') {
       throw err(OWNED_PLAN_INPUT,
         'owned plan governance update options.dryRun must be a boolean');
     }
@@ -793,7 +793,7 @@ export function createOwnedPlanStore(ctx, options) {
     // Full next-document validation (shape, DAG, provenance, membership,
     // formal coverage, governance monotonicity) before any write.
     const validated = validateNextPlanDoc(key, doc, proven.record);
-    if (options.dryRun === true) {
+    if (govOptions.dryRun === true) {
       return { mode: 'dry-run', applied: false, record: validated,
         sourceRel: planRelFor(key), ownershipRel: ownershipRelFor(key),
         sourceRevision: input.expectedRevision };

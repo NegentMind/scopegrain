@@ -1156,7 +1156,7 @@ export function convertEccSnapshot(options = {}) {
         noIds: noIds.sort(),
         packagedSubagents: [...packagedSubagents]
           .sort((a, b) => compareEccStrings(a[0], b[0]))
-          .map(([id, paths]) => ({ id, paths: paths.sort() })),
+          .map(([id, subPaths]) => ({ id, paths: subPaths.sort() })),
         crossKind,
         semanticCandidates: semantic,
         contractSemanticPairs,
@@ -1228,8 +1228,8 @@ function convertOne({
   // License condition: retained until the group's NOTICE row exists; with
   // the row present the piece continues through the remaining gates.
   if (licenseState === 'incluida-condicionada-NOTICE') {
-    const group = eccNoticeGroup(winner.rel);
-    if (!noticeSet.has(group)) {
+    const noticeGroup = eccNoticeGroup(winner.rel);
+    if (!noticeSet.has(noticeGroup)) {
       const finalId = resolveFinalId(raw, kind, p, sets, base);
       return {
         ...base,
@@ -1237,7 +1237,7 @@ function convertOne({
         reason: 'conditioned-NOTICE',
         error: {
           code: 'ECC_CONDITIONED_RETAINED',
-          message: `${winner.rel}: NOTICE row for group '${group}' not present`,
+          message: `${winner.rel}: NOTICE row for group '${noticeGroup}' not present`,
         },
       };
     }
@@ -1386,15 +1386,15 @@ function convertOne({
         continue;
       }
       let bytes;
-      let text;
+      let supportText;
       try {
         bytes = bytesOf(rel);
-        text = decodeUtf8Strict(bytes, 'ECC_FILE_MALFORMED', rel);
+        supportText = decodeUtf8Strict(bytes, 'ECC_FILE_MALFORMED', rel);
       } catch (e) {
         return supportFail('support-invalid',
           { code: e.code ?? 'ECC_SUPPORT_FAILED', message: e.message });
       }
-      if (findEccPlaceholder(text) !== null) {
+      if (findEccPlaceholder(supportText) !== null) {
         supportSkipped.push({ sourcePath: rel, reason: 'placeholder' });
         continue;
       }

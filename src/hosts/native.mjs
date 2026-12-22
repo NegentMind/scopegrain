@@ -1336,10 +1336,10 @@ export function renderNativeAdapters(config, {
         if (e.kind !== 'prompt') continue;
         const name = nativeName(policy, e.id);
         const hostRel = `.github/prompts/${name}.prompt.md`;
-        const rel = `${cfgPrefix}integrations/native/copilot/${hostRel}`;
+        const promptRel = `${cfgPrefix}integrations/native/copilot/${hostRel}`;
         const pv = vars(e.kind, e.id, catalogDestRel(e));
         files.push({
-          rel,
+          rel: promptRel,
           content: frontmatter([['description', descFor(e)]],
             provFm('prompt', e.id)) + renderTemplate(promptTpl, pv),
         });
@@ -1347,7 +1347,7 @@ export function renderNativeAdapters(config, {
           host, kind: 'prompt', id: e.id,
           compatibility: 'documented-only', modelSelection: 'host-policy',
           permissionScope: hp.permissionScope,
-          source: rel, destination: hostRel,
+          source: promptRel, destination: hostRel,
           manualMerge: true, activationMode: 'apply',
         });
       }
