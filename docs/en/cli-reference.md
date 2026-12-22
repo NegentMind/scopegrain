@@ -812,8 +812,9 @@ destination — AGENTS.md/CLAUDE.md carrying owner content outside the
 managed region is the normal shape of a real adopter. `--repin`
 rewrites only the harness-owned bookkeeping bytes — the `discovery`
 block embedded in `config.json` and `discovery.json` itself —
-preserving everything else exactly (`verification.commands`, hosts,
-paths, versioning). Dry-run by default: without `--apply` it reports
+preserving the other configuration fields (`verification.commands`,
+hosts, paths, versioning), with possible JSON serialization
+normalization. Dry-run by default: without `--apply` it reports
 `repin: "preview"` with before/after fingerprints and writes
 nothing; when the fingerprint is already current it reports
 `repin: "noop"`. Incompatible with `--answers`/`--defaults`

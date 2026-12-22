@@ -271,6 +271,23 @@ test('doctor --programmed: single invocation covers doctor + journal verify', as
     assert.equal(plain.stdout.summary.failures,
       env.doctor.summary.failures);
     assert.ok(!plain.stdout.warnings.some((w) => w.includes('programmed')));
+
+    // Non-empty regression check: a real advisory finding
+    // (agentshield-diagnostic via missing MCP description on a non-reserved
+    // server key) must land in informationalWarnings and warnings without
+    // adding any failure.
+    writeJson(f.dir, '.mcp.json', {
+      mcpServers: { helper: { command: 'node', args: ['helper.mjs'] } },
+    });
+    const advisory = await call(['doctor', '--project', f.dir,
+      '--config', f.configRel, '--programmed']);
+    const aEnv = advisory.stdout;
+    assert.ok(aEnv !== null, JSON.stringify(advisory.stderr));
+    assert.ok(aEnv.doctor.informationalWarnings.length > 0,
+      'expected at least one informational warning');
+    assert.ok(aEnv.doctor.informationalWarnings.includes('agentshield-diagnostic'));
+    assert.ok(aEnv.doctor.warnings.includes('agentshield-diagnostic'));
+    assert.deepEqual(aEnv.doctor.failures, env.doctor.failures);
   } finally { cleanup(f.dir); }
 });
 

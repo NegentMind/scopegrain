@@ -752,7 +752,8 @@ function assertUpdateOptions(options) {
 // --reconcile re-pins discovery bookkeeping after (or, in preview, as if)
 // the generated tree were refreshed. A malformed/foreign config must not
 // make update fail after it already reconciled files: the outcome is
-// declared as skipped with the typed reason instead of silently omitted.
+// declared with status 'error', the typed reason, and any partialWrites
+// instead of silently omitted.
 function updateRepin(ctx, apply) {
   try {
     const r = repinDiscovery({ projectRoot: ctx.projectRoot,

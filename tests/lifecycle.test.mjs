@@ -7,6 +7,7 @@ import path from 'node:path';
 import {
   applyUpdate, prepareAdopt, prepareUpdate,
 } from '../src/core/lifecycle.mjs';
+import { cmdUpdate } from '../src/cli/lifecycle.mjs';
 import { runDoctor } from '../src/core/doctor.mjs';
 import { createConfig } from '../src/core/config.mjs';
 import { scratchDirRels } from '../src/core/scratch.mjs';
@@ -311,6 +312,32 @@ test('update --reconcile re-pins stale discovery bookkeeping', () => {
     assert.notEqual(after.discovery.fingerprint, stale);
     assert.equal(after.discovery.fingerprint, res.repin.fingerprint.after);
     assert.deepEqual(after.verification.commands, keptCommands);
+  } finally { cleanup(dir); }
+});
+
+test('cmdUpdate --reconcile --apply --diff reloads config before diffing', async () => {
+  const { dir, ctx } = bootstrappedMiniCtx();
+  try {
+    const cfgAbs = path.join(dir, ctx.configPath);
+    const cfg = JSON.parse(fs.readFileSync(cfgAbs, 'utf8'));
+    const stale = '0'.repeat(64);
+    cfg.discovery = { ...cfg.discovery, fingerprint: stale };
+    fs.writeFileSync(cfgAbs, JSON.stringify(cfg, null, 2) + '\n');
+
+    const res = await cmdUpdate({
+      '--project': dir,
+      '--config': ctx.configPath,
+      '--reconcile': true,
+      '--apply': true,
+      '--diff': true,
+    });
+    assert.equal(res.repin.status, 'applied');
+    assert.equal(res.discoveryDiff.fingerprint.match, true);
+    assert.notEqual(res.discoveryDiff.fingerprint.expected, stale);
+    assert.equal(res.discoveryDiff.fingerprint.expected,
+      res.repin.fingerprint.after);
+    assert.equal(res.discoveryDiff.fingerprint.actual,
+      res.repin.fingerprint.after);
   } finally { cleanup(dir); }
 });
 

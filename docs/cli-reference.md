@@ -832,9 +832,9 @@ cualquier destino personalizado — AGENTS.md/CLAUDE.md con contenido del
 propietario fuera de la region administrada es la forma normal de un
 adoptante real. `--repin` reescribe unicamente los bytes bookkeeping
 propiedad del harness — el bloque `discovery` embebido en
-`config.json` y el propio `discovery.json` — preservando exactamente
-todo lo demas de la configuracion (`verification.commands`, hosts,
-paths, versioning). Dry-run por defecto: sin `--apply` reporta
+`config.json` y el propio `discovery.json` — preservando los demas
+campos de la configuracion (`verification.commands`, hosts, paths,
+versioning), con posible normalizacion de serializacion JSON. Dry-run por defecto: sin `--apply` reporta
 `repin: "preview"` con los fingerprints before/after y no escribe
 nada; cuando la huella ya es actual reporta `repin: "noop"`.
 Es incompatible con `--answers`/`--defaults` (no re-deriva nada) y

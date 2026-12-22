@@ -7,6 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Doctor informational warning classification & discovery re-pin on `update --reconcile` (task `804`)** -
+  `doctor --programmed` separates non-blocking advisory/grandfathered checks
+  into `informationalWarnings` while keeping them in `warnings`;
+  `update --reconcile` executes the same surgical discovery re-pin as
+  `init --repin` (preview and apply, returning `status: 'error'`, typed
+  `reason`, and `partialWrites` on failure), and `update --diff` reloads the
+  config after `--apply` so the returned `discoveryDiff` reflects the
+  repaired fingerprint.
 - **Technical stabilization (`f6-suite-doctor`)** - the full Node suite is
   green and free of the `fast-check` dependency: the three `pbt-*` suites
   now use the local deterministic `tests/pbt-support.mjs` generator (the
