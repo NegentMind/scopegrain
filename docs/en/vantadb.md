@@ -1,4 +1,4 @@
-<!-- translated-from: docs/vantadb.md @ 2026-12-21 -->
+<!-- translated-from: docs/vantadb.md @ 2026-12-22 -->
 # VantaDB as the memory backend
 
 > Canonical English document. Paired Spanish translation:
@@ -250,4 +250,10 @@ Two additional `memory_*` tools operate on the local operational worklog
 - A remote `memory_put` is *uncertain* if the channel dies mid-call
   (`BRAIN_REMOTE_UNCERTAIN`); the local ack is only emitted after
   readback.
+- **Optional and frozen integration**: VantaDB is strictly optional and
+  frozen at its contract verified against `0.9.0` (no new features or
+  surface expansion while the upstream VantaDB backend stabilizes its
+  SDK/API and memory model). Local worklogs and the internal journal
+  remain the sole source of truth; Scopegrain operates completely
+  without VantaDB.
 - Windows ARM64 has no upstream asset yet.

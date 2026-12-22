@@ -247,4 +247,10 @@ Dos tools `memory_*` adicionales operan sobre el worklog operativo local
   reinstalar reutiliza sin nueva descarga.
 - `memory_put` remoto se considera *uncertain* si el canal muere a mitad
   (`BRAIN_REMOTE_UNCERTAIN`); el ack local solo se emite tras readback.
+- **Integracion opcional y congelada**: VantaDB es estrictamente opcional
+  y esta congelada en su contrato verificado contra `0.9.0` (sin nuevas
+  features ni expansion de superficie mientras el backend VantaDB
+  estabiliza su SDK/API y modelo de memoria). Los worklogs locales y el
+  journal interno permanecen como la unica fuente de verdad; Scopegrain
+  opera por completo sin VantaDB.
 - Windows ARM64 no tiene asset upstream todavia.
