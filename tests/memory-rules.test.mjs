@@ -216,3 +216,46 @@ test('memory proposals CLI: suggestive end to end, no writes', async () => {
     assert.equal(fs.existsSync(localRulesAbs(ctx)), false);
   } finally { cleanup(dir); }
 });
+
+test('memory proposals: lessons already present in proposed/active rule body suppress merge', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const l1 = 'Polls must revalidate silently without skeleton flashes.';
+    const l2 = 'Render record shapes with type guards, never assumptions.';
+    lesson(ctx, { topic: 'viewer-dup', text: l1 });
+    lesson(ctx, { topic: 'viewer-dup', text: l2 });
+    const before = proposeMemoryRules(ctx);
+    const promote = before.proposals.find((x) => x.topic === 'viewer-dup');
+    assert.equal(promote.kind, 'promote');
+
+    writeFile(dir, 'd/viewer-dup.md', promote.suggestedRule.content);
+    applyProposeRule(ctx, { input: 'd/viewer-dup.md', id: 'viewer-dup' });
+
+    // Proposed rule already carries both lessons: suppress duplicate merge.
+    const afterProposed = proposeMemoryRules(ctx);
+    assert.equal(afterProposed.proposals.some((x) => x.topic === 'viewer-dup'), false);
+    const sup = afterProposed.suppressed.find((x) => x.group === 'viewer-dup');
+    assert.equal(sup.reason,
+      "already promoted — every entry is covered by rule 'viewer-dup'");
+
+    // Same suppression holds once promoted to active.
+    applyFlipRule(ctx, 'viewer-dup', { revision: 1 }, 'active');
+    const afterActive = proposeMemoryRules(ctx);
+    assert.equal(afterActive.proposals.some((x) => x.topic === 'viewer-dup'), false);
+    const supActive = afterActive.suppressed.find((x) => x.group === 'viewer-dup');
+    assert.equal(supActive.reason,
+      "already promoted — every entry is covered by rule 'viewer-dup'");
+
+    // Short text (< MIN_BODY_MATCH_CHARS) is NOT falsely suppressed by
+    // incidental substring matches in the rule body/headings.
+    lesson(ctx, { topic: 'viewer-dup', text: 'viewer' });
+    // A genuinely new uncovered lesson also re-opens merge; only uncovered
+    // entries appear in lessons.
+    const l3 = 'Preserve scroll position when background refresh settles.';
+    lesson(ctx, { topic: 'viewer-dup', text: l3 });
+    const withNew = proposeMemoryRules(ctx);
+    const merge = withNew.proposals.find((x) => x.topic === 'viewer-dup');
+    assert.equal(merge.kind, 'merge');
+    assert.deepEqual(merge.lessons.map((l) => l.text), ['viewer', l3]);
+  } finally { cleanup(dir); }
+});

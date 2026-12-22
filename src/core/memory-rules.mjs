@@ -11,7 +11,8 @@ import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { canonicalDigest } from './digests.mjs';
 import { readWorklog } from './worklog.mjs';
-import { listRules } from './rules.mjs';
+import { listRules, showRule } from './rules.mjs';
+import { stripRuleFrontmatter } from './rule-meta.mjs';
 
 const SEED_PREFIX = 'scopegrain:memory-rule-proposal:v1:';
 const DEFAULT_MIN_COUNT = 2;
@@ -73,13 +74,34 @@ function groupKey(entry) {
     : `text:${normText(entry.text)}`;
 }
 
+const MAX_RULE_BODY_BYTES = 256 * 1024;
+const MIN_BODY_MATCH_CHARS = 12;
+
+// Bounded read of the target rule's normalized prose (frontmatter stripped)
+// so lessons already copied into an active/proposed rule draft are not
+// re-emitted as merge proposals. Degrades to null when the rule body cannot
+// be read or exceeds the bound so callers fall back to ref-only matching.
+function readRuleNormBody(ctx, target) {
+  try {
+    const shown = showRule(ctx, target.id);
+    if (typeof shown?.content !== 'string'
+        || Buffer.byteLength(shown.content, 'utf8') > MAX_RULE_BODY_BYTES) {
+      return null;
+    }
+    return normText(stripRuleFrontmatter(shown.content));
+  } catch {
+    return null;
+  }
+}
+
 // Pure read path over the lessons log plus the resolved rule catalog.
 // Groups entries by normalized topic (untopic'd entries group by exact
 // text — recurrence is the only thing they can signal), then per group:
 // a matching active/proposed rule makes a `merge` proposal against the
 // uncovered lessons; no match makes a `promote` proposal carrying a
-// ready-to-save draft. Groups where every entry already refs the rule
-// are suppressed as already-promoted.
+// ready-to-save draft. Groups where every entry already refs the rule or
+// is already covered by its normalized body prose are suppressed as
+// already-promoted.
 export function proposeMemoryRules(ctx, options = {}) {
   for (const k of Object.keys(options)) {
     if (!OPTION_KEYS.has(k)) {
@@ -167,15 +189,26 @@ export function proposeMemoryRules(ctx, options = {}) {
       }
     }
 
-    // Lessons already ref'd to the merge target are promoted material,
-    // not new content — evidence is only what the rule lacks.
+    // Lessons already ref'd to the merge target or already present in the
+    // target rule body (normalized text) are promoted material, not new
+    // content — evidence is only what the rule lacks.
+    const refCovered = (entry) => typeof entry.ref === 'string'
+      && entry.ref.match(RULE_REF)?.[1] === target.id;
+    const targetNormBody = target !== null ? readRuleNormBody(ctx, target) : null;
+    const bodyCovered = (entry) => {
+      if (targetNormBody === null) return false;
+      const n = normText(entry.text);
+      return n.length >= MIN_BODY_MATCH_CHARS && targetNormBody.includes(n);
+    };
     const uncovered = [...distinct.values()]
       .filter(({ entry }) => target === null
-        || !(typeof entry.ref === 'string'
-          && entry.ref.match(RULE_REF)?.[1] === target.id));
+        || (!refCovered(entry) && !bodyCovered(entry)));
     if (target !== null && uncovered.length === 0) {
+      const allRefd = [...distinct.values()].every(({ entry }) => refCovered(entry));
       suppressed.push({ group: label, count,
-        reason: `already promoted — every entry refs rule '${target.id}'` });
+        reason: allRefd
+          ? `already promoted — every entry refs rule '${target.id}'`
+          : `already promoted — every entry is covered by rule '${target.id}'` });
       continue;
     }
     const kind = target !== null ? 'merge' : 'promote';
