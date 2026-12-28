@@ -41,7 +41,7 @@ test('--version / -v / -V returns package version and -h returns help', async ()
     const io = fakeIO();
     assert.equal(await run([flag], io), 0);
     const out = lastJson(io);
-    assert.equal(out.name, 'scopegrain');
+    assert.equal(out.name, '@negent-mind/scopegrain');
     assert.match(out.version, /^\d+\.\d+\.\d+/);
     assert.equal(out.node, process.version);
   }

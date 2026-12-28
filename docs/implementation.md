@@ -64,7 +64,7 @@ posibles secretos. El nuevo README explica esta limitacion de distribucion.
 
 inspectProject(projectRoot) devuelve {schemaVersion:1, stacks:[], evidence:[],
 commands:[], fingerprint, warnings:[]}. No writes ni shell ni red.
-Recorrido por carpetas: profundidad maxima 4, maximo 1000 entradas; excluir
+Recorrido por carpetas: profundidad maxima 8, maximo 5000 entradas (policy discoveryScan; fallback 4/1000); excluir
 .git, node_modules, vendor, .venv, venv, target, dist, build, coverage, legacy,
 .scopegrain y nombres que comiencen por punto excepto .github.
 Nunca seguir symlinks/junctions. No leer .env, llaves ni credenciales.

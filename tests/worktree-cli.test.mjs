@@ -118,10 +118,16 @@ test('worktree create preview -> apply -> list -> sync -> remove',
         '--project', f.dir]);
       assert.equal(syncDry.code, 0, JSON.stringify(syncDry));
       assert.equal(syncDry.output.mode, 'dry-run');
-      assert.equal(
-        fs.readFileSync(path.join(expectedPath, '.opencode', 'marker.txt'),
-          'utf8'),
-        'v1\n', 'sync preview must not write');
+      // A symlinked .opencode mirror (POSIX) is live by construction: a
+      // source write is visible through the link before sync runs. Only the
+      // copied mirror (Windows) can prove preview isolation by reading the
+      // destination before --apply.
+      if (applied.output.inheritance.mode === 'copy') {
+        assert.equal(
+          fs.readFileSync(path.join(expectedPath, '.opencode', 'marker.txt'),
+            'utf8'),
+          'v1\n', 'sync preview must not write');
+      }
       const synced = await call(['worktree', 'sync', 'feat',
         '--project', f.dir, '--apply']);
       assert.equal(synced.code, 0, JSON.stringify(synced));

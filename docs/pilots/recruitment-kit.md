@@ -70,7 +70,7 @@ Si el owner te indica una versión npm publicada:
 ```powershell
 node --version
 npm --version
-npm install -g scopegrain@<versión-indicada>
+npm install -g @negent-mind/scopegrain@<versión-indicada>
 scopegrain --version
 ```
 

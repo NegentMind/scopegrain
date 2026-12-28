@@ -149,15 +149,18 @@ test('global mode (injected resolver): bare shim, no server path embedded', () =
 });
 
 // Fake npm-global prefix (same fixture shape as tests/render-shim.test.mjs):
-// shim files next to an installed <prefix>/node_modules/scopegrain package.
+// shim files next to an installed scoped
+// <prefix>/node_modules/@negent-mind/scopegrain package.
 function fakePrefix({ withPackage }) {
   const prefix = makeTempDir('parity-prefix');
   writeFile(prefix, 'scopegrain', '#!/bin/sh\n');
   writeFile(prefix, 'scopegrain.cmd', '@echo off\n');
   const serverPath = path.join(
-    prefix, 'node_modules', 'scopegrain', 'src', 'mcp', 'server.mjs');
+    prefix, 'node_modules', '@negent-mind', 'scopegrain',
+    'src', 'mcp', 'server.mjs');
   if (withPackage) {
-    writeFile(prefix, 'node_modules/scopegrain/src/mcp/server.mjs', '// server\n');
+    writeFile(prefix,
+      'node_modules/@negent-mind/scopegrain/src/mcp/server.mjs', '// server\n');
   }
   return { prefix, serverPath };
 }

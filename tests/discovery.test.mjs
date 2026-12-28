@@ -490,36 +490,40 @@ test('cmdAssess with malformed extraContractPaths fails POLICY_MALFORMED, never 
 });
 
 test('depth limit warns as partial, entries budget truncates', () => {
-  const dir = makeTempDir('deep');
-  try {
-    writeJson(dir, 'a/b/c/d/e/package.json', { name: 'deep' });
-    const r = inspectProject(dir);
-    assert.ok(r.warnings.some((w) => w.code === 'SCAN_PARTIAL_DEPTH'));
-    assert.ok(!r.evidence.some((e2) => e2.path.includes('e/package.json')));
-    const flat = makeTempDir('many');
+  withLimitsOverride((d) => { d.discoveryScan = { maxDepth: 4, maxEntries: 1000 }; }, () => {
+    const dir = makeTempDir('deep');
     try {
-      for (let i = 0; i < 1005; i++) writeFile(flat, `f${String(i).padStart(4, '0')}.txt`, 'x');
-      const r2 = inspectProject(flat);
-      assert.ok(r2.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
-    } finally { cleanup(flat); }
-  } finally { cleanup(dir); }
+      writeJson(dir, 'a/b/c/d/e/package.json', { name: 'deep' });
+      const r = inspectProject(dir);
+      assert.ok(r.warnings.some((w) => w.code === 'SCAN_PARTIAL_DEPTH'));
+      assert.ok(!r.evidence.some((e2) => e2.path.includes('e/package.json')));
+      const flat = makeTempDir('many');
+      try {
+        for (let i = 0; i < 1005; i++) writeFile(flat, `f${String(i).padStart(4, '0')}.txt`, 'x');
+        const r2 = inspectProject(flat);
+        assert.ok(r2.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
+      } finally { cleanup(flat); }
+    } finally { cleanup(dir); }
+  });
 });
 
 test('global entry budget never exceeds 1000; queued dirs stay unvisited', () => {
-  const dir = makeTempDir('over-budget');
-  try {
-    for (let i = 0; i < 1100; i++) {
-      writeFile(dir, `f${String(i).padStart(4, '0')}.csproj`, '<Project/>\n');
-    }
-    const r = inspectProject(dir);
-    assert.ok(r.evidence.length <= 1000);
-    assert.ok(r.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
-  } finally { cleanup(dir); }
+  withLimitsOverride((d) => { d.discoveryScan = { maxDepth: 4, maxEntries: 1000 }; }, () => {
+    const dir = makeTempDir('over-budget');
+    try {
+      for (let i = 0; i < 1100; i++) {
+        writeFile(dir, `f${String(i).padStart(4, '0')}.csproj`, '<Project/>\n');
+      }
+      const r = inspectProject(dir);
+      assert.ok(r.evidence.length <= 1000);
+      assert.ok(r.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
+    } finally { cleanup(dir); }
+  });
 });
 
-test('canonical discoveryScan defaults are 4/1000; absent tolerated, invalid fails closed', () => {
+test('shipped discoveryScan policy is 8/5000, fallback defaults 4/1000; absent tolerated, invalid fails closed', () => {
   resetPolicyCaches();
-  assert.deepEqual(loadLimits().discoveryScan, { maxDepth: 4, maxEntries: 1000 });
+  assert.deepEqual(loadLimits().discoveryScan, { maxDepth: 8, maxEntries: 5000 });
   assert.deepEqual(validateDiscoveryScanPolicy(undefined),
     { maxDepth: 4, maxEntries: 1000 });
   const dir = makeTempDir('discoveryScan-policy');
@@ -552,7 +556,7 @@ test('canonical discoveryScan defaults are 4/1000; absent tolerated, invalid fai
         `discoveryScan ${JSON.stringify(bad)} must fail closed`);
     }
     resetPolicyCaches();
-    assert.deepEqual(loadLimits().discoveryScan, { maxDepth: 4, maxEntries: 1000 });
+    assert.deepEqual(loadLimits().discoveryScan, { maxDepth: 8, maxEntries: 5000 });
   } finally {
     resetPolicyCaches();
     cleanup(dir);

@@ -28,8 +28,8 @@
     "orphanTempTtlDays": null
   },
   "discoveryScan": {
-    "maxDepth": 4,
-    "maxEntries": 1000
+    "maxDepth": 8,
+    "maxEntries": 5000
   },
   "extraContractPaths": [
     "resources/manifest.json"

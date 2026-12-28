@@ -395,8 +395,8 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operaciones
   preview dentro del apply antes de mutar (create-only: nada existente se
   sobrescribe ni se fusiona); uninstall borra solo archivos que siguen
   byte-identicos al preview.
-- **Descubrimiento:** profundidad <=4, <=1000 entradas, manifiestos <=128
-  KiB de una lista permitida; sin seguir enlaces; carpetas puntuales
+- **Descubrimiento:** profundidad <=8, <=5000 entradas (policy enviada;
+  fallback historico 4/1000), manifiestos <=128 KiB de una lista permitida; sin seguir enlaces; carpetas puntuales
   excluidas (`.git`, `node_modules`, `vendor`, `.venv`, `venv`, `target`,
   `dist`, `build`, `coverage`, `legacy`, `.scopegrain`, `.scopegrain`, y todo
   nombre que comience por punto salvo `.github`).

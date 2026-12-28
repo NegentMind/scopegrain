@@ -316,7 +316,7 @@ jobs:
           rm -rf "$dest"
           mkdir -p "$dest"
           npm pack --ignore-scripts --pack-destination "$dest" > /dev/null
-          tgz="$(find "$dest" -maxdepth 1 -name 'scopegrain-*.tgz' -print -quit)"
+          tgz="$(find "$dest" -maxdepth 1 -name '*.tgz' -print -quit)"
           if [ -z "$tgz" ]; then
             echo "npm pack produced no tarball in $dest" >&2
             exit 1

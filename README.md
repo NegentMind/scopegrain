@@ -27,6 +27,17 @@ Node.js 22 or later is required. The CLI uses native modules; the
 optional MCP server requires the dependencies declared in
 `package.json`.
 
+### Install globally from npm (0.2.0 release)
+
+Once the release is published on npm:
+
+```powershell
+npm install -g @negent-mind/scopegrain@0.2.0
+scopegrain --version
+```
+
+For unreleased changes or local development, use the clone flow below.
+
 ### Install globally (from a local clone) — origin vs destination
 
 Two directories, with distinct roles:
@@ -66,9 +77,8 @@ scopegrain --version                                      # expected: version 0.
 ```
 
 The viewer build is required for `view` to serve the UI (without it,
-only the API responds). The package is not yet published to npm:
-install from a clone until a release is published (see the
-[release runbook](docs/en/release-runbook.md)).
+only the API responds); the published tarball includes it. Release
+publishing is defined in the [release runbook](docs/en/release-runbook.md).
 
 ### Quickstart on any project (4 commands, destination directory)
 

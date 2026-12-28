@@ -791,6 +791,77 @@ function diagnoseAgentShieldResult(findings, unscanned, filesScanned) {
   };
 }
 
+const DOCTOR_BASELINE_FILE = 'doctor-baseline.json';
+// Only the two historical evidence checks may be accepted through an
+// explicit project baseline. Every other warning must be fixed at its
+// source or stay visible for the operator.
+const DOCTOR_BASELINE_ALLOWED = new Set([
+  'verification-evidence', 'review-independence',
+]);
+
+/**
+ * Read an optional, explicitly owner-authored legacy baseline from
+ * `<paths.state>/doctor-baseline.json`. Malformed or non-matching
+ * baselines fail closed by being ignored (the original warning remains).
+ * @param {string} stateRootAbs
+ * @param {string} stateRel
+ * @returns {Map<string, any>}
+ */
+function loadDoctorBaseline(stateRootAbs, stateRel) {
+  const entries = new Map();
+  try {
+    const abs = resolveInside(
+      stateRootAbs, `${stateRel}/${DOCTOR_BASELINE_FILE}`, 'doctor baseline');
+    const st = lstatOrNull(abs);
+    if (!st || st.isSymbolicLink() || !st.isFile()) return entries;
+    const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+    if (limited.exceeded) return entries;
+    const doc = JSON.parse(decodeUtf8Strict(
+      limited.content, 'DOCTOR_BASELINE_MALFORMED', DOCTOR_BASELINE_FILE));
+    if (doc === null || typeof doc !== 'object' || Array.isArray(doc)
+        || doc.schemaVersion !== 1 || !Array.isArray(doc.accepted)) {
+      return entries;
+    }
+    for (const raw of doc.accepted) {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const { name, reason, approvedBy, approvedAt } = raw;
+      if (!DOCTOR_BASELINE_ALLOWED.has(name)) continue;
+      if (typeof reason !== 'string' || reason.trim() === '') continue;
+      if (typeof approvedBy !== 'string' || approvedBy.trim() === '') continue;
+      if (typeof approvedAt !== 'string' || approvedAt.trim() === '') continue;
+      const countKey = name === 'verification-evidence'
+        ? 'legacyUnbound' : 'legacyUnregistered';
+      const count = raw[countKey];
+      if (!Number.isSafeInteger(count) || count < 0) continue;
+      if (entries.has(name)) continue;
+      entries.set(name, {
+        name, reason: reason.trim(), approvedBy: approvedBy.trim(),
+        approvedAt: approvedAt.trim(), [countKey]: count,
+      });
+    }
+  } catch {
+    // Baseline is optional and fail-closed: unreadable/malformed means
+    // no acceptance, never a crash or a hidden warning.
+  }
+  return entries;
+}
+
+/**
+ * @param {any} check
+ * @param {any} entry
+ * @returns {boolean}
+ */
+function baselineMatchesCheck(check, entry) {
+  if (!Array.isArray(check.invalid) || check.invalid.length !== 0) return false;
+  if (check.name === 'verification-evidence') {
+    return check.legacyUnbound === entry.legacyUnbound;
+  }
+  if (check.name === 'review-independence') {
+    return check.legacyUnregistered === entry.legacyUnregistered;
+  }
+  return false;
+}
+
 // ctx: {projectRoot, configPath, configDir, config} from resolveContext.
 // A malformed config fails in resolveContext before doctor runs.
 // opts.installRoot allows tests to simulate a missing-template install.
@@ -803,10 +874,27 @@ export function runDoctor(ctx, opts = {}) {
   // non-blocking findings that count under summary.warnings, never
   // summary.failures. `extra` merges structured fields into the check.
   let failureCount = 0;
+  let doctorBaseline = new Map();
   const push = (name, ok, detail, extra = null) => {
     const check = { name, ok, detail, ...extra };
     if (!ok && check.fix === undefined) {
       check.fix = fixFor(name, detail);
+    }
+    if (!ok && check.severity === 'warning') {
+      const accepted = doctorBaseline.get(name);
+      if (accepted && baselineMatchesCheck(check, accepted)) {
+        check.ok = true;
+        check.detail = `${detail} [legacy baseline accepted: ` +
+          `${accepted.reason}; approved by ${accepted.approvedBy} ` +
+          `at ${accepted.approvedAt}]`;
+        check.baselineAccepted = {
+          reason: accepted.reason,
+          approvedBy: accepted.approvedBy,
+          approvedAt: accepted.approvedAt,
+        };
+        checks.push(check);
+        return;
+      }
     }
     checks.push(check);
     if (!ok) {
@@ -847,6 +935,7 @@ export function runDoctor(ctx, opts = {}) {
   }
   const stateRootAbs = typeof operational.rootAbs === 'string'
     ? operational.rootAbs : projectRoot;
+  doctorBaseline = loadDoctorBaseline(stateRootAbs, config.paths.state);
   const explicitGlobal = Boolean(ctx.globalStateRoot) || operational.explicit === true;
   if (explicitGlobal) {
     const d = operational.divergence ?? {};

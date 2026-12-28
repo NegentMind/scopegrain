@@ -319,11 +319,12 @@ export function validateDerivedGcPolicy(value) {
 // derivedGc/journalRetention above. Depth and entry caps for the
 // read-only project scan (src/discovery/inspect.mjs) were hardcoded
 // constants (4 / 1000); they are declared facts now so an installation
-// can tune them deliberately instead of by editing code. The shipped
-// values stay 4 / 1000: raising a cap to silence SCAN_TRUNCATED /
-// SCAN_PARTIAL_DEPTH on a large tree is an explicit policy decision,
-// never a hidden constant change. Absence yields the historical
-// defaults (pinned copies authored before the field keep loading); a
+// can tune them deliberately instead of by editing code. The fallback
+// defaults remain 4 / 1000 for pinned copies authored before the field;
+// this project's policy explicitly declares 8 / 5000 because its live
+// tree exceeds the old caps (raising a cap to silence SCAN_TRUNCATED /
+// SCAN_PARTIAL_DEPTH is an explicit policy decision, never a hidden
+// constant change). A
 // present-but-invalid block — unknown keys, non-positive or
 // non-integer caps — throws POLICY_MALFORMED here, so inspectProject
 // fails closed typed before scanning anything.

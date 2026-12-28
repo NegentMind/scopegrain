@@ -75,7 +75,7 @@ If the owner indicates a published npm version:
 ```powershell
 node --version
 npm --version
-npm install -g scopegrain@<owner-specified-version>
+npm install -g @negent-mind/scopegrain@<owner-specified-version>
 scopegrain --version
 ```
 

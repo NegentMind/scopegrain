@@ -11,7 +11,7 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "scopegrain",
+      "identifier": "@negent-mind/scopegrain",
       "version": "0.2.0",
       "transport": {
         "type": "stdio"

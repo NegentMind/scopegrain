@@ -24,7 +24,18 @@ los hechos y riesgos declarados.
 Se requiere Node.js 22 o posterior. El CLI usa modulos nativos; el servidor
 MCP opcional requiere las dependencias declaradas en `package.json`.
 
-### Instalacion global (desde un clon local) — origen vs destino
+### Instalacion global desde npm (release 0.2.0)
+
+Una vez publicada la release en npm:
+
+```powershell
+npm install -g @negent-mind/scopegrain@0.2.0
+scopegrain --version
+```
+
+Para cambios no publicados o desarrollo local, usa el flujo desde clon.
+
+### Instalacion global (desde un clon local) - origen vs destino
 
 Dos directorios, con roles distintos:
 
@@ -63,9 +74,9 @@ scopegrain --version                                      # esperado: version 0.
 ```
 
 El build del visor es necesario para que `view` sirva la interfaz
-(sin el, solo responde la API). El paquete aun no esta publicado en
-npm: instala desde un clon hasta que haya una release publicada (ver
-el [runbook de release](docs/release-runbook.md)).
+(sin el, solo responde la API); el tarball publicado ya lo incluye. La
+publicacion de releases se define en el
+[runbook de release](docs/release-runbook.md).
 
 ### Inicio rapido en cualquier proyecto (4 comandos, directorio de destino)
 

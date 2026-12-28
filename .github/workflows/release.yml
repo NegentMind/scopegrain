@@ -7,7 +7,7 @@ name: Release
 # verified before anything is installed or published.
 #
 # Publishing is OIDC-only (npm Trusted Publishing): npmjs.com -> package
-# `scopegrain` -> Trusted Publisher -> GitHub `NegentMind/scopegrain`,
+# `@negent-mind/scopegrain` -> Trusted Publisher -> GitHub `NegentMind/scopegrain`,
 # workflow `release.yml`, job `publish`. No long-lived npm token is
 # referenced anywhere in this workflow; `id-token: write` below is what
 # lets npm mint the short-lived credential and the Sigstore/Rekor
@@ -18,7 +18,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write # GitHub Release with the verified tarball
   id-token: write # OIDC: short-lived npm credential + Sigstore attestation
 
 # Never cancel a publish mid-flight: a cancelled run can leave a tag
@@ -138,7 +138,10 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release"
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/release"
-          tgz="$(find "$RUNNER_TEMP/release" -maxdepth 1 -name 'scopegrain-*.tgz' -print -quit)"
+          # Scoped packages pack as <scope-without-@>-<name>-<version>.tgz
+          # (for example negent-mind-scopegrain-0.2.0.tgz), so select by
+          # extension instead of assuming an unscoped filename.
+          tgz="$(find "$RUNNER_TEMP/release" -maxdepth 1 -name '*.tgz' -print -quit)"
           if [ -z "$tgz" ]; then
             echo "npm pack produced no tarball" >&2
             exit 1
@@ -168,5 +171,52 @@ jobs:
           }
           console.log("tarball ok: " + entries.length + " entries");
           ' "$RUNNER_TEMP/release/pack-list.txt"
+      # Bootstrap rule: Trusted Publishing requires the package to already
+      # exist on npm, so the very first 0.2.0 publish is performed once with
+      # the owner's authenticated session. On the tagged run the exact
+      # version is already present; skip the duplicate publish instead of
+      # failing E409, while still creating the verified GitHub Release.
+      - name: Check whether this exact version is already published
+        id: published
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync("package.json", "utf8")).version)')"
+          set +e
+          view_out="$(npm view "@negent-mind/scopegrain@${version}" version 2>&1)"
+          view_status=$?
+          set -e
+          if [ "$view_status" -eq 0 ] && [ -n "$view_out" ]; then
+            echo "already-published=true" >> "$GITHUB_OUTPUT"
+            echo "@negent-mind/scopegrain@${version} already exists; skipping duplicate publish"
+          elif printf '%s' "$view_out" | grep -q 'E404'; then
+            echo "already-published=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "npm view failed for @negent-mind/scopegrain@${version} (not a 404): $view_out" >&2
+            exit 1
+          fi
       - name: Publish with provenance (OIDC / Trusted Publishing)
+        if: steps.published.outputs.already-published != 'true'
         run: npm publish --provenance --access public --ignore-scripts
+      - name: Create GitHub Release with verified tarball
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tgz="$(find "$RUNNER_TEMP/release" -maxdepth 1 -name '*.tgz' -print -quit)"
+          if [ -z "$tgz" ]; then
+            echo "release tarball missing" >&2
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP/release" && sha256sum "$(basename "$tgz")" > "$(basename "$tgz").sha256")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$tgz" "$tgz.sha256" --clobber
+            echo "GitHub Release $TAG already exists; assets refreshed"
+          else
+            gh release create "$TAG" "$tgz" "$tgz.sha256" \
+              --verify-tag \
+              --title "Scopegrain $TAG" \
+              --generate-notes
+          fi

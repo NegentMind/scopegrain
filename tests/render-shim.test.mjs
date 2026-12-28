@@ -208,15 +208,17 @@ test('dev mode: relative or missing serverPath still throws INVALID_ADAPTER_INPU
 });
 
 // Fake npm-global prefix: <prefix>/scopegrain(.cmd) shim files next to an
-// installed <prefix>/node_modules/scopegrain package. Both candidate names
-// are created so the fixture works on win32 and POSIX alike.
+// installed scoped <prefix>/node_modules/@negent-mind/scopegrain package.
+// Both candidate names are created so the fixture works on win32 and POSIX.
 function fakeGlobalPrefix() {
   const prefix = makeTempDir('shim-prefix');
   writeFile(prefix, 'scopegrain', '#!/bin/sh\n');
   writeFile(prefix, 'scopegrain.cmd', '@echo off\n');
   const serverPath = path.join(
-    prefix, 'node_modules', 'scopegrain', 'src', 'mcp', 'server.mjs');
-  writeFile(prefix, 'node_modules/scopegrain/src/mcp/server.mjs', '// server\n');
+    prefix, 'node_modules', '@negent-mind', 'scopegrain',
+    'src', 'mcp', 'server.mjs');
+  writeFile(prefix,
+    'node_modules/@negent-mind/scopegrain/src/mcp/server.mjs', '// server\n');
   return { prefix, serverPath };
 }
 
@@ -238,6 +240,29 @@ test('default PATH resolver: matches only the owning installed package', () => {
     assert.equal(
       resolveScopegrainShimOnPath({ serverPath: 'rel/server.mjs', env }), null);
   } finally { cleanup(prefix); }
+});
+
+test('default PATH resolver finds the local .bin shim of the scoped package', () => {
+  const root = makeTempDir('shim-local-bin');
+  const binDir = path.join(root, 'node_modules', '.bin');
+  const serverPath = path.join(
+    root, 'node_modules', '@negent-mind', 'scopegrain',
+    'src', 'mcp', 'server.mjs');
+  try {
+    writeFile(binDir, 'scopegrain', '#!/bin/sh\n');
+    writeFile(binDir, 'scopegrain.cmd', '@echo off\n');
+    writeFile(root,
+      'node_modules/@negent-mind/scopegrain/src/mcp/server.mjs', '// server\n');
+    const hit = resolveScopegrainShimOnPath({
+      serverPath, env: { PATH: binDir },
+    });
+    assert.ok(hit, 'local .bin scoped shim must resolve');
+    assert.equal(
+      resolveScopegrainShimOnPath({
+        serverPath: path.join(root, 'other', 'src', 'mcp', 'server.mjs'),
+        env: { PATH: binDir },
+      }), null, 'a foreign package must not inherit the local shim');
+  } finally { cleanup(root); }
 });
 
 test('default renderAdapters: installed layout emits shim, checkout emits dev bytes', () => {

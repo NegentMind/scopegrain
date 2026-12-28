@@ -109,9 +109,10 @@ test('PATH shim resolver finds a same-package shim under a spaced PATH dir', () 
     writeFile(prefix, 'scopegrain.cmd', '@echo off\n');
     writeFile(prefix, 'scopegrain', '#!/bin/sh\n');
     const serverPath = path.join(
-      prefix, 'node_modules', 'scopegrain', 'src', 'mcp', 'server.mjs');
+      prefix, 'node_modules', '@negent-mind', 'scopegrain',
+      'src', 'mcp', 'server.mjs');
     writeFile(prefix,
-      'node_modules/scopegrain/src/mcp/server.mjs', '// server\n');
+      'node_modules/@negent-mind/scopegrain/src/mcp/server.mjs', '// server\n');
     const hit = resolveScopegrainShimOnPath({
       serverPath, env: { PATH: prefix }, platform: process.platform,
     });
@@ -128,11 +129,11 @@ test('PATH shim resolver matches capitalised node_modules segments on win32', ()
   const holder = makeTempDir('spaced429-case');
   try {
     // A shim inside the package itself: only the embedded
-    // node_modules/scopegrain root can prove ownership. On win32 the
-    // segment comparison must be case-insensitive (the filesystem is),
-    // so Node_Modules/Scopegrain spellings must still match.
+    // node_modules/@negent-mind/scopegrain root can prove ownership. On
+    // win32 the segment comparison must be case-insensitive (the filesystem
+    // is), so Node_Modules/@NeGent-Mind/Scopegrain spellings must still match.
     const pkg = path.join(
-      holder, 'pre fix', 'Node_Modules', 'Scopegrain');
+      holder, 'pre fix', 'Node_Modules', '@NeGent-Mind', 'Scopegrain');
     const shimDir = path.join(pkg, 'bin dir');
     writeFile(pkg, path.join('bin dir', 'scopegrain.cmd'), '@echo off\n');
     writeFile(pkg, path.join('bin dir', 'scopegrain'), '#!/bin/sh\n');
@@ -141,7 +142,7 @@ test('PATH shim resolver matches capitalised node_modules segments on win32', ()
       serverPath, env: { PATH: shimDir }, platform: 'win32',
     });
     assert.ok(hit,
-      'capitalised Node_Modules/Scopegrain segments must match on win32');
+      'capitalised Node_Modules/@NeGent-Mind/Scopegrain segments must match on win32');
   } finally { cleanup(holder); }
 });
 

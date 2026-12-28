@@ -941,7 +941,11 @@ Presupuesto: la sobrecarga (minimo del CLI menos minimo del baseline
 encima de 200 ms sostenidos o de 2x el baseline se considera regresion
 a investigar. Es un presupuesto documental medible con este metodo; su
 enforcement como test automatico: `tests/startup-budget.test.mjs`
-(tarea 403). Ese presupuesto mide invocaciones individuales del CLI y
+(tarea 403): el presupuesto local de referencia es 100 ms, mientras que
+los runners compartidos de GitHub (`CI=true`) tienen un techo acotado de
+160 ms para absorber la varianza del runner (observada 118-127 ms) sin
+debilitar el contrato local. Ese presupuesto mide invocaciones
+individuales del CLI y
 **no** los tiempos por job de CI de la seccion «Tiempos CI de la forma
 actual de 4 jobs» (tarea 453): son conceptos separados y ningun tiempo
 de aquella tabla valida ni viola este presupuesto.

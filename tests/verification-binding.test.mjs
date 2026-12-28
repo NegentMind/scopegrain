@@ -289,5 +289,59 @@ test('doctor distinguishes bound strict evidence from grandfathered unbound atte
     assert.match(reviewCheck.detail, /expected in daily operation, non-blocking/);
     assert.match(reviewCheck.fix, /grandfathered/);
     assert.match(reviewCheck.fix, /release/);
+
+    // An explicit owner baseline accepts only exact legacy counts and keeps
+    // the historical evidence untouched; a different count stays visible.
+    const baseline = (legacyUnbound, legacyUnregistered) => JSON.stringify({
+      schemaVersion: 1,
+      accepted: [
+        { name: 'verification-evidence', legacyUnbound,
+          reason: 'audited legacy evidence', approvedBy: 'owner',
+          approvedAt: '2026-12-28' },
+        { name: 'review-independence', legacyUnregistered,
+          reason: 'audited legacy reviews', approvedBy: 'owner',
+          approvedAt: '2026-12-28' },
+      ],
+    });
+    writeFile(dir, '.scopegrain/state/doctor-baseline.json',
+      baseline(1, 1));
+    doctor = runDoctor(ctx);
+    assert.ok(!doctor.warnings.some((w) =>
+      w.startsWith('verification-evidence:')
+      || w.startsWith('review-independence:')));
+    check = doctor.checks.find((c) => c.name === 'verification-evidence');
+    assert.equal(check.ok, true);
+    assert.equal(check.baselineAccepted.approvedBy, 'owner');
+    assert.match(check.detail, /legacy baseline accepted/);
+    assert.equal(check.legacyUnbound, 1);
+    const acceptedReview = doctor.checks.find(
+      (c) => c.name === 'review-independence');
+    assert.equal(acceptedReview.ok, true);
+    assert.equal(acceptedReview.baselineAccepted.approvedBy, 'owner');
+
+    writeFile(dir, '.scopegrain/state/doctor-baseline.json',
+      baseline(2, 1));
+    doctor = runDoctor(ctx);
+    check = doctor.checks.find((c) => c.name === 'verification-evidence');
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, 'warning');
+    assert.ok(doctor.warnings.some((w) =>
+      w.startsWith('verification-evidence:')));
+
+    // Malformed JSON and disallowed check names fail closed: the legacy
+    // warning stays visible, never silently accepted.
+    writeFile(dir, '.scopegrain/state/doctor-baseline.json', '{not-json');
+    doctor = runDoctor(ctx);
+    check = doctor.checks.find((c) => c.name === 'verification-evidence');
+    assert.equal(check.ok, false);
+    writeFile(dir, '.scopegrain/state/doctor-baseline.json', JSON.stringify({
+      schemaVersion: 1,
+      accepted: [{ name: 'rule-lint', reason: 'x', approvedBy: 'owner',
+        approvedAt: '2026-12-28' }],
+    }));
+    doctor = runDoctor(ctx);
+    check = doctor.checks.find((c) => c.name === 'verification-evidence');
+    assert.equal(check.ok, false);
+    assert.equal(check.severity, 'warning');
   } finally { cleanup(dir); }
 });

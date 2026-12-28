@@ -3,10 +3,15 @@
 All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-28
 
 ### Added
 
+- **Scoped npm release metadata** - the package is now `@negent-mind/scopegrain` (npm organization `negent-mind`, with `ness-e` as owner); `package-lock.json` and `server.json` carry the scoped identifier, while the CLI binary remains `scopegrain`.
+- **Release signing documented and configured** - dedicated SSH signing key registered on GitHub, repository-local signing enabled, and the `SIGNING_ALLOWED_SIGNERS` repository variable populated for `release.yml` (operational details remain in the internal evidence, outside the public package).
+- **Release workflow creates the GitHub Release** - after OIDC publish it uploads the verified tarball and its SHA-256 checksum with `gh release create --verify-tag --generate-notes`; the tarball selector supports scoped package filenames.
+- **Audited legacy doctor baseline** - an explicit exact-count baseline under `.scopegrain/state/doctor-baseline.json` accepts only the two historical evidence checks without altering any legacy record; malformed or mismatched baselines fail closed.
+- **Discovery scan policy 8/5000** - the shipped `discoveryScan` caps were raised from 4/1000 to 8/5000 by explicit policy decision, so the live tree scans without truncation warnings.
 - **Doctor informational warning classification & discovery re-pin on `update --reconcile` (task `804`)** -
   `doctor --programmed` separates non-blocking advisory/grandfathered checks
   into `informationalWarnings` while keeping them in `warnings`;
@@ -228,10 +233,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   default, and `doctor`/`update` compare against the persisted selection
   instead of reporting a perpetual upgrade.
 
-## [0.2.0] - 2026-12-18
-
-### Added
-
 - **`goal update` (CLI) and `scopegrain_goal_update` (MCP)** — set
   `metrics`/`successMetrics`/`guardrails` on an existing goal with a closed
   shape, CAS by revision (stale revisions fail with `REVISION_MISMATCH`),
@@ -303,6 +304,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **CI portability** - the POSIX worktree sync test now treats the symlinked `.opencode` mirror as live (only the Windows copy proves preview isolation); the viewer SessionsView focus-return assertion waits for the close effect; the Windows CI startup budget has a bounded 160 ms allowance while the local reference budget stays 100 ms; viewer `jsdom` was raised from 26 to 31 to clear the blocking `parse5` advisory.
 - **One readiness predicate and indexed registries (audit R-2/R-3)** — MCP
   `next_task`, the session packet, `plan next`/waves and the ACT gate now
   derive readiness from `src/core/readiness.mjs` (typed reasons: direct and
@@ -358,6 +360,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Issues from the 2026-12-28 release audit** - Ubuntu CI `worktree sync` false failure, viewer focus timing on CI, viewer dependency audit (`parse5` via `jsdom@26`), Windows startup-budget noise, doctor generated-policy drift after the policy change, and the scoped tarball filename in the release gate.
 - **Windows CRLF checkouts reported every project as diverged** — the managed
   section comparison normalized the on-disk text but not the freshly rendered
   template, so with `core.autocrlf=true` (the Windows default) `doctor` marked

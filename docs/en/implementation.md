@@ -86,7 +86,7 @@ limitation.
 inspectProject(projectRoot) returns {schemaVersion:1, stacks:[],
 evidence:[], commands:[], fingerprint, warnings:[]}. No writes, shell or
 network.
-Folder traversal: maximum depth 4, maximum 1000 entries; exclude
+Folder traversal: maximum depth 8, maximum 5000 entries (discoveryScan policy; fallback 4/1000); exclude
 .git, node_modules, vendor, .venv, venv, target, dist, build, coverage,
 legacy, .scopegrain and names starting with a dot except
 .github.

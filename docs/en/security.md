@@ -83,8 +83,8 @@ not amount to a security certification.
 - **Anti-link:** `lstat` on every existing ancestor; symlinks/junctions
   are rejected even when pointing inside. The chosen root must exist
   and be a real directory (not a link).
-- **Bounded read:** only allowlisted manifests, <=128 KiB, depth <=4,
-  <=1000 entries. `.env`, keys or credentials are never read, nor is
+- **Bounded read:** only allowlisted manifests, <=128 KiB, depth <=8,
+  <=5000 entries (shipped policy; historical fallback 4/1000). `.env`, keys or credentials are never read, nor is
   the text of AGENTS/CLAUDE/README into the results.
 - **Create-only:** complete preflight before writing; conflicts
   (different, link, directory) block the whole plan. Writes use the
@@ -275,12 +275,12 @@ the code and pinned by `tests/airgap.test.mjs`.
 **Offline installation from the local tarball**
 
 1. Outside the VPC: `npm pack` (it triggers `prepack`: viewer build +
-   suite) and transfer the `scopegrain-<version>.tgz` tarball together
+   suite) and transfer the `negent-mind-scopegrain-<version>.tgz` tarball together
    with the already-resolved production dependencies (a primed npm
    cache or the pack's production `node_modules`): the tarball ships
    a prebuilt `viewer/dist`, so nothing builds inside.
 2. Inside the VPC (Node ≥ 22, no external routes):
-   `npm install -g --ignore-scripts --offline --no-audit scopegrain-<version>.tgz`
+   `npm install -g --ignore-scripts --offline --no-audit negent-mind-scopegrain-<version>.tgz`
    or, in a checkout, `npm ci --offline --ignore-scripts`. Never a
    bare `npm install` inside the target project.
 3. Offline smoke test: replace the global `fetch` and the `http`/

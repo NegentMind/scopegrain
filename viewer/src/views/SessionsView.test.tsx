@@ -418,7 +418,7 @@ describe('SessionsView malformed surfacing', () => {
     await waitFor(() =>
       expect(document.getElementById('session-detail')).toBeNull());
     const row = screen.getByText(SESSION_ID.slice(0, 8)).closest('tr');
-    expect(document.activeElement).toBe(row);
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it('keeps aria-controls resolving to the panel while its detail loads (345)', async () => {

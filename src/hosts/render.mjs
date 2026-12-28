@@ -74,37 +74,47 @@ function samePath(a, b, platform) {
   return ra === rb;
 }
 
-// The `<prefix>/.../node_modules/scopegrain` package root embedded in a
+// Package name comes from this installation's package.json so scoped
+// packages (`@negent-mind/scopegrain` -> node_modules/@negent-mind/scopegrain)
+// and unscoped packages share the same ownership proof without hardcoding.
+const PACKAGE_NAME = JSON.parse(fs.readFileSync(
+  new URL('../../package.json', import.meta.url), 'utf8')).name;
+const PACKAGE_SEGMENTS = String(PACKAGE_NAME).split('/');
+
+// The `<prefix>/.../node_modules/<package>` package root embedded in a
 // path, if any (last occurrence wins for nested installs).
 function packageRootEmbedded(absPath, platform) {
   const resolved = path.resolve(absPath);
   const parts = resolved.split(path.sep);
-  for (let i = parts.length - 2; i >= 0; i -= 1) {
-    const seg = platform === 'win32' ? parts[i].toLowerCase() : parts[i];
-    const next = platform === 'win32'
-      ? parts[i + 1].toLowerCase() : parts[i + 1];
-    if (seg === 'node_modules' && next === 'scopegrain') {
-      const head = parts.slice(0, i + 2);
-      return parts[0] === ''
-        ? path.join(path.sep, ...head.slice(1))
-        : path.join(...head);
+  const fold = (s) => (platform === 'win32' ? s.toLowerCase() : s);
+  const want = PACKAGE_SEGMENTS.map(fold);
+  for (let i = parts.length - want.length - 1; i >= 0; i -= 1) {
+    if (fold(parts[i]) !== 'node_modules') continue;
+    let match = true;
+    for (let j = 0; j < want.length; j += 1) {
+      if (fold(parts[i + 1 + j]) !== want[j]) { match = false; break; }
     }
+    if (!match) continue;
+    const head = parts.slice(0, i + 1 + want.length);
+    return parts[0] === ''
+      ? path.join(path.sep, ...head.slice(1))
+      : path.join(...head);
   }
   return null;
 }
 
 // Candidate package roots for a shim found at candidateAbs: npm global
-// layouts (<prefix>/node_modules/scopegrain on Windows, <prefix>/bin ->
-// ../lib/node_modules/scopegrain on POSIX) and the local-.bin layout
-// (<root>/node_modules/.bin/scopegrain -> ../scopegrain).
+// layouts (<prefix>/node_modules/<package> on Windows, <prefix>/bin ->
+// ../lib/node_modules/<package> on POSIX) and the local-.bin layout
+// (<root>/node_modules/.bin/scopegrain -> ../<package>).
 function shimPackageRoots(candidateAbs, platform) {
   const dir = path.dirname(path.resolve(candidateAbs));
   const roots = [
-    path.join(dir, 'node_modules', 'scopegrain'),
-    path.resolve(dir, '..', 'lib', 'node_modules', 'scopegrain'),
+    path.join(dir, 'node_modules', ...PACKAGE_SEGMENTS),
+    path.resolve(dir, '..', 'lib', 'node_modules', ...PACKAGE_SEGMENTS),
   ];
   if (path.basename(dir) === '.bin') {
-    roots.push(path.resolve(dir, '..', 'scopegrain'));
+    roots.push(path.resolve(dir, '..', ...PACKAGE_SEGMENTS));
   }
   // The platform must reach the embedded-root segment comparison: on
   // win32, Node_Modules/Scopegrain spellings are the same directories,
@@ -164,7 +174,7 @@ export function resolveScopegrainShimOnPath({
   const root = serverInstallRoot(serverPath);
   if (root === null) return null;
   // Every candidate — including when root is an installed
-  // node_modules/scopegrain layout — must prove it belongs to the
+  // node_modules/<package> layout — must prove it belongs to the
   // package that owns serverPath. There is deliberately no
   // installed-layout shortcut and no root-embedded shortcut: both
   // accepted found[0] merely because the OWNER layout looked installed,

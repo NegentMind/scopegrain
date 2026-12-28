@@ -4,7 +4,7 @@
 > Canonical English document. Paired Spanish translation:
 > (`../release-runbook.md`); English prevails if they diverge.
 
-> Operational process for publishing the `scopegrain` package to npm
+> Operational process for publishing the `@negent-mind/scopegrain` package to npm
 > (and optionally to the MCP Registry). Based on the real repo state at
 > 2026-12-18 (`package.json` 0.2.0, release branch `sg/release`).
 > It is distinct from the `dist` catalog-distribution subsystem
@@ -15,7 +15,7 @@
 
 | Fact | Verified value | Reference |
 |---|---|---|
-| npm name | `scopegrain` (unscoped). `npm view scopegrain` returned **404 as of 2026-11-24** — it was free at that check; current availability is not assumed and must be re-verified at every release | `package.json:name` |
+| npm name | `@negent-mind/scopegrain` (scope of the `negent-mind` organization; owner `ness-e`, developer `vantadb`). `npm view @negent-mind/scopegrain` returned **404 as of 2026-12-28** — it is not published yet; current availability is not assumed and must be re-verified at every release | `package.json:name` |
 | Version | `0.2.0` (`package.json`, `package-lock.json`, `server.json`, `viewer/package.json`) | — |
 | Catalog version | `resources/manifest.json` carries `version: 0.2.1` - **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` (full policy in [versioning.md](versioning.md)). The canonical physical layout is tiered: `core/` (109), `advanced/` (394, including the 339 imported ECC resources) and `experimental/` (4); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
 | Local operational evidence | Separate local executions (2026-12-21): `npm test` exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped; `doctor` after `update --reconcile` 48 ok / 9 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from [verification](verification.md) and `.scopegrain/reports/` (Git-ignored); not a substitute for fresh release gates |
@@ -35,7 +35,7 @@
    `NegentMind/scopegrain`, workflow `release.yml`, job `publish`. This
    removes long-lived tokens and enables real provenance. Exact steps
    (the owner runs them in their npmjs.com session):
-   1. npmjs.com → `scopegrain` → **Settings** → **Trusted Publishing**
+   1. npmjs.com → `@negent-mind/scopegrain` → **Settings** → **Trusted Publishing**
       → **Add publisher** → GitHub Actions.
    2. Organization/user `NegentMind`, repository `scopegrain`, workflow
       filename `release.yml`, empty environment (the workflow uses no
@@ -46,14 +46,14 @@
    longer references them and there is no long-lived token fallback.
 2. Signing key for the maintainer's tags (and commits). SSH option:
    ```bash
-   ssh-keygen -t ed25519 -f ~/.ssh/scopegrain-sign -C "scopegrain release signing"
+   ssh-keygen -t ed25519 -f ~/.ssh/scopegrain_signing -C "scopegrain release signing"
    git config --global gpg.format ssh
-   git config --global user.signingkey ~/.ssh/scopegrain-sign.pub
+   git config --global user.signingkey ~/.ssh/scopegrain_signing.pub
    git config --global commit.gpgsign true
    git config --global tag.gpgsign true
    # local verification allowed signers: principal = git email
    printf '%s namespaces="git" %s\n' "$(git config user.email)" \
-     "$(cat ~/.ssh/scopegrain-sign.pub)" > ~/.ssh/allowed_signers
+     "$(cat ~/.ssh/scopegrain_signing.pub)" > ~/.ssh/allowed_signers
    git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
    ```
    Upload the **public** key to GitHub (Settings → SSH and GPG keys →
@@ -71,7 +71,7 @@
 4. `npm login` on the maintainer machine only if publishing by hand;
    `npm whoami` must return the target account.
 5. Verify the name is still free or that the account has permissions:
-   `npm view scopegrain` (404 = free; 200 = check `maintainers`).
+   `npm view @negent-mind/scopegrain` (404 = free; 200 = check `maintainers`).
 
 ## 2. Release checklist
 
@@ -128,8 +128,8 @@ of truth and this section only describes it. It triggers **only** on a
 bypassed by pushing a tag that happens to exist — the gates below re-run
 from the tagged tree. Single `publish` job on `ubuntu-latest`
 (`timeout-minutes: 90`, `concurrency` with `cancel-in-progress: false` so a
-publish is never cancelled mid-flight), `permissions: contents: read` +
-`id-token: write`. Steps:
+publish is never cancelled mid-flight), `permissions: contents: write`
+(for the GitHub Release) + `id-token: write`. Steps:
 
 1. Tag checkout (`persist-credentials: false`, `fetch-depth: 0`) and
    Node 24 (no `registry-url`: npm's default registry is
@@ -161,6 +161,9 @@ publish is never cancelled mid-flight), `permissions: contents: read` +
 7. `npm publish --provenance --access public --ignore-scripts` under
    pure OIDC: no `NODE_AUTH_TOKEN`, no `NPM_TOKEN` secret and no classic
    token fallback.
+8. Create the GitHub Release `vX.Y.Z` with the verified tarball and its
+   `.sha256` checksum (`gh release create --verify-tag --generate-notes`).
+   This is why the workflow declares `contents: write`.
 
 - `--provenance` (`npm publish` flag) generates Sigstore/Rekor attestations **only** in CI
   with OIDC (`id-token: write`). Outside CI npm cannot sign the
@@ -174,13 +177,24 @@ publish is never cancelled mid-flight), `permissions: contents: read` +
   (signed tag — doubles as external anchoring, see
   `external-anchoring-eval.md`).
 
+**Bootstrapping the first release (0.2.0).** Trusted Publishing requires
+the package to exist on npm before its Trusted Publisher can be
+configured, and provenance requires a public repository. The first
+`@negent-mind/scopegrain@0.2.0` publish is therefore performed once from
+the owner's authenticated local session (`npm publish --access public`,
+no provenance). After the package exists and the Trusted Publisher is
+configured, `release.yml` skips the npm publish step when the exact
+version is already present (avoiding E409 during the bootstrap tag) and
+still creates the GitHub Release; every later version publishes through
+OIDC from the public repository with provenance.
+
 **Option B — manual (fallback).**
 
 ```bash
 npm publish --access public        # no --provenance: no attestation outside CI
 ```
 
-`prepack` runs build+test again before uploading the tarball — if it
+`prepack` runs build+test again before uploading the tarball - if it
 fails, nothing is published. Honestly document that this path carries
 no provenance.
 
@@ -382,16 +396,16 @@ git push origin v0.2.0
 gh run list --workflow release.yml --limit 1
 gh run watch
 
-# 5) After the OIDC publish: GitHub Release with the CHANGELOG notes and
-#    the published tarball as an asset
+# 5) release.yml creates the GitHub Release automatically. Recovery/manual
+#    equivalent with the CHANGELOG notes and published tarball:
 awk '/^## \[0\.2\.0\]/{flag=1;next}/^## \[/{flag=0}flag' CHANGELOG.md > notes-0.2.0.md
-mkdir -p dist && (cd dist && npm pack scopegrain@0.2.0 --silent)
+mkdir -p dist && (cd dist && npm pack @negent-mind/scopegrain@0.2.0 --silent)
 gh release create v0.2.0 --title "scopegrain v0.2.0" \
-  --notes-file notes-0.2.0.md dist/scopegrain-0.2.0.tgz
+  --notes-file notes-0.2.0.md dist/negent-mind-scopegrain-0.2.0.tgz
 
 # 6) Post-release verification (§4) and clean install (§4.1)
-npm view scopegrain version
-npm view scopegrain dist.attestations
+npm view @negent-mind/scopegrain version
+npm view @negent-mind/scopegrain dist.attestations
 ```
 
 `release.yml` intentionally declares no `workflow_dispatch`: the only
@@ -402,7 +416,7 @@ trigger is pushing a signed tag, and a retry re-runs the same tagged ref
 
 | Scenario | Action |
 |---|---|
-| Severe defect detected < 72 h | `npm deprecate scopegrain@X.Y.Z "reason"` (not `unpublish`: npm discourages it and it fails with dependents; `unpublish -f` only as a last resort within 72 h) |
+| Severe defect detected < 72 h | `npm deprecate @negent-mind/scopegrain@X.Y.Z "reason"` (not `unpublish`: npm discourages it and it fails with dependents; `unpublish -f` only as a last resort within 72 h) |
 | Defect > 72 h | `npm deprecate` + publish `X.Y.(Z+1)` with the fix — never republish the same version (npm forbids it) |
 | CI release failed mid-way | The workflow publishes last; an `npm ci`/build failure aborts before publish — nothing to revert |
 | Wrong tag | Delete remote tag and recreate: `git push origin :refs/tags/vX.Y.Z` — only if publish has not run yet |
@@ -410,9 +424,9 @@ trigger is pushing a signed tag, and a retry re-runs the same tagged ref
 ## 4. Post-release verification
 
 ```bash
-npm view scopegrain version              # must show the new one
-npm view scopegrain dist.attestations    # provenance (option A)
-npm install -g scopegrain@X.Y.Z          # real global install
+npm view @negent-mind/scopegrain version              # must show the new one
+npm view @negent-mind/scopegrain dist.attestations    # provenance (option A)
+npm install -g @negent-mind/scopegrain@X.Y.Z          # real global install
 scopegrain context --project <fixture>   # smoke test on a trial project
 ```
 
@@ -425,8 +439,8 @@ published version. Literal commands (bash):
 ```bash
 tmp="$(mktemp -d)"
 HOME="$tmp/home" npm_config_prefix="$tmp/prefix" \
-  npm install -g scopegrain@0.2.0 --no-fund --no-audit
-"$tmp/prefix/bin/scopegrain" --version   # expected: {"name":"scopegrain","version":"0.2.0",...}
+  npm install -g @negent-mind/scopegrain@0.2.0 --no-fund --no-audit
+"$tmp/prefix/bin/scopegrain" --version   # expected: {"name":"@negent-mind/scopegrain","version":"0.2.0",...}
 ```
 
 PowerShell (Windows):
@@ -434,7 +448,7 @@ PowerShell (Windows):
 ```powershell
 $tmp = Join-Path $env:TEMP ("sg-clean-" + [guid]::NewGuid())
 $env:HOME = Join-Path $tmp 'home'; $env:npm_config_prefix = Join-Path $tmp 'prefix'
-npm install -g scopegrain@0.2.0 --no-fund --no-audit
+npm install -g @negent-mind/scopegrain@0.2.0 --no-fund --no-audit
 & (Join-Path $env:npm_config_prefix 'scopegrain.cmd') --version
 Remove-Item Env:HOME, Env:npm_config_prefix
 ```
@@ -443,8 +457,8 @@ The pre-publish local rehearsal is identical but from the tarball:
 `npm pack --ignore-scripts` and `npm install -g <tarball>` into the same
 temporary prefix (run by the release chain; requires no registry).
 
-- [ ] `npm view scopegrain` shows the new version.
-- [ ] Attestation visible in `npm view scopegrain dist` (option A).
+- [ ] `npm view @negent-mind/scopegrain` shows the new version.
+- [ ] Attestation visible in `npm view @negent-mind/scopegrain dist` (option A).
 - [ ] Global install works with absolute `--project`
       (global-safe per the audit).
 - [ ] The clean-environment install prints the published version
@@ -456,9 +470,9 @@ temporary prefix (run by the release chain; requires no registry).
 - **`catalog legacy` broken in the package** (audit §1): `provenance/`
   excluded from `files[]`. Not a release blocker; a known limitation of
   the published package until the license review resolves.
-- **Name squatting**: if `npm view scopegrain` stops returning 404, the
-  fallback is the `@negentmind/scopegrain` scope — requires updating
-  `mcpName`, `server.json`, bin and docs.
+- **Package ownership**: `@negent-mind/scopegrain` belongs to the npm
+  organization `negent-mind` (`ness-e` is owner, `vantadb` is developer);
+  the unscoped `scopegrain` name is not used.
 - **Non-reproducible local evidence**: the post-roadmap results cited above
   live in `.scopegrain/reports/`, which is Git-ignored. They are useful local
   operational evidence, not artifacts a clone can verify; every tag requires

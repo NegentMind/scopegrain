@@ -82,7 +82,7 @@ alcance probado y las limitaciones se registran en
   se rechazan incluso cuando apuntan dentro. El root elegido debe existir y
   ser directorio real (no enlace).
 - **Lectura acotada:** solo manifiestos de lista permitida, <=128 KiB,
-  profundidad <=4, <=1000 entradas. Nunca se leen `.env`, llaves ni
+  profundidad <=8, <=5000 entradas (policy enviada; fallback historico 4/1000). Nunca se leen `.env`, llaves ni
   credenciales, ni el texto de AGENTS/CLAUDE/README hacia los resultados.
 - **Create-only:** preflight completo antes de escribir; conflictos
   (distinto, enlace, directorio) bloquean todo el plan. Escrituras con flag
@@ -274,12 +274,12 @@ el código y está fijada por `tests/airgap.test.mjs`.
 **Instalación offline desde el tarball local**
 
 1. Fuera de la VPC: `npm pack` (dispara `prepack`: build del viewer +
-   suite) y transfiere el tarball `scopegrain-<versión>.tgz` junto con
+   suite) y transfiere el tarball `negent-mind-scopegrain-<versión>.tgz` junto con
    las dependencias de producción ya resueltas (caché de npm cebada o
    `node_modules` de producción del empaquetado): el tarball incluye
    `viewer/dist` precompilado, así que dentro no hay build.
 2. Dentro de la VPC (Node ≥ 22, sin rutas externas):
-   `npm install -g --ignore-scripts --offline --no-audit scopegrain-<versión>.tgz`
+   `npm install -g --ignore-scripts --offline --no-audit negent-mind-scopegrain-<versión>.tgz`
    o, en un checkout, `npm ci --offline --ignore-scripts`. Nunca
    `npm install` a secas dentro del proyecto destino.
 3. Smoke de humo sin red: sustituye `fetch` global y los clientes

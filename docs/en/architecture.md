@@ -404,8 +404,8 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   preview inside the apply before mutating (create-only: nothing
   existing is overwritten or merged); uninstall deletes only files
   still byte-identical to the preview.
-- **Discovery:** depth <=4, <=1000 entries, manifests <=128 KiB from an
-  allowlist; no link following; specific folders excluded (`.git`,
+- **Discovery:** depth <=8, <=5000 entries (shipped policy; historical
+  fallback 4/1000), manifests <=128 KiB from an allowlist; no link following; specific folders excluded (`.git`,
   `node_modules`, `vendor`, `.venv`, `venv`, `target`, `dist`, `build`,
   `coverage`, `legacy`, `.scopegrain`, `.scopegrain`, and every
   dot-prefixed name except `.github`).
