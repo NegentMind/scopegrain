@@ -200,7 +200,8 @@ test('677 activation: Windows global spellings are manual-only, never project pa
 test('677 shim ownership: win32 matches case-insensitively, POSIX stays exact', () => {
   const holder = makeTempDir('win677-shim');
   try {
-    const pkg = path.join(holder, 'pre fix', 'Node_Modules', 'Scopegrain');
+    const pkg = path.join(
+      holder, 'pre fix', 'Node_Modules', '@NeGent-Mind', 'Scopegrain');
     writeFile(pkg, path.join('bin dir', 'scopegrain.cmd'), '@echo off\n');
     writeFile(pkg, path.join('bin dir', 'scopegrain'), '#!/bin/sh\n');
     const serverPath = path.join(pkg, 'src', 'mcp', 'server.mjs');

@@ -15,6 +15,7 @@ import {
 } from '../src/discovery/semantic.mjs';
 import { inspectProject } from '../src/discovery/inspect.mjs';
 import { createConfig } from '../src/core/config.mjs';
+import { resetPolicyCaches } from '../src/core/policy.mjs';
 import {
   ALL_VERSIONING_FALSE,
   cleanup, makeTempDir, writeFile, writeJson,
@@ -333,21 +334,48 @@ test('oversized manifest keeps existence stack but skips content', () => {
   } finally { cleanup(dir); }
 });
 
-test('deep tree and entry budget bounds pass through as warnings', () => {
-  const dir = makeTempDir('deep-sem');
+const REAL_LIMITS = new URL('../policy/operation-limits.json', import.meta.url);
+
+function withLimitsOverride(mutate, fn) {
+  const limitDir = makeTempDir('semantic-limits');
+  const fixtureFile = path.join(limitDir, 'operation-limits.json');
+  const doc = JSON.parse(fs.readFileSync(REAL_LIMITS, 'utf8'));
+  mutate(doc);
+  fs.writeFileSync(fixtureFile, JSON.stringify(doc));
+  const open = fs.openSync;
   try {
-    writeJson(dir, 'a/b/c/d/e/package.json', { name: 'deep' });
-    const inv = investigateProject(dir);
-    assert.ok(inv.warnings.some((w) => w.code === 'SCAN_PARTIAL_DEPTH'));
-    const flat = makeTempDir('many-sem');
+    fs.openSync = function (file, flags, ...args) {
+      return open.call(this,
+        String(file).endsWith(`${path.sep}policy${path.sep}operation-limits.json`)
+          ? fixtureFile : file,
+        flags, ...args);
+    };
+    resetPolicyCaches();
+    return fn();
+  } finally {
+    fs.openSync = open;
+    resetPolicyCaches();
+    cleanup(limitDir);
+  }
+}
+
+test('deep tree and entry budget bounds pass through as warnings', () => {
+  withLimitsOverride((d) => { d.discoveryScan = { maxDepth: 4, maxEntries: 1000 }; }, () => {
+    const dir = makeTempDir('deep-sem');
     try {
-      for (let i = 0; i < 1005; i++) {
-        writeFile(flat, `f${String(i).padStart(4, '0')}.txt`, 'x');
-      }
-      const inv2 = investigateProject(flat);
-      assert.ok(inv2.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
-    } finally { cleanup(flat); }
-  } finally { cleanup(dir); }
+      writeJson(dir, 'a/b/c/d/e/package.json', { name: 'deep' });
+      const inv = investigateProject(dir);
+      assert.ok(inv.warnings.some((w) => w.code === 'SCAN_PARTIAL_DEPTH'));
+      const flat = makeTempDir('many-sem');
+      try {
+        for (let i = 0; i < 1005; i++) {
+          writeFile(flat, `f${String(i).padStart(4, '0')}.txt`, 'x');
+        }
+        const inv2 = investigateProject(flat);
+        assert.ok(inv2.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
+      } finally { cleanup(flat); }
+    } finally { cleanup(dir); }
+  });
 });
 
 test('config option probes artifact dirs without mutating config', () => {
