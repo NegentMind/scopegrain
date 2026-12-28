@@ -11,9 +11,9 @@ evidencia local en un gate remoto.
 
 | Comprobacion local | Resultado copiado | Limite honesto |
 | --- | --- | --- |
-| Suite Node local (corrida canonica) | `npm test` termino con exit 0: **3589 tests, 3587 pass, 0 fail, 0 cancelled, 2 skipped** (2026-12-21) | Ejecucion paralela acotada (`--test-concurrency=4`) sobre `tests/*.test.mjs`; los 2 skips son wrappers POSIX del gate que no se ejecutan en win32. Sin flakes declarados: los PBT usan `tests/pbt-support.mjs` (deterministas, sin `fast-check` ni devDependencies), y `api-scan-cache`, `gate-bridge-hardening` y `task-registry-coherence` usan reloj, deadline y ctime controlados. Limite de entorno declarado: el `node_modules` del repo esta vacio; esta corrida resolvio las dependencias runtime de MCP (`zod`, `@modelcontextprotocol/sdk`) desde el `node_modules` padre de la maquina, asi que un clon limpio sigue necesitando `npm ci` o esas dependencias instaladas. Excluye el carril del viewer (**436/436** en 41 archivos, `npm --prefix viewer test`) y `tests/eval/` (**40/40** con `node --test tests/eval/golden.test.mjs tests/eval/*.test.mjs`). Duracion literal y log crudo en la evidencia de la tarea (r2) |
-| Lint y typecheck | `npm run lint:core`: **10 errores**, todos en `src/hosts/native.mjs` y `gate-proposal.mjs` preexistentes; `npm run typecheck:core`: falla con errores preexistentes en `src/hosts/*` y `catalog.mjs` | Ningun error de lint/TS se origina en ficheros nuevos de esta tanda; el arbol base ya fallaba (declarado por las tareas que lo tocaron). El typecheck y el lint del viewer (`npm --prefix viewer run typecheck`, `npm --prefix viewer run lint`) estan limpios |
-| `doctor` local | resumen **48 ok / 6 warnings / 0 failures** (2026-12-21, tras `f6-docs`, `f6-dogfood` e `init --repin --apply`: `docs-cli-drift` en verde) | Estado local tras `update --project . --apply`, `update --project . --reconcile --apply` e `init --project . --repin --apply` (solo `.scopegrain/` ignorado; 0 cambios trackeados). `init --repin` limpio 3 avisos de discovery/stale (`manifest fingerprint changed since init`, decisiones stale `discovery.fingerprint` y `verification.commands`) y dejo 6 warnings residuales: 4 checks warning (`rule-lint` con 27 advisories; `agentshield-diagnostic` informativo; `verification-evidence` 167 legacy; `review-independence` 94 legacy) y 2 avisos de discovery (`discovery:SCAN_TRUNCATED` y `discovery:SCAN_PARTIAL_DEPTH`, derivados del tamano del repo; `update --reconcile` re-pinea discovery; tarea 804). `docs-cli-drift` queda `ok:true` (126 docs escaneados de 126 candidatos; 0 fuera del cap declarado de 128; sin drift). Es salud de una maquina concreta, no certificacion portable |
+| Suite Node completa (run CI 52262287716, 2026-12-28) | **Verde** en Ubuntu/Windows x Node 22/24; Ubuntu Node 22: 3594 tests, 3586 pass, 0 fail, 8 skipped (solo plataforma); coverage gate 79 lineas / 83 ramas, eval parity, package tarball gate, viewer y audit moderado pasan | Matriz ejecutable fresca y completa en `cae6bd36`; ver bloque de release candidate abajo. Local `test:smoke` 313/313 y suites focalizadas pasaron en el mismo arbol; la suite local completa no se re-ejecuto hasta terminar tras los ultimos arreglos acotados de tests |
+| Lint y typecheck | `npm run lint:core`: **0 errores, 0 warnings**; `npm run typecheck:core`: **0 errores**; lint y typecheck del viewer: **0 errores** (2026-12-28) | Verificado localmente y en CI run 52262287716; los 10 errores de lint y 88 de checkJs previos se resolvieron en las tareas 805/809 |
+| `doctor` local | resumen **52 ok / 0 warnings / 0 failures**, estado `ready` (2026-12-28) | Estado local tras `init --repin --apply` y `update --reconcile --apply` (solo `.scopegrain/` ignorado; arbol rastreado limpio). Los dos warnings de evidencia legacy se aceptan solo mediante el baseline explicito de conteo exacto (167 verification / 94 review-independence) en `.scopegrain/state/doctor-baseline.json`; `rule-lint` y AgentShield se corrigieron en origen y la policy de discovery es 8/5000. `docs-cli-drift` en verde. Es salud de una maquina concreta, no certificacion portable |
 | Quickstart E2E scriptado | `elapsedMs` **8170** (**8.17 s**), init aplicado, hook-gates de Devin/OpenCode instalados (2 archivos por host) y tarea final en `CLOSE` revision 6 | Medicion scriptada en fixture desechable; no es tiempo humano de onboarding ni validacion externa |
 | Benchmark pareado v1 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (30 pares), saturado 30/30 en ambos brazos**; sin claim publicado | La saturacion no discrimina calidad de resultado. Los executors Devin siguen bloqueados (API sin credencial y CLI sin `--confirm-spend`). Crudo en `eval/benchmarks/v1/results.json` |
 | Benchmark pareado v2 | Executor de OpenCode (SubQ 1.4) ejecutado el 2026-12-17: **60/60 corridas (10 escenarios x 2 brazos x 3 repeticiones), saturado 30/30 por brazo**; sin claim publicado | Los IC bootstrap de tokens, iteraciones y duracion cruzan cero: no se afirma que el harness cueste mas ni menos. Detalle en `eval/benchmarks/v2/REPORT.md` |
@@ -34,6 +34,33 @@ correccion ni resultados para usuarios finales.
 
 En esta pagina, `(self-run)` significa ejecutado por el equipo del proyecto;
 no es validacion independiente ni aval del proveedor del anfitrion.
+
+### Release candidate 0.2.0 (2026-12-28)
+
+- **Suite completa fresca (CI):** el run de GitHub Actions `52262287716`
+  en `cae6bd36` esta verde en Ubuntu/Windows x Node 22/24, coverage gate
+  (79% lineas / 83% ramas), eval parity, carril del viewer, package
+  tarball gate y audit moderado. La celda Ubuntu Node 22 reporto 3594
+  tests: 3586 pass, 0 fail, 8 skips de plataforma.
+- **Checks locales sobre el arbol de release:** `lint:core` y
+  `typecheck:core` exit 0; `generate-docs --check` exit 0; viewer
+  lint/typecheck, **436/436 tests** y build; `test:smoke` **313/313**;
+  suites focalizadas de CLI, renderer/shim, paridad win32, discovery,
+  baseline de doctor y worktree; `npm pack --ignore-scripts` produce
+  `negent-mind-scopegrain-0.2.0.tgz`.
+- **Auditorias:** `npm audit --audit-level=moderate` root exit 0 (un
+  advisory low por debajo del gate); viewer audit 0 vulnerabilidades; el
+  escaneo de secretos para repo publico solo encontro fixtures sinteticos
+  en arbol/historial.
+- **Doctor:** `ready` con 52 ok / 0 warnings / 0 failures usando el
+  baseline legacy explicito (167 verification / 94 review-independence) y
+  policy de discovery 8/5000.
+- **Limite honesto:** la suite local completa `npm test` no se re-ejecuto
+  hasta terminar sobre este arbol final tras los dos ultimos arreglos de
+  fixtures; la evidencia fresca completa es el run CI `52262287716`, y
+  localmente corrieron el smoke del pre-push y las suites focalizadas. El
+  tag firmado de release re-ejecuta la suite completa desde el arbol
+  etiquetado.
 
 ### Estabilizacion tecnica final (tarea 799, 2026-12-21)
 
