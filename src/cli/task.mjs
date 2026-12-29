@@ -541,6 +541,19 @@ export async function cmdTask(sub, positional, flags, io) {
       return { mode: 'dry-run', applied: false, task: evaluated.next };
     }
     const next = transitionTask(ctx, transitionInput);
+    // Starting work (entering ACT) makes the task the session's active task
+    // so the native edit/exec gate has a concrete scope. Leaving to a
+    // terminal state clears the pointer when it still names this task.
+    try {
+      const active = await import('../core/active.mjs');
+      if (next.state === 'ACT') active.setActiveTask(ctx, next.id);
+      else if (next.state === 'CLOSE' || next.state === 'ABANDON') {
+        const current = active.getActiveTask(ctx);
+        if (current.task && current.task.id === next.id) {
+          active.clearActiveTask(ctx);
+        }
+      }
+    } catch { /* active-task pointer is best-effort session metadata */ }
     // Closing a task archives its outcome in the progress log: the
     // avance/backlog-history loop is append-only and derives from the
     // final stored record, not from the transition input. The outcome and
@@ -674,7 +687,9 @@ export async function cmdTask(sub, positional, flags, io) {
           const a = getActiveTask(ctx);
           if (!a.task) {
             throw err('INVALID_ARGS',
-              'no active task (set SCOPEGRAIN_TASK or activate one)');
+              'no active task (set SCOPEGRAIN_TASK or run '
+              + '"scopegrain task activate --project '
+              + `${ctx.projectRoot} <ID|SLUG> --apply")`);
           }
           return a.task;
         })()

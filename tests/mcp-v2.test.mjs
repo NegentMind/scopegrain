@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createConfig } from '../src/core/config.mjs';
+import { getActiveTask } from '../src/core/active.mjs';
 import { createTask, getTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import {
@@ -76,6 +77,10 @@ test('task_transition drives the FSM: dry-run preview then applied CAS write', a
     assert.equal(applied.applied, true);
     assert.equal(applied.task.state, 'ACT');
     assert.equal(getTask(ctx, task.id).state, 'ACT');
+    // Entering ACT arms the active-task pointer so the native gate has a
+    // concrete task/scope in a fresh host session.
+    assert.equal(applied.activeTask, task.id);
+    assert.equal(getActiveTask(ctx).task.id, task.id);
     // CAS rejection and policy rejection surface as domain errors.
     ownError(await tool.handler({
       taskId: task.id, to: 'VERIFY', expectedRevision: 0, apply: true,
@@ -143,6 +148,39 @@ test('task_create preview/apply with flat fields and full input document', async
     ownError(await tool.handler({
       input: { title: 'x', contract: 'c', authorContext: 'a', bogus: 1 },
     }), 'UNKNOWN_KEY');
+  } finally { cleanup(dir); }
+});
+
+test('task_create accepts a flat methodology assessment under organic-sdd', async () => {
+  const { dir, ctx } = await setup();
+  try {
+    const { z } = await import('zod');
+    const { createMCPTools } = await import('../src/mcp/server.mjs');
+    const { resolveContext } = await import('../src/core/context.mjs');
+    writeJson(dir, '.scopegrain/config.json',
+      createConfig(dir, { ...VALID_ANSWERS, methodology: 'organic-sdd' }, {}));
+    const organic = resolveContext({ project: dir });
+    const tools = new Map(createMCPTools(organic, z).map((x) => [x.name, x]));
+    const tool = tools.get('scopegrain_task_create');
+    const created = parsed(await tool.handler({
+      title: 'Organic flat', contract: 'C', authorContext: 'a',
+      scope: ['notes.txt'],
+      methodology: {
+        schemaVersion: 1, request: 'Organic flat', intent: 'change',
+        authorization: { status: 'authorized', actor: 'owner',
+          reference: 'test' },
+        understanding: 'sufficient', uncertainty: 'resolved',
+        risk: 'contained', riskCategories: [],
+        continuity: 'diff-sufficient', evidence: ['notes.txt'],
+        preferredRoute: 'auto',
+      },
+      apply: true,
+    }));
+    assert.equal(created.mode, 'applied');
+    assert.equal(created.task.schemaVersion, 2);
+    assert.equal(created.task.methodology.risk, 'contained');
+    assert.equal(getTask(organic, created.task.id).title, 'Organic flat');
+    assert.equal(ctx.config.methodology, 'manual');
   } finally { cleanup(dir); }
 });
 

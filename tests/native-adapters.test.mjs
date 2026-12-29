@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { renderNativeAdapters, loadNativePolicy } from '../src/adapters/native.mjs';
 import { createConfig } from '../src/core/config.mjs';
-import { loadCatalog } from '../src/core/catalog.mjs';
+import { catalogDestRel, loadCatalog } from '../src/core/catalog.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
 import {
   DEFAULT_ANSWERS, VALID_ANSWERS, cleanup, exists, makeTempDir, writeJson,
@@ -451,6 +451,26 @@ test('every manifest-promised command surface is projected (301/F4)', () => {
     assert.equal(entry.destination,
       `.opencode/commands/scopegrain-${id}.md`);
   }
+});
+
+test('command alias bridges point at their target projected command', () => {
+  const catalog = loadCatalog();
+  const alias = catalog.aliases.find((a) => a.kind === 'command'
+    && a.default === true);
+  assert.ok(alias, 'catalog declares a command alias');
+  const target = catalog.byKey.get(`command/${alias.target.toLowerCase()}`);
+  assert.ok(target, 'alias target resolves in catalog');
+  const { files } = renderNativeAdapters(cfg(['opencode']),
+    { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+  const aliasFile = files.find((f) => f.rel.endsWith(
+    `/.opencode/commands/scopegrain-${alias.id}.md`));
+  assert.ok(aliasFile, `alias bridge for ${alias.id} projected`);
+  const expected = `.scopegrain/${catalogDestRel(target)}`;
+  assert.ok(aliasFile.content.includes(
+    `Projected resource path: \`${expected}\``),
+  `alias bridge points at ${expected}, got:\n${aliasFile.content}`);
+  assert.ok(!aliasFile.content.includes(
+    'Projected resource path: `.scopegrain/catalog.json`'));
 });
 
 test('policy files project verbatim under cfgDir/policy', () => {

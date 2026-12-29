@@ -1172,8 +1172,17 @@ export function normalizeTaskInput(ctx, input) {
     if (assessment) {
       const { route } = classifyWork(assessment);
       if (route === 'sdd') {
+        const causes = [];
+        if (assessment.preferredRoute === 'sdd') {
+          causes.push('preferredRoute=sdd');
+        }
+        if (assessment.risk === 'named') causes.push('risk=named');
+        if (assessment.continuity === 'record-required') {
+          causes.push('continuity=record-required');
+        }
         throw err('METHODOLOGY_REQUIRED',
-          'classified sdd requires the formal refs pair');
+          'classified sdd requires the formal refs pair'
+          + (causes.length > 0 ? ` (caused by ${causes.join(', ')})` : ''));
       }
       // light / blocked / read-only draft: stores assessment, no refs.
       out.methodology = assessment;

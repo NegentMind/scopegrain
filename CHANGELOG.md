@@ -17,6 +17,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **OpenCode host validation on 2026-12-29** - real `opencode v2.6.7` sessions in VantaDB validated merged root + `.opencode/opencode.jsonc` config, 100 resolved agents (including `scopegrain-*` and `vanta-*`), connected `scopegrain` MCP, and live `scopegrain_status` and `scopegrain_skills_status` invocations through `opencode run` with `scopegrain-reviewer` and `scopegrain-lead`; evidence lives under the VantaDB project `.scopegrain/evidence/`.
+- **Native gate bootstrap and task activation** - entering `ACT` through the CLI or MCP now arms the `active-task` pointer (and terminal transitions clear it when it points at the closed task); a `task gate` call without an active task returns an actionable message with the exact activation command, and the generated native bridge surfaces that bootstrap state as `ask` for hosts with an operator prompt (OpenCode/Antigravity) instead of a deadlocking hard deny. Hosts without an ask channel keep fail-closed deny/block.
+- **MCP task creation with flat methodology** - `scopegrain_task_create` no longer rejects a flat `methodology` assessment under `organic-sdd`; only a missing assessment and missing formal refs pair raises `METHODOLOGY_REQUIRED`.
+- **Host-project doctor noise** - `docs-cli-drift` now runs only when the diagnosed project is the Scopegrain install root (or an explicit `docsCliDrift: true` opt-in), so host projects such as VantaDB do not compare their documentation with the Scopegrain CLI surface.
+- **Native command alias bridges** - compatibility alias projections point at the target command's projected path instead of `.scopegrain/catalog.json`, and choose the alias's declared default mode target.
+- **Discovery consistency** - `graphify-out` generated caches are excluded from bounded discovery/structure scans, a discovery scan's truncation flags are reflected in `projectSummary`, and raw HTML wrapper lines are not mistaken for the project goal.
+- **Organic-SDD classification message** - the `classified sdd requires the formal refs pair` error now names the causing fields (`preferredRoute`, `risk=named`, `continuity=record-required`).
+- **Skills manifest physical dedupe** - root identity now uses the resolved real path, so a junction such as `.agents/skills -> .opencode/skills` is reported as `duplicate` instead of double-counting and shadowing every skill.
 
 ## [0.2.1] - 2026-12-28
 

@@ -285,14 +285,13 @@ test('symlinked skill entries cannot escape the authorized root', (t) => {
     assert.ok(manifest.entries.some((entry) => entry.id === 'alias'));
     const root = manifest.roots.find((item) => item.id === 'project-opencode');
     assert.ok(root.warnings.some((warning) => warning === 'entry-escapes-root:escape'));
-    // A project root symlink resolving inside the project is allowed and
-    // scanned; its entries collide with the target root and stay visible.
+    // A project root symlink resolving to an already-scanned root is the
+    // same physical tree: it is reported as duplicate and not scanned twice.
     const agentsRoot = manifest.roots.find((item) => item.id === 'project-agents');
-    assert.equal(agentsRoot.status, 'ok');
-    assert.ok(agentsRoot.skills >= 1);
-    assert.ok(manifest.entries.some((entry) => entry.rootId === 'project-agents'
-      && entry.id === 'alias' && entry.status === 'shadowed'
-      && entry.shadowedBy.rootId === 'project-opencode'));
+    assert.equal(agentsRoot.status, 'duplicate');
+    assert.equal(agentsRoot.duplicateOf, 'project-opencode');
+    assert.equal(agentsRoot.skills, 0);
+    assert.ok(!manifest.entries.some((entry) => entry.rootId === 'project-agents'));
   } finally { cleanup(f.dir); }
 });
 

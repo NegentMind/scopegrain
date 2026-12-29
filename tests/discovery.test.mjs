@@ -126,6 +126,7 @@ test('secrets, node_modules, legacy and hidden dirs are skipped', () => {
   const dir = makeTempDir('guard');
   try {
     writeJson(dir, 'node_modules/pkg/package.json', { name: 'p' });
+    writeJson(dir, 'graphify-out/cache/package.json', { name: 'generated' });
     writeJson(dir, 'legacy/old/package.json', { name: 'o' });
     writeJson(dir, '.scopegrain/state/package.json', { name: 's' });
     writeJson(dir, '.scopegrain/state/package.json', { name: 'n' });

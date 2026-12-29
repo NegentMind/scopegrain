@@ -25,8 +25,11 @@ const MAX_MANIFEST_BYTES = 128 * 1024;
 const EXCLUDED_DIRS = new Set([
   '.git', 'node_modules', 'vendor', '.venv', 'venv', 'target', 'dist',
   'build', 'coverage', 'legacy', '.scopegrain',
+  // Generated graph/cache outputs are not live project source and must not
+  // consume the bounded discovery scan (audit A-15 / BUG-5).
+  'graphify-out',
   // 'provenance' is the local-only retired-resource archive, not live
-  // project source; '.tmp' is test scratch — neither may shape stacks,
+  // project source; '.tmp' is test scratch - neither may shape stacks,
   // evidence or the fingerprint.
   'provenance', '.tmp',
 ]);
@@ -435,6 +438,27 @@ export function inspectProject(projectInput, options = {}) {
     summaryOptions.configDir = options.configDir;
   }
   out.projectSummary = buildProjectSummary(root, summaryOptions);
+  // Keep the summary's truncation flags consistent with this scan's own
+  // bounded result: two independent walks can hit different caps, and a
+  // partial discovery scan must never be reported as complete (audit A-15).
+  if (truncated && out.projectSummary.truncated !== true) {
+    out.projectSummary.truncated = true;
+    if (!out.projectSummary.warnings.some((w) => w.code === 'SCAN_TRUNCATED')) {
+      out.projectSummary.warnings.push({
+        code: 'SCAN_TRUNCATED',
+        message: 'project summary is partial: discovery scan reached its entry budget',
+      });
+    }
+  }
+  if (depthLimited && out.projectSummary.partialDepth !== true) {
+    out.projectSummary.partialDepth = true;
+    if (!out.projectSummary.warnings.some((w) => w.code === 'SCAN_PARTIAL_DEPTH')) {
+      out.projectSummary.warnings.push({
+        code: 'SCAN_PARTIAL_DEPTH',
+        message: 'project summary is partial: discovery scan omitted deep directories',
+      });
+    }
+  }
   for (const warning of out.projectSummary.warnings) {
     if (!out.warnings.some((w) => w.code === warning.code)) {
       out.warnings.push({ code: warning.code, message: warning.message });

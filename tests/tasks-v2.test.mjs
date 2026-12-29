@@ -141,7 +141,12 @@ test('classified sdd without pair -> METHODOLOGY_REQUIRED', () => {
     assert.throws(() => prepareTask(ctx, taskIn({
       methodology: { ...ASSESS, risk: 'named',
         riskCategories: ['security'] } })),
-      (e) => e.code === 'METHODOLOGY_REQUIRED');
+      (e) => e.code === 'METHODOLOGY_REQUIRED'
+        && /risk=named/.test(e.message));
+    assert.throws(() => prepareTask(ctx, taskIn({
+      methodology: { ...ASSESS, continuity: 'record-required' } })),
+      (e) => e.code === 'METHODOLOGY_REQUIRED'
+        && /continuity=record-required/.test(e.message));
   } finally { cleanup(dir); }
 });
 

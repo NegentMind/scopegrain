@@ -107,6 +107,9 @@ test('bounded walk declares truncation and depth instead of inventing', () => {
         assert.ok(seen <= 3, `walk must stay within the entry cap, saw ${seen}`);
         const inspected = inspectProject(dir);
         assert.ok(inspected.warnings.some((w) => w.code === 'SCAN_TRUNCATED'));
+        assert.equal(inspected.projectSummary.truncated, true);
+        assert.ok(inspected.projectSummary.warnings
+          .some((w) => w.code === 'SCAN_TRUNCATED'));
       });
     const deep = makeTempDir('summary-deep');
     try {
@@ -137,7 +140,7 @@ test('goal: declared statement with source, heading-only derived, absent null', 
   try {
     assert.equal(detectGoal(dir), null);
     writeFile(dir, 'README.md',
-      '# Title\n\n<!-- comment -->\n\n**Real goal sentence.**\n');
+      '# Title\n\n<!-- comment -->\n\n<div align="center">\n\n**Real goal sentence.**\n');
     assert.deepEqual(detectGoal(dir), {
       text: 'Real goal sentence.', source: 'README.md', confidence: 'declared',
     });

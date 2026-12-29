@@ -25,7 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { applyActivation } from '../src/hosts/activation.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
-import { setActiveTask } from '../src/core/active.mjs';
+import { clearActiveTask, setActiveTask } from '../src/core/active.mjs';
 import { cleanup, DEFAULT_ANSWERS } from './helpers.mjs';
 import {
   bootstrappedMiniCtx, destroyLifecycleInstall,
@@ -232,6 +232,14 @@ test('subcase 3: real OpenCode plugin + bridge without resources/input degrades 
     assert.equal(deniedLine.host, 'opencode');
     assert.deepEqual(deniedLine.paths, []);
     assert.equal(deniedLine.decision, 'deny');
+
+    // No active task is a bootstrap state, not a permanent deadlock: on the
+    // permission.evaluate surface the bridge returns ask so the operator can
+    // approve the activating CLI call (audit C-1/BUG-1).
+    clearActiveTask(ctx);
+    const bootstrap = { action: 'shell', tool: 'bash', effect: 'allow' };
+    await evaluate(bootstrap);
+    assert.equal(bootstrap.effect, 'ask');
 
     // execute.before fallback with an input that carries no path:
     // ACT allows (no throw), PLAN denies (throw).

@@ -284,6 +284,19 @@ function evaluate(action, editPath, host, timeoutMs = TIMEOUT_MS) {
   if (child.error) {
     return { kind: 'error', reason: `gate execution failed: ${clip(child.error.message)}` };
   }
+  // Bootstrap recovery (audit C-1/BUG-1): without an active-task pointer the
+  // gate cannot evaluate scope, and a hard deny blocks even the CLI command
+  // that would activate one. `INVALID_ARGS` maps to CLI exit 2 (same code as a
+  // policy deny), so detect the structured error payload before status
+  // mapping. Surface it as `ask` where the host supports operator prompts
+  // (OpenCode/Antigravity); hosts without an ask channel keep their
+  // fail-closed deny/block mapping in emit().
+  const failed = childPayload(child);
+  const failedMessage = typeof failed?.error?.message === 'string'
+    ? failed.error.message : '';
+  if (/no active task/.test(failedMessage)) {
+    return { kind: 'ask', reason: failedMessage };
+  }
   if (child.status === 0) {
     return { kind: 'allow', reason: detail(child) };
   }

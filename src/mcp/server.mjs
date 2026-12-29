@@ -22,7 +22,9 @@ import {
 } from '../core/transition.mjs';
 import { knownStates } from '../core/policy.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
-import { resolveTaskRef } from '../core/active.mjs';
+import {
+  clearActiveTask, getActiveTask, resolveTaskRef, setActiveTask,
+} from '../core/active.mjs';
 import {
   suggestActionSelection, suggestCapabilities,
 } from '../core/task-suggest.mjs';
@@ -1209,6 +1211,18 @@ export function createMCPTools(ctx, z,
           return { mode: 'dry-run', applied: false, task: evaluated.next };
         }
         const next = transitionTask(ctx, input);
+        // Keep the active-task pointer aligned with the lifecycle: ACT arms
+        // the native gate scope; a terminal state clears it when it still
+        // points at this task. Best-effort session metadata, like the CLI.
+        try {
+          if (next.state === 'ACT') setActiveTask(ctx, next.id);
+          else if (next.state === 'CLOSE' || next.state === 'ABANDON') {
+            const current = getActiveTask(ctx);
+            if (current.task && current.task.id === next.id) {
+              clearActiveTask(ctx);
+            }
+          }
+        } catch { }
         if (next.state === 'CLOSE') {
           try {
             appendWorklog(ctx, 'progress', {
@@ -1218,8 +1232,22 @@ export function createMCPTools(ctx, z,
               summary: next.contract, domain: next.backlog,
             });
           } catch { }
+          // JSON is the truth; the task markdown is derived like the CLI
+          // path, and a document failure never undoes the committed CLOSE.
+          try {
+            const { writeTaskDoc } = await import('../core/taskdoc.mjs');
+            const doc = writeTaskDoc(ctx, next.id);
+            return { mode: 'applied', applied: true, task: next,
+              activeTask: null, document: { path: doc.path, changed: doc.changed } };
+          } catch (e) {
+            return { mode: 'applied', applied: true, task: next,
+              document: { error: { code: e?.code ?? 'INTERNAL',
+                message: String(e?.message ?? e) } } };
+          }
         }
-        return { mode: 'applied', applied: true, task: next };
+        const active = next.state === 'ACT'
+          ? { activeTask: next.id } : {};
+        return { mode: 'applied', applied: true, task: next, ...active };
       }),
     },
     {
@@ -1295,7 +1323,7 @@ export function createMCPTools(ctx, z,
         if (a.input === undefined) {
           const mode = validateMethodologyMode(
             ctx.config.methodology, 'config.methodology');
-          if (mode !== 'manual'
+          if (mode !== 'manual' && a.methodology === undefined
               && a.specId === undefined && a.designId === undefined) {
             throw err('METHODOLOGY_REQUIRED',
               `task create under methodology '${mode}' requires ` +

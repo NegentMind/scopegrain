@@ -12,7 +12,7 @@ metadata:
 Read `.scopegrain/instructions.md` and honor the selected project, locale, authority
 and artifact destinations from `.scopegrain/config.json`.
 Requested resource: `command/webperf`. Project catalog: `.scopegrain/catalog.json`.
-Projected resource path: `.scopegrain/catalog.json`.
+Projected resource path: `.scopegrain/commands/audit-web-performance.md`.
 
 Use the selected project's integrity-checked resource packet supplied by
 the lead or an available bound loader. For a command, resolve its requested

@@ -10,7 +10,7 @@ import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
 } from './fsx.mjs';
 import {
-  configRel, isInside, resolveInside, resolveOperationalState,
+  configRel, isInside, portableKey, resolveInside, resolveOperationalState,
   toCanonicalRelative,
 } from './paths.mjs';
 import { secretPatternTag } from './secret-patterns.mjs';
@@ -2502,39 +2502,59 @@ export function runDoctor(ctx, opts = {}) {
   // Docs <-> CLI surface drift is a warning-level check: stale or
   // undocumented verbs never count as failures. Catalog command ids and
   // aliases are dispatchable verbs, so the install catalog (workspace
-  // snapshot as fallback) extends the comparison set.
+  // snapshot as fallback) extends the comparison set. The check compares a
+  // project's own documentation against the Scopegrain installation surface,
+  // so it only applies when diagnosing the Scopegrain repository itself
+  // (audit A-3/BUG-3: a host project's docs are not Scopegrain docs). Tests
+  // or wrappers can opt in explicitly with `opts.docsCliDrift: true`.
   {
-    let driftCatalog = null;
-    try {
-      driftCatalog = loadCatalog({ installRoot });
-    } catch {
-      driftCatalog = workspace;
-    }
-    try {
-      const drift = checkDocsCliDrift({
-        projectRoot, installRoot, catalog: driftCatalog,
-      });
-      // Structured findings alongside the flattened `detail` text, in the
-      // same shape the check emits (empty lists when the check passes or
-      // skips): consumers diff programmatically instead of parsing text.
-      const extra = {
-        stale: drift.stale,
-        undocumented: drift.undocumented,
-        scannedDocs: drift.scannedDocs,
-        flags: drift.flags,
-        counts: drift.counts,
-        parity: drift.parity,
-      };
-      if (Array.isArray(drift.links)) extra.links = drift.links;
-      if (drift.ok) {
-        push('docs-cli-drift', true, drift.detail, extra);
-      } else {
-        push('docs-cli-drift', false, drift.detail,
-          { severity: 'warning', ...extra });
+    const sameRoot = (() => {
+      try {
+        const a = fs.realpathSync(projectRoot);
+        const b = fs.realpathSync(installRoot);
+        return portableKey(a) === portableKey(b);
+      } catch {
+        return path.resolve(projectRoot) === path.resolve(installRoot);
       }
-    } catch (e) {
-      push('docs-cli-drift', false, `cannot evaluate: ${e.message}`,
-        { severity: 'warning' });
+    })();
+    if (!sameRoot && opts.docsCliDrift !== true) {
+      push('docs-cli-drift', true,
+        'skipped: host project differs from the Scopegrain install root',
+        { skipped: true, stale: [], undocumented: [], scannedDocs: 0,
+          flags: [], counts: [], parity: [], links: [] });
+    } else {
+      let driftCatalog = null;
+      try {
+        driftCatalog = loadCatalog({ installRoot });
+      } catch {
+        driftCatalog = workspace;
+      }
+      try {
+        const drift = checkDocsCliDrift({
+          projectRoot, installRoot, catalog: driftCatalog,
+        });
+        // Structured findings alongside the flattened `detail` text, in the
+        // same shape the check emits (empty lists when the check passes or
+        // skips): consumers diff programmatically instead of parsing text.
+        const extra = {
+          stale: drift.stale,
+          undocumented: drift.undocumented,
+          scannedDocs: drift.scannedDocs,
+          flags: drift.flags,
+          counts: drift.counts,
+          parity: drift.parity,
+        };
+        if (Array.isArray(drift.links)) extra.links = drift.links;
+        if (drift.ok) {
+          push('docs-cli-drift', true, drift.detail, extra);
+        } else {
+          push('docs-cli-drift', false, drift.detail,
+            { severity: 'warning', ...extra });
+        }
+      } catch (e) {
+        push('docs-cli-drift', false, `cannot evaluate: ${e.message}`,
+          { severity: 'warning' });
+      }
     }
   }
 

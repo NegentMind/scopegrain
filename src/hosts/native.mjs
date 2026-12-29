@@ -1254,12 +1254,20 @@ export function renderNativeAdapters(config, {
       }
       // Alias bridges: one per command alias id so requested IDs resolve
       // through the snapshot (not a static default body).
-      const aliasIds = [...new Map(catalog.aliases
-        .filter((x) => x.kind === 'command')
-        .map((a) => [a.id.toLowerCase(), a])).values()];
+      const aliasById = new Map();
+      for (const a of catalog.aliases.filter((x) => x.kind === 'command')) {
+        const key = a.id.toLowerCase();
+        if (!aliasById.has(key) || a.default === true) {
+          aliasById.set(key, a);
+        }
+      }
+      const aliasIds = [...aliasById.values()];
       for (const a of aliasIds) {
         const an = nativeName(policy, a.id);
-        const av = vars('command', a.id, `catalog.json`);
+        const targetEntry = catalog.byKey.get(
+          `command/${a.target}`.toLowerCase());
+        const av = vars('command', a.id,
+          targetEntry ? catalogDestRel(targetEntry) : `catalog.json`);
         const body = renderTemplate(tplText(tplResource), av);
         if (hp.commandFormat === 'toml') {
           emitV('command-alias', a.id,

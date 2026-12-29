@@ -497,14 +497,30 @@ test('marker-less diverged AGENTS.md still fails the generated check', () => {
   } finally { cleanup(dir); }
 });
 
+test('docs-cli-drift is skipped for a host project unless opted in', () => {
+  const { dir, ctx } = bootstrappedReal();
+  try {
+    const skipped = runDoctorImpl(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    assert.ok(skipped && skipped.ok && skipped.skipped,
+      'host project docs are not compared against the Scopegrain CLI');
+    writeFile(dir, 'docs/guide.md', '# Guia\n\n[roto](missing.md)\n');
+    const forced = runDoctorImpl(ctx, { docsCliDrift: true }).checks
+      .find((c) => c.name === 'docs-cli-drift');
+    assert.equal(forced.ok, false);
+    assert.deepEqual(forced.links, ["docs/guide.md: broken link 'missing.md'"]);
+  } finally { cleanup(dir); }
+});
+
 test('docs-cli-drift forwards broken internal links structurally', () => {
   const { dir, ctx } = bootstrappedReal();
   try {
-    const clean = runDoctorImpl(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    const clean = runDoctorImpl(ctx, { docsCliDrift: true }).checks
+      .find((c) => c.name === 'docs-cli-drift');
     assert.ok(clean, 'docs-cli-drift check exists');
     assert.deepEqual(clean.links, []);
     writeFile(dir, 'docs/guide.md', '# Guia\n\n[roto](missing.md)\n');
-    const check = runDoctorImpl(ctx).checks.find((c) => c.name === 'docs-cli-drift');
+    const check = runDoctorImpl(ctx, { docsCliDrift: true }).checks
+      .find((c) => c.name === 'docs-cli-drift');
     assert.equal(check.ok, false);
     assert.deepEqual(check.links, ["docs/guide.md: broken link 'missing.md'"]);
     assert.ok(check.detail.includes('broken links'));

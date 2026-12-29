@@ -45,7 +45,7 @@ const SKIP_DIRS = new Set([
   'out', 'bin-debug', 'obj', '__pycache__', '.pytest_cache', 'venv',
   '.venv', 'env', 'Pods', 'DerivedData', '.next', '.nuxt', '.output',
   '.turbo', '.cache', '.parcel-cache', '.scopegrain',
-  'legacy', 'tmp', 'temp', '.tmp',
+  'legacy', 'tmp', 'temp', '.tmp', 'graphify-out',
   // 277 (F14): Elixir/Haskell/Zig/bower dependency+build output.
   'deps', '_build', 'dist-newstyle', '.stack-work', 'bower_components',
   'zig-cache', 'zig-out',

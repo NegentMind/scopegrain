@@ -188,6 +188,7 @@ export function firstStatement(text) {
     }
     if (inFence || line === '') continue;
     if (line.startsWith('<!--')) continue;
+    if (/^<[A-Za-z!/]/.test(line)) continue; // raw HTML wrapper line
     if (/^\[?!\[/.test(line)) continue; // badge / image-only line
     if (/^\[[^\]]+\]\([^)]+\)$/.test(line)) continue; // link-only line
     const headingMatch = /^#{1,6}\s+(.*)$/.exec(line);

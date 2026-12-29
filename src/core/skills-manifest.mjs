@@ -1341,7 +1341,10 @@ export function buildSkillsManifest(ctx, { env = process.env } = {}) {
       root.reason = String(error?.code ?? 'ROOT_REJECTED').toLowerCase();
       continue;
     }
-    const identity = portableKey(resolved.abs);
+    // Junction/symlink aliases of an already-scanned root (.agents/skills
+    // pointing at .opencode/skills) are the same physical tree: dedupe by
+    // realpath so their skills are not counted or shadowed twice (BUG-9).
+    const identity = portableKey(realOrNull(resolved.abs) ?? resolved.abs);
     if (root.enabled) {
       if (seenPaths.has(identity)) {
         root.status = 'duplicate';

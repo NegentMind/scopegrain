@@ -342,7 +342,7 @@ test('doctor skips the drift check when a project has no docs', () => {
     for (const name of fs.readdirSync(dir)) {
       if (name.endsWith('.md')) fs.rmSync(path.join(dir, name), { force: true });
     }
-    const report = runDoctor(ctx);
+    const report = runDoctor(ctx, { docsCliDrift: true });
     const check = driftCheck(report);
     assert.equal(check.ok, true);
     assert.ok(check.detail.startsWith('skipped:'));
@@ -355,7 +355,7 @@ test('doctor skips the drift check when a project has no docs', () => {
 test('generated instruction files are scanned without coverage debt', () => {
   const { dir, ctx } = bootstrapped();
   try {
-    const report = runDoctor(ctx);
+    const report = runDoctor(ctx, { docsCliDrift: true });
     const check = driftCheck(report);
     // AGENTS.md + CLAUDE.md are scanned (init renders both) but they are
     // context documents: they never report 160-odd undocumented verbs.
@@ -377,7 +377,7 @@ test('doctor reports documented-but-nonexistent verbs as warning-level', () => {
       'node ./bin/scopegrain.mjs capture get 6666 --project "C:\\x"',
       'node ./bin/scopegrain.mjs init --project "C:\\x"',
     ].join('\n'));
-    const report = runDoctor(ctx);
+    const report = runDoctor(ctx, { docsCliDrift: true });
     const check = driftCheck(report);
     assert.equal(check.ok, false);
     assert.equal(check.severity, 'warning');
@@ -397,7 +397,7 @@ test('doctor skips the drift check when the CLI source is unavailable', () => {
   try {
     writeFile(dir, 'README.md',
       'node ./bin/scopegrain.mjs capture list --project "C:\\x"\n');
-    const report = runDoctor(ctx, { installRoot: fakeRoot });
+    const report = runDoctor(ctx, { installRoot: fakeRoot, docsCliDrift: true });
     assert.equal(driftCheck(report).ok, true);
     assert.ok(driftCheck(report).detail.startsWith('skipped:'));
   } finally { cleanup(dir); cleanup(fakeRoot); }
