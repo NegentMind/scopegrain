@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.2.0
+# generated-by: scopegrain v0.2.1
 # source: "agent/integration-engineer"
 name = "scopegrain-integration-engineer"
 description = "Implement approved host adapters with explicit version and permission boundaries."

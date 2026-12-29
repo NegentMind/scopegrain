@@ -2,7 +2,7 @@
 description: "Coordinate ready tasks within an approved plan and explicit limits."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "command/coordinate-plan"
 ---
 

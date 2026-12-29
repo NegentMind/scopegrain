@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.2.0
+# generated-by: scopegrain v0.2.1
 # source: "agent/performance-engineer"
 name = "scopegrain-performance-engineer"
 description = "Measure and explain performance without confusing estimates with results."

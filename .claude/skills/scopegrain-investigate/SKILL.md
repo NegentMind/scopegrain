@@ -4,7 +4,7 @@ description: "Answer a bounded research question using inspectable evidence."
 disable-model-invocation: true
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "command/investigate"
 ---
 

@@ -3,7 +3,7 @@ name: "scopegrain-documentation"
 description: "Document actual behavior, public contracts and limitations."
 ---
 
-<!-- generated-by: scopegrain v0.2.0; source: "agent/documentation" -->
+<!-- generated-by: scopegrain v0.2.1; source: "agent/documentation" -->
 
 # Scopegrain Role Bridge
 

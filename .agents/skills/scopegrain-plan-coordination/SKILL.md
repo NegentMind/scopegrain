@@ -3,7 +3,7 @@ name: "scopegrain-plan-coordination"
 description: "Use when executing one or more dependent tasks and preserving continuation across interruptions"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "skill/plan-coordination"
 ---
 

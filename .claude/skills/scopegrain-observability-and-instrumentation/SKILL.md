@@ -3,7 +3,7 @@ name: "scopegrain-observability-and-instrumentation"
 description: "Use when operational claims require real logs, metrics or traces rather than static placeholders"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "skill/observability-and-instrumentation"
 ---
 

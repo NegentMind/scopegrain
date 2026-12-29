@@ -3,7 +3,7 @@ name: "scopegrain-implementer"
 description: "Implement the approved scope in small verified slices."
 ---
 
-<!-- generated-by: scopegrain v0.2.0; source: "agent/implementer" -->
+<!-- generated-by: scopegrain v0.2.1; source: "agent/implementer" -->
 
 # Scopegrain Role Bridge
 

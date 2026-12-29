@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.1] - 2026-12-28
+
+### Changed
+
+- **Trusted Publishing validation and provenance** - patch release that
+  publishes through GitHub Actions OIDC (npm Trusted Publishing) to validate
+  the Trusted Publisher configuration and produce the first Sigstore
+  provenance attestation. No runtime behavior changes; version metadata,
+  docs and release claims are aligned to 0.2.1.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

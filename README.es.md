@@ -2,7 +2,7 @@
 
 Harness portable de ingenieria proporcional para agentes de IA.
 
-Version documentada por este README: Scopegrain 0.2.0 (`package.json`; Node.js 22 o posterior).
+Version documentada por este README: Scopegrain 0.2.1 (`package.json`; Node.js 22 o posterior).
 
 ## Que es Scopegrain
 
@@ -24,12 +24,12 @@ los hechos y riesgos declarados.
 Se requiere Node.js 22 o posterior. El CLI usa modulos nativos; el servidor
 MCP opcional requiere las dependencias declaradas en `package.json`.
 
-### Instalacion global desde npm (release 0.2.0)
+### Instalacion global desde npm (release 0.2.1)
 
 Una vez publicada la release en npm:
 
 ```powershell
-npm install -g @negent-mind/scopegrain@0.2.0
+npm install -g @negent-mind/scopegrain@0.2.1
 scopegrain --version
 ```
 
@@ -56,7 +56,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # esperado: version 0.2.0
+scopegrain --version                                      # esperado: version 0.2.1
 ```
 
 En Unix (bash/zsh) la secuencia de origen es identica:
@@ -70,7 +70,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # esperado: version 0.2.0
+scopegrain --version                                      # esperado: version 0.2.1
 ```
 
 El build del visor es necesario para que `view` sirva la interfaz
@@ -96,7 +96,7 @@ scopegrain workspace init --project "path/to/my-project" --apply
 scopegrain view --project "path/to/my-project"
 ```
 
-Resultado esperado en un destino limpio: `scopegrain --version` reporta `0.2.0`, y el `doctor` ejecutado justo despues de `init` termina con resumen `"status": "ready"` y `"failures": 0`. Despues, `doctor` puede reportar `needs-attention` con `"failures": 0` por warnings legacy: ese estado no bloquea la operacion diaria, no es un fallo. La definicion exacta de verde por contexto esta en [Verificacion](docs/verification.md#verde-por-contexto-ready-frente-a-needs-attention-por-legacy), y el ejemplo ejecutado de `evidence.json` para la primera tarea cerrada esta en [Quickstart](docs/quickstart.md).
+Resultado esperado en un destino limpio: `scopegrain --version` reporta `0.2.1`, y el `doctor` ejecutado justo despues de `init` termina con resumen `"status": "ready"` y `"failures": 0`. Despues, `doctor` puede reportar `needs-attention` con `"failures": 0` por warnings legacy: ese estado no bloquea la operacion diaria, no es un fallo. La definicion exacta de verde por contexto esta en [Verificacion](docs/verification.md#verde-por-contexto-ready-frente-a-needs-attention-por-legacy), y el ejemplo ejecutado de `evidence.json` para la primera tarea cerrada esta en [Quickstart](docs/quickstart.md).
 
 `--install-hooks` es consentimiento explicito para artefactos hook-gate de
 anfitrion; nunca instala MCP, skills ni configuracion global del anfitrion.

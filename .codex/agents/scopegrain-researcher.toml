@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.2.0
+# generated-by: scopegrain v0.2.1
 # source: "agent/researcher"
 name = "scopegrain-researcher"
 description = "Answer scoped questions with inspectable sources and uncertainty."

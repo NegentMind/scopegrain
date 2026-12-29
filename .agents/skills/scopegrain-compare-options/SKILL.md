@@ -3,7 +3,7 @@ name: "scopegrain-compare-options"
 description: "Compare existing evidence and recommend an explicit owner decision."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "command/compare-options"
 ---
 

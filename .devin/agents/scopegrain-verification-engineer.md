@@ -3,7 +3,7 @@ name: "scopegrain-verification-engineer"
 description: "Produce scoped verification evidence without changing the acceptance floor."
 ---
 
-<!-- generated-by: scopegrain v0.2.0; source: "agent/verification-engineer" -->
+<!-- generated-by: scopegrain v0.2.1; source: "agent/verification-engineer" -->
 
 # Scopegrain Role Bridge
 

@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.2.0
+# generated-by: scopegrain v0.2.1
 # source: "agent/lead"
 name = "scopegrain-lead"
 description = "Coordinate work, human decisions, scoped delegation and delivery."

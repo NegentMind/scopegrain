@@ -6,7 +6,7 @@
 
 > Operational process for publishing the `@negent-mind/scopegrain` package to npm
 > (and optionally to the MCP Registry). Based on the real repo state at
-> 2026-12-18 (`package.json` 0.2.0, release branch `sg/release`).
+> 2026-12-18 (`package.json` 0.2.1, branch `develop`).
 > It is distinct from the `dist` catalog-distribution subsystem
 > documented in [distribution.md](../distribution.md): that moves
 > resources between projects; this publishes the harness itself.
@@ -16,7 +16,7 @@
 | Fact | Verified value | Reference |
 |---|---|---|
 | npm name | `@negent-mind/scopegrain` (scope of the `negent-mind` organization; owner `ness-e`, developer `vantadb`). `npm view @negent-mind/scopegrain` returned **404 as of 2026-12-28** — it is not published yet; current availability is not assumed and must be re-verified at every release | `package.json:name` |
-| Version | `0.2.0` (`package.json`, `package-lock.json`, `server.json`, `viewer/package.json`) | — |
+| Version | `0.2.1` (`package.json`, `package-lock.json`, `server.json`, `viewer/package.json`) | — |
 | Catalog version | `resources/manifest.json` carries `version: 0.2.1` - **versioned independently of the package**: `scripts/check-manifest-version.mjs` requires a manifest bump when a PR touches `resources/`, not lockstep with `package.json` (full policy in [versioning.md](versioning.md)). The canonical physical layout is tiered: `core/` (109), `advanced/` (394, including the 339 imported ECC resources) and `experimental/` (4); `resources/i18n/` holds translations outside that count | `resources/manifest.json`, `scripts/check-manifest-version.mjs` |
 | Local operational evidence | Separate local executions (2026-12-21): `npm test` exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped; `doctor` after `update --reconcile` 48 ok / 9 warnings / 0 failures; scripted quickstart E2E 8.17 s | Summary copied from [verification](verification.md) and `.scopegrain/reports/` (Git-ignored); not a substitute for fresh release gates |
 | Product validation | Benchmarks v1 and v2 executed on 2026-12-17 with the OpenCode executor (SubQ 1.4): saturated result in both arms, no improvement claim; external pilot prepared but inconclusive | No evidence of output, productivity or outcome improvement |

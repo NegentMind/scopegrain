@@ -4,7 +4,7 @@ description: "Execute or prescribe scoped verification and preserve raw evidence
 disable-model-invocation: true
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "command/verify-work"
 ---
 

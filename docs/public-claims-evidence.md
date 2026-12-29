@@ -26,7 +26,7 @@ Estados:
 
 | ID | Afirmación (cita) | Evidencia en el repo | Estado |
 |---|---|---|---|
-| C-01 | Scopegrain 0.2.0; Node.js ≥22 — `README.md:5` (ES `README.es.md:5`) | `package.json:3` (`"version": "0.2.0"`), `engines.node >=22` | Evidencia en repo |
+| C-01 | Scopegrain 0.2.1; Node.js ≥22 — `README.md:5` (ES `README.es.md:5`) | `package.json:3` (`"version": "0.2.1"`), `engines.node >=22` | Evidencia en repo |
 | C-02 | Licencia Apache-2.0 — `README.md:454-455` | `LICENSE`, `NOTICE`, `AUTHORS`; `package.json` `license: Apache-2.0` | Evidencia en repo |
 | C-03 | El núcleo no ejecuta modelos ni agentes; Scopegrain no es un sandbox — `README.md:9,20,382-384` | `docs/product-contract.md` (contrato); sin ejecutor en `src/`; gates edit+exec donde está cableado (C-12) | Evidencia en repo |
 | C-04 | Estado local bajo `.scopegrain/`; config en `.scopegrain/config.json` — `README.md:9,189-190` | `src/core/config*.mjs`, tests `tests/config.test.mjs`, `tests/paths.test.mjs` | Evidencia en repo |

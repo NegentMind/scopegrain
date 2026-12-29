@@ -2,7 +2,7 @@
 description: "Assess release readiness without publishing or deploying."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.0"
+  scopegrain-version: "0.2.1"
   source: "command/assess-release"
 ---
 

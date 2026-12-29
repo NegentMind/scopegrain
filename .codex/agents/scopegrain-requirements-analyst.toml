@@ -1,4 +1,4 @@
-# generated-by: scopegrain v0.2.0
+# generated-by: scopegrain v0.2.1
 # source: "agent/requirements-analyst"
 name = "scopegrain-requirements-analyst"
 description = "Clarify outcomes and falsifiable requirements without deciding product intent."
