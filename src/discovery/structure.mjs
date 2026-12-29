@@ -20,7 +20,7 @@ import {
 } from '../core/fsx.mjs';
 import {
   assertOperationalWritable, resolveInside, resolveOperationalForContext,
-  resolveProjectRoot,
+  resolveProjectRoot, toCanonicalRelative,
 } from '../core/paths.mjs';
 
 const MAX_DEPTH = 8;
@@ -481,6 +481,16 @@ export function scanStructure(projectRoot,
     for (const e of dirents) {
       const childRel = rel === '' ? e.name : `${rel}/${e.name}`;
       if (e.isSymbolicLink()) continue;
+      try {
+        toCanonicalRelative(childRel, 'scan entry');
+      } catch {
+        // Filesystem entries outside the portable path grammar (reserved
+        // device names such as `nul` on Windows, trailing dots/spaces) are
+        // skipped instead of aborting the whole scan; they can never become
+        // a stored index path.
+        warn('SCAN_BAD_NAME', 'skipped entry with a non-portable name');
+        continue;
+      }
       if (e.isDirectory()) {
         if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
         if (depth + 1 <= depthCap) queue.push({ rel: childRel, depth: depth + 1 });

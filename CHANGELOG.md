@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Multi-root skills manifest (`skills` family)** - `scopegrain skills index|status|list|show|search` plus read-only MCP tools `scopegrain_skills_status`, `scopegrain_skills_list`, `scopegrain_skills_show` and `scopegrain_skills_search` discover `SKILL.md` entries across built-in project and global host roots and explicit roots declared in `<configDir>/skills-roots.json` or `~/.config/scopegrain/skills-roots.json`. The deterministic manifest reports shadows (first valid id wins, never hidden), invalid entries, fixed-taxonomy categories with `frontmatter > override > inference` precedence and confidence, tags/triggers, source-root metadata and a SHA-256 fingerprint. `skills index --apply` writes a timestamp-free derived cache under `<paths.state>/skills-index.json`; `skills status` reports freshness and drift without writing, and queries use live roots without writing. By scope decision the family is consult-only (no suggestion/selection command, no skill execution or model call). `scanStructure` now skips filesystem entries outside the portable path grammar (for example reserved device names on Windows) instead of aborting the scan.
+
+### Changed
+
+- **Documentation in Spanish as primary language** - `README.md` is now the complete Spanish README (what Scopegrain is, what it does and includes, how it works, installation, usage, hosts, verification, license and documentation links) and `README.en.md` is the English translation; `README.es.md` was removed. `docs/` is declared the canonical Spanish documentation set and `docs/en/` its English translation, reversing the previous language policy while preserving heading parity. `scripts/generate-docs.mjs`, `docs-cli-drift` tests, `CONTRIBUTING.md`, `llms.txt` and cross-document links were updated; generated blocks still regenerate identically.
+- **Test suite acceleration** - test fixtures set the test-only `SCOPEGRAIN_TEST_FAST_IO=1` durability shortcut for `writeFileExclusive` (the dedicated durability test keeps exercising the real fsync path), `tests/helpers.mjs` reuses cross-process cached bootstrap templates keyed by an input fingerprint and adds lean metadata fixtures, many suites now use `bootstrappedMiniCtx`/`bootstrappedMetaCtx` or opt into native projections only when needed. The full `npm test` run recorded 3603 tests (3601 pass after the fixture fix, 2 platform skips) in 1588.7 s versus 1790.8 s for the previous recorded full run in the same Windows environment.
+
+### Fixed
+
+- **OpenCode host validation on 2026-12-29** - real `opencode v2.6.7` sessions in VantaDB validated merged root + `.opencode/opencode.jsonc` config, 100 resolved agents (including `scopegrain-*` and `vanta-*`), connected `scopegrain` MCP, and live `scopegrain_status` and `scopegrain_skills_status` invocations through `opencode run` with `scopegrain-reviewer` and `scopegrain-lead`; evidence lives under the VantaDB project `.scopegrain/evidence/`.
+
 ## [0.2.1] - 2026-12-28
 
 ### Changed

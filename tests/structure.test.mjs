@@ -11,7 +11,7 @@ import {
 } from '../src/discovery/structure.mjs';
 import { run } from '../src/cli.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, exists, fakeIO, makeTempDir,
+  DEFAULT_ANSWERS, bootstrappedMetaCtx, cleanup, exists, fakeIO, makeTempDir,
   writeFile,
 } from './helpers.mjs';
 
@@ -51,6 +51,34 @@ test('scanStructure inventories code, skips dependencies and binaries', () => {
     assert.equal(typeof idx.fingerprint, 'string');
     assert.equal(idx.fingerprint.length, 64);
   } finally { cleanup(dir); }
+});
+
+test('scanStructure skips non-portable filesystem names instead of aborting', (t) => {
+  const dir = codeProject();
+  const weird = path.join(dir, 'nul');
+  try {
+    try {
+      // On Windows reserved device names require the extended-length prefix;
+      // on POSIX the literal file is legal but still outside the portable
+      // stored-path grammar.
+      fs.writeFileSync(
+        process.platform === 'win32' ? `\\\\?\\${weird}` : weird, 'not indexed\n');
+    } catch {
+      t.skip('cannot create a reserved-name fixture on this host');
+      return;
+    }
+    const idx = scanStructure(dir);
+    assert.ok(!idx.files.some((f) => f[0] === 'nul'));
+    assert.ok(idx.warnings.some((w) => w.code === 'SCAN_BAD_NAME'));
+    assert.ok(idx.files.some((f) => f[0] === 'src/index.js'));
+  } finally {
+    try {
+      fs.rmSync(
+        process.platform === 'win32' ? `\\\\?\\${weird}` : weird,
+        { force: true });
+    } catch { /* best effort */ }
+    cleanup(dir);
+  }
 });
 
 test('per-language metrics: lines, comments, functions, complexity', () => {
@@ -96,7 +124,7 @@ test('statOnly rescan detects change via fingerprint without reads', () => {
 });
 
 test('index persists under state/cache and round-trips', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const idx = scanStructure(dir);
     const rel = writeStructureIndex(ctx, idx);
@@ -117,7 +145,7 @@ test('index persists under state/cache and round-trips', () => {
 });
 
 test('status summaries expose the persisted resolution bias (707)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     writeFile(dir, 'csapp/Program.cs',
       'using System;\nclass Program {}\n');
@@ -139,7 +167,7 @@ test('status summaries expose the persisted resolution bias (707)', () => {
 });
 
 test('malformed index fails closed', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     writeFile(dir, '.scopegrain/state/cache/structure-index.json', '{bad');
     assert.throws(() => readStructureIndex(ctx),
@@ -148,7 +176,7 @@ test('malformed index fails closed', () => {
 });
 
 test('CLI: scan previews, --apply persists, status reports freshness', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMetaCtx();
   try {
     const io1 = fakeIO();
     assert.equal(await run(['structure', 'scan', '--project', dir], io1), 0);
@@ -170,7 +198,7 @@ test('CLI: scan previews, --apply persists, status reports freshness', async () 
 });
 
 test('CLI: context packet surfaces index freshness read-only', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMetaCtx();
   try {
     // Enroll a workspace so the packet also exercises workspace-bound
     // sections (context itself tolerates its absence).
@@ -197,7 +225,7 @@ test('CLI: context packet surfaces index freshness read-only', async () => {
 });
 
 test('CLI: structure refresh is noop when fresh and bounded preview/apply when stale', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMetaCtx();
   try {
     const ioPreview = fakeIO();
     assert.equal(await run(['structure', 'refresh', '--project', dir], ioPreview), 0);
@@ -249,7 +277,7 @@ test('secret-adjacent files are inventoried but never opened', () => {
 // lengths) serializes above the old 1MiB read limit — the read cap and
 // the writer bound must agree so a written index always re-reads.
 test('index at MAX_INDEX_FILES scale round-trips through the read cap', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const rows = Array.from({ length: 8192 }, (_, i) => [
       `src/${'m'.repeat(120)}/module-${i}.js`,
@@ -264,7 +292,7 @@ test('index at MAX_INDEX_FILES scale round-trips through the read cap', () => {
 });
 
 test('index beyond the document limit still fails closed', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const idx = { schemaVersion: 1,
       files: [['x'.repeat(4 * 1024 * 1024 + 1024)]] };

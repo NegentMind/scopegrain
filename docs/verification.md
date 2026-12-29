@@ -62,6 +62,40 @@ no es validacion independiente ni aval del proveedor del anfitrion.
   tag firmado de release re-ejecuta la suite completa desde el arbol
   etiquetado.
 
+### Verificacion local 2026-12-29 (post 0.2.1)
+
+- **Suite Node completa:** `npm test` (Windows, Node v26.8.1, `--test-concurrency=4`)
+  ejecuto 3603 tests, 3600 pass, 1 fail, 2 skipped, `duration_ms 1587854.28`
+  (1588.7 s de pared). El fallo unico fue una regresion de fixture en
+  `tests/resource-boundaries.test.mjs` (el fixture omitia la proyeccion nativa
+  que doctor valida): corregido con `includeNative: true` y re-verificado
+  aislado (13/13 pass). La corrida completa previa registrada en la seccion de
+  estabilizacion tardo `1790812.52 ms` (1790.8 s) para 3589 tests, de modo que
+  la suite actual es ~11% mas rapida en pared con 14 tests mas.
+- **Aceleracion aplicada (solo tests y una rama de fsync):** los fixtures de
+  test activan `SCOPEGRAIN_TEST_FAST_IO=1` para omitir el fsync por archivo en
+  `writeFileExclusive` (el test dedicado de durabilidad no importa helpers y
+  sigue ejercitando fsync real), `tests/helpers.mjs` comparte plantillas de
+  bootstrap entre procesos con clave de fingerprint, se omiten por defecto las
+  proyecciones nativas en `bootstrappedCtx` (opt-in `includeNative`) y se
+  usan `bootstrappedMiniCtx`/`bootstrappedMetaCtx` en tests que no leen el
+  snapshot proyectado.
+- **Chequeos focalizados:** `docs-cli-drift` (ES/EN, enlaces y conteos),
+  `docs-cli-drift-surface`, `foundation`, `ecc-root-docs-resources`,
+  `skills-manifest` y `structure` -> 89 pass, 0 fail; `resource-boundaries`
+  tras el arreglo -> 13 pass, 0 fail; `node scripts/generate-docs.mjs --check`
+  -> `generated documentation is up to date`.
+- **OpenCode real v2.6.7 en VantaDB (self-run):** `opencode debug config`
+  cargo la configuracion fusionada raiz + `.opencode/opencode.jsonc`;
+  `opencode debug agents` resolvio 100 agentes (builtins + `scopegrain-*` +
+  `vanta-*`); `opencode mcp list` mostro `scopegrain` conectado junto a los
+  MCPs legacy; dos `opencode run` reales (agentes `scopegrain-reviewer` y
+  `scopegrain-lead`, Code Mode) invocaron `scopegrain_status`
+  (`needs-attention`, 49 ok / 2 warnings / 0 failures, workspace enrolado) y
+  `scopegrain_skills_status` (`indexState=fresh`, 1039 skills, 653 ok,
+  386 shadowed, 0 invalid). Evidencia en el proyecto VantaDB
+  `.scopegrain/evidence/opencode-validation-2026-12-29.md`.
+
 ### Estabilizacion tecnica final (tarea 799, 2026-12-21)
 
 - **Suite completa:** `npm test` -> exit 0; salida literal del reporter:
@@ -1302,9 +1336,10 @@ Esta nota fija que evidencia la sostiene y que no:
   trust ignora la configuracion), Claude sin CLI en la maquina y
   Antigravity CLI ausente (sin revalidar; solo proyecciones en
   temporal). Proyeccion generada no equivale a ejecucion probada.
-- **OpenCode `>=2.4.3` (tarea 390):** upgrade no ejecutado; la
-  instalacion global sigue en `2.3.2` y la compatibilidad con
-  `>=2.4.3`/`2.5.1` queda indeterminada, no probada.
+- **OpenCode `>=2.4.3` (tarea 390):** upgrade validado el 2026-12-29 con
+  `opencode v2.6.7` en VantaDB (self-run: config fusionada, agentes, MCP y
+  skills); las versiones intermedias `2.4.x`/`2.5.1` no se probaron y no se
+  afirma compatibilidad con ellas.
 - **Coherencia con el «verde» de la tarea 548:** la lectura legacy que
   la politica promete es la misma que clasifica `doctor` — verificacion
   `schemaVersion: 1` y review `fresh` por etiquetas se leen con warning

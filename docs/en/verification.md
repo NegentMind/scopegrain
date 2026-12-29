@@ -1,8 +1,8 @@
-<!-- translated-from: docs/verification.md @ 2026-12-21 -->
+<!-- translated-from: docs/verification.md @ 2026-12-29 -->
 # Verification
 
-> Canonical English document. Paired Spanish translation:
-> (`../verification.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../verification.md`](../verification.md); the Spanish text prevails if they diverge.
 
 ## Current Status
 
@@ -64,6 +64,40 @@ independent validation or an endorsement by the host vendor.
   complete matrix evidence is CI run `52262287716`, and the pre-push
   smoke plus focused suites ran locally. The signed release tag re-runs
   the full suite from the tagged tree.
+
+### Local verification 2026-12-29 (post 0.2.1)
+
+- **Full Node suite:** `npm test` (Windows, Node v26.8.1, `--test-concurrency=4`)
+  ran 3603 tests: 3600 pass, 1 fail, 2 skipped, `duration_ms 1587854.28`
+  (1588.7 s wall). The single failure was a fixture regression in
+  `tests/resource-boundaries.test.mjs` (the fixture omitted the native
+  projection doctor validates): fixed with `includeNative: true` and
+  re-verified in isolation (13/13 pass). The previous recorded full run in the
+  stabilization section took `1790812.52 ms` (1790.8 s) for 3589 tests, so the
+  current suite is ~11% faster in wall time with 14 more tests.
+- **Acceleration applied (tests only plus one fsync branch):** test fixtures
+  set `SCOPEGRAIN_TEST_FAST_IO=1` to skip per-file fsync in
+  `writeFileExclusive` (the dedicated durability test does not import helpers
+  and still exercises real fsync), `tests/helpers.mjs` shares bootstrap
+  templates across processes keyed by an input fingerprint, `bootstrappedCtx`
+  omits native projections by default (opt-in `includeNative`) and tests that
+  do not read the projected snapshot use
+  `bootstrappedMiniCtx`/`bootstrappedMetaCtx`.
+- **Focused checks:** `docs-cli-drift` (ES/EN, links and counts),
+  `docs-cli-drift-surface`, `foundation`, `ecc-root-docs-resources`,
+  `skills-manifest` and `structure` -> 89 pass, 0 fail; `resource-boundaries`
+  after the fix -> 13 pass, 0 fail; `node scripts/generate-docs.mjs --check`
+  -> `generated documentation is up to date`.
+- **Real OpenCode v2.6.7 on VantaDB (self-run):** `opencode debug config`
+  loaded the merged root + `.opencode/opencode.jsonc` config;
+  `opencode debug agents` resolved 100 agents (builtins + `scopegrain-*` +
+  `vanta-*`); `opencode mcp list` showed `scopegrain` connected alongside
+  legacy MCPs; two real `opencode run` sessions (`scopegrain-reviewer` and
+  `scopegrain-lead` agents, Code Mode) invoked `scopegrain_status`
+  (`needs-attention`, 49 ok / 2 warnings / 0 failures, enrolled workspace) and
+  `scopegrain_skills_status` (`indexState=fresh`, 1039 skills, 653 ok,
+  386 shadowed, 0 invalid). Evidence in the VantaDB project
+  `.scopegrain/evidence/opencode-validation-2026-12-29.md`.
 
 ### Final technical stabilization (task 799, 2026-12-21)
 
@@ -1287,9 +1321,10 @@ This note pins what evidence backs it and what does not:
   the machine, and the Antigravity CLI absent (not re-validated; only
   temp-fixture projections). A generated projection is not a tested
   execution.
-- **OpenCode `>=2.4.3` (task 390):** the upgrade was not executed; the
-  global install remains `2.3.2`, and compatibility with
-  `>=2.4.3`/`2.5.1` stays indeterminate, not tested.
+- **OpenCode `>=2.4.3` (task 390):** the upgrade was validated on
+  2026-12-29 with `opencode v2.6.7` on VantaDB (self-run: merged config,
+  agents, MCP and skills); intermediate versions `2.4.x`/`2.5.1` were not
+  tested and no compatibility with them is claimed.
 - **Coherence with task 548's "green":** the legacy reading the policy
   promises is the same one `doctor` classifies — `schemaVersion: 1`
   verification and label-only `fresh` reviews are read with a warning
