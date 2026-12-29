@@ -19,7 +19,7 @@ import {
 import { hasManagedSection } from '../src/core/managed-section.mjs';
 import { prepareInit } from '../src/core/bootstrap.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, exists, makeTempDir,
+  DEFAULT_ANSWERS, bootstrappedMiniCtx, cleanup, exists, makeTempDir,
 } from './helpers.mjs';
 
 const CFG = '.scopegrain/config.json';
@@ -220,7 +220,7 @@ test('activation applies cursor bridges and discloses the MCP merge', () => {
 });
 
 test('host parity covers copilot and cursor without drift', () => {
-  const { dir, ctx } = bootstrappedCtx(
+  const { dir, ctx } = bootstrappedMiniCtx(
     { ...DEFAULT_ANSWERS, hosts: ['copilot', 'cursor'] });
   try {
     const r = hostParity(ctx, { hosts: ['copilot', 'cursor'] });

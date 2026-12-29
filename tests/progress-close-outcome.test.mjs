@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   appendWorklog, closeProgressOutcome, readWorklog,
 } from '../src/core/worklog.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 const RUN = '11111111-1111-4111-8111-111111111111';
 const RUN2 = '22222222-2222-4222-8222-222222222222';
@@ -45,7 +45,7 @@ test('legacy v1 evidence is ok but declares no verify runs', () => {
 });
 
 test('the progress log accepts the frame fields and rejects invalid ones', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     appendWorklog(ctx, 'progress', {
       taskId: TASK, title: 't', result: 'approve', outcome: 'ok',

@@ -15,7 +15,7 @@ import {
 } from '../src/core/specifications.mjs';
 import { createTask, getTask } from '../src/core/tasks.mjs';
 import { seedState } from './methodology-fixtures.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 const SPEC = {
   originalRequest: 'converge fixture spec',
@@ -32,7 +32,7 @@ const SPEC = {
 // record carries planKey 'p1'; SYNTHETIC ACCEPT state via the fixture
 // helper (declared attestation, not an executed lifecycle).
 function fixture() {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   const spec = prepareSpecification(ctx, SPEC);
   applyPlan(dir, [spec.file]);
   const des = prepareDesign(ctx, {
@@ -77,7 +77,7 @@ test('missing plan record emits PLAN_MISSING as major', () => {
 });
 
 test('task without planKey never evaluates plans', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const task = seedState({ dir, ctx }, createTask(ctx, {
       title: 'no plan', contract: 'C', authorContext: 'a', scope: [],

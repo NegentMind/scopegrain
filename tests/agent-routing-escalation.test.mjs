@@ -10,7 +10,7 @@ import {
   loadAgentRouting, resolveAgentRouting,
 } from '../src/core/agent-routing.mjs';
 import {
-  bootstrappedCtx, cleanup, writeJson,
+  bootstrappedMetaCtx, cleanup, writeJson,
 } from './helpers.mjs';
 
 const failCheck = (evidence) => ({
@@ -22,7 +22,7 @@ const withVerification = (task, checks) => ({
 });
 
 test('repo template routes modelTier to explicit tier capabilities', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const policy = loadAgentRouting(ctx);
     assert.equal(policy.defaultModelTier, 'fast');
@@ -43,7 +43,7 @@ test('repo template routes modelTier to explicit tier capabilities', () => {
 });
 
 test('policy default supplies the input tier when the task declaration is absent', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'ordinary implementation', contract: 'c', authorContext: 'a',
@@ -59,7 +59,7 @@ test('policy default supplies the input tier when the task declaration is absent
 });
 
 test('same trailing error escalates one model tier per failure before human escalation', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'hard fix', contract: 'c', authorContext: 'a', scope: [],
@@ -107,7 +107,7 @@ test('same trailing error escalates one model tier per failure before human esca
 });
 
 test('a different trailing error resets the consecutive same-error count', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'hard fix', contract: 'c', authorContext: 'a', scope: [],
@@ -132,7 +132,7 @@ test('a different trailing error resets the consecutive same-error count', () =>
 });
 
 test('sameErrorFailuresPerStep=N is policy-controlled and caller evidence is explicit', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     writeJson(dir, '.scopegrain/policy/agent-routing.json', {
       schemaVersion: 1,
@@ -164,7 +164,7 @@ test('sameErrorFailuresPerStep=N is policy-controlled and caller evidence is exp
 });
 
 test('modelTier policy shape fails closed on unknown values', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     writeJson(dir, '.scopegrain/policy/agent-routing.json', {
       schemaVersion: 1,

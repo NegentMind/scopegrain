@@ -18,7 +18,7 @@ const EXPECTED_HANDLERS = [
   'cmdDist', 'cmdGoal', 'cmdHelper', 'cmdHooks', 'cmdHost', 'cmdInit',
   'cmdInvestigate', 'cmdJournal', 'cmdMemory', 'cmdMethodology', 'cmdMetrics',
   'cmdMigration',
-  'cmdNote',
+  'cmdNote', 'cmdSkills',
   'cmdOwnedFormalArtifact', 'cmdOwnedSpecification', 'cmdPlan', 'cmdReport',
   'cmdResource', 'cmdRestore', 'cmdRule', 'cmdSavepoint', 'cmdSession', 'cmdStructure',
   'cmdTask', 'cmdTypedArtifact', 'cmdUninstall', 'cmdUpdate', 'cmdUserConfig',
@@ -28,13 +28,13 @@ const EXPECTED_HANDLERS = [
 
 test('cli.mjs is a thin dispatcher with no command handler definitions', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src', 'cli.mjs'), 'utf8');
-  // Grows only with the canonical surface it dispatches (the tools family
-  // added five verbs; the data-edit opt-in flag adds another). The bound
-  // keeps handlers out of the dispatcher. Count content lines only: the
-  // trailing newline is not an extra line.
+  // Grows only with the canonical surface it dispatches (the skills family
+  // added five verbs; earlier the tools family and opt-in flags did). The
+  // bound keeps handlers out of the dispatcher. Count content lines only:
+  // the trailing newline is not an extra line.
   const contentLines = source.replace(/\n$/, '').split('\n').length;
-  assert.ok(contentLines <= 729,
-    `cli.mjs grew to ${contentLines} content lines (cap 729)`);
+  assert.ok(contentLines <= 737,
+    `cli.mjs grew to ${contentLines} content lines (cap 737)`);
   assert.equal(/^(?:export\s+)?(?:async\s+)?function\s+cmd\w+/m.test(source), false);
   for (const marker of ['const VALUE_FLAGS', 'const BOOL_FLAGS',
     'const REJECTED_FLAGS', 'function parseArgs']) {
@@ -47,7 +47,7 @@ test('the dispatcher shim and canonical command specs expose identical verbs', (
   const shimVerbs = extractCliVerbs(source);
   assert.ok(shimVerbs !== null);
   assert.deepEqual(shimVerbs, Object.keys(COMMAND_SPECS));
-  assert.equal(shimVerbs.length, 200);
+  assert.equal(shimVerbs.length, 205);
 });
 
 test('all command handlers are exported from cli modules without a cycle to cli.mjs', () => {

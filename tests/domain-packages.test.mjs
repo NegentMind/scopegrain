@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runDoctor } from '../src/core/doctor.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 const ROOT = process.cwd();
 const PAIRS = [
@@ -39,7 +39,7 @@ test('shim and public index expose identical bindings', async () => {
 });
 
 test('doctor reports the domain-package boundary as healthy', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const report = runDoctor(ctx);
     const check = report.checks.find((c) => c.name === 'domain-packages');

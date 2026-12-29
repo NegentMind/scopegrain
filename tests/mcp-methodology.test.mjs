@@ -54,6 +54,10 @@ const TOOLS_REGISTRY_NAMES = [
   'scopegrain_tools_register', 'scopegrain_tools_remove',
   'scopegrain_tools_discover',
 ];
+const SKILLS_MANIFEST_NAMES = [
+  'scopegrain_skills_status', 'scopegrain_skills_list',
+  'scopegrain_skills_show', 'scopegrain_skills_search',
+];
 const WRITE_TOOLS = new Set([
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
@@ -123,12 +127,13 @@ async function withWire(f, body) {
 }
 function namesContract(tools) {
   const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES,
-    ...TOOLS_REGISTRY_NAMES];
-  assert.equal(tools.length, 56);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 56);
+    ...TOOLS_REGISTRY_NAMES, ...SKILLS_MANIFEST_NAMES];
+  assert.equal(tools.length, 60);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 60);
   assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL].sort());
   assert.deepEqual(tools.filter((t) => !OLD_NAMES.includes(t.name)).map((t) => t.name).sort(),
-    [...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES, ...TOOLS_REGISTRY_NAMES].sort());
+    [...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES, ...TOOLS_REGISTRY_NAMES,
+      ...SKILLS_MANIFEST_NAMES].sort());
   const DISCARD_TOOLS = new Set([
     'scopegrain_task_disposition', 'scopegrain_goal_transition',
   ]);
@@ -166,7 +171,7 @@ test('server import remains lazy and cannot implicitly start stdio', async () =>
   assert.equal(typeof mod.startMCPServer, 'function');
 });
 
-test('descriptors are exactly 56, additions carry lead-authored literal metadata', async () => {
+test('descriptors are exactly 60, additions carry lead-authored literal metadata', async () => {
   const f = formalFixture();
   try {
     const tools = await descriptors(f);

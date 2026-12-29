@@ -31,8 +31,7 @@ import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace, bindWorkspace } from '../src/core/workspaces.mjs';
 import { run } from '../src/cli.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, bootstrappedMiniCtx, cleanup, enrollVantaDBFixture,
-  fakeIO, makeTempDir, writeFile, writeJson,
+  DEFAULT_ANSWERS, bootstrappedCtx, bootstrappedMetaCtx, cleanup, enrollVantaDBFixture, fakeIO, makeTempDir, writeFile, writeJson,
 } from './helpers.mjs';
 
 const POLICY_REL = '.scopegrain/policy/personal.json';
@@ -43,7 +42,7 @@ function personalized(overrides = {}, policy = null) {
     hosts: ['claude'],
     personal: { ...personalDefaults(), ...overrides },
   };
-  const { dir, ctx } = bootstrappedMiniCtx(answers);
+  const { dir, ctx } = bootstrappedMetaCtx(answers);
   if (policy !== null) writeJson(dir, POLICY_REL, { schemaVersion: 1, ...policy });
   return { dir, ctx: resolveContext({ project: dir }) };
 }
@@ -54,7 +53,7 @@ function personalizedBoot(overrides = {}, policy = null) {
     hosts: ['claude'],
     personal: { ...personalDefaults(), ...overrides },
   };
-  const { dir, ctx } = bootstrappedCtx(answers);
+  const { dir, ctx } = bootstrappedMetaCtx(answers);
   if (policy !== null) writeJson(dir, POLICY_REL, { schemaVersion: 1, ...policy });
   return { dir, ctx: resolveContext({ project: dir }) };
 }

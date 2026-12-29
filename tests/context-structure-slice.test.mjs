@@ -11,10 +11,10 @@ import { createTask } from '../src/core/tasks.mjs';
 import { setActiveTask } from '../src/core/active.mjs';
 import { scanStructure, writeStructureIndex }
   from '../src/discovery/structure.mjs';
-import { bootstrappedCtx, cleanup, writeFile } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeFile } from './helpers.mjs';
 
 function withWorkspace() {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
   applyPlan(dir, [ws.file]);
   return { dir, ctx };

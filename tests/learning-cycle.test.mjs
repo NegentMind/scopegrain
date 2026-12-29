@@ -24,7 +24,7 @@ import {
   readWorklog,
 } from '../src/core/worklog.mjs';
 import {
-  bootstrappedCtx, bootstrappedMiniCtx, cleanup,
+  bootstrappedMiniCtx, cleanup,
 } from './helpers.mjs';
 
 const NOW = '2026-12-15T00:00:00.000Z';
@@ -62,7 +62,7 @@ function learningFields(overrides = {}) {
 }
 
 test('learning ledger: closed shape, bounded, screened, timestamped', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const record = learned(ctx, learningFields());
     assert.equal(record.status, 'draft');
@@ -97,7 +97,7 @@ test('learning ledger: closed shape, bounded, screened, timestamped', () => {
 
 test('proposeLearnings: deterministic drafts from lessons, capped by recurrence',
   () => {
-    const { dir, ctx } = bootstrappedCtx();
+    const { dir, ctx } = bootstrappedMiniCtx();
     try {
       const text = 'Gates must run the real command, never a stub.';
       lesson(ctx, { topic: 'verify-gates', text });
@@ -125,7 +125,7 @@ test('proposeLearnings: deterministic drafts from lessons, capped by recurrence'
 
 test('proposeLearnings: recorded statements dedupe; expired ones reopen',
   () => {
-    const { dir, ctx } = bootstrappedCtx();
+    const { dir, ctx } = bootstrappedMiniCtx();
     try {
       const text = 'Repeated lesson for dedupe.';
       lesson(ctx, { topic: 'dedupe', text });
@@ -146,7 +146,7 @@ test('proposeLearnings: recorded statements dedupe; expired ones reopen',
 
 test('cycle: review, refusal to promote without the gate, rejection sticks',
   () => {
-    const { dir, ctx } = bootstrappedCtx();
+    const { dir, ctx } = bootstrappedMiniCtx();
     try {
       const draft = learned(ctx, learningFields());
       const inReview = planLearningTransition(draft, { action: 'review' });
@@ -190,7 +190,7 @@ test('cycle: review, refusal to promote without the gate, rejection sticks',
   });
 
 test('gate: promotion only with the approval level in force', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const areaIds = enrolled(ctx, dir);
     lesson(ctx, { topic: 'lint-style', text: 'First lint lesson.' });
@@ -272,7 +272,7 @@ test('gate: promotion only with the approval level in force', () => {
 });
 
 test('expiration: only a due non-active learning expires', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const stored = learned(ctx, learningFields({ expiresAt: later(1) }));
     // Not due yet.
@@ -297,7 +297,7 @@ test('expiration: only a due non-active learning expires', () => {
 
 test('rollback: new lineage, evidence required, reverted id derives deprecated',
   () => {
-    const { dir, ctx } = bootstrappedCtx();
+    const { dir, ctx } = bootstrappedMiniCtx();
     try {
       const active = learned(ctx, learningFields({ status: 'active' }));
       assert.equal(planLearningTransition(active, { action: 'rollback' },
@@ -331,7 +331,7 @@ test('rollback: new lineage, evidence required, reverted id derives deprecated',
   });
 
 test('rollback: a second rollback of the same id is refused', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const active = learned(ctx, learningFields({ status: 'active' }));
     const first = applyLearningTransition(ctx, active,
@@ -384,7 +384,7 @@ test('proposeLearnings: imported ECC learnings enter the same declared cycle',
   });
 
 test('capture bridge: terminal learnings project onto capture inputs', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const areaIds = enrolled(ctx, dir);
     const active = learned(ctx, learningFields({
@@ -415,7 +415,7 @@ test('capture bridge: terminal learnings project onto capture inputs', () => {
 });
 
 test('learning ledger: reason and approval actor are secret-screened', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     // Construido en runtime, igual que en el cribado de statement: el
     // patron dispara pero el literal no vive en el fuente.
@@ -435,7 +435,7 @@ test('learning ledger: reason and approval actor are secret-screened', () => {
 });
 
 test('gate: latest decision wins and the approve hash must match (R1)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const areaIds = enrolled(ctx, dir);
     lesson(ctx, { topic: 'lint-style', text: 'First lint lesson.' });
@@ -495,7 +495,7 @@ test('gate: latest decision wins and the approve hash must match (R1)', () => {
 });
 
 test('gate: caller-requested level never authorizes without a persisted record (R2)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const stored = learned(ctx, learningFields());
     // Resolution: a requested level alone resolves to the fail-closed
@@ -542,7 +542,7 @@ test('gate: caller-requested level never authorizes without a persisted record (
 });
 
 test('apply: plans against the ledger effective record, never the snapshot (R3)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const idA = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaaa';
     const storedA = learned(ctx, learningFields({ learningId: idA }));

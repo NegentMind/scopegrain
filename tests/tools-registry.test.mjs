@@ -15,7 +15,7 @@ import {
 } from '../src/core/tools-registry.mjs';
 import { run } from '../src/cli.mjs';
 import {
-  bootstrappedCtx, cleanup, fakeIO, trySymlink, writeFile,
+  bootstrappedMiniCtx, cleanup, fakeIO, trySymlink, writeFile,
 } from './helpers.mjs';
 
 const sha256 = (text) => crypto.createHash('sha256')
@@ -25,7 +25,7 @@ const storeAbs = (dir) => path.join(dir, ...STORE.split('/'));
 const readStore = (dir) => JSON.parse(fs.readFileSync(storeAbs(dir), 'utf8'));
 
 function withProject(name, fn) {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     return fn(dir, ctx);
   } finally {
@@ -273,7 +273,7 @@ function cliJSON(io) {
 }
 
 test('CLI: list/register/show/remove with preview vs apply', async () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     writeFile(dir, 'scripts/hello.mjs', 'hi\n');
     let io = fakeIO();
@@ -312,7 +312,7 @@ test('CLI: list/register/show/remove with preview vs apply', async () => {
 });
 
 test('CLI: discover preview then apply', async () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     writeFile(dir, `${ctx.config.paths.scratch}/scripts/task.sh`, 'echo hi\n');
     let io = fakeIO();
@@ -332,7 +332,7 @@ test('CLI: discover preview then apply', async () => {
 });
 
 test('CLI: usage errors stay typed and preview writes nothing', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMiniCtx();
   try {
     let io = fakeIO();
     assert.equal(await run(['tools', 'register', '--project', dir], io), 2);
@@ -367,7 +367,7 @@ async function mcpTools(dir, options) {
 const payload = (res) => JSON.parse(res.content[0].text);
 
 test('MCP: full profile exposes the five tools_registry tools', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMiniCtx();
   try {
     const { tools } = await mcpTools(dir, { profile: 'full' });
     for (const name of ['scopegrain_tools_list', 'scopegrain_tools_show',
@@ -381,7 +381,7 @@ test('MCP: full profile exposes the five tools_registry tools', async () => {
 });
 
 test('MCP: register/list/show/remove round-trip through handlers', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMiniCtx();
   try {
     writeFile(dir, 'scripts/mcp-helper.mjs', 'export default 1\n');
     const { tools } = await mcpTools(dir, { profile: 'full' });
@@ -403,7 +403,7 @@ test('MCP: register/list/show/remove round-trip through handlers', async () => {
 });
 
 test('MCP: allowWrite false blocks register/remove but keeps discover', async () => {
-  const { dir } = bootstrappedCtx();
+  const { dir } = bootstrappedMiniCtx();
   try {
     writeFile(dir, 'scripts/locked.mjs', 'x\n');
     const { tools } = await mcpTools(dir,

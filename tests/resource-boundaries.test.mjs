@@ -348,7 +348,9 @@ test('native variants: missing surfaces and empty hosts rejected', () => {
 });
 
 test('doctor notices added resources and alias-only installation changes', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  // Doctor validates the generated native projection against the workspace
+  // snapshot, so this fixture needs the native subtree included.
+  const { dir, ctx } = bootstrappedCtx(undefined, { includeNative: true });
   const fake = makeTempDir('doctor-install');
   try {
     for (const component of ['policy', 'templates', 'resources']) {

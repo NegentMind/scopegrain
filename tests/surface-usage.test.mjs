@@ -226,8 +226,8 @@ test('metrics --usage exposes the section; window flags need --usage', async () 
     assert.equal(await run(
       ['metrics', '--project', dir, '--usage', '--days', '30'], io), 0);
     const result = JSON.parse(io.out.stdout.join(''));
-    assert.equal(result.surfaceUsage.cli.catalogSize, 200);
-    assert.equal(result.surfaceUsage.mcp.catalogSize, 56);
+    assert.equal(result.surfaceUsage.cli.catalogSize, 205);
+    assert.equal(result.surfaceUsage.mcp.catalogSize, 60);
     assert.equal(result.surfaceUsage.window.days, 30);
     const activity = result.surfaceUsage.cli.top
       .find((r) => r.name === 'activity record');
@@ -249,7 +249,7 @@ test('metrics --usage ignores SCOPEGRAIN_MCP_TOOLS env leak (full catalog)', asy
     assert.equal(await run(
       ['metrics', '--project', dir, '--usage'], io), 0);
     const result = JSON.parse(io.out.stdout.join(''));
-    assert.equal(result.surfaceUsage.mcp.catalogSize, 56);
+    assert.equal(result.surfaceUsage.mcp.catalogSize, 60);
   } finally {
     if (prev === undefined) delete process.env.SCOPEGRAIN_MCP_TOOLS;
     else process.env.SCOPEGRAIN_MCP_TOOLS = prev;

@@ -5,19 +5,19 @@
 // advertises tools.listChanged and sends the notification on
 // register/update, and its list handler filters disabled tools — so
 // activation is observable by a real client without a restart. In the
-// full profile the meta-tool is absent (exact 56-tool contract).
+// full profile the meta-tool is absent (exact 60-tool contract).
 // SDK/zod are hard dependencies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createConfig } from '../src/core/config.mjs';
 import {
-  VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, writeJson,
+  VALID_ANSWERS, bootstrappedMiniCtx, cleanup, makeTempDir, writeJson,
 } from './helpers.mjs';
 
 async function coreDescriptors() {
   const { z } = await import('zod');
   const { createMCPTools } = await import('../src/mcp/server.mjs');
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   const tools = new Map(
     createMCPTools(ctx, z, { profile: 'core' }).map((x) => [x.name, x]));
   return { dir, ctx, tools };
@@ -91,13 +91,13 @@ test('find_tool without a live server never simulates activation', async () => {
   } finally { cleanup(dir); }
 });
 
-test('find_tool is absent from the full profile (exact 56-tool contract)', async () => {
+test('find_tool is absent from the full profile (exact 60-tool contract)', async () => {
   const { z } = await import('zod');
   const { createMCPTools } = await import('../src/mcp/server.mjs');
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const full = createMCPTools(ctx, z, { profile: 'full' });
-    assert.equal(full.length, 56);
+    assert.equal(full.length, 60);
     assert.ok(!full.some((t) => t.name === 'scopegrain_find_tool'));
   } finally { cleanup(dir); }
 });

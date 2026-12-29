@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { createMCPTools } from '../src/mcp/server.mjs';
 import { buildMcpInventory } from '../src/core/mcp-inventory.mjs';
 import {
-  bootstrappedCtx, cleanup, VALID_ANSWERS,
+  bootstrappedMiniCtx, cleanup, VALID_ANSWERS,
 } from './helpers.mjs';
 
 function ctxTools() {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   return { dir, tools: createMCPTools(ctx, z) };
 }
 

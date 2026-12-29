@@ -16,7 +16,7 @@ import { createTask } from '../src/core/tasks.mjs';
 import { loadCatalog } from '../src/core/catalog.mjs';
 import { run } from '../src/cli.mjs';
 import {
-  bootstrappedCtx, cleanup, fakeIO, readJson,
+  bootstrappedMetaCtx, cleanup, fakeIO, readJson,
 } from './helpers.mjs';
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
@@ -200,7 +200,7 @@ test('resolveTaskAction infers actions deterministically and supports explicit a
 });
 
 test('suggestActionSelection returns canonical agent + skills with reasons and tiers', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const planTask = createTask(ctx, {
       title: 'Planificar el plan de ejecucion del backlog',
@@ -280,7 +280,7 @@ test('suggestActionSelection returns canonical agent + skills with reasons and t
 });
 
 test('planSelectionRecord validates explicit selections and builds auditable notes', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'Definir task files y contrato de tarea',
@@ -339,7 +339,7 @@ test('planSelectionRecord validates explicit selections and builds auditable not
 });
 
 test('cli: dogfood task suggest shows action selection and records agent+skills via CAS', async () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'Disenar task files y contrato de tarea para el dogfood',

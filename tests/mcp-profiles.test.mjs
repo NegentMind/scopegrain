@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// MCP tool profiles (task 752): 'full' advertises all 56 tools (default —
+// MCP tool profiles (task 752): 'full' advertises all 60 tools (default —
 // installed clients unchanged); 'core' advertises only the justified
 // daily lifecycle subset. Selection: explicit profile / --tools flag >
 // SCOPEGRAIN_MCP_TOOLS env > 'full'. SDK/zod are hard dependencies.
@@ -18,6 +18,8 @@ const EXPECTED_FULL = [
   'scopegrain_get_task', 'scopegrain_check_action',
   'scopegrain_task_suggest', 'scopegrain_task_link_suggest',
   'scopegrain_catalog_list', 'scopegrain_catalog_get',
+  'scopegrain_skills_status', 'scopegrain_skills_list',
+  'scopegrain_skills_show', 'scopegrain_skills_search',
   'scopegrain_workflow_packet', 'scopegrain_plan_get',
   'scopegrain_plan_next', 'scopegrain_plan_preview',
   'scopegrain_plan_update',
@@ -117,7 +119,7 @@ test('core profile: exactly the daily subset, no non-core tool advertised', asyn
         `${name} must not be advertised in core`);
     }
     const full = createMCPTools(ctx, z, { profile: 'full' });
-    assert.equal(full.length, 56);
+    assert.equal(full.length, 60);
     assert.deepEqual(sorted(full.map((t) => t.name)), sorted(EXPECTED_FULL));
     // Omitted profile = documented default: full.
     const dflt = createMCPTools(ctx, z);
@@ -170,7 +172,7 @@ async function listOverTransport(created, clientName) {
   }
 }
 
-test('server default is full (documented): wrong-env-free start advertises 56', async () => {
+test('server default is full (documented): wrong-env-free start advertises 60', async () => {
   const { createMCPServer } = await import('../src/mcp/server.mjs');
   const dir = makeTempDir('mcp-profile-default');
   let server;
@@ -184,7 +186,7 @@ test('server default is full (documented): wrong-env-free start advertises 56', 
       assert.equal(created.profile, 'full');
       const linked = await listOverTransport(created, 'profile-default');
       client = linked.client;
-      assert.equal(linked.names.length, 56);
+      assert.equal(linked.names.length, 60);
       assert.deepEqual(sorted(linked.names), sorted(EXPECTED_FULL));
     });
   } finally {

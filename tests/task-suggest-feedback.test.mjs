@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { suggestCapabilities } from '../src/core/task-suggest.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import { appendWorklog } from '../src/core/worklog.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMetaCtx, cleanup } from './helpers.mjs';
 
 const input = (overrides = {}) => ({
   title: 'review quality', contract: 'C', authorContext: 'a', scope: [],
@@ -19,7 +19,7 @@ function outcome(ctx, taskId, result, skills) {
 }
 
 test('skill outcomes boost deterministic scoring with auditable reasons', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, input());
     const before = suggestCapabilities(ctx, task, { limit: 50 })
@@ -39,7 +39,7 @@ test('skill outcomes boost deterministic scoring with auditable reasons', () => 
 });
 
 test('negative outcome evidence subtracts without hiding the counts', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, input());
     const before = suggestCapabilities(ctx, task, { limit: 50 })
@@ -55,7 +55,7 @@ test('negative outcome evidence subtracts without hiding the counts', () => {
 });
 
 test('path risk signal force-includes the protective skill even without lexical score', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, input({
       title: 'login boundary', contract: 'C', authorContext: 'a',
@@ -76,7 +76,7 @@ test('path risk signal force-includes the protective skill even without lexical 
 });
 
 test('security/migration/breaking pins bypass tier filtering and remain explainable', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, input({
       title: 'security migration breaking change',
@@ -101,7 +101,7 @@ test('security/migration/breaking pins bypass tier filtering and remain explaina
 });
 
 test('declared quality skills satisfy the diversity quota without duplication', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, input({
       title: 'auth migration', scope: ['src/auth/x.ts'],

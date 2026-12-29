@@ -7,7 +7,7 @@ import { applyPlan } from '../src/core/bootstrap.mjs';
 import { prepareDesign, prepareSpecification } from '../src/core/specifications.mjs';
 import { getTask, prepareTask } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
-import { bootstrappedCtx, cleanup, writeJson } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeJson } from './helpers.mjs';
 
 const check = { command: ' fixture-check ', cwd: '.',
   status: 'pass', evidence: ' declared fixture pass, not execution proof ' };
@@ -96,7 +96,7 @@ test('review validation retains existing declared-context rules', () => {
 });
 
 test('actual ACT -> VERIFY persists optional evidence; malformed root fails getTask', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const spec = prepareSpecification(ctx, {
       originalRequest: 'synthetic evidence seam', title: 'Spec',

@@ -12,7 +12,7 @@ import {
   appendFailureSignatureIndex, appendWorklog, readFailureSignatureIndex,
 } from '../src/core/worklog.mjs';
 import { runDoctor } from '../src/core/doctor.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 test('errorSignature normalizes volatile parts to placeholders', () => {
   const a = errorSignature(
@@ -95,7 +95,7 @@ test('signature index merges accumulated counts and diffs against a baseline (28
 });
 
 test('persisted signature index survives rotation as accumulated baseline (286)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const first = signatureIndexFromEntries([
       FAIL_A('2026-12-01T10:00:00.000Z'),
@@ -136,7 +136,7 @@ test('persisted signature index survives rotation as accumulated baseline (286)'
 });
 
 test('doctor escalates a repeated error signature', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const r0 = runDoctor(ctx);
     const check0 = r0.checks.find((c) => c.name === 'error-signatures');

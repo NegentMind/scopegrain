@@ -3,6 +3,7 @@
 // test removes only the directories it created. Accumulation beyond a 24h
 // leak window is bounded by the throttled janitor in ./tmp-sweep.mjs (see
 // docs/verification.md, "Higiene de tests/.tmp").
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,14 @@ import { resolveContext } from '../src/core/context.mjs';
 import { autoSweepTmpRoot } from './tmp-sweep.mjs';
 
 const TMP_ROOT = fileURLToPath(new URL('./.tmp/', import.meta.url));
+
+// Test-only durability shortcut: fixtures perform many small create-only
+// writes; skipping per-file fsync on slow filesystems cuts fixture/init time
+// substantially. The dedicated write-durability test does not import this
+// helper and still exercises the real fsync path.
+if (!Object.prototype.hasOwnProperty.call(process.env, 'SCOPEGRAIN_TEST_FAST_IO')) {
+  process.env.SCOPEGRAIN_TEST_FAST_IO = '1';
+}
 
 // Best-effort, throttled (1h) and age-gated (24h): never deletes anything a
 // running test could own, never throws. SCOPEGRAIN_TEST_TMP_SWEEP=off disables.
@@ -123,13 +132,207 @@ export function makeCatalogFixture(root, { entries = null, files = {} } = {}) {
 
 // Bootstrapped project fixture (init applied) for ctx-dependent tests.
 
-// Full-init project fixture: applies the whole generated plan so
-// workspace-snapshot APIs (catalog.json, projected resources) exist.
-// Bootstrap templates are content-identical per answers set (nothing
-// embeds the project root — verified), so one canonical render is
-// reused: each call gets a private copy instead of re-rendering ~500
-// files. cpSync is ~40% cheaper than prepareInit+applyPlan per fixture.
+// Full-init project fixture: applies the generated plan so workspace-
+// snapshot APIs (catalog.json, projected resources) exist. Bootstrap
+// templates are content-identical per answers set (nothing embeds the
+// project root - verified), so one canonical render is reused.
+//
+// The generated plan also contains a native integration snapshot under
+// `.scopegrain/integrations/native/<host>/` (~440 files for a single host,
+// more for multi-host answers) that most core tests never open. Copying
+// and rewriting those files dominated fixture setup on Windows, so the
+// default fixture omits that subtree; tests that inspect native projection
+// files opt in with `{ includeNative: true }`.
 const bootTemplates = new Map();
+const NATIVE_INTEGRATION_PREFIX = '.scopegrain/integrations/native/';
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TEMPLATE_CACHE_VERSION = '2';
+
+// Cross-process template cache: Node's test runner isolates each test file in
+// its own process, so a process-local template cache re-rendered the same
+// bootstrap plan in every worker. The stable cache directory lives under
+// tests/.tmp (matching the mkdtemp shape so the tmp janitor sweeps it after
+// 24h) and is keyed by answers, mode and a fingerprint of the render inputs.
+let installFingerprintCache = null;
+function installFingerprint() {
+  if (installFingerprintCache !== null) return installFingerprintCache;
+  const hash = crypto.createHash('sha256');
+  hash.update(`template-cache-${TEMPLATE_CACHE_VERSION}`);
+  const addContent = (rel) => {
+    try {
+      hash.update(rel);
+      hash.update(fs.readFileSync(path.join(REPO_ROOT, rel)));
+    } catch { /* absent optional input */ }
+  };
+  const addTreeContent = (relDir) => {
+    const root = path.join(REPO_ROOT, relDir);
+    const walk = (dir) => {
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true })
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)); }
+      catch { return; }
+      for (const e of entries) {
+        const abs = path.join(dir, e.name);
+        if (e.isDirectory()) { walk(abs); continue; }
+        if (!e.isFile()) continue;
+        addContent(path.relative(REPO_ROOT, abs).split(path.sep).join('/'));
+      }
+    };
+    walk(root);
+  };
+  addTreeContent('templates');
+  addTreeContent('policy');
+  addContent('tests/helpers.mjs');
+  addContent('package.json');
+  addContent('resources/manifest.json');
+  for (const rel of [
+    'src/core/bootstrap.mjs', 'src/core/catalog.mjs', 'src/core/config.mjs',
+    'src/core/policy.mjs', 'src/core/personal-policy.mjs',
+    'src/core/personal-decisions.mjs', 'src/discovery/inspect.mjs',
+    'src/discovery/summary.mjs', 'src/discovery/structure.mjs',
+    'src/hosts/native.mjs', 'src/hosts/render.mjs',
+  ]) addContent(rel);
+  // Resource trees are large; path + size + mtime is the cheap invalidation
+  // signal (any edit changes at least one of size/mtime).
+  const resourceRoot = path.join(REPO_ROOT, 'resources');
+  const walkResources = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)); }
+    catch { return; }
+    for (const e of entries) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) { walkResources(abs); continue; }
+      if (!e.isFile()) continue;
+      try {
+        const st = fs.statSync(abs);
+        hash.update(path.relative(REPO_ROOT, abs).split(path.sep).join('/'));
+        hash.update(`${st.size}:${st.mtimeMs}`);
+      } catch { /* vanished mid-scan */ }
+    }
+  };
+  walkResources(resourceRoot);
+  installFingerprintCache = hash.digest('hex').slice(0, 32);
+  return installFingerprintCache;
+}
+
+function templateCachePath(kind, resolved) {
+  const key = crypto.createHash('sha256')
+    .update(installFingerprint())
+    .update(kind)
+    .update(JSON.stringify(resolved))
+    .digest('hex').slice(0, 24);
+  // Stable name ending in '-aaaaaa': matches the tmp janitor's mkdtemp
+  // ownership shape so stale entries are swept after the age window.
+  return path.join(TMP_ROOT, `tpl-${key}-aaaaaa`);
+}
+
+function buildTemplateAt(target, kind, resolved) {
+  const build = (dir) => {
+    const plan = prepareInit({ projectRoot: dir,
+      configRel: '.scopegrain/config.json',
+      answers: resolved });
+    let files = plan.files;
+    if (kind === 'core') {
+      files = files.filter((file) => !file.rel.startsWith(NATIVE_INTEGRATION_PREFIX));
+    } else if (kind === 'meta') {
+      files = files.filter((file) => isMetaFixtureFile(file.rel));
+    }
+    applyPlan(dir, files, { directories: plan.directories });
+    return plan;
+  };
+  fs.mkdirSync(TMP_ROOT, { recursive: true });
+  if (fs.existsSync(target)) {
+    return { dir: target, plan: null, owned: false };
+  }
+  const staging = path.join(TMP_ROOT, `tpl-stage-${crypto.randomBytes(3).toString('hex')}`);
+  fs.rmSync(staging, { recursive: true, force: true });
+  fs.mkdirSync(staging, { recursive: true });
+  let plan;
+  try {
+    plan = build(staging);
+    // The render embedded the staging path in MCP fragments; rewrite it to
+    // the stable cache path before publishing, so later fixture copies see
+    // the cache path and can rewrite it to their own project root.
+    rewriteRootInTree(staging, staging, target);
+    try {
+      fs.renameSync(staging, target);
+      return { dir: target, plan, owned: false };
+    } catch (error) {
+      if (fs.existsSync(target)) {
+        try { fs.rmSync(staging, { recursive: true, force: true }); }
+        catch { /* best effort */ }
+        return { dir: target, plan: null, owned: false };
+      }
+      // Rename lost to a transient lock: keep the fully built staging dir as
+      // the process-local template (cleaned up at exit) instead of failing.
+      rewriteRootInTree(staging, target, staging);
+      return { dir: staging, plan, owned: true, stagingFrom: error };
+    }
+  } catch (error) {
+    try { fs.rmSync(staging, { recursive: true, force: true }); }
+    catch { /* best effort */ }
+    throw error;
+  }
+}
+
+function sharedTemplate(kind, resolved) {
+  const target = templateCachePath(kind, resolved);
+  try {
+    if (fs.existsSync(target)) return { dir: target, plan: null, owned: false };
+    return buildTemplateAt(target, kind, resolved);
+  } catch {
+    // Cache directory unavailable: fall back to the process-local template.
+    const dir = makeTempDir('boottpl');
+    const plan = prepareInit({ projectRoot: dir,
+      configRel: '.scopegrain/config.json',
+      answers: resolved });
+    let files = plan.files;
+    if (kind === 'core') {
+      files = files.filter((file) => !file.rel.startsWith(NATIVE_INTEGRATION_PREFIX));
+    } else if (kind === 'meta') {
+      files = files.filter((file) => isMetaFixtureFile(file.rel));
+    }
+    applyPlan(dir, files, { directories: plan.directories });
+    return { dir, plan, owned: true };
+  }
+}
+
+function getTemplate(kind, resolved) {
+  const key = `${kind}|${JSON.stringify(resolved)}`;
+  const cached = bootTemplates.get(key);
+  if (cached) return cached;
+  const entry = sharedTemplate(kind, resolved);
+  if (entry.owned) bootTemplates.set(key, entry);
+  return entry;
+}
+
+function rewriteRootInTree(treeDir, fromRoot, toRoot) {
+  // MCP fragments embed the rendered project root (JSON-escaped) - a
+  // copied fixture must carry ITS root, so rewrite the path in the
+  // integrations subtree before handing the fixture out.
+  if (fromRoot === toRoot) return;
+  const tplEsc = JSON.stringify(fromRoot).slice(1, -1);
+  const dirEsc = JSON.stringify(toRoot).slice(1, -1);
+  const integ = path.join(treeDir, '.scopegrain', 'integrations');
+  if (!fs.existsSync(integ)) return;
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      const t = fs.readFileSync(p, 'utf8');
+      if (t.includes(tplEsc) || t.includes(fromRoot)) {
+        fs.writeFileSync(p,
+          t.split(tplEsc).join(dirEsc).split(fromRoot).join(toRoot));
+      }
+    }
+  };
+  walk(integ);
+}
+
+function rewriteTemplateRoot(entryDir, dir) {
+  rewriteRootInTree(dir, entryDir, dir);
+}
 process.on('exit', () => {
   for (const entry of bootTemplates.values()) {
     try {
@@ -140,44 +343,46 @@ process.on('exit', () => {
   }
 });
 
-export function bootstrappedCtx(answers) {
+export function bootstrappedCtx(answers, { includeNative = false } = {}) {
   const resolved = answers ?? { ...DEFAULT_ANSWERS, hosts: ['claude'] };
-  const key = JSON.stringify(resolved);
-  let entry = bootTemplates.get(key);
-  if (!entry) {
-    const dir = makeTempDir('boottpl');
-    const plan = prepareInit({ projectRoot: dir,
-      configRel: '.scopegrain/config.json',
-      answers: resolved });
-    applyPlan(dir, plan.files);
-    entry = { dir, plan };
-    bootTemplates.set(key, entry);
-  }
+  const entry = getTemplate(includeNative ? 'native' : 'core', resolved);
   const dir = makeTempDir('boot');
   fs.cpSync(entry.dir, dir, { recursive: true });
-  // MCP fragments embed the rendered project root (JSON-escaped) — a
-  // copied fixture must carry ITS root, so rewrite the template path in
-  // the integrations subtree before handing the fixture out.
-  const tplEsc = JSON.stringify(entry.dir).slice(1, -1);
-  const dirEsc = JSON.stringify(dir).slice(1, -1);
-  const integ = path.join(dir, '.scopegrain', 'integrations');
-  if (fs.existsSync(integ)) {
-    const walk = (d) => {
-      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-        const p = path.join(d, e.name);
-        if (e.isDirectory()) { walk(p); continue; }
-        const t = fs.readFileSync(p, 'utf8');
-        if (t.includes(tplEsc) || t.includes(entry.dir)) {
-          fs.writeFileSync(p,
-            t.split(tplEsc).join(dirEsc).split(entry.dir).join(dir));
-        }
-      }
-    };
-    walk(integ);
-  }
-  // `plan` describes the template render: rel paths are accurate, any
-  // absolute path still points at the shared template directory.
+  rewriteTemplateRoot(entry.dir, dir);
   return { dir, ctx: resolveContext({ project: dir }), plan: entry.plan };
+}
+
+const META_TOP_FILES = new Set([
+  '.scopegrain/config.json', '.scopegrain/instructions.md',
+  '.scopegrain/discovery.json', '.scopegrain/task-contract.md',
+  '.scopegrain/catalog.json', '.scopegrain/.gitignore',
+  '.scopegrain/.gitattributes', 'AGENTS.md', 'CLAUDE.md',
+]);
+
+function isMetaFixtureFile(rel) {
+  if (META_TOP_FILES.has(rel)) return true;
+  if (rel.startsWith('.scopegrain/policy/')) return true;
+  if (rel.startsWith('.scopegrain/integrations/')
+      && !rel.startsWith('.scopegrain/integrations/native/')) return true;
+  return false;
+}
+
+// Metadata-only bootstrapped fixture: keeps config, instructions, discovery,
+// policy, root instruction files and catalog.json (metadata) but omits the
+// projected catalog resource trees and native integration snapshot. Tests
+// that only need config/policy/instructions or metadata-only catalog reads
+// use this instead of copying hundreds of files per fixture.
+export function bootstrappedMetaCtx(answers) {
+  const resolved = answers ?? { ...DEFAULT_ANSWERS, hosts: ['claude'] };
+  const entry = getTemplate('meta', resolved);
+  const dir = makeTempDir('meta');
+  fs.cpSync(entry.dir, dir, { recursive: true });
+  rewriteTemplateRoot(entry.dir, dir);
+  const ctx = resolveContext({ project: dir });
+  for (const rel of Object.values(ctx.config.paths)) {
+    fs.mkdirSync(path.join(dir, ...rel.split('/')), { recursive: true });
+  }
+  return { dir, ctx, plan: entry.plan };
 }
 
 // Lightweight bootstrapped project fixture: writes only config.json and

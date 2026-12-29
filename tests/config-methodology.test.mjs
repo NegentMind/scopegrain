@@ -16,7 +16,7 @@ import { runDoctor } from '../src/core/doctor.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import { run } from '../src/cli.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, fakeIO, makeTempDir, writeJson,
+  DEFAULT_ANSWERS, bootstrappedCtx, bootstrappedMetaCtx, cleanup, fakeIO, makeTempDir, writeJson,
 } from './helpers.mjs';
 
 const INM = (e) => e.name === 'TaskError'
@@ -43,7 +43,7 @@ test('validator: undefined->manual; exact modes; strict reject incl BigInt/cycli
 // ---------------- disk round-trip + no-op ----------------
 
 test('modes round-trip through disk config + resolveContext', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     for (const m of ['manual', 'organic-sdd', 'sdd']) {
       const cfg = createConfig(ctx.projectRoot,
@@ -71,7 +71,7 @@ test('modes round-trip through disk config + resolveContext', () => {
 });
 
 test('legacy no-op: prepareInit sees manual; apply preserves cfg+discovery bytes', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedCtx(undefined, { includeNative: true });
   try {
     const cfgRel = '.scopegrain/config.json';
     const discRel = '.scopegrain/discovery.json';
@@ -100,7 +100,7 @@ test('legacy no-op: prepareInit sees manual; apply preserves cfg+discovery bytes
 });
 
 test('mode conflict: absent-manual answers vs organic config -> INIT_CONFLICT', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const organic = createConfig(ctx.projectRoot,
       validateAnswers({ ...DEFAULT_ANSWERS, methodology: 'organic-sdd' }), {});
@@ -178,7 +178,7 @@ test('TTY: explicit manual/sdd selection stored; invalid->valid re-prompts', asy
 // ---------------- policy copy + doctor + bounded templates ----------------
 
 test('policy/methodology.json projects verbatim into generated set + attrs', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const src = fs.readFileSync('policy/methodology.json');
     const dest = fs.readFileSync(`${dir}/.scopegrain/policy/methodology.json`);
@@ -189,7 +189,7 @@ test('policy/methodology.json projects verbatim into generated set + attrs', () 
 });
 
 test('doctor: each new required template missing -> needs-attention + basename', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   const install = makeTempDir('cm-inst-');
   try {
     fs.mkdirSync(`${install}/templates`, { recursive: true });

@@ -15,7 +15,7 @@ import { parseUnifiedDiff, classifyRisk }
 import { scanDocText, extractCliVerbs }
   from '../src/core/docs-cli-drift.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, exists, fakeIO, writeJson,
+  DEFAULT_ANSWERS, bootstrappedMiniCtx, cleanup, exists, fakeIO, writeJson,
 } from './helpers.mjs';
 
 const CLI_SRC = fs.readFileSync(
@@ -163,7 +163,7 @@ async function invoke(dir, args, expected = 0) {
 
 test('task checklist previews without --apply; --apply writes', async () => {
   // 'manual' mode: a plain task needs no assessment or formal pair.
-  const f = bootstrappedCtx({
+  const f = bootstrappedMiniCtx({
     ...DEFAULT_ANSWERS, hosts: ['claude'], methodology: 'manual',
   });
   try {
@@ -191,7 +191,7 @@ test('task checklist previews without --apply; --apply writes', async () => {
 });
 
 test('specification clarify previews without --apply; --apply writes', async () => {
-  const f = bootstrappedCtx({
+  const f = bootstrappedMiniCtx({
     ...DEFAULT_ANSWERS, hosts: ['claude'], methodology: 'organic-sdd',
   });
   try {

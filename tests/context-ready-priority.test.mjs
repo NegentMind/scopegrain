@@ -7,12 +7,12 @@ import { assembleContextPacket } from '../src/core/context-packet.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createTask } from '../src/core/tasks.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 const BASE = { contract: 'C', authorContext: 'a', scope: ['src/x'] };
 
 test('ready tasks are ordered by priority then age', async () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
     applyPlan(dir, [ws.file]);

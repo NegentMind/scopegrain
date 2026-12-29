@@ -10,7 +10,7 @@ import { preparePlan, getPlan } from '../src/core/plans.mjs';
 import {
   prepareDesign, prepareSpecification,
 } from '../src/core/specifications.mjs';
-import { bootstrappedCtx, cleanup, writeJson } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeJson } from './helpers.mjs';
 
 const SPEC = {
   originalRequest: 'plan v2 fixture spec',
@@ -41,7 +41,7 @@ const T2 = { key: 't2', title: 'T2', contract: 'C', scope: ['src/b'],
   scenarioRefs: [{ requirementId: 'R1', scenarioId: 'S2' }] };
 
 test('V2 plan: two disjoint tasks cover the spec; tasks inherit refs', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const { spec, design } = makePair(ctx, dir);
     const { plan, files } = preparePlan(ctx, {
@@ -72,7 +72,7 @@ test('V2 plan: two disjoint tasks cover the spec; tasks inherit refs', () => {
 });
 
 test('union gap / empty assignment fail; V1 unchanged; DAG enforced', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const { spec, design } = makePair(ctx, dir);
     const f = { specId: spec.id, designId: design.id };
@@ -113,7 +113,7 @@ test('union gap / empty assignment fail; V1 unchanged; DAG enforced', () => {
 });
 
 test('stored V2 plan requires refs; V1 forbids them; prepare is read-only', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const { spec, design } = makePair(ctx, dir);
     const { plan, files } = preparePlan(ctx, {

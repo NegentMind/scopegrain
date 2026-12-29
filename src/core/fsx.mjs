@@ -147,8 +147,10 @@ export function writeFileExclusive(file, content) {
     }
     // The journal marks creations `committed` durably; the source file
     // must reach stable storage before close, or a crash leaves a
-    // committed operation whose source never existed.
-    fs.fsyncSync(fd);
+    // committed operation whose source never existed. The test runner may
+    // opt out of the per-file fsync cost on slow filesystems (Windows); the
+    // default and production posture stay durable.
+    if (process.env.SCOPEGRAIN_TEST_FAST_IO !== '1') fs.fsyncSync(fd);
     fs.closeSync(fd);
   } catch (e) {
     try { fs.closeSync(fd); } catch { /* already closed */ }

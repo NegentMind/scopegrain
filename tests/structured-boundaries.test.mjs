@@ -7,10 +7,10 @@ import { getArtifact, prepareArtifact } from '../src/core/artifacts.mjs';
 import { describeApprovalTarget, getApproval, prepareApproval } from '../src/core/approvals.mjs';
 import { preparePlan } from '../src/core/plans.mjs';
 import { createTask } from '../src/core/tasks.mjs';
-import { bootstrappedCtx, cleanup, writeJson } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeJson } from './helpers.mjs';
 
 test('actual artifact getter rejects array ID with ARTIFACT_MALFORMED', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const p = prepareArtifact(ctx, 'research', { title: 'Research', body: 'operator note' });
     applyPlan(dir, [p.file]);
@@ -22,7 +22,7 @@ test('actual artifact getter rejects array ID with ARTIFACT_MALFORMED', () => {
 });
 
 test('actual task approval getter rejects one typed field mutation at a time', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const task = createTask(ctx, {
       title: 'Task', contract: 'C', authorContext: 'fixture', scope: ['src/a'] });
@@ -46,7 +46,7 @@ test('actual task approval getter rejects one typed field mutation at a time', (
 });
 
 test('actual manual plan approval rejects true, number and array target IDs', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const plan = preparePlan(ctx, {
       key: 'manual-plan', title: 'Manual plan', authorContext: 'fixture',
@@ -69,7 +69,7 @@ test('actual manual plan approval rejects true, number and array target IDs', ()
 });
 
 test('prepareApproval type guards reject before foreign lookup or writes', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const task = createTask(ctx, {
       title: 'Task', contract: 'C', authorContext: 'fixture', scope: ['src/a'] });

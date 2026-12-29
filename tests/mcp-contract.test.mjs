@@ -7,10 +7,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { createMCPTools } from '../src/mcp/server.mjs';
-import { bootstrappedCtx, cleanup, VALID_ANSWERS } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, VALID_ANSWERS } from './helpers.mjs';
 
 test('every MCP tool is self-describing and annotated', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const tools = createMCPTools(ctx, z);
     assert.ok(tools.length > 0);
@@ -43,7 +43,7 @@ test('every MCP tool is self-describing and annotated', () => {
 // the handler probe proves the omitted value is a real effect, not a
 // schema accident.
 test('memory_add description names every log its schema accepts', async () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const tools = createMCPTools(ctx, z);
     const tool = tools.find((t) => t.name === 'scopegrain_memory_add');

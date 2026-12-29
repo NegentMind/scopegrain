@@ -9,7 +9,9 @@ import { planSkillRecord, suggestCapabilities } from '../src/core/task-suggest.m
 import { suggestCapabilities as suggestCapabilitiesFacade } from '../src/core/suggest.mjs';
 import { buildWorkflowPacket } from '../src/core/workflows.mjs';
 import { createTask } from '../src/core/tasks.mjs';
-import { bootstrappedCtx, cleanup, fakeIO, readJson } from './helpers.mjs';
+import {
+  bootstrappedCtx, bootstrappedMetaCtx, cleanup, fakeIO, readJson,
+} from './helpers.mjs';
 import { run } from '../src/cli.mjs';
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
@@ -20,7 +22,7 @@ test('core suggest facade exposes the canonical implementation', () => {
 });
 
 test('type:bug surfaces debugging/recovery skills with type reasons', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
@@ -38,7 +40,7 @@ test('type:bug surfaces debugging/recovery skills with type reasons', () => {
 });
 
 test('declared task.skills are excluded and echoed under declared', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
@@ -51,7 +53,7 @@ test('declared task.skills are excluded and echoed under declared', () => {
 });
 
 test('default suggestions are limited to core-tier skills', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'measure performance', contract: 'optimization contract',
@@ -67,7 +69,7 @@ test('default suggestions are limited to core-tier skills', () => {
 });
 
 test('explicit tiers opt in to advanced skills and validate values', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'measure performance', contract: 'optimization contract',
@@ -88,7 +90,7 @@ test('explicit tiers opt in to advanced skills and validate values', () => {
 });
 
 test('experimental skills require an explicit experimental opt-in', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const catalogPath = path.join(dir, ctx.configDir, 'catalog.json');
     const snapshot = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
@@ -112,7 +114,7 @@ test('experimental skills require an explicit experimental opt-in', () => {
 });
 
 test('legacy untiered snapshot skills remain core-compatible', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const catalogPath = path.join(dir, ctx.configDir, 'catalog.json');
     const snapshot = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
@@ -131,7 +133,7 @@ test('legacy untiered snapshot skills remain core-compatible', () => {
 });
 
 test('scope tests/ contributes scope reasons', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'coverage', contract: 'C', authorContext: 'a',
@@ -169,7 +171,7 @@ test('suggestions never mutate the task record or inject into packets', () => {
 });
 
 test('null/unknown type still ranks on title+contract tokens', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'documentation adr writing', contract: 'docs contract',
@@ -184,7 +186,7 @@ test('null/unknown type still ranks on title+contract tokens', () => {
 });
 
 test('limit bounds the list and must be an integer in [1,50]', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
@@ -200,7 +202,7 @@ test('limit bounds the list and must be an integer in [1,50]', () => {
 });
 
 test('ranking is deterministic across repeated calls', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
@@ -213,7 +215,7 @@ test('ranking is deterministic across repeated calls', () => {
 });
 
 test('planSkillRecord builds an auditable SKILLS_CARGADAS record', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
@@ -241,7 +243,7 @@ test('planSkillRecord builds an auditable SKILLS_CARGADAS record', () => {
 });
 
 test('planSkillRecord refuses unknown ids, empty selections and bad phases', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],
@@ -268,7 +270,7 @@ test('planSkillRecord refuses unknown ids, empty selections and bad phases', () 
 });
 
 test('cli: task suggest --record previews, --apply persists via task meta', async () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMetaCtx();
   try {
     const task = createTask(ctx, {
       title: 'fix crash', contract: 'C', authorContext: 'a', scope: [],

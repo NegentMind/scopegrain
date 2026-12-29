@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { run } from '../src/cli.mjs';
 import { createTask, getTask } from '../src/core/tasks.mjs';
-import { bootstrappedCtx, cleanup, fakeIO, DEFAULT_ANSWERS } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, fakeIO, DEFAULT_ANSWERS } from './helpers.mjs';
 import { assessment } from './methodology-fixtures.mjs';
 
 const missingAuth = {
@@ -14,7 +14,7 @@ const missingAuth = {
 };
 
 function fixture() {
-  return bootstrappedCtx({
+  return bootstrappedMiniCtx({
     ...DEFAULT_ANSWERS, hosts: ['claude'], methodology: 'organic-sdd',
   });
 }

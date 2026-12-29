@@ -10,12 +10,12 @@ import { describeApprovalTarget } from '../src/core/approvals.mjs';
 import { prepareDesign, prepareSpecification } from '../src/core/specifications.mjs';
 import { getTask, prepareTask } from '../src/core/tasks.mjs';
 import { preparePlan } from '../src/core/plans.mjs';
-import { bootstrappedCtx, cleanup, writeJson } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeJson } from './helpers.mjs';
 
 const refs = (id) => [{ requirementId: 'R1', scenarioId: id }];
 
 function fixture({ mini = false } = {}) {
-  const f = bootstrappedCtx();
+  const f = bootstrappedMiniCtx();
   const s = prepareSpecification(f.ctx, {
     originalRequest: 'synthetic formal bindings fixture', title: 'Spec',
     outcome: { statement: 'fixture outcome', evidencePlan: 'declared checks' },

@@ -70,7 +70,7 @@ test('http transport refuses a non-loopback Host and serves a loopback initializ
 
 // Starts a fresh ephemeral HTTP server, hands {port, ctx} to fn, closes.
 async function withHttpServer(options, fn) {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedCtx(undefined, { includeNative: true });
   let server;
   try {
     server = await startMCPHttpServer({

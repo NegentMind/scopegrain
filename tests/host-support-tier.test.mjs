@@ -17,7 +17,7 @@ import {
 import { runDoctor } from '../src/core/doctor.mjs';
 import { KNOWN_HOSTS, createConfig } from '../src/core/config.mjs';
 import {
-  DEFAULT_ANSWERS, bootstrappedCtx, cleanup, makeTempDir,
+  DEFAULT_ANSWERS, bootstrappedMiniCtx, cleanup, makeTempDir,
 } from './helpers.mjs';
 
 const CFG = '.scopegrain/config.json';
@@ -162,7 +162,7 @@ test('applyActivation exposes the effective tier for host and surface', () => {
 
 test('doctor host-fragments exposes structured per-surface supportTiers', () => {
   const hosts = ['devin', 'opencode', 'antigravity', 'copilot', 'cursor'];
-  const { dir, ctx } = bootstrappedCtx({ ...DEFAULT_ANSWERS, hosts });
+  const { dir, ctx } = bootstrappedMiniCtx({ ...DEFAULT_ANSWERS, hosts });
   try {
     const report = runDoctor(ctx);
     const check = report.checks.find((c) => c.name === 'host-fragments');

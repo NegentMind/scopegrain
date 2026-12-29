@@ -17,7 +17,7 @@ import { renderNativeAdapters } from '../src/hosts/native.mjs';
 import { prepareInit } from '../src/core/bootstrap.mjs';
 import { createConfig, generatedFilePaths } from '../src/core/config.mjs';
 import {
-  bootstrappedCtx, cleanup, DEFAULT_ANSWERS, makeTempDir, VALID_ANSWERS,
+  bootstrappedMiniCtx, cleanup, DEFAULT_ANSWERS, makeTempDir, VALID_ANSWERS,
 } from './helpers.mjs';
 
 const CFG = '.scopegrain/config.json';
@@ -29,7 +29,7 @@ function fixture(hosts) {
 }
 
 test('claude gate command remaps every non-zero gate exit to 2', (t) => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const p = gateProposal(ctx, { host: 'claude' });
     // Claude Code only treats exit 2 as blocking; 1 and 3 would be
@@ -61,7 +61,7 @@ test('claude gate command remaps every non-zero gate exit to 2', (t) => {
 });
 
 test('codex TOML agents carry a source marker; parity counts them', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const plan = buildActivation(ctx, { host: 'codex' });
     // Per-agent bridges carry the source marker; the synthesized shared

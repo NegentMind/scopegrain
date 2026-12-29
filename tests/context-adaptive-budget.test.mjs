@@ -9,10 +9,10 @@ import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { createTask } from '../src/core/tasks.mjs';
 import { appendWorklog } from '../src/core/worklog.mjs';
-import { bootstrappedCtx, cleanup } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup } from './helpers.mjs';
 
 function ctxWithWorkspace() {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
   applyPlan(dir, [ws.file]);
   return { dir, ctx };

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { detectHostClis } from '../src/core/host-cli.mjs';
 import { runDoctor } from '../src/core/doctor.mjs';
 import {
-  bootstrappedCtx, cleanup, makeTempDir, VALID_ANSWERS,
+  bootstrappedMiniCtx, cleanup, makeTempDir, VALID_ANSWERS,
 } from './helpers.mjs';
 
 test('detectHostClis finds binaries in an injected PATH dir', () => {
@@ -48,7 +48,7 @@ test('detectHostClis probes windows extensions on win32', () => {
 });
 
 test('doctor host-cli check is informational and structured', () => {
-  const { dir, ctx } = bootstrappedCtx(VALID_ANSWERS);
+  const { dir, ctx } = bootstrappedMiniCtx(VALID_ANSWERS);
   try {
     const report = runDoctor(ctx);
     const check = report.checks.find((c) => c.name === 'host-cli');

@@ -17,8 +17,7 @@ import { applyPlan } from '../src/core/bootstrap.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import {
-  VALID_ANSWERS, bootstrappedCtx, bootstrappedMiniCtx, cleanup, fakeIO,
-  makeTempDir, writeJson,
+  VALID_ANSWERS, bootstrappedMiniCtx, cleanup, fakeIO, makeTempDir, writeJson,
 } from './helpers.mjs';
 
 const lastJson = (io) => JSON.parse(io.out.stdout[io.out.stdout.length - 1]);
@@ -151,7 +150,7 @@ test('task transition --evidence outside warns and still applies; inside is sile
 // ---------- --baseline family (eval replay) ----------
 
 test('eval replay --baseline outside warns; inside is silent', async () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   const ws = prepareWorkspace(ctx, { areas: [{ key: 'p', name: 'P' }] });
   applyPlan(dir, [ws.file]);
   const fixture = {

@@ -10,13 +10,13 @@ import { prepareOutcomeEvidence } from '../src/core/outcomes.mjs';
 import { prepareDesign, prepareSpecification } from '../src/core/specifications.mjs';
 import { getTask, prepareTask } from '../src/core/tasks.mjs';
 import { preparePlan } from '../src/core/plans.mjs';
-import { bootstrappedCtx, cleanup, writeJson } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeJson } from './helpers.mjs';
 
 const pair = (id) => [{ requirementId: 'R1', scenarioId: id }];
 const body = '  Operator report, verbatim.\nDeclared fixture evidence only.\n';
 
 function fixture({ mini = false, v1 = false, state = 'REVIEW' } = {}) {
-  const f = bootstrappedCtx();
+  const f = bootstrappedMiniCtx();
   const s = prepareSpecification(f.ctx, {
     originalRequest: 'synthetic outcome fixture', title: 'Spec',
     outcome: { statement: 'fixture outcome', evidencePlan: 'declared checks' },

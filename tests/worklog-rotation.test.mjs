@@ -15,7 +15,7 @@ import {
 import { proposeMemoryRules } from '../src/core/memory-rules.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
 import { createTask } from '../src/core/tasks.mjs';
-import { bootstrappedCtx, cleanup, writeFile } from './helpers.mjs';
+import { bootstrappedMiniCtx, cleanup, writeFile } from './helpers.mjs';
 
 const memoryAbs = (dir, ctx, ...parts) => path.join(
   dir, ...ctx.config.paths.memory.split('/'), ...parts);
@@ -46,7 +46,7 @@ test('rotation thresholds are derived from the JSONL reader and session budget p
 });
 
 test('line-count rotation archives the full segment and archive-aware reads keep recent evidence', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const active = memoryAbs(dir, ctx, 'lessons.jsonl');
     const at = new Date().toISOString();
@@ -80,7 +80,7 @@ test('line-count rotation archives the full segment and archive-aware reads keep
 });
 
 test('session inactivity TTL starts a fresh segment and outcomes feedback reads across it', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const task = createTask(ctx, {
       title: 'outcome source', contract: 'c', authorContext: 'a', scope: [],
@@ -104,7 +104,7 @@ test('session inactivity TTL starts a fresh segment and outcomes feedback reads 
 });
 
 test('the pre-existing byte-cap rotation remains intact', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const active = writeFile(dir, '.scopegrain/memory/progress.jsonl', '{}\n');
     fs.truncateSync(active, loadLimits().maxDocumentBytes + 1);
@@ -117,7 +117,7 @@ test('the pre-existing byte-cap rotation remains intact', () => {
 });
 
 test('structurally malformed foreign outcome rows are skipped, never fatal to feedback', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const task = createTask(ctx, {
       title: 'outcome source', contract: 'c', authorContext: 'a', scope: [],
@@ -134,7 +134,7 @@ test('structurally malformed foreign outcome rows are skipped, never fatal to fe
 });
 
 test('goals are not line/TTL rotated because latest-entry-per-id resolution needs the active log', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const at = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const seed = [];
@@ -152,7 +152,7 @@ test('goals are not line/TTL rotated because latest-entry-per-id resolution need
 });
 
 test('a goal rotated into archive still resolves (never INVALID_ID)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const goal = createGoal(ctx, { title: 'Rotated goal' });
     // Force the byte rotation: a foreign oversized active segment rotates
@@ -185,7 +185,7 @@ test('a goal rotated into archive still resolves (never INVALID_ID)', () => {
 // bounded read report `exceeded` with null content, and decoding that
 // null threw a raw TypeError out of listGoals.
 test('tail:Infinity concurrent append between stat and read never TypeErrors (fixed segment window)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const goal = createGoal(ctx, { title: 'goal before the race' });
     const racedId = crypto.randomUUID();
@@ -225,7 +225,7 @@ test('tail:Infinity concurrent append between stat and read never TypeErrors (fi
 });
 
 test('tail:Infinity segment growing past the fixed window during read degrades to truncated, never TypeError', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     createGoal(ctx, { title: 'goal in the oversized segment' });
     const active = memoryAbs(dir, ctx, 'goals.jsonl');
@@ -264,7 +264,7 @@ test('tail:Infinity segment growing past the fixed window during read degrades t
 });
 
 test('tail:Infinity archived segment disappearing between listing and reading marks truncated', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const activeGoal = createGoal(ctx, { title: 'active survivor' });
     const archivedId = crypto.randomUUID();
@@ -293,7 +293,7 @@ test('tail:Infinity archived segment disappearing between listing and reading ma
 });
 
 test('tail:Infinity archived segment vanishing between lstat and open marks truncated, never ENOENT', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const activeGoal = createGoal(ctx, { title: 'active survivor' });
     const archivedId = crypto.randomUUID();
@@ -321,7 +321,7 @@ test('tail:Infinity archived segment vanishing between lstat and open marks trun
 });
 
 test('listGoals after transition: the active entry wins over the archived entry', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const id = crypto.randomUUID();
     writeFile(dir,
@@ -340,7 +340,7 @@ test('listGoals after transition: the active entry wins over the archived entry'
 });
 
 test('tail:Infinity order is chronological across two archived segments and the active segment', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const old1 = crypto.randomUUID();
     const old2 = crypto.randomUUID();
@@ -367,7 +367,7 @@ test('finite tail does not mark droppedOlder for empty unexamined segments, but 
   // positive. A size check before marking keeps the honesty (non-empty
   // unexamined segments still flag) without crying truncation over zero
   // bytes.
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     appendWorklog(ctx, 'lessons', { topic: 't', text: 'one' });
     appendWorklog(ctx, 'lessons', { topic: 't', text: 'two' });
@@ -391,7 +391,7 @@ test('finite tail does not mark droppedOlder for empty unexamined segments, but 
 });
 
 test('archived listing beyond MAX_TAIL entries propagates truncated to listGoals', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     createGoal(ctx, { title: 'active goal beside a bounded listing' });
     const archiveDir = memoryAbs(dir, ctx, 'archive');
@@ -413,7 +413,7 @@ test('archived listing beyond MAX_TAIL entries propagates truncated to listGoals
 // left a residual '1000 entries' surface for callers to announce even
 // though no finite window was ever applied.
 test('listGoals echoes the whole-log window, never a finite entry count (326)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const goal = createGoal(ctx, { title: 'whole-log goal' });
     const listed = listGoals(ctx);
@@ -430,7 +430,7 @@ test('listGoals echoes the whole-log window, never a finite entry count (326)', 
 // foreign segments present, a goals read seeded truncated:true even when
 // every goals segment was listed and read.
 test('archive listing bound counts only segments of the requested log (326)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const archivedId = crypto.randomUUID();
     writeFile(dir,
@@ -465,7 +465,7 @@ test('archive listing bound counts only segments of the requested log (326)', ()
 // mode already flags it (332); finite mode silently shifted the window to
 // older entries and presented it as complete.
 test('finite tail marks truncated when a listed segment vanishes before reading (326)', () => {
-  const { dir, ctx } = bootstrappedCtx();
+  const { dir, ctx } = bootstrappedMiniCtx();
   try {
     const activeGoal = createGoal(ctx, { title: 'active survivor' });
     const archivedId = crypto.randomUUID();
