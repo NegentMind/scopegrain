@@ -1,8 +1,8 @@
-<!-- translated-from: docs/system-report.md @ 2026-12-21 -->
+<!-- translated-from: docs/system-report.md @ 2026-12-29 -->
 # Scopegrain system report
 
-> Canonical English document. Paired Spanish translation:
-> (`../system-report.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../system-report.md`](../system-report.md); the Spanish text prevails if they diverge.
 
 ## 1. Identity and purpose
 
@@ -16,7 +16,7 @@ The product ships the `scopegrain` entry point (CLI and MCP server,
 `scopegrain_*` tools) and the canonical `.scopegrain/config.json`
 configuration as technical identifiers. The
 product name does not imply automatic migration of commands or records.
-The [README](../../README.md) contains the quick start.
+The [README](../../README.en.md) contains the quick start.
 
 ## 2. Audience and problems
 
@@ -256,8 +256,8 @@ See [onboarding](onboarding.md) and [workflows](workflows.md).
 ## 11. Optional MCP
 
 <!-- GENERATED:mcp-inventory -->
-The MCP server offers **56 tools**, strictly bound to the project and configuration selected
-at startup: **34 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
+The MCP server offers **60 tools**, strictly bound to the project and configuration selected
+at startup: **38 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
 `scopegrain_artifact_get`, `scopegrain_catalog_get`, `scopegrain_catalog_list`,
 `scopegrain_check_action`, `scopegrain_get_task`, `scopegrain_goal_list`,
 `scopegrain_inspect`, `scopegrain_list_tasks`, `scopegrain_mcp_inventory`,
@@ -266,22 +266,24 @@ at startup: **34 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
 `scopegrain_note_get`, `scopegrain_note_links`, `scopegrain_note_list`,
 `scopegrain_note_search`, `scopegrain_plan_get`, `scopegrain_plan_next`,
 `scopegrain_plan_preview`, `scopegrain_resource_diagnose`, `scopegrain_resource_search`,
-`scopegrain_session_get`, `scopegrain_specification_get`, `scopegrain_status`,
-`scopegrain_task_link_suggest`, `scopegrain_task_suggest`, `scopegrain_tools_discover`,
-`scopegrain_tools_list`, `scopegrain_tools_show`, `scopegrain_workflow_packet`), **14
-writing local state** under the same CAS/lock discipline as the CLI (`WRITE_LOCAL`:
-`scopegrain_goal_create`, `scopegrain_goal_update`, `scopegrain_memory_add`,
-`scopegrain_migration_apply`, `scopegrain_migration_create`, `scopegrain_next_task`,
-`scopegrain_note_create`, `scopegrain_plan_update`, `scopegrain_task_create`,
-`scopegrain_task_meta`, `scopegrain_task_repair`, `scopegrain_task_transition`,
-`scopegrain_tools_register`, `scopegrain_tools_remove`), **2 discard tools**
-(`WRITE_DISCARD`: `scopegrain_goal_transition`, `scopegrain_task_disposition`; both carry
-`destructiveHint: true` because of their discard semantics), and **6 backend reads**
-(`READ_BACKEND`: `scopegrain_context`, `scopegrain_memory_context`, `scopegrain_memory_get`,
-`scopegrain_memory_recall`, `scopegrain_memory_search`, `scopegrain_session_resume`) that
-spawn the enrolled `vantadb-server` binary and carry `openWorldHint: true`.
-`scopegrain_next_task` accepts `claimBy`; `scopegrain_task_suggest` is a declarative skill
-suggestion from task metadata and never writes `task.skills`.
+`scopegrain_session_get`, `scopegrain_skills_list`, `scopegrain_skills_search`,
+`scopegrain_skills_show`, `scopegrain_skills_status`, `scopegrain_specification_get`,
+`scopegrain_status`, `scopegrain_task_link_suggest`, `scopegrain_task_suggest`,
+`scopegrain_tools_discover`, `scopegrain_tools_list`, `scopegrain_tools_show`,
+`scopegrain_workflow_packet`), **14 writing local state** under the same CAS/lock discipline
+as the CLI (`WRITE_LOCAL`: `scopegrain_goal_create`, `scopegrain_goal_update`,
+`scopegrain_memory_add`, `scopegrain_migration_apply`, `scopegrain_migration_create`,
+`scopegrain_next_task`, `scopegrain_note_create`, `scopegrain_plan_update`,
+`scopegrain_task_create`, `scopegrain_task_meta`, `scopegrain_task_repair`,
+`scopegrain_task_transition`, `scopegrain_tools_register`, `scopegrain_tools_remove`), **2
+discard tools** (`WRITE_DISCARD`: `scopegrain_goal_transition`,
+`scopegrain_task_disposition`; both carry `destructiveHint: true` because of their discard
+semantics), and **6 backend reads** (`READ_BACKEND`: `scopegrain_context`,
+`scopegrain_memory_context`, `scopegrain_memory_get`, `scopegrain_memory_recall`,
+`scopegrain_memory_search`, `scopegrain_session_resume`) that spawn the enrolled
+`vantadb-server` binary and carry `openWorldHint: true`. `scopegrain_next_task` accepts
+`claimBy`; `scopegrain_task_suggest` is a declarative skill suggestion from task metadata
+and never writes `task.skills`.
 <!-- /GENERATED:mcp-inventory -->
 
 The optional transport is stdio. SDK loading is lazy; the declared

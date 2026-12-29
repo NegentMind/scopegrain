@@ -1,12 +1,14 @@
-<!-- translated-from: docs/mcp.md @ 2026-12-20 -->
+<!-- translated-from: docs/mcp.md @ 2026-12-28 -->
 # Project MCPs
 
 ## The own server
 
 `scopegrain mcp --project .` starts the project's MCP server (stdio). There are two profiles:
 
-- `--tools full` (**default**): the complete surface (56 tools today), without progressive discovery.
+- `--tools full` (**default**): the complete surface (60 tools today), without progressive discovery.
 - `--tools core`: bounded set (20 advertised today: the daily subset plus `scopegrain_find_tool`, the progressive discovery that only exists in core).
+
+The multi-root skills manifest is queried through `scopegrain_skills_status`, `scopegrain_skills_list`, `scopegrain_skills_show` and `scopegrain_skills_search` (see [skills manifest](skills-manifest.md)).
 
 The effective profile may also come from `SCOPEGRAIN_MCP_TOOLS`; an unknown value fails closed. The count is reproducible:
 

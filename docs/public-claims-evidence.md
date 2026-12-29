@@ -1,6 +1,6 @@
 # Afirmaciones públicas: matriz claim → evidencia
 
-Matriz de las afirmaciones públicas materiales de `README.md`/`README.es.md`
+Matriz de las afirmaciones públicas materiales de `README.md` (ES)/`README.en.md` (EN)
 y de `docs/` (espejos `docs/en/` cuentan una sola vez: misma afirmación,
 segunda lengua). Una afirmación es *material* cuando un lector/evaluador la
 tomaría como hecho del producto: identidad, versión, capacidades y conteos,
@@ -26,12 +26,12 @@ Estados:
 
 | ID | Afirmación (cita) | Evidencia en el repo | Estado |
 |---|---|---|---|
-| C-01 | Scopegrain 0.2.1; Node.js ≥22 — `README.md:5` (ES `README.es.md:5`) | `package.json:3` (`"version": "0.2.1"`), `engines.node >=22` | Evidencia en repo |
+| C-01 | Scopegrain 0.2.1; Node.js ≥22 — `README.md:5` (ES) / `README.en.md:5` (EN) | `package.json:3` (`"version": "0.2.1"`), `engines.node >=22` | Evidencia en repo |
 | C-02 | Licencia Apache-2.0 — `README.md:454-455` | `LICENSE`, `NOTICE`, `AUTHORS`; `package.json` `license: Apache-2.0` | Evidencia en repo |
 | C-03 | El núcleo no ejecuta modelos ni agentes; Scopegrain no es un sandbox — `README.md:9,20,382-384` | `docs/product-contract.md` (contrato); sin ejecutor en `src/`; gates edit+exec donde está cableado (C-12) | Evidencia en repo |
 | C-04 | Estado local bajo `.scopegrain/`; config en `.scopegrain/config.json` — `README.md:9,189-190` | `src/core/config*.mjs`, tests `tests/config.test.mjs`, `tests/paths.test.mjs` | Evidencia en repo |
 | C-05 | Visor web: 19 vistas EN/ES, solo lectura por defecto (escrituras opt-in gobernadas: configuración del proyecto, configuración global del usuario y datos del proyecto) - `README.md:187-191,211` (bloque GENERATED) | Derivado de `viewer/src/App.tsx` (19 imports lazy) + etiquetas i18n en `viewer/src/lib/i18n.ts` vía `scripts/generate-docs.mjs` (derive `viewer.views`); la API conserva los PUT opt-in `--allow-write` (catálogo), `--allow-config-write` (`PUT /api/config`), `--allow-data-write` (`PUT /api/data`) y `--allow-global-config-write` (`PUT /api/global-config`): `src/api/server.mjs`, `src/core/config-edit.mjs`, `src/core/data-edit.mjs`, `src/core/global-config-edit.mjs`, `tests/api-server.test.mjs`, `tests/api-config-write.test.mjs`, `tests/api-data-write.test.mjs`, `tests/api-global-config-write.test.mjs`, `tests/config-edit.test.mjs`, `tests/data-edit.test.mjs`, `tests/global-config-edit.test.mjs` | Evidencia generada |
-| C-06 | Servidor MCP de 56 herramientas `scopegrain_*` (read-mostly, sin shell) — `README.md:184,389-394` | 56 literales `name: 'scopegrain_` en `src/mcp/server.mjs`; derivado por `scripts/generate-docs.mjs:146-159`; inventario `src/core/mcp-inventory.mjs`; `tests/mcp.test.mjs` | Evidencia generada |
+| C-06 | Servidor MCP de 60 herramientas `scopegrain_*` (read-mostly, sin shell) — `README.md:184,389-394` | 60 literales `name: 'scopegrain_` en `src/mcp/server.mjs`; derivado por `scripts/generate-docs.mjs:146-159`; inventario `src/core/mcp-inventory.mjs`; `tests/mcp.test.mjs` | Evidencia generada |
 | C-07 | Conteos del catálogo, roles, perfiles, rutas API y verbos CLI en `capability-map`/`system-report` — `docs/capability-map.md` (bloques GENERATED) | `resources/manifest.json` + derivación en `scripts/generate-docs.mjs:160-221`; drift vigilado por `tests/docs-cli-drift.test.mjs` | Evidencia generada |
 | C-08 | Superficie CLI por áreas (tabla de verbos) — `README.md:325-334` | `docs/cli-reference.md` + `src/cli/surface.mjs`; `tests/docs-cli-drift.test.mjs`; `tests/cli.test.mjs` | Evidencia en repo |
 | C-09 | Nada escribe sin `--apply` ni confirmación explícita; no hay bypass `--yes`/`--force` — `README.md:176-177,227-228,317-320` | ADR 0002 `docs/adr/0002-preview-first-apply-writes.md`; superficie CLI preview-first en `src/cli/surface.mjs` | Evidencia en repo |
@@ -48,7 +48,7 @@ Estados:
 | C-20 | GitHub Actions: primera ejecución remota exitosa el 2026-11-18 — `README.md:448-450` | El workflow existe (`.github/workflows/verify.yml`, triggers citados); el resultado remoto no es un artefacto del repo | Declarado local / pendiente (requiere registro remoto) |
 | C-21 | El paquete se distribuye como `@negent-mind/scopegrain`; la instalación npm está documentada en `README.md:30-36` (con el flujo desde clon como vía para fuente sin release) | `docs/release-runbook.md` §0: la disponibilidad en el registro se verifica en cada release; sin acceso al registro no es comprobable offline | Gate de release |
 | C-22 | `package.json` declara binario `scopegrain` y lista `files[]` acotada (`viewer/dist` incluida; `docs/assets` excluida) — `README.md:456-459` | `package.json` (`bin`, `files[]`) | Evidencia en repo |
-| C-23 | El material heredado bajo `legacy/` no forma parte del repo rastreado y queda fuera de la distribución — `README.md:460-462`, `README.es.md:468-470` | Parcialmente falso en HEAD: `legacy/opencode/` está git-ignored (`.gitignore:2`) y fuera de `files[]`, pero `legacy/README.md` y `legacy/provenance/copied-git-pointer.txt` sí están rastreados (`git ls-files legacy`) | **Corregida** en ambos README (matización: stubs de procedencia rastreados; copia heredada no) |
+| C-23 | El material heredado bajo `legacy/` no forma parte del repo rastreado y queda fuera de la distribución — `README.md:460-462` (ES), `README.en.md:468-470` (EN) | Parcialmente falso en HEAD: `legacy/opencode/` está git-ignored (`.gitignore:2`) y fuera de `files[]`, pero `legacy/README.md` y `legacy/provenance/copied-git-pointer.txt` sí están rastreados (`git ls-files legacy`) | **Corregida** en ambos README (matización: stubs de procedencia rastreados; copia heredada no) |
 | C-24 | Precios / frontera core gratuito vs Pro | Sin afirmación: ninguna cifra de precio en `README*`/`docs/` en HEAD (la cifra externa que motivó la tarea no está en el repo). La frontera core/Pro es decisión pendiente (tarea 698), no un hecho publicado | Sin afirmación |
 | C-25 | El build del visor es necesario para servir la UI (`view`); sin él solo responde la API — `README.md:79-81` | `src/api/server.mjs` / comando `view`; `tests/api-server.test.mjs` | Evidencia en repo |
 | C-26 | `dist bundle-install`: tope 256 archivos / 16 MiB, `file://` únicamente — `docs/distribution.md:53` | `src/core/distribution.mjs:656` (`MAX_BUNDLE_TOTAL = 16 * 1024 * 1024`) y validación de bundle en el mismo módulo | Evidencia en repo |

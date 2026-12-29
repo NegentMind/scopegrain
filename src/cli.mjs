@@ -20,6 +20,7 @@ const lazyCmd = (spec, name) => async (...args) => (await import(spec))[name](..
 const cmdInit = lazyCmd('./cli/init.mjs', 'cmdInit');
 const cmdTask = lazyCmd('./cli/task.mjs', 'cmdTask');
 const cmdCatalog = lazyCmd('./cli/catalog.mjs', 'cmdCatalog');
+const cmdSkills = lazyCmd('./cli/skills.mjs', 'cmdSkills');
 const cmdResource = lazyCmd('./cli/resource.mjs', 'cmdResource');
 const cmdDist = lazyCmd('./cli/dist.mjs', 'cmdDist');
 const cmdWorkflow = lazyCmd('./cli/workflow.mjs', 'cmdWorkflow');
@@ -189,6 +190,11 @@ export const COMMANDS = {
   'resource ecc-convert': COMMAND_SPECS['resource ecc-convert'],
   'catalog legacy': COMMAND_SPECS['catalog legacy'],
   'catalog legacy-show': COMMAND_SPECS['catalog legacy-show'],
+  'skills index': COMMAND_SPECS['skills index'],
+  'skills status': COMMAND_SPECS['skills status'],
+  'skills list': COMMAND_SPECS['skills list'],
+  'skills show': COMMAND_SPECS['skills show'],
+  'skills search': COMMAND_SPECS['skills search'],
   'dist run': COMMAND_SPECS['dist run'],
   'dist stack': COMMAND_SPECS['dist stack'],
   'dist compose': COMMAND_SPECS['dist compose'],
@@ -288,7 +294,7 @@ const VALUE_FLAGS = new Set([
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',
-  '--entry', '--name', '--purpose',
+  '--entry', '--name', '--purpose', '--root', '--category', '--tag',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -584,6 +590,8 @@ export async function run(argv, io) {
       result = await cmdNote(cmdKey.slice(5), rest, flags);
     } else if (cmdKey.startsWith('catalog ')) {
       result = await cmdCatalog(cmdKey.slice(8), rest, flags);
+    } else if (cmdKey.startsWith('skills ')) {
+      result = await cmdSkills(cmdKey.slice(7), rest, flags);
     } else if (cmdKey.startsWith('dist ')) {
       result = await cmdDist(cmdKey.slice(5), rest, flags);
     } else if (cmdKey.startsWith('resource ')) {

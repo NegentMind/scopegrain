@@ -67,6 +67,11 @@ verbos con sección propia conservan esa sección en este documento.
 | `catalog check` | [workflows](workflows.md) |
 | `catalog legacy` | [workflows](workflows.md) |
 | `catalog legacy-show` | [workflows](workflows.md) |
+| `skills index` | [skills-manifest](skills-manifest.md) |
+| `skills status` | [skills-manifest](skills-manifest.md) |
+| `skills list` | [skills-manifest](skills-manifest.md) |
+| `skills show` | [skills-manifest](skills-manifest.md) |
+| `skills search` | [skills-manifest](skills-manifest.md) |
 | `dist extension-deactivate` | [distribution](distribution.md) |
 | `plan list` | [workflows](workflows.md) |
 | `plan show` | [workflows](workflows.md) |
@@ -955,7 +960,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
   rehidratacion por record. La superficie MCP es mayoritariamente de
-  lectura (40 de 56 tools); sus 16 tools de escritura locales mutan
+  lectura (44 de 60 tools); sus 16 tools de escritura locales mutan
   solo records del proyecto, con dry-run por defecto y `--apply`
   explicito, y nunca ejecutan shell (ver capability-map).
 

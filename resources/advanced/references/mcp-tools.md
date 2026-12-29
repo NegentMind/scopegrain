@@ -1,16 +1,17 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 56
+MCP queries are bound to the selected project. The server registers 60
 `scopegrain_*` tools in four annotation classes:
 
-- **Read-only local (34)** — `readOnlyHint:true, openWorldHint:false`:
+- **Read-only local (38)** - `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
   `methodology_check`, `migration_get`,
   `metrics`, `note_get`, `note_list`, `note_search`, `note_links`,
   `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
-  `resource_search`, `session_get`, `specification_get`, `status`,
+  `resource_search`, `session_get`, `skills_list`, `skills_search`,
+  `skills_show`, `skills_status`, `specification_get`, `status`,
   `task_link_suggest`, `task_suggest`, `tools_discover`, `tools_list`,
   `tools_show`, `workflow_packet`.
 - **Read-only with backend (6)** — `readOnlyHint:true` BUT
@@ -112,6 +113,10 @@ same set derived from the live descriptors.
 | `resource_diagnose` | read-only | Diagnose one snapshot resource vs its pinned hash |
 | `resource_search` | read-only | Search workspace snapshot resource metadata |
 | `session_get` | read-only | Get one stored session by UUID |
+| `skills_list` | read-only | List skills from project, global and declared custom roots with filters; live read-only scan, never writes or executes skills |
+| `skills_search` | read-only | Rank skills by a query over id, name, description, tags, triggers and categories; read-only, deterministic |
+| `skills_show` | read-only | Show one skill entry, its root and any shadowed entries with the same id |
+| `skills_status` | read-only | Multi-root skills manifest status: roots, categories, shadows, counts and stored-index drift |
 | `specification_get` | read-only | Read a structured specification by UUID for the bound project |
 | `status` | read-only | Read-only doctor report for the bound project |
 | `task_link_suggest` | read-only | Candidate edges between task records (plan-DAG gaps, similar titles); applying a hint stays an explicit `task link` write |

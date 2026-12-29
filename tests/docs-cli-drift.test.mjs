@@ -119,7 +119,7 @@ test('extractCliVerbs reads the real COMMANDS table', () => {
   const src = fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'cli.mjs'), 'utf8');
   const verbs = extractCliVerbs(src);
-  assert.equal(verbs.length, 200);
+  assert.equal(verbs.length, 205);
   for (const v of ['doctor', 'init', 'task create', 'task check-action',
     'catalog legacy-show', 'verify run', 'view', 'mcp']) {
     assert.ok(verbs.includes(v), `missing verb ${v}`);
@@ -432,7 +432,7 @@ test('docFilesFor scans root context docs and resources READMEs', () => {
   const dir = makeTempDir('drift-docs');
   try {
     for (const rel of ['AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md',
-      'CHANGELOG.md', 'README.md', 'README.es.md', 'resources/README.md',
+      'CHANGELOG.md', 'README.md', 'README.en.md', 'resources/README.md',
       'resources/i18n/es/README.md', 'resources/core/skills/x/README.md',
       'docs/b.md', 'docs/a.md', 'docs/en/a.md', 'notes.md']) {
       writeFile(dir, rel, '# doc\n');
@@ -441,7 +441,7 @@ test('docFilesFor scans root context docs and resources READMEs', () => {
     // READMEs, docs, docs/en — sorted by name inside every group.
     assert.deepEqual(docRels(dir), [
       'AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'CHANGELOG.md',
-      'README.es.md', 'README.md',
+      'README.en.md', 'README.md',
       'resources/README.md', 'resources/core/skills/x/README.md',
       'resources/i18n/es/README.md',
       'docs/a.md', 'docs/b.md', 'docs/en/a.md',
@@ -495,7 +495,7 @@ test('checkDocsCliDrift enumerates resource listings beyond MAX_DIR_ENTRIES', ()
 });
 
 test('isSurfaceDoc separates documentation from context documents', () => {
-  for (const rel of ['README.md', 'README.es.md', 'docs/viewer.md',
+  for (const rel of ['README.md', 'README.en.md', 'docs/viewer.md',
     'docs/en/viewer.md']) {
     assert.equal(isSurfaceDoc(rel), true, `${rel} is surface documentation`);
   }

@@ -1,16 +1,17 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 56 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 60 herramientas `scopegrain_*` en cuatro clases de anotación:
 
-- **Solo lectura local (34)** — `readOnlyHint:true, openWorldHint:false`:
+- **Solo lectura local (38)** - `readOnlyHint:true, openWorldHint:false`:
   `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
   `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
   `methodology_check`, `migration_get`, `metrics`, `note_get`, `note_list`,
   `note_search`, `note_links`, `plan_get`, `plan_next`,
   `plan_preview`,
-  `resource_diagnose`, `resource_search`, `session_get`,
+  `resource_diagnose`, `resource_search`, `session_get`, `skills_list`,
+  `skills_search`, `skills_show`, `skills_status`,
   `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
   `tools_discover`, `tools_list`, `tools_show`,
   `workflow_packet`.
@@ -120,6 +121,10 @@ mismo conjunto derivado de los descriptores vivos.
 | `resource_diagnose` | read-only | Diagnostica un recurso del snapshot frente a su hash fijado |
 | `resource_search` | read-only | Busca en los metadatos de recursos del snapshot del workspace |
 | `session_get` | read-only | Obtiene una sesión almacenada por UUID |
+| `skills_list` | read-only | Lista skills de raíces de proyecto, globales y personalizadas declaradas con filtros; escaneo vivo de solo lectura, nunca escribe ni ejecuta skills |
+| `skills_search` | read-only | Ordena skills por consulta sobre id, nombre, descripción, tags, disparadores y categorías; solo lectura y determinista |
+| `skills_show` | read-only | Muestra una entrada de skill, su raíz y las entradas sombreadas con el mismo id |
+| `skills_status` | read-only | Estado del manifiesto multi-raíz de skills: raíces, categorías, sombras, conteos y drift del índice almacenado |
 | `specification_get` | read-only | Lee una especificación estructurada por UUID del proyecto vinculado |
 | `status` | read-only | Informe doctor read-only del proyecto vinculado |
 | `task_link_suggest` | read-only | Aristas candidatas entre tareas (huecos del DAG del plan, títulos similares); aplicar la sugerencia sigue siendo una escritura explícita `task link` |

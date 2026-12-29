@@ -1,7 +1,7 @@
-<!-- translated-from: docs/public-claims-evidence.md @ 2026-12-21 -->
+<!-- translated-from: docs/public-claims-evidence.md @ 2026-12-29 -->
 # Public claims: claim → evidence matrix
 
-Matrix of the material public claims in `README.md`/`README.es.md` and
+Matrix of the material public claims in `README.en.md` (EN)/`README.md` (ES) and
 `docs/` (the `docs/en/` mirrors count once: same claim, second language).
 A claim is *material* when a reader/evaluator would take it as a product
 fact: identity, version, capabilities and counts, host support, process
@@ -27,12 +27,12 @@ Statuses:
 
 | ID | Claim (citation) | Evidence in the repo | Status |
 |---|---|---|---|
-| C-01 | Scopegrain 0.2.1; Node.js ≥22 — `README.md:5` (ES `README.es.md:5`) | `package.json:3` (`"version": "0.2.1"`), `engines.node >=22` | Evidence in repo |
+| C-01 | Scopegrain 0.2.1; Node.js ≥22 — `README.md:5` (ES) / `README.en.md:5` (EN) | `package.json:3` (`"version": "0.2.1"`), `engines.node >=22` | Evidence in repo |
 | C-02 | Apache-2.0 license — `README.md:454-455` | `LICENSE`, `NOTICE`, `AUTHORS`; `package.json` `license: Apache-2.0` | Evidence in repo |
 | C-03 | The core executes no models or agents; Scopegrain is not a sandbox — `README.md:9,20,382-384` | `docs/en/product-contract.md` (contract); no executor in `src/`; edit+exec-where-wired gates (C-12) | Evidence in repo |
 | C-04 | Local state under `.scopegrain/`; config at `.scopegrain/config.json` — `README.md:9,189-190` | `src/core/config*.mjs`, tests `tests/config.test.mjs`, `tests/paths.test.mjs` | Evidence in repo |
 | C-05 | Web viewer: 19 views EN/ES, read-only by default (governed opt-in writes: project configuration, global user configuration and project data) - `README.md:187-191,211` (GENERATED block) | Derived from `viewer/src/App.tsx` (19 lazy imports) + i18n labels in `viewer/src/lib/i18n.ts` via `scripts/generate-docs.mjs` (derive `viewer.views`); the API keeps the opt-in PUTs `--allow-write` (catalog), `--allow-config-write` (`PUT /api/config`), `--allow-data-write` (`PUT /api/data`) and `--allow-global-config-write` (`PUT /api/global-config`): `src/api/server.mjs`, `src/core/config-edit.mjs`, `src/core/data-edit.mjs`, `src/core/global-config-edit.mjs`, `tests/api-server.test.mjs`, `tests/api-config-write.test.mjs`, `tests/api-data-write.test.mjs`, `tests/api-global-config-write.test.mjs`, `tests/config-edit.test.mjs`, `tests/data-edit.test.mjs`, `tests/global-config-edit.test.mjs` | Generated evidence |
-| C-06 | 56-tool `scopegrain_*` MCP server (read-mostly, no shell) — `README.md:184,389-394` | 56 `name: 'scopegrain_` literals in `src/mcp/server.mjs`; derived by `scripts/generate-docs.mjs:146-159`; inventory `src/core/mcp-inventory.mjs`; `tests/mcp.test.mjs` | Generated evidence |
+| C-06 | 60-tool `scopegrain_*` MCP server (read-mostly, no shell) — `README.md:184,389-394` | 60 `name: 'scopegrain_` literals in `src/mcp/server.mjs`; derived by `scripts/generate-docs.mjs:146-159`; inventory `src/core/mcp-inventory.mjs`; `tests/mcp.test.mjs` | Generated evidence |
 | C-07 | Catalog, role, profile, API-route and CLI-verb counts in `capability-map`/`system-report` — `docs/en/capability-map.md` (GENERATED blocks) | `resources/manifest.json` + derivation in `scripts/generate-docs.mjs:160-221`; drift watched by `tests/docs-cli-drift.test.mjs` | Generated evidence |
 | C-08 | CLI surface by area (verb table) — `README.md:325-334` | `docs/en/cli-reference.md` + `src/cli/surface.mjs`; `tests/docs-cli-drift.test.mjs`; `tests/cli.test.mjs` | Evidence in repo |
 | C-09 | Nothing writes without `--apply` or explicit confirmation; no `--yes`/`--force` bypass — `README.md:176-177,227-228,317-320` | ADR 0002 `docs/adr/0002-preview-first-apply-writes.md`; preview-first CLI surface in `src/cli/surface.mjs` | Evidence in repo |
@@ -49,7 +49,7 @@ Statuses:
 | C-20 | GitHub Actions: first successful remote run on 2026-11-18 — `README.md:448-450` | The workflow exists (`.github/workflows/verify.yml`, cited triggers); the remote result is not a repo artefact | Locally declared / pending (requires the remote record) |
 | C-21 | The package is distributed as `@negent-mind/scopegrain`; npm installation is documented at `README.md:30-36` (with the clone flow as the unreleased-source path) | `docs/en/release-runbook.md` §0: registry availability is verified at every release; not checkable offline without registry access | Release-gated |
 | C-22 | `package.json` declares the `scopegrain` binary and a bounded `files[]` list (`viewer/dist` included; `docs/assets` excluded) — `README.md:456-459` | `package.json` (`bin`, `files[]`) | Evidence in repo |
-| C-23 | Inherited material under `legacy/` is not part of the tracked repository and stays outside the distribution — `README.md:460-462`, `README.es.md:468-470` | Partially false at HEAD: `legacy/opencode/` is git-ignored (`.gitignore:2`) and outside `files[]`, but `legacy/README.md` and `legacy/provenance/copied-git-pointer.txt` are tracked (`git ls-files legacy`) | **Corrected** in both READMEs (qualified: tracked provenance stubs; inherited copy untracked) |
+| C-23 | Inherited material under `legacy/` is not part of the tracked repository and stays outside the distribution — `README.md:460-462` (ES), `README.en.md:468-470` (EN) | Partially false at HEAD: `legacy/opencode/` is git-ignored (`.gitignore:2`) and outside `files[]`, but `legacy/README.md` and `legacy/provenance/copied-git-pointer.txt` are tracked (`git ls-files legacy`) | **Corrected** in both READMEs (qualified: tracked provenance stubs; inherited copy untracked) |
 | C-24 | Pricing / free-core vs Pro boundary | No claim: no price figure anywhere in `README*`/`docs/` at HEAD (the external figure that motivated the task is not in the repo). The core/Pro boundary is a pending decision (task 698), not a published fact | No claim |
 | C-25 | The viewer build is required to serve the UI (`view`); without it only the API responds — `README.md:79-81` | `src/api/server.mjs` / `view` command; `tests/api-server.test.mjs` | Evidence in repo |
 | C-26 | `dist bundle-install`: 256-file / 16 MiB cap, `file://` sources only — `docs/en/distribution.md:53` | `src/core/distribution.mjs:656` (`MAX_BUNDLE_TOTAL = 16 * 1024 * 1024`) and bundle validation in the same module | Evidence in repo |

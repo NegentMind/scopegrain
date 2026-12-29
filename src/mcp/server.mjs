@@ -31,6 +31,10 @@ import {
   updateGoal, taskMetrics, closeProgressOutcome,
 } from '../core/worklog.mjs';
 import { catalogDestRel, getResource, loadWorkspaceCatalog } from '../core/catalog.mjs';
+import {
+  listSkills, searchSkills, showSkill, skillsStatus,
+  SKILL_CATEGORIES, SKILL_SCOPES, SKILLS_MANIFEST_LIMITS,
+} from '../core/skills-manifest.mjs';
 import { diagnoseResource, findResources } from '../core/resource-recovery.mjs';
 import { err } from '../core/errors.mjs';
 import { buildWorkflowPacket } from '../core/workflows.mjs';
@@ -135,7 +139,7 @@ export const CORE_TOOL_NAMES = [
 ];
 const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
 // Progressive-disclosure meta-tool (task 753), advertised only in the
-// core profile (full keeps the exact 56-tool contract). See the
+// core profile (full keeps the exact 60-tool contract). See the
 // discovery descriptor in createMCPTools and createMCPServer.
 export const DISCOVERY_TOOL_NAME = 'scopegrain_find_tool';
 
@@ -612,6 +616,74 @@ export function createMCPTools(ctx, z,
             'CATALOG_MALFORMED', `catalog resource ${r.kind}/${r.id}`),
         };
       }),
+    },
+    {
+      name: 'scopegrain_skills_status',
+      config: {
+        title: 'Skills Manifest Status',
+        description: 'Read-only multi-root skills manifest status: roots, categories, shadows, counts and stored-index drift; never writes or executes skills',
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('skills-manifest', async () => skillsStatus(ctx)),
+    },
+    {
+      name: 'scopegrain_skills_list',
+      config: {
+        title: 'List Skills',
+        description: 'List skills from project, global and declared custom roots with filters (root, category, scope, status, tag, query); live read-only scan, never writes or executes skills',
+        inputSchema: {
+          root: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('root id filter (see skills_status roots)'),
+          category: z.enum(SKILL_CATEGORIES).optional()
+            .describe('fixed taxonomy category filter'),
+          scope: z.enum(SKILL_SCOPES).optional().describe('project|global|custom'),
+          status: z.enum(['all', 'ok', 'shadowed', 'invalid']).optional()
+            .describe('entry status filter (default all; active is an alias of ok in core)'),
+          tag: z.string().max(64).optional().describe('exact tag filter'),
+          query: z.string().max(SKILLS_MANIFEST_LIMITS.maxQueryChars).optional()
+            .describe('token filter over id, name, description, tags, triggers and categories'),
+          limit: z.number().int().min(1).max(SKILLS_MANIFEST_LIMITS.maxLimit).optional()
+            .describe('max entries (default 100)'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('skills-manifest', async (a) => listSkills(ctx, a)),
+    },
+    {
+      name: 'scopegrain_skills_show',
+      config: {
+        title: 'Show Skill',
+        description: 'Show one skill entry, its root and any shadowed entries with the same id; read-only live scan',
+        inputSchema: {
+          id: z.string().max(128).describe('skill id (directory name)'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('skills-manifest', async ({ id }) => showSkill(ctx, id)),
+    },
+    {
+      name: 'scopegrain_skills_search',
+      config: {
+        title: 'Search Skills',
+        description: 'Rank skills by a query over id, name, description, tags, triggers and categories; read-only, deterministic, never executes skills',
+        inputSchema: {
+          query: z.string().min(1).max(SKILLS_MANIFEST_LIMITS.maxQueryChars)
+            .describe('search text'),
+          root: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('root id filter'),
+          category: z.enum(SKILL_CATEGORIES).optional()
+            .describe('fixed taxonomy category filter'),
+          scope: z.enum(SKILL_SCOPES).optional().describe('project|global|custom'),
+          status: z.enum(['all', 'ok', 'shadowed', 'invalid']).optional()
+            .describe('entry status filter'),
+          tag: z.string().max(64).optional().describe('exact tag filter'),
+          limit: z.number().int().min(1).max(SKILLS_MANIFEST_LIMITS.maxLimit).optional()
+            .describe('max entries (default 50)'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrapUntrusted('skills-manifest', async (a) => searchSkills(ctx, a)),
     },
     {
       name: 'scopegrain_workflow_packet',
@@ -1865,7 +1937,7 @@ export async function startMCPServer({ project, config, http: useHttp = false, a
 // Main guard: running `node src/mcp/server.mjs --project P [--config C]
 // [--tools core|full]` starts the server; importing does not. --tools
 // defaults to SCOPEGRAIN_MCP_TOOLS, then 'full' (installed clients keep
-// advertising all 56 tools unless they opt in).
+// advertising all 60 tools unless they opt in).
 const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);

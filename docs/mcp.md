@@ -4,8 +4,10 @@
 
 `scopegrain mcp --project .` arranca el servidor MCP del proyecto (stdio). Hay dos perfiles:
 
-- `--tools full` (**defecto**): la superficie completa (56 herramientas hoy), sin descubrimiento progresivo.
+- `--tools full` (**defecto**): la superficie completa (60 herramientas hoy), sin descubrimiento progresivo.
 - `--tools core`: conjunto acotado (20 anunciadas hoy: el subconjunto diario más `scopegrain_find_tool`, el descubrimiento progresivo que solo existe en core).
+
+El manifiesto multi-raíz de skills se consulta con `scopegrain_skills_status`, `scopegrain_skills_list`, `scopegrain_skills_show` y `scopegrain_skills_search` (ver [manifiesto de skills](skills-manifest.md)).
 
 El perfil efectivo también puede venir de `SCOPEGRAIN_MCP_TOOLS`; un valor desconocido falla en cerrado. El conteo es reproducible:
 

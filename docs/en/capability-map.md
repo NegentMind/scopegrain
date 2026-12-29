@@ -1,4 +1,4 @@
-<!-- translated-from: docs/capability-map.md @ 2026-12-21 -->
+<!-- translated-from: docs/capability-map.md @ 2026-12-29 -->
 # Scopegrain — Complete capability map
 
 <!-- GENERATED:reference-state -->
@@ -9,8 +9,8 @@ current test-suite figure is recorded in [verification](verification.md) (it cha
 every run).
 <!-- /GENERATED:reference-state -->
 
-> Canonical English document. Paired Spanish translation:
-> (`../capability-map.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../capability-map.md`](../capability-map.md); the Spanish text prevails if they diverge.
 
 > Conventions: *(write)* = mutates state; *(preview/apply)* = dry-run by
 > default, `--apply` confirms; everything else is read-only.
@@ -24,8 +24,8 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 200 registered subcommands across 49 dispatcher families, lazy per-command imports | Human and agent |
-| MCP `src/mcp/server.mjs` | 56 `scopegrain_*` tools: 34 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 16 writers (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
+| CLI `bin/scopegrain.mjs` | 205 registered subcommands across 50 dispatcher families, lazy per-command imports | Human and agent |
+| MCP `src/mcp/server.mjs` | 60 `scopegrain_*` tools: 38 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 16 writers (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 46 routes `/api/*` served over GET | Loopback-only; read-only by default — 4 endpoints admit PUT only with the `--allow-write`, `--allow-config-write`, `--allow-data-write` or `--allow-global-config-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 19 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |
 | Catalog `resources/manifest.json` | 507 entries + 37 aliases | Projectable into the project |
@@ -204,17 +204,18 @@ The tables above list verbs, not their write contract. How to read them
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->56<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->60<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
 
-### Local read-only (<!-- GENERATED:mcp-readonly-count -->34<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Local read-only (<!-- GENERATED:mcp-readonly-count -->38<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
 `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
 `goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
 `memory_status`, `methodology_check`, `metrics`, `migration_get`, `note_get`, `note_links`,
 `note_list`, `note_search`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
-`resource_search`, `session_get`, `specification_get`, `status`, `task_link_suggest`,
-`task_suggest`, `tools_discover`, `tools_list`, `tools_show`, `workflow_packet`
+`resource_search`, `session_get`, `skills_list`, `skills_search`, `skills_show`,
+`skills_status`, `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
+`tools_discover`, `tools_list`, `tools_show`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Backend read-only (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`

@@ -529,6 +529,28 @@ export const COMMAND_SPECS = {
     flags: [], pos: 2,
     usage: 'catalog legacy-show KIND ID',
   },
+  'skills index': {
+    flags: ['--project', '--config', '--apply'], pos: 0,
+    usage: 'skills index --project PATH [--config REL] [--apply]  (derived multi-root skills manifest; preview unless --apply)',
+  },
+  'skills status': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'skills status --project PATH [--config REL]  (live manifest, stored-index freshness and drift)',
+  },
+  'skills list': {
+    flags: ['--project', '--config', '--root', '--category', '--scope',
+      '--status', '--tag', '--query', '--limit'], pos: 0,
+    usage: 'skills list --project PATH [--root ID] [--category C] [--scope project|global|custom] [--status all|ok|shadowed|invalid] [--tag TAG] [--query Q] [--limit N]',
+  },
+  'skills show': {
+    flags: ['--project', '--config'], pos: 1,
+    usage: 'skills show --project PATH ID',
+  },
+  'skills search': {
+    flags: ['--project', '--config', '--query', '--root', '--category',
+      '--scope', '--status', '--tag', '--limit'], pos: 0,
+    usage: 'skills search --project PATH --query Q [--root ID] [--category C] [--scope project|global|custom] [--status all|ok|shadowed|invalid] [--tag TAG] [--limit N]',
+  },
   'dist run': {
     flags: ['--project', '--config', '--input', '--no-resume'], pos: 0,
     usage: 'dist run --project PATH --input FILE [--no-resume]',
@@ -949,6 +971,7 @@ const FAMILY_DESCRIPTIONS = {
   approval: 'digest-bound approval records (CAS)',
   methodology: 'methodology gate checks for records',
   catalog: 'resource catalog listing, lookup and integrity',
+  skills: 'multi-root skills manifest (roots, categories, index status and read-only queries)',
   resource: 'catalog resource diagnosis, pinned restore and ECC conversion',
   dist: 'declarative distribution (bundles, presets, extensions)',
   session: 'bounded session records with token budgets',
@@ -1052,7 +1075,8 @@ export const INTENTIONS = [
   { intent: 'Break work into a plan', keywords: ['plan', 'roadmap', 'multi task', 'planificar', 'dividir trabajo'], commands: ['plan create', 'plan next', 'plan run'] },
   { intent: 'Verify your work', keywords: ['verify', 'tests', 'checks', 'comprobar', 'verificar', 'pruebas'], commands: ['verify list', 'verify run', 'verify discover'] },
   { intent: 'Remember what happened', keywords: ['remember', 'memory log', 'log', 'record activity', 'memoria', 'recordar', 'anotar'], commands: ['memory add', 'memory list', 'activity record'] },
-  { intent: 'Find a catalog resource or build a command packet', keywords: ['catalog', 'find command', 'skill', 'packet', 'catalogo', 'buscar comando'], commands: ['catalog list', 'catalog show', 'workflow'] },
+  { intent: 'Find a catalog resource or build a command packet', keywords: ['catalog', 'find command', 'packet', 'catalogo', 'buscar comando'], commands: ['catalog list', 'catalog show', 'workflow'] },
+  { intent: 'Find local or global skills', keywords: ['skill', 'skills', 'manifest', 'habilidad', 'habilidades', 'buscar skill'], commands: ['skills list', 'skills search', 'skills status'] },
   { intent: 'Assemble or mount a distribution pack', keywords: ['pack', 'bundle', 'distribution', 'mount pack', 'distribuir', 'montar pack', 'paquete'], commands: ['dist pack', 'dist bundle-validate', 'dist bundle-mount', 'dist mounted-list'] },
   { intent: 'Protect or restore the project', keywords: ['backup', 'restore', 'protect', 'copia de seguridad', 'restaurar', 'proteger'], commands: ['backup', 'restore'] },
   { intent: 'Enroll the workspace (local descriptor or global home)', keywords: ['workspace', 'enroll', 'global home', 'scopegrain home', 'enrolar', 'registrar workspace'], commands: ['workspace show', 'workspace init', 'workspace register'] },

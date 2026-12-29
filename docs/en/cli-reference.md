@@ -1,8 +1,8 @@
-<!-- translated-from: docs/cli-reference.md @ 2026-12-21 -->
+<!-- translated-from: docs/cli-reference.md @ 2026-12-29 -->
 # CLI surface reference
 
-> Canonical English document. Paired Spanish translation:
-> (`../cli-reference.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../cli-reference.md`](../cli-reference.md); the Spanish text prevails if they diverge.
 
 Reference for the `scopegrain` binary verbs that `doctor`'s
 `docs-cli-drift` check reported as
@@ -70,6 +70,11 @@ own section keep that section in this document.
 | `catalog check` | [workflows](../workflows.md) |
 | `catalog legacy` | [workflows](../workflows.md) |
 | `catalog legacy-show` | [workflows](../workflows.md) |
+| `skills index` | [skills-manifest](../skills-manifest.md) |
+| `skills status` | [skills-manifest](../skills-manifest.md) |
+| `skills list` | [skills-manifest](../skills-manifest.md) |
+| `skills show` | [skills-manifest](../skills-manifest.md) |
+| `skills search` | [skills-manifest](../skills-manifest.md) |
 | `dist extension-deactivate` | [distribution](../distribution.md) |
 | `plan list` | [workflows](../workflows.md) |
 | `plan show` | [workflows](../workflows.md) |
@@ -935,7 +940,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   and invalidated by any `structure scan|refresh`.
 - The MCP tool `scopegrain_session_resume` applies the same
   record-level rehydration. The MCP surface is mostly read-only
-  (40 of 56 tools); its 16 local write tools mutate only project
+  (44 of 60 tools); its 16 local write tools mutate only project
   records, dry-run by default with explicit `--apply`, and never
   run shell (see capability map).
 
