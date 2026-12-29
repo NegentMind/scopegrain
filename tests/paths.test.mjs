@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {
   assertDestination, assertDistinctPaths, assertNoSymlinkChain,
-  detectProjectRoot, isSameOrAncestor, mkdirpVerified, portableKey,
-  renameInsideVerified, resolveInside, resolveProjectRoot,
+  detectProjectRoot, isSameOrAncestor, mkdirpVerified, overlappingPathIndices,
+  portableKey, renameInsideVerified, resolveInside, resolveProjectRoot,
   toCanonicalRelative,
 } from '../src/core/paths.mjs';
 import { mkdirpSync } from '../src/core/fsx.mjs';
@@ -38,6 +38,28 @@ test('canonical relative paths accepted; Unicode and backslashes kept', () => {
   assert.equal(assertDestination('.scopegrain/memory'), '.scopegrain/memory');
   assert.equal(assertDestination('docs/españa/planes'), 'docs/españa/planes');
   assert.equal(assertDestination('日本語/ファイル'), '日本語/ファイル');
+});
+
+test('overlappingPathIndices matches pairwise same-or-ancestor semantics', () => {
+  const rels = [
+    'a', 'a/b', 'A/B/c', 'a/bb', 'ab', 'z', 'z/y', 'a\\b\\c',
+    'docs/plan.md', 'docs/plan.md/child',
+  ];
+  const expected = new Set();
+  for (let i = 0; i < rels.length; i++) {
+    for (let j = i + 1; j < rels.length; j++) {
+      if (isSameOrAncestor(rels[i], rels[j])
+          || isSameOrAncestor(rels[j], rels[i])) {
+        expected.add(i);
+        expected.add(j);
+      }
+    }
+  }
+  assert.deepEqual([...overlappingPathIndices(rels)].sort((x, y) => x - y),
+    [...expected].sort((x, y) => x - y));
+  assert.deepEqual([...overlappingPathIndices(['x/y', 'x/z'])], []);
+  assert.deepEqual([...overlappingPathIndices(['x', 'x', 'x/y'])].sort(),
+    [0, 1, 2]);
 });
 
 test('overlap detection is case-insensitive on all platforms', () => {

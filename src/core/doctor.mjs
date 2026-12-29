@@ -1006,8 +1006,10 @@ export function runDoctor(ctx, opts = {}) {
   let eccPinUpgradeAvailable = null;
   try {
     workspace = loadWorkspaceCatalog({ projectRoot, configDir: ctx.configDir });
+    const overrideCount = workspace.overrides ?? 0;
     push('workspace-catalog', true,
-      `snapshot integrity ${workspace.integrity} (${workspace.entries.length} entries)`);
+      `snapshot integrity ${workspace.integrity} (${workspace.entries.length} entries`
+      + `${overrideCount > 0 ? `, ${overrideCount} local override(s)` : ''})`);
     // Local rules overlay: owner-authored rules under rules/local/ are
     // un-pinned by design — report the count so the layer is visible.
     push('rule-overlay', true,

@@ -485,6 +485,24 @@ the subset fails loudly.
   the verified-cache fingerprint covers the files, so any edit
   invalidates the cache. The full rule format contract lives in
   `resources/core/references/rules-format.md`.
+- A third overlay layer is local resource overrides under
+  `<configDir>/overrides/`: the tree mirrors the resource's projected
+  destination path (`prompts/task-brief.md`, `references/architecture.md`,
+  ...) for non-rule resources. A matching file replaces the bytes served
+  by `getResource` for that entry (and therefore for workflow packets,
+  `catalog show`, MCP `catalog_get` and the API viewer) without touching
+  the pinned snapshot or mutating the manifest entry: `doctor` still
+  compares the original manifest for `upgradeAvailable` and reports the
+  count under `workspace-catalog`. Native host bridges point at the
+  override path when one exists. The served entry exposes `overridePath`,
+  `overriddenFrom`, its own `sha256` and `overlay: 'override'`; override
+  bytes are re-hashed at serve time (a later edit fails closed as
+  `RESOURCE_INTEGRITY_MISMATCH`). Rule overrides are ignored with a
+  warning because owner rules use `rules/local/`. An override with no
+  target resource only emits a warning and never breaks the load;
+  symlinks, depth > 8 and more than 512 files fail closed.
+  `verifyFingerprint` includes the overrides tree, so any change
+  invalidates the verified cache.
 - Distribution mutations (extension/preset registries,
   `mounted-catalog.json`, bundle install/uninstall) leave a trail in
   `<configDir>/dist-journal.jsonl` under `dist.lock`: each entry carries

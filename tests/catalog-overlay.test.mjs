@@ -19,7 +19,7 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 // Minimal snapshot workspace: catalog.json + one canonical rule + one
 // command, everything sha-pinned like a real projection.
-function fixture({ local = {} } = {}) {
+function fixture({ local = {}, aliases = [] } = {}) {
   const dir = makeTempDir('catalog-overlay');
   const conf = path.join(dir, '.scopegrain');
   const canonBody = '# Canonical rule\n> **Status:** Active\n';
@@ -38,7 +38,7 @@ function fixture({ local = {} } = {}) {
         description: 'cmd', modes: ['default'], rules: ['canon'],
         sha256: sha(cmdBody) },
     ],
-    aliases: [],
+    aliases,
   });
   return { dir, ctx: { projectRoot: dir, configDir: '.scopegrain' } };
 }
@@ -205,5 +205,84 @@ test('editing a local rule after load fails closed at serve', () => {
       dir, '.scopegrain', 'rules/local/hot.md'), '# v2 tampered\n');
     assert.throws(() => getResource('rule', 'hot', { catalog: cat }),
       (e) => e.code === 'RESOURCE_INTEGRITY_MISMATCH');
+  } finally { cleanup(dir); }
+});
+
+test('local overrides replace served bytes without touching the pinned snapshot', () => {
+  const { dir, ctx } = fixture();
+  try {
+    const override = '---\nname: cmd\n---\n# overridden cmd\n';
+    writeFile(path.join(dir, '.scopegrain'), 'overrides/commands/cmd.md', override);
+    const cat = loadWorkspaceCatalog(ctx);
+    assert.equal(cat.overrides, 1);
+    const r = getResource('command', 'cmd', { catalog: cat });
+    assert.equal(r.content.toString('utf8'), override);
+    assert.equal(r.overridePath, 'overrides/commands/cmd.md');
+    assert.equal(r.path, 'commands/cmd.md');
+    // The snapshot entry itself stays pristine for upgrade comparison.
+    const entry = cat.entries.find((e) => e.kind === 'command' && e.id === 'cmd');
+    assert.equal(entry.overridePath, undefined);
+    assert.equal(entry.overlay, undefined);
+    assert.notEqual(entry.sha256, r.sha256);
+    // The original snapshot bytes on disk are untouched.
+    assert.match(fs.readFileSync(path.join(dir, '.scopegrain/commands/cmd.md'), 'utf8'),
+      /# cmd/);
+    // Unknown override paths warn and never fail the catalog.
+    writeFile(path.join(dir, '.scopegrain'), 'overrides/prompts/missing.md', '# x\n');
+    const cat2 = loadWorkspaceCatalog(ctx);
+    assert.equal(cat2.overrides, 1);
+    assert.ok(cat2.warnings.some((w) => w.includes('overrides/prompts/missing.md')));
+  } finally { cleanup(dir); }
+});
+
+test('editing an override after load fails closed at serve', () => {
+  const { dir, ctx } = fixture();
+  try {
+    writeFile(path.join(dir, '.scopegrain'), 'overrides/commands/cmd.md',
+      '---\nname: cmd\n---\n# v1 override\n');
+    const cat = loadWorkspaceCatalog(ctx);
+    assert.match(getResource('command', 'cmd', { catalog: cat })
+      .content.toString('utf8'), /v1 override/);
+    fs.writeFileSync(path.join(dir,
+      '.scopegrain/overrides/commands/cmd.md'), '# v2 tampered\n');
+    assert.throws(() => getResource('command', 'cmd', { catalog: cat }),
+      (e) => e.code === 'RESOURCE_INTEGRITY_MISMATCH');
+  } finally { cleanup(dir); }
+});
+
+test('override content edits invalidate the verified cache and alias resolves target override', () => {
+  const { dir, ctx } = fixture({ aliases: [{
+    kind: 'command', id: 'legacy-cmd', mode: 'default', default: true,
+    target: 'cmd', targetMode: 'default',
+  }] });
+  try {
+    writeFile(path.join(dir, '.scopegrain'), 'overrides/commands/cmd.md',
+      '---\nname: cmd\n---\n# first\n');
+    const cat = loadWorkspaceCatalog(ctx);
+    const r = getResource('command', 'legacy-cmd', { catalog: cat });
+    assert.equal(r.resolvedVia, 'alias');
+    assert.equal(r.overlay, 'override');
+    assert.match(r.content.toString('utf8'), /# first/);
+    // Same target, different content and size -> cache must serve the new bytes.
+    writeFile(path.join(dir, '.scopegrain'), 'overrides/commands/cmd.md',
+      '---\nname: cmd\n---\n# second override content\n');
+    const cat2 = loadWorkspaceCatalog(ctx);
+    const r2 = getResource('command', 'legacy-cmd', { catalog: cat2 });
+    assert.match(r2.content.toString('utf8'), /# second override content/);
+    assert.equal(cat2.overrides, 1);
+  } finally { cleanup(dir); }
+});
+
+test('overrides targeting rules are ignored with a warning', () => {
+  const { dir, ctx } = fixture();
+  try {
+    writeFile(path.join(dir, '.scopegrain'), 'overrides/rules/canon.md',
+      '# hijacked rule\n> **Status:** Deprecated\n');
+    const cat = loadWorkspaceCatalog(ctx);
+    assert.equal(cat.overrides, 0);
+    assert.ok(cat.warnings.some((w) => w.includes('targets a rule')));
+    const r = getResource('rule', 'canon', { catalog: cat });
+    assert.match(r.content.toString('utf8'), /# Canonical rule/);
+    assert.equal(r.overlay, undefined);
   } finally { cleanup(dir); }
 });

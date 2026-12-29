@@ -81,6 +81,11 @@ export async function cmdCatalog(sub, positional, flags) {
       kind: r.kind, id: r.id, path: r.path,
       requestedId: r.requestedId, canonicalId: r.canonicalId,
       resolvedVia: r.resolvedVia,
+      ...(r.overlay ? { overlay: r.overlay } : {}),
+      ...(r.overridePath ? {
+        overridePath: r.overridePath,
+        overriddenFrom: r.overriddenFrom,
+      } : {}),
       description: r.description,
       ...(r.meta ? { meta: r.meta } : {}),
       content: decodeUtf8Strict(r.content,

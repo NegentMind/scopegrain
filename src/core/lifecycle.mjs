@@ -13,7 +13,7 @@ import { decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
   removeIfExists, renameSyncWithRetry } from './fsx.mjs';
 import {
   assertDestination, configRel as configRelOf, isInside, isSameOrAncestor,
-  portableKey, projectGlobalRel, resolveGlobalStateRoot, resolveInside,
+  overlappingPathIndices, portableKey, projectGlobalRel, resolveGlobalStateRoot, resolveInside,
   resolveOperationalState, resolveProjectRoot, toCanonicalRelative,
 } from './paths.mjs';
 import {
@@ -159,16 +159,7 @@ function managedClass(abs, incoming) {
 // in place; it only ever applies to destinations the plan itself wraps
 // in markers and the existing file opted into.
 function classifyPlan(projectRoot, files) {
-  const collisions = new Set();
-  for (let i = 0; i < files.length; i++) {
-    for (let j = i + 1; j < files.length; j++) {
-      if (isSameOrAncestor(files[i].rel, files[j].rel)
-          || isSameOrAncestor(files[j].rel, files[i].rel)) {
-        collisions.add(i);
-        collisions.add(j);
-      }
-    }
-  }
+  const collisions = overlappingPathIndices(files.map((f) => f.rel));
   return files.map((f, i) => {
     if (collisions.has(i)) {
       return { rel: f.rel, action: 'conflict',

@@ -1006,6 +1006,14 @@ export function renderNativeAdapters(config, {
     for (const [k, val] of Object.entries(v)) assertSafeLiteral(val, k);
     return v;
   };
+  // Local resource overrides live under <configDir>/overrides/<dest>; a
+  // native bridge points at the override path when one exists so a host
+  // reading the projected path directly still lands on the owner's bytes.
+  const effectiveDest = (entry) => {
+    const canon = catalogDestRel(entry);
+    const key = `${entry.kind}/${entry.id}`.toLowerCase();
+    return catalog.overridesByKey?.has(key) ? `overrides/${canon}` : canon;
+  };
 
   const readOnly = new Set(readOnlyPolicyIds);
   const variants = loadNativeVariants({ installRoot });
@@ -1170,7 +1178,7 @@ export function renderNativeAdapters(config, {
       const tplText = (b) =>
         decodeUtf8Strict(b, 'TEMPLATE_MALFORMED', 'native template');
       for (const e of catalog.entries) {
-      const canon = catalogDestRel(e);
+      const canon = effectiveDest(e);
       const v = vars(e.kind, e.id, canon);
       const name = nativeName(policy, e.id);
       if (e.kind === 'skill') {
@@ -1267,7 +1275,7 @@ export function renderNativeAdapters(config, {
         const targetEntry = catalog.byKey.get(
           `command/${a.target}`.toLowerCase());
         const av = vars('command', a.id,
-          targetEntry ? catalogDestRel(targetEntry) : `catalog.json`);
+          targetEntry ? effectiveDest(targetEntry) : `catalog.json`);
         const body = renderTemplate(tplText(tplResource), av);
         if (hp.commandFormat === 'toml') {
           emitV('command-alias', a.id,

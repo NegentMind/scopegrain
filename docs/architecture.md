@@ -477,6 +477,24 @@ un esquema editado con keywords fuera del subconjunto falla en voz alta.
   conteo bajo `rule-overlay`; el fingerprint de la cache verificada las
   cubre, asi que cualquier edicion invalida la caché. El formato
   completo de reglas esta en `resources/core/references/rules-format.md`.
+- Una tercera capa overlay son los overrides locales de recursos en
+  `<configDir>/overrides/`: el arbol espeja la ruta de destino proyectada
+  del recurso (`prompts/task-brief.md`, `references/architecture.md`, ...).
+  Un archivo que coincide reemplaza los bytes servidos por `getResource`
+  para esa entrada (y por tanto para paquetes de workflow, `catalog show`,
+  MCP `catalog_get` y el viewer API), sin tocar el snapshot pinneado ni
+  mutar la entrada del manifiesto: `doctor` sigue comparando el manifiesto
+  original para `upgradeAvailable` y reporta el conteo en
+  `workspace-catalog`. Los bridges nativos de host apuntan a la ruta del
+  override cuando existe. La entrada servida expone `overridePath`,
+  `overriddenFrom`, `sha256` propio y `overlay: 'override'`; los bytes del
+  override se re-hashean al servirse (una edicion posterior falla cerrada
+  como `RESOURCE_INTEGRITY_MISMATCH`). Solo aplica a recursos no-rule:
+  los overrides que apuntan a una regla se ignoran con warning porque las
+  reglas del owner usan `rules/local/`. Un override sin recurso destino
+  solo emite warning y nunca rompe la carga; symlinks, profundidad > 8 y
+  mas de 512 archivos fallan cerrado. `verifyFingerprint` incluye el arbol
+  de overrides, asi que cualquier cambio invalida la cache verificada.
 - Las mutaciones de distribucion (registros de extensiones/presets,
   `mounted-catalog.json`, install/uninstall de bundles) dejan rastro en
   `<configDir>/dist-journal.jsonl` bajo `dist.lock`: cada entrada lleva

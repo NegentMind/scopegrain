@@ -1990,10 +1990,12 @@ export function createApiQueries(ctx, options = {}) {
     if (!entry?.path) {
       throw err('NOT_FOUND', `catalog entry not found: ${kind}/${id}`);
     }
+    const ov = c.overridesByKey?.get(`${entry.kind}/${entry.id}`.toLowerCase())
+      ?? null;
     const configDir = catalogConfigDir();
-    let file = resolveInside(configDir, entry.path, 'catalog doc');
+    let file = resolveInside(configDir, ov ? ov.overridePath : entry.path, 'catalog doc');
     let servedLocale = 'en';
-    if (LOCALE_DOC_RE.test(locale ?? '') && locale !== 'en') {
+    if (!ov && LOCALE_DOC_RE.test(locale ?? '') && locale !== 'en') {
       const variant = resolveInside(ctx.projectRoot,
         `resources/i18n/${locale}/${entry.path}`, 'catalog doc locale');
       const vst = lstatOrNull(variant);
@@ -2017,10 +2019,12 @@ export function createApiQueries(ctx, options = {}) {
     const cut = truncateString(text, LIMITS.maxBodyChars);
     return {
       doc: {
-        kind, id: entry.id, path: entry.path,
-        sha256: entry.sha256 ?? null,
+        kind, id: entry.id,
+        path: ov ? ov.overridePath : entry.path,
+        sha256: ov ? ov.sha256 : (entry.sha256 ?? null),
+        ...(ov ? { overlay: 'override', overriddenFrom: entry.path } : {}),
         locale: servedLocale,
-        writable: servedLocale === 'en' && allowWrite
+        writable: !ov && servedLocale === 'en' && allowWrite
           && typeof entry.sha256 === 'string',
         body: cut.value,
         truncated: cut.truncated || limited.exceeded || null,
@@ -2096,6 +2100,10 @@ export function createApiQueries(ctx, options = {}) {
     const entry = catalogDocEntry(c, kind, id);
     if (!entry?.path) {
       throw err('NOT_FOUND', `catalog entry not found: ${kind}/${id}`);
+    }
+    if (c.overridesByKey?.has(`${entry.kind}/${entry.id}`.toLowerCase())) {
+      throw err('WRITE_CONFLICT',
+        `catalog doc is served from a local override and is read-only: ${kind}/${id}`);
     }
     const configDir = catalogConfigDir();
     const file = resolveInside(configDir, entry.path, 'catalog doc');

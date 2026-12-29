@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.2.0"
+    "scopegrain": "0.2.1"
   },
   "setup": {
     "files": {
@@ -1996,10 +1996,11 @@
           {
             "name": "docs-cli-drift",
             "ok": true,
-            "detail": "2 docs scanned; no drift",
+            "detail": "skipped: host project differs from the Scopegrain install root",
+            "skipped": true,
             "stale": [],
             "undocumented": [],
-            "scannedDocs": 2,
+            "scannedDocs": 0,
             "flags": [],
             "counts": [],
             "parity": [],
@@ -2060,5 +2061,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "b34f8ef66e49982d345af947ed42f744cabf636ddc84ff7474a50bf0b3767977"
+  "storeHash": "597d14c0b82ca7009c15a5c49bfdbfe4d11d3956f40284c522d1b753913b3a20"
 }

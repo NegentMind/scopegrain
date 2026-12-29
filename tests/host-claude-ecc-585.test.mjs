@@ -324,7 +324,7 @@ const BARE_CLAUDE_GOLDEN_FILES = [
   '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-reviewer.md a3d3a35d576ccef93d20044574237fd955fe038e2db01025e336c113cd71f198',
   '.scopegrain/integrations/native/claude/.claude/agents/scopegrain-security-auditor.md 8bccb9d05323c1260557ac8115c35a3469a97eab3c5e4b27dcd6adfcabdeee54',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-mini-skill/SKILL.md 8dc6ee066ec8e09a253a0678e4d12777ca9bf0d0f3856ff76a1048472729e02d',
-  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md 90eb1f710c200f6f74201075b211797c3ada56a5be2d7f00219dd01e1c4dc6bb',
+  '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md cfbb0e00ee3734b0db46a8b1998a3c56d4e76bebc268028a43cc79198472fe1a',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md 8e8f3e07db4272a0bdc0ee5472f7ceeb9d15c1f512fb9f73dbfdb32eaf4bf5c5',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-planning-and-task-breakdown/SKILL.md f8dfdb17d0022dd4df586f202d60d0b5ba1dded7206495ddb2c2c54494a2e020',
   '.scopegrain/integrations/native/claude/.claude/skills/scopegrain-test-driven-development/SKILL.md 7cc074458be03da09616454064b970518f227914b0d2de1d86182ce4c765ead0',

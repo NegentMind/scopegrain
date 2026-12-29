@@ -654,12 +654,15 @@ export function getResource(kind, id, opts = {}) {
   if (!e) {
     throw err('CATALOG_UNKNOWN_ID', `unknown ${kind} '${id}'`);
   }
+  const ov = catalog.overridesByKey?.get(`${e.kind}/${e.id}`.toLowerCase())
+    ?? null;
   const content = readEntryContent(catalog.contentRoot ?? catalog.installRoot,
-    e.path, catalog.containmentRoot);
+    ov?.overridePath ?? e.path, catalog.containmentRoot);
   // Snapshot bytes are always re-verified before being handed out.
-  if (catalog.snapshot && e.sha256) {
+  const expectedSha = ov ? ov.sha256 : e.sha256;
+  if (catalog.snapshot && expectedSha) {
     const digest = crypto.createHash('sha256').update(content).digest('hex');
-    if (digest !== e.sha256.toLowerCase()) {
+    if (digest !== expectedSha.toLowerCase()) {
       throw err('RESOURCE_INTEGRITY_MISMATCH',
         `${kind}/${id} content diverges from snapshot hash`);
     }
@@ -669,10 +672,15 @@ export function getResource(kind, id, opts = {}) {
   // only verified bytes produce meta. Malformed blocks fail closed.
   const meta = e.kind === 'rule'
     ? parseRuleMeta(content, `${kind}/${e.id}`,
-      e.overlay === 'local' ? { source: 'local' } : undefined)
+      (e.overlay === 'local' || ov)
+        ? { source: 'local' } : undefined)
     : undefined;
   return {
-    ...e, content,
+    ...e,
+    ...(ov ? { overridePath: ov.overridePath,
+      overriddenFrom: ov.overriddenFrom, sha256: ov.sha256,
+      overlay: 'override' } : {}),
+    content,
     ...(meta !== undefined ? { meta } : {}),
     requestedId: id, canonicalId: e.id, resolvedVia: a ? 'alias' : 'canonical',
   };
@@ -964,6 +972,81 @@ function mergeLocalOverlay(cat, configDir, containmentRoot) {
   return cat;
 }
 
+// Local resource overrides: <configDir>/overrides/ mirrors projected
+// catalog destination paths (prompts/plan-brief.md, references/foo.md, ...).
+// A matching override replaces the served bytes for that entry without
+// touching the pinned snapshot or mutating the snapshot entry itself (so
+// upgrade comparison still sees pristine manifest metadata). Overrides are
+// owner-authored local data, bounded and never executed.
+const OVERRIDES_REL = 'overrides';
+const OVERRIDES_MAX = 512;
+const OVERRIDES_MAX_DEPTH = 8;
+
+function mergeOverridesOverlay(cat, configDir, containmentRoot) {
+  cat.overrides = 0;
+  cat.overridesByKey = new Map();
+  const rootAbs = path.join(configDir, OVERRIDES_REL);
+  const st = lstatOrNull(rootAbs);
+  if (st === null) return cat;
+  if (!st.isDirectory() || st.isSymbolicLink()) {
+    throw err('CATALOG_INVALID_FILE',
+      `${OVERRIDES_REL} exists but is not a real directory`);
+  }
+  const byDest = new Map();
+  for (const e of cat.entries) {
+    const dest = portableKey(catalogDestRel(e));
+    if (!byDest.has(dest)) byDest.set(dest, e);
+  }
+  const files = [];
+  const walk = (dir, rel, depth) => {
+    if (depth > OVERRIDES_MAX_DEPTH) {
+      throw err('CATALOG_MALFORMED',
+        `${OVERRIDES_REL} exceeds depth ${OVERRIDES_MAX_DEPTH}`);
+    }
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, d.name);
+      const relNext = rel === '' ? d.name : `${rel}/${d.name}`;
+      if (d.isSymbolicLink()) {
+        throw err('CATALOG_INVALID_FILE',
+          `local override '${OVERRIDES_REL}/${relNext}' must not be a symlink`);
+      }
+      if (d.isDirectory()) { walk(abs, relNext, depth + 1); continue; }
+      if (!d.isFile()) continue;
+      if (files.length >= OVERRIDES_MAX) {
+        throw err('CATALOG_MALFORMED',
+          `${OVERRIDES_REL} exceeds ${OVERRIDES_MAX} files`);
+      }
+      files.push({ rel: relNext, abs });
+    }
+  };
+  walk(rootAbs, '', 0);
+  files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  for (const f of files) {
+    const target = byDest.get(portableKey(f.rel));
+    if (!target) {
+      cat.warnings.push(
+        `local override '${OVERRIDES_REL}/${f.rel}' does not match any catalog resource - ignored`);
+      continue;
+    }
+    if (target.kind === 'rule') {
+      cat.warnings.push(
+        `local override '${OVERRIDES_REL}/${f.rel}' targets a rule - rules use rules/local/ instead; ignored`);
+      continue;
+    }
+    const overrideRel = `${OVERRIDES_REL}/${f.rel}`;
+    const bytes = readEntryContent(configDir, overrideRel, containmentRoot);
+    const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+    const key = `${target.kind}/${target.id}`.toLowerCase();
+    cat.overridesByKey.set(key, {
+      overridePath: overrideRel,
+      overriddenFrom: target.path,
+      sha256: sha,
+    });
+    cat.overrides += 1;
+  }
+  return cat;
+}
+
 // Per-process reuse of the verified workspace catalog. The eager sha256
 // pass over every snapshot and mounted entry is repeated only when the
 // fingerprint changes: manifest and mounted-catalog bytes hashed (two
@@ -981,6 +1064,27 @@ function coveredFileTuple(abs) {
   return st !== null && st.isFile() ? `${st.size}:${st.mtimeMs}` : 'absent';
 }
 
+function overrideTreeFingerprint(configDir) {
+  const root = path.join(configDir, OVERRIDES_REL);
+  const parts = [];
+  const walk = (dir, rel, depth) => {
+    if (depth > OVERRIDES_MAX_DEPTH) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
+    catch { return; }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const d of entries) {
+      const abs = path.join(dir, d.name);
+      const next = rel === '' ? d.name : `${rel}/${d.name}`;
+      if (d.isDirectory()) { walk(abs, next, depth + 1); continue; }
+      const st = lstatOrNull(abs);
+      if (st && st.isFile()) parts.push(`${next}:${st.size}:${st.mtimeMs}`);
+    }
+  };
+  walk(root, '', 0);
+  return parts.join('|');
+}
+
 function verifyFingerprint(cat, manifestAbs, mountedAbs, configDir) {
   const lim = loadLimits().maxDocumentBytes;
   const fileSha = (abs) => {
@@ -989,7 +1093,7 @@ function verifyFingerprint(cat, manifestAbs, mountedAbs, configDir) {
     return l.exceeded ? 'exceeded'
       : crypto.createHash('sha256').update(l.content).digest('hex');
   };
-  const parts = [fileSha(manifestAbs), fileSha(mountedAbs)];
+  const parts = [fileSha(manifestAbs), fileSha(mountedAbs), overrideTreeFingerprint(configDir)];
   for (const e of cat.entries) {
     parts.push(coveredFileTuple(path.join(configDir, e.path)));
   }
@@ -1076,11 +1180,13 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true, requireSelec
   const configDir = ctx.configDir === '.'
     ? ctx.projectRoot
     : resolveInside(ctx.projectRoot, ctx.configDir, 'config directory');
-  const load = (verify) => mergeLocalOverlay(mergeMounted(loadCatalog({
-    installRoot: configDir, manifestRel: 'catalog.json',
-    verifyResources: verify,
-    snapshot: true, containmentRoot: ctx.projectRoot,
-  }), configDir, ctx.projectRoot, verify),
+  const load = (verify) => mergeOverridesOverlay(
+    mergeLocalOverlay(mergeMounted(loadCatalog({
+      installRoot: configDir, manifestRel: 'catalog.json',
+      verifyResources: verify,
+      snapshot: true, containmentRoot: ctx.projectRoot,
+    }), configDir, ctx.projectRoot, verify),
+    configDir, ctx.projectRoot),
     configDir, ctx.projectRoot);
   if (!verifyResources) return load(false);
   const manifestAbs = path.join(configDir, 'catalog.json');
@@ -1096,6 +1202,7 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true, requireSelec
     verifiedCache.set(key, hit);
     const c = hit.catalog;
     return { ...c, entries: c.entries.slice(), byKey: new Map(c.byKey),
+      overridesByKey: new Map(c.overridesByKey ?? []),
       aliases: c.aliases?.slice(), warnings: c.warnings?.slice() };
   }
   const persisted = requireSelection ? null : readPersistedFingerprint(ctx);
@@ -1113,6 +1220,7 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true, requireSelec
       verifiedCache.delete(verifiedCache.keys().next().value);
     }
     return { ...cat, entries: cat.entries.slice(), byKey: new Map(cat.byKey),
+      overridesByKey: new Map(cat.overridesByKey ?? []),
       aliases: cat.aliases?.slice(), warnings: cat.warnings?.slice() };
   }
   const cat = load(true);

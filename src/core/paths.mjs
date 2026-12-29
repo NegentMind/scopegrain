@@ -179,6 +179,33 @@ export function isSameOrAncestor(ancestor, child,
   return c === a || c.startsWith(a + '/');
 }
 
+// Indices of paths that equal or contain another under the same
+// portable-key rules as isSameOrAncestor. O(entries * depth) expected via
+// a key map instead of an O(n^2) pairwise scan.
+export function overlappingPathIndices(rels) {
+  const groups = new Map();
+  for (let i = 0; i < rels.length; i++) {
+    const key = portableKey(toCanonicalRelative(rels[i], 'path'));
+    const existing = groups.get(key);
+    if (existing) existing.push(i);
+    else groups.set(key, [i]);
+  }
+  const hit = new Set();
+  for (const [key, indices] of groups) {
+    if (indices.length > 1) for (const i of indices) hit.add(i);
+    let pos = key.indexOf('/');
+    while (pos !== -1) {
+      const parent = groups.get(key.slice(0, pos));
+      if (parent) {
+        for (const i of indices) hit.add(i);
+        for (const i of parent) hit.add(i);
+      }
+      pos = key.indexOf('/', pos + 1);
+    }
+  }
+  return hit;
+}
+
 export function assertDistinctPaths(entries) {
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {

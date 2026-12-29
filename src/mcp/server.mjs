@@ -610,8 +610,13 @@ export function createMCPTools(ctx, z,
           { catalog: loadWorkspaceCatalog(ctx) });
         return {
           kind: r.kind, id: r.id,
-          path: catalogDestRel(r), sourcePath: r.path,
+          path: r.overridePath ?? catalogDestRel(r), sourcePath: r.path,
           resourceRoot: ctx.configDir,
+          ...(r.overlay ? { overlay: r.overlay } : {}),
+          ...(r.overridePath ? {
+            overridePath: r.overridePath,
+            overriddenFrom: r.overriddenFrom,
+          } : {}),
           description: r.description,
           ...(r.meta ? { meta: r.meta } : {}),
           content: decodeUtf8Strict(r.content,

@@ -20,7 +20,7 @@ import path from 'node:path';
 import { err } from '../core/errors.mjs';
 import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import {
-  RESERVED_PREFIXES, isSameOrAncestor, portableKey, resolveInside,
+  RESERVED_PREFIXES, overlappingPathIndices, portableKey, resolveInside,
   toCanonicalRelative,
 } from '../core/paths.mjs';
 import { KNOWN_HOSTS, configDirOf } from '../core/config.mjs';
@@ -146,16 +146,7 @@ function assertCtx(ctx) {
 // collisions, containment, links/non-files, bounded identical-bytes
 // comparison) but reports an action per file instead of throwing.
 function previewActions(projectRoot, files) {
-  const collide = new Set();
-  for (let i = 0; i < files.length; i++) {
-    for (let j = i + 1; j < files.length; j++) {
-      if (isSameOrAncestor(files[i].rel, files[j].rel)
-          || isSameOrAncestor(files[j].rel, files[i].rel)) {
-        collide.add(i);
-        collide.add(j);
-      }
-    }
-  }
+  const collide = overlappingPathIndices(files.map((f) => f.rel));
   return files.map((f, i) => {
     if (collide.has(i)) {
       return { ...f, action: 'conflict',
