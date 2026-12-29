@@ -2,12 +2,12 @@
 title: "Selective captures (core)"
 kind: reference
 ---
-<!-- translated-from: docs/captures.md @ 2026-12-21 -->
+<!-- translated-from: docs/captures.md @ 2026-12-29 -->
 
 # Selective captures (core)
 
-> Canonical English document. Paired Spanish translation:
-> (`../captures.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../captures.md`](../captures.md); the Spanish text prevails if they diverge.
 
 `src/core/captures.mjs` exposes a typed store of immutable capture notes
 with journal-proven ownership. It is groundwork for selective capture:

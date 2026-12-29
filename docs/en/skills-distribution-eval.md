@@ -1,8 +1,8 @@
-<!-- translated-from: docs/skills-distribution-eval.md @ 2026-12-21 -->
+<!-- translated-from: docs/skills-distribution-eval.md @ 2026-12-29 -->
 # Evaluation: distributing the skills catalog via skills.sh / `npx skills add`
 
-> Canonical English document. Paired Spanish translation:
-> (`../skills-distribution-eval.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../skills-distribution-eval.md`](../skills-distribution-eval.md); the Spanish text prevails if they diverge.
 
 > Evaluation from the 2026-11-24 audit. Goal: decide whether publishing
 > `resources/skills/` as a package consumable by the Agent Skills

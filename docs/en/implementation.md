@@ -1,8 +1,8 @@
-<!-- translated-from: docs/implementation.md @ 2026-12-21 -->
+<!-- translated-from: docs/implementation.md @ 2026-12-29 -->
 # Scopegrain: implementation contract
 
-> Canonical English document. Paired Spanish translation:
-> (`../implementation.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../implementation.md`](../implementation.md); the Spanish text prevails if they diverge.
 
 Status: approved as the working baseline by the request that created the
 project. Scopegrain is the product name and the entire technical surface;

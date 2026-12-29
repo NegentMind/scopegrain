@@ -1,8 +1,8 @@
-<!-- translated-from: docs/security.md @ 2026-12-21 -->
+<!-- translated-from: docs/security.md @ 2026-12-29 -->
 # Security and trust model
 
-> Canonical English document. Paired Spanish translation:
-> (`../security.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../security.md`](../security.md); the Spanish text prevails if they diverge.
 
 ## What this is and is not
 

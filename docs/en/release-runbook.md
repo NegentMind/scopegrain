@@ -1,8 +1,8 @@
-<!-- translated-from: docs/release-runbook.md @ 2026-12-21 -->
+<!-- translated-from: docs/release-runbook.md @ 2026-12-29 -->
 # npm release runbook
 
-> Canonical English document. Paired Spanish translation:
-> (`../release-runbook.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../release-runbook.md`](../release-runbook.md); the Spanish text prevails if they diverge.
 
 > Operational process for publishing the `@negent-mind/scopegrain` package to npm
 > (and optionally to the MCP Registry). Based on the real repo state at

@@ -2,15 +2,14 @@
 
 Este índice enlaza los documentos públicos de `docs/` en español, organizados
 por audiencia: operador, contribuidor y evaluador. Cada documento aparece una
-sola vez, en su audiencia principal. La versión canónica en inglés de este
+sola vez, en su audiencia principal. La versión en inglés de este
 índice es [`docs/en/index.md`](en/index.md).
 
-**Política de idioma (decisión 672, 2026-12-16):** la documentación canónica
-es la inglesa en `docs/en/`; `docs/` mantiene la traducción al español del
-núcleo de usuario (producto y operador) y los espejos españoles restantes se
-conservan como traducciones declaradas mientras el gate de paridad bilingüe
-los exija. Si ambas versiones difieren, prevalece el texto en inglés. Los ADR
-siguen siendo canónicos en español por excepción declarada.
+**Política de idioma (decisión 672, 2026-12-16; actualizada 2026-12-29):**
+la documentación canónica es la española en `docs/` y `README.md`; `docs/en/`
+y `README.en.md` mantienen la traducción al inglés como versión secundaria.
+Si ambas versiones difieren, prevalece el texto en español. La paridad de
+títulos entre ambos conjuntos se mantiene como gate bilingüe.
 
 Los documentos que incluyen bloques generados -el mapa de capacidades y el
 informe del sistema- se regeneran con `scripts/generate-docs.mjs`; esos

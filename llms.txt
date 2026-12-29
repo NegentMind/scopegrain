@@ -5,19 +5,19 @@
 > coding agents, across hosts.
 
 Scopegrain is a Node.js ESM package (Node >=22) under the Apache-2.0 license.
-The canonical documentation is English under `docs/en/`. `docs/` keeps the
-Spanish translation of the user core (product and operator docs); remaining
-Spanish mirrors stay declared translations while the bilingual parity gate
-applies, and English prevails if they diverge. The Architecture Decision
-Records are canonical in Spanish under `docs/adr/` by declared exception and
-have no English mirror. Documents with generated blocks (capability map,
+The canonical documentation is Spanish under `docs/` and `README.md`;
+`docs/en/` and `README.en.md` keep the English translation as the secondary
+version, and Spanish prevails if they diverge. The bilingual parity gate
+still requires matching heading structure for every paired document. The
+Architecture Decision Records live under `docs/adr/` and have no English
+mirror. Documents with generated blocks (capability map,
 system report) are regenerated with `scripts/generate-docs.mjs`; do not
 hand-edit those blocks.
 
 ## Documentation indexes
 
-- [README](README.md): what Scopegrain is, who it is for, getting started, workflow, hosts, verification and documentation links.
-- [README (español)](README.es.md): Spanish version of the README.
+- [README](README.md): what Scopegrain is, who it is for, installation, usage, workflow, hosts, verification and documentation links (Spanish, primary).
+- [README (English)](README.en.md): English translation of the README (secondary).
 - [Índice documental (ES)](docs/index.md): full documentation index in Spanish, organized by audience (operator, contributor, evaluator).
 - [Documentation index (EN)](docs/en/index.md): full documentation index in English, organized by audience (operator, contributor, evaluator).
 

@@ -548,8 +548,8 @@ function updateSystemReport(text, locale, d) {
 
 function targets(d) {
   return [
-    ['README.md', (text) => updateReadme(text, 'en', d)],
-    ['README.es.md', (text) => updateReadme(text, 'es', d)],
+    ['README.md', (text) => updateReadme(text, 'es', d)],
+    ['README.en.md', (text) => updateReadme(text, 'en', d)],
     ['docs/capability-map.md', (text) => updateCapabilityMap(text, 'es', d)],
     ['docs/en/capability-map.md', (text) => updateCapabilityMap(text, 'en', d)],
     ['docs/system-report.md', (text) => updateSystemReport(text, 'es', d)],

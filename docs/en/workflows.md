@@ -2,11 +2,11 @@
 title: Workflows, plans and operational continuity
 kind: guide
 ---
-<!-- translated-from: docs/workflows.md @ 2026-12-21 -->
+<!-- translated-from: docs/workflows.md @ 2026-12-29 -->
 # Workflows and continuity
 
-> Canonical English document. Paired Spanish translation:
-> (`../workflows.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../workflows.md`](../workflows.md); the Spanish text prevails if they diverge.
 
 All commands on a project take `--project P` and accept
 `--config relative/path/config.json`. The examples are syntax and

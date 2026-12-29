@@ -1,8 +1,8 @@
-<!-- translated-from: docs/known-limitations.md @ 2026-12-21 -->
+<!-- translated-from: docs/known-limitations.md @ 2026-12-29 -->
 # Known limitations (consolidated register)
 
-> Canonical English document. Paired Spanish translation:
-> (`../known-limitations.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../known-limitations.md`](../known-limitations.md); the Spanish text prevails if they diverge.
 
 > Register of the harness's **declared** residuals: what the system
 > knowingly does not guarantee. Each entry's nature:
@@ -32,7 +32,7 @@
 | 12 | **Tokens are declared, not measured**: per-event `tokens` and `tokenLimit` are caller attestations (`tokenMeasures:self-reported-unverified`); the harness does not observe the host's real consumption | `declared` | `policy/operation-limits.json:21`, `docs/security.md` "Declared, not measured, tokens", `src/core/sessions.mjs:179-191` |
 | 13 | **Journal CAS is cooperative, not OS isolation**: writers bypassing the journal can interleave in the check→rename window; locks do not stop foreign processes | `declared` | `docs/journal-recovery.md` (CAS section), `src/core/journal/index.mjs:1164-1177,1258-1263` |
 | 14 | **`memory_recall` with explicit scope leaves per-project isolation** (`agent`/`team` are machine-global pools): hits can include memories from OTHER projects — marked `untrusted` in the tool | `declared` | `src/mcp/server.mjs:676-700` (explicit WARNING in description), audit P1-17 |
-| 15 | **No product evaluation exists for improvement of agent outputs.** Current verification covers internal harness mechanics; it does not measure output quality, productivity, correctness or end-user outcomes | `declared` | `docs/en/verification.md:29-32`, `README.md`/`README.es.md` "Verification"/"Verificación", `docs/pilots/` |
+| 15 | **No product evaluation exists for improvement of agent outputs.** Current verification covers internal harness mechanics; it does not measure output quality, productivity, correctness or end-user outcomes | `declared` | `docs/en/verification.md:29-32`, `README.en.md` (EN)/`README.md` (ES) "Verification"/"Verificación", `docs/pilots/` |
 | 16 | **ENOSPC coverage is simulated injection on `fs.writeSync`, not a real-filesystem reproduction.** `tests/enospc.test.mjs` injects the error code at the syscall that returns ENOSPC and pins the journal's fail-closed behavior across the four write windows (head reservation, intent write, source publish and commit marker); the root cause of the host ENOSPC of 2026-11-26 is still not established. Falsifiable closure condition: a real reproduction would require filling the host disk (destructive, out of scope) or, non-destructively, a bounded filesystem on Linux CI — a fixed-size tmpfs or loop device, or a project quota — filled to exhaustion while the journal writes; neither exists today | `partially-resolved` | `tests/enospc.test.mjs:1-8` (limitation declared in the header) and `:75,101,144,173` (the four windows), `docs/en/verification.md` "ENOSPC of 2026-11-26: investigation status" |
 
 ## Maintenance notes

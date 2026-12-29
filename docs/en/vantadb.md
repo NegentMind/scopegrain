@@ -1,8 +1,8 @@
-<!-- translated-from: docs/vantadb.md @ 2026-12-22 -->
+<!-- translated-from: docs/vantadb.md @ 2026-12-29 -->
 # VantaDB as the memory backend
 
-> Canonical English document. Paired Spanish translation:
-> (`../vantadb.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../vantadb.md`](../vantadb.md); the Spanish text prevails if they diverge.
 
 Scopegrain can project `committed` journal events into a machine-shared
 VantaDB instance. The integration is opt-in: nothing downloads, installs

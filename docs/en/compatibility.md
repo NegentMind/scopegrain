@@ -1,8 +1,8 @@
-<!-- translated-from: docs/compatibility.md @ 2026-12-21 -->
+<!-- translated-from: docs/compatibility.md @ 2026-12-29 -->
 # Compatibility and official sources
 
-> Canonical English document. Paired Spanish translation:
-> (`../compatibility.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../compatibility.md`](../compatibility.md); the Spanish text prevails if they diverge.
 
 Scope: entry points, portable catalog, consultative CLI/MCP and
 native bridge proposals for twelve documented hosts plus one

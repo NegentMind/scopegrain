@@ -2,12 +2,12 @@
 title: "Creation with proven ownership"
 kind: reference
 ---
-<!-- translated-from: docs/record-ownership.md @ 2026-12-21 -->
+<!-- translated-from: docs/record-ownership.md @ 2026-12-29 -->
 
 # Creation with proven ownership
 
-> Canonical English document. Paired Spanish translation:
-> (`../record-ownership.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../record-ownership.md`](../record-ownership.md); the Spanish text prevails if they diverge.
 
 Shared ownership semantics for immutable records. A record has
 ownership when its source document and its ownership companion were
@@ -208,7 +208,7 @@ The specification help note is preserved and a separate one is added:
 `--config REL` still selects an explicit configuration in these
 commands; the `plans`, `reports` and `state` paths are the configured
 ones. Config selection keeps the rules from
-[getting started](../../README.md#getting-started): two configs
+[getting started](../../README.en.md#usage): two configs
 require explicit selection and an explicit path has no fallback.
 `--input FILE` resolves from the current working directory, not from
 the project. There is no `--yes`, `--force`, destination override or

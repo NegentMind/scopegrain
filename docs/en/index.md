@@ -1,17 +1,16 @@
-<!-- translated-from: docs/index.md @ 2026-12-21 -->
+<!-- translated-from: docs/index.md @ 2026-12-29 -->
 # Documentation index
 
-This index links the public documents under `docs/` in English, organized by
-audience: operator, contributor and evaluator. Each document appears once, in
-its primary audience. The Spanish translation of this index is
+This index links the English translations of the public documents under
+`docs/`, organized by audience: operator, contributor and evaluator. Each
+document appears once, in its primary audience. The canonical Spanish index is
 [`docs/index.md`](../index.md).
 
-**Language policy (decision 672, 2026-12-16):** the canonical documentation
-is English under `docs/en/`; `docs/` keeps the Spanish translation of the
-user core (product and operator docs), while remaining Spanish mirrors stay
-declared translations required by the bilingual parity gate. If the two
-versions diverge, the English text prevails. The ADRs remain canonical in
-Spanish by declared exception.
+**Language policy (decision 672, 2026-12-16; updated 2026-12-29):** the
+canonical documentation is Spanish under `docs/` and `README.md`; `docs/en/`
+and `README.en.md` keep the English translation as the secondary version. If
+the two versions diverge, the Spanish text prevails. Heading parity between
+both sets remains enforced as the bilingual gate.
 
 Documents with generated blocks -the capability map and the system
 report- are regenerated with `scripts/generate-docs.mjs`; those blocks are

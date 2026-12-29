@@ -1,8 +1,8 @@
-<!-- translated-from: docs/semantic-discovery.md @ 2026-12-21 -->
+<!-- translated-from: docs/semantic-discovery.md @ 2026-12-29 -->
 # Bounded semantic investigation
 
-> Canonical English document. Paired Spanish translation:
-> (`../semantic-discovery.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../semantic-discovery.md`](../semantic-discovery.md); the Spanish text prevails if they diverge.
 
 `src/discovery/semantic.mjs` extends manifest discovery with a
 read-only semantic layer. It does not write, does not execute, does

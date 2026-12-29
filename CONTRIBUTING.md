@@ -353,7 +353,7 @@ node scripts/generate-docs.mjs --check
     The generator derives counts from `src/cli.mjs`,
     `src/cli/surface.mjs`, MCP descriptors, API routes, the resource
     manifest and host policies. It writes only marked generated blocks in
-    `README.md`, `README.es.md`, `docs/capability-map.md`,
+    `README.md` (Spanish primary), `README.en.md` (English), `docs/capability-map.md`,
     `docs/en/capability-map.md`, `docs/system-report.md` and
     `docs/en/system-report.md`. If the desired presentation changes,
     change `scripts/generate-docs.mjs`; never patch generated output by

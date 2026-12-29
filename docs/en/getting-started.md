@@ -1,8 +1,8 @@
-<!-- translated-from: docs/getting-started.md @ 2026-12-21 -->
+<!-- translated-from: docs/getting-started.md @ 2026-12-29 -->
 # Getting started: end-to-end tutorial
 
-> Canonical English document. Paired Spanish translation:
-> (`../getting-started.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../getting-started.md`](../getting-started.md); the Spanish text prevails if they diverge.
 
 A real walkthrough of a task's lifecycle: inspection, init, context,
 creation, transitions, bounded verification, closure and the viewer.

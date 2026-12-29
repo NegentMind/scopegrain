@@ -2,11 +2,11 @@
 title: Native host projections and limits
 kind: guide
 ---
-<!-- translated-from: docs/native-hosts.md @ 2026-12-21 -->
+<!-- translated-from: docs/native-hosts.md @ 2026-12-29 -->
 # Native Host Projections
 
-> Canonical English document. Paired Spanish translation:
-> (`../native-hosts.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../native-hosts.md`](../native-hosts.md); the Spanish text prevails if they diverge.
 
 Scopegrain shares canonical procedures and project snapshots across
 seventeen known hosts (the `KNOWN_HOSTS` registry), including the admitted

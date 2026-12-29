@@ -1,8 +1,8 @@
-<!-- translated-from: docs/methodology.md @ 2026-12-21 -->
+<!-- translated-from: docs/methodology.md @ 2026-12-29 -->
 # Organic and SDD
 
-> Canonical English document. Paired Spanish translation:
-> (`../methodology.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../methodology.md`](../methodology.md); the Spanish text prevails if they diverge.
 
 ODD means **Organic Driven Development** in Scopegrain. Observable
 outcomes are acceptance criteria, not another definition of ODD.

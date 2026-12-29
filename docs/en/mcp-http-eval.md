@@ -1,8 +1,8 @@
-<!-- translated-from: docs/mcp-http-eval.md @ 2026-12-21 -->
+<!-- translated-from: docs/mcp-http-eval.md @ 2026-12-29 -->
 # Evaluation: Streamable HTTP transport for the MCP server
 
-> Canonical English document. Paired Spanish translation:
-> (`../mcp-http-eval.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../mcp-http-eval.md`](../mcp-http-eval.md); the Spanish text prevails if they diverge.
 
 > Evaluation from the 2026-11-24 audit (snapshot 2026-11-24). Status: **the MCP server is
 > stdio-only today** (`src/mcp/server.mjs:805-812`; `server.json`

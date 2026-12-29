@@ -1,8 +1,8 @@
-<!-- translated-from: docs/versioning.md @ 2026-12-21 -->
+<!-- translated-from: docs/versioning.md @ 2026-12-29 -->
 # Versioning policy
 
-> Canonical English document. Paired Spanish translation:
-> (`../versioning.md`); English prevails if they diverge.
+> English translation. The canonical Spanish document is
+> [`../versioning.md`](../versioning.md); the Spanish text prevails if they diverge.
 
 Single versioning policy for the `scopegrain` repository, verified
 against the real state at 2026-12-11. The operational release process
