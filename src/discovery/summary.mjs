@@ -21,6 +21,7 @@ import { loadLimits, validateDiscoveryScanPolicy } from '../core/policy.mjs';
 import {
   CODE_LANGS, readStructureIndex, scanStructure,
 } from './structure.mjs';
+import { loadGitignore } from './gitignore.mjs';
 
 export const SUMMARY_SCHEMA_VERSION = 1;
 const MAX_LANGUAGES = 64;
@@ -232,7 +233,12 @@ function readGoalSource(root, rel) {
 
 export function detectGoal(projectRoot, { configDir = null } = {}) {
   const root = resolveProjectRoot(projectRoot);
+  const ignored = loadGitignore(root);
   for (const rel of goalSourceRels(configDir)) {
+    // G-01: a gitignored root goal source is ignored content, never
+    // invented into projectSummary.goal. The harness-owned
+    // <configDir>/instructions.md stays exempt on purpose.
+    if (GOAL_SOURCES.includes(rel) && ignored.isIgnored(rel, false)) continue;
     const text = readGoalSource(root, rel);
     if (text === null) continue;
     const statement = firstStatement(text);

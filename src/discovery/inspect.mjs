@@ -14,6 +14,7 @@ import { resolveProjectRoot } from '../core/paths.mjs';
 import { loadLimits, validateDiscoveryScanPolicy }
   from '../core/policy.mjs';
 import { buildProjectSummary } from './summary.mjs';
+import { loadGitignore } from './gitignore.mjs';
 
 // Scan bounds are declared in policy/operation-limits.json
 // (discoveryScan.maxDepth / .maxEntries, task 274) and validated by
@@ -44,14 +45,15 @@ const MANIFEST_STACK = new Map([
   ['Gemfile', 'ruby'],
 ]);
 
-// Task 274 decision: the project .gitignore is deliberately NOT
-// consulted. Discovery is git-agnostic (read-only fs, no shell, no git
-// execution), and gitignore semantics — negation, anchored paths,
-// per-directory files, `**`, global excludes — cannot be honored by a
-// bounded partial parser without silently dropping evidence or
-// fingerprint inputs. The honest bounded signals remain EXCLUDED_DIRS
-// / isSkippableDir plus the SCAN_TRUNCATED / SCAN_PARTIAL_DEPTH
-// warnings when the declared discoveryScan caps are exceeded.
+// G-01: the project-root .gitignore is honored by the bounded walk
+// (gitignore.mjs): ignored/untracked-local content (e.g. local simulation
+// workspaces) must not shape manifests, proposed commands or the
+// fingerprint. Scope stays bounded and deterministic — only the root
+// .gitignore is read (no nested files, no global excludes, no git
+// execution), it is never followed through a symlink, and an unreadable/
+// oversized/invalid ignore file degrades to the static EXCLUDED_DIRS /
+// isSkippableDir rules below. SCAN_TRUNCATED / SCAN_PARTIAL_DEPTH still
+// declare partial coverage when the discoveryScan caps are exceeded.
 const INSTRUCTION_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'README.md']);
 
 const LOCKFILE_PM = new Map([
@@ -206,6 +208,7 @@ export function inspectProject(projectInput, options = {}) {
   // so a malformed discoveryScan block fails closed typed
   // (POLICY_MALFORMED) and produces no scan result at all.
   const scan = validateDiscoveryScanPolicy(loadLimits().discoveryScan);
+  const ignored = loadGitignore(root);
   const out = {
     schemaVersion: 1,
     stacks: [],
@@ -249,11 +252,12 @@ export function inspectProject(projectInput, options = {}) {
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const dirent of dirents) {
       visited += 1;
+      if (dirent.isSymbolicLink()) continue; // never follow links/junctions
+      const relPath = rel ? `${rel}/${dirent.name}` : dirent.name;
+      if (ignored.isIgnored(relPath, dirent.isDirectory())) continue;
       if (rel === '' && INSTRUCTION_FILES.has(dirent.name)) {
         rootInstructionsSeen.add(dirent.name);
       }
-      if (dirent.isSymbolicLink()) continue; // never follow links/junctions
-      const relPath = rel ? `${rel}/${dirent.name}` : dirent.name;
       if (dirent.isDirectory()) {
         if (isSkippableDir(dirent.name)) continue;
         if (depth < scan.maxDepth) {
@@ -400,6 +404,7 @@ export function inspectProject(projectInput, options = {}) {
   if (!rootTruncated) {
     for (const relPath of [...projected.keys()].sort()) {
       if (rootInstructionsSeen.has(relPath)) continue;
+      if (ignored.isIgnored(relPath, false)) continue;
       const content = projected.get(relPath);
       out.evidence.push({ type: 'instructions', path: relPath });
       if (content.length > MAX_MANIFEST_BYTES) {

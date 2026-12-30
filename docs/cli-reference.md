@@ -914,6 +914,12 @@ fingerprint determinista usado para detectar cambios sin re-escanear.
   proyecto, `off` por defecto). El mismo packet se sirve por MCP con la
   tool read-only `scopegrain_context`.
 
+- El recorrido respeta el `.gitignore` de la raiz del proyecto (solo ese
+  archivo, sin anidados ni excludes globales, sin ejecutar git): las
+  rutas ignoradas no entran en el inventario ni en el fingerprint, y sus
+  cambios no marcan el indice como stale. Un `.gitignore` ausente,
+  ilegible o invalido mantiene las exclusiones estaticas del recorrido.
+
 Nunca lee secretos ni contenido de binarios, no ejecuta comandos del
 proyecto, respeta los limites de profundidad/entradas con warnings, y
 rechaza symlinks/junctions segun las fronteras de seguridad existentes.

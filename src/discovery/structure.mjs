@@ -22,6 +22,7 @@ import {
   assertOperationalWritable, resolveInside, resolveOperationalForContext,
   resolveProjectRoot, toCanonicalRelative,
 } from '../core/paths.mjs';
+import { loadGitignore } from './gitignore.mjs';
 
 const MAX_DEPTH = 8;
 const MAX_ENTRIES = 50000;
@@ -446,6 +447,10 @@ export function scanStructure(projectRoot,
     ? Math.min(maxDepth, MAX_DEPTH) : MAX_DEPTH;
   const entryCap = Number.isInteger(maxEntries) && maxEntries > 0
     ? Math.min(maxEntries, MAX_ENTRIES) : MAX_ENTRIES;
+  // G-01: root .gitignore rules prune ignored/untracked-local paths from
+  // the inventory (and therefore from the fingerprint and metrics), so a
+  // local ignored change never flips staleness. Bounded to the root file.
+  const ignored = loadGitignore(root);
   const queue = [{ rel: '', depth: 0 }];
   const warnings = [];
   // Bounded warning list: the index is a bounded document, so warnings
@@ -481,6 +486,7 @@ export function scanStructure(projectRoot,
     for (const e of dirents) {
       const childRel = rel === '' ? e.name : `${rel}/${e.name}`;
       if (e.isSymbolicLink()) continue;
+      if (ignored.isIgnored(childRel, e.isDirectory())) continue;
       try {
         toCanonicalRelative(childRel, 'scan entry');
       } catch {

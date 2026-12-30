@@ -1,4 +1,4 @@
-<!-- translated-from: docs/semantic-discovery.md @ 2026-12-29 -->
+<!-- translated-from: docs/semantic-discovery.md @ 2026-12-30 -->
 # Bounded semantic investigation
 
 > English translation. The canonical Spanish document is
@@ -190,6 +190,23 @@ surgical path as `init --repin`). Reading is tolerant: unknown or
 malformed sections are dropped and lists are capped.
 
 ## Extended limits relative to inspectProject
+
+`inspectProject`, this layer's probes and the structural index
+(`scanStructure`) honor the project-root `.gitignore`: ignored paths
+(for example a local simulation directory) stay out of manifests,
+evidence, proposed commands, the project summary, the fingerprint and
+the index, and a change in them does not move the fingerprint. Scope is
+bounded and deterministic: only the root `.gitignore` is read (never
+nested files, `.git/info/exclude` or global excludes), git is never
+executed, symlinks are never followed, and a missing, unreadable,
+oversized or invalid file degrades to the walk's static exclusions.
+Comments, blank lines, `!` negation (last matching rule wins),
+directory-only patterns, `/` anchoring and `*`, `?`, `[...]`, `**`
+globs are supported. An ignored directory also hides its descendants
+(nested probes check ancestors), and each pattern has a length and
+wildcard cap so pathological regexes are never compiled. A stale
+persisted structure index may keep showing ignored content until
+`structure refresh --apply` runs.
 
 There is no second tree traversal. The new work is:
 

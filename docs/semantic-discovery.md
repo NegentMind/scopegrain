@@ -189,6 +189,23 @@ topes.
 
 ## Limites ampliados respecto a inspectProject
 
+`inspectProject`, las sondas de esta capa y el indice estructural
+(`scanStructure`) respetan el `.gitignore` de la raiz del proyecto: las
+rutas ignoradas (por ejemplo un directorio local de simulacion) quedan
+fuera de manifiestos, evidencia, comandos propuestos, resumen de
+proyecto, fingerprint e indice, y un cambio en ellas no altera la huella.
+El alcance es acotado y determinista: solo se lee el `.gitignore` de la
+raiz (nunca anidados, `.git/info/exclude` ni excludes globales), no se
+ejecuta git, no se siguen symlinks y un archivo ausente, ilegible,
+sobresalido o invalido degrada a las exclusiones estaticas del
+recorrido. Se soportan comentarios, lineas en blanco, negacion (`!`,
+gana la ultima regla), patrones solo-directorio, anclaje por `/` y globs
+`*`, `?`, `[...]` y `**`. Un directorio ignorado oculta tambien a sus
+descendientes (las sondas anidadas comprueban los ancestros), y cada
+patron tiene tope de longitud y comodines para no compilar regex
+patologicas. Un indice de estructura persistido y obsoleto puede seguir
+mostrando contenido ignorado hasta ejecutar `structure refresh --apply`.
+
 No hay un segundo recorrido del arbol. El trabajo nuevo es:
 
 - ~90 sondas `lstat` fijas (existencia; un enlace cuenta como ausente),

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/cli-reference.md @ 2026-12-29 -->
+<!-- translated-from: docs/cli-reference.md @ 2026-12-30 -->
 # CLI surface reference
 
 > English translation. The canonical Spanish document is
@@ -894,6 +894,12 @@ fingerprint used for change detection without rescanning.
 - The packet also exposes `methodology` and `intake` (the project's
   `intake.mode`, `off` by default). The same packet is served over MCP
   by the read-only `scopegrain_context` tool.
+
+- The walk honors the project-root `.gitignore` (that file only, no
+  nested files or global excludes, git never executed): ignored paths
+  stay out of the inventory and fingerprint, and changes in them do not
+  mark the index stale. A missing, unreadable or invalid `.gitignore`
+  keeps the walk's static exclusions.
 
 It never reads secrets or binary contents, never executes project
 commands, honors depth/entry budgets with warnings, and rejects

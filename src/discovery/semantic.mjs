@@ -19,6 +19,7 @@ import {
 } from '../core/config.mjs';
 import { inspectProject } from './inspect.mjs';
 import { structureIndexFor } from './summary.mjs';
+import { loadGitignore } from './gitignore.mjs';
 
 const MAX_MANIFEST_BYTES = 128 * 1024;
 const MAX_WORKFLOW_ENTRIES = 64;
@@ -410,6 +411,10 @@ export function investigateProject(projectRoot, options) {
   // cache) inspectProject falls back to the same bounded walk.
   const base = inspectProject(root,
     config === null ? {} : { structureIndex: structureIndexFor(root, config) });
+  // G-01: fixed probes and workflow listing honor the same bounded root
+  // .gitignore rules as inspect/structure so ignored local content cannot
+  // re-enter stacks, frameworks or synthesized verification commands.
+  const ignored = loadGitignore(root);
 
   const stacksByName = new Map();
   for (const s of base.stacks) {
@@ -453,6 +458,7 @@ export function investigateProject(projectRoot, options) {
 
   // --- existence probes ---------------------------------------------------
   for (const p of DIR_PROBES) {
+    if (ignored.isIgnored(p.rel, true)) continue;
     const st = probePath(root, p.rel);
     if (!isRealDir(st)) continue;
     if (p.kind === 'sourceDir') layout.sourceDirs.push(p.rel);
@@ -471,6 +477,7 @@ export function investigateProject(projectRoot, options) {
 
   const readQueue = []; // {rel, parser}
   for (const p of FILE_PROBES) {
+    if (ignored.isIgnored(p.rel, false)) continue;
     const st = probePath(root, p.rel);
     if (!isRealFile(st)) continue;
     if (p.stack) {
@@ -603,7 +610,8 @@ export function investigateProject(projectRoot, options) {
 
   // --- CI: one bounded listing of .github/workflows -----------------------
   const ciProviders = [];
-  const wfSt = probePath(root, WORKFLOWS_DIR);
+  const wfSt = ignored.isIgnored(WORKFLOWS_DIR, true)
+    ? null : probePath(root, WORKFLOWS_DIR);
   if (isRealDir(wfSt)) {
     let names = [];
     try {
@@ -612,7 +620,8 @@ export function investigateProject(projectRoot, options) {
         MAX_WORKFLOW_ENTRIES);
       names = listing.entries
         .filter((d) => d.isFile() && !d.isSymbolicLink()
-          && /\.(ya?ml)$/i.test(d.name))
+          && /\.(ya?ml)$/i.test(d.name)
+          && !ignored.isIgnored(`${WORKFLOWS_DIR}/${d.name}`, false))
         .map((d) => d.name)
         .sort((a, b) => a.localeCompare(b));
       if (listing.truncated) {
@@ -666,6 +675,7 @@ export function investigateProject(projectRoot, options) {
   for (const m of memberProbeRoots.slice(0, MAX_MEMBER_PROBE_ROOTS)) {
     for (const p of MEMBER_FILE_PROBES) {
       const rel = `${m}/${p.rel}`;
+      if (ignored.isIgnored(rel, false)) continue;
       if (!isRealFile(probePath(root, rel))) continue;
       if (p.framework) addFramework(p.framework, rel);
       if (p.ci) ciProviders.push({ name: CI_PROVIDER_OF[p.ci], path: rel });
