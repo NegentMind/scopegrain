@@ -1565,8 +1565,11 @@ and the exact activation `argv`; the offer itself installs nothing:
   errors block because Devin does not block non-zero exits other than 2.
 - `opencode`: project-local plugin `.opencode/plugins/scopegrain-gate.js`
   plus `.opencode/scopegrain-gate-bridge.mjs`. The `permission.evaluate`
-  hook calls the gate for the `edit` action; an `allow` does not weaken
-  a pre-existing host `ask`, and gate `ask` never weakens host `deny`.
+  (primary) and `execute.before` (fallback) hooks forward every non-read
+  action or tool to the bridge; the single `classifyHookTool` classifier
+  decides edit/exec (exec delegates `edit`+`verify`) and an unclassified
+  name fails closed. An `allow` does not weaken a pre-existing host `ask`,
+  and gate `ask` never weakens host `deny`.
 - `antigravity` App/CLI: `.agents/hooks.json` (`PreToolUse`, matcher
   `write_file|edit_file|replace_file_content|write_to_file` → `edit`)
   plus `.agents/scopegrain-gate-bridge.mjs`. The bridge always exits 0

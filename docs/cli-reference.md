@@ -1573,10 +1573,12 @@ esa oferta no instala nada:
   bloquea tambien errores porque Devin no bloquea exits no-cero distintos
   de 2.
 - `opencode`: plugin project-local `.opencode/plugins/scopegrain-gate.js`
-  mas `.opencode/scopegrain-gate-bridge.mjs`. El hook
-  `permission.evaluate` llama al gate para la accion `edit`; un `allow`
-  no degrada un `ask` preexistente del host, y un `ask` del gate nunca
-  degrada un `deny` del host.
+  mas `.opencode/scopegrain-gate-bridge.mjs`. Los hooks `permission.evaluate`
+  (primario) y `execute.before` (fallback) reenvian al bridge toda accion o
+  herramienta no lectora; el clasificador unico `classifyHookTool` decide
+  edit/exec (exec delega `edit`+`verify`) y un nombre no clasificable falla
+  cerrado. Un `allow` no degrada un `ask` preexistente del host, y un `ask`
+  del gate nunca degrada un `deny` del host.
 - `antigravity` App/CLI: `.agents/hooks.json` (`PreToolUse`, matcher
   `write_file|edit_file|replace_file_content|write_to_file` → `edit`) mas
   `.agents/scopegrain-gate-bridge.mjs`. El bridge siempre sale 0 con

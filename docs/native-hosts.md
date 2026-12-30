@@ -860,9 +860,13 @@ documentados) y —donde esta cableado— las de clase ejecucion
 y en PLAN se deniega. Hoy cablean edit+exec OpenCode y la propuesta
 manual de Claude (tier experimental, sin piloto en vivo que la
 confirme); Devin y Antigravity cablean solo edit y declaran exec y
-SessionStart no cableados (vocabulario shell no verificado aqui). Las
-lecturas quedan fuera por diseño; red, herramientas MCP y acciones de
-UI quedan fuera de alcance incluso con edit+exec; esto no es un
+SessionStart no cableados (vocabulario shell no verificado aqui). El
+plugin de OpenCode no usa listas fijas propias: reenvia al bridge toda
+accion o herramienta que no sea de lectura y el clasificador unico
+(`classifyHookTool`) decide; lo no clasificable falla cerrado (tarea
+`1fdebdcd`). Las lecturas quedan fuera por diseño; red, herramientas MCP
+y acciones de UI no son clases cubiertas (si una de ellas llega al hook
+como no clasificable, falla cerrada: el gate no las autoriza); esto no es un
 sandbox, y el posture de permisos propio del host sigue aplicando
 siempre. Los equivalentes SessionStart son solo-contexto (sin decision
 de permiso) y los post-tool solo-registro (nunca enforcement): una

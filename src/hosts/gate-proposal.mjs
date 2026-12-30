@@ -757,6 +757,9 @@ function renderOpencodePlugin({ bridgeAbs, installRoot }) {
   return fillTemplate(template, {
     bridgePath: jsStringContent(bridgeAbs),
     nodePath: jsStringContent(process.execPath),
+    // Task 1fdebdcd/606: same single-source classifier as the bridge, so
+    // the plugin can never filter out a tool the bridge would evaluate.
+    hookClassifierSource: classifyHookTool.toString() + '\n',
   }, 'opencode gate plugin');
 }
 

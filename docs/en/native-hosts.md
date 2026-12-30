@@ -829,8 +829,13 @@ always delegate to `task gate`; exec evaluates both `edit` and `verify`
 Today OpenCode and Claude's manual proposal wire edit+exec (Claude
 stays tier `experimental`: no live pilot confirms it yet); Devin and
 Antigravity wire edit only and declare exec and SessionStart not-wired
-(shell vocabulary unverified here). Reads stay ungated by design;
-network use, MCP tools and host UI actions stay out of scope even with
+(shell vocabulary unverified here). The OpenCode plugin keeps no fixed
+allow-lists of its own: it forwards every non-read action or tool to the
+bridge and the single classifier (`classifyHookTool`) decides;
+unclassified names fail closed (task `1fdebdcd`). Reads stay ungated by
+design; network use, MCP tools and host UI actions are not covered classes
+(an unclassified non-read event that reaches the hook fails closed: the
+gate never authorizes them) even with
 edit+exec; this is not a sandbox, and the host's own permission posture
 always still applies. SessionStart equivalents are context-only (no
 permission decision) and post-tool counterparts record-only (never

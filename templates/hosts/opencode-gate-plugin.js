@@ -22,16 +22,20 @@ const NODE_PATH = "{{nodePath}}";
 // primary surface — before this outer deadline can kill it. Changing
 // either constant requires re-deciding this margin in both templates.
 const TIMEOUT_MS = 12000;
-const EDIT_TOOLS = new Set(['edit', 'write', 'patch']);
-// Task 606 (owner decision 605): exec-class tools are ALWAYS forwarded to
-// the bridge, which delegates to `task gate` (edit+verify) — coverage is
-// edit + exec; reads stay ungated and are never forwarded. Task 370
-// opt-in risk scoring lives inside the bridge (its rendered minRisk),
-// never in this plugin: the plugin forwards every edit/exec event to
-// the bridge unconditionally, and scoring there can only tighten the
-// gate decision — it never widens, skips or replaces it.
-const EXEC_TOOLS = new Set(['bash', 'shell']);
-const EXEC_EVALUATE_ACTIONS = new Set(['bash', 'shell']);
+// Task 1fdebdcd / 606 (owner decision 605): the plugin keeps no short
+// allow-lists of its own. `classifyHookTool` is injected verbatim from
+// src/core/hooks-policy.mjs (the same single source the bridge uses) and
+// every non-read event/tool is forwarded to the bridge: edit, exec and
+// unclassified names are decided there (unclassified fails closed). Reads
+// stay ungated and are never forwarded. Task 370 opt-in risk scoring lives
+// inside the bridge (its rendered minRisk), never in this plugin: the
+// plugin forwards every non-read event unconditionally, and scoring there
+// can only tighten the gate decision - it never widens, skips or replaces it.
+{{hookClassifierSource}}
+function isReadClass(action, tool) {
+  return classifyHookTool(action) === 'read'
+    && classifyHookTool(tool ?? action) === 'read';
+}
 
 function fail(reason) {
   return { decision: 'deny', reason: `scopegrain gate: ${reason}` };
@@ -77,8 +81,7 @@ export default {
       try {
         await permissionHook.call(ctx.permission, 'evaluate', (event) => {
           try {
-            if (event.action !== 'edit'
-                && !EXEC_EVALUATE_ACTIONS.has(event.action)) return;
+            if (isReadClass(event.action, event.tool)) return;
             const decision = bridgeDecision({
               action: event.action,
               tool: event.tool ?? event.action,
@@ -116,8 +119,7 @@ export default {
     if (typeof toolHook === 'function') {
       try {
         await toolHook.call(ctx.tool, 'execute.before', (event) => {
-          if (!EDIT_TOOLS.has(event.tool)
-              && !EXEC_TOOLS.has(event.tool)) return;
+          if (classifyHookTool(event.tool) === 'read') return;
           const decision = bridgeDecision({ tool: event.tool, input: event.input });
           if (decision.decision !== 'allow') {
             throw new Error(decision.reason || 'scopegrain task gate denied the edit');
