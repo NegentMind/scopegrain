@@ -92,9 +92,11 @@ export function plannedRootEntrypoints({
   const configDir = configDirOf(cfgRel);
   const prefix = configDir === '.' ? '' : configDir + '/';
   const instructionsRel = `${prefix}instructions.md`;
+  const manualRel = `${prefix}agent-manual.md`;
   const entry = wrapManaged(renderTemplate(
     readTemplate('entrypoint.md', templatesDir), {
       instructionsPath: instructionsRel,
+      manualPath: manualRel,
       configPath: cfgRel,
     }));
   const entrypoints = {};
@@ -268,6 +270,7 @@ export function buildInitPlan({
   const prefix = configDir === '.' ? '' : configDir + '/';
   const configAbs = resolveInside(projectRoot, cfgRel, 'config');
   const instructionsRel = `${prefix}instructions.md`;
+  const manualRel = `${prefix}agent-manual.md`;
   const discoveryRel = `${prefix}discovery.json`;
 
   const files = [];
@@ -278,7 +281,16 @@ export function buildInitPlan({
       : JSON.stringify(config, null, 2) + '\n'));
   files.push(planFile(projectRoot, instructionsRel, renderTemplate(
     readTemplate('project-instructions.md', templatesDir),
-    { configPath: cfgRel, discoveryPath: discoveryRel })));
+    { configPath: cfgRel, discoveryPath: discoveryRel,
+      manualPath: manualRel })));
+  // Internal agent manual: the canonical operational guide for agents using
+  // this project (MCP-first tools, skills/prompts, workflow packets, task
+  // lifecycle, gate/active-task). AGENTS.md and instructions.md declare its
+  // path; update/doctor regenerate and verify it like every generated file.
+  files.push(planFile(projectRoot, manualRel, renderTemplate(
+    readTemplate('agent-manual.md', templatesDir),
+    { configPath: cfgRel, instructionsPath: instructionsRel,
+      manualPath: manualRel, discoveryPath: discoveryRel })));
   // discovery.json is ALWAYS planned: preserved bytes on a no-op re-init,
   // fresh serialization when absent (repairing a deleted file) or changed.
   files.push(planFile(projectRoot, discoveryRel,

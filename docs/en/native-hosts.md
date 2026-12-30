@@ -583,7 +583,8 @@ generated native proposals into project-local host destinations:
   project-relative path — including every global `~` path — are reported
   in `skipped` with warnings and never written. Machine-local MCP
   fragments under `integrations/<host>-mcp.*` stay manual-merge proposals.
-- Devin and Antigravity are exceptions to the merge-only MCP rule: since
+- Devin and Antigravity are bounded exceptions to the merge-only MCP rule
+  (OpenCode has its own dedicated file in the next bullet): since
   Devin v3000.3 project MCP servers live in the dedicated whole file
   `.devin/mcp_config.json`, and in Antigravity they live in
   `.agents/mcp_config.json`, so activation applies them like any other
@@ -600,24 +601,25 @@ generated native proposals into project-local host destinations:
   `.codex/config.toml` (Codex) and the OpenCode V2 proposal all embed
   absolute `serverPath`/`--project` values and must be re-merged or
   regenerated after a move.
-- OpenCode V2 has no whole-file MCP destination, so its
-  `integrations/opencode-mcp.json` fragment also declares its manual-merge
-  target — the project `opencode.jsonc` (or `opencode.json` where the
-  project uses that name) — as a skipped `mcp` entry. That declaration is
-  disclosure only: `host manifest` labels the target `shared`, activation
-  lists it in `skipped`, `doctor` never re-renders it as a fragment, and
-  the absolute paths the fragment embeds reach the gitignore proposal so
-  the merged project file stays unversioned. Nothing is ever written to it.
-  The generated fragment is born with `disabled: true`
-  (`integrations/opencode-mcp.json`), while the block already merged into
-  the destination only connects once the operator clears that `disabled`
-  while merging (see
-  [OpenCode V2 surface limits](#opencode-v2-surface-limits)): a literal
-  merge of the fragment leaves the Scopegrain MCP server disabled in the
-  project, and regenerating the fragment after a relocation emits
-  `disabled: true` again, so every re-merge must repeat the clearing. No
-  render installs the block active: activation never writes
-  `opencode.jsonc`.
+- OpenCode V2 has a dedicated whole project config file,
+  `.opencode/opencode.json`, which the host discovers and deep-merges next
+  to root `opencode.json`/`opencode.jsonc` (verified with
+  `opencode v2.6.7`: all four project paths load and merge).
+  `host activate --host opencode --apply` writes it (create-only: an existing
+  divergent file is a conflict and is never overwritten) with
+  `mcp.servers.scopegrain` enabled (`type: "local"`, `disabled: false`) and
+  machine-local `--project`/server paths; regenerate after relocating. The
+  root destination `opencode.jsonc` (or `opencode.json`) remains a shared
+  manual-merge target declared as a skipped `mcp` entry: `host manifest`
+  labels it `shared`, activation lists it in `skipped`, `doctor` never
+  re-renders it as a fragment, and the root file is never written. The
+  generated fragment `integrations/opencode-mcp.json` is born with
+  `disabled: true` as a proposal for that manual root route; the dedicated
+  `.opencode/opencode.json` is what enables MCP by default. Alongside it,
+  activation installs the `scopegrain-*` skills/agents/commands and the gate
+  plugin; the `AGENTS.md` block and `<configDir>/agent-manual.md` (internal
+  agent usage manual) tell the default agent to start with
+  `scopegrain_context` and prefer the `scopegrain_*` MCP tools.
   Claude fragments keep the older, silent arrangement; Codex fragments
   are the bounded exception in the next section.
 - `surface` selects a variant id (e.g. `app-cli`, `ide`) or one of its

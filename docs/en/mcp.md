@@ -48,7 +48,23 @@ The server is declared for the supported hosts in `.scopegrain/integrations/` (p
 scopegrain host activate --project . --host opencode --apply
 ```
 
-That merges the fragment into that host's project-local configuration; shared merge destinations are edited by hand (doctor lists them).
+In OpenCode activation writes a whole project-local file,
+`.opencode/opencode.json`, with `mcp.servers.scopegrain` enabled
+(`type: "local"`, `disabled: false`) and the command `node <serverPath>
+--project <path> --config .scopegrain/config.json` (or the `scopegrain` shim
+when it resolves on PATH); OpenCode loads and deep-merges it next to any root
+`opencode.json`/`opencode.jsonc`, which Scopegrain never touches. The
+`integrations/opencode-mcp.json` fragment (`disabled: true`) and the shared
+`opencode.jsonc` destination remain manual-merge proposals for owners who
+prefer the root config; shared merge destinations are edited by hand (doctor
+lists them). The same command activates the `scopegrain-*` skills, agents and
+commands and the gate plugin; the `AGENTS.md` block and
+`<configDir>/agent-manual.md` (internal agent usage manual) tell the default
+agent to start with `scopegrain_context` and prefer the `scopegrain_*` MCP
+tools. If `.opencode/opencode.json` already exists with different content,
+activation reports a conflict and never overwrites it: merge the server by
+hand or reconcile the file. The absolute paths are machine-local: regenerate
+after moving the project or installation.
 
 ## Project tools registry
 

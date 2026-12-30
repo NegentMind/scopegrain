@@ -5,6 +5,16 @@ Resolve operational paths against this project, not the harness installation.
 Existing user, organization and project instructions remain authoritative;
 report conflicts rather than silently replacing them.
 
+## Internal agent manual
+
+`{{manualPath}}` is the canonical operational manual for agents working in
+this project. Read it before the first task action: it defines the session-start
+sequence (`scopegrain_context` MCP preferred, CLI fallback), the `scopegrain_*`
+MCP tool preference and `mcpParity.cliOnly` fallback list, the relevant
+`scopegrain-*` skills and prompts, workflow packets, the task/evidence/review
+lifecycle, and the gate/active-task contract. Never invent task states,
+evidence, approvals or review verdicts.
+
 The configuration directory holds `catalog.json`, `task-contract.md` and
 project resource snapshots. Select only the relevant command, roles, skills,
 rules, references, prompts and MCP descriptors through that catalog.
@@ -94,10 +104,12 @@ Session operation budgets do not measure native calls, tokens or money.
 
 ## Session start and user knowledge
 
-At the start of every session, load the session-start packet with
-`scopegrain context --project .` before the first task action. The packet is
-read-only: instructions, user knowledge, task counts and ready tasks, open
-goals, recent progress entries, resumable sessions and pending journal events.
+At the start of every session, load the session-start packet before the first
+task action: call the `scopegrain_context` MCP tool when the `scopegrain`
+server is connected (preferred), or run `scopegrain context --project .` when
+MCP is unavailable. The packet is read-only: instructions, user knowledge,
+task counts and ready tasks, open goals, recent progress entries, resumable
+sessions and pending journal events.
 
 `workspace.enrolled: false` in the packet means no workspace descriptor is
 enrolled yet: the packet stays readable, but run

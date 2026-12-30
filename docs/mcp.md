@@ -47,7 +47,23 @@ El servidor se declara para los hosts soportados en `.scopegrain/integrations/` 
 scopegrain host activate --project . --host opencode --apply
 ```
 
-Eso fusiona el fragmento en la configuración local del proyecto de ese host; los destinos de merge compartidos se editan a mano (el doctor los lista).
+En OpenCode la activación escribe un archivo completo del proyecto,
+`.opencode/opencode.json`, con `mcp.servers.scopegrain` activo
+(`type: "local"`, `disabled: false`) y el comando `node <serverPath>
+--project <ruta> --config .scopegrain/config.json` (o el shim `scopegrain`
+cuando se resuelve en PATH); OpenCode lo carga y lo fusiona junto a cualquier
+`opencode.json`/`opencode.jsonc` de la raíz, que Scopegrain nunca toca. El
+fragmento `integrations/opencode-mcp.json` (`disabled: true`) y el destino
+compartido `opencode.jsonc` siguen siendo propuestas de fusión manual para
+quien prefiera la configuración raíz; los destinos de merge compartidos se
+editan a mano (el doctor los lista). El mismo comando activa las skills,
+agentes y comandos `scopegrain-*` y el plugin del gate; el bloque de
+`AGENTS.md` y `<configDir>/agent-manual.md` (manual interno de uso por
+agentes) indican al agente por defecto que empiece por `scopegrain_context` y
+prefiera las herramientas MCP `scopegrain_*`. Si `.opencode/opencode.json` ya
+existe con otro contenido, la activación falla en conflicto y no lo
+sobrescribe: fusiona el servidor a mano o reconcilia el archivo. Las rutas
+absolutas son machine-local: regenera tras mover el proyecto o la instalación.
 
 ## Registro de herramientas del proyecto
 

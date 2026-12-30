@@ -202,6 +202,7 @@ const REQUIRED_TEMPLATES = [
   'hosts/native-agent.md',
   'entrypoint.md',
   'project-instructions.md',
+  'agent-manual.md',
   'task-contract.md',
   'approval-prompts.json',
   'render-specification.mjs',

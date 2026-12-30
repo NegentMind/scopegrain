@@ -207,7 +207,7 @@ With --defaults: non-interactive answers from the existing config
 (re-init no-op) or from suggestAnswers of the investigation plus the
 wizard defaults; mutually exclusive with --answers.
 No --yes, --force or implicit writes in non-TTY sessions.
-Generate next to config: instructions.md, discovery.json,
+Generate next to config: instructions.md, agent-manual.md, discovery.json,
 task-contract.md, integrations/{host}-mcp.json or .toml. All template
 placeholders are resolved; file names do not depend on untrusted text.
 AGENTS.md is the common entry point of codex, opencode and devin;

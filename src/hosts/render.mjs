@@ -311,6 +311,26 @@ function renderOpencode(launch, projectRoot, configRel) {
   }, null, 2) + '\n';
 }
 
+// Active project-local OpenCode config, written as a dedicated whole file at
+// `.opencode/opencode.json` (a documented OpenCode project config path that
+// deep-merges next to root opencode.json/opencode.jsonc; verified against
+// opencode v2.6.7). It never touches the shared root config and enables the
+// Scopegrain MCP server out of the box: `disabled: false`.
+export function renderOpencodeProjectConfig(launch, projectRoot, configRel) {
+  return JSON.stringify({
+    $schema: 'https://opencode.ai/config.json',
+    mcp: {
+      servers: {
+        scopegrain: {
+          type: 'local',
+          command: [...launch, '--project', projectRoot, '--config', configRel],
+          disabled: false,
+        },
+      },
+    },
+  }, null, 2) + '\n';
+}
+
 // Antigravity (.agents/mcp_config.json): disabled:true proposal, stdio.
 function renderAntigravity(launch, projectRoot, configRel) {
   return JSON.stringify({

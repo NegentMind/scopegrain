@@ -609,7 +609,8 @@ del proyecto:
   todas las rutas globales `~` — se reportan en `skipped` con warnings y
   nunca se escriben. Los fragmentos MCP machine-local bajo
   `integrations/<host>-mcp.*` siguen siendo propuestas de fusion manual.
-- Devin y Antigravity son excepciones a la regla de MCP solo-fusion:
+- Devin y Antigravity son excepciones acotadas a la regla de MCP solo-fusion
+  (OpenCode tiene su propio archivo dedicado en el punto siguiente):
   desde Devin v3000.3 los servidores MCP del proyecto viven en el archivo
   dedicado completo `.devin/mcp_config.json`, y en Antigravity viven en
   `.agents/mcp_config.json`, de modo que la activacion los aplica como
@@ -627,25 +628,25 @@ del proyecto:
   `.mcp.json` (Claude), `.codex/config.toml` (Codex) y la propuesta de
   OpenCode V2 embeben valores absolutos de `serverPath`/`--project` y
   deben re-fusionarse o regenerarse tras un traslado.
-- OpenCode V2 no tiene destino MCP de archivo completo, asi que su
-  fragmento `integrations/opencode-mcp.json` declara ademas su destino de
-  fusion manual — el `opencode.jsonc` del proyecto (o `opencode.json`
-  cuando el proyecto usa ese nombre) — como entrada `mcp` omitida. Esa
-  declaracion es solo divulgacion: `host manifest` etiqueta el destino
-  como `shared`, la activacion lo lista en `skipped`, `doctor` nunca lo
-  re-renderiza como fragmento, y las rutas absolutas que el fragmento
-  embebe llegan a la propuesta de gitignore para que el archivo de
-  proyecto fusionado quede sin versionar. Nunca se escribe nada en el.
-  El fragmento generado nace con `disabled: true`
-  (`integrations/opencode-mcp.json`), mientras que el bloque ya fusionado
-  en el destino solo conecta cuando el operador limpia ese `disabled` al
-  fusionarlo (ver
-  [Limites de superficie de OpenCode V2](#limites-de-superficie-de-opencode-v2)):
-  una fusion literal del fragmento deja el servidor MCP de Scopegrain
-  deshabilitado en el proyecto, y regenerar el fragmento tras una
-  reubicacion vuelve a emitir `disabled: true`, asi que cada re-fusion
-  debe repetir la limpieza. No hay ningun render que instale el bloque
-  activo: la activacion nunca escribe `opencode.jsonc`.
+- OpenCode V2 tiene un archivo de configuracion completo dedicado,
+  `.opencode/opencode.json`, que el host descubre y fusiona junto a
+  `opencode.json`/`opencode.jsonc` de la raiz (verificado con
+  `opencode v2.6.7`: las cuatro rutas de proyecto se cargan y se fusionan).
+  `host activate --host opencode --apply` lo escribe (create-only: un archivo
+  existente divergente es conflicto y nunca se sobrescribe) con
+  `mcp.servers.scopegrain` activo (`type: "local"`, `disabled: false`) y las
+  rutas machine-local `--project`/servidor; regenerar tras reubicar. El
+  destino raiz `opencode.jsonc` (o `opencode.json`) sigue siendo un destino
+  compartido de fusion manual declarado como entrada `mcp` omitida:
+  `host manifest` lo etiqueta `shared`, la activacion lo lista en `skipped`,
+  `doctor` nunca lo re-renderiza como fragmento, y el archivo raiz nunca se
+  escribe. El fragmento generado `integrations/opencode-mcp.json` nace con
+  `disabled: true` como propuesta para esa ruta raiz manual; el archivo
+  dedicado `.opencode/opencode.json` es el que activa el MCP por defecto.
+  Junto a el, la activacion instala las skills/agentes/comandos `scopegrain-*`
+  y el plugin del gate; el bloque de `AGENTS.md` y `<configDir>/agent-manual.md`
+  (manual interno de uso por agentes) indican al agente por defecto empezar
+  por `scopegrain_context` y preferir las herramientas MCP `scopegrain_*`.
   Los fragmentos de Claude conservan el arreglo silencioso anterior; los
   de Codex son la excepcion acotada de la seccion siguiente.
 - `surface` selecciona un id de variante (p. ej. `app-cli`, `ide`) o una
