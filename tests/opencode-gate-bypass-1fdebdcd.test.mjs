@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Task 1fdebdcd (S-01/H-01): the generated OpenCode gate plugin must not
-// pre-filter with short allow-lists. It forwards every non-read event/tool
-// to the bridge and the shared classifier decides: edit/exec are gated and
-// unclassified names fail closed. Reads keep the host posture untouched.
+// Task 1fdebdcd (S-01/H-01) + 5f3c88fa: the generated OpenCode gate plugin
+// keeps no short allow-lists. It forwards every event/tool that is neither
+// read-class nor a known host tool to the bridge; the shared classifier
+// decides edit/exec and unknown names fail closed. Reads and known host
+// tools (question, subagent, todo, skill, webfetch...) keep the host
+// posture untouched.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -83,6 +85,29 @@ test('1fdebdcd permission.evaluate: write/patch/unclassified are forwarded; read
     assert.equal(read.effect, 'ask');
     assert.equal(read.message, undefined);
 
+    // Known host tools outside edit+exec coverage (task question/subagent)
+    // are ungated too: the gate never blocks the operator's own workflow.
+    const question = { action: 'question', tool: 'question', effect: 'ask' };
+    await evaluate(question);
+    assert.equal(question.effect, 'ask');
+    assert.equal(question.message, undefined);
+    const subagent = { action: 'subagent', tool: 'subagent', effect: 'allow' };
+    await evaluate(subagent);
+    assert.equal(subagent.effect, 'allow');
+    assert.equal(subagent.message, undefined);
+    for (const tool of ['todowrite', 'todoread', 'skill', 'webfetch',
+      'websearch']) {
+      const host = { action: tool, tool, effect: 'ask' };
+      await evaluate(host);
+      assert.equal(host.effect, 'ask', tool);
+      assert.equal(host.message, undefined, tool);
+    }
+    // A host action with a subtype/label in `tool` stays ungated too.
+    const target = { action: 'subagent', tool: 'explore', effect: 'allow' };
+    await evaluate(target);
+    assert.equal(target.effect, 'allow');
+    assert.equal(target.message, undefined);
+
     // ACT active task: the same forwarded write is now allowed by the gate;
     // host allow is preserved and decisions were recorded for the forwards.
     setActiveTask(ctx, active.id);
@@ -130,10 +155,14 @@ test('1fdebdcd execute.before fallback forwards apply_patch/multi_edit/powershel
       () => toolHook({ tool: 'frobnicate', input: {} }),
       /scopegrain gate/);
 
-    // Read tools are never forwarded and stay untouched.
+    // Read and known host tools are never forwarded and stay untouched.
     const before = decisionLines(dir).length;
     await toolHook({ tool: 'read', input: { file_path: 'src/a.txt' } });
+    for (const tool of ['question', 'subagent', 'todowrite', 'todoread',
+      'skill', 'webfetch', 'websearch']) {
+      await toolHook({ tool, input: {} });
+    }
     assert.equal(decisionLines(dir).length, before,
-      'read tools do not reach the bridge');
+      'read/host tools do not reach the bridge');
   } finally { cleanup(dir); }
 });

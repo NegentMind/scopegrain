@@ -328,21 +328,31 @@ export function classifyHookTool(toolName) {
     'read', 'view', 'grep', 'glob', 'search', 'cat', 'list_files',
     'read_file', 'before_read_file',
   ];
+  // Known host tools outside edit/exec coverage (workflow interaction,
+  // subagents, skills, todo lists, network/UI fetch): ungated by design,
+  // never mistaken for read-class but equally outside the gate's contract.
+  // Unknown names still fall to 'other' and fail closed.
+  const hostTools = [
+    'question', 'subagent', 'task', 'todowrite', 'todoread', 'skill',
+    'webfetch', 'websearch', 'list', 'lsp', 'ast_grep', 'fetch',
+  ];
   const tool = String(toolName ?? '').toLowerCase().trim();
   if (tool === '') return 'other';
   if (editTools.includes(tool)) return 'edit';
   if (execTools.includes(tool)) return 'exec';
   if (readTools.includes(tool)) return 'read';
+  if (hostTools.includes(tool)) return 'host';
   return 'other';
 }
 
-// Gate actions an installed hook evaluates per tool class. Read maps to
-// none: ungated by design (605), decision recorded nowhere because no
-// evaluation happens.
+// Gate actions an installed hook evaluates per tool class. Read and host
+// map to none: ungated by design (605 + host tools outside edit/exec
+// coverage), decision recorded nowhere because no evaluation happens.
 export const HOOK_GATE_ACTIONS = Object.freeze({
   edit: Object.freeze(['edit']),
   exec: Object.freeze(['edit', 'verify']),
   read: Object.freeze([]),
+  host: Object.freeze([]),
 });
 
 function hookFreeze(value) {

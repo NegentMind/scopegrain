@@ -862,11 +862,16 @@ manual de Claude (tier experimental, sin piloto en vivo que la
 confirme); Devin y Antigravity cablean solo edit y declaran exec y
 SessionStart no cableados (vocabulario shell no verificado aqui). El
 plugin de OpenCode no usa listas fijas propias: reenvia al bridge toda
-accion o herramienta que no sea de lectura y el clasificador unico
-(`classifyHookTool`) decide; lo no clasificable falla cerrado (tarea
-`1fdebdcd`). Las lecturas quedan fuera por diseño; red, herramientas MCP
-y acciones de UI no son clases cubiertas (si una de ellas llega al hook
-como no clasificable, falla cerrada: el gate no las autoriza); esto no es un
+accion o herramienta que no sea de lectura ni herramienta host conocida;
+el clasificador unico (`classifyHookTool`) decide edit, exec y lo no
+clasificable (que falla cerrado; tarea `1fdebdcd`). Las lecturas y las
+herramientas host conocidas fuera de edit+exec (`question`, `subagent`,
+`task`, todo, `skill`, `webfetch`, `websearch`) quedan fuera de cobertura
+y no se bloquean; solo los nombres desconocidos fallan cerrados (las
+herramientas MCP o custom sin clasificar caen en `other` y se deniegan
+fail-closed si llegan al hook). Red, herramientas MCP y acciones de UI no
+son clases cubiertas (si una de ellas llega al hook como no clasificable,
+falla cerrada: el gate no las autoriza); esto no es un
 sandbox, y el posture de permisos propio del host sigue aplicando
 siempre. Los equivalentes SessionStart son solo-contexto (sin decision
 de permiso) y los post-tool solo-registro (nunca enforcement): una

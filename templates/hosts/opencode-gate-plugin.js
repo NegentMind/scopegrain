@@ -25,16 +25,25 @@ const TIMEOUT_MS = 12000;
 // Task 1fdebdcd / 606 (owner decision 605): the plugin keeps no short
 // allow-lists of its own. `classifyHookTool` is injected verbatim from
 // src/core/hooks-policy.mjs (the same single source the bridge uses) and
-// every non-read event/tool is forwarded to the bridge: edit, exec and
-// unclassified names are decided there (unclassified fails closed). Reads
-// stay ungated and are never forwarded. Task 370 opt-in risk scoring lives
-// inside the bridge (its rendered minRisk), never in this plugin: the
-// plugin forwards every non-read event unconditionally, and scoring there
-// can only tighten the gate decision - it never widens, skips or replaces it.
+// every event/tool that is not read-class or a known host tool is forwarded
+// to the bridge: edit, exec and unclassified names are decided there
+// (unclassified fails closed). Reads and known host tools (question,
+// subagent, todo, skill, webfetch...) are ungated and never forwarded.
+// Task 370 opt-in risk scoring lives inside the bridge (its rendered
+// minRisk), never in this plugin: the plugin forwards every gated event
+// unconditionally, and scoring there can only tighten the gate decision -
+// it never widens, skips or replaces it.
 {{hookClassifierSource}}
-function isReadClass(action, tool) {
-  return classifyHookTool(action) === 'read'
-    && classifyHookTool(tool ?? action) === 'read';
+function isUngatedClass(action, tool) {
+  const ungated = (cls) => cls === 'read' || cls === 'host';
+  // Permission events are action-driven; the tool field may carry a
+  // subtype/label (for example a subagent target) that must not turn a
+  // host/read action into a denied forward. Fall back to tool only when
+  // the event carries no action.
+  if (action !== undefined && action !== null && action !== '') {
+    return ungated(classifyHookTool(action));
+  }
+  return ungated(classifyHookTool(tool));
 }
 
 function fail(reason) {
@@ -81,7 +90,7 @@ export default {
       try {
         await permissionHook.call(ctx.permission, 'evaluate', (event) => {
           try {
-            if (isReadClass(event.action, event.tool)) return;
+            if (isUngatedClass(event.action, event.tool)) return;
             const decision = bridgeDecision({
               action: event.action,
               tool: event.tool ?? event.action,
@@ -119,7 +128,8 @@ export default {
     if (typeof toolHook === 'function') {
       try {
         await toolHook.call(ctx.tool, 'execute.before', (event) => {
-          if (classifyHookTool(event.tool) === 'read') return;
+          const toolClass = classifyHookTool(event.tool);
+          if (toolClass === 'read' || toolClass === 'host') return;
           const decision = bridgeDecision({ tool: event.tool, input: event.input });
           if (decision.decision !== 'allow') {
             throw new Error(decision.reason || 'scopegrain task gate denied the edit');

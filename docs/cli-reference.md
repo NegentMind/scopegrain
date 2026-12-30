@@ -1581,10 +1581,12 @@ esa oferta no instala nada:
 - `opencode`: plugin project-local `.opencode/plugins/scopegrain-gate.js`
   mas `.opencode/scopegrain-gate-bridge.mjs`. Los hooks `permission.evaluate`
   (primario) y `execute.before` (fallback) reenvian al bridge toda accion o
-  herramienta no lectora; el clasificador unico `classifyHookTool` decide
-  edit/exec (exec delega `edit`+`verify`) y un nombre no clasificable falla
-  cerrado. Un `allow` no degrada un `ask` preexistente del host, y un `ask`
-  del gate nunca degrada un `deny` del host.
+  herramienta que no sea de lectura ni herramienta host conocida (`question`,
+  `subagent`, todo, `skill`, `webfetch`, `websearch`...); el clasificador unico
+  `classifyHookTool` decide edit/exec (exec delega `edit`+`verify`). Las
+  herramientas host conocidas quedan fuera de cobertura y no se bloquean; solo
+  un nombre desconocido falla cerrado. Un `allow` no degrada un `ask`
+  preexistente del host, y un `ask` del gate nunca degrada un `deny` del host.
 - `antigravity` App/CLI: `.agents/hooks.json` (`PreToolUse`, matcher
   `write_file|edit_file|replace_file_content|write_to_file` → `edit`) mas
   `.agents/scopegrain-gate-bridge.mjs`. El bridge siempre sale 0 con

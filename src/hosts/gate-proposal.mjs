@@ -1280,6 +1280,7 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
       exec: hookRuntime.preToolUse.exec.wired
         ? 'task gate (edit+verify)' : 'not-wired',
       read: 'ungated-by-design',
+      host: 'ungated-by-design',
       sessionStart: hookRuntime.sessionStart.wired
         ? 'context-only (no permission decision)' : 'absent-or-unwired',
       postTool: 'record-only (never enforcement)',
@@ -1291,6 +1292,8 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
         'edit+verify dual gate evaluation where wired (606); '
         + 'declared not-wired otherwise',
       'read-class host tools': 'ungated by design',
+      'host-class tools (question/subagent/todo/skill/web)':
+        'ungated by design; unknown/unclassified names fail closed',
       'network, MCP and host UI actions':
         'out of scope even with edit+exec coverage',
     },

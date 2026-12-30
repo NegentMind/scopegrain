@@ -33,9 +33,11 @@ const CONFIG_REL = "{{configRel}}";
 // delegate to `task gate` action `edit`; exec-class tools delegate to
 // BOTH `edit` and `verify` and allow only when at least one allows and
 // none asks or errors (the workflow has no first-class exec action);
-// read-class tools are ungated by design and never reach the gate. A
-// hook never authorizes by itself: every allow below derives from a
-// positive `task gate` answer, and every failure fails closed.
+// read-class tools and known host tools outside edit+exec coverage
+// (question, subagent, todo, skill, webfetch...) are ungated by design
+// and never reach the gate; only unknown names fail closed. A hook never
+// authorizes by itself: every gated allow below derives from a positive
+// `task gate` answer, and every failure fails closed.
 const TIMEOUT_MS = 8000;
 const HOSTS = new Set(['devin', 'antigravity', 'opencode', 'claude']);
 
@@ -171,8 +173,11 @@ function payloadCommands(payload) {
 }
 
 function payloadToolName(payload, fallbackAction) {
-  const value = payload?.tool ?? payload?.tool_name ?? payload?.toolName
-    ?? payload?.action ?? fallbackAction ?? '';
+  // Permission events carry `action` as the authoritative class (the tool
+  // field may be a subtype/label such as a subagent target); other hook
+  // payloads have no action and classify by tool name, then argv fallback.
+  const value = payload?.action ?? payload?.tool ?? payload?.tool_name
+    ?? payload?.toolName ?? fallbackAction ?? '';
   return String(value).toLowerCase();
 }
 
@@ -180,7 +185,7 @@ function riskForPayload(payload, pathsList, fallbackAction) {
   if (!RISK_MIN_RISK) return null;
   const tool = payloadToolName(payload, fallbackAction);
   const score = scoreToolRisk({
-    tool: payload?.tool ?? payload?.action ?? null,
+    tool: payload?.action ?? payload?.tool ?? null,
     resources: pathsList,
     commands: payloadCommands(payload),
   });
@@ -469,20 +474,25 @@ if (isMainEntry) {
     } else {
       const pathsList = extractPaths(payload);
       // Tool-class routing (task 606): the class comes from the payload
-      // tool name (or the argv action fallback for payload-less calls).
+      // action first (permission events), else the payload tool name, else
+      // the argv action fallback for payload-less calls.
       // Edit delegates to `task gate` edit; exec delegates to BOTH edit
-      // and verify under evaluateExec; read is ungated by design (605) and
-      // never reaches the gate; anything unclassifiable fails closed.
+      // and verify under evaluateExec; read and known host tools (question,
+      // subagent, todo, skill, webfetch...) are ungated by design (605) and
+      // never reach the gate; only unknown/unclassified names fail closed.
       // The opt-in risk hold, when rendered, still tightens edit/exec
       // results below — it can only narrow a gate answer, never widen it.
       const toolName = payloadToolName(payload, action);
       const toolClass = classifyHookTool(toolName);
       let result;
-      if (toolClass === 'read') {
+      if (toolClass === 'read' || toolClass === 'host') {
         result = {
           kind: 'allow',
-          reason: 'scopegrain hook runtime: read-class tools are ungated '
-            + 'by design (605); no gate evaluation ran',
+          reason: toolClass === 'read'
+            ? 'scopegrain hook runtime: read-class tools are ungated '
+              + 'by design (605); no gate evaluation ran'
+            : 'scopegrain hook runtime: host tools outside edit+exec '
+              + 'coverage are ungated by design; no gate evaluation ran',
         };
       } else if (toolClass === 'exec') {
         result = evaluateExec(host);

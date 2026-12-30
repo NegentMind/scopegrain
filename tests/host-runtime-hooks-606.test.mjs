@@ -40,7 +40,7 @@ function decisionLines(dir) {
     .map((l) => JSON.parse(l));
 }
 
-test('606 classifier: host tool names map to edit/exec/read/other', () => {
+test('606 classifier: host tool names map to edit/exec/read/host/other', () => {
   for (const name of ['edit', 'Edit', 'write', 'patch', 'multi_edit',
     'MultiEdit', 'NotebookEdit', 'write_file', 'edit_file',
     'replace_file_content', 'apply_patch']) {
@@ -53,11 +53,16 @@ test('606 classifier: host tool names map to edit/exec/read/other', () => {
   for (const name of ['read', 'Read', 'grep', 'glob', 'view']) {
     assert.equal(classifyHookTool(name), 'read', name);
   }
-  for (const name of ['', null, undefined, 'frobnicate', 'todowrite']) {
+  for (const name of ['question', 'subagent', 'task', 'todowrite',
+    'todoread', 'skill', 'webfetch', 'websearch', 'list', 'lsp',
+    'ast_grep', 'fetch']) {
+    assert.equal(classifyHookTool(name), 'host', name);
+  }
+  for (const name of ['', null, undefined, 'frobnicate', 'unknown_tool']) {
     assert.equal(classifyHookTool(name), 'other', String(name));
   }
   assert.deepEqual(HOOK_GATE_ACTIONS, {
-    edit: ['edit'], exec: ['edit', 'verify'], read: [],
+    edit: ['edit'], exec: ['edit', 'verify'], read: [], host: [],
   });
 });
 
@@ -156,7 +161,12 @@ test('606 gateProposal: every host carries hookRuntime/coverage/degradation', ()
     const oc = gateProposal(ctx, { host: 'opencode' });
     assert.equal(oc.coverage.edit, 'task gate (edit)');
     assert.equal(oc.coverage.exec, 'task gate (edit+verify)');
+    assert.equal(oc.coverage.read, 'ungated-by-design');
+    assert.equal(oc.coverage.host, 'ungated-by-design');
     assert.equal(oc.coverage.sessionStart, 'absent-or-unwired');
+    assert.equal(
+      oc.actionMapping['host-class tools (question/subagent/todo/skill/web)'],
+      'ungated by design; unknown/unclassified names fail closed');
 
     const devin = gateProposal(ctx, { host: 'devin' });
     assert.equal(devin.coverage.edit, 'task gate (edit)');
@@ -287,9 +297,23 @@ test('606 bridge exec: PLAN denies, ACT allows via edit, VERIFY allows via verif
     out = call(bash);
     assert.equal(JSON.parse(out.stdout).decision, 'approve');
 
-    // Read-class: ungated by design — allow with NO gate evaluation.
+    // Read-class: ungated by design - allow with NO gate evaluation.
     before = decisionLines(dir).length;
     out = call({ tool: 'read', input: { file_path: path.join(dir, 'x') } });
+    assert.equal(JSON.parse(out.stdout).decision, 'approve');
+    assert.equal(decisionLines(dir).length, before);
+
+    // Host-class tools outside edit+exec: ungated allow, no gate record.
+    for (const tool of ['question', 'subagent', 'todowrite', 'skill',
+      'webfetch']) {
+      before = decisionLines(dir).length;
+      out = call({ tool, input: {} });
+      assert.equal(JSON.parse(out.stdout).decision, 'approve', tool);
+      assert.equal(decisionLines(dir).length, before, tool);
+    }
+    // Action wins over a subtype/label tool field (subagent target name).
+    before = decisionLines(dir).length;
+    out = call({ action: 'subagent', tool: 'explore', input: {} });
     assert.equal(JSON.parse(out.stdout).decision, 'approve');
     assert.equal(decisionLines(dir).length, before);
 

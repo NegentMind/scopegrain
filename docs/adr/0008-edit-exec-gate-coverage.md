@@ -50,8 +50,12 @@ evidencie.
   desde ahora como evaluación edit+exec donde está cableado (la ausencia
   del campo sigue cayendo al posture histórico edit-class para copias
   fijadas). `full` no es ninguna afirmación de sandbox.
-- Las lecturas quedan fuera de cobertura por diseño. Red, herramientas
-  MCP y acciones de UI quedan fuera incluso con edit+exec. El posture de
+- Las lecturas quedan fuera de cobertura por diseño. Las herramientas
+  host conocidas fuera de edit+exec (`question`, `subagent`, `task`, todo,
+  `skill`, `webfetch`, `websearch`, etc.) forman la clase `host` sin
+  acciones de gate: no se reenvían ni se bloquean (tarea 5f3c88fa); solo
+  los nombres desconocidos fallan cerrados. Red, herramientas MCP y
+  acciones de UI quedan fuera incluso con edit+exec. El posture de
   permisos propio del host sigue aplicando siempre; un allow del gate
   nunca lo debilita.
 - Los equivalentes de SessionStart son solo-contexto (paquete de contexto
@@ -81,17 +85,17 @@ evidencie.
 
 ## Evidencia
 
-- `src/core/hooks-policy.mjs` — `classifyHookTool`, `HOOK_GATE_ACTIONS`,
-  declaraciones por host de `runtimeHookSurface` con límites de
-  degradación.
+- `src/core/hooks-policy.mjs` - `classifyHookTool` (edit/exec/read/host/other),
+  `HOOK_GATE_ACTIONS`, declaraciones por host de `runtimeHookSurface` con
+  límites de degradación.
 - `src/hosts/gate-proposal.mjs` — propuesta exec de Claude vía bridge,
   hook SessionStart de contexto, notas por host; `gateProposal` lleva
   `hookRuntime`/`coverage`/`degradation`.
-- `templates/hosts/gate-bridge.mjs` — ruteo edit/exec/read, evaluación
+- `templates/hosts/gate-bridge.mjs` - ruteo edit/exec/read/host, evaluación
   dual edit+verify de exec, protocolo exit-2 de Claude, deadline
   compartido.
-- `templates/hosts/opencode-gate-plugin.js` — reenvío de exec siempre
-  activo.
+- `templates/hosts/opencode-gate-plugin.js` - reenvío de edit/exec siempre
+  activo; read/host no se reenvían (tarea 5f3c88fa).
 - `policy/workflow.json` — declaración `execution.hookRuntime`;
   `policy/operation-limits.json` — `gateCoverage: "full"`.
 - `tests/host-runtime-hooks-606.test.mjs` — declaraciones por host,
