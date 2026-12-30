@@ -2259,19 +2259,66 @@ function stageUpdate(abs, content) {
 
 // Two-phase apply: stage every new-content temp, re-verify the CAS on
 // ALL targets so no rename happens while any source drifted, rename all,
-// then post-verify each target's bytes. Failures surface as throws or a
-// short updated count - the caller turns either into an unconfirmed op.
+// then post-verify each target's bytes. If a rename fails after earlier
+// targets were already renamed (EPERM/EBUSY/EIO, task bb9345a6/R-01), the
+// applied targets are restored from the verified pre-images before the
+// failure is surfaced, so an owned source+sidecar pair is never left
+// split; the caller still turns the throw into an unconfirmed op.
 function applyUpdates(loc, changes) {
   const staged = [];
   try {
     for (const change of changes) {
       const abs = absolute(loc, change.file.rel);
-      staged.push({ abs, tmp: stageUpdate(abs, change.file.content), change });
+      staged.push({
+        abs, tmp: stageUpdate(abs, change.file.content), change,
+        preimage: null, renamed: false,
+      });
     }
-    for (const item of staged) readCasSource(loc, item.change);
-    for (const item of staged) {
-      renameInsideVerified(rootFor(loc, item.change.file.rel), item.tmp, item.abs);
-      item.tmp = null;
+    for (const item of staged) item.preimage = readCasSource(loc, item.change);
+    for (let index = 0; index < staged.length; index += 1) {
+      const item = staged[index];
+      try {
+        renameInsideVerified(rootFor(loc, item.change.file.rel), item.tmp, item.abs);
+        item.tmp = null;
+        item.renamed = true;
+      } catch (renameError) {
+        const rollbackFailures = [];
+        for (let back = index - 1; back >= 0; back -= 1) {
+          const done = staged[back];
+          if (!done.renamed) continue;
+          let restoreTmp = null;
+          try {
+            // Cooperative rollback: only restore a target that still holds
+            // the bytes this operation renamed in. Foreign bytes written in
+            // the window are never clobbered; they become a reconciliation
+            // failure instead.
+            const current = readFileLimited(done.abs,
+              loadLimits().maxDocumentBytes);
+            if (current.exceeded
+                || !current.content.equals(done.change.file.content)) {
+              rollbackFailures.push(`${done.change.file.rel}: `
+                + 'target changed after rename; refusing to overwrite foreign bytes');
+              continue;
+            }
+            restoreTmp = stageUpdate(done.abs, done.preimage);
+            renameInsideVerified(rootFor(loc, done.change.file.rel),
+              restoreTmp, done.abs);
+            restoreTmp = null;
+            done.renamed = false;
+          } catch (restoreError) {
+            if (restoreTmp) removeIfExists(restoreTmp);
+            rollbackFailures.push(`${done.change.file.rel}: `
+              + `${restoreError?.code ?? restoreError?.message ?? restoreError}`);
+          }
+        }
+        if (rollbackFailures.length > 0) {
+          throw err('WRITE_FAILED',
+            `update rename failed (${renameError?.code ?? renameError?.message ?? renameError}) `
+            + `and rollback could not restore ${rollbackFailures.join('; ')}; `
+            + 'reconcile the targets from the pre-image snapshots during recovery');
+        }
+        throw renameError;
+      }
     }
     let updated = 0;
     for (const item of staged) {

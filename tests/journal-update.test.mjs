@@ -23,6 +23,7 @@ import {
   validateUpdateChange,
 } from '../src/core/record-history.mjs';
 import { createOwnedSpecificationStore } from '../src/core/owned-specifications.mjs';
+import { createOwnedTaskStore } from '../src/core/transition.mjs';
 import { VALID_ANSWERS, cleanup, enrollVantaDBFixture, makeTempDir, trySymlink, writeFile, writeJson }
   from './helpers.mjs';
 
@@ -427,7 +428,7 @@ test('apply-phase failure preserves the unconfirmed receipt and leaves sources u
   } finally { fs.openSync = open; cleanup(f.dir); }
 });
 
-test('partial multi-record application stays unconfirmed and abandon never restores pre-image', () => {
+test('partial multi-record application rolls back applied renames and stays recoverable', () => {
   const f = fixture();
   const rename = fs.renameSync;
   try {
@@ -452,16 +453,129 @@ test('partial multi-record application stays unconfirmed and abandon never resto
     fs.renameSync = rename;
     assert.equal(result.status, 'unconfirmed');
     assert.equal(result.journalState, 'prepared');
-    assert.equal(fs.readFileSync(path.join(f.dir, 'records/one'), 'utf8'), 'one-v1');
+    // R-01 rollback: the first applied rename is restored from its verified
+    // pre-image, so no target is left split from its pair.
+    assert.equal(fs.readFileSync(path.join(f.dir, 'records/one'), 'utf8'), 'one-v0');
     assert.equal(fs.readFileSync(path.join(f.dir, 'records/two'), 'utf8'), 'two-v0');
     const done = recoverJournalOperation(f.bound, result.operationId,
       recoverOptions(f.bound, result.operationId, 'abandon-prepared'));
     assert.equal(done.state, 'abandoned');
-    // Abandon never restores the pre-image: the applied rename stays applied.
+    assert.equal(fs.readFileSync(path.join(f.dir, 'records/one'), 'utf8'), 'one-v0');
+    assert.equal(fs.readFileSync(path.join(f.dir, 'records/two'), 'utf8'), 'two-v0');
+    const preimage = path.join(f.journal, 'snapshots', `${SHA('one-v0')}.blob`);
+    assert.deepEqual(fs.readFileSync(preimage), Buffer.from('one-v0'));
+    // The store is writable again after recovery (no split left behind).
+    const next = applyJournaledRecordUpdate(f.bound, () => [
+      updateChange([f.a], 'records/one', 'one-v1', 'one-v0', 0, 'one'),
+      updateChange([f.a], 'records/two', 'two-v1', 'two-v0', 0, 'two'),
+    ]);
+    assert.equal(next.status, 'committed');
+    assert.equal(fs.readFileSync(path.join(f.dir, 'records/one'), 'utf8'), 'one-v1');
+    assert.equal(fs.readFileSync(path.join(f.dir, 'records/two'), 'utf8'), 'two-v1');
+  } finally { fs.renameSync = rename; cleanup(f.dir); }
+});
+
+test('rollback failure reports WRITE_FAILED, keeps pre-image evidence and leaves no temp', () => {
+  const f = fixture();
+  const rename = fs.renameSync;
+  try {
+    writeFile(f.dir, 'records/one', 'one-v0');
+    writeFile(f.dir, 'records/two', 'two-v0');
+    let renames = 0;
+    fs.renameSync = function (from, to, ...args) {
+      if (String(from).includes('.upd-')) {
+        renames += 1;
+        // 2nd: apply rename for records/two; 3rd: rollback restore rename
+        // for records/one. Both fail, so rollback cannot complete.
+        if (renames === 2 || renames === 3) {
+          const error = new Error('fixture rename failure');
+          error.code = 'EIO';
+          throw error;
+        }
+      }
+      return rename.call(this, from, to, ...args);
+    };
+    const result = applyJournaledRecordUpdate(f.bound, () => [
+      updateChange([f.a], 'records/one', 'one-v1', 'one-v0', 0, 'one'),
+      updateChange([f.a], 'records/two', 'two-v1', 'two-v0', 0, 'two'),
+    ]);
+    fs.renameSync = rename;
+    assert.equal(result.status, 'unconfirmed');
+    assert.equal(result.journalState, 'prepared');
+    assert.equal(result.cause.code, 'WRITE_FAILED');
+    // The first target kept the applied rename (restore failed); the second
+    // was never renamed. The pre-image snapshot remains as manual evidence.
     assert.equal(fs.readFileSync(path.join(f.dir, 'records/one'), 'utf8'), 'one-v1');
     assert.equal(fs.readFileSync(path.join(f.dir, 'records/two'), 'utf8'), 'two-v0');
     const preimage = path.join(f.journal, 'snapshots', `${SHA('one-v0')}.blob`);
     assert.deepEqual(fs.readFileSync(preimage), Buffer.from('one-v0'));
+    // No staged *.upd-*.tmp file survives the failed apply or rollback.
+    const leftovers = fs.readdirSync(path.join(f.dir, 'records'))
+      .filter((name) => name.includes('.upd-'));
+    assert.deepEqual(leftovers, []);
+    // The journal refuses new writes until explicit recovery.
+    assert.throws(() => applyJournaledRecordUpdate(f.bound, () => [
+      updateChange([f.a], 'records/two', 'two-v1', 'two-v0', 0, 'two')]),
+      (e) => e.code === 'JOURNAL_RECOVERY_REQUIRED');
+    const done = recoverJournalOperation(f.bound, result.operationId,
+      recoverOptions(f.bound, result.operationId, 'abandon-prepared'));
+    assert.equal(done.state, 'abandoned');
+  } finally { fs.renameSync = rename; cleanup(f.dir); }
+});
+
+test('owned task transition rolls back source+sidecar on second rename failure (R-01)', () => {
+  const f = fixture();
+  const rename = fs.renameSync;
+  try {
+    const store = createOwnedTaskStore(f.ctx, { areaIds: [f.a, f.b] });
+    const created = store.create({
+      areaIds: [f.a, f.b],
+      task: {
+        title: 'Owned rollback', contract: 'deliver', authorContext: 'auth',
+        scope: ['src/x'], createKey: 'k-r01',
+      },
+    });
+    const sourcePath = path.join(f.dir, ...created.sourceRel.split('/'));
+    const sidecarPath = path.join(f.dir, ...created.ownershipRel.split('/'));
+    const sourceBefore = fs.readFileSync(sourcePath);
+    const sidecarBefore = fs.readFileSync(sidecarPath);
+    let renames = 0;
+    fs.renameSync = function (from, to, ...args) {
+      if (String(from).includes('.upd-')) {
+        renames += 1;
+        if (renames === 2) {
+          const error = new Error('fixture second rename failure');
+          error.code = 'EIO';
+          throw error;
+        }
+      }
+      return rename.call(this, from, to, ...args);
+    };
+    const transitioned = store.transition({
+      areaIds: [f.a, f.b],
+      transition: { id: created.record.id, to: 'ACT', expectedRevision: 0 },
+    });
+    fs.renameSync = rename;
+    assert.equal(transitioned.updateConfirmed, false);
+    assert.equal(transitioned.journal.status, 'unconfirmed');
+    // Owned pair: both files are back to the committed pre-images, so no
+    // source-new/sidecar-old split wedges the ownership proof.
+    assert.deepEqual(fs.readFileSync(sourcePath), sourceBefore);
+    assert.deepEqual(fs.readFileSync(sidecarPath), sidecarBefore);
+    const done = recoverJournalOperation(f.bound,
+      transitioned.journal.operationId,
+      recoverOptions(f.bound, transitioned.journal.operationId,
+        'abandon-prepared'));
+    assert.equal(done.state, 'abandoned');
+    const proof = store.get(created.record.id);
+    assert.equal(proof.record.revision, 0);
+    assert.equal(proof.record.state, 'PLAN');
+    const applied = store.transition({
+      areaIds: [f.a, f.b],
+      transition: { id: created.record.id, to: 'ACT', expectedRevision: 0 },
+    });
+    assert.equal(applied.updateConfirmed, true);
+    assert.equal(applied.record.state, 'ACT');
   } finally { fs.renameSync = rename; cleanup(f.dir); }
 });
 

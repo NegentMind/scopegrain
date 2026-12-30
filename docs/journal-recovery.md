@@ -61,7 +61,16 @@ del renombrado atomico temporal+rename. Un `previousHash` que no coincide,
 una fuente ausente o un destino no regular es un conflicto cerrado
 (`JOURNAL_SOURCE_CONFLICT`) sin estado de journal reservado; un fallo en la
 fase de aplicacion conserva el recibo incierto `unconfirmed`/`prepared`
-igual que en las creaciones.
+igual que en las creaciones. Si el fallo ocurre al renombrar un objetivo
+despues de haber renombrado otros (tarea `bb9345a6`, R-01), los ya
+renombrados se restauran desde su preimagen verificada antes de propagar
+el error, de modo que un par origen+sidecar no queda partido; la
+restauracion es cooperativa: si el objetivo ya no contiene los bytes
+aplicados no se sobrescriben bytes ajenos y se registra el fallo de
+reconciliacion. Si la restauracion tampoco se completa, se informa
+`WRITE_FAILED` y el estado queda fail-closed. Un kill/crash no capturable
+entre renames se resuelve con las preimagenes en `snapshots/` como
+restauracion manual revisada.
 
 La recuperacion es identica: `finalize-committed` exige el marcador de
 commit; `abandon-prepared` conserva un resultado no confirmado y nunca

@@ -65,7 +65,15 @@ the temporary+rename atomic rename. A `previousHash` mismatch, an absent
 source or a non-regular destination is a closed conflict
 (`JOURNAL_SOURCE_CONFLICT`) with no reserved journal state; a failure in
 the apply phase keeps the uncertain `unconfirmed`/`prepared` receipt just
-like creations.
+like creations. If a failure happens while renaming a target after other
+targets were already renamed (task `bb9345a6`, R-01), the already-renamed
+targets are restored from their verified pre-image before the error is
+propagated, so a source+sidecar pair is never left split; the restore is
+cooperative: if the target no longer holds the applied bytes, foreign
+bytes are not overwritten and the reconciliation failure is recorded. If
+the restore itself cannot complete, `WRITE_FAILED` is reported and the
+state fails closed. An uncatchable kill/crash between renames is resolved
+from the pre-images under `snapshots/` as a reviewed manual restore.
 
 Recovery is identical: `finalize-committed` requires the commit marker;
 `abandon-prepared` keeps an unconfirmed result and never restores the
