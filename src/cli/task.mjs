@@ -207,10 +207,11 @@ export async function cmdTask(sub, positional, flags, io) {
       result.tasks = result.tasks.filter(
         (t) => t.priority === flags['--priority']);
     }
-    // Compact listing: summary rows (id,title,state,priority,updatedAt) by
-    // default when stdout is not a TTY or with --summary; full records on a
-    // TTY without --summary (task 97e0e148). Filters apply before slicing.
-    const summary = flags['--summary'] === true || io?.isTTY !== true;
+    // Compact listing is opt-in via --summary: summary rows
+    // (id,title,state,priority,updatedAt). Default stays full task records so
+    // existing scripts parsing revision/scope/contract keep working. Filters
+    // apply before slicing (task 97e0e148).
+    const summary = flags['--summary'] === true;
     const shape = (list) => (summary ? list.map((t) => ({
       id: t.id, title: t.title, state: t.state,
       priority: t.priority ?? null, updatedAt: t.updatedAt,

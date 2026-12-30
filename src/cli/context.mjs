@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { resolveContext } from '../core/context.mjs';
 import { decimalInt, projectFlag } from './args.mjs';
+import { mcpParityForProfile } from '../core/mcp-parity.mjs';
 
 // Session-start context packet: one bounded read assembling everything a
 // host needs at the top of a new session — project instructions pointer,
@@ -13,7 +14,7 @@ export async function cmdContext(flags) {
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
-  return assembleContextPacket(ctx, {
+  const packet = await assembleContextPacket(ctx, {
     tail: flags['--tail'] !== undefined
       ? decimalInt(flags['--tail'], '--tail') : undefined,
     timeoutMs: flags['--timeout'] !== undefined
@@ -29,4 +30,7 @@ export async function cmdContext(flags) {
     fields: flags['--fields'],
     compact: flags['--compact'] === true,
   });
+  // CLI fallback parity metadata (same contract as the MCP context tool)
+  // so a session working without MCP knows what stays CLI-only.
+  return { ...packet, mcpParity: mcpParityForProfile() };
 }

@@ -184,10 +184,11 @@ services, and does not authorize side effects.
 When the OpenCode gate plugin (`.opencode/plugins/scopegrain-gate.js`, installed
 by `host activate --host opencode --apply`) is active, edit-class and exec-class
 tool calls are evaluated by `scopegrain task gate` against the active task before
-execution. It is non-adversarial workflow control, not a sandbox: it does not
-intercept network calls, MCP tools or host UI actions; read-class tools remain
-ungated; host disablement, an outer timeout or a killed hook cannot become a
-client-side guarantee. Do not disable, bypass or forge the gate, the bridge or
+execution. Known host, MCP/plugin and UI tools (including the `scopegrain_*` prefix) are classified as host-class and left ungated;
+unknown tool names still fail closed. It is non-adversarial workflow control,
+not a sandbox: it does not intercept network calls or host UI actions;
+read-class tools remain ungated; host disablement, an outer timeout or a
+killed hook cannot become a client-side guarantee. Do not disable, bypass or forge the gate, the bridge or
 the active-task pointer. Without an active task the gate evaluates the project's
 default policy; activate a task when work is authorized.
 

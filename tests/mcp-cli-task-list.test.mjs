@@ -43,30 +43,30 @@ function seed(ctx, count = 6) {
   return made;
 }
 
-test('CLI task list is compact by default on non-TTY and keeps full records on TTY', async () => {
+test('CLI task list keeps full records by default and compacts only with --summary', async () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
     seed(ctx);
-    const compact = fakeIO();
-    assert.equal(await run(['task', 'list', '--project', dir], compact), 0);
-    const summary = lastJson(compact);
-    assert.equal(summary.summary, true);
-    assert.equal(summary.tasks.length, 6);
-    for (const row of summary.tasks) {
-      assert.deepEqual(Object.keys(row).sort(), SUMMARY_KEYS);
-    }
-    // --summary forces the same shape on a TTY.
-    const forced = fakeIO({ tty: true });
-    assert.equal(await run(
-      ['task', 'list', '--project', dir, '--summary'], forced), 0);
-    assert.deepEqual(lastJson(forced).tasks, summary.tasks);
-    // A TTY without --summary keeps full task records for humans.
-    const full = fakeIO({ tty: true });
+    // Default (non-TTY included) stays backward compatible: full records.
+    const full = fakeIO();
     assert.equal(await run(['task', 'list', '--project', dir], full), 0);
     const fullOut = lastJson(full);
     assert.equal(fullOut.summary, undefined);
     assert.equal(typeof fullOut.tasks[0].contract, 'string');
     assert.ok(fullOut.tasks[0].notes !== undefined);
+    assert.equal(typeof fullOut.tasks[0].revision, 'number');
+    assert.ok(Array.isArray(fullOut.tasks[0].scope));
+    // --summary opts into compact rows on non-TTY and TTY alike.
+    for (const io of [fakeIO(), fakeIO({ tty: true })]) {
+      assert.equal(await run(
+        ['task', 'list', '--project', dir, '--summary'], io), 0);
+      const summary = lastJson(io);
+      assert.equal(summary.summary, true);
+      assert.equal(summary.tasks.length, 6);
+      for (const row of summary.tasks) {
+        assert.deepEqual(Object.keys(row).sort(), SUMMARY_KEYS);
+      }
+    }
   } finally { cleanup(dir); }
 });
 
