@@ -4,6 +4,9 @@
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import { err, toErrorPayload } from './core/errors.mjs';
+import {
+  isModuleLoadFailure, moduleLoadError,
+} from './cli/module-diagnostics.mjs';
 import { resolveContext } from './core/context.mjs';
 import { detectProjectRoot } from './core/paths.mjs';
 import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, helpResult, familyHelpResult,
@@ -15,7 +18,14 @@ import { projectFlag, readInputFile, requireFlag, warnInputOutsideProject,
 // module it actually dispatches to. Every call site is `await cmdX(...)`, so
 // the wrappers are transparent. Dynamic import() is cached by the runtime, so
 // sharing a module across its exports costs nothing after the first load.
-const lazyCmd = (spec, name) => async (...args) => (await import(spec))[name](...args);
+async function importCliModule(spec) {
+  try {
+    return await import(spec);
+  } catch (error) {
+    throw moduleLoadError(error, { spec, baseUrl: import.meta.url });
+  }
+}
+const lazyCmd = (spec, name) => async (...args) => (await importCliModule(spec))[name](...args);
 const cmdInit = lazyCmd('./cli/init.mjs', 'cmdInit');
 const cmdTask = lazyCmd('./cli/task.mjs', 'cmdTask');
 const cmdCatalog = lazyCmd('./cli/catalog.mjs', 'cmdCatalog');
@@ -440,7 +450,7 @@ export async function run(argv, io) {
       // loaded on this path so inspect/init stay independent of it. With
       // --project the alias set comes from the workspace snapshot.
       const { loadCatalog, loadWorkspaceCatalog } =
-        await import('./core/catalog.mjs');
+        await importCliModule('./core/catalog.mjs');
       // A detected ancestor project also binds the workspace snapshot;
       // a broken detected config falls back to the installation
       // catalog and the real error surfaces at context resolution.
@@ -518,7 +528,7 @@ export async function run(argv, io) {
       if (flags['--save'] === true) {
         // Persistence reuses the existing repin machinery: preview by
         // default, --apply writes config.discovery + discovery.json.
-        const { repinDiscovery } = await import('./core/bootstrap.mjs');
+        const { repinDiscovery } = await importCliModule('./core/bootstrap.mjs');
         result = repinDiscovery({
           projectRoot: project,
           configRel: flags['--config'],
@@ -531,7 +541,7 @@ export async function run(argv, io) {
         if (flags['--config'] !== undefined) {
           throw err('INVALID_ARGS', '--config requires --save for inspect');
         }
-        result = (await import('./discovery/inspect.mjs'))
+        result = (await importCliModule('./discovery/inspect.mjs'))
           .inspectProject(project);
       }
     } else if (cmdKey === 'init') {
@@ -543,16 +553,16 @@ export async function run(argv, io) {
       });
       if (flags['--programmed'] === true) {
         const { runDoctorProgrammed } =
-          await import('./cli/programmed.mjs');
+          await importCliModule('./cli/programmed.mjs');
         result = await runDoctorProgrammed(doctorCtx, io);
       } else {
-        const { runDoctor } = await import('./core/doctor.mjs');
+        const { runDoctor } = await importCliModule('./core/doctor.mjs');
         const { withBackupDoctorCheck } =
-          await import('./cli/backup-crypto.mjs');
+          await importCliModule('./cli/backup-crypto.mjs');
         result = withBackupDoctorCheck(runDoctor(doctorCtx), doctorCtx);
       }
     } else if (cmdKey === 'mcp') {
-      const { startMCPServer } = await import('./mcp/server.mjs');
+      const { startMCPServer } = await importCliModule('./mcp/server.mjs');
       await startMCPServer({
         project: projectFlag(flags),
         config: flags['--config'],
@@ -631,7 +641,7 @@ export async function run(argv, io) {
     } else if (cmdKey.startsWith('rule ')) {
       result = await cmdRule(cmdKey.slice(5), rest, flags, io);
     } else if (cmdKey === 'eval replay') {
-      const { replayEval } = await import('./core/eval-replay.mjs');
+      const { replayEval } = await importCliModule('./core/eval-replay.mjs');
       const ctx = resolveContext({
         project: projectFlag(flags), config: flags['--config'],
       });
@@ -688,14 +698,19 @@ export async function run(argv, io) {
     return Number.isInteger(io.exitCode) ? io.exitCode : 0;
   } catch (e) {
 
-    const payload = toErrorPayload(e);
-    if (e.conflicts) payload.conflicts = e.conflicts;
+    // A module that failed to load (for example a concurrent edit leaves
+    // a syntax error in a command dependency) arrives here as a raw Node
+    // error. Convert it into a safe, actionable envelope naming the module
+    // instead of the opaque `internal error`, preserving fail-closed exit 1.
+    const failure = isModuleLoadFailure(e) ? moduleLoadError(e) : e;
+    const payload = toErrorPayload(failure);
+    if (failure.conflicts) payload.conflicts = failure.conflicts;
     io.stderr(JSON.stringify({ error: payload }, null, 2));
     // Usage errors exit 2 (the common CLI convention); every other
     // failure keeps exit 1. task gate's documented contract reserves
     // 2 for deny on the success path — a usage-error 2 is equally
     // fail-closed for a host hook.
-    return e && e.code === 'INVALID_ARGS' ? 2 : 1;
+    return failure && failure.code === 'INVALID_ARGS' ? 2 : 1;
   } finally {
     if (typeof io.close === 'function') io.close();
   }

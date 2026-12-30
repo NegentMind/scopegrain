@@ -616,8 +616,11 @@ export function validateTaskShape(task, label = 'task', options = {}) {
     throw err('TASK_MALFORMED', `${label}.scope must be an array of strings`);
   }
   for (const s of task.scope) {
-    // Stored scope must already be canonical and safe.
-    if (assertDestination(s, `${label}.scope`) !== s) {
+    // Stored scope must already be canonical and safe. The task gate may
+    // explicitly authorize edits under the OpenCode host root '.opencode',
+    // so that one reserved prefix is admitted in task scope (everything
+    // else stays rejected).
+    if (assertDestination(s, `${label}.scope`, { allowOpencode: true }) !== s) {
       throw err('TASK_MALFORMED', `${label}.scope entry is not canonical: ${s}`);
     }
   }
@@ -1098,7 +1101,8 @@ export function normalizeTaskInput(ctx, input) {
     throw err('INVALID_VALUE', 'scope must be an array of relative paths');
   }
   const cleanScope = [...new Set(
-    scope.map((s, i) => assertDestination(s, `scope[${i}]`)))];
+    scope.map((s, i) => assertDestination(s, `scope[${i}]`,
+      { allowOpencode: true })))];
   for (const s of cleanScope) {
     resolveInside(ctx.projectRoot, s, 'scope');
   }
@@ -1219,7 +1223,7 @@ export function normalizeTaskInput(ctx, input) {
   }
   for (const s of cleanScope) {
     const ok = spec.data.scope.some((sp) =>
-      isSameOrAncestor(sp, s, { caseSensitive: true }));
+      isSameOrAncestor(sp, s, { caseSensitive: true, allowOpencode: true }));
     if (!ok) {
       throw err('METHODOLOGY_REQUIRED',
         `scope '${s}' is not contained in spec scope`);

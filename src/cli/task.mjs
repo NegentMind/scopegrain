@@ -39,8 +39,14 @@ function gatePathCheck(ctx, task, rawPath) {
         reason: `path '${rel}' cannot be in scope: the task declares no writable scope`,
       };
     }
+    // The bounded allowOpencode opt-in lets a task that explicitly declares
+    // scope '.opencode' (or a subtree) authorize edits under the OpenCode
+    // host root. Every other reserved prefix and every uncovered path stay
+    // rejected; traversal, containment and symlink checks already ran
+    // through toCanonicalRelative/resolveInside above.
     const inScope = scope.some(
-      (s) => isSameOrAncestor(s, rel, { caseSensitive: true }));
+      (s) => isSameOrAncestor(s, rel,
+        { caseSensitive: true, allowOpencode: true }));
     return {
       path: rel, inScope,
       reason: inScope

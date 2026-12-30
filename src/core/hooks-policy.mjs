@@ -331,10 +331,20 @@ export function classifyHookTool(toolName) {
   // Known host tools outside edit/exec coverage (workflow interaction,
   // subagents, skills, todo lists, network/UI fetch): ungated by design,
   // never mistaken for read-class but equally outside the gate's contract.
-  // Unknown names still fall to 'other' and fail closed.
   const hostTools = [
     'question', 'subagent', 'task', 'todowrite', 'todoread', 'skill',
     'webfetch', 'websearch', 'list', 'lsp', 'ast_grep', 'fetch',
+    'codesearch',
+  ];
+  // Explicit MCP/plugin tool prefixes (operator-configured integrations
+  // observed in OpenCode workspaces: scopegrain MCP, codegraph, playwright,
+  // chrome-devtools, vantadb, graphify). They are host-class and ungated by
+  // design, like the known host tools above. Only exact known prefixes are
+  // listed — never a generic wildcard such as `mcp_` — so any unknown or
+  // arbitrary name still falls to 'other' and fails closed.
+  const hostToolPrefixes = [
+    'scopegrain_', 'codegraph_', 'playwright_', 'chrome_devtools_',
+    'vantadb_', 'graphify_',
   ];
   const tool = String(toolName ?? '').toLowerCase().trim();
   if (tool === '') return 'other';
@@ -342,6 +352,9 @@ export function classifyHookTool(toolName) {
   if (execTools.includes(tool)) return 'exec';
   if (readTools.includes(tool)) return 'read';
   if (hostTools.includes(tool)) return 'host';
+  if (hostToolPrefixes.some((prefix) => tool.startsWith(prefix))) {
+    return 'host';
+  }
   return 'other';
 }
 

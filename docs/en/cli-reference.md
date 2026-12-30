@@ -267,6 +267,16 @@ opt-in the envelope stays stable and public; with it, it becomes a
 diagnostic aid. It is not a parser option: it is an environment
 variable and does not change the exit code.
 
+A CLI module or command load failure (for example a transient
+`SyntaxError` in a dependency during a concurrent edit) is reported as
+`code: "INTERNAL"` with a safe, actionable message: `module load
+failed: <relative module> (<type>: <short detail>); the Scopegrain CLI
+could not load this module - fix the installation, then run
+\`scopegrain doctor\` or restart the host`. It carries no absolute paths
+or stack. The generated gate bridge propagates that detail as `gate
+exited 1: ...` and stays fail-closed (deny/block), distinguishable from
+a normal denial.
+
 ## Lifecycle
 
 Internal detail of each `prepare`/`apply`: `../lifecycle.md`

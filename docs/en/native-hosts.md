@@ -644,6 +644,21 @@ generated native proposals into project-local host destinations:
   duplicated destinations collide into `conflict` — selection is required
   in practice. For the provisional host, `format` is `'provisional'` and
   nothing is auto-applied.
+- `--entry PATTERN[,PATTERN...]` (API: `select` or `only`) is an explicit
+  curation selector for both preview and `--apply`: each glob pattern (`*`
+  within one segment, `**` across segments, `?` one character) is matched
+  case-insensitively against each activation entry's `kind`, `id`,
+  `kind/id`, `destination` and `source`; a leading `!` excludes. Positive
+  patterns select only matching entries; with exclusions alone the whole
+  host plan starts selected and the excluded entries are removed. The
+  selection applies after `--surface`/`--gate-only` and before
+  classification or writes: non-selected entries are reported in `omitted`
+  next to `selection {patterns, selected, omitted}`, are never written and
+  leave their existing destinations (identical or divergent) untouched. An
+  empty selection, a selection matching nothing, or a positive pattern
+  matching no entry fails with `INVALID_ARGS`. Without `--entry` behavior
+  is unchanged; over the selected set `PLAN_CONFLICT` and the
+  create-only/noop policy are preserved.
 - Proposal bytes are re-derived from catalog and policy at call time; a
   hand-edited proposal file never propagates into a destination.
 - Every generated artifact carries a provenance stamp: frontmatter

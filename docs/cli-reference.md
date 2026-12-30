@@ -275,6 +275,16 @@ el envelope es estable y publico; con el, sirve para diagnosticar. El
 flag no es una opcion del parser: es una variable de entorno y no cambia
 el codigo de salida.
 
+Un fallo al cargar un modulo o comando del CLI (por ejemplo un
+`SyntaxError` transitorio en una dependencia durante una edicion
+concurrente) se reporta con `code: "INTERNAL"` y un mensaje seguro y
+accionable: `module load failed: <modulo relativo> (<tipo>: <detalle
+corto>); the Scopegrain CLI could not load this module - fix the
+installation, then run \`scopegrain doctor\` or restart the host`. No
+incluye rutas absolutas ni stack. El bridge generado del gate propaga
+ese detalle como `gate exited 1: ...` y sigue fallando cerrado
+(deny/block), distinguible de una denegacion normal.
+
 ## Ciclo de vida
 
 Detalle interno de cada `prepare`/`apply`: `docs/lifecycle.md`

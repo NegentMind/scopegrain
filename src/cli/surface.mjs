@@ -749,7 +749,7 @@ export const COMMAND_SPECS = {
       + '— evidence-only risk classification of a unified diff',
   },
   'host activate': {
-    flags: ['--project', '--config', '--host', '--surface', '--gate-only', '--apply'], pos: 0,
+    flags: ['--project', '--config', '--host', '--surface', '--gate-only', '--entry', '--apply'], pos: 0,
     usage: 'host activate --project PATH --host NAME [--surface X] [--gate-only] [--apply]',
   },
   'host manifest': {
@@ -1177,6 +1177,9 @@ const FLAG_HELP = {
 };
 
 const VERB_FLAG_HELP = {
+  'host activate': {
+    '--entry': 'comma-separated curation selector globs over kind, id, kind/id, destination and source; a leading ! excludes (non-selected entries are omitted and never written)',
+  },
   'task list': {
     '--summary': 'force summary rows {id,title,state,priority,updatedAt}; non-TTY defaults to summary',
     '--state': 'filter by task state (PLAN|ACT|VERIFY|COLLATERAL|RESEARCH|EVALUATE|REVIEW|ACCEPT|CLOSE|STALL|ABANDON)',

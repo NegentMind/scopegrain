@@ -149,12 +149,30 @@ export function toCanonicalRelative(input, label = 'path') {
   return segments.join('/');
 }
 
+// Reserved-prefix guard shared by assertDestination and isSameOrAncestor.
+// The bounded `allowOpencode` opt-in admits ONLY the exact canonical
+// lowercase first segment '.opencode' (the documented OpenCode host root)
+// so an explicitly scoped task-gate edit can be authorized there. Every
+// other reserved prefix (.git, node_modules, legacy) and every caller
+// without the explicit opt-in stay fully closed.
+function hitsReservedPrefix(rel, options = null) {
+  const firstSegment = rel.split('/')[0];
+  const first = portableKey(firstSegment);
+  if (!RESERVED_PREFIXES.has(first)) return null;
+  if (options?.allowOpencode === true && first === '.opencode'
+      && firstSegment === '.opencode') return null;
+  return first;
+}
+
 // Relative destination validation including reserved prefixes (compared
-// case-insensitively). Used for config, the seven artifact paths and scope.
-export function assertDestination(input, label = 'destination') {
+// case-insensitively). Used for config, the seven artifact paths, scope,
+// and general writes; the default rejects every reserved prefix including
+// '.opencode'. Task-scope fields and the path-aware task gate pass the
+// explicit {allowOpencode:true} opt-in described above.
+export function assertDestination(input, label = 'destination', options = null) {
   const rel = toCanonicalRelative(input, label);
-  const first = portableKey(rel.split('/')[0]);
-  if (RESERVED_PREFIXES.has(first)) {
+  const first = hitsReservedPrefix(rel, options);
+  if (first !== null) {
     throw err('RESERVED_PATH', `${label} may not target reserved prefix '${first}': ${input}`);
   }
   return rel;
@@ -164,11 +182,14 @@ export function assertDestination(input, label = 'destination') {
 // {caseSensitive:true} compares exact spelling — required for scope
 // authorization where src must not authorize SRC on case-distinguishing
 // filesystems. Default stays false for existing config-path consumers.
+// {allowOpencode:true} forwards the bounded reserved-prefix opt-in to the
+// canonical path checks; it is never enabled by default.
 export function isSameOrAncestor(ancestor, child,
-    { caseSensitive = false } = {}) {
+    { caseSensitive = false, allowOpencode = false } = {}) {
   if (caseSensitive) {
-    const a = assertDestination(ancestor, 'ancestor');
-    const c = assertDestination(child, 'child');
+    const options = allowOpencode ? { allowOpencode: true } : null;
+    const a = assertDestination(ancestor, 'ancestor', options);
+    const c = assertDestination(child, 'child', options);
     return c === a || c.startsWith(a + '/');
   }
   // Canonicalize both sides before comparing: a direct call with

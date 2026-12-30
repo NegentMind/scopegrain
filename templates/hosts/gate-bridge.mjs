@@ -58,6 +58,25 @@ function clip(value, max = 500) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+// Failure detail reaches host output. Keep the first useful line, strip
+// stack frames and machine-local paths, and redact obvious secret
+// assignments so a broken CLI crash cannot dump a full stack to the host.
+function sanitizeFailure(value, max = 400) {
+  const raw = String(value ?? '')
+    .replace(/\u001b\[[0-9;]*m/g, '')
+    .replace(/\r\n?/g, '\n');
+  const line = raw.split('\n').map((s) => s.trim())
+    .find((s) => s !== '' && !/^at\s/.test(s)) ?? '';
+  const text = line
+    .replace(/[A-Za-z]:[\\/][^\s'"]+/g,
+      (p) => p.split(/[\\/]/).pop() || '<path>')
+    .replace(/(?<![\w.~-])\/(?:[\w.-]+\/)+[\w.-]+/g,
+      (p) => p.split('/').pop() || '<path>')
+    .replace(/\b(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi,
+      '$1=<redacted>');
+  return clip(text || 'no diagnostic output', max);
+}
+
 function parseJson(text) {
   try {
     return JSON.parse(text);
@@ -262,14 +281,36 @@ function detail(child) {
     return clip(`decision=${payload.decision}; state=${payload.check.state}; `
       + `action=${payload.check.action}; permitted=${permitted}${pathNote}${note}`);
   }
-  const message = payload?.reason
+  const structured = payload?.reason
     ?? payload?.error?.message
     ?? payload?.message
-    ?? payload?.check?.reason
-    ?? child.stderr
-    ?? child.stdout
-    ?? 'no diagnostic output';
+    ?? payload?.check?.reason;
+  const raw = child.stderr || child.stdout || '';
+  const message = structured
+    ?? (raw !== '' ? sanitizeFailure(raw) : 'no diagnostic output');
   return clip(`${message}${note ? `; ${note.slice(2)}` : ''}`);
+}
+
+// A non-zero `task gate` error (exit 1 / no status) must carry the structured
+// error code and message when the CLI produced one, or a sanitized first
+// line of stderr/stdout when it crashed before the envelope. Decisions are
+// untouched: the caller still maps every error to a fail-closed denial.
+function failureDetail(child) {
+  const payload = childPayload(child);
+  const error = payload?.error;
+  if (error && typeof error === 'object' && !Array.isArray(error)) {
+    const code = typeof error.code === 'string'
+      && /^[A-Z][A-Z0-9_]*$/.test(error.code) ? error.code : '';
+    const message = typeof error.message === 'string' ? error.message : '';
+    if (message !== '') {
+      const combined = code !== '' && !message.startsWith(`${code}:`)
+        ? `${code}: ${message}` : message;
+      return sanitizeFailure(combined, 380);
+    }
+    if (code !== '') return code;
+  }
+  const raw = (child.stderr || child.stdout || '').trim();
+  return raw === '' ? 'no diagnostic output' : sanitizeFailure(raw, 380);
 }
 
 function evaluate(action, editPath, host, timeoutMs = TIMEOUT_MS) {
@@ -287,7 +328,10 @@ function evaluate(action, editPath, host, timeoutMs = TIMEOUT_MS) {
     windowsHide: true,
   });
   if (child.error) {
-    return { kind: 'error', reason: `gate execution failed: ${clip(child.error.message)}` };
+    return {
+      kind: 'error',
+      reason: `gate execution failed: ${sanitizeFailure(child.error.message, 300)}`,
+    };
   }
   // Bootstrap recovery (audit C-1/BUG-1): without an active-task pointer the
   // gate cannot evaluate scope, and a hard deny blocks even the CLI command
@@ -311,9 +355,15 @@ function evaluate(action, editPath, host, timeoutMs = TIMEOUT_MS) {
   if (child.status === 3) {
     return { kind: 'ask', reason: detail(child) };
   }
+  const failureText = failureDetail(child);
+  const loadFailure = /module load failed|ERR_MODULE_NOT_FOUND|SyntaxError|Cannot find (module|package)/i
+    .test(failureText);
+  const recovery = loadFailure && !/scopegrain doctor/i.test(failureText)
+    ? '; Scopegrain CLI could not load — run `scopegrain doctor` or restart the host after fixing the installation'
+    : '';
   return {
     kind: 'error',
-    reason: `gate exited ${child.status ?? 'without status'}: ${detail(child)}`,
+    reason: `gate exited ${child.status ?? 'without status'}: ${failureText}${recovery}`,
   };
 }
 

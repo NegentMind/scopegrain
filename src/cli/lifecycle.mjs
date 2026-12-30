@@ -446,6 +446,7 @@ export async function cmdHost(sub, flags) {
   const { applyActivation, prepareActivation } = await import('../hosts/activation.mjs');
   const options = { host: requireFlag(flags, '--host') };
   if (Object.hasOwn(flags, '--surface')) options.surface = flags['--surface'];
+  if (Object.hasOwn(flags, '--entry')) options.select = flags['--entry'];
   if (flags['--gate-only']) options.gateOnly = true;
   const ctx = lifecycleCtx(flags);
   return flags['--apply']

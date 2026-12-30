@@ -83,6 +83,122 @@ function sharedConfigGuidance(rel) {
     ?? 'merge the generated proposal into the existing file by hand';
 }
 
+// Explicit curation selector (host activate --entry PATTERN[,PATTERN...] /
+// {select}). Allowed values are bounded so a malformed selector fails closed
+// before any catalog or filesystem work. Patterns are glob-like (`*` within
+// one path segment, `**` across segments, `?` one non-separator char), matched
+// case-insensitively against an entry's kind, id, `kind/id`, destination and
+// source. A leading `!` excludes matches. Positive patterns are an inclusion
+// list; with only exclusions the full host plan stays selected and the
+// excluded entries are removed.
+const SELECTION_MAX_PATTERNS = 64;
+const SELECTION_MAX_PATTERN_LENGTH = 256;
+
+function globToRegExp(pattern) {
+  let source = '';
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === '*') {
+      if (pattern[i + 1] === '*') {
+        source += '.*';
+        i += 1;
+      } else {
+        source += '[^/]*';
+      }
+    } else if (ch === '?') {
+      source += '[^/]';
+    } else {
+      source += ch.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+    }
+  }
+  return new RegExp(`^${source}$`, 'i');
+}
+
+function normalizeSelection(raw) {
+  const input = Array.isArray(raw) ? raw : [raw];
+  const patterns = [];
+  for (const value of input) {
+    if (typeof value !== 'string') {
+      throw err('INVALID_ARGS',
+        'activation selection must be a pattern string or an array of strings');
+    }
+    for (const piece of value.split(',')) {
+      patterns.push(piece.trim());
+    }
+  }
+  if (patterns.length === 0) {
+    throw err('INVALID_ARGS',
+      'activation selection requires at least one selector pattern');
+  }
+  if (patterns.length > SELECTION_MAX_PATTERNS) {
+    throw err('INVALID_ARGS',
+      `activation selection accepts at most ${SELECTION_MAX_PATTERNS} patterns`);
+  }
+  const compiled = patterns.map((token) => {
+    if (token === '') {
+      throw err('INVALID_ARGS',
+        'activation selection patterns must be non-empty');
+    }
+    if (token.length > SELECTION_MAX_PATTERN_LENGTH) {
+      throw err('INVALID_ARGS',
+        `activation selection pattern exceeds ${SELECTION_MAX_PATTERN_LENGTH} characters`);
+    }
+    if ([...token].some((ch) => {
+      const code = ch.codePointAt(0);
+      return code <= 0x1f || code === 0x7f;
+    })) {
+      throw err('INVALID_ARGS',
+        'activation selection pattern contains control characters');
+    }
+    const negated = token.startsWith('!');
+    const body = negated ? token.slice(1).trim() : token;
+    if (body === '') {
+      throw err('INVALID_ARGS',
+        `activation selection pattern '${token}' has no pattern after '!'`);
+    }
+    return {
+      token,
+      negated,
+      regex: globToRegExp(body.replace(/\\/g, '/').toLowerCase()),
+    };
+  });
+  return {
+    patterns,
+    positives: compiled.filter((p) => !p.negated),
+    negatives: compiled.filter((p) => p.negated),
+  };
+}
+
+function selectionCandidates(entry) {
+  const kind = String(entry.kind ?? '').toLowerCase();
+  const id = String(entry.id ?? '').toLowerCase();
+  const destination = typeof entry.destination === 'string'
+    ? entry.destination.replace(/\\/g, '/').toLowerCase() : '';
+  const source = typeof entry.source === 'string'
+    ? entry.source.replace(/\\/g, '/').toLowerCase() : '';
+  return [...new Set([kind, id, `${kind}/${id}`, destination, source]
+    .filter((value) => value !== ''))];
+}
+
+function selectionMatchesEntry(candidates, selection) {
+  const hit = (pattern) => candidates.some((c) => pattern.regex.test(c));
+  const positivelyAllowed = selection.positives.length === 0
+    || selection.positives.some(hit);
+  if (!positivelyAllowed) return false;
+  return !selection.negatives.some(hit);
+}
+
+function omittedEntryShape(entry) {
+  return {
+    kind: entry.kind ?? null,
+    id: entry.id ?? null,
+    source: entry.source ?? null,
+    destination: entry.destination ?? null,
+    ...(entry.variant !== undefined ? { variant: entry.variant } : {}),
+    reason: 'not selected by activation selector',
+  };
+}
+
 // Codex project config synthesis (task 537). Both Codex fragments target
 // the project `.codex/config.toml`: the [agents.*] declarations fragment
 // (rendered by native.mjs into integrations/native/codex/) and the
@@ -186,10 +302,11 @@ function previewActions(projectRoot, files) {
 /**
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
- *   gateOnly?: boolean}} options
+ *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
+ *   entry?: string | string[]}} options
  */
 export function buildActivation(ctx, {
-  host, surface, installRoot, gateOnly = false,
+  host, surface, installRoot, gateOnly = false, select, only, entry,
 } = {}) {
   const { projectRoot, configRel, config } = assertCtx(ctx);
   if (typeof host !== 'string' || !KNOWN_HOSTS.includes(host)) {
@@ -205,6 +322,15 @@ export function buildActivation(ctx, {
   if (typeof gateOnly !== 'boolean') {
     throw err('INVALID_ARGS', 'gateOnly must be a boolean');
   }
+  const providedSelectors = [
+    ['select', select], ['only', only], ['entry', entry],
+  ].filter(([, value]) => value !== undefined);
+  if (providedSelectors.length > 1) {
+    throw err('INVALID_ARGS',
+      'activation selection accepts only one of select, only or entry');
+  }
+  const selection = providedSelectors.length === 1
+    ? normalizeSelection(providedSelectors[0][1]) : null;
   // Workspace catalog (not install catalog): mounted bundle resources
   // materialize as native bridges too — catalogDestRel of a mounted
   // entry resolves inside <configDir>/bundles/, which is a valid
@@ -257,6 +383,50 @@ export function buildActivation(ctx, {
     throw err('INVALID_ARGS',
       `host '${host}' requires --surface `
       + `(declared surfaces: ${selectors.join(', ')})`);
+  }
+  // Explicit curation filter: runs after host/gateOnly/surface selection and
+  // before classification/writes. Entries outside the selector never reach
+  // applyable, so existing files for them are neither touched nor reported as
+  // conflicts; the plan lists them in `omitted` with the selection summary.
+  let omitted = [];
+  let selectionSummary = null;
+  if (selection) {
+    const positiveHits = new Map(
+      selection.positives.map((pattern) => [pattern, 0]));
+    const kept = [];
+    for (const e of entries) {
+      const candidates = selectionCandidates(e);
+      for (const pattern of selection.positives) {
+        if (candidates.some((c) => pattern.regex.test(c))) {
+          positiveHits.set(pattern, positiveHits.get(pattern) + 1);
+        }
+      }
+      if (selectionMatchesEntry(candidates, selection)) kept.push(e);
+      else omitted.push(e);
+    }
+    const unmatched = selection.positives.filter(
+      (pattern) => positiveHits.get(pattern) === 0);
+    if (unmatched.length > 0) {
+      throw err('INVALID_ARGS',
+        `activation selection pattern '${unmatched[0].token}' matches no `
+        + `${host} activation entry`);
+    }
+    if (kept.length === 0) {
+      throw err('INVALID_ARGS',
+        `activation selection omits every ${host} activation entry`);
+    }
+    entries = kept;
+    selectionSummary = {
+      patterns: selection.patterns,
+      selected: entries.length,
+      omitted: omitted.length,
+    };
+    omitted = omitted.map(omittedEntryShape);
+    if (omitted.length > 0) {
+      warnings.push(`activation selection omitted ${omitted.length} `
+        + `${host} plan entr${omitted.length === 1 ? 'y' : 'ies'}; those `
+        + 'destinations are left untouched');
+    }
   }
 
   // Codex whole-file synthesis (task 537): when BOTH merge fragments for
@@ -411,6 +581,9 @@ export function buildActivation(ctx, {
     // Structured form of the declared read-only omissions (policy ids the
     // workspace catalog does not mount); empty on a full mount.
     readOnlyOmitted,
+    ...(selectionSummary
+      ? { selection: selectionSummary, omitted }
+      : {}),
   };
 }
 
@@ -468,12 +641,15 @@ function conflictError(cause, host, blocked) {
 /**
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
- *   gateOnly?: boolean}} options
+ *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
+ *   entry?: string | string[]}} options
  */
 export function prepareActivation(ctx, {
-  host, surface, installRoot, gateOnly = false,
+  host, surface, installRoot, gateOnly = false, select, only, entry,
 } = {}) {
-  const plan = buildActivation(ctx, { host, surface, installRoot, gateOnly });
+  const plan = buildActivation(ctx, {
+    host, surface, installRoot, gateOnly, select, only, entry,
+  });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   const blocked = sharedConfigConflicts(planned);
   return {
@@ -486,6 +662,9 @@ export function prepareActivation(ctx, {
     files: shape(planned),
     skipped: plan.skipped,
     readOnlyOmitted: plan.readOnlyOmitted,
+    ...(plan.selection
+      ? { selection: plan.selection, omitted: plan.omitted }
+      : {}),
     warnings: blocked.length > 0
       ? [...plan.warnings, sharedConfigWarning(blocked)] : plan.warnings,
   };
@@ -499,12 +678,15 @@ export function prepareActivation(ctx, {
 /**
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
- *   gateOnly?: boolean}} options
+ *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
+ *   entry?: string | string[]}} options
  */
 export function applyActivation(ctx, {
-  host, surface, installRoot, gateOnly = false,
+  host, surface, installRoot, gateOnly = false, select, only, entry,
 } = {}) {
-  const plan = buildActivation(ctx, { host, surface, installRoot, gateOnly });
+  const plan = buildActivation(ctx, {
+    host, surface, installRoot, gateOnly, select, only, entry,
+  });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   const blocked = sharedConfigConflicts(planned);
   let result;
@@ -526,6 +708,9 @@ export function applyActivation(ctx, {
     files: shape(planned),
     skipped: plan.skipped,
     readOnlyOmitted: plan.readOnlyOmitted,
+    ...(plan.selection
+      ? { selection: plan.selection, omitted: plan.omitted }
+      : {}),
     warnings: blocked.length > 0
       ? [...plan.warnings, sharedConfigWarning(blocked)] : plan.warnings,
   };

@@ -671,6 +671,21 @@ del proyecto:
   hace que los destinos duplicados colisionen en `conflict` — la
   seleccion es obligatoria en la practica. Para el host provisional,
   `format` es `'provisional'` y nada se auto-aplica.
+- `--entry PATTERN[,PATTERN...]` (API: `select` o `only`) es un selector
+  explicito de curacion para preview y `--apply`: cada patron glob (`*`
+  dentro de un segmento, `**` entre segmentos, `?` un caracter) se compara
+  sin distinguir mayusculas contra `kind`, `id`, `kind/id`, `destination` y
+  `source` de cada entrada de activacion; un prefijo `!` excluye. Con
+  patrones positivos solo se seleccionan las coincidencias; con solo
+  exclusiones se parte de todo el plan del host y se quitan las excluidas.
+  La seleccion se aplica despues de `--surface`/`--gate-only` y antes de
+  clasificar o escribir: las entradas no seleccionadas se reportan en
+  `omitted` junto a `selection {patterns, selected, omitted}`, nunca se
+  escriben y sus destinos existentes (identicos o divergentes) quedan
+  intactos. Una seleccion vacia, sin coincidencias o con un patron positivo
+  que no casa con ninguna entrada falla con `INVALID_ARGS`. Sin `--entry`
+  el comportamiento es el de siempre; sobre el conjunto seleccionado se
+  conservan `PLAN_CONFLICT` y la politica create-only/noop.
 - Los bytes de la propuesta se re-derivan del catalogo y la politica en
   el momento de la llamada; un archivo de propuesta editado a mano nunca
   se propaga a un destino.
