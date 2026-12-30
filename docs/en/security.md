@@ -74,7 +74,8 @@ not amount to a security certification.
   declared exceptions are the viewer server (loopback-only bind, with
   `Host`/`Origin` validation against DNS rebinding) and the VantaDB
   downloader (HTTPS to GitHub releases with a sha256 digest). The MCP
-  server uses stdio.
+  server uses stdio by default; `mcp --http` is an opt-in loopback bind
+  (`127.0.0.1`) whose write tools require `--allow-write`.
 - **Contained paths:** artifact paths are relative to the project, with
   no `..`, NUL, colons (drives/ADS), POSIX or win32 absolute paths, UNC
   or empty/`.` segments. The prefixes `.git`, `node_modules`, `legacy`

@@ -6,6 +6,7 @@
 // optional dependencies.
 import path from 'node:path';
 import fs from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { toErrorPayload } from '../core/errors.mjs';
 import { decodeUtf8Strict } from '../core/fsx.mjs';
@@ -24,7 +25,7 @@ import {
   validateAuthorizeInput, evaluateTaskAuthorization, authorizeTask,
   validateReassessInput, evaluateTaskReassessment, reassessTask,
 } from '../core/transition.mjs';
-import { knownStates } from '../core/policy.mjs';
+import { knownStates, loadLimits } from '../core/policy.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
 import {
   clearActiveTask, getActiveTask, resolveTaskRef, setActiveTask,
@@ -263,6 +264,45 @@ export function resolveMcpToolProfile({ profile, env } = {}) {
 const MAX_ARG_CHARS = 4096;
 const MAX_ARGS_BYTES = 65536;
 
+// list_tasks response bound (task 97e0e148): summary rows by default and a
+// hard serialized-payload ceiling so the listing can never approach the
+// multi-megabyte full-archive response.
+export const MCP_LIST_TASKS_MAX_LIMIT = 200;
+export const MCP_LIST_TASKS_MAX_BYTES = 65536;
+const TASK_PRIORITIES_LIST = ['p0', 'p1', 'p2', 'p3', 'backlog'];
+
+function taskSummaryRow(task) {
+  return {
+    id: task.id, title: task.title, state: task.state,
+    priority: task.priority ?? null, updatedAt: task.updatedAt,
+  };
+}
+
+// HTTP transport bounds mirror the local API server (BAJA-3 parity): 10s
+// headers, 30s whole request, 5s keep-alive and 64 connections, plus the
+// same bounded request-body reader cap.
+export const MCP_HTTP_HEADERS_TIMEOUT_MS = 10000;
+export const MCP_HTTP_REQUEST_TIMEOUT_MS = 30000;
+export const MCP_HTTP_KEEP_ALIVE_TIMEOUT_MS = 5000;
+export const MCP_HTTP_MAX_CONNECTIONS = 64;
+export const MCP_WRITE_TOKEN_HEADER = 'x-scopegrain-write-token';
+const MCP_BODY_ENVELOPE_SLACK = 8192;
+
+function resolveMcpWriteToken(supplied, allowWrite) {
+  if (allowWrite !== true) return null;
+  if (typeof supplied === 'string' && supplied !== '') return supplied;
+  return randomBytes(32).toString('hex');
+}
+
+function mcpWriteTokenMatches(provided, expected) {
+  if (typeof provided !== 'string' || typeof expected !== 'string') {
+    return false;
+  }
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function textResult(value) {
   return {
     content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
@@ -320,6 +360,27 @@ function wrapUntrusted(source, fn) {
     } catch (e) {
       return errorResult(e);
     }
+  };
+}
+
+// The resource counterpart of untrustedResult: the same dual-level mark
+// (result `_meta`, content-block `_meta`, plus trust/source fields inside
+// the serialized JSON payload) for read-only MCP resources.
+function untrustedResource(uri, value, source) {
+  const meta = {
+    'scopegrain/trust': 'untrusted', 'scopegrain/source': source,
+  };
+  const marked = value === null || typeof value !== 'object'
+      || Array.isArray(value)
+    ? { result: value, trust: 'untrusted', source }
+    : { ...value, trust: 'untrusted', source };
+  return {
+    _meta: meta,
+    contents: [{
+      uri: uri.href, mimeType: 'application/json',
+      text: JSON.stringify(marked, null, 2),
+      _meta: meta,
+    }],
   };
 }
 
@@ -474,7 +535,13 @@ export function createMCPTools(ctx, z,
       mcpParity: MCP_PARITY.optional(),
     }).passthrough(),
     scopegrain_list_tasks: z.object({
-      tasks: z.array(TASK), malformed: z.array(z.record(z.unknown())),
+      tasks: z.array(z.object({
+        id: z.string(), title: z.string(), state: z.string(),
+        revision: z.number().int().optional(),
+        priority: z.string().nullable().optional(),
+        updatedAt: z.string().optional(),
+      }).passthrough()),
+      malformed: z.array(z.record(z.unknown())),
     }).passthrough(),
     scopegrain_get_task: TASK,
     scopegrain_task_meta: TASK,
@@ -730,18 +797,100 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_list_tasks',
       config: {
         title: 'List Tasks',
-        description: 'List tasks page by page (limit/cursor)',
+        description: 'List tasks page by page (limit/cursor) with state/priority/backlog filters; summary rows by default, full records with summary:false; details via get_task',
         inputSchema: {
-          limit: z.number().int().min(1).max(1000).optional()
-            .describe('page size (default 100)'),
+          limit: z.number().int().min(1).max(MCP_LIST_TASKS_MAX_LIMIT).optional()
+            .describe('page size (default 100, max 200)'),
           cursor: z.string().max(64).optional().describe('page cursor'),
+          state: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('filter by task state (e.g. PLAN, ACT, VERIFY)'),
+          priority: z.enum(TASK_PRIORITIES_LIST).optional()
+            .describe('filter by task priority'),
+          backlog: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('filter by backlog name (null backlog matches default)'),
+          summary: z.boolean().optional()
+            .describe('summary rows {id,title,state,priority,updatedAt} (default true); false returns full records'),
         },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ limit, cursor }) => {
+      handler: wrapUntrusted('task', async ({
+        limit, cursor, state, priority, backlog, summary,
+      }) => {
+        if (limit !== undefined && (!Number.isSafeInteger(limit)
+            || limit < 1)) {
+          throw err('INVALID_ARGS', 'limit must be a positive integer');
+        }
+        if (limit !== undefined && limit > MCP_LIST_TASKS_MAX_LIMIT) {
+          throw err('INVALID_ARGS',
+            `limit exceeds maximum ${MCP_LIST_TASKS_MAX_LIMIT}`);
+        }
+        if (state !== undefined && !knownStates().includes(state)) {
+          throw err('INVALID_ARGS',
+            `unknown task state '${state}'; valid: ${knownStates().join(', ')}`);
+        }
+        if (priority !== undefined
+            && !TASK_PRIORITIES_LIST.includes(priority)) {
+          throw err('INVALID_ARGS',
+            `unknown priority '${priority}'; valid: ${TASK_PRIORITIES_LIST.join(', ')}`);
+        }
         const all = listTasks(ctx);
-        const { page, nextCursor } = paginate(all.tasks, { limit, cursor });
-        return { tasks: page, malformed: all.malformed, nextCursor };
+        let filtered = all.tasks;
+        if (state !== undefined) {
+          filtered = filtered.filter((t) => t.state === state);
+        }
+        if (priority !== undefined) {
+          filtered = filtered.filter((t) => t.priority === priority);
+        }
+        if (backlog !== undefined) {
+          filtered = filtered.filter(
+            (t) => (t.backlog ?? 'default') === backlog);
+        }
+        let offset = 0;
+        if (cursor !== undefined) {
+          if (typeof cursor !== 'string' || !/^\d+$/.test(cursor)) {
+            throw err('INVALID_ARGS',
+              'cursor must be a non-negative integer string');
+          }
+          offset = Number(cursor);
+          if (!Number.isSafeInteger(offset)) {
+            throw err('INVALID_ARGS', 'cursor must be a safe integer offset');
+          }
+        }
+        const lim = limit ?? 100;
+        const page = filtered.slice(offset, offset + lim);
+        const wantSummary = summary !== false;
+        const shape = (list) => (wantSummary
+          ? list.map(taskSummaryRow) : list);
+        let rows = shape(page);
+        const nextFor = (count) => {
+          // A zero-row page with a non-empty source page means even the
+          // first record exceeded the byte ceiling: skip exactly that one.
+          const consumed = count === 0 && page.length > 0 ? 1 : count;
+          return offset + consumed < filtered.length
+            ? String(offset + consumed) : null;
+        };
+        const build = () => ({
+          tasks: rows, malformed: all.malformed,
+          nextCursor: nextFor(rows.length),
+          total: filtered.length, returned: rows.length,
+          summary: wantSummary,
+        });
+        let result = build();
+        // Hard byte ceiling: trim the page from the tail until the wired
+        // (pretty-printed, trust-marked) payload fits. A single oversized
+        // record is skipped via nextCursor rather than exceeding the cap.
+        const renderBytes = (r) => Buffer.byteLength(JSON.stringify({
+          ...r, trust: 'untrusted', source: 'task',
+        }, null, 2), 'utf8');
+        while (rows.length > 0
+          && renderBytes(result) > MCP_LIST_TASKS_MAX_BYTES) {
+          rows = rows.slice(0, -1);
+          result = build();
+        }
+        if (renderBytes(result) > MCP_LIST_TASKS_MAX_BYTES) {
+          result = { ...result, malformed: [] };
+        }
+        return result;
       }),
     },
     {
@@ -752,7 +901,7 @@ export function createMCPTools(ctx, z,
         inputSchema: { id: z.string().max(MAX_ARG_CHARS) },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ id }) => getTask(ctx, id)),
+      handler: wrapUntrusted('task', async ({ id }) => getTask(ctx, id)),
     },
     {
       name: 'scopegrain_check_action',
@@ -1757,7 +1906,7 @@ export function createMCPTools(ctx, z,
         },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ limit, cursor }) => {
+      handler: wrapUntrusted('goal', async ({ limit, cursor }) => {
         const all = listGoals(ctx);
         const { page, nextCursor } = paginate(all.goals, { limit, cursor });
         return { ...all, goals: page, nextCursor };
@@ -2359,7 +2508,7 @@ export function createMCPTools(ctx, z,
         },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ id }) => goalRollup(ctx, id)),
+      handler: wrapUntrusted('goal', async ({ id }) => goalRollup(ctx, id)),
     },
     // Self-describing contract inventory (spec-kit parity). The handler
     // closes over the `tools` array itself, so the advertised inventory
@@ -2530,6 +2679,14 @@ export async function createMCPServer({ project, config, allowWrite, profile }) 
     if (!enabled) reg.update({ enabled: false });
     registered.set(tool.name, reg);
   };
+  const writeToolNames = new Set();
+  const collectWriteTools = (list) => {
+    for (const t of list) {
+      if (t.config.annotations?.readOnlyHint === false) {
+        writeToolNames.add(t.name);
+      }
+    }
+  };
   if (resolvedProfile === 'core') {
     // Progressive disclosure (task 753): McpServer advertises
     // tools.listChanged and sends notifications/tools/list_changed on
@@ -2541,33 +2698,31 @@ export async function createMCPServer({ project, config, allowWrite, profile }) 
     const coreNames = new Set(coreTools.map((t) => t.name));
     const pending = createMCPTools(ctx, z,
       { allowWrite, profile: 'full', activateTool });
+    collectWriteTools(pending);
     for (const tool of pending) {
       if (!coreNames.has(tool.name)) registerTool(tool, false);
     }
     for (const tool of coreTools) registerTool(tool, true);
   } else {
-    for (const tool of createMCPTools(ctx, z,
-      { allowWrite, profile: resolvedProfile })) {
-      registerTool(tool, true);
-    }
+    const fullTools = createMCPTools(ctx, z,
+      { allowWrite, profile: resolvedProfile });
+    collectWriteTools(fullTools);
+    for (const tool of fullTools) registerTool(tool, true);
   }
   // Read-only MCP resources: the same data the tools return, addressable by
   // URI so a host can attach them directly (no tool round-trip). They never
-  // write and are bounded like their tool counterparts.
+  // write and are bounded like their tool counterparts. Both carry the
+  // untrusted-provenance mark (task 1d945e0f): their payloads include free
+  // text authored outside the harness.
   server.registerResource('context-packet', 'scopegrain://context', {
     title: 'Session context packet',
     description: 'Session-start packet for the bound project '
       + '(same shape as scopegrain_context).',
     mimeType: 'application/json',
-  }, async (uri) => ({
-    contents: [{
-      uri: uri.href, mimeType: 'application/json',
-      text: JSON.stringify({
-        ...(await assembleContextPacket(ctx, {})),
-        mcpParity: mcpParityForProfile(resolvedProfile),
-      }, null, 2),
-    }],
-  }));
+  }, async (uri) => untrustedResource(uri, {
+    ...(await assembleContextPacket(ctx, {})),
+    mcpParity: mcpParityForProfile(resolvedProfile),
+  }, 'session-packet'));
   server.registerResource('catalog', 'scopegrain://catalog', {
     title: 'Workspace catalog',
     description: 'Active catalog entries (kind/id/description) and aliases '
@@ -2575,19 +2730,14 @@ export async function createMCPServer({ project, config, allowWrite, profile }) 
     mimeType: 'application/json',
   }, async (uri) => {
     const c = loadWorkspaceCatalog(ctx);
-    return {
-      contents: [{
-        uri: uri.href, mimeType: 'application/json',
-        text: JSON.stringify({
-          entries: c.entries.map((e) => ({
-            kind: e.kind, id: e.id, description: e.description,
-          })),
-          aliases: c.aliases ?? {},
-        }, null, 2),
-      }],
-    };
+    return untrustedResource(uri, {
+      entries: c.entries.map((e) => ({
+        kind: e.kind, id: e.id, description: e.description,
+      })),
+      aliases: c.aliases ?? {},
+    }, 'catalog');
   });
-  return { server, ctx, profile: resolvedProfile };
+  return { server, ctx, profile: resolvedProfile, writeToolNames };
 }
 
 // Fixed loopback port for the opt-in HTTP transport (the local API owns
@@ -2628,43 +2778,179 @@ function requestOriginAllowed(req) {
 
 export const MCP_HTTP_PORT = 7732;
 
+// Bounded body reader for the HTTP transport (same pattern as the local API
+// write channel): bytes past the cap are drained and discarded so keep-alive
+// framing stays sane, and a stream error fails closed.
+function readBoundedMcpBody(req, maxBytes) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    let size = 0;
+    let done = false;
+    req.on('data', (chunk) => {
+      if (done) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (done) return;
+      done = true;
+      resolve(size > maxBytes
+        ? { ok: false, reason: 'exceeded' }
+        : { ok: true, body: Buffer.concat(chunks) });
+    });
+    req.on('error', () => {
+      if (done) return;
+      done = true;
+      resolve({ ok: false, reason: 'failed' });
+    });
+  });
+}
+
+function bodyCallsWriteTool(parsedBody, writeToolNames) {
+  const entries = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
+  return entries.some((entry) => entry !== null
+    && typeof entry === 'object'
+    && entry.method === 'tools/call'
+    && typeof entry.params?.name === 'string'
+    && writeToolNames.has(entry.params.name));
+}
+
 // Write tools over HTTP require the explicit `allowWrite: true` opt-in
 // (`mcp --http --allow-write`); without it they answer WRITE_DISABLED and
-// never reach a backend, while read tools keep working. The stdio
-// transport does not take this gate (see startMCPServer).
-export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT, allowWrite = false, profile }) {
+// never reach a backend, while read tools keep working. With the opt-in,
+// every request carrying a mutating tool call also requires the per-startup
+// write token in the `X-Scopegrain-Write-Token` header (same contract as
+// the local API write channel, task 3431b3e2): the loopback Host/Origin
+// guard alone accepts any loopback port, so without the token a hostile
+// page served from another loopback port could drive a mutation blindly.
+// The stdio transport does not take these HTTP gates (see startMCPServer).
+export async function startMCPHttpServer({
+  project, config, port = MCP_HTTP_PORT, allowWrite = false, profile,
+  writeToken,
+}) {
   const { StreamableHTTPServerTransport } =
     await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
   const http = await import('node:http');
-  const { server } = await createMCPServer({
-    project, config, allowWrite: allowWrite === true, profile,
+  const allowWrites = allowWrite === true;
+  const { server: initialServer, writeToolNames } = await createMCPServer({
+    project, config, allowWrite: allowWrites, profile,
   });
-  // Stateless: one transport serves every request; no session id needed for
-  // a single local operator. enableJsonResponse keeps replies plain JSON
-  // (no SSE stream to hold open), which also makes the endpoint testable.
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined, enableJsonResponse: true,
-  });
-  await server.connect(transport);
-  const httpServer = http.createServer((req, res) => {
-    if (!requestOriginAllowed(req)) {
-      req.resume();
-      res.writeHead(421, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({
-        error: {
-          code: 'MISDIRECTED_REQUEST',
-          message: 'this MCP endpoint only answers requests addressed '
-            + 'to its loopback socket',
-        },
-      }));
-      return;
+  const resolvedToken = resolveMcpWriteToken(writeToken, allowWrites);
+  // Stateless Streamable HTTP (SDK 1.32): a stateless transport may only
+  // serve ONE request, so each request gets its own fresh transport and
+  // server binding (the first uses the server created above; later ones a
+  // fresh binding to the same project). enableJsonResponse keeps replies
+  // plain JSON (no SSE stream to hold open).
+  let firstServer = initialServer;
+  const sendHttpError = (res, status, code, message) => {
+    if (!res.headersSent) {
+      res.writeHead(status, { 'content-type': 'application/json' });
     }
-    transport.handleRequest(req, res).catch((e) => {
+    if (!res.writableEnded) {
+      res.end(JSON.stringify({ error: { code, message } }));
+    }
+  };
+  const handle = async (req, res, parsedBody) => {
+    let active = firstServer;
+    firstServer = null;
+    try {
+      if (!active) {
+        active = (await createMCPServer({
+          project, config, allowWrite: allowWrites, profile,
+        })).server;
+      }
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined, enableJsonResponse: true,
+      });
+      await active.connect(transport);
+      await transport.handleRequest(req, res, parsedBody);
+    } catch (e) {
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'application/json' });
       }
-      res.end(JSON.stringify({ error: String(e?.message ?? e) }));
+      if (!res.writableEnded) {
+        res.end(JSON.stringify({ error: String(e?.message ?? e) }));
+      }
+    } finally {
+      if (active) {
+        try { await active.close(); } catch { /* best-effort cleanup */ }
+      }
+    }
+  };
+  const httpServer = http.createServer((req, res) => {
+    if (!requestOriginAllowed(req)) {
+      req.resume();
+      sendHttpError(res, 421, 'MISDIRECTED_REQUEST',
+        'this MCP endpoint only answers requests addressed '
+          + 'to its loopback socket');
+      return;
+    }
+    if (req.method !== 'POST') {
+      handle(req, res).catch((e) => sendHttpError(
+        res, 500, 'INTERNAL', String(e?.message ?? e)));
+      return;
+    }
+    (async () => {
+      const maxBody = loadLimits().maxDocumentBytes + MCP_BODY_ENVELOPE_SLACK;
+      const bounded = await readBoundedMcpBody(req, maxBody);
+      if (!bounded.ok) {
+        sendHttpError(res,
+          bounded.reason === 'exceeded' ? 422 : 400,
+          bounded.reason === 'exceeded' ? 'DOCUMENT_TOO_LARGE'
+            : 'INVALID_BODY',
+          bounded.reason === 'exceeded'
+            ? 'request body exceeds document limit'
+            : 'request body could not be read');
+        return;
+      }
+      let parsedBody;
+      try {
+        parsedBody = JSON.parse(bounded.body.toString('utf8'));
+      } catch {
+        sendHttpError(res, 400, 'INVALID_BODY', 'request body is not JSON');
+        return;
+      }
+      if (resolvedToken !== null
+          && bodyCallsWriteTool(parsedBody, writeToolNames)) {
+        const provided = req.headers[MCP_WRITE_TOKEN_HEADER];
+        if (provided === undefined) {
+          sendHttpError(res, 403, 'WRITE_TOKEN_REQUIRED',
+            'mutating MCP tools over HTTP require the per-startup write '
+              + `token in the ${MCP_WRITE_TOKEN_HEADER} header`);
+          return;
+        }
+        if (!mcpWriteTokenMatches(provided, resolvedToken)) {
+          sendHttpError(res, 403, 'WRITE_TOKEN_INVALID',
+            'the write token in the '
+              + `${MCP_WRITE_TOKEN_HEADER} header does not match this server`);
+          return;
+        }
+      }
+      await handle(req, res, parsedBody);
+    })().catch((e) => {
+      sendHttpError(res, 500, 'INTERNAL', String(e?.message ?? e));
     });
+  });
+  // Declared bounds (BAJA-3 parity with src/api/server.mjs): headers 10s,
+  // request 30s, keep-alive 5s, 64 connections.
+  httpServer.headersTimeout = MCP_HTTP_HEADERS_TIMEOUT_MS;
+  httpServer.requestTimeout = MCP_HTTP_REQUEST_TIMEOUT_MS;
+  httpServer.keepAliveTimeout = MCP_HTTP_KEEP_ALIVE_TIMEOUT_MS;
+  httpServer.maxConnections = MCP_HTTP_MAX_CONNECTIONS;
+  // Per-startup token exposed on the handle for non-browser callers/tests
+  // (null unless allow-write is enabled). The CLI also prints it on stderr.
+  httpServer.writeToken = resolvedToken;
+  httpServer.mcpWriteToken = resolvedToken;
+  httpServer.on('close', () => {
+    if (firstServer) {
+      const unused = firstServer;
+      firstServer = null;
+      unused.close().catch(() => {});
+    }
   });
   await new Promise((resolve, reject) => {
     httpServer.once('error', reject);
@@ -2675,12 +2961,23 @@ export async function startMCPHttpServer({ project, config, port = MCP_HTTP_PORT
   });
   process.stderr.write(`scopegrain mcp: HTTP on http://127.0.0.1:${
     httpServer.address().port} (Streamable HTTP)\n`);
+  if (resolvedToken !== null) {
+    process.stderr.write(`scopegrain mcp: HTTP write token ${resolvedToken} `
+      + `(send as ${MCP_WRITE_TOKEN_HEADER} on mutating tool calls)\n`);
+  }
   return httpServer;
 }
 
-export async function startMCPServer({ project, config, http: useHttp = false, allowWrite = false, profile }) {
+export async function startMCPServer({
+  project, config, http: useHttp = false, allowWrite = false, profile,
+  writeToken,
+}) {
   // The write opt-in gates HTTP only; stdio keeps its existing behavior.
-  if (useHttp) return startMCPHttpServer({ project, config, allowWrite, profile });
+  if (useHttp) {
+    return startMCPHttpServer({
+      project, config, allowWrite, profile, writeToken,
+    });
+  }
   const { StdioServerTransport } =
     await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { server } = await createMCPServer({ project, config, profile });

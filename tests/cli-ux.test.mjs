@@ -69,7 +69,7 @@ test('global help carries real family descriptions, not echo names', async () =>
   const help = lastJson(io);
   const byUsage = new Map(help.commands.map((c) => [c.command, c.description]));
   assert.equal(
-    byUsage.get('task list --project PATH [--backlog NAME] [--limit N] [--cursor C]'),
+    byUsage.get('task list --project PATH [--backlog NAME] [--state S] [--priority P] [--limit N] [--cursor C] [--summary] [--fields CSV]'),
     'task lifecycle records (create, meta, transition, gate...)');
   for (const c of help.commands) {
     assert.ok(c.description && c.description.length > 0);
@@ -383,10 +383,27 @@ test('a family without a subcommand lists its subcommands', async () => {
   assert.equal(unknown.code, 'INVALID_ARGS');
   assert.match(unknown.message, /unknown subcommand 'pending' for vantadb/);
   assert.match(unknown.message, /setup/);
-  // --help keeps the documented global-table fallback.
-  const help = fakeIO();
-  assert.equal(await run(['task', '--help'], help), 0);
-  assert.ok(Array.isArray(lastJson(help).commands));
+  // Family --help prints the family's subcommands, never the global table.
+  for (const family of ['task', 'journal', 'dist']) {
+    const help = fakeIO();
+    assert.equal(await run([family, '--help'], help), 0, family);
+    const payload = lastJson(help);
+    assert.equal(payload.family, family, family);
+    assert.ok(Array.isArray(payload.subcommands), family);
+    const expected = Object.keys(COMMAND_SPECS)
+      .filter((key) => key.startsWith(`${family} `))
+      .map((key) => key.slice(family.length + 1));
+    assert.deepEqual(payload.subcommandNames, expected, family);
+    assert.ok(payload.subcommands.every(
+      (entry) => entry.command.startsWith(`${family} `)), family);
+    assert.ok(!Array.isArray(payload.commands)
+      || payload.commands.length === expected.length, family);
+  }
+  // Unknown command + --help keeps the documented global-table fallback.
+  const fallback = fakeIO();
+  assert.equal(await run(['frobnicate', '--help'], fallback), 0);
+  assert.ok(Array.isArray(lastJson(fallback).commands));
+  assert.equal(lastJson(fallback).commands.length, 205);
 });
 
 test('every canonical command spec is dispatchable', async () => {

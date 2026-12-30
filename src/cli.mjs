@@ -6,9 +6,8 @@ import fs from 'node:fs';
 import { err, toErrorPayload } from './core/errors.mjs';
 import { resolveContext } from './core/context.mjs';
 import { detectProjectRoot } from './core/paths.mjs';
-import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, describeCommand, helpResult,
-  intentionHelpResult, isAdvancedCommand, isMutatingCommand }
-  from './cli/surface.mjs';
+import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, helpResult, familyHelpResult,
+  commandHelpResult, intentionHelpResult, isMutatingCommand } from './cli/surface.mjs';
 import { projectFlag, readInputFile, requireFlag, warnInputOutsideProject,
   withAncestorProjectRoot }
   from './cli/args.mjs';
@@ -285,7 +284,7 @@ const VALUE_FLAGS = new Set([
   '--command', '--timeout', '--version', '--storage', '--binary',
   '--install-dir', '--namespace', '--key', '--top-k', '--record-id',
   '--reason', '--by', '--log', '--tail', '--backlog', '--status', '--index',
-  '--text', '--outcome', '--cursor', '--arguments', '--script',
+  '--text', '--outcome', '--cursor', '--arguments', '--script', '--state', '--priority',
   '--assessment', '--source', '--out', '--registry', '--op', '--id',
   '--token-limit', '--hosts', '--structure-debounce', '--fields',
   '--actor', '--reference', '--expect-digest', '--kind', '--baseline',
@@ -301,7 +300,7 @@ const BOOL_FLAGS = new Set([
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--allow-config-write', '--allow-data-write', '--allow-global-config-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--personal', '--usage',
+  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--personal', '--usage', '--summary',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
@@ -470,7 +469,8 @@ export async function run(argv, io) {
     }
     if (!spec) {
       if (flags['--help']) {
-        io.stdout(JSON.stringify(helpResult(), null, 2));
+        io.stdout(JSON.stringify(FAMILIES.has(positional[0])
+          ? familyHelpResult(positional[0]) : helpResult(), null, 2));
         return 0;
       }
       const family = FAMILIES.get(positional[0]);
@@ -483,14 +483,11 @@ export async function run(argv, io) {
         `unknown command '${positional.slice(0, 2).join(' ')}'; run scopegrain --help`);
     }
     if (flags['--help']) {
-      io.stdout(JSON.stringify({
-        command: cmdKey,
-        usage: `scopegrain ${spec.usage}`,
-        flags: [...spec.flags], advanced: isAdvancedCommand(cmdKey),
-        description: aliasCommand !== null
-          ? 'catalog command alias resolved to a workflow packet'
-          : describeCommand(cmdKey),
-      }, null, 2));
+      const help = commandHelpResult(cmdKey);
+      if (aliasCommand !== null) {
+        help.description = 'catalog command alias resolved to a workflow packet';
+      }
+      io.stdout(JSON.stringify(help, null, 2));
       return 0;
     }
     // Unknown and inapplicable flags fail only after --help had its chance.
@@ -685,7 +682,7 @@ export async function run(argv, io) {
         keep.filter((k) => Object.hasOwn(result, k))
           .map((k) => [k, result[k]]));
     }
-    io.stdout(JSON.stringify(result, null, flags['--compact'] ? 0 : 2));
+    io.stdout(JSON.stringify(result, null, flags['--compact'] || result?.summary === true ? 0 : 2));
     // Commands may request a specific success-path exit code through
     // io.exitCode (verify run --fail-on-error); absent means 0.
     return Number.isInteger(io.exitCode) ? io.exitCode : 0;

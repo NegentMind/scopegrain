@@ -227,7 +227,11 @@ export function isInside(rootAbs, abs) {
 
 // Reject links and non-directory ancestors in every existing segment between
 // rootAbs (exclusive) and absPath. The leaf itself is checked by callers.
-export function assertNoSymlinkChain(rootAbs, absPath) {
+// With an explicit per-operation verifiedDirs Set (P-02b), directory
+// prefixes already validated earlier in the SAME operation are not
+// lstat'ed again; the leaf is always re-checked and the set never outlives
+// the API call that created it.
+export function assertNoSymlinkChain(rootAbs, absPath, verifiedDirs = null) {
   const root = lstatOrNull(rootAbs);
   if (root?.isSymbolicLink()) {
     throw err('SYMLINK_REJECTED',
@@ -243,15 +247,20 @@ export function assertNoSymlinkChain(rootAbs, absPath) {
   let current = rootAbs;
   for (let i = 0; i < segments.length; i++) {
     current = path.join(current, segments[i]);
+    const last = i === segments.length - 1;
+    if (!last && verifiedDirs !== null && verifiedDirs.has(current)) continue;
     const st = lstatOrNull(current);
     if (!st) break; // deeper segments cannot exist either
     if (st.isSymbolicLink()) {
       throw err('SYMLINK_REJECTED',
         `refusing path through symlink/junction ancestor: ${displayPath(current)}`);
     }
-    if (i < segments.length - 1 && !st.isDirectory()) {
+    if (!last && !st.isDirectory()) {
       throw err('FILE_ANCESTOR',
         `path crosses a non-directory ancestor: ${displayPath(current)}`);
+    }
+    if (!last && st.isDirectory() && verifiedDirs !== null) {
+      verifiedDirs.add(current);
     }
   }
 }
@@ -354,13 +363,15 @@ export function renameInsideVerified(rootAbs, tmpAbs, destAbs) {
 
 // Resolve a project-relative path to an absolute path that is verifiably
 // contained: lexical containment plus real ancestors without links.
-export function resolveInside(rootAbs, rel, label = 'path') {
+export function resolveInside(rootAbs, rel, label = 'path', options = null) {
   const canonical = toCanonicalRelative(rel, label);
   const abs = path.resolve(rootAbs, ...canonical.split('/'));
   if (!isInside(rootAbs, abs)) {
     throw err('OUTSIDE_ROOT', `${label} escapes the project root: ${rel}`);
   }
-  assertNoSymlinkChain(rootAbs, abs);
+  const verifiedDirs = options !== null && options !== undefined
+    && options.verifiedDirs instanceof Set ? options.verifiedDirs : null;
+  assertNoSymlinkChain(rootAbs, abs, verifiedDirs);
   return abs;
 }
 

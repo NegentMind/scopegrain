@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "note": "Active exceptions require every field (id, kind, scope, approvedBy, until, reason, removalCondition) and an unscoped approver/date is never invented here: entries with no owner or date are listed under inventory as unapproved observations, not as exceptions. check-exceptions.mjs fails closed on missing fields or an expired until date.",
+  "exceptions": [],
+  "inventory": [
+    {
+      "id": "inv-eslint-001",
+      "kind": "eslint-disable",
+      "scope": "src/integrations/vantadb-runtime.mjs:459 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "ESC is the ANSI control prefix deliberately stripped; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex ANSI stripper and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-002",
+      "kind": "eslint-disable",
+      "scope": "src/hosts/ecc.mjs:66 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Host text sanitization intentionally strips control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-003",
+      "kind": "eslint-disable",
+      "scope": "src/hosts/gate-proposal.mjs:291 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Gate proposal text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-004",
+      "kind": "eslint-disable",
+      "scope": "src/hosts/gate-proposal.mjs:393 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Gate proposal text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-005",
+      "kind": "eslint-disable",
+      "scope": "src/core/gate-decisions.mjs:149 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Gate decision text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-006",
+      "kind": "eslint-disable",
+      "scope": "src/core/gate-decisions.mjs:205 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Gate decision text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-007",
+      "kind": "eslint-disable",
+      "scope": "src/core/paths.mjs:47 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Path text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-008",
+      "kind": "eslint-disable",
+      "scope": "src/core/surface-usage.mjs:49 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Surface-usage text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-009",
+      "kind": "eslint-disable",
+      "scope": "src/core/tools-registry.mjs:54 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Tool registry text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-010",
+      "kind": "eslint-disable",
+      "scope": "src/core/verify-commands.mjs:67 no-control-regex",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Approved command text sanitization intentionally matches control bytes; baseline suppression observed in source.",
+      "removalCondition": "Replace with a non-control-regex sanitizer and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-011",
+      "kind": "eslint-disable",
+      "scope": "tests/gate-risk-hold.test.mjs:192 no-await-in-loop",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Sequential gate evaluation is the behavior under test; baseline suppression observed in test.",
+      "removalCondition": "Restructure the test to avoid a looped await and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-eslint-012",
+      "kind": "eslint-disable",
+      "scope": "tests/owned-chain.test.mjs:105 no-sparse-arrays",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Deliberate sparse array fixture for the owned-chain validator; baseline suppression observed in test.",
+      "removalCondition": "Encode the sparse fixture through an explicit helper and remove the directive.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-skip-013",
+      "kind": "test-skip",
+      "scope": "tests/*.test.mjs t.skip symlink/junction availability checks",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Platform capability skips where the host cannot create symlinks or junctions; baseline observation, not an approved waiver.",
+      "removalCondition": "Replace capability skips with a portable fixture seam once available.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-skip-014",
+      "kind": "test-skip",
+      "scope": "tests/gate-channel.test.mjs, tests/host-runtime-hooks-606.test.mjs, tests/hosts-audit.test.mjs, tests/win32-parity-677.test.mjs, tests/wizard-guided.test.mjs t.skip sh/pwsh availability",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Shell interpreter availability differs across hosts; baseline observation, not an approved waiver.",
+      "removalCondition": "Provide a deterministic shell seam or CI matrix cell guaranteeing the interpreter.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-skip-015",
+      "kind": "test-skip",
+      "scope": "tests/foundation.test.mjs, tests/internal-json-utf8.test.mjs, tests/resource-boundaries.test.mjs, tests/workspaces.test.mjs MCP dependency skips",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Optional MCP SDK/zod dependencies may be absent in a CLI-only install; baseline observation, not an approved waiver.",
+      "removalCondition": "Run MCP-dependent cases only after optional deps are installed or isolate them in a dedicated job.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-skip-016",
+      "kind": "test-skip",
+      "scope": "tests/verify-commands.test.mjs, tests/win32-spaces-paths.test.mjs, tests/win32-parity-677.test.mjs, tests/integrity-key-acl.test.mjs, tests/workspaces.test.mjs platform-specific skips",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Tests whose contract is only executable on win32 or POSIX; baseline observation, not an approved waiver.",
+      "removalCondition": "Keep platform-specific coverage in a matching OS matrix cell and declare the skip there.",
+      "status": "unapproved"
+    },
+    {
+      "id": "inv-skip-017",
+      "kind": "test-skip",
+      "scope": "tests/references-index.test.mjs, tests/rules-index.test.mjs legacy/opencode local-only skips",
+      "approvedBy": null,
+      "until": null,
+      "reason": "Legacy local-only tree is absent in a clean checkout; baseline observation, not an approved waiver.",
+      "removalCondition": "Remove legacy paths from the test contract or provision a dedicated fixture.",
+      "status": "unapproved"
+    }
+  ]
+}

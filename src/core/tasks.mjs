@@ -682,18 +682,9 @@ export function validateTaskShape(task, label = 'task', options = {}) {
   return task;
 }
 
-function readTaskFile(file, id, options = {}) {
-  const st = lstatOrNull(file);
-  if (!st) throw err('TASK_NOT_FOUND', `task not found: ${id}`);
-  if (st.isSymbolicLink()) {
-    throw err('SYMLINK_REJECTED', `task file may not be a symlink: ${id}`);
-  }
-  const limited = readFileLimited(file, loadLimits().maxDocumentBytes);
-  if (limited.exceeded) {
-    throw err('TASK_MALFORMED', `task ${id} exceeds document limit`);
-  }
+export function parseTaskDocument(bytes, id, file, options = {}) {
   const text = decodeUtf8Strict(
-    limited.content, 'TASK_MALFORMED', `task ${id}`);
+    bytes, 'TASK_MALFORMED', `task ${id}`);
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -717,6 +708,19 @@ function readTaskFile(file, id, options = {}) {
       `task id ${task.id} does not match filename ${fileId}`);
   }
   return task;
+}
+
+function readTaskFile(file, id, options = {}, stat = null) {
+  const st = stat ?? lstatOrNull(file);
+  if (!st) throw err('TASK_NOT_FOUND', `task not found: ${id}`);
+  if (st.isSymbolicLink()) {
+    throw err('SYMLINK_REJECTED', `task file may not be a symlink: ${id}`);
+  }
+  const limited = readFileLimited(file, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('TASK_MALFORMED', `task ${id} exceeds document limit`);
+  }
+  return parseTaskDocument(limited.content, id, file, options);
 }
 
 export function getTask(ctx, id) {
@@ -746,8 +750,15 @@ export function listTasks(ctx) {
     throw err('INVALID_PATH', `tasks path is not a real directory`);
   }
   const livePaths = new Set();
-  for (const name of fs.readdirSync(dir).sort()) {
+  // P-04: dirents give the file type without a first lstat, and the
+  // single lstat used for the cache signature is passed to readTaskFile
+  // so the record read does not lstat the same file a second time.
+  const entries = fs.readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const entry of entries) {
+    const name = entry.name;
     if (!name.endsWith('.json')) continue;
+    if (entry.isSymbolicLink() || !entry.isFile()) continue;
     const file = path.join(dir, name);
     const fst = lstatOrNull(file);
     if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
@@ -762,7 +773,8 @@ export function listTasks(ctx) {
     }
     try {
       out.tasks.push(readTaskThroughIndex(
-        file, taskFileSignature(fst), () => readTaskFile(file, name)));
+        file, taskFileSignature(fst),
+        () => readTaskFile(file, name, {}, fst)));
     } catch (e) {
       out.malformed.push({
         file: name,

@@ -158,14 +158,18 @@ Con la configuracion y los archivos generados sanos, el orden habitual es:
    cargue las skills, agentes o fragmentos MCP generados; es
    machine-local y escribe en raices del host fuera de `.scopegrain/`,
    por eso exige `--apply` explicito tras revisar la vista previa.
+   OpenCode V2 es el anfitrion soportado principal: `host activate --apply`
+   crea `.opencode/skills|agents|commands` pero **no** fusiona el MCP en
+   `opencode.jsonc`; el fragmento se fusiona a mano y se quita
+   `disabled: true` (ver [guia OpenCode](opencode-quickstart.md)).
 
    ```powershell
-   node .\bin\scopegrain.mjs host activate --project "C:\ruta\mi-proyecto" --host claude
-   node .\bin\scopegrain.mjs host activate --project "C:\ruta\mi-proyecto" --host claude --apply
+   node .\bin\scopegrain.mjs host activate --project "C:\ruta\mi-proyecto" --host opencode
+   node .\bin\scopegrain.mjs host activate --project "C:\ruta\mi-proyecto" --host opencode --apply
    ```
 
    ```bash
-   node ./bin/scopegrain.mjs host activate --project /ruta/mi-proyecto --host claude --apply
+   node ./bin/scopegrain.mjs host activate --project /ruta/mi-proyecto --host opencode --apply
    ```
 
 3. **Identidad de workspace (opcional)** — `workspace init` enrola el

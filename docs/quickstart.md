@@ -27,8 +27,12 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # esperado: version 0.2.0
+scopegrain --version                                      # esperado: version 0.2.1
 ```
+
+> **¿Usas OpenCode V2?** La [guía OpenCode](opencode-quickstart.md) recorre
+> este mismo camino con la activación del host, la fusión manual del MCP en
+> `opencode.jsonc` y el reinicio del anfitrión.
 
 > **Aviso:** no ejecutes `npm install` ni `npm link` dentro del proyecto
 > destino. En un directorio vacío sin manifiesto, `npm install` audita

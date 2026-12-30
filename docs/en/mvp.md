@@ -1,7 +1,7 @@
-<!-- translated-from: docs/mvp.md @ 2026-12-21 -->
+<!-- translated-from: docs/mvp.md @ 2026-12-30 -->
 # MVP: the minimum usable product
 
-> Status: 2026-12-20. Defines what is really supported, what is experimental and what Scopegrain does NOT promise. The rest of the `daily-flow-2026-12` plan refers to this surface.
+> Status: 2026-12-20; updated 2026-12-30. Defines what is really supported, what is experimental and what Scopegrain does NOT promise. The rest of the `daily-flow-2026-12` plan refers to this surface.
 
 ## In one sentence
 
@@ -15,14 +15,14 @@
 - **Context and continuity**: session-start packet, resumable sessions, savepoints, an intact recoverable journal.
 - **Record and memory**: captures and notes, memory worklogs, rule proposals with human approval, progress and activity.
 - **Catalog**: harness resources, selection profiles (`minimal/core/full`), SHA-pinned mountable packs.
-- **Supported hosts**: Devin, OpenCode and Antigravity (App/CLI). Any other host is experimental.
-- **MCP**: own server with a `core` profile (20 of the 79, including the discovery meta-tool) and the full profile (79, without it).
-- **Viewer**: local, read-only, 19 views, Spanish or English, grouped Today/Log/System.
+- **Supported hosts**: OpenCode V2 is the primary supported host. `generic` is an optional minimal adapter; the remaining known hosts are experimental legacy with no promised support.
+- **MCP**: own server with a `core` profile (20 of the 79, including the discovery meta-tool) and the full profile (79, without it); stdio transport by default and opt-in loopback `mcp --http` (writes over HTTP require `--allow-write`).
+- **Viewer**: local, read-only by default; 3 opt-in UI editors (project config, global config and data) and 1 catalogue PUT API-only; 19 views, Spanish or English, grouped Today/Log/System.
 - **Verifications**: `doctor`, the repo suites, edit+exec hook gates where the host has a wired surface.
 
 ## What stays experimental (exists, not promised)
 
-- The 14 hosts without a pilot (of 17) and Antigravity's IDE surface.
+- The remaining known hosts (experimental legacy) and `generic` as an optional minimal scaffold.
 - The VantaDB integration (frozen until that project matures).
 - ECC content replication (paused until the benchmark shows signal).
 - Enterprise journal features (SIEM export, legal hold) and owned stores without a CLI/MCP surface.
@@ -35,7 +35,7 @@
 - It authenticates neither identity nor evidence: they are recorded declarations.
 - There is no multi-user server: state is local and does not travel in a clone by default.
 - **No outcome-improvement claim**: the paired benchmarks v1/v2 with a real model saturated and do not discriminate; the demonstrable value today is process, evidence and continuity.
-- There is no public npm release yet: 0.2.0 is prepared and waiting on the owner's credentials.
+- The npm release `0.2.1` is published; changes after that release that follow the repo's open guide appear in [CHANGELOG](../CHANGELOG.md) under `Unreleased`.
 
 ## How the MVP is validated
 

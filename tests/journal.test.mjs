@@ -13,6 +13,7 @@ import { loadJournalPolicy, loadLimits, resetPolicyCaches }
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import {
   ackJournalEvent, applyJournaledCreation, applyJournaledRecordCreation,
+  applyJournaledRecordUpdate,
   getJournalEvent, getJournalOperation, listJournalPending, listJournalAcked,
   readJournalSnapshot, prepareJournalRecovery, recoverJournalOperation,
   compactJournal, countJournalPending,
@@ -1243,4 +1244,101 @@ test('compact archives terminal ops, keeps pending, head counter tracks outbox',
     assert.equal(countJournalPending(f.bound), 1);
     assert.equal(listJournalPending(f.bound).items.length, 1);
   } finally { cleanup(f.dir); }
+});
+
+test('R-04: colliding update target paths fail as INVALID_JOURNAL_INPUT before reads', () => {
+  const f = fixture();
+  try {
+    const update = (rel, recordId) => ({
+      sourceKind: 'task', recordId, sourceRevision: 1,
+      previousHash: 'a'.repeat(64), areaIds: [f.a],
+      file: { rel, content: 'x' },
+    });
+    for (const pair of [
+      ['records/one', 'records/one/two'],
+      ['records/one/two', 'records/one'],
+      ['records/same', 'records/same'],
+    ]) {
+      assert.throws(() => applyJournaledRecordUpdate(f.bound, () => [
+        update(pair[0], 'r1'), update(pair[1], 'r2'),
+      ]), (e) => e.code === 'INVALID_JOURNAL_INPUT'
+        && /collide/.test(e.message), pair.join(' vs '));
+    }
+    assert.equal(fs.existsSync(path.join(f.dir, 'records')), false);
+  } finally { cleanup(f.dir); }
+});
+
+test('P-01: validated operation cache serves warm listings and invalidates on rewrite', () => {
+  const f = fixture();
+  const open = fs.openSync;
+  try {
+    const r = applyJournaledCreation(f.bound,
+      [change([f.a], 'records/cached')]);
+    const countOpOpens = (fn) => {
+      let n = 0;
+      fs.openSync = function (file, flags, ...args) {
+        if (String(file).replace(/\\/g, '/')
+          .includes(`/operations/${r.operationId}/`)) n += 1;
+        return open.call(this, file, flags, ...args);
+      };
+      try { return { result: fn(), opens: n }; }
+      finally { fs.openSync = open; }
+    };
+    const cold = countOpOpens(() => listJournalPending(f.bound));
+    assert.equal(cold.result.items.length, 1);
+    assert.ok(cold.opens > 0, 'cold listing must read the operation files');
+    const warm = countOpOpens(() => listJournalPending(f.bound));
+    assert.equal(warm.result.items.length, 1);
+    assert.equal(warm.opens, 0,
+      'warm listing must reuse the signature-validated operation');
+    // Same-size rewrite changes ctime/mtime -> cache miss + validation error.
+    const intent = path.join(f.journal, 'operations', r.operationId,
+      'intent.json');
+    const original = fs.readFileSync(intent);
+    fs.writeFileSync(intent, Buffer.alloc(original.length, 'x'));
+    assert.throws(() => listJournalPending(f.bound),
+      (e) => e.code === 'JOURNAL_MALFORMED');
+    fs.writeFileSync(intent, original);
+    assert.equal(listJournalPending(f.bound).items.length, 1);
+  } finally { fs.openSync = open; cleanup(f.dir); }
+});
+
+test('P-01/R-02: acked listing stays below capacity and cuts at limit+1', () => {
+  const f = fixture();
+  const open = fs.openSync;
+  try {
+    const seqs = [];
+    for (const rel of ['records/a1', 'records/a2', 'records/a3']) {
+      const r = applyJournaledCreation(f.bound,
+        [change([f.a], rel, 'x', path.basename(rel))]);
+      const ev = getJournalEvent(f.bound, r.operationId, r.eventIds[0]).event;
+      ackJournalEvent(f.bound, r.operationId, ev.eventId, evidence(ev));
+      seqs.push(ev.journalSequence);
+    }
+    compactJournal(f.bound);
+    const all = listJournalAcked(f.bound, { limit: 50 });
+    assert.equal(all.items.length, 3);
+    assert.equal(all.nextAfterSequence, null);
+    const page = listJournalAcked(f.bound, { limit: 2 });
+    assert.deepEqual(page.items.map((i) => i.event.journalSequence),
+      seqs.slice(0, 2));
+    assert.equal(page.nextAfterSequence, seqs[1]);
+    // Archive deeper than maxPendingOperations: bounded window, no crash.
+    const shrunk = path.join(f.dir, 'journal-policy-shrunk.json');
+    fs.writeFileSync(shrunk, JSON.stringify({ schemaVersion: 1,
+      maxOperationEvents: 101, maxPendingOperations: 2,
+      defaultPageSize: 50, maxPageSize: 100 }));
+    fs.openSync = function (file, flags, ...args) {
+      return open.call(this,
+        String(file).endsWith(`${path.sep}journal.json`) ? shrunk : file,
+        flags, ...args);
+    };
+    resetPolicyCaches();
+    const bounded = listJournalAcked(f.bound, { limit: 50 });
+    assert.ok(bounded.items.length > 0 && bounded.items.length <= 2);
+  } finally {
+    fs.openSync = open;
+    resetPolicyCaches();
+    cleanup(f.dir);
+  }
 });

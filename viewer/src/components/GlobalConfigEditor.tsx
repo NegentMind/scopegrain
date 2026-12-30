@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   api,
   type GlobalConfigEditApplied,
@@ -7,6 +7,7 @@ import {
   type GlobalConfigValue,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { useWriteToken } from '@/lib/writeToken';
 import { useT } from '@/lib/i18n';
 import { ViewSection } from '@/components/ViewSection';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
@@ -56,12 +57,13 @@ function displayValue(t: ReturnType<typeof useT>, value: GlobalConfigValue): str
 // value, preview it (dry run against the API) and apply the previewed
 // digest only after an explicit confirmation.
 function GlobalConfigFieldRow({
-  field, writable, ensureToken, onApplied,
+  field, writable, runWithToken, applied, onApplied,
 }: {
   field: GlobalConfigField;
   writable: boolean;
-  ensureToken: () => Promise<string>;
-  onApplied: () => void;
+  runWithToken: <T>(fn: (token: string) => Promise<T>) => Promise<T>;
+  applied: GlobalConfigEditApplied | null;
+  onApplied: (result: GlobalConfigEditApplied) => void;
 }) {
   const t = useT();
   const initialDraft: GlobalConfigValue = field.kind === 'list'
@@ -69,7 +71,6 @@ function GlobalConfigFieldRow({
     : (typeof field.value === 'string' ? field.value : '');
   const [draft, setDraft] = useState<GlobalConfigValue>(initialDraft);
   const [preview, setPreview] = useState<GlobalConfigEditPreview | null>(null);
-  const [applied, setApplied] = useState<GlobalConfigEditApplied | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -78,7 +79,6 @@ function GlobalConfigFieldRow({
 
   const reset = () => {
     setPreview(null);
-    setApplied(null);
     setConfirming(false);
   };
 
@@ -102,8 +102,8 @@ function GlobalConfigFieldRow({
     setError(null);
     reset();
     try {
-      const token = await ensureToken();
-      setPreview(await api.globalConfigPreview(field.id, draft, token));
+      setPreview(await runWithToken((token) =>
+        api.globalConfigPreview(field.id, draft, token)));
     } catch (e) {
       setError(asError(e));
     } finally {
@@ -116,13 +116,11 @@ function GlobalConfigFieldRow({
     setBusy(true);
     setError(null);
     try {
-      const token = await ensureToken();
-      const res = await api.globalConfigApply(
-        field.id, draft, preview.digest, token);
-      setApplied(res);
+      const res = await runWithToken((token) =>
+        api.globalConfigApply(field.id, draft, preview.digest, token));
       setPreview(null);
       setConfirming(false);
-      onApplied();
+      onApplied(res);
     } catch (e) {
       setError(asError(e));
       // A conflict or validation failure invalidates the preview.
@@ -267,14 +265,13 @@ function GlobalConfigFieldRow({
 export function GlobalConfigEditor() {
   const t = useT();
   const cfg = useApi(() => api.globalConfig(), [], 'globalConfig');
-  const tokenRef = useRef<string | null>(null);
-
-  const ensureToken = useCallback(async () => {
-    if (tokenRef.current === null) {
-      tokenRef.current = (await api.writeToken()).writeToken;
-    }
-    return tokenRef.current;
-  }, []);
+  const { runWithToken } = useWriteToken();
+  // Persistent confirmation (W-06): section-level so the post-apply
+  // reload/remount of a field row cannot drop it.
+  const [lastApplied, setLastApplied] = useState<{
+    field: string;
+    result: GlobalConfigEditApplied;
+  } | null>(null);
 
   const data = cfg.data?.globalConfig;
   const editable = data !== undefined && data.writable && data.available;
@@ -327,8 +324,13 @@ export function GlobalConfigEditor() {
                 key={`${field.id}:${JSON.stringify(field.value)}`}
                 field={field}
                 writable={editable}
-                ensureToken={ensureToken}
-                onApplied={cfg.reload}
+                runWithToken={runWithToken}
+                applied={lastApplied?.field === field.id
+                  ? lastApplied.result : null}
+                onApplied={(result) => {
+                  setLastApplied({ field: field.id, result });
+                  cfg.reload();
+                }}
               />
             ))}
           </div>

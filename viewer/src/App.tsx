@@ -48,7 +48,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { api } from '@/lib/api';
-import { reloadAllApis } from '@/lib/useApi';
+import { reloadAllApis, useApi } from '@/lib/useApi';
 import {
   adoptProjectLocale,
   setLocale,
@@ -337,20 +337,23 @@ export default function App() {
     return () => cancelAnimationFrame(raf);
   }, [view, route.view]);
 
+  // Shell counts share the exact queries the views mount (useApi SWR +
+  // in-flight/freshness coalescing): opening App with WorkspaceView or
+  // DaySummary issues ONE GET /api/workspace and ONE GET /api/approvals.
+  const shellWorkspace = useApi(() => api.workspace(), [], 'workspace');
+  const shellApprovals = useApi(() => api.approvals(), [], 'approvals');
+
   // Adopt the project-configured locale once, unless the user already chose.
   useEffect(() => {
-    api
-      .workspace()
-      .then((ws) => {
-        adoptProjectLocale(ws.project.locale);
-        setNavCounts((prev) => ({
-          ...prev,
-          ...(ws.counts.tasks > 0 ? { tasks: String(ws.counts.tasks) } : {}),
-          ...(ws.counts.plans > 0 ? { plans: String(ws.counts.plans) } : {}),
-        }));
-      })
-      .catch(() => undefined);
-  }, []);
+    const ws = shellWorkspace.data;
+    if (!ws) return;
+    adoptProjectLocale(ws.project.locale);
+    setNavCounts((prev) => ({
+      ...prev,
+      ...(ws.counts.tasks > 0 ? { tasks: String(ws.counts.tasks) } : {}),
+      ...(ws.counts.plans > 0 ? { plans: String(ws.counts.plans) } : {}),
+    }));
+  }, [shellWorkspace.data]);
 
   // Keep <html lang> in sync with the active locale (index.html ships 'es').
   useEffect(() => {
@@ -369,27 +372,20 @@ export default function App() {
   );
 
   // Conteo de aprobaciones pendientes para el badge de navegación:
-  // acotado con '+' cuando la página viene truncada.
+  // acotado con '+' cuando la página viene truncada. Sale de la misma
+  // consulta compartida que montan DaySummary/DomainsView.
   useEffect(() => {
-    let cancelled = false;
-    api
-      .approvals()
-      .then((list) => {
-        if (cancelled) return;
-        const bounded = list.truncated === true || list.scanTruncated === true;
-        const pending = list.approvals.filter((a) => a.status === 'pending').length;
-        if (pending > 0) {
-          setNavCounts((prev) => ({
-            ...prev,
-            approvals: `${pending}${bounded ? '+' : ''}`,
-          }));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    const list = shellApprovals.data;
+    if (!list) return;
+    const bounded = list.truncated === true || list.scanTruncated === true;
+    const pending = list.approvals.filter((a) => a.status === 'pending').length;
+    if (pending > 0) {
+      setNavCounts((prev) => ({
+        ...prev,
+        approvals: `${pending}${bounded ? '+' : ''}`,
+      }));
+    }
+  }, [shellApprovals.data]);
   // Buscador-filtro de navegación (DESIGN.md): filtra por etiqueta y
   // descripción localizadas; las secciones sin coincidencias desaparecen.
   const navQuery = navFilter.trim().toLowerCase();

@@ -27,8 +27,9 @@ import {
   acquireVerifiedLock, releaseVerifiedLock,
 } from './locks.mjs';
 import {
-  acquireTaskCreationLock, getTask, getTaskForRepair, prepareTask,
-  taskFilePath, validateTaskShape, normalizeV3Input, V3_DEFAULTS,
+  acquireTaskCreationLock, getTask, getTaskForRepair, parseTaskDocument,
+  prepareTask, taskFilePath, validateTaskShape, normalizeV3Input,
+  V3_DEFAULTS,
 } from './tasks.mjs';
 import { validateReview, validateVerification } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
@@ -417,18 +418,23 @@ function unconfirmedComposedTransition(journal) {
 // attempt but can never apply the task mutation without its decrement.
 function applyBudgetedLegacyTransition(ctx, input, task, file, budget) {
   const rel = `${ctx.config.paths.tasks}/${task.id.toLowerCase()}.json`;
+  // R-08: read the current bytes ONCE and derive both the CAS pre-image
+  // hash and the task post-image from that same snapshot. Reading bytes
+  // after evaluating against an earlier parse let a non-cooperative write
+  // slip between the two reads and be overwritten as a lost update.
   const bytes = currentTaskBytes(file);
+  const current = parseTaskDocument(bytes, task.id, file);
   let built = null;
   const journal = applyJournaledRecordUpdate(budget.bound, (identity) => {
     const evaluated = evaluateTaskTransition(
-      ctx, task, input, identity.createdAt, identity.operationId);
+      ctx, current, input, identity.createdAt, identity.operationId);
     const sourceBytes = Buffer.from(evaluated.serialized, 'utf8');
     const budgeted = budget.changeFor(identity);
     built = { next: evaluated.next };
     return [
       budgeted.change,
-      { sourceKind: 'task', recordId: task.id,
-        sourceRevision: task.revision,
+      { sourceKind: 'task', recordId: current.id,
+        sourceRevision: current.revision,
         previousHash: sha256Hex(bytes),
         areaIds: [...budget.areaIds],
         file: { rel, content: sourceBytes } },

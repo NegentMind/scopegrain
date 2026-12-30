@@ -4330,10 +4330,6 @@
         {
           "rel": "prompts/spec_generator.md",
           "sha256": "dd702f91352cde35e394419a307a6498cad369e934c1babb0a4b22e669156c74"
-        },
-        {
-          "rel": "pyproject.toml",
-          "sha256": "df59c2204d2873c542deb60cecba3add4c9485e1701f4c586e4f7ef92b77655c"
         }
       ],
       "sourceSha256": "362a3f09d3c47149d1297d00d5d56e23f17866d076224cf902cc344f3c1e673b"
@@ -4536,10 +4532,6 @@
           "sha256": "326146379f01bb137c0a5d3c54770c1aa31076705c8b88a7f6b26a460f6221b2"
         },
         {
-          "rel": "scripts/pyproject.toml",
-          "sha256": "23c07587d9b7939eee97d44dc4e9ca4648f68e2b597516ed76cd7e01a9a31430"
-        },
-        {
           "rel": "scripts/requirements-live.txt",
           "sha256": "0b799301bdada3bb7f55f486d7d64dc2aad70af45d4eb2051d2db95608d6e216"
         },
@@ -4549,7 +4541,7 @@
         },
         {
           "rel": "scripts/tasteforge/README.md",
-          "sha256": "6e6d74188157f5d565715bbd7d839fb7540e2da7984b83f56878f45bbf71006e"
+          "sha256": "8723f14b1ef5d50811b7f62c0f01d6fb596abd85312669f2cb601a9651007874"
         },
         {
           "rel": "scripts/tasteforge/fixtures/flashethereal/cadence.json",

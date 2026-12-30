@@ -222,8 +222,9 @@ export const COMMAND_SPECS = {
     usage: 'task create --project PATH --input FILE [--apply]',
   },
   'task list': {
-    flags: ['--project', '--config', '--backlog', '--limit', '--cursor'], pos: 0,
-    usage: 'task list --project PATH [--backlog NAME] [--limit N] [--cursor C]',
+    flags: ['--project', '--config', '--backlog', '--state', '--priority',
+      '--limit', '--cursor', '--summary', '--fields'], pos: 0,
+    usage: 'task list --project PATH [--backlog NAME] [--state S] [--priority P] [--limit N] [--cursor C] [--summary] [--fields CSV]',
   },
   'task meta': {
     flags: ['--project', '--config', '--revision', '--input', '--apply'],
@@ -937,7 +938,7 @@ const FAMILY_DESCRIPTIONS = {
   inspect: 'read-only manifest scan of a directory (pre-init snapshot)',
   init: 'bootstrap a directory into a Scopegrain project',
   doctor: 'health report for a configured project',
-  mcp: 'start the stdio MCP server bound to a project (--http serves loopback HTTP; write tools over HTTP require --allow-write; --tools core advertises only the daily subset, default full)',
+  mcp: 'start the stdio MCP server bound to a project (--http serves loopback HTTP; write tools over HTTP require --allow-write plus the per-startup write token printed on stderr; --tools core advertises only the daily subset, default full)',
   workflow: 'build a read-only workflow packet for a catalog command',
   context: 'session-start packet (instructions, tasks, goals, journal)',
   metrics: 'task metrics derived from the operational worklog',
@@ -1124,6 +1125,342 @@ export function intentionHelpResult(words = []) {
     hint: matched.length > 0
       ? `scopegrain help <words> filters by intention (e.g. "crear proyecto", "salud", "pack"); scopegrain --help lists all ${total} commands`
       : `no intention matches "${queryTokens.join(' ')}"; try fewer words (e.g. "pack", "salud", "sesion") or scopegrain --help for the full list of ${total}`,
+  };
+}
+
+// --- family and per-verb help (task e6fd1d54) ------------------------------
+// Family help is bounded to the subcommands of one family (never the full
+// 205-verb global table). Per-verb help carries the metadata a caller needs
+// to invoke the verb without reading its source: required flags, input
+// schema, a minimal example, exit codes and the output envelope.
+
+const FLAG_HELP = {
+  '--project': 'project root (defaults to the nearest ancestor holding .scopegrain/config.json)',
+  '--config': 'config path relative to the project (default .scopegrain/config.json)',
+  '--apply': 'persist the preview; without it mutations are dry-run',
+  '--input': 'JSON input document file',
+  '--evidence': 'JSON evidence document file (verification/review)',
+  '--baseline': 'baseline JSON document for comparison',
+  '--fields': 'CSV of top-level result keys to keep',
+  '--compact': 'emit single-line JSON',
+  '--limit': 'maximum items per page',
+  '--cursor': 'opaque pagination cursor from a previous nextCursor',
+  '--state': 'filter by task state (e.g. PLAN, ACT, VERIFY, CLOSE)',
+  '--priority': 'filter by priority (p0|p1|p2|p3|backlog)',
+  '--backlog': 'filter by backlog name (null backlog matches default)',
+  '--summary': 'force summary rows even on a TTY (non-TTY defaults to summary)',
+  '--revision': 'expected current revision (CAS)',
+  '--title': 'task or record title',
+  '--contract': 'falsifiable contract',
+  '--author': 'author context',
+  '--scope': 'comma-separated writable path prefixes',
+  '--text': 'note text',
+  '--task': 'task id or slug',
+  '--mode': 'mode selector',
+  '--host': 'host id',
+  '--profile': 'catalog/profile id',
+  '--query': 'search text',
+  '--tail': 'number of trailing entries',
+  '--log': 'memory log name',
+  '--kind': 'record/relation kind',
+  '--id': 'record id',
+  '--key': 'record/checklist key',
+  '--reason': 'human-readable reason',
+  '--actor': 'acting identity',
+  '--reference': 'approval/authorization reference',
+  '--to': 'target state',
+  '--http': 'serve the loopback Streamable HTTP endpoint instead of stdio',
+  '--allow-write': 'opt in to mutating MCP tools over HTTP (requires the per-startup write token)',
+  '--tools': 'MCP tool profile: core|full (default full)',
+  '--help': 'print this help object',
+  '-h': 'alias of --help',
+};
+
+const VERB_FLAG_HELP = {
+  'task list': {
+    '--summary': 'force summary rows {id,title,state,priority,updatedAt}; non-TTY defaults to summary',
+    '--state': 'filter by task state (PLAN|ACT|VERIFY|COLLATERAL|RESEARCH|EVALUATE|REVIEW|ACCEPT|CLOSE|STALL|ABANDON)',
+    '--priority': 'filter by priority (p0|p1|p2|p3|backlog)',
+    '--backlog': 'filter by backlog name (null backlog matches default)',
+    '--fields': 'CSV of top-level result keys (tasks,malformed,summary,total,returned,nextCursor)',
+    '--limit': 'page size (max returned items)',
+    '--cursor': 'offset cursor returned as nextCursor',
+  },
+  'task create': {
+    '--input': 'JSON task document (title, contract, authorContext, scope, ...)',
+    '--title': 'legacy flag form title (manual methodology only)',
+    '--contract': 'legacy flag form contract (manual methodology only)',
+    '--author': 'legacy flag form author context (manual methodology only)',
+  },
+};
+
+const TASK_CREATE_INPUT_SCHEMA = {
+  title: { type: 'string', required: true, description: 'short task title' },
+  contract: { type: 'string', required: true, description: 'falsifiable contract statement' },
+  authorContext: { type: 'string', required: true, description: 'who authored the task and why' },
+  scope: { type: 'array<string>', description: 'writable path prefixes, relative to the project root' },
+  specId: { type: 'uuid', description: 'specification UUID (paired with designId)' },
+  designId: { type: 'uuid', description: 'design UUID (paired with specId)' },
+  planKey: { type: 'slug', description: 'plan key (requires specId+designId)' },
+  scenarioRefs: { type: 'array<string>', description: 'scenario refs (requires specId+designId)' },
+  methodology: { type: 'object', description: 'methodology assessment (required when config.methodology is not manual)' },
+  dependsOn: { type: 'array<uuid>', description: 'dependency task UUIDs' },
+  relations: { type: 'object', description: 'typed relation edges' },
+  goalIds: { type: 'array<uuid>', description: 'linked goal UUIDs' },
+  priority: { type: 'p0|p1|p2|p3|backlog', description: 'optional priority' },
+  severity: { type: 'string', description: 'optional severity' },
+  type: { type: 'string', description: 'optional work type (bug|feature|refactor|ops|...) ' },
+  effort: { type: 'string', description: 'optional effort estimate' },
+  backlog: { type: 'slug', description: 'named backlog (requires a bound source decision reference)' },
+  source: { type: 'string', description: 'provenance or decision reference' },
+  tags: { type: 'array<string>', description: 'optional tags' },
+  notes: { type: 'array<string>', description: 'optional notes' },
+  createKey: { type: 'string', description: 'idempotency key' },
+  dataClassification: { type: 'public|internal|confidential|pii', description: 'optional classification' },
+};
+
+const TASK_META_INPUT_SCHEMA = {
+  set: { type: 'object', description: 'task meta fields to patch (priority, backlog, source, tags, steps, ...)' },
+  addNote: { type: 'string', description: 'append one note' },
+  stepIndex: { type: 'integer', description: 'step index for stepStatus' },
+  stepStatus: { type: 'pending|done|skipped', description: 'new status for stepIndex' },
+  disposition: { type: 'object', description: 'disposition patch {kind, reason, by}' },
+  approvalRef: { type: 'sha256', description: 'approval digest authorizing a dataClassification downgrade' },
+};
+
+const TRANSITION_EVIDENCE_SCHEMA = {
+  verification: { type: 'object', description: 'verification evidence (checks, commands, results)' },
+  review: { type: 'object', description: 'review evidence (reviewer, verdict, notes)' },
+};
+
+const HELP_META = {
+  'task list': {
+    example: 'scopegrain task list --project . --state PLAN --summary',
+    outputShape: '{tasks:[{id,title,state,priority,updatedAt}], malformed:[], summary:true, total?, returned?, nextCursor?} — summary by default on non-TTY or with --summary; full task records on a TTY without --summary or with --fields tasks',
+    notes: [
+      'list output is bounded: use --state/--priority/--backlog filters plus --limit/--cursor',
+      'open one task in full with: scopegrain task show --project . ID|SLUG',
+      '--fields CSV projects top-level keys of the result object',
+    ],
+  },
+  'task create': {
+    inputSchema: TASK_CREATE_INPUT_SCHEMA,
+    example: 'scopegrain task create --project . --input task.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{id,title,state,revision,...}, file}',
+    notes: [
+      '--input is the supported creation path; the --title/--contract/--author flag form only applies under manual methodology',
+      'previews do not reserve IDs; use the id returned by --apply',
+    ],
+  },
+  'task meta': {
+    inputSchema: TASK_META_INPUT_SCHEMA,
+    example: 'scopegrain task meta --project . ID --revision 3 --input meta.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{...}}',
+  },
+  'task show': {
+    example: 'scopegrain task show --project . 11111111-2222-4333-8444-555555555555',
+    outputShape: 'task record {schemaVersion,id,slug,title,contract,scope,state,revision,...}',
+  },
+  'task transition': {
+    inputSchema: {
+      kind: 'evidence-document',
+      flag: '--evidence FILE',
+      fields: TRANSITION_EVIDENCE_SCHEMA,
+    },
+    example: 'scopegrain task transition --project . ID ACCEPT --revision 3 --evidence evidence.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{...}, activeTask?}',
+  },
+  'task repair': {
+    inputSchema: {
+      kind: 'flags',
+      fields: {
+        clear: { type: 'verification|review (CSV)', required: true },
+        reason: { type: 'string', required: true },
+        actor: { type: 'string', required: true },
+      },
+    },
+    example: 'scopegrain task repair --project . ID --revision 3 --clear verification --reason "bad evidence" --actor owner --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{...}}',
+  },
+  'task authorize': {
+    example: 'scopegrain task authorize --project . ID --revision 3 --actor owner --reference "decision ref" --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{...}}',
+  },
+  'task reassess': {
+    inputSchema: {
+      kind: 'json-document',
+      flag: '--input FILE',
+      fields: { methodology: { type: 'object', required: true, description: 'methodology assessment' } },
+    },
+    example: 'scopegrain task reassess --project . ID --revision 3 --input assessment.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{...}}',
+  },
+  context: {
+    example: 'scopegrain context --project . --no-vantadb',
+    outputShape: 'session packet {schemaVersion,project,instructions,tasks,goals,worklog,journal,...}',
+  },
+  doctor: {
+    example: 'scopegrain doctor --project .',
+    outputShape: '{status,checks,summary,warnings,failures}',
+  },
+  init: {
+    example: 'scopegrain init --project . --defaults --apply',
+    outputShape: '{mode:"dry-run"|"applied", plan, files}',
+  },
+  mcp: {
+    example: 'scopegrain mcp --project . --tools core',
+    outputShape: 'long-lived MCP server on stdio (or loopback HTTP with --http); protocol on stdout, logs on stderr',
+  },
+  workflow: {
+    example: 'scopegrain workflow start --project . --mode plan',
+    outputShape: 'workflow packet {command,mode,host,profile,steps/resources...}',
+  },
+  'goal list': {
+    example: 'scopegrain goal list --project .',
+    outputShape: '{goals:[...], malformed:[], nextCursor}',
+  },
+  'plan create': {
+    inputSchema: {
+      kind: 'json-document',
+      flag: '--input FILE',
+      fields: {
+        key: { type: 'slug', required: true },
+        title: { type: 'string', required: true },
+        tasks: { type: 'array<object>', description: 'plan task entries' },
+      },
+    },
+    example: 'scopegrain plan create --project . --input plan.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", plan:{key,title,tasks,...}, file}',
+  },
+  'verify run': {
+    example: 'scopegrain verify run --project . c00000000001',
+    outputShape: '{id,command,status,exitCode,stdout,stderr,...}',
+  },
+};
+
+function requiredFlagsFor(cmdKey, spec) {
+  const meta = HELP_META[cmdKey];
+  if (Array.isArray(meta?.required)) return [...meta.required];
+  let usage = spec.usage ?? '';
+  let prev;
+  do {
+    prev = usage;
+    usage = usage.replace(/\[[^\[\]]*\]/g, ' ');
+  } while (usage !== prev);
+  usage = usage.replace(/\([^()]*\)/g, ' ');
+  const found = [];
+  for (const m of usage.matchAll(/--[a-z0-9-]+/g)) {
+    if (!found.includes(m[0])) found.push(m[0]);
+  }
+  return found;
+}
+
+const EXAMPLE_PLACEHOLDERS = {
+  PATH: '.', REL: '.scopegrain/config.json', FILE: 'input.json', DIR: '.',
+  UUID: '11111111-2222-4333-8444-555555555555',
+  ID: '11111111-2222-4333-8444-555555555555',
+  SLUG: 'example-task', NAME: 'example', TEXT: 'text', N: '1',
+  HEX: '00', MS: '1000', CODE: '0', CMD: 'start', COMMAND: 'start',
+  KIND: 'deferred', STATE: 'PLAN', OPERATION: 'op-1', KEY: 'key',
+  NS: 'ns', K: 'key', REF: 'reference', PATTERN: 'text', C: '1',
+  M: 'plan', P: 'p1', S: 'PLAN', CSV: 'tasks', HEXADECIMAL: '00',
+};
+
+function buildMinimalExample(cmdKey, spec) {
+  const meta = HELP_META[cmdKey];
+  if (meta?.example) return meta.example;
+  let usage = spec.usage ?? cmdKey;
+  let prev;
+  do {
+    prev = usage;
+    usage = usage.replace(/\[[^\[\]]*\]/g, ' ');
+  } while (usage !== prev);
+  usage = usage.replace(/\([^()]*\)/g, ' ');
+  const tokens = usage.trim().split(/\s+/).filter(Boolean).flatMap((tok) => {
+    if (Object.hasOwn(EXAMPLE_PLACEHOLDERS, tok)) {
+      return [EXAMPLE_PLACEHOLDERS[tok]];
+    }
+    if (tok.includes('|')) {
+      const first = tok.split('|').find((p) => p && !p.startsWith('-')) ?? tok;
+      return [EXAMPLE_PLACEHOLDERS[first] ?? first];
+    }
+    return [tok];
+  });
+  if (tokens.length === 0) tokens.push(...cmdKey.split(' '));
+  if (tokens[0] === 'scopegrain') tokens.shift();
+  return `scopegrain ${tokens.join(' ')}`;
+}
+
+export function commandHelpResult(cmdKey) {
+  const spec = COMMAND_SPECS[cmdKey];
+  if (!spec) {
+    throw new Error(`unknown command '${cmdKey}'`);
+  }
+  const meta = HELP_META[cmdKey] ?? {};
+  const required = requiredFlagsFor(cmdKey, spec);
+  const flagDetails = {};
+  for (const flag of spec.flags) {
+    flagDetails[flag] = VERB_FLAG_HELP[cmdKey]?.[flag]
+      ?? FLAG_HELP[flag]
+      ?? 'verb-specific flag (see usage above)';
+  }
+  let inputSchema = meta.inputSchema ?? null;
+  if (inputSchema === null && spec.flags.includes('--input')) {
+    inputSchema = {
+      kind: 'json-document',
+      flag: '--input FILE',
+      description: 'JSON object document; the verb validates its fields and rejects unknown keys',
+    };
+  }
+  const help = {
+    command: cmdKey,
+    usage: `scopegrain ${spec.usage}`,
+    flags: [...spec.flags],
+    required,
+    requiredFlags: [...required],
+    advanced: isAdvancedCommand(cmdKey),
+    description: describeCommand(cmdKey),
+    flagDetails,
+    inputSchema,
+    example: buildMinimalExample(cmdKey, spec),
+    exitCodes: {
+      0: 'success; JSON result on stdout',
+      1: 'runtime or domain error; JSON {error:{code,message}} on stderr',
+      2: 'usage error (INVALID_ARGS) on stderr; task gate also reserves 2 for deny and 3 for require-gate',
+    },
+    output: {
+      format: 'json-stdout',
+      envelope: 'JSON value on stdout; errors are {"error":{"code","message"}} JSON on stderr',
+      shape: meta.outputShape
+        ?? 'verb-specific JSON object/array (see usage and description)',
+    },
+  };
+  if (Array.isArray(meta.notes)) help.notes = [...meta.notes];
+  return help;
+}
+
+export function familyHelpResult(family) {
+  const subs = Object.keys(COMMAND_SPECS)
+    .filter((key) => key.startsWith(`${family} `))
+    .map((key) => key.slice(family.length + 1));
+  if (subs.length === 0) {
+    throw new Error(`unknown command family '${family}'`);
+  }
+  const entries = subs.map((sub) => {
+    const key = `${family} ${sub}`;
+    return {
+      name: sub,
+      ...commandEntry(key),
+    };
+  });
+  return {
+    family,
+    usage: `scopegrain ${family} <subcommand> [options]`,
+    description: describeCommand(family),
+    subcommands: entries,
+    subcommandNames: subs,
+    commands: entries,
+    hint: `run scopegrain ${family} <subcommand> --help for required flags, input schema, example, exit codes and output shape`,
   };
 }
 

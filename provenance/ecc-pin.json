@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "repository": "affaan-m/ECC",
+  "active": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+  "autoUpdate": false,
+  "rollback": null,
+  "history": [
+    {
+      "pin": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "role": "active"
+    }
+  ]
+}

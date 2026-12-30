@@ -42,7 +42,9 @@ import { usePoll } from '@/components/viz';
 import { openTask } from '@/lib/nav';
 import { focusRowById } from '@/lib/focusDetail';
 import { handleRovingKeys, hasRecentRovingIntent, useRovingTabindex } from '@/components/SelectableRow';
-import { Markdown } from '@/components/Markdown';
+import {
+  isExternalHref, Markdown, relativeLinkTarget, scrollToAnchor,
+} from '@/components/Markdown';
 import {
   hasVisiblePlanMemberDirection,
   PlanDirectionOverviewBadges,
@@ -128,6 +130,21 @@ export function PlansView() {
   const semantic = plans.items;
   const malformed = plans.malformed;
   const docList = docs.items;
+  // Relative markdown links inside a plan document stay inside the view:
+  // anchors scroll, externals open normally, and a resolved document link
+  // selects that doc in place - the router hash is never touched.
+  const handleDocInternalLink = (href: string): boolean => {
+    if (scrollToAnchor(href)) return true;
+    if (isExternalHref(href)) return false;
+    const target = relativeLinkTarget(href).replace(/\/$/, '');
+    if (target !== '') {
+      const base = target.split('/').pop() ?? target;
+      const match = docList.find((d) =>
+        d.name === target || d.name === base || target.endsWith(`/${d.name}`));
+      if (match) setSel({ kind: 'doc', name: match.name });
+    }
+    return true;
+  };
   const planStopIdx = Math.max(0, semantic.findIndex(
     (p) => sel?.kind === 'plan' && p.key === sel.key));
   const docStopIdx = Math.max(0, docList.findIndex(
@@ -279,7 +296,10 @@ export function PlansView() {
         ) : sel.kind === 'plan' ? (
           <PlanDetail planKey={sel.key} />
         ) : (
-          <PlanDocDetail name={sel.name} />
+          <PlanDocDetail
+            name={sel.name}
+            onInternalLink={handleDocInternalLink}
+          />
         )}
       </DocPanel>
       </ErrorBoundary>
@@ -898,7 +918,13 @@ function PlanDetail({ planKey }: { planKey: string }) {
   );
 }
 
-function PlanDocDetail({ name }: { name: string }) {
+function PlanDocDetail({
+  name,
+  onInternalLink,
+}: {
+  name: string;
+  onInternalLink?: (href: string) => boolean;
+}) {
   const t = useT();
   const locale = useLocale();
   const detail = useApi(() => api.planDoc(name), [name], `plan-doc:${name}`);
@@ -914,7 +940,7 @@ function PlanDocDetail({ name }: { name: string }) {
         {detail.data.docTruncated ? ` ${t('plans.docTruncated')}` : ''}
       </p>
       <div className="rounded-md border bg-muted/40 p-4">
-        <Markdown>{detail.data.doc}</Markdown>
+        <Markdown onInternalLink={onInternalLink}>{detail.data.doc}</Markdown>
       </div>
     </div>
   );

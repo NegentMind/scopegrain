@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { api, type TaskDetail } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
@@ -580,5 +581,43 @@ describe('TaskDetailPanel history substantive fields (512)', () => {
     // Route/risk labels follow the locale too.
     expect(screen.getByText(/Ruta: sdd → light/)).toBeInTheDocument();
     expect(screen.getByText(/Riesgo: named → contained/)).toBeInTheDocument();
+  });
+});
+
+describe('TaskDetailPanel internal markdown links (W-01)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+    window.location.hash = '';
+  });
+
+  it('keeps the route and task doc open when a relative markdown link is clicked', async () => {
+    window.location.hash = `#/tasks/${DETAIL.id}`;
+    vi.spyOn(api, 'taskDoc').mockResolvedValue({
+      id: DETAIL.id,
+      doc: '# Task file\n\n[Missing](other.md)',
+      bytes: 30,
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <TaskDetailPanel task={DETAIL} onSelect={() => {}} />
+      </TooltipProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Task file' }));
+    const link = await screen.findByRole('link', { name: 'Missing' });
+    await user.click(link);
+
+    expect(window.location.hash).toBe(`#/tasks/${DETAIL.id}`);
+    expect(screen.getByRole('button', { name: 'Task file' }))
+      .toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Missing' })).toBeInTheDocument();
   });
 });

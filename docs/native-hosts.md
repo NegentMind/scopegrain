@@ -11,6 +11,22 @@ certificado (scaffold para hosts MCP stdio sin adaptador dedicado). Los
 archivos nativos son puentes delgados, no implementaciones mantenidas de
 forma independiente. El namespace `scopegrain-` evita reemplazar built-ins.
 
+## Alcance de soporte (decision 2026-12-29)
+
+**OpenCode V2 es el unico host soportado principal.** `generic` es un adaptador
+minimo opcional (`experimental`, scaffold local sin binario validado). Los
+otros 15 hosts conocidos pasan a **legado** (tier `experimental` o
+`provisional` en el codigo): sus proyecciones se conservan por compatibilidad,
+pero no se promete soporte ni mantenimiento activo y siguen sin piloto nativo
+en sesion real. En particular, Devin Local/CLI y Antigravity App/CLI tuvieron
+piloto self-run (2026-11-17 y 2026-11-19) pero su tier de soporte de producto
+es ahora legado; el codigo los sigue reportando como `supported` en
+`HOST_SUPPORT_TIERS` hasta que se aplique la retirada por fases. La guia de
+operador para el host soportado es [guia OpenCode](opencode-quickstart.md).
+Nada de los hosts de legado se promete como soportado. OpenCode V2 tiene piloto
+self-run 2026-11-23 (`opencode v2.3.2`) y revalidacion 2026-12-29 contra
+`opencode v2.6.7` en un proyecto real (VantaDB).
+
 ## Estado
 
 Los formatos documentados y las pruebas locales con fixtures no son

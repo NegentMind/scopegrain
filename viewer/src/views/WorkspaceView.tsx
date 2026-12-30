@@ -9,7 +9,9 @@ import { useT } from '@/lib/i18n';
 export function WorkspaceView() {
   const t = useT();
   const workspace = useApi(() => api.workspace(), [], 'workspace');
-  const plans = useApi(() => api.plans(), [], 'plans');
+  // 872: bounded page (same key/shape as before) instead of the unpaged
+  // full-plan payload with readiness/members on every landing mount.
+  const plans = useApi(() => api.plans(200, 0), [], 'plans');
 
   if (workspace.loading) {
     return <ListSkeleton rows={4} label={t('common.loading')} />;

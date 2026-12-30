@@ -212,6 +212,53 @@ No hay una operacion de reevaluacion de borradores bloqueados: no se deben
 editar registros ocultamente para hacerlos pasar. Puede ser necesario crear
 un registro explicito nuevo y conservar el anterior como historial.
 
+## Planificador unico, verificacion y subagentes
+
+Por defecto hay **un solo planificador** y **verificacion explicita** de cada
+cambio:
+
+- **Planificador unico.** El agente lead (o el operador) mantiene el plan y la
+  lista de tareas; los demas participantes reciben una tarea concreta con
+  contrato, alcance y criterio de cierre. No se abre un segundo plan paralelo
+  ni se delega la decision de alcance.
+- **Verificacion por defecto.** Todo cambio se cierra con una comprobacion
+  concreta registrada (comando ejecutado y su resultado); "deberia funcionar"
+  no cuenta como evidencia. Si no se pudo ejecutar, se reporta como no
+  verificado.
+- **Subagentes justificados.** Solo se delega cuando la descomposicion lo
+  justifica: trabajo independiente en archivos disjuntos, investigacion
+  acotada que no bloquea, o verificacion separada. No se usa un subagente para
+  lo que el planificador puede hacer en un paso ni para evitar decisiones
+  del propietario.
+- **Fallo de coordinacion multi-agente (tipos MAST).** Cuando se usa mas de un
+  agente, se registran las senales de fallo conocidas en la evidencia o en el
+  informe breve: repeticion de pasos ya hechos, desobediencia de la
+  especificacion o del contrato de la subtarea y falta de terminacion (un
+  subagente que no devuelve un resultado acotado). Son datos para corregir la
+  descomposicion, no etiquetas para culpar a un agente.
+
+Aplicar este marco no cambia la clasificacion ODD: si el alcance toca contrato
+publico, seguridad, datos o verificacion, se aplica la ruta formal
+correspondiente. Ver tambien [workflows](workflows.md) para el uso de carriles
+y worktrees.
+
+## Pruebas de borde, estado derivado y reloj
+
+La guia de referencia [patrones de testing](../resources/core/references/testing-patterns.md)
+fija tres reglas que cualquier requisito debe seguir al escribir escenarios:
+
+- **Terminos de limite**: "hasta", "desde", "maximo", "minimo" o un umbral
+  exigen casos en -1, exacto y +1 (p. ej. 49.99 / 50.00 / 50.01) y fijar en
+  prosa si el borde exacto entra.
+- **Estado derivado**: contadores, pendientes y agregados exigen una asercion
+  independiente del efecto principal y una linea de por que importa.
+- **Reloj y entrega tardia**: declara el reloj autoritativo (hora de evento,
+  recepcion o procesamiento local), decide si el instante exacto entra y prueba
+  entrega tardia, duplicados, reordenacion y rafagas al recuperar conexion.
+  Superficies con reloj de Scopegrain que deben declararlo: `until` de
+  excepciones, registros de verificacion (`verifyRun`) y ventanas de
+  sesiones/presupuestos.
+
 ## Limites de confianza
 
 Los hashes vinculan registros validados y payloads declarados, no el

@@ -322,11 +322,14 @@ function runStep(step, worktreeRoot) {
 
 // --- PR reporting (never pushes) -------------------------------------------
 
-function ghAvailable() {
-  const r = spawnSync('gh', ['--version'], {
+export function ghAvailable(spawnImpl = spawnSync) {
+  const r = spawnImpl('gh', ['--version'], {
     shell: false, windowsHide: true, encoding: 'utf8', timeout: 15000,
+    // Child inherits only the allowlisted environment so a gh resolved
+    // from PATH (local hijack) never receives tokens/secrets (S-05).
+    env: controlledSpawnEnv(),
   });
-  return !r.error && r.status === 0;
+  return !r || (!r.error && r.status === 0);
 }
 
 // merge-step NEVER pushes. With --pr it may open a PR only when gh is
@@ -388,8 +391,12 @@ function prReport(plan, finalHead) {
 // --- apply -------------------------------------------------------------------
 
 export function applyMergeStep(ctx, opts) {
-  const plan = buildPlan(ctx, opts);
-  const canonicalRoot = plan._canonicalRoot;
+  // Pre-lock plan only locates the repository/common dir for the lock.
+  // The authoritative plan is rebuilt under the lock below so review,
+  // task state, branch heads and the integration branch are revalidated
+  // after the lock is held (R-03 TOCTOU).
+  const prePlan = buildPlan(ctx, opts);
+  const canonicalRoot = prePlan._canonicalRoot;
   const commonRaw = gitOut(canonicalRoot, ['rev-parse', '--git-common-dir']);
   const commonDir = path.isAbsolute(commonRaw)
     ? commonRaw : path.resolve(canonicalRoot, commonRaw);
@@ -397,12 +404,14 @@ export function applyMergeStep(ctx, opts) {
     path.join(commonDir, LOCK_NAME), 'MERGE_STEP_LOCKED',
     'another plan merge-step is running; retry when it finishes');
 
+  let plan = prePlan;
   let tmpParent = null;
   let tmpWorktree = null;
   let worktreeAlive = false;
   let failure = null;
   let result = null;
   try {
+    plan = buildPlan(ctx, opts);
     tmpParent = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-merge-step-'));
     tmpWorktree = path.join(tmpParent, 'wt');
     const ib = plan.integration.branch;

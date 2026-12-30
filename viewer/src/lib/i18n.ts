@@ -605,6 +605,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     'data.field.task-priority': 'Priority',
     'data.field.task-backlog': 'Backlog',
     'data.field.task-meta': 'Metadata',
+    'data.contextUnavailable':
+      'The owner context file cannot be read right now (invalid UTF-8, too '
+      + 'large, symlink or not a regular file). Notes and task edits still work.',
+    'data.searchTasks': 'Search tasks',
+    'data.searchNotes': 'Search notes',
+    'data.tasksTruncated':
+      'More tasks exist beyond the loaded pages. Load more or search to reach them.',
+    'data.notesTruncated':
+      'More notes exist than this page shows. Search to narrow the list.',
     'graph.dag': 'Dependency map',
     'graph.dagDesc':
       'Plan-enforced dependency DAGs and declared links between recorded tasks.',
@@ -1623,6 +1632,16 @@ const DICT: Record<Locale, Record<string, string>> = {
     'data.field.task-priority': 'Prioridad',
     'data.field.task-backlog': 'Backlog',
     'data.field.task-meta': 'Metadatos',
+    'data.contextUnavailable':
+      'El fichero de contexto del owner no se puede leer ahora mismo '
+      + '(UTF-8 inválido, demasiado grande, symlink o no es un fichero regular). '
+      + 'Las ediciones de notas y tareas siguen funcionando.',
+    'data.searchTasks': 'Buscar tareas',
+    'data.searchNotes': 'Buscar notas',
+    'data.tasksTruncated':
+      'Hay más tareas fuera de las páginas cargadas. Carga más o busca para encontrarlas.',
+    'data.notesTruncated':
+      'Hay más notas de las que muestra esta página. Busca para acotar la lista.',
     'graph.dag': 'Mapa de dependencias',
     'graph.dagDesc':
       'DAGs de dependencia exigidos por planes y enlaces declarados entre tareas.',

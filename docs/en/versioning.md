@@ -22,15 +22,16 @@ same release commit, into:
   sync for hygiene even though it is not published, because
   `viewer/dist` ships in the tarball).
 
-Verified at 2026-12-18: all three are at `0.2.0`, in sync. The
+Verified at 2026-12-30: all three are at `0.2.1`, in sync (release
+published on 2026-12-28). The
 coordinated bump of the three happens only when preparing a release
 (see runbook §2.1); between releases it is untouched.
 
 ## 2. Catalog version (manifest)
 
 `resources/manifest.json` carries its own `version`, **independent** of
-the package version. There is no lockstep: the package at `0.2.0` and
-the catalog at `0.2.1` (verified at 2026-12-21) is correct design, not
+the package version. There is no lockstep: the package at `0.2.1` and
+the catalog at `0.2.2` (verified at 2026-12-30) is correct design, not
 an inconsistency.
 
 The catalog version only rises when `resources/` content changes. The

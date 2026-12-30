@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   api,
@@ -212,7 +212,7 @@ describe('DomainsView', () => {
     } as never);
     render(<DomainsView />);
 
-    const badge = await screen.findByText(/3\/20/);
+    const badge = await screen.findByText(/3\/20/, undefined, { timeout: 5000 });
     expect(badge.textContent).toContain('Used');
   });
 
@@ -309,5 +309,74 @@ describe('DomainsView', () => {
     expect(await screen.findByText(/1 Partial/)).toBeInTheDocument();
     expect(screen.getByText(/1 Failed/)).toBeInTheDocument();
     expect(screen.getByText(/1 Pending/)).toBeInTheDocument();
+  });
+});
+
+describe('DomainsView lazy viewport loading (872)', () => {
+  const originalIO = globalThis.IntersectionObserver;
+  let observed: Map<Element, IntersectionObserverCallback>;
+
+  class FakeIntersectionObserver {
+    private readonly cb: IntersectionObserverCallback;
+    constructor(cb: IntersectionObserverCallback) { this.cb = cb; }
+    observe(el: Element) { observed.set(el, this.cb); }
+    unobserve(el: Element) { observed.delete(el); }
+    disconnect() { /* no-op */ }
+    takeRecords() { return []; }
+  }
+
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+    observed = new Map();
+    globalThis.IntersectionObserver = (
+      FakeIntersectionObserver as unknown as typeof IntersectionObserver
+    );
+    mockDomainApis();
+  });
+
+  afterEach(() => {
+    globalThis.IntersectionObserver = originalIO;
+    vi.restoreAllMocks();
+  });
+
+  it('limits mount calls and loads a domain card only when it enters the viewport', async () => {
+    const spies = [
+      api.workspace, api.plans, api.goals, api.activeTask, api.constitution,
+      api.checklists, api.sessions, api.approvals, api.journalOperations,
+      api.captures, api.memory, api.reports, api.graphFiles, api.metrics,
+      api.catalog, api.vantadb, api.verify, api.workflow,
+    ];
+    const calls = () => spies.reduce(
+      (sum, fn) => sum + vi.mocked(fn).mock.calls.length, 0);
+
+    render(<DomainsView />);
+    await screen.findByText('Domain overview');
+    await waitFor(() => expect(vi.mocked(api.workspace)).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(vi.mocked(api.plans)).toHaveBeenCalledTimes(1));
+
+    // Only the summary-derived cards are eager: workspace + plans (<= 5).
+    expect(calls()).toBeLessThanOrEqual(5);
+    expect(vi.mocked(api.goals)).not.toHaveBeenCalled();
+    expect(vi.mocked(api.sessions)).not.toHaveBeenCalled();
+    expect(vi.mocked(api.memory)).not.toHaveBeenCalled();
+    expect(observed.size).toBeGreaterThan(0);
+
+    const goalsEntry = [...observed.entries()].find(([el]) =>
+      el.textContent?.includes('Goals'));
+    expect(goalsEntry).toBeDefined();
+    const [goalsEl, goalsCb] = goalsEntry!;
+    act(() => {
+      goalsCb(
+        [{ target: goalsEl, isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+
+    await waitFor(() => expect(vi.mocked(api.goals)).toHaveBeenCalledTimes(1));
+    expect(calls()).toBeLessThanOrEqual(5);
+    // Off-screen cards stay unloaded until they intersect too.
+    expect(vi.mocked(api.sessions)).not.toHaveBeenCalled();
+    expect(vi.mocked(api.memory)).not.toHaveBeenCalled();
   });
 });

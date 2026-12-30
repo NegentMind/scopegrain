@@ -40,6 +40,7 @@ import { navigate } from '@/lib/hashRoute';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
 import { planDisplayStatus, toneClasses } from '@/lib/tones';
 import { useApi, type ApiState } from '@/lib/useApi';
+import { useInView } from '@/lib/useInView';
 import {
   JournalStateBadge,
   OwnershipBadge,
@@ -197,6 +198,45 @@ function MalformedBadge({
     <Badge variant="outline" className={toneClasses(tone).badge}>
       {count} {t('workspace.malformed')}
     </Badge>
+  );
+}
+
+// 872: defer a domain card's own queries until the card scrolls into view.
+// Cards whose data comes from the workspace summary (Tasks/Plans/Artifacts)
+// stay eager; every card that fires its own GETs mounts only when visible,
+// so opening Dominios no longer launches the full ~22-request fan-out.
+function LazyDomain({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const { ref, visible } = useInView<HTMLDivElement>();
+  return (
+    <div ref={ref} className="h-full">
+      {visible ? children : (
+        <Card size="sm" className="h-full" aria-busy="true">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              {title}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div
+              className="space-y-2"
+              role="status"
+              aria-label={t('common.loading')}
+            >
+              <Skeleton className="h-7 w-20" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-5 w-2/3" />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }
 
@@ -891,23 +931,29 @@ export function WorkspaceDomainGrid({
       <DomainGroup title={t('nav.section.work')}>
         <TasksDomainCard summary={summary} />
         <PlansDomainCard summary={summary} query={plansQuery} />
-        <GoalsDomainCard />
-        <StateDomainCard />
-        <SessionsDomainCard />
-        <ApprovalsDomainCard />
+        <LazyDomain title={t('nav.goals')}><GoalsDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.state')}><StateDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.sessions')}><SessionsDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.approvals')}><ApprovalsDomainCard /></LazyDomain>
       </DomainGroup>
       <DomainGroup title={t('nav.section.log')}>
-        <JournalDomainCard summary={summary} />
+        <LazyDomain title={t('nav.journal')}>
+          <JournalDomainCard summary={summary} />
+        </LazyDomain>
         <ArtifactsDomainCard summary={summary} />
-        <CapturesDomainCard summary={summary} />
-        <MemoryDomainCard />
-        <ReportsDomainCard />
+        <LazyDomain title={t('nav.captures')}>
+          <CapturesDomainCard summary={summary} />
+        </LazyDomain>
+        <LazyDomain title={t('nav.memory')}><MemoryDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.reports')}><ReportsDomainCard /></LazyDomain>
       </DomainGroup>
       <DomainGroup title={t('nav.section.system')}>
-        <GraphDomainCard />
-        <MetricsDomainCard />
-        <CatalogDomainCard />
-        <SystemDomainCard summary={summary} />
+        <LazyDomain title={t('nav.graph')}><GraphDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.metrics')}><MetricsDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.catalog')}><CatalogDomainCard /></LazyDomain>
+        <LazyDomain title={t('nav.system')}>
+          <SystemDomainCard summary={summary} />
+        </LazyDomain>
       </DomainGroup>
     </div>
   );

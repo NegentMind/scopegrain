@@ -31,10 +31,13 @@ hand-edit those blocks.
 - [Free core and Pro (ES)](docs/core-vs-pro.md): Spanish translation of the boundary document (user core).
 - [MVP (EN)](docs/en/mvp.md): canonical MVP definition.
 - [MVP (ES)](docs/mvp.md): Spanish translation of the MVP definition (user core).
+- [Positioning (EN)](docs/en/product-positioning.md): host-neutral contract, evidence and continuity layer; honest limits and document-only landscape review.
+- [Positioning (ES)](docs/product-positioning.md): Spanish source of the positioning note.
 
 ## Operator documentation
 
 - [Quickstart: from zero to the first closed task](docs/en/quickstart.md)
+- [OpenCode guide: from zero to first task](docs/en/opencode-quickstart.md) (primary supported host; manual MCP merge into `opencode.jsonc`)
 - [Getting started: end-to-end tutorial](docs/en/getting-started.md)
 - [Tutorial: from zero to a working project](docs/en/tutorial.md)
 - [Onboarding and customization](docs/en/onboarding.md)

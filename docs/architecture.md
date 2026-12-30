@@ -119,7 +119,7 @@ src/core/workflow-runner.mjs Runner declarativo: ops whitelisted, checkpoints at
 src/core/identifiers.mjs  Validador unificado de ids (slugs + reservados Windows)
 src/core/locks.mjs        Locks verificados por token (acquire/release con {dev,ino})
 src/core/helpers.mjs      Instalacion de helper scripts: JSON-stdio, copia acotada, tamper check
-src/mcp/server.mjs        Servidor MCP stdio: lectura + mutaciones journaled acotadas
+src/mcp/server.mjs        Servidor MCP (stdio por defecto, HTTP loopback opt-in): lectura + mutaciones journaled acotadas
 src/api/server.mjs        API JSON local read-only por defecto: loopback unico; 4 rutas admiten PUT opt-in (--allow-write / --allow-config-write / --allow-data-write / --allow-global-config-write)
 src/api/queries/index.mjs Fachada de consulta con cotas duras para la API local (shim: queries.mjs)
 src/core/config-edit.mjs  Edicion gobernada de la configuracion: catalogo cerrado, CAS por digest, respaldo y escritura atomica

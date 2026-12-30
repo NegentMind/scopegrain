@@ -1,28 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Verification
 
-# First remote execution evidence: run 44391417084 on develop
-# (2026-11-18, all matrix cells green). Local suite evidence lives in
-# docs/verification.md. PRs gate on the full suite; the viewer lane
-# typechecks and builds the SPA so frontend breakage cannot merge
-# silently. The core lane runs a static gate (eslint.config.mjs +
-# tsconfig.core.json) so a defect that no test imports — an undefined
-# symbol in a branch, a wrong-arity call, a dead import — fails here
-# instead of shipping.
+# Reusable verification workflow: release.yml calls this same workflow via
+# workflow_call before publishing, so a red lint/typecheck/docs/audit/viewer/
+# test/eval/secret/tarball gate always blocks a release. Keep every gate
+# here; do not duplicate a weaker copy in release.yml.
 #
 # CI timing baseline (task 453): each job records a start epoch in its
-# first step and publishes the elapsed seconds to $GITHUB_STEP_SUMMARY in
-# a final `if: always()` step. Per-step durations stay in the run UI;
-# nothing is re-executed to measure it and no gate changes. Local proxy
-# measurements, method and limits: docs/verification.md (CI times).
+# first step and publishes elapsed seconds to $GITHUB_STEP_SUMMARY in a
+# final `if: always()` step. Per-command timing comparison against the
+# versioned baseline (scripts/verify-timing-baseline.json) wraps the key
+# commands through scripts/verify-timing.mjs in advisory mode: a regression
+# warns and is published to the summary, while the command exit status is
+# preserved unchanged.
 #
-# Install gates use `npm ci` instead of `npm install`: the committed
-# package-lock.json files (root and viewer/) are the only dependency
-# source a build may resolve from, so a desynchronised lockfile fails
-# here instead of silently producing a tarball from a different tree
-# than the one a consumer installs.
+# Install gates use `npm ci` instead of `npm install`: committed lockfiles
+# are the only dependency source a build may resolve from.
 
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     branches: [develop, main]
@@ -37,6 +33,107 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint, typecheck, docs, exceptions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Record job start time (CI timing baseline, task 453)
+        shell: bash
+        run: echo "SG_JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Manifest version bump guard (PRs touching resources/)
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-manifest-version.mjs --base origin/${{ github.base_ref }} --head HEAD
+        shell: bash
+      - name: Show runtime versions
+        run: |
+          node --version
+          npm --version
+      - name: Install dependencies from the committed lockfile
+        run: npm ci --ignore-scripts
+      # Static gates, blocking, in one cell only: running lint/typecheck/docs
+      # in all four matrix cells repeated the same work four times (V-09).
+      - name: Lint the core
+        run: node scripts/verify-timing.mjs run --name "lint:core" -- npm run lint:core
+      - name: Lint tests, scripts and git hooks
+        run: npm run lint:suite
+      - name: Check generated documentation freshness
+        run: node scripts/verify-timing.mjs run --name "docs:generate --check" -- node scripts/generate-docs.mjs --check
+      - name: Check declared exceptions (policy/exceptions.json)
+        run: node scripts/check-exceptions.mjs
+      - name: Typecheck the core (incremental allowlist)
+        run: node scripts/verify-timing.mjs run --name "typecheck:core" -- npm run typecheck:core
+      - name: Publish job timing summary (CI timing baseline, task 453)
+        if: always()
+        shell: bash
+        run: |
+          end_epoch=$(date +%s)
+          start_epoch="${SG_JOB_START_EPOCH:-0}"
+          if [ "$start_epoch" != "0" ]; then
+            elapsed_s=$((end_epoch - start_epoch))
+          else
+            elapsed_s="unknown"
+          fi
+          {
+            echo "## CI job timing (task 453)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Job | ${GITHUB_JOB} |"
+            echo "| Runner OS | ${RUNNER_OS:-} |"
+            echo "| Run ID | ${GITHUB_RUN_ID} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Elapsed since timing step (s) | ${elapsed_s} |"
+            echo ""
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  secret-scan:
+    name: Secret scan (blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      # Added-line diff scan with the single credential-pattern catalog in
+      # src/core/secret-patterns.mjs (same semantics as the local hook, but
+      # not bypassable with --no-verify). Existing synthetic fixtures in the
+      # tree are not flagged; any newly added shape fails closed.
+      - name: Scan changed lines for credential shapes
+        shell: bash
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          fi
+          if [ -z "$base" ] && [ -n "${GITHUB_EVENT_BEFORE:-}" ] \
+            && [ "$GITHUB_EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            base="$GITHUB_EVENT_BEFORE"
+          fi
+          if [ -z "$base" ]; then base="HEAD~1"; fi
+          node scripts/secret-scan.mjs --base "$base" --head HEAD
+
   test:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -60,40 +157,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Manifest version bump guard (PRs touching resources/)
-        if: github.event_name == 'pull_request'
-        run: node scripts/check-manifest-version.mjs --base origin/${{ github.base_ref }} --head HEAD
-        shell: bash
       - name: Show runtime versions
         run: |
           node --version
           npm --version
       - name: Install dependencies from the committed lockfile
         run: npm ci --ignore-scripts
-      # Static gate, blocking, before any long-running step. Both steps are
-      # cheap (seconds) and run on every matrix cell on purpose: the
-      # TypeScript 7 compiler ships a per-platform native binary, so the
-      # install and the run are also proof that the lockfile resolves on
-      # Windows and Linux and on both supported Node majors.
-      #
-      # lint:core covers src/** (140 modules) for correctness rules only —
-      # `no-undef` is what catches the class of bug that shipped as an
-      # undefined `artifactExists(...)` call in src/core/converge.mjs.
-      # typecheck:core is an incremental allowlist (tsconfig.core.json) over
-      # the highest-risk core modules plus everything they import.
-      - name: Lint the core
-        run: npm run lint:core
-      - name: Check generated documentation freshness
-        run: node scripts/generate-docs.mjs --check
-      - name: Typecheck the core (incremental allowlist)
-        run: npm run typecheck:core
-      # End-to-end smoke of the committed CLI entrypoint: a throwaway
-      # project outside the checkout is initialised and diagnosed. The
-      # temp directory lives under $RUNNER_TEMP (outside the worktree) so
-      # discovery cannot inherit this repository's own manifest or git
-      # remotes. Linux only: the Windows cells already exercise the same
-      # init/doctor code paths through the suite, and POSIX is where the
-      # shebang/binary contract is actually consumed.
       - name: CLI smoke (init + doctor on a throwaway project)
         if: matrix.os == 'ubuntu-latest'
         shell: bash
@@ -118,64 +187,35 @@ jobs:
               + " failure(s) on a freshly initialised project");
             process.exit(1);
           }
-          // Warnings are allowed on purpose: host reachability and
-          // docs/CLI drift depend on the runner image, not on the code.
           console.log("doctor: " + summary.ok + " ok, "
             + summary.warnings + " warning(s), 0 failures");
           ' "$RUNNER_TEMP/doctor.json"
-      # The ubuntu/24 cell runs the suite with the coverage reporter
-      # instead of running it twice: test:coverage is the same command
-      # plus --experimental-test-coverage. This step adds the src/core
-      # line and branch gates (tasks 667 and 297) — see the note below.
+      # The ubuntu/24 cell runs the suite with the coverage gate instead of
+      # running it twice. test:coverage:gate runs Node's coverage reporter over
+      # src/** with --test-coverage-include-all and native global thresholds,
+      # then enforces per-area floors and fails on never-loaded src modules
+      # (scripts/coverage-gate.mjs, AREA_FLOORS).
       - name: Run complete test suite
         if: matrix.os != 'ubuntu-latest' || matrix.node != '24'
-        run: npm test
-      # Coverage gates (task 667 lines; task 297 branches):
-      # --test-coverage-include scopes the
-      # report to files loaded from src/core/** during this run (the
-      # Node default denominator; never-loaded files are excluded —
-      # no --test-coverage-include-all) and --test-coverage-lines=79
-      # plus --test-coverage-branches=83
-      # fail this step below those floors. 79 is the measured
-      # baseline of 79.09% (2026-12-12, local run on HEAD
-      # b64206907b9aa6e3ba5cc68273061c45ee14ecc4) rounded down to
-      # the integer below it, never above the measurement, so the
-      # gate is born to not regress; the full
-      # measurement, exact command and date are recorded in
-      # docs/verification.md and docs/en/verification.md.
-      # 83 is the measured branch baseline of 83.05% (2026-12-12,
-      # local Windows/Node v26.8.1 run on HEAD
-      # 20f194b20fbd59f54b06dc9be7c55faded9d0288, exact command of
-      # this step without the branch flag; all-files row: 78.00%
-      # lines, 83.05% branches, 88.29% functions; 2834 tests, 2793
-      # pass, 39 fail, 2 skipped), rounded down to the integer
-      # below it, never above the measurement. Declared caveat of
-      # that baseline run: the 39 fails and the 78.00% line figure
-      # (below the existing 79 floor, which is NOT lowered here)
-      # are pre-existing at that HEAD and unrelated to this gate;
-      # the branch floor 83 <= 83.05 passes that baseline, and the
-      # integer floor absorbs only minor platform variation — it
-      # does not certify local vs ubuntu/Node 24 equality. No
-      # function threshold is asserted. There are no active
-      # exceptions. An exception, if ever needed, must be documented
-      # in this comment before merging, with its id, the reason, an
-      # expiry date and the removal condition; lowering 79 or 83
-      # without a recorded re-measurement is not an exception. Keep
-      # this command in sync with `test:coverage` in package.json plus
-      # the --test-coverage-lines and --test-coverage-branches flags:
-      # the package.json script stays the ungated, re-measurable
-      # reporter, this step applies the gates.
-      - name: Run complete test suite with coverage report (src/core line+branch gate)
+        run: |
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            node scripts/verify-timing.mjs run --name "npm test" -- npm test
+          else
+            npm test
+          fi
+        shell: bash
+      - name: Run complete test suite with coverage gate (all src/**)
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
-        run: node --test --experimental-test-coverage --test-coverage-include="src/core/**" --test-coverage-lines=79 --test-coverage-branches=83 --test-concurrency=1 tests/*.test.mjs
-      # Declarative scenario parity (process vs in-process) is deterministic
-      # and runs here. The golden replay is deliberately excluded: its
-      # fixtures are recorded on one machine and embed environment detail
-      # (host CLIs, viewer build, absolute temp roots) that cannot be made
-      # portable without turning the gate into a tautology. Run it locally
-      # after changing a scenario: `npm run test:eval`.
-      - name: Run eval scenario parity suite
-        run: node --test tests/eval/scenarios.test.mjs
+        run: npm run test:coverage:gate
+      # Durability subset with SCOPEGRAIN_TEST_FAST_IO pinned to '0' so the
+      # real fsync branch in src/core/fsx.mjs is exercised in CI (V-10).
+      - name: Run durability subset without FAST_IO
+        if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+        run: npm run test:durability
+      # Deterministic eval suites only: the golden replay is excluded because
+      # its fixtures embed one-machine environment detail (declared limit).
+      - name: Run deterministic eval suites
+        run: npm run test:eval:deterministic
       - name: Publish job timing summary (CI timing baseline, task 453)
         if: always()
         shell: bash
@@ -199,7 +239,65 @@ jobs:
             echo "| Commit | ${GITHUB_SHA} |"
             echo "| Elapsed since timing step (s) | ${elapsed_s} |"
             echo ""
-            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  repeat:
+    name: Repeat fragile tests 5x (de-flake)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Record job start time (CI timing baseline, task 453)
+        shell: bash
+        run: echo "SG_JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install dependencies from the committed lockfile
+        run: npm ci --ignore-scripts
+      - name: Repeat known timing-sensitive tests five times
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            echo "::group::fragile repeat $i/5"
+            node --test --test-concurrency=1 \
+              tests/view-reload.test.mjs \
+              tests/mcp-stdio.test.mjs \
+              tests/mcp-http-transport.test.mjs \
+              tests/gate-risk-hold.test.mjs \
+              tests/task-registry-coherence.test.mjs
+            echo "::endgroup::"
+          done
+      - name: Publish job timing summary (CI timing baseline, task 453)
+        if: always()
+        shell: bash
+        run: |
+          end_epoch=$(date +%s)
+          start_epoch="${SG_JOB_START_EPOCH:-0}"
+          if [ "$start_epoch" != "0" ]; then
+            elapsed_s=$((end_epoch - start_epoch))
+          else
+            elapsed_s="unknown"
+          fi
+          {
+            echo "## CI job timing (task 453)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Job | ${GITHUB_JOB} |"
+            echo "| Runner OS | ${RUNNER_OS:-} |"
+            echo "| Run ID | ${GITHUB_RUN_ID} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Elapsed since timing step (s) | ${elapsed_s} |"
+            echo ""
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded."
           } >> "$GITHUB_STEP_SUMMARY"
 
   audit:
@@ -220,16 +318,11 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       # Blocking gate (task 440): a moderate-or-higher advisory in either
-      # locked tree — root package-lock.json or viewer/package-lock.json —
-      # fails this job and therefore the workflow check. There are no
-      # active exceptions. An exception, if ever needed, must be
-      # documented in this comment before merging, with the
-      # package/advisory id, the reason, an expiry date and the removal
-      # condition; a blanket continue-on-error or a dependency override
-      # is not an exception. These two steps mirror `npm run audit:ci`
-      # in package.json (the exact local equivalent) — keep them in sync:
-      # splitting them here keeps a root failure attributable to the root
-      # tree in the job log instead of hiding it behind a combined run.
+      # locked tree fails this job and therefore the workflow check. There
+      # are no active exceptions; an exception must be registered in
+      # policy/exceptions.json with approver, reason, expiry and removal
+      # condition (checked by scripts/check-exceptions.mjs). A blanket
+      # continue-on-error or an override is not an exception.
       - name: Audit root locked dependency tree (moderate+)
         run: npm audit --audit-level=moderate
       - name: Audit viewer locked dependency tree (moderate+)
@@ -256,7 +349,7 @@ jobs:
             echo "| Commit | ${GITHUB_SHA} |"
             echo "| Elapsed since timing step (s) | ${elapsed_s} |"
             echo ""
-            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded."
           } >> "$GITHUB_STEP_SUMMARY"
 
   package:
@@ -280,10 +373,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install viewer dependencies from the committed lockfile
         run: npm --prefix viewer ci --ignore-scripts
-      # Complementary parse check, not the lint gate: the test job already
-      # runs `lint:core` and `typecheck:core` over src/. This step proves
-      # every module the tarball actually ships is parseable — a module no
-      # test imports could otherwise ship syntactically broken.
+      # Complementary parse check: every shipped module must parse even when
+      # no test imports it. lint/typecheck run in the lint job.
       - name: Syntax-check the shipped modules
         shell: bash
         run: |
@@ -297,18 +388,11 @@ jobs:
             exit 1
           fi
           echo "all shipped .mjs modules parse"
-      # viewer/dist is gitignored and only exists after prepack, so a
-      # broken files[] entry or a broken viewer build is invisible to a
-      # checkout-based review. This step runs the real prepack (viewer
-      # build + full suite) from a clean clone and prints the file list.
-      - name: "Pack dry-run (runs prepack: viewer build + test suite)"
+      # prepack now only builds the viewer (the suite already ran in the test
+      # job); it no longer re-executes the full suite inside the pack gate.
+      - name: "Pack dry-run (builds viewer via prepack)"
         run: npm pack --dry-run
-      # The dry-run prints a human table; asserting on it would be
-      # brittle. Pack for real into $RUNNER_TEMP (never published) and
-      # assert on the tarball's own listing, which is the artifact a
-      # consumer installs. --ignore-scripts keeps the prepack work done
-      # above from running twice.
-      - name: Assert tarball contents
+      - name: Pack and assert tarball contents with the shared validator
         shell: bash
         run: |
           set -euo pipefail
@@ -323,53 +407,7 @@ jobs:
           fi
           tar -tzf "$tgz" > "$RUNNER_TEMP/pack-list.txt"
           wc -l "$RUNNER_TEMP/pack-list.txt"
-          node --input-type=module -e '
-          import fs from "node:fs";
-          const entries = fs.readFileSync(process.argv[1], "utf8")
-            .split("\n").map((l) => l.trim()).filter(Boolean)
-            .map((l) => l.replace(/^package\//, ""));
-          if (entries.length === 0) {
-            console.error("empty tarball listing");
-            process.exit(1);
-          }
-          const has = (want) => (want.endsWith("/")
-            ? entries.some((e) => e.startsWith(want))
-            : entries.includes(want));
-          const required = [
-            "bin/scopegrain.mjs",
-            "server.json",
-            "viewer/dist/index.html",
-            "policy/workflow.json",
-            "schemas/",
-            "templates/",
-            "resources/i18n/",
-          ];
-          const forbidden = [
-            "provenance/",
-            "legacy/",
-            "tests/",
-            "viewer/src/",
-            ".github/",
-            ".scopegrain/",
-            "node_modules/",
-          ];
-          const missing = required.filter((r) => !has(r));
-          const leaked = forbidden.filter((r) => entries.some((e) => e.startsWith(r)));
-          const shebang = fs.readFileSync("bin/scopegrain.mjs", "utf8").split("\n")[0];
-          if (!shebang.startsWith("#!/usr/bin/env node")) {
-            console.error("bin/scopegrain.mjs lost its shebang: " + JSON.stringify(shebang));
-            process.exit(1);
-          }
-          if (missing.length > 0) {
-            console.error("missing from the tarball: " + missing.join(", "));
-          }
-          if (leaked.length > 0) {
-            console.error("unexpected paths in the tarball: " + leaked.join(", "));
-          }
-          if (missing.length > 0 || leaked.length > 0) process.exit(1);
-          console.log("tarball ok: " + entries.length
-            + " entries; required paths present, excluded paths absent");
-          ' "$RUNNER_TEMP/pack-list.txt"
+          node scripts/verify-tarball.mjs --list "$RUNNER_TEMP/pack-list.txt"
       - name: Publish job timing summary (CI timing baseline, task 453)
         if: always()
         shell: bash
@@ -392,7 +430,7 @@ jobs:
             echo "| Commit | ${GITHUB_SHA} |"
             echo "| Elapsed since timing step (s) | ${elapsed_s} |"
             echo ""
-            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded."
           } >> "$GITHUB_STEP_SUMMARY"
 
   viewer:
@@ -423,7 +461,7 @@ jobs:
         run: npm run typecheck
       - name: Test viewer
         working-directory: viewer
-        run: npm run test
+        run: node ../scripts/verify-timing.mjs run --name "viewer test" -- npm run test
       - name: Typecheck and build viewer
         working-directory: viewer
         run: npm run build
@@ -449,5 +487,5 @@ jobs:
             echo "| Commit | ${GITHUB_SHA} |"
             echo "| Elapsed since timing step (s) | ${elapsed_s} |"
             echo ""
-            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded. Per-step durations are in this run's step list. Local proxy measurements and limits: docs/verification.md."
+            echo "Elapsed starts at the first timing step (before checkout) and ends at this summary step; runner queue/provisioning time is excluded."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -220,6 +220,49 @@ There is no re-evaluation operation for blocked drafts: records must
 not be covertly edited to make them pass. It may be necessary to create
 an explicit new record and keep the previous one as history.
 
+## Single planner, verification and subagents
+
+By default there is **a single planner** and **explicit verification** of every
+change:
+
+- **Single planner.** The lead agent (or the operator) owns the plan and task
+  list; every other participant receives a concrete task with a contract,
+  scope and exit criterion. No second parallel plan is opened and scope
+  decisions are not delegated.
+- **Verification by default.** Every change closes with a recorded concrete
+  check (command executed and its output); "it should work" is not evidence.
+  If it could not be run, it is reported as unverified.
+- **Justified subagents.** Delegation happens only when decomposition
+  justifies it: independent work on disjoint files, bounded research that does
+  not block, or separate verification. A subagent is not used for something
+  the planner can do in one step nor to avoid owner decisions.
+- **Multi-agent coordination failure types (MAST).** When more than one agent
+  is used, known failure signals are recorded in the evidence or short report:
+  repetition of steps already done, disobedience of the specification or
+  subtask contract, and lack of termination (a subagent that returns no
+  bounded result). They are data for fixing the decomposition, not labels for
+  blaming an agent.
+
+Applying this frame does not change ODD classification: if the scope touches a
+public contract, security, data or verification, the matching formal route
+applies. See also [workflows](workflows.md) for lanes and worktrees.
+
+## Boundary, derived-state and clock tests
+
+The [testing patterns reference](../resources/core/references/testing-patterns.md)
+fixes three rules every requirement must follow when writing scenarios:
+
+- **Boundary terms**: "up to", "at least", "at most", "minimum", "maximum" or a
+  threshold require cases at -1, exact and +1 (e.g. 49.99 / 50.00 / 50.01) and
+  a prose decision on whether the exact edge is included.
+- **Derived state**: counters, pending items and aggregates require an
+  assertion independent from the primary effect plus one line on why it matters.
+- **Clock and late delivery**: declare the authoritative clock (event time,
+  server receipt or local processing), decide whether the exact instant is
+  included, and test late delivery, duplicates, reordering and bursts after
+  reconnection. Scopegrain clock surfaces that must declare it: exception
+  `until`, verification records (`verifyRun`) and session/budget windows.
+
 ## Trust limits
 
 Hashes bind validated records and declared payloads, not the complete

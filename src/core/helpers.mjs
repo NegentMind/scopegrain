@@ -9,7 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
-import { configRel, resolveInside, assertDestination } from './paths.mjs';
+import {
+  configRel, resolveInside, assertDestination, mkdirpVerified,
+} from './paths.mjs';
 import {
   lstatOrNull, readFileLimited, decodeUtf8Strict,
   renameSyncWithRetry } from './fsx.mjs';
@@ -39,7 +41,7 @@ function readManifest(ctx) {
 function writeManifest(ctx, doc) {
   const abs = resolveInside(
     ctx.projectRoot, manifestRel(ctx), 'helpers manifest');
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  mkdirpVerified(ctx.projectRoot, path.dirname(abs));
   const tmp = `${abs}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n', { flag: 'wx' });
   try { renameSyncWithRetry(tmp, abs); }
@@ -86,8 +88,8 @@ export function installHelper(ctx, input) {
   if (manifest.helpers.some((h) => h.id === input.id)) {
     throw err('CONFLICT', `helper id '${input.id}' is already registered`);
   }
-  fs.mkdirSync(resolveInside(ctx.projectRoot, dirRel(ctx), 'helpers'),
-    { recursive: true });
+  mkdirpVerified(ctx.projectRoot,
+    resolveInside(ctx.projectRoot, dirRel(ctx), 'helpers'));
   const fd = fs.openSync(destAbs, 'wx');
   try {
     fs.writeSync(fd, content.content);

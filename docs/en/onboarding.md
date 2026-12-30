@@ -155,21 +155,25 @@ With the configuration and generated files healthy, the usual order is:
    node ./bin/scopegrain.mjs context --project /path/my-project
    ```
 
-2. **Activate host bridges** — `init` only generates proposals under
+2. **Activate host bridges** - `init` only generates proposals under
    `integrations/` and `integrations/native/`; nothing reaches host
    roots until the owner reviews them and runs `host activate --apply`.
    Use it when a specific host should load the generated skills, agents
    or MCP fragments; it is machine-local and writes into host roots
    outside `.scopegrain/`, which is why it requires explicit `--apply`
-   after the preview is reviewed.
+   after the preview is reviewed. OpenCode V2 is the primary supported
+   host: `host activate --apply` creates `.opencode/skills|agents|commands`
+   but does **not** merge the MCP into `opencode.jsonc`; merge the fragment
+   by hand and remove `disabled: true` (see the
+   [OpenCode guide](opencode-quickstart.md)).
 
    ```powershell
-   node .\bin\scopegrain.mjs host activate --project "C:\path\my-project" --host claude
-   node .\bin\scopegrain.mjs host activate --project "C:\path\my-project" --host claude --apply
+   node .\bin\scopegrain.mjs host activate --project "C:\path\my-project" --host opencode
+   node .\bin\scopegrain.mjs host activate --project "C:\path\my-project" --host opencode --apply
    ```
 
    ```bash
-   node ./bin/scopegrain.mjs host activate --project /path/my-project --host claude --apply
+   node ./bin/scopegrain.mjs host activate --project /path/my-project --host opencode --apply
    ```
 
 3. **Workspace identity (optional)** — `workspace init` enrolls the

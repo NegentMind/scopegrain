@@ -16,6 +16,9 @@ a cualquier framework de pruebas.
 - [Estructura de prueba (Arrange-Act-Assert)](#estructura-de-prueba-arrange-act-assert)
 - [Convenciones de naming de pruebas](#convenciones-de-naming-de-pruebas)
 - [Aserciones comunes](#aserciones-comunes)
+- [Términos de límite (-1/exacto/+1)](#términos-de-límite--1exacto1)
+- [Aserciones de estado derivado](#aserciones-de-estado-derivado)
+- [Tiempo, reloj autoritativo y entrega tardía](#tiempo-reloj-autoritativo-y-entrega-tardía)
 - [Patrones de mocking](#patrones-de-mocking)
 - [Pruebas de componentes](#pruebas-de-componentes)
 - [Pruebas de API / integración](#pruebas-de-api--integración)
@@ -89,6 +92,104 @@ expect(() => fn()).toThrow('specific message');
 await expect(asyncFn()).resolves.toBe(value);
 await expect(asyncFn()).rejects.toThrow(Error);
 ```
+
+## Términos de límite (-1/exacto/+1)
+
+Cuando un requisito usa una palabra de límite («hasta», «desde», «como máximo»,
+«como mínimo», «umbral», «antes/después», «dentro de»), prueba tres puntos
+alrededor del borde: justo debajo, exactamente en él y justo arriba. Fija antes
+en prosa la decisión del borde exacto (¿50.00 entra o no?). El ejemplo es
+ejecutable como función simple; la misma forma se traslada a Jest/Vitest.
+
+```typescript
+// Contrato: envío gratis para pedidos de 50.00 o más; por debajo de 50.00 se pagan 4.99.
+const shippingFor = (total: number) => (total >= 50 ? 0 : 4.99);
+
+it('charges shipping just below the threshold', () => {
+  expect(shippingFor(49.99)).toBe(4.99);   // -1 céntimo (borde - epsilon)
+});
+it('treats the exact threshold as free shipping', () => {
+  expect(shippingFor(50.0)).toBe(0);       // borde exacto: la decisión queda escrita
+});
+it('keeps free shipping just above the threshold', () => {
+  expect(shippingFor(50.01)).toBe(0);      // +1 céntimo (borde + epsilon)
+});
+```
+
+- El caso del borde exacto no es opcional: ahí viven los errores de inclusivo
+  frente a exclusivo. Si el contrato es ambiguo en ese punto, se resuelve con el
+  propietario antes de escribir la prueba.
+- Cubre el borde en cada dimensión listada: importe, conteo, límite temporal,
+  comparación de versión, longitud de texto, capacidad (`máximo - 1`, `máximo`,
+  `máximo + 1`).
+- Evita probar solo un valor lejano dentro de cada lado (p. ej. 10 y 100):
+  demuestra que la rama existe, no dónde cambia.
+
+## Aserciones de estado derivado
+
+Cualquier salida derivada del efecto principal —contadores, totales, pendientes,
+agregados, resúmenes, badges, columnas de estado, colecciones con clave
+ajena— exige su propia aserción, separada de la aserción del efecto principal,
+y una nota en prosa de por qué importa ese valor derivado.
+
+```typescript
+it('creates the invoice and leaves derived totals consistent', () => {
+  const created = createInvoice({ lines: [{ amount: 10 }, { amount: 5 }] });
+
+  // Efecto principal: la factura existe con su propio estado.
+  expect(created.id).toBeDefined();
+  expect(created.status).toBe('open');
+
+  // Estado derivado: aserción independiente, no implicada por la línea anterior.
+  // Por qué: el panel y el trabajo de recordatorios leen pendingCount/total, no las líneas.
+  expect(created.total).toBe(15);
+  expect(created.lineCount).toBe(2);
+  expect(listPendingInvoices()).toHaveLength(1);
+});
+```
+
+- Un contador derivado que solo se comprueba de forma indirecta («la lista tiene
+  un elemento») puede desviarse mientras el efecto principal sigue pasando.
+- Afirma el valor derivado directamente, y también aquello de lo que deriva, para
+  que un fallo diga qué lado está mal.
+- En borrados, cancelaciones y transiciones de estado, afirma que el agregado
+  derivado vuelve a su valor anterior (o al nuevo esperado).
+
+## Tiempo, reloj autoritativo y entrega tardía
+
+En cualquier requisito que dependa del tiempo, declara primero el reloj
+autoritativo: hora del evento (cuándo ocurrió en el origen), hora de recepción en
+el servidor o hora de procesamiento local. Después decide si el instante exacto
+entra o no, y prueba el borde con -1/+1 (arriba).
+
+```typescript
+// Contrato: un mensaje enviado a las 09:59 y recibido a las 10:01 llega tarde;
+// el instante 10:00 exacto cuenta como a tiempo.
+const isLate = (sentAt: Date, receivedAt: Date, cutoff = new Date('2026-01-01T10:00:00Z')) =>
+  receivedAt > cutoff;
+
+it('is on time exactly at the cutoff and late one millisecond after', () => {
+  const cutoff = new Date('2026-01-01T10:00:00Z');
+  expect(isLate(new Date('2026-01-01T09:59:00Z'), cutoff)).toBe(false);
+  expect(isLate(new Date('2026-01-01T09:59:00Z'), new Date(cutoff.getTime() + 1))).toBe(true);
+});
+```
+
+Cubre siempre los casos de recuperación, no solo el mensaje feliz aislado:
+
+- **Entrega tardía**: enviado 09:59, recibido 10:01 — qué reloj decide y si el
+  elemento tardío se acepta, se marca o se rechaza.
+- **Duplicados**: el mismo evento entregado dos veces no debe contarse dos veces;
+  afirma el contador derivado de la sección anterior.
+- **Reordenación**: eventos que llegan desordenados convergen al mismo estado que
+  en orden.
+- **Ráfaga al recuperar conexión**: 40 mensajes en cola mientras no hay conexión
+  se drenan sin pérdida ni duplicación, y el agregado es exactamente 40.
+
+Superficies de Scopegrain con reloj que deben seguir esta regla al probarse:
+`until` de excepciones, registros de ejecución de verificación (marcas de tiempo
+de `verifyRun`), ventanas de sesión/presupuesto y ordenación en la recuperación
+del journal.
 
 ## Patrones de mocking
 

@@ -1,14 +1,15 @@
 # Visor (bloque G)
 
-Visor local de solo lectura (por defecto) para los stores de Scopegrain.
-Dos piezas:
+Visor local **solo lectura por defecto; 3 editores UI opt-in y 1 PUT catálogo solo-API** para los stores de Scopegrain. Dos piezas:
 
 - `src/api/` - una API JSON solo-localhost sobre los stores configurados
   (`node:http`, cero dependencias, solo lectura por defecto; las unicas
-  escrituras son cuatro PUT opt-in acotados: documentos del catalogo,
-  campos seguros de la configuracion del proyecto, datos gobernados del
-  proyecto y defaults de onboarding de la configuracion global del
-  usuario, ver mas abajo).
+  escrituras son cuatro PUT opt-in acotados: documentos del catalogo —ruta
+  solo-API—, campos seguros de la configuracion del proyecto, datos
+  gobernados del proyecto y defaults de onboarding de la configuracion global
+  del usuario, ver mas abajo). La interfaz usa tres editores opt-in
+  (configuracion del proyecto, configuracion global y datos); el PUT de
+  catalogo no tiene editor UI y es solo-API.
 - `viewer/` - un paquete autocontenido Vite + React + TypeScript +
   Tailwind + shadcn/ui que renderiza los datos de la API.
 

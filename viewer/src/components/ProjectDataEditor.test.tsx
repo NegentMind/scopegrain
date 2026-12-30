@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   api,
@@ -351,5 +351,181 @@ describe('ProjectDataEditor', () => {
     expect(await within(group).findByText(/context\.md changed since the preview/))
       .toBeInTheDocument();
     expect(within(group).getByRole('button', { name: 'Apply' })).toBeDisabled();
+  });
+});
+
+describe('ProjectDataEditor robustness (878)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('shows the task truncation notice and loads a task beyond the first page (W-03)', async () => {
+    mockShell();
+    const farId = '55555555-5555-4555-8555-555555555555';
+    const farTask = taskPayload({ id: farId, title: 'Far page task' });
+    const tasksSpy = vi.mocked(api.tasks).mockImplementation(
+      async (_limit = 200, offset = 0) => (offset === 0
+        ? {
+          tasks: [taskPayload()], malformed: [], truncated: true,
+          scanTruncated: false, total: 2,
+        }
+        : {
+          tasks: [farTask], malformed: [], truncated: false,
+          scanTruncated: false, total: 2,
+        }),
+    );
+    const user = userEvent.setup();
+    render(<ProjectDataEditor />);
+
+    const select = await screen.findByRole('combobox', { name: 'Task' });
+    expect(screen.getByText(/More tasks exist beyond/)).toBeInTheDocument();
+    expect(within(select).queryByRole('option', { name: /Far page task/ }))
+      .toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Load more/ }));
+    expect(await within(select).findByRole('option', { name: /Far page task/ }))
+      .toBeInTheDocument();
+    expect(tasksSpy).toHaveBeenCalledWith(200, 200);
+
+    await user.selectOptions(select, farId);
+    expect(screen.getByRole('group', { name: 'task-priority' }))
+      .toBeInTheDocument();
+  });
+
+  it('declares truncated notes and searches server-side to reach them (W-03)', async () => {
+    mockShell();
+    const farNote = {
+      id: '66666666-6666-4666-8666-666666666666', title: 'Far note',
+      body: 'far body', bodyTruncated: false, tags: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      scope: { areaIds: [] as string[] },
+    };
+    const notesSpy = vi.mocked(api.notes).mockImplementation(async (q) =>
+      (q === 'far'
+        ? { notes: [farNote], malformed: [], truncated: false }
+        : { notes: NOTES.notes, malformed: [], truncated: true }));
+    const user = userEvent.setup();
+    render(<ProjectDataEditor />);
+
+    const group = await screen.findByRole('group', {
+      name: 'Correct a note (supersedes)',
+    });
+    expect(await within(group).findByText(/More notes exist than this page/))
+      .toBeInTheDocument();
+
+    await user.type(
+      within(group).getByRole('textbox', { name: 'Search notes' }), 'far');
+    await waitFor(() => expect(notesSpy).toHaveBeenCalledWith('far', 200),
+      { timeout: 2000 });
+    const select = await within(group).findByRole('combobox', {
+      name: 'Superseded note',
+    });
+    expect(await within(select).findByRole('option', { name: /Far note/ }))
+      .toBeInTheDocument();
+  });
+
+  it('keeps note and task editors operative when context.md is unreadable (W-04)', async () => {
+    mockShell();
+    const degraded = dataPayload({
+      fields: FIELDS.map((field) => (field.id === 'context-md'
+        ? {
+          ...field,
+          current: {
+            exists: true, bytes: 12, digest: null, content: '',
+            error: { code: 'MALFORMED_UTF8', message: 'context.md: bad utf8' },
+          },
+        }
+        : field)),
+    });
+    vi.mocked(api.data).mockResolvedValue(degraded);
+    render(<ProjectDataEditor />);
+
+    expect(await screen.findByText(/context\.md: bad utf8/)).toBeInTheDocument();
+    expect(screen.getByText(/Notes and task edits still work/))
+      .toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Owner context (context.md)' }))
+      .toBeDisabled();
+    // The rest of the catalog stays available.
+    expect(await screen.findByRole('group', {
+      name: 'Correct a note (supersedes)',
+    })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Task' }))
+      .toBeInTheDocument();
+    const contextGroup = screen.getByRole('group', {
+      name: 'Owner context (context.md)',
+    });
+    expect(within(contextGroup).queryByRole('button', { name: 'Preview' }))
+      .toBeNull();
+  });
+
+  it('refreshes the write token and retries once on WRITE_TOKEN_INVALID (W-05)', async () => {
+    mockShell();
+    const tokenSpy = vi.mocked(api.writeToken)
+      .mockResolvedValueOnce({ writeToken: 'old-tok' })
+      .mockResolvedValueOnce({ writeToken: 'new-tok' });
+    const previewSpy = vi.spyOn(api, 'dataPreview')
+      .mockRejectedValueOnce(new ApiError(403, 'WRITE_TOKEN_INVALID', 'stale token'))
+      .mockResolvedValueOnce(CONTEXT_PREVIEW);
+    const user = userEvent.setup();
+    render(<ProjectDataEditor />);
+
+    const group = await screen.findByRole('group', {
+      name: 'Owner context (context.md)',
+    });
+    await user.click(within(group).getByRole('button', { name: 'Preview' }));
+
+    expect(await within(group).findByText('Preview:')).toBeInTheDocument();
+    expect(tokenSpy).toHaveBeenCalledTimes(2);
+    expect(previewSpy).toHaveBeenNthCalledWith(
+      1, 'context-md', '# old\n', 'old-tok');
+    expect(previewSpy).toHaveBeenNthCalledWith(
+      2, 'context-md', '# old\n', 'new-tok');
+  });
+
+  it('keeps the applied confirmation visible after the catalog reload remounts the form (W-06)', async () => {
+    mockShell();
+    const updated = dataPayload({
+      fields: FIELDS.map((field) => (field.id === 'context-md'
+        ? {
+          ...field,
+          current: {
+            exists: true, bytes: 6, digest: NEW_DIGEST, content: '# new\n',
+          },
+        }
+        : field)),
+    });
+    const dataSpy = vi.mocked(api.data)
+      .mockResolvedValueOnce(dataPayload())
+      .mockResolvedValue(updated);
+    vi.spyOn(api, 'dataPreview').mockResolvedValue(CONTEXT_PREVIEW);
+    vi.spyOn(api, 'dataApply').mockResolvedValue(CONTEXT_APPLIED);
+    const user = userEvent.setup();
+    render(<ProjectDataEditor />);
+
+    const group = await screen.findByRole('group', {
+      name: 'Owner context (context.md)',
+    });
+    const box = within(group).getByRole('textbox', {
+      name: 'Owner context (context.md)',
+    });
+    await user.clear(box);
+    await user.type(box, '# new');
+    await user.click(within(group).getByRole('button', { name: 'Preview' }));
+    await user.click(await within(group).findByRole('button', { name: 'Apply' }));
+    await user.click(await within(group).findByRole(
+      'button', { name: 'Confirm apply' }));
+
+    await waitFor(() => expect(dataSpy.mock.calls.length).toBeGreaterThan(1));
+    // The digest changed so the form remounted; the confirmation persists.
+    expect(await screen.findByText(/Applied/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(NEW_DIGEST))).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Owner context (context.md)' }))
+      .toHaveValue('# new\n');
   });
 });

@@ -9,28 +9,46 @@ import remarkGfm from 'remark-gfm';
 // nest under the app's h1/h2 outline instead of injecting extra h1s.
 
 // Fallback policy when the consumer supplies no onInternalLink: in-doc
-// anchors scroll, repo-relative links are parked in a `#doc-<rel>` hash
-// instead of opening a dead external tab, and real external URLs keep the
-// target=_blank behavior.
-function defaultInternalLink(href: string): boolean {
-  if (href.startsWith('#')) {
-    const reduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document
-      .getElementById(decodeURIComponent(href.slice(1)))
-      ?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-    return true;
-  }
-  // Schemes (https:, mailto:, …) and protocol-relative URLs stay external.
-  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) return false;
-  const rel = href
+// anchors scroll, real external URLs keep the target=_blank behavior, and
+// repo-relative links stay as handled links inside the current view (never
+// touching the viewer's `#/view` router hash).
+// True for absolute-scheme and protocol-relative URLs (https:, mailto:,
+// //host/...): those keep the normal external-link behavior.
+export function isExternalHref(href: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//');
+}
+
+// Normalized repo/relative target of a markdown link (no query or fragment,
+// forward slashes, no leading `./` or `../`). Returns '' for empty hrefs.
+export function relativeLinkTarget(href: string): string {
+  return href
     .split('#')[0]
     .split('?')[0]
     .replace(/\\/g, '/')
     .replace(/^(\.\.\/)+/, '')
     .replace(/^\.\//, '');
-  window.location.hash = `doc-${rel}`;
+}
+
+// Scroll to the in-document anchor the link names. Returns true when the
+// link was an anchor (handled, never let the browser rewrite the route hash).
+export function scrollToAnchor(href: string): boolean {
+  if (!href.startsWith('#')) return false;
+  const reduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document
+    .getElementById(decodeURIComponent(href.slice(1)))
+    ?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  return true;
+}
+
+export function defaultInternalLink(href: string): boolean {
+  if (scrollToAnchor(href)) return true;
+  // Schemes (https:, mailto:, …) and protocol-relative URLs stay external.
+  if (isExternalHref(href)) return false;
+  // Repo-relative link without a consumer handler: stay inside the current
+  // view. The viewer router owns `#/...`; rewriting the hash to `#doc-...`
+  // rendered as an unknown view and dropped the user back to Resumen.
   return true;
 }
 

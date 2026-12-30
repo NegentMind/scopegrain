@@ -60,6 +60,67 @@ export const DEFAULT_GLOBAL_SKILL_ROOTS = Object.freeze([
   Object.freeze({ id: 'global-hermes', path: '~/.hermes/skills' }),
 ]);
 
+// Built-in project/global roots are selected from the configured hosts
+// (config.hosts) instead of always scanning every known host directory
+// (H-08). Hosts omitted fall back to OpenCode only. Explicit roots declared
+// in skills-roots.json remain the escape hatch for any additional path.
+export const HOST_PROJECT_SKILL_ROOT_IDS = Object.freeze({
+  opencode: Object.freeze(['project-opencode']),
+  claude: Object.freeze(['project-claude']),
+  codex: Object.freeze(['project-agents']),
+  devin: Object.freeze(['project-devin']),
+  antigravity: Object.freeze(['project-agents']),
+  copilot: Object.freeze(['project-agents']),
+  cursor: Object.freeze(['project-cursor']),
+  cline: Object.freeze(['project-cline']),
+  roo: Object.freeze(['project-roo']),
+  kilo: Object.freeze(['project-kilo']),
+  'gemini-cli': Object.freeze(['project-gemini']),
+  windsurf: Object.freeze(['project-windsurf']),
+  generic: Object.freeze(['project-agent']),
+});
+export const HOST_GLOBAL_SKILL_ROOT_IDS = Object.freeze({
+  opencode: Object.freeze(['global-opencode']),
+  claude: Object.freeze(['global-claude']),
+  codex: Object.freeze(['global-codex', 'global-agents']),
+  antigravity: Object.freeze(['global-agents']),
+  copilot: Object.freeze(['global-agents']),
+  generic: Object.freeze(['global-agents']),
+  hermes: Object.freeze(['global-hermes']),
+});
+export const DEFAULT_SKILL_HOSTS = Object.freeze(['opencode']);
+
+function normalizedHosts(hosts) {
+  if (hosts === undefined || hosts === null) return [...DEFAULT_SKILL_HOSTS];
+  if (!Array.isArray(hosts)) return [...DEFAULT_SKILL_HOSTS];
+  return hosts.filter((h) => typeof h === 'string' && h !== '');
+}
+
+function selectedBuiltinRoots(roots, hostMap, hosts, fallback) {
+  const wanted = new Set();
+  for (const host of normalizedHosts(hosts)) {
+    for (const id of hostMap[host] ?? []) wanted.add(id);
+  }
+  if (wanted.size === 0) return [];
+  const out = [];
+  for (const root of roots) {
+    if (wanted.has(root.id)) out.push(root);
+  }
+  return out.length > 0 ? out : fallback(roots);
+}
+
+export function builtinProjectSkillRoots(hosts) {
+  return selectedBuiltinRoots(
+    DEFAULT_PROJECT_SKILL_ROOTS, HOST_PROJECT_SKILL_ROOT_IDS, hosts,
+    () => []);
+}
+
+export function builtinGlobalSkillRoots(hosts) {
+  return selectedBuiltinRoots(
+    DEFAULT_GLOBAL_SKILL_ROOTS, HOST_GLOBAL_SKILL_ROOT_IDS, hosts,
+    () => []);
+}
+
 const ROOT_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SKILL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ROOTS_FILE = 'skills-roots.json';
@@ -956,15 +1017,19 @@ function projectRootPath(projectRoot, rel) {
   return abs;
 }
 
-function buildDescriptors(ctx, loaded, env) {
+function buildDescriptors(ctx, loaded, env, hosts) {
   const homeDir = resolveHostHome(env);
   const descriptors = [];
   let seq = 0;
-  for (let i = 0; i < DEFAULT_PROJECT_SKILL_ROOTS.length; i += 1) {
-    const root = DEFAULT_PROJECT_SKILL_ROOTS[i];
+  const projectRoots = builtinProjectSkillRoots(hosts);
+  for (let i = 0; i < projectRoots.length; i += 1) {
+    const root = projectRoots[i];
+    const baseIndex = DEFAULT_PROJECT_SKILL_ROOTS.findIndex(
+      (item) => item.id === root.id);
+    const rank = baseIndex === -1 ? i : baseIndex;
     descriptors.push(rootDescriptor({
       id: root.id, path: root.path, scope: 'project', origin: 'project',
-      source: 'builtin', priority: 900 - i, rank: 0, seq: seq++,
+      source: 'builtin', priority: 900 - rank, rank: 0, seq: seq++,
       resolve: () => ({ abs: projectRootPath(ctx.projectRoot, root.path) }),
     }));
   }
@@ -992,11 +1057,15 @@ function buildDescriptors(ctx, loaded, env) {
       resolve: () => ({ abs: expandExternalPath(item.rawPath, homeDir) }),
     }));
   }
-  for (let i = 0; i < DEFAULT_GLOBAL_SKILL_ROOTS.length; i += 1) {
-    const root = DEFAULT_GLOBAL_SKILL_ROOTS[i];
+  const globalRoots = builtinGlobalSkillRoots(hosts);
+  for (let i = 0; i < globalRoots.length; i += 1) {
+    const root = globalRoots[i];
+    const baseIndex = DEFAULT_GLOBAL_SKILL_ROOTS.findIndex(
+      (item) => item.id === root.id);
+    const rank = baseIndex === -1 ? i : baseIndex;
     descriptors.push(rootDescriptor({
       id: root.id, path: homeTokenDisplay(root.path), scope: 'global',
-      origin: 'global', source: 'builtin', priority: 500 - i, rank: 3,
+      origin: 'global', source: 'builtin', priority: 500 - rank, rank: 3,
       seq: seq++,
       resolve: () => ({ abs: expandExternalPath(root.path, homeDir) }),
     }));
@@ -1318,11 +1387,12 @@ function finalizeManifest(roots, entries, shadows, warnings) {
 }
 
 // Builds the deterministic live manifest. Never writes and never executes.
-export function buildSkillsManifest(ctx, { env = process.env } = {}) {
+export function buildSkillsManifest(ctx, { env = process.env, hosts } = {}) {
   const limits = loadLimits();
   const loaded = loadRootsFiles(ctx, env);
   const homeDir = resolveHostHome(env);
-  const descriptors = buildDescriptors(ctx, loaded, env);
+  const effectiveHosts = hosts ?? ctx?.config?.hosts;
+  const descriptors = buildDescriptors(ctx, loaded, env, effectiveHosts);
   const overrides = mergeOverrides(
     loaded.userDoc.overrides, loaded.projectDoc.overrides);
   const roots = [];
@@ -1513,8 +1583,9 @@ function driftBetween(stored, live) {
   return { added, removed, changed, rootsAdded, rootsRemoved, rootsChanged };
 }
 
-export function refreshSkillsIndex(ctx, { apply = false, env = process.env } = {}) {
-  const live = buildSkillsManifest(ctx, { env });
+export function refreshSkillsIndex(ctx,
+  { apply = false, env = process.env, hosts } = {}) {
+  const live = buildSkillsManifest(ctx, { env, hosts });
   const stored = readSkillsIndex(ctx);
   const changed = stored === null || stored.fingerprint !== live.fingerprint;
   const pathRel = skillsIndexRel(ctx);
@@ -1531,8 +1602,8 @@ export function refreshSkillsIndex(ctx, { apply = false, env = process.env } = {
   };
 }
 
-export function skillsStatus(ctx, { env = process.env } = {}) {
-  const live = buildSkillsManifest(ctx, { env });
+export function skillsStatus(ctx, { env = process.env, hosts } = {}) {
+  const live = buildSkillsManifest(ctx, { env, hosts });
   const stored = readSkillsIndex(ctx);
   const stale = stored === null || stored.fingerprint !== live.fingerprint;
   const drift = stored === null || !stale
@@ -1670,7 +1741,7 @@ function queryEnvelope(manifest, filters, matched, entries) {
 
 export function listSkills(ctx, options = {}) {
   const env = options.env ?? process.env;
-  const manifest = buildSkillsManifest(ctx, { env });
+  const manifest = buildSkillsManifest(ctx, { env, hosts: options.hosts });
   const filters = normalizeFilterOptions(manifest, options);
   const matched = filterEntries(manifest, filters);
   return queryEnvelope(manifest, filters, matched, matched.slice(0, filters.limit));
@@ -1701,7 +1772,7 @@ export function searchSkills(ctx, options = {}) {
     throw err('INVALID_ARGS', 'query is required');
   }
   const env = options.env ?? process.env;
-  const manifest = buildSkillsManifest(ctx, { env });
+  const manifest = buildSkillsManifest(ctx, { env, hosts: options.hosts });
   const filters = normalizeFilterOptions(manifest, {
     ...options, requireQuery: true, defaultLimit: DEFAULT_SEARCH_LIMIT,
   });
@@ -1716,12 +1787,12 @@ export function searchSkills(ctx, options = {}) {
   return envelope;
 }
 
-export function showSkill(ctx, id, { env = process.env } = {}) {
+export function showSkill(ctx, id, { env = process.env, hosts } = {}) {
   if (typeof id !== 'string' || id.trim() === '' || id.length > 128) {
     throw err('INVALID_ARGS', 'skill id must be a non-empty string up to 128 characters');
   }
   const wanted = id.trim();
-  const manifest = buildSkillsManifest(ctx, { env });
+  const manifest = buildSkillsManifest(ctx, { env, hosts });
   const matches = manifest.entries.filter((entry) => entry.id === wanted);
   if (matches.length === 0) throw err('NOT_FOUND', `skill '${wanted}' not found`);
   const primary = matches.find((entry) => entry.status === 'ok')

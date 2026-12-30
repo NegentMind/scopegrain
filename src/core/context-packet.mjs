@@ -19,6 +19,12 @@ import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
 
 const CONTEXT_MD_MAX = 32 * 1024;
 const SESSION_CAP = 3;
+// Default bounded freshness window for the structure status cache in the
+// session-start packet (P-03): repeated session starts inside the window
+// serve the stat-only status without re-walking the tree. Callers can
+// override with structureDebounceMs (0 disables the cache) and
+// --no-structure bypasses it entirely.
+const DEFAULT_STRUCTURE_DEBOUNCE_MS = 30_000;
 // Default-packet structural caps for the two unbounded task lists (694):
 // without them a grown state inflates the session-start packet past the
 // advisory packetBudgetTokens ceiling (16000 estTok) — blocked rows repeat
@@ -41,7 +47,8 @@ const TASKS_BLOCKED_CAP = 20;
 export async function assembleContextPacket(ctx, opts = {}) {
   const noVantadb = opts.noVantadb === true;
   const noStructure = opts.noStructure === true;
-  const structureDebounceMs = opts.structureDebounceMs;
+  const structureDebounceMs = opts.structureDebounceMs === undefined
+    ? DEFAULT_STRUCTURE_DEBOUNCE_MS : opts.structureDebounceMs;
   const timeoutMs = opts.timeoutMs;
   const { listTasks } = await import('./tasks.mjs');
   const { readWorklog, listGoals, isGoalOpen } = await import('./worklog.mjs');
@@ -111,14 +118,27 @@ export async function assembleContextPacket(ctx, opts = {}) {
   let sessions = [];
   try {
     const dir = sessionsDirAbs(ctx);
-    sessions = fs.readdirSync(dir)
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => {
-        try { return getSession(ctx, f.slice(0, -5)); } catch { return null; }
+    // P-12: pick the newest SESSION_CAP session files by mtime first and
+    // parse only those; older session records are never opened.
+    const candidates = fs.readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isFile() && !e.isSymbolicLink()
+        && e.name.endsWith('.json'))
+      .map((e) => {
+        const file = path.join(dir, e.name);
+        const st = lstatOrNull(file);
+        return st && st.isFile() && !st.isSymbolicLink()
+          ? { name: e.name, mtimeMs: st.mtimeMs } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => (b.mtimeMs - a.mtimeMs)
+        || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      .slice(0, SESSION_CAP);
+    sessions = candidates
+      .map((c) => {
+        try { return getSession(ctx, c.name.slice(0, -5)); } catch { return null; }
       })
       .filter(Boolean)
       .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
-      .slice(0, SESSION_CAP)
       .map((s) => ({ id: s.id, taskId: s.taskId, used: s.used,
         limit: s.limit, revision: s.revision, updatedAt: s.updatedAt }));
   } catch { /* sessions dir absent — empty list */ }
@@ -511,16 +531,24 @@ export async function assembleContextPacket(ctx, opts = {}) {
   // declared in the packet, never silent; what cannot be dropped (tasks,
   // workspace identity) stays and is reported as over budget.
   if (Number.isInteger(opts.tokenBudget) && opts.tokenBudget > 0) {
-    const over = () => estimateJson(packet).estimatedTokens > opts.tokenBudget;
     packet.budget = { requestedTokens: opts.tokenBudget };
+    // P-06: track the serialized size incrementally. Section-level drops
+    // (a handful) re-estimate; per-entry pops subtract the exact JSON
+    // contribution of the removed item (comma + JSON.stringify(item))
+    // instead of re-serializing the whole packet for every pop.
+    let current = estimateJson(packet);
+    const over = () => current.estimatedTokens > opts.tokenBudget;
+    const resync = () => { current = estimateJson(packet); };
     if (over() && packet.vantadb) {
       packet.vantadb = { enrolled: packet.vantadb.enrolled ?? null,
         recall: null, skipped: true, droppedForBudget: true };
+      resync();
     }
     if (over() && packet.catalogBudget?.index !== undefined) {
       if (packet.catalogBudget.byKind !== undefined) {
         delete packet.catalogBudget.byKind;
         packet.catalogBudget.byKindDroppedForBudget = true;
+        resync();
       }
       if (over()) {
         packet.catalogBudget = {
@@ -530,6 +558,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
           entries: packet.catalogBudget.entries,
           index: packet.catalogBudget.index,
         };
+        resync();
       }
     }
     for (const key of ['activity', 'progress']) {
@@ -538,7 +567,15 @@ export async function assembleContextPacket(ctx, opts = {}) {
       const read = section.entries.length;
       // Keep at least one entry before dropping it: one recent item plus a
       // declared summary carries more history per token than an empty list.
-      while (over() && section.entries.length > 1) section.entries.pop();
+      while (over() && section.entries.length > 1) {
+        const removed = section.entries.pop();
+        const removedBytes = Buffer.byteLength(JSON.stringify(removed), 'utf8');
+        const bytes = Math.max(0, current.bytes - removedBytes - 1);
+        current = {
+          estimatedTokens: Math.ceil(bytes / 4),
+          bytes,
+        };
+      }
       if (section.entries.length < read) {
         section.droppedForBudget = true;
         section.summary = {
@@ -546,11 +583,13 @@ export async function assembleContextPacket(ctx, opts = {}) {
           firstAt: section.entries[0]?.at ?? null,
           lastAt: section.entries.at(-1)?.at ?? null,
         };
+        resync();
       }
     }
     if (over() && Array.isArray(packet.sessions) && packet.sessions.length) {
       packet.sessions = [];
       packet.sessionsDroppedForBudget = true;
+      resync();
     }
     packet.budget.withinBudget = !over();
   }
@@ -587,16 +626,33 @@ export async function assembleContextPacket(ctx, opts = {}) {
           sections[key] = estimateJson(value);
         }
       }
+      const total = estimateJson(packet).estimatedTokens;
       packet.tokenEstimate = {
         estimator: TOKEN_ESTIMATOR,
         excludesSelf: true,
-        total: estimateJson(packet).estimatedTokens,
+        total,
         wire: null,
         sections,
       };
+      // P-06: the wire figure only changes the tokenEstimate.wire block;
+      // one full serialization gives the packet bytes with wire:null, and
+      // each fixed-point step updates the size arithmetically from the
+      // wire block's own JSON length instead of re-serializing the whole
+      // packet (up to 8 times).
+      const nullBytes = estimateJson(packet).bytes;
       let prev = null;
       for (let i = 0; i < 8; i++) {
-        const m = estimateJson(packet);
+        let m;
+        if (packet.tokenEstimate.wire === null) {
+          m = { estimatedTokens: Math.ceil(nullBytes / 4),
+            estimator: TOKEN_ESTIMATOR, bytes: nullBytes };
+        } else {
+          const wireLen = Buffer.byteLength(
+            JSON.stringify(packet.tokenEstimate.wire), 'utf8');
+          const bytes = nullBytes + wireLen - 4;
+          m = { estimatedTokens: Math.ceil(bytes / 4),
+            estimator: TOKEN_ESTIMATOR, bytes };
+        }
         if (prev !== null && m.estimatedTokens === prev.estimatedTokens
             && m.bytes === prev.bytes) break;
         prev = m;

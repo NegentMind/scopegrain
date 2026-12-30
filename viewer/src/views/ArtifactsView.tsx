@@ -54,7 +54,9 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { fmtDateTime, fmtRel } from '@/lib/format';
 import { focusAndScroll, focusRowById } from '@/lib/focusDetail';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
-import { Markdown } from '@/components/Markdown';
+import {
+  isExternalHref, Markdown, relativeLinkTarget, scrollToAnchor,
+} from '@/components/Markdown';
 
 const CHAIN_KINDS: ArtifactKind[] = ['spec', 'design', 'report'];
 const OTHER_KINDS: ArtifactKind[] = [
@@ -163,6 +165,22 @@ export function ArtifactsView() {
     (d) => sel?.type === 'doc' && d.dir === sel.dir && d.name === sel.name));
   const malformed = list.malformed;
   const docCount = docs.data?.docs.length ?? 0;
+  // Relative markdown links stay inside the view: anchors scroll, externals
+  // open normally, a resolved doc link selects it in place; never touch the
+  // router hash (a `#doc-...` hash fell through to Resumen).
+  const handleDocInternalLink = (href: string): boolean => {
+    if (scrollToAnchor(href)) return true;
+    if (isExternalHref(href)) return false;
+    const target = relativeLinkTarget(href).replace(/\/$/, '');
+    if (target !== '') {
+      const base = target.split('/').pop() ?? target;
+      const match = docs.data?.docs.find((d) =>
+        `${d.dir}/${d.name}` === target || d.name === target
+        || d.name === base);
+      if (match) setSel({ type: 'doc', dir: match.dir, name: match.name });
+    }
+    return true;
+  };
 
   return (
     <div className="space-y-4">
@@ -354,6 +372,7 @@ export function ArtifactsView() {
               name={sel.name}
               focusOnMount={focusDocOnMount}
               onClose={closeDocDetail}
+              onInternalLink={handleDocInternalLink}
             />
           ) : (
             <Card
@@ -394,7 +413,10 @@ export function ArtifactsView() {
                     key={sel.id}
                     className="animate-in fade-in-50 slide-in-from-right-1 duration-200"
                   >
-                    <ArtifactPanel artifact={detail.data} />
+                    <ArtifactPanel
+                      artifact={detail.data}
+                      onInternalLink={handleDocInternalLink}
+                    />
                   </div>
                 ) : null}
               </CardContent>
@@ -412,12 +434,14 @@ function ArtifactDocPanel({
   name,
   focusOnMount = false,
   onClose,
+  onInternalLink,
 }: {
   kind: ArtifactKind;
   dir: string;
   name: string;
   focusOnMount?: boolean;
   onClose: () => void;
+  onInternalLink?: (href: string) => boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -447,13 +471,19 @@ function ArtifactDocPanel({
       ) : doc.error ? (
         <ErrorBox error={doc.error} onRetry={doc.reload} />
       ) : doc.data ? (
-        <Markdown>{doc.data.doc}</Markdown>
+        <Markdown onInternalLink={onInternalLink}>{doc.data.doc}</Markdown>
       ) : null}
     </DocPanel>
   );
 }
 
-function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
+function ArtifactPanel({
+  artifact,
+  onInternalLink,
+}: {
+  artifact: ArtifactSummary;
+  onInternalLink?: (href: string) => boolean;
+}) {
   const t = useT();
   const te = useTEnum();
   const locale = useLocale();
@@ -492,7 +522,7 @@ function ArtifactPanel({ artifact }: { artifact: ArtifactSummary }) {
       </div>
       <section aria-label={t('artifacts.body')}>
         <div className="max-h-[36rem] overflow-auto rounded-md border bg-muted/50 p-3">
-          <Markdown>{artifact.body}</Markdown>
+          <Markdown onInternalLink={onInternalLink}>{artifact.body}</Markdown>
         </div>
         {artifact.bodyTruncated ? (
           <p className="mt-1 text-xs text-muted-foreground">

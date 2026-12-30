@@ -108,4 +108,38 @@ describe('useApi', () => {
     await waitFor(() => expect(result.current.data).toEqual({ v: 2 }));
     expect(result.current.error).toBeNull();
   });
+
+  it('coalesces concurrent mounts of the same key into one request (872)', async () => {
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const fetcher = () => {
+      calls += 1;
+      return gate.then(() => ({ v: 1 }));
+    };
+    const first = renderHook(() => useApi(fetcher, [], 'k-shared'));
+    const second = renderHook(() => useApi(fetcher, [], 'k-shared'));
+
+    await waitFor(() => expect(calls).toBe(1));
+    act(() => release());
+    await waitFor(() => expect(first.result.current.data).toEqual({ v: 1 }));
+    await waitFor(() => expect(second.result.current.data).toEqual({ v: 1 }));
+    expect(calls).toBe(1);
+  });
+
+  it('replays a shared key to a second subscriber without another request (872)', async () => {
+    let calls = 0;
+    const fetcher = () => {
+      calls += 1;
+      return Promise.resolve({ v: 1 });
+    };
+    const first = renderHook(() => useApi(fetcher, [], 'k-fresh'));
+    await waitFor(() => expect(first.result.current.data).toEqual({ v: 1 }));
+
+    const second = renderHook(() => useApi(fetcher, [], 'k-fresh'));
+    expect(second.result.current.loading).toBe(false);
+    expect(second.result.current.data).toEqual({ v: 1 });
+    await act(async () => { await Promise.resolve(); });
+    expect(calls).toBe(1);
+  });
 });

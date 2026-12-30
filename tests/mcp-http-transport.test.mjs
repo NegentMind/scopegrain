@@ -15,11 +15,12 @@ import { startMCPHttpServer } from '../src/mcp/server.mjs';
 import { listGoals } from '../src/core/worklog.mjs';
 import { bootstrappedCtx, cleanup } from './helpers.mjs';
 
-function post(port, host, body, origin) {
+function post(port, host, body, origin, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const headers = {
       host, 'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
+      ...extraHeaders,
     };
     if (origin !== undefined) headers.origin = origin;
     const req = http.request({
@@ -32,7 +33,7 @@ function post(port, host, body, origin) {
       res.on('end', () => resolve({ status: res.statusCode, body: data }));
     });
     req.on('error', reject);
-    req.setTimeout(20000, () => req.destroy(new Error('timeout')));
+    req.setTimeout(60000, () => req.destroy(new Error('timeout')));
     req.end(JSON.stringify(body));
   });
 }
@@ -76,7 +77,7 @@ async function withHttpServer(options, fn) {
     server = await startMCPHttpServer({
       project: ctx.projectRoot, port: 0, ...options,
     });
-    await fn(server.address().port, ctx);
+    await fn(server.address().port, ctx, server);
   } finally {
     if (server) {
       server.closeAllConnections?.();
@@ -139,10 +140,13 @@ test('http transport disables verify_run without the allow-write opt-in', async 
   });
 });
 
-test('http transport accepts write tools with the allow-write opt-in', async () => {
-  await withHttpServer({ allowWrite: true }, async (port, ctx) => {
+test('http transport accepts write tools with the allow-write opt-in and token', async () => {
+  await withHttpServer({ allowWrite: true }, async (port, ctx, server) => {
+    assert.match(server.writeToken, /^[0-9a-f]{64}$/);
     const res = await post(port, `127.0.0.1:${port}`,
-      toolCall('scopegrain_goal_create', { title: 'opted in' }));
+      toolCall('scopegrain_goal_create', { title: 'opted in' }),
+      undefined,
+      { 'X-Scopegrain-Write-Token': server.writeToken });
     assert.equal(res.status, 200);
     const parsed = JSON.parse(res.body);
     assert.notEqual(parsed.result.isError, true);

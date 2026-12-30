@@ -212,6 +212,48 @@ El campo opcional `tokens` por evento y `tokenLimit` son declaraciones
 auto-reportadas del llamador (`self-reported-unverified`), nunca
 observadas por el harness.
 
+## Promocion de review a check, revision fria, briefs y carriles
+
+Estas cuatro reglas de equipo complementan el ciclo de tareas; viven aqui y en
+`CONTRIBUTING.md` para que no dependan de la memoria de un revisor.
+
+### De comentario de review a check
+
+Si un comentario de review aparece **dos veces** en el mismo cambio, no se
+responde otra vez en prosa: se convierte en un check determinista en el mismo
+PR (un test, una regla de lint o un check de `doctor`). El comentario repetido
+es la senal de que falta una comprobacion automatica; el check nombra la regla
+y queda en la evidencia de verificacion.
+
+### Revision fria obligatoria
+
+Los cambios en `src/core/**` y en las fronteras de confianza (rutas, CAS,
+journal, verificacion, hooks y adaptadores de host) exigen una **revision
+fria**: un revisor con contexto distinto del autor (otra sesion o persona) que
+lee el diff completo. Si no existe, se registra una waiver explicita del
+propietario con su referencia; un identificador de revisor en la evidencia es
+una declaracion, no una identidad autenticada.
+
+### Brief de slice
+
+Cada slice de trabajo se entrega con un brief corto que contiene:
+
+- **Objetivo**: el resultado observable en una o dos frases.
+- **Archivos**: la lista exacta de archivos que el slice puede editar.
+- **IDs de requisito**: los requisitos o escenarios que cubre.
+- **DoD**: los comandos concretos que deben pasar y la evidencia que se
+  adjunta.
+
+Un slice que no puede nombrar sus archivos o su DoD todavia no esta listo.
+
+### Disciplina de carriles
+
+Los planes en olas (`plan lanes/wave`), las areas de workspace y los
+`worktree` se usan como carriles con propietario: un carril edita solo sus
+archivos. Los cruces se resuelven por **handoff** explicito (quien entrega,
+que archivos y que sigue), nunca por dos agentes editando el mismo archivo a
+la vez.
+
 ## Integraciones
 
 Los puentes nativos y fragmentos MCP se entregan para revision dentro de

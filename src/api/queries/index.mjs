@@ -57,6 +57,7 @@ import {
   applyConfigEdit, configEditCatalog, prepareConfigEdit,
 } from '../../core/config-edit.mjs';
 import {
+  DATA_EDIT_EXCLUDED, DATA_EDIT_FIELDS,
   applyDataEdit, dataEditCatalog, prepareDataEdit,
 } from '../../core/data-edit.mjs';
 import {
@@ -1566,11 +1567,16 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function metricsScan() {
-    const listed = sessions({ limit: LIMITS.maxListLimit, offset: 0 });
-    const records = [];
-    for (const item of listed.sessions) {
-      try { records.push(getSession(ctx, item.id)); } catch { /* surfaced as malformed by sessions() */ }
-    }
+    // 872: one session scan serves both the list summary and the usage
+    // aggregate - the previous double read (sessions() summaries, then
+    // getSession per item) is gone because the cached scan keeps the full
+    // record beside its summary. The converted window mirrors the old
+    // sessions({limit: maxListLimit}) page (malformed entries excluded).
+    const scan = sessionsScan(undefined);
+    const windowed = scan.items.slice(0, LIMITS.maxListLimit);
+    const records = windowed.map((item) => item.record);
+    const sessionsTruncated = scan.items.length > LIMITS.maxListLimit
+      || scan.scanTruncated === true;
     const payload = {
       ...taskMetrics(ctx),
       outcomes: outcomeMetrics(ctx),
@@ -1579,7 +1585,7 @@ export function createApiQueries(ctx, options = {}) {
         // Same dual-flag honesty as the sessions list (BC-VD-010 P3-2):
         // a scan-capped directory makes the aggregate partial even when
         // the valid-record window fits in one page.
-        sessionsTruncated: listed.truncated || listed.scanTruncated === true,
+        sessionsTruncated,
       },
     };
     // Surface usage (f1-progress-activity): same report as
@@ -1740,19 +1746,44 @@ export function createApiQueries(ctx, options = {}) {
 
   const SHA_RE = /^[0-9a-f]{64}$/;
 
+  // 872: sessions are polled every 10 s by SessionsView/DomainsView; the
+  // full-store scan is coalesced in the scan cache (directory fingerprint
+  // + TTL) and every page/order is sliced from it. Each entry keeps the
+  // summary next to the full record so metrics() reuses the same read
+  // instead of parsing every session file a second time.
+  const sessionsSpec = () => ({ dir: sessionsDirAbs(ctx), exts: ['.json'] });
+  function sessionsScan(order) {
+    return scanCache.getOrCompute(
+      `sessions:${order ?? 'default'}`,
+      fingerprint([sessionsSpec()]),
+      () => listStoreDir(
+        sessionsDirAbs(ctx),
+        (id) => {
+          const s = getSession(ctx, id);
+          return {
+            id: s.id,
+            summary: {
+              id: s.id, taskId: s.taskId, limit: s.limit, used: s.used,
+              revision: s.revision, createdAt: s.createdAt,
+              updatedAt: s.updatedAt, events: s.events.length,
+            },
+            record: s,
+          };
+        }, undefined, undefined, UUID_RE,
+        { sortKey: (x) => x.summary.updatedAt ?? x.summary.createdAt, order }));
+  }
+
   function sessions({ limit, offset, order }) {
-    const { items, malformed, truncated, scanTruncated } = listStoreDir(
-      sessionsDirAbs(ctx),
-      (id) => {
-        const s = getSession(ctx, id);
-        return {
-          id: s.id, taskId: s.taskId, limit: s.limit, used: s.used,
-          revision: s.revision, createdAt: s.createdAt,
-          updatedAt: s.updatedAt, events: s.events.length,
-        };
-      }, limit, offset, UUID_RE,
-      { sortKey: (s) => s.updatedAt ?? s.createdAt, order });
-    return { sessions: items, malformed, truncated, scanTruncated };
+    const scan = sessionsScan(order);
+    const off = offset ?? 0;
+    const lim = limit ?? scan.items.length;
+    const page = scan.items.slice(off, off + lim);
+    return {
+      sessions: page.map((item) => ({ ...item.summary })),
+      malformed: scan.malformed,
+      truncated: off + page.length < scan.items.length,
+      scanTruncated: scan.scanTruncated === true,
+    };
   }
 
   function session(id) {
@@ -1844,26 +1875,49 @@ export function createApiQueries(ctx, options = {}) {
   const approvalSpecId = (a) => (a.target?.kind === 'artifact'
     && a.target?.artifactKind === 'spec' ? a.target.id : null);
 
+  // 872: approvals poll every 10 s (ApprovalsView/DomainsView); wrap the
+  // full-store scan in the same scan cache so an unchanged store serves
+  // repeated polls without re-reading every JSON record. Pages are sliced
+  // from the cached sorted list; shapes are unchanged.
+  const approvalsSpec = () => ({ dir: approvalsDirAbs(), exts: ['.json'] });
+  function approvalsScan(order) {
+    return scanCache.getOrCompute(
+      `approvals:${order ?? 'default'}`,
+      fingerprint([approvalsSpec()]),
+      () => listStoreDir(
+        approvalsDirAbs(),
+        (id) => {
+          const a = getApproval(ctx, id);
+          const answered = approvalAnswered(a);
+          return {
+            id: a.id,
+            summary: {
+              id: a.id, status: a.status,
+              target: a.target,
+              specId: approvalSpecId(a),
+              revision: a.revision,
+              createdAt: a.createdAt, updatedAt: a.updatedAt,
+              // `answers` stays the numeric count for existing list
+              // consumers; `answersCount` is the same honest derived count.
+              answers: answered.length,
+              answersCount: answered.length,
+            },
+          };
+        }, undefined, undefined, SHA_RE,
+        { sortKey: (x) => x.summary.updatedAt ?? x.summary.createdAt, order }));
+  }
+
   function approvals({ limit, offset, order }) {
-    const { items, malformed, truncated, scanTruncated } = listStoreDir(
-      approvalsDirAbs(),
-      (id) => {
-        const a = getApproval(ctx, id);
-        const answered = approvalAnswered(a);
-        return {
-          id: a.id, status: a.status,
-          target: a.target,
-          specId: approvalSpecId(a),
-          revision: a.revision,
-          createdAt: a.createdAt, updatedAt: a.updatedAt,
-          // `answers` stays the numeric count for existing list
-          // consumers; `answersCount` is the same honest derived count.
-          answers: answered.length,
-          answersCount: answered.length,
-        };
-      }, limit, offset, SHA_RE,
-      { sortKey: (a) => a.updatedAt ?? a.createdAt, order });
-    return { approvals: items, malformed, truncated, scanTruncated };
+    const scan = approvalsScan(order);
+    const off = offset ?? 0;
+    const lim = limit ?? scan.items.length;
+    const page = scan.items.slice(off, off + lim);
+    return {
+      approvals: page.map((item) => ({ ...item.summary })),
+      malformed: scan.malformed,
+      truncated: off + page.length < scan.items.length,
+      scanTruncated: scan.scanTruncated === true,
+    };
   }
 
   function approval(id) {
@@ -2258,8 +2312,73 @@ export function createApiQueries(ctx, options = {}) {
   const DATA_WRITE_KEYS = new Set(
     ['field', 'target', 'value', 'expectedDigest', 'expectedRevision']);
 
+  // 878 (W-04): an unreadable owner context.md (invalid UTF-8, oversized,
+  // symlink or non-file) used to fail the whole GET /api/data with 422,
+  // hiding the note/task editors too. Degrade per field instead: only the
+  // context-md field carries the read error; every other catalog field
+  // stays operative. Writes to context-md still fail through the core
+  // validator (render/preview/apply unchanged).
+  const CONTEXT_READ_ERROR_CODES = new Set([
+    'MALFORMED_UTF8', 'DOCUMENT_TOO_LARGE', 'SYMLINK_REJECTED', 'DATA_NOT_FILE',
+  ]);
+
+  function degradedDataCatalog(errorPayload) {
+    const contextRel = configRel(ctx, 'context.md');
+    let exists = false;
+    let bytes = 0;
+    try {
+      const st = lstatOrNull(resolveInside(ctx.projectRoot, contextRel,
+        'context.md'));
+      if (st) {
+        exists = true;
+        if (st.isFile() && !st.isSymbolicLink()) bytes = st.size;
+      }
+    } catch { /* existence is best-effort metadata only */ }
+    const fields = DATA_EDIT_FIELDS.map((spec) => {
+      const base = {
+        id: spec.id,
+        target: spec.target ?? 'none',
+        mechanism: spec.mechanism,
+        kind: spec.kind,
+      };
+      if (spec.options) base.options = [...spec.options];
+      if (spec.nullable) base.nullable = true;
+      if (spec.keys) {
+        base.keys = spec.keys.map((k) => ({
+          id: k.id, kind: k.kind,
+          ...(k.options ? { options: [...k.options] } : {}),
+          ...(k.nullable ? { nullable: true } : {}),
+        }));
+      }
+      if (spec.id === 'context-md') {
+        base.path = contextRel;
+        base.maxBytes = loadLimits().maxDocumentBytes;
+        base.current = {
+          exists,
+          bytes,
+          digest: null,
+          content: '',
+          error: errorPayload,
+        };
+      }
+      return base;
+    });
+    return {
+      fields,
+      excluded: DATA_EDIT_EXCLUDED.map((entry) => ({ ...entry })),
+    };
+  }
+
   function dataState() {
-    return { data: { ...dataEditCatalog(ctx), writable: allowDataWrite } };
+    let dataCatalog;
+    try {
+      dataCatalog = dataEditCatalog(ctx);
+    } catch (e) {
+      const payload = sanitizedErrorPayload(e);
+      if (!CONTEXT_READ_ERROR_CODES.has(payload.code)) throw e;
+      dataCatalog = degradedDataCatalog(payload);
+    }
+    return { data: { ...dataCatalog, writable: allowDataWrite } };
   }
 
   function dataWrite(body) {

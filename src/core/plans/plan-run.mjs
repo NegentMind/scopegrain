@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { err } from '../errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, renameSyncWithRetry,
@@ -25,15 +26,99 @@ export function planRunRel(ctx, key) {
   return `${ctx.config.paths.state}/plan-runs/${key}.json`;
 }
 
-function validatePlanRunRecord(raw, key) {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw err('PLAN_RUN_MALFORMED', `plan run record for '${key}' must be an object`);
+function isCanonicalTime(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+    && new Date(Date.parse(value)).toISOString() === value;
+}
+
+function validateClosedKeys(value, keys, required, label, key) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+      || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    throw err('PLAN_RUN_MALFORMED',
+      `plan run record for '${key}' has invalid ${label}`);
   }
+  for (const k of Object.keys(value)) {
+    if (!keys.includes(k)) {
+      throw err('PLAN_RUN_MALFORMED',
+        `plan run record for '${key}' has invalid ${label} property '${k}'`);
+    }
+  }
+  for (const k of required) {
+    if (!Object.hasOwn(value, k)) {
+      throw err('PLAN_RUN_MALFORMED',
+        `plan run record for '${key}' is missing ${label} '${k}'`);
+    }
+  }
+}
+
+const CHECKPOINT_KEYS = ['at', 'waveCount', 'closed', 'remaining',
+  'completedTasks', 'totalTasks', 'percent', 'waves'];
+const WAVE_KEYS = ['wave', 'parallel', 'tasks'];
+const WAVE_TASK_KEYS = ['key', 'id', 'state', 'status'];
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+
+function validateCheckpoint(value, key, label) {
+  validateClosedKeys(value, CHECKPOINT_KEYS, CHECKPOINT_KEYS, label, key);
+  if (!isCanonicalTime(value.at)
+      || !Number.isSafeInteger(value.waveCount) || value.waveCount < 0
+      || !isStringArray(value.closed) || !isStringArray(value.remaining)
+      || !Number.isSafeInteger(value.completedTasks) || value.completedTasks < 0
+      || !Number.isSafeInteger(value.totalTasks) || value.totalTasks < 0
+      || !Number.isSafeInteger(value.percent)
+      || value.percent < 0 || value.percent > 100
+      || !Array.isArray(value.waves)) {
+    throw err('PLAN_RUN_MALFORMED',
+      `plan run record for '${key}' has invalid ${label}`);
+  }
+  for (const wave of value.waves) {
+    validateClosedKeys(wave, WAVE_KEYS, WAVE_KEYS, `${label} wave`, key);
+    if (!Number.isSafeInteger(wave.wave) || wave.wave < 0
+        || typeof wave.parallel !== 'boolean' || !Array.isArray(wave.tasks)) {
+      throw err('PLAN_RUN_MALFORMED',
+        `plan run record for '${key}' has invalid ${label} wave`);
+    }
+    for (const task of wave.tasks) {
+      validateClosedKeys(task, WAVE_TASK_KEYS, WAVE_TASK_KEYS,
+        `${label} wave task`, key);
+      if (typeof task.key !== 'string' || task.key === ''
+          || typeof task.id !== 'string'
+          || typeof task.state !== 'string'
+          || typeof task.status !== 'string') {
+        throw err('PLAN_RUN_MALFORMED',
+          `plan run record for '${key}' has invalid ${label} wave task`);
+      }
+    }
+  }
+  return value;
+}
+
+function validatePlanRunRecord(raw, key) {
+  validateClosedKeys(raw,
+    ['schemaVersion', 'planKey', 'planTitle', 'revision', 'createdAt',
+      'updatedAt', 'checkpoints', 'latest'],
+    ['schemaVersion', 'planKey', 'planTitle', 'revision', 'createdAt',
+      'updatedAt', 'checkpoints', 'latest'],
+    'record', key);
   if (raw.schemaVersion !== 1 || raw.planKey !== key
+      || typeof raw.planTitle !== 'string'
       || !Number.isSafeInteger(raw.revision) || raw.revision < 0
+      || !isCanonicalTime(raw.createdAt)
+      || !isCanonicalTime(raw.updatedAt)
       || !Array.isArray(raw.checkpoints)
+      || raw.checkpoints.length === 0
       || raw.checkpoints.length > MAX_PLAN_RUN_CHECKPOINTS) {
     throw err('PLAN_RUN_MALFORMED', `plan run record for '${key}' has invalid shape`);
+  }
+  for (let i = 0; i < raw.checkpoints.length; i += 1) {
+    validateCheckpoint(raw.checkpoints[i], key, `checkpoint ${i}`);
+  }
+  validateCheckpoint(raw.latest, key, 'latest checkpoint');
+  if (!isDeepStrictEqual(raw.latest, raw.checkpoints.at(-1))) {
+    throw err('PLAN_RUN_MALFORMED',
+      `plan run record for '${key}' latest checkpoint disagrees with checkpoints`);
   }
   return raw;
 }
@@ -113,8 +198,12 @@ export function planRunState(ctx, key) {
  * @param {{apply?: boolean, now?: string}} options
  */
 export function recordPlanRun(ctx, key, { apply = false, now } = {}) {
+  if (now !== undefined && !isCanonicalTime(now)) {
+    throw err('INVALID_VALUE',
+      'plan run now must be a canonical ISO timestamp');
+  }
   const schedule = planWaves(ctx, key);
-  const ts = typeof now === 'string' && now ? now : new Date().toISOString();
+  const ts = now ?? new Date().toISOString();
   const buildNext = (existing) => {
     const resume = summarizeResume(schedule, existing);
     const checkpoint = {

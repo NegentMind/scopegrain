@@ -156,16 +156,18 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
 | Las 79 tools MCP `scopegrain_*` (43 `READ_ONLY` + 6 `READ_BACKEND` + 28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, segun el inventario vivo de [capacidades](capability-map.md)) | Estable | Nombre y clase de cada tool se conservan; retirar, renombrar o reclasificar una tool es un cambio incompatible. Los conteos son informativos a fecha de esta politica (paquete `0.2.1`); la fuente autoritativa es el registro vivo del servidor |
 | Formato de records de tarea (`schemaVersion` 3 con capa semantica; los V2 conservan su bundle de metodologia y los V1 lo nulan, ver [flujo de tareas](task-workflow.md)) | Estable en lectura | Lo publicado se sigue leyendo con la semantica documentada de su version; ver «Lectura de registros legacy» |
 | Catalogo `resources/manifest.json` (`0.2.2`, 507 entradas a fecha de esta politica: 109 `core`, 394 `advanced`, 4 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
-| Hosts con tier `de soporte` (`devin`, `opencode` y `antigravity` a nivel de host; superficie `ide` de Antigravity reclasificada `experimental`) | Proyeccion estable; ejecucion solo donde hay piloto | Se generan las proyecciones documentadas; que una version concreta de un host este validada en vivo es afirmacion separada y mas estrecha (ver la tabla de evidencia) |
-| Resto de hosts conocidos (14 de 17; Hermes provisional, sin formato verificado) | Experimental | Proyecciones documentales sin piloto nativo en sesion real; sin compromiso de compatibilidad |
+| OpenCode V2 (unico host con tier de soporte de producto) | Proyeccion estable; ejecucion solo donde hay piloto | Se generan las proyecciones documentadas; que una version concreta de un host este validada en vivo es afirmacion separada y mas estrecha (ver la tabla de evidencia). Decision de alcance 2026-12-29 |
+| `generic` (adaptador minimo opcional) | Experimental | Scaffold local para hosts MCP stdio sin adaptador dedicado; ningun binario validado |
+| Resto de hosts conocidos (15 de 17; Devin y Antigravity conservan piloto historico; Hermes provisional) | Legado experimental / provisional | Proyecciones documentales sin soporte ni mantenimiento prometido y sin piloto nuevo; sin compromiso de compatibilidad |
 | API local y visor | Fuera de esta politica | No declarados estables aqui; se documentan en [capacidades](capability-map.md) y sus cambios incompatibles se anuncian en `CHANGELOG.md` |
 | Modulos internos de `src/**` y la disposicion interna de `.scopegrain/` mas alla de los formatos documentados | Interna | Sin compromiso; importar modulos del fuente no es una superficie soportada |
 
 ### Numeracion de versiones y que permite una minor
 
 - **Paquete.** Semver con una sola fuente (`package.json`), espejado en
-  cada release en `server.json` y `viewer/package.json`; hoy `0.2.0`,
-  linea `0.x` (pre-1.0). Detalle completo en [versionado](versioning.md).
+  cada release en `server.json` y `viewer/package.json`; hoy `0.2.1`
+  (publicado), linea `0.x` (pre-1.0). Detalle completo en
+  [versionado](versioning.md).
 - **Catalogo.** `resources/manifest.json` se versiona **independiente**
   del paquete (hoy `0.2.2`): solo sube cuando cambia `resources/`, y la
   guarda `scripts/check-manifest-version.mjs` exige un bump semver
@@ -195,9 +197,9 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
 | Pieza | Declarado | Evidencia registrada | No probado |
 | --- | --- | --- | --- |
 | Node.js | `>=22` (`engines` en `package.json`) | Gates locales ejecutados en Node v26.8.1 sobre Windows (ver [verificacion](verification.md)); la matriz CI vigente declara Node 22/24 × ubuntu/windows, pero esa forma de 4 jobs no tiene resultados por job medidos en la pagina de verificacion | Cada version concreta distinta de la ejecutada, incluida la minima 22 en local, y cualquier sistema operativo distinto de Windows |
-| OpenCode | Proyecciones V2 y canal MCP | Piloto nativo en sesion real (self-run) con `opencode v2.3.2` el 2026-11-23; la matriz de upgrade (tarea 390) confirmo que la instalacion global sigue en `2.3.2` | `>=2.4.3` y `2.5.1`: el upgrade no se ejecuto; su compatibilidad con los plugins instalados es indeterminada en la evidencia |
-| Devin | Proyecciones Local/CLI y `.devin/mcp_config.json` dedicado desde v3000.3 | Piloto en sesion real (self-run) de Devin Local el 2026-11-17; re-test en vivo de la tarea 383: funciona en esta maquina, con 15 warnings `CFG005` de metadata y 0 fallos en el doctor del temporal | La version del binario no quedo registrada en esa evidencia, asi que no se declara version probada; Devin Cloud no se equipara a Local |
-| Google Antigravity | Superficie App/CLI (proyeccion con roles); superficie IDE solo skills | Piloto App/CLI en sesion real (self-run) el 2026-11-19 | IDE sin piloto; en el re-test de la tarea 383 el CLI (`agy`) estaba ausente en esta maquina y la superficie no se revalido (solo se generaron proyecciones en un temporal) |
+| OpenCode | Proyecciones V2 y canal MCP | Piloto nativo en sesion real (self-run) con `opencode v2.3.2` el 2026-11-23; revalidado el 2026-12-29 contra `opencode v2.6.7` en un proyecto real (VantaDB): configuracion fusionada, agentes `scopegrain-*` resueltos, MCP conectado e invocacion real de `scopegrain_status` con `scopegrain-reviewer` | Versiones distintas de la validada no estan probadas |
+| Devin | Proyecciones Local/CLI y `.devin/mcp_config.json` dedicado desde v3000.3 (legado desde 2026-12-29) | Piloto en sesion real (self-run) de Devin Local el 2026-11-17; re-test en vivo de la tarea 383: funciona en esta maquina, con 15 warnings `CFG005` de metadata y 0 fallos en el doctor del temporal | La version del binario no quedo registrada en esa evidencia, asi que no se declara version probada; Devin Cloud no se equipara a Local; sin soporte ni mantenimiento prometido |
+| Google Antigravity | Superficie App/CLI (proyeccion con roles); superficie IDE solo skills (legado desde 2026-12-29) | Piloto App/CLI en sesion real (self-run) el 2026-11-19 | IDE sin piloto; en el re-test de la tarea 383 el CLI (`agy`) estaba ausente en esta maquina y la superficie no se revalido (solo se generaron proyecciones en un temporal); sin soporte ni mantenimiento prometido |
 | Codex | Proyeccion documental con trust del proyecto | Re-test de la tarea 383 con `codex-cli 0.125.0`: degradado — sin trust, `mcp list` ignora la configuracion fusionada | Integracion funcional completa; ninguna afirmacion de soporte mas alla de ese re-test |
 | Claude Code | Proyeccion documental (`CLAUDE.md` + fragmento MCP) | Re-test de la tarea 383: proyecciones generadas en temporal, pero el CLI de Claude estaba ausente en esta maquina | Ejecucion en vivo en cualquier version |
 | Resto de hosts conocidos y Hermes | Tier `experimental` o provisional | Proyecciones documentales, sin piloto nativo en sesion real | Todo: equivalencia de comportamiento entre productos no se afirma en ningun caso |
@@ -290,16 +292,13 @@ cambio incompatible y sigue el procedimiento de deprecacion.
 ### Verificacion de esta politica contra las releases
 
 Esta politica se escribio contra la superficie publicada actual
-(paquete `0.2.0`, catalogo `0.2.1`, 79 tools MCP) y quedan dos
-comprobaciones vivas que la ciñen: el drift documental de la CLI
+(paquete `0.2.1` publicado el 2026-12-28, catalogo `0.2.2`, 79 tools MCP) y
+quedan dos comprobaciones vivas que la ciñen: el drift documental de la CLI
 (`docs-cli-drift`, en `doctor` y en la suite) mantiene sincronizada la
 superficie declarada estable, y `scripts/check-manifest-version.mjs`
-guarda el bump de catalogo. La verificacion contra el release `0.2.0`
-queda **pendiente de ese release**: a fecha de esta politica solo
-existen los tags `v0.1.0`/`v0.1.1`, y el criterio de aceptacion para
-`0.2.0` es que su `CHANGELOG.md` se lea contra esta seccion sin
-sorpresas — toda ruptura de la superficie estable sin el procedimiento
-anterior seria un incumplimiento de esta politica, no una nota menor.
+guarda el bump de catalogo. Los cambios posteriores a `0.2.1` siguen la
+seccion `Unreleased` de `CHANGELOG.md`; todo lo que no figure como publicado
+alli es cambio en curso, no superficie de release.
 
 ## Riesgos considerados
 

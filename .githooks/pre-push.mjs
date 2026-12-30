@@ -22,6 +22,14 @@ const SMOKE_FILES = Object.freeze([
   'tests/docs-cli-drift.test.mjs',
   'tests/structure.test.mjs',
   'tests/activity.test.mjs',
+  'tests/mcp-stdio.test.mjs',
+  'tests/mcp-http-transport.test.mjs',
+  'tests/api-config-write.test.mjs',
+  'tests/api-data-write.test.mjs',
+  'tests/api-global-config-write.test.mjs',
+  'tests/api-viewer-contract.test.mjs',
+  'tests/view-reload.test.mjs',
+  'tests/viewer-build.test.mjs',
 ]);
 
 function failClosed(message) {

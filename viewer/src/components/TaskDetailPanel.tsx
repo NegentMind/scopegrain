@@ -16,7 +16,9 @@ import { useApi } from '@/lib/useApi';
 import { ListSkeleton, StateBadge, TagBadges } from '@/components/StatusBits';
 import { cn } from '@/lib/utils';
 import { useLocale, useT, useTEnum } from '@/lib/i18n';
-import { Markdown } from '@/components/Markdown';
+import {
+  isExternalHref, Markdown, scrollToAnchor,
+} from '@/components/Markdown';
 import { fmtDateTime, shortHash } from '@/lib/format';
 import { toneClasses, STEP_TONE, type Tone } from '@/lib/tones';
 
@@ -81,6 +83,15 @@ function joinNames(xs: string[] | null | undefined): string | null {
   return Array.isArray(xs) && xs.length > 0 ? xs.join(', ') : null;
 }
 
+// Task files have no in-view document destination: anchors scroll,
+// externals open normally and relative links are handled inert (the task
+// detail stays open; the viewer router hash is never touched).
+function taskDocInternalLink(href: string): boolean {
+  if (scrollToAnchor(href)) return true;
+  if (isExternalHref(href)) return false;
+  return true;
+}
+
 function TaskDocSection({ id }: { id: string }) {
   const t = useT();
   const locale = useLocale();
@@ -103,7 +114,7 @@ function TaskDocSection({ id }: { id: string }) {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-2 max-h-[36rem] overflow-auto rounded-md border bg-muted/40 p-3">
-          <Markdown>{doc.data.doc}</Markdown>
+          <Markdown onInternalLink={taskDocInternalLink}>{doc.data.doc}</Markdown>
         </div>
       </CollapsibleContent>
     </Collapsible>

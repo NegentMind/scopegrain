@@ -7,6 +7,26 @@ and `version` is a content semver that must be bumped strictly whenever
 anything under `resources/` changes (enforced by
 `scripts/check-manifest-version.mjs`).
 
+## Provenance, optional bundles and SBOM metadata
+
+- `provenance.json` assigns every manifest entry an `origin`, `owner`,
+  `license`, `bundle` and pinned `sha256` (plus ECC source path/hash for
+  imported entries). It is the per-entry provenance/SBOM inventory for the
+  whole catalog, including the base catalog and the optional ECC bundle.
+- `bundles/<id>.json` declares an optional bundle manifest: source
+  repository/pinned commit SHA/license, owner, entry list with sha256 pins
+  and support-file pins. Load with
+  `loadCatalog({ bundles: [] })` for the base catalog only or
+  `loadCatalog({ bundles: ['ecc-integration'] })` to add the optional ECC
+  bundle; the default `loadCatalog()` stays backward compatible and returns
+  all entries. `checkCatalog`/`catalogFiles` accept the same option.
+- `scripts/provenance-audit.mjs` verifies every hash, bundle assignment,
+  license field, support file, ECC pin registry (`provenance/ecc-pin.json`)
+  and the Python packaging guard (`pyproject.toml` without `.py` sources
+  fails). Controls are documented in `provenance/provenance-controls.md`.
+- Re-pin/sync procedure and offline rehearsal tooling:
+  `provenance/ecc-resync-policy.md`, `scripts/ecc-resync.mjs`.
+
 ## File format per kind
 
 | Kind | Location (under `resources/<tier>/`) | File format |

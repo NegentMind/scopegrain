@@ -182,13 +182,40 @@ export async function cmdTask(sub, positional, flags, io) {
       result.tasks = result.tasks.filter(
         (t) => (t.backlog ?? 'default') === name);
     }
-    // Pagination is opt-in: without --limit/--cursor the full listing (with
-    // every malformed entry) is returned exactly as before. With either
-    // flag the same stable order is sliced and `nextCursor` names the next
-    // offset; `total` is the unpaginated post-filter count, so a page is
-    // never mistaken for the whole registry.
+    if (flags['--state'] !== undefined) {
+      const { knownStates } = await import('../core/policy.mjs');
+      const states = knownStates();
+      if (!states.includes(flags['--state'])) {
+        throw err('INVALID_ARGS',
+          `--state must be one of ${states.join('|')}`);
+      }
+      result.tasks = result.tasks.filter(
+        (t) => t.state === flags['--state']);
+    }
+    if (flags['--priority'] !== undefined) {
+      const priorities = ['p0', 'p1', 'p2', 'p3', 'backlog'];
+      if (!priorities.includes(flags['--priority'])) {
+        throw err('INVALID_ARGS',
+          `--priority must be one of ${priorities.join('|')}`);
+      }
+      result.tasks = result.tasks.filter(
+        (t) => t.priority === flags['--priority']);
+    }
+    // Compact listing: summary rows (id,title,state,priority,updatedAt) by
+    // default when stdout is not a TTY or with --summary; full records on a
+    // TTY without --summary (task 97e0e148). Filters apply before slicing.
+    const summary = flags['--summary'] === true || io?.isTTY !== true;
+    const shape = (list) => (summary ? list.map((t) => ({
+      id: t.id, title: t.title, state: t.state,
+      priority: t.priority ?? null, updatedAt: t.updatedAt,
+    })) : list);
+    const base = { ...result, ...(summary ? { summary: true } : {}) };
+    // Pagination is opt-in: without --limit/--cursor the full (post-filter)
+    // listing is returned; with either flag the same stable order is sliced
+    // and `nextCursor` names the next offset; `total` is the unpaginated
+    // post-filter count, so a page is never mistaken for the whole registry.
     if (flags['--limit'] === undefined && flags['--cursor'] === undefined) {
-      return result;
+      return { ...base, tasks: shape(result.tasks) };
     }
     const { paginate } = await import('../core/pagination.mjs');
     const { page, nextCursor } = paginate(result.tasks, {
@@ -196,7 +223,7 @@ export async function cmdTask(sub, positional, flags, io) {
         ? undefined : decimalInt(flags['--limit'], '--limit'),
       cursor: flags['--cursor'],
     });
-    return { ...result, tasks: page, total: result.tasks.length,
+    return { ...base, tasks: shape(page), total: result.tasks.length,
       returned: page.length, nextCursor };
   }
   // Meta mutations share updateTaskMeta; without --apply the same pure

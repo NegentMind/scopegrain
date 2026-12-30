@@ -27,8 +27,10 @@ del camino de primera tarea; [primeros pasos](getting-started.md) y el
   colisiones de nombres.
 - [Núcleo gratuito y Pro](core-vs-pro.md) — qué queda gratis, qué se reserva a
   Pro y qué no se promete (sin precios).
-- [MVP: el mínimo producto usable](mvp.md) — qué está soportado de verdad,
+- [MVP: el mínimo producto usable](mvp.md) - qué está soportado de verdad,
   qué es experimental y qué no promete Scopegrain.
+- [Posicionamiento](product-positioning.md) - capa host-neutral de contrato,
+  evidencia y continuidad; límites honestos y revisión de landscape.
 - [Dogfood del flujo diario: métricas y hallazgos](dogfood-daily-flow.md) —
   uso real interno del 2026-12-11 al 2026-12-21 (445 tareas cerradas, tiempo
   hasta `CLOSE`, fricción y `estTok` del paquete de contexto); sin validación
@@ -47,9 +49,12 @@ tareas y recuperación cuando algo queda a medias.
   contexto distinto y los informes reproducibles (`report save/list`).
 - [Triaje del backlog](backlog-triage.md) — la regla de tres condiciones, los
   cubos y el procedimiento repetible.
-- [Quickstart: de cero a primera tarea cerrada](quickstart.md) — objetivo
+- [Quickstart: de cero a primera tarea cerrada](quickstart.md) - objetivo
   medible: menos de 10 minutos desde la instalación hasta una primera tarea
   en `CLOSE` con evidencia verificable.
+- [Guía OpenCode: de cero a primera tarea](opencode-quickstart.md) -
+  anfitrión soportado principal: instalar, init, activar el host, fusionar el
+  MCP a mano en `opencode.jsonc`, verificar y cerrar una tarea.
 - [Demo del producto](demo/README.md) — recorrido corto en vídeo (ES/EN, con
   subtítulos) de init a tarea cerrada, con texto equivalente.
 - [Transcripción de la demo](demo/transcript.md) — texto equivalente bilingüe (ES/EN) de los vídeos del demo.
@@ -203,8 +208,9 @@ adoptarlo o de retirar conclusiones de él.
   evaluación de candidatos a adaptadores tier-2: ningún formato está
   certificado y no es un plan de implementación.
 - [Evaluación: transporte HTTP Streamable para el servidor MCP](mcp-http-eval.md)
-  — evaluación de diseño: hoy el servidor MCP es exclusivamente stdio; no es
-  un plan de implementación autorizado.
+  - evaluación de diseño: el servidor MCP usa stdio por defecto con un
+  transporte loopback `mcp --http` opt-in (las escrituras requieren
+  `--allow-write`); no es un plan de implementación autorizado.
 - [Evaluación: anclaje externo de checkpoints del journal](external-anchoring-eval.md)
   — evaluación del hueco de borrado o sustitución total de checkpoints cuando
   el digest no se conoce por vía externa.

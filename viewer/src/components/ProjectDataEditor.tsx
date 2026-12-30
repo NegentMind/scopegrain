@@ -1,13 +1,17 @@
-import { useCallback, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   api,
   type DataEditApplied,
   type DataEditPreview,
   type DataField,
   type DataMetaKey,
+  type MalformedEntry,
   type TaskSummary,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { usePagedList } from '@/lib/usePagedList';
+import { useWriteToken } from '@/lib/writeToken';
+import { normalizeForSearch } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { ViewSection } from '@/components/ViewSection';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
@@ -16,6 +20,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
+
+type TokenRunner = <T>(fn: (token: string) => Promise<T>) => Promise<T>;
 
 function asError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e));
@@ -34,16 +40,14 @@ function errorBits(e: Error): { code?: string; message: string; status?: number 
 // Shared preview -> confirm -> CAS apply state machine for every governed
 // data form. The CAS token is always taken from the preview itself, so an
 // apply can only ever carry the exact state the user was shown.
-function useCasEdit(ensureToken: () => Promise<string>) {
+function useCasEdit(runWithToken: TokenRunner) {
   const [preview, setPreview] = useState<DataEditPreview | null>(null);
-  const [applied, setApplied] = useState<DataEditApplied | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const reset = () => {
     setPreview(null);
-    setApplied(null);
     setConfirming(false);
   };
 
@@ -54,7 +58,7 @@ function useCasEdit(ensureToken: () => Promise<string>) {
     setError(null);
     reset();
     try {
-      setPreview(await fn(await ensureToken()));
+      setPreview(await runWithToken(fn));
     } catch (e) {
       setError(asError(e));
     } finally {
@@ -64,16 +68,16 @@ function useCasEdit(ensureToken: () => Promise<string>) {
 
   const runApply = async (
     fn: (token: string, p: DataEditPreview) => Promise<DataEditApplied>,
-    onApplied?: () => void,
+    onApplied?: (result: DataEditApplied) => void,
   ) => {
     if (preview === null) return;
     setBusy(true);
     setError(null);
     try {
-      setApplied(await fn(await ensureToken(), preview));
+      const result = await runWithToken((token) => fn(token, preview));
       setPreview(null);
       setConfirming(false);
-      onApplied?.();
+      onApplied?.(result);
     } catch (e) {
       setError(asError(e));
       setPreview(null);
@@ -84,7 +88,7 @@ function useCasEdit(ensureToken: () => Promise<string>) {
   };
 
   return {
-    preview, applied, error, busy, confirming, setConfirming,
+    preview, error, busy, confirming, setConfirming,
     reset, runPreview, runApply,
   };
 }
@@ -252,17 +256,21 @@ function ValueLines({ value }: { value: unknown }) {
 // starts from the live content, previews a bounded line diff and only then
 // applies the exact digest that was previewed.
 function ContextDataForm({
-  field, writable, ensureToken, onApplied,
+  field, writable, runWithToken, applied, onApplied, onAppliedResult,
 }: {
   field: DataField;
   writable: boolean;
-  ensureToken: () => Promise<string>;
+  runWithToken: TokenRunner;
+  applied: DataEditApplied | null;
   onApplied: () => void;
+  onAppliedResult: (result: DataEditApplied) => void;
 }) {
   const t = useT();
+  const contextError = field.current?.error;
+  const editable = writable && contextError === undefined;
   const initial = field.current?.content ?? '';
   const [draft, setDraft] = useState(initial);
-  const cas = useCasEdit(ensureToken);
+  const cas = useCasEdit(runWithToken);
   const change = (value: string) => {
     setDraft(value);
     cas.reset();
@@ -274,16 +282,24 @@ function ContextDataForm({
       <code className="block font-mono text-xs text-muted-foreground">
         {field.path}
       </code>
+      {contextError !== undefined ? (
+        <div className="space-y-1">
+          <ErrorBox error={contextError} />
+          <p role="status" className="text-xs text-muted-foreground">
+            {t('data.contextUnavailable')}
+          </p>
+        </div>
+      ) : null}
       <textarea
         aria-label={t('data.context')}
-        value={draft}
-        disabled={!writable || cas.busy}
+        value={contextError !== undefined ? '' : draft}
+        disabled={!editable || cas.busy}
         onChange={(e) => change(e.target.value)}
         rows={8}
         className="w-full rounded-md border bg-background px-2 py-1 font-mono text-xs"
       />
       <CasControls
-        writable={writable}
+        writable={editable}
         busy={cas.busy}
         preview={cas.preview}
         confirming={cas.confirming}
@@ -299,9 +315,12 @@ function ContextDataForm({
         onApply={() => cas.runApply(
           (token, p) => api.dataApply(
             'context-md', draft, { expectedDigest: p.digest ?? null }, token),
-          onApplied)}
+          (result) => {
+            onAppliedResult(result);
+            onApplied();
+          })}
       />
-      <AppliedBox applied={cas.applied} />
+      <AppliedBox applied={applied} />
       {cas.error !== null ? <ErrorBox error={errorBits(cas.error)} /> : null}
     </div>
   );
@@ -310,20 +329,35 @@ function ContextDataForm({
 // Notes are append-only: the form creates a superseding note (same tags,
 // a supersedes link) and never mutates the selected one.
 function NoteDataForm({
-  writable, ensureToken, onApplied,
+  writable, runWithToken, applied, onApplied, onAppliedResult,
 }: {
   writable: boolean;
-  ensureToken: () => Promise<string>;
+  runWithToken: TokenRunner;
+  applied: DataEditApplied | null;
   onApplied: () => void;
+  onAppliedResult: (result: DataEditApplied) => void;
 }) {
   const t = useT();
-  const notes = useApi(() => api.notes(undefined, 200), [], 'data-notes');
+  // 878 (W-03): notes are searchable server-side (?q=) and the truncated
+  // cut is declared instead of silently hiding notes beyond the page.
+  const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setAppliedQuery(query.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const notes = useApi(
+    () => api.notes(appliedQuery === '' ? undefined : appliedQuery, 200),
+    [appliedQuery],
+    `data-notes:${appliedQuery}`,
+  );
   const [target, setTarget] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [tags, setTags] = useState('');
-  const cas = useCasEdit(ensureToken);
+  const cas = useCasEdit(runWithToken);
   const list = notes.data?.notes ?? [];
+  const notesTruncated = notes.data?.truncated === true;
   const selected = list.find((n) => n.id === target);
   const refresh = () => {
     notes.reload();
@@ -355,6 +389,22 @@ function NoteDataForm({
     <div role="group" aria-label={t('data.note')} className="space-y-2 border-t pt-4">
       <h3 className="text-sm font-medium">{t('data.note')}</h3>
       <p className="text-xs text-muted-foreground">{t('data.noteDesc')}</p>
+      <label className="block text-xs">
+        {t('data.searchNotes')}
+        <Input
+          aria-label={t('data.searchNotes')}
+          placeholder={t('data.searchNotes')}
+          value={query}
+          disabled={cas.busy}
+          onChange={(e) => change(() => setQuery(e.target.value))}
+          className="mt-1 h-8 max-w-sm text-xs"
+        />
+      </label>
+      {notesTruncated ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t('data.notesTruncated')}
+        </p>
+      ) : null}
       {notes.loading ? (
         <ListSkeleton rows={1} label={t('common.loading')} />
       ) : notes.error ? (
@@ -434,9 +484,13 @@ function NoteDataForm({
             onApply={() => cas.runApply(
               (token, p) => api.dataApply(
                 'note', value(), { expectedDigest: p.digest ?? null },
-                token, target), refresh)}
+                token, target),
+              (result) => {
+                onAppliedResult(result);
+                refresh();
+              })}
           />
-          <AppliedBox applied={cas.applied} />
+          <AppliedBox applied={applied} />
           {cas.error !== null ? <ErrorBox error={errorBits(cas.error)} /> : null}
         </>
       )}
@@ -454,13 +508,15 @@ function metaInputSpec(field: DataField, key: string): DataMetaKey | undefined {
 // previewed through the same updateTaskMeta validator the apply uses, then
 // applied with the previewed task revision.
 function TaskRow({
-  field, task, writable, ensureToken, onApplied,
+  field, task, writable, runWithToken, applied, onApplied, onAppliedResult,
 }: {
   field: DataField;
   task: TaskSummary;
   writable: boolean;
-  ensureToken: () => Promise<string>;
+  runWithToken: TokenRunner;
+  applied: DataEditApplied | null;
   onApplied: () => void;
+  onAppliedResult: (result: DataEditApplied) => void;
 }) {
   const t = useT();
   const [kind, setKind] = useState('');
@@ -468,7 +524,7 @@ function TaskRow({
   const [by, setBy] = useState('');
   const [text, setText] = useState('');
   const [metaKey, setMetaKey] = useState(field.keys?.[0]?.id ?? '');
-  const cas = useCasEdit(ensureToken);
+  const cas = useCasEdit(runWithToken);
   const change = (fn: () => void) => {
     fn();
     cas.reset();
@@ -611,9 +667,15 @@ function TaskRow({
   };
   const runApply = () => {
     if (!built.ok) return;
-    cas.runApply((token, p) => api.dataApply(
-      field.id, built.value,
-      { expectedRevision: p.revision ?? -1 }, token, task.id), onApplied);
+    cas.runApply(
+      (token, p) => api.dataApply(
+        field.id, built.value,
+        { expectedRevision: p.revision ?? -1 }, token, task.id),
+      (result) => {
+        onAppliedResult(result);
+        onApplied();
+      },
+    );
   };
 
   return (
@@ -640,61 +702,131 @@ function TaskRow({
         setConfirming={cas.setConfirming}
         onApply={runApply}
       />
-      <AppliedBox applied={cas.applied} />
+      <AppliedBox applied={applied} />
       {cas.error !== null ? <ErrorBox error={errorBits(cas.error)} /> : null}
     </div>
   );
 }
 
 function TaskDataEditor({
-  fields, writable, ensureToken,
+  fields, writable, runWithToken, applied, onAppliedResult,
 }: {
   fields: DataField[];
   writable: boolean;
-  ensureToken: () => Promise<string>;
+  runWithToken: TokenRunner;
+  applied: { scope: string; result: DataEditApplied } | null;
+  onAppliedResult: (scope: string, result: DataEditApplied) => void;
 }) {
   const t = useT();
-  const tasks = useApi(() => api.tasks(200, 0), [], 'data-tasks');
+  // 878 (W-03): reuse the accumulated offset pagination the Tasks view
+  // uses, so a task beyond the first 200 records is reachable via Load
+  // more, and declare the truncation cut next to the selector. A text
+  // filter narrows the loaded tasks by title or id.
+  const list = usePagedList<TaskSummary, MalformedEntry>({
+    pageSize: 200,
+    getKey: (task) => task.id,
+    cacheKey: 'paged:data-tasks',
+    fetchPage: async (limit, offset) => {
+      const r = await api.tasks(limit, offset);
+      return {
+        items: r.tasks,
+        malformed: r.malformed,
+        truncated: r.truncated,
+        scanTruncated: r.scanTruncated === true,
+      };
+    },
+  });
   const [taskId, setTaskId] = useState('');
-  const list = tasks.data?.tasks ?? [];
-  const selected = list.find((task) => task.id === taskId);
+  const [q, setQ] = useState('');
+  const loaded = list.items;
+  const selected = loaded.find((task) => task.id === taskId);
+  const filtered = useMemo(() => {
+    const needle = normalizeForSearch(q.trim());
+    if (needle === '') return loaded;
+    return loaded.filter((task) =>
+      normalizeForSearch(task.title).includes(needle)
+      || normalizeForSearch(task.id).includes(needle));
+  }, [loaded, q]);
+  // Keep the selected task visible in the option list while a filter is
+  // active, so the current selection never renders as a blank select.
+  const options = selected !== undefined && !filtered.includes(selected)
+    ? [selected, ...filtered]
+    : filtered;
+  const truncated = list.truncated || list.scanTruncated;
   const fieldRows = fields.filter((f) => f.target === 'task-id');
 
   return (
     <div role="group" aria-label={t('data.task')} className="space-y-3 border-t pt-4">
       <h3 className="text-sm font-medium">{t('data.task')}</h3>
       <p className="text-xs text-muted-foreground">{t('data.taskDesc')}</p>
-      {tasks.loading ? (
+      {list.loading && loaded.length === 0 ? (
         <ListSkeleton rows={1} label={t('common.loading')} />
-      ) : tasks.error ? (
-        <ErrorBox error={tasks.error} onRetry={tasks.reload} />
+      ) : list.error && loaded.length === 0 ? (
+        <ErrorBox error={list.error} onRetry={list.reload} />
       ) : (
-        <select
-          aria-label={t('data.taskSelect')}
-          value={taskId}
-          onChange={(e) => setTaskId(e.target.value)}
-          className={selectClass}
-        >
-          <option value="">{t('data.taskNone')}</option>
-          {list.map((task) => (
-            <option key={task.id} value={task.id}>
-              {task.title} ({task.id.slice(0, 8)})
-            </option>
-          ))}
-        </select>
+        <>
+          <Input
+            aria-label={t('data.searchTasks')}
+            placeholder={t('data.searchTasks')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="h-8 max-w-sm text-xs"
+          />
+          {truncated ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t('data.tasksTruncated')}
+            </p>
+          ) : null}
+          <select
+            aria-label={t('data.taskSelect')}
+            value={taskId}
+            onChange={(e) => setTaskId(e.target.value)}
+            className={selectClass}
+          >
+            <option value="">{t('data.taskNone')}</option>
+            {options.map((task) => (
+              <option key={task.id} value={task.id}>
+                {task.title} ({task.id.slice(0, 8)})
+              </option>
+            ))}
+          </select>
+          {list.truncated ? (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={list.loadMore}
+                disabled={list.loadingMore}
+              >
+                {list.loadingMore
+                  ? t('common.loading')
+                  : `${t('common.loadMore')} (${loaded.length})`}
+              </Button>
+            </div>
+          ) : null}
+          {list.error && loaded.length > 0 ? (
+            <ErrorBox error={list.error} onRetry={list.reload} />
+          ) : null}
+        </>
       )}
       {selected !== undefined ? (
         <div className="space-y-3">
-          {fieldRows.map((field) => (
-            <TaskRow
-              key={`${field.id}:${selected.id}:${selected.revision}`}
-              field={field}
-              task={selected}
-              writable={writable}
-              ensureToken={ensureToken}
-              onApplied={tasks.reload}
-            />
-          ))}
+          {fieldRows.map((field) => {
+            const scope = `task:${selected.id}:${field.id}`;
+            return (
+              <TaskRow
+                key={`${field.id}:${selected.id}:${selected.revision}`}
+                field={field}
+                task={selected}
+                writable={writable}
+                runWithToken={runWithToken}
+                applied={applied?.scope === scope ? applied.result : null}
+                onApplied={list.reload}
+                onAppliedResult={(result) => onAppliedResult(scope, result)}
+              />
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -708,13 +840,13 @@ function TaskDataEditor({
 export function ProjectDataEditor() {
   const t = useT();
   const cat = useApi(() => api.data(), [], 'data');
-  const tokenRef = useRef<string | null>(null);
-  const ensureToken = useCallback(async () => {
-    if (tokenRef.current === null) {
-      tokenRef.current = (await api.writeToken()).writeToken;
-    }
-    return tokenRef.current;
-  }, []);
+  const { runWithToken } = useWriteToken();
+  // Persistent confirmation (W-06): kept here so a form/row remount after
+  // the post-apply reload (digest/revision key change) keeps it visible.
+  const [persistedApplied, setPersistedApplied] = useState<{
+    scope: string;
+    result: DataEditApplied;
+  } | null>(null);
 
   const data = cat.data?.data;
   const contextField = data?.fields.find((f) => f.id === 'context-md');
@@ -752,7 +884,12 @@ export function ProjectDataEditor() {
               key={`${contextField.current?.digest ?? 'absent'}:${contextField.current?.bytes ?? 0}`}
               field={contextField}
               writable={data.writable}
-              ensureToken={ensureToken}
+              runWithToken={runWithToken}
+              applied={persistedApplied?.scope === 'context-md'
+                ? persistedApplied.result : null}
+              onAppliedResult={(result) => setPersistedApplied({
+                scope: 'context-md', result,
+              })}
               onApplied={cat.reload}
             />
           ) : null}
@@ -760,13 +897,22 @@ export function ProjectDataEditor() {
             <>
               <NoteDataForm
                 writable={data.writable}
-                ensureToken={ensureToken}
+                runWithToken={runWithToken}
+                applied={persistedApplied?.scope === 'note'
+                  ? persistedApplied.result : null}
+                onAppliedResult={(result) => setPersistedApplied({
+                  scope: 'note', result,
+                })}
                 onApplied={() => cat.reload()}
               />
               <TaskDataEditor
                 fields={data.fields}
                 writable={data.writable}
-                ensureToken={ensureToken}
+                runWithToken={runWithToken}
+                applied={persistedApplied}
+                onAppliedResult={(scope, result) => setPersistedApplied({
+                  scope, result,
+                })}
               />
             </>
           ) : null}

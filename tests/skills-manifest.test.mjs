@@ -78,7 +78,7 @@ test('manifest: project roots, precedence, shadows, invalid entry and determinis
     assert.equal(one.generator, 'scopegrain-skills-manifest/1');
     assert.deepEqual(
       one.roots.slice(0, 4).map((root) => root.id),
-      ['project-opencode', 'project-agents', 'project-github', 'project-claude']);
+      ['project-opencode', 'project-agents', 'project-claude', 'project-devin']);
     assert.equal(one.counts.skills, 4);
     assert.equal(one.counts.ok, 2);
     assert.equal(one.counts.shadowed, 1);

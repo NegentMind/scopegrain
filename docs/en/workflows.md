@@ -212,6 +212,46 @@ The optional per-event `tokens` field and `tokenLimit` are caller
 self-reported declarations (`self-reported-unverified`), never observed
 by the harness.
 
+## Review-to-check promotion, cold review, briefs and lanes
+
+These four team rules complement the task cycle; they live here and in
+`CONTRIBUTING.md` so they do not depend on a reviewer's memory.
+
+### From review comment to check
+
+If a review comment shows up **twice** in the same change, it is not answered in
+prose again: it becomes a deterministic check in the same PR (a test, a lint
+rule or a `doctor` check). A repeated comment is the signal that an automated
+check is missing; the check names the rule and stays in the verification
+evidence.
+
+### Mandatory cold review
+
+Changes in `src/core/**` and at trust boundaries (paths, CAS, journal,
+verification, hooks and host adapters) require a **cold review**: a reviewer
+with context distinct from the author (another session or person) who reads the
+complete diff. If none exists, an explicit owner waiver with its reference is
+recorded; a reviewer identifier in evidence is a declaration, not an
+authenticated identity.
+
+### Slice brief
+
+Every work slice is delivered with a short brief containing:
+
+- **Goal**: the observable outcome in one or two sentences.
+- **Files**: the exact list of files the slice may edit.
+- **Requirement IDs**: the requirements or scenarios it covers.
+- **DoD**: the concrete commands that must pass and the evidence attached.
+
+A slice that cannot name its files or its DoD is not ready yet.
+
+### Lane discipline
+
+Wave plans (`plan lanes/wave`), workspace areas and `worktree`s are used as
+lanes with an owner: a lane edits only its files. Crossings are resolved by
+explicit **handoff** (who hands over, which files and what comes next), never
+by two agents editing the same file at once.
+
 ## Integrations
 
 Native bridges and MCP fragments are delivered for review inside the

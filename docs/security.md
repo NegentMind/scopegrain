@@ -72,7 +72,7 @@ alcance probado y las limitaciones se registran en
   excepciones declaradas son el servidor del visor (bind solo a
   loopback, con validacion de `Host`/`Origin` contra DNS rebinding) y el
   downloader de VantaDB (HTTPS a releases de GitHub con digest sha256).
-  El servidor MCP usa stdio.
+  El servidor MCP usa stdio por defecto; `mcp --http` es un bind loopback (`127.0.0.1`) opt-in cuyas tools de escritura exigen `--allow-write`.
 - **Rutas contenidas:** las rutas de artefactos son relativas al proyecto, sin
   `..`, NUL, dos puntos (unidades/ADS), absolutas POSIX ni win32, UNC ni
   segmentos vacios o `.`. Los prefijos `.git`, `node_modules`, `legacy` y

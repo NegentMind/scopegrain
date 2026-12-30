@@ -45,7 +45,7 @@ export function GraphView() {
   //    (declared, informational). Shown only when not already drawn by
   //    a plan DAG.
   const tasksApi = useApi(() => api.tasks(500), [], 'tasks:500');
-  const plansApi = useApi(() => api.plans(), [], 'plans');
+  const plansApi = useApi(() => api.plans(200, 0), [], 'plans');
   // graphFiles paginates only the task nodes; goals/plans/index/
   // worklogTail/malformed ride along complete on every page. The last
   // committed page's payload is the meta source — committed atomically

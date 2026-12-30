@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Release
 
-# A signed tag is the only trigger: nothing here runs on branches, so a red
-# verify.yml can never be bypassed by pushing a tag that happens to exist —
-# the gates below re-run from the tagged tree, and the tag signature is
-# verified before anything is installed or published.
+# A signed tag is the only trigger: nothing here runs on branches. The
+# `gates` job calls the complete verify.yml workflow via workflow_call,
+# so a tag cannot publish when lint, typecheck, docs, audit, viewer, tests,
+# coverage, eval, secret scan or the tarball gate are red. The tag signature
+# is verified before anything is installed or published.
 #
 # Publishing is OIDC-only (npm Trusted Publishing): npmjs.com -> package
 # `@negent-mind/scopegrain` -> Trusted Publisher -> GitHub `NegentMind/scopegrain`,
@@ -28,8 +29,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gates:
+    name: Reused verification gates
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+
   publish:
     name: Publish to npm
+    needs: gates
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -85,54 +93,23 @@ jobs:
       # Fail before any install work if the tag and the declared versions
       # disagree: npm rejects a re-published version, and the MCP registry
       # publishes whatever server.json declares, so a mismatch ships a
-      # package whose metadata lies about itself.
+      # package whose metadata lies about itself. Shared validator keeps
+      # this identical to the tarball gate in verify.yml.
       - name: Assert tag matches package.json and server.json
         shell: bash
-        run: |
-          set -euo pipefail
-          node --input-type=module -e '
-          import fs from "node:fs";
-          const tag = process.env.GITHUB_REF_NAME ?? "";
-          const expected = tag.replace(/^v/, "");
-          if (expected.length === 0) {
-            console.error("no tag in GITHUB_REF_NAME");
-            process.exit(1);
-          }
-          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-          const server = JSON.parse(fs.readFileSync("server.json", "utf8"));
-          const declared = [server.version, ...(Array.isArray(server.packages)
-            ? server.packages.map((p) => p && p.version) : [])]
-            .filter((v) => typeof v === "string");
-          const problems = [];
-          if (pkg.version !== expected) {
-            problems.push("package.json version " + pkg.version
-              + " != tag " + expected);
-          }
-          for (const v of declared) {
-            if (v !== expected) {
-              problems.push("server.json declares " + v + " != tag " + expected);
-            }
-          }
-          if (problems.length > 0) {
-            console.error(problems.join("\n"));
-            process.exit(1);
-          }
-          console.log("tag " + tag + " matches package.json and server.json ("
-            + expected + ")");
-          '
+        run: node scripts/verify-tarball.mjs --tag "$GITHUB_REF_NAME" --check-tag-only
       - name: Install dependencies from the committed lockfile
         run: npm ci --ignore-scripts
       - name: Install viewer dependencies from the committed lockfile
         run: npm --prefix viewer ci --ignore-scripts
-      - name: Run complete test suite
-        run: npm test
-      # prepack is (build viewer + full suite). Both halves run explicitly
-      # here instead of implicitly three times across pack and publish: the
-      # suite already ran above, and the tarball asserted below is the same
-      # tree npm publish ships because nothing mutates it in between.
+      # The reused gates already ran the complete test suite and every other
+      # verify gate from the tagged tree; do not re-run the suite here.
+      # prepack only builds the viewer, but the release builds it explicitly
+      # before packing with --ignore-scripts so the tarball is the same tree
+      # npm publish ships.
       - name: Build viewer
         run: npm run build:viewer
-      - name: Pack the release tarball
+      - name: Pack the release tarball and assert it with the shared validator
         shell: bash
         run: |
           set -euo pipefail
@@ -147,30 +124,7 @@ jobs:
             exit 1
           fi
           tar -tzf "$tgz" > "$RUNNER_TEMP/release/pack-list.txt"
-          node --input-type=module -e '
-          import fs from "node:fs";
-          const entries = fs.readFileSync(process.argv[1], "utf8")
-            .split("\n").map((l) => l.trim()).filter(Boolean)
-            .map((l) => l.replace(/^package\//, ""));
-          const has = (want) => (want.endsWith("/")
-            ? entries.some((e) => e.startsWith(want))
-            : entries.includes(want));
-          const required = [
-            "bin/scopegrain.mjs",
-            "server.json",
-            "viewer/dist/index.html",
-            "policy/workflow.json",
-            "schemas/",
-            "templates/",
-            "resources/i18n/",
-          ];
-          const missing = required.filter((r) => !has(r));
-          if (missing.length > 0) {
-            console.error("missing from the tarball: " + missing.join(", "));
-            process.exit(1);
-          }
-          console.log("tarball ok: " + entries.length + " entries");
-          ' "$RUNNER_TEMP/release/pack-list.txt"
+          node scripts/verify-tarball.mjs --list "$RUNNER_TEMP/release/pack-list.txt" --tag "$GITHUB_REF_NAME"
       # Bootstrap rule: Trusted Publishing requires the package to already
       # exist on npm, so the very first 0.2.0 publish is performed once with
       # the owner's authenticated session. On the tagged run the exact

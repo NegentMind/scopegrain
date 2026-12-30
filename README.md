@@ -214,6 +214,10 @@ warnings legacy; es un estado no bloqueante. Ver
 `--install-hooks` es consentimiento explícito solo para artefactos
 hook-gate del anfitrión; nunca instala MCP, skills ni configuración global.
 
+Con OpenCode V2 como anfitrión, la guía paso a paso de cero a primera tarea
+(incluida la fusión manual del MCP en `opencode.jsonc`) está en
+[guía OpenCode](docs/opencode-quickstart.md).
+
 ### Uso con archivo de respuestas
 
 ```powershell
@@ -310,22 +314,27 @@ El soporte de anfitriones es más estrecho que la cobertura de proyecciones.
 `supported` significa validado en una sesión real (self-run) para la
 superficie/versión nombrada; no es certificación independiente, aval del
 proveedor ni garantía de equivalencia. `experimental` significa proyecciones
-expuestas para evaluación sin piloto nativo en sesión real.
+expuestas para evaluación sin piloto nativo en sesión real. `legacy` significa
+que la proyección se conserva por compatibilidad pero no se promete soporte ni
+mantenimiento activo.
+
+Desde la decisión de alcance del 2026-12-29, **OpenCode V2 es el anfitrión
+soportado principal**; `generic` queda como adaptador mínimo opcional; el
+resto de hosts conocidos (15) son legado experimental sin compromiso. Ver
+[guía OpenCode](docs/opencode-quickstart.md) y
+[Formatos nativos](docs/native-hosts.md).
 
 | Anfitrión/superficie | Estado | Evidencia y límite |
 |---|---|---|
-| Devin Local/CLI | `supported` | Sesión real self-run 2026-11-17; Devin Cloud no es equivalente |
-| Antigravity App/CLI | `supported` | Sesión real self-run 2026-11-19 |
-| OpenCode V2 | `supported` | Sesión real self-run 2026-11-23 (`opencode v2.3.2`); revalidado 2026-12-29 contra `opencode v2.6.7` en VantaDB |
-| Claude Code | `experimental` | Solo proyecciones/propuestas; sin piloto nativo |
-| Codex | `experimental` | Solo proyecciones/propuestas; sin piloto nativo |
-| Antigravity IDE | `experimental` | Propuesta solo de skills |
-| Hermes Agent | `experimental` | Artefactos provisionales de revisión |
-| `generic` MCP scaffold | `experimental` | Solo scaffold local; ningún binario validado |
-| Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, GitHub Copilot, Cursor | `experimental` | Solo proyecciones de adaptador; sin piloto nativo en sesión real |
+| OpenCode V2 | `supported` (principal) | Sesión real self-run 2026-11-23 (`opencode v2.3.2`); revalidado 2026-12-29 contra `opencode v2.6.7` en VantaDB |
+| `generic` MCP scaffold | `experimental` (mínimo opcional) | Solo scaffold local; ningún binario validado |
+| Devin Local/CLI | `legacy` | Sesión real self-run 2026-11-17; sin mantenimiento prometido; Devin Cloud no es equivalente |
+| Antigravity App/CLI | `legacy` | Sesión real self-run 2026-11-19; sin mantenimiento prometido |
+| Claude Code, Codex, Antigravity IDE, Hermes Agent, Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, GitHub Copilot, Cursor | `legacy` (experimental) | Solo proyecciones/propuestas; sin piloto nativo ni soporte prometido |
 
 La clasificación también es machine-readable (`supportTier`) en el plan de
-activación nativo y en `doctor`. Ver [Formatos nativos](docs/native-hosts.md).
+activación nativo y en `doctor`; la matriz de soporte vigente es 1 + opcional
+(OpenCode + `generic`). Ver [Formatos nativos](docs/native-hosts.md).
 
 - No hay ejecutor de modelos ni ejecución automática de agentes o SDK de
   anfitriones. Las instrucciones no son un sandbox ni interceptan todas las
@@ -354,17 +363,15 @@ corrección ni resultados para usuarios finales.
 
 La evidencia posterior al roadmap es **evidencia operativa local**, no un
 artefacto reproducible distribuido con el repositorio: los originales viven
-bajo `.scopegrain/reports/`, ignorado por Git. El resumen verificado combina
-ejecuciones locales separadas: `npm run test:fast` terminó **1995/1995 en
-verde** en su ejecución registrada (misma glob `tests/*.test.mjs` de la suite
-Node, concurrencia 2 — no es el gate serial `npm test` de release ni el carril
-completo del visor); `doctor` local reportó **38 ok / 2 warnings / 0 failures**;
-y el quickstart E2E scriptado cerró su tarea en **8.17 s**. La cifra de
-quickstart es una ejecución scriptada en fixture, no evidencia de onboarding
-humano. El benchmark pareado v1 sigue bloqueado sin resultado empírico y el
-piloto externo sigue inconcluso: no hay participantes externos ni métricas de
-campo. Alcance y resultados históricos completos en
-[Verificación](docs/verification.md).
+bajo `.scopegrain/reports/`, ignorado por Git. Las cifras de la suite y del
+diagnóstico cambian con cada ejecución y no se fijan en este README; la
+última ejecución registrada de la suite completa y su alcance figuran en
+[Verificación](docs/verification.md) y en [CHANGELOG](CHANGELOG.md) (la suite
+completa registró 3603 tests, con 2 skips de plataforma, frente a la cifra
+histórica de 1995 del carril rápido). El benchmark pareado v1 sigue bloqueado
+sin resultado empírico y el piloto externo sigue inconcluso: no hay
+participantes externos ni métricas de campo. Alcance y resultados históricos
+completos en [Verificación](docs/verification.md).
 
 Pilotos nativos self-run: Devin Local (2026-11-17), Antigravity App/CLI
 (2026-11-19) y OpenCode V2 (2026-11-23 contra `opencode v2.3.2`: subagentes
@@ -373,9 +380,10 @@ revalidó OpenCode contra `opencode v2.6.7` en un proyecto real (VantaDB):
 configuración fusionada raíz + `.opencode/opencode.jsonc`, agentes
 `scopegrain-*` y `vanta-*` resueltos, MCP `scopegrain` conectado y una
 invocación real de `scopegrain_status` desde `opencode run` con el agente
-`scopegrain-reviewer`. Todas las demás integraciones permanecen `experimental`
-según la matriz de soporte. Las pruebas no validan todos los anfitriones ni
-una ejecución real del trabajo declarado.
+`scopegrain-reviewer`. El resto de integraciones queda en legado experimental
+sin soporte prometido según la matriz de soporte (OpenCode es el anfitrión
+soportado principal; `generic` es el adaptador mínimo opcional). Las pruebas
+no validan todos los anfitriones ni una ejecución real del trabajo declarado.
 
 El [workflow de GitHub Actions](.github/workflows/verify.yml) se activa por
 despacho manual, por pushes a `develop`/`main` y por PRs hacia `develop`; su
@@ -405,6 +413,7 @@ rastreados los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 - [Mapa de capacidades](docs/capability-map.md)
 - [Primeros pasos: tutorial de punta a punta](docs/getting-started.md)
 - [Quickstart](docs/quickstart.md)
+- [Guía OpenCode: de cero a primera tarea](docs/opencode-quickstart.md)
 - [Onboarding y personalización](docs/onboarding.md)
 - [Flujo diario de una tarea](docs/daily-task-flow.md)
 - [Flujo de tareas y evidencias](docs/task-workflow.md)

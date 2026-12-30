@@ -94,6 +94,34 @@ full twelve-host surface — including Copilot, Cursor and the tier-2b set
   the stale references; it does not silently fix them nor activate
   the new destination.
 
+## Root vs viewer toolchain (deliberate skew)
+
+The repository has two independent npm packages and the skew between their
+development toolchains is **deliberate**:
+
+| Piece | Root (`package.json`) | Viewer (`viewer/package.json`) |
+|---|---|---|
+| Declared runtime | `engines.node >=22` | Set by its own package (build tooling) |
+| TypeScript | `7.0.2` (pinned) | `6.0.3` (pinned) |
+| ESLint | `10.15.0` (pinned) | `^9.39.0` with `typescript-eslint ^8.46.0` |
+| `@types/node` | `22.20.5` (matches `>=22`) | `26.6.6` |
+
+Reason and policy:
+
+- The **root** governs the CLI, core and MCP server: its types and linter
+  align with `engines.node >=22`.
+- The **viewer** is a self-contained `private` package with its own lockfile,
+  Vite, Vitest and React; it imports neither `src/core/**` nor the root. Its
+  toolchain (including `@types/node` 26) is what its build/test stack needs
+  and stays in its own `package-lock.json`.
+- The skew is not removed by mixing majors without a coordinated viewer
+  migration; it is accepted and audited: `npm run audit:ci` audits root and
+  viewer, `npm run lint:core` and `npm run typecheck:core` cover the root, and
+  `npm --prefix viewer run lint|typecheck|test|build` covers the viewer.
+- Any future major alignment (TypeScript/ESLint/`@types/node`) happens in a
+  single change that updates both lockfiles and runs both lanes; one side is
+  never changed alone to "bring versions closer".
+
 ## Official sources consulted
 
 - [Claude Code — memory](https://code.claude.com/docs/en/memory) — project memory `./CLAUDE.md`

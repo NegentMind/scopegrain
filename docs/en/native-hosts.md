@@ -15,6 +15,22 @@ provisional host (Hermes) and the uncertified `generic` fallback adapter
 files are thin bridges, not independently maintained implementations.
 The `scopegrain-` namespace avoids replacing built-ins.
 
+## Support scope (2026-12-29 decision)
+
+**OpenCode V2 is the only primary supported host.** `generic` is an optional
+minimal adapter (`experimental`, local scaffold with no validated binary). The
+other 15 known hosts move to **legacy** (`experimental` or `provisional` tier
+in code): their projections are kept for compatibility, but no support or
+active maintenance is promised and they still have no native pilot in a real
+session. In particular, Devin Local/CLI and Antigravity App/CLI had self-run
+pilots (2026-11-17 and 2026-11-19) but their product support tier is now
+legacy; the code still reports them as `supported` in `HOST_SUPPORT_TIERS`
+until the phased retirement is applied. The operator guide for the supported
+host is the [OpenCode guide](opencode-quickstart.md). Nothing about legacy
+hosts is promised as supported. OpenCode V2 has a self-run pilot 2026-11-23
+(`opencode v2.3.2`) and a 2026-12-29 revalidation against `opencode v2.6.7`
+in a real project (VantaDB).
+
 ## Status
 
 Documented formats and local fixture tests are not native validation.

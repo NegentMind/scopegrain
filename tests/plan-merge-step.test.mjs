@@ -307,3 +307,29 @@ test('merge-step: falls back to an approved verify-store command',
         'feature work');
     } finally { cleanup(f.parent); }
   });
+
+test('merge-step: task changed after preview is revalidated and rejected at apply',
+  { skip: SKIP }, async () => {
+    const f = makeRepo();
+    try {
+      const taskId = makePlanTask(f);
+      approveTask(f, taskId);
+      await makeTaskWorktree(f, taskId, 'feat-stale',
+        'process.exit(0);\n');
+      const preview = await call(['plan', 'merge-step', 'merge-plan',
+        '--task', taskId, '--project', f.dir]);
+      assert.equal(preview.code, 0, JSON.stringify(preview));
+      // Move the reviewed task out of the reviewed states after the
+      // preview: apply must revalidate under its lock, not trust preview.
+      const rev = getTask(f.ctx, taskId).revision;
+      transitionTask(f.ctx, {
+        id: taskId, to: 'STALL', expectedRevision: rev });
+      const applied = await call(['plan', 'merge-step', 'merge-plan',
+        '--task', taskId, '--project', f.dir, '--apply']);
+      assert.notEqual(applied.code, 0);
+      assert.equal(applied.error?.code,
+        'MERGE_STEP_REQUIRES_REVIEW_APPROVED');
+      assert.equal(branchExists(f.dir, 'integration/merge-plan'), false);
+      assert.equal(getTask(f.ctx, taskId).state, 'STALL');
+    } finally { cleanup(f.parent); }
+  });

@@ -11,7 +11,7 @@ import { useT } from '@/lib/i18n';
 export function DomainsView() {
   const t = useT();
   const workspace = useApi(() => api.workspace(), [], 'workspace');
-  const plans = useApi(() => api.plans(), [], 'plans');
+  const plans = useApi(() => api.plans(200, 0), [], 'plans');
 
   if (workspace.loading) {
     return <ListSkeleton rows={4} label={t('common.loading')} />;

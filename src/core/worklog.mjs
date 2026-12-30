@@ -715,6 +715,15 @@ function archiveSegmentFiles(ctx, name) {
 // immutable segments until the same bounded tail is full, so rotation does
 // not amputate recent evidence merely because a segment boundary was hit.
 export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
+  // R-07: validate the window before any arithmetic/slice. NaN, strings,
+  // fractions and negatives used to slip through Math.min/Math.max and
+  // bypass MAX_TAIL (slice(-NaN) === slice(0)).
+  if (typeof tail !== 'number'
+      || !(tail === Infinity
+        || (Number.isSafeInteger(tail) && tail >= 0))) {
+    throw err('INVALID_VALUE',
+      'tail must be a non-negative safe integer or Infinity');
+  }
   const file = logPath(ctx, name);
   const active = lstatOrNull(file);
   const archiveInfo = archives
@@ -724,8 +733,7 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
     entries: [], malformed: [], truncated: archiveInfo.truncated,
     // Effective window size (Infinity for whole-log reads); present even on
     // the early returns so API layers can always echo it (BC-VI-008).
-    tail: tail === Infinity ? Infinity
-      : Math.min(Math.max(0, tail), MAX_TAIL),
+    tail: tail === Infinity ? Infinity : Math.min(tail, MAX_TAIL),
   };
   if (!active && archiveFiles.length === 0) return out;
   if (active && (active.isSymbolicLink() || !active.isFile())) {
@@ -734,8 +742,7 @@ export function readWorklog(ctx, name, { tail = 50, archives = false } = {}) {
   // `tail: Infinity` is the whole-segment contract: logs whose correctness
   // depends on older records (goals) must not be amputated by MAX_TAIL; the
   // byte window still bounds the read.
-  const take = tail === Infinity
-    ? Infinity : Math.min(Math.max(0, tail), MAX_TAIL);
+  const take = tail === Infinity ? Infinity : Math.min(tail, MAX_TAIL);
   out.tail = take;
   if (take === 0) return out; // nothing is parsed — skip the read entirely
   const cap = loadLimits().maxDocumentBytes;

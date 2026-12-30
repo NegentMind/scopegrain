@@ -17,6 +17,17 @@ export interface ApiState<T> {
 // already used — capped FIFO so a long session stays bounded.
 const SWR_CAP = 150;
 const swrCache = new Map<string, string>();
+// Shared-query coalescing (872): mounted hooks register their key. When a
+// second component mounts the SAME key while another subscriber already
+// holds (or is fetching) the payload - App shell + view, DaySummary +
+// DomainsView, lazy view chunk settling after the shell hook - it replays
+// the shared cache/joins the in-flight promise instead of firing a
+// duplicate GET. On a standalone remount (no subscriber left) the hook
+// still revalidates as before.
+const subscribers = new Map<string, number>();
+// In-flight requests keyed by SWR key: two components mounting the same
+// query concurrently share ONE promise instead of duplicating the GET.
+const inflight = new Map<string, Promise<unknown>>();
 const RELOAD_EVENT = 'sg:api-reload';
 
 export function reloadAllApis() {
@@ -26,6 +37,23 @@ export function reloadAllApis() {
 /** Test seam: drop every cached payload. */
 export function clearApiCache() {
   swrCache.clear();
+  inflight.clear();
+}
+
+function sharedFetch<T>(
+  key: string | undefined,
+  fetcher: () => Promise<T>,
+): Promise<T> {
+  if (key === undefined) return Promise.resolve().then(fetcher);
+  const existing = inflight.get(key) as Promise<T> | undefined;
+  if (existing !== undefined) return existing;
+  const p = Promise.resolve().then(fetcher);
+  inflight.set(key, p);
+  const done = () => {
+    if (inflight.get(key) === p) inflight.delete(key);
+  };
+  p.then(done, done);
+  return p;
 }
 
 function swrSet(key: string, json: string) {
@@ -90,8 +118,21 @@ export function useApi<T>(
     setTick((t) => t + 1);
   }, []);
 
+  // Register this mounted hook as a subscriber of its shared key (872).
+  // Declared before the fetch effect so the count is current when the
+  // fetch effect decides whether another subscriber already owns it.
+  useEffect(() => {
+    if (key === undefined) return;
+    subscribers.set(key, (subscribers.get(key) ?? 0) + 1);
+    return () => {
+      const left = (subscribers.get(key) ?? 1) - 1;
+      if (left > 0) subscribers.set(key, left);
+      else subscribers.delete(key);
+    };
+  }, [key]);
+
   // A supervised API restart (or a manual `view` respawn) makes cached
-  // payloads potentially stale — the App health watcher fires this event
+  // payloads potentially stale - the App health watcher fires this event
   // and every mounted query revalidates without a page reload.
   useEffect(() => {
     const onReload = () => reload();
@@ -122,7 +163,24 @@ export function useApi<T>(
         setError(null);
       }
     }
-    fetcher()
+    // Shared query (872): when another mounted subscriber already owns
+    // this key and its payload is cached (with no revalidation in flight),
+    // replay it without a second network call. Silent reloads/polls always
+    // bypass this; a standalone remount has no other subscriber and still
+    // revalidates.
+    const sharedByAnother = key !== undefined
+      && (subscribers.get(key) ?? 0) > 1
+      && swrCache.has(key)
+      && !inflight.has(key);
+    if (!isSilent && sharedByAnother) {
+      setLoading(false);
+      setRefreshing(false);
+      setError(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    sharedFetch(key, fetcher)
       .then((d) => {
         if (cancelled) return;
         const json = JSON.stringify(d);

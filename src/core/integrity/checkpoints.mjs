@@ -302,8 +302,9 @@ function parseCheckpointLine(text, label = 'checkpoint line') {
   return validateCheckpointRecord(record);
 }
 
-function flatRecord(record) {
+function flatRecord(record, canonicalCache = null) {
   const c = record.checkpoint;
+  const cached = canonicalCache?.get(record);
   const flat = {
     checkpointSeq: c.checkpointSeq,
     at: c.createdAt,
@@ -313,7 +314,7 @@ function flatRecord(record) {
     prevCheckpointDigest: c.prevCheckpointDigest,
     signature: record.signature.sig,
     keyId: record.signature.keyId,
-    digest: canonicalDigest(c),
+    digest: cached !== undefined ? cached.digest : canonicalDigest(c),
   };
   if (c.supersedesKeyId !== undefined) flat.supersedesKeyId = c.supersedesKeyId;
   return flat;
@@ -402,9 +403,13 @@ function readTailLine(abs) {
   }
 }
 
-function appendCheckpointLine(abs, canonicalText) {
+function appendCheckpointLine(abs, canonicalText, containmentRoot = null) {
   const bytes = Buffer.from(`${canonicalText}\n`, 'utf8');
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  if (containmentRoot !== null) {
+    mkdirpVerified(containmentRoot, path.dirname(abs));
+  } else {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+  }
   const fd = fs.openSync(abs, 'a');
   try {
     let offset = 0;
@@ -1359,7 +1364,8 @@ function appendCheckpointLocked(p, { generate, at }) {
     sig: crypto.sign(null, Buffer.from(canonicalJSON(checkpoint), 'utf8'),
       keys.privateKey).toString('base64'),
   };
-  appendCheckpointLine(p.checkpointsAbs, canonicalJSON({ checkpoint, signature }));
+  appendCheckpointLine(p.checkpointsAbs,
+    canonicalJSON({ checkpoint, signature }), p.stateRootAbs);
   const flat = flatRecord({ checkpoint, signature });
   // Only a checkpoint that generated the key declares the ACL outcome:
   // the stored line and later seals under an existing key keep their
@@ -1395,7 +1401,7 @@ export function createJournalCheckpoint(bound, opts = {}) {
   }
   let p = projectPaths(bound);
   assertCheckpointWritable(p);
-  fs.mkdirSync(p.journalAbs, { recursive: true });
+  mkdirpVerified(p.stateRootAbs, p.journalAbs);
   const lock = acquireVerifiedLock(
     p.lockAbs, 'JOURNAL_LOCKED', 'journal lock already exists');
   try {
@@ -1498,7 +1504,7 @@ export function rotateJournalSigningKey(bound, opts = {}) {
   }
   let p = projectPaths(bound);
   assertCheckpointWritable(p);
-  fs.mkdirSync(p.journalAbs, { recursive: true });
+  mkdirpVerified(p.stateRootAbs, p.journalAbs);
   const lock = acquireVerifiedLock(
     p.lockAbs, 'JOURNAL_LOCKED', 'journal lock already exists');
   try {
@@ -1644,7 +1650,7 @@ function verificationKeyring(p) {
   };
 }
 
-function verifySignatures(p, records, push) {
+function verifySignatures(p, records, push, canonicalCache = null) {
   if (records.length === 0) {
     push('checkpoint-signatures', false, { reason: 'no verifiable checkpoints' });
     return false;
@@ -1677,8 +1683,10 @@ function verifySignatures(p, records, push) {
     }
     let valid = false;
     try {
+      const canonicalCheckpoint = canonicalCache?.get(record)?.canonical
+        ?? canonicalJSON(record.checkpoint);
       valid = crypto.verify(null,
-        Buffer.from(canonicalJSON(record.checkpoint), 'utf8'),
+        Buffer.from(canonicalCheckpoint, 'utf8'),
         publicKey, Buffer.from(record.signature.sig, 'base64'));
     } catch {
       valid = false;
@@ -1810,6 +1818,10 @@ export function verifyJournalIntegrity(bound, opts = {}) {
   push('checkpoints-file', true, { count: listing.lines.length });
 
   const records = [];
+  // Per-run canonical cache (P-08): each checkpoint's canonical
+  // checkpoint JSON and digest are computed once and reused by the chain
+  // linkage, signature verification and flat projection.
+  const canonicalCache = new WeakMap();
   let formatOk = true;
   for (let i = 0; i < listing.lines.length; i += 1) {
     let record;
@@ -1821,6 +1833,12 @@ export function verifyJournalIntegrity(bound, opts = {}) {
       if (text !== canonicalJSON(record)) {
         throw err('JOURNAL_MALFORMED', 'checkpoint line is not canonical JSON');
       }
+      const canonical = canonicalJSON(record.checkpoint);
+      canonicalCache.set(record, {
+        canonical,
+        digest: crypto.createHash('sha256').update(canonical, 'utf8')
+          .digest('hex'),
+      });
     } catch (e) {
       push('checkpoint-format', false,
         { line: i, code: e.code, message: e.message });
@@ -1843,7 +1861,8 @@ export function verifyJournalIntegrity(bound, opts = {}) {
       });
       break;
     }
-    const expectedPrev = i === 0 ? null : canonicalDigest(records[i - 1].checkpoint);
+    const expectedPrev = i === 0 ? null
+      : canonicalCache.get(records[i - 1]).digest;
     if (c.prevCheckpointDigest !== expectedPrev) {
       chainOk = push('checkpoint-chain', false,
         { line: i, field: 'prevCheckpointDigest' });
@@ -1857,11 +1876,13 @@ export function verifyJournalIntegrity(bound, opts = {}) {
   }
   if (chainOk) push('checkpoint-chain', true);
 
-  const lastCheckpoint = records.length ? flatRecord(records.at(-1)) : null;
+  const lastCheckpoint = records.length
+    ? flatRecord(records.at(-1), canonicalCache) : null;
   // `signed` asserts the whole file: every line parsed, chained and
   // signature-verified. A valid prefix under a broken tail is reported
   // per-check, but never summarized as signed.
-  const signed = verifySignatures(p, records, push) && formatOk && chainOk;
+  const signed = verifySignatures(p, records, push, canonicalCache)
+    && formatOk && chainOk;
 
   let headInfo = null;
   try {
@@ -1895,27 +1916,77 @@ export function verifyJournalIntegrity(bound, opts = {}) {
         { activeOperation: head.activeOperation.operationId });
     }
     if (!opts.skipChainScan) {
-      if (head.chainHead !== undefined) {
+      // One pass over the persisted intents computes the full chain and
+      // the checkpoint prefix together (P-08): each event's canonical
+      // digest is computed once instead of once per recompute pass.
+      const needFull = head.chainHead !== undefined;
+      const needPrefix = lastCheckpoint.chainHead !== null;
+      let events = null;
+      let chainError = null;
+      if (needFull || needPrefix) {
         try {
-          const recomputed = recomputeChainHead(p.journalAbs);
+          events = persistedEvents(p.journalAbs);
+        } catch (e) {
+          chainError = e;
+        }
+      }
+      let recomputed = null;
+      let prefix = null;
+      if (chainError === null && events !== null) {
+        let chain = journalChainSeed();
+        let prefixAt = needPrefix ? null : undefined;
+        const upto = needPrefix ? lastCheckpoint.headSequence : -1;
+        try {
+          for (const event of events) {
+            if (needPrefix && prefixAt === null
+                && event.journalSequence > upto) {
+              prefixAt = chain;
+            }
+            if (needFull || prefixAt === null) {
+              try {
+                chain = journalChainFold(chain, event);
+              } catch (e) {
+                if (e.code === 'INVALID_JSON_VALUE') {
+                  throw err('JOURNAL_MALFORMED',
+                    'journal event is not canonical JSON data');
+                }
+                throw e;
+              }
+            } else if (needPrefix && prefixAt !== null) {
+              break; // full chain not requested and prefix already captured
+            }
+          }
+        } catch (e) {
+          chainError = e;
+        }
+        if (chainError === null) {
+          recomputed = chain;
+          if (needPrefix) prefix = prefixAt === null ? chain : prefixAt;
+        }
+      } else if (chainError === null) {
+        recomputed = journalChainSeed();
+        prefix = journalChainSeed();
+      }
+      if (needFull) {
+        if (chainError !== null) {
+          push('event-chain', false,
+            { code: chainError.code, message: chainError.message });
+        } else {
           push('event-chain', recomputed === head.chainHead, {
             expected: head.chainHead, actual: recomputed,
           });
-        } catch (e) {
-          push('event-chain', false, { code: e.code, message: e.message });
         }
       } else {
         push('event-chain', true, { status: 'head predates chainHead' });
       }
-      if (lastCheckpoint.chainHead !== null) {
-        try {
-          const prefix = recomputeChainHead(
-            p.journalAbs, { uptoSequence: lastCheckpoint.headSequence });
+      if (needPrefix) {
+        if (chainError !== null) {
+          push('checkpoint-anchor', false,
+            { code: chainError.code, message: chainError.message });
+        } else {
           push('checkpoint-anchor', prefix === lastCheckpoint.chainHead, {
             expected: lastCheckpoint.chainHead, actual: prefix,
           });
-        } catch (e) {
-          push('checkpoint-anchor', false, { code: e.code, message: e.message });
         }
       } else {
         push('checkpoint-anchor', true, { status: 'checkpoint predates chainHead' });
@@ -1934,7 +2005,7 @@ export function verifyJournalIntegrity(bound, opts = {}) {
   if (externalExpected !== null) {
     const a = opts.externalAnchor;
     const record = a.checkpointSeq < records.length
-      ? flatRecord(records[a.checkpointSeq]) : null;
+      ? flatRecord(records[a.checkpointSeq], canonicalCache) : null;
     const matches = record !== null
       && record.checkpointSeq === a.checkpointSeq
       && record.digest === a.checkpointDigest

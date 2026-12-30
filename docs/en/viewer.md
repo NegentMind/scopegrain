@@ -1,16 +1,18 @@
-<!-- translated-from: docs/viewer.md @ 2026-12-29 -->
+<!-- translated-from: docs/viewer.md @ 2026-12-30 -->
 # Viewer (block G)
 
 > English translation. The canonical Spanish document is
 > [`../viewer.md`](../viewer.md); the Spanish text prevails if they diverge.
 
-Read-only (by default) local viewer for Scopegrain stores. Two pieces:
+Read-only-by-default local viewer — **3 opt-in UI editors and 1 catalogue PUT API-only** — for Scopegrain stores. Two pieces:
 
 - `src/api/` - a localhost-only JSON API over the configured stores
   (`node:http`, zero dependencies, read-only by default; the only writes
-  are four bounded opt-in PUTs: catalog documents, safe fields of the
+  are four bounded opt-in PUTs: catalog documents —API-only route—, safe fields of the
   project configuration, governed project data and onboarding defaults of
-  the user's global configuration, see below).
+  the user's global configuration, see below). The UI uses three opt-in
+  editors (project config, global config and data); the catalogue PUT has no
+  UI editor and is API-only.
 - `viewer/` - a self-contained Vite + React + TypeScript + Tailwind +
   shadcn/ui package that renders the API data.
 

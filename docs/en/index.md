@@ -39,6 +39,8 @@ stamp-only refreshes do not move the date.
   Pro and what is not promised (no prices).
 - [MVP: the minimum usable product](mvp.md) — what is really supported, what
   is experimental and what Scopegrain does not promise.
+- [Positioning](product-positioning.md) — host-neutral contract, evidence and
+  continuity layer; honest limits and document-only landscape review.
 - [Daily-flow dogfood: metrics and findings](dogfood-daily-flow.md) — real
   internal use from 2026-12-11 to 2026-12-21 (445 closed tasks, time to
   `CLOSE`, friction and context-packet `estTok`); no external validation.
@@ -56,9 +58,12 @@ work and recovery when something is left halfway.
   different-context review and reproducible reports (`report save/list`).
 - [Backlog triage](backlog-triage.md) — the three-condition rule, the buckets
   and the repeatable procedure.
-- [Quickstart: from zero to the first closed task](quickstart.md) — measurable
+- [Quickstart: from zero to the first closed task](quickstart.md) - measurable
   goal: under 10 minutes from installation to a first task in `CLOSE` with
   verifiable evidence.
+- [OpenCode guide: from zero to first task](opencode-quickstart.md) — primary
+  supported host: install, init, activate the host, merge the MCP by hand
+  into `opencode.jsonc`, verify and close a task.
 - [Product demo](../demo/README.md) — short captioned video walkthrough (ES/EN)
   from init to a closed task, with a text equivalent.
 - [Demo transcript](../demo/transcript.md) — bilingual text equivalent (ES/EN) of the demo videos.
@@ -205,8 +210,9 @@ before adopting it or drawing conclusions from it.
   tier-2 adapter candidates: no format is certified and it is not an
   implementation plan.
 - [Evaluation: Streamable HTTP transport for the MCP server](mcp-http-eval.md)
-  — design evaluation: the MCP server is currently stdio-only; it is not an
-  authorized implementation plan.
+  — design evaluation: the MCP server uses stdio by default with an opt-in
+  loopback `mcp --http` transport (writes require `--allow-write`); it is not
+  an authorized implementation plan.
 - [Evaluation: external anchoring of journal checkpoints](external-anchoring-eval.md)
   — evaluation of the gap left by full local deletion or replacement of
   checkpoints when the digest is not known externally.

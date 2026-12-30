@@ -41,13 +41,13 @@ El perfil efectivo también puede venir de `SCOPEGRAIN_MCP_TOOLS`; un valor desc
 node -e "import('./src/mcp/server.mjs').then(async (m) => { const { z } = await import('zod'); const { resolveContext } = await import('./src/core/context.mjs'); const ctx = resolveContext({ project: '.' }); for (const p of ['core','full']) console.log(p, m.createMCPTools(ctx, z, { allowWrite: false, profile: p }).length); })"
 ```
 
-El servidor se declara para los hosts soportados en `.scopegrain/integrations/` (JSON por host; Codex usa `codex-mcp.toml`) y se activa con:
+El servidor se declara para los hosts configurados en `.scopegrain/integrations/` (JSON por host; Codex usa `codex-mcp.toml`) y se activa por host con:
 
 ```powershell
 scopegrain host activate --project . --host opencode --apply
 ```
 
-Eso fusiona el fragmento en la configuración local del proyecto de ese host; los destinos de merge compartidos se editan a mano (el doctor los lista).
+En OpenCode, `host activate --apply` solo materializa los archivos locales del proyecto (`.opencode/skills/`, `.opencode/agents/`, `.opencode/commands/`); **no** fusiona el fragmento MCP en `opencode.jsonc`. El destino compartido se lista en `skipped` y se fusiona a mano: copiar el bloque `mcp.servers.scopegrain` de `.scopegrain/integrations/opencode-mcp.json` a `opencode.jsonc` (o `opencode.json`) y quitar `disabled: true`, porque el fragmento nace deshabilitado. Tras mover el proyecto o la instalacion hay que regenerar el fragmento y repetir la fusion y la limpieza de `disabled`. Guia completa de cero a primera tarea: [guia OpenCode](opencode-quickstart.md). Los demas destinos compartidos (`.mcp.json`, `.codex/config.toml`, etc.) tambien se editan a mano; `doctor` los lista.
 
 ## Registro de herramientas del proyecto
 
@@ -81,6 +81,7 @@ Los MCP externos que use el owner (VantaDB, codegraph, o cualquiera de su config
 
 ## Límites
 
-- El servidor MCP es stdio; el transporte HTTP es una evaluación (`docs/mcp-http-eval.md`), no una capacidad.
+- El servidor MCP escucha por stdio por defecto; `mcp --http` sirve HTTP en loopback (`127.0.0.1`) como transporte opt-in, y las tools de escritura sobre HTTP exigen `--allow-write` (sin el, responden `WRITE_DISABLED`). La evaluacion historica del transporte HTTP vive en `docs/mcp-http-eval.md`; la capacidad actual es la del CLI (`mcp --help`).
+- El fragmento MCP de OpenCode no fija `--tools core`: sin `--tools` el servidor usa el perfil `full` (79 tools). Para acotar la superficie, anadir `"--tools", "core"` al array `command` del bloque fusionado (ver [guia OpenCode](opencode-quickstart.md)).
 - Los perfiles acotan la superficie expuesta, no los permisos del host: `--allow-write` decide las escrituras y las anotaciones de cada herramienta las declaran.
 - `scopegrain_verify_run` puede lanzar un ejecutable local, pero solo uno previamente registrado y aprobado explícitamente en el store de verificación; no usa shell ni interpreta sintaxis de shell.

@@ -322,24 +322,34 @@ test('backlog freeze, malformed or non-regular context.md map to declared status
     }
     assert.equal(getTask(f.ctx, task.id).disposition ?? null, null);
 
-    // A malformed owner file is 422 and never rewritten.
+    // A malformed owner file degrades only the context-md field on GET
+    // (878/W-04): notes/task fields stay listed and usable, the field
+    // carries its read error, and no write is attempted.
     fs.mkdirSync(path.dirname(f.contextAbs), { recursive: true });
     fs.writeFileSync(f.contextAbs, Buffer.from([0xff, 0xfe, 0x00]));
     const malformed = await srv.get('/api/data');
-    assert.equal(malformed.status, 422);
-    assert.equal(malformed.body.error.code, 'MALFORMED_UTF8');
+    assert.equal(malformed.status, 200);
+    const degradedContext = malformed.body.data.fields
+      .find((f) => f.id === 'context-md');
+    assert.equal(degradedContext.current.error.code, 'MALFORMED_UTF8');
+    assert.ok(malformed.body.data.fields.some((f) => f.id === 'note'));
+    assert.ok(malformed.body.data.fields.some((f) => f.id === 'task-priority'));
     const put = await srv.put('/api/data',
       { field: 'context-md', value: 'x' }, auth);
     assert.equal(put.status, 422);
+    assert.equal(put.body.error.code, 'MALFORMED_UTF8');
     assert.deepEqual(fs.readFileSync(f.contextAbs),
       Buffer.from([0xff, 0xfe, 0x00]));
 
-    // A context.md path that is not a regular file is a typed 422, not 500.
+    // A context.md path that is not a regular file degrades the same way
+    // (422 stays on the write path, not on the whole catalog).
     fs.rmSync(f.contextAbs, { force: true });
     fs.mkdirSync(f.contextAbs, { recursive: true });
     const notFile = await srv.get('/api/data');
-    assert.equal(notFile.status, 422);
-    assert.equal(notFile.body.error.code, 'DATA_NOT_FILE');
+    assert.equal(notFile.status, 200);
+    const degradedNotFile = notFile.body.data.fields
+      .find((f) => f.id === 'context-md');
+    assert.equal(degradedNotFile.current.error.code, 'DATA_NOT_FILE');
     const putDir = await srv.put('/api/data',
       { field: 'context-md', value: 'x' }, auth);
     assert.equal(putDir.status, 422);

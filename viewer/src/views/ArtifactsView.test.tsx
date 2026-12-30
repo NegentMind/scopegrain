@@ -821,3 +821,83 @@ describe('ArtifactsView real production shapes (484)', () => {
     expect(screen.getByText(/"scenarioRefs"/)).toBeInTheDocument();
   });
 });
+
+describe('ArtifactsView internal markdown links (W-01)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+    window.location.hash = '';
+  });
+
+  it('keeps the route and artifact doc open when a relative link is clicked', async () => {
+    window.location.hash = '#/artifacts';
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec',
+      docs: [
+        {
+          name: 'alpha.md', dir: 'specs', title: 'Alpha artifact doc',
+          bytes: 10, updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          name: 'beta.md', dir: 'specs', title: 'Beta artifact doc',
+          bytes: 10, updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ],
+    });
+    vi.spyOn(api, 'artifactDoc').mockImplementation(
+      async (_kind, name) => ({
+        kind: 'spec' as const, name, dir: 'specs',
+        doc: name === 'alpha.md'
+          ? '# Alpha artifact\n\n[Go beta](beta.md)'
+          : '# Beta artifact',
+        bytes: 20,
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      }),
+    );
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByRole('button', {
+      name: /Alpha artifact doc/,
+    }));
+    await user.click(await screen.findByRole('link', { name: 'Go beta' }));
+
+    expect(await screen.findByRole('heading', { name: 'Beta artifact' }))
+      .toBeInTheDocument();
+    expect(window.location.hash).toBe('#/artifacts');
+    expect(document.getElementById('artifact-doc-detail')).not.toBeNull();
+  });
+
+  it('keeps the route and artifact detail open when a body relative link is clicked', async () => {
+    window.location.hash = '#/artifacts';
+    const artifact: ArtifactSummary = {
+      ...VALID_ARTIFACT,
+      body: '# Valid spec\n\n[Missing](missing.md)',
+    };
+    vi.spyOn(api, 'artifacts').mockResolvedValue({
+      kind: 'spec', artifacts: [artifact], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'artifactDocs').mockResolvedValue({
+      kind: 'spec', docs: [],
+    });
+    vi.spyOn(api, 'artifact').mockResolvedValue({ artifact });
+    const user = userEvent.setup();
+    renderArtifacts();
+
+    await user.click(await screen.findByText('Valid spec'));
+    await user.click(await screen.findByRole('link', { name: 'Missing' }));
+
+    expect(window.location.hash).toBe('#/artifacts');
+    expect(document.getElementById('artifact-detail')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Valid spec' }))
+      .toBeInTheDocument();
+  });
+});

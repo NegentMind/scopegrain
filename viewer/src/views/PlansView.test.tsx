@@ -1030,3 +1030,65 @@ describe('PlansView unified focus class (660)', () => {
     expect(docRow?.className).toContain('focus-visible:outline-ring');
   });
 });
+
+describe('PlansView internal markdown links (W-01)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+    window.location.hash = '';
+  });
+
+  it('keeps the route and plan doc open when a relative markdown link is clicked', async () => {
+    window.location.hash = '#/plans';
+    const user = userEvent.setup();
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [LEGACY_SUMMARY], malformed: [],
+    });
+    vi.spyOn(api, 'planDocs').mockResolvedValue({
+      docs: [
+        {
+          name: 'alpha.md', title: 'Alpha doc', bytes: 10,
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          name: 'beta.md', title: 'Beta doc', bytes: 10,
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ],
+      truncated: false,
+    });
+    vi.spyOn(api, 'planDoc').mockImplementation(async (name: string) => ({
+      name,
+      doc: name === 'alpha.md'
+        ? '# Alpha body\n\n[Go beta](beta.md) [Missing](missing.md)'
+        : '# Beta body',
+      bytes: 20,
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    }));
+    renderPlans();
+
+    await user.click(await screen.findByRole('button', { name: /Alpha doc/ }));
+    expect(await screen.findByRole('link', { name: 'Go beta' }))
+      .toBeInTheDocument();
+
+    // Resolved relative link switches docs in place, never the router hash.
+    await user.click(screen.getByRole('link', { name: 'Go beta' }));
+    expect(await screen.findByRole('heading', { name: 'Beta body' }))
+      .toBeInTheDocument();
+    expect(window.location.hash).toBe('#/plans');
+    expect(document.getElementById('plan-detail')?.textContent)
+      .toContain('Beta body');
+
+    // An unresolvable relative link is handled inert in the same view.
+    await user.click(screen.getByRole('button', { name: /Alpha doc/ }));
+    await user.click(await screen.findByRole('link', { name: 'Missing' }));
+    expect(window.location.hash).toBe('#/plans');
+    expect(await screen.findByRole('heading', { name: 'Alpha body' }))
+      .toBeInTheDocument();
+  });
+});

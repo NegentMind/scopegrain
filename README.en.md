@@ -216,6 +216,10 @@ never installs MCP, skills or global host configuration.
 
 ### Using an answers file
 
+With OpenCode V2 as host, the step-by-step zero-to-first-task guide (including
+manual MCP merge into `opencode.jsonc`) is the
+[OpenCode guide](docs/en/opencode-quickstart.md).
+
 ```powershell
 node ./bin/scopegrain.mjs init --project "C:\path\my-project" --answers "C:\path\answers.json"
 ```
@@ -309,22 +313,26 @@ Host support is narrower than projection coverage. `supported` means validated
 in a real session (self-run) for the named surface/version; it is not
 independent certification, vendor endorsement or a guarantee of equivalence.
 `experimental` means projections exposed for evaluation without a native
-real-session pilot.
+real-session pilot. `legacy` means the projection is kept for compatibility but
+no support or active maintenance is promised.
+
+Since the 2026-12-29 scope decision, **OpenCode V2 is the primary supported
+host**; `generic` remains an optional minimal adapter; the remaining known
+hosts (15) are experimental legacy with no commitment. See the
+[OpenCode guide](docs/en/opencode-quickstart.md) and
+[native formats](docs/en/native-hosts.md).
 
 | Host/surface | Status | Evidence and limit |
 |---|---|---|
-| Devin Local/CLI | `supported` | Real self-run session 2026-11-17; Devin Cloud is not equivalent |
-| Antigravity App/CLI | `supported` | Real self-run session 2026-11-19 |
-| OpenCode V2 | `supported` | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB |
-| Claude Code | `experimental` | Projections/proposals only; no native pilot |
-| Codex | `experimental` | Projections/proposals only; no native pilot |
-| Antigravity IDE | `experimental` | Skills-only proposal |
-| Hermes Agent | `experimental` | Provisional review artifacts |
-| `generic` MCP scaffold | `experimental` | Local scaffold only; no validated binary |
-| Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, GitHub Copilot, Cursor | `experimental` | Adapter projections only; no native real-session pilot |
+| OpenCode V2 | `supported` (primary) | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB |
+| `generic` MCP scaffold | `experimental` (minimal optional) | Local scaffold only; no validated binary |
+| Devin Local/CLI | `legacy` | Real self-run session 2026-11-17; no maintenance promised; Devin Cloud is not equivalent |
+| Antigravity App/CLI | `legacy` | Real self-run session 2026-11-19; no maintenance promised |
+| Claude Code, Codex, Antigravity IDE, Hermes Agent, Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, GitHub Copilot, Cursor | `legacy` (experimental) | Projections/proposals only; no native pilot and no promised support |
 
 The classification is also machine-readable (`supportTier`) in the native
-activation plan and in `doctor`. See [native formats](docs/en/native-hosts.md).
+activation plan and in `doctor`; the current support matrix is 1 + optional
+(OpenCode + `generic`). See [native formats](docs/en/native-hosts.md).
 
 - There is no model executor and no automatic execution of agents or host
   SDKs. Instructions are not a sandbox and do not intercept every native tool.
@@ -352,16 +360,14 @@ outcomes.
 
 Post-roadmap evidence is **local operational evidence**, not a reproducible
 artifact distributed with the repository: the originals live under the
-Git-ignored `.scopegrain/reports/` tree. The verified summary combines separate
-local executions: `npm run test:fast` finished **1995/1995 passing** in its
-recorded run (same `tests/*.test.mjs` glob as the Node suite, concurrency 2 —
-not the serial `npm test` release gate and not the complete viewer lane);
-local `doctor` reported **38 ok / 2 warnings / 0 failures**; and the scripted
-quickstart E2E closed its task in **8.17 s**. The quickstart figure is a
-scripted fixture run, not human onboarding evidence. The paired benchmark v1
-remains blocked with no empirical result, and the external pilot remains
-inconclusive: there are no external participants or field metrics. Full scope
-and historic results in [Verification](docs/en/verification.md).
+Git-ignored `.scopegrain/reports/` tree. Suite and diagnostic numbers change
+with each run and are not pinned in this README; the last recorded full-suite
+run and its scope are in [Verification](docs/en/verification.md) and in
+[CHANGELOG](CHANGELOG.md) (the full suite recorded 3603 tests, with 2 platform
+skips, against the historical 1995 figure from the fast lane). The paired
+benchmark v1 remains blocked with no empirical result, and the external pilot
+remains inconclusive: there are no external participants or field metrics. Full
+scope and historic results in [Verification](docs/en/verification.md).
 
 Self-run native pilots: Devin Local (2026-11-17), Antigravity App/CLI
 (2026-11-19) and OpenCode V2 (2026-11-23 against `opencode v2.3.2`:
@@ -370,9 +376,10 @@ Self-run native pilots: Devin Local (2026-11-17), Antigravity App/CLI
 (VantaDB): merged root + `.opencode/opencode.jsonc` config, resolved
 `scopegrain-*` and `vanta-*` agents, connected `scopegrain` MCP, and a live
 `scopegrain_status` invocation from `opencode run` with the
-`scopegrain-reviewer` agent. All other host integrations remain `experimental`
-as shown in the support matrix. The tests do not validate every host or a real
-execution of the declared work.
+`scopegrain-reviewer` agent. All other host integrations remain experimental
+legacy with no promised support (OpenCode is the primary supported host;
+`generic` is the optional minimal adapter). The tests do not validate every
+host or a real execution of the declared work.
 
 The [GitHub Actions workflow](.github/workflows/verify.yml) is triggered by
 manual dispatch, pushes to `develop`/`main` and PRs targeting `develop`; its
@@ -401,6 +408,7 @@ and `legacy/provenance/` are tracked).
 - [Capability map](docs/en/capability-map.md)
 - [Getting started: end-to-end tutorial](docs/en/getting-started.md)
 - [Quickstart](docs/en/quickstart.md)
+- [OpenCode guide: from zero to first task](docs/en/opencode-quickstart.md)
 - [Onboarding and customization](docs/en/onboarding.md)
 - [Daily task flow](docs/en/daily-task-flow.md)
 - [Task workflow and evidence](docs/en/task-workflow.md)

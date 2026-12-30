@@ -115,6 +115,13 @@ export function planHooks(ctx, { binAbs }) {
     const sep = content.endsWith('\n') ? '' : '\n';
     next = `${content}${sep}\n${managedBlock(ctx, binAbs)}\n`;
   }
+  // The hook file is read bounded at MAX_HOOK_BYTES; never plan a write
+  // that would produce an unreadable hook (uninstall would then fail
+  // DOCUMENT_TOO_LARGE on our own output) — R-05.
+  if (next !== null && Buffer.byteLength(next, 'utf8') > MAX_HOOK_BYTES) {
+    throw err('DOCUMENT_TOO_LARGE',
+      'post-commit hook would exceed 64KiB after install');
+  }
   return {
     file,
     hooksDir,

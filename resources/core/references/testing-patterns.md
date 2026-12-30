@@ -14,6 +14,9 @@ TypeScript/Jest-style idioms; the patterns transfer to any test framework.
 - [Test Structure (Arrange-Act-Assert)](#test-structure-arrange-act-assert)
 - [Test Naming Conventions](#test-naming-conventions)
 - [Common Assertions](#common-assertions)
+- [Boundary Terms (-1/Exact/+1)](#boundary-terms--1exact1)
+- [Derived State Assertions](#derived-state-assertions)
+- [Time, Authoritative Clock and Late Delivery](#time-authoritative-clock-and-late-delivery)
 - [Mocking Patterns](#mocking-patterns)
 - [Component Testing](#component-testing)
 - [API / Integration Testing](#api--integration-testing)
@@ -87,6 +90,101 @@ expect(() => fn()).toThrow('specific message');
 await expect(asyncFn()).resolves.toBe(value);
 await expect(asyncFn()).rejects.toThrow(Error);
 ```
+
+## Boundary Terms (-1/Exact/+1)
+
+When a requirement uses a boundary word ("up to", "at least", "at most", "minimum",
+"maximum", "threshold", "before/after", "within"), test three points around the
+edge: just below, exactly on it and just above. Fix the exact-edge decision in
+prose first (is 50.00 included or not?). The example below is executable as a
+plain function; the same shape transfers to Jest/Vitest.
+
+```typescript
+// Contract: free shipping for orders of 50.00 or more; below 50.00 pays 4.99.
+const shippingFor = (total: number) => (total >= 50 ? 0 : 4.99);
+
+it('charges shipping just below the threshold', () => {
+  expect(shippingFor(49.99)).toBe(4.99);   // -1 cent (edge - epsilon)
+});
+it('treats the exact threshold as free shipping', () => {
+  expect(shippingFor(50.0)).toBe(0);       // exact edge: the decision is written down
+});
+it('keeps free shipping just above the threshold', () => {
+  expect(shippingFor(50.01)).toBe(0);      // +1 cent (edge + epsilon)
+});
+```
+
+- The exact-edge case is not optional: it is where inclusive/exclusive bugs live.
+  If the contract is ambiguous there, resolve it with the owner before writing the test.
+- Cover the edge on every listed dimension: amount, count, time boundary,
+  version comparison, string length, capacity limit (`max - 1`, `max`, `max + 1`).
+- Avoid testing only a far-away value inside each side (e.g. 10 and 100): it
+  proves the branch exists, not where it flips.
+
+## Derived State Assertions
+
+Any output derived from the primary effect — counters, totals, pending counts,
+aggregates, summaries, badges, status columns, foreign-key collections — needs
+its own assertion, separate from the assertion of the primary effect, and a
+one-line prose note on why that derived value matters.
+
+```typescript
+it('creates the invoice and leaves derived totals consistent', () => {
+  const created = createInvoice({ lines: [{ amount: 10 }, { amount: 5 }] });
+
+  // Primary effect: the invoice exists with its own state.
+  expect(created.id).toBeDefined();
+  expect(created.status).toBe('open');
+
+  // Derived state: an independent assertion, not implied by the line above.
+  // Why: the dashboard and the reminder job read pendingCount/total, not the lines.
+  expect(created.total).toBe(15);
+  expect(created.lineCount).toBe(2);
+  expect(listPendingInvoices()).toHaveLength(1);
+});
+```
+
+- A derived counter that is only checked indirectly ("the list has one item")
+  can drift while the primary effect still passes.
+- Assert the derived value directly, and assert what it is derived from, so a
+  failure says which side is wrong.
+- For deletes, cancellations and state transitions, assert that the derived
+  aggregate returns to its prior value (or to the expected new value).
+
+## Time, Authoritative Clock and Late Delivery
+
+For any requirement that depends on time, declare the authoritative clock first:
+event time (when it happened at the source), server receipt time, or local
+processing time. Then decide whether the exact instant is included, and test the
+boundary with -1/+1 (above).
+
+```typescript
+// Contract: a message sent at 09:59 and received at 10:01 is late; the 10:00
+// instant itself counts as on time.
+const isLate = (sentAt: Date, receivedAt: Date, cutoff = new Date('2026-01-01T10:00:00Z')) =>
+  receivedAt > cutoff;
+
+it('is on time exactly at the cutoff and late one millisecond after', () => {
+  const cutoff = new Date('2026-01-01T10:00:00Z');
+  expect(isLate(new Date('2026-01-01T09:59:00Z'), cutoff)).toBe(false);
+  expect(isLate(new Date('2026-01-01T09:59:00Z'), new Date(cutoff.getTime() + 1))).toBe(true);
+});
+```
+
+Always cover the recovery cases, not only the single happy message:
+
+- **Late delivery**: sent 09:59, received 10:01 — which clock decides, and is the
+  late item still accepted, flagged or rejected?
+- **Duplicates**: the same event delivered twice must not double-count; assert
+  the derived counter from above.
+- **Reordering**: events that arrive out of order converge to the same state as
+  in-order delivery.
+- **Burst after reconnect**: 40 messages queued while offline drain without
+  loss or duplication, and the aggregate equals 40.
+
+Scopegrain surfaces that carry a clock and must follow this rule when tested:
+exception `until` dates, verification run records (`verifyRun` timestamps),
+session/budget windows and journal recovery ordering.
 
 ## Mocking Patterns
 

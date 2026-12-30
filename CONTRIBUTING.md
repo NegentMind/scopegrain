@@ -450,6 +450,23 @@ host gates additionally require adversarial/tampered-input coverage.
   `docs/adr/`; mark reconstructed rationale honestly instead of inventing
   history.
 
+## Review, cold review, slice briefs and lanes
+
+- **Review-to-check promotion.** A review comment that repeats twice in the
+  same PR becomes a deterministic check (test, lint rule or `doctor` check) in
+  that PR instead of another prose reply.
+- **Mandatory cold review.** Changes under `src/core/**` and at trust
+  boundaries (paths, CAS, journal, verification, hooks, host adapters) need a
+  reviewer with context independent from the author who reads the full diff;
+  otherwise record an explicit owner waiver with its reference.
+- **Slice brief.** Each slice states its goal, the exact files it may edit,
+  the requirement/scenario IDs it covers and its DoD commands. The PR
+  description carries this evidence (the `.github` PR template update is
+  tracked separately).
+- **Lane discipline.** Plans in waves/lanes, workspace areas and worktrees are
+  lanes with one owner each; crossings happen by explicit handoff, never by two
+  agents editing the same file. See `docs/workflows.md`.
+
 ## Branch governance
 
 `develop` is the integration branch: pull requests target it,

@@ -1,6 +1,11 @@
-# ECC reusable TasteForge engine
+# ECC reusable TasteForge engine (reference template)
 
-Install with `python3 -m pip install ./skills/taste-application/scripts` from an ECC checkout or extracted npm package. The Python distribution is `ecc-tasteforge`; the CLI remains `python3 -m tasteforge`. Ito-video consumes this package as an example project.
+> **Scopegrain catalog note:** this directory is retained as declarative
+> reference material only. The Python package metadata (`pyproject.toml`) and
+> its `tasteforge.cli:main` entry point were retired because this repository
+> ships no Python sources under `resources/` (task `39517b89`). Do not treat
+> this directory as an installable package; the upstream ECC checkout keeps
+> the real engine. The fixtures and this README remain as a template.
 
 ## Repeatable taste-driven video workflow
 
@@ -10,14 +15,7 @@ tooling. Provider integrations (Fal) are optional adapters that **fail
 closed**; every command here runs offline and deterministically. See
 the skill's `SOURCE.md` for recovered-source lineage.
 
-## Install
-
-Requires Python 3.9 or newer. Install the `ecc-tasteforge` distribution from
-ECC as shown above, then run the CLI from any directory. Core commands have
-no third-party runtime dependencies. Optional media helpers use FFmpeg and
-the libraries listed in the skill instructions.
-
-## CLI
+## CLI (upstream reference)
 
 ```bash
 python3 -m tasteforge provenance                     # recovered-source lineage as JSON

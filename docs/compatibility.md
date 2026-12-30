@@ -87,6 +87,34 @@ tier 2b (Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf)— esta en
   referencias obsoletas; no las corrige silenciosamente ni activa el
   destino nuevo.
 
+## Toolchain root frente a viewer (skew deliberado)
+
+El repositorio tiene dos paquetes npm independientes y el desfase de sus
+toolchains de desarrollo es **deliberado**:
+
+| Pieza | Root (`package.json`) | Viewer (`viewer/package.json`) |
+|---|---|---|
+| Runtime declarado | `engines.node >=22` | Lo fija su propio paquete (herramientas de build) |
+| TypeScript | `7.0.2` (fijo) | `6.0.3` (fijo) |
+| ESLint | `10.15.0` (fijo) | `^9.39.0` con `typescript-eslint ^8.46.0` |
+| `@types/node` | `22.20.5` (coincide con `>=22`) | `26.6.6` |
+
+Motivo y politica:
+
+- El **root** gobierna el CLI, el core y el servidor MCP: sus tipos y linter
+  se alinean con `engines.node >=22`.
+- El **viewer** es un paquete `private` autocontenido con su propio lockfile,
+  Vite, Vitest y React; no importa `src/core/**` ni el root. Su toolchain
+  (incluido `@types/node` 26) es el que necesita su stack de build/test y se
+  mantiene en su propio `package-lock.json`.
+- El skew no se elimina mezclando majors sin una migracion coordinada del
+  viewer; se acepta y se audita: `npm run audit:ci` audita root y viewer,
+  `npm run lint:core` y `npm run typecheck:core` cubren el root, y
+  `npm --prefix viewer run lint|typecheck|test|build` cubre el viewer.
+- Cualquier alineacion futura de majors (TypeScript/ESLint/`@types/node`) se
+  hace en un cambio unico que actualice ambos lockfiles y ejecute las dos
+  lanes; no se cambia un solo lado para "acercar" versiones.
+
 ## Fuentes oficiales consultadas
 
 - [Claude Code — memory](https://code.claude.com/docs/en/memory) — memoria de proyecto `./CLAUDE.md`

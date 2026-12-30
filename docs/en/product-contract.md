@@ -159,8 +159,9 @@ its own section, and REVIEW/ACCEPT are not delegable to it.
 | The 79 MCP tools `scopegrain_*` (43 `READ_ONLY` + 6 `READ_BACKEND` + 28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, per the live inventory in [capabilities](capability-map.md)) | Stable | Each tool's name and class are preserved; removing, renaming or reclassifying a tool is an incompatible change. Counts are informative as of this policy (package `0.2.1`); the authoritative source is the server's live registry |
 | Task record format (`schemaVersion` 3 with semantic layer; V2 records keep their methodology bundle and V1 records null it, see [task workflow](task-workflow.md)) | Stable on reading | What was published keeps being read with its documented version semantics; see "Reading legacy records" |
 | Catalog `resources/manifest.json` (`0.2.2`, 507 entries as of this policy: 109 `core`, 394 `advanced`, 4 `experimental`; includes 339 imported ECC resources in `advanced`) | Stable in the `core`/`advanced` tiers; experimental in `experimental` | Published `id`s are not removed or renamed without the deprecation procedure; the `experimental` tier may change without it |
-| Hosts with the supported tier (`devin`, `opencode` and `antigravity` at host level; the Antigravity `ide` surface reclassified `experimental`) | Stable projection; execution only where piloted | The documented projections are generated; whether a concrete host version is live-validated is a separate, narrower claim (see the evidence table) |
-| The other known hosts (14 of 17; Hermes provisional, no verified format) | Experimental | Documented projections without a native real-session pilot; no compatibility commitment |
+| OpenCode V2 (the only host with a product support tier) | Stable projection; execution only where piloted | The documented projections are generated; whether a concrete host version is live-validated is a separate, narrower claim (see the evidence table). 2026-12-29 scope decision |
+| `generic` (optional minimal adapter) | Experimental | Local scaffold for stdio MCP hosts without a dedicated adapter; no validated binary |
+| The other known hosts (15 of 17; Devin and Antigravity keep historical pilots; Hermes provisional) | Experimental legacy / provisional | Documented projections with no promised support or maintenance and no new pilot; no compatibility commitment |
 | Local API and viewer | Outside this policy | Not declared stable here; documented in [capabilities](capability-map.md), with incompatible changes announced in `CHANGELOG.md` |
 | Internal `src/**` modules and the internal layout of `.scopegrain/` beyond the documented formats | Internal | No commitment; importing source modules is not a supported surface |
 
@@ -168,7 +169,7 @@ its own section, and REVIEW/ACCEPT are not delegable to it.
 
 - **Package.** Semver with a single source (`package.json`), mirrored
   at each release into `server.json` and `viewer/package.json`; today
-  `0.2.0`, the `0.x` line (pre-1.0). Full detail in
+  `0.2.1` (published), the `0.x` line (pre-1.0). Full detail in
   [versioning](versioning.md).
 - **Catalog.** `resources/manifest.json` is versioned **independently**
   of the package (today `0.2.2`): it only rises when `resources/`
@@ -200,9 +201,9 @@ its own section, and REVIEW/ACCEPT are not delegable to it.
 | Piece | Declared | Recorded evidence | Untested |
 | --- | --- | --- | --- |
 | Node.js | `>=22` (`engines` in `package.json`) | Local gates run on Node v26.8.1 on Windows (see [verification](verification.md)); the current CI matrix declares Node 22/24 × ubuntu/windows, but that 4-job shape has no per-job measured results on the verification page | Each concrete version other than the one run, including the 22 minimum locally, and any operating system other than Windows |
-| OpenCode | V2 projections and MCP channel | Native pilot in a real session (self-run) with `opencode v2.3.2` on 2026-11-23; the upgrade matrix (task 390) confirmed the global install still sits at `2.3.2` | `>=2.4.3` and `2.5.1`: the upgrade was not executed; its compatibility with the installed plugins is indeterminate in the evidence |
-| Devin | Local/CLI projections and the dedicated `.devin/mcp_config.json` since v3000.3 | Real-session pilot (self-run) of Devin Local on 2026-11-17; live re-test in task 383: works on this machine, with 15 `CFG005` metadata warnings and 0 failures in the temp-fixture doctor | The binary's version was not recorded in that evidence, so no tested version is declared; Devin Cloud is not equated with Local |
-| Google Antigravity | App/CLI surface (projection with roles); IDE surface skills only | App/CLI pilot in a real session (self-run) on 2026-11-19 | IDE has no pilot; in the task-383 re-test the CLI (`agy`) was absent on this machine and the surface was not re-validated (only projections generated in a temp fixture) |
+| OpenCode | V2 projections and MCP channel | Native pilot in a real session (self-run) with `opencode v2.3.2` on 2026-11-23; revalidated on 2026-12-29 against `opencode v2.6.7` in a real project (VantaDB): merged configuration, resolved `scopegrain-*` agents, connected MCP and a live `scopegrain_status` call with `scopegrain-reviewer` | Versions other than the validated one are not tested |
+| Devin | Local/CLI projections and the dedicated `.devin/mcp_config.json` since v3000.3 (legacy since 2026-12-29) | Real-session pilot (self-run) of Devin Local on 2026-11-17; live re-test in task 383: works on this machine, with 15 `CFG005` metadata warnings and 0 failures in the temp-fixture doctor | The binary's version was not recorded in that evidence, so no tested version is declared; Devin Cloud is not equated with Local; no promised support or maintenance |
+| Google Antigravity | App/CLI surface (projection with roles); IDE surface skills only (legacy since 2026-12-29) | App/CLI pilot in a real session (self-run) on 2026-11-19 | IDE has no pilot; in the task-383 re-test the CLI (`agy`) was absent on this machine and the surface was not re-validated (only projections generated in a temp fixture); no promised support or maintenance |
 | Codex | Documented projection with project trust | Task-383 re-test with `codex-cli 0.125.0`: degraded — without trust, `mcp list` ignores the merged configuration | Full functional integration; no support claim beyond that re-test |
 | Claude Code | Documented projection (`CLAUDE.md` + MCP fragment) | Task-383 re-test: projections generated in a temp fixture, but the Claude CLI was absent on this machine | Live execution on any version |
 | Other known hosts and Hermes | `experimental` tier or provisional | Documented projections, no native real-session pilot | Everything: equivalent behavior between products is nowhere claimed |
@@ -295,16 +296,12 @@ incompatible change and follows the deprecation procedure.
 ### Verifying this policy against releases
 
 This policy was written against the current published surface (package
-`0.2.0`, catalog `0.2.1`, 79 MCP tools) and two live checks bind it:
-CLI documentation drift (`docs-cli-drift`, in `doctor` and in the
-suite) keeps the declared-stable surface synchronized, and
-`scripts/check-manifest-version.mjs` guards the catalog bump.
-Verification against release `0.2.0` remains **pending that release**:
-as of this policy only the `v0.1.0`/`v0.1.1` tags exist, and the
-acceptance criterion for `0.2.0` is that its `CHANGELOG.md` reads
-against this section without surprises — any breaking of the stable
-surface without the procedure above would be a breach of this policy,
-not a minor note.
+`0.2.1` published on 2026-12-28, catalog `0.2.2`, 79 MCP tools) and two
+live checks bind it: CLI documentation drift (`docs-cli-drift`, in `doctor`
+and in the suite) keeps the declared-stable surface synchronized, and
+`scripts/check-manifest-version.mjs` guards the catalog bump. Changes after
+`0.2.1` follow the `Unreleased` section of `CHANGELOG.md`; anything not
+published there is work in progress, not released surface.
 
 ## Considered risks
 

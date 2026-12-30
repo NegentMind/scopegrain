@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api, type ConfigEditApplied, type ConfigEditPreview, type ConfigField } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { useWriteToken } from '@/lib/writeToken';
 import { useT } from '@/lib/i18n';
 import { ViewSection } from '@/components/ViewSection';
 import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
@@ -28,17 +29,19 @@ function errorBits(e: Error): { code?: string; message: string; status?: number 
 // against the API), then apply the previewed digest after an explicit
 // confirmation. There is deliberately no free-form JSON editor.
 function ConfigFieldRow({
-  field, writable, ensureToken, onApplied,
+  field, writable, runWithToken, applied, onApplied,
 }: {
   field: ConfigField;
   writable: boolean;
-  ensureToken: () => Promise<string>;
-  onApplied: () => void;
+  runWithToken: <T>(fn: (token: string) => Promise<T>) => Promise<T>;
+  // 878 (W-06): the applied confirmation lives in the section, not the
+  // row - the row remounts when the reloaded field value changes its key.
+  applied: ConfigEditApplied | null;
+  onApplied: (result: ConfigEditApplied) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState(field.value);
   const [preview, setPreview] = useState<ConfigEditPreview | null>(null);
-  const [applied, setApplied] = useState<ConfigEditApplied | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -51,7 +54,6 @@ function ConfigFieldRow({
 
   const reset = () => {
     setPreview(null);
-    setApplied(null);
     setConfirming(false);
   };
 
@@ -67,8 +69,8 @@ function ConfigFieldRow({
     setError(null);
     reset();
     try {
-      const token = await ensureToken();
-      setPreview(await api.configPreview(field.id, draft, token));
+      setPreview(await runWithToken((token) =>
+        api.configPreview(field.id, draft, token)));
     } catch (e) {
       setError(asError(e));
     } finally {
@@ -81,13 +83,11 @@ function ConfigFieldRow({
     setBusy(true);
     setError(null);
     try {
-      const token = await ensureToken();
-      const res = await api.configApply(
-        field.id, draft, preview.digest, token);
-      setApplied(res);
+      const res = await runWithToken((token) =>
+        api.configApply(field.id, draft, preview.digest, token));
       setPreview(null);
       setConfirming(false);
-      onApplied();
+      onApplied(res);
     } catch (e) {
       setError(asError(e));
       // A conflict or validation failure invalidates the preview.
@@ -214,16 +214,16 @@ function ConfigFieldRow({
 export function ProjectConfigEditor() {
   const t = useT();
   const cfg = useApi(() => api.config(), [], 'config');
-  const tokenRef = useRef<string | null>(null);
-
   // One token per mounted section, fetched lazily from the same-origin
-  // endpoint the server exposes for the write channel.
-  const ensureToken = useCallback(async () => {
-    if (tokenRef.current === null) {
-      tokenRef.current = (await api.writeToken()).writeToken;
-    }
-    return tokenRef.current;
-  }, []);
+  // endpoint the server exposes for the write channel; a stale token after
+  // a server restart is refreshed and the PUT retried once (W-05).
+  const { runWithToken } = useWriteToken();
+  // Persistent confirmation (W-06): survives the row remount caused by
+  // the post-apply catalog reload changing its key.
+  const [lastApplied, setLastApplied] = useState<{
+    field: string;
+    result: ConfigEditApplied;
+  } | null>(null);
 
   const data = cfg.data?.config;
   return (
@@ -266,8 +266,13 @@ export function ProjectConfigEditor() {
                 key={`${field.id}:${field.value}`}
                 field={field}
                 writable={data.writable}
-                ensureToken={ensureToken}
-                onApplied={cfg.reload}
+                runWithToken={runWithToken}
+                applied={lastApplied?.field === field.id
+                  ? lastApplied.result : null}
+                onApplied={(result) => {
+                  setLastApplied({ field: field.id, result });
+                  cfg.reload();
+                }}
               />
             ))}
           </div>

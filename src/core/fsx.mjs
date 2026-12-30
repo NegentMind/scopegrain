@@ -253,15 +253,32 @@ export function removeIfExists(p) {
 // caller unchanged.
 const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
+// Process-local rename retry counters (P-11): Windows transient lock/AV
+// refusals are retried; exposing the count lets callers/tests see the
+// retry pressure without changing the retry policy itself.
+let renameAttempts = 0;
+let renameRetries = 0;
+
+export function renameRetryStats() {
+  return { attempts: renameAttempts, retries: renameRetries };
+}
+
+export function resetRenameRetryStats() {
+  renameAttempts = 0;
+  renameRetries = 0;
+}
+
 export function renameSyncWithRetry(tmp, dest, attempts = 20, beforeRename = null) {
   const sleeper = new Int32Array(new SharedArrayBuffer(4));
   for (let attempt = 0; ; attempt += 1) {
+    renameAttempts += 1;
     if (beforeRename) beforeRename(tmp, dest);
     try {
       fs.renameSync(tmp, dest);
       return;
     } catch (e) {
       if (!TRANSIENT_RENAME.has(e.code) || attempt >= attempts - 1) throw e;
+      renameRetries += 1;
       Atomics.wait(sleeper, 0, 0, 5 + attempt * 5);
     }
   }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   api,
@@ -299,5 +299,76 @@ describe('GlobalConfigEditor', () => {
     expect(within(group).queryByText(
       'Apply this change to the global user config?')).toBeNull();
     expect(apply).not.toHaveBeenCalled();
+  });
+});
+
+describe('GlobalConfigEditor token refresh and persistent confirmation (878)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('refreshes the write token and retries once on WRITE_TOKEN_INVALID (W-05)', async () => {
+    vi.spyOn(api, 'globalConfig').mockResolvedValue(globalConfigPayload());
+    const tokenSpy = vi.spyOn(api, 'writeToken')
+      .mockResolvedValueOnce({ writeToken: 'old-tok' })
+      .mockResolvedValueOnce({ writeToken: 'new-tok' });
+    const preview = vi.spyOn(api, 'globalConfigPreview')
+      .mockRejectedValueOnce(new ApiError(403, 'WRITE_TOKEN_INVALID', 'stale token'))
+      .mockResolvedValueOnce(PREVIEW);
+    const user = userEvent.setup();
+    render(<GlobalConfigEditor />);
+
+    const group = await screen.findByRole('group', { name: 'Language' });
+    await user.selectOptions(
+      within(group).getByRole('combobox', { name: 'Language' }), 'en');
+    await user.click(within(group).getByRole('button', { name: 'Preview' }));
+
+    expect(await within(group).findByText('Preview:')).toBeInTheDocument();
+    expect(tokenSpy).toHaveBeenCalledTimes(2);
+    expect(preview).toHaveBeenNthCalledWith(1, 'locale', 'en', 'old-tok');
+    expect(preview).toHaveBeenNthCalledWith(2, 'locale', 'en', 'new-tok');
+  });
+
+  it('keeps the applied confirmation after the catalog reload remounts the row (W-06)', async () => {
+    const cfgSpy = vi.spyOn(api, 'globalConfig')
+      .mockResolvedValueOnce(globalConfigPayload())
+      .mockResolvedValue(globalConfigPayload({
+        fields: globalConfigPayload().globalConfig.fields.map((field) => (
+          field.id === 'locale' ? { ...field, value: 'en' } : field
+        )),
+      }));
+    vi.spyOn(api, 'writeToken').mockResolvedValue({ writeToken: 'tok' });
+    vi.spyOn(api, 'globalConfigPreview').mockResolvedValue(PREVIEW);
+    vi.spyOn(api, 'globalConfigApply').mockResolvedValue({
+      mode: 'applied',
+      path: PATH,
+      field: 'locale',
+      previous: 'es',
+      current: 'en',
+      value: 'en',
+      changed: true,
+      digest: 'b'.repeat(64),
+      backup: null,
+    });
+    const user = userEvent.setup();
+    render(<GlobalConfigEditor />);
+
+    const group = await screen.findByRole('group', { name: 'Language' });
+    await user.selectOptions(
+      within(group).getByRole('combobox', { name: 'Language' }), 'en');
+    await user.click(within(group).getByRole('button', { name: 'Preview' }));
+    await user.click(await within(group).findByRole('button', { name: 'Apply' }));
+    await user.click(await within(group).findByRole(
+      'button', { name: 'Confirm apply' }));
+
+    await waitFor(() => expect(cfgSpy.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+    expect(screen.getByText(/Applied/)).toBeInTheDocument();
   });
 });

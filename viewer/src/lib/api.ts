@@ -1941,6 +1941,10 @@ export interface DataField {
     bytes: number;
     digest: string | null;
     content: string;
+    // 878 (W-04): context.md unreadable (invalid UTF-8, too large, symlink
+    // or non-file) degrades this field only; the rest of the catalog stays
+    // operative. Present only on that degraded shape.
+    error?: { code: string; message: string };
   };
 }
 export interface DataExcluded {

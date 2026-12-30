@@ -12,6 +12,7 @@ import {
   resolveOperationalForContext, toCanonicalRelative,
 } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
+import { loadResourceBundles } from './provenance.mjs';
 import { parseRuleMeta, stripRuleFrontmatter } from './rule-meta.mjs';
 import { estimateTokens, TOKEN_ESTIMATOR } from './tokens.mjs';
 
@@ -273,11 +274,11 @@ function catalogTier(value, label, defaultTier = 'core') {
 /**
  * @param {{installRoot?: string, manifestRel?: string,
  *   verifyResources?: boolean, snapshot?: boolean,
- *   containmentRoot?: string}} [options]
+ *   containmentRoot?: string, bundles?: string[]}} [options]
  */
 export function loadCatalog({
   installRoot = INSTALL_ROOT, manifestRel, verifyResources,
-  snapshot = false, containmentRoot,
+  snapshot = false, containmentRoot, bundles: requestedBundles,
 } = {}) {
   const opts = { verifyResources };
   let rel = manifestRel ?? MANIFEST_REL;
@@ -334,6 +335,40 @@ export function loadCatalog({
         || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(manifest.version))) {
     throw err('CATALOG_MALFORMED',
       'manifest.version must be semver x.y.z when present');
+  }
+
+  // Optional resource bundles (resources/bundles/*.json): base entries are
+  // always present; `bundles: [...]` adds the listed optional bundles.
+  // `bundles: []` is the base-only catalog. Default (undefined) keeps the
+  // historical full catalog for backward compatibility.
+  let catalogBundles = { bundles: new Map(), bundleByKey: new Map() };
+  if (!isSnapshot) {
+    catalogBundles = loadResourceBundles({ installRoot });
+  }
+  let requestedBundleSet = null;
+  if (requestedBundles !== undefined) {
+    if (isSnapshot) {
+      throw err('INVALID_ARGS',
+        'bundles filtering applies to the installation catalog, not snapshots');
+    }
+    if (!Array.isArray(requestedBundles)
+        || !requestedBundles.every((id) => (
+          typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id)))) {
+      throw err('INVALID_ARGS',
+        'bundles must be an array of bundle ids');
+    }
+    if (new Set(requestedBundles).size !== requestedBundles.length) {
+      throw err('INVALID_ARGS', 'bundles contains duplicates');
+    }
+    for (const id of requestedBundles) {
+      if (!catalogBundles.bundles.has(id)) {
+        const declared = [...catalogBundles.bundles.keys()].sort()
+          .join(', ') || 'none';
+        throw err('CATALOG_UNKNOWN_BUNDLE',
+          `unknown optional bundle '${id}' (declared: ${declared})`);
+      }
+    }
+    requestedBundleSet = new Set(requestedBundles);
   }
 
   // Snapshot entries resolve relative to the manifest's own directory
@@ -609,8 +644,55 @@ export function loadCatalog({
   if (isV1Snapshot) {
     warnings.push('snapshot is legacy-unpinned: no sha256 coverage');
   }
+
+  let finalEntries = entries;
+  let finalByKey = byKey;
+  let finalAliases = aliases;
+  if (requestedBundleSet !== null) {
+    const keep = new Set();
+    for (const e of entries) {
+      const key = `${e.kind}/${e.id}`.toLowerCase();
+      const bundle = catalogBundles.bundleByKey.get(key);
+      if (bundle === undefined || requestedBundleSet.has(bundle)) {
+        keep.add(key);
+      }
+    }
+    finalEntries = entries.filter(
+      (e) => keep.has(`${e.kind}/${e.id}`.toLowerCase()));
+    finalByKey = new Map(
+      [...byKey].filter(([key]) => keep.has(key)));
+    finalAliases = aliases.filter((a) => (
+      finalByKey.has(`${a.kind}/${a.target}`.toLowerCase())));
+    // A bundle selection must not silently strand a dependency of a kept
+    // entry: fail closed referencing the dependency.
+    const hasDep = (kind, id) => {
+      const key = `${kind}/${id}`.toLowerCase();
+      if (finalByKey.has(key)) return true;
+      const alias = finalAliases.find((a) => a.kind === kind
+        && a.id.toLowerCase() === String(id).toLowerCase());
+      return alias !== undefined
+        && finalByKey.has(`${alias.kind}/${alias.target}`.toLowerCase());
+    };
+    for (const e of finalEntries) {
+      for (const dk of DEP_KEYS) {
+        for (const dep of e[dk] ?? []) {
+          if (!hasDep(DEP_KIND[dk], dep)) {
+            throw err('CATALOG_MISSING_DEP',
+              `${e.kind}/${e.id} references ${DEP_KIND[dk]} '${dep}' `
+              + 'outside the selected bundles');
+          }
+        }
+      }
+    }
+  }
+
   return {
-    installRoot, entries, byKey, aliases, warnings, selection,
+    installRoot, entries: finalEntries, byKey: finalByKey,
+    aliases: finalAliases, warnings, selection,
+    bundles: catalogBundles.bundles,
+    bundleByKey: catalogBundles.bundleByKey,
+    selectedBundles: requestedBundleSet === null
+      ? null : [...requestedBundleSet].sort(),
     snapshot: isSnapshot, snapshotVersion: isSnapshot ? version : null,
     contentRoot, containmentRoot: root, integrity, manifestRel: rel,
     version: manifest.version ?? null,
@@ -722,11 +804,14 @@ export function catalogDestRel(e) {
 // resolveEccSelection) projects only the selected entries, so a minimal
 // project mounts the declared subset instead of the whole catalog.
 /**
- * @param {{installRoot?: string, catalog?: any, selection?: any}} [options]
+ * @param {{installRoot?: string, catalog?: any, selection?: any,
+ *   bundles?: string[]}} [options]
  */
 export function catalogFiles(
-  { installRoot = INSTALL_ROOT, catalog: given, selection } = {}) {
-  const catalog = given ?? loadCatalog({ installRoot });
+  { installRoot = INSTALL_ROOT, catalog: given, selection, bundles } = {}) {
+  const catalog = given
+    ?? loadCatalog(bundles === undefined
+      ? { installRoot } : { installRoot, bundles });
   const chosen = selection === undefined ? null
     : new Set(selection.entries.map(
       (e) => `${e.kind}/${e.id}`.toLowerCase()));

@@ -116,6 +116,10 @@ function location(bound) {
       source: ws.operationalSource, reason: ws.operationalReason,
       divergence: ws.divergence,
     },
+    // Per-call directory-prefix validation cache (P-02b): each public
+    // journal call creates its own loc, so verified prefixes never leak
+    // across calls (a junction planted between calls is still rejected).
+    verifiedDirs: new Set(),
   };
 }
 
@@ -125,7 +129,8 @@ function rootFor(loc, rel) {
 }
 
 function absolute(loc, rel) {
-  return resolveInside(rootFor(loc, rel), rel, 'journal path');
+  return resolveInside(rootFor(loc, rel), rel, 'journal path',
+    loc.verifiedDirs ? { verifiedDirs: loc.verifiedDirs } : null);
 }
 
 // Preflight/apply record files grouped by their containment root (716):
@@ -575,28 +580,69 @@ function operationBase(loc, operationId) {
   return `archive/operations/${operationId}`;
 }
 
-function operation(loc, operationId, policy) {
+// Process-local validated-operation cache (P-01): an unchanged
+// (path,size,mtime,ctime,ino) signature for intent/commit/recovery means
+// unchanged bytes, so the validated intent + canonical digest are reused
+// across listings and reads. The cache is derived (dropping it costs work,
+// never correctness); explicit writers change the files' signatures.
+const MAX_OPERATION_CACHE = 2048;
+const operationCache = new Map();
+
+function statSignature(abs) {
+  const st = lstatOrNull(abs);
+  if (!st) return '-';
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`
+    + `:${st.isSymbolicLink() ? 'L' : st.isFile() ? 'F' : 'O'}`;
+}
+
+function rememberOperation(key, entry) {
+  operationCache.delete(key);
+  operationCache.set(key, entry);
+  if (operationCache.size > MAX_OPERATION_CACHE) {
+    for (const k of operationCache.keys()) {
+      if (operationCache.size <= MAX_OPERATION_CACHE) break;
+      operationCache.delete(k);
+    }
+  }
+}
+
+function operation(loc, operationId, policy, head = null) {
   if (!uuid(operationId)) throw err('INVALID_JOURNAL_INPUT', 'operationId must be a UUID');
   const base = sub(loc, operationBase(loc, operationId));
-  const intent = validateIntent(readJson(loc, `${base}/intent.json`), operationId, loc, policy);
-  const intentDigest = canonicalDigest(intent);
-  if (readHead(loc).lastSequence < intent.events.at(-1).journalSequence) {
+  const intentRel = `${base}/intent.json`;
+  const commitRel = `${base}/commit.json`;
+  const receiptRel = `${base}/recovery.json`;
+  const intentAbs = absolute(loc, intentRel);
+  const commitAbs = absolute(loc, commitRel);
+  const receiptAbs = absolute(loc, receiptRel);
+  const signature = `${base}|${statSignature(intentAbs)}`
+    + `|${statSignature(commitAbs)}|${statSignature(receiptAbs)}`;
+  const cacheKey = `${loc.root}\0${loc.stateRoot}\0${loc.base}\0${base}\0${operationId}`;
+  let loaded;
+  const hit = operationCache.get(cacheKey);
+  if (hit !== undefined && hit.signature === signature) {
+    loaded = hit.loaded;
+  } else {
+    const intent = validateIntent(readJson(loc, intentRel), operationId, loc, policy);
+    const intentDigest = canonicalDigest(intent);
+    let state = 'prepared';
+    if (lstatOrNull(commitAbs)) {
+      validateCommit(readJson(loc, commitRel, 'JOURNAL_MALFORMED'), operationId, intentDigest);
+      state = 'committed';
+    }
+    let recovery = null;
+    if (lstatOrNull(receiptAbs)) {
+      recovery = readJson(loc, receiptRel, 'JOURNAL_MALFORMED');
+      validateRecovery(recovery, operationId, intentDigest, state);
+      if (recovery.action === 'abandon-prepared') state = 'abandoned';
+    }
+    loaded = { intent, intentDigest, state, recovery };
+    rememberOperation(cacheKey, { signature, loaded });
+  }
+  if ((head ?? readHead(loc)).lastSequence < loaded.intent.events.at(-1).journalSequence) {
     throw err('JOURNAL_MALFORMED', 'journal head precedes operation');
   }
-  const commitRel = `${base}/commit.json`;
-  let state = 'prepared';
-  if (lstatOrNull(absolute(loc, commitRel))) {
-    validateCommit(readJson(loc, commitRel, 'JOURNAL_MALFORMED'), operationId, intentDigest);
-    state = 'committed';
-  }
-  const receiptRel = `${base}/recovery.json`;
-  let recovery = null;
-  if (lstatOrNull(absolute(loc, receiptRel))) {
-    recovery = readJson(loc, receiptRel, 'JOURNAL_MALFORMED');
-    validateRecovery(recovery, operationId, intentDigest, state);
-    if (recovery.action === 'abandon-prepared') state = 'abandoned';
-  }
-  return { intent, intentDigest, state, recovery };
+  return loaded;
 }
 
 // A crash between the head reservation and the intent write leaves
@@ -604,10 +650,10 @@ function operation(loc, operationId, policy) {
 // missingIntentOperation). Such a residue is not a readable operation, so
 // listings and compaction skip it instead of wedging on JOURNAL_NOT_FOUND;
 // a present but malformed intent still fails closed.
-function operationOrResidue(loc, operationId, policy) {
+function operationOrResidue(loc, operationId, policy, head = null) {
   const base = sub(loc, operationBase(loc, operationId));
   if (!lstatOrNull(absolute(loc, `${base}/intent.json`))) return null;
-  return operation(loc, operationId, policy);
+  return operation(loc, operationId, policy, head);
 }
 
 function authorizeEvent(bound, event) {
@@ -684,7 +730,7 @@ function outbox(loc, policy, { failAtCapacity = true } = {}) {
   return ids;
 }
 
-function indexedOperation(loc, operationId, policy) {
+function indexedOperation(loc, operationId, policy, head = null) {
   const value = readJson(loc, sub(loc, `outbox/${operationId}.json`), 'JOURNAL_MALFORMED');
   const keys = ['schemaVersion', 'operationId', 'intentDigest'];
   plain(value, keys, keys, 'JOURNAL_MALFORMED', 'outbox index');
@@ -693,7 +739,7 @@ function indexedOperation(loc, operationId, policy) {
   }
   let loaded;
   try {
-    loaded = operation(loc, operationId, policy);
+    loaded = operation(loc, operationId, policy, head);
   } catch (e) {
     if (e.code === 'JOURNAL_NOT_FOUND') {
       throw err('JOURNAL_MALFORMED', 'outbox intent is missing');
@@ -766,7 +812,7 @@ export function listJournalPending(bound, options = {}) {
   }
   const next = [];
   for (const operationId of pending) {
-    const loaded = indexedOperation(loc, operationId, policy);
+    const loaded = indexedOperation(loc, operationId, policy, head);
     if (loaded.state === 'abandoned') {
       throw err('JOURNAL_RECOVERY_REQUIRED', 'abandoned operation requires cleanup');
     }
@@ -814,16 +860,38 @@ export function listJournalAcked(bound, options = {}) {
       || !Number.isSafeInteger(limit) || limit <= 0 || limit > policy.maxPageSize) {
     throw err('INVALID_JOURNAL_INPUT', 'invalid acked cursor or limit');
   }
+  const head = readHead(loc);
   const ids = new Set();
   for (const baseRel of ['operations', 'archive/operations']) {
-    for (const entry of directory(loc, sub(loc, baseRel), policy.maxPendingOperations)) {
+    // R-02: an archive larger than maxPendingOperations must not fail
+    // listings with JOURNAL_CAPACITY; the bounded window is returned and
+    // the caller paginates by sequence.
+    for (const entry of directory(loc, sub(loc, baseRel),
+        policy.maxPendingOperations, { failAtCapacity: false })) {
       if (entry.isDirectory() && uuid(entry.name)) ids.add(entry.name);
     }
   }
   const sorted = [...ids].sort();
   const next = [];
+  // Keep only the smallest limit+1 sequences reachable: bounded memory /
+  // bounded work even when archive/ holds many thousands of operations
+  // (R-02: no accumulate-everything-then-limit).
+  const keep = (item) => {
+    const seq = item.event.journalSequence;
+    if (next.length >= limit + 1
+        && seq >= next.at(-1).event.journalSequence) return;
+    let lo = 0;
+    let hi = next.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (next[mid].event.journalSequence <= seq) lo = mid + 1;
+      else hi = mid;
+    }
+    next.splice(lo, 0, item);
+    if (next.length > limit + 1) next.pop();
+  };
   for (const operationId of sorted) {
-    const loaded = operationOrResidue(loc, operationId, policy);
+    const loaded = operationOrResidue(loc, operationId, policy, head);
     if (!loaded || loaded.state !== 'committed') continue;
     for (const event of loaded.intent.events) {
       if (event.journalSequence <= after) continue;
@@ -834,10 +902,9 @@ export function listJournalAcked(bound, options = {}) {
       } catch {
         continue;
       }
-      next.push({ operationId, event, evidence: ack.evidence });
+      keep({ operationId, event, evidence: ack.evidence });
     }
   }
-  next.sort((a, b) => a.event.journalSequence - b.event.journalSequence);
   const hasMore = next.length > limit;
   const items = next.slice(0, limit);
   return { items, nextAfterSequence: hasMore ? items.at(-1).event.journalSequence : null };
@@ -2194,6 +2261,7 @@ function validateUpdateChanges(bound, changes, loc, policy, waiver = null) {
     throw err('INVALID_JOURNAL_INPUT', 'journal operation exceeds event limit');
   }
   const records = new Set();
+  const paths = [];
   return changes.map((change) => {
     validateUpdateChange(change, 'INVALID_JOURNAL_INPUT', 'journal change');
     const content = Buffer.from(change.file.content);
@@ -2201,6 +2269,15 @@ function validateUpdateChanges(bound, changes, loc, policy, waiver = null) {
       throw err('DOCUMENT_TOO_LARGE', 'journal source exceeds document limit');
     }
     const rel = validRel(change.file.rel, loc, 'INVALID_JOURNAL_INPUT');
+    // Equal or ancestor/descendant target paths collide: detected here as
+    // caller input (INVALID_JOURNAL_INPUT), never later as stored-intent
+    // corruption (JOURNAL_MALFORMED) — R-04.
+    if (paths.some((other) =>
+      isSameOrAncestor(other, rel) || isSameOrAncestor(rel, other))) {
+      throw err('INVALID_JOURNAL_INPUT',
+        `journal change paths collide: ${rel}`);
+    }
+    paths.push(rel);
     const record = `${change.sourceKind}/${change.recordId}`;
     if (records.has(record)) {
       throw err('INVALID_JOURNAL_INPUT', 'duplicate journal record');

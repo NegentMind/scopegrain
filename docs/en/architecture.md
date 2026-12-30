@@ -121,7 +121,7 @@ src/core/identifiers.mjs  Unified id validator (slugs + Windows reserved names)
 src/core/locks.mjs        Token-verified locks (acquire/release with {dev,ino})
 src/core/helpers.mjs      Helper script install: JSON-stdio, bounded copy, tamper check
 src/adapters/             Compatible entries towards src/hosts
-src/mcp/server.mjs        Stdio MCP server: reads + bounded journaled mutations
+src/mcp/server.mjs        MCP server (stdio by default, opt-in loopback HTTP): reads + bounded journaled mutations
 src/api/server.mjs        Read-only-by-default local JSON API: single loopback; 4 routes admit opt-in PUT (--allow-write / --allow-config-write / --allow-data-write / --allow-global-config-write)
 src/api/queries/index.mjs Query facade with hard caps for the local API (shim: queries.mjs)
 src/core/config-edit.mjs  Governed config editing: closed catalog, CAS by digest, backup and atomic write
