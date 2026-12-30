@@ -23,7 +23,7 @@ without copying executable payload (560(a) boundary).
   profiles, 1 mcp.
 - **Location**: the 339 imported resources live in the `advanced` tier: 67
   files under `resources/advanced/agents/` and 272 directories under
-  `resources/advanced/skills/` (339 `SKILL.md` + 132 declarative support
+  `resources/advanced/skills/` (339 `SKILL.md` + 130 declarative support
   files = 471 files). The `advanced` tier keeps the default `minimal`/`core`
   selections unchanged; `full` includes all 507 entries.
 - **Namespace (565)**: the only id collision with the live catalog is
@@ -93,7 +93,7 @@ Packaging reuses the existing machinery without code changes:
 
 ## Declared limits
 
-- Support files (132) live in the installation catalog under the skill
+- Support files (130) live in the installation catalog under the skill
   folder and travel in packs; `catalogFiles` workspace projection copies one
   main file per entry (`SKILL.md`), not support files. This is the same
   boundary the catalog already had before this task.

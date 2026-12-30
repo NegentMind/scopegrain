@@ -22,7 +22,7 @@ payload ejecutable (frontera 560(a)).
   1 mcp.
 - **Ubicacion**: los 339 recursos importados quedan en el tier `advanced`:
   67 ficheros en `resources/advanced/agents/` y 272 carpetas en
-  `resources/advanced/skills/` (339 `SKILL.md` + 132 ficheros de soporte
+  `resources/advanced/skills/` (339 `SKILL.md` + 130 ficheros de soporte
   declarativos = 471 ficheros). El tier `advanced` mantiene intactas las
   selecciones por defecto `minimal`/`core`; `full` incluye las 507 entradas.
 - **Namespace (565)**: la unica colision de id contra el catalogo vivo es
@@ -94,7 +94,7 @@ El empaquetado reutiliza la maquinaria existente sin cambios de codigo:
 
 ## Limites declarados
 
-- Los ficheros de soporte (132) viven en el catalogo de instalacion bajo la
+- Los ficheros de soporte (130) viven en el catalogo de instalacion bajo la
   carpeta de la skill y viajan en los packs; la proyeccion de workspace de
   `catalogFiles` copia un fichero principal por entrada (`SKILL.md`), no los
   soportes. Es el mismo boundary que ya tenia el catalogo antes de esta

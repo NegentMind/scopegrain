@@ -68,10 +68,13 @@ alcance probado y las limitaciones se registran en
   proyectado o sincronizado hacia el backend se criba con
   `secretEgressCheck` (nombres sensibles + patrones credenciales; un hit
   bloquea devolviendo solo una etiqueta).
-- **Red acotada:** el nucleo no abre sockets de red publica. Las dos
+- **Red acotada:** el nucleo no abre sockets de red publica. Las tres
   excepciones declaradas son el servidor del visor (bind solo a
-  loopback, con validacion de `Host`/`Origin` contra DNS rebinding) y el
-  downloader de VantaDB (HTTPS a releases de GitHub con digest sha256).
+  loopback, con validacion de `Host`/`Origin` contra DNS rebinding), el
+  servidor MCP HTTP opt-in (`mcp --http`, bind loopback `127.0.0.1:7732`,
+  guarda de `Host`/`Origin` loopback, `--allow-write` y token de escritura
+  por arranque para tools mutantes) y el downloader de VantaDB (HTTPS a
+  releases de GitHub con digest sha256).
   El servidor MCP usa stdio por defecto; `mcp --http` es un bind loopback (`127.0.0.1`) opt-in cuyas tools de escritura exigen `--allow-write`.
 - **Rutas contenidas:** las rutas de artefactos son relativas al proyecto, sin
   `..`, NUL, dos puntos (unidades/ADS), absolutas POSIX ni win32, UNC ni

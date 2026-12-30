@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.1`); catalogo canonico activo (incluye 339 recursos ECC importados y adaptados, ver secciones 9 y 10) |
+| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.3`); catalogo canonico activo (incluye 339 recursos ECC importados y adaptados, ver secciones 9 y 10) |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |
@@ -369,7 +369,7 @@ registro como trazabilidad suplementaria.
   [ecc-agents-skills.md](ecc-agents-skills.md).
 - **Frontera:** solo recursos declarativos (560(a)); sin payload ejecutable;
   ids resueltos contra el catálogo vivo (565; `architect` -> `ecc-architect`);
-  bytes verificados por sha256; 132 ficheros de soporte declarativos quedan
+  bytes verificados por sha256; 130 ficheros de soporte declarativos quedan
   bajo la carpeta de su skill. Las piezas condicionadas por licencia no
   entran hasta que exista fila NOTICE adjudicada.
 - **Alcance de autoría:** contenido de terceros bajo su licencia MIT; esta

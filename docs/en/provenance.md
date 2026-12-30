@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.1`); active canonical catalog (includes 339 imported and adapted ECC resources, see sections 9 and 10) |
+| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.3`); active canonical catalog (includes 339 imported and adapted ECC resources, see sections 9 and 10) |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |
@@ -369,7 +369,7 @@ as supplementary traceability.
   [ecc-agents-skills.md](ecc-agents-skills.md).
 - **Boundary:** declarative resources only (560(a)); no executable payload;
   ids resolved against the live catalog (565; `architect` -> `ecc-architect`);
-  bytes verified by sha256; 132 declarative support files stay under their
+  bytes verified by sha256; 130 declarative support files stay under their
   skill folder. License-conditioned pieces do not enter until an adjudicated
   NOTICE row exists.
 - **Authorship scope:** third-party content under its MIT license; this

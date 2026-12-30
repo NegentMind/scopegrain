@@ -70,10 +70,13 @@ not amount to a security certification.
   no parent inheritance — and every payload projected or synced to the
   backend is screened by `secretEgressCheck` (sensitive names plus
   credential patterns; a hit blocks returning only a pattern tag).
-- **Bounded network:** the core opens no public-network sockets. The two
+- **Bounded network:** the core opens no public-network sockets. The three
   declared exceptions are the viewer server (loopback-only bind, with
-  `Host`/`Origin` validation against DNS rebinding) and the VantaDB
-  downloader (HTTPS to GitHub releases with a sha256 digest). The MCP
+  `Host`/`Origin` validation against DNS rebinding), the opt-in MCP HTTP
+  server (`mcp --http`, loopback bind `127.0.0.1:7732`, loopback
+  `Host`/`Origin` guard, `--allow-write` and a per-startup write token for
+  mutating tools) and the VantaDB downloader (HTTPS to GitHub releases
+  with a sha256 digest). The MCP
   server uses stdio by default; `mcp --http` is an opt-in loopback bind
   (`127.0.0.1`) whose write tools require `--allow-write`.
 - **Contained paths:** artifact paths are relative to the project, with

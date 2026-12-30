@@ -6,13 +6,25 @@ Project configuration: `.scopegrain/config.json`.
 Existing higher-priority instructions and explicit user decisions still apply.
 Scopegrain provides a workflow, not a sandbox for native agent tools.
 
+## Internal agent manual (read first)
+
+Read `.scopegrain/agent-manual.md` before the first task action. It is the canonical
+operational manual for agents using this project: start with
+`scopegrain_context` (prefer the `scopegrain_*` MCP tool; fall back to the CLI
+only when MCP is unavailable), use MCP tools before shell (consult
+`mcpParity.cliOnly` for CLI-only capabilities), load the relevant
+`scopegrain-*` skills/prompts and workflow packets, follow the task/evidence/
+review lifecycle, respect the gate and active-task contract, and never invent
+states, evidence or approvals.
+
 ## Session start
 
 At the start of every session, before the first task action, load the
-session-start packet: run `scopegrain context --project .` (or the project's
-equivalent invocation). It is read-only and returns the project instructions,
-the user-owned knowledge file, task state, recent worklog entries, open goals
-and pending journal events.
+session-start packet: call the `scopegrain_context` MCP tool when the
+`scopegrain` server is connected; otherwise run `scopegrain context --project .`
+(or the project's equivalent invocation). It is read-only and returns the
+project instructions, the user-owned knowledge file, task state, recent worklog
+entries, open goals and pending journal events.
 
 `.scopegrain/config.json`'s directory may hold a `context.md` file. It is the user's
 persistent session knowledge (like AGENTS.md but user-owned): read it every
