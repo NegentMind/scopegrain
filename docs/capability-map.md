@@ -398,7 +398,7 @@ puertas distintas y cierra con verificación y comunicación explícitas.
 | `wiki` | `.scopegrain/wiki/` | documentos de wiki |
 | `references` | `.scopegrain/library/references/` | documentos de referencia (`.scopegrain/references/` es el arbol de componentes del catalogo y no puede declararse) |
 | `scratch` | `.scopegrain/workspace/` | area de trabajo efimera del proyecto con subdirectorios fijos `tmp/`, `logs/` y `scripts/`; siempre gitignored y nunca respaldada (convencion de limpieza en [lifecycle](lifecycle.md)) |
-| config dir | `.scopegrain/` | config.json, instructions.md, discovery.json, catalog.json, resources instalados, policy, context.md |
+| config dir | `.scopegrain/` | config.json, instructions.md, agent-manual.md, discovery.json, catalog.json, resources instalados, policy, context.md |
 
 Las seis claves f2-folders y scratch son opcionales al leer: un config
 anterior a ellas carga con estos defaults, sin reescribir el fichero ni

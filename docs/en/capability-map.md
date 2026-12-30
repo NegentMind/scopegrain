@@ -405,7 +405,7 @@ communication.
 | `wiki` | `.scopegrain/wiki/` | wiki documents |
 | `references` | `.scopegrain/library/references/` | reference documents (`.scopegrain/references/` is the catalog component tree and cannot be declared) |
 | `scratch` | `.scopegrain/workspace/` | ephemeral project work area with fixed `tmp/`, `logs/` and `scripts/` subdirectories; always gitignored and never backed up (cleanup convention in [lifecycle](lifecycle.md)) |
-| config dir | `.scopegrain/` | config.json, instructions.md, discovery.json, catalog.json, installed resources, policy, context.md |
+| config dir | `.scopegrain/` | config.json, instructions.md, agent-manual.md, discovery.json, catalog.json, installed resources, policy, context.md |
 
 The six f2-folders keys and scratch are optional on read: a config
 written before them loads with these defaults, without rewriting the file

@@ -109,6 +109,7 @@ scopegrain config set --input user-defaults.json --apply
    | --- | --- |
    | `config.json` | Validated answers + discovery summary |
    | `instructions.md` | `templates/project-instructions.md` |
+   | `agent-manual.md` | `templates/agent-manual.md` (internal agent usage manual: MCP, skills, prompts, workflow packets, task lifecycle and gate) |
    | `discovery.json` | Complete inspect result |
    | `task-contract.md` | `templates/task-contract.md` (verbatim) |
    | `integrations/<host>-mcp.json` or `.toml` | `src/hosts/render.mjs` |
@@ -117,9 +118,11 @@ scopegrain config set --input user-defaults.json --apply
    | `policy/workflow.json`, `policy/operation-limits.json`, `policy/methodology.json` | Canonical reference policies, not runtime overrides |
    | `.gitignore`, `integrations/gitignore-proposal.txt` | Per-category preferences; they do not alter the root ignore |
    | `integrations/native/` | Native bridges and manual activation plan |
-   | `AGENTS.md` (root) | `templates/entrypoint.md`, according to selected hosts |
+   | `AGENTS.md` (root) | `templates/entrypoint.md`, according to selected hosts; declares `agent-manual.md` and the obligation to read it before working |
    | `CLAUDE.md` (root) | `templates/entrypoint.md`, if a claude host exists |
 
+   `update` refreshes the managed block of `AGENTS.md`/`CLAUDE.md` and creates
+   or reconciles `agent-manual.md` like any generated file (idempotent).
    The fragments in `integrations/` are machine-local proposals to
    review and merge manually into the host's configuration; portable
    skills are installed as copies under the config directory, they are

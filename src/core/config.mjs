@@ -344,6 +344,7 @@ export function generatedFilePaths(configRel, hosts) {
   const files = [
     configRel,
     prefix + 'instructions.md',
+    prefix + 'agent-manual.md',
     prefix + 'discovery.json',
     prefix + 'task-contract.md',
     prefix + 'catalog.json',

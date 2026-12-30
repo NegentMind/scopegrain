@@ -334,8 +334,9 @@ written — content capped at 32 KiB), a task summary (totals, open by
 state and the `ready` list: PLAN tasks with no disposition), open goals,
 the latest `progress` entries, up to 3 resumable sessions and the pending
 journal event count. Hosts invoke it at session start per the generated
-instruction in AGENTS.md/CLAUDE.md and `.scopegrain/instructions.md`; it
-never executes commands or mutates state. `--no-structure` serves the
+instruction in AGENTS.md/CLAUDE.md, `.scopegrain/instructions.md` and the
+internal manual `.scopegrain/agent-manual.md`; it never executes commands or
+mutates state. `--no-structure` serves the
 persisted structure index without rescanning (the `structureDebounceMs`
 option exists at API level for a time-window cache); the equivalent MCP
 argument is `noStructure`.

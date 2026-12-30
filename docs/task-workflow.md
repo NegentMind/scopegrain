@@ -330,8 +330,9 @@ limitado a 32 KiB), resumen de tareas (totales, abiertas por estado y la
 lista `ready`: tareas en PLAN sin disposicion), metas abiertas, ultimas
 entradas de `progress`, hasta 3 sesiones reanudables y el conteo de
 eventos pendientes del journal. Los hosts lo invocan al inicio de sesion
-segun la instruccion generada en AGENTS.md/CLAUDE.md y
-`.scopegrain/instructions.md`; nunca ejecuta comandos ni modifica estado.
+segun la instruccion generada en AGENTS.md/CLAUDE.md,
+`.scopegrain/instructions.md` y el manual interno
+`.scopegrain/agent-manual.md`; nunca ejecuta comandos ni modifica estado.
 `--no-structure` sirve el indice estructural persistido sin re-escanear
 (la opcion `structureDebounceMs` existe a nivel API para una ventana de
 cache temporal); el argumento MCP equivalente es `noStructure`.

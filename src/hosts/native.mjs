@@ -28,7 +28,9 @@ import {
   claudeEccHookAdapter, claudeEccInstructions,
 } from './claude-ecc.mjs';
 import { renderCodexPlugin } from './codex.mjs';
-import { deriveLaunch } from './render.mjs';
+import {
+  deriveLaunch, renderOpencodeProjectConfig,
+} from './render.mjs';
 import { HOST_HOME_ROOTS } from './home.mjs';
 import { decodeHostText, parseHostJson, stripBom } from './host-text.mjs';
 import { MINIMAL_PROFILE_HOSTS, declaredAbsences } from './minimal-profile.mjs';
@@ -868,6 +870,7 @@ export function renderNativeAdapters(config, {
     (h) => h === 'devin' || h === 'antigravity');
   let effectiveServerPath;
   let wholeFileLaunch = null;
+  let opencodeLaunch = null;
   if (pathHost !== undefined) {
     if (typeof projectRoot !== 'string' || !path.isAbsolute(projectRoot)) {
       throw err('INVALID_ADAPTER_INPUT',
@@ -888,6 +891,24 @@ export function renderNativeAdapters(config, {
         && (typeof serverPath !== 'string' || !path.isAbsolute(serverPath))) {
       throw err('INVALID_ADAPTER_INPUT',
         `${pathHost} requires an absolute serverPath when provided`);
+    }
+    if (config.hosts.includes('opencode')) {
+      if (wholeFileLaunch !== null) {
+        opencodeLaunch = wholeFileLaunch.launch
+          ?? ['node', effectiveServerPath];
+      } else {
+        const ocServerPath = serverPath === undefined
+          ? path.resolve(installRoot, 'src/mcp/server.mjs')
+          : serverPath;
+        const derived = deriveLaunch(launchOpts, ocServerPath);
+        if (!derived.shim && derived.launch === null
+            && (typeof ocServerPath !== 'string'
+              || !path.isAbsolute(ocServerPath))) {
+          throw err('INVALID_ADAPTER_INPUT',
+            'serverPath must be an absolute path string');
+        }
+        opencodeLaunch = derived.launch ?? ['node', ocServerPath];
+      }
     }
   }
   // Policy-declared read-only agents are validated against the INSTALLATION
@@ -998,6 +1019,7 @@ export function renderNativeAdapters(config, {
   const vars = (kind, id, destRel) => {
     const v = {
       instructionsPath: `${cfgPrefix}instructions.md`,
+      manualPath: `${cfgPrefix}agent-manual.md`,
       configPath: configRel,
       kind, id,
       resourcePath: `${cfgPrefix}${destRel}`,
@@ -1757,6 +1779,36 @@ export function renderNativeAdapters(config, {
         + 'the project uses that name) and keep that file unversioned; '
         + 'regenerate per machine with `host activate --host opencode --apply` '
         + 'after relocating the project or installation',
+    });
+    // Active project-local OpenCode config: OpenCode loads
+    // `.opencode/opencode.json` as an additional project config document
+    // that deep-merges with root opencode.json/opencode.jsonc (verified
+    // against opencode v2.6.7). Writing it whole-file under the project
+    // `.opencode` host root enables the MCP server out of the box without
+    // touching the user-owned root config (which stays a disclosed
+    // manual-merge target above). Create-only: an existing divergent file
+    // is a conflict, never merged or overwritten.
+    const projectConfigRel =
+      `${cfgPrefix}integrations/native/opencode/.opencode/opencode.json`;
+    files.push({
+      rel: projectConfigRel,
+      content: renderOpencodeProjectConfig(
+        opencodeLaunch, projectRoot, configRel),
+    });
+    entries.push({
+      host: 'opencode', kind: 'mcp-config', id: 'scopegrain',
+      variant: 'v2', selectionRequired: false,
+      compatibility: 'documented-only', modelSelection: 'host-policy',
+      permissionScope: policy.hosts.opencode.permissionScope,
+      source: projectConfigRel,
+      destination: '.opencode/opencode.json',
+      manualMerge: true, activationMode: 'apply', machineLocal: true,
+      note: 'active project-local OpenCode config (.opencode/opencode.json) '
+        + 'with mcp.servers.scopegrain enabled (disabled:false); OpenCode '
+        + 'deep-merges it next to any root opencode.json/opencode.jsonc, '
+        + 'which stays untouched; machine-local absolute paths; regenerate '
+        + 'per machine with `host activate --host opencode --apply` after '
+        + 'relocating the project or installation',
     });
   }
 

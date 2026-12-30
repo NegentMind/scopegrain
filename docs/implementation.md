@@ -179,9 +179,10 @@ Con --defaults: respuestas no interactivas desde la config existente
 (re-init no-op) o desde suggestAnswers de la investigacion mas los
 defaults del asistente; mutuamente excluyente con --answers.
 No --yes, --force ni escritura implicita en sesiones sin TTY.
-Generar junto a config: instructions.md, discovery.json, task-contract.md,
-integrations/{host}-mcp.json o .toml. Todos los placeholders de templates
-se resuelven; nombres de archivo no dependen de texto no confiable.
+Generar junto a config: instructions.md, agent-manual.md, discovery.json,
+task-contract.md, integrations/{host}-mcp.json o .toml. Todos los
+placeholders de templates se resuelven; nombres de archivo no dependen de
+texto no confiable.
 AGENTS.md es punto de entrada comun de codex, opencode y devin; CLAUDE.md
 para claude. Si ambos son necesarios, no duplicar archivos en el plan.
 Integraciones MCP son FRAGMENTOS PROPUESTOS, no archivos activos del host.
