@@ -94,7 +94,7 @@ See the [product contract](docs/en/product-contract.md), the
 
 <!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local web dashboard (`scopegrain view`,
-  19 views, EN/ES) and a 60-tool MCP server keep human operators and agents
+  19 views, EN/ES) and a 79-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
 

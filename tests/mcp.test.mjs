@@ -46,7 +46,27 @@ const EXPECTED_TOOLS = [
   'scopegrain_tools_register', 'scopegrain_tools_remove',
   'scopegrain_tools_discover',
   'scopegrain_metrics', 'scopegrain_mcp_inventory',
+  'scopegrain_verify_list',
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
+  'scopegrain_approval_target',
+  'scopegrain_approval_create',
+  'scopegrain_approval_answer',
+  'scopegrain_specification_create',
+  'scopegrain_design_create',
+  'scopegrain_outcome_create',
+  'scopegrain_task_authorize',
+  'scopegrain_task_reassess',
+  'scopegrain_task_link',
+  'scopegrain_task_unlink',
+  'scopegrain_checklist_create',
+  'scopegrain_checklist_get',
+  'scopegrain_checklist_list',
+  'scopegrain_checklist_mark',
+  'scopegrain_goal_show',
 ];
+
 
 test('importing server.mjs does not start a server or require deps', async () => {
   const mod = await import('../src/mcp/server.mjs');
@@ -55,15 +75,15 @@ test('importing server.mjs does not start a server or require deps', async () =>
   assert.equal(typeof mod.createMCPTools, 'function');
 });
 
-test('descriptors are exactly 60 tools bound to ctx', async (t) => {
+test('descriptors are exactly 79 tools bound to ctx', async (t) => {
   const { z } = await import('zod');
   const { createMCPTools } = await import('../src/mcp/server.mjs');
   const { resolveContext } = await import('../src/core/context.mjs');
   const { dir, ctx } = bootstrappedCtx();
   try {
     const tools = createMCPTools(ctx, z);
-    assert.equal(tools.length, 60);
-    assert.equal(new Set(tools.map((x) => x.name)).size, 60);
+    assert.equal(tools.length, 79);
+    assert.equal(new Set(tools.map((x) => x.name)).size, 79);
     assert.deepEqual(tools.map((x) => x.name).sort(), [...EXPECTED_TOOLS].sort());
     const BACKEND_TOOLS = new Set([
       'scopegrain_context', 'scopegrain_session_resume',
@@ -195,8 +215,8 @@ test('in-memory transport round-trip lists and calls tools', async (t) => {
       server.connect(serverT), client.connect(clientT),
     ]);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 60);
-    assert.equal(new Set(tools.map((x) => x.name)).size, 60);
+    assert.equal(tools.length, 79);
+    assert.equal(new Set(tools.map((x) => x.name)).size, 79);
     assert.deepEqual(tools.map((x) => x.name).sort(), [...EXPECTED_TOOLS].sort());
     const DISCARD_TOOLS = new Set([
       'scopegrain_task_disposition', 'scopegrain_goal_transition',
@@ -295,10 +315,23 @@ test('scopegrain_context returns the shared session-start packet', async () => {
     assert.equal(viaMcp.source, 'session-packet');
     const direct = await assembleContextPacket(ctx, {});
     // Parity contract: identical section set; generatedAt/vantadb timing
-    // legitimately differs between two calls.
+    // legitimately differs between two calls. mcpParity is an MCP-only
+    // augmentation (CLI context stays unchanged).
     assert.deepEqual(Object.keys(viaMcp)
-      .filter((k) => !['trust', 'source'].includes(k)).sort(),
+      .filter((k) => !['trust', 'source', 'mcpParity'].includes(k)).sort(),
       Object.keys(direct).sort());
+    assert.equal(direct.mcpParity, undefined);
+    assert.equal(viaMcp.mcpParity.profile, 'full');
+    assert.equal(viaMcp.mcpParity.fullTaskFlowViaMcp, true);
+    assert.match(viaMcp.mcpParity.fullTaskFlowScope,
+      /light\/typed-v1 task flow/i);
+    assert.equal(viaMcp.mcpParity.shellFallbackRequired, true);
+    assert.ok(viaMcp.mcpParity.cliOnly.some((e) =>
+      e.capability === 'plan create'));
+    assert.ok(viaMcp.mcpParity.cliOnly.every((e) =>
+      e.needsShell === true && typeof e.whenRequired === 'string'
+      && e.whenRequired.length > 0));
+    assert.equal(tool.config.outputSchema.safeParse(viaMcp).success, true);
     for (const key of ['instructions', 'config', 'methodology', 'intake',
         'project', 'workspace', 'tasks', 'goals',
         'pendingJournalOperations']) {

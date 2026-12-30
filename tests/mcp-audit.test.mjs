@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // MCP audit fixes: honest inventory posture (network/retryable), human
-// titles on all 60 tools, memory_recall machine-global leak warning,
+// titles on all 79 tools, memory_recall machine-global leak warning,
 // session_resume noVantadb/timeoutMs parity, structureDebounceMs on the
 // context surface, untrusted-provenance marking, widened secret-egress
 // patterns and persisted capture-review decisions.
@@ -34,6 +34,20 @@ const BACKEND_TOOLS = new Set([
   'scopegrain_memory_recall', 'scopegrain_memory_context',
 ]);
 const WRITE_TOOLS = new Set([
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
+  'scopegrain_approval_create',
+  'scopegrain_approval_answer',
+  'scopegrain_specification_create',
+  'scopegrain_design_create',
+  'scopegrain_outcome_create',
+  'scopegrain_task_authorize',
+  'scopegrain_task_reassess',
+  'scopegrain_task_link',
+  'scopegrain_task_unlink',
+  'scopegrain_checklist_create',
+  'scopegrain_checklist_mark',
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
   'scopegrain_task_repair',
@@ -64,7 +78,7 @@ test('every registered tool advertises a non-empty human title, on the wire too'
   let client;
   try {
     const tools = await toolsIn(ctx);
-    assert.equal(tools.length, 60);
+    assert.equal(tools.length, 79);
     for (const tool of tools) {
       assert.ok(typeof tool.config.title === 'string'
         && tool.config.title.trim() !== '', tool.name);
@@ -128,6 +142,12 @@ test('mcp-tools references declare the live inventory', async () => {
         && !i.capabilities.destructive).length,
       inv.filter((i) => i.capabilities.destructive).length,
     ];
+    const classOf = (i) => i.network === 'local' ? 'backend'
+      : i.disposition === 'read-only' ? 'read-only'
+        : i.capabilities.destructive ? 'discard' : 'write';
+    const expectedRows = new Map(inv.map((i) => [
+      i.name.replace(/^scopegrain_/, ''), classOf(i),
+    ]));
     for (const url of TOOL_DOCS) {
       const doc = fs.readFileSync(url, 'utf8');
       const total = /\b(?:registers|registra) (\d+)/.exec(doc);
@@ -142,6 +162,25 @@ test('mcp-tools references declare the live inventory', async () => {
         const short = t.name.replace(/^scopegrain_/, '');
         assert.ok(doc.includes(`\`${short}\``),
           `${url.pathname} omits ${short}`);
+      }
+      // Per-tool dispositions table must carry exactly one row per
+      // registered tool with the live class.
+      const heading = /^## (?:Per-tool dispositions|Disposición por herramienta)$/m
+        .exec(doc);
+      assert.ok(heading, `no disposition table heading in ${url.pathname}`);
+      const table = doc.slice(heading.index);
+      const rows = new Map();
+      for (const m of table.matchAll(
+        /^\|\s*`([^`]+)`\s*\|\s*(read-only|backend|write|discard)\s*\|/gm)) {
+        assert.ok(!rows.has(m[1]),
+          `${url.pathname} duplicates table row ${m[1]}`);
+        rows.set(m[1], m[2]);
+      }
+      assert.deepEqual([...rows.keys()].sort(),
+        [...expectedRows.keys()].sort(), url.pathname);
+      for (const [short, cls] of expectedRows) {
+        assert.equal(rows.get(short), cls,
+          `${url.pathname} class for ${short}`);
       }
     }
   } finally { cleanup(dir); }

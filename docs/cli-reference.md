@@ -966,9 +966,10 @@ session resume UUID [--no-vantadb] [--timeout MS]
   derivada e invalidada por cualquier `structure scan|refresh`.
 - La herramienta MCP `scopegrain_session_resume` aplica la misma
   rehidratacion por record. La superficie MCP es mayoritariamente de
-  lectura (44 de 60 tools); sus 16 tools de escritura locales mutan
+  lectura (49 de 79 tools); sus 30 tools de escritura locales mutan
   solo records del proyecto, con dry-run por defecto y `--apply`
-  explicito, y nunca ejecutan shell (ver capability-map).
+  explicito; solo `scopegrain_verify_run` lanza un ejecutable local
+  previamente aprobado, con argv literal y sin shell (ver capability-map).
 
 ## Memoria operativa, metas y metricas
 

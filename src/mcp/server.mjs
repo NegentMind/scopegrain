@@ -13,12 +13,16 @@ import { assertBacklogAssignmentAllowed } from '../core/backlog-freeze.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { runDoctor } from '../core/doctor.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
-import { getTask, getTaskForRepair, listTasks, prepareTask, createTask }
-  from '../core/tasks.mjs';
+import {
+  getTask, getTaskForRepair, listTasks, prepareTask, createTask,
+  RELATION_KINDS,
+} from '../core/tasks.mjs';
 import {
   checkAction, updateTaskMeta, transitionTask, evaluateTaskTransition,
   validateTransitionInput, evaluateTaskRepair, repairTaskEvidence,
-  validateRepairInput,
+  validateRepairInput, validateMetaUpdateInput, evaluateTaskMeta,
+  validateAuthorizeInput, evaluateTaskAuthorization, authorizeTask,
+  validateReassessInput, evaluateTaskReassessment, reassessTask,
 } from '../core/transition.mjs';
 import { knownStates } from '../core/policy.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
@@ -42,6 +46,7 @@ import { err } from '../core/errors.mjs';
 import { buildWorkflowPacket } from '../core/workflows.mjs';
 import {
   createOwnedPlanStore, getPlan, listPlans, nextPlanTasks, previewPlan,
+  goalRollup,
 } from '../core/plans.mjs';
 import { selectNextTask } from '../core/readiness.mjs';
 import { paginate } from '../core/pagination.mjs';
@@ -50,8 +55,27 @@ import { createNoteStore } from '../core/notes.mjs';
 import { NOTE_LINK_KINDS } from '../core/note-data.mjs';
 import { proposeMemoryRules } from '../core/memory-rules.mjs';
 import { getArtifact } from '../core/artifacts.mjs';
-import { getSpecification } from '../core/specifications.mjs';
-import { getApproval } from '../core/approvals.mjs';
+import {
+  getSpecification, prepareSpecification, prepareDesign,
+} from '../core/specifications.mjs';
+import { prepareOutcomeEvidence } from '../core/outcomes.mjs';
+import { createOwnedSpecificationStore } from '../core/owned-specifications.mjs';
+import { createOwnedDesignStore } from '../core/owned-designs.mjs';
+import { createOwnedOutcomeStore } from '../core/owned-outcomes.mjs';
+import {
+  getApproval, describeApprovalTarget, prepareApproval,
+  prepareApprovalAnswer, answerApproval, prepareApprovalBatch,
+  answerApprovalBatch,
+} from '../core/approvals.mjs';
+import {
+  listVerifyCommands, prepareAddCommand, applyAddCommand,
+  prepareApproveCommand, applyApproveCommand, runVerifyCommand,
+} from '../core/verify-commands.mjs';
+import {
+  getChecklist, listChecklistsDetailed, prepareChecklist,
+  markChecklistItem, validateChecklistMark, MAX_CHECKLIST_ITEMS,
+} from '../core/checklists.mjs';
+import { finishCreation } from '../cli/creation.mjs';
 import { checkMethodology } from '../core/methodology.mjs';
 import { getSession, resumeSession } from '../core/sessions.mjs';
 import { bindWorkspace, getWorkspace } from '../core/workspaces.mjs';
@@ -141,9 +165,71 @@ export const CORE_TOOL_NAMES = [
 ];
 const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
 // Progressive-disclosure meta-tool (task 753), advertised only in the
-// core profile (full keeps the exact 60-tool contract). See the
+// core profile (full keeps the exact 79-tool contract). See the
 // discovery descriptor in createMCPTools and createMCPServer.
 export const DISCOVERY_TOOL_NAME = 'scopegrain_find_tool';
+
+// Capabilities with no MCP tool: declared explicitly in the MCP context
+// packet (mcpParity.cliOnly) and documented in docs/mcp.md so an MCP-only
+// session knows exactly when a shell fallback is required.
+export const MCP_PARITY_CLI_ONLY = Object.freeze([
+  Object.freeze({
+    capability: 'plan create',
+    command: 'scopegrain plan create --project PATH --input FILE [--apply]',
+    needsShell: true,
+    whenRequired: 'creating a plan; plan_update only patches an existing plan',
+    reason: 'Plan creation has no MCP tool; use the CLI plan create verb.',
+  }),
+  Object.freeze({
+    capability: 'session create for schema v2 review contexts',
+    command: 'scopegrain session create --task UUID --limit N --apply',
+    needsShell: true,
+    whenRequired: 'registering author/reviewer sessions for schemaVersion 2 fresh review evidence',
+    reason: 'SchemaVersion 2 fresh review contexts require registered sessions created through CLI session create; no MCP session create tool exists.',
+  }),
+  Object.freeze({
+    capability: 'artifact add for review/decision/research/report-v1/handoff/lesson',
+    command: 'scopegrain artifact add KIND --project PATH --input FILE [--apply]',
+    needsShell: true,
+    whenRequired: 'creating non-typed/legacy artifact kinds outside specification/design/outcome',
+    reason: 'MCP create tools cover typed specification/design/outcome only; other artifact kinds and legacy V1 reports require CLI artifact add.',
+  }),
+  Object.freeze({
+    capability: 'design/outcome show',
+    command: 'scopegrain design show --project PATH UUID --owned',
+    needsShell: true,
+    whenRequired: 'reading owned design/outcome records',
+    reason: 'Owned design/outcome reads have no MCP show tool; use CLI design show or outcome show --owned.',
+  }),
+  Object.freeze({
+    capability: 'admin host activate/update/structure refresh/inspect --save',
+    command: 'scopegrain host activate --project PATH --host HOST --apply',
+    needsShell: true,
+    whenRequired: 'host activation, self-update, structure refresh or inspect --save',
+    reason: 'Host activation, self-update, structure refresh and inspect --save are administrative CLI-only operations.',
+  }),
+  Object.freeze({
+    capability: 'journal recover',
+    command: 'scopegrain journal recover OPERATION --project PATH --input FILE [--apply]',
+    needsShell: true,
+    whenRequired: 'recovering a wedged journal operation',
+    reason: 'Journal recovery is an administrative CLI-only operation.',
+  }),
+]);
+
+export function mcpParityForProfile(profile) {
+  const resolved = resolveMcpToolProfile({ profile });
+  const cliOnly = MCP_PARITY_CLI_ONLY.map((entry) => ({ ...entry }));
+  return {
+    schemaVersion: 1,
+    profile: resolved,
+    fullTaskFlowViaMcp: resolved === 'full',
+    fullTaskFlowScope: 'light/typed-v1 task flow via the full profile; plan create, schemaVersion 2 review sessions, legacy artifact kinds, design/outcome reads, admin operations and journal recover remain CLI-only',
+    shellFallbackRequired: resolved !== 'full'
+      || cliOnly.some((entry) => entry.needsShell),
+    cliOnly,
+  };
+}
 
 // Resolves the effective profile. `env` is the SCOPEGRAIN_MCP_TOOLS value
 // (defaults to process.env); empty values fall through to the next source.
@@ -295,12 +381,12 @@ async function toolInputSchemaJson(z, tool) {
 // WRITE_DISABLED refusal before any backend call; read tools are untouched.
 // Default (stdio and direct handler probes) keeps writes enabled, so the
 // stdio transport's behavior is unchanged. `profile` selects the advertised
-// tool set ('full' = all 56, the default; 'core' = CORE_TOOL_NAMES plus the
+// tool set ('full' = all 79, the default; 'core' = CORE_TOOL_NAMES plus the
 // scopegrain_find_tool discovery meta-tool); descriptors for direct callers
 // are filtered the same way, and `activateTool` (server-bound) lets the
 // meta-tool enable a pending tool in the live session.
 export function createMCPTools(ctx, z,
-  { allowWrite = true, profile, activateTool } = {}) {
+  { allowWrite = true, profile, activateTool, installRoot } = {}) {
   const resolvedProfile = resolveMcpToolProfile({ profile });
   const OBJECT = z.object({}).passthrough();
   const TASK = z.object({
@@ -310,9 +396,82 @@ export function createMCPTools(ctx, z,
   const APPLIED_TASK = z.object({
     mode: z.enum(['dry-run', 'applied']), applied: z.boolean(), task: TASK,
   }).passthrough();
+  const MODE = z.enum(['dry-run', 'applied']);
+  const ARTIFACT = z.object({
+    schemaVersion: z.number().int().min(1).max(2),
+    id: z.string(), kind: z.string(), title: z.string(),
+    body: z.string(), references: z.array(z.string()),
+    createdAt: z.string(), data: z.record(z.unknown()).optional(),
+  }).passthrough();
+  const APPROVAL_TARGET = z.object({
+    kind: z.enum(['artifact', 'task', 'plan']), id: z.string(),
+    digest: z.string(), artifactKind: z.string().optional(),
+  }).passthrough();
+  const APPROVAL_SCOPE = z.object({
+    paths: z.array(z.string()), effects: z.array(z.string()),
+  }).passthrough();
+  const APPROVAL = z.object({
+    schemaVersion: z.number().int(), id: z.string(),
+    revision: z.number().int(), status: z.string(),
+    target: APPROVAL_TARGET, scope: APPROVAL_SCOPE,
+    question: z.string(), notice: z.string(),
+    options: z.array(z.record(z.unknown())),
+    createdAt: z.string(), updatedAt: z.string(),
+    history: z.array(z.record(z.unknown())),
+  }).passthrough();
+  const APPROVAL_BATCH = z.object({
+    schemaVersion: z.number().int(),
+    policy: z.object({
+      file: z.string(), rules: z.number().int(),
+    }).passthrough(),
+    items: z.array(z.record(z.unknown())),
+    summary: z.record(z.unknown()),
+    malformed: z.array(z.record(z.unknown())),
+    truncated: z.boolean(),
+  }).passthrough();
+  const CHECKLIST_ITEM = z.object({
+    id: z.string(), text: z.string(),
+    status: z.enum(['pending', 'pass', 'fail', 'na']),
+    note: z.string().nullable(),
+  }).passthrough();
+  const CHECKLIST = z.object({
+    schemaVersion: z.number().int(), id: z.string(), taskId: z.string(),
+    title: z.string(), items: z.array(CHECKLIST_ITEM),
+    revision: z.number().int(), createdAt: z.string(),
+    updatedAt: z.string(),
+  }).passthrough();
+  const VERIFY_COMMAND = z.object({
+    id: z.string(), command: z.string(), argv: z.array(z.string()),
+    cwd: z.string(), source: z.enum(['declared', 'inferred']),
+    approved: z.boolean(), fingerprint: z.string(),
+    evidence: z.string().nullable(), createdAt: z.string(),
+    approvedAt: z.string().nullable(),
+    exeRealpath: z.string().nullable(),
+  }).passthrough();
+  const VERIFY_RUN = z.object({
+    id: z.string(), command: z.string(), argv: z.array(z.string()),
+    cwd: z.string(), status: z.enum(['exit', 'signal', 'timeout']),
+    code: z.number().int().nullable(), signal: z.string().nullable(),
+    durationMs: z.number().int(), truncated: z.boolean(),
+    stdout: z.string(), stderr: z.string(),
+    runEvidence: z.record(z.unknown()).optional(),
+    asserts: z.record(z.unknown()).optional(),
+  }).passthrough();
+  const MCP_PARITY = z.object({
+    schemaVersion: z.number().int(),
+    profile: z.enum(['full', 'core']),
+    fullTaskFlowViaMcp: z.boolean(),
+    fullTaskFlowScope: z.string(),
+    shellFallbackRequired: z.boolean(),
+    cliOnly: z.array(z.object({
+      capability: z.string(), command: z.string(), reason: z.string(),
+      needsShell: z.boolean(), whenRequired: z.string(),
+    }).passthrough()),
+  }).passthrough();
   const OUTPUT = {
     scopegrain_context: z.object({
       schemaVersion: z.number().int(), generatedAt: z.string(),
+      mcpParity: MCP_PARITY.optional(),
     }).passthrough(),
     scopegrain_list_tasks: z.object({
       tasks: z.array(TASK), malformed: z.array(z.record(z.unknown())),
@@ -420,6 +579,70 @@ export function createMCPTools(ctx, z,
       store: z.string(), unregistered: z.array(z.record(z.unknown())),
       changed: z.array(z.record(z.unknown())),
     }).passthrough(),
+    scopegrain_verify_list: z.object({
+      store: z.string(), commands: z.array(VERIFY_COMMAND),
+    }).passthrough(),
+    scopegrain_verify_add: z.object({
+      mode: MODE, applied: z.boolean(), record: VERIFY_COMMAND,
+    }).passthrough(),
+    scopegrain_verify_approve: z.object({
+      mode: MODE, applied: z.boolean(), record: VERIFY_COMMAND,
+    }).passthrough(),
+    scopegrain_verify_run: VERIFY_RUN,
+    scopegrain_approval_target: z.object({
+      target: APPROVAL_TARGET, scope: APPROVAL_SCOPE,
+    }).passthrough(),
+    scopegrain_approval_create: z.object({
+      mode: MODE, applied: z.boolean(), approval: APPROVAL,
+    }).passthrough(),
+    scopegrain_approval_answer: z.object({
+      mode: MODE, applied: z.boolean(),
+      approval: APPROVAL.optional(), batch: APPROVAL_BATCH.optional(),
+    }).passthrough(),
+    scopegrain_specification_create: z.object({
+      mode: MODE, applied: z.boolean().optional(),
+      artifact: ARTIFACT.optional(), record: ARTIFACT.optional(),
+      ownershipConfirmed: z.boolean().optional(),
+      sourceRel: z.string().optional(), ownershipRel: z.string().optional(),
+    }).passthrough(),
+    scopegrain_design_create: z.object({
+      mode: MODE, applied: z.boolean().optional(),
+      artifact: ARTIFACT.optional(), record: ARTIFACT.optional(),
+      ownershipConfirmed: z.boolean().optional(),
+      sourceRel: z.string().optional(), ownershipRel: z.string().optional(),
+    }).passthrough(),
+    scopegrain_outcome_create: z.object({
+      mode: MODE, applied: z.boolean().optional(),
+      artifact: ARTIFACT.optional(), record: ARTIFACT.optional(),
+      ownershipConfirmed: z.boolean().optional(),
+      sourceRel: z.string().optional(), ownershipRel: z.string().optional(),
+    }).passthrough(),
+    scopegrain_task_authorize: APPLIED_TASK,
+    scopegrain_task_reassess: APPLIED_TASK,
+    scopegrain_task_link: APPLIED_TASK,
+    scopegrain_task_unlink: APPLIED_TASK,
+    scopegrain_checklist_create: z.object({
+      mode: MODE, applied: z.boolean(), checklist: CHECKLIST,
+    }).passthrough(),
+    scopegrain_checklist_get: CHECKLIST,
+    scopegrain_checklist_list: z.object({
+      checklists: z.array(CHECKLIST),
+      malformed: z.array(z.record(z.unknown())),
+    }).passthrough(),
+    scopegrain_checklist_mark: z.object({
+      mode: MODE, applied: z.boolean().optional(),
+      checklist: CHECKLIST.optional(), plan: z.record(z.unknown()).optional(),
+    }).passthrough(),
+    scopegrain_goal_show: z.object({
+      goal: z.object({ id: z.string(), title: z.string() }).passthrough(),
+      tasks: z.array(z.record(z.unknown())),
+      taskCount: z.number().int(),
+      counts: z.record(z.number().int()),
+      percent: z.number().nullable(),
+      plans: z.array(z.record(z.unknown())),
+      successMetrics: z.array(z.record(z.unknown())),
+      health: z.string().nullable(),
+    }).passthrough(),
   };
   const allAreasBinding = () => {
     const workspace = getWorkspace(ctx);
@@ -432,6 +655,29 @@ export function createMCPTools(ctx, z,
     const areaIds = workspace.areas.map((area) => area.id);
     return { store: createNoteStore(ctx, { areaIds, origin: 'local-mcp' }),
       areaIds };
+  };
+  const previewMeta = (input) => {
+    validateMetaUpdateInput(input);
+    const evaluated = evaluateTaskMeta(ctx, getTask(ctx, input.id), input);
+    return { mode: 'dry-run', applied: false, task: evaluated.next };
+  };
+  const createTypedOrOwned = async (family, a) => {
+    const apply = a.apply === true;
+    if (a.owned === true) {
+      const workspace = getWorkspace(ctx);
+      const areaIds = workspace.areas.map((area) => area.id);
+      const store = family === 'specification'
+        ? createOwnedSpecificationStore(ctx, { areaIds })
+        : family === 'design'
+          ? createOwnedDesignStore(ctx, { areaIds })
+          : createOwnedOutcomeStore(ctx, { areaIds });
+      return apply ? store.create(a.input) : store.prepare(a.input);
+    }
+    const prepare = family === 'specification' ? prepareSpecification
+      : family === 'design' ? prepareDesign : prepareOutcomeEvidence;
+    const prepared = prepare(ctx, a.input);
+    return finishCreation(ctx, 'artifact', prepared.artifact,
+      prepared.file, { '--apply': apply });
   };
   const tools = [
     {
@@ -473,11 +719,12 @@ export function createMCPTools(ctx, z,
         },
         annotations: READ_BACKEND,
       },
-      handler: wrapUntrusted('session-packet',
-        async ({ tail, timeoutMs, noVantadb, noStructure,
-          structureDebounceMs, explain }) =>
-          assembleContextPacket(ctx, { tail, timeoutMs, noVantadb,
-            noStructure, structureDebounceMs, explain })),
+      handler: wrapUntrusted('session-packet', async ({ tail, timeoutMs,
+        noVantadb, noStructure, structureDebounceMs, explain }) => {
+        const packet = await assembleContextPacket(ctx, { tail, timeoutMs,
+          noVantadb, noStructure, structureDebounceMs, explain });
+        return { ...packet, mcpParity: mcpParityForProfile(resolvedProfile) };
+      }),
     },
     {
       name: 'scopegrain_list_tasks',
@@ -1642,6 +1889,478 @@ export function createMCPTools(ctx, z,
       },
       handler: wrap(async () => discoverTools(ctx)),
     },
+    // --- Real-flow parity (task C-03): verification, approvals, typed and
+    // owned artifact creation, task authorization/reassessment and links,
+    // reviewer checklists and goal rollup. Every MCP-only session can drive
+    // the same gates the CLI exposes without a shell fallback.
+    {
+      name: 'scopegrain_verify_list',
+      config: {
+        title: 'List Verify Commands',
+        description: 'List stored verification commands (approved and unapproved) in the bound project; read-only',
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async () => listVerifyCommands(ctx)),
+    },
+    {
+      name: 'scopegrain_verify_add',
+      config: {
+        title: 'Add Verify Command',
+        description: 'Register a literal-argv verification command (no shell syntax, relative cwd). Dry-run unless apply:true; duplicates are reported, never duplicated',
+        inputSchema: {
+          command: z.string().max(MAX_ARG_CHARS)
+            .describe('literal whitespace-separated argv; bare executable name only'),
+          cwd: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('project-relative working directory (default .)'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const options = { command: a.command };
+        if (a.cwd !== undefined) options.cwd = a.cwd;
+        if (a.apply === true) {
+          return { mode: 'applied', applied: true,
+            ...applyAddCommand(ctx, options) };
+        }
+        return { mode: 'dry-run', applied: false,
+          ...prepareAddCommand(ctx, options) };
+      }),
+    },
+    {
+      name: 'scopegrain_verify_approve',
+      config: {
+        title: 'Approve Verify Command',
+        description: 'Approve one stored verification command by id so verify_run may execute it; pins the resolved executable. Dry-run unless apply:true',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS)
+            .describe('verify command id (vc + 12 hex)'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => (a.apply === true
+        ? { mode: 'applied', applied: true,
+          ...applyApproveCommand(ctx, a.id) }
+        : { mode: 'dry-run', applied: false,
+          ...prepareApproveCommand(ctx, a.id) })),
+    },
+    {
+      name: 'scopegrain_verify_run',
+      config: {
+        title: 'Run Verify Command',
+        description: 'Execute ONE explicitly approved verification command by id via literal argv spawn (no shell), with optional timeout and exit/stdout/stderr assertions. Refuses unapproved commands; spawns a local executable only',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS)
+            .describe('approved verify command id (vc + 12 hex)'),
+          timeoutMs: z.number().int().min(1).max(600000).optional()
+            .describe('timeout in ms (1..600000)'),
+          expectExit: z.number().int().min(0).max(255).optional()
+            .describe('assert exact exit code 0..255'),
+          expectStdout: z.string().min(1).max(512).optional()
+            .describe('assert literal stdout substring (max 512 chars)'),
+          expectStderr: z.string().min(1).max(512).optional()
+            .describe('assert literal stderr substring (max 512 chars)'),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const options = {};
+        if (a.timeoutMs !== undefined) options.timeoutMs = a.timeoutMs;
+        const asserts = {};
+        if (a.expectExit !== undefined) asserts.expectExit = a.expectExit;
+        if (a.expectStdout !== undefined) asserts.expectStdout = a.expectStdout;
+        if (a.expectStderr !== undefined) asserts.expectStderr = a.expectStderr;
+        if (Object.keys(asserts).length > 0) options.asserts = asserts;
+        return runVerifyCommand(ctx, a.id, options);
+      }),
+    },
+    {
+      name: 'scopegrain_approval_target',
+      config: {
+        title: 'Describe Approval Target',
+        description: 'Read-only target description (canonical digest + derived scope) for a task, plan or approvable artifact kind/id; never writes',
+        inputSchema: {
+          kind: z.enum(['task', 'plan', 'artifact']),
+          artifactKind: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('required when kind is artifact (spec, design, report, ...)'),
+          id: z.string().max(MAX_ARG_CHARS)
+            .describe('task UUID, plan key or artifact UUID'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async (a) => {
+        const input = { kind: a.kind, id: a.id };
+        if (a.artifactKind !== undefined) input.artifactKind = a.artifactKind;
+        return describeApprovalTarget(ctx, input);
+      }),
+    },
+    {
+      name: 'scopegrain_approval_create',
+      config: {
+        title: 'Create Approval',
+        description: 'Create a pending content-bound approval from a described target. Dry-run unless apply:true; input matches CLI approval create --input ({target})',
+        inputSchema: {
+          input: z.record(z.unknown())
+            .describe('approval create input document carrying target'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const prepared = prepareApproval(ctx, a.input);
+        return finishCreation(ctx, 'approval', prepared.approval,
+          prepared.file, { '--apply': a.apply === true });
+      }),
+    },
+    {
+      name: 'scopegrain_approval_answer',
+      config: {
+        title: 'Answer Approval',
+        description: 'Answer one pending approval (id, expectedRevision, expectedTargetDigest, answer, actor, optional comment/actorSessionId) or a batch ({match|ids, answer, actor, comment}) covered by policy/auto-approve.json. Dry-run unless apply:true',
+        inputSchema: {
+          input: z.record(z.unknown())
+            .describe('single answer input or batch input with exactly one of match|ids'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = a.input;
+        const isBatch = input !== null && typeof input === 'object'
+          && !Array.isArray(input)
+          && (input.match !== undefined || input.ids !== undefined);
+        if (isBatch) {
+          const batchOptions = installRoot === undefined ? {} : { installRoot };
+          if (a.apply === true) {
+            const result = answerApprovalBatch(ctx, input, batchOptions);
+            return { mode: 'applied', applied: true, batch: result };
+          }
+          const preview = prepareApprovalBatch(ctx, input, batchOptions);
+          return {
+            mode: 'dry-run', applied: false, batch: preview,
+            files: preview.items
+              .filter((i) => i.disposition === 'answer')
+              .map((i) => ({ path: i.file, action: 'update' })),
+          };
+        }
+        if (a.apply === true) {
+          const approval = answerApproval(ctx, input);
+          return { mode: 'applied', applied: true, approval };
+        }
+        const { previous, next, file } = prepareApprovalAnswer(ctx, input);
+        return {
+          mode: 'dry-run', applied: false, approval: next,
+          previousRevision: previous.revision,
+          files: [{ path: file.rel, action: 'update' }],
+        };
+      }),
+    },
+    {
+      name: 'scopegrain_specification_create',
+      config: {
+        title: 'Create Specification',
+        description: 'Create a structured V2 specification (typed artifact) or, with owned:true, an owned specification record in the workspace areas. Dry-run unless apply:true; input object matches CLI specification create --input',
+        inputSchema: {
+          input: z.record(z.unknown())
+            .describe('specification input; owned requires {areaIds, specification}'),
+          owned: z.boolean().optional()
+            .describe('use journal-backed owned store (default false)'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => createTypedOrOwned('specification', a)),
+    },
+    {
+      name: 'scopegrain_design_create',
+      config: {
+        title: 'Create Design',
+        description: 'Create a structured V2 design artifact bound to a specification, or with owned:true an owned design record. Dry-run unless apply:true; input matches CLI design create --input',
+        inputSchema: {
+          input: z.record(z.unknown())
+            .describe('design input; owned requires {areaIds, design}'),
+          owned: z.boolean().optional()
+            .describe('use journal-backed owned store (default false)'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => createTypedOrOwned('design', a)),
+    },
+    {
+      name: 'scopegrain_outcome_create',
+      config: {
+        title: 'Create Outcome Evidence',
+        description: 'Create structured outcome evidence for a REVIEW formal task, or with owned:true an owned outcome record. Dry-run unless apply:true; input matches CLI outcome create --input',
+        inputSchema: {
+          input: z.record(z.unknown())
+            .describe('outcome input; owned requires {areaIds, outcome}'),
+          owned: z.boolean().optional()
+            .describe('use journal-backed owned store (default false)'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => createTypedOrOwned('outcome', a)),
+    },
+    {
+      name: 'scopegrain_task_authorize',
+      config: {
+        title: 'Authorize Task',
+        description: 'Authorize the methodology assessment of a task whose authorization status is missing. CAS by expectedRevision; dry-run previews unless apply:true',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER),
+          actor: z.string().max(MAX_ARG_CHARS)
+            .describe('declared authorizing actor (not authenticated)'),
+          reference: z.string().max(MAX_ARG_CHARS)
+            .describe('declared authorization reference'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = {
+          id: a.id, expectedRevision: a.expectedRevision,
+          actor: a.actor, reference: a.reference,
+        };
+        if (a.apply !== true) {
+          validateAuthorizeInput(input);
+          const evaluated = evaluateTaskAuthorization(
+            ctx, getTask(ctx, input.id), input);
+          return { mode: 'dry-run', applied: false, task: evaluated.next };
+        }
+        return { mode: 'applied', applied: true,
+          task: authorizeTask(ctx, input) };
+      }),
+    },
+    {
+      name: 'scopegrain_task_reassess',
+      config: {
+        title: 'Reassess Task Methodology',
+        description: 'Replace the methodology assessment on a light task record (formal bindings immutable; sdd route refused). CAS by expectedRevision; dry-run previews unless apply:true',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER),
+          methodology: z.record(z.unknown())
+            .describe('methodology assessment object'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = {
+          id: a.id, expectedRevision: a.expectedRevision,
+          methodology: a.methodology,
+        };
+        if (a.apply !== true) {
+          validateReassessInput(input);
+          const evaluated = evaluateTaskReassessment(
+            ctx, getTask(ctx, input.id), input);
+          return { mode: 'dry-run', applied: false, task: evaluated.next };
+        }
+        return { mode: 'applied', applied: true,
+          task: reassessTask(ctx, input) };
+      }),
+    },
+    {
+      name: 'scopegrain_task_link',
+      config: {
+        title: 'Link Task',
+        description: 'Add a dependency (kind omitted) or typed relation edge (see, supersedes, duplicateOf, blocks) to a task. Rejects self-links and unknown relation kinds; CAS by expectedRevision; dry-run previews unless apply:true',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('source task UUID'),
+          target: z.string().max(MAX_ARG_CHARS)
+            .describe('target task UUID (must exist for dependsOn links)'),
+          kind: z.enum([...RELATION_KINDS])
+            .optional().describe('relation kind; omit for dependsOn'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        if (typeof a.target !== 'string' || a.target.trim() === '') {
+          throw err('INVALID_ARGS', 'target is required');
+        }
+        if (a.kind !== undefined && !RELATION_KINDS.has(a.kind)) {
+          throw err('INVALID_VALUE',
+            `kind must be one of ${[...RELATION_KINDS].join('|')}`);
+        }
+        if (a.target === a.id) {
+          throw err('INVALID_VALUE',
+            'a task cannot depend on or relate to itself');
+        }
+        const task = getTask(ctx, a.id);
+        let set;
+        if (a.kind === undefined) {
+          getTask(ctx, a.target);
+          const cur = task.dependsOn ?? [];
+          set = { dependsOn: [...new Set([...cur, a.target])] };
+        } else {
+          const rel = { ...(task.relations ?? {}) };
+          const cur = rel[a.kind] ?? [];
+          rel[a.kind] = [...new Set([...cur, a.target])];
+          set = { relations: rel };
+        }
+        const metaInput = {
+          id: a.id, expectedRevision: a.expectedRevision, set,
+        };
+        if (a.apply !== true) return previewMeta(metaInput);
+        return { mode: 'applied', applied: true,
+          task: updateTaskMeta(ctx, metaInput) };
+      }),
+    },
+    {
+      name: 'scopegrain_task_unlink',
+      config: {
+        title: 'Unlink Task',
+        description: 'Remove a dependency (kind omitted) or typed relation edge from a task. Removing a dead reference is allowed; CAS by expectedRevision; dry-run previews unless apply:true',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('source task UUID'),
+          target: z.string().max(MAX_ARG_CHARS).describe('target task UUID'),
+          kind: z.enum([...RELATION_KINDS])
+            .optional().describe('relation kind; omit for dependsOn'),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        if (typeof a.target !== 'string' || a.target.trim() === '') {
+          throw err('INVALID_ARGS', 'target is required');
+        }
+        if (a.kind !== undefined && !RELATION_KINDS.has(a.kind)) {
+          throw err('INVALID_VALUE',
+            `kind must be one of ${[...RELATION_KINDS].join('|')}`);
+        }
+        if (a.target === a.id) {
+          throw err('INVALID_VALUE',
+            'a task cannot depend on or relate to itself');
+        }
+        const task = getTask(ctx, a.id);
+        let set;
+        if (a.kind === undefined) {
+          const cur = task.dependsOn ?? [];
+          set = { dependsOn: cur.filter((x) => x !== a.target) };
+        } else {
+          const rel = { ...(task.relations ?? {}) };
+          const cur = rel[a.kind] ?? [];
+          const next = cur.filter((x) => x !== a.target);
+          if (next.length === 0) delete rel[a.kind];
+          else rel[a.kind] = next;
+          set = { relations: rel };
+        }
+        const metaInput = {
+          id: a.id, expectedRevision: a.expectedRevision, set,
+        };
+        if (a.apply !== true) return previewMeta(metaInput);
+        return { mode: 'applied', applied: true,
+          task: updateTaskMeta(ctx, metaInput) };
+      }),
+    },
+    {
+      name: 'scopegrain_checklist_create',
+      config: {
+        title: 'Create Checklist',
+        description: 'Create a reviewer-owned verification checklist bound to a task, with CHK001-indexed items. Dry-run unless apply:true',
+        inputSchema: {
+          taskId: z.string().max(MAX_ARG_CHARS).describe('task UUID'),
+          title: z.string().max(MAX_ARG_CHARS),
+          items: z.array(z.record(z.unknown())).min(1)
+            .max(MAX_CHECKLIST_ITEMS)
+            .describe('items [{text} | {id,text,status,note}] (max 999)'),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const prepared = prepareChecklist(ctx, {
+          taskId: a.taskId, title: a.title, items: a.items,
+        });
+        return finishCreation(ctx, 'checklist', prepared.record,
+          prepared.file, { '--apply': a.apply === true });
+      }),
+    },
+    {
+      name: 'scopegrain_checklist_get',
+      config: {
+        title: 'Get Checklist',
+        description: 'Read one reviewer checklist by UUID',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('checklist UUID'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async ({ id }) => getChecklist(ctx, id)),
+    },
+    {
+      name: 'scopegrain_checklist_list',
+      config: {
+        title: 'List Checklists',
+        description: 'List reviewer checklists with malformed files surfaced as typed errors, optionally filtered by task UUID',
+        inputSchema: {
+          taskId: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('optional task UUID filter'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async ({ taskId }) =>
+        listChecklistsDetailed(ctx, taskId ?? null)),
+    },
+    {
+      name: 'scopegrain_checklist_mark',
+      config: {
+        title: 'Mark Checklist Item',
+        description: 'Set one checklist item verdict (pending|pass|fail|na). CAS by expectedRevision; dry-run previews unless apply:true',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('checklist UUID'),
+          key: z.string().max(MAX_ARG_CHARS).describe('item id (CHK###)'),
+          status: z.enum(['pending', 'pass', 'fail', 'na']),
+          note: z.string().max(MAX_ARG_CHARS).optional(),
+          expectedRevision: z.number().int().min(0)
+            .max(Number.MAX_SAFE_INTEGER),
+          apply: z.boolean().optional(),
+        },
+        annotations: WRITE_LOCAL,
+      },
+      handler: wrap(async (a) => {
+        const input = { status: a.status,
+          expectedRevision: a.expectedRevision };
+        if (a.note !== undefined) input.note = a.note;
+        if (a.apply !== true) {
+          validateChecklistMark(getChecklist(ctx, a.id), a.key, input);
+          return {
+            mode: 'dry-run', applied: false,
+            plan: {
+              verb: 'task checklist mark', id: a.id, key: a.key,
+              status: a.status, revision: a.expectedRevision,
+              ...(a.note !== undefined ? { note: a.note } : {}),
+            },
+          };
+        }
+        return { mode: 'applied', applied: true,
+          checklist: markChecklistItem(ctx, a.id, a.key, input) };
+      }),
+    },
+    {
+      name: 'scopegrain_goal_show',
+      config: {
+        title: 'Show Goal Rollup',
+        description: 'Derived rollup for one goal by UUID: linked tasks, state counts, progress percent, linked plan statuses and health; read-only',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('goal UUID'),
+        },
+        annotations: READ_ONLY,
+      },
+      handler: wrap(async ({ id }) => goalRollup(ctx, id)),
+    },
     // Self-describing contract inventory (spec-kit parity). The handler
     // closes over the `tools` array itself, so the advertised inventory
     // can never drift from what the server actually registers.
@@ -1843,7 +2562,10 @@ export async function createMCPServer({ project, config, allowWrite, profile }) 
   }, async (uri) => ({
     contents: [{
       uri: uri.href, mimeType: 'application/json',
-      text: JSON.stringify(await assembleContextPacket(ctx, {}), null, 2),
+      text: JSON.stringify({
+        ...(await assembleContextPacket(ctx, {})),
+        mcpParity: mcpParityForProfile(resolvedProfile),
+      }, null, 2),
     }],
   }));
   server.registerResource('catalog', 'scopegrain://catalog', {
@@ -1970,7 +2692,7 @@ export async function startMCPServer({ project, config, http: useHttp = false, a
 // Main guard: running `node src/mcp/server.mjs --project P [--config C]
 // [--tools core|full]` starts the server; importing does not. --tools
 // defaults to SCOPEGRAIN_MCP_TOOLS, then 'full' (installed clients keep
-// advertising all 60 tools unless they opt in).
+// advertising all 79 tools unless they opt in).
 const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);

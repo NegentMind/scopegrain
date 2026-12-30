@@ -1,12 +1,38 @@
-<!-- translated-from: docs/mcp.md @ 2026-12-28 -->
+<!-- translated-from: docs/mcp.md @ 2026-12-30 -->
 # Project MCPs
 
 ## The own server
 
 `scopegrain mcp --project .` starts the project's MCP server (stdio). There are two profiles:
 
-- `--tools full` (**default**): the complete surface (60 tools today), without progressive discovery.
+- `--tools full` (**default**): the complete surface (79 tools today), without progressive discovery.
 - `--tools core`: bounded set (20 advertised today: the daily subset plus `scopegrain_find_tool`, the progressive discovery that only exists in core).
+
+The `full` profile lets an MCP-only session complete the real task flow without a shell: create/transition the task, authorize or reassess its methodology, register and approve verification commands (`scopegrain_verify_list|add|approve|run`), create and answer approval targets (`scopegrain_approval_target|create|answer`, including the batch form bounded by `policy/auto-approve.json`), create typed or owned specifications/designs/outcomes (`scopegrain_specification_create`, `scopegrain_design_create`, `scopegrain_outcome_create`), link tasks (`scopegrain_task_link|unlink`), manage reviewer checklists (`scopegrain_checklist_*`) and read a goal rollup (`scopegrain_goal_show`). Mutations keep the CLI contract of dry-run by default and explicit `apply: true`; `scopegrain_verify_run` executes only a previously approved command via literal argv spawn, without a shell, and honors `--allow-write` over HTTP.
+
+### Parity matrix and shell fallback
+
+`scopegrain_context` carries `mcpParity` (MCP tool only; the CLI packet is unchanged): `profile`, `fullTaskFlowViaMcp`, `fullTaskFlowScope`, `shellFallbackRequired` (`true` whenever a `cliOnly` capability has `needsShell`, today both profiles) and `cliOnly` with the explicit list of capabilities without an MCP tool (`capability`, `command`, `needsShell`, `whenRequired`, `reason`). The `full` profile covers the light/typed-v1 task flow over MCP; `plan create`, `session create` for v2 contexts, legacy `artifact add`, design/outcome reads, admin operations and `journal recover` remain CLI-only.
+
+| Capability / gate | MCP surface | CLI-only reason |
+|---|---|---|
+| Task create, metadata and transition | `scopegrain_task_create`, `scopegrain_task_meta`, `scopegrain_task_transition` | — |
+| Authorize/reassess methodology and links | `scopegrain_task_authorize`, `scopegrain_task_reassess`, `scopegrain_task_link`, `scopegrain_task_unlink` | — |
+| Supervised verification | `scopegrain_verify_list`, `scopegrain_verify_add`, `scopegrain_verify_approve`, `scopegrain_verify_run` | — |
+| Approvals | `scopegrain_approval_target`, `scopegrain_approval_create`, `scopegrain_approval_answer` | — |
+| Create specs/designs/outcomes | `scopegrain_specification_create`, `scopegrain_design_create`, `scopegrain_outcome_create` | — |
+| Reviewer checklists | `scopegrain_checklist_create`, `scopegrain_checklist_get`, `scopegrain_checklist_list`, `scopegrain_checklist_mark` | — |
+| Goals | `scopegrain_goal_create`, `scopegrain_goal_list`, `scopegrain_goal_show` | — |
+| `plan create` | none | CLI-only: no MCP plan-create tool exists; use `scopegrain plan create`. |
+| `session create for schema v2 review contexts` | none | CLI-only: schemaVersion 2 fresh reviews need registered sessions created with `scopegrain session create`. |
+| `artifact add for review/decision/research/report-v1/handoff/lesson` | `specification_create`/`design_create`/`outcome_create` cover typed kinds only | CLI-only: other artifact kinds and V1 reports require `scopegrain artifact add`. |
+| `design/outcome show` | none (only `artifact_get`/`specification_get`) | CLI-only: owned reads use `scopegrain design show` / `scopegrain outcome show --owned`. |
+| `admin host activate/update/structure refresh/inspect --save` | none | CLI-only: host activation, update, structure refresh and inspect --save are administrative operations. |
+| `journal recover` | none | CLI-only: journal recovery is administrative. |
+
+### MCP write security boundary
+
+The `full` profile with writes enabled (stdio by default; HTTP only with `--allow-write`) is **shell-equivalent** for the project: `scopegrain_verify_add` + `scopegrain_verify_approve` + `scopegrain_verify_run` can self-approve and run a literal-argv process, and `scopegrain_approval_answer` can answer approval gates. `scopegrain_verify_run` spawns a local process without a shell, only for previously approved commands, with bounded timeout/output and assertions. Tool annotations (`WRITE_LOCAL`) declare the tool class but are not access control: to withhold local execution, restrict which client/agent may call write tools, use the `core` profile, or use HTTP without `--allow-write` (writes answer `WRITE_DISABLED`).
 
 The multi-root skills manifest is queried through `scopegrain_skills_status`, `scopegrain_skills_list`, `scopegrain_skills_show` and `scopegrain_skills_search` (see [skills manifest](skills-manifest.md)).
 
@@ -58,3 +84,4 @@ External MCPs the owner uses (VantaDB, codegraph, or any from their configuratio
 
 - The MCP server is stdio; HTTP transport is an evaluation (`docs/mcp-http-eval.md`), not a capability.
 - Profiles bound the exposed surface, not the host permissions: `--allow-write` decides writes and each tool's annotations declare them.
+- `scopegrain_verify_run` may launch a local executable, but only one previously registered and explicitly approved in the verification store; it never uses a shell or interprets shell syntax.

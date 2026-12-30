@@ -94,7 +94,7 @@ Ver el [contrato del producto](docs/product-contract.md), el
 
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local
-  (`scopegrain view`, 19 vistas, ES/EN) y un servidor MCP de 60 tools
+  (`scopegrain view`, 19 vistas, ES/EN) y un servidor MCP de 79 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 <!-- /GENERATED:readme-visibility -->
 

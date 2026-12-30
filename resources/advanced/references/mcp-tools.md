@@ -1,11 +1,12 @@
 # Harness Tool Boundary
 
-MCP queries are bound to the selected project. The server registers 60
+MCP queries are bound to the selected project. The server registers 79
 `scopegrain_*` tools in four annotation classes:
 
-- **Read-only local (38)** - `readOnlyHint:true, openWorldHint:false`:
-  `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
-  `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
+- **Read-only local (43)** - `readOnlyHint:true, openWorldHint:false`:
+  `approval_get`, `approval_target`, `artifact_get`, `catalog_get`,
+  `catalog_list`, `check_action`, `checklist_get`, `checklist_list`,
+  `get_task`, `goal_list`, `goal_show`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
   `methodology_check`, `migration_get`,
   `metrics`, `note_get`, `note_list`, `note_search`, `note_links`,
@@ -13,7 +14,7 @@ MCP queries are bound to the selected project. The server registers 60
   `resource_search`, `session_get`, `skills_list`, `skills_search`,
   `skills_show`, `skills_status`, `specification_get`, `status`,
   `task_link_suggest`, `task_suggest`, `tools_discover`, `tools_list`,
-  `tools_show`, `workflow_packet`.
+  `tools_show`, `verify_list`, `workflow_packet`.
 - **Read-only with backend (6)** — `readOnlyHint:true` BUT
   `openWorldHint:true`: `context`, `session_resume`, `memory_get`,
   `memory_search`, `memory_recall`, `memory_context`. Read semantics, yet
@@ -26,19 +27,25 @@ MCP queries are bound to the selected project. The server registers 60
   engine's `memory_recall` pool, which is machine-global at `agent`/`team`
   and can surface other projects' memories — a documented opt-in, not a
   leak.
-- **Local write (14)** — `WRITE_LOCAL`: `next_task` (writes only when
-  `claimBy` is set — otherwise it is a read), `task_meta` (CAS metadata
+- **Local write (28)** - `WRITE_LOCAL`: `next_task` (writes only when
+  `claimBy` is set - otherwise it is a read), `task_meta` (CAS metadata
   patch), `task_transition` (task FSM CAS transition), `task_repair`
   (CAS repair of invalid stored evidence), `task_create`
-  (task record creation), `memory_add`, `note_create` (owned note under
+  (task record creation), `task_authorize`, `task_reassess`,
+  `task_link`, `task_unlink`, `memory_add`, `note_create` (owned note under
   the project memory paths; dry-run unless `apply:true`),
   `migration_create`,
   `migration_apply`, `goal_create`, `goal_update` (CAS patch of a goal's
   measurement fields, same core as `goal update`), `plan_update`
   (governance patch on a proven owned plan), `tools_register`
   (project tool registration; the sha256 is derived from the real entry
-  file, dry-run unless `apply:true`) and `tools_remove` (dry-run unless
-  `apply:true`). All bounded journaled or create-only mutations.
+  file, dry-run unless `apply:true`), `tools_remove` (dry-run unless
+  `apply:true`), `verify_add`, `verify_approve`, `verify_run` (executes
+  one explicitly approved literal-argv command, no shell),
+  `approval_create`, `approval_answer`, `specification_create`,
+  `design_create`, `outcome_create` (typed or `owned:true`),
+  `checklist_create` and `checklist_mark`. All bounded journaled or
+  create-only mutations; dry-run by default where the CLI previews.
 - **Discard write (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Discard semantics — a
   `discarded`/`cancelled` disposition or a `dropped` goal shelves work —
@@ -55,8 +62,14 @@ commits; an applied `CLOSE` archives the outcome to the progress log
 either the full `input` document (`task create --input` keys) or the
 flat field form; the two are mutually exclusive. Migration tools follow
 the same discipline: `migration_create` and `migration_apply` preview by
-default and only `apply:true` writes; approval answers remain CLI-only.
-Other mutations stay explicit through CLI apply operations.
+default and only `apply:true` writes. The real-flow parity tools cover the
+rest of the CLI gates over MCP: verification (`verify_list`, `verify_add`,
+`verify_approve`, `verify_run`), approvals (`approval_target`,
+`approval_create`, `approval_answer` including the policy-bounded batch
+form), typed/owned artifact creation (`specification_create`,
+`design_create`, `outcome_create`), task authorization/reassessment and
+links, reviewer checklists and `goal_show`. `verify_run` executes only an
+explicitly approved stored command via literal argv spawn, never a shell.
 
 Every tool result carries `structuredContent` beside the JSON text block
 (non-object payloads are enveloped as `{result: ...}`), and every tool
@@ -124,6 +137,11 @@ same set derived from the live descriptors.
 | `tools_discover` | read-only | Scan scripts/ and the scratch scripts dir for executable candidates: unregistered entries and registered entries whose hash changed (read-only) |
 | `tools_list` | read-only | List the project tools registry (name, purpose, entry, pinned sha256) |
 | `tools_show` | read-only | Show one registered project tool by id or name with its live entry hash status |
+| `approval_target` | read-only | Read-only target description (canonical digest and derived scope) for a task, plan or artifact |
+| `checklist_get` | read-only | Read one reviewer checklist by UUID |
+| `checklist_list` | read-only | List reviewer checklists and malformed entries, optionally filtered by task UUID |
+| `goal_show` | read-only | Derived rollup for one goal: linked tasks, counts, percent, plans and health |
+| `verify_list` | read-only | List stored verification commands (approved and unapproved) |
 | `workflow_packet` | read-only | Workflow packet for a catalog command |
 | `context` | backend | Session-start packet: instructions pointer, workspace identity, task distribution, ready work, recent progress, open goals, pending journal events, active task and memory rehydration |
 | `memory_context` | backend | Rehydrate one record: searches every projected `sg-formal-v1-*` namespace for journal events mentioning the record ID |
@@ -145,6 +163,20 @@ same set derived from the live descriptors.
 | `task_repair` | write | Clear invalid stored verification/review evidence with the same CAS repair the CLI `task repair` runs; dry-run unless `apply:true`; owned-store records fail closed (`OWNED_TASK_REPAIR_UNSUPPORTED`) |
 | `tools_register` | write | Register a project tool by entry file; the sha256 is derived from the real file. Dry-run unless `apply:true` |
 | `tools_remove` | write | Remove one registered project tool by id or name. Dry-run unless `apply:true` |
+| `approval_answer` | write | Answer one pending approval or a policy-bounded batch (dry-run by default) |
+| `approval_create` | write | Create a pending content-bound approval from a described target (dry-run by default) |
+| `checklist_create` | write | Create a reviewer checklist bound to a task (dry-run by default) |
+| `checklist_mark` | write | Set one checklist item verdict with CAS by revision (dry-run by default) |
+| `design_create` | write | Create a typed V2 design or an owned design record (dry-run by default) |
+| `outcome_create` | write | Create typed outcome evidence or an owned outcome record (dry-run by default) |
+| `specification_create` | write | Create a typed V2 specification or an owned specification record (dry-run by default) |
+| `task_authorize` | write | Authorize a missing methodology assessment with CAS (dry-run by default) |
+| `task_link` | write | Add a dependency or typed relation edge to a task, rejecting self-links (dry-run by default) |
+| `task_reassess` | write | Replace a light task's methodology assessment with CAS (dry-run by default) |
+| `task_unlink` | write | Remove a dependency or typed relation edge from a task (dry-run by default) |
+| `verify_add` | write | Register a literal-argv verification command (no shell syntax; dry-run by default) |
+| `verify_approve` | write | Approve a stored verification command and pin its resolved executable (dry-run by default) |
+| `verify_run` | write | Execute one explicitly approved verification command via literal argv spawn with timeout/asserts (no shell) |
 | `task_disposition` | discard | Set or clear a task disposition (deferred\|icebox\|future\|discarded\|cancelled; active clears) |
 | `goal_transition` | discard | Change a goal status across the Goals V2 lifecycle (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` beside the legacy `open`, `achieved`, `dropped`) |
 

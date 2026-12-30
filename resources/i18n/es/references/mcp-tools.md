@@ -1,11 +1,12 @@
 # Frontera de herramientas del harness
 
 Las consultas MCP están vinculadas al proyecto seleccionado. El servidor
-registra 60 herramientas `scopegrain_*` en cuatro clases de anotación:
+registra 79 herramientas `scopegrain_*` en cuatro clases de anotación:
 
-- **Solo lectura local (38)** - `readOnlyHint:true, openWorldHint:false`:
-  `approval_get`, `artifact_get`, `catalog_get`, `catalog_list`,
-  `check_action`, `get_task`, `goal_list`, `inspect`, `list_tasks`,
+- **Solo lectura local (43)** - `readOnlyHint:true, openWorldHint:false`:
+  `approval_get`, `approval_target`, `artifact_get`, `catalog_get`,
+  `catalog_list`, `check_action`, `checklist_get`, `checklist_list`,
+  `get_task`, `goal_list`, `goal_show`, `inspect`, `list_tasks`,
   `mcp_inventory`, `memory_proposals`, `memory_read`, `memory_status`,
   `methodology_check`, `migration_get`, `metrics`, `note_get`, `note_list`,
   `note_search`, `note_links`, `plan_get`, `plan_next`,
@@ -13,7 +14,7 @@ registra 60 herramientas `scopegrain_*` en cuatro clases de anotación:
   `resource_diagnose`, `resource_search`, `session_get`, `skills_list`,
   `skills_search`, `skills_show`, `skills_status`,
   `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
-  `tools_discover`, `tools_list`, `tools_show`,
+  `tools_discover`, `tools_list`, `tools_show`, `verify_list`,
   `workflow_packet`.
 - **Solo lectura con backend (6)** — `readOnlyHint:true` PERO
   `openWorldHint:true`: `context`, `session_resume`, `memory_get`,
@@ -28,11 +29,12 @@ registra 60 herramientas `scopegrain_*` en cuatro clases de anotación:
   pool `memory_recall` del engine, que es machine-global en
   `agent`/`team` y puede devolver memorias de otros proyectos — opt-in
   documentado, no una fuga.
-- **Escritura local (14)** — `WRITE_LOCAL`: `next_task` (solo escribe cuando
-  `claimBy` está fijado — si no, es una lectura), `task_meta` (parche de
+- **Escritura local (28)** - `WRITE_LOCAL`: `next_task` (solo escribe cuando
+  `claimBy` está fijado - si no, es una lectura), `task_meta` (parche de
   metadatos CAS), `task_transition` (transición CAS del FSM de tareas),
   `task_repair` (reparación CAS de evidencia almacenada inválida),
-  `task_create` (creación de registros de tarea), `memory_add`,
+  `task_create` (creación de registros de tarea), `task_authorize`,
+  `task_reassess`, `task_link`, `task_unlink`, `memory_add`,
   `note_create` (nota owned bajo las rutas de memoria del proyecto;
   dry-run salvo `apply:true`),
   `migration_create`, `migration_apply`, `goal_create`, `goal_update`
@@ -40,9 +42,14 @@ registra 60 herramientas `scopegrain_*` en cuatro clases de anotación:
   `goal update`), `plan_update`
   (parche de gobernanza sobre un plan owned probado), `tools_register`
   (registro de herramientas del proyecto; el sha256 se deriva del fichero
-  de entrada real, dry-run salvo `apply:true`) y `tools_remove` (dry-run
-  salvo `apply:true`). Todas son mutaciones acotadas registradas en
-  journal o escrituras create-only.
+  de entrada real, dry-run salvo `apply:true`), `tools_remove` (dry-run
+  salvo `apply:true`), `verify_add`, `verify_approve`, `verify_run`
+  (ejecuta un comando aprobado explícitamente con argv literal, sin shell),
+  `approval_create`, `approval_answer`, `specification_create`,
+  `design_create`, `outcome_create` (tipados o `owned:true`),
+  `checklist_create` y `checklist_mark`. Todas son mutaciones acotadas
+  registradas en journal o escrituras create-only; dry-run por defecto
+  donde el CLI previsualiza.
 - **Escritura de descarte (2)** — `WRITE_DISCARD`, `destructiveHint:true`:
   `task_disposition`, `goal_transition`. Semántica de descarte — una
   disposición `discarded`/`cancelled` o un goal `dropped` archiva trabajo —
@@ -61,8 +68,15 @@ el documento `input` completo (claves de `task create --input`) o la
 forma de campos planos; ambas son mutuamente excluyentes. Las
 herramientas de migración siguen la misma disciplina: `migration_create`
 y `migration_apply` previsualizan por defecto y solo `apply:true`
-escribe; las respuestas de aprobación permanecen solo en CLI. Otras
-mutaciones permanecen explícitas a través de operaciones CLI de apply.
+escribe. Las herramientas de paridad de flujo real cubren el resto de
+gates del CLI por MCP: verificación (`verify_list`, `verify_add`,
+`verify_approve`, `verify_run`), aprobaciones (`approval_target`,
+`approval_create`, `approval_answer` incluida la forma batch acotada por
+política), creación tipada/owned de artefactos (`specification_create`,
+`design_create`, `outcome_create`), autorización/reevaluación y enlaces
+de tareas, checklists de revisor y `goal_show`. `verify_run` ejecuta solo
+un comando aprobado explícitamente mediante spawn de argv literal, nunca
+una shell.
 
 Cada resultado de herramienta lleva `structuredContent` junto al bloque
 de texto JSON (los payloads no-objeto se envuelven como `{result: ...}`),
@@ -132,6 +146,11 @@ mismo conjunto derivado de los descriptores vivos.
 | `tools_discover` | read-only | Escanea scripts/ y el dir de scripts del scratch en busca de candidatos ejecutables: entradas no registradas y registradas cuyo hash cambió (solo lectura) |
 | `tools_list` | read-only | Lista el registro de herramientas del proyecto (nombre, propósito, entrada, sha256 fijado) |
 | `tools_show` | read-only | Muestra una herramienta registrada por id o nombre con el estado vivo del hash de su entrada |
+| `approval_target` | read-only | Descripción read-only del objetivo (digest canónico y alcance derivado) para una tarea, plan o artefacto |
+| `checklist_get` | read-only | Lee una checklist de revisor por UUID |
+| `checklist_list` | read-only | Lista checklists de revisor y entradas malformadas, opcionalmente filtradas por UUID de tarea |
+| `goal_show` | read-only | Rollup derivado de un goal: tareas vinculadas, conteos, porcentaje, planes y salud |
+| `verify_list` | read-only | Lista los comandos de verificación almacenados (aprobados y no aprobados) |
 | `workflow_packet` | read-only | Paquete de workflow para un comando del catálogo |
 | `context` | backend | Paquete de arranque de sesión: puntero a instrucciones, identidad del workspace, distribución de tareas, trabajo listo, progreso reciente, goals abiertos, eventos de journal pendientes, tarea activa y rehidratación de memoria |
 | `memory_context` | backend | Rehidrata un registro: busca en todos los namespaces proyectados `sg-formal-v1-*` eventos de journal que mencionen el ID |
@@ -153,6 +172,20 @@ mismo conjunto derivado de los descriptores vivos.
 | `task_repair` | write | Limpia evidencia almacenada inválida de `verification`/`review` con la misma reparación CAS que el CLI `task repair`; dry-run salvo `apply:true`; los registros owned fallan cerrado (`OWNED_TASK_REPAIR_UNSUPPORTED`) |
 | `tools_register` | write | Registra una herramienta del proyecto por fichero de entrada; el sha256 se deriva del fichero real. Dry-run salvo `apply:true` |
 | `tools_remove` | write | Elimina una herramienta registrada por id o nombre. Dry-run salvo `apply:true` |
+| `approval_answer` | write | Responde una aprobación pendiente o un lote acotado por política (dry-run por defecto) |
+| `approval_create` | write | Crea una aprobación pendiente ligada a contenido desde un objetivo descrito (dry-run por defecto) |
+| `checklist_create` | write | Crea una checklist de revisor ligada a una tarea (dry-run por defecto) |
+| `checklist_mark` | write | Fija el veredicto de un ítem de checklist con CAS por revisión (dry-run por defecto) |
+| `design_create` | write | Crea un diseño V2 tipado o un registro de diseño owned (dry-run por defecto) |
+| `outcome_create` | write | Crea evidencia de outcome tipada o un registro de outcome owned (dry-run por defecto) |
+| `specification_create` | write | Crea una especificación V2 tipada o un registro de especificación owned (dry-run por defecto) |
+| `task_authorize` | write | Autoriza una evaluación metodológica missing con CAS (dry-run por defecto) |
+| `task_link` | write | Añade una dependencia o relación tipada a una tarea, rechazando autoenlaces (dry-run por defecto) |
+| `task_reassess` | write | Reemplaza la evaluación metodológica de una tarea ligera con CAS (dry-run por defecto) |
+| `task_unlink` | write | Retira una dependencia o relación tipada de una tarea (dry-run por defecto) |
+| `verify_add` | write | Registra un comando de verificación con argv literal (sin sintaxis de shell; dry-run por defecto) |
+| `verify_approve` | write | Aprueba un comando de verificación almacenado y fija el ejecutable resuelto (dry-run por defecto) |
+| `verify_run` | write | Ejecuta un comando aprobado explícitamente con spawn de argv literal, timeout y asserts (sin shell) |
 | `task_disposition` | discard | Fija o limpia la disposición de una tarea (deferred\|icebox\|future\|discarded\|cancelled; active la limpia) |
 | `goal_transition` | discard | Cambia el estado de un goal por el ciclo de vida Goals V2 (`proposed`, `active`, `at-risk`, `verifying`, `stalled`, `abandoned` junto a los legacy `open`, `achieved`, `dropped`) |
 

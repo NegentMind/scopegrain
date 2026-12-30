@@ -19,6 +19,7 @@ import { getTask } from './tasks.mjs';
 import { isCanonicalTime } from './artifacts.mjs';
 
 const ITEM_STATUSES = new Set(['pending', 'pass', 'fail', 'na']);
+export const MAX_CHECKLIST_ITEMS = 999;
 const CHK_RE = /^CHK[0-9]{3}$/;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -144,6 +145,10 @@ export function prepareChecklist(ctx, input) {
   if (!Array.isArray(input.items) || input.items.length === 0) {
     throw err('INVALID_VALUE', 'checklist requires at least one item');
   }
+  if (input.items.length > MAX_CHECKLIST_ITEMS) {
+    throw err('INVALID_VALUE',
+      `checklist supports at most ${MAX_CHECKLIST_ITEMS} items (CHK###)`);
+  }
   const at = new Date().toISOString();
   const record = validateChecklist({
     schemaVersion: 1,
@@ -206,6 +211,27 @@ function syncDir(dirAbs) {
   }
 }
 
+// Shared read-only validation for marking one item: dry-run previews and
+// the locked apply path evaluate status, note, revision and item presence
+// through this exact function, so a preview can never advertise a mark the
+// apply path refuses.
+export function validateChecklistMark(checklist, chkId,
+    { status, note, expectedRevision }) {
+  if (expectedRevision !== undefined && expectedRevision !== checklist.revision) {
+    throw err('REVISION_MISMATCH',
+      `checklist revision ${checklist.revision}, expected ${expectedRevision}`);
+  }
+  const item = checklist.items.find((i) => i.id === chkId);
+  if (!item) throw err('NOT_FOUND', `no item ${chkId} in checklist ${checklist.id}`);
+  if (!ITEM_STATUSES.has(status)) {
+    throw err('INVALID_VALUE', `status must be one of ${[...ITEM_STATUSES]}`);
+  }
+  if (note !== undefined && typeof note !== 'string') {
+    throw err('INVALID_VALUE', 'note must be a string');
+  }
+  return item;
+}
+
 // CAS update under a verified per-file lock: expectedRevision guards the
 // rewrite; reviewer-owned means a human marks items, the harness only
 // enforces shape and atomicity. The lock serializes concurrent reviewers
@@ -232,15 +258,8 @@ export function markChecklistItem(ctx, id, chkId,
   let tmpOwned = false;
   try {
     const c = getChecklist(ctx, id);
-    if (expectedRevision !== undefined && expectedRevision !== c.revision) {
-      throw err('REVISION_MISMATCH',
-        `checklist revision ${c.revision}, expected ${expectedRevision}`);
-    }
-    const item = c.items.find((i) => i.id === chkId);
-    if (!item) throw err('NOT_FOUND', `no item ${chkId} in checklist ${id}`);
-    if (!ITEM_STATUSES.has(status)) {
-      throw err('INVALID_VALUE', `status must be one of ${[...ITEM_STATUSES]}`);
-    }
+    const item = validateChecklistMark(c, chkId,
+      { status, note, expectedRevision });
     item.status = status;
     if (note !== undefined) item.note = note;
     c.revision += 1;

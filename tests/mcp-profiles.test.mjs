@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// MCP tool profiles (task 752): 'full' advertises all 60 tools (default —
+// MCP tool profiles (task 752): 'full' advertises all 79 tools (default —
 // installed clients unchanged); 'core' advertises only the justified
 // daily lifecycle subset. Selection: explicit profile / --tools flag >
 // SCOPEGRAIN_MCP_TOOLS env > 'full'. SDK/zod are hard dependencies.
@@ -46,6 +46,25 @@ const EXPECTED_FULL = [
   'scopegrain_tools_register', 'scopegrain_tools_remove',
   'scopegrain_tools_discover',
   'scopegrain_metrics', 'scopegrain_mcp_inventory',
+  'scopegrain_verify_list',
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
+  'scopegrain_approval_target',
+  'scopegrain_approval_create',
+  'scopegrain_approval_answer',
+  'scopegrain_specification_create',
+  'scopegrain_design_create',
+  'scopegrain_outcome_create',
+  'scopegrain_task_authorize',
+  'scopegrain_task_reassess',
+  'scopegrain_task_link',
+  'scopegrain_task_unlink',
+  'scopegrain_checklist_create',
+  'scopegrain_checklist_get',
+  'scopegrain_checklist_list',
+  'scopegrain_checklist_mark',
+  'scopegrain_goal_show',
 ];
 
 // The daily subset, pinned independently of the exported constant so a
@@ -119,7 +138,7 @@ test('core profile: exactly the daily subset, no non-core tool advertised', asyn
         `${name} must not be advertised in core`);
     }
     const full = createMCPTools(ctx, z, { profile: 'full' });
-    assert.equal(full.length, 60);
+    assert.equal(full.length, 79);
     assert.deepEqual(sorted(full.map((t) => t.name)), sorted(EXPECTED_FULL));
     // Omitted profile = documented default: full.
     const dflt = createMCPTools(ctx, z);
@@ -172,7 +191,7 @@ async function listOverTransport(created, clientName) {
   }
 }
 
-test('server default is full (documented): wrong-env-free start advertises 60', async () => {
+test('server default is full (documented): wrong-env-free start advertises 79', async () => {
   const { createMCPServer } = await import('../src/mcp/server.mjs');
   const dir = makeTempDir('mcp-profile-default');
   let server;
@@ -186,7 +205,7 @@ test('server default is full (documented): wrong-env-free start advertises 60', 
       assert.equal(created.profile, 'full');
       const linked = await listOverTransport(created, 'profile-default');
       client = linked.client;
-      assert.equal(linked.names.length, 60);
+      assert.equal(linked.names.length, 79);
       assert.deepEqual(sorted(linked.names), sorted(EXPECTED_FULL));
     });
   } finally {

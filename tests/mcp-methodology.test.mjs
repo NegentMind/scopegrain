@@ -58,7 +58,42 @@ const SKILLS_MANIFEST_NAMES = [
   'scopegrain_skills_status', 'scopegrain_skills_list',
   'scopegrain_skills_show', 'scopegrain_skills_search',
 ];
+const FLOW_NAMES = [
+  'scopegrain_verify_list',
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
+  'scopegrain_approval_target',
+  'scopegrain_approval_create',
+  'scopegrain_approval_answer',
+  'scopegrain_specification_create',
+  'scopegrain_design_create',
+  'scopegrain_outcome_create',
+  'scopegrain_task_authorize',
+  'scopegrain_task_reassess',
+  'scopegrain_task_link',
+  'scopegrain_task_unlink',
+  'scopegrain_checklist_create',
+  'scopegrain_checklist_get',
+  'scopegrain_checklist_list',
+  'scopegrain_checklist_mark',
+  'scopegrain_goal_show',
+];
 const WRITE_TOOLS = new Set([
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
+  'scopegrain_approval_create',
+  'scopegrain_approval_answer',
+  'scopegrain_specification_create',
+  'scopegrain_design_create',
+  'scopegrain_outcome_create',
+  'scopegrain_task_authorize',
+  'scopegrain_task_reassess',
+  'scopegrain_task_link',
+  'scopegrain_task_unlink',
+  'scopegrain_checklist_create',
+  'scopegrain_checklist_mark',
   'scopegrain_next_task', 'scopegrain_task_meta',
   'scopegrain_task_disposition', 'scopegrain_task_transition',
   'scopegrain_task_repair',
@@ -127,13 +162,13 @@ async function withWire(f, body) {
 }
 function namesContract(tools) {
   const ALL = [...OLD_NAMES, ...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES,
-    ...TOOLS_REGISTRY_NAMES, ...SKILLS_MANIFEST_NAMES];
-  assert.equal(tools.length, 60);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 60);
+    ...TOOLS_REGISTRY_NAMES, ...SKILLS_MANIFEST_NAMES, ...FLOW_NAMES];
+  assert.equal(tools.length, 79);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 79);
   assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL].sort());
   assert.deepEqual(tools.filter((t) => !OLD_NAMES.includes(t.name)).map((t) => t.name).sort(),
     [...NEW_NAMES, ...W2_NAMES, ...NOTE_NAMES, ...TOOLS_REGISTRY_NAMES,
-      ...SKILLS_MANIFEST_NAMES].sort());
+      ...SKILLS_MANIFEST_NAMES, ...FLOW_NAMES].sort());
   const DISCARD_TOOLS = new Set([
     'scopegrain_task_disposition', 'scopegrain_goal_transition',
   ]);
@@ -171,7 +206,7 @@ test('server import remains lazy and cannot implicitly start stdio', async () =>
   assert.equal(typeof mod.startMCPServer, 'function');
 });
 
-test('descriptors are exactly 60, additions carry lead-authored literal metadata', async () => {
+test('descriptors are exactly 79, additions carry lead-authored literal metadata', async () => {
   const f = formalFixture();
   try {
     const tools = await descriptors(f);

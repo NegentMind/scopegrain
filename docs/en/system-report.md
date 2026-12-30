@@ -80,7 +80,7 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.2.1`)
+The active manifest inventory (`resources/manifest.json` v`0.2.2`)
 contains **507 entries**:
 
 | Type | Count |
@@ -256,34 +256,40 @@ See [onboarding](onboarding.md) and [workflows](workflows.md).
 ## 11. Optional MCP
 
 <!-- GENERATED:mcp-inventory -->
-The MCP server offers **60 tools**, strictly bound to the project and configuration selected
-at startup: **38 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
-`scopegrain_artifact_get`, `scopegrain_catalog_get`, `scopegrain_catalog_list`,
-`scopegrain_check_action`, `scopegrain_get_task`, `scopegrain_goal_list`,
-`scopegrain_inspect`, `scopegrain_list_tasks`, `scopegrain_mcp_inventory`,
-`scopegrain_memory_proposals`, `scopegrain_memory_read`, `scopegrain_memory_status`,
-`scopegrain_methodology_check`, `scopegrain_metrics`, `scopegrain_migration_get`,
-`scopegrain_note_get`, `scopegrain_note_links`, `scopegrain_note_list`,
-`scopegrain_note_search`, `scopegrain_plan_get`, `scopegrain_plan_next`,
-`scopegrain_plan_preview`, `scopegrain_resource_diagnose`, `scopegrain_resource_search`,
-`scopegrain_session_get`, `scopegrain_skills_list`, `scopegrain_skills_search`,
-`scopegrain_skills_show`, `scopegrain_skills_status`, `scopegrain_specification_get`,
-`scopegrain_status`, `scopegrain_task_link_suggest`, `scopegrain_task_suggest`,
-`scopegrain_tools_discover`, `scopegrain_tools_list`, `scopegrain_tools_show`,
-`scopegrain_workflow_packet`), **14 writing local state** under the same CAS/lock discipline
-as the CLI (`WRITE_LOCAL`: `scopegrain_goal_create`, `scopegrain_goal_update`,
-`scopegrain_memory_add`, `scopegrain_migration_apply`, `scopegrain_migration_create`,
-`scopegrain_next_task`, `scopegrain_note_create`, `scopegrain_plan_update`,
-`scopegrain_task_create`, `scopegrain_task_meta`, `scopegrain_task_repair`,
-`scopegrain_task_transition`, `scopegrain_tools_register`, `scopegrain_tools_remove`), **2
-discard tools** (`WRITE_DISCARD`: `scopegrain_goal_transition`,
-`scopegrain_task_disposition`; both carry `destructiveHint: true` because of their discard
-semantics), and **6 backend reads** (`READ_BACKEND`: `scopegrain_context`,
-`scopegrain_memory_context`, `scopegrain_memory_get`, `scopegrain_memory_recall`,
-`scopegrain_memory_search`, `scopegrain_session_resume`) that spawn the enrolled
-`vantadb-server` binary and carry `openWorldHint: true`. `scopegrain_next_task` accepts
-`claimBy`; `scopegrain_task_suggest` is a declarative skill suggestion from task metadata
-and never writes `task.skills`.
+The MCP server offers **79 tools**, strictly bound to the project and configuration selected
+at startup: **43 local read-only** (`READ_ONLY`: `scopegrain_approval_get`,
+`scopegrain_approval_target`, `scopegrain_artifact_get`, `scopegrain_catalog_get`,
+`scopegrain_catalog_list`, `scopegrain_check_action`, `scopegrain_checklist_get`,
+`scopegrain_checklist_list`, `scopegrain_get_task`, `scopegrain_goal_list`,
+`scopegrain_goal_show`, `scopegrain_inspect`, `scopegrain_list_tasks`,
+`scopegrain_mcp_inventory`, `scopegrain_memory_proposals`, `scopegrain_memory_read`,
+`scopegrain_memory_status`, `scopegrain_methodology_check`, `scopegrain_metrics`,
+`scopegrain_migration_get`, `scopegrain_note_get`, `scopegrain_note_links`,
+`scopegrain_note_list`, `scopegrain_note_search`, `scopegrain_plan_get`,
+`scopegrain_plan_next`, `scopegrain_plan_preview`, `scopegrain_resource_diagnose`,
+`scopegrain_resource_search`, `scopegrain_session_get`, `scopegrain_skills_list`,
+`scopegrain_skills_search`, `scopegrain_skills_show`, `scopegrain_skills_status`,
+`scopegrain_specification_get`, `scopegrain_status`, `scopegrain_task_link_suggest`,
+`scopegrain_task_suggest`, `scopegrain_tools_discover`, `scopegrain_tools_list`,
+`scopegrain_tools_show`, `scopegrain_verify_list`, `scopegrain_workflow_packet`), **28
+writing local state** under the same CAS/lock discipline as the CLI (`WRITE_LOCAL`:
+`scopegrain_approval_answer`, `scopegrain_approval_create`, `scopegrain_checklist_create`,
+`scopegrain_checklist_mark`, `scopegrain_design_create`, `scopegrain_goal_create`,
+`scopegrain_goal_update`, `scopegrain_memory_add`, `scopegrain_migration_apply`,
+`scopegrain_migration_create`, `scopegrain_next_task`, `scopegrain_note_create`,
+`scopegrain_outcome_create`, `scopegrain_plan_update`, `scopegrain_specification_create`,
+`scopegrain_task_authorize`, `scopegrain_task_create`, `scopegrain_task_link`,
+`scopegrain_task_meta`, `scopegrain_task_reassess`, `scopegrain_task_repair`,
+`scopegrain_task_transition`, `scopegrain_task_unlink`, `scopegrain_tools_register`,
+`scopegrain_tools_remove`, `scopegrain_verify_add`, `scopegrain_verify_approve`,
+`scopegrain_verify_run`), **2 discard tools** (`WRITE_DISCARD`:
+`scopegrain_goal_transition`, `scopegrain_task_disposition`; both carry
+`destructiveHint: true` because of their discard semantics), and **6 backend reads**
+(`READ_BACKEND`: `scopegrain_context`, `scopegrain_memory_context`, `scopegrain_memory_get`,
+`scopegrain_memory_recall`, `scopegrain_memory_search`, `scopegrain_session_resume`) that
+spawn the enrolled `vantadb-server` binary and carry `openWorldHint: true`.
+`scopegrain_next_task` accepts `claimBy`; `scopegrain_task_suggest` is a declarative skill
+suggestion from task metadata and never writes `task.skills`.
 <!-- /GENERATED:mcp-inventory -->
 
 The optional transport is stdio. SDK loading is lazy; the declared

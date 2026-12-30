@@ -946,9 +946,10 @@ session resume UUID [--no-vantadb] [--timeout MS]
   and invalidated by any `structure scan|refresh`.
 - The MCP tool `scopegrain_session_resume` applies the same
   record-level rehydration. The MCP surface is mostly read-only
-  (44 of 60 tools); its 16 local write tools mutate only project
-  records, dry-run by default with explicit `--apply`, and never
-  run shell (see capability map).
+  (49 of 79 tools); its 30 local write tools mutate only project
+  records, dry-run by default with explicit `--apply`; only
+  `scopegrain_verify_run` launches a previously approved local
+  executable via literal argv, without a shell (see capability map).
 
 ## Operational memory, goals and metrics
 

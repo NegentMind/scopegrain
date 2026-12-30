@@ -4,7 +4,7 @@
 <!-- GENERATED:reference-state -->
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
 state: `develop` branch, `scopegrain@0.2.1`, catalog `507` entries (`manifest.json`
-v`0.2.1`, physically organized into the `core`, `advanced` and `experimental` tiers); the
+v`0.2.2`, physically organized into the `core`, `advanced` and `experimental` tiers); the
 current test-suite figure is recorded in [verification](verification.md) (it changes with
 every run).
 <!-- /GENERATED:reference-state -->
@@ -25,7 +25,7 @@ every run).
 | Surface | Inventory | Access |
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 205 registered subcommands across 50 dispatcher families, lazy per-command imports | Human and agent |
-| MCP `src/mcp/server.mjs` | 60 `scopegrain_*` tools: 38 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 16 writers (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
+| MCP `src/mcp/server.mjs` | 79 `scopegrain_*` tools: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 30 writers (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
 | Local API `src/api/server.mjs` | 46 routes `/api/*` served over GET | Loopback-only; read-only by default — 4 endpoints admit PUT only with the `--allow-write`, `--allow-config-write`, `--allow-data-write` or `--allow-global-config-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 19 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |
 | Catalog `resources/manifest.json` | 507 entries + 37 aliases | Projectable into the project |
@@ -204,18 +204,19 @@ The tables above list verbs, not their write contract. How to read them
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->60<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->79<!-- /GENERATED:mcp-total-heading --> `scopegrain_*` tools
 
-### Local read-only (<!-- GENERATED:mcp-readonly-count -->38<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Local read-only (<!-- GENERATED:mcp-readonly-count -->43<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
-`approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
-`goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
+`approval_get`, `approval_target`, `artifact_get`, `catalog_get`, `catalog_list`,
+`check_action`, `checklist_get`, `checklist_list`, `get_task`, `goal_list`, `goal_show`,
+`inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
 `memory_status`, `methodology_check`, `metrics`, `migration_get`, `note_get`, `note_links`,
 `note_list`, `note_search`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
 `resource_search`, `session_get`, `skills_list`, `skills_search`, `skills_show`,
 `skills_status`, `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
-`tools_discover`, `tools_list`, `tools_show`, `workflow_packet`
+`tools_discover`, `tools_list`, `tools_show`, `verify_list`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Backend read-only (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
@@ -228,7 +229,7 @@ binary and sends data to the configured memory backend:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Local write (<!-- GENERATED:mcp-write-count -->16<!-- /GENERATED:mcp-write-count -->)
+### Local write (<!-- GENERATED:mcp-write-count -->30<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutation | Annotation |
 |---|---|---|
@@ -236,6 +237,7 @@ binary and sends data to the configured memory backend:
 | `scopegrain_task_meta` | Applies a controlled metadata patch with revision CAS | `WRITE_LOCAL` |
 | `scopegrain_memory_add` | Appends to a `lessons\|outcomes\|progress` worklog | `WRITE_LOCAL` |
 | `scopegrain_goal_create` | Creates a goal | `WRITE_LOCAL` |
+| `scopegrain_note_create` | Creates an owned free-text note under the project memory paths (dry-run by default; `apply: true` writes) | `WRITE_LOCAL` |
 | `scopegrain_goal_update` | Updates `metrics`/`successMetrics`/`guardrails` of an existing goal with revision CAS; id, title and status never change | `WRITE_LOCAL` |
 | `scopegrain_task_transition` | Task FSM transition with `--apply` (dry-run when omitted) | `WRITE_LOCAL` |
 | `scopegrain_task_repair` | Repairs invalid stored evidence (`verification`/`review`) on a wedged task, with the same CAS semantics as `task repair` (dry-run by default; `apply: true` persists; owned records fail closed with `OWNED_TASK_REPAIR_UNSUPPORTED`) | `WRITE_LOCAL` |
@@ -247,6 +249,20 @@ binary and sends data to the configured memory backend:
 | `scopegrain_plan_update` | Governance patch on a proven owned plan: resolves or declares owner-decision blockings and/or sets the `closeContract` (dry-run by default; `apply: true` commits with CAS) | `WRITE_LOCAL` |
 | `scopegrain_tools_register` | Registers a project tool: the `sha256` is derived from the real entry file (dry-run by default; `apply: true` writes the atomic registry) | `WRITE_LOCAL` |
 | `scopegrain_tools_remove` | Removes a registered tool by id or name (dry-run by default; `apply: true` writes the atomic registry) | `WRITE_LOCAL` |
+| `scopegrain_verify_add` | Registers a literal-argv verification command (no shell syntax; project-relative cwd; dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_verify_approve` | Explicitly approves a stored command and pins the resolved executable (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_verify_run` | Executes one approved command via literal argv spawn with timeout and output assertions (no shell) | `WRITE_LOCAL` |
+| `scopegrain_approval_create` | Creates a pending content-bound approval for a described target (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_approval_answer` | Answers one approval or a batch covered by `policy/auto-approve.json` (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_specification_create` | Creates a typed V2 specification or, with `owned: true`, an owned record with proven ownership | `WRITE_LOCAL` |
+| `scopegrain_design_create` | Creates a V2 design bound to a spec or, with `owned: true`, an owned record | `WRITE_LOCAL` |
+| `scopegrain_outcome_create` | Creates outcome evidence for a formal REVIEW task or, with `owned: true`, an owned record | `WRITE_LOCAL` |
+| `scopegrain_task_authorize` | Authorizes a `missing` methodology assessment with CAS (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_task_reassess` | Replaces a light task's methodology assessment with CAS (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_task_link` | Adds a dependency or typed relation edge to a task, rejecting self-links (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_task_unlink` | Removes a dependency or typed relation edge from a task (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_checklist_create` | Creates a reviewer checklist bound to a task (dry-run by default) | `WRITE_LOCAL` |
+| `scopegrain_checklist_mark` | Sets one checklist item verdict with CAS by revision (dry-run by default) | `WRITE_LOCAL` |
 
 See `resources/advanced/references/mcp-tools.md` for the canonical per-tool
 classification.
@@ -358,7 +374,7 @@ The manifest's canonical entries are physically organized by tier: `core/` = 109
 `advanced/` = 394 and `experimental/` = 4 catalog resources; `resources/i18n/` holds
 translations outside that count. Inventory by kind: 316 skills · 26 rules · 21 commands · 82
 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entries** + 37 aliases.
-`manifest.json` v`0.2.1` is the catalog with SHA snapshots (`catalog check` verifies drift;
+`manifest.json` v`0.2.2` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via `init`/`update`, opt-in versioning
 per category. Required profile keys are `skills`/`rules`/`references`; `mcps` is optional
 (per-profile MCP descriptor gating — `core` declares `mcp/scopegrain`, supplementing every

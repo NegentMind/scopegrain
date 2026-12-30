@@ -126,6 +126,19 @@ test('http transport disables write tools without the opt-in', async () => {
   });
 });
 
+test('http transport disables verify_run without the allow-write opt-in', async () => {
+  await withHttpServer({}, async (port) => {
+    const res = await post(port, `127.0.0.1:${port}`,
+      toolCall('scopegrain_verify_run', { id: `vc${'0'.repeat(12)}` }));
+    assert.equal(res.status, 200);
+    const parsed = JSON.parse(res.body);
+    assert.equal(parsed.result.isError, true);
+    const payload = JSON.parse(parsed.result.content[0].text);
+    assert.equal(payload.code, 'WRITE_DISABLED');
+    assert.match(payload.message, /allow-write/);
+  });
+});
+
 test('http transport accepts write tools with the allow-write opt-in', async () => {
   await withHttpServer({ allowWrite: true }, async (port, ctx) => {
     const res = await post(port, `127.0.0.1:${port}`,

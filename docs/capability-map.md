@@ -3,7 +3,7 @@
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.2.1`, catálogo `507` entradas (`manifest.json`
-v`0.2.1`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+v`0.2.2`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -20,7 +20,7 @@ ejecución).
 | Superficie | Inventario | Acceso |
 |---|---|---|
 | CLI `bin/scopegrain.mjs` | 205 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 60 tools `scopegrain_*`: 38 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 16 de escritura (14 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| MCP `src/mcp/server.mjs` | 79 tools `scopegrain_*`: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 30 de escritura (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
 | API local `src/api/server.mjs` | 46 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 4 endpoints admiten PUT solo con el opt-in `--allow-write`, `--allow-config-write`, `--allow-data-write` o `--allow-global-config-write` |
 | Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |
 | Catálogo `resources/manifest.json` | 507 entradas + 37 aliases | Proyectable al proyecto |
@@ -203,18 +203,19 @@ leerlas (`src/cli/surface.mjs`, [cli-reference](cli-reference.md)):
 
 ---
 
-## 3. MCP — <!-- GENERATED:mcp-total-heading -->60<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
+## 3. MCP — <!-- GENERATED:mcp-total-heading -->79<!-- /GENERATED:mcp-total-heading --> tools `scopegrain_*`
 
-### Read-only locales (<!-- GENERATED:mcp-readonly-count -->38<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
+### Read-only locales (<!-- GENERATED:mcp-readonly-count -->43<!-- /GENERATED:mcp-readonly-count -->) — `readOnlyHint`, `openWorldHint:false`
 
 <!-- GENERATED:mcp-readonly-list -->
-`approval_get`, `artifact_get`, `catalog_get`, `catalog_list`, `check_action`, `get_task`,
-`goal_list`, `inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
+`approval_get`, `approval_target`, `artifact_get`, `catalog_get`, `catalog_list`,
+`check_action`, `checklist_get`, `checklist_list`, `get_task`, `goal_list`, `goal_show`,
+`inspect`, `list_tasks`, `mcp_inventory`, `memory_proposals`, `memory_read`,
 `memory_status`, `methodology_check`, `metrics`, `migration_get`, `note_get`, `note_links`,
 `note_list`, `note_search`, `plan_get`, `plan_next`, `plan_preview`, `resource_diagnose`,
 `resource_search`, `session_get`, `skills_list`, `skills_search`, `skills_show`,
 `skills_status`, `specification_get`, `status`, `task_link_suggest`, `task_suggest`,
-`tools_discover`, `tools_list`, `tools_show`, `workflow_packet`
+`tools_discover`, `tools_list`, `tools_show`, `verify_list`, `workflow_packet`
 <!-- /GENERATED:mcp-readonly-list -->
 
 ### Read-only con backend (<!-- GENERATED:mcp-backend-count -->6<!-- /GENERATED:mcp-backend-count -->) — `readOnlyHint` + `openWorldHint:true`
@@ -227,7 +228,7 @@ enrolado y envía datos al backend de memoria configurado:
 `session_resume`
 <!-- /GENERATED:mcp-backend-list -->
 
-### Escritura local (<!-- GENERATED:mcp-write-count -->16<!-- /GENERATED:mcp-write-count -->)
+### Escritura local (<!-- GENERATED:mcp-write-count -->30<!-- /GENERATED:mcp-write-count -->)
 
 | Tool | Mutación | Anotación |
 |---|---|---|
@@ -235,6 +236,7 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_task_meta` | Aplica un patch controlado de metadatos con CAS de revisión | `WRITE_LOCAL` |
 | `scopegrain_memory_add` | Append a un worklog `lessons\|outcomes\|progress` | `WRITE_LOCAL` |
 | `scopegrain_goal_create` | Crea un goal | `WRITE_LOCAL` |
+| `scopegrain_note_create` | Crea una nota libre owned bajo las rutas de memoria del proyecto (dry-run por defecto; `apply: true` escribe) | `WRITE_LOCAL` |
 | `scopegrain_goal_update` | Actualiza `metrics`/`successMetrics`/`guardrails` de un goal existente con CAS por revisión; id, título y estado no cambian | `WRITE_LOCAL` |
 | `scopegrain_task_transition` | Transición FSM de tarea con `--apply` (dry-run si se omite) | `WRITE_LOCAL` |
 | `scopegrain_task_repair` | Repara evidencia almacenada inválida (`verification`/`review`) sobre una tarea atascada, con la misma semántica CAS que `task repair` (dry-run por defecto; `apply: true` persiste; los registros owned fallan cerrado con `OWNED_TASK_REPAIR_UNSUPPORTED`) | `WRITE_LOCAL` |
@@ -246,6 +248,20 @@ enrolado y envía datos al backend de memoria configurado:
 | `scopegrain_plan_update` | Parche de gobernanza sobre un plan owned probado: resuelve o declara blockings owner-decision y/o fija el `closeContract` (dry-run por defecto; `apply: true` commitea con CAS) | `WRITE_LOCAL` |
 | `scopegrain_tools_register` | Registra una herramienta del proyecto: el `sha256` se deriva del fichero de entrada real (dry-run por defecto; `apply: true` escribe el registro atómico) | `WRITE_LOCAL` |
 | `scopegrain_tools_remove` | Elimina una herramienta registrada por id o nombre (dry-run por defecto; `apply: true` escribe el registro atómico) | `WRITE_LOCAL` |
+| `scopegrain_verify_add` | Registra un comando de verificación con argv literal (sin sintaxis de shell; cwd relativo al proyecto; dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_verify_approve` | Aprueba explícitamente un comando registrado y fija el ejecutable resuelto (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_verify_run` | Ejecuta un único comando aprobado con spawn de argv literal, timeout y asserts de salida (sin shell) | `WRITE_LOCAL` |
+| `scopegrain_approval_create` | Crea una aprobación pendiente ligada al contenido de un target descrito (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_approval_answer` | Responde una aprobación individual o lote cubierto por `policy/auto-approve.json` (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_specification_create` | Crea una especificación V2 tipada o, con `owned: true`, un registro owned con ownership probado | `WRITE_LOCAL` |
+| `scopegrain_design_create` | Crea un diseño V2 ligado a una spec o, con `owned: true`, un registro owned | `WRITE_LOCAL` |
+| `scopegrain_outcome_create` | Crea evidencia de outcome para una tarea formal en REVIEW o, con `owned: true`, un registro owned | `WRITE_LOCAL` |
+| `scopegrain_task_authorize` | Autoriza una evaluación metodológica en estado `missing` con CAS (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_task_reassess` | Reemplaza la evaluación metodológica de una tarea ligera con CAS (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_task_link` | Añade una dependencia o relación tipada a una tarea, rechazando autoenlaces (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_task_unlink` | Retira una dependencia o relación tipada de una tarea (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_checklist_create` | Crea una checklist de revisor ligada a una tarea (dry-run por defecto) | `WRITE_LOCAL` |
+| `scopegrain_checklist_mark` | Fija el veredicto de un ítem de checklist con CAS por revisión (dry-run por defecto) | `WRITE_LOCAL` |
 
 Ver `resources/advanced/references/mcp-tools.md` para la clasificación canónica por tool.
 
@@ -352,7 +368,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers: `core/
 `advanced/` = 394 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
 traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 26 rules · 21 commands ·
 82 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entradas** + 37 aliases.
-`manifest.json` v`0.2.1` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`manifest.json` v`0.2.2` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que
