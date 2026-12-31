@@ -141,6 +141,14 @@ getters de artefactos/specs/sessions/tools...). El `.opencode/opencode.json`
 generado por `host activate`/`init` todavia no emite `--tools core`; la
 adicion es manual tras la activacion.
 
+Medicion 2026-12-31 en OpenCode Code Mode: `full` y `core` exponen el mismo
+prompt de sistema (el `tools/list` no llega al modelo), asi que `core` no
+ahorra tokens de sesion y anade pasos de descubrimiento
+(`scopegrain_find_tool`) para tools fuera del subconjunto diario. La
+recomendacion medida es mantener `full` como perfil por defecto y usar
+`core` solo como opt-in de superficie acotada; detalles en la
+[evaluacion de perfiles MCP en Code Mode](internal/opencode-profile-evaluation.md).
+
 ### Reubicacion
 
 Las rutas del servidor son absolutas. Si mueves el proyecto o la

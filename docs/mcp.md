@@ -130,12 +130,16 @@ el cliente ve el namespace `scopegrain` mediante `execute`/`search` en lugar de
 todas las tools y aumentaría el contexto; no es el valor recomendado.
 
 Perfiles medidos en el servidor vivo: `full` (por defecto) anuncia 79 tools
-(~51,8 KB; ~12,9k tokens estimados con `bytes/4`); `core` anuncia 25 tools más
-`scopegrain_find_tool` = 26 (~17,8 KB; ~4,4k tokens, ~−66%). `--tools core` es
-opt-in manual (el fragmento generado no lo emite); `scopegrain_find_tool`
+(~95,5 KB; ~23,9k tokens estimados con `bytes/4` sobre el JSON de `tools/list`,
+incluyendo `outputSchema`, anotaciones y `execution`); `core` anuncia 25 tools
+más `scopegrain_find_tool` = 26 (~34,6 KB; ~8,7k tokens, ~−64%). `--tools core`
+es opt-in manual (el fragmento generado no lo emite); `scopegrain_find_tool`
 informa `total/returned/truncated` al buscar y puede activar una tool en sesión
 (`activate:true`). `mcpParity.discovery` declara `progressive` para `core` y
-`direct` para `full`.
+`direct` para `full`. En OpenCode Code Mode (por defecto) ese payload de
+`tools/list` es coste de protocolo, no de prompt: ambos perfiles exponen el
+mismo prompt de sistema. La medición de sesiones, llamadas y fricción está en
+la [evaluación de perfiles MCP en Code Mode](internal/opencode-profile-evaluation.md).
 
 ## Límites
 

@@ -42,7 +42,8 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Revisión independiente e informes](review-and-reports.md) — revisión y report V2.
 - [Runbook de release a npm](release-runbook.md) — proceso de publicación.
 - [Evaluación de adaptadores tier 2](host-adapters-tier2.md) — candidatos no certificados.
-- [Evaluación de MCP HTTP](mcp-http-eval.md) — transporte loopback opt-in.
+- [Evaluación de MCP HTTP](mcp-http-eval.md) - transporte loopback opt-in.
+- [Evaluación de perfiles MCP en OpenCode Code Mode](opencode-profile-evaluation.md) - `full` vs `core`: tokens de sesión, llamadas y fricción (2026-12-31).
 - [Evaluación de anclaje externo](external-anchoring-eval.md) — hueco de borrado de checkpoints.
 - [Evaluación de distribución de skills](skills-distribution-eval.md) — publicación vía skills.sh.
 

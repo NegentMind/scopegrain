@@ -43,7 +43,8 @@ moved here without deleting content and with links updated.
 - [Independent review and reports](review-and-reports.md) — review and report V2.
 - [npm release runbook](release-runbook.md) — publishing process.
 - [Tier-2 host adapter evaluation](host-adapters-tier2.md) — uncertified candidates.
-- [MCP HTTP evaluation](mcp-http-eval.md) — opt-in loopback transport.
+- [MCP HTTP evaluation](mcp-http-eval.md) - opt-in loopback transport.
+- [MCP profile evaluation in OpenCode Code Mode](opencode-profile-evaluation.md) - `full` vs `core`: session tokens, calls and friction (2026-12-31).
 - [External anchoring evaluation](external-anchoring-eval.md) — checkpoint deletion gap.
 - [Skills distribution evaluation](skills-distribution-eval.md) — publishing via skills.sh.
 
