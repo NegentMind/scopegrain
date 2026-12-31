@@ -250,8 +250,8 @@ mencionaba Scopegrain) el primer tool fue `execute` con
 
 ### Descubrimiento compacto de skills/prompts (`SCOPEGRAIN_SKILLS_INDEX`)
 
-`.opencode/skills` puede ser un subconjunto curado del catalogo (por ejemplo
-44 skills proyectadas frente a 316 del catalogo). El mismo plugin puede
+`.opencode/skills` puede ser un subconjunto curado del catalogo (las entradas
+proyectadas frente a 316 skills del catalogo). El mismo plugin puede
 inyectar, solo con opt-in `SCOPEGRAIN_SKILLS_INDEX=1`, un indice compacto de
 solo ids (sin descripciones) con las skills core, los prompts, la taxonomia y
 las superficies reales de busqueda (`scopegrain_resource_search`,

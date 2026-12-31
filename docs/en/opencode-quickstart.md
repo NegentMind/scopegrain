@@ -251,8 +251,8 @@ Scopegrain) the first tool was `execute` with
 
 ### Compact skills/prompts discovery (`SCOPEGRAIN_SKILLS_INDEX`)
 
-`.opencode/skills` can be a curated subset of the catalog (for example 44
-projected skills vs 316 catalog skills). The same plugin can inject, only
+`.opencode/skills` can be a curated subset of the catalog (the projected
+entries vs 316 catalog skills). The same plugin can inject, only
 with opt-in `SCOPEGRAIN_SKILLS_INDEX=1`, a compact ids-only index (no
 descriptions) with the core skills, prompts, taxonomy and the real search
 surfaces (`scopegrain_resource_search`, `scopegrain_catalog_get`,
