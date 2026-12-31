@@ -62,5 +62,5 @@
   `scopegrain_scopegrain_*` rules; it also observed that a `setup()` that
   throws leaves the plugin unloaded while the session continues
   (plugin-startup fail-open). Evidence and limits in
-  [docs/internal/en/opencode-host-harden-validation.md](internal/en/opencode-host-harden-validation.md);
+  [docs/internal/en/opencode-host-harden-validation.md](../internal/en/opencode-host-harden-validation.md);
   `v2.6.7` hooks and off-Windows remain pending.

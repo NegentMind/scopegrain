@@ -23,7 +23,7 @@ with mutable `system`, effective denial of the 30 mutating MCP tools in the
 read-only agent with the prefixed `scopegrain_scopegrain_*` rules, and that a
 `setup()` that throws leaves the plugin unloaded without blocking the
 session; see
-[docs/internal/opencode-host-harden-validation.md](internal/opencode-host-harden-validation.md).
+[docs/internal/en/opencode-host-harden-validation.md](../internal/en/opencode-host-harden-validation.md).
 `v2.6.7` hooks and off-Windows remain pending.
 
 ## 1. Install the CLI
@@ -198,7 +198,7 @@ Expected checks:
   (merged config, connected MCP, read-only agents, `scopegrain_find_tool`
   with `notifications/tools/list_changed`) without network or model; live
   hook firing and live denial were recorded separately with a free model in
-  [docs/internal/en/opencode-host-harden-validation.md](internal/en/opencode-host-harden-validation.md).
+  [docs/internal/en/opencode-host-harden-validation.md](../internal/en/opencode-host-harden-validation.md).
 - Inside OpenCode, the `scopegrain` MCP server shows as connected and the
   `scopegrain_*` tools are available (you can ask a session of the
   `scopegrain-reviewer` agent to invoke `scopegrain_status`).
