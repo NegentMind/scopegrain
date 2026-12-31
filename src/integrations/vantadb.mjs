@@ -354,7 +354,8 @@ function decodeResult(result, name, namespace, key) {
     // rejected read/write is diagnosable, while the top-level
     // BRAIN_BACKEND_ERROR/code/message/retryable surface stays unchanged
     // for current consumers. Malformed envelopes never reach this branch.
-    error.remote = { code: value.code, message: value.message, data: value.data };
+    /** @type {any} */ (error).remote = {
+      code: value.code, message: value.message, data: value.data };
     throw error;
   }
   const value = Object.hasOwn(result, 'structuredContent')

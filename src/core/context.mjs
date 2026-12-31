@@ -20,6 +20,9 @@ import {
   resolveOperationalState, resolveProjectRoot,
 } from './paths.mjs';
 
+/**
+ * @param {{ project?: string, config?: string, env?: NodeJS.ProcessEnv }} options
+ */
 export function resolveContext({ project, config: configPath, env }) {
   const projectRoot = resolveProjectRoot(project);
   const { config, configPath: configRel } = loadConfig(projectRoot, configPath);

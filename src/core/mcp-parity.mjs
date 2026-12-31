@@ -273,6 +273,9 @@ export function mcpParityForProfile(profile) {
 // Resolves the effective profile. `env` is the SCOPEGRAIN_MCP_TOOLS value
 // (defaults to process.env); empty values fall through to the next source.
 // Unknown values fail closed instead of silently widening or narrowing.
+/**
+ * @param {{ profile?: string | null, env?: string | null }} [options]
+ */
 export function resolveMcpToolProfile({ profile, env } = {}) {
   const candidates = [profile, env,
     env === undefined ? process.env.SCOPEGRAIN_MCP_TOOLS : undefined];

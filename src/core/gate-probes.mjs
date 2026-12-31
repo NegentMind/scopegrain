@@ -140,7 +140,7 @@ export function summarizeProbeGate(results) {
       || !results.every((r) => plainObject(r) && typeof r.accepted === 'boolean'
         && (r.decision === 'accept' || r.decision === 'reject'))) {
     const error = new Error('probe gate summary requires evaluated results');
-    error.code = 'INVALID_VALUE';
+    /** @type {any} */ (error).code = 'INVALID_VALUE';
     throw error;
   }
   const accepted = results.filter((r) => r.accepted).length;

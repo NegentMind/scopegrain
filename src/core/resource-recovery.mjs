@@ -199,6 +199,11 @@ export function diagnoseResource(ctx, input) {
 
 // Dry-run plan only. Origin is always this installation's canonical entry
 // — and only when its bytes hash exactly to the snapshot expectation.
+/**
+ * @param {any} ctx
+ * @param {any} input
+ * @param {{ installRoot?: string }} [options]
+ */
 export function prepareResourceRestore(ctx, input, { installRoot } = {}) {
   requireClosed(input, RESTORE_KEYS, 'restore input');
   requireKindId(input);

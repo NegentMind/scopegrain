@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/architecture.md @ 2026-12-29 -->
+<!-- translated-from: docs/internal/architecture.md @ 2026-12-31 -->
 # Architecture
 
 > English translation. The canonical Spanish document is
@@ -699,3 +699,30 @@ installed resource resolution is unchanged: stale detection is an audit gate,
 not a mass retranslation. Translation: [Español](../architecture.md).
 
 La frontera del core se impone además por lint (`no-restricted-imports` en `eslint.config.mjs` sobre `src/core/**`, con allowlists explícitas) y el test `tests/core-boundary-eslint.test.mjs`.
+
+### Type checking (checkJs)
+
+`npm run typecheck:core` runs `tsc -p tsconfig.core.json` over **all**
+`src/**/*.mjs` with `allowJs` + `checkJs` (no migration to TypeScript) and
+then the progressive gate `scripts/typecheck-strict-gate.mjs`. The base
+project keeps the safe strict-family flags enabled globally
+(`strictFunctionTypes`, `strictBindCallApply`, `noImplicitThis`,
+`alwaysStrict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`); `strict`,
+`noImplicitAny`, `strictNullChecks` and `useUnknownInCatchVariables` remain
+disabled globally because legacy JS code does not satisfy them yet.
+
+The strict phase starts with the critical modules (journal, integrity, locks,
+transition, tasks, evidence) in `tsconfig.core-strict.json` (`strict: true` +
+`noImplicitAny` + `strictNullChecks` + `strictPropertyInitialization` +
+`useUnknownInCatchVariables`). TypeScript has no per-file `strict` switch, so
+the strict project loads the dependency graph and
+`scripts/typecheck-strict-gate.mjs` filters diagnostics to the scoped files.
+Current strict debt is explicitly inventoried per file and TS error code in
+`scripts/typecheck-strict-baseline.json`; the gate fails when a new critical
+file is missing from the baseline or any count increases, and only lets counts
+go down (regenerate with `--update` after reducing debt or intentionally
+adding a critical module). `npm run typecheck:strict` runs this gate alone.
+`tests/typecheck-coverage.test.mjs` pins that `tsconfig.core.json` covers every
+`.mjs` under `src` with no exclusions, that the strict scope includes the
+critical modules and that the baseline covers the whole scope. Type errors are
+fixed with real JSDoc/types, without mass `@ts-ignore` or broad `any`.

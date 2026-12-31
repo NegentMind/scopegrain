@@ -66,7 +66,7 @@ test('find_tool discovers by query and by exact name (direct descriptors)', asyn
     assert.equal(coreInfo.inCore, true);
     assert.equal(coreInfo.active, true);
     assert.equal(coreInfo.activation, 'core');
-    assert.deepEqual(coreInfo.arguments, ['id']);
+    assert.deepEqual(coreInfo.arguments, ['id', 'owned']);
   } finally { cleanup(dir); }
 });
 

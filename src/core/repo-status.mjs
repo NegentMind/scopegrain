@@ -200,6 +200,10 @@ function mapWorkflowRun(run) {
 // One read-only gh invocation. Returns the stdout string on success, or null
 // after recording the declared failure in `errors`. A missing gh flips the
 // outer availability flag exactly once.
+/**
+ * @param {any} ctx
+ * @param {{ spawnImpl?: any, limit?: number }} [options]
+ */
 export function repoStatus(ctx, { spawnImpl = spawnSync, limit } = {}) {
   const pageSize = normalizeLimit(limit);
   const cwd = typeof ctx?.projectRoot === 'string' ? ctx.projectRoot : undefined;

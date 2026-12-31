@@ -213,6 +213,7 @@ function redactSecretShapes(text) {
 // is built there, so it sanitizes through this same helper (715).
 export function sanitizedErrorPayload(e) {
   const payload = toErrorPayload(e);
+  /** @type {Record<string, any>} */
   const next = { ...payload, message: redactSecretShapes(payload.message) };
   if (typeof payload.detail === 'string') {
     next.detail = redactSecretShapes(payload.detail);
@@ -898,6 +899,9 @@ export function createApiQueries(ctx, options = {}) {
   // resolved inside the plans dir, never arbitrary paths.
   const PLAN_DOC_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,180}\.md$/;
 
+  /**
+   * @param {{ limit?: number, offset?: number }} [options]
+   */
   function planDocs({ limit, offset } = {}) {
     const dir = resolveInside(ctx.projectRoot,
       ctx.config.paths.plans, 'paths.plans');
@@ -1163,6 +1167,9 @@ export function createApiQueries(ctx, options = {}) {
       fingerprint([tasksSpec(), plansSpec()]), () => plansPage(listOptions));
   }
 
+  /**
+   * @param {{ limit?: number, offset?: number }} [options]
+   */
   function plansPage({ limit, offset } = {}) {
     const { plans: found, malformed } = listPlans(ctx);
     const page = limit === undefined
@@ -1621,6 +1628,7 @@ export function createApiQueries(ctx, options = {}) {
     const records = windowed.map((item) => item.record);
     const sessionsTruncated = scan.items.length > LIMITS.maxListLimit
       || scan.scanTruncated === true;
+    /** @type {Record<string, any>} */
     const payload = {
       ...taskMetrics(ctx),
       outcomes: outcomeMetrics(ctx),
@@ -1842,7 +1850,7 @@ export function createApiQueries(ctx, options = {}) {
       const t = getTask(ctx, s.taskId);
       taskInfo = {
         id: t.id,
-        title: truncateString(t.title, 256, 'title').value,
+        title: truncateString(t.title, 256).value,
         state: t.state,
         revision: t.revision,
         scope: Array.isArray(t.scope) ? t.scope : [],

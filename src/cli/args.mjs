@@ -62,9 +62,9 @@ export function parseJsonText(text, label, source = label) {
     const error = err('MALFORMED_JSON',
       `malformed JSON in ${label}: ${source}${where}`);
     if (line !== null) {
-      error.line = line;
-      error.column = column;
-      error.position = position;
+      /** @type {any} */ (error).line = line;
+      /** @type {any} */ (error).column = column;
+      /** @type {any} */ (error).position = position;
     }
     throw error;
   }

@@ -269,6 +269,10 @@ export function loadUserConfig(opts = {}) {
 
 // Validates and optionally writes the global user config atomically.
 // Preview by default; writes only with apply:true. Refuses symlinks.
+/**
+ * @param {any} input
+ * @param {{ apply?: boolean, env?: NodeJS.ProcessEnv }} [options]
+ */
 export function saveUserConfig(input, { apply = false, env } = {}) {
   const normalized = validateUserConfig(
     { schemaVersion: 1, ...input }, 'userConfig');

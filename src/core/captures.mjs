@@ -135,6 +135,10 @@ const ECC_CAPTURE_CATEGORY = Object.freeze({
   memory: 'event', learning: 'lesson', decision: 'decision',
 });
 
+/**
+ * @param {any} value
+ * @param {{ areaIds?: string[] }} [options]
+ */
 export function eccMemoryCaptureInput(value, { areaIds } = {}) {
   const record = validateEccMemoryRecord(value);
   return normalizeCaptureInput({
@@ -160,6 +164,10 @@ export function eccMemoryCaptureInput(value, { areaIds } = {}) {
 
 const LEARNING_CAPTURE_STATUSES = new Set(['active', 'deprecated']);
 
+/**
+ * @param {any} value
+ * @param {{ areaIds?: string[] }} [options]
+ */
 export function learningCaptureInput(value, { areaIds } = {}) {
   const record = validateLearningEntry(value);
   if (!LEARNING_CAPTURE_STATUSES.has(record.status)) {

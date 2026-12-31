@@ -46,6 +46,7 @@ function methodologyModes() {
   return [...loadMethodologyPolicy().modes];
 }
 
+/** @type {ReadonlyArray<{ id: string, kind: string, options?: readonly string[], key?: string, get: (config: any) => any }>} */
 const FIELD_SPECS = Object.freeze([
   Object.freeze({
     id: 'locale', kind: 'enum',
@@ -99,6 +100,7 @@ export const GLOBAL_CONFIG_EDIT_EXCLUDED = Object.freeze([
       + 'surfaces have their own governed channels' }),
 ]);
 
+/** @type {Map<string, any>} */
 const FIELD_BY_ID = new Map(FIELD_SPECS.map((spec) => [spec.id, spec]));
 
 function specOf(field) {
@@ -229,6 +231,10 @@ export function globalConfigEditCatalog(env = process.env) {
 
 // Dry run: validates the value through the real user-config validator and
 // reports current -> proposed plus the digest the later apply must present.
+/**
+ * @param {{ field?: string, value?: any }} [input]
+ * @param {{ env?: NodeJS.ProcessEnv }} [options]
+ */
 export function prepareGlobalConfigEdit({ field, value } = {},
   { env = process.env } = {}) {
   const spec = specOf(field);
@@ -259,6 +265,10 @@ export function prepareGlobalConfigEdit({ field, value } = {},
 // sha256 of the current file bytes; for a missing file the digest is the
 // sha256 of empty bytes (documented in the GET catalog). Writes atomically
 // and never touches any workspace config.
+/**
+ * @param {{ field?: string, value?: any, expectedDigest?: string }} [input]
+ * @param {{ env?: NodeJS.ProcessEnv, backupDir?: string | null, backupBase?: string | null }} [options]
+ */
 export function applyGlobalConfigEdit({
   field, value, expectedDigest,
 } = {}, { env = process.env, backupDir = null, backupBase = null } = {}) {

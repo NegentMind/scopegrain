@@ -361,7 +361,7 @@ async function toolInputSchemaJson(z, tool) {
   } catch { /* fall through to the optional converter */ }
   try {
     const mod = await import('zod-to-json-schema');
-    const convert = mod.zodToJsonSchema ?? mod.default;
+    const convert = /** @type {any} */ (mod.zodToJsonSchema ?? mod.default);
     return convert(z.object(shape), { $refStrategy: 'none' });
   } catch {
     return null;
@@ -379,6 +379,12 @@ async function toolInputSchemaJson(z, tool) {
 // scopegrain_find_tool discovery meta-tool); descriptors for direct callers
 // are filtered the same way, and `activateTool` (server-bound) lets the
 // meta-tool enable a pending tool in the live session.
+/**
+ * @param {any} ctx
+ * @param {any} z
+ * @param {{ allowWrite?: boolean, profile?: string, activateTool?: any,
+ *   installRoot?: string }} [options]
+ */
 export function createMCPTools(ctx, z,
   { allowWrite = true, profile, activateTool, installRoot } = {}) {
   const resolvedProfile = resolveMcpToolProfile({ profile });
@@ -816,6 +822,7 @@ export function createMCPTools(ctx, z,
         const packet = await assembleContextPacket(ctx, { tail, timeoutMs,
           noVantadb, noStructure, structureDebounceMs, tokenBudget, fields,
           compact, explain });
+        /** @type {Record<string, any>} */
         let result = { ...packet,
           mcpParity: mcpParityForProfile(resolvedProfile) };
         // Keep CLI --fields parity: project top-level keys of the returned
@@ -2839,6 +2846,10 @@ const PKG_VERSION = JSON.parse(fs.readFileSync(
 // registration. In the core profile every full-profile tool is registered
 // disabled and only the core subset (plus the discovery meta-tool) is
 // enabled; listTools advertises enabled tools only.
+/**
+ * @param {{ project?: string, config?: string, allowWrite?: boolean,
+ *   profile?: string }} options
+ */
 export async function createMCPServer({ project, config, allowWrite, profile }) {
   const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
   const { z } = await import('zod');
@@ -3012,6 +3023,10 @@ function bodyCallsWriteTool(parsedBody, writeToolNames) {
 // guard alone accepts any loopback port, so without the token a hostile
 // page served from another loopback port could drive a mutation blindly.
 // The stdio transport does not take these HTTP gates (see startMCPServer).
+/**
+ * @param {{ project?: string, config?: string, port?: number,
+ *   allowWrite?: boolean, profile?: string, writeToken?: string }} options
+ */
 export async function startMCPHttpServer({
   project, config, port = MCP_HTTP_PORT, allowWrite = false, profile,
   writeToken,
@@ -3127,8 +3142,8 @@ export async function startMCPHttpServer({
   httpServer.maxConnections = MCP_HTTP_MAX_CONNECTIONS;
   // Per-startup token exposed on the handle for non-browser callers/tests
   // (null unless allow-write is enabled). The CLI also prints it on stderr.
-  httpServer.writeToken = resolvedToken;
-  httpServer.mcpWriteToken = resolvedToken;
+  /** @type {any} */ (httpServer).writeToken = resolvedToken;
+  /** @type {any} */ (httpServer).mcpWriteToken = resolvedToken;
   httpServer.on('close', () => {
     if (firstServer) {
       const unused = firstServer;
@@ -3140,11 +3155,12 @@ export async function startMCPHttpServer({
     httpServer.once('error', reject);
     httpServer.listen(port, '127.0.0.1', () => {
       httpServer.removeListener('error', reject);
-      resolve();
+      resolve(undefined);
     });
   });
+  const boundAddress = /** @type {any} */ (httpServer.address());
   process.stderr.write(`scopegrain mcp: HTTP on http://127.0.0.1:${
-    httpServer.address().port} (Streamable HTTP)\n`);
+    boundAddress.port} (Streamable HTTP)\n`);
   if (resolvedToken !== null) {
     process.stderr.write(`scopegrain mcp: HTTP write token ${resolvedToken} `
       + `(send as ${MCP_WRITE_TOKEN_HEADER} on mutating tool calls)\n`);
@@ -3152,6 +3168,10 @@ export async function startMCPHttpServer({
   return httpServer;
 }
 
+/**
+ * @param {{ project?: string, config?: string, http?: boolean,
+ *   allowWrite?: boolean, profile?: string, writeToken?: string }} options
+ */
 export async function startMCPServer({
   project, config, http: useHttp = false, allowWrite = false, profile,
   writeToken,

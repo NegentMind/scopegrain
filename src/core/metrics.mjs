@@ -38,6 +38,10 @@ function sortedNumbers(values) {
 // rework rates and intervention averages cover the whole terminal
 // population; duration/token percentiles use only the outcomes that
 // carry those figures (coverage is exposed so callers see the gap).
+/**
+ * @param {any} ctx
+ * @param {{ tokenProvider?: any, includeArchived?: boolean }} [opts]
+ */
 export function outcomeMetrics(ctx, opts = {}) {
   const outcomes = listTerminalTaskOutcomes(ctx, {
     tokenProvider: opts.tokenProvider,
@@ -428,6 +432,10 @@ export function verifyRunMetrics(ctx, opts = {}) {
   };
 }
 
+/**
+ * @param {any} entries
+ * @param {{ tokenProvider?: any }} [opts]
+ */
 export function multiProjectOutcomeMetrics(entries, opts = {}) {
   if (!Array.isArray(entries)) {
     throw err('INVALID_ARGS',

@@ -70,6 +70,7 @@ const META_KEYS = Object.freeze([
   Object.freeze({ id: 'goalIds', kind: 'list', nullable: true }),
 ]);
 
+/** @type {ReadonlyArray<{ id: string, target?: string | null, mechanism: string, kind: string, nullable?: boolean, options?: readonly string[], keys?: ReadonlyArray<{ id: string, kind: string, options?: readonly string[], nullable?: boolean }> }>} */
 const FIELD_SPECS = Object.freeze([
   Object.freeze({ id: 'context-md', target: null, mechanism: 'digest',
     kind: 'text' }),
@@ -147,6 +148,7 @@ export const DATA_EDIT_EXCLUDED = Object.freeze([
       + 'deleting the owner file is never offered' }),
 ]);
 
+/** @type {Map<string, any>} */
 const FIELD_BY_ID = new Map(FIELD_SPECS.map((spec) => [spec.id, spec]));
 
 function specOf(field) {
@@ -528,6 +530,7 @@ function taskPatch(spec, value) {
   if (keys.length === 0) {
     throw err('INVALID_VALUE', 'task-meta value must set at least one key');
   }
+  /** @type {Set<string>} */
   const allowed = new Set(META_KEYS.map((k) => k.id));
   for (const key of keys) {
     if (!allowed.has(key)) {
@@ -671,6 +674,10 @@ export function dataEditCatalog(ctx) {
 // Dry run: validates the field/target/value through the mechanism that owns
 // the data and reports current -> proposed with the CAS token the later
 // apply must present. Writes nothing - context.md included.
+/**
+ * @param {any} ctx
+ * @param {{ field?: string, target?: string | null, value?: any }} [options]
+ */
 export function prepareDataEdit(ctx, { field, target, value } = {}) {
   const spec = specOf(field);
   assertTarget(spec, target);
@@ -683,6 +690,10 @@ export function prepareDataEdit(ctx, { field, target, value } = {}) {
 // valid only for an absent context.md); revision fields take
 // expectedRevision (the task revision from the preview). A mismatch is a
 // conflict and nothing is written.
+/**
+ * @param {any} ctx
+ * @param {{ field?: string, target?: string | null, value?: any, expectedDigest?: string | null, expectedRevision?: number }} [options]
+ */
 export function applyDataEdit(ctx,
   { field, target, value, expectedDigest, expectedRevision } = {}) {
   const spec = specOf(field);

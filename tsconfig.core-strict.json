@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.core.json",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictPropertyInitialization": true,
+    "useUnknownInCatchVariables": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "src/core/journal.mjs",
+    "src/core/journal/**/*.mjs",
+    "src/core/integrity/**/*.mjs",
+    "src/core/locks.mjs",
+    "src/core/transition.mjs",
+    "src/core/tasks.mjs",
+    "src/core/evidence.mjs"
+  ]
+}

@@ -121,6 +121,7 @@ export function proposeMemoryRules(ctx, options = {}) {
   // A workspace without a projected catalog has no canonical rules to
   // suppress already-promoted lessons — degrade to an empty rule set
   // instead of failing the whole surface (the rest is lessons-only).
+  /** @type {readonly any[]} */
   let rules = [];
   try {
     ({ rules } = listRules(ctx));

@@ -92,6 +92,10 @@ function scopedRecall(namespace, res) {
 // project's records. The namespace derives from the workspace identity
 // (getWorkspace), not from ambient state; a project with no workspace
 // degrades to the error marker before any spawn.
+/**
+ * @param {{ ctx: any, query?: string, topK?: number, timeoutMs?: number,
+ *   spawnImpl?: any }} options
+ */
 export async function projectRehydration({ ctx, query, topK, timeoutMs,
   spawnImpl }) {
   let cfg;
@@ -126,6 +130,10 @@ export async function projectRehydration({ ctx, query, topK, timeoutMs,
 // scope=session|agent|team remains an opt-in passthrough to the engine.
 // Unlike projectRehydration this fails LOUD: a dead backend on an
 // operator-driven recall is an error, not a degraded packet field.
+/**
+ * @param {{ ctx: any, query?: string, topK?: number, timeoutMs?: number,
+ *   spawnImpl?: any }} options
+ */
 export async function projectScopedRecall({ ctx, query, topK, timeoutMs,
   spawnImpl }) {
   const namespace = projectL1Namespace(getWorkspace(ctx));
@@ -146,6 +154,10 @@ export async function projectScopedRecall({ ctx, query, topK, timeoutMs,
 // sg-formal-v1-* namespace for journal events naming the record. The
 // result of vantaDBContext is already bounded (namespaces capped,
 // hits per namespace capped, warnings surfaced).
+/**
+ * @param {{ ctx: any, recordId: string, topK?: number, timeoutMs?: number,
+ *   spawnImpl?: any }} options
+ */
 export async function recordRehydration({ ctx, recordId, topK, timeoutMs,
   spawnImpl }) {
   let cfg;

@@ -632,7 +632,7 @@ export function finalize(session) {
   if (missing.length) {
     const e = err('INIT_SESSION_INCOMPLETE',
       `init session is incomplete; missing: ${missing.join(', ')}`);
-    e.missing = missing;
+    /** @type {any} */ (e).missing = missing;
     throw e;
   }
   const a = session.answers;

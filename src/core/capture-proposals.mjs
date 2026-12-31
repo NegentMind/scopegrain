@@ -1393,6 +1393,12 @@ export function planLearningTransition(learning, transition, options = {}) {
 // being ignored. `target` is a resolved context (the ledger lives under
 // paths.memory); the decisions log resolves through the bound workspace
 // exactly like the capture gate.
+/**
+ * @param {any} target
+ * @param {any} learning
+ * @param {any} transition
+ * @param {Record<string, any>} [options]
+ */
 export function applyLearningTransition(target, learning, transition,
     options = {}) {
   const snapshot = validateLearningEntry(learning);

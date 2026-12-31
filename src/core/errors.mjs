@@ -55,6 +55,10 @@ export const ERROR_STRUCTURED_FIELDS = Object.freeze([
 // a separate `detail` field for local diagnosis; the envelope never changes.
 const INTERNAL_MESSAGE = 'internal error';
 
+/**
+ * @param {any} e
+ * @returns {{ code: string, message: string, retryable: boolean, [key: string]: any }}
+ */
 export function toErrorPayload(e) {
   if (isTaskError(e)) {
     const payload = {

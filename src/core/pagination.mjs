@@ -9,6 +9,12 @@ export const DEFAULT_PAGE = 100;
 // of silently returning the first page again. A cursor at or beyond the end
 // is not an error: it yields an empty page with nextCursor null (a stale
 // offset after deletions must not resurrect earlier items).
+/**
+ * @template T
+ * @param {T[]} items
+ * @param {{ limit?: number, cursor?: string, defaultLimit?: number }} [options]
+ * @returns {{ page: T[], nextCursor: string | null }}
+ */
 export function paginate(items, { limit, cursor, defaultLimit } = {}) {
   const lim = limit ?? defaultLimit ?? DEFAULT_PAGE;
   if (!Number.isSafeInteger(lim) || lim < 1) {

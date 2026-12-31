@@ -189,6 +189,10 @@ export function isModuleLoadFailure(error) {
   return false;
 }
 
+/**
+ * @param {any} error
+ * @param {{ spec?: string, baseUrl?: string, installRoot?: string }} [options]
+ */
 export function describeModuleLoadFailure(error, {
   spec, baseUrl, installRoot = INSTALL_ROOT,
 } = {}) {

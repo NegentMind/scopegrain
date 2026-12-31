@@ -207,5 +207,5 @@ export async function cmdVantaDB(sub, positional, flags) {
   }
   const limit = flags['--limit'] !== undefined
     ? decimalInt(flags['--limit'], '--limit') : undefined;
-  return syncVantaDB({ ctx, bound, cfg, limit, timeoutMs });
+  return syncVantaDB({ bound, cfg, limit, timeoutMs });
 }

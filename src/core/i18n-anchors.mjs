@@ -137,6 +137,9 @@ export function checkI18nAnchors({ installRoot = process.cwd(), locale = 'es',
 // Fallback policy: serve the translation only while its anchor is fresh;
 // otherwise return the canonical resource path with stale:true so callers
 // warn and show the canonical content instead of silently stale text.
+/**
+ * @param {{ installRoot?: string, locale?: string, rel?: string, anchors?: any }} [options]
+ */
 export function resolveI18nTranslation({ installRoot = process.cwd(),
   locale = 'es', rel, anchors = null } = {}) {
   const canonical = canonicalRelMap({ installRoot });

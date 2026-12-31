@@ -122,6 +122,10 @@ function selection(selected, inventory) {
 // (`excluded`) - is reported in `skipped`, never silently dropped and never
 // proposed. The result is a review document: no host file is written and no
 // server is started or registered.
+/**
+ * @param {any} inventory
+ * @param {{ host?: string, selected?: any, disabled?: any }} [options]
+ */
 export function renderExternalMcpProposals(inventory, {
   host, selected, disabled = [],
 } = {}) {

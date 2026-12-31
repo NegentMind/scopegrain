@@ -45,6 +45,7 @@ const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 // The closed catalog. `enum` fields offer a fixed option set; `path` fields
 // are project-relative destinations validated by the existing path rules
 // (canonical relative form, reserved prefixes, containment, non-overlap).
+/** @type {ReadonlyArray<{ id: string, kind: string, options?: readonly string[], key?: string }>} */
 const FIELD_SPECS = Object.freeze([
   Object.freeze({ id: 'locale', kind: 'enum', options: Object.freeze([...LOCALES]) }),
   Object.freeze({ id: 'intake.mode', kind: 'enum', options: Object.freeze([...INTAKE_MODES]) }),
@@ -87,6 +88,7 @@ export const CONFIG_EDIT_EXCLUDED = Object.freeze([
       + 'own governed commands' }),
 ]);
 
+/** @type {Map<string, any>} */
 const FIELD_BY_ID = new Map(FIELD_SPECS.map((spec) => [spec.id, spec]));
 
 function specOf(field) {
@@ -265,6 +267,10 @@ export function configEditCatalog(ctx) {
 // Dry run: validates the value against the whole config contract and
 // reports current -> proposed plus the digest the later apply must present.
 // Writes nothing.
+/**
+ * @param {any} ctx
+ * @param {{ field?: string, value?: string }} [options]
+ */
 export function prepareConfigEdit(ctx, { field, value } = {}) {
   const spec = specOf(field);
   const state = readConfigState(ctx);
@@ -286,6 +292,10 @@ export function prepareConfigEdit(ctx, { field, value } = {}) {
 // CAS-checked apply. expectedDigest is the digest returned by the preview
 // (sha256 hex of the current file bytes); a mismatch is WRITE_CONFLICT and
 // nothing is written.
+/**
+ * @param {any} ctx
+ * @param {{ field?: string, value?: string, expectedDigest?: string }} [options]
+ */
 export function applyConfigEdit(ctx, { field, value, expectedDigest } = {}) {
   const spec = specOf(field);
   if (typeof expectedDigest !== 'string'
