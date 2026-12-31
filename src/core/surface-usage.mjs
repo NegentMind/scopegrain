@@ -48,6 +48,13 @@ import {
   MCP_USAGE_LOG_ENV, MCP_USAGE_LOG_MAX_BYTES, MCP_USAGE_LOG_MAX_LINES,
   MCP_USAGE_LOG_SIGNAL, readMcpUsageLog,
 } from './surface-usage-mcp-log.mjs';
+import {
+  OPENCODE_USAGE_LOG_ENV, OPENCODE_USAGE_LOG_MAX_BYTES,
+  OPENCODE_USAGE_LOG_MAX_LINES, OPENCODE_USAGE_LOG_SIGNAL,
+  OPENCODE_USAGE_MAX_CONTEXT_BYTES, OPENCODE_USAGE_MAX_DURATION_MS,
+  OPENCODE_USAGE_MAX_LINE_BYTES, OPENCODE_USAGE_SURFACES,
+  readOpenCodeUsageLog,
+} from './surface-usage-opencode-log.mjs';
 import { bindWorkspace, getWorkspace, resolveWorkspaceState }
   from './workspaces.mjs';
 import { readWorklog } from './worklog.mjs';
@@ -367,6 +374,210 @@ export function aggregateSurfaceUsage(events, catalog, options = {}) {
   };
 }
 
+// aggregateOpenCodeUsage(entries, options): pure, deterministic aggregation
+// of the opt-in OpenCode plugin log (tool calls classified mcp|cli|native,
+// active task, duration ms and context bytes). Reader entries are already
+// validated; malformed shapes are counted and skipped. Same options/windowing
+// semantics as aggregateSurfaceUsage (days inclusive [now-days, now], then
+// tail keeps the newest). Output lists are bounded by `top` (default 25).
+export function aggregateOpenCodeUsage(entries, options = {}) {
+  if (!Array.isArray(entries)) {
+    throw err('INVALID_ARGS', 'entries must be an array');
+  }
+  const days = resolveWindowCount(options.days, 'days');
+  const tail = resolveWindowCount(options.tail, 'tail');
+  const top = resolveTop(options.top);
+  const nowRaw = options.now === undefined ? new Date() : options.now;
+  const nowTs = nowRaw instanceof Date ? nowRaw.getTime() : Date.parse(nowRaw);
+  if (!Number.isFinite(nowTs)) {
+    throw err('INVALID_ARGS', 'now must be a valid date');
+  }
+  const fromTs = days === null ? null : nowTs - days * DAY_MS;
+  const coverage = {
+    entries: entries.length,
+    skippedMalformed: 0,
+    afterNow: 0,
+    beforeWindow: 0,
+    droppedByTail: 0,
+    inWindow: 0,
+  };
+  const candidates = [];
+  for (const raw of entries) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)
+      || typeof raw.at !== 'string') {
+      coverage.skippedMalformed += 1;
+      continue;
+    }
+    const ts = Date.parse(raw.at);
+    if (!Number.isFinite(ts)) {
+      coverage.skippedMalformed += 1;
+      continue;
+    }
+    if (ts > nowTs) {
+      coverage.afterNow += 1;
+      continue;
+    }
+    if (fromTs !== null && ts < fromTs) {
+      coverage.beforeWindow += 1;
+      continue;
+    }
+    const task = typeof raw.task === 'string' && UUID_RE.test(raw.task)
+      ? raw.task.toLowerCase() : null;
+    if (raw.kind === 'tool') {
+      const surface = OPENCODE_USAGE_SURFACES.includes(raw.surface)
+        ? raw.surface : null;
+      if (!surface || typeof raw.tool !== 'string'
+        || raw.tool.trim() === '' || raw.tool.length > 256
+        || CONTROL_RE.test(raw.tool)) {
+        coverage.skippedMalformed += 1;
+        continue;
+      }
+      const durationMs = Number.isSafeInteger(raw.durationMs)
+        && raw.durationMs >= 0
+        && raw.durationMs <= OPENCODE_USAGE_MAX_DURATION_MS
+        ? raw.durationMs : undefined;
+      candidates.push({
+        ts, at: new Date(ts).toISOString(), kind: 'tool', surface,
+        tool: raw.tool, task, durationMs,
+      });
+      continue;
+    }
+    if (raw.kind === 'context') {
+      const contextBytes = Number.isSafeInteger(raw.contextBytes)
+        && raw.contextBytes >= 0
+        && raw.contextBytes <= OPENCODE_USAGE_MAX_CONTEXT_BYTES
+        ? raw.contextBytes : undefined;
+      if (contextBytes === undefined) {
+        coverage.skippedMalformed += 1;
+        continue;
+      }
+      candidates.push({
+        ts, at: new Date(ts).toISOString(), kind: 'context', task,
+        contextBytes,
+      });
+      continue;
+    }
+    coverage.skippedMalformed += 1;
+  }
+  candidates.sort((a, b) => (a.ts - b.ts)
+    || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0)
+    || ((a.surface ?? '') < (b.surface ?? '') ? -1
+      : (a.surface ?? '') > (b.surface ?? '') ? 1 : 0)
+    || ((a.tool ?? '') < (b.tool ?? '') ? -1
+      : (a.tool ?? '') > (b.tool ?? '') ? 1 : 0)
+    || ((a.task ?? '') < (b.task ?? '') ? -1
+      : (a.task ?? '') > (b.task ?? '') ? 1 : 0)
+    || ((a.durationMs ?? -1) - (b.durationMs ?? -1))
+    || ((a.contextBytes ?? -1) - (b.contextBytes ?? -1)));
+  let windowed = candidates;
+  if (tail !== null && candidates.length > tail) {
+    coverage.droppedByTail = candidates.length - tail;
+    windowed = candidates.slice(candidates.length - tail);
+  }
+  coverage.inWindow = windowed.length;
+
+  const bySurface = { mcp: 0, cli: 0, native: 0 };
+  const toolBuckets = new Map();
+  const taskBuckets = new Map();
+  const duration = { samples: 0, totalMs: 0, maxMs: 0 };
+  const context = {
+    requests: 0, bytesTotal: 0, bytesMax: 0, lastBytes: null, lastAt: null,
+  };
+  const taskKey = (task) => (task === null ? '\u0000none' : task);
+  const getTask = (task) => {
+    const key = taskKey(task);
+    let bucket = taskBuckets.get(key);
+    if (!bucket) {
+      bucket = {
+        task, entries: 0, toolCalls: 0, contextRequests: 0,
+        contextBytesTotal: 0, durationSamples: 0, durationTotalMs: 0,
+      };
+      taskBuckets.set(key, bucket);
+    }
+    return bucket;
+  };
+  for (const event of windowed) {
+    const task = getTask(event.task);
+    task.entries += 1;
+    if (event.kind === 'tool') {
+      bySurface[event.surface] += 1;
+      task.toolCalls += 1;
+      const key = `${event.surface}\u0000${event.tool}`;
+      let bucket = toolBuckets.get(key);
+      if (!bucket) {
+        bucket = {
+          surface: event.surface, tool: event.tool, uses: 0, days: new Set(),
+          firstAt: event.at, lastAt: event.at, durationSamples: 0,
+          durationTotalMs: 0, durationMaxMs: 0,
+        };
+        toolBuckets.set(key, bucket);
+      }
+      bucket.uses += 1;
+      bucket.days.add(event.at.slice(0, 10));
+      if (event.at < bucket.firstAt) bucket.firstAt = event.at;
+      if (event.at > bucket.lastAt) bucket.lastAt = event.at;
+      if (event.durationMs !== undefined) {
+        bucket.durationSamples += 1;
+        bucket.durationTotalMs += event.durationMs;
+        if (event.durationMs > bucket.durationMaxMs) {
+          bucket.durationMaxMs = event.durationMs;
+        }
+        duration.samples += 1;
+        duration.totalMs += event.durationMs;
+        if (event.durationMs > duration.maxMs) {
+          duration.maxMs = event.durationMs;
+        }
+        task.durationSamples += 1;
+        task.durationTotalMs += event.durationMs;
+      }
+      continue;
+    }
+    context.requests += 1;
+    context.bytesTotal += event.contextBytes;
+    if (event.contextBytes > context.bytesMax) {
+      context.bytesMax = event.contextBytes;
+    }
+    if (context.lastAt === null || event.at >= context.lastAt) {
+      context.lastAt = event.at;
+      context.lastBytes = event.contextBytes;
+    }
+    task.contextRequests += 1;
+    task.contextBytesTotal += event.contextBytes;
+  }
+  const toolRows = [...toolBuckets.values()].map((bucket) => ({
+    surface: bucket.surface,
+    tool: bucket.tool,
+    uses: bucket.uses,
+    activeDays: bucket.days.size,
+    firstAt: bucket.firstAt,
+    lastAt: bucket.lastAt,
+    durationSamples: bucket.durationSamples,
+    durationTotalMs: bucket.durationTotalMs,
+    durationMaxMs: bucket.durationMaxMs,
+  })).sort((a, b) => (b.uses - a.uses)
+    || (a.surface < b.surface ? -1 : a.surface > b.surface ? 1 : 0)
+    || (a.tool < b.tool ? -1 : a.tool > b.tool ? 1 : 0));
+  const taskRows = [...taskBuckets.values()].sort((a, b) =>
+    (b.entries - a.entries)
+    || ((a.task ?? '') < (b.task ?? '') ? -1
+      : (a.task ?? '') > (b.task ?? '') ? 1 : 0));
+  return {
+    schemaVersion: 1,
+    signal: OPENCODE_USAGE_LOG_SIGNAL,
+    coverage,
+    toolCalls: {
+      total: bySurface.mcp + bySurface.cli + bySurface.native,
+      bySurface,
+    },
+    durationMs: duration,
+    context,
+    toolsTotal: toolRows.length,
+    tools: top === Infinity ? toolRows : toolRows.slice(0, top),
+    tasksTotal: taskRows.length,
+    tasks: top === Infinity ? taskRows : taskRows.slice(0, top),
+  };
+}
+
 // Bounded text rendering of a report: thresholds, window, top rows per
 // surface and never-used counts. Names and counts only — the same
 // payload-free contract as the JSON report.
@@ -406,6 +617,17 @@ export function formatSurfaceUsageText(report) {
       + ` malformed=${mcpLog.malformed}`
       + ` (opt-in ${MCP_USAGE_LOG_ENV}=1 in the scopegrain MCP server;`
       + ' zero means no attributed signal, not proven non-use)');
+  }
+  const opencodeLog = report.reader?.opencodeUsageLog;
+  if (opencodeLog !== undefined) {
+    lines.push(`opencode usage signal=${OPENCODE_USAGE_LOG_SIGNAL}`
+      + ` status=${opencodeLog.status} entries=${opencodeLog.entries}`
+      + ` malformed=${opencodeLog.malformed}`
+      + ` toolCalls=${report.opencode?.toolCalls.total ?? 0}`
+      + ` contextRequests=${report.opencode?.context.requests ?? 0}`
+      + ` contextBytes=${report.opencode?.context.bytesTotal ?? 0}`
+      + ` (opt-in ${OPENCODE_USAGE_LOG_ENV}=1 in the OpenCode plugin;`
+      + ' payload-free, best effort, bytes not tokens)');
   }
   return lines.join('\n') + '\n';
 }
@@ -557,8 +779,18 @@ export function collectSurfaceUsageEvents(ctx) {
       signal: MCP_USAGE_LOG_SIGNAL,
     });
   }
+  const opencodeLog = readOpenCodeUsageLog(ctx);
+  for (const entry of opencodeLog.entries) {
+    if (entry.kind !== 'tool') continue;
+    if (entry.surface !== 'mcp' && entry.surface !== 'cli') continue;
+    events.push({
+      at: entry.at, surface: entry.surface, name: entry.tool,
+      signal: OPENCODE_USAGE_LOG_SIGNAL,
+    });
+  }
   return {
     events,
+    opencodeEntries: opencodeLog.entries,
     reader: {
       logs,
       gateDecisions: {
@@ -586,6 +818,30 @@ export function collectSurfaceUsageEvents(ctx) {
           + ' signal, never proven non-use. LLM token usage per task is not'
           + ' observable here; consult host logs/sessions instead.',
       },
+      opencodeUsageLog: {
+        status: opencodeLog.status,
+        ...(opencodeLog.reason ? { reason: opencodeLog.reason } : {}),
+        path: opencodeLog.path,
+        signal: OPENCODE_USAGE_LOG_SIGNAL,
+        entries: opencodeLog.entries.length,
+        malformed: opencodeLog.malformed,
+        truncated: opencodeLog.truncated,
+        maxEntries: OPENCODE_USAGE_LOG_MAX_LINES,
+        maxBytes: OPENCODE_USAGE_LOG_MAX_BYTES,
+        maxLineBytes: OPENCODE_USAGE_MAX_LINE_BYTES,
+        optInEnv: OPENCODE_USAGE_LOG_ENV,
+        hint: 'OpenCode host tool/context events are recorded only when'
+          + ` the project-local OpenCode plugin runs with`
+          + ` ${OPENCODE_USAGE_LOG_ENV}=1 (opt-in bounded local log at`
+          + ' <paths.state>/cache/opencode-usage.jsonl: timestamp, kind,'
+          + ' bounded tool name, mcp|cli|native surface, active task UUID,'
+          + ' duration ms and context bytes; no prompts, inputs, results,'
+          + ' commands or secrets). Tool classification for Code Mode'
+          + ' `execute` and shell commands is heuristic and never stores'
+          + ' the code/command text. contextBytes is a UTF-8 byte size, not'
+          + ' a token count: host LLM token usage remains in the OpenCode'
+          + ' session store and is not read or invented here.',
+      },
     },
   };
 }
@@ -609,11 +865,32 @@ const REPORT_LIMITS = Object.freeze([
   'The surface-usage report counts invocations only: it never measures'
     + ' durations or LLM tokens per task. Host token usage lives in host'
     + ' logs/sessions and is not exposed to the harness, so no token'
-    + ' figure is inferred or invented here.',
+    + ' figure is inferred or invented here. The opt-in OpenCode plugin'
+    + ' log adds observed tool durations and context bytes, not tokens:'
+    + ' host LLM token usage remains in the OpenCode session store'
+    + ' (opencode.db/session stats) and is not read by the harness.',
   `The opt-in MCP usage log is bounded to ${MCP_USAGE_LOG_MAX_LINES}`
     + ` lines / ${MCP_USAGE_LOG_MAX_BYTES} bytes (oldest trimmed on`
     + ' append), payload-free and best-effort: a write failure drops the'
     + ' signal instead of affecting the tool result.',
+  `The opt-in OpenCode plugin log (${OPENCODE_USAGE_LOG_ENV}=1 in the`
+    + ' OpenCode process) is bounded to'
+    + ` ${OPENCODE_USAGE_LOG_MAX_LINES} lines /`
+    + ` ${OPENCODE_USAGE_LOG_MAX_BYTES} bytes (line max`
+    + ` ${OPENCODE_USAGE_MAX_LINE_BYTES} bytes, oldest trimmed on append),`
+    + ' payload-free (timestamp, closed kind, bounded tool name,'
+    + ' mcp|cli|native surface, active task UUID, duration ms, context'
+    + ' bytes; never prompt/input/result/command text or secrets) and'
+    + ' best-effort: telemetry failures never block the gate or a tool'
+    + ' call. Code Mode `execute` and shell command classification is a'
+    + ' heuristic performed in memory; unmatched names appear as orphans.'
+    + ' contextBytes is the UTF-8 byte size of system/messages/tools'
+    + ' observed in the session context hook, never a token count.'
+    + ' Observed host semantics: one Code Mode `execute` call can emit'
+    + ' both the outer execute hook event and an inner server-qualified'
+    + ' MCP tool event (e.g. scopegrain_scopegrain_context), so one'
+    + ' user-visible call may count twice and the inner name can appear'
+    + ' as an orphan.',
   'Activity entries are attributed to CLI `activity record` only when'
     + ' kind is commit|action|note AND domain is exactly'
     + ' `activity:<kind>` (the recordActivity form the post-commit hook'
@@ -642,7 +919,10 @@ export function surfaceUsageReport(ctx, options = {}) {
     throw err('INVALID_ARGS',
       'surfaceUsageReport requires options.catalog {cli, mcp}');
   }
-  const { events, reader } = collectSurfaceUsageEvents(ctx);
+  const { events, reader, opencodeEntries } = collectSurfaceUsageEvents(ctx);
   const report = aggregateSurfaceUsage(events, options.catalog, options);
-  return { ...report, reader, limits: [...REPORT_LIMITS] };
+  const opencode = aggregateOpenCodeUsage(opencodeEntries, options);
+  return {
+    ...report, opencode, reader, limits: [...REPORT_LIMITS],
+  };
 }

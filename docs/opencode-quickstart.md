@@ -240,6 +240,23 @@ prueba local con `opencode run` (modelo gratuito, 1 sesion, prompt que no
 mencionaba Scopegrain) el primer tool fue `execute` con
 `tools.scopegrain.scopegrain_context`.
 
+## Telemetria local opcional del plugin (`metrics --usage`)
+
+Con `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` en el proceso OpenCode, el mismo plugin
+registra telemetria local acotada en hooks reales v2.7 (`tool.execute.before`,
+`tool.execute.after`, `session.hook("context")`) y escribe como maximo 2000
+lineas / 262144 bytes en `<paths.state>/cache/opencode-usage.jsonl` (default
+`.scopegrain/state/cache/opencode-usage.jsonl`). Cada evento guarda solo
+hechos acotados: timestamp, `kind` (`tool`|`context`), superficie
+`mcp|cli|native`, nombre de tool, UUID de tarea activa o `null`, `durationMs`
+y `contextBytes` (bytes UTF-8 de system+messages+tools, no tokens); nunca
+prompts, inputs, comandos ni secretos. `scopegrain metrics --usage` los
+atribuye en la seccion `opencode` y en las filas `cli`/`mcp` cuando el nombre
+coincide con el catalogo. Es best-effort (no rompe gate ni tools) y esta
+apagado por defecto; sin opt-in no se registra ningun hook de telemetria. El
+consumo de tokens del host sigue en el almacen de sesiones de OpenCode
+(`opencode.db`); el reporte no lo lee ni lo inventa.
+
 ## 7. Primera tarea
 
 Crea una tarea con contrato y alcance, recorrela con evidencia y cierrala.

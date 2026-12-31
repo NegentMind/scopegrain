@@ -47,8 +47,8 @@ test('metrics with the catalog mirrors the CLI surfaceUsage shape', () => {
     // Same top-level shape as `metrics --usage`
     // (src/core/surface-usage.mjs surfaceUsageReport).
     assert.deepEqual(Object.keys(su).sort(), [
-      'cli', 'coverage', 'limits', 'mcp', 'reader', 'schemaVersion',
-      'thresholds', 'unknown', 'window',
+      'cli', 'coverage', 'limits', 'mcp', 'opencode', 'reader',
+      'schemaVersion', 'thresholds', 'unknown', 'window',
     ]);
     assert.equal(su.schemaVersion, 1);
     assert.equal(su.window.mode, 'all');

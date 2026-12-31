@@ -29,6 +29,11 @@ import { decodeHostText } from './host-text.mjs';
 import {
   OPENCODE_BOOTSTRAP_MARKER, opencodeBootstrapInstruction,
 } from './opencode-bootstrap.mjs';
+import {
+  OPENCODE_USAGE_LOG_ENV, OPENCODE_USAGE_LOG_MAX_BYTES,
+  OPENCODE_USAGE_LOG_MAX_LINES, OPENCODE_USAGE_MAX_CONTEXT_BYTES,
+  OPENCODE_USAGE_MAX_DURATION_MS, OPENCODE_USAGE_MAX_LINE_BYTES,
+} from '../core/surface-usage-opencode-log.mjs';
 
 // Hosts whose native pre-edit interception surface has a documented,
 // machine-decidable contract. Runtime coverage (task 606, owner decision
@@ -821,7 +826,7 @@ function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
   }, 'gate bridge');
 }
 
-function renderOpencodePlugin({ bridgeAbs, installRoot }) {
+function renderOpencodePlugin({ bridgeAbs, installRoot, projectRoot, configRel }) {
   const template = readGateTemplate(
     installRoot, 'templates/hosts/opencode-gate-plugin.js');
   return fillTemplate(template, {
@@ -836,6 +841,17 @@ function renderOpencodePlugin({ bridgeAbs, installRoot }) {
     // instruction text and marker are single-sourced in opencode-bootstrap.
     bootstrapMarker: jsStringContent(OPENCODE_BOOTSTRAP_MARKER),
     bootstrapInstruction: jsStringContent(opencodeBootstrapInstruction()),
+    // Opt-in bounded OpenCode usage telemetry: the plugin writer and the
+    // core reader share these bounds from one module so a template edit
+    // cannot drift from the reader's trimming limits.
+    usageLogEnv: jsStringContent(OPENCODE_USAGE_LOG_ENV),
+    usageMaxLines: String(OPENCODE_USAGE_LOG_MAX_LINES),
+    usageMaxBytes: String(OPENCODE_USAGE_LOG_MAX_BYTES),
+    usageMaxLineBytes: String(OPENCODE_USAGE_MAX_LINE_BYTES),
+    usageMaxDurationMs: String(OPENCODE_USAGE_MAX_DURATION_MS),
+    usageMaxContextBytes: String(OPENCODE_USAGE_MAX_CONTEXT_BYTES),
+    projectRoot: jsStringContent(projectRoot),
+    configRel: jsStringContent(configRel),
   }, 'opencode gate plugin');
 }
 
@@ -1045,7 +1061,9 @@ export function renderGateArtifacts({
     const rel = `${prefix}integrations/native/opencode/.opencode/plugins/scopegrain-gate.js`;
     files.push({
       rel,
-      content: renderOpencodePlugin({ bridgeAbs, installRoot }),
+      content: renderOpencodePlugin({
+        bridgeAbs, installRoot, projectRoot, configRel,
+      }),
     });
     entries.push(gateEntry({
       host: 'opencode', source: rel, variant: 'v2', selectionRequired: false,

@@ -321,6 +321,13 @@ resultado de la tool) y las sondas directas a `createMCPTools` no se cuentan.
 Sin ese log o sin opt-in las filas MCP siguen en cero; el reporte lo declara
 en `reader.mcpUsageLog` (`status`, `entries`, `malformed`, `hint`) y en
 `limits`, y los ceros significan "sin senal atribuida", nunca no-uso probado.
+La senal opt-in del plugin OpenCode (`SCOPEGRAIN_OPENCODE_USAGE_LOG=1`)
+anade `opencode-usage.jsonl` en `<paths.state>/cache/` (2000 lineas /
+262144 bytes), con `kind` tool|context, superficie mcp|cli|native, tool,
+tarea activa, `durationMs` y `contextBytes` (bytes UTF-8, no tokens), sin
+prompts ni secretos; `metrics --usage` la agrega en la seccion `opencode` y
+en filas cli/mcp reconocidas. El consumo de tokens LLM del host permanece en
+`opencode.db`/sesiones de OpenCode y no se lee ni se inventa.
 
 La memoria operativa local vive bajo `paths.memory` resuelto dentro de la
 raiz de cada proyecto (registros aislados por proyecto; nombres de log
