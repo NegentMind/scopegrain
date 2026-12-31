@@ -15,9 +15,16 @@ live validation is from 2026-12-29 against `opencode v2.6.7` in a real project
 model, `node scripts/opencode-smoke.mjs --project .`) validated the
 `.opencode/opencode.json` + `opencode.jsonc` merge, the 7 read-only agents
 with the 30 `readOnlyMcpDeny` actions as `deny`, the connected `scopegrain`
-MCP and `scopegrain_find_tool` with `notifications/tools/list_changed`; live
-hook firing (`permission.evaluate`/`execute.before`) requires a model session
-and stays declared as a limit.
+MCP and `scopegrain_find_tool` with `notifications/tools/list_changed`. On
+2026-12-31 a live check with `opencode v2.7.0` and a free model in disposable
+fixtures (Windows) was also recorded: real `permission.evaluate` with
+`event.effect` mutation, `tool.execute.before`, `session.hook("context")`
+with mutable `system`, effective denial of the 30 mutating MCP tools in the
+read-only agent with the prefixed `scopegrain_scopegrain_*` rules, and that a
+`setup()` that throws leaves the plugin unloaded without blocking the
+session; see
+[docs/internal/opencode-host-harden-validation.md](internal/opencode-host-harden-validation.md).
+`v2.6.7` hooks and off-Windows remain pending.
 
 ## 1. Install the CLI
 
@@ -189,9 +196,9 @@ Expected checks:
   network).
 - `node scripts/opencode-smoke.mjs --project .` prints JSON with `ok: true`
   (merged config, connected MCP, read-only agents, `scopegrain_find_tool`
-  with `notifications/tools/list_changed`) without network or model;
-  `permission.evaluate`/`execute.before` hooks do not fire without a model
-  session and are covered by fixture tests.
+  with `notifications/tools/list_changed`) without network or model; live
+  hook firing and live denial were recorded separately with a free model in
+  [docs/internal/en/opencode-host-harden-validation.md](internal/en/opencode-host-harden-validation.md).
 - Inside OpenCode, the `scopegrain` MCP server shows as connected and the
   `scopegrain_*` tools are available (you can ask a session of the
   `scopegrain-reviewer` agent to invoke `scopegrain_status`).
@@ -326,8 +333,10 @@ CLOSE` cycle from the quickstart, attaching `--evidence`.
 - **Does not:** `host activate` does not write the root `opencode.json`/`opencode.jsonc`; it installs
   no global configuration; it activates no external MCPs; it isolates neither
   network, third-party MCP nor host UI. The read-only role denies `edit`,
-  `shell` and `subagent`, but it is not a sandbox over network or MCP
-  ([OpenCode V2 surface limits](native-hosts.md#limites-de-superficie-de-opencode-v2)).
+  `shell`, `subagent` and the 30 mutating Scopegrain MCP tools (prefixed
+  `scopegrain_scopegrain_*` actions), but it is not a sandbox over network or
+  MCP ([OpenCode V2 surface
+  limits](native-hosts.md#limites-de-superficie-de-opencode-v2)).
 
 ## If something fails
 

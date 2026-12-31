@@ -14,6 +14,7 @@ import {
 import {
   gateProposal, renderGateArtifacts, resolveToolRisk,
 } from '../src/hosts/gate-proposal.mjs';
+import { cmdHost } from '../src/cli/lifecycle.mjs';
 import {
   cleanup, DEFAULT_ANSWERS, writeFile,
 } from './helpers.mjs';
@@ -80,7 +81,7 @@ test('explicit toolRisk option propagates through activation and gate proposal',
   } finally { cleanup(dir); }
 });
 
-test('project opt-in policy file wires CLI host activate/gate without a CLI flag', () => {
+test('project opt-in policy file wires host activate/gate without a CLI flag', () => {
   const { dir, ctx } = opencodeFixture();
   try {
     writeFile(dir, '.scopegrain/policy/tool-risk.json',
@@ -134,6 +135,48 @@ test('malformed project tool-risk policy fails closed typed', () => {
       + '\n');
     assert.throws(() => gateProposal(ctx, { host: 'opencode' }),
       (e) => e.code === 'POLICY_MALFORMED');
+  } finally { cleanup(dir); }
+});
+
+test('CLI --min-risk reaches host activate/gate and the installed bridge', async () => {
+  const { dir, ctx } = opencodeFixture();
+  try {
+    const flags = {
+      '--project': dir, '--config': ctx.configPath, '--host': 'opencode',
+    };
+    const preview = await cmdHost('activate', { ...flags, '--min-risk': 'high' });
+    assert.equal(preview.mode, 'dry-run');
+    assert.ok(!fs.existsSync(
+      path.join(dir, '.opencode', 'scopegrain-gate-bridge.mjs')));
+
+    const applied = await cmdHost('activate', {
+      ...flags, '--min-risk': 'high', '--apply': true,
+    });
+    assert.equal(applied.mode, 'applied');
+    const installedBytes = fs.readFileSync(
+      path.join(dir, '.opencode', 'scopegrain-gate-bridge.mjs'), 'utf8');
+    assert.match(installedBytes, /RISK_MIN_RISK = "high"/);
+
+    const gate = await cmdHost('gate', { ...flags, '--min-risk': 'high' });
+    assert.deepEqual(gate.toolRisk, { enabled: true, minRisk: 'high' });
+    assert.equal(gate.installed, true,
+      'host gate must compare the same --min-risk bridge');
+
+    // An explicit flag wins over the project policy file (still supported).
+    writeFile(dir, '.scopegrain/policy/tool-risk.json',
+      JSON.stringify({ schemaVersion: 1, minRisk: 'critical' }) + '\n');
+    const override = await cmdHost('gate', {
+      ...flags, '--min-risk': 'medium',
+    });
+    assert.deepEqual(override.toolRisk, { enabled: true, minRisk: 'medium' });
+    const fileOnly = await cmdHost('gate', flags);
+    assert.deepEqual(fileOnly.toolRisk, { enabled: true, minRisk: 'critical' });
+
+    for (const command of ['gate', 'activate']) {
+      await assert.rejects(() => cmdHost(command, {
+        ...flags, '--min-risk': 'severe',
+      }), (e) => e.code === 'INVALID_ARGS');
+    }
   } finally { cleanup(dir); }
 });
 

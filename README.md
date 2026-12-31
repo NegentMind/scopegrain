@@ -335,7 +335,7 @@ resto de hosts conocidos (15) son legado experimental sin compromiso. Ver
 
 | Anfitrión/superficie | Estado | Evidencia y límite |
 |---|---|---|
-| OpenCode V2 | `supported` (principal) | Sesión real self-run 2026-11-23 (`opencode v2.3.2`); revalidado 2026-12-29 contra `opencode v2.6.7` en VantaDB; smoke local 2026-12-31 con `opencode v2.7.0` sin red/modelo (config, agentes read-only, MCP, `find_tool`) |
+| OpenCode V2 | `supported` (principal) | Sesión real self-run 2026-11-23 (`opencode v2.3.2`); revalidado 2026-12-29 contra `opencode v2.6.7` en VantaDB; smoke local 2026-12-31 con `opencode v2.7.0` sin red/modelo (config, agentes read-only, MCP, `find_tool`); prueba viva 2026-12-31 con `opencode v2.7.0` y modelo gratuito (hooks, evento mutable, 30 deny MCP efectivos; `setup()` que lanza deja el plugin sin cargar) |
 | `generic` MCP scaffold | `experimental` (mínimo opcional) | Solo scaffold local; ningún binario validado |
 | Devin Local/CLI | `legacy` | Sesión real self-run 2026-11-17; sin mantenimiento prometido; Devin Cloud no es equivalente |
 | Antigravity App/CLI | `legacy` | Sesión real self-run 2026-11-19; sin mantenimiento prometido |
@@ -390,7 +390,14 @@ revalidó OpenCode contra `opencode v2.6.7` en un proyecto real (VantaDB):
 configuración fusionada raíz + `.opencode/opencode.jsonc`, agentes
 `scopegrain-*` y `vanta-*` resueltos, MCP `scopegrain` conectado y una
 invocación real de `scopegrain_status` desde `opencode run` con el agente
-`scopegrain-reviewer`. El resto de integraciones queda en legado experimental
+`scopegrain-reviewer`. El 2026-12-31 se registró una prueba viva acotada con
+`opencode v2.7.0` y modelo gratuito en fixtures desechables (Windows):
+`permission.evaluate` real, mutabilidad de `event.effect`, `tool.execute.before`,
+`session.hook("context")`, `--min-risk` reflejado en el bridge instalado,
+denegación efectiva de las 30 tools MCP mutantes en el agente read-only y que
+un `setup()` que lanza deja el plugin sin cargar sin bloquear la sesión
+([validación interna](docs/internal/opencode-host-harden-validation.md)).
+El resto de integraciones queda en legado experimental
 sin soporte prometido según la matriz de soporte (OpenCode es el anfitrión
 soportado principal; `generic` es el adaptador mínimo opcional). Las pruebas
 no validan todos los anfitriones ni una ejecución real del trabajo declarado.

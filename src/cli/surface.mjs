@@ -762,8 +762,8 @@ export const COMMAND_SPECS = {
       + '— evidence-only risk classification of a unified diff',
   },
   'host activate': {
-    flags: ['--project', '--config', '--host', '--surface', '--gate-only', '--entry', '--apply'], pos: 0,
-    usage: 'host activate --project PATH --host NAME [--surface X] [--gate-only] [--apply]',
+    flags: ['--project', '--config', '--host', '--surface', '--gate-only', '--entry', '--min-risk', '--apply'], pos: 0,
+    usage: 'host activate --project PATH --host NAME [--surface X] [--gate-only] [--entry X] [--min-risk medium|high|critical] [--apply]',
   },
   'host manifest': {
     flags: ['--project', '--config', '--host', '--surface'], pos: 0,
@@ -774,8 +774,8 @@ export const COMMAND_SPECS = {
     usage: 'host parity --project PATH [--hosts CSV]',
   },
   'host gate': {
-    flags: ['--project', '--config', '--host', '--shell'], pos: 0,
-    usage: 'host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh]  (read-only merge proposal for the native gate channel)',
+    flags: ['--project', '--config', '--host', '--shell', '--min-risk'], pos: 0,
+    usage: 'host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh] [--min-risk medium|high|critical]  (read-only merge proposal for the native gate channel)',
   },
   'helper install': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,

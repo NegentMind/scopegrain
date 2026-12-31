@@ -5,6 +5,10 @@
 // and unknown third-party MCP tools explicitly declared (not claimed safe).
 // The effective permission table is parsed from the generated reviewer
 // agent and pinned; server write annotations are checked against policy.
+// OpenCode v2.7 evaluates MCP tools under the server-prefixed action
+// `scopegrain_<tool>` (for tool `scopegrain_note_create`:
+// `scopegrain_scopegrain_note_create`), verified live in a disposable
+// fixture; the unprefixed rule matched nothing and let the write tool run.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -92,17 +96,24 @@ test('opencode read-only effective table denies edit/shell/subagent and every mu
       path.join(REPO_ROOT, 'policy', 'native-variants.json'), 'utf8'));
     const oc = policy.hosts.opencode.find((v) => v.id === 'v2');
     const deny = [...oc.readOnlyMcpDeny].sort();
-    assert.deepEqual(deny, serverWriteTools(),
+    // OpenCode v2.7 names MCP permission actions with the MCP server prefix:
+    // server `scopegrain` + tool `scopegrain_note_create` is evaluated as
+    // `scopegrain_scopegrain_note_create` (observed live). The policy list must
+    // carry that real action name for every server WRITE tool.
+    assert.deepEqual(deny,
+      serverWriteTools().map((t) => `scopegrain_${t}`).sort(),
       'policy deny list must cover exactly the server WRITE annotations');
 
     for (const action of ['edit', 'shell', 'subagent', ...deny]) {
       assert.equal(effectiveEffect(rules, action), 'deny', action);
     }
-    // Read-only MCP tools remain available (inherited allow).
+    // Read-only MCP tools remain available (inherited allow), using the same
+    // live `scopegrain_` server prefix.
     for (const action of [
-      'scopegrain_status', 'scopegrain_context', 'scopegrain_list_tasks',
-      'scopegrain_get_task', 'scopegrain_memory_read', 'scopegrain_skills_search',
-      'scopegrain_workflow_packet', 'scopegrain_verify_list',
+      'scopegrain_scopegrain_status', 'scopegrain_scopegrain_context',
+      'scopegrain_scopegrain_list_tasks', 'scopegrain_scopegrain_get_task',
+      'scopegrain_scopegrain_memory_read', 'scopegrain_scopegrain_skills_search',
+      'scopegrain_scopegrain_workflow_packet', 'scopegrain_scopegrain_verify_list',
     ]) {
       assert.equal(effectiveEffect(rules, action), 'allow', action);
     }
@@ -120,6 +131,36 @@ test('opencode read-only effective table denies edit/shell/subagent and every mu
       .map((r) => r.action))].sort();
     assert.deepEqual(deniedActions,
       ['edit', 'shell', 'subagent', ...deny].sort());
+  } finally { cleanup(dir); }
+});
+
+test('normal OpenCode agents keep inherited allow and receive no read-only denies', () => {
+  const dir = makeTempDir('ro-mcp-normal');
+  try {
+    const config = createConfig(dir,
+      { ...DEFAULT_ANSWERS, hosts: ['opencode'] }, {});
+    // Use the real install catalog so non-read-only agents are rendered too;
+    // the minimal lifecycle fixture only carries the seven read-only roles.
+    const { files } = renderNativeAdapters(config, {
+      configRel: '.scopegrain/config.json',
+      projectRoot: dir,
+      installRoot: REPO_ROOT,
+    });
+    const readOnly = JSON.parse(fs.readFileSync(
+      path.join(REPO_ROOT, 'policy', 'native-adapters.json'), 'utf8'))
+      .readOnlyAgentIds;
+    const agents = files.filter((f) => f.rel.endsWith('.md')
+      && f.rel.includes('/opencode/v2/.opencode/agents/scopegrain-'));
+    const normal = agents.filter((f) => {
+      const base = f.rel.split('/').pop();
+      return !readOnly.some((id) => base === `scopegrain-${id}.md`);
+    });
+    assert.ok(normal.length > 0, 'normal OpenCode role agents must exist');
+    for (const agent of normal) {
+      const text = agent.content.toString('utf8');
+      assert.ok(!text.includes('scopegrain_scopegrain_'), agent.rel);
+      assert.ok(!/^\s+- action: edit$/m.test(text), agent.rel);
+    }
   } finally { cleanup(dir); }
 });
 

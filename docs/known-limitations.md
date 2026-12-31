@@ -50,7 +50,13 @@
 - El smoke local de OpenCode V2 (`scripts/opencode-smoke.mjs`, v2.7.0,
   2026-12-31) valida sin red ni modelo la fusión de configuración, los
   agentes read-only con 30 `deny` MCP, el MCP conectado y
-  `scopegrain_find_tool`/`tools/list_changed`; el disparo real de
-  `permission.evaluate`/`execute.before` y la denegación viva con modelo
-  siguen requiriendo una sesión real y quedan cubiertos solo por tests de
-  fixture.
+  `scopegrain_find_tool`/`tools/list_changed`. El 2026-12-31 se registró
+  además una prueba viva con `opencode v2.7.0` y modelo gratuito en fixtures
+  desechables: `permission.evaluate` real, mutabilidad de `event.effect`,
+  `tool.execute.before`, `session.hook("context")`, `--min-risk` en el
+  bridge instalado y denegación efectiva de las 30 tools MCP mutantes con las
+  reglas prefijadas `scopegrain_scopegrain_*`; también se observó que un
+  `setup()` que lanza deja el plugin sin cargar y la sesión continúa
+  (fail-open del arranque de plugin). Evidencia y límites en
+  [docs/internal/opencode-host-harden-validation.md](internal/opencode-host-harden-validation.md);
+  `v2.6.7` con hooks y fuera de Windows siguen pendientes.

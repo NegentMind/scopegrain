@@ -260,6 +260,7 @@ const VALUE_FLAGS = new Set([
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',
   '--entry', '--name', '--purpose', '--root', '--category', '--tag', '--data',
+  '--min-risk',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
