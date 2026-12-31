@@ -33,7 +33,7 @@ continuar sin depender de la memoria de una conversacion.
   agentes; los anfitriones reciben proyecciones delgadas y declaradas
   (`src/hosts/`). La postura vigente es OpenCode V2 como anfitrion soportado
   principal, `generic` como adaptador minimo opcional y el resto como legado
-  experimental sin promesa de soporte.
+  experimental sin promesa de soporte ([ADR 0013](../adr/0013-opencode-only-host-scope.md)).
 
 ## Honestidad de alcance
 

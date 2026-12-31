@@ -11,21 +11,28 @@ certificado (scaffold para hosts MCP stdio sin adaptador dedicado). Los
 archivos nativos son puentes delgados, no implementaciones mantenidas de
 forma independiente. El namespace `scopegrain-` evita reemplazar built-ins.
 
-## Alcance de soporte (decision 2026-12-29)
+## Alcance de soporte (decision 2026-12-29; ADR 0013)
 
-**OpenCode V2 es el unico host soportado principal.** `generic` es un adaptador
-minimo opcional (`experimental`, scaffold local sin binario validado). Los
-otros 15 hosts conocidos pasan a **legado** (tier `experimental` o
-`provisional` en el codigo): sus proyecciones se conservan por compatibilidad,
-pero no se promete soporte ni mantenimiento activo y siguen sin piloto nativo
-en sesion real. En particular, Devin Local/CLI y Antigravity App/CLI tuvieron
-piloto self-run (2026-11-17 y 2026-11-19) pero su tier de soporte de producto
-es ahora legado; el codigo los sigue reportando como `supported` en
-`HOST_SUPPORT_TIERS` hasta que se aplique la retirada por fases. La guia de
-operador para el host soportado es [guia OpenCode](opencode-quickstart.md).
-Nada de los hosts de legado se promete como soportado. OpenCode V2 tiene piloto
-self-run 2026-11-23 (`opencode v2.3.2`) y revalidacion 2026-12-29 contra
-`opencode v2.6.7` en un proyecto real (VantaDB).
+La matriz de soporte de producto es **1 + opcional**: `opencode` es el unico
+host `supported`; `generic` es un adaptador minimo opcional (`experimental`,
+scaffold local sin binario validado); los otros 15 hosts conocidos son
+**legado experimental** sin soporte ni mantenimiento prometido. Sus
+proyecciones se conservan por compatibilidad y `HOST_SUPPORT_TIERS` los
+clasifica `experimental` (igual que `doctor` y el plan de activacion). Los
+pilotos historicos self-run de Devin Local/CLI (2026-11-17) y Antigravity
+App/CLI (2026-11-19) se conservan como evidencia de sus proyecciones legacy,
+no como tier de soporte. La guia de operador para el host soportado es
+[guia OpenCode](opencode-quickstart.md). Nada de los hosts legacy se promete
+como soportado. OpenCode V2 tiene piloto self-run 2026-11-23
+(`opencode v2.3.2`) y revalidacion 2026-12-29 contra `opencode v2.6.7` en un
+proyecto real (VantaDB). Ver [ADR 0013](adr/0013-opencode-only-host-scope.md).
+
+| Host | Tier de producto | Promesa |
+| --- | --- | --- |
+| OpenCode V2 (`opencode`) | `supported` | unico host soportado (principal; evidencia Windows) |
+| `generic` MCP scaffold | `experimental` | adaptador minimo opcional, no certificado |
+| Devin Local/CLI, Antigravity App/CLI e IDE | `experimental` (legado) | sin soporte ni mantenimiento; piloto historico self-run |
+| Claude Code, Codex, GitHub Copilot, Cursor, Hermes Agent, Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, Zed, CodeBuddy, JoyCode | `experimental` (legado) | proyecciones/propuestas; sin soporte ni mantenimiento |
 
 **Alcance de plataforma:** toda la evidencia de piloto de OpenCode es de
 Windows (self-run, una maquina y un proyecto); no existe evidencia registrada
@@ -55,6 +62,7 @@ abajo. Los demas hosts y superficies — Claude, Codex, la superficie IDE de
 Antigravity, el provisional Hermes, GitHub Copilot, Cursor y la tier 2b
 (Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf), Zed y los adaptadores
 CodeBuddy y JoyCode (perfil minimo, sin formato verificado) — aun carecen de
+De esos pilotos historicos, solo OpenCode V2 conserva el tier `supported`; Devin y Antigravity quedan como legado experimental (ADR 0013).
 piloto nativo. `self-run` significa ejecutado por el equipo del proyecto, no una
 validacion independiente ni un aval del proveedor del anfitrion. La suite de
 fundacion completo localmente con un archivo de test a la vez; ver
@@ -663,34 +671,35 @@ del proyecto:
   nada. `applyActivation` devuelve la misma forma con `mode: 'applied'`
   y el contador `applied`.
 - **Tiers de soporte machine-readable (`supportTier`).** Cada host tiene
-  exactamente uno de dos tiers: `supported` (piloto nativo validado en
-  una sesion real — Devin Local/CLI, Antigravity App/CLI, OpenCode V2) o
-  `experimental` (proyeccion documental sin piloto nativo validado —
-  incluidos GitHub Copilot y Cursor). No existe un tercer tier `absent`:
-  el scaffolding de adaptador presente en el repositorio se declara
-  `experimental`, nunca soporte implicito. El tier es metadato para el
-  operador y consumidores; nunca cambia el comportamiento de activacion,
-  el alcance de permisos ni la autoridad de escritura. Se expone en:
-  - `activationPlan.hosts.<host>.supportTier` — tier de nivel host
-    (default para todas sus superficies); cuando un host declara un
-    override de superficie, `activationPlan.hosts.<host>.surfaceSupportTiers`
-    lo lista por selector (hoy solo `antigravity`: `{ide: 'experimental'}`,
-    porque el piloto validado cubre App/CLI y la superficie IDE sigue sin
-    piloto).
-  - `activationPlan.entries[].supportTier` — tier efectivo de cada
+  exactamente uno de dos tiers: `supported` (unico host soportado: OpenCode
+  V2, con piloto nativo validado en sesion real) o `experimental` (legado:
+  proyeccion documental o historica sin soporte prometido, incluidos Devin,
+  Antigravity, GitHub Copilot, Cursor y el adaptador `generic`). No existe
+  un tercer tier `absent`: el scaffolding de adaptador presente en el
+  repositorio se declara `experimental`, nunca soporte implicito. El tier es
+  metadato para el operador y consumidores; nunca cambia el comportamiento de
+  activacion, el alcance de permisos ni la autoridad de escritura. Se expone
+  en:
+  - `activationPlan.hosts.<host>.supportTier` - tier de nivel host
+    (default para todas sus superficies); `opencode` es `supported`; el
+    resto es `experimental`. Cuando un host declara un override de
+    superficie, `activationPlan.hosts.<host>.surfaceSupportTiers` lo lista
+    por selector (hoy solo `antigravity`: `{ide: 'experimental'}`, metadato
+    de precedencia; el host completo es legado experimental).
+  - `activationPlan.entries[].supportTier` - tier efectivo de cada
     entrada; las entradas derivadas de variante resuelven por su variante
-    (`app-cli` â†’ `supported`, `ide` â†’ `experimental`) y las entradas sin
-    variante llevan el tier de nivel host.
+    (`opencode` `v2` -> `supported`; `antigravity` `app-cli`/`ide` ->
+    `experimental`) y las entradas sin variante llevan el tier de nivel host.
   - `supportTier` en las respuestas de `prepareActivation` y
-    `applyActivation` — tier efectivo para el host/superficie
-    seleccionado (p. ej. `--surface ide` resuelve `experimental` aunque
-    el nivel host de antigravity sea `supported`).
-  - El check `host-fragments` de `doctor` — campo estructurado
+    `applyActivation` - tier efectivo para el host/superficie seleccionado
+    (p. ej. `--surface app-cli` de antigravity resuelve `experimental`).
+  - El check `host-fragments` de `doctor` - campo estructurado
     `supportTiers` por etiqueta `host` o `host:superficie` evaluada.
   - `effectiveSupportTier(host, surface?)` y los mapas
     `HOST_SUPPORT_TIERS`/`HOST_SURFACE_SUPPORT_TIERS` exportados de
     `src/hosts/native.mjs` son la fuente canonica; un host sin mapear
     resuelve conservadoramente a `experimental`.
+
 - Cada propuesta del manifiesto declara `activationMode`:
   `apply` (archivo completo que `host activate --apply` puede crear),
   `merge` (fragmento que se fusiona a mano en configuracion compartida —
@@ -977,8 +986,9 @@ proyeccion fijan el contrato; no son aceptacion del host.
 
 ## Hooks nativos de enforcement
 
-Para los tres hosts con superficie de hooks documentada y piloto de adaptador
-validado, la activacion consentida puede instalar un gate pre-edicion acotado.
+Para los tres hosts con superficie de hooks documentada (OpenCode soportado;
+Devin y Antigravity legado experimental), la activacion consentida puede
+instalar un gate pre-edicion acotado.
 La evidencia viva del propio hook es limitada: el piloto de OpenCode es
 `opencode v2.3.2` en Windows (2026-11-23); la revalidacion 2026-12-29 con
 `opencode v2.6.7` en VantaDB valido config fusionada, agentes, MCP e

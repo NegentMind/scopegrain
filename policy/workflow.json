@@ -56,7 +56,7 @@
         "edit": ["edit"],
         "exec": ["edit", "verify"]
       },
-      "supportedTierHosts": ["devin", "opencode", "antigravity"]
+      "supportedTierHosts": ["opencode"]
     }
   }
 }

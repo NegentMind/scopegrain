@@ -36,6 +36,11 @@ The product separates three responsibilities:
 | R13 | Preserve the source material | Local archive outside the active circuit, without deleting content |
 | R14 | Manual verification except express agent authorization | Commands, permission and real execution state documented |
 
+Scope note (ADR 0013): R08 keeps the compatible first-base entry points and
+proposals; current product support is OpenCode V2 as the only `supported` host
+(+ optional minimal `generic` adapter) and the other hosts are experimental
+legacy with no promised support.
+
 ## Adaptation levels
 
 - **Local detection:** identifies manifests, structure and instructions.

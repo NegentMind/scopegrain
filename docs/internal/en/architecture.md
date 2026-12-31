@@ -92,7 +92,7 @@ src/core/lifecycle.mjs    adopt/update/backup/restore/uninstall: create-only pre
 src/discovery/inspect.mjs Bounded manifest scan
 src/discovery/semantic.mjs Bounded read-only semantic investigation
 src/hosts/render.mjs      Per-host integration fragments
-src/hosts/native.mjs      Versioned native proposals for seventeen hosts (generic = scaffold)
+src/hosts/native.mjs      Versioned native proposals for seventeen hosts (generic = scaffold); OpenCode-only support + optional generic (ADR 0013), rest legacy
 src/hosts/gate-proposal.mjs Edit+exec (where wired) hook-gate proposals/artifacts for Devin, OpenCode, Antigravity and Claude
 src/hosts/activation.mjs  Opt-in create-only activation of project-local proposals
 src/hosts/host-manifest.mjs Per-host manifest: sha256 + ownership (whole/partial/shared)

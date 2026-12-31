@@ -4,6 +4,7 @@
 - Rationale: documented
 - Date: 2026-12-15 (owner decision 605; correction 605-R1/R2/R3; task 606)
 - Supersedes: ADR 0004 (solo edit-class; sin mediación de shell)
+- Host support tiers superseded in part by: [ADR 0013](0013-opencode-only-host-scope.md) (solo OpenCode V2 es `supported`; Devin/Antigravity pasan a legado experimental; la cobertura edit+exec de este ADR sigue vigente)
 
 ## Contexto
 

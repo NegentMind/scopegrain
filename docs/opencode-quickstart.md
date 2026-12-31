@@ -5,7 +5,7 @@ Objetivo: instalar Scopegrain, inicializar el proyecto, conectar el servidor
 MCP y llegar a una primera tarea cerrada. Solo se afirman hechos verificados
 en este repositorio; los comandos se ejecutan manualmente.
 
-OpenCode V2 es el anfitrion soportado principal (tier `supported`). La
+OpenCode V2 es el unico host soportado (tier `supported`). La
 validacion viva registrada es del 2026-12-29 contra `opencode v2.6.7` en un
 proyecto real (VantaDB): configuracion fusionada, agentes `scopegrain-*`
 resueltos, MCP `scopegrain` conectado e invocacion real de

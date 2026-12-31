@@ -32,6 +32,11 @@ El producto separa tres responsabilidades:
 | R13 | Preservar el material de origen | Archivo local fuera del circuito activo, sin borrar contenido |
 | R14 | Verificacion manual salvo autorizacion expresa al agente | Comandos, permiso y estado real de ejecucion documentados |
 
+Nota de alcance (ADR 0013): R08 conserva los puntos de entrada y propuestas
+compatibles de primera base; el soporte de producto vigente es OpenCode V2
+unico host `supported` (+ `generic` adaptador minimo opcional) y los demas
+hosts son legado experimental sin soporte prometido.
+
 ## Niveles de adaptacion
 
 - **Deteccion local:** identifica manifiestos, estructura e instrucciones.

@@ -18,6 +18,10 @@ import {
   personalConfigFromAnswers, validatePersonalConfig, CONFIG_PERSONAL_FIELDS,
 } from './personal-policy.mjs';
 
+// Registry of known host projections (17 entries) kept for compatibility.
+// Support scope (ADR 0013, task e464a8d0): only `opencode` is supported;
+// `generic` is the optional minimal adapter; the other 15 entries are
+// legacy experimental with no support or maintenance promise.
 export const KNOWN_HOSTS = [
   'claude', 'codex', 'opencode', 'devin', 'antigravity', 'copilot',
   'cursor', 'hermes', 'generic',

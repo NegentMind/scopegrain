@@ -82,19 +82,25 @@ const PROVISIONAL_HOSTS = {
   },
 };
 
-// Host support tiers: machine-readable classification of native pilot
-// validation. `supported` means the host integration was validated by a
-// real-session native pilot (devin 2026-11-17, antigravity app-cli
-// 2026-11-19, opencode v2 2026-11-23 â€” see docs/native-hosts.md);
-// `experimental` means documented-only projection with no validated
-// pilot. The tier is metadata for operators and consumers â€” it never
-// changes activation behavior, permission scope or write authority.
-// Every KNOWN_HOSTS entry is classified explicitly; the fallback for an
-// unmapped host is conservative (`experimental`).
+// Host support tiers: machine-readable product support scope (ADR 0013,
+// owner decision 2026-12-29). `supported` is reserved for the single
+// primary supported host, OpenCode V2 (`opencode`, native pilot
+// 2026-11-23 and later live checks - see docs/native-hosts.md).
+// Every other KNOWN_HOSTS entry is `experimental` legacy: `generic` stays
+// as the optional minimal adapter, and the remaining 15 hosts keep their
+// projections for compatibility with no support or maintenance promise.
+// Historical self-run pilots (devin 2026-11-17, antigravity app-cli
+// 2026-11-19) remain recorded evidence, not a support tier. The tier is
+// metadata for operators and consumers: it never changes activation
+// behavior, permission scope or write authority. Every KNOWN_HOSTS entry
+// is classified explicitly; the fallback for an unmapped host is
+// conservative (`experimental`).
 export const HOST_SUPPORT_TIERS = Object.freeze({
-  devin: 'supported',
+  // Legacy experimental (historical pilot evidence only; no support promised).
+  devin: 'experimental',
+  antigravity: 'experimental',
+  // Single supported primary host.
   opencode: 'supported',
-  antigravity: 'supported',
   claude: 'experimental',
   codex: 'experimental',
   copilot: 'experimental',
@@ -114,9 +120,9 @@ export const HOST_SUPPORT_TIERS = Object.freeze({
 
 // Surface-level overrides, keyed by host then by surface/variant selector.
 // A host-level tier is the DEFAULT for every surface; an override replaces
-// it for the named selector only. Antigravity's validated pilot covers the
-// App/CLI surface; the IDE surface stays experimental because no native
-// pilot has validated it in a real session.
+// it for the named selector only. Antigravity is legacy experimental at
+// host level (ADR 0013) and its IDE surface remains experimental; the map
+// is retained as compatibility metadata for consumers of the precedence.
 export const HOST_SURFACE_SUPPORT_TIERS = Object.freeze({
   antigravity: Object.freeze({ ide: 'experimental' }),
 });
@@ -872,7 +878,7 @@ export function renderNativeAdapters(config, {
 } = {}) {
   const policy = loadNativePolicy({ installRoot });
   const catalog = givenCatalog ?? loadCatalog({ installRoot });
-  // Devin/Antigravity MCP descriptors and all supported native gate hooks
+  // Devin/Antigravity MCP descriptors and all legacy native gate hooks
   // embed real machine-local paths â€” never placeholders.
   const pathHost = config.hosts.find(
     (h) => h === 'devin' || h === 'antigravity' || h === 'opencode');

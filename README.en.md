@@ -334,13 +334,13 @@ hosts (15) are experimental legacy with no commitment. See the
 |---|---|---|
 | OpenCode V2 | `supported` (primary) | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB; local smoke 2026-12-31 with `opencode v2.7.0` without network/model (config, read-only agents, MCP, `find_tool`); live check 2026-12-31 with `opencode v2.7.0` and a free model (hooks, mutable event, 30 effective MCP denies; throwing `setup()` leaves the plugin unloaded) |
 | `generic` MCP scaffold | `experimental` (minimal optional) | Local scaffold only; no validated binary |
-| Devin Local/CLI | `legacy` | Real self-run session 2026-11-17; no maintenance promised; Devin Cloud is not equivalent |
-| Antigravity App/CLI | `legacy` | Real self-run session 2026-11-19; no maintenance promised |
-| Claude Code, Codex, Antigravity IDE, Hermes Agent, Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, GitHub Copilot, Cursor | `legacy` (experimental) | Projections/proposals only; no native pilot and no promised support |
+| Devin Local/CLI | `legacy` (experimental) | Historical real self-run session 2026-11-17; no support or maintenance promised; Devin Cloud is not equivalent |
+| Antigravity App/CLI and IDE | `legacy` (experimental) | Historical real self-run session 2026-11-19 (App/CLI); no support or maintenance promised |
+| Claude Code, Codex, GitHub Copilot, Cursor, Hermes Agent, Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, Zed, CodeBuddy, JoyCode | `legacy` (experimental) | Projections/proposals only; no native pilot and no promised support |
 
 The classification is also machine-readable (`supportTier`) in the native
-activation plan and in `doctor`; the current support matrix is 1 + optional
-(OpenCode + `generic`). See [native formats](docs/en/native-hosts.md).
+(OpenCode + `generic`) plus 15 legacy hosts with no support (ADR 0013). See
+[native formats](docs/en/native-hosts.md).
 
 - There is no model executor and no automatic execution of agents or host
   SDKs. Instructions are not a sandbox and do not intercept every native tool.
@@ -379,7 +379,7 @@ benchmark v1 remains blocked with no empirical result, and the external pilot
 remains inconclusive: there are no external participants or field metrics. Full
 scope and historic results in [Verification](docs/internal/en/verification.md).
 
-Self-run native pilots: Devin Local (2026-11-17), Antigravity App/CLI
+Historical self-run native pilots: Devin Local (2026-11-17), Antigravity App/CLI
 (2026-11-19) and OpenCode V2 (2026-11-23 against `opencode v2.3.2`:
 `scopegrain-*` subagents, deduplicated skills, commands and live MCP). On
 2026-12-29 OpenCode was revalidated against `opencode v2.6.7` in a real project
