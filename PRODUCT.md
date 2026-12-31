@@ -5,10 +5,11 @@ que trabaja con agentes de código (foco actual: OpenCode V2): registra tareas
 con su ciclo completo de verificación y revisión, mantiene memoria operativa
 (diario, lecciones, reglas propuestas) y organiza recursos por dominio. El
 estado vive bajo `.scopegrain/`; no hay sincronización multiusuario ni
-identidad autenticada. Sobre los 17 hosts conocidos, el soporte validado es
-OpenCode V2 como anfitrión principal y `generic` como adaptador MCP mínimo
-opcional; el resto son proyecciones experimentales/legado sin compromiso de
-soporte.
+identidad autenticada. Sobre los 17 hosts conocidos, la matriz de soporte
+es 1 + opcional: OpenCode V2 es el único anfitrión `supported` y `generic`
+es el adaptador MCP mínimo opcional; los otros 15 hosts son proyecciones
+experimentales/legado sin soporte ni mantenimiento prometido (ver
+[ADR 0013](docs/adr/0013-opencode-only-host-scope.md)).
 
 ## North star (decisión owner 2026-12-31)
 

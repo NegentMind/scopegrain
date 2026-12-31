@@ -90,7 +90,7 @@ src/core/lifecycle.mjs    adopt/update/backup/restore/uninstall: previews y appl
 src/discovery/inspect.mjs Escaneo acotado de manifiestos
 src/discovery/semantic.mjs Investigacion semantica acotada de solo lectura
 src/hosts/render.mjs      Fragmentos de integracion por anfitrion
-src/hosts/native.mjs      Propuestas nativas versionadas para diecisiete hosts (generic = scaffold)
+src/hosts/native.mjs      Propuestas nativas versionadas para diecisiete hosts (generic = scaffold); soporte OpenCode-only + generic opcional (ADR 0013), resto legado
 src/hosts/gate-proposal.mjs Propuestas/artefactos hook-gate edit+exec (donde cableado) para Devin, OpenCode, Antigravity y Claude
 src/hosts/activation.mjs  Activacion opt-in create-only de propuestas locales al proyecto
 src/hosts/host-manifest.mjs Manifesto por host: sha256 + ownership (whole/partial/shared)

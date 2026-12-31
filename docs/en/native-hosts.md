@@ -15,21 +15,29 @@ provisional host (Hermes) and the uncertified `generic` fallback adapter
 files are thin bridges, not independently maintained implementations.
 The `scopegrain-` namespace avoids replacing built-ins.
 
-## Support scope (2026-12-29 decision)
+## Support scope (2026-12-29 decision; ADR 0013)
 
-**OpenCode V2 is the only primary supported host.** `generic` is an optional
-minimal adapter (`experimental`, local scaffold with no validated binary). The
-other 15 known hosts move to **legacy** (`experimental` or `provisional` tier
-in code): their projections are kept for compatibility, but no support or
-active maintenance is promised and they still have no native pilot in a real
-session. In particular, Devin Local/CLI and Antigravity App/CLI had self-run
-pilots (2026-11-17 and 2026-11-19) but their product support tier is now
-legacy; the code still reports them as `supported` in `HOST_SUPPORT_TIERS`
-until the phased retirement is applied. The operator guide for the supported
-host is the [OpenCode guide](opencode-quickstart.md). Nothing about legacy
-hosts is promised as supported. OpenCode V2 has a self-run pilot 2026-11-23
+The product support matrix is **1 + optional**: `opencode` is the only
+`supported` host; `generic` is an optional minimal adapter (`experimental`,
+local scaffold with no validated binary); the other 15 known hosts are
+**experimental legacy** with no support or maintenance promise. Their
+projections are kept for compatibility and `HOST_SUPPORT_TIERS` classifies them
+as `experimental` (as do `doctor` and the activation plan). The historical
+self-run pilots of Devin Local/CLI (2026-11-17) and Antigravity App/CLI
+(2026-11-19) remain as evidence for their legacy projections, not as a
+support tier. The operator guide for the supported host is the
+[OpenCode guide](opencode-quickstart.md). Nothing about legacy hosts is
+promised as supported. OpenCode V2 has a self-run pilot 2026-11-23
 (`opencode v2.3.2`) and a 2026-12-29 revalidation against `opencode v2.6.7`
-in a real project (VantaDB).
+in a real project (VantaDB). See
+[ADR 0013](../adr/0013-opencode-only-host-scope.md).
+
+| Host | Product tier | Promise |
+| --- | --- | --- |
+| OpenCode V2 (`opencode`) | `supported` | only supported host (primary; Windows evidence) |
+| `generic` MCP scaffold | `experimental` | optional minimal adapter, uncertified |
+| Devin Local/CLI, Antigravity App/CLI and IDE | `experimental` (legacy) | no support or maintenance; historical self-run pilot |
+| Claude Code, Codex, GitHub Copilot, Cursor, Hermes Agent, Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf, Zed, CodeBuddy, JoyCode | `experimental` (legacy) | projections/proposals; no support or maintenance |
 
 **Platform scope:** all OpenCode pilot evidence is from Windows (self-run,
 one machine and one project); no Linux or macOS evidence is recorded. The
@@ -58,6 +66,7 @@ GitHub Copilot, Cursor and the tier-2b set (Cline, Roo Code, Kilo Code,
 Gemini CLI, Windsurf), Zed and the CodeBuddy and JoyCode adapters (minimal
 profile, no verified format) —
 still lack a native pilot. `self-run` means executed
+Of those historical pilots, only OpenCode V2 keeps the `supported` tier; Devin and Antigravity remain experimental legacy (ADR 0013).
 by the project team, not independent validation or an endorsement by the host
 vendor. The foundation suite completed locally with one test file at a time;
 see [verification](../internal/en/verification.md) for its scope and separate earlier runs.
@@ -637,34 +646,34 @@ generated native proposals into project-local host destinations:
   bounded identical-bytes comparison). It writes nothing. `applyActivation`
   returns the same shape with `mode: 'applied'` plus the `applied` count.
 - **Machine-readable support tiers (`supportTier`).** Every host carries
-  exactly one of two tiers: `supported` (native pilot validated in a real
-  session — Devin Local/CLI, Antigravity App/CLI, OpenCode V2) or
-  `experimental` (documented-only projection with no validated native
-  pilot — including GitHub Copilot and Cursor). There is no third `absent`
-  tier: adapter scaffolding present in the repository is declared
-  `experimental`, never implied support. The tier is operator/consumer
-  metadata; it never changes activation behavior, permission scope or
-  write authority. It is exposed in:
-  - `activationPlan.hosts.<host>.supportTier` — the host-level tier
-    (default for every surface); when a host declares a surface override,
-    `activationPlan.hosts.<host>.surfaceSupportTiers` lists it by
-    selector (currently only `antigravity`: `{ide: 'experimental'}`,
-    because the validated pilot covers App/CLI while the IDE surface
-    still has no pilot).
-  - `activationPlan.entries[].supportTier` — the effective tier of each
+  exactly one of two tiers: `supported` (the only supported host: OpenCode
+  V2, with a native pilot validated in a real session) or `experimental`
+  (legacy: documentary or historical projection with no promised support,
+  including Devin, Antigravity, GitHub Copilot, Cursor and the `generic`
+  adapter). There is no third `absent` tier: adapter scaffolding present in
+  the repository is declared `experimental`, never implied support. The tier
+  is operator/consumer metadata; it never changes activation behavior,
+  permission scope or write authority. It is exposed in:
+  - `activationPlan.hosts.<host>.supportTier` - the host-level tier (default
+    for every surface); `opencode` is `supported`, the rest is
+    `experimental`. When a host declares a surface override,
+    `activationPlan.hosts.<host>.surfaceSupportTiers` lists it by selector
+    (currently only `antigravity`: `{ide: 'experimental'}`, precedence
+    metadata; the whole host is experimental legacy).
+  - `activationPlan.entries[].supportTier` - the effective tier of each
     entry; variant-derived entries resolve through their variant
-    (`app-cli` â†’ `supported`, `ide` â†’ `experimental`) and entries without
-    a variant carry the host-level tier.
-  - `supportTier` in the `prepareActivation`/`applyActivation` responses —
-    the effective tier for the selected host/surface (e.g. `--surface ide`
-    resolves `experimental` even though antigravity's host level is
-    `supported`).
-  - The doctor `host-fragments` check — structured `supportTiers` field
+    (`opencode` `v2` -> `supported`; `antigravity` `app-cli`/`ide` ->
+    `experimental`) and entries without a variant carry the host-level tier.
+  - `supportTier` in the `prepareActivation`/`applyActivation` responses -
+    the effective tier for the selected host/surface (e.g. antigravity
+    `--surface app-cli` resolves `experimental`).
+  - The doctor `host-fragments` check - structured `supportTiers` field
     keyed by each evaluated `host` or `host:surface` label.
   - `effectiveSupportTier(host, surface?)` and the
     `HOST_SUPPORT_TIERS`/`HOST_SURFACE_SUPPORT_TIERS` maps exported from
     `src/hosts/native.mjs` are the canonical source; an unmapped host
     conservatively resolves to `experimental`.
+
 - Every manifest proposal declares `activationMode`: `apply` (whole file
   `host activate --apply` may create), `merge` (fragment merged by hand
   into shared host configuration — Claude `.mcp.json`, Codex

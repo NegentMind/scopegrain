@@ -1,24 +1,33 @@
 # Compatibilidad y fuentes oficiales
 
-Alcance: puntos de entrada, catalogo portable, CLI/MCP de consulta y
-propuestas de puentes nativos para doce anfitriones documentados mas uno
-provisional (Hermes). La compatibilidad documental no
-certifica comportamiento equivalente entre productos.
+Alcance: referencias historicas de puntos de entrada, catalogo portable,
+CLI/MCP de consulta y propuestas de puentes nativos para los 17 hosts
+conocidos (registro `KNOWN_HOSTS`). La matriz de soporte de producto vigente
+es 1 + opcional: OpenCode V2 es el unico host `supported`, `generic` es el
+adaptador minimo opcional y los otros 15 hosts son legado experimental sin
+soporte prometido ([ADR 0013](adr/0013-opencode-only-host-scope.md),
+[proyecciones de hosts nativos](native-hosts.md)). La compatibilidad
+documental no certifica comportamiento equivalente entre productos.
 
 ## Matriz por anfitrion
 
-La matriz siguiente cubre los anfitriones con piloto o notas detalladas;
-la superficie completa de los doce hosts —incluidos Copilot, Cursor y la
-tier 2b (Cline, Roo Code, Kilo Code, Gemini CLI, Windsurf)— esta en
-[proyecciones de hosts nativos](native-hosts.md).
+La matriz siguiente resume el punto de entrada y la propuesta MCP de los
+anfitriones con notas detalladas; la superficie completa de los 17 hosts esta
+en [proyecciones de hosts nativos](native-hosts.md). El estado de soporte
+vinculante es el de la matriz 1 + opcional: solo OpenCode V2 es `supported`;
+`generic` es adaptador minimo opcional; el resto es legado experimental.
 
 | Anfitrion | Punto de entrada | Propuesta MCP generada | Estado |
 | --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md` (raiz) | `integrations/claude-mcp.json` con `mcpServers.scopegrain` (`type: stdio`) | Documental; requiere aprobacion del usuario en el anfitrion |
-| Codex | `AGENTS.md` (raiz) | `integrations/codex-mcp.toml` (`[mcp_servers.scopegrain]`) | Documental; el proyecto requiere trust en Codex |
-| OpenCode V2 | `AGENTS.md` (raiz) | `integrations/opencode-mcp.json` (`mcp.servers.scopegrain`, `disabled:true`) | Piloto nativo validado en una sesion real (self-run) (`opencode v2.3.2`, 2026-11-23) |
-| Devin Local/CLI | `AGENTS.md` (raiz) | `integrations/devin-mcp.json` (`mcpServers.scopegrain` sin `type`) y `.devin/mcp_config.json` generado por `host activate` (v3000.3+) | Piloto validado en una sesion real (self-run) de Local (2026-11-17); Devin Cloud no se considera equivalente |
-| Google Antigravity | Propuestas App/CLI e IDE diferenciadas; `host activate` requiere `--surface app-cli|ide` (variantes `selectionRequired`) | `integrations/antigravity-mcp.json` (propuesta deshabilitada de fusion manual) y `.agents/mcp_config.json` con rutas absolutas machine-local generado por `host activate --surface ... --apply` | Piloto App/CLI validado en una sesion real (self-run) (2026-11-19); IDE sin piloto ni agentes asumidos |
+| Claude Code | `CLAUDE.md` (raiz) | `integrations/claude-mcp.json` con `mcpServers.scopegrain` (`type: stdio`) | `legacy` (experimental): documental; requiere aprobacion del usuario en el anfitrion |
+| Codex | `AGENTS.md` (raiz) | `integrations/codex-mcp.toml` (`[mcp_servers.scopegrain]`) | `legacy` (experimental): documental; el proyecto requiere trust en Codex |
+| OpenCode V2 | `AGENTS.md` (raiz) | `integrations/opencode-mcp.json` (`mcp.servers.scopegrain`, `disabled:true`) | `supported` (unico host soportado): piloto nativo self-run (`opencode v2.3.2`, 2026-11-23); revalidado 2026-12-29 contra `opencode v2.6.7`; smoke/prueba viva 2026-12-31 con `opencode v2.7.0` |
+| `generic` MCP scaffold | Convenciones de host (`.agent/`, markdown plano) | `integrations/generic-mcp.json` (forma JSON stdio, `disabled:true`) | `experimental` (adaptador minimo opcional, no certificado) |
+| Devin Local/CLI | `AGENTS.md` (raiz) | `integrations/devin-mcp.json` (`mcpServers.scopegrain` sin `type`) y `.devin/mcp_config.json` generado por `host activate` (v3000.3+) | `legacy` (experimental): piloto historico self-run de Local (2026-11-17); sin soporte ni mantenimiento prometido; Devin Cloud no se considera equivalente |
+| Google Antigravity | Propuestas App/CLI e IDE diferenciadas; `host activate` requiere `--surface app-cli|ide` (variantes `selectionRequired`) | `integrations/antigravity-mcp.json` (propuesta deshabilitada de fusion manual) y `.agents/mcp_config.json` con rutas absolutas machine-local generado por `host activate --surface ... --apply` | `legacy` (experimental): piloto historico self-run App/CLI (2026-11-19); IDE sin piloto ni agentes asumidos; sin soporte ni mantenimiento prometido |
+
+Las notas por fuente siguientes describen formatos y propuestas; en hosts
+legacy son referencia historica sin soporte ni mantenimiento prometido.
 
 ## Notas por fuente
 

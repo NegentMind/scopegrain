@@ -2,10 +2,11 @@
 // Host support tiers: machine-readable supported|experimental metadata in
 // the native activation plan (hosts + entries), the host activate
 // prepare/apply responses and the doctor host-fragments structured check.
-// Tiers classify pilot validation only: `supported` means a native pilot
-// was validated in a real session; `experimental` means documented-only
-// projection with no validated pilot. Tiers never change activation
-// behavior, permission scope or write authority.
+// ADR 0013 (task e464a8d0) fixes product support scope: `supported` is
+// reserved for the single primary supported host, OpenCode V2; `generic`
+// is the optional minimal adapter; the other 15 known hosts are legacy
+// experimental with no support or maintenance promise. Tiers never change
+// activation behavior, permission scope or write authority.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -22,13 +23,15 @@ import {
 
 const CFG = '.scopegrain/config.json';
 
-// The authoritative classification (task contract): devin, opencode and
-// the antigravity app-cli surface are supported; every other host —
+// The authoritative classification (ADR 0013 / task e464a8d0): only
+// opencode is supported; generic is the optional minimal adapter and every
+// other host - including devin, antigravity, copilot and cursor - is legacy
+// experimental.
 // including copilot and cursor — is experimental.
 const EXPECTED = {
-  devin: 'supported',
+  devin: 'experimental',
   opencode: 'supported',
-  antigravity: 'supported',
+  antigravity: 'experimental',
   claude: 'experimental',
   codex: 'experimental',
   copilot: 'experimental',
@@ -67,16 +70,31 @@ test('every known host has an explicit tier; unknown falls back experimental', (
   assert.equal(effectiveSupportTier('cursor'), 'experimental');
 });
 
-test('effectiveSupportTier resolves antigravity surface overrides', () => {
-  assert.equal(effectiveSupportTier('antigravity'), 'supported');
-  assert.equal(effectiveSupportTier('antigravity', 'app-cli'), 'supported');
-  assert.equal(effectiveSupportTier('antigravity', 'app'), 'supported');
-  assert.equal(effectiveSupportTier('antigravity', 'cli'), 'supported');
+test('effectiveSupportTier keeps legacy antigravity experimental across surfaces', () => {
+  assert.equal(effectiveSupportTier('antigravity'), 'experimental');
+  assert.equal(effectiveSupportTier('antigravity', 'app-cli'), 'experimental');
+  assert.equal(effectiveSupportTier('antigravity', 'app'), 'experimental');
+  assert.equal(effectiveSupportTier('antigravity', 'cli'), 'experimental');
   assert.equal(effectiveSupportTier('antigravity', 'ide'), 'experimental');
   // Overrides never leak across hosts: ide is not an opencode surface.
   assert.equal(effectiveSupportTier('opencode', 'v2'), 'supported');
   assert.equal(effectiveSupportTier('opencode', 'ide'), 'supported');
   assert.equal(effectiveSupportTier('copilot', 'ide'), 'experimental');
+});
+
+test('support matrix is OpenCode only plus optional generic', () => {
+  const supported = KNOWN_HOSTS.filter(
+    (host) => HOST_SUPPORT_TIERS[host] === 'supported');
+  assert.deepEqual(supported, ['opencode']);
+  assert.equal(KNOWN_HOSTS.length, 17);
+  assert.equal(HOST_SUPPORT_TIERS.generic, 'experimental');
+  const legacy = KNOWN_HOSTS.filter(
+    (host) => host !== 'opencode' && host !== 'generic');
+  assert.equal(legacy.length, 15);
+  for (const host of legacy) {
+    assert.equal(HOST_SUPPORT_TIERS[host], 'experimental',
+      `legacy host ${host} must not claim supported`);
+  }
 });
 
 test('activationPlan.hosts exposes host-level tier and surface overrides', () => {
@@ -87,10 +105,11 @@ test('activationPlan.hosts exposes host-level tier and surface overrides', () =>
     assert.equal(activationPlan.hosts[host].supportTier, EXPECTED[host],
       `hosts.${host}.supportTier`);
   }
-  assert.equal(activationPlan.hosts.antigravity.supportTier, 'supported');
+  assert.equal(activationPlan.hosts.antigravity.supportTier, 'experimental');
   assert.deepEqual(activationPlan.hosts.antigravity.surfaceSupportTiers,
     { ide: 'experimental' },
-    'the ide downgrade is machine-readable at host level');
+    'the ide override is retained as machine-readable compatibility metadata');
+  assert.equal(activationPlan.hosts.opencode.supportTier, 'supported');
   assert.ok(!('surfaceSupportTiers' in activationPlan.hosts.devin),
     'hosts without overrides carry no surfaceSupportTiers key');
   assert.ok(!('surfaceSupportTiers' in activationPlan.hosts.opencode),
@@ -108,7 +127,7 @@ test('activation entries carry the effective tier, esp. antigravity variants', (
   const byVariant = (v) => activationPlan.entries.filter(
     (e) => e.variant === v);
   for (const e of byVariant('app-cli')) {
-    assert.equal(e.supportTier, 'supported',
+    assert.equal(e.supportTier, 'experimental',
       `app-cli entry ${e.kind}/${e.id}`);
   }
   assert.ok(byVariant('app-cli').length > 0);
@@ -132,11 +151,12 @@ test('prepareActivation exposes the effective tier for host and surface', () => 
   const { dir, ctx } = fixture(['devin', 'copilot', 'antigravity']);
   try {
     assert.equal(prepareActivation(ctx, { host: 'devin' }).supportTier,
-      'supported');
+      'experimental');
     assert.equal(prepareActivation(ctx, { host: 'copilot' }).supportTier,
       'experimental');
     assert.equal(prepareActivation(ctx,
-      { host: 'antigravity', surface: 'app-cli' }).supportTier, 'supported');
+      { host: 'antigravity', surface: 'app-cli' }).supportTier,
+      'experimental');
     assert.equal(prepareActivation(ctx,
       { host: 'antigravity', surface: 'ide' }).supportTier, 'experimental');
     // A surface NAME (not the variant id) resolves through the same override.
@@ -156,7 +176,7 @@ test('applyActivation exposes the effective tier for host and surface', () => {
     assert.equal(ide.supportTier, 'experimental');
     const appCli = applyActivation(ctx,
       { host: 'antigravity', surface: 'app-cli' });
-    assert.equal(appCli.supportTier, 'supported');
+    assert.equal(appCli.supportTier, 'experimental');
   } finally { cleanup(dir); }
 });
 
@@ -169,9 +189,9 @@ test('doctor host-fragments exposes structured per-surface supportTiers', () => 
     assert.ok(check, 'host-fragments check exists');
     assert.equal(typeof check.supportTiers, 'object',
       'supportTiers is a structured field, not only detail text');
-    assert.equal(check.supportTiers.devin, 'supported');
+    assert.equal(check.supportTiers.devin, 'experimental');
     assert.equal(check.supportTiers['opencode:v2'], 'supported');
-    assert.equal(check.supportTiers['antigravity:app-cli'], 'supported');
+    assert.equal(check.supportTiers['antigravity:app-cli'], 'experimental');
     assert.equal(check.supportTiers['antigravity:ide'], 'experimental');
     assert.equal(check.supportTiers.copilot, 'experimental');
     assert.equal(check.supportTiers.cursor, 'experimental');

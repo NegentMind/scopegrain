@@ -461,11 +461,11 @@ test('doctor audits mounted ECC bundles in the dist journal, signals pin upgrade
   assert.ok(checkBefore.bundles.every((b) => b.sourcePin === PIN_A));
   assert.equal(before.eccPinUpgradeAvailable, false);
   // No false supported: mounting ECC content (and any CLI presence)
-  // never upgrades a tier; only the native pilot classification does.
+  // never upgrades a tier; ADR 0013 reserves `supported` for OpenCode V2.
   const tiers = before.checks.find((c) => c.name === 'host-fragments');
   assert.equal(tiers.supportTiers.claude, 'experimental');
   assert.equal(tiers.supportTiers.codex, 'experimental');
-  assert.equal(tiers.supportTiers.devin, 'supported');
+  assert.equal(tiers.supportTiers.devin, 'experimental');
   assert.equal(tiers.supportTiers['opencode:v2'], 'supported');
 
   // Re-stage the packs at a new pin (fresh staging, as an owner

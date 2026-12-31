@@ -1,4 +1,4 @@
-<!-- translated-from: docs/opencode-quickstart.md @ 2026-12-30 -->
+<!-- translated-from: docs/opencode-quickstart.md @ 2026-12-31 -->
 # OpenCode extension: from zero to first task
 
 Practical guide for a new operator using **OpenCode V2** as host. Goal: install
@@ -6,7 +6,7 @@ Scopegrain, initialize the project, connect the MCP server and reach a first
 closed task. Only facts verified in this repository are claimed; commands are
 run manually.
 
-OpenCode V2 is the primary supported host (tier `supported`). The recorded
+OpenCode V2 is the only supported host (tier `supported`). The recorded
 live validation is from 2026-12-29 against `opencode v2.6.7` in a real project
 (VantaDB): merged configuration, resolved `scopegrain-*` agents, connected
 `scopegrain` MCP and a live `scopegrain_status` call with the
