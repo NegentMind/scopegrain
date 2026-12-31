@@ -267,6 +267,21 @@ and off by default; without opt-in no telemetry hook is registered. Host
 token consumption stays in the OpenCode session store (`opencode.db`); the
 report neither reads nor invents it.
 
+## Opt-in auto-task on first edit without an active task (prototype)
+
+With `SCOPEGRAIN_AUTO_TASK`, the project-local plugin tightens the answer when
+an edit/write arrives without an active task (default `off`, legacy behavior):
+`suggest` keeps `ask` and attaches a scope bounded to the edited path (plus a
+`session.hook("context")` instruction), `block` answers `deny`, and `draft`
+also writes a reviewable JSON under
+`<paths.state>/auto-task-drafts/<hash>.json` without registering any task or
+touching the backlog. No mode allows a silent edit, no mode blocks reads, and
+unsetting the variable reverts the behavior. Scope is the exact relative path;
+outside-project or reserved paths fail closed. Details and limits (not a
+sandbox; only `permission.evaluate` + `execute.before` fallback for edit-class)
+are in
+[docs/internal/en/opencode-native-auto-task-prototype.md](../internal/en/opencode-native-auto-task-prototype.md).
+
 ## 7. First task
 
 Create a task with a contract and scope, walk it with evidence and close it.

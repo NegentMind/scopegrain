@@ -30,6 +30,10 @@ import {
   OPENCODE_BOOTSTRAP_MARKER, opencodeBootstrapInstruction,
 } from './opencode-bootstrap.mjs';
 import {
+  OPENCODE_AUTO_TASK_MARKER, OPENCODE_AUTO_TASK_DRAFTS_SUBDIR,
+  opencodeAutoTaskSource,
+} from './opencode-auto-task.mjs';
+import {
   OPENCODE_USAGE_LOG_ENV, OPENCODE_USAGE_LOG_MAX_BYTES,
   OPENCODE_USAGE_LOG_MAX_LINES, OPENCODE_USAGE_MAX_CONTEXT_BYTES,
   OPENCODE_USAGE_MAX_DURATION_MS, OPENCODE_USAGE_MAX_LINE_BYTES,
@@ -841,6 +845,12 @@ function renderOpencodePlugin({ bridgeAbs, installRoot, projectRoot, configRel }
     // instruction text and marker are single-sourced in opencode-bootstrap.
     bootstrapMarker: jsStringContent(OPENCODE_BOOTSTRAP_MARKER),
     bootstrapInstruction: jsStringContent(opencodeBootstrapInstruction()),
+    // Opt-in OpenCode auto-task prototype (task 51956e8e): helpers are
+    // injected from src/hosts/opencode-auto-task.mjs (single source), never
+    // hand-copied into the template.
+    autoTaskMarker: jsStringContent(OPENCODE_AUTO_TASK_MARKER),
+    autoTaskDraftsSubdir: jsStringContent(OPENCODE_AUTO_TASK_DRAFTS_SUBDIR),
+    autoTaskSource: opencodeAutoTaskSource(),
     // Opt-in bounded OpenCode usage telemetry: the plugin writer and the
     // core reader share these bounds from one module so a template edit
     // cannot drift from the reader's trimming limits.

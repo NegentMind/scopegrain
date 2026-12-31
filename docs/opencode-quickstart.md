@@ -265,6 +265,21 @@ apagado por defecto; sin opt-in no se registra ningun hook de telemetria. El
 consumo de tokens del host sigue en el almacen de sesiones de OpenCode
 (`opencode.db`); el reporte no lo lee ni lo inventa.
 
+## Auto-tarea opt-in al primer edit sin tarea activa (prototipo)
+
+Con `SCOPEGRAIN_AUTO_TASK` el plugin project-local endurece la respuesta cuando
+llega un edit/write sin tarea activa (default `off`, comportamiento legacy):
+`suggest` mantiene `ask` y adjunta un scope acotado al path editado (mas
+instruccion en `session.hook("context")`), `block` responde `deny`, y `draft`
+ademas escribe un JSON revisable en
+`<paths.state>/auto-task-drafts/<hash>.json` sin registrar ninguna tarea ni
+tocar el backlog. Ningun modo permite edicion silenciosa, ningun modo bloquea
+lecturas, y quitar la variable revierte el comportamiento. El scope es el path
+relativo exacto; paths fuera del proyecto o reservados fallan cerrado. Detalles
+y limites (no es un sandbox; solo `permission.evaluate` + fallback
+`execute.before` para edit-class) en
+[docs/internal/opencode-native-auto-task-prototype.md](internal/opencode-native-auto-task-prototype.md).
+
 ## 7. Primera tarea
 
 Crea una tarea con contrato y alcance, recorrela con evidencia y cierrala.

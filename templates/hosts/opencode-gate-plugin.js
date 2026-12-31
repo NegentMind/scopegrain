@@ -2,6 +2,7 @@
 // generated-by: scopegrain — machine-local OpenCode gate plugin; regenerate per machine.
 // OpenCode v2 auto-discovers this project-local plugin from .opencode/plugins/.
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -32,6 +33,15 @@ const USAGE_LOG_SUBPATH = ['cache', 'opencode-usage.jsonl'];
 // this API, so `context` is the earliest prompt-injection point.
 const BOOTSTRAP_MARKER = "{{bootstrapMarker}}";
 const BOOTSTRAP_INSTRUCTION = "{{bootstrapInstruction}}";
+// Opt-in OpenCode auto-task prototype (task 51956e8e): when an edit-class
+// event arrives without an active task, the mode chosen by
+// SCOPEGRAIN_AUTO_TASK (off|suggest|block|draft; default off) decides how the
+// plugin attaches a bounded scope suggestion/draft to the permission answer.
+// Helpers are injected verbatim from src/hosts/opencode-auto-task.mjs.
+const AUTO_TASK_MARKER = "{{autoTaskMarker}}";
+const AUTO_TASK_DRAFTS_SUBDIR = "{{autoTaskDraftsSubdir}}";
+{{autoTaskSource}}
+let pendingAutoTaskInstruction = null;
 // Deadline chain (task 271, F9) — this spawnSync timeout is the OUTER
 // deadline. OpenCode runs this plugin in-process and declares no host
 // hook timeout, so this value is the only bound that keeps a hung
@@ -186,6 +196,187 @@ function usageActiveTask() {
   }
   const env = String(process.env.SCOPEGRAIN_TASK ?? '').trim().toLowerCase();
   return USAGE_UUID_RE.test(env) ? env : null;
+}
+
+function autoTaskHasActiveTask() {
+  if (String(process.env.SCOPEGRAIN_TASK ?? '').trim() !== '') return true;
+  try {
+    const configDir = usageConfigDir();
+    const prefix = configDir === '' ? [] : configDir.split('/');
+    const pointer = path.join(USAGE_PROJECT_ROOT, ...prefix, 'active-task');
+    const st = fs.lstatSync(pointer);
+    // Any existing pointer entry is left to the real gate (fail-closed on
+    // an invalid pointer); only a genuinely absent pointer means no task.
+    return !!st;
+  } catch {
+    return false;
+  }
+}
+
+function stateSubpathAbs(parts) {
+  try {
+    const root = path.resolve(USAGE_PROJECT_ROOT);
+    const state = usageStateRel();
+    const segments = state === '' ? [] : state.split('/');
+    const abs = path.join(root, ...segments, ...parts);
+    const resolved = path.resolve(abs);
+    if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+      return null;
+    }
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+function autoTaskExtractPaths(event) {
+  const found = [];
+  const add = (value) => {
+    if (typeof value === 'string' && value.trim() !== ''
+      && !found.includes(value)) found.push(value);
+  };
+  if (!event || typeof event !== 'object') return found;
+  if (Array.isArray(event.resources)) {
+    for (const resource of event.resources) add(resource);
+  }
+  const files = event?.metadata?.files;
+  if (Array.isArray(files)) {
+    for (const file of files) {
+      if (typeof file === 'string') add(file);
+      else if (file && typeof file === 'object') {
+        for (const key of ['file', 'path', 'file_path', 'filePath']) add(file[key]);
+      }
+    }
+  }
+  if (event.input && typeof event.input === 'object') {
+    for (const key of ['file_path', 'filePath', 'path', 'target_path',
+      'targetPath', 'file']) add(event.input[key]);
+    if (Array.isArray(event.input.files)) {
+      for (const file of event.input.files) {
+        if (typeof file === 'string') add(file);
+        else if (file && typeof file === 'object') {
+          for (const key of ['file', 'path', 'file_path', 'filePath']) add(file[key]);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+function autoTaskRemember(plan) {
+  pendingAutoTaskInstruction = plan && typeof plan.instruction === 'string'
+    ? { text: plan.instruction } : null;
+}
+
+function autoTaskClearPending() {
+  pendingAutoTaskInstruction = null;
+}
+
+function autoTaskWriteDraft(plan) {
+  try {
+    if (!plan?.bounded || !plan.taskInput || !Array.isArray(plan.scope)
+      || plan.scope.length === 0) {
+      return { ok: false, error: 'cannot deduce a safe bounded scope; draft not written' };
+    }
+    const dir = stateSubpathAbs([AUTO_TASK_DRAFTS_SUBDIR]);
+    if (!dir) return { ok: false, error: 'state directory escapes project root' };
+    const root = path.resolve(USAGE_PROJECT_ROOT);
+    const key = plan.scope.join('\n');
+    const name = `${crypto.createHash('sha256').update(key, 'utf8')
+      .digest('hex').slice(0, 16)}.json`;
+    const abs = path.join(dir, name);
+    if (abs !== root && !abs.startsWith(root + path.sep)) {
+      return { ok: false, error: 'draft path escapes project root' };
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    try {
+      const st = fs.lstatSync(abs);
+      if (st.isSymbolicLink() || !st.isFile()) {
+        return { ok: false, error: 'draft destination is not a regular file' };
+      }
+    } catch { /* absent is fine */ }
+    const record = buildAutoTaskDraftRecord(plan, new Date().toISOString());
+    const payload = `${JSON.stringify(record, null, 2)}\n`;
+    if (Buffer.byteLength(payload, 'utf8') > 65536) {
+      return { ok: false, error: 'draft exceeds the 64KiB bound' };
+    }
+    fs.writeFileSync(abs, payload, { encoding: 'utf8' });
+    const rel = path.relative(root, abs).split(path.sep).join('/');
+    return { ok: true, rel, abs };
+  } catch (error) {
+    return { ok: false, error: String(error?.message ?? error) };
+  }
+}
+
+function autoTaskPlanFor(mode, action, tool, paths) {
+  const plan = buildAutoTaskPlan({
+    mode, action, tool, paths, projectRoot: USAGE_PROJECT_ROOT,
+  });
+  autoTaskRemember(plan);
+  if (mode !== 'draft') return { message: plan.message, error: null };
+  const draft = autoTaskWriteDraft(plan);
+  if (!draft.ok) {
+    return {
+      message: `${plan.message} Draft could not be written: ${draft.error}. Failing closed.`,
+      error: draft.error,
+    };
+  }
+  plan.instruction = `${plan.instruction} Draft written: ${draft.rel} (not registered, not in backlog; review and create a task explicitly).`;
+  autoTaskRemember(plan);
+  return {
+    message: `${plan.message} Draft written: ${draft.rel} (not registered, not in backlog; review and create a task explicitly).`,
+    error: null,
+  };
+}
+
+function applyAutoTaskPolicy(event, payload) {
+  const mode = resolveAutoTaskMode(process.env);
+  if (mode === 'off') { autoTaskClearPending(); return; }
+  const toolClass = classifyHookTool(payload?.action ?? payload?.tool);
+  if (toolClass !== 'edit') return;
+  if (autoTaskHasActiveTask()) { autoTaskClearPending(); return; }
+  const action = payload?.action ?? 'edit';
+  const tool = payload?.tool ?? action;
+  const paths = autoTaskExtractPaths(event);
+  const planned = autoTaskPlanFor(mode, action, tool, paths);
+  let message = planned.message;
+  if (mode === 'draft' && planned.error) {
+    event.effect = 'deny';
+    event.message = message;
+    return;
+  }
+  if (event.effect === 'deny' && typeof event.message === 'string'
+    && event.message !== '' && !event.message.includes(message)) {
+    message = `${event.message}; ${message}`;
+  }
+  if (mode === 'block') {
+    event.effect = 'deny';
+    event.message = message;
+    return;
+  }
+  if (event.effect !== 'deny') event.effect = 'ask';
+  event.message = message;
+}
+
+function autoTaskToolBeforeMessage(event) {
+  const mode = resolveAutoTaskMode(process.env);
+  if (mode === 'off') { autoTaskClearPending(); return null; }
+  if (classifyHookTool(event?.tool) !== 'edit') return null;
+  if (autoTaskHasActiveTask()) { autoTaskClearPending(); return null; }
+  const paths = autoTaskExtractPaths(event);
+  return autoTaskPlanFor(mode, 'edit', event?.tool ?? 'edit', paths).message;
+}
+
+function injectAutoTask(event) {
+  if (!event || !Array.isArray(event.system)) return;
+  const mode = resolveAutoTaskMode(process.env);
+  if (mode === 'off') { autoTaskClearPending(); return; }
+  if (autoTaskHasActiveTask()) { autoTaskClearPending(); return; }
+  if (!pendingAutoTaskInstruction?.text) return;
+  const text = pendingAutoTaskInstruction.text;
+  const present = event.system.some((part) =>
+    part && typeof part.text === 'string' && part.text === text);
+  if (!present) event.system.push({ type: 'text', text });
 }
 
 function usageInputTexts(input) {
@@ -483,12 +674,14 @@ function injectBootstrap(event) {
 async function registerBootstrap(ctx) {
   const bootstrapOn = !bootstrapDisabled();
   const telemetryOn = usageEnabled();
-  if (!bootstrapOn && !telemetryOn) return;
+  const autoTaskOn = resolveAutoTaskMode(process.env) !== 'off';
+  if (!bootstrapOn && !telemetryOn && !autoTaskOn) return;
   const sessionHook = ctx?.session?.hook;
   if (typeof sessionHook === 'function') {
     try {
       await sessionHook.call(ctx.session, 'context', (event) => {
         if (telemetryOn) usageRecordContextEvent(event);
+        try { injectAutoTask(event); } catch { /* guidance only */ }
         if (!bootstrapOn) return;
         try { injectBootstrap(event); } catch { /* guidance only */ }
       });
@@ -536,14 +729,15 @@ export default {
         await permissionHook.call(ctx.permission, 'evaluate', (event) => {
           try {
             if (isUngatedClass(event.action, event.tool)) return;
-            const decision = bridgeDecision({
+            const payload = {
               action: event.action,
               tool: event.tool ?? event.action,
               resources: event.resources ?? [],
               input: event.input ?? null,
               command: event.command ?? null,
               sessionID: event.sessionID,
-            });
+            };
+            const decision = bridgeDecision(payload);
           // A gate denial/error is absolute. A gate allow does not weaken the
           // host's own posture: an already-resolved `ask` stays an operator
           // prompt. require-gate is represented as `ask`, never silent allow.
@@ -555,6 +749,10 @@ export default {
               event.effect = 'ask';
               event.message = decision.reason || 'scopegrain task gate requires review';
             }
+            // Opt-in auto-task overlay (task 51956e8e). Default off keeps
+            // the legacy answer byte-for-byte. When enabled it only narrows
+            // (ask/deny), never widens a gate decision into allow.
+            applyAutoTaskPolicy(event, payload);
           } catch (error) {
             event.effect = 'deny';
             event.message = `scopegrain gate: ${error?.message ?? error}`;
@@ -575,10 +773,13 @@ export default {
         await toolHook.call(ctx.tool, 'execute.before', (event) => {
           const toolClass = classifyHookTool(event.tool);
           if (toolClass === 'read' || toolClass === 'host') return;
+          const autoMessage = autoTaskToolBeforeMessage(event);
           const decision = bridgeDecision({ tool: event.tool, input: event.input });
           if (decision.decision !== 'allow') {
-            throw new Error(decision.reason || 'scopegrain task gate denied the edit');
+            throw new Error(autoMessage
+              || decision.reason || 'scopegrain task gate denied the edit');
           }
+          if (autoMessage) throw new Error(autoMessage);
         });
         return;
       } catch (error) {
