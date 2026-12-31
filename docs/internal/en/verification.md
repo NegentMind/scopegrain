@@ -1727,3 +1727,44 @@ or corruption; it does not authenticate the participant or prove that the
 aggregated source state was honest. `--fail-on-error` returns exit 1 when
 verification is not `ok`. The operational allowlist and consent/submission
 procedure are in [pilots/telemetry-export](pilots/telemetry-export.md).
+
+## Stale structure compaction and opt-in MCP usage signal (2026-12-31)
+
+Session packet: when `structure.stale: true`, the `structure` section no
+longer dumps the outdated index row slice; it keeps `fingerprint`, `summary`,
+`liveFiles`, `recommendedCommand` and, with an active scoped task,
+`relevant.matched`/`relevant.total` with `files: []`, `filesOmitted: true`
+and `filesOmittedReason: "structure-index-stale"`. A fresh index keeps the
+bounded 200-row slice and `--no-structure` (stored view, `stale:null`) keeps
+the previous shape. Measured on a reproducible fixture (400 files in scope,
+active workspace/task, `structureDebounceMs:0`, Node v26.8.1, Windows):
+
+| Measurement (400-file fixture) | Before | After | Honest limit |
+| --- | --- | --- | --- |
+| Stale `structure` section | **20,061 B / 5,016 estTok** (200 rows) | **727 B / 182 estTok** (`files: []`) | Fixture reproduces the order of magnitude observed on VantaDB (~23 KB / 5,833 tok); VantaDB state was not touched |
+| Stale total packet | **23,719 B / 5,930 estTok** | **4,380 B / 1,095 estTok** | `estTok` is `utf8-bytes/4`, not a real tokenizer |
+| Fresh packet (control) | 23,593 B / 5,899 estTok | 23,593 B / 5,899 estTok | Unchanged: compaction applies to stale only |
+
+The stat-only freshness probe is unchanged: the observed VantaDB duration
+(48 -> 955 ms when stale) is the live rescan, not payload size, and remains
+pending if speed is desired.
+
+`metrics --usage` now declares the attribution limit in
+`reader.mcpUsageLog` (`status` absent/ok/unavailable, `signal`, `entries`,
+`malformed`, `truncated`, `maxEntries`, `maxBytes`, `optInEnv`, `hint`) and
+in `limits`. The only MCP origin signal is opt-in: with
+`SCOPEGRAIN_MCP_USAGE_LOG=1` in the MCP server process (stdio or HTTP), the
+`createMCPServer` wrapper records one payload-free line
+(`{schemaVersion:1, at, tool}`) per handled call in
+`<paths.state>/cache/mcp-usage.jsonl`, capped at 2000 lines / 256 KiB
+(oldest trimmed), best-effort and without counting direct `createMCPTools`
+probes. New tests:
+`tests/context-stale-metrics-wave-structure.test.mjs` and
+`tests/context-stale-metrics-wave-mcp-usage.test.mjs`. LLM token consumption
+per task is neither measured nor invented: the host does not expose it and
+the report declares so.
+
+`node --test tests/context-stale-metrics-wave-structure.test.mjs
+tests/context-stale-metrics-wave-mcp-usage.test.mjs
+tests/surface-usage.test.mjs tests/api-surface-usage.test.mjs
+tests/context-structure-slice.test.mjs` -> 26 pass, 0 fail.

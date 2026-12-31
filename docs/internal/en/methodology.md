@@ -301,6 +301,31 @@ and sessions; `tasks` and workspace identity are never dropped and every
 trim is declared (`droppedForBudget`, `summary`, `byKindDroppedForBudget`,
 `sessionsDroppedForBudget`).
 
+When the fingerprint check proves the structure index stale
+(`structure.stale: true`), the packet's `structure` section is compacted:
+it keeps `indexed`, `fingerprint` (stored/actual), `summary`, `liveFiles`,
+`recommendedCommand` (`scopegrain structure refresh --project . --apply`)
+and, with an active scoped task, only the `relevant.matched`/`relevant.total`
+counts with `files: []`, `filesOmitted: true` and
+`filesOmittedReason: "structure-index-stale"`; it does not dump rows from an
+outdated index. With a fresh index the bounded 200-row relevant slice stays,
+and with `--no-structure` (stored unchecked view, `stale: null`) the previous
+shape is unchanged. The freshness probe remains a read-only stat-only
+rescan: compaction reduces packet bytes, not that probe's duration.
+
+The `metrics --usage` report still derives from local operational state and
+never invents LLM token consumption per task (the host does not expose it; it
+lives in host logs/sessions). The only MCP origin signal is an opt-in,
+bounded invocation log: with `SCOPEGRAIN_MCP_USAGE_LOG=1` in the MCP server
+process, every server-handled tool call appends one payload-free line
+(`{schemaVersion:1, at, tool}`, no arguments or results) to
+`<paths.state>/cache/mcp-usage.jsonl`, capped at 2000 lines / 256 KiB with the
+oldest trimmed; it is best-effort (a write failure never affects the tool
+result) and direct `createMCPTools` handler probes are not counted. Without
+that log or opt-in, MCP rows stay zero; the report declares this in
+`reader.mcpUsageLog` (`status`, `entries`, `malformed`, `hint`) and in
+`limits`, and zeroes mean "no attributed signal", never proven non-use.
+
 Local operational memory lives under `paths.memory` resolved inside each
 project root (records isolated per project; closed log-name namespace with no
 path escape) and separates the active JSONL segment from immutable archive

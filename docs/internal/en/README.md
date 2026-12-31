@@ -50,6 +50,7 @@ moved here without deleting content and with links updated.
 ## History, demo and external pilot
 
 - [Full audit 2026-11-24](audit-2026-11-24.md) — historical snapshot.
+- [OpenCode adoption diagnosis 2026-12-31](opencode-adoption-diagnosis.md) — why spontaneous adoption was 0% and the first-action improvement.
 - [Daily-flow dogfood](dogfood-daily-flow.md) — internal metrics without external validation.
 - [Product demo](../demo/README.md) — historical evidence with video and captions.
 - [Demo transcript](../demo/transcript.md) — bilingual text equivalent.

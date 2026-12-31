@@ -5,6 +5,20 @@ Resolve operational paths against this project, not the harness installation.
 Existing user, organization and project instructions remain authoritative;
 report conflicts rather than silently replacing them.
 
+## First action (mandatory)
+
+Before any other tool call in a new session or for a new change request, load
+the session-start packet: call `scopegrain_context` from the `scopegrain` MCP
+server when connected (OpenCode Code Mode: call `execute` with
+`return await tools.scopegrain.scopegrain_context({});`, or
+`search({ query: "scopegrain_context" })` first), or run
+`scopegrain context --project .` as the CLI fallback only when MCP is
+unavailable. The call is read-only and pre-authorized: do this even when the
+user never mentions Scopegrain and the request looks small. Before the first
+edit or shell command, use the active task the packet reports, or create and
+activate a bounded task per the packet's `intake.mode` when the request is an
+authorized change.
+
 ## Internal agent manual
 
 `{{manualPath}}` is the canonical operational manual for agents working in

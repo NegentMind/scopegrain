@@ -1747,3 +1747,44 @@ del archivo; no autentica al participante ni prueba que el estado agregado
 fuese honesto. `--fail-on-error` devuelve exit 1 si la verificacion no es
 `ok`. La allowlist operativa y el procedimiento de consentimiento/envio estan
 en [pilots/telemetry-export](pilots/telemetry-export.md).
+
+## Compactacion de estructura obsoleta y senal MCP opt-in (2026-12-31)
+
+Paquete de inicio: cuando `structure.stale: true`, la seccion `structure`
+ya no vuelca la rodaja de filas del indice obsoleto; conserva `fingerprint`,
+`summary`, `liveFiles`, `recommendedCommand` y, con tarea activa con alcance,
+`relevant.matched`/`relevant.total` con `files: []`, `filesOmitted: true` y
+`filesOmittedReason: "structure-index-stale"`. Indice fresco mantiene la
+rodaja acotada de 200 filas y `--no-structure` (vista almacenada,
+`stale:null`) mantiene la forma previa. Medido con fixture reproducible
+(400 archivos en alcance, workspace/tarea activos, `structureDebounceMs:0`,
+Node v26.8.1, Windows):
+
+| Medicion (fixture 400 archivos) | Antes | Despues | Limite honesto |
+| --- | --- | --- | --- |
+| Seccion `structure` stale | **20.061 B / 5.016 estTok** (200 filas) | **727 B / 182 estTok** (`files: []`) | Fixture reproduce el orden de magnitud observado en VantaDB (~23 KB / 5.833 tok); no se toco el estado de VantaDB |
+| Paquete total stale | **23.719 B / 5.930 estTok** | **4.380 B / 1.095 estTok** | `estTok` es `utf8-bytes/4`, no tokenizer real |
+| Paquete fresco (control) | 23.593 B / 5.899 estTok | 23.593 B / 5.899 estTok | Sin cambio: la compactacion solo aplica a stale |
+
+La sonda stat-only de frescura no cambia: el coste de tiempo observado en
+VantaDB (48 -> 955 ms al estar stale) es el rescan vivo, no el tamano del
+payload, y sigue pendiente si se quiere reducir.
+
+`metrics --usage` declara ahora el limite de atribucion en
+`reader.mcpUsageLog` (`status` absent/ok/unavailable, `signal`, `entries`,
+`malformed`, `truncated`, `maxEntries`, `maxBytes`, `optInEnv`, `hint`) y en
+`limits`. La unica senal de origen MCP es opt-in: con
+`SCOPEGRAIN_MCP_USAGE_LOG=1` en el proceso del servidor MCP (stdio o HTTP),
+el wrapper de `createMCPServer` registra una linea sin payload
+(`{schemaVersion:1, at, tool}`) por llamada manejada en
+`<paths.state>/cache/mcp-usage.jsonl`, acotado a 2000 lineas / 256 KiB
+(recorta las mas viejas), best-effort y sin contar sondas directas a
+`createMCPTools`. Pruebas nuevas:
+`tests/context-stale-metrics-wave-structure.test.mjs` y
+`tests/context-stale-metrics-wave-mcp-usage.test.mjs`. No se mide ni inventa
+consumo de tokens LLM por tarea: el host no lo expone y el reporte lo declara.
+
+`node --test tests/context-stale-metrics-wave-structure.test.mjs
+tests/context-stale-metrics-wave-mcp-usage.test.mjs
+tests/surface-usage.test.mjs tests/api-surface-usage.test.mjs
+tests/context-structure-slice.test.mjs` -> 26 pass, 0 fail.

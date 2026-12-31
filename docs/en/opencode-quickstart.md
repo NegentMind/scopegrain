@@ -204,6 +204,29 @@ owned records, savepoints or journal:
 scopegrain workspace init --project . --apply
 ```
 
+## 6.1 Automatic adoption without mentioning Scopegrain
+
+OpenCode automatically loads the project-root `AGENTS.md` (plus
+`~/.config/opencode/AGENTS.md`) into every session; verified on 2026-12-31
+against `opencode v2.7.0` in the session instruction state
+(`core/instructions`). `.opencode/AGENTS.md` is not loaded at session start:
+do not rely on it.
+
+The generated `AGENTS.md` opens with `First action (mandatory)` and requires
+loading `scopegrain_context` before any other tool, without waiting for the
+user to mention Scopegrain. In OpenCode V2 Code Mode the concrete call is
+`execute` with `return await tools.scopegrain.scopegrain_context({});`
+(or `search({ query: "scopegrain_context" })` first); the CLI fallback is
+`scopegrain context --project .`. The agent then uses the active task from the
+packet and, when required, creates or activates a task before editing.
+
+This is a text instruction, not a sandbox: the gate does not force it. The
+generated `.opencode/opencode.json` declares only the MCP server and does not
+write `agent.build.prompt` or `instructions`, so it does not overwrite owner
+configuration; if stronger system-level reinforcement is needed, add it by
+hand in the root configuration. The diagnosis and limits are in
+[docs/internal/en/opencode-adoption-diagnosis.md](../internal/en/opencode-adoption-diagnosis.md).
+
 ## 7. First task
 
 Create a task with a contract and scope, walk it with evidence and close it.

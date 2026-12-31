@@ -37,7 +37,12 @@ const CONFIG_REL = "{{configRel}}";
 // (question, subagent, todo, skill, webfetch...) are ungated by design
 // and never reach the gate; only unknown names fail closed. A hook never
 // authorizes by itself: every gated allow below derives from a positive
-// `task gate` answer, and every failure fails closed.
+// `task gate` answer, and every failure fails closed. Task d4da0ad7:
+// exec commands are heuristically scanned for obvious write paths
+// (redirections and common write commands) and checked through
+// `task gate --path`; when `edit` already allows, `verify` is skipped
+// from the decision and its decision log (no noisy deny in every ACT
+// shell call). The scan is not a sandbox.
 const TIMEOUT_MS = 8000;
 const HOSTS = new Set(['devin', 'antigravity', 'opencode', 'claude']);
 
@@ -189,6 +194,669 @@ function payloadCommands(payload) {
     if (inner && typeof inner === 'object') add(inner.command);
   }
   return found;
+}
+
+// --- Task d4da0ad7: heuristic shell write-path extraction ----------------
+// The gate is not a sandbox. A shell/exec tool can write files through
+// constructs no argument scanner can fully enumerate; this scanner only
+// recognizes obvious, statically decidable write targets so the bridge can
+// pass them to `task gate --path` exactly like an edit path. Recognized:
+//   - redirections > >> (including 2>, &>, *>; fd duplication and null
+//     sinks are ignored)
+//   - PowerShell write cmdlets: Set-Content, Add-Content, Out-File,
+//     New-Item, Remove-Item, Move-Item, Copy-Item, Rename-Item, Set-Item,
+//     Clear-Content
+//   - POSIX: mkdir, touch, tee, rm, rmdir, mv, cp, sed -i
+//   - inline `python -c` / `node -e` code containing a literal-path write
+//     call (open(...,'w'), Path(...).write_text, writeFileSync, ...)
+// Read/test commands (node --test, npm test, git status, rg, ls, ...) have
+// no recognized write target and remain on the action-only exec gate.
+// A recognized write command whose target cannot be resolved statically
+// (variable, wildcard, command substitution, missing path) fails closed:
+// the bridge denies instead of degrading to action-only. Limits: arbitrary
+// scripts (`node x.js`, `python x.py`), unlisted tools, aliases, variable
+// expansion, globbing and obfuscation are NOT resolved — heuristic parsing
+// narrows the bypass, it does not isolate execution.
+const SHELL_SINKS = new Set([
+  '/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty',
+  '$null', 'nul', 'nul:', 'con',
+]);
+
+function tokenizeShellCommand(command) {
+  const tokens = [];
+  const text = String(command ?? '');
+  let word = '';
+  let wordOpen = false;
+  let wordQuoted = false;
+  const flush = () => {
+    if (wordOpen) tokens.push({ t: 'word', v: word, q: wordQuoted });
+    word = '';
+    wordOpen = false;
+    wordQuoted = false;
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      wordOpen = true;
+      wordQuoted = true;
+      i += 1;
+      while (i < text.length && text[i] !== quote) {
+        if (quote === '"' && text[i] === '\\' && i + 1 < text.length
+            && (text[i + 1] === '"' || text[i + 1] === '\\')) {
+          word += text[i + 1];
+          i += 2;
+          continue;
+        }
+        word += text[i];
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '`') {
+      // POSIX command substitution / PowerShell escape: keep as one word
+      // chunk so its content is not split as a live command; a backtick
+      // inside a target marks the path dynamic below.
+      wordOpen = true;
+      word += ch;
+      i += 1;
+      while (i < text.length && text[i] !== '`') {
+        word += text[i];
+        i += 1;
+      }
+      if (i < text.length) word += text[i];
+      continue;
+    }
+    if (ch === '$' && text[i + 1] === '(') {
+      wordOpen = true;
+      let depth = 0;
+      let j = i;
+      for (; j < text.length; j += 1) {
+        const c = text[j];
+        if (c === '$' && text[j + 1] === '(') {
+          word += '$(';
+          depth += 1;
+          j += 1;
+          continue;
+        }
+        word += c;
+        if (c === '(') depth += 1;
+        else if (c === ')') {
+          depth -= 1;
+          if (depth === 0) break;
+        }
+      }
+      i = j;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      flush();
+      if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i += 1;
+        tokens.push({ t: 'sep', v: 'newline' });
+      }
+      continue;
+    }
+    if (ch === ';') { flush(); tokens.push({ t: 'sep', v: ';' }); continue; }
+    if (ch === '|') {
+      flush();
+      if (text[i + 1] === '|') { tokens.push({ t: 'sep', v: '||' }); i += 1; }
+      else tokens.push({ t: 'sep', v: '|' });
+      continue;
+    }
+    if (ch === '&') {
+      if (text[i + 1] === '&') {
+        flush();
+        tokens.push({ t: 'sep', v: '&&' });
+        i += 1;
+        continue;
+      }
+      if (text[i + 1] === '>') {
+        flush();
+        let op = '&>';
+        i += 1;
+        if (text[i + 1] === '>') { op = '&>>'; i += 1; }
+        tokens.push({ t: 'redir', v: op });
+        continue;
+      }
+      // single '&' (PowerShell call operator / POSIX background)
+      wordOpen = true;
+      word += ch;
+      continue;
+    }
+    if (ch === '>') {
+      let fdPrefix = '';
+      if (wordOpen && !wordQuoted && /^(\d+|\*)$/.test(word)) {
+        fdPrefix = word;
+        word = '';
+        wordOpen = false;
+      } else {
+        flush();
+      }
+      let op = '>';
+      if (text[i + 1] === '>') { op = '>>'; i += 1; }
+      if (text[i + 1] === '&') {
+        if (/[0-9-]/.test(text[i + 2] ?? '')) {
+          // fd duplication: 2>&1, >&2, 1>&2
+          let fd = '>&';
+          let j = i + 1;
+          while (j < text.length && /[0-9-]/.test(text[j])) {
+            fd += text[j];
+            j += 1;
+          }
+          tokens.push({ t: 'fdop', v: fdPrefix + fd });
+          i = j - 1;
+          continue;
+        }
+        // `>& file` form: redirect both streams to a file
+        i += 1;
+        tokens.push({ t: 'redir', v: `${fdPrefix}${op}&` });
+        continue;
+      }
+      tokens.push({ t: 'redir', v: fdPrefix + op });
+      continue;
+    }
+    if (ch === '<') {
+      flush();
+      let op = '<';
+      if (text[i + 1] === '<') {
+        op = '<<';
+        i += 1;
+        if (text[i + 1] === '<') { op = '<<<'; i += 1; }
+      }
+      tokens.push({ t: 'inop', v: op });
+      continue;
+    }
+    wordOpen = true;
+    word += ch;
+  }
+  flush();
+  return tokens;
+}
+
+function shellCommandBase(value) {
+  const raw = String(value ?? '').trim();
+  const base = raw.split(/[\\/]/).pop() || raw;
+  return base.toLowerCase().replace(/\.(exe|cmd|bat)$/i, '');
+}
+
+function shellTargetProblem(text) {
+  if (text === '') return 'empty target';
+  if (/^~($|[\\/])/.test(text)) return `home-relative target '${clip(text, 120)}'`;
+  if (/[$`]/.test(text)) return `dynamic target '${clip(text, 120)}'`;
+  if (/%[^%\s]+%/.test(text)) return `environment-expanded target '${clip(text, 120)}'`;
+  if (/[*?]/.test(text)) return `wildcard target '${clip(text, 120)}'`;
+  // eslint-disable-next-line no-control-regex
+  if (/[\r\n\u0000]/.test(text)) return 'control character in target';
+  return null;
+}
+
+function addShellTarget(raw, label, paths, unresolved) {
+  const text = String(raw ?? '').trim();
+  if (text === '') {
+    unresolved.push(`${label}: empty target`);
+    return;
+  }
+  if (SHELL_SINKS.has(text.toLowerCase())) return;
+  const problem = shellTargetProblem(text);
+  if (problem !== null) {
+    unresolved.push(`${label}: ${problem}`);
+    return;
+  }
+  paths.push(text);
+}
+
+function joinShellPath(base, name) {
+  if (!base) return name;
+  if (/[\\/]$/.test(base)) return `${base}${name}`;
+  return `${base}/${name}`;
+}
+
+function pathBaseName(value) {
+  const parts = String(value ?? '').split(/[\\/]/);
+  return parts.pop() || '';
+}
+
+function pathDirName(value) {
+  const text = String(value ?? '');
+  const idx = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'));
+  return idx === -1 ? '' : text.slice(0, idx);
+}
+
+function splitPosixArgs(args, valueOpts) {
+  const options = [];
+  const rest = [];
+  let endOpts = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (!endOpts && a === '--') { endOpts = true; continue; }
+    if (!endOpts && a.startsWith('-') && a !== '-') {
+      if (valueOpts.has(a)) {
+        options.push({ opt: a, value: args[i + 1] });
+        i += 1;
+      } else {
+        options.push({ opt: a, value: null });
+      }
+      continue;
+    }
+    rest.push(a);
+  }
+  return { options, rest };
+}
+
+function extractPsWriteTargets(name, args) {
+  const switches = new Set([
+    '-force', '-recurse', '-passthru', '-whatif', '-confirm', '-nonewline',
+    '-append', '-verbose', '-debug', '-directory', '-file', '-container',
+    '-asbytestream', '-usebasicparsing', '-no', '-wait',
+  ]);
+  const pathKeys = new Set(['-path', '-literalpath', '-filepath']);
+  const destKeys = new Set(['-destination']);
+  const nameKeys = new Set(['-name']);
+  const paths = [];
+  const dests = [];
+  const names = [];
+  const positionals = [];
+  let newName = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') { positionals.push(...args.slice(i + 1)); break; }
+    if (/^-[A-Za-z]/.test(arg)) {
+      let key = arg;
+      let inlineVal = null;
+      const colon = arg.indexOf(':', 2);
+      const eq = arg.indexOf('=');
+      const cut = colon !== -1 ? colon : eq;
+      if (cut > 1) {
+        key = arg.slice(0, cut);
+        inlineVal = arg.slice(cut + 1);
+      }
+      const lower = key.toLowerCase();
+      if (switches.has(lower)) {
+        if (inlineVal !== null && pathKeys.has(lower)) paths.push(inlineVal);
+        continue;
+      }
+      let value = inlineVal;
+      if (value === null) {
+        if (i + 1 >= args.length) {
+          // Parameter with no value: treated as unresolved by the caller
+          // when no path is found; never silently dropped if it is a path.
+          continue;
+        }
+        value = args[i + 1];
+        i += 1;
+      }
+      if (pathKeys.has(lower)) paths.push(value);
+      else if (destKeys.has(lower)) dests.push(value);
+      else if (nameKeys.has(lower)) names.push(value);
+      else if (lower === '-newname') newName = value;
+      continue;
+    }
+    positionals.push(arg);
+  }
+  if (name === 'set-content' || name === 'add-content' || name === 'out-file'
+      || name === 'clear-content' || name === 'set-item') {
+    return paths.length > 0 ? paths : positionals.slice(0, 1);
+  }
+  if (name === 'remove-item') {
+    return [...paths, ...positionals];
+  }
+  if (name === 'new-item') {
+    if (names.length > 0) {
+      if (paths.length > 0) {
+        const out = [];
+        for (const p of paths) for (const n of names) out.push(joinShellPath(p, n));
+        return out;
+      }
+      return names;
+    }
+    return paths.length > 0 ? paths : positionals.slice(0, 1);
+  }
+  if (name === 'copy-item') {
+    if (dests.length > 0) return dests;
+    if (positionals.length >= 2) return [positionals[positionals.length - 1]];
+    if (positionals.length === 1) return [pathBaseName(positionals[0])];
+    return [];
+  }
+  if (name === 'move-item') {
+    const out = [...paths, ...dests];
+    if (positionals.length >= 2) out.push(...positionals);
+    else if (positionals.length === 1) out.push(positionals[0]);
+    return out;
+  }
+  if (name === 'rename-item') {
+    const base = paths[0] ?? positionals[0];
+    const destName = newName ?? positionals[1];
+    if (!base) return [];
+    if (!destName) return [base];
+    return [joinShellPath(pathDirName(base), destName)];
+  }
+  return [];
+}
+
+function parseCallArgs(rest, max) {
+  const args = [];
+  let i = 0;
+  while (args.length < max && i < rest.length) {
+    while (i < rest.length && /\s/.test(rest[i])) i += 1;
+    if (i >= rest.length) break;
+    const q = rest[i];
+    if (q === '\'' || q === '"' || q === '`') {
+      let j = i + 1;
+      let val = '';
+      let closed = false;
+      while (j < rest.length) {
+        const c = rest[j];
+        if (c === '\\' && q !== '`' && j + 1 < rest.length) {
+          val += rest[j + 1];
+          j += 2;
+          continue;
+        }
+        if (c === q) { closed = true; break; }
+        val += c;
+        j += 1;
+      }
+      args.push({
+        literal: closed && !(q === '`' && val.includes('${')),
+        value: val,
+      });
+      i = j + 1;
+    } else {
+      let depth = 0;
+      let j = i;
+      let val = '';
+      while (j < rest.length) {
+        const c = rest[j];
+        if (c === '(' || c === '[' || c === '{') depth += 1;
+        else if (c === ')' && depth === 0) break;
+        else if (c === ')' || c === ']' || c === '}') depth -= 1;
+        else if (c === ',' && depth === 0) break;
+        val += c;
+        j += 1;
+      }
+      args.push({ literal: false, value: val.trim() });
+      i = j;
+    }
+    while (i < rest.length && /\s/.test(rest[i])) i += 1;
+    if (rest[i] === ',') i += 1;
+    else break;
+  }
+  return args;
+}
+
+function scanInlineCode(name, code) {
+  const paths = [];
+  const unresolved = [];
+  const literalArg = (arg) => {
+    if (!arg || !arg.literal || arg.value === '') return false;
+    paths.push(arg.value);
+    return true;
+  };
+  if (name === 'python' || name === 'python3' || name === 'py') {
+    const openRe = /\b(?:open|io\.open)\s*\(\s*([^,)]+)\s*,\s*(['"])([^'"]*[wax+][^'"]*)\2/g;
+    let m;
+    let sawWrite = false;
+    while ((m = openRe.exec(code)) !== null) {
+      sawWrite = true;
+      const first = m[1].trim();
+      const lit = /^([rRbBuU]{0,2})(['"])(.*?)\2$/.exec(first);
+      if (lit) paths.push(lit[3]);
+      else unresolved.push(`inline python write target '${clip(first, 80)}'`);
+    }
+    const pathWriteRe = /\bPath\s*\(\s*([^)]+?)\s*\)\s*\.\s*write_(?:text|bytes)\s*\(/g;
+    while ((m = pathWriteRe.exec(code)) !== null) {
+      sawWrite = true;
+      const lit = /^([rRbBuU]{0,2})(['"])(.*?)\2$/.exec(m[1].trim());
+      if (lit) paths.push(lit[3]);
+      else unresolved.push(`inline python write target '${clip(m[1], 80)}'`);
+    }
+    const osWriteRe = /\bos\.(?:remove|unlink|mkdir|makedirs|rmdir)\s*\(\s*([^,)]+?)\s*[,)]/g;
+    while ((m = osWriteRe.exec(code)) !== null) {
+      sawWrite = true;
+      const lit = /^([rRbBuU]{0,2})(['"])(.*?)\2$/.exec(m[1].trim());
+      if (lit) paths.push(lit[3]);
+      else unresolved.push(`inline python write target '${clip(m[1], 80)}'`);
+    }
+    return { write: sawWrite, paths, unresolved };
+  }
+  if (name === 'node') {
+    const callRe = /\b(writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|unlinkSync|unlink|rmSync|rm|mkdirSync|mkdir|rmdirSync|rmdir|renameSync|rename|copyFileSync|copyFile)\s*\(/g;
+    let m;
+    let sawWrite = false;
+    while ((m = callRe.exec(code)) !== null) {
+      sawWrite = true;
+      const fn = m[1];
+      const rest = code.slice(m.index + m[0].length);
+      const parsed = parseCallArgs(rest, 2);
+      const first = parsed[0];
+      if (fn.startsWith('rename')) {
+        for (const arg of parsed.slice(0, 2)) {
+          if (!literalArg(arg)) unresolved.push(`inline node ${fn} target`);
+        }
+      } else if (fn.startsWith('copyFile')) {
+        const dest = parsed[1];
+        if (!literalArg(dest)) unresolved.push(`inline node ${fn} destination`);
+      } else if (!literalArg(first)) {
+        unresolved.push(`inline node ${fn} target`);
+      }
+    }
+    return { write: sawWrite, paths, unresolved };
+  }
+  return { write: false, paths, unresolved };
+}
+
+function scanInlineWriteTargets(name, args, paths, unresolved) {
+  const isPython = name === 'python' || name === 'python3' || name === 'py';
+  const isNode = name === 'node';
+  if (!isPython && !isNode) return;
+  let code = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (isPython && a === '-c') {
+      code = args.slice(i + 1).join(' ');
+      break;
+    }
+    if (isNode && (a === '-e' || a === '--eval')) {
+      code = args.slice(i + 1).join(' ');
+      break;
+    }
+    if (isNode && a.startsWith('--eval=')) {
+      code = a.slice('--eval='.length);
+      break;
+    }
+  }
+  if (code === null) return;
+  const scan = scanInlineCode(name, code);
+  if (!scan.write) return;
+  for (const p of scan.paths) addShellTarget(p, `inline ${name}`, paths, unresolved);
+  for (const reason of scan.unresolved) unresolved.push(reason);
+  if (scan.paths.length === 0 && scan.unresolved.length === 0) {
+    unresolved.push(`inline ${name} write target could not be resolved`);
+  }
+}
+
+function scanShellSegment(tokens, paths, unresolved, depth) {
+  const words = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.t === 'redir') {
+      const next = tokens[i + 1];
+      if (!next || next.t !== 'word') {
+        unresolved.push('redirection without a target');
+        continue;
+      }
+      i += 1;
+      addShellTarget(next.v, 'redirection', paths, unresolved);
+      continue;
+    }
+    if (tok.t === 'inop') {
+      if (tokens[i + 1]?.t === 'word') i += 1;
+      continue;
+    }
+    if (tok.t === 'fdop') continue;
+    if (tok.t === 'word') words.push(tok.v);
+  }
+  if (words.length === 0) return;
+  let idx = 0;
+  const isAssignment = (s) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(s);
+  while (idx < words.length) {
+    const base = shellCommandBase(words[idx]);
+    if (isAssignment(words[idx])) { idx += 1; continue; }
+    if (base === 'sudo') {
+      idx += 1;
+      while (idx < words.length && words[idx].startsWith('-')) idx += 1;
+      continue;
+    }
+    if (base === 'env') {
+      idx += 1;
+      while (idx < words.length
+             && (words[idx].startsWith('-') || isAssignment(words[idx]))) idx += 1;
+      continue;
+    }
+    if (['command', 'builtin', 'nohup', 'time', 'exec'].includes(base)) {
+      idx += 1;
+      while (idx < words.length && words[idx].startsWith('-')) idx += 1;
+      continue;
+    }
+    break;
+  }
+  if (idx >= words.length) return;
+  const name = shellCommandBase(words[idx]);
+  const args = words.slice(idx + 1);
+  if (depth < 2
+      && ['powershell', 'pwsh', 'cmd', 'bash', 'sh', 'zsh'].includes(name)) {
+    let codeIdx = -1;
+    for (let i = 0; i < args.length; i += 1) {
+      const low = args[i].toLowerCase();
+      if (['-c', '-lc', '-command', '/c', '/k', '-ec'].includes(low)) {
+        codeIdx = i + 1;
+        break;
+      }
+    }
+    if (codeIdx !== -1 && codeIdx < args.length) {
+      const inner = args.slice(codeIdx).join(' ');
+      scanShellCommand(inner, paths, unresolved, depth + 1);
+    }
+  }
+  if (['set-content', 'add-content', 'out-file', 'new-item', 'remove-item',
+    'move-item', 'copy-item', 'rename-item', 'set-item', 'clear-content',
+  ].includes(name)) {
+    const targets = extractPsWriteTargets(name, args);
+    for (const t of targets) addShellTarget(t, name, paths, unresolved);
+    if (targets.length === 0) {
+      unresolved.push(`${name}: no statically resolvable path`);
+    }
+    return;
+  }
+  if (name === 'sed') {
+    let inPlace = false;
+    let hasScriptFlag = false;
+    let scriptConsumed = false;
+    const files = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (a === '--') { files.push(...args.slice(i + 1)); break; }
+      if (a.startsWith('-') && a !== '-') {
+        if (a === '-i' || a.startsWith('-i') || a === '--in-place'
+            || a.startsWith('--in-place=')) inPlace = true;
+        else if (/^-[A-Za-z]+$/.test(a) && a.includes('i')) inPlace = true;
+        if (a === '-e' || a === '--expression' || a === '-f' || a === '--file') {
+          hasScriptFlag = true;
+          i += 1;
+        } else if (a.startsWith('-e') || a.startsWith('-f')) {
+          hasScriptFlag = true;
+        }
+        continue;
+      }
+      if (!hasScriptFlag && !scriptConsumed) { scriptConsumed = true; continue; }
+      files.push(a);
+    }
+    if (!inPlace) return;
+    for (const f of files) addShellTarget(f, 'sed -i', paths, unresolved);
+    if (files.length === 0) unresolved.push('sed -i: no target file');
+    return;
+  }
+  if (name === 'mkdir' || name === 'md') {
+    const { rest } = splitPosixArgs(args, new Set(['-m', '--mode']));
+    for (const p of rest) addShellTarget(p, name, paths, unresolved);
+    if (rest.length === 0) unresolved.push(`${name}: no target directory`);
+    return;
+  }
+  if (name === 'touch') {
+    const { rest } = splitPosixArgs(args,
+      new Set(['-d', '--date', '-r', '--reference', '-t']));
+    for (const p of rest) addShellTarget(p, name, paths, unresolved);
+    if (rest.length === 0) unresolved.push('touch: no target file');
+    return;
+  }
+  if (name === 'tee') {
+    const { rest } = splitPosixArgs(args, new Set(['--output-error']));
+    const files = rest.filter((p) => p !== '-');
+    for (const p of files) addShellTarget(p, name, paths, unresolved);
+    return;
+  }
+  if (name === 'rm' || name === 'rmdir') {
+    const { rest } = splitPosixArgs(args, new Set());
+    for (const p of rest) addShellTarget(p, name, paths, unresolved);
+    if (rest.length === 0) unresolved.push(`${name}: no target path`);
+    return;
+  }
+  if (name === 'mv' || name === 'cp') {
+    const { options, rest } = splitPosixArgs(args,
+      new Set(['-t', '--target-directory', '-S', '--suffix']));
+    const targetDir = options.find(
+      (o) => o.opt === '-t' || o.opt === '--target-directory')?.value ?? null;
+    if (name === 'mv') {
+      for (const p of rest) addShellTarget(p, name, paths, unresolved);
+      if (targetDir !== null) {
+        addShellTarget(targetDir, name, paths, unresolved);
+        for (const src of rest) {
+          addShellTarget(joinShellPath(targetDir, pathBaseName(src)),
+            name, paths, unresolved);
+        }
+      }
+      if (rest.length === 0) unresolved.push('mv: no target path');
+      return;
+    }
+    let targets = [];
+    if (targetDir !== null) {
+      targets = rest.map((src) => joinShellPath(targetDir, pathBaseName(src)));
+    } else if (rest.length >= 2) {
+      targets = [rest[rest.length - 1]];
+    } else if (rest.length === 1) {
+      targets = [pathBaseName(rest[0])];
+    }
+    for (const p of targets) addShellTarget(p, name, paths, unresolved);
+    if (targets.length === 0) unresolved.push('cp: no target path');
+    return;
+  }
+  scanInlineWriteTargets(name, args, paths, unresolved);
+}
+
+function scanShellCommand(command, paths = [], unresolved = [], depth = 0) {
+  const tokens = tokenizeShellCommand(command);
+  let segment = [];
+  for (const tok of tokens) {
+    if (tok.t === 'sep') {
+      if (segment.length > 0) scanShellSegment(segment, paths, unresolved, depth);
+      segment = [];
+    } else {
+      segment.push(tok);
+    }
+  }
+  if (segment.length > 0) scanShellSegment(segment, paths, unresolved, depth);
+  return { paths, unresolved };
+}
+
+function extractCommandWritePaths(commands) {
+  const paths = [];
+  const unresolved = [];
+  const list = Array.isArray(commands) ? commands : [commands];
+  for (const command of list) {
+    if (typeof command !== 'string' || command.trim() === '') continue;
+    scanShellCommand(command, paths, unresolved);
+  }
+  return { paths: [...new Set(paths)], unresolved: [...new Set(unresolved)] };
 }
 
 function payloadToolName(payload, fallbackAction) {
@@ -463,17 +1131,33 @@ function evaluateAll(action, paths, host, timeoutMs = TIMEOUT_MS, now = Date.now
     : final;
 }
 
-// Exec-class evaluation (task 606): the workflow vocabulary has no
-// first-class exec action, so an exec tool delegates to `task gate` for
-// BOTH `edit` and `verify` under one shared deadline. Combination, all
+// Exec-class evaluation (task 606; task d4da0ad7): the workflow vocabulary
+// has no first-class exec action, so an exec tool delegates to `task gate`
+// for BOTH `edit` and `verify` under one shared deadline. Combination, all
 // decided by the gate answers alone (the hook adds no permission source
 // and can never upgrade deny/ask/error into allow):
 //   error > ask (require-gate on an allowed action) > allow (at least one
 //   evaluation allowed) > deny (neither action permitted, e.g. PLAN).
+// When the `edit` evaluation already allows (ACT), `verify` is NOT evaluated
+// or logged: the execution is permitted and the old second `verify` deny
+// was pure noise in every ACT shell decision record. Non-allow edit results
+// still fall through to `verify` so VERIFY remains allowed via `verify` and
+// deny/ask/error remain fail-closed. Extracted shell write paths (task
+// d4da0ad7) are passed to BOTH evaluations as `--path`, so an out-of-scope
+// shell write cannot ride on an action-only allow in ACT or VERIFY.
 // timeoutMs/now are injectable ONLY as a test seam, mirroring evaluateAll.
-function evaluateExec(host, timeoutMs = TIMEOUT_MS, now = Date.now) {
+function evaluateExec(host, timeoutMs = TIMEOUT_MS, now = Date.now, paths = []) {
   const startedAt = now();
-  const editResult = evaluate('edit', null, host, timeoutMs);
+  const editResult = paths.length > 0
+    ? evaluateAll('edit', paths, host, timeoutMs, now)
+    : evaluate('edit', null, host, timeoutMs);
+  const describe = (name, r) => `${name}=${r.kind} (${clip(r.reason || 'scopegrain task gate')})`;
+  if (editResult.kind === 'allow') {
+    return {
+      kind: 'allow',
+      reason: `exec gate: ${describe('edit', editResult)}; verify skipped (edit allowed)`,
+    };
+  }
   const remainingMs = timeoutMs - (now() - startedAt);
   if (remainingMs <= 0) {
     return {
@@ -483,8 +1167,9 @@ function evaluateExec(host, timeoutMs = TIMEOUT_MS, now = Date.now) {
         + 'exec class',
     };
   }
-  const verifyResult = evaluate('verify', null, host, remainingMs);
-  const describe = (name, r) => `${name}=${r.kind} (${clip(r.reason || 'scopegrain task gate')})`;
+  const verifyResult = paths.length > 0
+    ? evaluateAll('verify', paths, host, remainingMs, now)
+    : evaluate('verify', null, host, remainingMs);
   const text = `exec gate (edit+verify): ${describe('edit', editResult)}; ${describe('verify', verifyResult)}`;
   if (editResult.kind === 'error' || verifyResult.kind === 'error') {
     return { kind: 'error', reason: text };
@@ -501,7 +1186,7 @@ function evaluateExec(host, timeoutMs = TIMEOUT_MS, now = Date.now) {
 // Hosts always execute this file as a script; importing it (the
 // task 644(4) test seam above) must have no side effects, so the
 // entrypoint runs only when this module is the process entry.
-export { evaluateAll, evaluateExec };
+export { evaluateAll, evaluateExec, extractCommandWritePaths };
 
 const isMainEntry = process.argv[1] !== undefined
   && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
@@ -545,7 +1230,21 @@ if (isMainEntry) {
               + 'coverage are ungated by design; no gate evaluation ran',
         };
       } else if (toolClass === 'exec') {
-        result = evaluateExec(host);
+        // Task d4da0ad7: extract obvious shell write targets so they are
+        // checked with `task gate --path` like an edit. Recognized write
+        // commands without a statically resolvable target fail closed
+        // instead of degrading to the action-only exec gate. Reads and
+        // common test commands have no write targets and stay unchanged.
+        const scan = extractCommandWritePaths(payloadCommands(payload));
+        if (scan.unresolved.length > 0) {
+          result = {
+            kind: 'error',
+            reason: `shell write target could not be resolved statically (${clip(scan.unresolved.slice(0, 3).join('; '), 260)}); failing closed — the heuristic shell scope check cannot prove the write stays within the declared scope`,
+          };
+        } else {
+          const execPaths = [...new Set([...pathsList, ...scan.paths])];
+          result = evaluateExec(host, TIMEOUT_MS, Date.now, execPaths);
+        }
       } else if (toolClass === 'edit') {
         result = evaluateAll('edit', pathsList, host);
       } else {

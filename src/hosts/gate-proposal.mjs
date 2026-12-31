@@ -2,7 +2,12 @@
 // Native gate-channel proposals and generated hook artifacts. `task gate`
 // is the machine decision endpoint; this module owns the narrow translation
 // layer that lets a supported host ask it BEFORE an edit-class tool runs
-// — and, where the host surface is wired, an exec-class tool.
+// — and, where the host surface is wired, an exec-class tool. Exec
+// commands are heuristically scanned in the generated bridge for obvious
+// write paths (redirections, common write cmdlets/commands) and those
+// paths are checked with `task gate --path`; this narrows scope bypasses
+// but is heuristic parsing, not a sandbox. Once an edit evaluation allows
+// (ACT), the bridge does not also evaluate/log verify.
 // Generated artifacts stay proposals under <configDir>/integrations/native;
 // installation happens only through the explicit `host activate --apply`
 // consent path. Nothing here writes a host root directly.
@@ -921,7 +926,11 @@ function gateEntry({
     modelSelection: 'host-policy',
     permissionScope: 'project-local hook file; evaluates '
       + (host === 'opencode' ? 'edit+exec-class tools' : 'edit-class tools')
-      + ' through `task gate` before execution',
+      + ' through `task gate` before execution'
+      + (host === 'opencode'
+        ? '; exec commands are heuristically scanned for obvious write paths '
+          + '(not a sandbox; unresolved write targets fail closed)'
+        : ''),
     source,
     destination,
     manualMerge: true,
@@ -1034,6 +1043,10 @@ export function renderGateArtifacts({
       destination: '.opencode/plugins/scopegrain-gate.js',
       note: regen + '; OpenCode permission.evaluate enforces edit+exec-class '
         + 'tools (606) and never weakens an existing host ask posture'
+        + '; shell commands are heuristically scanned for obvious write '
+        + 'paths checked via `task gate --path` (not a sandbox; unresolved '
+        + 'recognized write targets fail closed); in ACT the bridge skips '
+        + 'the redundant verify evaluation once edit already allows'
         + (risk.enabled
           ? `; opt-in tool-risk hold enabled (min_risk ${risk.minRisk}): `
             + 'high surfaces are held as ask, critical denied, recorded in '

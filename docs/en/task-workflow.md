@@ -102,6 +102,44 @@ Allowed actions per state (also in the policy): `read` in all;
 COLLATERAL/RESEARCH; `edit` only in ACT; `verify` in VERIFY;
 `evaluate` in EVALUATE; `review` in REVIEW.
 
+## Active-task pointer and recovery
+
+The persisted pointer lives at `<configDir>/active-task` (default
+`.scopegrain/active-task`) and resolves after `SCOPEGRAIN_TASK`; a tampered
+pointer fails closed. `task activate ID|SLUG [--apply]`, `task active` and
+`task deactivate [--apply]` read or change it, previewing by default
+(`--apply` writes or removes it). `task gate` and the native edit/exec hooks
+resolve `-` against this pointer.
+
+Automatic alignment on transitions (CLI `task transition` and MCP
+`scopegrain_task_transition` for legacy and owned records, plus direct
+legacy `transitionTask`):
+
+- entering `ACT` arms the pointer with the task id;
+- entering a state whose policy permits neither `edit` nor `verify`
+  (`REVIEW`, `ACCEPT`, `CLOSE`, `ABANDON`, and also `PLAN`, `RESEARCH`,
+  `COLLATERAL`, `EVALUATE`, `STALL`) releases the persisted pointer only
+  when it still names that task; the transition envelope reports
+  `activeTask: null` when it was released;
+- if the pointer names another task (active task switch), it is untouched;
+- `VERIFY` keeps the pointer because it authorizes `verify` and preserves
+  the default `verify run` association; returning to `ACT` re-arms it;
+- `SCOPEGRAIN_TASK` belongs to the caller's environment and a transition
+  never unsets it.
+
+Release is best-effort after commit: a session-metadata failure never rolls
+back the transition, and a corrupt pointer is never silently deleted. If a
+session got trapped with `active-task` pointing at a task in
+`REVIEW`/`ACCEPT`/`CLOSE` (legacy state or manual `task activate`), the
+native gate keeps failing closed (`action 'edit' is not permitted in state
+...`). Explicit recovery is to release or switch the pointer with
+`task deactivate --apply` / `task activate <other> --apply` from a shell
+outside the blocked host, or from an ungated host surface. In an MCP-only
+session there is no `task_activate`/`task_deactivate` tool (listed in
+`mcpParity.cliOnly`): the shell-free alternative is
+`scopegrain_task_transition` to `ACT`, which re-arms the pointer at the cost
+of voiding stored evidence. Never hand-edit the file or relax the gate.
+
 ## CLI commands
 
 ```powershell

@@ -203,6 +203,29 @@ y necesario antes de registros owned, savepoints o journal:
 scopegrain workspace init --project . --apply
 ```
 
+## 6.1 Adopcion automatica sin mencionar Scopegrain
+
+OpenCode carga automaticamente en cada sesion el `AGENTS.md` de la raiz del
+proyecto (ademas de `~/.config/opencode/AGENTS.md`); verificado el
+2026-12-31 contra `opencode v2.7.0` en el estado de instrucciones de sesion
+(`core/instructions`). `.opencode/AGENTS.md` no se carga en el arranque de
+sesion: no dependas de el.
+
+El `AGENTS.md` generado empieza con `First action (mandatory)` y exige cargar
+`scopegrain_context` antes de cualquier otra tool, sin esperar a que el
+usuario mencione Scopegrain. En OpenCode V2 Code Mode la llamada concreta es
+`execute` con `return await tools.scopegrain.scopegrain_context({});`
+(o `search({ query: "scopegrain_context" })` primero); el fallback CLI es
+`scopegrain context --project .`. Despues el agente usa la tarea activa del
+paquete y, si corresponde, crea o activa una tarea antes de editar.
+
+Esto es una instruccion de texto, no un sandbox: el gate no obliga a
+ejecutarla. El `.opencode/opencode.json` generado declara solo el servidor
+MCP y no escribe `agent.build.prompt` ni `instructions` para no pisar la
+configuracion del propietario; si hace falta refuerzo a nivel de sistema,
+anadelos a mano en la configuracion raiz. El diagnostico y los limites estan
+en [docs/internal/opencode-adoption-diagnosis.md](internal/opencode-adoption-diagnosis.md).
+
 ## 7. Primera tarea
 
 Crea una tarea con contrato y alcance, recorrela con evidencia y cierrala.

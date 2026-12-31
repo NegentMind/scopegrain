@@ -12,7 +12,7 @@
 
 ## Live error-code inventory
 
-Extracted from literal `err('CODE', ...)` calls in `src/`: **344 distinct codes** across **2885 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
+Extracted from literal `err('CODE', ...)` calls in `src/`: **345 distinct codes** across **2894 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
 
 | Family | n | Meaning | Codes |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Extracted from literal `err('CODE', ...)` calls in `src/`: **344 distinct codes*
 | `LEGACY_` | 2 | Legacy records: malformed or not found when read or migrated. | `LEGACY_MALFORMED`, `LEGACY_NOT_FOUND` |
 | `LIFECYCLE_` | 1 | Codes emitted by this domain. | `LIFECYCLE_INVALID_INPUT` |
 | `MALFORMED_` | 1 | Codes emitted by this domain. | `MALFORMED_JSON` |
-| `MCP_` | 1 | Codes emitted by this domain. | `MCP_PIN_NOT_EXACT` |
+| `MCP_` | 2 | Codes emitted by this domain. | `MCP_PIN_NOT_EXACT`, `MCP_USAGE_LOG_MALFORMED` |
 | `MERGE_STEP_` | 9 | Plan merge step: invalid, missing, or dirty branch/source/verify command, integration already checked out, review approval pending, or task not in the plan; also locked by another runner. | `MERGE_STEP_INTEGRATION_CHECKED_OUT`, `MERGE_STEP_INVALID_BRANCH`, `MERGE_STEP_INVALID_VERIFY_COMMAND`, `MERGE_STEP_NO_SOURCE_BRANCH`, `MERGE_STEP_NO_VERIFY_COMMAND`, `MERGE_STEP_REQUIRES_REVIEW_APPROVED`, `MERGE_STEP_SOURCE_BRANCH_NOT_FOUND`, `MERGE_STEP_SOURCE_DIRTY`, `MERGE_STEP_TASK_NOT_IN_PLAN` |
 | `METHODOLOGY_` | 2 | Methodology gate: blocked, or requires the applicable methodology assessment/metadata. | `METHODOLOGY_BLOCKED`, `METHODOLOGY_REQUIRED` |
 | `MIGRATION_` | 11 | Migration to owned/formal records: binding drift, invalid lineage, non-pristine task, required approval or methodology, invalid or unknown plan membership, or scope outside the spec. | `MIGRATION_APPROVAL_REQUIRED`, `MIGRATION_BINDING_DRIFT`, `MIGRATION_COMMITTED_RACE`, `MIGRATION_DATA_INCONSISTENT`, `MIGRATION_DATA_MALFORMED`, `MIGRATION_METHODOLOGY_REQUIRED`, `MIGRATION_OWNED_TASK_UNSUPPORTED`, `MIGRATION_PLAN_MEMBERSHIP`, `MIGRATION_PLAN_MEMBERSHIP_UNKNOWN`, `MIGRATION_SCOPE_OUTSIDE_SPEC`, `MIGRATION_TASK_DRIFT` |

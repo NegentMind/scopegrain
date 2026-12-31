@@ -14,6 +14,7 @@ import {
 } from '../core/mcp-parity.mjs';
 export { MCP_PARITY_CLI_ONLY, mcpParityForProfile, resolveMcpToolProfile };
 import { decodeUtf8Strict } from '../core/fsx.mjs';
+import { recordMcpToolUse } from '../core/surface-usage-mcp-log.mjs';
 import { assertBacklogAssignmentAllowed } from '../core/backlog-freeze.mjs';
 import { resolveContext } from '../core/context.mjs';
 import { runDoctor } from '../core/doctor.mjs';
@@ -32,7 +33,8 @@ import {
 import { knownStates, loadLimits } from '../core/policy.mjs';
 import { validateMethodologyMode } from '../core/config.mjs';
 import {
-  clearActiveTask, getActiveTask, resolveTaskRef, setActiveTask,
+  getActiveTask, resolveTaskRef, stateReleasesActiveTask,
+  syncActiveTaskOnTransition,
 } from '../core/active.mjs';
 import {
   suggestActionSelection, suggestCapabilities,
@@ -1715,6 +1717,10 @@ export function createMCPTools(ctx, z,
           input.verification = a.verification;
         }
         if (a.review !== undefined) input.review = a.review;
+        let activeBefore = null;
+        try {
+          activeBefore = getActiveTask(ctx, {}).task?.id ?? null;
+        } catch { /* active-task pointer is best-effort session metadata */ }
         let next;
         let ownedResult = null;
         if (a.owned === true) {
@@ -1740,15 +1746,18 @@ export function createMCPTools(ctx, z,
           next = transitionTask(ctx, input);
         }
         // Keep the active-task pointer aligned with the lifecycle: ACT arms
-        // the native gate scope; a terminal state clears it when it still
-        // points at this task. Best-effort session metadata, like the CLI.
+        // the native gate scope; a state authorizing neither edit nor verify
+        // (REVIEW, ACCEPT, CLOSE, ...) clears the persisted pointer when it
+        // still points at this task. Best-effort session metadata, like CLI.
+        let activeTaskCleared = false;
         try {
-          if (next.state === 'ACT') setActiveTask(ctx, next.id);
-          else if (next.state === 'CLOSE' || next.state === 'ABANDON') {
-            const current = getActiveTask(ctx);
-            if (current.task && current.task.id === next.id) {
-              clearActiveTask(ctx);
-            }
+          const aligned = syncActiveTaskOnTransition(
+            ctx, next.id, next.state);
+          activeTaskCleared = aligned?.cleared === true;
+          if (!activeTaskCleared && stateReleasesActiveTask(next.state)
+              && activeBefore === next.id) {
+            const after = getActiveTask(ctx, {}).task?.id ?? null;
+            activeTaskCleared = after !== next.id;
           }
         } catch { }
         if (next.state === 'CLOSE') {
@@ -1776,7 +1785,8 @@ export function createMCPTools(ctx, z,
           }
         }
         const active = next.state === 'ACT'
-          ? { activeTask: next.id } : {};
+          ? { activeTask: next.id }
+          : activeTaskCleared ? { activeTask: null } : {};
         return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
           task: next, ...active };
       }),
@@ -2867,10 +2877,19 @@ export async function createMCPServer({ project, config, allowWrite, profile }) 
   const registerTool = (tool, enabled) => {
     // Explicit strict object schema: the SDK preserves it, so unknown wire
     // args are rejected BEFORE the handler (raw shape would strip them).
+    // Opt-in MCP invocation signal: when SCOPEGRAIN_MCP_USAGE_LOG=1 the
+    // bounded surface-usage log records this server-handled tool call
+    // (best-effort; disabled => zero filesystem work). Wrapping happens
+    // here at the server boundary so direct createMCPTools probes are
+    // never counted as MCP traffic.
+    const handler = tool.handler;
     const reg = server.registerTool(tool.name, {
       ...tool.config,
       inputSchema: z.object(tool.config.inputSchema ?? {}).strict(),
-    }, tool.handler);
+    }, async (args) => {
+      recordMcpToolUse(ctx, tool.name);
+      return handler(args);
+    });
     if (!enabled) reg.update({ enabled: false });
     registered.set(tool.name, reg);
   };

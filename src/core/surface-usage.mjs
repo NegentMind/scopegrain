@@ -24,10 +24,16 @@
 //   unknown-origin bucket.
 // - Gate decisions are the one direct CLI signal: every record is one
 //   `task gate` invocation by a host bridge (see gate-decisions.mjs).
-// - Consequently MCP tool counts are zero unless a caller supplies
-//   attributed events: zero MCP rows mean "no attributed signal", never
-//   proven non-use. The aggregator accepts MCP events so a future
-//   origin-recording signal can light them up without a rewrite.
+// - The one MCP origin signal is opt-in: when the scopegrain MCP server
+//   runs with SCOPEGRAIN_MCP_USAGE_LOG=1 it appends one payload-free line
+//   (timestamp + tool name) per handled tool call to a bounded local log
+//   (surface-usage-mcp-log.mjs). Without that log or opt-in, MCP tool
+//   counts are zero unless a caller supplies attributed events: zero MCP
+//   rows mean "no attributed signal", never proven non-use. The
+//   aggregator accepts MCP events so other origin signals can light them
+//   up without a rewrite.
+// - No signal records LLM token consumption per task: host token usage
+//   stays in host logs/sessions and is never invented here.
 //
 // Classification is frequency only, declared below and echoed in every
 // report. Criticality is a separate, declared axis: install/bootstrap
@@ -38,6 +44,10 @@ import { readDirBounded } from './fsx.mjs';
 import { readGateDecisions } from './gate-decisions.mjs';
 import { getJournalOperation } from './journal.mjs';
 import { resolveInside } from './paths.mjs';
+import {
+  MCP_USAGE_LOG_ENV, MCP_USAGE_LOG_MAX_BYTES, MCP_USAGE_LOG_MAX_LINES,
+  MCP_USAGE_LOG_SIGNAL, readMcpUsageLog,
+} from './surface-usage-mcp-log.mjs';
 import { bindWorkspace, getWorkspace, resolveWorkspaceState }
   from './workspaces.mjs';
 import { readWorklog } from './worklog.mjs';
@@ -389,6 +399,14 @@ export function formatSurfaceUsageText(report) {
     lines.push(`  ${row.uses}\t${row.activeDays}d\t${row.classification}`
       + `\t${row.name}`);
   }
+  const mcpLog = report.reader?.mcpUsageLog;
+  if (mcpLog !== undefined) {
+    lines.push(`mcp usage signal=${MCP_USAGE_LOG_SIGNAL}`
+      + ` status=${mcpLog.status} entries=${mcpLog.entries}`
+      + ` malformed=${mcpLog.malformed}`
+      + ` (opt-in ${MCP_USAGE_LOG_ENV}=1 in the scopegrain MCP server;`
+      + ' zero means no attributed signal, not proven non-use)');
+  }
   return lines.join('\n') + '\n';
 }
 
@@ -532,6 +550,13 @@ export function collectSurfaceUsageEvents(ctx) {
   }
   const journal = collectJournalEvents(ctx);
   events.push(...journal.events);
+  const mcpLog = readMcpUsageLog(ctx);
+  for (const entry of mcpLog.entries) {
+    events.push({
+      at: entry.at, surface: 'mcp', name: entry.tool,
+      signal: MCP_USAGE_LOG_SIGNAL,
+    });
+  }
   return {
     events,
     reader: {
@@ -543,6 +568,24 @@ export function collectSurfaceUsageEvents(ctx) {
         truncated: gate.truncated,
       },
       journal: journal.coverage,
+      mcpUsageLog: {
+        status: mcpLog.status,
+        ...(mcpLog.reason ? { reason: mcpLog.reason } : {}),
+        path: mcpLog.path,
+        signal: MCP_USAGE_LOG_SIGNAL,
+        entries: mcpLog.entries.length,
+        malformed: mcpLog.malformed,
+        truncated: mcpLog.truncated,
+        maxEntries: MCP_USAGE_LOG_MAX_LINES,
+        maxBytes: MCP_USAGE_LOG_MAX_BYTES,
+        optInEnv: MCP_USAGE_LOG_ENV,
+        hint: `MCP tool calls are attributed only when the scopegrain MCP`
+          + ` server runs with ${MCP_USAGE_LOG_ENV}=1 (opt-in bounded local`
+          + ' log at <paths.state>/cache/mcp-usage.jsonl, timestamp + tool'
+          + ' name only). Without it MCP rows stay zero: no attributed'
+          + ' signal, never proven non-use. LLM token usage per task is not'
+          + ' observable here; consult host logs/sessions instead.',
+      },
     },
   };
 }
@@ -551,12 +594,26 @@ const REPORT_LIMITS = Object.freeze([
   'No recorded signal distinguishes a CLI verb from the MCP tool sharing'
     + ' the same core function: journal events carry'
     + ' sourceKind/recordId/operation only and worklog entries carry no'
-    + ' origin surface, so MCP rows are zero unless a caller supplies'
+    + ' origin surface. The only MCP origin signal is the opt-in bounded'
+    + ` invocation log written by the scopegrain MCP server when`
+    + ` ${MCP_USAGE_LOG_ENV}=1 (<paths.state>/cache/mcp-usage.jsonl:`
+    + ' timestamp + tool name only, no arguments or results); without'
+    + ' that log or opt-in MCP rows are zero unless a caller supplies'
     + ' attributed events. Zero means no attributed signal, not proven'
     + ' non-use.',
   'Read-only invocations (list/show/context/doctor/metrics and similar)'
     + ' leave no journal or worklog trace; their zero rows are'
-    + ' uninformative about real use.',
+    + ' uninformative about real use. The opt-in MCP usage log records'
+    + ' server-handled MCP tool calls only (direct in-process handler'
+    + ' probes are not counted) and logs nothing when the opt-in is off.',
+  'The surface-usage report counts invocations only: it never measures'
+    + ' durations or LLM tokens per task. Host token usage lives in host'
+    + ' logs/sessions and is not exposed to the harness, so no token'
+    + ' figure is inferred or invented here.',
+  `The opt-in MCP usage log is bounded to ${MCP_USAGE_LOG_MAX_LINES}`
+    + ` lines / ${MCP_USAGE_LOG_MAX_BYTES} bytes (oldest trimmed on`
+    + ' append), payload-free and best-effort: a write failure drops the'
+    + ' signal instead of affecting the tool result.',
   'Activity entries are attributed to CLI `activity record` only when'
     + ' kind is commit|action|note AND domain is exactly'
     + ' `activity:<kind>` (the recordActivity form the post-commit hook'

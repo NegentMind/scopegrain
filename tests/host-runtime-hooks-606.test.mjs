@@ -279,7 +279,8 @@ test('606 bridge exec: PLAN denies, ACT allows via edit, VERIFY allows via verif
     assert.deepEqual(lines.map((l) => l.action).sort(), ['edit', 'verify']);
     assert.ok(lines.every((l) => l.decision === 'deny' && l.host === 'devin'));
 
-    // ACT: edit allows, verify denies -> combined allow (disjunction).
+    // ACT: edit allows -> combined allow and verify is skipped, so no
+    // noisy verify deny is evaluated/recorded for every ACT shell call.
     const task = createTask(ctx, {
       title: 'exec act', contract: 'C', authorContext: 'a', scope: ['src'],
     });
@@ -289,8 +290,10 @@ test('606 bridge exec: PLAN denies, ACT allows via edit, VERIFY allows via verif
     out = call(bash);
     assert.equal(JSON.parse(out.stdout).decision, 'approve');
     lines = decisionLines(dir).slice(before);
-    assert.equal(lines.length, 2);
-    assert.ok(lines.some((l) => l.action === 'edit' && l.decision === 'allow'));
+    assert.equal(lines.length, 1);
+    assert.deepEqual(
+      lines.map((l) => [l.action, l.decision]),
+      [['edit', 'allow']]);
 
     // VERIFY: edit denies, verify allows -> combined allow.
     transitionTask(ctx, { id: task.id, to: 'VERIFY', expectedRevision: 1 });
@@ -327,10 +330,11 @@ test('606 bridge exec deadline: budget exhaustion mid-evaluation denies fail-clo
   const answers = { ...DEFAULT_ANSWERS, hosts: ['devin'] };
   const { dir, ctx } = bootstrappedMiniCtx(answers);
   try {
+    // PLAN: edit denies, verify still has to be evaluated (VERIFY allows
+    // via verify); the deadline fires before that second evaluation.
     const task = createTask(ctx, {
       title: 'exec deadline', contract: 'C', authorContext: 'a', scope: ['src'],
     });
-    transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
     setActiveTask(ctx, task.id);
     applyActivation(ctx, { host: 'devin' });
     const bridge = path.join(dir, '.devin', 'scopegrain-gate-bridge.mjs');
@@ -340,7 +344,7 @@ test('606 bridge exec deadline: budget exhaustion mid-evaluation denies fail-clo
     const t0 = 2000000;
     let calls = 0;
     // First clock read starts the budget; the edit evaluation really
-    // runs (ACT allow, one decision line); the next read jumps past the
+    // runs (PLAN deny, one decision line); the next read jumps past the
     // deadline -> error kind, verify never evaluates, nothing approves
     // an unevaluated exec class.
     const fakeNow = () => {

@@ -624,6 +624,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
         const status = noStructure
           ? storedStructureStatus(ctx)
           : structureStatus(ctx, { debounceMs: structureDebounceMs });
+        const stale = status.stale === true;
         // Relevant slice: with an active task, carry only the indexed
         // files under its declared scope instead of the whole tree.
         // Bounded (200 rows) and degradable: an unreadable index stays a
@@ -638,14 +639,33 @@ export async function assembleContextPacket(ctx, opts = {}) {
                 if (norm === '' || norm === '.') return true;
                 return rel === norm || rel.startsWith(`${norm}/`);
               });
-              const rows = index.files.filter((row) => inScope(row[0]))
-                .map(([p, lang, bytes, lines, functions, complexity]) =>
-                  ({ path: p, lang, bytes, lines, functions, complexity }));
-              relevant = {
-                activeTaskId: activeTask.id, scope: activeScope,
-                matched: rows.length, total: index.files.length,
-                files: rows.slice(0, 200),
-              };
+              const scoped = index.files.filter((row) => inScope(row[0]));
+              // Stale-index compaction: rows from an outdated index are
+              // untrustworthy and dominated the session packet (~23 KB for
+              // a 200-row slice observed on VantaDB). When the fingerprint
+              // check proved the index stale, keep only counts/state and
+              // the recommended refresh command, so the packet stays small
+              // and points at the fix. The full slice returns once the
+              // index is refreshed (or when status is unchecked, e.g.
+              // --no-structure).
+              if (stale) {
+                relevant = {
+                  activeTaskId: activeTask.id, scope: activeScope,
+                  matched: scoped.length, total: index.files.length,
+                  files: [],
+                  filesOmitted: true,
+                  filesOmittedReason: 'structure-index-stale',
+                };
+              } else {
+                const rows = scoped
+                  .map(([p, lang, bytes, lines, functions, complexity]) =>
+                    ({ path: p, lang, bytes, lines, functions, complexity }));
+                relevant = {
+                  activeTaskId: activeTask.id, scope: activeScope,
+                  matched: rows.length, total: index.files.length,
+                  files: rows.slice(0, 200),
+                };
+              }
             }
           } catch (e) {
             relevant = { error: { code: e.code ?? 'INTERNAL' } };

@@ -12,7 +12,7 @@
 
 ## Inventario de códigos vivos
 
-Extraído de los literales `err('CODE', ...)` de `src/`: **344 códigos distintos** en **2885 sitios**. Un código listado aquí está vivo en el código; si un código deja de emitirse, el test de paridad `tests/cli-mcp-wave-errors.test.mjs` obliga a regenerar este documento.
+Extraído de los literales `err('CODE', ...)` de `src/`: **345 códigos distintos** en **2894 sitios**. Un código listado aquí está vivo en el código; si un código deja de emitirse, el test de paridad `tests/cli-mcp-wave-errors.test.mjs` obliga a regenerar este documento.
 
 | Familia | n | Significado | Códigos |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Extraído de los literales `err('CODE', ...)` de `src/`: **344 códigos distinto
 | `LEGACY_` | 2 | Registros legacy: malformados o no encontrados al leerlos o migrarlos. | `LEGACY_MALFORMED`, `LEGACY_NOT_FOUND` |
 | `LIFECYCLE_` | 1 | Códigos emitidos por este dominio. | `LIFECYCLE_INVALID_INPUT` |
 | `MALFORMED_` | 1 | Códigos emitidos por este dominio. | `MALFORMED_JSON` |
-| `MCP_` | 1 | Códigos emitidos por este dominio. | `MCP_PIN_NOT_EXACT` |
+| `MCP_` | 2 | Códigos emitidos por este dominio. | `MCP_PIN_NOT_EXACT`, `MCP_USAGE_LOG_MALFORMED` |
 | `MERGE_STEP_` | 9 | Paso de merge de un plan: rama, fuente o verificación inválidas, ausentes o sucias, integración ya checked out, revisión pendiente o tarea fuera del plan; también bloqueado por otro ejecutor. | `MERGE_STEP_INTEGRATION_CHECKED_OUT`, `MERGE_STEP_INVALID_BRANCH`, `MERGE_STEP_INVALID_VERIFY_COMMAND`, `MERGE_STEP_NO_SOURCE_BRANCH`, `MERGE_STEP_NO_VERIFY_COMMAND`, `MERGE_STEP_REQUIRES_REVIEW_APPROVED`, `MERGE_STEP_SOURCE_BRANCH_NOT_FOUND`, `MERGE_STEP_SOURCE_DIRTY`, `MERGE_STEP_TASK_NOT_IN_PLAN` |
 | `METHODOLOGY_` | 2 | Gate de metodología: bloqueado o requiere la evaluación/metadatos de metodología aplicables. | `METHODOLOGY_BLOCKED`, `METHODOLOGY_REQUIRED` |
 | `MIGRATION_` | 11 | Migración a registros owned/formales: deriva de binding, linaje inválido, tarea no pristina, aprobación o metodología requeridas, pertenencia al plan inválida o desconocida, o alcance fuera de la spec. | `MIGRATION_APPROVAL_REQUIRED`, `MIGRATION_BINDING_DRIFT`, `MIGRATION_COMMITTED_RACE`, `MIGRATION_DATA_INCONSISTENT`, `MIGRATION_DATA_MALFORMED`, `MIGRATION_METHODOLOGY_REQUIRED`, `MIGRATION_OWNED_TASK_UNSUPPORTED`, `MIGRATION_PLAN_MEMBERSHIP`, `MIGRATION_PLAN_MEMBERSHIP_UNKNOWN`, `MIGRATION_SCOPE_OUTSIDE_SPEC`, `MIGRATION_TASK_DRIFT` |

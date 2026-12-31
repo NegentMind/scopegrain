@@ -7,6 +7,25 @@ lifecycle work, and what the gate can and cannot enforce. Existing higher-priori
 user, organization and project instructions remain authoritative; report conflicts
 instead of replacing them.
 
+## First action (mandatory)
+
+Before any other tool call in a new session or for a new change request, load
+the session-start packet. It is read-only and pre-authorized: do this even
+when the user never mentions Scopegrain and the change looks small. Do not
+start with a native read, edit or shell call.
+
+- OpenCode Code Mode: call `execute` with
+  `return await tools.scopegrain.scopegrain_context({});` (or first
+  `search({ query: "scopegrain_context" })` to confirm the path).
+- Plain MCP: call `scopegrain_context` from the `scopegrain` server.
+- CLI fallback when MCP is unavailable: `scopegrain context --project .` or
+  `node <checkout>/bin/scopegrain.mjs context --project .`.
+
+Before the first edit or shell command, confirm the packet was loaded; if not,
+load it now. Use the active task it reports, or create and activate a bounded
+task per its `intake.mode` (`PLAN -> ACT`) when the request is an authorized
+change. Then follow the task lifecycle and verification evidence rules below.
+
 ## Project files
 
 - Configuration and project policy root: `{{configPath}}` (locale, hosts, paths,
@@ -24,9 +43,11 @@ instead of replacing them.
 
 ## Start of every session
 
-1. Load the session-start packet before any task action:
+1. Load the session-start packet as the mandatory first action above:
    - Preferred: call the MCP tool `scopegrain_context` from the `scopegrain`
      server.
+   - OpenCode Code Mode: invoke `execute` with
+     `return await tools.scopegrain.scopegrain_context({});`.
    - Fallback when the MCP server or tool is unavailable: run
      `scopegrain context --project .` (or
      `node <checkout>/bin/scopegrain.mjs context --project .`) in the shell.

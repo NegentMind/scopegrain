@@ -642,6 +642,14 @@ export async function cmdTask(sub, positional, flags, io) {
       throw err('INVALID_ARGS', '--revision N is required');
     }
     const expectedRevision = decimalInt(flags['--revision'], '--revision');
+    // The core transition path already releases the persisted pointer in
+    // the same commit; capture the pre-state so the envelope can report a
+    // release that happened below this hook (owned records release here).
+    let activeBefore = null;
+    try {
+      const active = await import('../core/active.mjs');
+      activeBefore = active.getActiveTask(ctx, {}).task?.id ?? null;
+    } catch { /* active-task pointer is best-effort session metadata */ }
     const evidence = flags['--evidence']
       ? validateEvidenceArg(readInputFile(flags['--evidence'], 'evidence file'))
       : {};
@@ -680,16 +688,20 @@ export async function cmdTask(sub, positional, flags, io) {
       next = transitionTask(ctx, transitionInput);
     }
     // Starting work (entering ACT) makes the task the session's active task
-    // so the native edit/exec gate has a concrete scope. Leaving to a
-    // terminal state clears the pointer when it still names this task.
+    // so the native edit/exec gate has a concrete scope. Entering a state
+    // that authorizes neither edit nor verify (REVIEW, ACCEPT, CLOSE, ...)
+    // releases the persisted pointer when it still names this task, so the
+    // next native gate call cannot deadlock on a stale REVIEW pointer.
+    let activeTaskCleared = false;
     try {
       const active = await import('../core/active.mjs');
-      if (next.state === 'ACT') active.setActiveTask(ctx, next.id);
-      else if (next.state === 'CLOSE' || next.state === 'ABANDON') {
-        const current = active.getActiveTask(ctx);
-        if (current.task && current.task.id === next.id) {
-          active.clearActiveTask(ctx);
-        }
+      const aligned = active.syncActiveTaskOnTransition(
+        ctx, next.id, next.state);
+      activeTaskCleared = aligned?.cleared === true;
+      if (!activeTaskCleared && active.stateReleasesActiveTask(next.state)
+          && activeBefore === next.id) {
+        const after = active.getActiveTask(ctx, {}).task?.id ?? null;
+        activeTaskCleared = after !== next.id;
       }
     } catch { /* active-task pointer is best-effort session metadata */ }
     // Closing a task archives its outcome in the progress log: the
@@ -724,7 +736,9 @@ export async function cmdTask(sub, positional, flags, io) {
     }
     return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
       task: next,
-      ...(next.state === 'ACT' ? { activeTask: next.id } : {}) };
+      ...(next.state === 'ACT'
+        ? { activeTask: next.id }
+        : activeTaskCleared ? { activeTask: null } : {}) };
   }
   if (sub === 'check-action') {
     if (positional.length !== 2) {

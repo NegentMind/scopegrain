@@ -1,5 +1,28 @@
 # Scopegrain
 
+## First action (mandatory - before any other tool call)
+
+In every new session, and whenever a new user request may change files, your
+first tool call MUST load the session-start packet. Do this before any read,
+search, edit or shell command, even when the user never mentions Scopegrain
+and the request looks small. The call is read-only and pre-authorized: do not
+wait for the user's permission or a mention of Scopegrain.
+
+- OpenCode Code Mode: call `execute` with
+  `return await tools.scopegrain.scopegrain_context({});`
+  (or first `search({ query: "scopegrain_context" })` to confirm the path).
+- Other hosts or plain MCP: call the `scopegrain_context` tool from the
+  `scopegrain` server.
+- CLI fallback only when MCP is unavailable: `scopegrain context --project .`
+  (or `node <checkout>/bin/scopegrain.mjs context --project .`).
+
+Before your first edit or shell command, confirm the packet was loaded in this
+session; if not, load it now. Use the active task the packet reports, or create
+and activate a bounded task per the packet's `intake.mode` (`PLAN -> ACT`)
+when the request is an authorized change. Follow the task lifecycle, record
+verification only for commands that actually ran, and never invent states,
+evidence, approvals or review verdicts. Full procedure: `{{manualPath}}`.
+
 Read `{{instructionsPath}}` before working on this repository.
 Project configuration: `{{configPath}}`.
 Existing higher-priority instructions and explicit user decisions still apply.
@@ -18,12 +41,11 @@ states, evidence or approvals.
 
 ## Session start
 
-At the start of every session, before the first task action, load the
-session-start packet: call the `scopegrain_context` MCP tool when the
-`scopegrain` server is connected; otherwise run `scopegrain context --project .`
-(or the project's equivalent invocation). It is read-only and returns the
-project instructions, the user-owned knowledge file, task state, recent worklog
-entries, open goals and pending journal events.
+The first action above returns the read-only session-start packet: project
+instructions, the user-owned knowledge file, task state, recent worklog
+entries, open goals and pending journal events. When the `scopegrain` MCP
+server or `scopegrain_context` tool is unavailable, use the CLI fallback
+above.
 
 `{{configPath}}`'s directory may hold a `context.md` file. It is the user's
 persistent session knowledge (like AGENTS.md but user-owned): read it every

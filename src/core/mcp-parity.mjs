@@ -238,8 +238,8 @@ export const MCP_PARITY_CLI_ONLY = Object.freeze([
     capability: 'task activate/active/deactivate/doc/gate/analyze/converge/archive/restore',
     command: 'scopegrain task active --project PATH',
     needsShell: true,
-    whenRequired: 'managing the active-task pointer, derived task doc, gate evaluation, convergence checks or archive/restore of terminal tasks',
-    reason: 'These task verbs have no MCP tool; lifecycle/create/meta/transition/links are exposed.',
+    whenRequired: 'managing or explicitly recovering the active-task pointer (activate/active/deactivate), derived task doc, gate evaluation, convergence checks or archive/restore of terminal tasks',
+    reason: 'These task verbs have no MCP tool; lifecycle/create/meta/transition/links are exposed. Active-task recovery outside a blocked native shell uses task activate/deactivate from an allowed shell/host or an MCP lifecycle transition.',
   }),
   Object.freeze({
     capability: 'investigate/assess',

@@ -296,6 +296,32 @@ workspace nunca se descartan y cada recorte queda marcado
 (`droppedForBudget`, `summary`, `byKindDroppedForBudget`,
 `sessionsDroppedForBudget`).
 
+Cuando el chequeo por fingerprint demuestra que el indice de estructura
+esta obsoleto (`structure.stale: true`), la seccion `structure` del paquete
+se compacta: conserva `indexed`, `fingerprint` (stored/actual), `summary`,
+`liveFiles`, `recommendedCommand` (`scopegrain structure refresh --project . --apply`)
+y, si hay tarea activa con alcance, solo los conteos
+`relevant.matched`/`relevant.total` con `files: []`, `filesOmitted: true` y
+`filesOmittedReason: "structure-index-stale"`; no vuelca filas de un indice
+obsoleto. Con el indice fresco la rodaja relevante acotada a 200 filas se
+mantiene, y con `--no-structure` (vista almacenada sin chequeo,
+`stale: null`) la forma previa no cambia. La prueba de frescura sigue siendo
+un rescan stat-only de solo lectura: la compactacion reduce bytes del
+paquete, no el tiempo de ese probe.
+
+El reporte `metrics --usage` sigue derivando del estado operativo local y no
+inventa consumo de tokens LLM por tarea (el host no lo expone; queda en sus
+logs/sesiones). La unica senal de origen MCP es un log de invocaciones
+opt-in y acotado: con `SCOPEGRAIN_MCP_USAGE_LOG=1` en el proceso del servidor
+MCP, cada llamada manejada por el servidor agrega una linea sin payload
+(`{schemaVersion:1, at, tool}`, sin argumentos ni resultados) en
+`<paths.state>/cache/mcp-usage.jsonl`, con tope de 2000 lineas / 256 KiB y
+recorte de las mas viejas; es best-effort (un fallo de escritura no afecta el
+resultado de la tool) y las sondas directas a `createMCPTools` no se cuentan.
+Sin ese log o sin opt-in las filas MCP siguen en cero; el reporte lo declara
+en `reader.mcpUsageLog` (`status`, `entries`, `malformed`, `hint`) y en
+`limits`, y los ceros significan "sin senal atribuida", nunca no-uso probado.
+
 La memoria operativa local vive bajo `paths.memory` resuelto dentro de la
 raiz de cada proyecto (registros aislados por proyecto; nombres de log
 cerrados sin escape de ruta) y separa el segmento activo JSONL de los

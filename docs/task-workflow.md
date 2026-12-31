@@ -98,6 +98,45 @@ Acciones permitidas por estado (tambien en la politica): `read` en todos;
 COLLATERAL/RESEARCH; `edit` solo en ACT; `verify` en VERIFY; `evaluate` en
 EVALUATE; `review` en REVIEW.
 
+## Puntero de tarea activa y recuperacion
+
+El puntero persistido vive en `<configDir>/active-task` (por defecto
+`.scopegrain/active-task`) y se resuelve despues de `SCOPEGRAIN_TASK`; un
+puntero manipulado falla cerrado. `task activate ID|SLUG [--apply]`,
+`task active` y `task deactivate [--apply]` lo leen o cambian con preview por
+defecto (`--apply` escribe o borra). `task gate` y los hooks nativos de
+edicion/ejecucion resuelven `-` contra este puntero.
+
+Alineacion automatica en transiciones (CLI `task transition` y tool MCP
+`scopegrain_task_transition` para registros legacy y owned, y
+`transitionTask` directo para legacy):
+
+- entrar en `ACT` arma el puntero con el id de la tarea;
+- entrar en un estado cuya politica no permite ni `edit` ni `verify`
+  (`REVIEW`, `ACCEPT`, `CLOSE`, `ABANDON`, y tambien `PLAN`, `RESEARCH`,
+  `COLLATERAL`, `EVALUATE`, `STALL`) libera el puntero persistido solo si
+  todavia nombra esa tarea; el envelope de transicion informa
+  `activeTask: null` cuando se libero;
+- si el puntero nombra otra tarea (cambio de tarea activa), no se toca;
+- `VERIFY` conserva el puntero porque autoriza `verify` y mantiene la
+  asociacion por defecto de `verify run`; volver a `ACT` lo re-arma;
+- `SCOPEGRAIN_TASK` pertenece al entorno del llamador y una transicion nunca
+  lo desactiva.
+
+La liberacion es best-effort tras el commit: un fallo al tocar metadatos de
+sesion no revierte la transicion, y un puntero corrupto no se borra en
+silencio. Si una sesion quedo atrapada con `active-task` apuntando a una
+tarea en `REVIEW`/`ACCEPT`/`CLOSE` (estado legado o `task activate` manual),
+el gate nativo sigue fallando cerrado (`action 'edit' is not permitted in
+state ...`). La recuperacion explicita es liberar o cambiar el puntero con
+`task deactivate --apply` / `task activate <otra> --apply` desde un shell
+fuera del host bloqueado, o desde una superficie de host no gateada. En una
+sesion MCP-only no existe tool `task_activate`/`task_deactivate` (consta en
+`mcpParity.cliOnly`): la ruta alternativa sin shell es
+`scopegrain_task_transition` a `ACT`, que re-arma el puntero, con el coste
+de invalidar la evidencia almacenada. No se edita el archivo a mano ni se
+relaja el gate.
+
 ## Comandos CLI
 
 ```powershell

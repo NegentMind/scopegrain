@@ -70,6 +70,9 @@ import {
 } from './workflow-constraints.mjs';
 import { readiness } from './readiness.mjs';
 import { forgetTaskFile } from './task-registry.mjs';
+import {
+  releaseActiveTaskIfMatches, stateReleasesActiveTask,
+} from './active.mjs';
 
 // Compatibility re-export: the stall counter lives in the shared constraints
 // module so readiness and the transition gate derive it identically.
@@ -493,6 +496,14 @@ export function transitionTask(ctx, input) {
     }
   }
   if (failure) throw failure;
+  // Direct core transitions share the pointer-release policy with CLI/MCP:
+  // entering a state that authorizes neither edit nor verify must not leave
+  // active-task pointing at a task the native gate will hard-deny forever.
+  // Release only (arming on ACT stays in the CLI/MCP session entrypoint so
+  // library callers have no new pointer side effect).
+  if (stateReleasesActiveTask(next.state)) {
+    try { releaseActiveTaskIfMatches(ctx, next.id); } catch { /* metadata */ }
+  }
   refreshTaskDocBestEffort(ctx, next.id);
   return next;
 }

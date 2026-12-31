@@ -304,9 +304,13 @@ test('opencode opt-in: hold applies before tool execution on the covered path', 
     });
     let executed = false;
     const runTool = (event) => { before(event); executed = true; };
+    // Broad recursive rm also carries an extracted path ('/') now checked
+    // by task gate, so the denial may come from the shell scope gate before
+    // the critical risk denial; either way the tool never executes and the
+    // critical hold is still recorded.
     assert.throws(
       () => runTool({ tool: 'bash', input: { command: 'rm -rf /' } }),
-      /tool-risk hold/);
+      /tool-risk hold|scopegrain gate/);
     assert.equal(executed, false);
     // Below threshold shell is not held by the risk gate in fallback.
     runTool({ tool: 'bash', input: { command: 'ls src' } });

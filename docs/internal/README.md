@@ -49,6 +49,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 ## Historia, demo y piloto externo
 
 - [Auditoría integral 2026-11-24](audit-2026-11-24.md) — fotografía histórica.
+- [Diagnóstico de adopción OpenCode 2026-12-31](opencode-adoption-diagnosis.md) — por qué 0% de adopción espontánea y mejora de primera acción.
 - [Dogfood del flujo diario](dogfood-daily-flow.md) — métricas internas sin validación externa.
 - [Demo del producto](demo/README.md) — evidencia histórica con vídeo y subtítulos.
 - [Transcripción de la demo](demo/transcript.md) — texto equivalente bilingüe.

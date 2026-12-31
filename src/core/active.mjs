@@ -15,6 +15,21 @@ const POINTER_REL = 'active-task';
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// States in which the workflow permits neither `edit` nor `verify`. Native
+// edit/exec hooks evaluate those two actions through `task gate`; leaving a
+// persisted pointer on a task in one of these states turned every shell call
+// into a hard deny with no CLI recovery path. ACT and VERIFY intentionally
+// keep the pointer (they authorize edit and verify respectively).
+// Keep this aligned with policy/workflow.json (pinned by tests).
+export const ACTIVE_TASK_RELEASE_STATES = Object.freeze([
+  'PLAN', 'COLLATERAL', 'RESEARCH', 'EVALUATE', 'REVIEW', 'ACCEPT',
+  'CLOSE', 'STALL', 'ABANDON',
+]);
+
+export function stateReleasesActiveTask(state) {
+  return ACTIVE_TASK_RELEASE_STATES.includes(state);
+}
+
 export function activeTaskRel(ctx) {
   return configRel(ctx, POINTER_REL);
 }
@@ -88,6 +103,32 @@ export function clearActiveTask(ctx) {
   }
   fs.unlinkSync(abs);
   return { cleared: true };
+}
+
+// Release the persisted pointer only when it still names `taskId`. The
+// pointer is session metadata and best-effort at transition boundaries:
+// callers catch failures so a committed transition is never rolled back.
+// SCOPEGRAIN_TASK wins at resolution and belongs to the caller's
+// environment, so this inspects the file-backed pointer only ({} env) and
+// never claims to unset an env override.
+export function releaseActiveTaskIfMatches(ctx, taskId) {
+  const current = getActiveTask(ctx, {});
+  if (current.task && current.task.id === taskId) {
+    return clearActiveTask(ctx);
+  }
+  return { cleared: false };
+}
+
+// Lifecycle alignment for transition callers: entering ACT arms the
+// pointer; entering a release state clears it only when it names this task;
+// all other states (VERIFY, and any future edit/verify-capable state) leave
+// it untouched for default verify-run association and continuity.
+export function syncActiveTaskOnTransition(ctx, taskId, state) {
+  if (state === 'ACT') return setActiveTask(ctx, taskId);
+  if (stateReleasesActiveTask(state)) {
+    return releaseActiveTaskIfMatches(ctx, taskId);
+  }
+  return { cleared: false };
 }
 
 // List-backed slug lookup lives here and in tasks.mjs (taskBySlug) so
